@@ -11,8 +11,10 @@ const {
   notificationSuccess,
   notificationError,
   ensureRecentReauth,
+  stepUpPromptPending,
 } = vi.hoisted(() => ({
   ensureRecentReauth: vi.fn(),
+  stepUpPromptPending: vi.fn(() => false),
   getClubShowManagers: vi.fn(),
   countUpcomingClubShows: vi.fn(),
   setClubShowManagerAccess: vi.fn(),
@@ -22,7 +24,7 @@ const {
 
 vi.mock('@/features/step-up/ensureRecentReauth', () => ({
   ensureRecentReauth,
-  useStepUpPromptPending: () => false,
+  useStepUpPromptPending: stepUpPromptPending,
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
@@ -95,6 +97,7 @@ describe('ClubMembersManager show access', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     ensureRecentReauth.mockResolvedValue({ confirmed: true, accessToken: 'token' });
+    stepUpPromptPending.mockReturnValue(false);
     getClubShowManagers.mockResolvedValue([]);
     countUpcomingClubShows.mockResolvedValue(0);
   });
@@ -132,6 +135,7 @@ describe('ClubMembersManager show access', () => {
 
     await waitFor(() => expect(ensureRecentReauth).toHaveBeenCalled());
     expect(screen.queryByRole('button', { name: 'Appointing...' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Appoint' })).toBeInTheDocument();
     expect(setClubShowManagerAccess).not.toHaveBeenCalled();
 
     answer({ confirmed: true, accessToken: 'token' });
@@ -142,6 +146,24 @@ describe('ClubMembersManager show access', () => {
         grant: true,
       })
     );
+  });
+
+  it('keeps the Appoint button idle when the server refuses and the prompt opens mid-request (MYK9-3195)', async () => {
+    // The backstop path: the call is already pending (isPending) while the password prompt loads.
+    stepUpPromptPending.mockReturnValue(true);
+    setClubShowManagerAccess.mockImplementation(() => new Promise(() => {}));
+    const user = userEvent.setup();
+    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Appoint show secretary' }));
+    await user.type(await screen.findByPlaceholderText('Search by name or email...'), 'Johnson');
+    await user.click(await screen.findByRole('button', { name: /Johnson/ }));
+    await user.click(screen.getByRole('button', { name: 'Appoint' }));
+
+    await waitFor(() => expect(setClubShowManagerAccess).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Appointing...' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Appoint' })).toBeInTheDocument();
   });
 
   it('makes no revoke and says so when the password prompt is cancelled (MYK9-3195)', async () => {

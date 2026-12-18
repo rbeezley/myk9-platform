@@ -5,11 +5,7 @@ import type { GeneratorShardObservation } from './loadGeneratorSampler';
 import type { LoadWorkloadKind } from './loadScenario';
 import type { LoadSessionLifecycleObservation } from './loadSessionLifecycle';
 import type { PersistenceFailure } from './loadPersistence';
-import {
-  cancelReason,
-  RequestTrafficTally,
-  type DeviceTracker,
-} from './loadRequestTraffic';
+import { cancelReason, RequestTrafficTally, type DeviceTracker } from './loadRequestTraffic';
 import {
   ABORTED_ERROR_CODE,
   ApiErrorTally,

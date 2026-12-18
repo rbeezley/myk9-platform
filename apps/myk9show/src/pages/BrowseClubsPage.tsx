@@ -57,7 +57,14 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
   // the show wizard links here instead of maintaining a partial club creator.
   const { canCreateClubs: canCreateClub } = resolveCreateGates({ hasRole, hasPermission });
 
-  const [viewMode, setViewMode] = useViewPreference('clubs', defaultListView(true));
+  // Staff manage clubs on a table; an exhibitor or visitor browses cards with a "View Club"
+  // button, because a phone table does not look tappable (MYK9-3180, M1/C14).
+  const isClubStaff =
+    hasRole(UserRole.SITE_ADMIN) ||
+    hasRole(UserRole.SECRETARY) ||
+    hasRole(UserRole.CLUB_ADMIN) ||
+    hasRole(UserRole.CHAIRMAN);
+  const [viewMode, setViewMode] = useViewPreference('clubs', defaultListView(isClubStaff));
   // Open state is local, so closing never writes the URL: the panel closes after a successful
   // save too, and a URL write then would land on top of the save's own navigation (the new club,
   // or the show wizard's returnTo). `?create=true` (the show wizard's link, the header's Add Club)
@@ -113,7 +120,7 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
   // menu). Registered here, not in the table, so it survives the compact list beside a club.
   usePageExportAction({
     id: 'clubs',
-    enabled: (viewMode === 'table' || splitOpen) && filteredClubs.length > 0,
+    enabled: isClubStaff && (viewMode === 'table' || splitOpen) && filteredClubs.length > 0,
     run: () =>
       exportRowsCsv('clubs', CLUB_EXPORT_HEADERS, clubExportRows(filteredClubs, clubShowCounts)),
   });

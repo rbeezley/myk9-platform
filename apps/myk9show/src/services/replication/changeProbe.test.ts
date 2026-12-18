@@ -13,6 +13,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { rpc: mocks.rpc, auth: { getSession: mocks.getSession } },
 }));
 
+import { getChangeProbeEpoch, resetChangeProbeReads } from '@myk9/replication';
 import { probeTableChanges, resetChangeProbeWarning } from './changeProbe';
 
 const WATERMARK = 1_765_700_000_000;
@@ -77,5 +78,44 @@ describe('probeTableChanges metadata reads (MYK9-3017)', () => {
 
     await expect(pending).resolves.toEqual(new Map());
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('probeTableChanges reset epoch (MYK9-3198)', () => {
+  beforeEach(() => {
+    resetChangeProbeWarning();
+    mocks.rpc.mockReset();
+  });
+
+  it('stamps the epoch from before the probe binds the account, whatever resets during it', async () => {
+    let answer!: () => void;
+    mocks.rpc.mockReturnValue({
+      abortSignal: () =>
+        new Promise(resolve => {
+          answer = () =>
+            resolve({
+              data: { server_now: '2026-12-14T15:00:00.000Z', changed: { dogs: false } },
+              error: null,
+            });
+        }),
+    });
+    const before = getChangeProbeEpoch();
+    const pending = probeTableChanges(
+      [
+        {
+          name: 'dogs',
+          table: { getSyncMetadata: vi.fn(async () => ({ lastIncrementalSyncAt: WATERMARK })) },
+        },
+      ],
+      'scope-1',
+      new AbortController().signal
+    );
+    await vi.waitFor(() => expect(mocks.rpc).toHaveBeenCalled());
+    // The user signs out while the probe is in flight.
+    resetChangeProbeReads();
+    answer();
+    const answers = await pending;
+    expect(answers.get('dogs')?.epoch).toBe(before);
+    expect(answers.get('dogs')?.epoch).not.toBe(getChangeProbeEpoch());
   });
 });

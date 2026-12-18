@@ -102,6 +102,16 @@ describe('change probe read record across page loads (MYK9-3198)', () => {
     expect((await planDeltaReadFrom(input())).skip).toBe(false);
   });
 
+  it('without a stamped epoch, drops a read that was in flight when the boundary reset the record', async () => {
+    const store = memoryStore();
+    configureChangeProbeReadStore(store);
+    const plan = await planDeltaReadFrom(input());
+    resetChangeProbeReads();
+    plan.recordCompleted();
+    expect(store.saved).toEqual({});
+    expect((await planDeltaReadFrom(input())).skip).toBe(false);
+  });
+
   it('records a read whose probe was answered after the latest boundary', async () => {
     const store = memoryStore();
     configureChangeProbeReadStore(store);

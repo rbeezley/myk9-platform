@@ -153,15 +153,24 @@ describe('startHeartbeatLoop', () => {
     const run = vi
       .fn()
       .mockReturnValueOnce(
-        new Promise<boolean>((_, reject) => (rejectFirst = () => reject(new Error('late'))))
+        new Promise<boolean>((_, reject) => {
+          rejectFirst = () => reject(new Error('late'));
+        })
       )
       .mockResolvedValue(true);
-    startHeartbeatLoop({ ...OPTIONS, run, random: () => 1 });
-    await vi.advanceTimersByTimeAsync(59_999);
-    // Abandoned at 60 s (failure 1, retry due now), then the late failure arrives before the retry.
-    await vi.advanceTimersByTimeAsync(0);
+    // Abandoned at 60 s (failure 1): retry at 120 s. A second count would push it to 240 s.
+    startHeartbeatLoop({
+      run,
+      baseMs: 60_000,
+      maxMs: 240_000,
+      staleAfterMs: 60_000,
+      random: () => 1,
+    });
+    await vi.advanceTimersByTimeAsync(90_000);
     rejectFirst();
-    await vi.advanceTimersByTimeAsync(2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(31_000);
     expect(run).toHaveBeenCalledTimes(2);
   });
 

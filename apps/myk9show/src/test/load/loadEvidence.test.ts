@@ -167,6 +167,13 @@ describe('load evidence', () => {
       'Workload version (never compare runs across versions as an app change): g9-readers-2'
     );
     expect(renderLoadEvidenceMarkdown(evidence)).toContain('Not modelled by virtual readers:');
+    // A record from an older version keeps its own label when it is re-rendered later.
+    expect(renderLoadEvidenceMarkdown({ ...evidence, workloadVersion: 'g9-readers-1' })).toContain(
+      'across versions as an app change): g9-readers-1;'
+    );
+    expect(renderLoadEvidenceMarkdown({ ...evidence, workloadVersion: undefined })).toContain(
+      'not recorded (an older run);'
+    );
     expect(renderLoadEvidenceMarkdown(evidence)).toContain('Runner 0: HEALTHY');
     // Totals are absent from this fixture: the section says so rather than printing zeros.
     expect(renderLoadEvidenceMarkdown(evidence)).toContain('## Database cost');

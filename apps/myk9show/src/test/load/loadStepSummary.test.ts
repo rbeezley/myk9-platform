@@ -49,6 +49,17 @@ describe('step summary', () => {
     expect(summary).toContain('100 sessions (6 ringside), reduced size');
   });
 
+  it('prints the version the run recorded, never the current constant', () => {
+    const older = evidence({});
+    older.workloadVersion = 'g9-readers-1';
+    expect(renderLoadStepSummary(older)).toContain('| Workload version | g9-readers-1 |');
+    const unversioned = evidence({});
+    delete unversioned.workloadVersion;
+    expect(renderLoadStepSummary(unversioned)).toContain(
+      '| Workload version | not recorded (an older run) |'
+    );
+  });
+
   it('names the reader cadence mix so runs are never compared across mixes (MYK9-3027)', () => {
     const withMix = evidence({});
     withMix.observation.virtualUserCadenceMix = {

@@ -9,7 +9,11 @@ const chain = vi.hoisted(() => {
 
 vi.mock('@/lib/supabase', () => ({ supabase: { from: chain.from } }));
 
-import { fetchEntryRowsByClass } from './notificationSnapshotSources';
+import {
+  fetchClassRowsById,
+  fetchClassSnapshot,
+  fetchEntryRowsByClass,
+} from './notificationSnapshotSources';
 
 describe('fetchEntryRowsByClass', () => {
   beforeEach(() => {
@@ -57,5 +61,29 @@ describe('fetchEntryRowsByClass', () => {
     expect(selects[1]).not.toContain('is_finished');
     expect(selects[1]).toContain('awaiting_registration_number');
     expect(rows).toEqual([{ id: 'e2' }]);
+  });
+});
+
+describe('class-scoped reads (MYK9-3205)', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('reads class rows by id, not by show', async () => {
+    chain.inFn.mockResolvedValue({ data: [{ id: 'c1' }], error: null });
+    await fetchClassRowsById(['c1']);
+    expect(chain.from).toHaveBeenCalledWith('classes');
+    expect(chain.inFn).toHaveBeenCalledWith('id', ['c1']);
+  });
+
+  it('reads entries only for the classes that came back, and none when none did', async () => {
+    chain.inFn.mockResolvedValueOnce({ data: [{ id: 'c1' }], error: null });
+    chain.inFn.mockResolvedValueOnce({ data: [{ id: 'e1' }], error: null });
+    const snapshot = await fetchClassSnapshot(['c1', 'gone']);
+    expect(snapshot.entries).toEqual([{ id: 'e1' }]);
+    expect(chain.inFn).toHaveBeenLastCalledWith('class_id', ['c1']);
+
+    chain.inFn.mockReset();
+    chain.inFn.mockResolvedValue({ data: [], error: null });
+    expect(await fetchClassSnapshot(['gone'])).toEqual({ entries: [], classes: [] });
+    expect(chain.inFn).toHaveBeenCalledTimes(1);
   });
 });

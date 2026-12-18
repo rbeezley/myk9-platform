@@ -291,6 +291,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
         changeListener?.({ table: 'entries', classIds: ['class-1'] });
         await vi.advanceTimersByTimeAsync(400);
       });
+      expect(inCalls('classes')).toHaveLength(2);
       expect(inCalls('classes')[1]).toEqual(['id', ['class-1']]);
       expect(inCalls('view_authenticated_entry_results')[1]).toEqual(['class_id', ['class-1']]);
       expect(deliveredTypes()).toContain('class_starting');
@@ -317,14 +318,65 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
     });
 
     it('coalesces a burst of scoped signals into one read of the union', async () => {
+      mocks.tables.classes = [...classesWithShow(), ...classesWithShow({ id: 'class-2' })];
+      mocks.tables.view_authenticated_entry_results = [
+        entry({ check_in_status: 'no-status' }),
+        entry({ id: 'e2', class_id: 'class-2', dog_id: 'dog-2' }),
+      ];
       renderHook(() => useNotificationMonitor(), { wrapper });
       await flush();
       await act(async () => {
         changeListener?.({ table: 'entries', classIds: ['class-1'] });
+        changeListener?.({ table: 'entries', classIds: ['class-2'] });
         changeListener?.({ table: 'entries', classIds: ['class-1'] });
         await vi.advanceTimersByTimeAsync(400);
       });
-      expect(fromCalls('classes')).toBe(2);
+      expect(inCalls('classes')).toHaveLength(2);
+      expect(inCalls('classes')[1]).toEqual(['id', ['class-1', 'class-2']]);
+      expect(inCalls('view_authenticated_entry_results')).toHaveLength(2);
+    });
+
+    it('reads nothing for a signal that arrives while the tab is hidden and away', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      let visibility: DocumentVisibilityState = 'hidden';
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => visibility,
+      });
+      try {
+        await act(async () => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          changeListener?.({ table: 'entries', classIds: ['class-1'] });
+          await vi.advanceTimersByTimeAsync(400);
+        });
+        expect(fromCalls('classes')).toBe(1);
+
+        // Back in view: the resume read is the whole baseline, and a scoped signal after an
+        // away period never replaces it.
+        visibility = 'visible';
+        await act(async () => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          await vi.advanceTimersByTimeAsync(10);
+        });
+        expect(inCalls('classes')[1]).toEqual(['trial.show_id', ['show-1']]);
+      } finally {
+        delete (document as { visibilityState?: unknown }).visibilityState;
+      }
+    });
+
+    it('reads the whole show when a named class is new to the monitor', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      await act(async () => {
+        changeListener?.({ table: 'entries', classIds: ['class-new'] });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(inCalls('classes').map(([col]) => col)).toEqual([
+        'trial.show_id',
+        'id',
+        'trial.show_id',
+      ]);
     });
   });
 });

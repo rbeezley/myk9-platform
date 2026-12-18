@@ -77,6 +77,7 @@ vi.mock('@/hooks/queries/useDogsDatabase', () => ({
 vi.mock('@tanstack/react-query', async () => ({
   ...(await vi.importActual('@tanstack/react-query')),
   useQuery: () => mockUseQueryResult(),
+  useQueryClient: () => ({ setQueryData: vi.fn() }),
 }));
 vi.mock('@myk9/notifications', () => ({
   buildYourTurnPayload: vi.fn(() => ({ id: '1', type: 'your_turn' })),

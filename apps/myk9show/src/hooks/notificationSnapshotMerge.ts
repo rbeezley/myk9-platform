@@ -60,9 +60,13 @@ export function mergeShowSnapshot<T extends SnapshotParts>(
   fresh: SnapshotParts,
   showId: string
 ): T {
-  const dropped = new Set(
-    base.classes.filter(row => classOf(row).trial?.show_id === showId).map(row => classOf(row).id)
-  );
+  // A class that moved in from another monitored show is dropped there too, never held twice.
+  const dropped = new Set([
+    ...base.classes
+      .filter(row => classOf(row).trial?.show_id === showId)
+      .map(row => classOf(row).id),
+    ...fresh.classes.map(row => classOf(row).id),
+  ]);
   return {
     ...base,
     classes: [...base.classes.filter(row => !dropped.has(classOf(row).id)), ...fresh.classes],

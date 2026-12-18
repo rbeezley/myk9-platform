@@ -69,4 +69,14 @@ describe('mergeShowSnapshot', () => {
     expect(merged.classes.map(c => (c as { id: string }).id).sort()).toEqual(['c2', 'c3']);
     expect(merged.entries.map(e => (e as { id: string }).id).sort()).toEqual(['e2', 'e3']);
   });
+
+  it('does not hold a class twice when it moved in from another monitored show', () => {
+    const merged = mergeShowSnapshot(
+      base,
+      { classes: [cls('c3', 's1')], entries: [ent('e3', 'c3')] },
+      's1'
+    );
+    expect(merged.classes.filter(c => (c as { id: string }).id === 'c3')).toHaveLength(1);
+    expect(merged.entries.filter(e => (e as { id: string }).id === 'e3')).toHaveLength(1);
+  });
 });

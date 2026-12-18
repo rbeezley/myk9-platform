@@ -37,21 +37,36 @@ begin
     end if;
   end loop;
 
-  with frequent as (
-    select j.jobname,
-           case when split_part(j.schedule, ' ', 1) like '*/%' then 0
-                else split_part(split_part(split_part(j.schedule, ' ', 1), '/', 1), '-', 1)::int end as first_minute,
-           split_part(split_part(j.schedule, ' ', 1), '/', 2)::int as step
-      from cron.job j
-     where split_part(j.schedule, ' ', 1) ~ '^(\*|[0-9]+-[0-9]+)/[0-9]+$'
+  -- Expand each job's minute field (a comma list of N, A-B, */S or A-B/S parts) into the minutes
+  -- it starts in, for every job that starts at most 12 times an hour. Every-minute jobs and the
+  -- hourly/daily jobs (a single fixed minute) are left out: the former start every minute by
+  -- design, the latter are not part of the 5/10/15-minute pile-up.
+  with parts as (
+    select j.jobname, trim(p) as part
+      from cron.job j, unnest(string_to_array(split_part(j.schedule, ' ', 1), ',')) as p
+     where split_part(j.schedule, ' ', 2) = '*'
+  ), parsed as (
+    select jobname,
+           case when part like '*/%' then 0
+                when part ~ '^[0-9]+' then (regexp_match(part, '^([0-9]+)'))[1]::int end as first_minute,
+           case when part like '*/%' then 59
+                when part ~ '^[0-9]+-[0-9]+' then (regexp_match(part, '^[0-9]+-([0-9]+)'))[1]::int
+                when part ~ '^[0-9]+$' then (regexp_match(part, '^([0-9]+)'))[1]::int end as last_minute,
+           coalesce((regexp_match(part, '/([0-9]+)$'))[1]::int, 1) as step,
+           part
+      from parts
   ), starts as (
-    select f.jobname, m as minute
-      from frequent f, generate_series(f.first_minute, 59, f.step) m
-     where f.step >= 5
+    select jobname, m as minute
+      from parsed, generate_series(first_minute, last_minute, step) m
+     where part <> '*'
+  ), frequent as (
+    select jobname from starts group by jobname having count(*) between 2 and 12
+  ), counted as (
+    select s.minute, s.jobname from starts s join frequent f using (jobname)
   )
   select minute, count(*) as jobs, string_agg(jobname, ', ' order by jobname) as names
     into v_worst
-    from starts
+    from counted
    group by minute
    order by count(*) desc, minute
    limit 1;

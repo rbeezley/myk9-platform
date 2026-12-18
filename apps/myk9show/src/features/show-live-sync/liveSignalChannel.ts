@@ -21,6 +21,8 @@ interface TopicEntry {
   closed?: boolean;
   /** Pending own re-join after a failed join; cleared on success and on release. */
   retry?: ReturnType<typeof setTimeout> | undefined;
+  /** The realtime event this topic listens for. */
+  event: string;
   /** Consecutive failed joins, for the backoff. */
   failures?: number;
 }
@@ -34,7 +36,7 @@ interface TopicEntry {
 export const LIVE_SIGNAL_RETRY_BASE_MS = 5_000;
 export const LIVE_SIGNAL_RETRY_MAX_MS = 60_000;
 export const LIVE_SIGNAL_DENIED_BASE_MS = 60_000;
-export const LIVE_SIGNAL_DENIED_MAX_MS = 15 * 60_000;
+export const LIVE_SIGNAL_DENIED_MAX_MS = 5 * 60_000;
 
 export function liveSignalRetryDelayMs(failures: number, denied: boolean, random = Math.random()) {
   const base = denied ? LIVE_SIGNAL_DENIED_BASE_MS : LIVE_SIGNAL_RETRY_BASE_MS;
@@ -43,9 +45,29 @@ export function liveSignalRetryDelayMs(failures: number, denied: boolean, random
   return Math.round(delay * (0.8 + 0.4 * random));
 }
 
+/**
+ * Backoff outlives an entry: a refused topic whose consumer remounts must not start again at
+ * zero, which would bring the loop back at the consumer's churn rate.
+ */
+const backoffMemory = new Map<string, { failures: number; until: number }>();
+
+/** A device coming back online, or a caller that knows permissions changed, joins backed-off topics now. */
+export function retryLiveSignalsNow(): void {
+  backoffMemory.clear();
+  for (const [topic, entry] of topics) {
+    if (!entry.retry || entry.closed) continue;
+    clearTimeout(entry.retry);
+    entry.retry = undefined;
+    entry.failures = 0;
+    joinTopic(topic, entry.event, entry);
+  }
+}
+
+if (typeof window !== 'undefined') window.addEventListener('online', retryLiveSignalsNow);
+
 function isDenied(error: unknown): boolean {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-  return /unauthorized|permission/i.test(message);
+  return /^unauthorized|do not have permissions/i.test(message);
 }
 
 /**
@@ -120,11 +142,28 @@ export function subscribeToLiveSignal(
     entry = undefined;
   }
   if (!entry) {
-    const created: TopicEntry = { channel: null, listeners: new Set(), statusListeners: new Set() };
+    const created: TopicEntry = {
+      channel: null,
+      event,
+      listeners: new Set(),
+      statusListeners: new Set(),
+    };
     entry = created;
     topics.set(topic, created);
 
-    joinTopic(topic, event, created);
+    const remembered = backoffMemory.get(topic);
+    const wait = remembered ? remembered.until - Date.now() : 0;
+    if (remembered && wait > 0) {
+      created.failures = remembered.failures;
+      created.retry = setTimeout(() => {
+        created.retry = undefined;
+        if (topics.get(topic) !== created || created.closed) return;
+        if (created.listeners.size === 0) return;
+        joinTopic(topic, event, created);
+      }, wait);
+    } else {
+      joinTopic(topic, event, created);
+    }
   }
 
   const subscribed = entry;
@@ -168,15 +207,14 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
     if (channel) void supabase.removeChannel(channel);
     // Nobody is listening (grace period): the entry is dropped when it ends, never rejoined.
     if (created.listeners.size === 0) return;
-    created.retry = setTimeout(
-      () => {
-        created.retry = undefined;
-        if (topics.get(topic) !== created || created.closed) return;
-        if (created.listeners.size === 0) return;
-        joinTopic(topic, event, created);
-      },
-      liveSignalRetryDelayMs(created.failures, denied)
-    );
+    const delay = liveSignalRetryDelayMs(created.failures, denied);
+    backoffMemory.set(topic, { failures: created.failures, until: Date.now() + delay });
+    created.retry = setTimeout(() => {
+      created.retry = undefined;
+      if (topics.get(topic) !== created || created.closed) return;
+      if (created.listeners.size === 0) return;
+      joinTopic(topic, event, created);
+    }, delay);
   };
   // A private Broadcast channel must not join before setAuth supplies the session JWT.
   void supabase.realtime
@@ -198,13 +236,22 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
           if (created.channel !== channel) return;
           const next = status as LiveSignalStatus;
           created.status = next;
-          if (next === 'SUBSCRIBED') created.failures = 0;
+          if (next === 'SUBSCRIBED') {
+            created.failures = 0;
+            backoffMemory.delete(topic);
+          }
           for (const current of created.statusListeners) current(next);
           if (next === 'CHANNEL_ERROR' || next === 'TIMED_OUT') fail(isDenied(error));
         });
     })
     .catch(() => {
       if (topics.get(topic) !== created) return;
+      if (created.failures) {
+        // A failed re-join: keep backing off rather than leave live listeners on a dead entry.
+        for (const current of created.statusListeners) current('CHANNEL_ERROR');
+        fail(false);
+        return;
+      }
       created.status = 'CHANNEL_ERROR';
       // Forget the dead entry so the next subscriber starts a fresh join instead of inheriting it.
       topics.delete(topic);

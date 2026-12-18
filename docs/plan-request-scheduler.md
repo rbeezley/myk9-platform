@@ -52,6 +52,16 @@ On a 5xx, 429, 520/503, gateway timeout or `ReadDeadlineError`, both read lanes 
 - Retries by callers (queryClient 0.5 s/1 s, read-deadline retries) re-enter the queue as new requests and obey the same backpressure.
 - P1 is never throttled by this state; its own backoff stays in the mutation queue.
 
+## Owner requirements added 2026-12-18 (Richard, after the second review)
+
+- Screen reads reduce concurrency under overload (done: screen lane AIMD, floor 2); background backs off progressively on timeouts, connection failures and overload; recovery is gradual (+1 per 10 successes).
+- Jitter on every retry and pause, so devices never retry in step.
+- No overlapping identical reads (coalescing) and cancel obsolete reads when safe (abort while queued, supersede key).
+- Critical writes keep priority (bypass) and background cannot starve (aging).
+- **Fleet math decides the limits, not the per-device number alone.** Six screen reads times 40 browsers is 240 concurrent reads, which a Micro server cannot serve. The target is a fleet budget (for example at most about 40 to 60 reads in flight across 40 devices), so the measurement step reports per-device peak and the fleet sum, and B and S are chosen so the sum fits the server's measured safe concurrency. The screen cap therefore starts lower than 6 (hypothesis S = 3, B = 2) and the simulation tests S in {2,3,4,6} against B in {1,2,3,4}.
+- Overlap with the deadline thread ("Cover every background read with a deadline"): that work owns `readDeadlineFetch.ts` (RPC name lists, deadline for every read, shared retry budget). This plan only sits above it in the chain and reuses its `isDeadlinedRead` classifier; it does not edit that file.
+- No Supabase pool, timeout, memory or compute-tier changes; this is application-side only.
+
 ## Dedup and cancellation
 
 - Coalesce identical in-flight **GET/HEAD** (same URL, same Authorization subject, same `Prefer`/`Range` headers) onto one network request; each caller gets `response.clone()`. Never for writes or RPC POSTs.

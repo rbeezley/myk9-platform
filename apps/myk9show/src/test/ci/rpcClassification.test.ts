@@ -1,11 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  BACKGROUND_IDEMPOTENT_RPCS,
-  READ_ONLY_RPCS,
-  WRITE_RPCS,
-} from '@/services/database/rpcClassification';
+import { BACKGROUND_IDEMPOTENT_RPCS, READ_ONLY_RPCS } from '@/services/database/rpcClassification';
+import { WRITE_RPCS } from './rpcWriteNames';
 
 // MYK9-3227: every RPC name the app calls must be classified, so a new read cannot silently
 // skip the client deadline in readDeadlineFetch.ts.
@@ -55,7 +52,7 @@ describe('RPC deadline classification (MYK9-3227)', () => {
     const unclassified = [...found].filter(name => !classified.has(name)).sort();
     expect(
       unclassified,
-      'Add each name to READ_ONLY_RPCS (STABLE function), BACKGROUND_IDEMPOTENT_RPCS or WRITE_RPCS in services/database/rpcClassification.ts'
+      'Add each name to READ_ONLY_RPCS (STABLE function), BACKGROUND_IDEMPOTENT_RPCS in services/database/rpcClassification.ts, or a write to WRITE_RPCS in test/ci/rpcWriteNames.ts'
     ).toEqual([]);
   });
 

@@ -32,6 +32,10 @@ configureChangeProbeReadStore({
   },
   write: entries => {
     try {
+      if (Object.keys(entries).length === 0) {
+        globalThis.localStorage?.removeItem(CHANGE_PROBE_READS_STORAGE_KEY);
+        return;
+      }
       globalThis.localStorage?.setItem(CHANGE_PROBE_READS_STORAGE_KEY, JSON.stringify(entries));
     } catch {
       // Storage full or blocked: the next page load reads once, as before.

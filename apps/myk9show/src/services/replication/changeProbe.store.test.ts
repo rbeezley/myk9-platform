@@ -30,7 +30,7 @@ describe('change probe read record in localStorage (MYK9-3198)', () => {
   it('forgets every saved read when the signed-in account changes', async () => {
     (await plan()).recordCompleted();
     notifyAccountBoundary();
-    expect(JSON.parse(localStorage.getItem(CHANGE_PROBE_READS_STORAGE_KEY) ?? 'null')).toEqual({});
+    expect(localStorage.getItem(CHANGE_PROBE_READS_STORAGE_KEY)).toBeNull();
     expect((await plan()).skip).toBe(false);
   });
 

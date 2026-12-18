@@ -89,6 +89,8 @@ export interface ChangeProbeReadStore {
 const lastCompletedRead = new Map<string, CompletedRead>();
 let readStore: ChangeProbeReadStore | null = null;
 let hydrated = false;
+// Bumped by every reset: a read that began under the previous account must not record into the next.
+let resetEpoch = 0;
 
 /** Keep completed reads across page loads (`null` turns it off). */
 export function configureChangeProbeReadStore(store: ChangeProbeReadStore | null): void {
@@ -144,6 +146,7 @@ export async function planDeltaReadFrom(input: PlanInput): Promise<DeltaReadPlan
     return READ;
   }
   hydrate();
+  const startedEpoch = resetEpoch;
   const key = `${readKey}|${probe.account}`;
   const last = lastCompletedRead.get(key);
   const settled =
@@ -154,6 +157,8 @@ export async function planDeltaReadFrom(input: PlanInput): Promise<DeltaReadPlan
   return {
     skip: false,
     recordCompleted: () => {
+      // An account boundary since this read began: its record belongs to the departed account.
+      if (startedEpoch !== resetEpoch) return;
       const previous = lastCompletedRead.get(key);
       lastCompletedRead.set(key, { watermark, serverReadAt: probe.serverNow });
       // Persist only a change that matters: a new watermark, or a read that first settles it.
@@ -170,6 +175,7 @@ export async function planDeltaReadFrom(input: PlanInput): Promise<DeltaReadPlan
 
 /** Test seam: forget every recorded read. */
 export function resetChangeProbeReads(): void {
+  resetEpoch++;
   lastCompletedRead.clear();
   hydrated = false;
   persist();

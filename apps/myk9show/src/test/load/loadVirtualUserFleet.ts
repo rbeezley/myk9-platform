@@ -86,6 +86,8 @@ export class VirtualUserFleet {
           anonKey: options.anonKey,
           accessToken: options.accessTokenFor(role, assignment.target.showIndex),
           role,
+          // An exhibitor phone attends the show it opened (MYK9-3018); staff are never filtered.
+          ...(role === 'exhibitor' ? { attendedShowIds: [assignment.target.showId] } : {}),
           ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
           ...(options.countEveryPass ? { countEveryPass: true } : {}),
           ...(options.idScanEveryPass ? { idScanEveryPass: true } : {}),

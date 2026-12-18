@@ -48,6 +48,8 @@ vi.mock('@/lib/notifications', () => ({
   },
 }));
 
+vi.mock('sonner', () => ({ toast: { dismiss: vi.fn() } }));
+
 vi.mock('@/hooks/useStoreSubscriptions', () => ({
   useStoreSubscriptions: () => undefined,
 }));
@@ -174,6 +176,7 @@ function setVisibility(state: 'visible' | 'hidden') {
 }
 
 import { notifications } from '@/lib/notifications';
+import { toast } from 'sonner';
 
 const downloadToastCalls = () =>
   vi
@@ -181,10 +184,14 @@ const downloadToastCalls = () =>
     .mock.calls.filter(([message]) => String(message).startsWith("We couldn't refresh"));
 const failure = { success: false, error: 'permission denied' };
 
-// MYK9-2748: a first-time download failure waits for ONE follow-up pass (about 10 s), not the
-// 60 s to 5 min poll, before it may toast.
+// MYK9-2748: a first-time download failure waits for ONE follow-up pass (10 to 20 s since
+// MYK9-3198 added jitter), not the 60 s to 5 min poll, before it may toast. Random is pinned to 0
+// (the 10 s floor) unless a test says otherwise; the follow-up retries only the failed tables.
 describe('ReplicationSyncProvider: first download failure follow-up', () => {
-  async function startWithArmbandsFailing(runFullPass = true) {
+  let randomSpy: ReturnType<typeof vi.spyOn> | undefined;
+
+  async function startWithArmbandsFailing(runFullPass = true, random = 0) {
+    randomSpy = vi.spyOn(Math, 'random').mockReturnValue(random);
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(2_000_000);
     setVisibility('visible');
@@ -211,6 +218,7 @@ describe('ReplicationSyncProvider: first download failure follow-up', () => {
   }
 
   afterEach(() => {
+    randomSpy?.mockRestore();
     setVisibility('visible');
     vi.useRealTimers();
   });
@@ -264,5 +272,90 @@ describe('ReplicationSyncProvider: first download failure follow-up', () => {
       await vi.advanceTimersByTimeAsync(10_500);
     });
     expect(syncSpies.armbands.mock.calls.length).toBe(before + 1);
+  });
+
+  it('retries only the table that failed, and waits longer when the jitter is high', async () => {
+    await startWithArmbandsFailing(true, 0.999);
+    const armbandsBefore = syncSpies.armbands.mock.calls.length;
+    const entriesBefore = syncSpies.entries.mock.calls.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    expect(syncSpies.armbands.mock.calls.length).toBe(armbandsBefore);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(syncSpies.armbands.mock.calls.length).toBe(armbandsBefore + 1);
+    expect(syncSpies.entries.mock.calls.length).toBe(entriesBefore);
+  });
+
+  it('keeps a full sync that arrives during a partial retry, and runs it afterwards', async () => {
+    await startWithArmbandsFailing();
+    let release: (value: unknown) => void = () => undefined;
+    syncSpies.armbands.mockReturnValueOnce(
+      new Promise(resolve => {
+        release = resolve;
+      })
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    const showsBefore = syncSpies.shows.mock.calls.length;
+    await act(async () => {
+      void latestContext?.triggerSync();
+    });
+    expect(syncSpies.shows.mock.calls.length).toBe(showsBefore);
+    await act(async () => {
+      release({ success: true, rowsAffected: 0 });
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(syncSpies.shows.mock.calls.length).toBe(showsBefore + 1);
+  });
+
+  it('leaves the toast for a table the retry did not run', async () => {
+    await startWithArmbandsFailing(false);
+    syncSpies.armbands.mockReset();
+    syncSpies.armbands.mockResolvedValue({ success: true, rowsAffected: 0 });
+    syncSpies.dogs.mockResolvedValue(failure);
+    await act(async () => {
+      await latestContext?.triggerSync();
+    });
+    // dogs failed for the first time: no toast yet, a follow-up is armed.
+    syncSpies.armbands.mockResolvedValueOnce(failure);
+    await act(async () => {
+      await latestContext?.triggerSync();
+    });
+    expect(downloadToastCalls()).toHaveLength(1);
+    expect(String(downloadToastCalls()[0]?.[0])).toContain('dog');
+    vi.mocked(toast.dismiss).mockClear();
+    vi.mocked(notifications.error).mockClear();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_000);
+    });
+    // The armbands retry succeeded; dogs was not retried and still fails, so its toast is left
+    // alone: not dismissed, and not popped up a second time after it timed out.
+    expect(toast.dismiss).not.toHaveBeenCalled();
+    expect(downloadToastCalls()).toHaveLength(0);
+  });
+
+  it('counts both tables when the retried one fails again beside an untouched failure', async () => {
+    await startWithArmbandsFailing(false);
+    syncSpies.armbands.mockReset();
+    syncSpies.armbands.mockResolvedValue({ success: true, rowsAffected: 0 });
+    syncSpies.dogs.mockResolvedValue(failure);
+    await act(async () => {
+      await latestContext?.triggerSync();
+    });
+    syncSpies.armbands.mockResolvedValue(failure);
+    await act(async () => {
+      await latestContext?.triggerSync();
+    });
+    vi.mocked(notifications.error).mockClear();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_000);
+    });
+    const message = String(downloadToastCalls().at(-1)?.[0]);
+    expect(message).toContain('dog');
+    expect(message).toContain('1 more area also needs');
   });
 });

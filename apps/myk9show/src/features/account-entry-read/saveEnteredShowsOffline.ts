@@ -15,6 +15,7 @@
  */
 
 import { syncAtShowData } from '@/features/at-show/atShowDataAdapter';
+import { replicatedArmbandsTable } from '@/services/replication';
 import { logger } from '@/services/LoggingService';
 
 /** A cap, so an account with many shows cannot start an unbounded sync burst. */
@@ -56,19 +57,27 @@ export function saveEnteredShowsOffline(
 ): void {
   const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const showIds = pickShowsToSaveOffline(rows, cutoff);
-  // One show at a time: every at-show sync also refreshes the account-wide
-  // armbands, so the first run does the full read and each later one only asks
-  // what changed since, instead of all of them reading the whole table at once.
+  if (showIds.length === 0) return;
+  // One show at a time, and the account-wide armbands once for the whole batch (MYK9-3206): each
+  // show's own sync leaves them out, so six shows cost one armband refresh, not six. Every show is
+  // remembered as attended before it runs, so the one refresh covers all of them.
   void (async () => {
     for (const showId of showIds) {
       try {
-        await syncAtShowData(showId);
+        await syncAtShowData(showId, { skipArmbands: true });
       } catch (error) {
         logger.warn('Could not save an entered show for offline use', 'database', {
           showId,
           error: error instanceof Error ? error.message : String(error),
         });
       }
+    }
+    try {
+      await replicatedArmbandsTable.sync();
+    } catch (error) {
+      logger.warn('Could not save the armbands for offline use', 'database', {
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   })();
 }

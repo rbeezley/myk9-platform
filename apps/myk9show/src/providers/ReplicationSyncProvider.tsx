@@ -72,7 +72,7 @@ import {
   hasPermanentScoreAuthorizationFailure,
   splitPermanentScoreAuthorizationFailures,
   DOWNLOAD_SYNC_FAILURE_TOAST_ID,
-  DOWNLOAD_FOLLOW_UP_MS,
+  downloadFollowUpDelayMs,
 } from './replicationSyncFormatters';
 import { markOnline } from './syncCadence';
 import { useSyncPassScheduler } from './useSyncPassScheduler';
@@ -243,9 +243,9 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   useRegistrationsReplicaCacheSync();
   const wasOffline = useRef(false);
   const hasInitialSynced = useRef(false);
-  const triggerSyncRef = useRef<((targets?: UploadSyncTarget[]) => Promise<void>) | undefined>(
-    undefined
-  );
+  const triggerSyncRef = useRef<
+    ((targets?: UploadSyncTarget[], onlyTables?: readonly string[]) => Promise<void>) | undefined
+  >(undefined);
   const pendingUploadTargets = useRef(new Map<string, UploadSyncTarget>());
   const scopedSyncInFlight = useRef(false);
   const pendingFullSync = useRef(false);
@@ -257,6 +257,8 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   const syncInFlightRef = useRef(false);
   const passControllerRef = useRef<AbortController | null>(null);
   const failedDownloadTablesRef = useRef<Set<string>>(new Set());
+  // The failures the download toast currently names, so a retry of some tables keeps the rest.
+  const toastedFailuresRef = useRef<Map<string, { name: string; error: string }>>(new Map());
   const downloadFollowUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const failedSyncToastIdsRef = useRef<string[]>([]);
 
@@ -276,6 +278,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       // One user's download-failure history never carries to the next (MYK9-2748).
       if (event === 'SIGNED_OUT') {
         failedDownloadTablesRef.current = new Set();
+        toastedFailuresRef.current.clear();
         if (downloadFollowUpTimerRef.current) clearTimeout(downloadFollowUpTimerRef.current);
         downloadFollowUpTimerRef.current = null;
       }
@@ -391,7 +394,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
    * Trigger sync for all tables
    */
   const triggerSync = useCallback(
-    async (targets?: UploadSyncTarget[]) => {
+    async (targets?: UploadSyncTarget[], onlyTables?: readonly string[]) => {
       if (!isAuthenticated) {
         logger.debug('Skipping sync - not authenticated', 'replication');
         return;
@@ -436,11 +439,13 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
             ...REPLICATED_TABLES.find(table => table.name === target.name)!,
             scope: target.scopeId,
           }))
-        : REPLICATED_TABLES.map(table => ({ ...table, scope: syncScopeId }));
+        : REPLICATED_TABLES.filter(table => !onlyTables || onlyTables.includes(table.name)).map(
+            table => ({ ...table, scope: syncScopeId })
+          );
       const selectedNames = [...new Set(selectedTables.map(table => table.name))];
       logger.info(targets ? 'Starting scoped ringside sync' : 'Starting full sync', 'replication');
       syncInFlightRef.current = true;
-      scopedSyncInFlight.current = targets !== undefined;
+      scopedSyncInFlight.current = targets !== undefined || onlyTables !== undefined;
       // MYK9-1624: one controller per pass. Going offline or unmounting aborts it,
       // which releases the upload and every table read, so a dead connection can
       // never hold isSyncing or syncInFlightRef.
@@ -574,13 +579,29 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
             downloadFollowUpTimerRef.current = null;
           }
           if (downloadFailures.length > toastable.length) {
+            // MYK9-3198: only the tables that just failed for the first time, a little later and at
+            // a random moment, so an overloaded database is not hit by every phone's full pass.
+            const retryTables = downloadFailures
+              .filter(({ name }) => !toastable.some(failure => failure.name === name))
+              .map(({ name }) => name);
             downloadFollowUpTimerRef.current = setTimeout(() => {
               downloadFollowUpTimerRef.current = null;
-              void triggerSyncRef.current?.();
-            }, DOWNLOAD_FOLLOW_UP_MS);
+              void triggerSyncRef.current?.(undefined, retryTables);
+            }, downloadFollowUpDelayMs());
           }
         }
-        if (toastable.length > 0) {
+        // A retry of only some tables judges only those: when none of them failed again it leaves
+        // the toast exactly as it is (neither dismissed nor shown again for tables it did not run).
+        const quietRetry = !targets && onlyTables !== undefined && toastable.length === 0;
+        if (!targets && !quietRetry) {
+          if (onlyTables) for (const name of selectedNames) toastedFailuresRef.current.delete(name);
+          else toastedFailuresRef.current.clear();
+          for (const failure of toastable) toastedFailuresRef.current.set(failure.name, failure);
+          toastable = [...toastedFailuresRef.current.values()];
+        }
+        if (quietRetry) {
+          // nothing to change
+        } else if (toastable.length > 0) {
           notifications.error(formatDownloadFailureToast(toastable), {
             id: DOWNLOAD_SYNC_FAILURE_TOAST_ID,
           });

@@ -318,6 +318,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2161_substitute_judge_emails_test.sql"
   "$TEST_DIR/myk9_2347_email_job_lease_guard_test.sql"
   "$TEST_DIR/myk9_3209_email_work_waiting_test.sql"
+  "$TEST_DIR/myk9_3210_cron_start_offsets_test.sql"
   "$TEST_DIR/myk9_2160_show_changed_pending_payment_test.sql"
   "$TEST_DIR/myk9_2490_show_changed_location_test.sql"
   "$TEST_DIR/myk9_2170_payout_brake_test.sql"

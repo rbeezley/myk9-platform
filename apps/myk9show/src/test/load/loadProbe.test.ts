@@ -114,6 +114,7 @@ describe('renderProbeEvidence', () => {
   });
   const input = {
     generatedAt: '2026-12-18T00:00:00.000Z',
+    workloadVersion: 'g9-readers-test',
     computeTier: 'Micro',
     config: {
       sizes: [2],
@@ -127,6 +128,9 @@ describe('renderProbeEvidence', () => {
   it('is valid with no failed requests and shows cost per session', () => {
     const text = renderProbeEvidence({ ...input, phases: [phase(0)] });
     expect(text).toContain('- Result: valid');
+    // The version comes from the run's record, and the report says armbands are unfiltered.
+    expect(text).toContain('- Workload version: g9-readers-test');
+    expect(text).toContain('NOT limited to an attended show');
     expect(text).toContain('Requests per pass: 10');
     expect(text).toContain('Database time per session: 500 ms');
     // The ladder summary: one row per phase with DB time per reader and per reader per pass.

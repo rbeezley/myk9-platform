@@ -81,6 +81,11 @@ export interface ReaderContext {
   pageEndsRead(previousPageLength: number, pageLength: number, requestedSize: number): boolean;
   /** What the app remembers between classes deltas, so an unchanged class costs no follow-up. */
   readonly enrichmentCache: EnrichmentCache;
+  /**
+   * The shows an exhibitor-only device attends (MYK9-3018, `attendedShowsFilter`): its armband reads
+   * ask for these shows only. Null for staff, which the app never filters.
+   */
+  readonly attendedShowIds: readonly string[] | null;
   /** MYK9-3017: whether this pass's change probe lets `table`'s delta read be skipped. */
   deltaPlan(table: string, bufferMs: number): DeltaReadPlan;
   /** MYK9-3017: send the pass's one change probe (nothing when cold or with the flag off). */

@@ -66,6 +66,7 @@ describe('showChangeSignal', () => {
     vi.useFakeTimers();
   });
   afterEach(() => {
+    vi.runOnlyPendingTimers();
     vi.useRealTimers();
   });
 
@@ -189,6 +190,51 @@ describe('showChangeSignal', () => {
     expect(fake.channel).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledWith({ table: 'classes' });
     expect(fake.removeChannel).not.toHaveBeenCalled();
+  });
+
+  it('does not reuse a channel that failed before its consumer returned', async () => {
+    const fake = createClient();
+    const registry = createShowChangeSignalRegistry(fake.client);
+    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    fake.channels[0].setStatus('CHANNEL_ERROR');
+    unsubscribe();
+    expect(fake.removeChannel).toHaveBeenCalledOnce();
+
+    const again = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    expect(fake.setAuth).toHaveBeenCalledTimes(2);
+    expect(fake.channel).toHaveBeenCalledTimes(2);
+    again();
+  });
+
+  it('drops a channel that fails while held in the grace period', async () => {
+    const fake = createClient();
+    const registry = createShowChangeSignalRegistry(fake.client);
+    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    unsubscribe();
+    fake.channels[0].setStatus('TIMED_OUT');
+    expect(fake.removeChannel).toHaveBeenCalledOnce();
+
+    const again = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    expect(fake.channel).toHaveBeenCalledTimes(2);
+    again();
+  });
+
+  it('never joins when the grace period ends while auth is still resolving', async () => {
+    const fake = createClient();
+    let resolveAuth: () => void = () => {};
+    fake.setAuth.mockReturnValueOnce(new Promise<void>(resolve => (resolveAuth = resolve)));
+    const registry = createShowChangeSignalRegistry(fake.client);
+    registry.subscribe('show-1', vi.fn())();
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS);
+    resolveAuth();
+    await finishRealtimeAuth();
+    await finishRealtimeAuth();
+
+    expect(fake.channel).not.toHaveBeenCalled();
   });
 
   it('reports connection state to every registered status listener', async () => {

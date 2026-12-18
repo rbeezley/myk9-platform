@@ -29,6 +29,11 @@ interface TopicEntry {
  */
 export const LIVE_SIGNAL_LEAVE_GRACE_MS = 5_000;
 
+/** A failed or closed channel is never worth keeping: the next subscriber must join afresh. */
+function hasFailed(status: LiveSignalStatus | undefined): boolean {
+  return status !== undefined && status !== 'SUBSCRIBED';
+}
+
 const topics = new Map<string, TopicEntry>();
 
 export const SHOWS_CHANGES_TOPIC = 'shows:changes';
@@ -107,6 +112,8 @@ export function subscribeToLiveSignal(
             const next = status as LiveSignalStatus;
             created.status = next;
             for (const current of created.statusListeners) current(next);
+            // Failed while held in the grace period: drop it now, not when the timer fires.
+            if (created.listeners.size === 0 && hasFailed(next)) release(topic, created);
           });
       })
       .catch(() => {
@@ -136,14 +143,25 @@ export function subscribeToLiveSignal(
     subscribed.listeners.delete(listener);
     if (statusListener) subscribed.statusListeners.delete(statusListener);
     if (subscribed.listeners.size > 0) return;
+    if (hasFailed(subscribed.status)) {
+      release(topic, subscribed);
+      return;
+    }
+    if (subscribed.teardown) clearTimeout(subscribed.teardown);
     subscribed.teardown = setTimeout(() => {
       subscribed.teardown = undefined;
       if (subscribed.listeners.size > 0) return;
-      subscribed.closed = true;
-      if (topics.get(topic) === subscribed) topics.delete(topic);
-      if (subscribed.channel) void supabase.removeChannel(subscribed.channel);
+      release(topic, subscribed);
     }, LIVE_SIGNAL_LEAVE_GRACE_MS);
   };
+}
+
+function release(topic: string, entry: TopicEntry): void {
+  if (entry.teardown) clearTimeout(entry.teardown);
+  entry.teardown = undefined;
+  entry.closed = true;
+  if (topics.get(topic) === entry) topics.delete(topic);
+  if (entry.channel) void supabase.removeChannel(entry.channel);
 }
 
 /** Parses `{ id: string }` payloads; null for anything else. */

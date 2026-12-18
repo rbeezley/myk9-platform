@@ -37,6 +37,11 @@ interface RegistryEntry {
  */
 export const SHOW_CHANGE_LEAVE_GRACE_MS = 5_000;
 
+/** A failed or closed channel is never worth keeping: the next subscriber must join afresh. */
+function hasFailed(status: ShowChangeStatus | undefined): boolean {
+  return status !== undefined && status !== 'SUBSCRIBED';
+}
+
 export function showChangesTopic(showId: string): string {
   return `show:${showId}:changes`;
 }
@@ -99,6 +104,14 @@ function parseShowChangeSignal(value: unknown): ShowChangeSignal | null {
 export function createShowChangeSignalRegistry(client: ShowChangeClient) {
   const entries = new Map<string, RegistryEntry>();
 
+  const release = (showId: string, entry: RegistryEntry): void => {
+    if (entry.teardown) clearTimeout(entry.teardown);
+    entry.teardown = undefined;
+    entry.closed = true;
+    if (entries.get(showId) === entry) entries.delete(showId);
+    if (entry.channel) void client.removeChannel(entry.channel);
+  };
+
   const subscribe = (
     showId: string,
     listener: ShowChangeListener,
@@ -137,12 +150,15 @@ export function createShowChangeSignalRegistry(client: ShowChangeClient) {
               for (const currentListener of statusListeners) {
                 currentListener(currentStatus);
               }
+              // Failed while held in the grace period: drop it now, not when the timer fires.
+              if (listeners.size === 0 && hasFailed(currentStatus)) release(showId, createdEntry);
             });
         })
         .catch(() => {
           if (entries.get(showId) !== createdEntry) return;
           createdEntry.status = 'CHANNEL_ERROR';
           for (const currentListener of statusListeners) currentListener('CHANNEL_ERROR');
+          if (listeners.size === 0) release(showId, createdEntry);
         });
     }
 
@@ -166,12 +182,15 @@ export function createShowChangeSignalRegistry(client: ShowChangeClient) {
       if (statusListener) subscribedEntry.statusListeners.delete(statusListener);
       if (subscribedEntry.listeners.size > 0) return;
 
+      if (hasFailed(subscribedEntry.status)) {
+        release(showId, subscribedEntry);
+        return;
+      }
+      if (subscribedEntry.teardown) clearTimeout(subscribedEntry.teardown);
       subscribedEntry.teardown = setTimeout(() => {
         subscribedEntry.teardown = undefined;
         if (subscribedEntry.listeners.size > 0) return;
-        subscribedEntry.closed = true;
-        if (entries.get(showId) === subscribedEntry) entries.delete(showId);
-        if (subscribedEntry.channel) void client.removeChannel(subscribedEntry.channel);
+        release(showId, subscribedEntry);
       }, SHOW_CHANGE_LEAVE_GRACE_MS);
     };
   };

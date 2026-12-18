@@ -45,6 +45,7 @@ describe('liveSignalChannel', () => {
   });
 
   afterEach(() => {
+    vi.runOnlyPendingTimers();
     vi.useRealTimers();
   });
 
@@ -83,6 +84,34 @@ describe('liveSignalChannel', () => {
     stopAgain();
     vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS);
     expect(mocks.remove).toHaveBeenCalledOnce();
+  });
+
+  it('does not reuse a channel that failed before its listener returned', async () => {
+    const stop = subscribeToLiveSignal('t:failed', 'e', vi.fn());
+    await flush();
+    const status = mocks.channel.subscribe.mock.calls[0]?.[0] as (s: string) => void;
+    status('CHANNEL_ERROR');
+    stop();
+    expect(mocks.remove).toHaveBeenCalledOnce();
+
+    const stopAgain = subscribeToLiveSignal('t:failed', 'e', vi.fn());
+    await flush();
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    stopAgain();
+  });
+
+  it('drops a channel that fails while held in the grace period', async () => {
+    const stop = subscribeToLiveSignal('t:failgrace', 'e', vi.fn());
+    await flush();
+    const status = mocks.channel.subscribe.mock.calls[0]?.[0] as (s: string) => void;
+    stop();
+    status('TIMED_OUT');
+    expect(mocks.remove).toHaveBeenCalledOnce();
+
+    const stopAgain = subscribeToLiveSignal('t:failgrace', 'e', vi.fn());
+    await flush();
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    stopAgain();
   });
 
   it('passes each payload to every listener', async () => {

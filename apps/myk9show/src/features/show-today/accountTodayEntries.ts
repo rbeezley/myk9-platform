@@ -17,8 +17,6 @@ import type { HydratedAccountTodayEntry } from './showTodayBanner.helpers';
 import {
   accountTodayEntriesQueryKey,
   invalidateAccountTodayEntries,
-  recentAccountTodayEntryIds,
-  rememberAccountTodayEntryIds,
 } from './accountTodayEntriesKey';
 import { createAccountTodayEntriesSubscriptionRegistry } from './accountTodayEntriesSubscriptions';
 
@@ -47,16 +45,8 @@ export async function fetchAccountTodayEntryIds(): Promise<AccountTodayEntryId[]
   return data ?? [];
 }
 
-/**
- * `reuseForUserId`: the signed-in user whose recent server answer may stand in for the RPC
- * (MYK9-3199). Omit it to always ask the server.
- */
-export async function fetchHydratedAccountTodayEntries(
-  reuseForUserId?: string
-): Promise<HydratedAccountTodayEntry[]> {
-  const reused = recentAccountTodayEntryIds(reuseForUserId);
-  const accountEntryIds = reused ?? (await fetchAccountTodayEntryIds());
-  if (!reused && reuseForUserId) rememberAccountTodayEntryIds(reuseForUserId, accountEntryIds);
+export async function fetchHydratedAccountTodayEntries(): Promise<HydratedAccountTodayEntry[]> {
+  const accountEntryIds = await fetchAccountTodayEntryIds();
   if (accountEntryIds.length === 0) return [];
 
   // MYK9-774: getAll() on purpose — the server RPC already named every entry,
@@ -90,7 +80,7 @@ export function useAccountTodayEntries(options: UseAccountTodayEntriesOptions = 
 
   return useQuery({
     queryKey,
-    queryFn: () => fetchHydratedAccountTodayEntries(user?.id),
+    queryFn: fetchHydratedAccountTodayEntries,
     enabled,
     staleTime: ACCOUNT_TODAY_STALE_MS,
   });

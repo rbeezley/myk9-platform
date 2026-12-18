@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@/test/utils/testUtils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const source = () => ({
@@ -36,15 +36,6 @@ vi.mock('@/services/replication', () => ({
 }));
 
 import { invalidateAccountTodayEntries, useAccountTodayEntries } from './accountTodayEntries';
-import {
-  ACCOUNT_TODAY_IDS_REUSE_MS,
-  forgetRecentAccountTodayEntryIds,
-} from './accountTodayEntriesKey';
-
-beforeEach(() => {
-  forgetRecentAccountTodayEntryIds();
-  mocks.rpc.mockClear();
-});
 
 describe('useAccountTodayEntries', () => {
   it('shares the initial RPC and non-emitting subscriptions across duplicate consumers', async () => {
@@ -78,7 +69,8 @@ describe('useAccountTodayEntries', () => {
     }
   });
 
-  it('refetches within 30 s of a replica write, once for a burst, but reuses the server answer for 90 s', async () => {
+  it('refetches within 30 s of a replica write, once for a burst, and again for a later write', async () => {
+    mocks.rpc.mockClear();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -96,24 +88,18 @@ describe('useAccountTodayEntries', () => {
 
     vi.useFakeTimers();
     try {
-      // A burst of replica writes: one refetch at 30 s, and it reuses the server's answer.
       for (const write of writes) {
         write();
         await vi.advanceTimersByTimeAsync(400);
       }
-      await vi.advanceTimersByTimeAsync(31_000);
+      await vi.advanceTimersByTimeAsync(28_000);
       expect(mocks.rpc).toHaveBeenCalledTimes(1);
-
-      // A later write inside the reuse window: still no new RPC.
-      writes[0]?.();
-      await vi.advanceTimersByTimeAsync(30_000);
-      expect(mocks.rpc).toHaveBeenCalledTimes(1);
-
-      // Past the reuse window the next replica-driven refetch asks the server again.
-      await vi.advanceTimersByTimeAsync(ACCOUNT_TODAY_IDS_REUSE_MS);
-      writes[0]?.();
-      await vi.advanceTimersByTimeAsync(30_000);
+      await vi.advanceTimersByTimeAsync(2_000);
       expect(mocks.rpc).toHaveBeenCalledTimes(2);
+
+      writes[0]?.();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(mocks.rpc).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();
     }
@@ -121,6 +107,7 @@ describe('useAccountTodayEntries', () => {
   });
 
   it('refetches immediately when the own-entry helper invalidates, with no replica write', async () => {
+    mocks.rpc.mockClear();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

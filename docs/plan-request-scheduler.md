@@ -44,7 +44,13 @@ B is evaluated at 2, 3 and 4 (and 1 as the AIMD floor). Starting hypothesis: **B
 
 ## Overload and retry storms (AIMD)
 
-On a 5xx, 429, 520/503, gateway timeout or `ReadDeadlineError` in the background lane: B halves (floor 1) and the lane pauses for `Retry-After` or 2 s plus jitter. After 10 consecutive successes B grows by 1 up to the configured max. Retries by callers (queryClient 0.5 s/1 s, read-deadline retries) re-enter the queue as new requests, so they obey the same backpressure; add full jitter to those. P1 is never throttled by this state; its own backoff stays in the mutation queue.
+On a 5xx, 429, 520/503, gateway timeout or `ReadDeadlineError`, both read lanes back off, not only background. Independent review (2026-12-18) found requests queue 120 to 150 s server-side while the app gives up at 30 s, and PostgREST keeps running a read the client abandoned, so a screen read that times out and retries immediately stacks a second copy behind the first.
+
+- **Background lane:** B halves (floor 1) and pauses for `Retry-After` or 2 s plus jitter. After 10 consecutive successes B grows by 1 up to its max.
+- **Screen lane:** S halves too, but the floor is 2 so the current screen always makes progress. It recovers by 1 per 10 successes. Screen reads stay ahead of background in order; they are slowed, not demoted.
+- **Timeouts are not retried at once.** A request that hit the read deadline is re-enqueued after a jittered delay (full jitter, 2 to 8 s) and coalesces with any identical in-flight copy, so we never run two copies of the same read.
+- Retries by callers (queryClient 0.5 s/1 s, read-deadline retries) re-enter the queue as new requests and obey the same backpressure.
+- P1 is never throttled by this state; its own backoff stays in the mutation queue.
 
 ## Dedup and cancellation
 

@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { features } from '@/config/features';
 import { buildSessionAssignments } from './loadAssignments';
 import {
   generationOptionsFor,
+  isReaderWorkload,
   MAX_BROWSER_CONTEXTS_PER_RUNNER,
   planGeneration,
 } from './loadGenerationPlan';
@@ -11,7 +13,9 @@ import { G9_NORMAL_SCENARIO, WRITER_WORKLOAD_KINDS } from './loadScenario';
 import { DISTRIBUTED_G9_SHARD_COUNT, selectShardAssignments } from './loadShard';
 import { G9_SESSION_SIZES, scaleScenarioToSessions } from './loadSessionSizing';
 import { LoadVirtualUser } from './loadVirtualUser';
+import { VirtualUserFleet } from './loadVirtualUserFleet';
 import { READER_TABLE_CONCURRENCY } from './loadVirtualUserTables';
+import { describeWorkloadVersion } from './loadEvidence';
 import { LOAD_WORKLOAD_VERSION } from './loadWorkloadVersion';
 
 /**
@@ -76,11 +80,32 @@ describe('reader table concurrency matches the app', () => {
 });
 
 describe('exhibitor armband reads are limited to the attended show', () => {
-  async function armbandUrls(role: 'exhibitor' | 'secretary', attendedShowIds?: string[]) {
+  /** Armband URLs per pass: the first pass is cold, the second warm (a row moved the watermark). */
+  async function armbandUrlsByPass(
+    role: 'exhibitor' | 'secretary',
+    attendedShowIds?: string[]
+  ): Promise<{ cold: string[]; warm: string[] }> {
+    let armbandRequests = 0;
     const urls: string[] = [];
     const fetchImpl = (async (input: RequestInfo | URL) => {
-      urls.push(input.toString());
-      return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      const url = input.toString();
+      let body = '[]';
+      if (url.includes('/rest/v1/armbands')) {
+        urls.push(url);
+        // The cold read (not the count) returns one row, which moves the watermark.
+        if (url.includes('select=*')) armbandRequests += 1;
+        if (url.includes('select=*') && armbandRequests === 1) {
+          body = JSON.stringify([
+            {
+              id: 'a1',
+              show_id: SHOW_ID,
+              is_available: false,
+              updated_at: new Date().toISOString(),
+            },
+          ]);
+        }
+      }
+      return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } });
     }) as unknown as typeof fetch;
     const user = new LoadVirtualUser(
       {
@@ -94,30 +119,86 @@ describe('exhibitor armband reads are limited to the attended show', () => {
       'id,updated_at'
     );
     await user.syncOnce();
-    return urls.filter(url => url.includes('/rest/v1/armbands'));
+    const cold = urls.splice(0);
+    await user.syncOnce();
+    return { cold, warm: urls.splice(0) };
   }
 
-  it('asks for the attended show on the count and the cold read', async () => {
-    const urls = await armbandUrls('exhibitor', [SHOW_ID]);
-    expect(urls.length).toBeGreaterThan(0);
-    for (const url of urls) {
+  it('asks for the attended show on the count, the cold read and the warm delta', async () => {
+    const { cold, warm } = await armbandUrlsByPass('exhibitor', [SHOW_ID]);
+    expect(cold.length).toBeGreaterThan(0);
+    // The warm delta is the only armband read inside a rehearsal's measured window.
+    expect(warm.length).toBeGreaterThan(0);
+    for (const url of [...cold, ...warm]) {
       expect(decodeURIComponent(url)).toContain(`show_id=in.(${SHOW_ID})`);
     }
+    expect(warm.some(url => url.includes('updated_at=gt.'))).toBe(true);
   });
 
   it('asks for no armbands when the attended list is empty, as the app does', async () => {
-    const urls = await armbandUrls('exhibitor', []);
-    for (const url of urls) {
+    const { cold, warm } = await armbandUrlsByPass('exhibitor', []);
+    expect(cold.length).toBeGreaterThan(0);
+    expect(warm.length).toBeGreaterThan(0);
+    for (const url of [...cold, ...warm]) {
       expect(decodeURIComponent(url)).toContain(
         'show_id=in.(00000000-0000-0000-0000-000000000000)'
       );
     }
   });
 
+  it('follows the app kill switch: with attended-shows-only off, exhibitors read every show', async () => {
+    const flags = features as { replicationAttendedShowsOnly: boolean };
+    const before = flags.replicationAttendedShowsOnly;
+    flags.replicationAttendedShowsOnly = false;
+    try {
+      const { cold, warm } = await armbandUrlsByPass('exhibitor', [SHOW_ID]);
+      expect(cold.length).toBeGreaterThan(0);
+      expect(warm.length).toBeGreaterThan(0);
+      for (const url of [...cold, ...warm]) expect(url).not.toContain('show_id=in.');
+    } finally {
+      flags.replicationAttendedShowsOnly = before;
+    }
+  });
+
   it('never filters staff', async () => {
-    const urls = await armbandUrls('secretary', [OTHER_SHOW_ID]);
-    expect(urls.length).toBeGreaterThan(0);
-    for (const url of urls) expect(url).not.toContain('show_id=in.');
+    const { cold, warm } = await armbandUrlsByPass('secretary', [OTHER_SHOW_ID]);
+    expect(cold.length).toBeGreaterThan(0);
+    expect(warm.length).toBeGreaterThan(0);
+    for (const url of [...cold, ...warm]) expect(url).not.toContain('show_id=in.');
+  });
+
+  it('is wired by the fleet: an exhibitor reader attends the show it opened, staff none', async () => {
+    const assignments = buildSessionAssignments(G9_NORMAL_SCENARIO);
+    const exhibitor = assignments.find(a => a.role === 'exhibitor' && isReaderWorkload(a.kind));
+    if (!exhibitor) throw new Error('The scenario has no exhibitor reader.');
+    // Every G9 reader is an exhibitor today; a staff reader is the same session with a staff role.
+    const staff = { ...exhibitor, role: 'secretary' as const };
+    const urls: string[] = [];
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      urls.push(input.toString());
+      return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }) as unknown as typeof fetch;
+    const hydrated = async (assignment: (typeof assignments)[number]) => {
+      urls.length = 0;
+      const fleet = new VirtualUserFleet([assignment], {
+        supabaseUrl: 'https://fixture.supabase.co',
+        anonKey: 'anon',
+        accessTokenFor: () => 'token',
+        classColumnSelect: 'id,updated_at',
+        onSample: () => {},
+        fetchImpl,
+      });
+      await fleet.hydrate();
+      return urls.filter(url => url.includes('/rest/v1/armbands')).map(decodeURIComponent);
+    };
+    const exhibitorUrls = await hydrated(exhibitor);
+    expect(exhibitorUrls.length).toBeGreaterThan(0);
+    for (const url of exhibitorUrls) {
+      expect(url).toContain(`show_id=in.(${exhibitor.target.showId})`);
+    }
+    const staffUrls = await hydrated(staff);
+    expect(staffUrls.length).toBeGreaterThan(0);
+    for (const url of staffUrls) expect(url).not.toContain('show_id=in.');
   });
 });
 
@@ -149,8 +230,23 @@ describe('browser coverage of both reader routes', () => {
   });
 });
 
+describe('smoke runs keep a virtual reader', () => {
+  it('leaves one reader on the API path so the smoke exercises the fleet', () => {
+    const smoke = buildSessionAssignments(G9_NORMAL_SCENARIO, true);
+    const plan = planGeneration(smoke, generationOptionsFor(undefined));
+    expect(plan.virtualUser.length).toBeGreaterThanOrEqual(1);
+    expect(plan.browser.some(a => isReaderWorkload(a.kind))).toBe(true);
+  });
+});
+
 describe('workload version', () => {
   it('names this reader definition', () => {
     expect(LOAD_WORKLOAD_VERSION).toBe('g9-readers-2');
+  });
+
+  it('describes a record from before versions as not recorded, never as the current one', () => {
+    expect(describeWorkloadVersion('g9-readers-2')).toBe('g9-readers-2');
+    expect(describeWorkloadVersion(undefined)).toContain('not recorded');
+    expect(describeWorkloadVersion(undefined)).not.toContain(LOAD_WORKLOAD_VERSION);
   });
 });

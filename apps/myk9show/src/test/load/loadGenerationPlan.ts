@@ -67,7 +67,7 @@ export function generationOptionsFor(shard: unknown): LoadGenerationPlanOptions 
         browserReaderSamplePerKind: true,
         maxBrowserSessions: MAX_BROWSER_CONTEXTS_PER_RUNNER,
       }
-    : { browserReaderSample: 1, browserReaderSamplePerKind: true };
+    : { browserReaderSample: 1 };
 }
 
 export function isReaderWorkload(kind: LoadWorkloadKind): boolean {

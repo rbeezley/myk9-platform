@@ -20,6 +20,11 @@ import { verdictLabel } from './loadVerdict';
 import { renderResourceEvidence } from './loadPlatformResources';
 import { renderDatabaseCost } from './loadStatementCost';
 
+/** The version a record carries, or an honest gap for one written before versions existed. */
+export function describeWorkloadVersion(version: string | undefined): string {
+  return version ?? 'not recorded (an older run)';
+}
+
 /** The earliest workflow start, so CPU/IO samples read as offsets into the load. */
 function loadStartMs(
   intervals: readonly { startedAtMs: number }[] | undefined
@@ -60,6 +65,8 @@ export interface LoadRunEvidence {
     configuredSessions: number;
     configuredRingsideSessions: number;
   };
+  /** The reader workload definition the run used; absent in records from before MYK9-3208. */
+  workloadVersion?: string;
   supportedCeiling: string;
   observation: LoadObservation;
   evaluation: LoadEvaluation;
@@ -90,6 +97,7 @@ export function buildLoadEvidence(input: {
       configuredSessions: scenarioSessionCount(input.scenario),
       configuredRingsideSessions,
     },
+    workloadVersion: LOAD_WORKLOAD_VERSION,
     supportedCeiling:
       // Fail closed: only a PASS with no gating failure, on a gate-eligible
       // scenario and target, states a ceiling (MYK9-109, 2026-11-17 contract).
@@ -183,7 +191,7 @@ ${noVerdict}${notComparable}- Generated: ${evidence.generatedAt}
 - Page p95 (informational, not gating; interpret with generator evidence): ${evidence.observation.pageP95Ms} ms
 - Requests/failures/workflow failures: ${evidence.observation.requestCount} / ${evidence.observation.failedRequestCount} / ${evidence.observation.workflowFailures}
 - Requests by generator (browser/API virtual user): ${evidence.observation.browserRequestCount ?? evidence.observation.requestCount} / ${evidence.observation.virtualUserRequestCount ?? 0} — an API virtual user issues the same requests but never paints, so it cannot catch a client-side rendering regression
-- Workload version (never compare runs across versions as an app change): ${LOAD_WORKLOAD_VERSION}; ${LOAD_WORKLOAD_PHASE}
+- Workload version (never compare runs across versions as an app change): ${describeWorkloadVersion(evidence.workloadVersion)}; ${LOAD_WORKLOAD_PHASE}
 - Not modelled by virtual readers: ${LOAD_WORKLOAD_KNOWN_GAPS.join('; ')}
 - Virtual-reader cadence mix (never compare runs across different mixes): ${describeCadenceMix(evidence.observation.virtualUserCadenceMix)}
 - Virtual-reader polls skipped (previous pass still running): ${evidence.observation.virtualUserSkippedPasses ?? 0}

@@ -259,7 +259,10 @@ export class LoadVirtualUser {
       pageEndsRead: this.pageEndsRead,
       enrichmentCache: this.enrichmentCache,
       attendedShowIds:
-        this.options.role === 'exhibitor' && this.options.attendedShowIds
+        // The app's kill switch (`features.replicationAttendedShowsOnly`) turns the filter off.
+        features.replicationAttendedShowsOnly &&
+        this.options.role === 'exhibitor' &&
+        this.options.attendedShowIds
           ? this.options.attendedShowIds
           : null,
       deltaPlan: (table, bufferMs) =>

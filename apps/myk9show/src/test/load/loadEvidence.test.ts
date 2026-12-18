@@ -154,6 +154,7 @@ describe('load evidence', () => {
       supportedCeiling: `${RINGSIDE} concurrent rings across ${LOAD_SHOWS.length} shows and ${LOAD_TOTAL_ENTRY_COUNT} entries`,
     });
     const serialized = JSON.stringify(evidence);
+    expect(evidence.workloadVersion).toBe('g9-readers-2');
     expect(serialized).not.toContain('supabase.co');
     expect(renderLoadEvidenceMarkdown(evidence)).toContain('Result: PASS');
     expect(renderLoadEvidenceMarkdown(evidence)).toContain(

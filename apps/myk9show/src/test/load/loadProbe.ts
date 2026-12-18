@@ -1,3 +1,4 @@
+import { LOAD_WORKLOAD_VERSION } from './loadWorkloadVersion';
 import type { PlatformObservation } from './loadEvaluation';
 import { renderDatabaseCost } from './loadStatementCost';
 import type { VirtualUserRole } from './loadVirtualUser';
@@ -229,6 +230,7 @@ ${renderDatabaseCost({
 
 - Result: ${result}
 - Generated: ${input.generatedAt}
+- Workload version: ${LOAD_WORKLOAD_VERSION} (four table downloads at a time, exhibitor armbands limited to the attended show)
 - Compute tier: ${input.computeTier}
 - Ladder: ${input.config.sizes.join(', ')} readers (${input.config.role}), API readers only: they are not browsers, never join a show channel and hydrate in the first pass, so read this as table-sync cost per reader, not as phone capacity (MYK9-3208)
 - Steady passes after hydration: ${input.config.steadyPasses}, ${input.config.passGapMs / 1_000} s apart

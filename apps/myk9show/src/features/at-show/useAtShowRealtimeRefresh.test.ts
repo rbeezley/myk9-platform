@@ -20,10 +20,10 @@ vi.mock('@/features/show-live-sync/showChangeSignal', () => ({
 // provider-mode tests pass `true` explicitly.
 vi.mock('@/features/show-live-sync/useShowLiveSync', () => ({ showLiveSyncEnabled: () => false }));
 const armbandSync = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-const getTrialsByShow = vi.hoisted(() => vi.fn());
+const getClassById = vi.hoisted(() => vi.fn());
 vi.mock('@/services/replication', () => ({
   replicatedArmbandsTable: { sync: armbandSync },
-  replicatedTrialsTable: { getTrialsByShow },
+  replicatedClassesTable: { getClassById },
 }));
 
 import { useAtShowRealtimeRefresh } from './useAtShowRealtimeRefresh';
@@ -39,7 +39,7 @@ describe('useAtShowRealtimeRefresh', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     changeHandler = undefined;
-    getTrialsByShow.mockResolvedValue([{ id: 'trial-1' }]);
+    getClassById.mockResolvedValue({ id: CLASS, trialId: 'trial-1' });
     unsubscribe = vi.fn(() => {
       changeHandler = undefined;
     });
@@ -233,10 +233,10 @@ describe('useAtShowRealtimeRefresh', () => {
   });
 
   describe('when the provider downloads (MYK9-3204)', () => {
-    const passDone = (tables: Array<{ name: string; scope?: string }>, full = false) =>
+    const passDone = (tables: Array<{ name: string; scope?: string }>) =>
       window.dispatchEvent(
         new CustomEvent('replication:scoped-sync-complete', {
-          detail: { tables, ...(full ? { full } : {}) },
+          detail: { tables },
         })
       );
 
@@ -255,8 +255,7 @@ describe('useAtShowRealtimeRefresh', () => {
       await act(async () => {
         passDone([{ name: 'entries', scope: SHOW }]);
         vi.advanceTimersByTime(300);
-        await Promise.resolve();
-        await Promise.resolve();
+        for (let i = 0; i < 8; i++) await Promise.resolve();
       });
       expect(synchronize).not.toHaveBeenCalled();
       expect(refresh).toHaveBeenCalledOnce();
@@ -296,29 +295,46 @@ describe('useAtShowRealtimeRefresh', () => {
       expect(synchronize).toHaveBeenCalledOnce();
     });
 
-    it('a classes pass of another show does not answer a pending classes signal', async () => {
+    it('a classes pass of another trial does not answer a pending classes signal', async () => {
       const refresh = vi.fn(() => Promise.resolve());
       const synchronize = vi.fn(() => Promise.resolve());
       renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
       act(() => changeHandler?.({ table: 'classes', classIds: [CLASS] }));
+      await flush(0);
       passDone([{ name: 'classes', scope: 'trial-other' }]);
       await flush();
       expect(refresh).not.toHaveBeenCalled();
       passDone([{ name: 'classes', scope: 'trial-1' }]);
       await flush();
       expect(refresh).toHaveBeenCalledOnce();
+      await flush(15_000);
+      expect(synchronize).not.toHaveBeenCalled();
     });
 
-    it('a full pass answers every pending table', async () => {
+    it('a pass that answers one table leaves the other table to its own fallback', async () => {
       const refresh = vi.fn(() => Promise.resolve());
-      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, vi.fn(), true));
-      act(() => {
-        emitChange();
-        changeHandler?.({ table: 'classes', classIds: [CLASS] });
-      });
-      passDone([{ name: 'shows' }], true);
+      const synchronize = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
+      act(() => emitChange());
+      await flush(9_500);
+      act(() => changeHandler?.({ table: 'classes', classIds: [CLASS] }));
+      await flush(0);
+      passDone([{ name: 'entries', scope: SHOW }]);
       await flush();
-      expect(refresh).toHaveBeenCalledOnce();
+      expect(synchronize).not.toHaveBeenCalled();
+      await flush(15_000);
+      expect(synchronize).toHaveBeenCalledOnce();
+      expect(synchronize).toHaveBeenCalledWith(SHOW, [{ table: 'classes', classIds: [CLASS] }]);
+    });
+
+    it('sends a classes signal it cannot place in a trial down the direct path', async () => {
+      getClassById.mockResolvedValue(null);
+      const refresh = vi.fn(() => Promise.resolve());
+      const synchronize = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
+      act(() => changeHandler?.({ table: 'classes', classIds: [CLASS] }));
+      await flush(1_500);
+      expect(synchronize).toHaveBeenCalledOnce();
     });
 
     it('downloads directly when no pass finishes, and again for a later missed signal', async () => {

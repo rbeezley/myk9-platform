@@ -77,6 +77,19 @@ export interface ProbePhaseResult {
   platform: PlatformObservation;
 }
 
+/** Why the probe's numbers cannot be trusted; empty when they can. */
+export function probeInvalidReasons(phases: readonly ProbePhaseResult[]): string[] {
+  const reasons: string[] = [];
+  const failed = probeFailedRequests(phases);
+  if (failed > 0) reasons.push(`${failed} failed request(s)`);
+  for (const phase of phases) {
+    if (!phase.platform.statementTotals) {
+      reasons.push(`no statement totals for "${phase.label}" (the pg_stat_statements read failed)`);
+    }
+  }
+  return reasons;
+}
+
 export function probeFailedRequests(phases: readonly ProbePhaseResult[]): number {
   return phases.reduce((sum, phase) => sum + phase.failedRequests, 0);
 }
@@ -88,11 +101,11 @@ export function renderProbeEvidence(input: {
   roles: readonly VirtualUserRole[];
   phases: readonly ProbePhaseResult[];
 }): string {
-  const failed = probeFailedRequests(input.phases);
+  const reasons = probeInvalidReasons(input.phases);
   const result =
-    failed === 0
+    reasons.length === 0
       ? 'valid'
-      : `INVALID: ${failed} failed request(s); the costs below are not comparable`;
+      : `INVALID: ${reasons.join('; ')}; the costs below are not comparable`;
   const sections = input.phases.map(phase => {
     const perPass = phase.passes > 0 ? phase.requests / phase.passes : Number.NaN;
     return `## ${phase.label}

@@ -3,6 +3,7 @@ import type { PlatformObservation } from './loadEvaluation';
 import {
   parseProbeConfig,
   probeFailedRequests,
+  probeInvalidReasons,
   probeRoles,
   renderProbeEvidence,
   type ProbePhaseResult,
@@ -16,6 +17,17 @@ describe('parseProbeConfig', () => {
       passGapMs: 20_000,
       role: 'mixed',
     });
+  });
+
+  it('accepts every override within range', () => {
+    expect(
+      parseProbeConfig({
+        LOAD_PROBE_SESSIONS: '5',
+        LOAD_PROBE_STEADY_PASSES: '10',
+        LOAD_PROBE_PASS_GAP_MS: '5000',
+        LOAD_PROBE_ROLE: 'secretary',
+      })
+    ).toEqual({ sessions: 5, steadyPasses: 10, passGapMs: 5_000, role: 'secretary' });
   });
 
   it.each([
@@ -75,5 +87,19 @@ describe('renderProbeEvidence', () => {
     const phases = [phase(0), phase(2)];
     expect(probeFailedRequests(phases)).toBe(2);
     expect(renderProbeEvidence({ ...input, phases })).toContain('INVALID: 2 failed request(s)');
+  });
+
+  it('is invalid, with the reason, when a phase has no statement totals', () => {
+    const missing: ProbePhaseResult = {
+      ...phase(0),
+      platform: { statementDeltas: [] } as unknown as PlatformObservation,
+    };
+    expect(probeInvalidReasons([phase(0), missing])).toEqual([
+      'no statement totals for "First pass (cold hydration)" (the pg_stat_statements read failed)',
+    ]);
+    expect(renderProbeEvidence({ ...input, phases: [missing] })).toContain(
+      'INVALID: no statement totals'
+    );
+    expect(probeInvalidReasons([phase(0)])).toEqual([]);
   });
 });

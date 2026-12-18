@@ -32,10 +32,13 @@ class ResourceSampleError extends Error {
 }
 
 const execFileAsync = promisify(execFile);
+// One row per statement: pg_stat_statements keys on (user, database, statement, top-level), so an
+// ungrouped read keeps only the last role's or nested call's row and understates the cost.
 const STATEMENT_SNAPSHOT_SQL = `
-SELECT queryid::text, calls, rows, total_exec_time
+SELECT queryid::text, sum(calls), sum(rows), sum(total_exec_time)
 FROM pg_stat_statements
-WHERE queryid IS NOT NULL;
+WHERE queryid IS NOT NULL
+GROUP BY queryid;
 `;
 const CONNECTION_COUNT_SQL = `
 SELECT count(*)

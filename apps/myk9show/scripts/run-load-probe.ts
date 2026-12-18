@@ -5,7 +5,7 @@ import { assertFixtureSignInAllowed } from '../src/test/productionFixtureGuard';
 import { LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT } from '../src/test/load/loadClassColumns';
 import {
   parseProbeConfig,
-  probeFailedRequests,
+  probeInvalidReasons,
   probeRoles,
   renderProbeEvidence,
   type ProbePhaseResult,
@@ -140,4 +140,4 @@ process.stdout.write(`${markdown}\n`);
 if (process.env.GITHUB_STEP_SUMMARY) {
   writeFileSync(process.env.GITHUB_STEP_SUMMARY, markdown, { flag: 'a' });
 }
-if (probeFailedRequests(phases) > 0) process.exitCode = 1;
+if (probeInvalidReasons(phases).length > 0) process.exitCode = 1;

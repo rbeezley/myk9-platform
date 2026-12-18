@@ -105,6 +105,7 @@ export function createShowChangeSignalRegistry(client: ShowChangeClient) {
   const entries = new Map<string, RegistryEntry>();
 
   const release = (showId: string, entry: RegistryEntry): void => {
+    if (entry.closed) return;
     if (entry.teardown) clearTimeout(entry.teardown);
     entry.teardown = undefined;
     entry.closed = true;
@@ -118,6 +119,11 @@ export function createShowChangeSignalRegistry(client: ShowChangeClient) {
     statusListener?: ShowChangeStatusListener
   ): (() => void) => {
     let entry = entries.get(showId);
+    // An entry held only by the grace period that has since failed must not be reused.
+    if (entry && entry.listeners.size === 0 && hasFailed(entry.status)) {
+      release(showId, entry);
+      entry = undefined;
+    }
 
     if (!entry) {
       const listeners = new Set<ShowChangeListener>();
@@ -150,15 +156,12 @@ export function createShowChangeSignalRegistry(client: ShowChangeClient) {
               for (const currentListener of statusListeners) {
                 currentListener(currentStatus);
               }
-              // Failed while held in the grace period: drop it now, not when the timer fires.
-              if (listeners.size === 0 && hasFailed(currentStatus)) release(showId, createdEntry);
             });
         })
         .catch(() => {
           if (entries.get(showId) !== createdEntry) return;
           createdEntry.status = 'CHANNEL_ERROR';
           for (const currentListener of statusListeners) currentListener('CHANNEL_ERROR');
-          if (listeners.size === 0) release(showId, createdEntry);
         });
     }
 

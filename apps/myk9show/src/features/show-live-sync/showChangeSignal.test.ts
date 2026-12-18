@@ -215,11 +215,41 @@ describe('showChangeSignal', () => {
     await finishRealtimeAuth();
     unsubscribe();
     fake.channels[0].setStatus('TIMED_OUT');
-    expect(fake.removeChannel).toHaveBeenCalledOnce();
 
     const again = registry.subscribe('show-1', vi.fn());
     await finishRealtimeAuth();
+    expect(fake.removeChannel).toHaveBeenCalledOnce();
     expect(fake.channel).toHaveBeenCalledTimes(2);
+    again();
+  });
+
+  it('removes the channel once even when removal reports CLOSED', async () => {
+    const fake = createClient();
+    const registry = createShowChangeSignalRegistry(fake.client);
+    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    fake.removeChannel.mockImplementation(async () => {
+      fake.channels[0].setStatus('CLOSED');
+      return 'ok' as const;
+    });
+    unsubscribe();
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS);
+
+    expect(fake.removeChannel).toHaveBeenCalledOnce();
+  });
+
+  it('does not reuse an entry whose auth failed while held in the grace period', async () => {
+    const fake = createClient();
+    fake.setAuth.mockRejectedValueOnce(new Error('no session'));
+    const registry = createShowChangeSignalRegistry(fake.client);
+    registry.subscribe('show-1', vi.fn())();
+    await finishRealtimeAuth();
+    await finishRealtimeAuth();
+
+    const again = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    expect(fake.setAuth).toHaveBeenCalledTimes(2);
+    expect(fake.channel).toHaveBeenCalledTimes(1);
     again();
   });
 

@@ -106,12 +106,26 @@ describe('liveSignalChannel', () => {
     const status = mocks.channel.subscribe.mock.calls[0]?.[0] as (s: string) => void;
     stop();
     status('TIMED_OUT');
-    expect(mocks.remove).toHaveBeenCalledOnce();
 
     const stopAgain = subscribeToLiveSignal('t:failgrace', 'e', vi.fn());
     await flush();
+    expect(mocks.remove).toHaveBeenCalledOnce();
     expect(mocks.create).toHaveBeenCalledTimes(2);
     stopAgain();
+  });
+
+  it('removes the channel once even when removal reports CLOSED', async () => {
+    const stop = subscribeToLiveSignal('t:closed', 'e', vi.fn());
+    await flush();
+    const status = mocks.channel.subscribe.mock.calls[0]?.[0] as (s: string) => void;
+    mocks.remove.mockImplementation(async () => {
+      status('CLOSED');
+      return 'ok';
+    });
+    stop();
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS);
+
+    expect(mocks.remove).toHaveBeenCalledOnce();
   });
 
   it('passes each payload to every listener', async () => {

@@ -87,6 +87,11 @@ export function subscribeToLiveSignal(
   statusListener?: LiveSignalStatusListener
 ): () => void {
   let entry = topics.get(topic);
+  // An entry held only by the grace period that has since failed must not be reused.
+  if (entry && entry.listeners.size === 0 && hasFailed(entry.status)) {
+    release(topic, entry);
+    entry = undefined;
+  }
   if (!entry) {
     const created: TopicEntry = { channel: null, listeners: new Set(), statusListeners: new Set() };
     entry = created;
@@ -112,8 +117,6 @@ export function subscribeToLiveSignal(
             const next = status as LiveSignalStatus;
             created.status = next;
             for (const current of created.statusListeners) current(next);
-            // Failed while held in the grace period: drop it now, not when the timer fires.
-            if (created.listeners.size === 0 && hasFailed(next)) release(topic, created);
           });
       })
       .catch(() => {
@@ -157,6 +160,7 @@ export function subscribeToLiveSignal(
 }
 
 function release(topic: string, entry: TopicEntry): void {
+  if (entry.closed) return;
   if (entry.teardown) clearTimeout(entry.teardown);
   entry.teardown = undefined;
   entry.closed = true;

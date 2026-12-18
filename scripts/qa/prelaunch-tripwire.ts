@@ -359,7 +359,7 @@ function applyMigrationHold(
   if (args.acceptMigrationHold) return { code: 0, reason: `${result.reason}; ${message}` };
   return {
     code: 4,
-    reason: `${message}. Under standing approvals hold with needs:operator and do not merge; an attended session may pass --accept-migration-hold`,
+    reason: `${message}. Under standing approvals hold with needs:operator and do not merge unless every required check and the review gate are green, then pass --accept-migration-hold (owner, 2026-12-18)`,
   };
 }
 

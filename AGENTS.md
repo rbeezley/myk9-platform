@@ -179,9 +179,7 @@ Before any code edit, file write, formatter, generated snapshot, commit, PR, or 
 
 ## OPSX / OpenSpec Workflow
 
-Prefer OPSX for authorized non-trivial launch-readiness and product changes. If the user says "OPSX", "opsx ship", "OpenSpec", "batch", "go-live", "launch readiness", or asks to ship a scoped change end-to-end, read and use `opsx-ship` first. Follow its delegated phase skills, branch-safety checks and shared-system approval gates.
-
-Tiny docs-only edits, test nits and narrow review fixes may use the lightweight workflow. Explain skipping OPSX for non-trivial fall-2026 launch-readiness work.
+Use OpenSpec only when explicitly requested.
 
 ## PR reviews
 

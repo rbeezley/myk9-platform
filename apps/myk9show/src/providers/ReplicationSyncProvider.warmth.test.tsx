@@ -60,6 +60,8 @@ const mocks = vi.hoisted(() => {
     upload: vi.fn(),
     entries: makeTable('entries'),
     armbands: makeTable('armbands'),
+    trials: makeTable('trials'),
+    dogs: makeTable('dogs'),
   };
 });
 
@@ -95,13 +97,13 @@ vi.mock('@/services/replication/ReplicatedShowsTable', () => ({
   replicatedShowsTable: mocks.makeTable('shows'),
 }));
 vi.mock('@/services/replication/ReplicatedTrialsTable', () => ({
-  replicatedTrialsTable: mocks.makeTable('trials'),
+  replicatedTrialsTable: mocks.trials,
 }));
 vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
   replicatedClassesTable: mocks.makeTable('classes'),
 }));
 vi.mock('@/services/replication/ReplicatedDogsTable', () => ({
-  replicatedDogsTable: mocks.makeTable('dogs'),
+  replicatedDogsTable: mocks.dogs,
 }));
 vi.mock('@/services/replication/ReplicatedDogRegistrationsTable', () => ({
   replicatedDogRegistrationsTable: mocks.makeTable('dog_registrations'),
@@ -287,19 +289,27 @@ describe('ReplicationSyncProvider warmth (MYK9-3207)', () => {
     expect(latest!.isReplicaWarm?.()).toBe(false);
   });
 
-  it('a one-table retry pass never warms a replica another table left short', async () => {
+  it('the one-table retry after a first-time failure never warms a replica another table left short', async () => {
     await waitFor(() => expect(latest).not.toBeNull());
-    mocks.shortOnly.add('dogs');
-    mocks.failing.add('trials');
-    await act(async () => {
-      await latest!.triggerSync();
-    });
-    expect(latest!.isReplicaWarm?.()).toBe(false);
+    vi.useFakeTimers();
+    try {
+      mocks.shortOnly.add('dogs');
+      mocks.failing.add('trials');
+      await act(async () => {
+        await latest!.triggerSync();
+      });
+      expect(latest!.isReplicaWarm?.()).toBe(false);
 
-    mocks.failing.clear();
-    await act(async () => {
-      await latest!.triggerSync(undefined, ['trials']);
-    });
-    expect(latest!.isReplicaWarm?.()).toBe(false);
+      // The provider schedules the retry itself, for the table that just failed for the first time.
+      mocks.failing.clear();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(mocks.trials.sync).toHaveBeenCalledTimes(2);
+      expect(mocks.dogs.sync).toHaveBeenCalledTimes(1);
+      expect(latest!.isReplicaWarm?.()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,5 +1,8 @@
--- MYK9-3210: the five jobs moved off the shared marks keep their frequency, and no start minute
--- is shared by more than three jobs among the every-5/10/15-minute jobs.
+-- MYK9-3210: the jobs moved off the shared marks keep their frequency, the two jobs scheduled by
+-- migration alone exist, and no start minute is shared by more than three frequent jobs.
+--
+-- "Frequent" = a minute field of the form */N or A-B/N with N >= 5 (every-minute jobs such as the
+-- ringside safety sampler are not counted: they start every minute by design).
 begin;
 
 do $$
@@ -11,18 +14,52 @@ declare
     'club-follow-alerts=8-58/10 * * * *',
     'waitlist-offer-expiration=12-57/15 * * * *'
   ];
+  -- Scheduled by migration with no Vault dependency, so present in every database.
+  v_required constant text[] := array['sample-app-presence', 'waitlist-offer-expiration'];
   v_item text;
+  v_name text;
   v_schedule text;
+  v_worst record;
 begin
-  foreach v_item in array v_expected loop
-    select schedule into v_schedule from cron.job where jobname = split_part(v_item, '=', 1);
-    if v_schedule is null then
-      raise notice 'SKIP % is not scheduled in this database', split_part(v_item, '=', 1);
-    elsif v_schedule <> split_part(v_item, '=', 2) then
-      raise exception 'FAIL % has schedule %, expected %', split_part(v_item, '=', 1), v_schedule, split_part(v_item, '=', 2);
+  foreach v_name in array v_required loop
+    if not exists (select 1 from cron.job where jobname = v_name) then
+      raise exception 'FAIL % is not scheduled', v_name;
     end if;
   end loop;
-  raise notice 'PASS cron start offsets';
+
+  foreach v_item in array v_expected loop
+    v_name := split_part(v_item, '=', 1);
+    select schedule into v_schedule from cron.job where jobname = v_name;
+    if v_schedule is null then
+      raise notice 'SKIP % is not scheduled here (its Vault secret was absent at migration time)', v_name;
+    elsif v_schedule <> split_part(v_item, '=', 2) then
+      raise exception 'FAIL % has schedule %, expected %', v_name, v_schedule, split_part(v_item, '=', 2);
+    end if;
+  end loop;
+
+  with frequent as (
+    select j.jobname,
+           case when split_part(j.schedule, ' ', 1) like '*/%' then 0
+                else split_part(split_part(split_part(j.schedule, ' ', 1), '/', 1), '-', 1)::int end as first_minute,
+           split_part(split_part(j.schedule, ' ', 1), '/', 2)::int as step
+      from cron.job j
+     where split_part(j.schedule, ' ', 1) ~ '^(\*|[0-9]+-[0-9]+)/[0-9]+$'
+  ), starts as (
+    select f.jobname, m as minute
+      from frequent f, generate_series(f.first_minute, 59, f.step) m
+     where f.step >= 5
+  )
+  select minute, count(*) as jobs, string_agg(jobname, ', ' order by jobname) as names
+    into v_worst
+    from starts
+   group by minute
+   order by count(*) desc, minute
+   limit 1;
+
+  if v_worst.jobs > 3 then
+    raise exception 'FAIL minute % starts % frequent jobs: %', v_worst.minute, v_worst.jobs, v_worst.names;
+  end if;
+  raise notice 'PASS cron start offsets (busiest minute % has % job(s))', v_worst.minute, v_worst.jobs;
 end $$;
 
 rollback;

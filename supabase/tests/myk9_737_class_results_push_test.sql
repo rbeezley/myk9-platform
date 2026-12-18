@@ -959,7 +959,8 @@ BEGIN
   -- migration ran (production does; the CI database does not).
   SELECT * INTO v_job FROM cron.job WHERE jobname = 'class-results-push-retry';
   IF FOUND THEN
-    IF v_job.schedule <> '*/5 * * * *'
+    -- Every five minutes, from minute 0 (original) or an offset start (MYK9-3210).
+    IF v_job.schedule !~ '^(\*|[0-9]+-[0-9]+)/5 \* \* \* \*$'
        OR v_job.command NOT LIKE '%private.retry_class_results_push(%'
        OR v_job.command NOT LIKE '%name = ''edge_function_base_url''%'
        OR v_job.command NOT LIKE '%name = ''push_webhook_secret''%' THEN

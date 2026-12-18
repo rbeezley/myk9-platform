@@ -12,6 +12,10 @@
 --   club-follow-alerts           */10     -> 8-58/10  (:08, :18, ...)
 --   waitlist-offer-expiration    */15     -> 12-57/15 (:12, :27, :42, :57)
 --
+-- A database replayed from migrations (not production) can still hold access-request-emails at its
+-- original every-minute schedule (20260925054100); that one is moved to the same every-5 offset
+-- production already runs. A job on any other schedule (a manual override) is left alone.
+--
 -- Rollback: cron.alter_job(jobid, schedule := '*/5 * * * *') (or '*/10' / '*/15') for each.
 
 BEGIN;
@@ -23,6 +27,7 @@ BEGIN
   FOR v_job IN
     SELECT * FROM (VALUES
       ('access-request-emails',      '*/5 * * * *',  '2-57/5 * * * *'),
+      ('access-request-emails',      '* * * * *',    '2-57/5 * * * *'),
       ('sample-app-presence',        '*/5 * * * *',  '3-58/5 * * * *'),
       ('class-results-push-retry',   '*/5 * * * *',  '4-59/5 * * * *'),
       ('club-follow-alerts',         '*/10 * * * *', '8-58/10 * * * *'),

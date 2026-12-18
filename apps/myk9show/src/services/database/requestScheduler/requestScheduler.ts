@@ -37,7 +37,7 @@ export function createRequestScheduler(options: {
   agingMs?: number;
   now?: () => number;
 }): RequestScheduler {
-  const { stats, agingMs = DEFAULT_AGING_MS, now = () => Date.now() } = options;
+  const { stats, agingMs = DEFAULT_AGING_MS, now = () => performance.now() } = options;
   const limit: SchedulerLimits = { ...options.limits };
   const active: Record<Lane, number> = { screen: 0, background: 0 };
   const waiting: Record<Lane, Waiter[]> = { screen: [], background: [] };
@@ -46,7 +46,10 @@ export function createRequestScheduler(options: {
   const rank = (cls: ReadClass) => READ_CLASSES.indexOf(cls);
   const laneTop = (lane: Lane) => (lane === 'screen' ? 0 : 2);
   const effectiveRank = (w: Waiter, at: number) =>
-    Math.max(laneTop(laneOf(w.cls)), rank(w.cls) - Math.floor((at - w.queuedAt) / agingMs));
+    Math.max(
+      laneTop(laneOf(w.cls)),
+      rank(w.cls) - Math.floor(Math.max(0, at - w.queuedAt) / agingMs)
+    );
 
   function pump(lane: Lane): void {
     while (active[lane] < limit[lane] && waiting[lane].length > 0) {
@@ -76,14 +79,11 @@ export function createRequestScheduler(options: {
         const launch = (): void => {
           if (onAbort) signal?.removeEventListener('abort', onAbort);
           stats.started(cls, now() - queuedAt, wasQueued);
-          Promise.resolve()
-            .then(task)
-            .then(resolve, reject)
-            .finally(() => {
-              stats.finished(cls);
-              active[lane]--;
-              pump(lane);
-            });
+          new Promise<R>(started => started(task())).then(resolve, reject).finally(() => {
+            stats.finished(cls);
+            active[lane]--;
+            pump(lane);
+          });
         };
         if (active[lane] < limit[lane]) {
           active[lane]++;
@@ -107,7 +107,11 @@ export function createRequestScheduler(options: {
       });
     },
     setLimits(next) {
-      Object.assign(limit, next);
+      // A missing, non-numeric or sub-1 cap would stall a lane for good, so it is ignored.
+      for (const lane of ['screen', 'background'] as const) {
+        const value = next[lane];
+        if (typeof value === 'number' && value >= 1) limit[lane] = value;
+      }
       pump('screen');
       pump('background');
     },

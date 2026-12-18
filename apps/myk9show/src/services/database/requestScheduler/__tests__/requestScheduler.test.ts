@@ -161,3 +161,39 @@ describe('createScheduledFetch', () => {
     expect(stats.snapshot().classes.screen).toMatchObject({ started: 1, inFlight: 0 });
   });
 });
+
+describe('hardening', () => {
+  it('ignores a limit that would stall a lane', async () => {
+    const stats = createRequestStats();
+    const s = createRequestScheduler({ limits: { screen: 2, background: 2 }, stats });
+    s.setLimits({ screen: undefined, background: 0 });
+    s.setLimits({ screen: Number.NaN });
+    expect(s.limits()).toEqual({ screen: 2, background: 2 });
+    await expect(s.run('screen', async () => 'ok')).resolves.toBe('ok');
+  });
+
+  it('keeps ordering when the clock steps backwards', async () => {
+    let t = 10_000;
+    const stats = createRequestStats();
+    const s = createRequestScheduler({ limits: { screen: 1, background: 1 }, stats, now: () => t });
+    const hold = deferred();
+    const order: string[] = [];
+    void s.run('background', () => hold.promise);
+    const first = s.run('background', async () => order.push('first'));
+    t = 0; // clock stepped back
+    const second = s.run('background', async () => order.push('second'));
+    hold.resolve();
+    await Promise.all([first, second]);
+    expect(order).toEqual(['first', 'second']);
+  });
+
+  it('keeps in-flight requests in the gauges across a reset', () => {
+    const stats = createRequestStats();
+    stats.started('screen', 0, false);
+    stats.reset();
+    expect(stats.snapshot().classes.screen.inFlight).toBe(1);
+    stats.finished('screen');
+    expect(stats.snapshot().classes.screen.inFlight).toBe(0);
+    expect(stats.snapshot().inFlightAll).toBe(0);
+  });
+});

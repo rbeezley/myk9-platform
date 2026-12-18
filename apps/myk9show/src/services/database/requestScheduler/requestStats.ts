@@ -43,13 +43,17 @@ export function createRequestStats(): RequestStats {
   let peakInFlightAll = 0;
   let startedAll = 0;
   const reset = (): void => {
-    classes = Object.fromEntries(REQUEST_CLASSES.map(c => [c, emptyClass()])) as Record<
-      RequestClass,
-      ClassStats
-    >;
-    // A request in flight at reset finishes into a clamped gauge, never below zero.
-    inFlightAll = 0;
-    peakInFlightAll = 0;
+    const carried = classes;
+    classes = Object.fromEntries(
+      REQUEST_CLASSES.map(c => {
+        const fresh = emptyClass();
+        fresh.inFlight = fresh.peakInFlight = carried?.[c]?.inFlight ?? 0;
+        fresh.queuedNow = carried?.[c]?.queuedNow ?? 0;
+        return [c, fresh];
+      })
+    ) as Record<RequestClass, ClassStats>;
+    // Requests still on the network stay in the gauges, so their finish cannot undercount.
+    peakInFlightAll = inFlightAll;
     startedAll = 0;
   };
   reset();

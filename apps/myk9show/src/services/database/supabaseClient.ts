@@ -49,7 +49,7 @@ export const createSessionBoundSupabaseClient = (accessToken: string) =>
     db: { schema: 'public' },
     global: {
       headers: { 'X-Client-Info': 'myK9Show@1.0.0' },
-      fetch: withRequestScheduler((input, init) => globalThis.fetch(input, init)),
+      fetch: withRequestScheduler(createReadDeadlineFetch()),
     },
   });
 
@@ -66,7 +66,7 @@ export const publicSupabase = createClient<Database>(supabaseUrl, supabaseAnonKe
   db: { schema: 'public' },
   global: {
     headers: { 'X-Client-Info': 'myK9Show@1.0.0' },
-    fetch: withRequestScheduler((input, init) => globalThis.fetch(input, init)),
+    fetch: withRequestScheduler(createReadDeadlineFetch()),
   },
 });
 

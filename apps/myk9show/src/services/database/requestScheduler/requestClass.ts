@@ -40,6 +40,8 @@ export interface Classified {
 }
 
 export function classifyRequest(input: Input, init?: RequestInit): Classified {
+  // A Request input carries its own headers; the tag is read from init only, as supabase-js
+  // always passes a URL string. A tag on a Request object is ignored (read as screen).
   const headers = init?.headers ? new Headers(init.headers) : null;
   const tag = headers?.get(PRIORITY_HEADER) ?? null;
   let cleaned = init;

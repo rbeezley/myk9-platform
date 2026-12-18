@@ -13,6 +13,12 @@ export interface ReplicationSyncActions {
   /** No targets: a full pass. Targets: a scoped pass over just those tables and scopes. */
   triggerSync: (targets?: UploadSyncTarget[]) => Promise<void>;
   syncTable: (tableName: string) => Promise<void>;
+  /**
+   * True once a full pass has finished with every table downloaded, for the signed-in user (MYK9-3207).
+   * A caller that only needs this device current can skip a broad pass. Absent or false means the
+   * device may be cold, so the caller keeps its own full pass.
+   */
+  isReplicaWarm?: () => boolean;
 }
 
 /** The combined shape `useReplicationSync()` returns; the provider publishes it as two contexts. */

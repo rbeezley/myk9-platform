@@ -254,6 +254,8 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
     []
   );
   const syncInFlightRef = useRef(false);
+  // MYK9-3207: the last FULL pass finished with every table downloaded (a scoped pass never changes it).
+  const replicaWarmRef = useRef(false);
   const passControllerRef = useRef<AbortController | null>(null);
   const failedDownloadTablesRef = useRef<Set<string>>(new Set());
   // The failures the download toast currently names, so a retry of some tables keeps the rest.
@@ -276,6 +278,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       setIsAuthenticated(!!resolveSessionUser(event, session));
       // One user's download-failure history never carries to the next (MYK9-2748).
       if (event === 'SIGNED_OUT') {
+        replicaWarmRef.current = false;
         failedDownloadTablesRef.current = new Set();
         toastedFailuresRef.current.clear();
         if (downloadFollowUpTimerRef.current) clearTimeout(downloadFollowUpTimerRef.current);
@@ -548,6 +551,8 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         for (const { name, error } of downloadFailures) {
           logger.warn('Table sync failed', 'replication', { name, error });
         }
+        if (!targets && !onlyTables)
+          replicaWarmRef.current = downloadFailures.length === 0 && abortedTables.length === 0;
 
         setStatus(prev => ({
           ...prev,
@@ -1000,7 +1005,10 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
 
   // Two contexts: `status` changes on every sync-pass transition, the actions
   // only when auth/connectivity/scope change. Action-only consumers skip the churn.
-  const actions = useMemo(() => ({ triggerSync, syncTable }), [triggerSync, syncTable]);
+  const actions = useMemo(
+    () => ({ triggerSync, syncTable, isReplicaWarm: () => replicaWarmRef.current }),
+    [triggerSync, syncTable]
+  );
 
   return (
     <ReplicationSyncStatusContext.Provider value={status}>

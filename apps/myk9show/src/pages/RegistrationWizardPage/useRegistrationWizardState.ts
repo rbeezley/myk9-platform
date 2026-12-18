@@ -10,6 +10,7 @@
  * `ReturnType<typeof useRegistrationWizardState>`.
  */
 
+import { flushWritesOnOpen } from './flushWritesOnOpen';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
@@ -170,17 +171,19 @@ export function useRegistrationWizardState() {
     error: profileError,
     refetch: refetchExhibitorProfile,
   } = useExhibitorProfile();
-  const { triggerSync } = useReplicationSyncActions();
+  const syncActions = useReplicationSyncActions();
+  const { triggerSync } = syncActions;
 
-  // Trigger a sync on mount so any pending local mutations are uploaded
-  // before the user interacts with the cart (which requires server-side records).
+  // Open the form with the device's own writes sent, so the cart (which needs server-side records)
+  // finds them. A warm device with nothing queued has nothing to send, so it skips the broad pass
+  // that used to run on every open (MYK9-3207). Cold, or with a queued write, it syncs as before.
   const hasSynced = useRef(false);
   useEffect(() => {
     if (!hasSynced.current) {
       hasSynced.current = true;
-      triggerSync();
+      void flushWritesOnOpen(syncActions);
     }
-  }, [triggerSync]);
+  }, [syncActions]);
 
   // INTENT: Re-set mountedRef to true on each mount so React StrictMode's
   // double-invocation of effects in dev (mount → cleanup → mount) doesn't

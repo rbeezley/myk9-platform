@@ -377,7 +377,7 @@ export const AtShowCombinedEntryListPage: React.FC = () => {
   // with no place in line while the show's entries have not all arrived (MYK9-1809).
   const conflictLabels = useMyRingConflicts(showId, ownEntryIds);
   const claims = useOwnEntryClaims(showId, ownEntryIds, localEntries);
-  const serverPlaces = useOwnEntryServerPlaces(ownEntryIds);
+  const serverPlaces = useOwnEntryServerPlaces(ownEntryIds, showId);
   const ownership = useMemo(
     () =>
       buildEntryListOwnership(

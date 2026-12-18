@@ -24,6 +24,8 @@ interface ExhibitorClassCalloutProps {
   /** The class's trial day (YYYY-MM-DD) and the trial's own IANA zone. */
   trialDate?: string | undefined;
   trialTimezone?: string | undefined;
+  /** Lets the place-in-line poll slow down while the show's live channel is connected (MYK9-3193). */
+  showId?: string | undefined;
 }
 
 export function ExhibitorClassCallout({
@@ -34,6 +36,7 @@ export function ExhibitorClassCallout({
   judgeSignedOffAt,
   trialDate,
   trialTimezone,
+  showId,
 }: ExhibitorClassCalloutProps) {
   const { myEntries, isAfterClass } = useMyEntriesInClass(
     classId,
@@ -53,7 +56,8 @@ export function ExhibitorClassCallout({
     !!trialTimezone &&
     isTrialDayAhead(parseLocalDateString(trialDate.slice(0, 10)), trialTimezone, new Date());
 
-  if (!isAfterClass) return <YourDogsInClass entries={myEntries} futureDay={futureDay} />;
+  if (!isAfterClass)
+    return <YourDogsInClass entries={myEntries} futureDay={futureDay} showId={showId} />;
 
   // A dog with no result yet stays a queue row; it never reads "Not qualified" (MYK9-2715).
   const withResult = myEntries.filter(entry => entry.hasResult);
@@ -61,18 +65,29 @@ export function ExhibitorClassCallout({
   return (
     <>
       {withResult.length > 0 && <YourResults entries={withResult} />}
-      {pending.length > 0 && <YourDogsInClass entries={pending} futureDay={futureDay} />}
+      {pending.length > 0 && (
+        <YourDogsInClass entries={pending} futureDay={futureDay} showId={showId} />
+      )}
     </>
   );
 }
 
-function YourDogsInClass({ entries, futureDay }: { entries: MyClassEntry[]; futureDay: boolean }) {
+function YourDogsInClass({
+  entries,
+  futureDay,
+  showId,
+}: {
+  entries: MyClassEntry[];
+  futureDay: boolean;
+  showId?: string | undefined;
+}) {
   // No place is read for a future day: the server answer would be unused.
   // Only a dog waiting on the server's count can show one; others skip the poll.
   const places = useMyEntryQueuePlaces(
     futureDay
       ? []
-      : entries.filter(entry => isAwaitingServerPlace(entry.queue)).map(entry => entry.entryId)
+      : entries.filter(entry => isAwaitingServerPlace(entry.queue)).map(entry => entry.entryId),
+    showId
   );
   const label = entries.length === 1 ? 'dog' : `${entries.length} dogs`;
 

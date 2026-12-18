@@ -323,6 +323,7 @@ const ClassDetailsPage: React.FC = () => {
             )}
             trialDate={parentTrial?.trialDate}
             trialTimezone={parentTrial ? getTrialTimezone(parentTrial) : undefined}
+            showId={parentShow?.id}
           />
         )}
 

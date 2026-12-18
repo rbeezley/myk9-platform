@@ -17,7 +17,7 @@ export function useOwnEntryClaims(
   entries: readonly { id: string; classId?: string | undefined }[]
 ): ReadonlyMap<string, ClaimState> {
   const ids = useMemo(() => [...ownEntryIds], [ownEntryIds]);
-  const places = useMyEntryQueuePlaces(ids);
+  const places = useMyEntryQueuePlaces(ids, showId);
   const { data } = useShowRingRows(showId, !!showId && ownEntryIds.size > 0);
 
   return useMemo(() => {

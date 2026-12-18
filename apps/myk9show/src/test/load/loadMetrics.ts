@@ -9,7 +9,6 @@ import {
   cancelReason,
   RequestTrafficTally,
   type DeviceTracker,
-  type RequestTrafficObservation,
 } from './loadRequestTraffic';
 import {
   ABORTED_ERROR_CODE,

@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { useMatch } from 'react-router-dom';
 import { useAnnouncementStore } from '@/store/announcementStore';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowDayData } from '@/hooks/queries/useShowDayData';
@@ -11,6 +12,11 @@ import { useShowStore } from '@/store/showStore';
  *   - Exhibitors: shows they have entries for today (via useShowDayData AND
  *     useAccountTodayEntries — see below)
  *   - Officials: the show they're managing in Mission Control (via showStore)
+ *   - Ringside: the show the `/at-show/:showId` route is on, so a judge or steward with no
+ *     entry in that show (or an anonymous passcode session) keeps its announcements
+ *     (MYK9-3191). `AtShowAnnouncementSubscription` subscribes the same store to that show, and
+ *     this app-level hook runs after it, so without the route show it replaced the ringside
+ *     subscription with an empty one.
  * Mount once inside AuthProvider tree (App.tsx, not main.tsx — needs useAuthContext).
  */
 export function useAnnouncementSubscription() {
@@ -36,19 +42,24 @@ export function useAnnouncementSubscription() {
   // Official path: show they're managing in Mission Control
   const selectedShowId = useShowStore(s => s.selectedShowId);
 
-  // Union both sources, deduplicated
+  // Ringside path: the show on the URL, whoever the account is.
+  const ringsideShowId = useMatch('/at-show/:showId/*')?.params.showId;
+
+  // Union all sources, deduplicated
   const subscriptionKey = useMemo(() => {
     const ids = new Set(exhibitorShowIds);
     if (selectedShowId) ids.add(selectedShowId);
+    if (ringsideShowId) ids.add(ringsideShowId);
     return [...ids].sort().join('\0');
-  }, [exhibitorShowIds, selectedShowId]);
+  }, [exhibitorShowIds, selectedShowId, ringsideShowId]);
   const showIds = useMemo(
     () => (subscriptionKey ? subscriptionKey.split('\0') : []),
     [subscriptionKey]
   );
 
   useEffect(() => {
-    if (!userWithRoles) {
+    // An anonymous ringside passcode session has no account but is admitted to this show.
+    if (!userWithRoles && !ringsideShowId) {
       unsubscribe();
       return;
     }
@@ -58,5 +69,5 @@ export function useAnnouncementSubscription() {
     return () => {
       unsubscribe();
     };
-  }, [userWithRoles, subscriptionKey, showIds, subscribe, unsubscribe]);
+  }, [userWithRoles, ringsideShowId, subscriptionKey, showIds, subscribe, unsubscribe]);
 }

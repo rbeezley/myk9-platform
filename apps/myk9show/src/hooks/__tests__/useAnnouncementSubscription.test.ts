@@ -5,9 +5,18 @@
  * single-source (`useShowDayData`, offline-replica-only) subscription got
  * populated in time.
  */
-import { renderHook } from '@testing-library/react';
+import { renderHook as renderHookBare } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAnnouncementSubscription } from '../useAnnouncementSubscription';
+
+let routePath = '/';
+const renderHook = <T>(callback: () => T) =>
+  renderHookBare(callback, {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(MemoryRouter, { initialEntries: [routePath] }, children),
+  });
 
 const {
   mockSubscribe,
@@ -46,6 +55,7 @@ beforeEach(() => {
   mockUseShowDayData.mockReturnValue({ activeShows: [] });
   mockUseAccountTodayEntries.mockReturnValue({ data: [] });
   mockShowState.selectedShowId = null;
+  routePath = '/';
 });
 
 afterEach(() => {
@@ -130,5 +140,34 @@ describe('useAnnouncementSubscription', () => {
 
     expect(mockSubscribe).not.toHaveBeenCalled();
     expect(mockUnsubscribe).toHaveBeenCalled();
+  });
+
+  // MYK9-3191: a judge or steward with no entries and no selected show used to get subscribe([]),
+  // which cleared the show the ringside surface had just subscribed.
+  it('keeps the ringside show for an official with no entries and no selected show', () => {
+    routePath = '/at-show/show-ringside/class/c1';
+
+    renderHook(() => useAnnouncementSubscription());
+
+    expect(mockSubscribe).toHaveBeenCalledWith(['show-ringside']);
+    expect(mockSubscribe).not.toHaveBeenCalledWith([]);
+  });
+
+  it('unions the ringside show with the exhibitor shows', () => {
+    routePath = '/at-show/show-ringside';
+    mockUseAccountTodayEntries.mockReturnValue({ data: [{ showId: 'show-b' }] });
+
+    renderHook(() => useAnnouncementSubscription());
+
+    expect(mockSubscribe).toHaveBeenLastCalledWith(['show-b', 'show-ringside']);
+  });
+
+  it('keeps the ringside show for an anonymous passcode session', () => {
+    mockAuth.userWithRoles = null;
+    routePath = '/at-show/show-ringside';
+
+    renderHook(() => useAnnouncementSubscription());
+
+    expect(mockSubscribe).toHaveBeenCalledWith(['show-ringside']);
   });
 });

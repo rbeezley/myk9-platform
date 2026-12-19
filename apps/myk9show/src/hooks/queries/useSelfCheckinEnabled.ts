@@ -10,19 +10,6 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
 import { resolveCheckinCascade } from '@myk9/secretary';
 
-/**
- * Not under the ['classes'] prefix (MYK9-3243): the classes replication invalidates that prefix on
- * every download pass, which sent the four reads behind this answer again three or four times in a
- * cold start. A minute is the freshness the screens had in practice between replication passes.
- */
-const selfCheckinQueryKey = (classId: string | null) => ['self-checkin', classId] as const;
-const SELF_CHECKIN_STALE_MS = 60 * 1000;
-// The replication no longer re-reads this on every pass, so an open screen re-reads on its own.
-const SELF_CHECKIN_REFRESH = {
-  refetchInterval: 5 * 60 * 1000,
-  refetchOnWindowFocus: true,
-} as const;
-
 interface SelfCheckinResult {
   /** Whether self-check-in is enabled for this class */
   enabled: boolean;
@@ -96,10 +83,9 @@ function useSelfCheckinQueries(classIds: string[]) {
   const loadSettings = useMemo(() => createSelfCheckinBatchLoader(), []);
   return useQueries({
     queries: classIds.map(classId => ({
-      queryKey: selfCheckinQueryKey(classId),
+      queryKey: ['classes', classId, 'selfCheckin'],
       queryFn: () => loadSettings(classId),
-      staleTime: SELF_CHECKIN_STALE_MS,
-      ...SELF_CHECKIN_REFRESH,
+      staleTime: 5 * 60 * 1000,
       gcTime: 10 * 60 * 1000,
     })),
   });
@@ -166,11 +152,10 @@ export function useSelfCheckinStateMap(classIds: string[]): Record<string, SelfC
 
 export function useSelfCheckinEnabled(classId: string | null): SelfCheckinResult {
   const { data, isLoading, isError } = useQuery({
-    queryKey: selfCheckinQueryKey(classId),
+    queryKey: ['classes', classId, 'selfCheckin'],
     queryFn: () => fetchSelfCheckinEnabled(classId!),
     enabled: !!classId,
-    staleTime: SELF_CHECKIN_STALE_MS,
-    ...SELF_CHECKIN_REFRESH,
+    staleTime: 5 * 60 * 1000, // 5 min — rarely changes mid-show
     gcTime: 10 * 60 * 1000,
   });
 

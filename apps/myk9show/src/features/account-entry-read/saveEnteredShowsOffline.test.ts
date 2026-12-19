@@ -10,7 +10,7 @@ const { armbandsSync } = vi.hoisted(() => ({ armbandsSync: vi.fn() }));
 
 vi.mock('@/features/at-show/atShowDataAdapter', () => ({ syncAtShowData: vi.fn() }));
 vi.mock('@/services/replication', () => ({
-  replicatedArmbandsTable: { syncUnlessFresh: armbandsSync },
+  replicatedArmbandsTable: { sync: armbandsSync },
 }));
 vi.mock('@/services/LoggingService', () => ({ logger: { warn: vi.fn() } }));
 

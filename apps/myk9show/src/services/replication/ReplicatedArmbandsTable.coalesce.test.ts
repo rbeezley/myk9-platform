@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest';
-import { attendedScopeGrew } from './attendedShowsFilter';
 import { ReplicatedArmbandsTable } from './ReplicatedArmbandsTable';
 
 type RunSync = (
@@ -29,12 +28,6 @@ function tableWithRuns() {
   (table as unknown as { runSync: RunSync }).runSync = runSync;
   return { table, runs, runSync };
 }
-
-vi.mock('./attendedShowsFilter', async importActual => ({
-  ...(await importActual<typeof import('./attendedShowsFilter')>()),
-  getAttendedShowsFilter: vi.fn().mockResolvedValue(null),
-  attendedScopeGrew: vi.fn().mockReturnValue(false),
-}));
 
 describe('ReplicatedArmbandsTable plain sync coalescing (MYK9-3206)', () => {
   it('a burst of five plain syncs costs two runs, and the trailing run starts after the burst', async () => {
@@ -112,33 +105,5 @@ describe('ReplicatedArmbandsTable plain sync coalescing (MYK9-3206)', () => {
     expect(runSync.mock.calls[1]![2]).toEqual({ changed: true });
     runs.forEach(r => r.resolve({ success: true }));
     await Promise.all([plain, probed]);
-  });
-});
-
-describe('ReplicatedArmbandsTable.syncUnlessFresh (MYK9-3206)', () => {
-  it('skips the sync when one succeeded recently and the attended set has not grown', async () => {
-    const { table, runSync } = tableWithRuns();
-    (table as unknown as { lastSuccessAt: number }).lastSuccessAt = Date.now();
-    expect((await table.syncUnlessFresh(60_000)).success).toBe(true);
-    expect(runSync).not.toHaveBeenCalled();
-  });
-
-  it('syncs when the last success is older than the window', async () => {
-    const { table, runs, runSync } = tableWithRuns();
-    (table as unknown as { lastSuccessAt: number }).lastSuccessAt = Date.now() - 120_000;
-    const call = table.syncUnlessFresh(60_000);
-    await vi.waitFor(() => expect(runSync).toHaveBeenCalledTimes(1));
-    runs[0]!.resolve({ success: true });
-    await call;
-  });
-
-  it('syncs when the attended set grew, however recent the last success', async () => {
-    const { table, runs, runSync } = tableWithRuns();
-    (table as unknown as { lastSuccessAt: number }).lastSuccessAt = Date.now();
-    vi.mocked(attendedScopeGrew).mockReturnValueOnce(true);
-    const call = table.syncUnlessFresh(60_000);
-    await vi.waitFor(() => expect(runSync).toHaveBeenCalledTimes(1));
-    runs[0]!.resolve({ success: true });
-    await call;
   });
 });

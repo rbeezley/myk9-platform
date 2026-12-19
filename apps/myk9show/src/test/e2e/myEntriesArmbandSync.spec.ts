@@ -9,8 +9,8 @@ import { goOffline, reportOffline } from './helpers/offlineBackend';
  *
  * The unit tests mock the table adapters, so they cannot see the total a real page load makes;
  * this counts the real `armbands` GET requests (a cold sync also sends one HEAD count, which is not a
- * download). The ceiling allows the replication pass, the account read's backfill and one spare; the
- * offline save no longer adds its own, and production showed five requests before this change.
+ * download). The ceiling allows the replication pass, the account read's backfill and the offline save's
+ * refresh; production showed five requests before this change.
  */
 const MAX_ARMBAND_REQUESTS_ON_LOAD = 3;
 
@@ -18,7 +18,7 @@ test.describe.configure({ timeout: 150_000 });
 
 function savedRows(page: Page, tableName: string): Promise<number> {
   return page.evaluate(
-    () =>
+    name =>
       new Promise<number>(resolve => {
         const open = indexedDB.open('myK9_Replication');
         open.onerror = () => resolve(0);
@@ -30,13 +30,13 @@ function savedRows(page: Page, tableName: string): Promise<number> {
           rows.onsuccess = () => {
             open.result.close();
             resolve(
-              rows.result.filter((row: { tableName?: string }) => row.tableName === tableName)
-                .length
+              rows.result.filter((row: { tableName?: string }) => row.tableName === name).length
             );
           };
           rows.onerror = () => resolve(0);
         };
-      })
+      }),
+    tableName
   );
 }
 
@@ -58,9 +58,18 @@ test('My Entries syncs armbands in one shared run, and a cold offline reload kee
 
   // The offline save runs in the background after the read: wait for both the entries and the
   // armbands to land on the device before counting or cutting the backend off.
+  const onlineEntries = Number(
+    /^(\d+) class entr/.exec(
+      await page
+        .getByRole('status')
+        .filter({ hasText: /class entr/i })
+        .innerText()
+    )?.[1]
+  );
+  expect(onlineEntries).toBeGreaterThan(0);
   await expect
     .poll(() => savedRows(page, 'entries'), { timeout: 120_000, intervals: [3_000] })
-    .toBeGreaterThan(0);
+    .toBeGreaterThanOrEqual(onlineEntries);
   await expect
     .poll(() => savedRows(page, 'armbands'), { timeout: 60_000, intervals: [2_000] })
     .toBeGreaterThan(0);

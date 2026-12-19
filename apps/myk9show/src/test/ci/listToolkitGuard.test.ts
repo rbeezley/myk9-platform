@@ -98,6 +98,11 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     reason: 'refund/denied decision, not a filter',
   },
   'components/announcements/CreateAnnouncementDialog.tsx': { count: 1, reason: 'form toggle' },
+  'features/support/SupportTicketThread.tsx': {
+    count: 2,
+    reason:
+      'operator chooses Reply or Private note before writing (MYK9-3201), a composer mode, not a filter',
+  },
   'components/admin/users/BulkRoleEditPanel.tsx': { count: 1, reason: 'role chip in a form' },
   'components/entries/management/EnrollmentPartialPaymentDialog.tsx': {
     count: 1,

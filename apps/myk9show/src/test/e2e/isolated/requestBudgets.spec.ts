@@ -180,6 +180,12 @@ async function conclude(meter: Meter) {
   const out = test.info().outputPath('request-budgets.json');
   await writeFile(out, JSON.stringify(allReports, null, 2));
   await test.info().attach('request-budgets.json', { path: out, contentType: 'application/json' });
+  if (process.env.REQUEST_BUDGET_TRACE) {
+    await writeFile(
+      `${process.env.REQUEST_BUDGET_TRACE}-${test.info().title.slice(0, 3)}.json`,
+      JSON.stringify(meter.events.filter(e => e.method !== 'OPTIONS'), null, 1)
+    );
+  }
   if (!REPORT_ONLY) expect(problems).toEqual([]);
 }
 

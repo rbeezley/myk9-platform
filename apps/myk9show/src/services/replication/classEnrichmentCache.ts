@@ -37,6 +37,7 @@ import {
   distinctTrialIds,
   type ClassTrialRow,
 } from './resolveClassTrials';
+import type { ClassLookupRows } from './classLookupRows';
 
 type ClassRow = Database['public']['Tables']['classes']['Row'];
 
@@ -308,7 +309,8 @@ interface ResolveOutcome {
 async function runResolvers(
   rows: ClassRow[],
   trials: ClassTrialRow[] | undefined,
-  deps: ClassEnrichmentDeps
+  deps: ClassEnrichmentDeps,
+  lookups?: ClassLookupRows
 ): Promise<ResolveOutcome> {
   let clean = true;
   let hideCountsFailed = false;
@@ -329,7 +331,7 @@ async function runResolvers(
     };
   const [visibility, hideCounts, timeLimitRules, judges] = await Promise.all([
     // Best-effort: failure must not break class replication.
-    resolveVisibilityForClassRows(rows, trials).catch(
+    resolveVisibilityForClassRows(rows, trials, lookups).catch(
       failed(
         'Visibility resolve failed; popover values may be stale',
         new Map<string, ResolvedClassVisibility>()
@@ -337,7 +339,7 @@ async function runResolvers(
     ),
     // Public fixed totals come from registry rules; protected judge-set totals only from the
     // show-scoped official RPC. Both are merged so the caller keeps the count it may see.
-    resolveHideCountsForClassRows(rows, deps.shareRead, trials, markHideCountsFailed).catch(() => {
+    resolveHideCountsForClassRows(rows, deps.shareRead, trials, markHideCountsFailed, lookups).catch(() => {
       markHideCountsFailed();
       logger.warn(
         `[${deps.tableName}] Hide-count resolve failed; saved counts are kept and retried next sync`,
@@ -348,13 +350,13 @@ async function runResolvers(
     // MYK9-1086: a failed lookup must not read as "no rule", so carry the rule already on this
     // device into the synced row.
     (async () => {
-      const rules = await resolveTimeLimitRulesForClassRows(rows, trials, true).catch(() => null);
+      const rules = await resolveTimeLimitRulesForClassRows(rows, trials, true, lookups).catch(() => null);
       if (rules) return rules;
       clean = false;
       return deps.localTimeLimitRules(rows.map(row => String(row.id)));
     })(),
     // MYK9-494: names come from get_show_judges, never a `people` embed.
-    resolveJudgeNamesForClassRows(rows, deps.shareRead, trials, markUnclean).catch(
+    resolveJudgeNamesForClassRows(rows, deps.shareRead, trials, markUnclean, lookups).catch(
       failed(
         'Judge-name resolve failed; cached names are retained',
         new Map<string, JudgeNameParts | null>()
@@ -415,11 +417,14 @@ function remember(
  */
 export async function resolveClassEnrichment(
   rows: ClassRow[],
-  deps: ClassEnrichmentDeps
+  deps: ClassEnrichmentDeps,
+  /** MYK9-3244 spike: the class bundle's sources, read for exactly these rows. */
+  lookups?: ClassLookupRows
 ): Promise<ClassEnrichment> {
   const userId = readPersistedAuthUserId() ?? 'anon';
   const startedGeneration = generation;
-  let trials: ClassTrialRow[] | undefined;
+  let trials: ClassTrialRow[] | undefined = lookups?.trials;
+  if (lookups) for (const trial of lookups.trials) showByTrial.set(trial.id, trial.show_id);
   if (distinctTrialIds(rows).some(id => !showByTrial.has(id))) {
     trials = await trialsFor(rows, userId);
     // A failed read leaves each resolver to read `trials` itself, uncached, as before.
@@ -458,7 +463,8 @@ export async function resolveClassEnrichment(
   const outcome = await runResolvers(
     missed,
     trials && missed.length === rows.length ? trials : await trialsFor(missed, userId),
-    deps
+    deps,
+    lookups && missed.length === rows.length ? lookups : undefined
   );
   if (outcome.clean) remember(missed, outcome, userId, startedGeneration);
   const fresh = outcome.enrichment;

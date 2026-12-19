@@ -1,0 +1,148 @@
+/**
+ * MYK9-3244 SPIKE: one read for the unscoped trials and classes passes (counts, then rows plus
+ * the class lookups), behind `features.classBundle`.
+ *
+ * Each table's pass keeps its own engine order: it asks for its count where it always does, and
+ * for its rows only inside `fetchRemoteRows`, after the engine captured its guards. The two
+ * passes meet here; when both arrive within `BARRIER_MS` one RPC answers both. A pass whose
+ * partner does not come, a failed, refused or too-large answer, or an unknown bundle version
+ * answers `null`, and the caller reads per table exactly as before.
+ */
+import { logger } from '@myk9/core';
+import { readPersistedAuthUserId } from '@/services/database/persistedAuthUserId';
+import { supabase } from './supabaseBackground';
+import type { ClassLookupRows } from './classLookupRows';
+
+type Side = 'trials' | 'classes';
+const BARRIER_MS = 1_500;
+const BUNDLE_VERSION = 1;
+
+interface Meeting<A, R> {
+  key: string;
+  args: Partial<Record<Side, A>>;
+  resolvers: Partial<Record<Side, (result: R | null) => void>>;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+function createRendezvous<A, R>(run: (args: Record<Side, A>) => Promise<Record<Side, R> | null>) {
+  let open: Meeting<A, R> | null = null;
+  const release = (meeting: Meeting<A, R>) => {
+    clearTimeout(meeting.timer);
+    if (open === meeting) open = null;
+    for (const resolve of Object.values(meeting.resolvers)) resolve?.(null);
+  };
+  return (key: string, side: Side, arg: A, signal?: AbortSignal): Promise<R | null> =>
+    new Promise(resolve => {
+      if (signal?.aborted) return resolve(null);
+      const meeting = open;
+      if (meeting && meeting.key === key && !meeting.args[side]) {
+        clearTimeout(meeting.timer);
+        open = null;
+        meeting.args[side] = arg;
+        meeting.resolvers[side] = resolve;
+        run(meeting.args as Record<Side, A>).then(
+          result => {
+            meeting.resolvers.trials?.(result ? result.trials : null);
+            meeting.resolvers.classes?.(result ? result.classes : null);
+          },
+          () => {
+            meeting.resolvers.trials?.(null);
+            meeting.resolvers.classes?.(null);
+          }
+        );
+        return;
+      }
+      if (meeting) release(meeting);
+      const next: Meeting<A, R> = {
+        key,
+        args: { [side]: arg },
+        resolvers: { [side]: resolve },
+        timer: setTimeout(() => release(next), BARRIER_MS),
+      };
+      open = next;
+      signal?.addEventListener('abort', () => release(next), { once: true });
+    });
+}
+
+const accountKey = (): string => readPersistedAuthUserId() ?? 'anon';
+const list = (ids: ReadonlySet<string> | undefined): string[] => [...(ids ?? [])].sort();
+
+interface BundleAnswer {
+  bundle_version?: number;
+  too_large?: boolean;
+  counts?: { trials: number; classes: number };
+  trials?: unknown[];
+  classes?: unknown[];
+  lookups?: ClassLookupRows;
+}
+
+async function callBundle(params: Record<string, unknown>): Promise<BundleAnswer | null> {
+  const { data, error } = await supabase.rpc(
+    'replication_class_bundle' as never,
+    params as never
+  );
+  if (error) {
+    logger.warn('[classBundle] bundle unavailable; reading per table', 'replication', {
+      message: error.message,
+    });
+    return null;
+  }
+  const answer = data as BundleAnswer | null;
+  if (!answer || answer.bundle_version !== BUNDLE_VERSION || answer.too_large) return null;
+  return answer;
+}
+
+const countsMeeting = createRendezvous<ReadonlySet<string> | undefined, number>(async args => {
+  const answer = await callBundle({
+    p_mode: 'counts',
+    p_excluded_show_ids: list(args.trials),
+    p_excluded_trial_ids: list(args.classes),
+  });
+  const counts = answer?.counts;
+  if (!counts || typeof counts.trials !== 'number' || typeof counts.classes !== 'number') {
+    return null;
+  }
+  return { trials: counts.trials, classes: counts.classes };
+});
+
+export interface BundledClassRows {
+  rows: unknown[];
+  lookups: ClassLookupRows | undefined;
+}
+
+const rowsMeeting = createRendezvous<ReadonlySet<string> | undefined, BundledClassRows>(
+  async args => {
+    const answer = await callBundle({
+      p_mode: 'rows',
+      p_excluded_show_ids: list(args.trials),
+      p_excluded_trial_ids: list(args.classes),
+    });
+    if (!answer || !Array.isArray(answer.trials) || !Array.isArray(answer.classes)) return null;
+    return {
+      trials: { rows: answer.trials, lookups: undefined },
+      classes: { rows: answer.classes, lookups: answer.lookups },
+    };
+  }
+);
+
+/**
+ * The unscoped count for one side, answered together with the other side's, or `null` to count
+ * per table. `excluded` is the side's past-show exclusion (show ids for trials, trial ids for
+ * classes), exactly as its own count would apply it.
+ */
+export function bundledUnscopedCount(
+  side: Side,
+  excluded: ReadonlySet<string> | undefined,
+  signal?: AbortSignal
+): Promise<number | null> {
+  return countsMeeting(`${accountKey()}:counts`, side, excluded, signal);
+}
+
+/** The unscoped full fetch for one side (cold only), or `null` to read per table. */
+export function bundledUnscopedRows(
+  side: Side,
+  excluded: ReadonlySet<string> | undefined,
+  signal?: AbortSignal
+): Promise<BundledClassRows | null> {
+  return rowsMeeting(`${accountKey()}:rows`, side, excluded, signal);
+}

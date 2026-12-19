@@ -15,6 +15,9 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
+import { features } from '@/config/features';
+import { bundledUnscopedCount, bundledUnscopedRows } from './classBundle';
+import type { ClassLookupRows } from './classLookupRows';
 import { supabase } from '@/services/database/supabaseClient';
 import { fetchKeysetPages } from './keysetPager';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
@@ -137,15 +140,20 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     () => classReplicationSelect()
   );
   /** One set of lookups for every pass that reaches enrichment together. */
+  private readonly enrichmentDeps = {
+    shareRead: this.shareShowRead,
+    localTimeLimitRules: (ids: string[]) => this.cachedTimeLimitRules(ids),
+    tableName: this.getTableName(),
+  };
   private readonly coalescedEnrichment = createClassEnrichmentCoalescer(
-    rows =>
-      resolveClassEnrichment(rows, {
-        shareRead: this.shareShowRead,
-        localTimeLimitRules: ids => this.cachedTimeLimitRules(ids),
-        tableName: this.getTableName(),
-      }),
+    rows => resolveClassEnrichment(rows, this.enrichmentDeps),
     () => this.activeClassPasses > 1
   );
+
+  /** MYK9-3244 spike: an unscoped pass on a replica that has never finished a full sync. */
+  private async isColdUnscoped(): Promise<boolean> {
+    return features.classBundle && !(await this.getSyncMetadata(''))?.lastFullSyncAt;
+  }
 
   /** Bumped on entry and exit of `clearCachedHideCounts`, so a lookup that spans it can tell. */
   protected hideCountBoundaryGeneration = 0;
@@ -224,12 +232,15 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
    */
   private async enrichClassRows(
     rows: ClassRow[],
-    answered?: Set<string>
+    answered?: Set<string>,
+    lookups?: ClassLookupRows
   ): Promise<EnrichedClassRow[]> {
     const boundary = this.hideCountBoundaryGeneration;
     let enrichment: ClassEnrichment;
     try {
-      enrichment = await this.coalescedEnrichment(rows);
+      enrichment = lookups
+        ? await resolveClassEnrichment(rows, this.enrichmentDeps, lookups)
+        : await this.coalescedEnrichment(rows);
       // MYK9-2923: a boundary that ran or is running since this began means the answer was
       // read under the previous role. Drop its counts and leave the classes unanswered. The sync
       // then scrubs again as it ends (`crossedBoundary` in `sync`), which resets the watermarks,
@@ -352,6 +363,10 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         try {
           // A trial-scoped pass never carries the past-show exclusion (`getPastShowsFilter`).
           if (scope.value) return await this.classScopeReads.count(scope.value, signal);
+          if (await this.isColdUnscoped()) {
+            const bundled = await bundledUnscopedCount('classes', past?.trialIds, signal);
+            if (bundled !== null) return bundled;
+          }
           let query = asBackgroundRead(
             supabase.from('classes').select('id', { count: 'exact', head: true })
           );
@@ -391,6 +406,19 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         // MYK9-3232: with sibling trial passes running, enrichment reads `trials` once for all.
         if (scope.value && forceFullSync && this.activeClassPasses <= 1) {
           prefetchClassTrials(scope.value, signal);
+        }
+        const bundled =
+          features.classBundle && !scope.value && forceFullSync && since <= 0
+            ? await bundledUnscopedRows('classes', past?.trialIds, signal)
+            : null;
+        if (bundled) {
+          const bundledRows = bundled.rows as ClassRow[];
+          const owed = await this.fetchOwedClassRows(bundledRows, scope, past?.trialIds);
+          return this.enrichClassRows(
+            [...bundledRows, ...owed],
+            answered,
+            owed.length === 0 ? bundled.lookups : undefined
+          );
         }
         const rows = scope.value
           ? await this.classScopeReads.rows(scope.value, since, signal)

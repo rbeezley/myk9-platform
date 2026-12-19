@@ -25,6 +25,7 @@ import { filtersUpdate, focusedPanelShows } from './cockpitFocusRules';
 import { FinishClassSetNotice } from './FinishClassSetNotice';
 import { CockpitAttentionStrip } from './CockpitAttentionStrip';
 import { readAttentionOpenChoice } from './attentionOpenChoice';
+import { useAttentionDefaultOpen } from './useAttentionDefaultOpen';
 import { SecretaryCockpitFocusedClass } from './SecretaryCockpitFocusedClass';
 import { useFocusedClassSetupActions } from './FocusedClassSetupActions';
 import { useClassJudgeAssignment } from '@/components/classes/useClassJudgeAssignment';
@@ -55,6 +56,7 @@ export function SecretaryCockpit({
   showName,
   waitlist,
   waitlistPending = false,
+  attentionSettled = true,
 }: {
   snapshot: SecretaryCockpitSnapshot;
   canManageShow: boolean;
@@ -75,6 +77,11 @@ export function SecretaryCockpit({
   /** The waitlist offer, shown inside Needs attention (MYK9-2968). */
   waitlist?: ReactNode;
   waitlistPending?: boolean;
+  /**
+   * True once what feeds Needs attention (held entries, the waitlist) has loaded, which is when
+   * the strip decides whether to start open (MYK9-3074).
+   */
+  attentionSettled?: boolean;
 }) {
   const { state: urlState, updateState } = useSecretaryCockpitUrlState();
   // A Select classes link's trial or class (MYK9-1324) opens and scrolls like the cockpit's own.
@@ -153,6 +160,11 @@ export function SecretaryCockpit({
   const [attentionOpenChoice, setAttentionOpenChoice] = useState<boolean | null>(
     readAttentionOpenChoice
   );
+  const attentionDefaultOpen = useAttentionDefaultOpen(
+    snapshot.showId,
+    attentionSettled,
+    model.attention.all
+  );
   const { shows: panelShows, listed: focusedClassIsVisible } = focusedPanelShows(
     model,
     state.pickedClassId
@@ -183,7 +195,7 @@ export function SecretaryCockpit({
   if (waitlistPending && !waitlistSeen) setWaitlistSeen(true);
   const attentionStrip = (model.attention.items.length > 0 || waitlistPending || waitlistSeen) && (
     <CockpitAttentionStrip
-      openChoice={attentionOpenChoice}
+      openChoice={attentionOpenChoice ?? attentionDefaultOpen}
       onOpenChoiceChange={setAttentionOpenChoice}
       items={model.attention.items}
       all={model.attention.all}

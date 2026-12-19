@@ -247,6 +247,8 @@ export default function ShowDeskPanel({
           />
         ),
         waitlistPending,
+        // A stale count must not decide the strip's default (MYK9-3074).
+        attentionSettled: waiting.heldEntries !== undefined && waiting.waitlist !== null,
       })}
       canManageShow={canManageShow}
       onCommand={runCommand}

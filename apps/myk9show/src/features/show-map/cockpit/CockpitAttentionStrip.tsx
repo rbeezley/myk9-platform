@@ -28,7 +28,7 @@ const CHIP_CLASS =
  * accessible description (touch and screen readers), where a title alone is never read.
  *
  * The heading folds the pills away (MYK9-1727). It starts folded at every width (MYK9-2968) with
- * the count showing, and a folded strip still names every blocker, so what stops the show is never
+ * the count showing, unless it holds non-blocker work (MYK9-3074, decided by the cockpit), and a folded strip still names every blocker, so what stops the show is never
  * hidden. The secretary's choice lasts the session; a new issue never opens it or moves the page.
  */
 export function CockpitAttentionStrip({

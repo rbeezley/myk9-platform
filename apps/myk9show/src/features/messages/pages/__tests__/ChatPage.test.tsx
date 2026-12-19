@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import ChatPage from '../ChatPage';
 
@@ -107,11 +107,19 @@ describe('ChatPage', () => {
     expect(screen.getByPlaceholderText(/message/i)).toBeInTheDocument();
   });
 
-  it('subscribes the route show so a secretary reply arrives live, and releases it on leave', () => {
+  it('subscribes the route show so a secretary reply arrives live, and releases it on leave', async () => {
+    mockStoreState.fetchThreads = vi.fn().mockResolvedValue(true);
     const { unmount } = render(<ChatPage />);
-    expect(mockStoreState.setRouteShowId).toHaveBeenCalledWith('show-1');
+    // Subscribed after the page's own read, marked read so the subscription adds no second read.
+    await waitFor(() => expect(mockStoreState.setRouteShowId).toHaveBeenCalledWith('show-1', true));
     unmount();
     expect(mockStoreState.setRouteShowId).toHaveBeenLastCalledWith(null);
+  });
+
+  it('marks a reply read as soon as it shows in the open conversation', () => {
+    mockStoreState.markThreadRead = vi.fn();
+    render(<ChatPage />);
+    expect(mockStoreState.markThreadRead).toHaveBeenCalledWith('thread-1');
   });
 
   it("cold-load: fetches this show's threads on mount and shows loading (not the empty state) until hydrated", async () => {

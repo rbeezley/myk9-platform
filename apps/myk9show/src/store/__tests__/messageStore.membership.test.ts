@@ -177,6 +177,18 @@ describe('message membership changes (MYK9-3221 review)', () => {
     expect(useMessageStore.getState().currentShowIds).toEqual(['a', 'b']);
   });
 
+  it('adds no read for a route show the page already read', async () => {
+    await useMessageStore.getState().subscribe(['a']);
+    db.threadReads = [];
+
+    useMessageStore.getState().setRouteShowId('c', true);
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(db.threadReads).toEqual([]);
+    expect(useMessageStore.getState().currentShowIds).toEqual(['a', 'c']);
+    expect(useMessageStore.getState().isLoading).toBe(false);
+  });
+
   it('lets only the newest membership change settle the error', async () => {
     let release!: () => void;
     db.gate = new Promise<void>(resolve => {

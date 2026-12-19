@@ -467,8 +467,11 @@ export function createMessageSubscriptions(
    * (today's and entered shows) leaves it out; the signal filter drops shows not subscribed.
    * Only a show not already wanted costs a read.
    */
-  const setRouteShowId = (showId: string | null) => {
+  const setRouteShowId = (showId: string | null, alreadyRead = false) => {
     if (showId === get().routeShowId) return;
+    // The page already read this show's threads on its own screen-priority read; subscribing
+    // must not read them again, or its loading state would hide the open conversation.
+    if (showId && alreadyRead) hydrated.add(showId);
     set({ routeShowId: showId });
     // Leaving the page keeps the live channel as is; the next app-level membership change drops it.
     if (showId) void subscribe(get().currentShowIds);

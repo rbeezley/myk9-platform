@@ -25,12 +25,6 @@ export default function ChatPage() {
   // Subscribe this route's show so a secretary reply arrives live: the app-level scope (entered
   // today / Mission Control) can leave it out, and live signals for unsubscribed shows are dropped.
   const setRouteShowId = useMessageStore(s => s.setRouteShowId);
-  useEffect(() => {
-    if (!showId || !user?.id) return;
-    setRouteShowId(showId);
-    return () => setRouteShowId(null);
-  }, [showId, user?.id, setRouteShowId]);
-
   const { sendMessage, isSending } = useMessageMutations();
 
   const thread = threads.find(t => t.show_id === showId && t.participant_id === user?.id);
@@ -48,13 +42,25 @@ export default function ChatPage() {
   useEffect(() => {
     if (!showId || !user?.id) return;
     let active = true;
-    fetchThreads(showId).finally(() => {
-      if (active) setThreadsHydrated(true);
-    });
+    // Subscribe this show for live replies only after the screen read, marked as already read so
+    // the subscription adds no second read; a secretary reply then arrives without a reload.
+    fetchThreads(showId).then(
+      read => {
+        if (!active) return;
+        setRouteShowId(showId, read);
+        setThreadsHydrated(true);
+      },
+      () => {
+        if (!active) return;
+        setRouteShowId(showId);
+        setThreadsHydrated(true);
+      }
+    );
     return () => {
       active = false;
+      setRouteShowId(null);
     };
-  }, [showId, user?.id, fetchThreads]);
+  }, [showId, user?.id, fetchThreads, setRouteShowId]);
 
   useEffect(() => {
     if (thread?.id) {
@@ -63,6 +69,14 @@ export default function ChatPage() {
       });
     }
   }, [thread?.id, fetchMessages, storeMarkThreadRead]);
+
+  // A reply that arrives while the conversation is open is read the moment it shows.
+  const unreadFromOthers = messages.filter(
+    m => m.read_at === null && m.sender_id !== user?.id
+  ).length;
+  useEffect(() => {
+    if (thread?.id && unreadFromOthers > 0) storeMarkThreadRead(thread.id);
+  }, [thread?.id, unreadFromOthers, storeMarkThreadRead]);
 
   useEffect(() => {
     if (messagesEndRef.current?.scrollIntoView) {

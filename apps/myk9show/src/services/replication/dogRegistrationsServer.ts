@@ -4,7 +4,6 @@
  */
 import { abortReason } from '@myk9/replication';
 import { supabase } from './supabaseBackground';
-import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { pageEndsRead } from './pagerServerLimit';
 import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
 import {
@@ -22,9 +21,7 @@ export async function fetchRegistrationsWhere(
   // Batched: the filter travels in the URL (MYK9-272).
   for (const batch of chunk(values, ID_CHUNK_SIZE)) {
     if (signal?.aborted) throw abortReason(signal);
-    let query = asBackgroundRead(
-      supabase.from('dog_registrations').select(DOG_REGISTRATION_SELECT)
-    );
+    let query = supabase.from('dog_registrations').select(DOG_REGISTRATION_SELECT);
     if (signal) query = query.abortSignal(signal);
     const { data, error } = await query.in(column, batch);
     if (error) throw new Error(`Supabase query failed: ${error.message}`);
@@ -44,9 +41,7 @@ export async function fetchChangedRegistrations(since: number): Promise<DogRegis
   let cursorId: string | null = null;
   let previousPageLength = 0;
   for (;;) {
-    let query = asBackgroundRead(
-      supabase.from('dog_registrations').select(DOG_REGISTRATION_SELECT)
-    );
+    let query = supabase.from('dog_registrations').select(DOG_REGISTRATION_SELECT);
     query =
       cursorUpdatedAt && cursorId
         ? query.or(

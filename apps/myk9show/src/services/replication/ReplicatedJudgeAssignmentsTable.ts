@@ -22,7 +22,6 @@ import {
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
 import { supabase } from './supabaseBackground';
-import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import {
   invalidateClassEnrichment,
   invalidateClassEnrichmentForAssignments,
@@ -191,9 +190,7 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
           let previousPageLength = 0;
           for (;;) {
             if (signal?.aborted) throw abortReason(signal);
-            let query = asBackgroundRead(
-              supabase.from('judge_assignments').select(JUDGE_ASSIGNMENT_SELECT)
-            );
+            let query = supabase.from('judge_assignments').select(JUDGE_ASSIGNMENT_SELECT);
             query =
               cursorUpdatedAt && cursorId
                 ? query.or(

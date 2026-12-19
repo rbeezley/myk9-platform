@@ -1,4 +1,3 @@
-import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { abortReason } from '@myk9/replication';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import { pageEndsRead } from './pagerServerLimit';
@@ -81,7 +80,7 @@ export async function fetchKeysetPages<Q extends KeysetQuery<Q>>({
 
   for (;;) {
     if (signal?.aborted) throw abortReason(signal);
-    let query = asBackgroundRead(base());
+    let query = base();
     if (cursor === 'id') {
       if (cursorId) query = query.gt('id', cursorId);
       query = query.order('id', { ascending: true });

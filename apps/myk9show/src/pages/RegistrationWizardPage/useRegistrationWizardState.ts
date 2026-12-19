@@ -413,7 +413,9 @@ export function useRegistrationWizardState() {
   } = useDraftPersistence(showId || '', userId, currentStepId, {
     autoSaveInterval: 30000,
     debug: import.meta.env.DEV,
-    suppressSave: isPassiveAutoTick,
+    // MYK9-3181: only exhibitors have a resume path. A staff on-behalf entry saved here
+    // would only resurface as the staff member's own "Continue your entry" prompt.
+    suppressSave: isPassiveAutoTick || currentWorkflowMode !== 'exhibitor',
   });
 
   // Step helpers

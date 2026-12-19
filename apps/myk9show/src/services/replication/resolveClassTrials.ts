@@ -5,7 +5,6 @@
  * `trials` itself when it is absent, so a direct caller is unchanged.
  */
 import { supabase } from './supabaseBackground';
-import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 
 /** The columns any of the four enrichments reads off a trial. */
 export interface ClassTrialRow {
@@ -40,9 +39,7 @@ export async function readTrialsByIds(
 ): Promise<ClassTrialRow[] | undefined> {
   if (trialIds.length === 0) return [];
   try {
-    let query = asBackgroundRead(
-      supabase.from('trials').select(CLASS_TRIAL_COLUMNS).in('id', trialIds)
-    );
+    let query = supabase.from('trials').select(CLASS_TRIAL_COLUMNS).in('id', trialIds);
     if (signal) query = query.abortSignal(signal);
     const { data, error } = await query;
     return error ? undefined : ((data ?? []) as ClassTrialRow[]);

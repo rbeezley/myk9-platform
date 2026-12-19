@@ -6,7 +6,6 @@
  * same resolver the online hooks use — so there's one definition of the cascade.
  */
 
-import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { resolveCheckinCascade, type VisibilityPreset } from '@myk9/secretary';
 import { supabase } from './supabaseBackground';
 import type { ClassTrialRow } from './resolveClassTrials';
@@ -47,7 +46,7 @@ export async function resolveVisibilityForClassRows(
     const trials: ReadonlyArray<{ id: string; show_id: string | null }> = preloadedTrials
       ? preloadedTrials.filter(trial => trialIds.includes(trial.id))
       : await readBatch('trials', trialIds, () =>
-          asBackgroundRead(supabase.from('trials').select('id, show_id').in('id', trialIds))
+          supabase.from('trials').select('id, show_id').in('id', trialIds)
         );
     const showIds = [...new Set(trials.flatMap(trial => (trial.show_id ? [trial.show_id] : [])))];
     const [shows, trialOverrides, classOverrides] = await Promise.all([

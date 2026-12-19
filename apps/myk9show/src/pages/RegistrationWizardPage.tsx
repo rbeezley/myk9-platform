@@ -301,7 +301,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                   completedSteps={completedSteps}
                   onStepClick={handleStepClick}
                   trailing={
-                    entryCloseAvailability.canEnter && !isLastStep ? (
+                    entryCloseAvailability.canEnter && !isLastStep && !isStaff ? (
                       <DraftIndicator hasUnsavedChanges={!!hasUnsavedChanges} />
                     ) : undefined
                   }

@@ -1,4 +1,3 @@
-import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { supabase } from './supabaseBackground';
 
 /**
@@ -21,9 +20,7 @@ import { supabase } from './supabaseBackground';
 export async function verifyPaperworkPrintsEmpty(showId: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
   try {
-    const { data, error } = await asBackgroundRead(
-      supabase.rpc('count_paperwork_prints', { p_show_id: showId })
-    );
+    const { data, error } = await supabase.rpc('count_paperwork_prints', { p_show_id: showId });
     return !error && data === 0;
   } catch {
     return false;

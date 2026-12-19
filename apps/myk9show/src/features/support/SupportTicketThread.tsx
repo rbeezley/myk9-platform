@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   useMarkSupportTicketMessagesRead,
@@ -66,8 +67,8 @@ export function SupportTicketThread({
               <div
                 className={
                   mine
-                    ? 'max-w-[85%] rounded-xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground'
-                    : 'max-w-[85%] rounded-xl rounded-bl-sm bg-muted px-3 py-2 text-sm'
+                    ? 'max-w-[85%] select-text whitespace-pre-wrap break-words rounded-xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground'
+                    : 'max-w-[85%] select-text whitespace-pre-wrap break-words rounded-xl rounded-bl-sm bg-muted px-3 py-2 text-sm'
                 }
               >
                 {message.body}
@@ -87,14 +88,14 @@ export function SupportTicketThread({
         </Alert>
       )}
 
-      <form onSubmit={submitReply} className="flex gap-2">
-        <input
-          type="text"
+      <form onSubmit={submitReply} className="flex items-end gap-2">
+        <Textarea
           aria-label="Reply to support ticket"
           value={reply}
           onChange={event => setReply(event.target.value)}
           placeholder="Reply"
-          className="min-h-11 flex-1 rounded-lg bg-muted px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+          rows={4}
+          className="min-h-24 flex-1 resize-y border-0 bg-muted px-3 py-2.5 text-sm shadow-none focus-visible:ring-ring"
         />
         <Button
           type="submit"

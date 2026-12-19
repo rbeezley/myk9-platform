@@ -14,7 +14,6 @@ import {
   type ReplicatedRow,
 } from '@myk9/replication';
 import { supabase } from './supabaseBackground';
-import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import {
   DOG_REGISTRATIONS_PAGE_SIZE,
   asServerBacked,
@@ -52,7 +51,7 @@ export async function fetchVisibleRegistrationIds(
   for (let page = 0; page < DOG_REGISTRATION_ID_PASS_MAX_PAGES; page++) {
     // Cancelled: an incomplete id set must never drive a removal.
     if (signal?.aborted) return null;
-    let query = asBackgroundRead(supabase.from('dog_registrations').select('id'));
+    let query = supabase.from('dog_registrations').select('id');
     if (signal) query = query.abortSignal(signal);
     if (lastId !== undefined) query = query.gt('id', lastId);
     const { data, error } = await query

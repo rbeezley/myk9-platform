@@ -19,7 +19,6 @@
  *   mode; per-show passes lifted the watermark the all-shows pass read.
  */
 
-import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { pageEndsRead } from './pagerServerLimit';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import { ArmbandInUseError } from './armbandInUse';
@@ -229,7 +228,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
         const assignedOnly = forceFullSync || since <= 0;
         for (;;) {
           if (signal?.aborted) throw abortReason(signal);
-          let query = scopeQuery(asBackgroundRead(supabase.from('armbands').select('*')));
+          let query = scopeQuery(supabase.from('armbands').select('*'));
           if (assignedOnly) query = query.eq('is_available', false);
           if (cursorUpdatedAt && cursorId) {
             query = query.or(
@@ -295,7 +294,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
       getRemoteRowCount: async ({ signal }) => {
         try {
           let countQuery = scopeQuery(
-            asBackgroundRead(supabase.from('armbands').select('id', { count: 'exact', head: true }))
+            supabase.from('armbands').select('id', { count: 'exact', head: true })
           ).eq('is_available', false);
           if (signal) countQuery = countQuery.abortSignal(signal);
           const { count, error } = await countQuery;

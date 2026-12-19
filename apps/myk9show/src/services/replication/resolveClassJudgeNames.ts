@@ -1,5 +1,4 @@
 import { supabase } from './supabaseBackground';
-import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { logger } from '@/utils/logger';
 import { readNow, type ShareRead } from '@/services/database/_shared/shareInFlight';
 import {
@@ -51,9 +50,7 @@ export async function resolveJudgeNamesForClassRows(
   if (preloadedTrials) {
     trials = preloadedTrials;
   } else {
-    const { data, error } = await asBackgroundRead(
-      supabase.from('trials').select('id, show_id').in('id', trialIds)
-    );
+    const { data, error } = await supabase.from('trials').select('id, show_id').in('id', trialIds);
 
     if (error) {
       onPartialFailure?.();
@@ -79,9 +76,7 @@ export async function resolveJudgeNamesForClassRows(
   const partsByShowId =
     showIds.length === 0
       ? new Map<string, Map<string, JudgeNameParts>>()
-      : await shareRead(`judges:${showIds.join(',')}`, () =>
-          fetchShowsJudgeNameParts(showIds, { background: true })
-        );
+      : await shareRead(`judges:${showIds.join(',')}`, () => fetchShowsJudgeNameParts(showIds));
 
   for (const row of rows) {
     const showId = row.trial_id ? showIdByTrialId.get(row.trial_id) : undefined;

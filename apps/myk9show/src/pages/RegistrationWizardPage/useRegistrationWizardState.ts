@@ -46,6 +46,7 @@ import {
   wizardPaymentMode,
 } from './useWizardJuniorDeclaration';
 import { useDraftPersistence } from '@/hooks/useDraftPersistence';
+import { draftStorageKeyPrefixForMode } from '@/hooks/draftStorageKeys';
 import { useAutoTickMarker } from './useAutoTickMarker';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
@@ -414,6 +415,7 @@ export function useRegistrationWizardState() {
     autoSaveInterval: 30000,
     debug: import.meta.env.DEV,
     suppressSave: isPassiveAutoTick,
+    storageKeyPrefix: draftStorageKeyPrefixForMode(currentWorkflowMode),
   });
 
   // Step helpers

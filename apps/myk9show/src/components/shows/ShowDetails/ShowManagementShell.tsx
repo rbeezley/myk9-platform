@@ -48,6 +48,7 @@ import { MANAGER_SHOW_TABS, type ShowTabId } from '@/routes/showManagementSectio
 import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessSignals';
 import type { Show } from '@/types/show-types';
 import type { GeneratedPremium } from '@/types/premium-types';
+import { useShowAttention } from '@/features/show-map/useShowAttention';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { premiumOrganizationMismatch } from './showFormPremiumSync';
 import { fetchPremiumFacts } from '@/features/premium/fetchPremium';
@@ -152,6 +153,15 @@ function AuthorizedShowManagementShell({
 }: AuthorizedShowManagementShellProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  // MYK9-3254: the Needs Attention tab's count comes from the same snapshot as its page.
+  const attention = useShowAttention(show);
+  const tabsWithAttention = useMemo(
+    () =>
+      sectionTabs.map(tab =>
+        tab.id === 'attention' ? { ...tab, count: attention.countLabel } : tab
+      ),
+    [attention.countLabel, sectionTabs]
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   const updateShowLocally = useShowStore(s => s.updateShow);
   // Read from the ROUTER's params, not `window.location`: this shell is mounted
@@ -331,7 +341,7 @@ function AuthorizedShowManagementShell({
             inside the body, or a verb in the header Actions menu. */}
         {show?.id && (
           <PrimaryTabs
-            tabs={sectionTabs}
+            tabs={tabsWithAttention}
             value={activeTabId}
             onValueChange={goToTab}
             className="mt-2 max-sm:!mt-0 sm:mt-4"

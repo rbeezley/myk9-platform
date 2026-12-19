@@ -17,7 +17,7 @@
  * `view_public_entry_results` so unreleased placements never arrive (MYK9-419).
  */
 
-import { LayoutDashboard, ClipboardList, Medal, FileText, Info } from 'lucide-react';
+import { LayoutDashboard, ClipboardList, Medal, FileText, Info, BellRing } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
   EXHIBITOR_SHOW_TABS,
@@ -55,6 +55,7 @@ export function resolveResultsTabCount(query: {
 
 const SHOW_TAB_ICONS: Record<ShowTabId, LucideIcon> = {
   overview: LayoutDashboard,
+  attention: BellRing,
   entries: ClipboardList,
   results: Medal,
   reports: FileText,

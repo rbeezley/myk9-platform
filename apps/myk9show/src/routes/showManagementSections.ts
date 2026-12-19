@@ -1,5 +1,5 @@
 /**
- * The secretary show page is ONE row of five tabs, and every tab is a real page
+ * The secretary show page is ONE row of six tabs, and every tab is a real page
  * (MYK9-630 phase 2; `docs/plan-secretary-show-actions.md`). Show Desk (id
  * `overview`) is `/shows/:id` itself -- the secretary's show home, which absorbed
  * Setup and Show Day (MYK9-957, `docs/plan-secretary-show-home.md`); the other
@@ -11,7 +11,14 @@
  */
 
 /** Manager tab ids: the secretary's five, which are real child routes of `/shows/:id`. */
-export const SHOW_TAB_IDS = ['overview', 'entries', 'results', 'reports', 'about'] as const;
+export const SHOW_TAB_IDS = [
+  'overview',
+  'attention',
+  'entries',
+  'results',
+  'reports',
+  'about',
+] as const;
 
 export type ShowTabId = (typeof SHOW_TAB_IDS)[number];
 
@@ -24,7 +31,7 @@ export const EXHIBITOR_TAB_IDS = ['my-entries', 'results', 'details'] as const;
 
 export type ExhibitorTabId = (typeof EXHIBITOR_TAB_IDS)[number];
 
-export type ShowManagementSectionPath = 'entries' | 'results' | 'reports' | 'about';
+export type ShowManagementSectionPath = 'attention' | 'entries' | 'results' | 'reports' | 'about';
 
 /** Who a tab, and the section route behind it, is for. Admission is decided by the viewer. */
 export type ShowTabAudience = 'manager' | 'exhibitor';
@@ -57,6 +64,9 @@ export type ShowTabDef = ManagerTabDef | ExhibitorTabDef;
  */
 export const SHOW_TABS: readonly ShowTabDef[] = [
   { audience: 'manager', id: 'overview', label: 'Show Desk', path: '' },
+  // MYK9-3254: the one place for everything outstanding; replaces the Show Desk strip and the
+  // Show tools count.
+  { audience: 'manager', id: 'attention', label: 'Needs Attention', path: 'attention' },
   { audience: 'manager', id: 'entries', label: 'Entry Forms', path: 'entries' },
   // MYK9-2693: labelled Finish; the id and the `results` address stay.
   { audience: 'manager', id: 'results', label: 'Finish', path: 'results' },

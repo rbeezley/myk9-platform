@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
+
+import { render } from '@/test/utils/testUtils';
+import type { ShowAttention } from '@/features/show-map/showAttention';
+
+import NeedsAttentionPage from './NeedsAttentionPage';
+
+const state = vi.hoisted(() => ({ attention: null as unknown, show: { id: 'show-1' } as unknown }));
+
+vi.mock('@/hooks/useFastShowDetails', () => ({
+  useFastShowDetails: () => ({ show: state.show, isLoading: false }),
+}));
+vi.mock('@/features/show-map/useShowAttention', () => ({
+  useShowAttention: () => state.attention,
+}));
+
+function attention(overrides: Partial<ShowAttention>): ShowAttention {
+  return {
+    items: [],
+    count: 0,
+    incomplete: false,
+    countLabel: '0',
+    urgentIncidents: 0,
+    blockerCount: 0,
+    ...overrides,
+  };
+}
+
+function renderPage() {
+  return render(
+    <Routes>
+      <Route path="/shows/:id/attention" element={<NeedsAttentionPage />} />
+    </Routes>,
+    { initialRoute: '/shows/show-1/attention' }
+  );
+}
+
+describe('NeedsAttentionPage (MYK9-3254)', () => {
+  beforeEach(() => {
+    state.show = { id: 'show-1' };
+  });
+
+  it('lists blockers first, then other work, each linking to where it is cleared', () => {
+    state.attention = attention({
+      count: 2,
+      countLabel: '2',
+      items: [
+        {
+          id: 'judge',
+          kind: 'blocker',
+          label: 'Set a judge for Exterior Masters',
+          reason: 'x',
+          classId: 'c1',
+          destination: { kind: 'command', commandId: 'open-schedule:class:c1' },
+        },
+        {
+          id: 'review',
+          kind: 'preparation',
+          label: '4 entries waiting for review',
+          reason: 'x',
+          destinationName: 'Entry Forms',
+          destination: { kind: 'href', href: '/shows/show-1/entries?tab=registrations' },
+        },
+      ],
+    });
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: /Needs Attention/ })).toHaveTextContent('2');
+    const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
+    expect(headings).toEqual(['Blocking the show', 'Other work']);
+    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute(
+      'href',
+      '/shows/show-1?focus=c1'
+    );
+    expect(screen.getByRole('link', { name: 'Open Entry Forms' })).toHaveAttribute(
+      'href',
+      '/shows/show-1/entries?tab=registrations'
+    );
+  });
+
+  it('says plainly when nothing needs attention', () => {
+    state.attention = attention({});
+    renderPage();
+    expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument();
+  });
+
+  it('never claims "nothing" when a check could not run', () => {
+    state.attention = attention({ incomplete: true, countLabel: '?' });
+    renderPage();
+    expect(screen.queryByText('Nothing needs attention.')).not.toBeInTheDocument();
+    expect(screen.getByText(/Some checks could not run/)).toBeInTheDocument();
+  });
+});

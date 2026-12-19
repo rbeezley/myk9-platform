@@ -78,8 +78,8 @@ export function SupportTicketThread({
           if (message.isPrivateNote) {
             return (
               <div key={message.id} className="flex justify-end">
-                <div className="max-w-[85%] select-text whitespace-pre-wrap break-words rounded-xl border border-dashed border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-500/60 dark:bg-amber-950/40 dark:text-amber-100">
-                  <span className="mb-1 flex items-center gap-1 text-xs font-medium">
+                <div className="max-w-[85%] select-text whitespace-pre-wrap break-words rounded-xl border border-dashed border-warning/60 bg-warning/10 px-3 py-2 text-sm text-foreground">
+                  <span className="mb-1 flex items-center gap-1 text-xs font-medium text-warning">
                     <Lock className="h-3 w-3" aria-hidden="true" />
                     Private note, not sent
                   </span>
@@ -154,7 +154,7 @@ export function SupportTicketThread({
           rows={4}
           className={
             isNote
-              ? 'min-h-24 flex-1 resize-y border border-dashed border-amber-400 bg-amber-50 px-3 py-2.5 text-sm shadow-none focus-visible:ring-ring dark:border-amber-500/60 dark:bg-amber-950/40'
+              ? 'min-h-24 flex-1 resize-y border border-dashed border-warning/60 bg-warning/10 px-3 py-2.5 text-sm shadow-none focus-visible:ring-ring'
               : 'min-h-24 flex-1 resize-y border-0 bg-muted px-3 py-2.5 text-sm shadow-none focus-visible:ring-ring'
           }
         />

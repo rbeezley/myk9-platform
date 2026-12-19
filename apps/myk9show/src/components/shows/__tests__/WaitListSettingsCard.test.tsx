@@ -280,7 +280,7 @@ describe('WaitListSettingsCard', () => {
 
   // The Waitlist tab's Full / spots-available cards derive from these settings (Codex review of #2735).
   it('a successful save refreshes the judge-day capacity cards', async () => {
-    mockUpdateEq.mockResolvedValue({ error: null });
+    mockUpdateEq.mockResolvedValue({ data: [{ id: 'show-1' }], error: null });
     const queryClient = createTestQueryClient();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     render(<WaitListSettingsCard showId="show-1" />, { queryClient });
@@ -475,7 +475,7 @@ describe('WaitListSettingsCard', () => {
   );
 
   describe('how entries are accepted (MYK9-3045)', () => {
-    it('saves random draw with Save, after the settings write', async () => {
+    it('saves random draw with Save, touching only entry_method', async () => {
       const user = userEvent.setup();
       render(<WaitListSettingsCard showId="show-1" />);
 
@@ -487,9 +487,7 @@ describe('WaitListSettingsCard', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ entry_method: 'random_draw' }));
-      expect(mockUpdate.mock.calls[0]).toEqual([
-        expect.objectContaining({ default_judge_day_capacity: 125 }),
-      ]);
+      expect(mockUpdate).toHaveBeenCalledTimes(1);
     });
 
     it('does not offer random draw while spots are held for mail-in entries', async () => {
@@ -527,10 +525,7 @@ describe('WaitListSettingsCard', () => {
     });
 
     it('says why the method cannot change once the show has entries', async () => {
-      // The settings write lands first; the method write is the one refused.
-      mockUpdateEq
-        .mockResolvedValueOnce({ data: [{ id: 'show-1' }], error: null })
-        .mockResolvedValue({ data: null, error: { code: '55000', message: 'locked' } });
+      mockUpdateEq.mockResolvedValue({ data: null, error: { code: '55000', message: 'locked' } });
       const user = userEvent.setup();
       render(<WaitListSettingsCard showId="show-1" />);
 
@@ -541,6 +536,76 @@ describe('WaitListSettingsCard', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
       expect(await screen.findByRole('alert')).toHaveTextContent(/can no longer change/);
+    });
+  });
+  describe('what a save writes (MYK9-3184 review)', () => {
+    it('sends only the columns that changed', async () => {
+      render(<WaitListSettingsCard showId="show-1" />);
+      await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
+      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+      expect(mockUpdate).toHaveBeenCalledWith({ default_judge_day_capacity: 150 });
+    });
+
+    it('treats an update that changed no row as a failed save, not Saved', async () => {
+      mockUpdateEq.mockResolvedValue({ data: [], error: null });
+      render(<WaitListSettingsCard showId="show-1" />);
+      await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
+      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save these settings");
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('keeps Save off for a held-spots strategy with no number', async () => {
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+      await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
+      await user.click(screen.getByRole('combobox', { name: 'Mail-In Reservation Strategy' }));
+      await user.click(await screen.findByRole('option', { name: 'Fixed Count' }));
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+      fireEvent.change(screen.getByLabelText('Reserved Spots'), { target: { value: '5' } });
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
+
+    it('leaving random draw writes the method first, then the settings, with its follow-ups', async () => {
+      mockSingle.mockResolvedValue({ data: makeRow({ entry_method: 'random_draw' }), error: null });
+      const user = userEvent.setup();
+      const queryClient = createTestQueryClient();
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      render(<WaitListSettingsCard showId="show-1" />, { queryClient });
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).toHaveTextContent('Random draw'));
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name: 'First received' }));
+      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
+      expect(mockUpdate.mock.calls[0]).toEqual([{ entry_method: 'first_received' }]);
+      expect(mockUpdate.mock.calls[1]).toEqual([{ default_judge_day_capacity: 150 }]);
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['show-entry-method', 'show-1'] });
+    });
+
+    it('runs the method follow-ups even when the settings write fails afterwards', async () => {
+      mockSingle.mockResolvedValue({ data: makeRow({ entry_method: 'random_draw' }), error: null });
+      mockUpdateEq
+        .mockResolvedValueOnce({ data: [{ id: 'show-1' }], error: null })
+        .mockResolvedValue({ data: null, error: { code: '23514', message: 'value required' } });
+      const user = userEvent.setup();
+      const queryClient = createTestQueryClient();
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      render(<WaitListSettingsCard showId="show-1" />, { queryClient });
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).toHaveTextContent('Random draw'));
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name: 'First received' }));
+      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(await screen.findByRole('alert')).toBeVisible();
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['show-entry-method', 'show-1'] });
     });
   });
 });

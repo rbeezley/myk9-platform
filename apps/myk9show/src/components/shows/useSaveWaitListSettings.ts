@@ -36,19 +36,36 @@ export class WaitListSaveError extends Error {
   }
 }
 
+/** The columns each config field writes. Only the fields that moved are sent (a stale second device keeps its own edits). */
+function configPayload(
+  next: WaitListShowConfig,
+  stored: WaitListShowConfig
+): TablesUpdate<'shows'> {
+  const payload: TablesUpdate<'shows'> = {};
+  const moved = (key: keyof WaitListShowConfig) => next[key] !== stored[key];
+  if (moved('defaultJudgeDayCapacity'))
+    payload.default_judge_day_capacity = next.defaultJudgeDayCapacity;
+  // The legacy "deadline" strategy reads as None; saving clears it.
+  if (moved('mailInStrategy') || stored.mailInStrategy === 'deadline') {
+    payload.mail_in_strategy = next.mailInStrategy === 'deadline' ? 'none' : next.mailInStrategy;
+    payload.mail_in_deadline = null;
+  }
+  if (moved('mailInValue')) payload.mail_in_value = next.mailInValue;
+  if (moved('mailInAutoRelease')) payload.mail_in_auto_release = next.mailInAutoRelease;
+  if (moved('mailInReleaseDate')) payload.mail_in_release_date = next.mailInReleaseDate;
+  if (moved('waitlistPaymentDeadlineHours'))
+    payload.waitlist_payment_deadline_hours = next.waitlistPaymentDeadlineHours;
+  if (moved('waitlistLimit')) payload.waitlist_limit = next.waitlistLimit;
+  if (moved('waitlistCloseDate') || moved('waitlistCloseTime')) {
+    payload.waitlist_close_date = next.waitlistCloseDate;
+    payload.waitlist_close_time = next.waitlistCloseDate ? next.waitlistCloseTime : null;
+  }
+  return payload;
+}
+
 function settingsPayload(draft: WaitListDraft, stored: WaitListSettings): TablesUpdate<'shows'> {
-  const { config } = draft;
   return {
-    default_judge_day_capacity: config.defaultJudgeDayCapacity,
-    mail_in_strategy: config.mailInStrategy === 'deadline' ? 'none' : config.mailInStrategy,
-    mail_in_value: config.mailInValue,
-    mail_in_deadline: null,
-    mail_in_auto_release: config.mailInAutoRelease,
-    mail_in_release_date: config.mailInReleaseDate,
-    waitlist_payment_deadline_hours: config.waitlistPaymentDeadlineHours,
-    waitlist_limit: config.waitlistLimit,
-    waitlist_close_date: config.waitlistCloseDate,
-    waitlist_close_time: config.waitlistCloseDate ? config.waitlistCloseTime : null,
+    ...configPayload(draft.config, stored.config),
     // Only the switches that moved, so a save never overwrites another device's change to the other.
     ...(draft.allowWaitlists !== stored.allowWaitlists && { allow_waitlist: draft.allowWaitlists }),
     ...(draft.autoOffer !== stored.autoOffer && { waitlist_auto_offer: draft.autoOffer }),
@@ -63,12 +80,25 @@ export function useSaveWaitListSettings(showId: string, stored: WaitListSettings
   return useMutation({
     mutationFn: async (draft: WaitListDraft) => {
       if (!stored) throw new WaitListSaveError('settings', null);
+      // The two writes are separate, so each runs its own follow-ups the moment it lands: a later
+      // refusal must not leave the half that did save without them.
       const writeSettings = async () => {
-        const { error } = await supabase
+        const payload = settingsPayload(draft, stored);
+        if (Object.keys(payload).length === 0) return;
+        const { data: updated, error } = await supabase
           .from('shows')
-          .update(settingsPayload(draft, stored))
-          .eq('id', showId);
+          .update(payload)
+          .eq('id', showId)
+          .select('id');
         if (error) throw new WaitListSaveError('settings', error);
+        // A permission refusal can come back as success with no row changed.
+        if (updated?.length !== 1) throw new WaitListSaveError('settings', null);
+        if ('allow_waitlist' in payload) void syncTable?.('shows');
+        // The size, closing time and the show-wide switch change the server's Full / waitlist decision
+        // (MYK9-3059, MYK9-1019): the wizard's and the cart's reads, and the show row Edit class reads.
+        void queryClient.invalidateQueries({ queryKey: classAvailabilityQueryKey(showId) });
+        // The Waitlist tab's Full / spots-available cards are computed from these settings.
+        void queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });
       };
       const writeMethod = async () => {
         try {
@@ -76,6 +106,8 @@ export function useSaveWaitListSettings(showId: string, stored: WaitListSettings
         } catch (error) {
           throw new WaitListSaveError('entryMethod', error as { code?: string; message?: string });
         }
+        void reconfirmShowPhase(showId, { changed: true });
+        void queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });
       };
       if (draft.entryMethod === stored.entryMethod) {
         await writeSettings();
@@ -88,30 +120,23 @@ export function useSaveWaitListSettings(showId: string, stored: WaitListSettings
       }
     },
     onSuccess: (_result, draft) => {
-      if (!stored) return;
-      // Write the saved values into the cache first, so the card reads clean at once instead of
-      // waiting on the refetch below.
+      // Write the saved values into the cache, so the card reads clean at once instead of waiting
+      // on the refetch below. The legacy "deadline" strategy was cleared to none.
       queryClient.setQueryData<WaitListSettings>(waitListSettingsKey(showId), current =>
         current
           ? {
               ...current,
-              config: draft.config,
+              config: {
+                ...draft.config,
+                mailInStrategy:
+                  draft.config.mailInStrategy === 'deadline' ? 'none' : draft.config.mailInStrategy,
+              },
               allowWaitlists: draft.allowWaitlists,
               autoOffer: draft.autoOffer,
               entryMethod: draft.entryMethod,
             }
           : current
       );
-      if (draft.entryMethod !== stored.entryMethod) {
-        void reconfirmShowPhase(showId, { changed: true });
-        void queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });
-      }
-      if (draft.allowWaitlists !== stored.allowWaitlists) void syncTable?.('shows');
-      // The size, closing time and the show-wide switch change the server's Full / waitlist decision
-      // (MYK9-3059, MYK9-1019): the wizard's and the cart's reads, and the show row Edit class reads.
-      void queryClient.invalidateQueries({ queryKey: classAvailabilityQueryKey(showId) });
-      // The Waitlist tab's Full / spots-available cards are computed from these settings.
-      void queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });
     },
     // One of the two writes can land before the other fails: read what is really stored.
     onSettled: () => void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) }),

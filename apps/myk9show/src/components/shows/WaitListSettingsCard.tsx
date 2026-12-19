@@ -80,6 +80,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   const mailInHeld = form.mailInStrategy !== 'none';
 
   function stage(update: () => void) {
+    // While a save is in flight an edit would be dropped by the save landing, so it waits.
+    if (mutation.isPending) return;
     isDirty.current = true;
     // A new edit retires the last "Saved" and any old failure.
     mutation.reset();
@@ -114,6 +116,9 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   const limitInvalid =
     form.waitlistLimit !== null &&
     (!Number.isInteger(form.waitlistLimit) || form.waitlistLimit < 1);
+  // The database refuses a held-spots strategy with no number (shows_mail_in_value_required).
+  const valueMissing =
+    (strategy === 'fixed' || strategy === 'percentage') && form.mailInValue === null;
   // The waitlist ends no later than entries do (the server holds it to the entry close).
   const closeTooLate =
     !!form.waitlistCloseDate &&
@@ -187,7 +192,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           }
           checked={allowWaitlists}
           onCheckedChange={checked => stage(() => setAllowWaitlists(checked))}
-          disabled={isLoading}
+          disabled={isLoading || mutation.isPending}
         />
 
         {/* Automatic offers (MYK9-1003) */}
@@ -201,7 +206,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           }
           checked={autoOffer}
           onCheckedChange={checked => stage(() => setAutoOffer(checked))}
-          disabled={isLoading}
+          disabled={isLoading || mutation.isPending}
         />
 
         {/* Judge Daily Capacity */}
@@ -398,10 +403,18 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           </p>
         )}
 
+        {valueMissing && (
+          <p className="text-sm text-muted-foreground">
+            Enter how many spots to hold for mail-in entries, or set the reservation to None.
+          </p>
+        )}
+
         <div className="flex flex-wrap items-center gap-3">
           <Button
             onClick={handleSave}
-            disabled={mutation.isPending || limitInvalid || closeTooLate || !hasChanges}
+            disabled={
+              mutation.isPending || limitInvalid || closeTooLate || valueMissing || !hasChanges
+            }
           >
             {mutation.isPending ? 'Saving…' : 'Save'}
           </Button>

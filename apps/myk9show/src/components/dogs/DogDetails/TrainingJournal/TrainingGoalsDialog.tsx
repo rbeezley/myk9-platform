@@ -58,7 +58,7 @@ export function TrainingGoalsDialog({
           <DialogTitle>Training Goals</DialogTitle>
         </DialogHeader>
         <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-[1fr_10rem_9rem_auto] sm:items-end">
+          <div className="grid gap-3 sm:grid-cols-[1fr_10rem_11rem_auto] sm:items-end">
             <div className="space-y-1.5">
               <Label htmlFor="training-goal-title">Goal</Label>
               <Input

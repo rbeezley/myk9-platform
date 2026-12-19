@@ -67,4 +67,29 @@ describe('SupportTicketThread', () => {
       expect.objectContaining({ onSuccess: expect.any(Function) })
     );
   });
+
+  it('uses a multi-line reply box where Enter adds a line and Send posts the breaks', async () => {
+    render(<SupportTicketThread ticketId="ticket-1" currentUserId="user-1" />);
+
+    const box = screen.getByLabelText('Reply to support ticket');
+    expect(box.tagName).toBe('TEXTAREA');
+    expect(box).toHaveAttribute('rows', '4');
+
+    await userEvent.type(box, 'Line one{Enter}Line two');
+    expect(hookState.postMessage).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+
+    expect(hookState.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ body: 'Line one\nLine two' }),
+      expect.anything()
+    );
+  });
+
+  it('keeps line breaks and text selection on message bubbles, and blocks an empty reply', () => {
+    render(<SupportTicketThread ticketId="ticket-1" currentUserId="user-1" />);
+
+    const bubble = screen.getByText('My armband is missing.');
+    expect(bubble).toHaveClass('whitespace-pre-wrap', 'select-text');
+    expect(screen.getByRole('button', { name: 'Send reply' })).toBeDisabled();
+  });
 });

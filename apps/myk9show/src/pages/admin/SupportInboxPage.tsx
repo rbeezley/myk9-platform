@@ -188,7 +188,7 @@ export default function SupportInboxPage() {
             {selectedTicket && user && (
               <div className="space-y-5">
                 <div className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">
-                  <div>
+                  <div className="select-text">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-xl font-semibold">{selectedTicket.subject}</h3>
                       <StatusBadge status={selectedTicket.status} />

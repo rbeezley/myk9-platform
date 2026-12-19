@@ -120,7 +120,10 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
   // "Browse the club directory" link is the way back (MYK9-3084).
   const validatedClub = useCurrentValidatedClubContext();
   const ownClubOpen =
-    validatedClub.status === 'ready' && Boolean(selectedId) && validatedClub.clubId === selectedId;
+    hasRole(UserRole.CLUB_ADMIN) &&
+    validatedClub.status === 'ready' &&
+    Boolean(selectedId) &&
+    validatedClub.clubId === selectedId;
 
   // The whole-list export the table's own button used to be (owner decision 4: header Actions
   // menu). Registered here, not in the table, so it survives the compact list beside a club.

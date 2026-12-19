@@ -56,14 +56,14 @@ vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
     user: { id: 'auth-1', is_anonymous: false },
     userWithRoles: { roles: ['secretary'] },
-    hasRole: (role: string) => role === 'secretary',
+    hasRole: (role: string) => role === 'secretary' || (role === 'club_admin' && ownClub.clubAdmin),
     hasPermission: () => false,
     refreshPermissions: vi.fn(),
   }),
 }));
 
 const addClub = vi.hoisted(() => vi.fn());
-const ownClub = vi.hoisted(() => ({ id: null as string | null }));
+const ownClub = vi.hoisted(() => ({ id: null as string | null, clubAdmin: true }));
 
 vi.mock('@/hooks/useValidatedClubContext', () => ({
   useCurrentValidatedClubContext: () =>
@@ -153,6 +153,7 @@ describe('Clubs list with a detail pane', () => {
     data.isLoading = false;
     detailMounts.count = 0;
     ownClub.id = null;
+    ownClub.clubAdmin = true;
     addClub.mockReset();
     resetPageExports();
   });
@@ -184,6 +185,15 @@ describe('Clubs list with a detail pane', () => {
   it("keeps the directory list beside a club that is not the viewer's own", () => {
     mockViewportWidth(1440);
     ownClub.id = 'c1';
+    renderAt('/clubs/c2');
+
+    expect(screen.getByRole('region', { name: 'Clubs list' })).toBeInTheDocument();
+  });
+
+  it('keeps the directory list for a viewer without the My Club role (a site admin)', () => {
+    mockViewportWidth(1440);
+    ownClub.id = 'c2';
+    ownClub.clubAdmin = false;
     renderAt('/clubs/c2');
 
     expect(screen.getByRole('region', { name: 'Clubs list' })).toBeInTheDocument();

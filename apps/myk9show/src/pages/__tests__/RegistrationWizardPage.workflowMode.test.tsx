@@ -140,7 +140,9 @@ vi.mock('@/components/shows/RegistrationWorkflow/WorkflowStepContent', () => ({
 }));
 
 vi.mock('@/components/shows/wizard/components/HorizontalProgressIndicator', () => ({
-  default: () => <div data-testid="progress" />,
+  default: ({ trailing }: { trailing?: React.ReactNode }) => (
+    <div data-testid="progress">{trailing}</div>
+  ),
 }));
 
 vi.mock('@/components/shows/wizard/components/WizardNavigation', () => ({
@@ -261,6 +263,7 @@ describe('RegistrationWizardPage — workflowMode derivation', () => {
 
     expect(draftPersistenceConfigs.length).toBeGreaterThan(0);
     expect(draftPersistenceConfigs.every(config => config.suppressSave === true)).toBe(true);
+    expect(screen.queryByTestId('draft-indicator')).not.toBeInTheDocument();
   });
 
   it('still saves drafts for exhibitor self-service entries (MYK9-3181)', async () => {
@@ -269,6 +272,7 @@ describe('RegistrationWizardPage — workflowMode derivation', () => {
     await waitFor(() => expect(screen.getByTestId('step-content')).toBeInTheDocument());
 
     expect(draftPersistenceConfigs.some(config => config.suppressSave === false)).toBe(true);
+    expect(screen.getByTestId('draft-indicator')).toBeInTheDocument();
   });
 
   it('uses club_admin config when user is a club admin', async () => {

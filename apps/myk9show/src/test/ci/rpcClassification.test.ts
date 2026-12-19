@@ -1,5 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -33,8 +32,7 @@ function sourceFiles(dir: string): string[] {
  * (covers `supabase.rpc('x')`, `(supabase.rpc as T)('x')`, `rpc(flag ? 'a' : 'b')`), inside an
  * `rpc:` property, or initializing a `*_RPC` constant. `literals`: every string literal.
  */
-function scanFile(path: string): { called: string[]; literals: string[] } {
-  const source = readFileSync(path, 'utf8');
+function scanSource(source: string, path: string): { called: string[]; literals: string[] } {
   const kind = path.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, kind);
   const called: string[] = [];
@@ -55,9 +53,26 @@ function scanFile(path: string): { called: string[]; literals: string[] } {
       collectName(node.expression, into);
     }
   };
+  /** The invoked name only: `.rpc`, `calendarFeedRpc`, `(supabase.rpc as T)`; not a chained `.order`. */
+  const isRpcCallee = (callee: ts.Expression): boolean => {
+    let inner: ts.Expression = callee;
+    while (
+      ts.isParenthesizedExpression(inner) ||
+      ts.isAsExpression(inner) ||
+      ts.isNonNullExpression(inner)
+    ) {
+      inner = inner.expression;
+    }
+    const name = ts.isPropertyAccessExpression(inner)
+      ? inner.name.text
+      : ts.isIdentifier(inner)
+        ? inner.text
+        : '';
+    return /rpc/i.test(name) && !/error/i.test(name);
+  };
   const visit = (node: ts.Node) => {
     if (ts.isStringLiteralLike(node) && NAME.test(node.text)) literals.push(node.text);
-    if (ts.isCallExpression(node) && /rpc/i.test(node.expression.getText(file))) {
+    if (ts.isCallExpression(node) && isRpcCallee(node.expression)) {
       // Only the first argument names the function; later ones are its parameters.
       if (node.arguments[0]) collectName(node.arguments[0], called);
     }
@@ -83,6 +98,8 @@ function scanFile(path: string): { called: string[]; literals: string[] } {
   visit(file);
   return { called, literals };
 }
+
+const scanFile = (path: string) => scanSource(readFileSync(path, 'utf8'), path);
 
 const classified = new Set([
   ...READ_ONLY_RPCS,
@@ -148,15 +165,22 @@ describe('RPC deadline classification (MYK9-3227)', () => {
   });
 
   it('does not read names out of comments or past a /* inside a string', () => {
-    const lines = [
+    const source = [
       "const accept = 'image/*';",
-      "/* note: rpc('hidden_in_comment') */",
       "rpc('seen_after_string');",
-    ];
-    const dir = mkdtempSync(join(tmpdir(), 'rpc-scan-'));
-    const path = join(dir, 'sample.ts');
-    writeFileSync(path, lines.join('\n'));
-    expect(scanFile(path).called).toEqual(['seen_after_string']);
+      "/* note: rpc('hidden_in_comment') */",
+    ].join('\n');
+    expect(scanSource(source, 'sample.ts').called).toEqual(['seen_after_string']);
+  });
+
+  it('reads the function name, not a chained query modifier or an error helper', () => {
+    const source = [
+      "supabase.rpc('get_show_judges', args).order('created_at');",
+      "rpcClient.from('shows');",
+      "formatRpcError('not_found');",
+      "(supabase.rpc as T)('cast_call');",
+    ].join('\n');
+    expect(scanSource(source, 'sample.ts').called).toEqual(['get_show_judges', 'cast_call']);
   });
 
   it('never lets a called rpc hide in the server-only list', () => {

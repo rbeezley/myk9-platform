@@ -127,7 +127,7 @@ export const AKC_PREMIUM_SPORT_RULES: ReadonlyArray<{ label: string; text: strin
   },
   {
     label: 'Check-In and Handler’s Briefing',
-    text: 'Handlers check in at the trial secretary’s table in the staging area. The judge gives a short handler’s briefing before each class, within view of the search area. It covers the off-leash option, the number of hides when known, the maximum hide height and the maximum search time, and handlers may ask questions. The judge states the number and type of distractions but does not point them out. No dogs may be present during the briefing.',
+    text: 'Handlers check in at the trial secretary’s table in the staging area. The judge gives a short handler’s briefing before each class, within view of the search area. It covers the off-leash option, the number of hides when known, the maximum hide height and the maximum search time, and handlers may ask questions. The judge may state the number and type of distractions but does not point them out. No dogs may be present during the briefing.',
   },
   {
     label: 'Warm-Up Area',

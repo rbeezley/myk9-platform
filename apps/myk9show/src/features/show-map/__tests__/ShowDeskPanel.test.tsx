@@ -431,6 +431,44 @@ describe('ShowDeskPanel cockpit', () => {
     expect(document.body.textContent).not.toMatch(/their normal pages/);
   });
 
+  it('puts the schedule before the setup note, entry status and checklist (MYK9-3246)', () => {
+    render(
+      <ShowDeskPanel
+        show={show}
+        trials={[{ ...trial, status: 'Scheduled' } as SyncableTrial]}
+        classes={[
+          { id: 'class-1', trialId: 'trial-1', name: 'Container Novice', status: 'Scheduled' },
+        ]}
+        entries={[]}
+        canManageShow
+        scopeNow={new Date('2026-06-01T15:00:00.000Z')}
+      />,
+      { initialRoute: '/shows/show-1/show-day' }
+    );
+
+    const schedule = screen.getByRole('heading', { name: /schedule/i });
+    const note = screen.getByText(/Show-day work has not started/);
+    expect(schedule.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps the setup note first while the show has no classes (MYK9-3246)', () => {
+    render(
+      <ShowDeskPanel
+        show={show}
+        trials={[{ ...trial, status: 'Scheduled' } as SyncableTrial]}
+        classes={[]}
+        entries={[]}
+        canManageShow
+        scopeNow={new Date('2026-06-01T15:00:00.000Z')}
+      />,
+      { initialRoute: '/shows/show-1/show-day' }
+    );
+
+    const cockpit = screen.getByTestId('secretary-cockpit');
+    const note = screen.getByText(/Show-day work has not started/);
+    expect(note.compareDocumentPosition(cockpit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('keeps the class Actions menu available even when it is not an attention item', async () => {
     const { user } = render(
       <ShowDeskPanel

@@ -279,13 +279,13 @@ export default function ShowDeskPanel({
   );
   // On show day the publish list is one closed line after the class work (MYK9-2775).
   const publishListLast = isPublishListCollapsed(show, trials, effectiveScopeNow);
-  return (
-    <div className="space-y-2">
-      {/* INTENT: no button row here (MYK9-1317). Add Trial and Select classes are Actions-menu
-          rows; paper scoring is per class, in the focused class's Class work. The heading stays
-          for screen readers and the load-readiness probe. */}
-      <h2 className="sr-only">Your show</h2>
-      {tools && <ShowDeskToolPanel tools={tools} />}
+  // MYK9-3246: with classes on the schedule, the schedule and the class panel come first and the
+  // readiness rows (entry status, publish steps, show-day checklist) follow them. Every row keeps
+  // its place on this page; only its order changes. With no classes yet the rows ARE the work, so
+  // they stay on top.
+  const scheduleFirst = canManageShow && classes.length > 0;
+  const readinessRows = (
+    <>
       {desk.status === 'setup' && (
         <div
           className="rounded-md border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
@@ -294,10 +294,6 @@ export default function ShowDeskPanel({
           Show-day work has not started. Entries are on the Entry Forms tab, and show setup is here
           on Show Desk.
         </div>
-      )}
-      {/* MYK9-2017: scores a judge's device had refused, for the secretary to key. */}
-      {canManageShow && (
-        <RefusedScoresSection showId={show.id} isNationals={showIsNationals(show)} />
       )}
       {/* MYK9-3058: one answer to "can exhibitors enter?"; gone once the show-day work starts. */}
       {canManageShow && !publishListLast && (
@@ -322,6 +318,20 @@ export default function ShowDeskPanel({
           judges={judges}
         />
       )}
+    </>
+  );
+  return (
+    <div className="space-y-2">
+      {/* INTENT: no button row here (MYK9-1317). Add Trial and Select classes are Actions-menu
+          rows; paper scoring is per class, in the focused class's Class work. The heading stays
+          for screen readers and the load-readiness probe. */}
+      <h2 className="sr-only">Your show</h2>
+      {tools && <ShowDeskToolPanel tools={tools} />}
+      {/* MYK9-2017: scores a judge's device had refused, for the secretary to key. */}
+      {canManageShow && (
+        <RefusedScoresSection showId={show.id} isNationals={showIsNationals(show)} />
+      )}
+      {!scheduleFirst && readinessRows}
       {/* One results read for every finished class picked in turn (MYK9-2693, D1). */}
       {canManageShow ? (
         <FocusedClassResultsDataProvider showId={show.id} paperwork={paperwork}>
@@ -330,6 +340,7 @@ export default function ShowDeskPanel({
       ) : (
         cockpit
       )}
+      {scheduleFirst && readinessRows}
       {publishListLast && publishList}
 
       {canManageShow && (

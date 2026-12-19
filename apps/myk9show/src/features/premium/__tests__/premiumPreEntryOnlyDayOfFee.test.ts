@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { GeneratedPremium } from '@/types/premium-types';
 import { generatedPremium } from './fixtures/generatedPremium';
 import { buildPremiumFacts } from '../premiumFacts';
 import { entryFeeLine, akcEntryFormTrials } from '../akcEntryFormFill';
@@ -40,7 +41,12 @@ describe('day-of fee on a pre-entry-only premium (MYK9-3183)', () => {
 
   it('poster minimum data does not count a hidden day-of fee', () => {
     const p = premium(false);
+    p.trials = [
+      { name: 'T1', judges: [{ name: 'J' }], classes: [] },
+    ] as unknown as GeneratedPremium['trials'];
     p.show.preEntryFee = 0;
     expect(isPosterMinimumDataMet(p)).toBe(false);
+    p.show.acceptsDayOfEntries = true;
+    expect(isPosterMinimumDataMet(p)).toBe(true);
   });
 });

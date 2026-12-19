@@ -126,7 +126,12 @@ export function requirementFactsFromShow(input: PremiumRequirementInputs): Premi
       zip_code: show.zipCode,
     }).join(', '),
     startDate: show.startDate ?? '',
-    fees: { hasAny: positive(show.preEntryFee) || positive(show.dayOfShowFee) },
+    // MYK9-3183: a pre-entry-only show prints no day-of fee, so a stale one is not "a fee".
+    fees: {
+      hasAny:
+        positive(show.preEntryFee) ||
+        (show.acceptsDayOfEntries !== false && positive(show.dayOfShowFee)),
+    },
     entry: {
       opens: show.entryOpenDate?.trim() || null,
       closes: show.entryCloseDate?.trim() || null,

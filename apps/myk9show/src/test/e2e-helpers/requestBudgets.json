@@ -1,10 +1,10 @@
 {
   "secretary-cold-first-minute": {
-    "maxApi": 172,
+    "maxApi": 150,
     "targetApi": 60
   },
   "secretary-returning-reload": {
-    "maxApi": 159
+    "maxApi": 144
   },
   "secretary-steady-idle-60s": {
     "maxApi": 44
@@ -19,7 +19,7 @@
     "maxApi": 54
   },
   "judge-cold-class-list-first-minute": {
-    "maxApi": 99,
+    "maxApi": 88,
     "targetApi": 60
   },
   "judge-open-class": {
@@ -33,10 +33,10 @@
     "targetApi": 60
   },
   "exhibitor-returning-reload": {
-    "maxApi": 165
+    "maxApi": 154
   },
   "exhibitor-run-schedule": {
-    "maxApi": 107
+    "maxApi": 96
   },
   "exhibitor-show-messages": {
     "maxApi": 79

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useAnnouncementStore } from '../announcementStore';
+import { useAnnouncementStore, forgetRecentAnnouncementReads } from '../announcementStore';
 import type { ShowAnnouncement } from '@/types/announcement-types';
 
 // Mock query functions
@@ -75,6 +75,7 @@ describe('announcementStore', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     live.subs.length = 0;
+    forgetRecentAnnouncementReads();
     // Reset store state
     useAnnouncementStore.setState({
       announcements: [],
@@ -226,6 +227,31 @@ describe('announcementStore', () => {
       live.subs[0]?.listener({ id: 'ann-1', op: 'UPDATE' });
 
       expect(getAnnouncementsByShow).not.toHaveBeenCalled();
+    });
+
+    it('reuses a show read from moments ago when the show set grows, and reads fresh on a signal', async () => {
+      vi.mocked(getAnnouncementsByShow).mockResolvedValue([makeAnnouncement()]);
+
+      await useAnnouncementStore.getState().subscribe(['show-1']);
+      await useAnnouncementStore.getState().subscribe(['show-1', 'show-2']);
+
+      const reads = vi.mocked(getAnnouncementsByShow).mock.calls.map(call => call[0]);
+      expect(reads).toEqual(['show-1', 'show-2']);
+
+      live.subs[0]?.listener({});
+      await vi.waitFor(() => expect(getAnnouncementsByShow).toHaveBeenCalledTimes(3));
+    });
+
+    it('does not reuse a failed read', async () => {
+      vi.mocked(getAnnouncementsByShow).mockRejectedValueOnce(new Error('boom'));
+      await useAnnouncementStore.getState().subscribe(['show-1']);
+      vi.mocked(getAnnouncementsByShow).mockResolvedValue([makeAnnouncement()]);
+      useAnnouncementStore.getState().unsubscribe();
+
+      await useAnnouncementStore.getState().subscribe(['show-1']);
+
+      expect(getAnnouncementsByShow).toHaveBeenCalledTimes(2);
+      expect(useAnnouncementStore.getState().announcements).toHaveLength(1);
     });
 
     it('skips if already subscribed to same shows', async () => {

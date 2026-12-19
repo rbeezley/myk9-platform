@@ -38,6 +38,17 @@ export interface ClearQueryCacheOnAccountChangeOptions {
   userId: string | null;
 }
 
+/** True when the key carries this account's id: such a read can only belong to that account. */
+function queryKeyNamesViewer(queryKey: readonly unknown[], userId: string): boolean {
+  return queryKey.some(
+    part =>
+      part === userId ||
+      (typeof part === 'object' &&
+        part !== null &&
+        (part as { viewerScope?: unknown }).viewerScope === userId)
+  );
+}
+
 export function useClearQueryCacheOnAccountChange({
   authReady,
   userId,
@@ -52,7 +63,20 @@ export function useClearQueryCacheOnAccountChange({
 
     const priorUserId = previousUserId.current;
     if (priorUserId !== undefined && priorUserId !== userId) {
-      queryClient.clear();
+      if (priorUserId === null && userId !== null) {
+        // MYK9-3243: signing in from the signed-out screen. Nothing was fetched for another viewer:
+        // a read still waiting for its first answer has no rows to leak, and a key that carries the
+        // new id can only be that account's. Clearing those too wiped the reads this sign-in had
+        // just started and sent each a second time. Everything that already holds an answer (or
+        // an error) from before the sign-in is dropped as before.
+        queryClient.removeQueries({
+          predicate: ({ state, queryKey }) =>
+            (state.dataUpdatedAt > 0 || state.errorUpdatedAt > 0) &&
+            !queryKeyNamesViewer(queryKey, userId),
+        });
+      } else {
+        queryClient.clear();
+      }
     }
 
     previousUserId.current = userId;

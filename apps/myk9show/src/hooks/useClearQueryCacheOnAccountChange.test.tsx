@@ -86,4 +86,46 @@ describe('useClearQueryCacheOnAccountChange', () => {
 
     expect(queryClient.getQueryData(CACHED_KEY)).toBeUndefined();
   });
+
+  describe('signing in from the signed-out screen (MYK9-3243)', () => {
+    it('drops what the signed-out visit already answered', () => {
+      const { queryClient, rerender } = setup({ authReady: true, userId: null });
+      queryClient.setQueryData(['public-list'], ['anon row']);
+
+      rerender({ authReady: true, userId: 'viewer-1' });
+
+      expect(queryClient.getQueryData(['public-list'])).toBeUndefined();
+    });
+
+    it('keeps a read keyed by the new account, which can only be that account', () => {
+      const { queryClient, rerender } = setup({ authReady: true, userId: null });
+      queryClient.setQueryData(['exhibitorProfile', 'viewer-1'], { id: 'p1' });
+      queryClient.setQueryData(CACHED_KEY, [{ reference: 'scoped' }]);
+
+      rerender({ authReady: true, userId: 'viewer-1' });
+
+      expect(queryClient.getQueryData(['exhibitorProfile', 'viewer-1'])).toEqual({ id: 'p1' });
+      expect(queryClient.getQueryData(CACHED_KEY)).toEqual([{ reference: 'scoped' }]);
+    });
+
+    it('keeps a read still waiting for its first answer instead of sending it twice', async () => {
+      const { queryClient, rerender } = setup({ authReady: true, userId: null });
+      const fetcher = vi.fn(() => new Promise<string>(() => undefined));
+      void queryClient.prefetchQuery({ queryKey: ['pending-list'], queryFn: fetcher });
+
+      rerender({ authReady: true, userId: 'viewer-1' });
+
+      expect(queryClient.getQueryCache().find({ queryKey: ['pending-list'] })).toBeDefined();
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+
+    it('still clears everything when one account hands over to another', () => {
+      const { queryClient, rerender } = setup({ authReady: true, userId: 'viewer-1' });
+      queryClient.setQueryData(['exhibitorProfile', 'viewer-2'], { id: 'p2' });
+
+      rerender({ authReady: true, userId: 'viewer-2' });
+
+      expect(queryClient.getQueryData(['exhibitorProfile', 'viewer-2'])).toBeUndefined();
+    });
+  });
 });

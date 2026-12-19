@@ -26,20 +26,21 @@ export function ResultsUnjudgedDayRow({
 }) {
   const wording = judgeSignOffWording(group.registryId);
   const signed = group.classes.every(item => item.signedOffAt !== null);
-  // With no judge each class is a day of its own, so the row names the class, trial and day.
-  const where = [
+  // The day heading above names the day, so the row names the class and trial; the day stays in
+  // the button's accessible name, which has no heading around it.
+  const classAndTrial = [
     group.classes.map(item => item.name).join(', '),
     group.classes[0]?.trialLabel,
-    group.dayLabel,
   ]
     .filter(Boolean)
     .join(', ');
+  const where = [classAndTrial, group.dayLabel].filter(Boolean).join(', ');
   return (
     <li className="space-y-1 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0">
           <span className="block font-medium">Judge not set</span>
-          <span className="block">{where}</span>
+          <span className="block">{classAndTrial}</span>
           <span className="block text-muted-foreground">
             {signed ? wording.doneStatusLabel : wording.needsStatusLabel}
           </span>

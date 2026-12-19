@@ -201,6 +201,7 @@ const launchCriticalSqlTests = [
   'subscription_entitlement_grants_test.sql',
   'support_triage_atomic_send_test.sql',
   'support_ticket_creation_atomicity_test.sql',
+  'support_private_notes_test.sql',
   'soft_delete_dog_cascade_test.sql',
   'force_delete_dog_test.sql',
   'myk9_607_608_dog_delete_audit_restore_test.sql',

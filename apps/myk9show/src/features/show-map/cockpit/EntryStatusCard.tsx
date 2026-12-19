@@ -143,10 +143,10 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
     <section
       aria-labelledby="entry-status-title"
       data-testid="entry-status-card"
-      className="flex flex-col gap-1 rounded-xl border bg-card px-3 py-2 lg:flex-row lg:items-center lg:justify-between lg:gap-3"
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border bg-card px-3 py-2"
     >
-      {/* INTENT (MYK9-3082): one wrapped line on a laptop, so entry rows stay above the fold. */}
-      <div className="min-w-0 flex-1">
+      {/* INTENT (MYK9-3082): one row when the card is wide enough for the text (28rem) plus the links, otherwise the links wrap below. No breakpoints, so a narrow detail pane beside the Shows list behaves too. */}
+      <div className="min-w-0 flex-[1_1_28rem]">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <h2 id="entry-status-title" className="text-sm font-semibold">
             Entry status
@@ -172,7 +172,7 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-0 lg:shrink-0 lg:justify-end">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-0">
         {card.primary && render(card.primary, true)}
         {card.secondary.map(action => render(action, false))}
       </div>

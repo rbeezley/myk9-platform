@@ -298,11 +298,13 @@ export async function runBrowserLoad(
             const queueDepth = await readPendingMutationCount(page);
             maxQueueDepth = Math.max(maxQueueDepth, queueDepth);
             await waitForQueueDrain(page);
-            // Await into locals first: sessions finish together, and `total += await`
-            // would read the shared total before the await and lose a concurrent count.
+            // Await into a local, then add at once: sessions finish together, and
+            // `total += await` would read the shared total before the await and lose a
+            // concurrent count. Adding each count as soon as it is read keeps it if the
+            // next probe fails.
             const finalDepth = await readPendingMutationCount(page);
-            const parked = await readParkedMutationCount(page);
             finalQueueDepth += finalDepth;
+            const parked = await readParkedMutationCount(page);
             parkedWrites += parked;
           } catch {
             queueTelemetryFailures += 1;

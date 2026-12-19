@@ -63,6 +63,14 @@ vi.mock('@/hooks/useAuthContext', () => ({
 }));
 
 const addClub = vi.hoisted(() => vi.fn());
+const ownClub = vi.hoisted(() => ({ id: null as string | null }));
+
+vi.mock('@/hooks/useValidatedClubContext', () => ({
+  useCurrentValidatedClubContext: () =>
+    ownClub.id
+      ? { status: 'ready', clubId: ownClub.id, clubName: 'Own', clubs: [] }
+      : { status: 'not-applicable' },
+}));
 
 vi.mock('@/store/clubStore', () => ({
   useClubStore: (selector: (s: Record<string, unknown>) => unknown) =>
@@ -144,6 +152,7 @@ describe('Clubs list with a detail pane', () => {
     data.hasError = false;
     data.isLoading = false;
     detailMounts.count = 0;
+    ownClub.id = null;
     addClub.mockReset();
     resetPageExports();
   });
@@ -161,6 +170,23 @@ describe('Clubs list with a detail pane', () => {
     expect(open).toHaveTextContent('Oakland, CA · 2 upcoming shows');
     // Beside a club the list is always compact: no cards/table switch.
     expect(screen.queryByRole('button', { name: 'Cards view' })).not.toBeInTheDocument();
+  });
+
+  it("hides the directory list on the viewer's own club (My Club)", () => {
+    mockViewportWidth(1440);
+    ownClub.id = 'c2';
+    renderAt('/clubs/c2');
+
+    expect(screen.getByText('the open club')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Clubs list' })).not.toBeInTheDocument();
+  });
+
+  it("keeps the directory list beside a club that is not the viewer's own", () => {
+    mockViewportWidth(1440);
+    ownClub.id = 'c1';
+    renderAt('/clubs/c2');
+
+    expect(screen.getByRole('region', { name: 'Clubs list' })).toBeInTheDocument();
   });
 
   it('prompts for a club beside the list until one is picked', () => {

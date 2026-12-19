@@ -31,6 +31,8 @@ export interface JudgeSignOffGroup {
   judgeName: string;
   /** "Sat, Oct 10", or an empty string when the trial has no date. */
   dayLabel: string;
+  /** `YYYY-MM-DD`, or an empty string when the trial has no date. Orders and groups the days. */
+  day: string;
   registryId: string;
   classes: readonly JudgeSignOffGroupClass[];
   finishedCount: number;
@@ -86,6 +88,7 @@ export function buildJudgeSignOffGroup(
     key: selected.judgeDayKey,
     judgeName: selected.judgeName,
     dayLabel: formatJudgeDayDate(selected.trialDate),
+    day: catalogDate ?? '',
     registryId: members[0]!.registryId,
     classes,
     finishedCount: classes.filter(item => item.runFinished).length,

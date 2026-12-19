@@ -99,6 +99,65 @@ describe('ResultsJudgeProgress', () => {
     expect(screen.queryByRole('button', { name: /Print every judge/ })).toBeNull();
   });
 
+  it('puts a class with no judge under its own day, never under the last dated day (MYK9-3249)', () => {
+    const monday = record({});
+    const tuesday = record({
+      judgeKey: 'judge:p2',
+      judgeName: 'Sam Lee',
+      day: '2026-12-08',
+      dayLabel: 'Tue, Dec 8',
+    });
+    const loose = (id: string, trialDate: string | null): ResultsClassRow =>
+      ({
+        ...rowsFor(monday)[0]!,
+        id,
+        name: `Loose ${id}`,
+        judgeId: '',
+        judgeName: '',
+        judgeDayKey: `class:${id}`,
+        trialDate,
+        runFinished: true,
+      }) as ResultsClassRow;
+    const p = props({ records: [tuesday, monday] });
+    render(
+      <ResultsJudgeProgress {...p} rows={[...p.rows, loose('x', '2026-12-07'), loose('y', null)]} />
+    );
+
+    const headings = screen.getAllByRole('heading', { level: 4 }).map(h => h.textContent);
+    expect(headings).toEqual(['Mon, Dec 7', 'Tue, Dec 8', 'Date not set']);
+    const monday4 = screen.getByRole('heading', { name: 'Mon, Dec 7' }).parentElement!;
+    expect(monday4).toHaveTextContent('Loose x');
+    expect(monday4).not.toHaveTextContent('Loose y');
+    expect(screen.getByRole('heading', { name: 'Tue, Dec 8' }).parentElement).not.toHaveTextContent(
+      'Loose'
+    );
+    expect(screen.getByRole('heading', { name: 'Date not set' }).parentElement).toHaveTextContent(
+      'Loose y'
+    );
+  });
+
+  it('splits initials due now from days still in progress', () => {
+    const inProgress = record({
+      judgeKey: 'judge:p2',
+      day: '2026-12-08',
+      dayLabel: 'Tue, Dec 8',
+      done: false,
+      finished: 1,
+    });
+    const initialled = record({
+      judgeKey: 'judge:p3',
+      day: '2026-12-09',
+      dayLabel: 'Wed',
+      ready: true,
+    });
+    render(<ResultsJudgeProgress {...props({ records: [record({}), inProgress, initialled] })} />);
+
+    expect(
+      screen.getByRole('heading', { name: '1 of 3 judge days initialled' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('1 due now · 1 still in progress')).toBeInTheDocument();
+  });
+
   it('offers what is finished so far while the judge is still judging', async () => {
     const user = userEvent.setup();
     const p = props({ records: [record({ done: false, finished: 1 })] });

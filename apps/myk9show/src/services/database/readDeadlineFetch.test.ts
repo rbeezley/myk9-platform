@@ -14,7 +14,6 @@ import {
   isDeadlinedRead,
   isReadDeadlineTimeout,
   READ_DEADLINE_ERROR_NAME,
-  READ_ONLY_RPCS,
   readDeadlineReason,
   SUPABASE_READ_DEADLINE_MS,
 } from './readDeadlineFetch';
@@ -276,18 +275,40 @@ describe('isDeadlinedRead', () => {
     ).toBe(true);
   });
 
-  it('allowlists exactly the first-paint read rpcs', () => {
-    expect([...READ_ONLY_RPCS].sort()).toEqual(
-      [
-        'get_account_today_entries',
-        'get_effective_permissions',
-        'get_show_class_hide_counts',
-        'get_show_judges',
-        'get_user_permissions',
-        'get_user_roles',
-        'user_has_permission',
-      ].sort()
-    );
+  it.each([
+    'replication_changes_since',
+    'entry_results_changed_since',
+    'get_own_entitlement_context',
+    'get_shows_judges',
+    'get_shows_class_hide_counts',
+    'get_message_class_entry_counts',
+  ])('deadlines the background read rpc %s', name => {
+    expect(isDeadlinedRead(RPC(name), { method: 'POST' })).toBe(true);
+  });
+
+  it.each(['record_app_heartbeat', 'upsert_ringside_session', 'clear_ringside_session_presence'])(
+    'deadlines the idempotent background write %s',
+    name => {
+      expect(isDeadlinedRead(RPC(name), { method: 'POST' })).toBe(true);
+    }
+  );
+
+  it('does not deadline a payment or scoring write', () => {
+    for (const name of [
+      'ringside_update_entry',
+      'submit_show_entries',
+      'record_enrollment_payment',
+    ]) {
+      expect(isDeadlinedRead(RPC(name), { method: 'POST' })).toBe(false);
+    }
+  });
+
+  it('never retries a POST rpc, so a background write is not replayed', async () => {
+    const base = vi.fn<typeof fetch>(async () => new Response('', { status: 503 }));
+    const wrapped = createReadDeadlineFetch(base);
+    const res = await wrapped(RPC('record_app_heartbeat'), { method: 'POST', body: '{}' });
+    expect(res.status).toBe(503);
+    expect(base).toHaveBeenCalledTimes(1);
   });
 });
 

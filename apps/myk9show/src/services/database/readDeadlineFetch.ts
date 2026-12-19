@@ -9,8 +9,9 @@
  * Decision: the deadline applies to READS ONLY, classified here at the fetch layer, so no
  * call site can miss it and none needs its own `.abortSignal()`:
  *   - every PostgREST request to `/rest/v1/` with method GET or HEAD (count queries), and
- *   - POST `/rest/v1/rpc/<name>` where `<name>` is in READ_ONLY_RPCS, the read-only RPCs
- *     that gate first paint.
+ *   - POST `/rest/v1/rpc/<name>` where `<name>` is in READ_ONLY_RPCS (every STABLE function the
+ *     app calls, MYK9-3227) or BACKGROUND_IDEMPOTENT_RPCS (presence and heartbeat upserts that
+ *     are safe to abandon; POSTs are never retried here).
  * Everything else is untouched: table POST/PATCH/DELETE (the mutation queue), every other
  * RPC (`ringside_update_entry`, `self_checkin_entry`, ... are writes), `/auth/v1/`,
  * `/storage/v1/`, `/functions/v1/` and realtime. A write cut off client-side can still have
@@ -50,6 +51,8 @@
  * Composition (supabaseClient.ts): `createStepUpFetch(requestStepUp, createReadDeadlineFetch())`.
  * The deadline sits UNDER the step-up layer, so a step-up replay arms a fresh deadline.
  */
+import { BACKGROUND_IDEMPOTENT_RPCS, READ_ONLY_RPCS } from './rpcClassification';
+
 type Fetch = typeof fetch;
 
 /** Above the G9 p95 of ~19 s, below the gateway's own cutoff. */
@@ -95,16 +98,9 @@ export function isReadDeadlineTimeout(error: unknown, depth = 0): boolean {
   return cause !== undefined && cause !== error && isReadDeadlineTimeout(cause, depth + 1);
 }
 
-/** Read-only RPCs that gate first paint. Every other RPC is treated as a write. */
-export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
-  'get_user_permissions',
-  'get_user_roles',
-  'get_effective_permissions',
-  'user_has_permission',
-  'get_account_today_entries',
-  'get_show_judges',
-  'get_show_class_hide_counts',
-]);
+// MYK9-3227: the classification lives in rpcClassification.ts, where a test fails for any RPC
+// the app calls that is not classified. Re-exported so existing imports keep working.
+export { READ_ONLY_RPCS, BACKGROUND_IDEMPOTENT_RPCS } from './rpcClassification';
 
 const REST_PREFIX = '/rest/v1/';
 const RPC_PREFIX = '/rest/v1/rpc/';
@@ -138,7 +134,8 @@ export function isDeadlinedRead(input: RequestInfo | URL, init?: RequestInit): b
   const method = methodOf(input, init);
   if (method === 'GET' || method === 'HEAD') return true;
   if (method !== 'POST' || !pathname.startsWith(RPC_PREFIX)) return false;
-  return READ_ONLY_RPCS.has(pathname.slice(RPC_PREFIX.length));
+  const rpcName = pathname.slice(RPC_PREFIX.length);
+  return READ_ONLY_RPCS.has(rpcName) || BACKGROUND_IDEMPOTENT_RPCS.has(rpcName);
 }
 
 /** Same retry policy postgrest-js applies by default (fetchWithRetry), now bounded by the budget. */

@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { useRegisterActionBar } from '@/hooks/useRegisterActionBar';
 import {
   isTopmostOverlay,
@@ -85,10 +84,7 @@ export const CommonDialog: React.FC<CommonDialogProps> = ({
   }, [open, onClose]);
 
   if (!open) return null;
-  // Portal to <body> so a transformed/filtered ancestor (e.g. an animated detail
-  // pane) cannot become the containing block of `fixed` and push the dialog
-  // off-center or below the viewport (MYK9-3143).
-  return createPortal(
+  return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
       <div
         ref={dialogRef}
@@ -137,7 +133,6 @@ export const CommonDialog: React.FC<CommonDialogProps> = ({
           </div>
         )}
       </div>
-    </div>,
-    document.body
+    </div>
   );
 };

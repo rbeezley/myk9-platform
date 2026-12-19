@@ -310,7 +310,8 @@
   border: 0.5px solid var(--border);
   border-radius: 20px;
   padding: 32px;
-  backdrop-filter: blur(20px);
+  /* No backdrop-filter: it makes this card the containing block for position: fixed, so a
+     dialog rendered inside it centered on the card, not the viewport (MYK9-3143). */
 }
 
 /* myK9 Tabs */

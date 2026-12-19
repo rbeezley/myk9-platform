@@ -167,19 +167,3 @@ describe('CommonDialog and SlideOverPanel share one open-overlay stack', () => {
     expect(screen.getByText('Are you sure?')).toBeInTheDocument();
   });
 });
-
-describe('CommonDialog placement', () => {
-  it('renders on document.body so a transformed ancestor cannot offset it (MYK9-3143)', () => {
-    const { container } = render(
-      <div style={{ transform: 'translateY(0)' }}>
-        <CommonDialog open onClose={vi.fn()} title="Add Vaccination">
-          <p>Body</p>
-        </CommonDialog>
-      </div>
-    );
-
-    const dialog = screen.getByRole('dialog');
-    expect(container.contains(dialog)).toBe(false);
-    expect(document.body.contains(dialog)).toBe(true);
-  });
-});

@@ -60,11 +60,10 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (thread?.id) {
-      fetchMessages(thread.id).then(() => {
-        storeMarkThreadRead(thread.id!);
-      });
+      // Read receipts are the visibility-gated effect below; this only loads the history.
+      void fetchMessages(thread.id);
     }
-  }, [thread?.id, fetchMessages, storeMarkThreadRead]);
+  }, [thread?.id, fetchMessages]);
 
   // A reply that arrives while the conversation is open is read once it can be seen: not while the
   // page loads or the tab is hidden, and again when the tab comes back.

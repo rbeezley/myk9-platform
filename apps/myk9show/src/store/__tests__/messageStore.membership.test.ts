@@ -194,24 +194,27 @@ describe('message membership changes (MYK9-3221 review)', () => {
     expect(useMessageStore.getState().isLoading).toBe(false);
   });
 
-  it('re-reads the open route show on retry after a failed live read', async () => {
-    await useMessageStore.getState().subscribe(['a']);
-    await useMessageStore.getState().setRouteShowId('c', true);
-    db.threadReads = [];
-    db.failReads = 1;
-    useMessageStore.setState({ error: null });
-    const user = live.subs.find(s => s.topic === 'user:me:messages');
-    user?.onStatus?.('CLOSED');
-    user?.onStatus?.('SUBSCRIBED');
-    await vi.advanceTimersByTimeAsync(400);
-    expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+  it.each([[['a']], [['a', 'c']]])(
+    're-reads the open route show on retry after a failed live read (scope %j)',
+    async scope => {
+      await useMessageStore.getState().subscribe(scope);
+      await useMessageStore.getState().setRouteShowId('c', true);
+      db.threadReads = [];
+      db.failReads = 1;
+      useMessageStore.setState({ error: null });
+      const user = live.subs.find(s => s.topic === 'user:me:messages');
+      user?.onStatus?.('CLOSED');
+      user?.onStatus?.('SUBSCRIBED');
+      await vi.advanceTimersByTimeAsync(400);
+      expect(useMessageStore.getState().error).toBe('Failed to load message threads');
 
-    db.threadReads = [];
-    await useMessageStore.getState().subscribe(['a']);
+      db.threadReads = [];
+      await useMessageStore.getState().subscribe(['a']);
 
-    expect(db.threadReads.flat()).toContain('c');
-    expect(useMessageStore.getState().error).toBeNull();
-  });
+      expect(db.threadReads.flat()).toContain('c');
+      expect(useMessageStore.getState().error).toBeNull();
+    }
+  );
 
   it('lets only the newest membership change settle the error', async () => {
     let release!: () => void;

@@ -41,6 +41,8 @@ const isRegression =
 
 // Regression: curated journey suite, run separately from the read-only health gate.
 const REGRESSION_SPECS = [
+  '**/isolated/requestBudgets.spec.ts',
+  '**/isolated/zzTrace.spec.ts',
   '**/uat/secretary/critical-path.spec.ts',
   '**/uat/secretary/disposable-entry.spec.ts',
   '**/uat/secretary/evidence.spec.ts',

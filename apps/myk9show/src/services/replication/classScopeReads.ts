@@ -33,6 +33,21 @@ function unlessAborted<T>(read: Promise<T>, signal: AbortSignal | undefined): Pr
   });
 }
 
+/**
+ * One signal for a shared read: it aborts only when every pass that still wants the answer has
+ * aborted, so one cancelled pass never cancels its siblings' read.
+ */
+function allAborted(signals: ReadonlyArray<AbortSignal | undefined>): AbortSignal | undefined {
+  if (signals.some(signal => !signal)) return undefined;
+  const live = signals as AbortSignal[];
+  const controller = new AbortController();
+  const check = (): void => {
+    if (live.every(signal => signal.aborted)) controller.abort(abortReason(live[0]!));
+  };
+  live.forEach(signal => signal.addEventListener('abort', check, { once: true }));
+  return controller.signal;
+}
+
 const updatedAtMs = (row: { updated_at?: unknown }): number => Date.parse(String(row.updated_at));
 
 export interface ClassScopeReads {
@@ -51,8 +66,11 @@ export function createClassScopeReads(
   selectColumns: () => string
 ): ClassScopeReads {
   const counter = createWindowBatcher<CountRequest, number>(async reqs => {
-    if (reqs.length === 1) {
-      const only = reqs[0]!;
+    // A pass that aborted while it waited has already stopped listening: leave it out.
+    const live = reqs.filter(req => !req.signal?.aborted);
+    if (live.length === 0) return reqs.map(() => 0);
+    if (live.length === 1) {
+      const only = live[0]!;
       let query = supabase
         .from('classes')
         .select('id', { count: 'exact', head: true })
@@ -60,12 +78,13 @@ export function createClassScopeReads(
       if (only.signal) query = query.abortSignal(only.signal);
       const { count, error } = await query;
       if (error) throw new Error(error.message);
-      return [count ?? 0];
+      return reqs.map(req => (req === only ? (count ?? 0) : 0));
     }
-    const trialIds = [...new Set(reqs.map(req => req.trialId))];
+    const trialIds = [...new Set(live.map(req => req.trialId))];
     const rows = await fetchKeysetPages({
       base: () => supabase.from('classes').select('id, trial_id'),
       cursor: 'id',
+      signal: allAborted(live.map(req => req.signal)),
       scope: query => query.in('trial_id', trialIds),
     });
     const perTrial = new Map<string, number>();
@@ -76,22 +95,25 @@ export function createClassScopeReads(
   }, othersRunning);
 
   const reader = createWindowBatcher<RowsRequest, ClassRow[]>(async reqs => {
-    if (reqs.length === 1) {
-      const only = reqs[0]!;
-      return [
-        (await fetchKeysetPages({
-          base: () => supabase.from('classes').select(selectColumns()),
-          since: only.since,
-          signal: only.signal,
-          scope: query => query.eq('trial_id', only.trialId),
-        })) as unknown as ClassRow[],
-      ];
+    const live = reqs.filter(req => !req.signal?.aborted);
+    if (live.length === 0) return reqs.map(() => []);
+    if (live.length === 1) {
+      const only = live[0]!;
+      const rows = (await fetchKeysetPages({
+        base: () => supabase.from('classes').select(selectColumns()),
+        since: only.since,
+        signal: only.signal,
+        scope: query => query.eq('trial_id', only.trialId),
+      })) as unknown as ClassRow[];
+      return reqs.map(req => (req === only ? rows : []));
     }
-    const trialIds = [...new Set(reqs.map(req => req.trialId))];
-    const since = Math.min(...reqs.map(req => req.since));
+    const trialIds = [...new Set(live.map(req => req.trialId))];
+    // The oldest watermark among the passes still waiting, never an aborted pass's.
+    const since = Math.min(...live.map(req => req.since));
     const rows = (await fetchKeysetPages({
       base: () => supabase.from('classes').select(selectColumns()),
       since,
+      signal: allAborted(live.map(req => req.signal)),
       scope: query => query.in('trial_id', trialIds),
     })) as unknown as ClassRow[];
     // `>=`: the server compares at microseconds and a millisecond tie is a row the pass
@@ -102,7 +124,14 @@ export function createClassScopeReads(
   }, othersRunning);
 
   return {
-    count: (trialId, signal) => unlessAborted(counter({ trialId, signal }), signal),
-    rows: (trialId, since, signal) => unlessAborted(reader({ trialId, since, signal }), signal),
+    // An aborted pass starts nothing: it is never queued, so its trial is never read for it.
+    count: (trialId, signal) =>
+      signal?.aborted
+        ? Promise.reject(abortReason(signal))
+        : unlessAborted(counter({ trialId, signal }), signal),
+    rows: (trialId, since, signal) =>
+      signal?.aborted
+        ? Promise.reject(abortReason(signal))
+        : unlessAborted(reader({ trialId, since, signal }), signal),
   };
 }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface Call {
   select: string;
@@ -68,6 +68,10 @@ describe('createClassScopeReads', () => {
     ];
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('sends a lone pass the single-trial requests it always sent', async () => {
     const reads = createClassScopeReads(
       () => false,
@@ -128,5 +132,36 @@ describe('createClassScopeReads', () => {
     await vi.advanceTimersByTimeAsync(WINDOW_BATCH_MS);
     expect(await stopped).toBeInstanceOf(Error);
     expect(await kept).toBe(1);
+  });
+
+  it('starts nothing for a pass whose signal already aborted', async () => {
+    const reads = createClassScopeReads(
+      () => true,
+      () => 'id, trial_id, updated_at'
+    );
+    const controller = new AbortController();
+    controller.abort(new Error('gone'));
+    await expect(reads.count('t1', controller.signal)).rejects.toThrow('gone');
+    await expect(reads.rows('t1', 0, controller.signal)).rejects.toThrow('gone');
+    await vi.advanceTimersByTimeAsync(WINDOW_BATCH_MS);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('leaves a pass that aborted while waiting out of the shared read', async () => {
+    const reads = createClassScopeReads(
+      () => true,
+      () => 'id, trial_id, updated_at'
+    );
+    const controller = new AbortController();
+    const gone = reads.rows('t1', 0, controller.signal).catch(error => error);
+    const kept = reads.rows('t2', 0);
+    controller.abort(new Error('gone'));
+    await vi.advanceTimersByTimeAsync(WINDOW_BATCH_MS);
+    expect(await gone).toBeInstanceOf(Error);
+    expect((await kept).map(r => r.id)).toEqual(['c3']);
+    // Only the surviving pass's trial was asked for: one lone single-trial read.
+    expect(calls.every(c => c.filters.some(([k, v]) => k === 'eq:trial_id' && v === 't2'))).toBe(
+      true
+    );
   });
 });

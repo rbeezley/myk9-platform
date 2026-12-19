@@ -240,7 +240,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       }
     } catch (error) {
       if (!(error instanceof HideCountLookupFailedError)) throw error;
-      enrichment = error.enrichment;
+      // Passes that shared one lookup share its error: copy the counts before this pass edits them.
+      enrichment = { ...error.enrichment, hideCounts: new Map(error.enrichment.hideCounts) };
       const saved = await this.savedHideCounts(rows);
       // An account-boundary strip that ran or is running since this began wins: never carry a
       // count it removed back into the row, nor re-owe the previous account's classes.

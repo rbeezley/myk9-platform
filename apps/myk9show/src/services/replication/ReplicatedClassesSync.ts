@@ -27,6 +27,8 @@ import {
   resolveClassEnrichment,
 } from './classEnrichmentCache';
 import type { ClassEnrichment } from './classEnrichmentCache';
+import { createClassEnrichmentCoalescer } from './classEnrichmentCoalescer';
+import { createClassScopeReads } from './classScopeReads';
 import {
   markHideCountsOwed,
   OWED_CLASS_FETCH_CHUNK,
@@ -125,6 +127,24 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       read
     );
 
+  /** MYK9-3232: class passes in flight, so a pass knows whether a sibling may join its lookups. */
+  private activeClassPasses = 0;
+  /** The count and paged read of trial passes that run together, sent as one (MYK9-3232). */
+  private readonly classScopeReads = createClassScopeReads(
+    () => this.activeClassPasses > 1,
+    () => classReplicationSelect()
+  );
+  /** One set of lookups for every pass that reaches enrichment together. */
+  private readonly coalescedEnrichment = createClassEnrichmentCoalescer(
+    rows =>
+      resolveClassEnrichment(rows, {
+        shareRead: this.shareShowRead,
+        localTimeLimitRules: ids => this.cachedTimeLimitRules(ids),
+        tableName: this.getTableName(),
+      }),
+    () => this.activeClassPasses > 1
+  );
+
   /** Bumped on entry and exit of `clearCachedHideCounts`, so a lookup that spans it can tell. */
   protected hideCountBoundaryGeneration = 0;
   protected hideCountBoundaryActive = false;
@@ -208,11 +228,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     const boundary = this.hideCountBoundaryGeneration;
     let enrichment: ClassEnrichment;
     try {
-      enrichment = await resolveClassEnrichment(rows, {
-        shareRead: this.shareShowRead,
-        localTimeLimitRules: ids => this.cachedTimeLimitRules(ids),
-        tableName: this.getTableName(),
-      });
+      enrichment = await this.coalescedEnrichment(rows);
       // MYK9-2923: a boundary that ran or is running since this began means the answer was
       // read under the previous role. Drop its counts and leave the classes unanswered. The sync
       // then scrubs again as it ends (`crossedBoundary` in `sync`), which resets the watermarks,
@@ -224,7 +240,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       }
     } catch (error) {
       if (!(error instanceof HideCountLookupFailedError)) throw error;
-      enrichment = error.enrichment;
+      // Passes that shared one lookup share its error: copy the counts before this pass edits them.
+      enrichment = { ...error.enrichment, hideCounts: new Map(error.enrichment.hideCounts) };
       const saved = await this.savedHideCounts(rows);
       // An account-boundary strip that ran or is running since this began wins: never carry a
       // count it removed back into the row, nor re-owe the previous account's classes.
@@ -307,6 +324,18 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   }
 
   async sync(syncScopeId: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
+    this.activeClassPasses += 1;
+    try {
+      return await this.runClassPass(syncScopeId, options);
+    } finally {
+      this.activeClassPasses -= 1;
+    }
+  }
+
+  private async runClassPass(
+    syncScopeId: string,
+    options?: Partial<SyncOptions>
+  ): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
     const answered = new Set<string>();
     const boundaryAtStart = this.hideCountBoundaryGeneration;
@@ -320,11 +349,9 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       ...this.getRowRefetchAdapter(),
       getRemoteRowCount: async ({ scope, signal }) => {
         try {
+          // A trial-scoped pass never carries the past-show exclusion (`getPastShowsFilter`).
+          if (scope.value) return await this.classScopeReads.count(scope.value, signal);
           let query = supabase.from('classes').select('id', { count: 'exact', head: true });
-
-          if (scope.value) {
-            query = query.eq('trial_id', scope.value);
-          }
           query = excludeIds(query, 'trial_id', past?.trialIds);
 
           if (signal) query = query.abortSignal(signal);
@@ -353,18 +380,18 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         if (forceFullSync) invalidateClassEnrichment();
         // MYK9-2907: a cold or forced (full) trial-scoped pass names its trial now, so its
         // `trials` read overlaps the class fetch instead of following it.
-        if (scope.value && forceFullSync) prefetchClassTrials(scope.value, signal);
-        const rows = (await fetchKeysetPages({
-          base: () => supabase.from('classes').select(classReplicationSelect()),
-          since,
-          signal,
-          scope: query =>
-            excludeIds(
-              scope.value ? query.eq('trial_id', scope.value) : query,
-              'trial_id',
-              past?.trialIds
-            ),
-        })) as unknown as ClassRow[];
+        // MYK9-3232: with sibling trial passes running, enrichment reads `trials` once for all.
+        if (scope.value && forceFullSync && this.activeClassPasses <= 1) {
+          prefetchClassTrials(scope.value, signal);
+        }
+        const rows = scope.value
+          ? await this.classScopeReads.rows(scope.value, since, signal)
+          : ((await fetchKeysetPages({
+              base: () => supabase.from('classes').select(classReplicationSelect()),
+              since,
+              signal,
+              scope: query => excludeIds(query, 'trial_id', past?.trialIds),
+            })) as unknown as ClassRow[]);
         if (scope.value && forceFullSync && rows.length === 0) noteTrialHadNoClasses(scope.value);
         return this.enrichClassRows(
           [...rows, ...(await this.fetchOwedClassRows(rows, scope, past?.trialIds))],

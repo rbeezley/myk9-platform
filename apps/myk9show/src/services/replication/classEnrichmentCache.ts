@@ -54,6 +54,8 @@ export interface ClassEnrichment {
 interface CachedClass {
   /** What the values were resolved from; a class edited since is a miss. */
   signature: string;
+  /** The judge assignments this class carried (`id:person:status`) when the values were read. */
+  assignments: string[];
   visibility: ResolvedClassVisibility;
   hideCount: number | undefined;
   timeLimitRule: TimeLimitRule | undefined;
@@ -210,13 +212,21 @@ export function invalidateClassEnrichmentForAssignments(
     id?: string | null;
     updated_at?: string | null;
     showId?: string | null | undefined;
+    personId?: string | null | undefined;
+    status?: string | null | undefined;
   }>
 ): void {
+  // MYK9-3232: a cold pass reads every assignment for the first time. One a cached class already
+  // carries, for the same person and status, changed nothing the cached judge names came from.
+  const carried = new Set<string>();
+  for (const entry of entries.values()) {
+    for (const cached of entry.classes.values()) cached.assignments.forEach(a => carried.add(a));
+  }
   const changed = rows.filter(row => {
     if (!row.id || !row.updated_at) return true;
     if (seenAssignments.get(row.id) === row.updated_at) return false;
     seenAssignments.set(row.id, row.updated_at);
-    return true;
+    return !(row.personId && row.status && carried.has(`${row.id}:${row.personId}:${row.status}`));
   });
   if (changed.length === 0) return;
   const showIds = changed.map(row => row.showId);
@@ -369,6 +379,7 @@ function remember(
     }
     entry.classes.set(id, {
       signature: signatureOf(row),
+      assignments: assignmentIdentity(row),
       visibility: enrichment.visibility.get(id)!,
       hideCount: enrichment.hideCounts.get(id),
       timeLimitRule: enrichment.timeLimitRules.get(id),

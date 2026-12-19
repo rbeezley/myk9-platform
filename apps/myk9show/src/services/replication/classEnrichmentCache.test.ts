@@ -293,6 +293,24 @@ describe('class enrichment cache (MYK9-1360)', () => {
       expect(resolvers.judges).toHaveBeenCalledTimes(2);
     });
 
+    it('keeps a show whose cached classes already carry the assignment (MYK9-3232)', async () => {
+      const judged = {
+        ...row('c2', 'trial-2'),
+        judge_assignments: [{ id: 'a1', person_id: 'p1', status: 'confirmed' }],
+      };
+      await resolve([judged]);
+      invalidateClassEnrichmentForAssignments([{ ...a1, personId: 'p1', status: 'confirmed' }]);
+      await resolve([judged]);
+      expect(resolvers.judges).toHaveBeenCalledTimes(1);
+
+      // The same assignment given to someone else, or declined, is a change.
+      invalidateClassEnrichmentForAssignments([
+        { ...a1, updated_at: '2026-10-01T12:00:00Z', personId: 'p2', status: 'confirmed' },
+      ]);
+      await resolve([judged]);
+      expect(resolvers.judges).toHaveBeenCalledTimes(2);
+    });
+
     it('drops every show when a row names none, and nothing when there are no rows', async () => {
       await resolve(rows);
       invalidateClassEnrichmentForAssignments([]);

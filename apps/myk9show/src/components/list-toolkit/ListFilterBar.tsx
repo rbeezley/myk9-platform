@@ -12,7 +12,7 @@
  * removable sentences (`ListAppliedFilters`), so the set values stay visible.
  */
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -44,6 +44,8 @@ interface ListFilterBarProps {
    * and what is applied shows beside it. Date-range fields stay inline. Find Shows only.
    */
   layout?: 'inline' | 'panel';
+  /** Inline layout only: a control (the view select) placed on the same row right after search. */
+  afterSearch?: ReactNode;
   className?: string;
 }
 
@@ -153,6 +155,7 @@ export function ListFilterBar({
   onClearAll,
   compact = false,
   layout = 'inline',
+  afterSearch,
   className,
 }: ListFilterBarProps) {
   const anythingActive = fields.some(isFieldActive) || searchValue.trim() !== '';
@@ -194,6 +197,7 @@ export function ListFilterBar({
         size="sm"
         className={compact ? 'min-w-0 flex-1' : 'w-full sm:w-72 lg:w-80'}
       />
+      {afterSearch}
       {fields.map(field =>
         field.kind === 'options' ? (
           <OptionsControl key={field.key} field={field} compact={compact} />

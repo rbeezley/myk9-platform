@@ -209,18 +209,20 @@ describe('ClubMembersManager list toolkit', () => {
       initialRoute: '/?status=bogus&view=bogus',
     });
     await screen.findByRole('combobox', { name: 'View: Member views' });
+    // Unfiltered, the count lives in the View select; the result line stays quiet.
     await waitFor(() =>
-      expect(screen.getAllByRole('status').map(el => el.textContent)).toContain(
-        'Showing all 2 people.'
+      expect(screen.getByRole('combobox', { name: 'View: Member views' })).toHaveTextContent(
+        'All (2)'
       )
     );
+    expect(screen.queryByText(/^Showing /)).not.toBeInTheDocument();
   });
 
   it('shows the one line that says what each role does', async () => {
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
     expect(
       await screen.findByText(
-        "Admins manage the club: members, payments and branding. Show secretaries create and run the club's shows. Officer titles print in your premium list and change nothing else."
+        "Admins manage members and payments. Show secretaries create and run the club's shows. Officer titles print in your premium list and change nothing else."
       )
     ).toBeInTheDocument();
   });

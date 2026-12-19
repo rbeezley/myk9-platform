@@ -29,7 +29,7 @@ import { useClubMembersManager } from './useClubMembersManager';
 const MEMBER_NOUN = ['person', 'people'] as const;
 
 const ROLE_EXPLAINER =
-  "Admins manage the club: members, payments and branding. Show secretaries create and run the club's shows. Officer titles print in your premium list and change nothing else.";
+  "Admins manage members and payments. Show secretaries create and run the club's shows. Officer titles print in your premium list and change nothing else.";
 
 const ROLES_UNAVAILABLE_LINE = "Roles couldn't load right now, so everyone is shown";
 
@@ -133,13 +133,23 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
     );
   }
 
+  const memberViews = (
+    <ListViewTabs
+      label="Member views"
+      views={list.views}
+      activeId={list.view}
+      onSelect={list.selectView}
+      disabled={!list.complete}
+    />
+  );
+
   return (
     <>
       <div className="space-y-6" aria-label={`${clubName} members`}>
         {/* The task, named for the club: a link here lands with this at the top (MYK9-3004). */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-2">
-            <h2 className="text-lg font-semibold text-foreground">{clubName} members</h2>
+            <h2 className="text-lg font-semibold text-foreground">Members</h2>
             <div className="flex flex-wrap items-center gap-2">
               <Badge className="bg-primary/10 text-primary border-primary/20">
                 {activeMemberCount} active member{activeMemberCount !== 1 ? 's' : ''}
@@ -153,9 +163,6 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
                   : `${officers.length} officer${officers.length !== 1 ? 's' : ''}`}
               </Badge>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Use Add to bring someone in as a member, club admin, show secretary or officer.
-            </p>
           </div>
           <ClubAddMenu
             onAddMember={() => setShowAddMember(true)}
@@ -187,28 +194,26 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
 
             {/* Views, search and result line: the list toolkit (docs/plan-list-toolkit.md,
                 MYK9-797). No bulk bar: no bulk action was drafted for club members. */}
-            <ListViewTabs
-              label="Member views"
-              views={list.views}
-              activeId={list.view}
-              onSelect={list.selectView}
-              disabled={!list.complete}
-            />
-            {/* Until every role source loads, search and Status are not offered: everyone
-                is shown. Their values stay in the URL and apply once roles load. */}
-            {list.complete && (
-              <ListFilterBar
-                searchValue={searchQuery}
-                onSearchChange={setSearchQuery}
-                searchPlaceholder="Search people"
-                fields={[list.statusField]}
-              />
-            )}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {list.complete ? (
+                <ListFilterBar
+                  searchValue={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  searchPlaceholder="Search people"
+                  fields={[list.statusField]}
+                  className="contents"
+                  afterSearch={memberViews}
+                />
+              ) : (
+                memberViews
+              )}
+            </div>
             {list.complete ? (
               <ListResultLine
                 shown={list.filteredRows.length}
                 total={list.rows.length}
                 noun={MEMBER_NOUN}
+                quietWhenUnfiltered
                 filtered={list.hasActiveFilters}
                 // The empty table offers its own Show all button: one button, one place.
                 showAllInEmptyState={list.filteredRows.length === 0}

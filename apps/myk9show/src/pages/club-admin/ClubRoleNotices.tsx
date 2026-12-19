@@ -70,12 +70,6 @@ export const ClubRoleNotices: React.FC<ClubRoleNoticesProps> = ({
           {`This club has ${shows} and nobody appointed to run ${upcomingShowCount === 1 ? 'it' : 'them'}. Club admins can still manage shows, but no secretary can.`}
         </p>
       )}
-      {!showAccessUnavailable && secretaryCount === 1 && upcomingShowCount > 0 && (
-        <p className="text-sm text-muted-foreground">
-          This is the club&apos;s only appointed secretary, with {shows}. Appoint someone else
-          before revoking them.
-        </p>
-      )}
     </>
   );
 };

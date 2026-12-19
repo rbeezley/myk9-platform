@@ -19,6 +19,7 @@ import { markPerf, measurePerf } from './perf';
 import type { PendingMutation, SyncResult, UploadedMutation } from './types';
 import type { MutationQueueStore } from './MutationQueueStore';
 import type { MutationUploadAuthContext } from './mutation-manager-options';
+import { RowOrderGate } from './mutation-row-order';
 
 /**
  * RPCs the MYK9-115 breaker actually sheds.
@@ -231,9 +232,16 @@ export class MutationUploadRunner {
       // earliest skipped nextRetryAt so we can self-schedule a follow-up pass.
       let earliestBackoff: number | null = null;
 
+      const rowOrder = new RowOrderGate();
+
       for (const mutation of sortedMutations) {
         // Cancelled: start no further mutation. Unconfirmed ones stay pending.
         if (signal?.aborted) break;
+        if (rowOrder.waitsBehindEarlierWrite(mutation)) {
+          skipped.dependency++;
+          blockedDependencyIds.add(mutation.id);
+          continue;
+        }
         if (mutationOwner.holdForPassOwner(mutation, passAuthUserId, blockedDependencyIds, skipped))
           continue;
 
@@ -328,6 +336,7 @@ export class MutationUploadRunner {
 
           await db.delete(REPLICATION_STORES.PENDING_MUTATIONS, uploadedMutation.id);
           uploadedMutationIds.add(uploadedMutation.id);
+          rowOrder.release(queuedMutation);
 
           uploadedMutations.push(uploadEvents.toUploadedMutation(uploadedMutation));
           results.push({
@@ -442,6 +451,8 @@ export class MutationUploadRunner {
             // silently destroy offline work (e.g. ringside scores blocked by an
             // RLS/auth failure) with nothing for the user to review or retry.
             await moveMutationToFailed(db, failure.mutation);
+            // Dead-lettered: it no longer holds its row (MYK9-3263).
+            rowOrder.release(queuedMutation);
           } else {
             blockedDependencyIds.add(queuedMutation.id);
             this.logger.warn(

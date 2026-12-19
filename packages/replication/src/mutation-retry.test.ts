@@ -611,4 +611,75 @@ describe('classifyMutationFailure', () => {
       expect(result.permanentlyFailed).toBe(true);
     });
   });
+
+  describe('a score write that times out on the device keeps retrying (MYK9-3262)', () => {
+    const score = { name: 'ringside_update_entry', fields: { is_scored: true } };
+
+    it('never parks through ten 15 s timeouts with the uplink reachable', () => {
+      let current = mutation({ rpc: score });
+      for (let i = 0; i < 10; i += 1) {
+        const result = classifyMutationFailure({
+          mutation: current,
+          error: new TimeoutError('timed out', 15_000),
+          maxRetries: 3,
+          retryBackoffBase: 10,
+          uplinkDown: false,
+          now: i,
+        });
+        expect(result.permanentlyFailed).toBe(false);
+        current = result.mutation;
+      }
+      expect(current).toMatchObject({ status: 'pending', retries: 0, transportRetries: 10 });
+      expect(current.failureKind).toBeUndefined();
+    });
+
+    it('caps the backoff at MAX_BACKOFF_MS', () => {
+      const result = classifyMutationFailure({
+        mutation: { ...mutation({ rpc: score }), transportRetries: 40 },
+        error: new TimeoutError('timed out', 15_000),
+        maxRetries: 3,
+        retryBackoffBase: 1_000,
+        uplinkDown: false,
+        now: 0,
+      });
+      expect(result.mutation.nextRetryAt).toBeLessThanOrEqual(MAX_BACKOFF_MS);
+    });
+
+    it.each([
+      ['ringside_update_class', { name: 'ringside_update_class', fields: { status: 'completed' } }],
+      ['set_class_judge', { name: 'set_class_judge', args: {} }],
+    ])('a timeout on %s still parks after maxRetries', (_n, rpc) => {
+      let current = mutation({ rpc });
+      for (let i = 0; i < 3; i += 1) {
+        const result = classifyMutationFailure({
+          mutation: current,
+          error: new TimeoutError('timed out', 15_000),
+          maxRetries: 3,
+          retryBackoffBase: 10,
+          uplinkDown: false,
+          now: i,
+        });
+        expect(result.permanentlyFailed).toBe(i === 2);
+        current = result.mutation;
+      }
+      expect(current).toMatchObject({ status: 'failed', failureKind: 'max-retries' });
+    });
+
+    it('a score write still parks on a non-timeout error after maxRetries', () => {
+      let current = mutation({ rpc: score });
+      for (let i = 0; i < 3; i += 1) {
+        const result = classifyMutationFailure({
+          mutation: current,
+          error: new TypeError('x.fetch is not a function'),
+          maxRetries: 3,
+          retryBackoffBase: 10,
+          uplinkDown: false,
+          now: i,
+        });
+        expect(result.permanentlyFailed).toBe(i === 2);
+        current = result.mutation;
+      }
+      expect(current).toMatchObject({ status: 'failed', failureKind: 'max-retries' });
+    });
+  });
 });

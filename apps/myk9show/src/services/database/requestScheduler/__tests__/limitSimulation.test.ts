@@ -72,7 +72,8 @@ async function runFleet(config: Config, rampMs: number, serial = false): Promise
       await scheduler.run(cls, server);
       return Date.now() - t;
     };
-    const sync = Promise.all(Array.from({ length: 36 }, () => timed('background'))).then(() =>
+    const syncClass: ReadClass = serial ? 'screen' : 'background';
+    const sync = Promise.all(Array.from({ length: 36 }, () => timed(syncClass))).then(() =>
       firstSyncDone.push(Date.now() - startedAt)
     );
     const screen = (async () => {
@@ -120,6 +121,8 @@ describe('per-device cap simulation (model, not measurement)', () => {
       for (const r of results.slice(1)) {
         expect(r.fleetPeak).toBeLessThanOrEqual(unlimited.fleetPeak);
       }
+      // Serial means ONE request in flight per device, screen and sync sharing a single lane.
+      expect(results.at(-1)!.devicePeak).toBe(1);
       // Capping a device can only lower the number of its requests in flight.
       expect(results.find(r => r.name === 'S2 B1')!.devicePeak).toBeLessThanOrEqual(3);
     },

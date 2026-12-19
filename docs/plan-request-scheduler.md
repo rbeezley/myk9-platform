@@ -80,7 +80,7 @@ On a 5xx, 429, 520/503, gateway timeout or `ReadDeadlineError`, both read lanes 
 
 Reading it: when everyone starts at once, any cap finishes the fleet's first sync about as fast as no cap (the server is the bottleneck either way), cuts fleet concurrency 3x to 18x, and halves screen-read latency. On a staggered start the server is idle, so a cap only adds delay (up to 16x on one device's first sync, still under 1.5 s). So a fixed low cap costs little and protects a lot, but it should not be harsher than needed.
 
-Decision for PR B: start at S = 4 and B = 3 (a device's first sync stays under about 0.5 s on an idle server, fleet peak falls about 5x on a simultaneous start) and let the AIMD loop move both down to 1 under pressure and back up when reads are healthy. The serial case is kept as the floor the loop can reach, not the default. These numbers choose what to test; PR C's load-harness comparison on the real server confirms or changes them.
+Decision for PR B: start at S = 4 and B = 3 (a device's first sync stays under about 0.5 s on an idle server, fleet peak falls about 5x on a simultaneous start) and let the AIMD loop move both down to 1 under pressure and back up when reads are healthy. The serial case (one request in flight, screen and sync sharing one lane) has the lowest fleet load but the worst screen latency, because screen reads wait behind 36 sync pages with no priority: it is a floor the loop can approach, never the default. Two lanes with priority are what keep the open screen quick. These numbers choose what to test; PR C's load-harness comparison on the real server confirms or changes them.
 
 ## Dedup and cancellation
 
@@ -107,7 +107,7 @@ Decision for PR B: start at S = 4 and B = 3 (a device's first sync stays under a
 
 - **PR A**: scheduler core + classification + counters in observe-only mode, unit tests (priority order, aging, cap, abort, dedup, AIMD, writes bypass). No limits enforced.
 - **PR B**: enforcement behind `features.requestScheduler`, limits from the measurement, error-pressure state.
-- **PR C**: tag call sites (replication adapter, messages, heartbeats, prefetch), replace `createConcurrencyLimiter` use, remove table limiter if redundant, harness mirror of the stats.
+- **PR C**: tag call sites (about 40 replication files issue reads directly; the shared pager and the message and heartbeat hooks first), turn the flag on, replace `createConcurrencyLimiter` use, remove table limiter if redundant, harness mirror of the stats.
   Review: Codex (everyday tier is agy; this touches show-day writes and sync, so request `independent`).
 
 ## Risks

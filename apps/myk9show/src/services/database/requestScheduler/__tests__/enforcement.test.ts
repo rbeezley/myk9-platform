@@ -231,3 +231,81 @@ describe('coalescing identical reads', () => {
     expect(await res.json()).toEqual({ a: 1 });
   });
 });
+
+describe('review fixes (agy, PR B)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('a fractional pause resumes and does not strand the queue', async () => {
+    const stats = createRequestStats();
+    const scheduler = createRequestScheduler({
+      limits: { screen: 4, background: 1 },
+      stats,
+      now: () => Date.now(),
+    });
+    scheduler.pauseLane('background', 1_500.5);
+    let ran = false;
+    const job = scheduler.run('background', async () => (ran = true));
+    await vi.advanceTimersByTimeAsync(1_502);
+    await job;
+    expect(ran).toBe(true);
+  });
+
+  it('a new request never jumps the queue in the gap after a pause ends', async () => {
+    let t = 0;
+    const stats = createRequestStats();
+    const scheduler = createRequestScheduler({
+      limits: { screen: 4, background: 1 },
+      stats,
+      now: () => t,
+    });
+    scheduler.pauseLane('background', 100);
+    const order: string[] = [];
+    const first = scheduler.run('background', async () => order.push('queued first'));
+    t = 150; // the pause has elapsed, the resume timer has not fired yet
+    const late = scheduler.run('telemetry', async () => order.push('arrived late'));
+    await vi.advanceTimersByTimeAsync(200);
+    await Promise.all([first, late]);
+    expect(order).toEqual(['queued first', 'arrived late']);
+  });
+
+  it('a refetch in the same turn as an abort never joins the cancelled read', async () => {
+    const signals: AbortSignal[] = [];
+    const gate = deferred();
+    const base = vi.fn<typeof fetch>(async (_i, init) => {
+      signals.push(init!.signal!);
+      await new Promise<void>((resolve, reject) => {
+        gate.promise.then(resolve);
+        init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason), { once: true });
+      });
+      return new Response('[]');
+    });
+    const f = createCoalescingFetch(base);
+    const c = new AbortController();
+    const stale = f(`${REST}/dogs`, { signal: c.signal });
+    const staleResult = stale.catch(e => e);
+    c.abort(new DOMException('gone', 'AbortError'));
+    const fresh = f(`${REST}/dogs`);
+    expect(base).toHaveBeenCalledTimes(2);
+    expect(signals[0].aborted).toBe(true);
+    gate.resolve();
+    await fresh;
+    expect(await staleResult).toMatchObject({ name: 'AbortError' });
+  });
+
+  it('shares only PostgREST reads, and does not clone for a sole caller', async () => {
+    const response = new Response('[]');
+    const base = vi.fn<typeof fetch>(async () => response);
+    const f = createCoalescingFetch(base);
+    expect(await f(`${REST}/dogs`)).toBe(response);
+    await Promise.all([
+      f('https://x.supabase.co/auth/v1/user'),
+      f('https://x.supabase.co/auth/v1/user'),
+    ]);
+    expect(base).toHaveBeenCalledTimes(3);
+  });
+});

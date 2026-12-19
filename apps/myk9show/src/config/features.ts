@@ -142,8 +142,9 @@ export const features = {
   // (screen, live, background, telemetry) in two lanes with caps (screen 4, background 3) that
   // halve on server overload and grow back; identical in-flight reads share one request; writes,
   // check-ins and auth are never queued. KILL SWITCH: false = no caps, no coalescing, counters only
-  // (the PR A behaviour).
-  requestScheduler: true,
+  // (the PR A behaviour). OFF until PR C tags the replication, message and heartbeat reads as
+  // background: untagged reads count as screen reads and would fill the screen lane.
+  requestScheduler: false,
 
   // Role editing (MYK9-2564, docs/plan-site-admin-roles-console.md, owner decision 1:
   // "Read-only for launch"). KILL SWITCH - OFF. The role page shows the permission list

@@ -30,6 +30,8 @@ interface Shared {
 
 export function keyOf(input: RequestInfo | URL, init?: RequestInit): string | null {
   if (typeof input !== 'string' && !(input instanceof URL)) return null;
+  // Only PostgREST reads are shared; auth, storage and functions requests never are.
+  if (!new URL(String(input), 'http://localhost').pathname.startsWith('/rest/v1/')) return null;
   const method = (init?.method ?? 'GET').toUpperCase();
   if (method !== 'GET' && method !== 'HEAD') return null;
   const headers = new Headers(init?.headers);
@@ -60,22 +62,36 @@ export function createCoalescingFetch(baseFetch: Fetch): Fetch {
     }
     const entry = shared;
     entry.waiters++;
-    let onAbort: (() => void) | undefined;
-    const cancelled = new Promise<never>((_, reject) => {
-      onAbort = () => reject(callerSignal?.reason);
-      callerSignal?.addEventListener('abort', onAbort, { once: true });
-    });
-    try {
-      const res = await Promise.race([entry.response, cancelled]);
-      return res.clone();
-    } finally {
-      if (onAbort) callerSignal?.removeEventListener('abort', onAbort);
-      // The last caller to leave an UNFINISHED request cancels it. A settled one is left alone:
-      // aborting it would cut off the bodies the callers' clones are still reading.
+    // Leaving is idempotent and synchronous, so a refetch started in the same turn as an abort
+    // can never join the request this caller just cancelled.
+    let left = false;
+    const leave = (): void => {
+      if (left) return;
+      left = true;
+      callerSignal?.removeEventListener('abort', leave);
       if (--entry.waiters === 0 && !entry.settled) {
+        // The last caller to leave an UNFINISHED request cancels it. A settled one is left
+        // alone: aborting it would cut off bodies callers are still reading.
         if (inFlight.get(key) === entry) inFlight.delete(key);
         entry.controller.abort();
       }
+    };
+    const cancelled = new Promise<never>((_, reject) => {
+      callerSignal?.addEventListener(
+        'abort',
+        () => {
+          leave();
+          reject(callerSignal.reason);
+        },
+        { once: true }
+      );
+    });
+    try {
+      const res = await Promise.race([entry.response, cancelled]);
+      // The sole caller gets the response itself; a shared one is cloned per caller.
+      return entry.waiters > 1 ? res.clone() : res;
+    } finally {
+      leave();
     }
   };
 }

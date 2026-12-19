@@ -74,7 +74,12 @@ export function createRequestScheduler(options: {
   function pump(lane: Lane): void {
     while (active[lane] < limit[lane] && waiting[lane].length > 0) {
       const at = now();
-      if (at < pausedUntil[lane]) return;
+      if (at < pausedUntil[lane]) {
+        // A timer can fire a hair early; wait out the remainder instead of stranding the queue.
+        clearTimeout(resumeTimer[lane]);
+        resumeTimer[lane] = setTimeout(() => pump(lane), Math.ceil(pausedUntil[lane] - at) + 1);
+        return;
+      }
       let best = 0;
       for (let i = 1; i < waiting[lane].length; i++) {
         const a = waiting[lane][i];
@@ -118,7 +123,11 @@ export function createRequestScheduler(options: {
             }
           );
         };
-        if (active[lane] < limit[lane] && now() >= pausedUntil[lane]) {
+        if (
+          active[lane] < limit[lane] &&
+          waiting[lane].length === 0 &&
+          now() >= pausedUntil[lane]
+        ) {
           active[lane]++;
           launch();
           return;

@@ -133,20 +133,19 @@ export function deriveClassRowState(cls: MyShowClass, ctx: DayCheckInContext): C
   const settled = settledRowKind(cls);
   if (settled) return { kind: settled };
 
-  // The check-in column is read FIRST and in full. `entryStatusKind` is only a
-  // fallback for a row that has no check-in column of its own, because
-  // `getEntryStatusKindForDisplay` collapses checked-in, at-gate AND in-ring
-  // into the single `in_ring` kind — testing it first made every checked-in or
-  // at-gate class render "in the ring" and lose its "change" link, since the
-  // production mapper always populates the kind alongside the column.
+  // The check-in column is the ONLY source of a check-in state (MYK9-3174).
+  // `entryStatusKind` is deliberately not consulted: `getEntryStatusKindForDisplay`
+  // collapses checked-in, at-gate AND in-ring into one `in_ring` kind, and it also
+  // reads a day-of value left in `entry_status`, which nothing in the app writes
+  // and a reset to "Not checked in" never clears. Falling back to it kept a reset
+  // class saying "in the ring" with no Check in action while the day button, which
+  // reads the column alone, offered it again.
   if (cls.checkInStatus === 'in-ring') return { kind: 'in-ring' };
   if (cls.checkInStatus === 'pulled') return { kind: 'pulled' };
   if (cls.checkInStatus === 'conflict') return { kind: 'conflict' };
   if (cls.checkInStatus === 'at-gate') return { kind: 'at-gate' };
   if (cls.checkInStatus === 'come-to-gate') return { kind: 'come-to-gate' };
   if (cls.checkInStatus === 'checked-in') return { kind: 'checked-in' };
-  if (cls.entryStatusKind === 'in_ring') return { kind: 'in-ring' };
-
   if (isClassCheckInAvailableToday(cls, ctx)) return { kind: 'check-in-available' };
 
   // With no state and no outcome the row is either still ahead of the
@@ -267,11 +266,6 @@ export function deriveDogChip(dog: MyShowDog, ctx: DogChipContext): DogChipState
   if (live.some(cls => cls.checkInStatus === 'at-gate')) {
     return { kind: 'at_gate', label: CHECK_IN_LABEL['at-gate'], status: 'at_gate' };
   }
-  // Same fallback ordering as the row: the collapsed `in_ring` kind only
-  // speaks for a class whose own check-in column said nothing.
-  if (live.some(cls => cls.entryStatusKind === 'in_ring' && !cls.checkInStatus)) {
-    return { kind: 'in_ring', label: CHECK_IN_LABEL['in-ring'], status: 'in_ring' };
-  }
 
   const bearing = checkInBearingClasses(dog);
   if (bearing.length > 0 && bearing.every(cls => cls.checkInStatus === 'checked-in')) {
@@ -313,10 +307,26 @@ export function deriveDogChip(dog: MyShowDog, ctx: DogChipContext): DogChipState
     return { kind: 'status', label: OFFER_PAYMENT_NEEDED_LABEL, status: 'pending' };
   }
 
+  // The collapsed `in_ring` kind never speaks for the dog here: a live check-in
+  // column already returned above, so what is left is a stale day-of
+  // `entry_status` (or a kind a reset left behind until reload) — MYK9-3174. A
+  // day-of value means the entry was accepted.
+  // Only a PENDING projection came from the stale day-of value; any other status
+  // (move-up-requested, waitlist, ...) is the dog's own and stays as it is.
+  const staleRing = dog.entryStatusKind === 'in_ring';
+  const own = staleRing
+    ? {
+        entryStatus:
+          dog.entryStatus && dog.entryStatus !== EntryStatus.PENDING
+            ? dog.entryStatus
+            : EntryStatus.ACCEPTED,
+        entryStatusKind: undefined,
+      }
+    : { entryStatus: dog.entryStatus, entryStatusKind: dog.entryStatusKind };
   return {
     kind: 'status',
-    label: entryStatusLabel(dog, ctx),
-    status: getStatusBadgeValue(dog.entryStatus ?? EntryStatus.PENDING, dog.entryStatusKind),
+    label: entryStatusLabel(own, ctx),
+    status: getStatusBadgeValue(own.entryStatus ?? EntryStatus.PENDING, own.entryStatusKind),
   };
 }
 

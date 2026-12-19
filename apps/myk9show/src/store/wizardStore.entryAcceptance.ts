@@ -20,4 +20,5 @@ export const isDefaultEntryAcceptance = (value: WizardEntryAcceptance | undefine
   !value ||
   (value.entryMethod === DEFAULT_ENTRY_ACCEPTANCE.entryMethod &&
     value.allowWaitlists === DEFAULT_ENTRY_ACCEPTANCE.allowWaitlists &&
-    value.waitlistLimit === DEFAULT_ENTRY_ACCEPTANCE.waitlistLimit);
+    // A size typed and then abandoned by turning waitlists off is not a choice.
+    (!value.allowWaitlists || value.waitlistLimit === DEFAULT_ENTRY_ACCEPTANCE.waitlistLimit));

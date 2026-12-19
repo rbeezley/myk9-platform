@@ -34,6 +34,31 @@ describe('EntryAcceptanceCard', () => {
   });
 });
 
+describe('Waitlist size zeros', () => {
+  it('never keeps a zero: 0 is no limit and leading zeros are dropped', () => {
+    render(<EntryAcceptanceCard />);
+    fireEvent.click(screen.getByRole('switch', { name: 'Allow waitlists' }));
+    const box = screen.getByLabelText('Waitlist size');
+    fireEvent.change(box, { target: { value: '0' } });
+    expect(box).toHaveValue('');
+    expect(useWizardStore.getState().entryAcceptance?.waitlistLimit).toBeNull();
+    fireEvent.change(box, { target: { value: '007' } });
+    expect(box).toHaveValue('7');
+    expect(useWizardStore.getState().entryAcceptance?.waitlistLimit).toBe(7);
+  });
+
+  it('abandoned size with waitlists off leaves Review and the save with the defaults', async () => {
+    const { isDefaultEntryAcceptance } = await import('@/store/wizardStore.entryAcceptance');
+    expect(
+      isDefaultEntryAcceptance({
+        entryMethod: 'first_received',
+        allowWaitlists: false,
+        waitlistLimit: 12,
+      })
+    ).toBe(true);
+  });
+});
+
 describe('ReviewEntryAcceptance', () => {
   it('shows nothing for the defaults', () => {
     const { container } = render(<ReviewEntryAcceptance onEdit={vi.fn()} />);

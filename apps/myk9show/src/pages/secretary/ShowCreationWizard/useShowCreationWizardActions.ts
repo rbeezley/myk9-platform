@@ -124,7 +124,7 @@ export function useShowCreationWizardActions({
   const { classes: existingDBClasses } = useClassStoreCompat();
   const { user } = useAuthContext();
   const { isOnline } = useNetworkStatus();
-  const { triggerSync } = useReplicationSyncActions();
+  const { triggerSync, syncTable } = useReplicationSyncActions();
 
   /**
    * Create trials in the trial store
@@ -312,7 +312,7 @@ export function useShowCreationWizardActions({
 
           // MYK9-3043: judge-day entry limits need the judge's assignment rows the RPC just wrote.
           await saveAndReportJudgeDayLimits(realShowId, trials, notifications);
-          await saveAndReportEntryAcceptance(realShowId, notifications);
+          await saveAndReportEntryAcceptance(realShowId, notifications, { queryClient, syncTable });
           // MYK9-3064: a cloned show requires the same club waivers as its source.
           await copyCloneWaiverPicks(realShowId, notifications);
 
@@ -512,7 +512,10 @@ export function useShowCreationWizardActions({
           });
           // The show and its judge assignments are committed, so the judge limits still apply.
           await saveAndReportJudgeDayLimits(error.showId, trials, notifications);
-          await saveAndReportEntryAcceptance(error.showId, notifications);
+          await saveAndReportEntryAcceptance(error.showId, notifications, {
+            queryClient,
+            syncTable,
+          });
           await copyCloneWaiverPicks(error.showId, notifications);
           completePartialShowSave(error, {
             warn: notifications.warning,

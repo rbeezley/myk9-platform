@@ -88,10 +88,10 @@ export const EntryAcceptanceCard: React.FC = () => {
               placeholder="No limit"
               value={limitDraft}
               onChange={event => {
-                const digits = event.target.value.replace(/\D/g, '').slice(0, 5);
+                // Whole numbers 1 to 99999 only, like the entry-limit boxes: no zero, no leading zero.
+                const digits = event.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 5);
                 setLimitDraft(digits);
-                const next = digits === '' ? null : Number(digits);
-                change({ waitlistLimit: next === 0 ? null : next });
+                change({ waitlistLimit: digits === '' ? null : Number(digits) });
               }}
             />
             <p className="text-sm text-muted-foreground">

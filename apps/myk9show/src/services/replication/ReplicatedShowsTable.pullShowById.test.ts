@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockFrom, queryIn, session } = vi.hoisted(() => ({
+const { mockFrom, queryIn, session, verifyShowsGone } = vi.hoisted(() => ({
+  verifyShowsGone: vi.fn(),
   mockFrom: vi.fn(),
   queryIn: vi.fn(),
   session: { userId: 'user-a' as string | null },
@@ -12,6 +13,8 @@ vi.mock('@/services/database/persistedAuthUserId', () => ({
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { from: mockFrom },
 }));
+
+vi.mock('./showScopeProof', () => ({ verifyShowsGone }));
 
 import { ReplicatedShowsTable } from './ReplicatedShowsTable';
 
@@ -41,6 +44,7 @@ describe('ReplicatedShowsTable.pullShowById (MYK9-1348)', () => {
     // The fake IndexedDB outlives a test: start each one from an empty replica.
     await new ReplicatedShowsTable().clearCache();
     vi.clearAllMocks();
+    verifyShowsGone.mockResolvedValue(true);
     session.userId = 'user-a';
     mockFrom.mockImplementation(() => ({
       select: () => ({ is: () => ({ in: queryIn }) }),
@@ -115,5 +119,61 @@ describe('ReplicatedShowsTable.pullShowById (MYK9-1348)', () => {
     expect(pulled?.name).toBe('Edited locally');
     expect(queryIn).not.toHaveBeenCalled();
     await expect(table.getShowById('s1')).resolves.toMatchObject({ name: 'Edited locally' });
+  });
+
+  describe('a show the server no longer has (MYK9-3233)', () => {
+    const held = { id: 's1', name: 'Held', organization: 'AKC', startDate: 'a', endDate: 'b' };
+
+    it('drops the clean local row once the server proves no live show exists', async () => {
+      const table = new ReplicatedShowsTable();
+      await table.set('s1', held);
+      serverReturns([]);
+
+      await expect(table.pullShowById('s1')).resolves.toBeNull();
+
+      expect(verifyShowsGone).toHaveBeenCalledWith(['s1']);
+      await expect(table.getShowById('s1')).resolves.toBeNull();
+    });
+
+    it('keeps the row when the proof cannot tell (an RLS gap, offline, a permission error)', async () => {
+      const table = new ReplicatedShowsTable();
+      await table.set('s1', held);
+      verifyShowsGone.mockResolvedValue(false);
+      serverReturns([]);
+
+      await table.pullShowById('s1');
+
+      await expect(table.getShowById('s1')).resolves.toMatchObject({ id: 's1' });
+    });
+
+    it('keeps a row with unsent local edits even when the show is gone', async () => {
+      const table = new ReplicatedShowsTable();
+      await table.set('s1', held, true);
+      serverReturns([]);
+
+      await table.pullShowById('s1');
+
+      await expect(table.getShowById('s1')).resolves.toMatchObject({ id: 's1' });
+    });
+
+    it('keeps other shows on the device', async () => {
+      const table = new ReplicatedShowsTable();
+      await table.set('s1', held);
+      await table.set('s2', { ...held, id: 's2', name: 'Other' });
+      serverReturns([]);
+
+      await table.pullShowById('s1');
+
+      await expect(table.getShowById('s2')).resolves.toMatchObject({ id: 's2' });
+    });
+
+    it('does not ask the proof when nothing is held for the id', async () => {
+      const table = new ReplicatedShowsTable();
+      serverReturns([]);
+
+      await table.pullShowById('ghost');
+
+      expect(verifyShowsGone).not.toHaveBeenCalled();
+    });
   });
 });

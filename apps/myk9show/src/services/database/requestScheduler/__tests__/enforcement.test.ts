@@ -165,6 +165,13 @@ describe('scheduled fetch reports pressure', () => {
 });
 
 describe('review fixes (agy, PR B)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('re-arms the resume timer when it fires before the pause has really ended', async () => {
     let t = 0; // the scheduler's clock, held back from the fake timers on purpose
     const stats = createRequestStats();

@@ -54,6 +54,26 @@ describe('PrimaryTabs fit', () => {
   });
 });
 
+describe('PrimaryTabs dense (MYK9-3145)', () => {
+  it('tightens desktop padding so a long strip fits, and leaves the default roomy', () => {
+    const { rerender } = render(
+      <PrimaryTabs tabs={tabsWithIcons} value="classes" onValueChange={vi.fn()} dense>
+        <TabsContent value="classes">content</TabsContent>
+      </PrimaryTabs>
+    );
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab).toHaveClass('sm:px-2.5');
+      expect(tab).not.toHaveClass('sm:px-4');
+    }
+    rerender(
+      <PrimaryTabs tabs={tabsWithIcons} value="classes" onValueChange={vi.fn()}>
+        <TabsContent value="classes">content</TabsContent>
+      </PrimaryTabs>
+    );
+    for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveClass('sm:px-4');
+  });
+});
+
 describe('PrimaryTabs', () => {
   it('renders tabs with labels', () => {
     render(

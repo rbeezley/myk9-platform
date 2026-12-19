@@ -203,6 +203,7 @@ ${noVerdict}${notComparable}- Generated: ${evidence.generatedAt}
 - SQLSTATE 40001: ${evidence.observation.serializationFailures} / ${evidence.observation.scoringWriteAttempts} (${evidence.evaluation.derived.serializationFailureRate})
 - Retries attempted/succeeded/exhausted: ${evidence.observation.retryAttempts} / ${evidence.observation.retrySuccesses} / ${evidence.observation.exhaustedRetries}
 - Replication queue max/final: ${evidence.observation.maxReplicationQueueDepth} / ${evidence.observation.finalReplicationQueueDepth}
+- Writes parked as refused on devices: ${evidence.observation.parkedReplicationWrites}
 - Replication queue telemetry failures: ${evidence.observation.queueTelemetryFailures}
 - Persisted scores expected/observed: ${evidence.observation.expectedPersistedScores} / ${evidence.observation.persistedScores}
 - Platform CPU/IO peak: ${platform?.peakCpuPercent ?? 'missing'} / ${platform?.peakIoPercent ?? 'missing'}%

@@ -172,6 +172,7 @@ function shardArtifact(index: number): LoadShardArtifact {
     exhaustedRetries: 0,
     maxReplicationQueueDepth: index + 1,
     finalReplicationQueueDepth: 0,
+    parkedReplicationWrites: 0,
     queueTelemetryFailures: 0,
     expectedPersistedScores: PER_SHARD_EXPECTED_SCORES,
     persistedScores: PER_SHARD_EXPECTED_SCORES,
@@ -329,6 +330,7 @@ describe('distributed load aggregation', () => {
       persistedScores: PER_SHARD_EXPECTED_SCORES * DISTRIBUTED_G9_SHARD_COUNT,
       maxReplicationQueueDepth: DISTRIBUTED_G9_SHARD_COUNT,
       finalReplicationQueueDepth: 0,
+      parkedReplicationWrites: 0,
       workflowFailureDetails: [
         {
           workload: 'run-order-read',
@@ -427,6 +429,31 @@ describe('distributed load aggregation', () => {
     });
     expect(renderLoadEvidenceMarkdown(evidence)).toContain(
       'Virtual-reader polls skipped (previous pass still running): 12'
+    );
+  });
+
+  it('sums writes parked on devices and fails the run though every queue drained (MYK9-3259)', () => {
+    // Dec 19 Small run: one score per judge sat in the device dead-letter store
+    // while every final queue read 0, so only the score count said anything.
+    const artifacts = Array.from({ length: DISTRIBUTED_G9_SHARD_COUNT }, (_, index) => {
+      const artifact = shardArtifact(index);
+      artifact.observation.parkedReplicationWrites = index < 3 ? 1 : 0;
+      return artifact;
+    });
+    const { observation } = aggregateLoadShardArtifacts(artifacts, G9_NORMAL_SCENARIO, undefined);
+
+    expect(observation.finalReplicationQueueDepth).toBe(0);
+    expect(observation.parkedReplicationWrites).toBe(3);
+    const evaluation = evaluateLoadResult(G9_NORMAL_SCENARIO, observation);
+    expect(evaluation.failures).toContain('Writes were parked as refused on devices.');
+    const evidence = buildLoadEvidence({
+      target,
+      scenario: G9_NORMAL_SCENARIO,
+      observation,
+      evaluation,
+    });
+    expect(renderLoadEvidenceMarkdown(evidence)).toContain(
+      'Writes parked as refused on devices: 3'
     );
   });
 

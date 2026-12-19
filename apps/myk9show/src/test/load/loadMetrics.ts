@@ -253,6 +253,7 @@ export class LoadMetrics {
     elapsedMs: number;
     maxReplicationQueueDepth: number;
     finalReplicationQueueDepth: number;
+    parkedReplicationWrites: number;
     queueTelemetryFailures: number;
     expectedPersistedScores: number;
     persistedScores: number | null;
@@ -313,6 +314,7 @@ export class LoadMetrics {
       exhaustedRetries,
       maxReplicationQueueDepth: input.maxReplicationQueueDepth,
       finalReplicationQueueDepth: input.finalReplicationQueueDepth,
+      parkedReplicationWrites: input.parkedReplicationWrites,
       queueTelemetryFailures: input.queueTelemetryFailures,
       expectedPersistedScores: input.expectedPersistedScores,
       persistedScores: input.persistedScores,

@@ -27,6 +27,7 @@ import { startLoadGeneratorSampler, type LoadGeneratorSampler } from './loadGene
 import { FailurePageStateCollector } from './loadFailurePageState';
 import { LoadMetrics, type LoadMetricSamples } from './loadMetrics';
 import {
+  readParkedMutationCount,
   readPendingMutationCount,
   waitForQueueDrain,
   waitForReplicatedEntry,
@@ -130,6 +131,7 @@ export async function runBrowserLoad(
   let generatorSampler: LoadGeneratorSampler | undefined;
   let maxQueueDepth = 0;
   let finalQueueDepth = 0;
+  let parkedWrites = 0;
   let queueTelemetryFailures = 0;
   const lifecycle = new LoadSessionLifecycle(assignments);
   const durationMs = options.smoke ? 30_000 : scenario.durationMs;
@@ -297,6 +299,7 @@ export async function runBrowserLoad(
             maxQueueDepth = Math.max(maxQueueDepth, queueDepth);
             await waitForQueueDrain(page);
             finalQueueDepth += await readPendingMutationCount(page);
+            parkedWrites += await readParkedMutationCount(page);
           } catch {
             queueTelemetryFailures += 1;
           }
@@ -373,6 +376,7 @@ export async function runBrowserLoad(
       elapsedMs,
       maxReplicationQueueDepth: maxQueueDepth,
       finalReplicationQueueDepth: finalQueueDepth,
+      parkedReplicationWrites: parkedWrites,
       queueTelemetryFailures,
       expectedPersistedScores: scoredEntryIds.size,
       persistedScores: persistence.count,

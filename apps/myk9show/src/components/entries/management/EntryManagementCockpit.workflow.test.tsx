@@ -610,6 +610,14 @@ describe('EntryManagementCockpit whole-show totals line (MYK9-635)', () => {
     expect(screen.queryByTestId('waitlist-count')).toBeNull();
   });
 
+  it('MYK9-3186: hides the waitlist count on a named-dog landing', () => {
+    renderCockpit(
+      vi.fn<StatusChangeHandler>(async () => true),
+      { entries: SPLIT_CLASS_ENTRIES, dogs: ['e1'], waitlistCount: 8 }
+    );
+    expect(screen.queryByTestId('waitlist-count')).toBeNull();
+  });
+
   it('withholds the line under a trial scope', () => {
     renderCockpit(
       vi.fn<StatusChangeHandler>(async () => true),

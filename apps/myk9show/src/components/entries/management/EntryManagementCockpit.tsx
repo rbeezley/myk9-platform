@@ -284,7 +284,8 @@ export function EntryManagementCockpit({
         </p>
       )}
 
-      {/* Show-wide, like the totals line: withheld under a trial, class or search scope. */}
+      {/* A show-wide fact: shown only where the totals line is (nothing narrows the list), so it
+          can never read as the count for what is on screen. */}
       {!trialScopePending && cockpit.queueTotalsDescribeWholeShow && (
         <WaitlistCountLink showId={showId} count={waitlistCount} />
       )}

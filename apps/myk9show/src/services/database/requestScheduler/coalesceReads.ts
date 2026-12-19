@@ -25,6 +25,7 @@ interface Shared {
   response: Promise<Response>;
   waiters: number;
   settled: boolean;
+  everShared: boolean;
   controller: AbortController;
 }
 
@@ -51,7 +52,13 @@ export function createCoalescingFetch(baseFetch: Fetch): Fetch {
     if (!shared) {
       const controller = new AbortController();
       const response = baseFetch(input, { ...init, signal: controller.signal });
-      const created: Shared = { response, waiters: 0, settled: false, controller };
+      const created: Shared = {
+        response,
+        waiters: 0,
+        settled: false,
+        everShared: false,
+        controller,
+      };
       shared = created;
       inFlight.set(key, created);
       const forget = () => {
@@ -61,6 +68,9 @@ export function createCoalescingFetch(baseFetch: Fetch): Fetch {
       response.then(forget, forget);
     }
     const entry = shared;
+    // A request that was ever joined hands every caller a clone, even if others have since left:
+    // counting waiters at settle time races with an abort in the same microtask turn.
+    if (entry.waiters > 0) entry.everShared = true;
     entry.waiters++;
     // Leaving is idempotent and synchronous, so a refetch started in the same turn as an abort
     // can never join the request this caller just cancelled.
@@ -88,7 +98,7 @@ export function createCoalescingFetch(baseFetch: Fetch): Fetch {
     try {
       const res = await Promise.race([entry.response, cancelled]);
       // The sole caller gets the response itself; a shared one is cloned per caller.
-      return entry.waiters > 1 ? res.clone() : res;
+      return entry.everShared ? res.clone() : res;
     } finally {
       leave();
     }

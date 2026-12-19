@@ -273,10 +273,13 @@ describe('review fixes (agy, PR B)', () => {
 
   it('removes its abort listener from a signal once the read has finished', async () => {
     const controller = new AbortController();
+    const added = vi.spyOn(controller.signal, 'addEventListener');
     const removed = vi.spyOn(controller.signal, 'removeEventListener');
     const f = createCoalescingFetch(vi.fn<typeof fetch>(async () => new Response('[]')));
     await f(`${REST}/dogs`, { signal: controller.signal });
-    expect(removed).toHaveBeenCalledWith('abort', expect.any(Function));
+    const listener = added.mock.calls.find(call => call[0] === 'abort')?.[1];
+    expect(listener).toBeDefined();
+    expect(removed).toHaveBeenCalledWith('abort', listener);
   });
 
   beforeEach(() => {

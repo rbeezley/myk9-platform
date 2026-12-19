@@ -119,6 +119,6 @@ These do not reach 60 for the secretary and exhibitor. The remaining replication
 
 No change to who sees what, the warm-pass probe, entries, people, or the server tier and pool settings.
 
-## Choice for the owner
+## Owner decision
 
-Which to build: both workstreams in parallel (recommended), the duplicate-read cleanup first and the bundle after measuring, or neither until after launch.
+2026-12-19: Richard chose to build both workstreams in parallel. Workstream 1 is MYK9-3243; workstream 2 (spike first, then migration and client PRs) is MYK9-3244.

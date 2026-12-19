@@ -280,6 +280,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           section: cls.section ?? undefined,
           className: cls.className,
           status: cls.status ?? undefined,
+          entryFee: cls.entryFee ?? undefined,
         }));
       const classes =
         replicatedClasses.length > 0

@@ -70,9 +70,20 @@ interface SeedClass {
 
 function setupMocks(
   classes: SeedClass[],
-  opts: { isStaff?: boolean; registryId?: string; dogs?: { id: string; callName: string }[] } = {}
+  opts: {
+    isStaff?: boolean;
+    registryId?: string;
+    dogs?: { id: string; callName: string }[];
+    /** Neither class store has loaded: the step reads the availability fallback. */
+    availabilityOnly?: boolean;
+  } = {}
 ) {
-  const { isStaff = false, registryId = 'AKC', dogs = [{ id: DOG_ID, callName: 'Rex' }] } = opts;
+  const {
+    isStaff = false,
+    registryId = 'AKC',
+    dogs = [{ id: DOG_ID, callName: 'Rex' }],
+    availabilityOnly = false,
+  } = opts;
 
   mockUseDogStoreCompat.mockReturnValue({
     dogs: dogs.map(d => ({ id: d.id, name: d.callName, callName: d.callName, registrations: [] })),
@@ -102,7 +113,7 @@ function setupMocks(
         },
       ],
       trialClasses: {
-        [TRIAL_ID]: classes.map(cls => ({ ...cls, trial_id: TRIAL_ID })),
+        [TRIAL_ID]: availabilityOnly ? [] : classes.map(cls => ({ ...cls, trial_id: TRIAL_ID })),
       },
     })
   );
@@ -136,6 +147,7 @@ function setupMocks(
       level: cls.level,
       section: cls.section,
       status: 'upcoming',
+      entryFee: cls.entryFee ?? null,
       trialId: TRIAL_ID,
       trialName: 'Saturday Trial',
       trialDate: '2026-10-24',
@@ -189,6 +201,21 @@ describe('ClassSelectionStep: a class with its own fee (MYK9-3160)', () => {
     expect(await screen.findByText('Advanced')).toBeInTheDocument();
     expect(screen.getByText('$42')).toBeInTheDocument();
     expect(screen.queryByText(/\/class/)).not.toBeInTheDocument();
+  });
+
+  it('prices the availability fallback at the class fee too', async () => {
+    setupMocks(OWN_FEE_TRIAL, { availabilityOnly: true });
+    render(
+      <ClassSelectionStep
+        selectedDogs={[DOG_ID]}
+        classSelections={[]}
+        onSelectionChange={vi.fn()}
+        showId={SHOW_ID}
+      />
+    );
+
+    expect(await screen.findByText('Advanced')).toBeInTheDocument();
+    expect(screen.getByText('$42')).toBeInTheDocument();
   });
 
   it('keeps one element price when no class has a fee of its own', async () => {

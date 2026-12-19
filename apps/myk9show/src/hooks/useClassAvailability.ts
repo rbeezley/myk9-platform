@@ -42,6 +42,11 @@ export interface ClassAvailability {
    * `is_scored`), so another exhibitor's dog in the ring counts.
    */
   hasStarted: boolean;
+  /**
+   * `classes.entry_fee`, the class's own fee (MYK9-1931); null or 0 means the show's fee
+   * applies. Carried so the class step prices this fallback source like the others (MYK9-3160).
+   */
+  entryFee?: number | null;
   trialId: string;
   trialName: string;
   trialDate: string;
@@ -76,6 +81,7 @@ interface ClassWithTrialRow {
   status: string | null;
   max_entries: number | null;
   allow_waitlist: boolean | null;
+  entry_fee: number | string | null;
   trial_id: string;
   trials: {
     id: string;
@@ -132,6 +138,7 @@ export function useClassAvailability(
           status,
           max_entries,
           allow_waitlist,
+          entry_fee,
           trial_id,
           trials!inner (
             id,
@@ -205,6 +212,7 @@ export function useClassAvailability(
           section: cls.section,
           status: cls.status,
           hasStarted: counts.has_started,
+          entryFee: cls.entry_fee == null ? null : Number(cls.entry_fee),
           trialId: trial.id,
           trialName: trial.name,
           trialDate: trial.date,

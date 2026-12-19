@@ -65,7 +65,9 @@ describe('getUserEntries while the browser reports no network (MYK9-3206)', () =
     setOnline(false);
   });
 
-  afterEach(() => setOnline(true));
+  afterEach(() => {
+    setOnline(true);
+  });
 
   it('serves the device copy without sending a single request', async () => {
     const result = await getUserEntries('user-1');

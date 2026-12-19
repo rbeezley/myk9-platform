@@ -35,7 +35,7 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase } from './supabaseBackground';
+import { supabase, supabaseScreen } from './supabaseBackground';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import {
   attendedIdList,
@@ -163,7 +163,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
   protected override getRowRefetchAdapter(): RowRefetchAdapter<ArmbandRow, ReplicatedArmband> {
     return {
       fetchRowsById: async ids => {
-        const { data, error } = await supabase
+        const { data, error } = await supabaseScreen
           .from('armbands')
           .select('*')
           .eq('is_available', false)

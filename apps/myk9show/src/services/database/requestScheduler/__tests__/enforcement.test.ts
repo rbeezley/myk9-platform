@@ -252,27 +252,52 @@ describe('offline and sign-out (agy, PR C)', () => {
     setOnline(true);
   });
 
-  it('an offline read fails at once and never throttles the lanes', async () => {
+  const controlled = (background = 3) => {
     const stats = createRequestStats();
-    const scheduler = createRequestScheduler({ limits: { screen: 4, background: 1 }, stats });
+    const scheduler = createRequestScheduler({ limits: { screen: 4, background }, stats });
     const pressure = createPressureController({
       scheduler,
       ceiling: { screen: 4, background: 3 },
       floor: { screen: 2, background: 1 },
     });
+    return { stats, scheduler, pressure };
+  };
+  const bg = { headers: { 'x-myk9-priority': 'background' } };
+
+  it('an offline read fails at once, ahead of a full lane, and never throttles it', async () => {
+    const { stats, scheduler, pressure } = controlled(1);
+    let release: () => void = () => undefined;
+    const blocker = scheduler.run(
+      'background',
+      () => new Promise<void>(resolve => (release = resolve))
+    ); // the single background slot is taken
     setOnline(false);
     const base = vi.fn<typeof fetch>(async () => {
       throw new TypeError('Failed to fetch');
     });
     const f = createScheduledFetch(base, scheduler, stats, pressure);
-    const headers = { 'x-myk9-priority': 'background' };
-    await Promise.all(
-      [1, 2, 3, 4].map(() => expect(f(REST_URL, { headers })).rejects.toBeInstanceOf(TypeError))
-    );
-    expect(base).toHaveBeenCalledTimes(4); // none waited behind a pause
-    expect(scheduler.limits().background).toBe(1);
+    await expect(f(REST_URL, bg)).rejects.toBeInstanceOf(TypeError);
+    expect(base).toHaveBeenCalledTimes(1); // it did not wait for the slot
+    expect(stats.snapshot().classes.background.queuedNow).toBe(0);
+    release();
+    await blocker;
+  });
+
+  it('a request that fails because the device went offline mid-flight does not throttle', async () => {
+    const { stats, scheduler, pressure } = controlled(3);
+    const base = vi.fn<typeof fetch>(async () => {
+      setOnline(false); // the network drops while the request is on the wire
+      throw new TypeError('Failed to fetch');
+    });
+    const f = createScheduledFetch(base, scheduler, stats, pressure);
+    await expect(f(REST_URL, bg)).rejects.toBeInstanceOf(TypeError);
+    expect(scheduler.limits().background).toBe(3); // not halved
     setOnline(true);
-    expect(scheduler.limits()).toEqual({ screen: 4, background: 1 });
+    let started = false;
+    await scheduler.run('background', async () => {
+      started = true;
+    });
+    expect(started).toBe(true); // and the lane is not paused
   });
 
   it('a network error while online still counts as overload', async () => {

@@ -4,7 +4,7 @@
  */
 import { databaseManager, REPLICATION_STORES } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase } from './supabaseBackground';
+import { supabaseScreen as supabase } from './supabaseBackground';
 import { rowToEntry, type EntryRow, type ReplicatedEntry } from './ReplicatedEntriesTable.mapper';
 import {
   COLD_ELIGIBILITY_ROW_SELECT,

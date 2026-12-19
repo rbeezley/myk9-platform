@@ -19,7 +19,7 @@ describe('replication reads use the tagged client', () => {
       .filter(name => name.endsWith('.ts') && !name.includes('.test.'))
       .filter(name => !ALLOWED_PLAIN_CLIENT.has(name))
       .filter(name =>
-        /from '@\/services\/database\/supabaseClient'|import\('@\/services\/database\/supabaseClient'\)/.test(
+        /from\s+['"][^'"]*(supabaseClient|lib\/supabase)['"]|import\(\s*['"][^'"]*(supabaseClient|lib\/supabase)['"]\s*\)/.test(
           readFileSync(join(dir, name), 'utf8')
         )
       );

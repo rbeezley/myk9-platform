@@ -20,7 +20,7 @@ import {
   SyncCacheWriter,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase } from './supabaseBackground';
+import { supabase, supabaseScreen } from './supabaseBackground';
 import { idScanEpoch, idScanKey, markIdScanCompleted, shouldRunIdScan } from './idScanCadence';
 import { fetchChangedDogs } from './dogsServer';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
@@ -231,7 +231,7 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
   protected override getRowRefetchAdapter(): RowRefetchAdapter<DogRow, ReplicatedDog> {
     return {
       fetchRowsById: async ids => {
-        const { data, error } = await supabase.from('dogs').select('*').in('id', ids);
+        const { data, error } = await supabaseScreen.from('dogs').select('*').in('id', ids);
         if (error) throw new Error(`Supabase query failed: ${error.message}`);
         return data ?? [];
       },

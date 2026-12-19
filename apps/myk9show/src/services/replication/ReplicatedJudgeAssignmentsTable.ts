@@ -21,7 +21,7 @@ import {
   type SyncOptions,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase } from './supabaseBackground';
+import { supabase, supabaseScreen } from './supabaseBackground';
 import {
   invalidateClassEnrichment,
   invalidateClassEnrichmentForAssignments,
@@ -123,7 +123,7 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
   > {
     return {
       fetchRowsById: async ids => {
-        const { data, error } = await supabase
+        const { data, error } = await supabaseScreen
           .from('judge_assignments')
           .select(JUDGE_ASSIGNMENT_SELECT)
           .in('id', ids);

@@ -51,3 +51,9 @@ export const withBackgroundTag = <C extends object>(base: C): C =>
   });
 
 export const supabase: typeof client = withBackgroundTag(client);
+
+/**
+ * The plain client, for a read a user is waiting on (a row refetch after a rejected save, a screen's
+ * on-demand hydrate, a write's pre-read). It queues as a screen read, ahead of replication passes.
+ */
+export const supabaseScreen: typeof client = client;

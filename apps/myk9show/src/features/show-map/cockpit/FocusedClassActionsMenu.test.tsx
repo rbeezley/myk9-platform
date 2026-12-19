@@ -70,6 +70,15 @@ describe('FocusedClassActionsMenu (MYK9-1796)', () => {
     expect(itemNames()).not.toContain('View entries and results');
   });
 
+  it('every menu row keeps the 44px touch floor (MYK9-3107)', async () => {
+    const { user } = renderMenu();
+    await openMenu(user);
+
+    for (const item of screen.getAllByRole('menuitem')) {
+      expect(item.className).toContain('min-h-11');
+    }
+  });
+
   it('Score this class links to the paper scoring route the step bar opens, returning to this class', async () => {
     const { user } = renderMenu();
     await openMenu(user);

@@ -65,6 +65,8 @@ const REGRESSION_SPECS = [
   // secretary's (offered) list, and the button hidden on a show that ended yesterday at phone and
   // desktop widths. Disposable ended show; skips unless isolated.
   '**/isolated/volunteerAtThisShow.spec.ts',
+  // MYK9-3228: API requests per workflow (cold, returning, idle) against written budgets; read-only.
+  '**/isolated/requestBudgets.spec.ts',
   // MYK9-3064: club waivers: secretary adds and requires one, exhibitor must type her name at
   // Payment (stops before Stripe), a paper acceptance shows on the entry form. Skips unless isolated.
   '**/isolated/clubWaiversJourney.spec.ts',

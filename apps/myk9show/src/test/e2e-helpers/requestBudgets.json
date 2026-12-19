@@ -1,0 +1,50 @@
+{
+  "secretary-cold-first-minute": {
+    "maxApi": 340,
+    "targetApi": 60
+  },
+  "secretary-returning-reload": {
+    "maxApi": 275
+  },
+  "secretary-steady-idle-60s": {
+    "maxApi": 44
+  },
+  "secretary-open-show": {
+    "maxApi": 184
+  },
+  "secretary-messages": {
+    "maxApi": 80
+  },
+  "secretary-reconnect-after-5s-offline": {
+    "maxApi": 54
+  },
+  "judge-cold-class-list-first-minute": {
+    "maxApi": 167,
+    "targetApi": 60
+  },
+  "judge-open-class": {
+    "maxApi": 100
+  },
+  "judge-steady-idle-60s": {
+    "maxApi": 4
+  },
+  "exhibitor-cold-my-entries-first-minute": {
+    "maxApi": 382,
+    "targetApi": 60
+  },
+  "exhibitor-returning-reload": {
+    "maxApi": 308
+  },
+  "exhibitor-run-schedule": {
+    "maxApi": 190
+  },
+  "exhibitor-show-messages": {
+    "maxApi": 85
+  },
+  "exhibitor-registration-wizard": {
+    "maxApi": 127
+  },
+  "exhibitor-steady-idle-60s": {
+    "maxApi": 30
+  }
+}

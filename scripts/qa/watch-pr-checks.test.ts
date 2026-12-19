@@ -276,14 +276,14 @@ describe('watch-pr-checks harness', () => {
   });
 
   // MYK9-2799: GitHub records a job that hits its own timeout-minutes as `cancelled`.
-  // `Quality Checks` carries a 15-minute limit in ci.yml; the watcher reads it from the
+  // `Quality Checks` carries a 30-minute limit in ci.yml; the watcher reads it from the
   // workflow file. The exit code is 1 either way: only the explanation differs.
   it.each([
-    ['ran its full limit', '2026-10-25T19:15:00Z', 'Quality Checks: timed out at 15 minutes'],
+    ['ran its full limit', '2026-10-25T19:30:00Z', 'Quality Checks: timed out at 30 minutes'],
     [
       'was cancelled early',
       '2026-10-25T19:03:00Z',
-      'Quality Checks: cancelled after 3m0s of its 15-minute limit',
+      'Quality Checks: cancelled after 3m0s of its 30-minute limit',
     ],
   ])('labels a cancelled job that %s', (_label, completedAt, note) => {
     const { dir } = restStub(

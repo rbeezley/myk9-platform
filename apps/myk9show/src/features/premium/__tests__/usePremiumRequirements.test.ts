@@ -158,3 +158,25 @@ describe('requirementFactsFromShow venue (MYK9-2245)', () => {
     ).toBe('Expo Hall, Tulsa, OK 74101');
   });
 });
+
+describe('requirementFactsFromShow day-of fee (MYK9-3183)', () => {
+  const feeFacts = (over: Record<string, unknown>) =>
+    requirementFactsFromShow({
+      show: { ...show, preEntryFee: '', ...over } as unknown as Show,
+      trials: [],
+      classes: [],
+      judges: [],
+      secretaryName: null,
+      chairName: null,
+      committee: [],
+    }).fees.hasAny;
+
+  it('does not count a stale day-of fee on a pre-entry-only show', () => {
+    expect(feeFacts({ dayOfShowFee: '35', acceptsDayOfEntries: false })).toBe(false);
+  });
+
+  it('counts the day-of fee when day-of entries are accepted or unset', () => {
+    expect(feeFacts({ dayOfShowFee: '35', acceptsDayOfEntries: true })).toBe(true);
+    expect(feeFacts({ dayOfShowFee: '35' })).toBe(true);
+  });
+});

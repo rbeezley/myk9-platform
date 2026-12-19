@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, grayscale, type PDFFont, type PDFPage } from 'pdf-lib';
 import type { GeneratedPremium } from '@/types/premium-types';
-import { printableDayOfFee } from '@/features/_shared/dayOfFee';
+import { premiumPrintableDayOfFee } from './premiumEntryTerms';
 import {
   ENTRY_GRID_ROWS,
   type EntryGridElement,
@@ -199,9 +199,9 @@ export function layoutTrialKey(
   return { size, lines, fits: false };
 }
 
-function entryFeeLine(premium: GeneratedPremium, trials: PremiumTrial[]): string | null {
+export function entryFeeLine(premium: GeneratedPremium, trials: PremiumTrial[]): string | null {
   const pre = premium.show.preEntryFee ?? 0;
-  const dayOf = printableDayOfFee(premium.show.dayOfFee);
+  const dayOf = premiumPrintableDayOfFee(premium.show);
   if (pre <= 0 && dayOf === null) return null;
   const parts = [pre > 0 ? `$${pre} pre-entry` : null, dayOf !== null ? `$${dayOf} day-of` : null];
   const varies = trials.some(t => t.classes.some(c => (c.entryFee ?? 0) > 0));

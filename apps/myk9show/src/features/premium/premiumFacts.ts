@@ -11,7 +11,6 @@
  * import this module and must not pull the PDF runtime into the entry chunk.
  */
 import { stripPlaceholderNarrative } from './premiumNarratives';
-import { printableDayOfFee } from '@/features/_shared/dayOfFee';
 import { buildMonogram } from './premiumMonogram';
 import { buildJudgeGrid, type PremiumJudgeGrid } from './premiumJudgeGrid';
 import { buildVenueExtraBlocks, type VenueExtraBlock } from './premiumVenueExtras';
@@ -43,6 +42,7 @@ import {
   premiumClassChangeText,
   premiumTrialClassFeeText,
   premiumTrialWaitlistText,
+  premiumPrintableDayOfFee,
 } from './premiumEntryTerms';
 import {
   buildClubTermFacts,
@@ -398,7 +398,7 @@ export function buildPremiumFacts(
       ? `${formatPremiumDate(show.startDate)} – ${formatPremiumDate(show.endDate)}`
       : formatPremiumDate(show.startDate);
   // null when blank or 0, so no style prints "Day-of: $0" (MYK9-2644).
-  const dayOfFee = printableDayOfFee(show.dayOfFee);
+  const dayOfFee = premiumPrintableDayOfFee(show);
 
   return {
     org: data.org,

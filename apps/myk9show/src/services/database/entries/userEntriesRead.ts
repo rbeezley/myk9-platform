@@ -27,6 +27,7 @@ import { logger } from '@/services/LoggingService';
 import { buildMapFromArray } from '../_shared/maps';
 import { withTimeout, DEFAULT_TIMEOUT_MS } from '@myk9/core';
 import { buildReplicatedUserEntryRows } from './userEntriesReplication';
+import { serverUnreachable } from '../registrations/serverUnreachable';
 import { applyOrderReferenceRule } from './orderReferenceRule';
 import { buildUserEntriesSelect } from './userEntriesSelect';
 export { USER_ENTRIES_SELECT } from './userEntriesSelect';
@@ -301,6 +302,10 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
     // true), so this returns the complete authoritative set — including own
     // entries in shows the local replica has never synced — without leaking
     // manageable-not-own rows.
+    // The browser already says there is no network: go straight to the device copy. Asking the
+    // server first costs the read layer's whole retry wait before the same fallback, and My Entries
+    // sits on its loading skeleton the whole time (MYK9-3206).
+    if (serverUnreachable(null)) throw new Error('Failed to fetch');
     const result = await withTimeout(
       postgrestGetUserEntries(),
       USER_ENTRIES_VIEW_TIMEOUT_MS,

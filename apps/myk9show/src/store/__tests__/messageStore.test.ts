@@ -49,6 +49,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
         insert: vi.fn(() => query),
         update: vi.fn(() => query),
         single: vi.fn().mockResolvedValue({ data: null, error: null }),
+        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
         then: (
           onFulfilled: (value: { data: unknown[] | null; error: Error | null }) => unknown,
           onRejected?: (reason: unknown) => unknown
@@ -258,6 +259,87 @@ describe('messageStore', () => {
       expect(state.unreadCount).toBe(1);
       expect(state.threads[0].unread_count).toBe(1);
       expect(state.threads[0].last_message_preview).toBe('I will check.');
+    });
+  });
+
+  describe('fetchMessages', () => {
+    it('keeps messages already in the store that the read did not return', async () => {
+      const now = new Date().toISOString();
+      dbState.messages = [
+        {
+          id: 'msg-1',
+          show_id: 'show-1',
+          thread_id: 'thread-1',
+          sender_id: 'user-2',
+          body: 'Older reply',
+          group_label: null,
+          read_at: null,
+          created_at: '2026-01-01T00:00:00.000Z',
+        },
+      ];
+      useMessageStore.getState().addMessage({
+        id: 'temp-1',
+        show_id: 'show-1',
+        thread_id: 'thread-1',
+        sender_id: 'user-1',
+        body: 'Sent while the read was in flight',
+        group_label: null,
+        read_at: null,
+        created_at: now,
+      });
+
+      await useMessageStore.getState().fetchMessages('thread-1');
+
+      const ids = useMessageStore.getState().messagesByThread['thread-1'].map(m => m.id);
+      expect(ids).toEqual(['msg-1', 'temp-1']);
+    });
+  });
+
+  describe('fetchMessages access revoked', () => {
+    it('drops cached messages the server no longer returns but keeps pending sends', async () => {
+      const now = new Date().toISOString();
+      const base = {
+        show_id: 'show-1',
+        thread_id: 'thread-1',
+        group_label: null,
+        read_at: null,
+        created_at: now,
+      };
+      useMessageStore
+        .getState()
+        .addMessage({ ...base, id: 'msg-old', sender_id: 'user-2', body: 'Private' });
+      useMessageStore
+        .getState()
+        .addMessage({ ...base, id: 'temp-1', sender_id: 'user-1', body: 'Pending' });
+
+      await useMessageStore.getState().fetchMessages('thread-1');
+
+      const ids = useMessageStore.getState().messagesByThread['thread-1'].map(m => m.id);
+      expect(ids).toEqual(['temp-1']);
+    });
+  });
+
+  describe('fetchMessages cached names', () => {
+    it('keeps a cached sender name when the name lookup returns nothing', async () => {
+      const now = new Date().toISOString();
+      const row = {
+        id: 'msg-1',
+        show_id: 'show-1',
+        thread_id: 'thread-1',
+        sender_id: 'user-2',
+        body: 'Hello',
+        group_label: null,
+        read_at: null,
+        created_at: now,
+      };
+      dbState.messages = [row];
+      useMessageStore.getState().addMessage({ ...row, sender_name: 'Laura Secretary' });
+
+      await useMessageStore.getState().fetchMessages('thread-1');
+
+      expect(useMessageStore.getState().messagesByThread['thread-1'][0].sender_name).toBe(
+        'Laura Secretary'
+      );
     });
   });
 

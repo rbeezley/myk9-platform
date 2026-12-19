@@ -1,5 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { BACKGROUND_IDEMPOTENT_RPCS, READ_ONLY_RPCS } from '@/services/database/rpcClassification';
 import { NOT_CLIENT_RPCS, WRITE_RPCS } from './rpcWriteNames';
@@ -25,14 +27,61 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** Names passed to `rpc(...)`-style helpers, plus `*_RPC` constants and `rpc: { name }` objects. */
-function rpcNamesIn(source: string): string[] {
-  const patterns = [
-    /\w*[rR]pc(?!\w*Error)\w*(?:<[^()]*>)?\(\s*['"`]([a-z0-9_]+)['"`]/g,
-    /_RPC\w*\s*(?::[^=]+)?=\s*['"`]([a-z0-9_]+)['"`]/g,
-    /rpc:\s*\{\s*name:\s*['"`]([a-z0-9_]+)['"`]/g,
-  ];
-  return patterns.flatMap(pattern => [...source.matchAll(pattern)].map(match => match[1]));
+/**
+ * Parses the file, so comments are never read and a `/*` inside a string cannot swallow code.
+ * `called`: string literals inside the first argument of any call whose callee text mentions `rpc`
+ * (covers `supabase.rpc('x')`, `(supabase.rpc as T)('x')`, `rpc(flag ? 'a' : 'b')`), inside an
+ * `rpc:` property, or initializing a `*_RPC` constant. `literals`: every string literal.
+ */
+function scanFile(path: string): { called: string[]; literals: string[] } {
+  const source = readFileSync(path, 'utf8');
+  const kind = path.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, kind);
+  const called: string[] = [];
+  const literals: string[] = [];
+  const NAME = /^[a-z][a-z0-9_]+$/;
+  /** A function name written as a literal, possibly behind a ternary, parentheses or a cast. */
+  const collectName = (node: ts.Node, into: string[]) => {
+    if (ts.isStringLiteralLike(node)) {
+      if (NAME.test(node.text)) into.push(node.text);
+    } else if (ts.isConditionalExpression(node)) {
+      collectName(node.whenTrue, into);
+      collectName(node.whenFalse, into);
+    } else if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isNonNullExpression(node)
+    ) {
+      collectName(node.expression, into);
+    }
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isStringLiteralLike(node) && NAME.test(node.text)) literals.push(node.text);
+    if (ts.isCallExpression(node) && /rpc/i.test(node.expression.getText(file))) {
+      // Only the first argument names the function; later ones are its parameters.
+      if (node.arguments[0]) collectName(node.arguments[0], called);
+    }
+    if (ts.isPropertyAssignment(node) && node.name.getText(file) === 'rpc') {
+      // `rpc: { name: 'x', fields: {...} }`, possibly behind a ternary: take only the `name` values.
+      const names = (inner: ts.Node) => {
+        if (ts.isPropertyAssignment(inner) && inner.name.getText(file) === 'name') {
+          collectName(inner.initializer, called);
+        }
+        ts.forEachChild(inner, names);
+      };
+      names(node.initializer);
+    }
+    if (
+      ts.isVariableDeclaration(node) &&
+      /_RPC/.test(node.name.getText(file)) &&
+      node.initializer
+    ) {
+      collectName(node.initializer, called);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return { called, literals };
 }
 
 const classified = new Set([
@@ -57,14 +106,6 @@ function databaseFunctionNames(): Set<string> {
   return names;
 }
 
-function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-}
-
-function literalsIn(source: string): string[] {
-  return [...stripComments(source).matchAll(/['"`]([a-z][a-z0-9_]+)['"`]/g)].map(match => match[1]);
-}
-
 describe('RPC deadline classification (MYK9-3227)', () => {
   const found = new Set<string>();
   /** Names a real call site passes to an rpc helper (the strict match). */
@@ -73,12 +114,12 @@ describe('RPC deadline classification (MYK9-3227)', () => {
   const packageRoots = readdirSync(PACKAGES).map(p => join(PACKAGES, p, 'src'));
   for (const root of [APP_SRC, ...packageRoots].filter(dir => existsSync(dir))) {
     for (const file of sourceFiles(root)) {
-      const source = readFileSync(file, 'utf8');
-      for (const name of rpcNamesIn(source)) {
+      const scanned = scanFile(file);
+      for (const name of scanned.called) {
         found.add(name);
         called.add(name);
       }
-      for (const name of literalsIn(source)) if (dbFunctions.has(name)) found.add(name);
+      for (const name of scanned.literals) if (dbFunctions.has(name)) found.add(name);
     }
   }
 
@@ -97,11 +138,25 @@ describe('RPC deadline classification (MYK9-3227)', () => {
     ).toEqual([]);
   });
 
-  it('sees calls the call patterns cannot match, by their string literal', () => {
-    // `(supabase.rpc as CallableFunction)('person_email_lock_facts')` and a ternary name.
-    expect(found.has('person_email_lock_facts')).toBe(true);
-    expect(called.has('person_email_lock_facts')).toBe(false);
+  it('sees cast calls and variable-dispatched names a plain `.rpc(` match would miss', () => {
+    // `(supabase.rpc as CallableFunction)('person_email_lock_facts', ...)`
+    expect(called.has('person_email_lock_facts')).toBe(true);
+    // `const fn = grant ? 'grant_club_secretary' : 'revoke_club_secretary'; supabase.rpc(fn, ...)`:
+    // the name reaches the call through a variable, so only the literal scan finds it.
     expect(found.has('grant_club_secretary')).toBe(true);
+    expect(found.has('revoke_club_secretary')).toBe(true);
+  });
+
+  it('does not read names out of comments or past a /* inside a string', () => {
+    const lines = [
+      "const accept = 'image/*';",
+      "/* note: rpc('hidden_in_comment') */",
+      "rpc('seen_after_string');",
+    ];
+    const dir = mkdtempSync(join(tmpdir(), 'rpc-scan-'));
+    const path = join(dir, 'sample.ts');
+    writeFileSync(path, lines.join('\n'));
+    expect(scanFile(path).called).toEqual(['seen_after_string']);
   });
 
   it('never lets a called rpc hide in the server-only list', () => {

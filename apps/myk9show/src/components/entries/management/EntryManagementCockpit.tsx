@@ -18,6 +18,7 @@ import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { getEntryRegistrationRowId } from './showRegistrationProjection';
 import { EntryFocusedRegistration } from './EntryFocusedRegistration';
 import { cockpitGridClass } from './cockpitGridClass';
+import { WaitlistCountLink } from './WaitlistCountLink';
 import { EntryManagementBulkBar } from './EntryManagementBulkBar';
 import { useDecisionEmailedStatusChange } from './useDecisionEmailedStatusChange';
 import {
@@ -279,6 +280,8 @@ export function EntryManagementCockpit({
           includes Needs review.
         </p>
       )}
+
+      <WaitlistCountLink showId={showId} />
 
       {cockpit.state.search && (
         <p role="status" className="text-sm text-muted-foreground">

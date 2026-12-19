@@ -21,6 +21,10 @@ vi.mock('@/hooks/useElementWidth', () => ({
   useElementWidth: () => ({ ref: { current: null }, width: window.innerWidth }),
 }));
 
+vi.mock('@/features/waiting-for-you/useWaitlistWaiting', () => ({
+  useWaitlistWaiting: () => null,
+}));
+
 vi.mock('@/hooks/useEmailStatus', () => ({
   useEmailStatus: () => ({ data: {} }),
 }));

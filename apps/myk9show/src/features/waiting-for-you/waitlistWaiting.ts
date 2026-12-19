@@ -31,6 +31,11 @@ export interface OpenSpotInClass {
  */
 export interface WaitlistWaiting {
   count: number;
+  /**
+   * Everyone on the show's waitlists (waiting plus offered), whether or not anything needs a person
+   * (MYK9-3186). Entry Forms shows it as a link to the Waitlist. Unset where the caller has no read.
+   */
+  onWaitlist?: number;
   runOut: RunOutInClass[];
   openSpots: OpenSpotInClass[];
 }
@@ -47,6 +52,8 @@ export function summarizeWaitlistWaiting(input: {
   /** The show's automatic offering is off, so an open spot waits for a person. */
   spotsWaitForAPerson?: boolean;
   dogNameById?: ReadonlyMap<string, string> | undefined;
+  /** Waiting plus offered rows across the show's classes. */
+  onWaitlist?: number;
 }): WaitlistWaiting {
   const byClass = new Map<string, RunOutInClass>();
   for (const offer of input.runOut.rows) {
@@ -76,6 +83,7 @@ export function summarizeWaitlistWaiting(input: {
       : [];
   return {
     count: input.runOut.count + openSpots.length,
+    ...(input.onWaitlist !== undefined && { onWaitlist: input.onWaitlist }),
     runOut: [...byClass.values()],
     openSpots,
   };

@@ -183,10 +183,18 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
 
     const clearPresence = () => {
       if (!endpoint) return;
-      void supabase.rpc('clear_ringside_session_presence', {
-        p_subscription_endpoint: endpoint,
-        p_show_id: heartbeatShowId,
-      });
+      // Supabase RPC builders are lazy: they only send once awaited or chained, so a bare
+      // `void` never dispatches the request (MYK9-3227). Best-effort: a failure is ignored.
+      // Tagged like the other presence calls so it queues in the background lane, not behind
+      // the screen the user is opening.
+      void Promise.resolve(
+        asBackgroundRead(
+          supabase.rpc('clear_ringside_session_presence', {
+            p_subscription_endpoint: endpoint,
+            p_show_id: heartbeatShowId,
+          })
+        )
+      ).catch(() => {});
     };
 
     const handleVisibilityChange = () => {

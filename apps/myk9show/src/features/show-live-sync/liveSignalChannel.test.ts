@@ -22,7 +22,12 @@ vi.mock('@/services/database/supabaseClient', () => ({
 }));
 
 import {
+  LIVE_SIGNAL_DENIED_BASE_MS,
+  LIVE_SIGNAL_DENIED_MAX_MS,
   LIVE_SIGNAL_LEAVE_GRACE_MS,
+  LIVE_SIGNAL_RETRY_BASE_MS,
+  LIVE_SIGNAL_RETRY_MAX_MS,
+  liveSignalRetryDelayMs,
   announcementChangesTopic,
   parseIdSignal,
   subscribeToLiveSignal,
@@ -47,6 +52,7 @@ describe('liveSignalChannel', () => {
   afterEach(() => {
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('joins one private channel per topic after auth, shared by every listener', async () => {
@@ -95,6 +101,10 @@ describe('liveSignalChannel', () => {
     expect(mocks.remove).toHaveBeenCalledOnce();
 
     const stopAgain = subscribeToLiveSignal('t:failed', 'e', vi.fn());
+    await flush();
+    // A fresh entry, but it still honours the backoff of the failure it follows.
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_MAX_MS);
     await flush();
     expect(mocks.create).toHaveBeenCalledTimes(2);
     stopAgain();
@@ -173,16 +183,195 @@ describe('liveSignalChannel', () => {
     stop();
   });
 
-  it('lets the next subscriber retry after an auth failure', async () => {
+  it('backs off after an auth failure and joins once the wait is over', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     mocks.setAuth.mockRejectedValueOnce(new Error('offline'));
-    const first = subscribeToLiveSignal('t:retry', 'e', vi.fn());
+    const status = vi.fn();
+    const first = subscribeToLiveSignal('t:retry', 'e', vi.fn(), status);
     await flush();
-    const second = subscribeToLiveSignal('t:retry', 'e', vi.fn());
-    await flush();
+    const late = vi.fn();
+    const second = subscribeToLiveSignal('t:retry', 'e', vi.fn(), late);
+    expect(late).toHaveBeenCalledWith('CHANNEL_ERROR');
+    expect(mocks.create).toHaveBeenCalledTimes(0);
 
+    await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS);
+    await flush();
     expect(mocks.create).toHaveBeenCalledTimes(1);
     first();
     second();
+  });
+
+  describe('failed joins (MYK9-3230)', () => {
+    const failJoin = (call: number, message?: string) => {
+      const status = mocks.channel.subscribe.mock.calls[call]?.[0] as (
+        s: string,
+        e?: Error
+      ) => void;
+      status('CHANNEL_ERROR', message ? new Error(message) : undefined);
+    };
+
+    it('removes the failed channel so the client stops its own 13 s rejoin loop', async () => {
+      const stop = subscribeToLiveSignal('t:denied', 'e', vi.fn());
+      await flush();
+      failJoin(0, 'Unauthorized: You do not have permissions to read from this Channel topic');
+
+      expect(mocks.remove).toHaveBeenCalledWith(mocks.channel);
+      stop();
+    });
+
+    it('re-joins a refused topic only after a long, growing wait', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const stop = subscribeToLiveSignal('t:denied2', 'e', vi.fn());
+      await flush();
+      failJoin(0, 'Unauthorized');
+
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_BASE_MS - 1);
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+
+      failJoin(1, 'Unauthorized');
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_BASE_MS * 2 - 1);
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(3);
+      stop();
+    });
+
+    it('retries other failures sooner, and a successful join resets the wait', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const stop = subscribeToLiveSignal('t:flaky', 'e', vi.fn());
+      await flush();
+      failJoin(0);
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS);
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+
+      (mocks.channel.subscribe.mock.calls[1]?.[0] as (s: string) => void)('SUBSCRIBED');
+      failJoin(1);
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS);
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(3);
+      stop();
+    });
+
+    it('stops retrying once the last listener leaves', async () => {
+      const stop = subscribeToLiveSignal('t:leave', 'e', vi.fn());
+      await flush();
+      failJoin(0, 'Unauthorized');
+      stop();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_MAX_MS * 2);
+      await flush();
+
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the wait when a refused topic is unsubscribed and subscribed again', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const stop = subscribeToLiveSignal('t:churn', 'e', vi.fn());
+      await flush();
+      failJoin(0, 'Unauthorized: You do not have permissions');
+      stop();
+
+      const again = subscribeToLiveSignal('t:churn', 'e', vi.fn());
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_BASE_MS);
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+      again();
+    });
+
+    it('joins backed-off topics at once when the device comes back online', async () => {
+      const stop = subscribeToLiveSignal('t:online', 'e', vi.fn());
+      await flush();
+      failJoin(0, 'Unauthorized');
+      window.dispatchEvent(new Event('online'));
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+      stop();
+    });
+
+    it('keeps backing off when auth fails on a re-join', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const stop = subscribeToLiveSignal('t:authretry', 'e', vi.fn());
+      await flush();
+      failJoin(0);
+      mocks.setAuth.mockRejectedValueOnce(new Error('offline'));
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS);
+      await flush();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS * 2);
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+      stop();
+    });
+
+    it('keeps backing off when auth fails right after an online reset', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const stop = subscribeToLiveSignal('t:onlineauth', 'e', vi.fn());
+      await flush();
+      failJoin(0);
+      mocks.setAuth.mockRejectedValueOnce(new Error('offline'));
+      window.dispatchEvent(new Event('online'));
+      await flush();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS);
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+      stop();
+    });
+
+    it('does not leave a dead entry when a listener returns after an idle retry fired', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const first = subscribeToLiveSignal('t:idle', 'e', vi.fn());
+      await flush();
+      failJoin(0, 'Unauthorized');
+      first();
+      const second = subscribeToLiveSignal('t:idle', 'e', vi.fn());
+      await flush();
+      const third = subscribeToLiveSignal('t:idle', 'e', vi.fn());
+      second();
+      third();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_BASE_MS);
+      const back = subscribeToLiveSignal('t:idle', 'e', vi.fn());
+      await flush();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_MAX_MS);
+      await flush();
+      expect(mocks.create.mock.calls.length).toBeGreaterThanOrEqual(2);
+      back();
+    });
+
+    it('keeps backing off when a remounted refused topic fails to authenticate on its re-join', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const first = subscribeToLiveSignal('t:remountauth', 'e', vi.fn());
+      await flush();
+      failJoin(0, 'Unauthorized');
+      first();
+      const again = subscribeToLiveSignal('t:remountauth', 'e', vi.fn());
+      mocks.setAuth.mockRejectedValueOnce(new Error('offline'));
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_BASE_MS);
+      await flush();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS * 2);
+      await flush();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_MAX_MS);
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+      again();
+    });
+
+    it('never exceeds the cap after jitter', () => {
+      expect(liveSignalRetryDelayMs(50, false, 1)).toBe(LIVE_SIGNAL_RETRY_MAX_MS);
+      expect(liveSignalRetryDelayMs(50, true, 1)).toBe(LIVE_SIGNAL_DENIED_MAX_MS);
+    });
+
+    it('caps the wait and never retries a refused topic faster than a normal failure', () => {
+      expect(liveSignalRetryDelayMs(50, false, 0.5)).toBe(LIVE_SIGNAL_RETRY_MAX_MS);
+      expect(liveSignalRetryDelayMs(50, true, 0.5)).toBe(LIVE_SIGNAL_DENIED_MAX_MS);
+      expect(liveSignalRetryDelayMs(1, true, 0)).toBeGreaterThan(
+        liveSignalRetryDelayMs(1, false, 1)
+      );
+    });
   });
 
   it('builds the per-show announcement topic', () => {

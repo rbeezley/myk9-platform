@@ -126,6 +126,24 @@ describe('RingsideSessionHeartbeat', () => {
     ).toHaveLength(2);
   });
 
+  it('actually dispatches the clear request: the lazy RPC builder is consumed (MYK9-3227)', async () => {
+    const sent: string[] = [];
+    rpcMock.mockImplementation(((name: string) => ({
+      // Like a Supabase builder, nothing is sent until `then` is called.
+      then: (resolve: (value: unknown) => unknown) => {
+        sent.push(name);
+        return Promise.resolve({ data: null, error: null }).then(resolve);
+      },
+    })) as unknown as typeof rpcMock);
+    renderHeartbeat();
+    await waitFor(() => expect(sent).toContain('upsert_ringside_session'));
+
+    setVisibilityState('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    await waitFor(() => expect(sent).toContain('clear_ringside_session_presence'));
+  });
+
   it('never sends a raw passcode on any heartbeat (SA-011 claim-path guard)', async () => {
     renderHeartbeat();
 

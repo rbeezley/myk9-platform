@@ -2,11 +2,13 @@ import { supabase as client } from '@/services/database/supabaseClient';
 import { PRIORITY_HEADER } from '@/services/database/requestScheduler/requestClass';
 
 /**
- * MYK9-3224: the Supabase client as replication sees it. Every query built through it carries
- * the `background` scheduler class, so replication passes, count and id scans, class enrichment
- * and proofs queue behind whatever the open screen needs, and a new read added to this folder is
- * tagged without anyone remembering to. The tag is only read for reads: a write, a non-read RPC
- * and `/auth/v1` stay critical whatever header they carry. The header never leaves the browser.
+ * MYK9-3224: the Supabase client for modules that only run replication passes, scans and proofs.
+ * Every query built through it carries the `background` scheduler class, so it queues behind
+ * whatever the open screen needs. Opt in per module, only for reads no user is waiting on: an
+ * untagged read is a screen read, which is the safe way to be wrong (a missed tag costs a little
+ * fairness, a wrong tag can hold a person's own screen behind a sync). Reads that serve a page, a
+ * dialog or a write stay on the plain client. Only reads are classed: a write, a non-read RPC and
+ * `/auth/v1` stay critical whatever header they carry, and the header never leaves the browser.
  *
  * Tagging happens on the builder a query method returns, because postgrest-js keeps request
  * headers on the builder. Builders without `setHeader` (test doubles) pass through untouched.
@@ -51,9 +53,3 @@ export const withBackgroundTag = <C extends object>(base: C): C =>
   });
 
 export const supabase: typeof client = withBackgroundTag(client);
-
-/**
- * The plain client, for a read a user is waiting on (a row refetch after a rejected save, a screen's
- * on-demand hydrate, a write's pre-read). It queues as a screen read, ahead of replication passes.
- */
-export const supabaseScreen: typeof client = client;

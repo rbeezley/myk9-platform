@@ -12,7 +12,7 @@
  * server still authorizes every upload against that claim and the OCC version.
  */
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from './supabaseBackground';
+import { supabase } from '@/services/database/supabaseClient';
 import { ringsideClaimKey } from '@/services/database/ringsideClaimKey';
 import { logger } from '@/utils/logger';
 import { PASSCODE_REGENERATED_DB_MESSAGE } from '@/features/at-show/ringsidePasscodeRevocation';

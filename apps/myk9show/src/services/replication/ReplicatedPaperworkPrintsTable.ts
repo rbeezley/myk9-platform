@@ -10,7 +10,7 @@ import {
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
 
-import { supabase, supabaseScreen } from './supabaseBackground';
+import { supabase } from '@/services/database/supabaseClient';
 import type { ReportScope } from '@/lib/reports/types';
 
 import { fetchKeysetPages, type KeysetQuery } from './keysetPager';
@@ -102,7 +102,7 @@ const paperworkPagedClient = supabase as unknown as {
   from(table: 'paperwork_prints'): { select(columns: string): PaperworkPagedQuery };
 };
 
-const paperworkClient = supabaseScreen as unknown as {
+const paperworkClient = supabase as unknown as {
   from(table: 'paperwork_prints'): PaperworkPrintQuery;
 };
 

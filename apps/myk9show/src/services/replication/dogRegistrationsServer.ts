@@ -2,8 +2,9 @@
  * The registrations replica's PostgREST reads (MYK9-1090): rows by id or by
  * dog, and the changes pass. Always the named column list, never `*`.
  */
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { abortReason } from '@myk9/replication';
-import { supabase } from './supabaseBackground';
+import { supabase } from '@/services/database/supabaseClient';
 import { pageEndsRead } from './pagerServerLimit';
 import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
 import {
@@ -41,7 +42,9 @@ export async function fetchChangedRegistrations(since: number): Promise<DogRegis
   let cursorId: string | null = null;
   let previousPageLength = 0;
   for (;;) {
-    let query = supabase.from('dog_registrations').select(DOG_REGISTRATION_SELECT);
+    let query = asBackgroundRead(
+      supabase.from('dog_registrations').select(DOG_REGISTRATION_SELECT)
+    );
     query =
       cursorUpdatedAt && cursorId
         ? query.or(

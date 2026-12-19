@@ -19,6 +19,7 @@
  *   mode; per-show passes lifted the watermark the all-shows pass read.
  */
 
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { pageEndsRead } from './pagerServerLimit';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import { ArmbandInUseError } from './armbandInUse';
@@ -35,7 +36,7 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase, supabaseScreen } from './supabaseBackground';
+import { supabase } from '@/services/database/supabaseClient';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import {
   attendedIdList,
@@ -163,7 +164,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
   protected override getRowRefetchAdapter(): RowRefetchAdapter<ArmbandRow, ReplicatedArmband> {
     return {
       fetchRowsById: async ids => {
-        const { data, error } = await supabaseScreen
+        const { data, error } = await supabase
           .from('armbands')
           .select('*')
           .eq('is_available', false)
@@ -228,7 +229,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
         const assignedOnly = forceFullSync || since <= 0;
         for (;;) {
           if (signal?.aborted) throw abortReason(signal);
-          let query = scopeQuery(supabase.from('armbands').select('*'));
+          let query = scopeQuery(asBackgroundRead(supabase.from('armbands').select('*')));
           if (assignedOnly) query = query.eq('is_available', false);
           if (cursorUpdatedAt && cursorId) {
             query = query.or(

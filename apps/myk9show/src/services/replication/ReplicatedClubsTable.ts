@@ -20,7 +20,7 @@ import {
   SyncCacheWriter,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase, supabaseScreen } from './supabaseBackground';
+import { supabase } from '@/services/database/supabaseClient';
 import { fetchKeysetPages } from './keysetPager';
 import { idScanEpoch, idScanKey, markIdScanCompleted, shouldRunIdScan } from './idScanCadence';
 import { readVisibleClubIds } from './clubVisibleIds';
@@ -189,7 +189,7 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
   protected override getRowRefetchAdapter(): RowRefetchAdapter<ClubRow, ReplicatedClub> {
     return {
       fetchRowsById: async ids => {
-        const { data, error } = await supabaseScreen
+        const { data, error } = await supabase
           .from('clubs')
           .select('*')
           .is('deleted_at', null)

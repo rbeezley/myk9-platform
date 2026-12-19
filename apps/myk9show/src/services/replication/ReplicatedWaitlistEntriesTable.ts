@@ -22,7 +22,7 @@ import {
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
 import { fetchKeysetPages } from './keysetPager';
-import { supabase } from './supabaseBackground';
+import { supabase } from '@/services/database/supabaseClient';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { verifyWaitlistEntriesGone } from './waitlistScopeProof';
 

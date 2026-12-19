@@ -26,10 +26,11 @@ function retryAfterMs(res: Response): number | null {
 
 /** A caller's own abort says nothing about the server; a timeout or network failure does. */
 function isOverloadError(error: unknown): boolean {
+  // A failure with no network, a stalled-socket timeout included, is the device's problem, not the
+  // server's: it must not throttle the lanes, or the reconnect starts from a halved cap.
+  if (isOffline()) return false;
   if (isReadDeadlineTimeout(error)) return true;
-  // A TypeError with no network is the device's problem, not the server's: it must not throttle
-  // the lanes, or the reconnect starts from a halved cap and a paused queue.
-  return error instanceof TypeError && !isOffline();
+  return error instanceof TypeError;
 }
 
 export function createScheduledFetch(

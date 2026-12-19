@@ -21,7 +21,7 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase, supabaseScreen } from './supabaseBackground';
+import { supabase } from '@/services/database/supabaseClient';
 import { createInFlightSharer } from '@/services/database/_shared/shareInFlight';
 import { readPersistedAuthUserId } from '@/services/database/persistedAuthUserId';
 import { requireShowClubId } from '@/services/database/shows/requireShowClub';
@@ -177,7 +177,7 @@ export class ReplicatedShowsTable extends ReplicatedTable<ReplicatedShow> {
   protected override getRowRefetchAdapter(): RowRefetchAdapter<ShowRow, ReplicatedShow> {
     return {
       fetchRowsById: async ids => {
-        const { data, error } = await supabaseScreen
+        const { data, error } = await supabase
           .from('shows')
           .select('*')
           .is('deleted_at', null)

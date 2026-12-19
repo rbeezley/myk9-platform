@@ -12,7 +12,7 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase, supabaseScreen } from './supabaseBackground';
+import { supabase } from '@/services/database/supabaseClient';
 import { PendingDeletes } from './pendingDeletes';
 import {
   entryToSupabaseRow,
@@ -194,7 +194,7 @@ export abstract class ReplicatedEntriesBase extends ReplicatedTable<ReplicatedEn
   protected override getRowRefetchAdapter(): RowRefetchAdapter<EntryRow, ReplicatedEntry> {
     return {
       fetchRowsById: async ids => {
-        const { data, error } = await supabaseScreen
+        const { data, error } = await supabase
           .from('view_authenticated_entry_results_replication')
           .select('*')
           .in('id', ids);

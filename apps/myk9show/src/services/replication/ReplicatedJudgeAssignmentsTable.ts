@@ -7,6 +7,7 @@
  * Conflict Resolution: Server-authoritative
  */
 
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { pageEndsRead } from './pagerServerLimit';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import {
@@ -21,7 +22,7 @@ import {
   type SyncOptions,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase, supabaseScreen } from './supabaseBackground';
+import { supabase } from '@/services/database/supabaseClient';
 import {
   invalidateClassEnrichment,
   invalidateClassEnrichmentForAssignments,
@@ -123,7 +124,7 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
   > {
     return {
       fetchRowsById: async ids => {
-        const { data, error } = await supabaseScreen
+        const { data, error } = await supabase
           .from('judge_assignments')
           .select(JUDGE_ASSIGNMENT_SELECT)
           .in('id', ids);
@@ -190,7 +191,9 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
           let previousPageLength = 0;
           for (;;) {
             if (signal?.aborted) throw abortReason(signal);
-            let query = supabase.from('judge_assignments').select(JUDGE_ASSIGNMENT_SELECT);
+            let query = asBackgroundRead(
+              supabase.from('judge_assignments').select(JUDGE_ASSIGNMENT_SELECT)
+            );
             query =
               cursorUpdatedAt && cursorId
                 ? query.or(

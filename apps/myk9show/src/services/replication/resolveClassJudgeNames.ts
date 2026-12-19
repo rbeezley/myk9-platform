@@ -76,7 +76,9 @@ export async function resolveJudgeNamesForClassRows(
   const partsByShowId =
     showIds.length === 0
       ? new Map<string, Map<string, JudgeNameParts>>()
-      : await shareRead(`judges:${showIds.join(',')}`, () => fetchShowsJudgeNameParts(showIds));
+      : await shareRead(`judges:${showIds.join(',')}`, () =>
+          fetchShowsJudgeNameParts(showIds, { background: true })
+        );
 
   for (const row of rows) {
     const showId = row.trial_id ? showIdByTrialId.get(row.trial_id) : undefined;

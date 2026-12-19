@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ReadDeadlineError } from '../../readDeadlineFetch';
 import { createScheduledFetch } from '../createScheduledFetch';
 import { createPressureController, GROW_AFTER } from '../pressureController';
 import { createRequestScheduler, RequestDroppedError } from '../requestScheduler';
@@ -265,22 +266,39 @@ describe('offline and sign-out (agy, PR C)', () => {
   const bg = { headers: { 'x-myk9-priority': 'background' } };
 
   it('an offline read fails at once, ahead of a full lane, and never throttles it', async () => {
-    const { stats, scheduler, pressure } = controlled(1);
-    let release: () => void = () => undefined;
-    const blocker = scheduler.run(
-      'background',
-      () => new Promise<void>(resolve => (release = resolve))
-    ); // the single background slot is taken
+    const { stats, scheduler, pressure } = controlled(3);
+    const releases: Array<() => void> = [];
+    const blockers = [1, 2, 3].map(() =>
+      scheduler.run('background', () => new Promise<void>(resolve => releases.push(resolve)))
+    ); // all three background slots are taken
     setOnline(false);
     const base = vi.fn<typeof fetch>(async () => {
       throw new TypeError('Failed to fetch');
     });
     const f = createScheduledFetch(base, scheduler, stats, pressure);
     await expect(f(REST_URL, bg)).rejects.toBeInstanceOf(TypeError);
-    expect(base).toHaveBeenCalledTimes(1); // it did not wait for the slot
+    expect(base).toHaveBeenCalledTimes(1); // it did not wait for a slot
     expect(stats.snapshot().classes.background.queuedNow).toBe(0);
-    release();
-    await blocker;
+    expect(scheduler.limits().background).toBe(3); // not halved
+    setOnline(true);
+    releases.forEach(release => release());
+    await Promise.all(blockers);
+    let started = false;
+    await scheduler.run('background', async () => {
+      started = true;
+    });
+    expect(started).toBe(true); // and the lane is not paused
+  });
+
+  it('a read-deadline timeout while offline does not throttle either', async () => {
+    const { stats, scheduler, pressure } = controlled(3);
+    const base = vi.fn<typeof fetch>(async () => {
+      setOnline(false);
+      throw new ReadDeadlineError(30_000);
+    });
+    const f = createScheduledFetch(base, scheduler, stats, pressure);
+    await expect(f(REST_URL, bg)).rejects.toBeDefined();
+    expect(scheduler.limits().background).toBe(3);
   });
 
   it('a request that fails because the device went offline mid-flight does not throttle', async () => {

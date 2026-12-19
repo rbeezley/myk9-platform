@@ -8,7 +8,7 @@
  * a fixed rule caps at its fixed time, a judge-set rule spans min..max, otherwise
  * 1..900 seconds.
  */
-import { supabase } from './supabaseBackground';
+import { supabase } from '@/services/database/supabaseClient';
 import { logger } from '@/utils/logger';
 import { getTrialRegistry } from '@/features/registries';
 import type { ClassTrialRow } from './resolveClassTrials';

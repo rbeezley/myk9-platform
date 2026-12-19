@@ -9,7 +9,7 @@
  * A lone pass sends the same single-trial requests as before.
  */
 import { abortReason } from '@myk9/replication';
-import { supabase } from './supabaseBackground';
+import { supabase } from '@/services/database/supabaseClient';
 import { fetchKeysetPages } from './keysetPager';
 import type { ClassRow } from './replicatedClassRow';
 import { createWindowBatcher } from './windowBatcher';

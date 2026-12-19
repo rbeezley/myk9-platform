@@ -1,16 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { discardEntryDraft, findResumableEntryDraft } from './findResumableEntryDraft';
-import {
-  draftKey,
-  draftMetadataKey,
-  draftStorageKeyPrefixForMode,
-  STAFF_DRAFT_STORAGE_KEY_PREFIX,
-} from '@/hooks/draftStorageKeys';
+import { draftKey, draftMetadataKey } from '@/hooks/draftStorageKeys';
 
 const PREFIX = 'registration-draft';
 
 function saveDraft(opts: {
-  prefix?: string;
   showId: string;
   userId: string;
   id: string;
@@ -28,7 +22,7 @@ function saveDraft(opts: {
     preview: `${opts.dogs.length} dog`,
   };
   localStorage.setItem(
-    draftKey(opts.prefix ?? PREFIX, opts.showId, opts.userId, opts.id),
+    draftKey(PREFIX, opts.showId, opts.userId, opts.id),
     JSON.stringify({
       metadata,
       data: {
@@ -37,8 +31,7 @@ function saveDraft(opts: {
       },
     })
   );
-  const prefix = opts.prefix ?? PREFIX;
-  const metaKey = draftMetadataKey(prefix, opts.showId, opts.userId);
+  const metaKey = draftMetadataKey(PREFIX, opts.showId, opts.userId);
   const list = JSON.parse(localStorage.getItem(metaKey) ?? '[]');
   localStorage.setItem(metaKey, JSON.stringify([...list, metadata]));
 }
@@ -89,43 +82,5 @@ describe('findResumableEntryDraft (MYK9-3176)', () => {
     expect(localStorage.getItem(draftMetadataKey(PREFIX, 's-1', 'u1'))).toBeNull();
     // The other show's saved entry is untouched and is what the cart offers next.
     expect(findResumableEntryDraft('u1')?.showId).toBe('s-2');
-  });
-});
-
-describe('staff drafts stay out of the exhibitor resume prompt (MYK9-3181)', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  it('maps every non-exhibitor workflow mode to the staff prefix', () => {
-    expect(draftStorageKeyPrefixForMode('exhibitor')).toBe(PREFIX);
-    for (const mode of ['secretary_new', 'club_admin', 'site_admin']) {
-      expect(draftStorageKeyPrefixForMode(mode)).toBe(STAFF_DRAFT_STORAGE_KEY_PREFIX);
-    }
-  });
-
-  it('ignores a secretary on-behalf draft saved by the same user', () => {
-    saveDraft({
-      prefix: STAFF_DRAFT_STORAGE_KEY_PREFIX,
-      showId: 'show-1',
-      userId: 'user-1',
-      id: 'staff-draft',
-      timestamp: 2000,
-      dogs: ['dog-9'],
-    });
-    expect(findResumableEntryDraft('user-1')).toBeNull();
-  });
-
-  it('still offers the exhibitor draft when a staff draft is newer', () => {
-    saveDraft({ showId: 'show-1', userId: 'user-1', id: 'own', timestamp: 1000, dogs: ['dog-1'] });
-    saveDraft({
-      prefix: STAFF_DRAFT_STORAGE_KEY_PREFIX,
-      showId: 'show-1',
-      userId: 'user-1',
-      id: 'staff-draft',
-      timestamp: 2000,
-      dogs: ['dog-9'],
-    });
-    expect(findResumableEntryDraft('user-1')?.id).toBe('own');
   });
 });

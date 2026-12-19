@@ -46,7 +46,6 @@ import {
   wizardPaymentMode,
 } from './useWizardJuniorDeclaration';
 import { useDraftPersistence } from '@/hooks/useDraftPersistence';
-import { draftStorageKeyPrefixForMode } from '@/hooks/draftStorageKeys';
 import { useAutoTickMarker } from './useAutoTickMarker';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
@@ -414,8 +413,9 @@ export function useRegistrationWizardState() {
   } = useDraftPersistence(showId || '', userId, currentStepId, {
     autoSaveInterval: 30000,
     debug: import.meta.env.DEV,
-    suppressSave: isPassiveAutoTick,
-    storageKeyPrefix: draftStorageKeyPrefixForMode(currentWorkflowMode),
+    // MYK9-3181: only exhibitors have a resume path. A staff on-behalf entry saved here
+    // would only resurface as the staff member's own "Continue your entry" prompt.
+    suppressSave: isPassiveAutoTick || currentWorkflowMode !== 'exhibitor',
   });
 
   // Step helpers

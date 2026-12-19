@@ -220,6 +220,8 @@ const DECLARED_RAW_DELETES: Record<string, Record<string, number>> = {
   'ReplicatedEntriesTable.base.ts': { 'this.delete(': 2 },
   'ReplicatedEntriesTable.ts': { 'this.delete(': 1 },
   'ReplicatedJudgeAssignmentsTable.ts': { 'this.delete(': 1 },
+  // pullShowById: a show the server proves gone leaves the device, only when clean (MYK9-3233).
+  'ReplicatedShowsTable.ts': { 'deleteRowsIfClean(': 1 },
 };
 const RAW_SINKS = [
   'deleteRowsIfClean(',

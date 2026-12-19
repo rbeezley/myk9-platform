@@ -299,7 +299,7 @@ export class ReplicatedShowsTable extends ReplicatedTable<ReplicatedShow> {
         if ((await this.getReplicatedRow(showId))?.isDirty) return this.get(showId);
         const adapter = this.getRowRefetchAdapter();
         const [remote] = await adapter.fetchRowsById([showId]);
-        if (!remote) return null;
+        if (!remote) return this.dropShowProvenGone(showId).then(() => null);
         const version = (remote as { version?: number }).version;
         await this.batchSet(
           [{ ...adapter.toLocalRow(remote), id: showId }],
@@ -308,6 +308,12 @@ export class ReplicatedShowsTable extends ReplicatedTable<ReplicatedShow> {
         return this.get(showId);
       }
     );
+  }
+
+  /** MYK9-3233: a show gone on the server leaves the device, but only on `verifyShowsGone`'s proof (an empty answer can be an RLS gap) and never with unsent work. */
+  private async dropShowProvenGone(showId: string): Promise<void> {
+    if (!(await this.getReplicatedRow(showId)) || !(await verifyShowsGone([showId]))) return;
+    await this.deleteRowsIfClean([showId]);
   }
 
   /**

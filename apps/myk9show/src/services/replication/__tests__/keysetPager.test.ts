@@ -1,9 +1,9 @@
 /**
  * MYK9-2252: the shared keyset pager reads every row, not the first `max_rows`.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { fetchKeysetPages } from '../keysetPager';
-import { pageEndsRead } from '../pagerServerLimit';
+import { observeFollowedPage, pageEndsRead, resetObservedServerLimit } from '../pagerServerLimit';
 import { createFakePostgrestTable } from '@/test/utils/fakePostgrestTable';
 
 const T0 = Date.parse('2026-01-01T00:00:00.000Z');
@@ -13,6 +13,10 @@ const makeRows = (count: number, updatedAt: (index: number) => string) =>
     id: `id-${String(index).padStart(5, '0')}`,
     updated_at: updatedAt(index),
   }));
+
+beforeEach(() => {
+  resetObservedServerLimit();
+});
 
 const readAll = (table: ReturnType<typeof createFakePostgrestTable>, since = 0) =>
   fetchKeysetPages({ base: () => table.from(), since });
@@ -53,16 +57,17 @@ describe('fetchKeysetPages', () => {
     expect(table.requests.every(request => request.includes('order(updated_at,id)'))).toBe(true);
   });
 
-  it('stops only on an empty page, so a short first page costs one more request', async () => {
+  it('ends a read on a short first page, with no empty confirming request (MYK9-3234)', async () => {
     const table = createFakePostgrestTable(makeRows(5, i => new Date(T0 + i).toISOString()));
 
     expect(await readAll(table)).toHaveLength(5);
-    expect(table.requests).toHaveLength(2);
-    expect(table.requests[1]).toMatch(/-> 0$/);
+    expect(table.requests).toHaveLength(1);
   });
 
   it('reads every row when the server returns fewer rows than the page size (lower hosted max_rows)', async () => {
-    // The pager asks for 1,000 but this server caps a response at 500.
+    // The pager asks for 1,000 but this server caps a response at 500, which an
+    // earlier read (an id scan) already showed.
+    observeFollowedPage(500, 1000);
     const sameInstant = '2026-03-03T12:00:00.000Z';
     const rows = makeRows(1700, i => (i < 600 ? new Date(T0 + i).toISOString() : sameInstant));
     const table = createFakePostgrestTable(rows, 500);
@@ -85,7 +90,7 @@ describe('fetchKeysetPages', () => {
     expect(table.requests).toHaveLength(1);
   });
 
-  it('still asks again after a short page when no limit has been shown, and learns it from a full one', async () => {
+  it('ends a short page from the start and lowers the floor when a short page was followed (MYK9-3234)', async () => {
     const table = createFakePostgrestTable(makeRows(2300, i => new Date(T0 + i).toISOString()));
     await readAll(table);
     // 1000 + 1000 + 300: the 300 is below the 1,000 the first pages showed, so no empty request.
@@ -94,6 +99,10 @@ describe('fetchKeysetPages', () => {
     const small = createFakePostgrestTable(makeRows(40, i => new Date(T0 + i).toISOString()));
     await readAll(small);
     expect(small.requests).toHaveLength(1);
+
+    // A 500-row page that more rows followed: Max rows was lowered, so 500 is the new floor.
+    expect(pageEndsRead(500, 300, 1000)).toBe(true);
+    expect(pageEndsRead(0, 700, 1000)).toBe(false);
   });
 
   it('does not end a read on a full page of a smaller request after a larger limit was shown', async () => {
@@ -106,7 +115,8 @@ describe('fetchKeysetPages', () => {
   });
 
   it('never ends early on a page that is not below the limit the server showed', async () => {
-    // A server that caps responses at 500 while the pager asks for 1,000.
+    // A server that caps responses at 500 while the pager asks for 1,000, shown by an earlier read.
+    observeFollowedPage(500, 1000);
     const table = createFakePostgrestTable(
       makeRows(1700, i => new Date(T0 + i).toISOString()),
       500
@@ -116,7 +126,7 @@ describe('fetchKeysetPages', () => {
   });
 
   it('stops instead of looping when the server ignores the cursor', async () => {
-    const rows = makeRows(3, i => new Date(T0 + i).toISOString());
+    const rows = makeRows(1000, i => new Date(T0 + i).toISOString());
     const table = createFakePostgrestTable(rows);
     const ignoringCursor = () => {
       const builder = table.from();

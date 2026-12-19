@@ -79,6 +79,8 @@ export interface ReaderContext {
    * is provably the last one, so the app skips the empty confirmation request.
    */
   pageEndsRead(previousPageLength: number, pageLength: number, requestedSize: number): boolean;
+  /** An id scan reports a page that followed a non-empty page (MYK9-3234): the same learning, no verdict. */
+  observeFollowedPage(previousPageLength: number, requestedSize: number): void;
   /** What the app remembers between classes deltas, so an unchanged class costs no follow-up. */
   readonly enrichmentCache: EnrichmentCache;
   /**
@@ -97,11 +99,28 @@ export interface ReaderContext {
 }
 
 /** One device's learned server row limit: the harness twin of the app's `createPagerServerLimit`. */
-export function createDevicePageLimit(): ReaderContext['pageEndsRead'] {
-  let floor = 0;
-  return (previousPageLength, pageLength, requestedSize) => {
-    if (previousPageLength > floor) floor = previousPageLength;
-    return pageLength > 0 && pageLength < Math.min(floor, requestedSize);
+export interface DevicePageLimit {
+  pageEndsRead: ReaderContext['pageEndsRead'];
+  observeFollowedPage: ReaderContext['observeFollowedPage'];
+}
+
+/** The hosted Max rows floor the app seeds (MYK9-3234): a short page ends a read from the start. */
+const HOSTED_MAX_ROWS_FLOOR = 1000;
+
+export function createDevicePageLimit(): DevicePageLimit {
+  let floor = HOSTED_MAX_ROWS_FLOOR;
+  const observeFollowedPage: DevicePageLimit['observeFollowedPage'] = (previous, requested) => {
+    if (previous <= 0) return;
+    // A short page that more rows followed was capped by the server exactly there.
+    if (previous < requested) floor = previous;
+    else if (previous > floor) floor = previous;
+  };
+  return {
+    observeFollowedPage,
+    pageEndsRead(previousPageLength, pageLength, requestedSize) {
+      observeFollowedPage(previousPageLength, requestedSize);
+      return pageLength > 0 && pageLength < Math.min(floor, requestedSize);
+    },
   };
 }
 

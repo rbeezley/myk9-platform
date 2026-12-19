@@ -38,6 +38,7 @@ vi.mock('@myk9/core', () => ({
 
 import { ReplicatedClubsTable } from '../ReplicatedClubsTable';
 import { resetIdScanCadence } from '../idScanCadence';
+import { observeFollowedPage, pageEndsRead, resetObservedServerLimit } from '../pagerServerLimit';
 
 const T0 = Date.parse('2026-01-01T00:00:00.000Z');
 const pad = (index: number) => String(index).padStart(5, '0');
@@ -55,11 +56,15 @@ function serve(count: number, maxRows: number) {
     updated_at: i < 400 ? new Date(T0 + i * 1000).toISOString() : sameInstant,
   }));
   server.table = createFakePostgrestTable(server.rows, maxRows);
+  // MYK9-3234: reads stop on a short page while the 1,000-row floor stands; an id scan
+  // that met the cap is what lowers it, so these cases start after one did.
+  if (maxRows < 1000) observeFollowedPage(maxRows, 1000);
 }
 
 describe('ReplicatedClubsTable paging (MYK9-2252)', () => {
   beforeEach(async () => {
     resetIdScanCadence();
+    resetObservedServerLimit();
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();
   });
@@ -125,5 +130,17 @@ describe('ReplicatedClubsTable paging (MYK9-2252)', () => {
     expect(removed).toBe(0);
     expect(await table.getAll()).toHaveLength(1300);
     expect(real.requests).toHaveLength(2);
+  });
+
+  it('lowers the pager floor when the visibility id scan meets a capped page (MYK9-3234)', async () => {
+    serve(1300, 1000);
+    const table = new ReplicatedClubsTable();
+    await table.sync();
+    server.table = createFakePostgrestTable(server.rows, 500);
+
+    await table.reconcileVisibility();
+
+    // 500 rows were followed by more, so 500 is the limit now: a 700-row page is not the last.
+    expect(pageEndsRead(0, 700, 1000)).toBe(false);
   });
 });

@@ -5,6 +5,7 @@
  */
 import { logger } from '@myk9/core';
 import { supabase } from './supabaseBackground';
+import { observeFollowedPage } from './pagerServerLimit';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 
 export async function readVisibleClubIds(
@@ -24,6 +25,7 @@ export async function readVisibleClubIds(
   // so a set past one response (or a hosted max_rows below 1,000) is read whole.
   const liveIds = new Set<string>();
   let lastId: string | undefined;
+  let previousLength = 0;
   for (;;) {
     let idsQuery = supabase.from('clubs').select('id');
     if (signal) idsQuery = idsQuery.abortSignal(signal);
@@ -34,6 +36,9 @@ export async function readVisibleClubIds(
       .limit(POSTGREST_MAX_ROWS);
     if (error || !data) return null;
     if (data.length === 0) break;
+    // A page after a non-empty page shows what the server caps a response at (MYK9-3234).
+    if (previousLength > 0) observeFollowedPage(previousLength, POSTGREST_MAX_ROWS);
+    previousLength = data.length;
     for (const row of data) liveIds.add(String((row as { id: string }).id));
     const pageLastId = String((data[data.length - 1] as { id: string }).id);
     // A page ending on the id the cursor already sits on means the server ignored it;

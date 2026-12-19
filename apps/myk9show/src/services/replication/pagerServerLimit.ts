@@ -7,11 +7,22 @@
  * request, so that page length is a floor under the real limit. A later page is
  * provably the last one only when it is shorter than BOTH that floor and the page
  * size it was requested at: a full page of a smaller request is not a final page.
- * Until a page has been seen to be followed by more rows nothing is known, and
- * every pager keeps asking for the empty page, exactly as before. The id scans that
- * drive pruning never use this: a truncated id set must not look complete, so they
- * always end on an empty page.
+ * MYK9-3234: the floor starts at HOSTED_MAX_ROWS_FLOOR, so a short page ends a read
+ * without an empty confirming request (about 12% of startup requests). If a page
+ * shorter than its request is ever followed by more rows, the server limit was
+ * lowered: the floor drops to that length and an error is logged. The id scans that
+ * drive pruning never use pageEndsRead: a truncated id set must not look complete,
+ * so they always end on an empty page, but they report followed pages through
+ * observeFollowedPage so a lowered limit is noticed there too.
  */
+import { logger } from '@/utils/logger';
+
+/**
+ * Hosted Max rows is at least 1000: a prod read with limit=1000 returned
+ * Content-Range 0-999 (gateway logs, 2026-12-18). If the dashboard setting is
+ * ever lowered, change it here first.
+ */
+export const HOSTED_MAX_ROWS_FLOOR = 1000;
 export interface PagerServerLimit {
   /**
    * Call once per non-empty page. Records that the previous page had more behind
@@ -19,27 +30,45 @@ export interface PagerServerLimit {
    * `requestedSize`) is provably the last one.
    */
   pageEndsRead(previousPageLength: number, pageLength: number, requestedSize: number): boolean;
+  /** Same learning as pageEndsRead, for loops that always end on an empty page. */
+  observeFollowedPage(previousPageLength: number, requestedSize: number): void;
   /** Forget what has been learned about the server. */
   reset(): void;
 }
 
-export function createPagerServerLimit(): PagerServerLimit {
-  let floor = 0;
+export function createPagerServerLimit(initialFloor = 0): PagerServerLimit {
+  let floor = initialFloor;
+  const observe = (previousPageLength: number, requestedSize: number) => {
+    if (previousPageLength <= 0) return;
+    if (previousPageLength < requestedSize) {
+      // A short page that more rows followed: the server capped it exactly here.
+      if (previousPageLength < floor) {
+        logger.error(
+          `Hosted PostgREST max_rows is below the assumed floor: assumed ${floor}, observed ${previousPageLength}`
+        );
+      }
+      floor = previousPageLength;
+      return;
+    }
+    if (previousPageLength > floor) floor = previousPageLength;
+  };
   return {
     pageEndsRead(previousPageLength, pageLength, requestedSize) {
-      if (previousPageLength > floor) floor = previousPageLength;
+      observe(previousPageLength, requestedSize);
       return pageLength > 0 && pageLength < Math.min(floor, requestedSize);
     },
+    observeFollowedPage: observe,
     reset() {
-      floor = 0;
+      floor = initialFloor;
     },
   };
 }
 
 /** What this session (one tab, one device) has learned about the server. */
-const sessionLimit = createPagerServerLimit();
+const sessionLimit = createPagerServerLimit(HOSTED_MAX_ROWS_FLOOR);
 
 export const pageEndsRead = sessionLimit.pageEndsRead;
+export const observeFollowedPage = sessionLimit.observeFollowedPage;
 
 /** Tests only: forget what this session has learned about the server. */
 export const resetObservedServerLimit = sessionLimit.reset;

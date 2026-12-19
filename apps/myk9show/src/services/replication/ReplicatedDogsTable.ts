@@ -24,6 +24,7 @@ import { logger } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
 import { idScanEpoch, idScanKey, markIdScanCompleted, shouldRunIdScan } from './idScanCadence';
 import { fetchChangedDogs } from './dogsServer';
+import { observeFollowedPage } from './pagerServerLimit';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { deriveDeceasedColumns } from '@/services/mappers/dogMappers';
 import type { Database } from '@/types/supabase';
@@ -329,6 +330,7 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
   ): Promise<number> {
     const { signal } = cache;
     const PAGE_SIZE = 1000;
+    let previousLength = 0;
     const startedEpoch = idScanEpoch();
     // Bound the loop so a server that keeps returning full pages can't spin forever.
     const MAX_PAGES = 100;
@@ -356,6 +358,9 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
       for (const row of data) {
         liveIds.add(String((row as { id: string }).id));
       }
+      // A page after a non-empty page shows what the server caps a response at (MYK9-3234).
+      if (data.length > 0 && previousLength > 0) observeFollowedPage(previousLength, PAGE_SIZE);
+      previousLength = data.length;
 
       if (data.length === 0) {
         // Empty page → we have the complete live id set; safe to reconcile. Only an

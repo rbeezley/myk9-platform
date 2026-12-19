@@ -355,10 +355,10 @@ describe('ReplicatedArmbandsTable incremental sync (MYK9-1300)', () => {
 
     expect((await table.sync(undefined, { signal: controller.signal })).success).toBe(true);
 
-    // The count request carries it, and so does every row read, empty terminal page included.
+    // The count request carries it, and so does every row read (a short page ends the read, MYK9-3234).
     expect(state.countSignals.length).toBeGreaterThanOrEqual(1);
     expect(state.countSignals.every(signal => signal === controller.signal)).toBe(true);
-    expect(state.rowReads.length).toBeGreaterThanOrEqual(2);
+    expect(state.rowReads.length).toBeGreaterThanOrEqual(1);
     expect(state.rowSignals).toHaveLength(state.rowReads.length);
     expect(state.rowSignals.every(signal => signal === controller.signal)).toBe(true);
   });

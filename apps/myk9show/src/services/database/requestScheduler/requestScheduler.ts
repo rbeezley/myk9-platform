@@ -72,14 +72,15 @@ export function createRequestScheduler(options: {
     );
 
   function pump(lane: Lane): void {
+    // While paused nothing starts; arm a timer for the remainder (a timer can fire a hair
+    // early, and a request may queue after the last timer ran) so the queue is never stranded.
+    const at = now();
+    if (waiting[lane].length > 0 && at < pausedUntil[lane]) {
+      clearTimeout(resumeTimer[lane]);
+      resumeTimer[lane] = setTimeout(() => pump(lane), Math.ceil(pausedUntil[lane] - at) + 1);
+      return;
+    }
     while (active[lane] < limit[lane] && waiting[lane].length > 0) {
-      const at = now();
-      if (at < pausedUntil[lane]) {
-        // A timer can fire a hair early; wait out the remainder instead of stranding the queue.
-        clearTimeout(resumeTimer[lane]);
-        resumeTimer[lane] = setTimeout(() => pump(lane), Math.ceil(pausedUntil[lane] - at) + 1);
-        return;
-      }
       let best = 0;
       for (let i = 1; i < waiting[lane].length; i++) {
         const a = waiting[lane][i];
@@ -162,6 +163,7 @@ export function createRequestScheduler(options: {
           };
           signal.addEventListener('abort', onAbort, { once: true });
         }
+        pump(lane); // starts it if the lane has room, or arms the resume timer if it is paused
       });
     },
     setLimits(next) {

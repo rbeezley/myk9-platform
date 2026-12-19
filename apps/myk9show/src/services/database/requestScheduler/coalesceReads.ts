@@ -65,10 +65,15 @@ export function createCoalescingFetch(baseFetch: Fetch): Fetch {
     // Leaving is idempotent and synchronous, so a refetch started in the same turn as an abort
     // can never join the request this caller just cancelled.
     let left = false;
+    const onAbort = (): void => {
+      leave();
+      reject(callerSignal?.reason);
+    };
+    let reject: (reason: unknown) => void = () => undefined;
     const leave = (): void => {
       if (left) return;
       left = true;
-      callerSignal?.removeEventListener('abort', leave);
+      callerSignal?.removeEventListener('abort', onAbort);
       if (--entry.waiters === 0 && !entry.settled) {
         // The last caller to leave an UNFINISHED request cancels it. A settled one is left
         // alone: aborting it would cut off bodies callers are still reading.
@@ -76,15 +81,9 @@ export function createCoalescingFetch(baseFetch: Fetch): Fetch {
         entry.controller.abort();
       }
     };
-    const cancelled = new Promise<never>((_, reject) => {
-      callerSignal?.addEventListener(
-        'abort',
-        () => {
-          leave();
-          reject(callerSignal.reason);
-        },
-        { once: true }
-      );
+    const cancelled = new Promise<never>((_, rejectCancelled) => {
+      reject = rejectCancelled;
+      callerSignal?.addEventListener('abort', onAbort, { once: true });
     });
     try {
       const res = await Promise.race([entry.response, cancelled]);

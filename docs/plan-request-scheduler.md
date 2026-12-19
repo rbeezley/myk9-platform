@@ -67,16 +67,16 @@ On a 5xx, 429, 520/503, gateway timeout or `ReadDeadlineError`, both read lanes 
 
 `requestScheduler/__tests__/limitSimulation.test.ts` runs the shipped scheduler on fake timers for 40 cold devices against a shared-capacity server model (idle read 40 ms, full speed up to 16 concurrent reads, slower beyond). Per device: 36 background table pages plus 8 screen reads. Run `pnpm vitest run limitSimulation --disableConsoleIntercept` for the table.
 
-| Case                                         | First sync (all devices) | Screen read p95 | Fleet reads in flight (peak) |
-| -------------------------------------------- | ------------------------ | --------------- | ---------------------------- |
-| Simultaneous start, no cap                   | 3.6 s                    | 3.4 s           | 1440                         |
-| Simultaneous start, background cap 4 (today) | 4.4 s                    | 1.2 s           | 480                          |
-| Simultaneous start, S3 B2                    | 4.4 s                    | 1.4 s           | 200                          |
-| Simultaneous start, S2 B1                    | 4.4 s                    | 1.2 s           | 120                          |
-| Simultaneous start, serial                   | 4.4 s                    | 1.6 s           | 80                           |
-| 120 s ramp, no cap                           | 0.09 s                   | 0.04 s          | 36                           |
-| 120 s ramp, S3 B2                            | 0.72 s                   | 0.12 s          | 3                            |
-| 120 s ramp, serial                           | 1.4 s                    | 0.32 s          | 2                            |
+| Case                                                 | First sync (all devices) | Screen read p95 | Fleet reads in flight (peak) |
+| ---------------------------------------------------- | ------------------------ | --------------- | ---------------------------- |
+| Simultaneous start, no cap                           | 3.6 s                    | 3.4 s           | 1440                         |
+| Simultaneous start, background cap 4 (today)         | 4.4 s                    | 1.2 s           | 480                          |
+| Simultaneous start, S3 B2                            | 4.4 s                    | 1.4 s           | 200                          |
+| Simultaneous start, S2 B1                            | 4.4 s                    | 1.2 s           | 120                          |
+| Simultaneous start, serial (one lane, one in flight) | 3.6 s                    | 3.4 s           | 40                           |
+| 120 s ramp, no cap                                   | 0.09 s                   | 0.04 s          | 36                           |
+| 120 s ramp, S3 B2                                    | 0.72 s                   | 0.12 s          | 3                            |
+| 120 s ramp, serial (one lane, one in flight)         | 1.4 s                    | 0.76 s          | 1                            |
 
 Reading it: when everyone starts at once, any cap finishes the fleet's first sync about as fast as no cap (the server is the bottleneck either way), cuts fleet concurrency 3x to 18x, and halves screen-read latency. On a staggered start the server is idle, so a cap only adds delay (up to 16x on one device's first sync, still under 1.5 s). So a fixed low cap costs little and protects a lot, but it should not be harsher than needed.
 

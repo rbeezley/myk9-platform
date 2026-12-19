@@ -233,6 +233,52 @@ describe('coalescing identical reads', () => {
 });
 
 describe('review fixes (agy, PR B)', () => {
+  it('re-arms the resume timer when it fires before the pause has really ended', async () => {
+    let t = 0; // the scheduler's clock, held back from the fake timers on purpose
+    const stats = createRequestStats();
+    const scheduler = createRequestScheduler({
+      limits: { screen: 4, background: 1 },
+      stats,
+      now: () => t,
+    });
+    scheduler.pauseLane('background', 100);
+    let ran = false;
+    const job = scheduler.run('background', async () => (ran = true));
+    await vi.advanceTimersByTimeAsync(101); // timer fires; t says 100 ms remain
+    expect(ran).toBe(false);
+    t = 120;
+    await vi.advanceTimersByTimeAsync(200); // the re-armed timer fires
+    await job;
+    expect(ran).toBe(true);
+  });
+
+  it('a request queued after the last timer ran still resumes when the pause ends', async () => {
+    let t = 0;
+    const stats = createRequestStats();
+    const scheduler = createRequestScheduler({
+      limits: { screen: 4, background: 1 },
+      stats,
+      now: () => t,
+    });
+    scheduler.pauseLane('background', 100);
+    await vi.advanceTimersByTimeAsync(101); // the timer fires with an empty queue
+    let ran = false;
+    const late = scheduler.run('background', async () => (ran = true));
+    expect(ran).toBe(false);
+    t = 150;
+    await vi.advanceTimersByTimeAsync(200);
+    await late;
+    expect(ran).toBe(true);
+  });
+
+  it('removes its abort listener from a signal once the read has finished', async () => {
+    const controller = new AbortController();
+    const removed = vi.spyOn(controller.signal, 'removeEventListener');
+    const f = createCoalescingFetch(vi.fn<typeof fetch>(async () => new Response('[]')));
+    await f(`${REST}/dogs`, { signal: controller.signal });
+    expect(removed).toHaveBeenCalledWith('abort', expect.any(Function));
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
   });

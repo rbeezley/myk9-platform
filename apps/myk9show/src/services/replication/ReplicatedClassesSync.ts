@@ -15,6 +15,7 @@ import {
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { fetchKeysetPages } from './keysetPager';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { createInFlightSharer, type ShareRead } from '@/services/database/_shared/shareInFlight';
@@ -320,7 +321,9 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       ...this.getRowRefetchAdapter(),
       getRemoteRowCount: async ({ scope, signal }) => {
         try {
-          let query = supabase.from('classes').select('id', { count: 'exact', head: true });
+          let query = asBackgroundRead(
+            supabase.from('classes').select('id', { count: 'exact', head: true })
+          );
 
           if (scope.value) {
             query = query.eq('trial_id', scope.value);
@@ -355,7 +358,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         // `trials` read overlaps the class fetch instead of following it.
         if (scope.value && forceFullSync) prefetchClassTrials(scope.value, signal);
         const rows = (await fetchKeysetPages({
-          base: () => supabase.from('classes').select(classReplicationSelect()),
+          base: () => asBackgroundRead(supabase.from('classes').select(classReplicationSelect())),
           since,
           signal,
           scope: query =>

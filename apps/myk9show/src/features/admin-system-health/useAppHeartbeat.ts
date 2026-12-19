@@ -12,6 +12,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '@/services/database/supabaseClient';
+import { asTelemetryRead } from '@/services/database/requestScheduler/backgroundRead';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { logger } from '@/services/LoggingService';
 import { startHeartbeatLoop } from '@/utils/heartbeatLoop';
@@ -28,9 +29,8 @@ export const HEARTBEAT_MAX_BACKOFF_MS = 8 * 60_000;
 async function sendHeartbeat(showId: string | null): Promise<boolean | null> {
   if (document.visibilityState !== 'visible' || navigator.onLine === false) return null;
   try {
-    const { error } = await supabase.rpc(
-      'record_app_heartbeat',
-      showId ? { p_show_id: showId } : {}
+    const { error } = await asTelemetryRead(
+      supabase.rpc('record_app_heartbeat', showId ? { p_show_id: showId } : {})
     );
     if (error) logger.debug('App heartbeat failed', 'analytics', { error: error.message });
     return !error;

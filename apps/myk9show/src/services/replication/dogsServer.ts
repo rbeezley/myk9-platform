@@ -4,6 +4,7 @@
  */
 import { pageEndsRead } from './pagerServerLimit';
 import { supabase } from '@/services/database/supabaseClient';
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import type { Database } from '@/types/supabase';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 
@@ -21,7 +22,7 @@ export async function fetchChangedDogs(since: number, ownerId?: string): Promise
   let cursorId: string | null = null;
   let previousPageLength = 0;
   for (;;) {
-    let query = supabase.from('dogs').select('*');
+    let query = asBackgroundRead(supabase.from('dogs').select('*'));
     query =
       cursorUpdatedAt && cursorId
         ? query.or(

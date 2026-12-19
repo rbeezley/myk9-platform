@@ -1,3 +1,4 @@
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { logger } from '@myk9/core';
 import { features } from '@/config/features';
 import { supabase } from '@/services/database/supabaseClient';
@@ -95,10 +96,12 @@ export async function planEntriesRead(params: ReadWindow): Promise<EntriesReadPl
   const watermark = since + bufferMs;
   let probe: Probe | null = null;
   try {
-    const { data, error } = await supabase.rpc(ENTRY_RESULTS_CHANGED_SINCE_RPC, {
-      p_show_id: showId,
-      p_since: new Date(watermark).toISOString(),
-    });
+    const { data, error } = await asBackgroundRead(
+      supabase.rpc(ENTRY_RESULTS_CHANGED_SINCE_RPC, {
+        p_show_id: showId,
+        p_since: new Date(watermark).toISOString(),
+      })
+    );
     probe = error ? null : parseProbe(data);
     if (!probe) warnOnce(error?.message ?? 'unexpected answer');
   } catch (error) {

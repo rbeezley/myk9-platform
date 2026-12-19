@@ -1,3 +1,4 @@
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { supabase } from '@/services/database/supabaseClient';
 import { logger } from '@/utils/logger';
 import { getTrialRegistry } from '@/features/registries';
@@ -141,7 +142,7 @@ export async function resolveHideCountsForClassRows(
   await Promise.all(
     showIdBatches(showIds).map(async batch => {
       const { data, error } = await shareRead(`hide-counts:${batch.join(',')}`, async () =>
-        supabase.rpc('get_shows_class_hide_counts', { p_show_ids: batch })
+        asBackgroundRead(supabase.rpc('get_shows_class_hide_counts', { p_show_ids: batch }))
       );
 
       if (error) {

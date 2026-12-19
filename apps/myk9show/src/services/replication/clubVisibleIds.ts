@@ -5,13 +5,16 @@
  */
 import { logger } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 
 export async function readVisibleClubIds(
   tableName: string,
   signal?: AbortSignal
 ): Promise<Set<string> | null> {
-  let countQuery = supabase.from('clubs').select('id', { count: 'exact', head: true });
+  let countQuery = asBackgroundRead(
+    supabase.from('clubs').select('id', { count: 'exact', head: true })
+  );
   if (signal) countQuery = countQuery.abortSignal(signal);
   const { count, error: countError } = await countQuery.is('deleted_at', null);
   if (countError || count == null) {
@@ -25,7 +28,7 @@ export async function readVisibleClubIds(
   const liveIds = new Set<string>();
   let lastId: string | undefined;
   for (;;) {
-    let idsQuery = supabase.from('clubs').select('id');
+    let idsQuery = asBackgroundRead(supabase.from('clubs').select('id'));
     if (signal) idsQuery = idsQuery.abortSignal(signal);
     idsQuery = idsQuery.is('deleted_at', null);
     if (lastId !== undefined) idsQuery = idsQuery.gt('id', lastId);

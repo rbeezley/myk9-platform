@@ -1,3 +1,4 @@
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { supabase } from '@/services/database/supabaseClient';
 
 /** Ids per call; the server refuses more than 500 (22023). */
@@ -25,9 +26,11 @@ export async function verifyWaitlistEntriesGone(ids: readonly string[]): Promise
 
   for (let start = 0; start < ids.length; start += BATCH_SIZE) {
     try {
-      const { data, error } = await supabase.rpc('count_live_waitlist_entries', {
-        p_ids: ids.slice(start, start + BATCH_SIZE),
-      });
+      const { data, error } = await asBackgroundRead(
+        supabase.rpc('count_live_waitlist_entries', {
+          p_ids: ids.slice(start, start + BATCH_SIZE),
+        })
+      );
       if (error || data !== 0) return false;
     } catch {
       return false;

@@ -1,3 +1,4 @@
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { logger } from '@myk9/core';
 import {
   abortableWait,
@@ -91,11 +92,13 @@ export async function probeTableChanges(
     if (watermarks.size === 0) return answers;
     const account = (await supabase.auth.getSession()).data.session?.user.id;
     if (!account) return answers;
-    let call = supabase.rpc(REPLICATION_CHANGES_SINCE_RPC, {
-      p_watermarks: Object.fromEntries(
-        [...watermarks].map(([name, ms]) => [name, new Date(ms).toISOString()])
-      ),
-    });
+    let call = asBackgroundRead(
+      supabase.rpc(REPLICATION_CHANGES_SINCE_RPC, {
+        p_watermarks: Object.fromEntries(
+          [...watermarks].map(([name, ms]) => [name, new Date(ms).toISOString()])
+        ),
+      })
+    );
     if (signal) call = call.abortSignal(signal);
     const { data, error } = await call;
     const parsed = error ? null : parseAnswer(data);

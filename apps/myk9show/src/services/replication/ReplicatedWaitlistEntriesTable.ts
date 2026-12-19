@@ -23,6 +23,7 @@ import {
 import { logger } from '@myk9/core';
 import { fetchKeysetPages } from './keysetPager';
 import { supabase } from '@/services/database/supabaseClient';
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { verifyWaitlistEntriesGone } from './waitlistScopeProof';
 
@@ -152,7 +153,7 @@ export class ReplicatedWaitlistEntriesTable extends ReplicatedTable<ReplicatedWa
       },
       fetchRemoteRows: async ({ since, signal }) => {
         return (await fetchKeysetPages({
-          base: () => supabase.from('waitlist_entries').select('*'),
+          base: () => asBackgroundRead(supabase.from('waitlist_entries').select('*')),
           since,
           signal,
         })) as unknown as WaitlistEntryRow[];

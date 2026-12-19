@@ -21,6 +21,7 @@ import {
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { idScanEpoch, idScanKey, markIdScanCompleted, shouldRunIdScan } from './idScanCadence';
 import { fetchChangedDogs } from './dogsServer';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
@@ -231,7 +232,9 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
   protected override getRowRefetchAdapter(): RowRefetchAdapter<DogRow, ReplicatedDog> {
     return {
       fetchRowsById: async ids => {
-        const { data, error } = await supabase.from('dogs').select('*').in('id', ids);
+        const { data, error } = await asBackgroundRead(
+          supabase.from('dogs').select('*').in('id', ids)
+        );
         if (error) throw new Error(`Supabase query failed: ${error.message}`);
         return data ?? [];
       },
@@ -335,7 +338,7 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
     let lastId: string | undefined;
 
     for (let page = 0; page < MAX_PAGES; page++) {
-      let query = supabase.from('dogs').select('id');
+      let query = asBackgroundRead(supabase.from('dogs').select('id'));
       if (signal) query = query.abortSignal(signal);
       query = query.is('deleted_at', null);
       if (scopeValue) {

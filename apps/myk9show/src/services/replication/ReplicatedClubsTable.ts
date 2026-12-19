@@ -21,6 +21,7 @@ import {
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { fetchKeysetPages } from './keysetPager';
 import { idScanEpoch, idScanKey, markIdScanCompleted, shouldRunIdScan } from './idScanCadence';
 import { readVisibleClubIds } from './clubVisibleIds';
@@ -251,7 +252,7 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
       // request returned only the oldest 1,000 clubs and never advanced.
       fetchRemoteRows: async ({ since, signal }) =>
         (await fetchKeysetPages({
-          base: () => supabase.from('clubs').select('*').is('deleted_at', null),
+          base: () => asBackgroundRead(supabase.from('clubs').select('*').is('deleted_at', null)),
           since,
           signal,
         })) as unknown as ClubRow[],

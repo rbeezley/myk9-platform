@@ -1,4 +1,5 @@
 import { supabase } from '@/services/database/supabaseClient';
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { logger } from '@/utils/logger';
 import { readNow, type ShareRead } from '@/services/database/_shared/shareInFlight';
 import {
@@ -50,7 +51,9 @@ export async function resolveJudgeNamesForClassRows(
   if (preloadedTrials) {
     trials = preloadedTrials;
   } else {
-    const { data, error } = await supabase.from('trials').select('id, show_id').in('id', trialIds);
+    const { data, error } = await asBackgroundRead(
+      supabase.from('trials').select('id, show_id').in('id', trialIds)
+    );
 
     if (error) {
       onPartialFailure?.();

@@ -25,6 +25,7 @@ import {
   getPastShowsFilter,
 } from './pastShowsFilter';
 import { supabase } from '@/services/database/supabaseClient';
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { PendingDeletes } from './pendingDeletes';
 import type { Database } from '@/types/supabase';
@@ -246,7 +247,9 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
   protected override getRowRefetchAdapter(): RowRefetchAdapter<TrialRow, ReplicatedTrial> {
     return {
       fetchRowsById: async ids => {
-        const { data, error } = await supabase.from('trials').select('*').in('id', ids);
+        const { data, error } = await asBackgroundRead(
+          supabase.from('trials').select('*').in('id', ids)
+        );
         if (error) throw new Error(`Supabase query failed: ${error.message}`);
         return data ?? [];
       },
@@ -309,7 +312,7 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
       },
       fetchRemoteRows: async ({ scope, since, cache, signal }) => {
         const rows = (await fetchKeysetPages({
-          base: () => supabase.from('trials').select('*'),
+          base: () => asBackgroundRead(supabase.from('trials').select('*')),
           since,
           signal,
           scope: query =>

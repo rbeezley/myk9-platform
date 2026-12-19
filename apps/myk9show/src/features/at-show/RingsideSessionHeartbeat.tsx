@@ -3,6 +3,7 @@ import { useLocation, useParams } from 'react-router-dom';
 import { getExistingSubscription } from '@myk9/notifications';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { supabase } from '@/lib/supabase';
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { logger } from '@/utils/logger';
 import { startHeartbeatLoop, type HeartbeatLoop } from '@/utils/heartbeatLoop';
 import { deriveRingsideRoleFromClaim } from '@/store/ringsideGrantStore';
@@ -134,8 +135,8 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
         // A confirmed ordinary account has no passcode claim, so the helper can only return
         // NULL. Skip the round trip (MYK9-3222); a device with a push endpoint still presences.
         if (skipGenerationCheck) return null;
-        const { data: generationCurrent, error: generationError } = await supabase.rpc(
-          'ringside_claim_generation_current'
+        const { data: generationCurrent, error: generationError } = await asBackgroundRead(
+          supabase.rpc('ringside_claim_generation_current')
         );
         if (!cancelled && generationCurrent === false) revokeRingsidePasscodeAccess();
         return !generationError || isServerAnswer(generationError);
@@ -146,12 +147,14 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
       // limited by the validate-passcode edge function) rides on the JWT that
       // supabase.rpc attaches automatically; upsert_ringside_session authorizes on
       // that claim. Re-sending the raw passcode would reopen the brute-force path.
-      const { error } = await supabase.rpc('upsert_ringside_session', {
-        p_passcode_or_null: '',
-        p_subscription_endpoint: endpoint,
-        p_favorited_armbands: readDogFavoriteArmbands(heartbeatShowId, userId).map(String),
-        p_route: routeRef.current,
-      });
+      const { error } = await asBackgroundRead(
+        supabase.rpc('upsert_ringside_session', {
+          p_passcode_or_null: '',
+          p_subscription_endpoint: endpoint,
+          p_favorited_armbands: readDogFavoriteArmbands(heartbeatShowId, userId).map(String),
+          p_route: routeRef.current,
+        })
+      );
 
       // J1.3 — if the secretary regenerated passcodes, this stale claim is now
       // rejected. Surface "access revoked — re-enter code" and route back to

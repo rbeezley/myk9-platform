@@ -14,6 +14,7 @@
  * the fetch and adds the count together).
  */
 
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { logger } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
 
@@ -40,6 +41,8 @@ async function countOrUndefined(
 
 export function countRemoteRegistrations(): Promise<number | undefined> {
   return countOrUndefined('dog_registrations', () =>
-    supabase.from('dog_registrations').select('id', { count: 'exact', head: true })
+    asBackgroundRead(
+      supabase.from('dog_registrations').select('id', { count: 'exact', head: true })
+    )
   );
 }

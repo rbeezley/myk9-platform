@@ -15,6 +15,7 @@ import {
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { verifyEntriesScopeEmpty } from '@/services/database/entries/secretaryEmptyProof';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { planEntriesRead } from './entriesChangedSince';
@@ -212,7 +213,9 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
         let previousPageLength = 0;
 
         for (;;) {
-          let query = supabase.from('view_authenticated_entry_results_replication').select('*');
+          let query = asBackgroundRead(
+            supabase.from('view_authenticated_entry_results_replication').select('*')
+          );
 
           if (cursorUpdatedAt && cursorId && typeof query.or === 'function') {
             query = query.or(

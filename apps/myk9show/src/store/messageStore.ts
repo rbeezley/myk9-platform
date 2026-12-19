@@ -84,12 +84,22 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
         return msg;
       });
 
-      set(state => ({
-        messagesByThread: {
-          ...state.messagesByThread,
-          [threadId]: enriched,
-        },
-      }));
+      // Merge by id, never replace: a read that began before this device's own send (or before a
+      // live reply landed) returns without it, and replacing would drop the optimistic message
+      // and the reply until some later signal brought them back.
+      set(state => {
+        const merged = new Map((state.messagesByThread[threadId] ?? []).map(m => [m.id, m]));
+        for (const message of enriched)
+          merged.set(message.id, { ...merged.get(message.id), ...message });
+        return {
+          messagesByThread: {
+            ...state.messagesByThread,
+            [threadId]: [...merged.values()].sort((a, b) =>
+              a.created_at.localeCompare(b.created_at)
+            ),
+          },
+        };
+      });
 
       // Step 4: Recalculate unread and enrich thread metadata
       get().recalculateUnread();
@@ -267,7 +277,7 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
         .select('id, show_id, participant_id, last_message_at, created_at')
         .eq('show_id', showId)
         .eq('participant_id', participantId)
-        .single()) as { data: DbThread | null; error: Error | null };
+        .maybeSingle()) as { data: DbThread | null; error: Error | null };
 
       if (existing) {
         const thread: MessageThread = {

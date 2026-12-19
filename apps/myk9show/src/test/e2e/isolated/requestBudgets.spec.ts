@@ -83,12 +83,14 @@ async function expectScreenRendered(page: Page, window: string, screen: Screen) 
     );
     return;
   }
-  // No retry: the screen must already be showing when the window closes, so a late load can
-  // never finish unmetered after the count was taken.
-  const now = { timeout: 0 };
-  await expect(page, `${window}: URL`).toHaveURL(screen.path, now);
-  await expect(body, `${window}: denial or error screen`).not.toContainText(DENIED_OR_ERROR, now);
-  await expect(body, `${window}: expected content`).toContainText(screen.text, now);
+  // One snapshot, no polling: the screen must already be showing when the window closes, so a
+  // late load can never finish unmetered after the count was taken. (Playwright's timeout: 0
+  // means "wait forever", so these are plain synchronous matches on the snapshot.)
+  const url = page.url();
+  const text = await body.innerText();
+  expect(url, `${window}: URL`).toMatch(screen.path);
+  expect(text, `${window}: denial or error screen`).not.toMatch(DENIED_OR_ERROR);
+  expect(text, `${window}: expected content`).toMatch(screen.text);
 }
 
 class Meter {
@@ -110,15 +112,20 @@ class Meter {
     const meter = new Meter(page, screens);
     const cdp: CDPSession = await context.newCDPSession(page);
     await cdp.send('Network.enable');
-    const phaseOf = new Map<string, string>();
+    const sent = new Map<string, { phase: string; method: string }>();
     cdp.on('Network.responseReceived', event => {
-      const phase = phaseOf.get(event.requestId);
-      if (phase) {
-        meter.answered.push({ url: event.response.url, status: event.response.status, phase });
+      const request = sent.get(event.requestId);
+      // Preflights (OPTIONS) are answered 2xx even when the real read then fails.
+      if (request && request.method !== 'OPTIONS') {
+        meter.answered.push({
+          url: event.response.url,
+          status: event.response.status,
+          phase: request.phase,
+        });
       }
     });
     cdp.on('Network.requestWillBeSent', event => {
-      phaseOf.set(event.requestId, meter.phase);
+      sent.set(event.requestId, { phase: meter.phase, method: event.request.method });
       meter.events.push({
         method: event.request.method,
         url: event.request.url,

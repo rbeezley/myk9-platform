@@ -3,6 +3,7 @@ import { withTimeout, DEFAULT_TIMEOUT_MS } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
 import { mapReplicatedEntryToDbRow } from '@/services/mappers/entryMappers';
 import { withholdScoredResultColumns } from './resultVisibility';
+import { serverUnreachable } from '../registrations/serverUnreachable';
 import { applyOrderReferenceRule } from './orderReferenceRule';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import type { ReplicatedDog } from '@/services/replication/ReplicatedDogsTable';
@@ -39,7 +40,9 @@ export async function buildReplicatedUserEntryRows(
       paid_amount: number | null;
     }
   >();
-  if (enrollmentIds.length > 0) {
+  // Offline there is nothing to ask: the read layer would spend its whole retry wait on a request
+  // that cannot succeed, and the page waits on it (MYK9-3206).
+  if (enrollmentIds.length > 0 && !serverUnreachable(null)) {
     // This is the OFFLINE path's one network call, and it is best-effort
     // enrichment: confirmation numbers and the order's payment status. It must
     // therefore never be what stops the page from rendering.

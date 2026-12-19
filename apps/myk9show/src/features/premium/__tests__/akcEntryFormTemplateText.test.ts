@@ -97,6 +97,27 @@ describe('AKC entry form appendix has no template placeholder text (MYK9-3154)',
     }
   );
 
+  it('an unused trial row leaves no label or class text behind', async () => {
+    const text = await extractText(
+      await renderPremiumPdf('show-1', makePremium('monogram', 1), false)
+    );
+    // One trial row keeps its five Novice cells (plus the "If entering Novice" line); the other
+    // five rows are gone from the text.
+    expect(text.match(/Novice/g)?.length).toBe(6);
+    expect(text.match(/Master/g)?.length).toBe(6);
+    expect(text).not.toMatch(/Fri\.,|Sun\.,|Trial 2/);
+  });
+
+  it('a seven-trial show (a second form copy) is clean too', async () => {
+    const text = await extractText(
+      await renderPremiumPdf('show-1', makePremium('monogram', 7), false)
+    );
+    expect(text).not.toMatch(/x\/x\/17|CLUBS|Use remaining space/);
+    expect(text).toContain('5/7/27');
+    // Two form pages: 6 + 1 trial rows of 5 Master cells, plus one more mention on each page.
+    expect(text.match(/Master/g)?.length).toBe(37);
+  });
+
   it('a full six-trial form is clean too', async () => {
     const text = await extractText(
       await renderPremiumPdf('show-1', makePremium('monogram', 6), false)

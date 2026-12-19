@@ -22,7 +22,7 @@ export interface TextRegion {
   height: number;
 }
 
-const TEXT_RUN = /BT\b([\s\S]*?)\bET\b/g;
+const TEXT_RUN = /(?<![A-Za-z])BT\b([\s\S]*?)\bET\b/g;
 const TEXT_ORIGIN =
   /(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+Tm/;
 

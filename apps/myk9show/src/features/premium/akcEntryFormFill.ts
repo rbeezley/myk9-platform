@@ -227,12 +227,14 @@ export async function fillAkcEntryFormForShow(
 
   // The white boxes below only hide the template's text (MYK9-3154); take it out of the page too.
   removeTextInRegions(formDoc, page, PAGE_HEIGHT, [
-    ...ENTRY_GRID_ROWS.map((_, rowIndex): TextRegion => ({
-      left: LABEL_LEFT,
-      top: FIRST_ROW_TOP + rowIndex * ROW_PITCH - 1,
-      width: LABEL_WIDTH,
-      height: ROW_HEIGHT,
-    })),
+    ...ENTRY_GRID_ROWS.flatMap((_, rowIndex): TextRegion[] => {
+      const top = FIRST_ROW_TOP + rowIndex * ROW_PITCH - 1;
+      const label = { left: LABEL_LEFT, top, width: LABEL_WIDTH, height: ROW_HEIGHT };
+      // A row with no trial is blanked whole (below), class grid included.
+      return rowIndex < trials.length
+        ? [label]
+        : [label, { left: GRID_LEFT, top, width: GRID_RIGHT - GRID_LEFT, height: ROW_HEIGHT }];
+    }),
     { left: 10, top: KEY_BOX.top - 1, width: 370, height: KEY_BOX.height + 1 },
   ]);
 

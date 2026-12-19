@@ -1,5 +1,1 @@
-{
-  "issue": "MYK9-3231",
-  "kb": 1,
-  "reason": "The read-only RPC name list that decides which requests get the client deadline; it cannot shrink without dropping reads from the deadline."
-}
+{"issue":"MYK9-3231","kb":3,"reason":"The read-only RPC name list that decides which requests get the client deadline; it cannot shrink without dropping reads from the deadline."}

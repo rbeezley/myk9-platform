@@ -107,9 +107,11 @@ describe('ChatPage', () => {
     expect(screen.getByPlaceholderText(/message/i)).toBeInTheDocument();
   });
 
-  it('joins the live set for the route show and leaves it on unmount', () => {
+  it('joins the live set for the route show and leaves it on unmount', async () => {
+    mockStoreState.fetchThreads = vi.fn().mockResolvedValue(true);
     const { unmount } = render(<ChatPage />);
-    expect(mockStoreState.setRouteShowId).toHaveBeenCalledWith('show-1');
+    // Joined after the page's own read, marked read so the subscription adds no second read.
+    await waitFor(() => expect(mockStoreState.setRouteShowId).toHaveBeenCalledWith('show-1', true));
     unmount();
     expect(mockStoreState.setRouteShowId).toHaveBeenLastCalledWith(null);
   });

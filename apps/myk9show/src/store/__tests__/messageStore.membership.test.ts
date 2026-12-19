@@ -186,6 +186,14 @@ describe('message membership changes (MYK9-3221 review)', () => {
     expect(live.subs.some(sub => sub.topic.includes('me'))).toBe(true);
   });
 
+  it('adds no read for a route show the page already read, even on a cold first subscription', async () => {
+    await useMessageStore.getState().setRouteShowId('c', true);
+
+    expect(db.threadReads).toEqual([]);
+    expect(useMessageStore.getState().currentShowIds).toEqual(['c']);
+    expect(useMessageStore.getState().isLoading).toBe(false);
+  });
+
   it('lets only the newest membership change settle the error', async () => {
     let release!: () => void;
     db.gate = new Promise<void>(resolve => {

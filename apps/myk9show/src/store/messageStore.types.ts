@@ -45,7 +45,7 @@ export interface MessageState {
   setCurrentUserId: (userId: string) => void;
   subscribe: (showIds: string[]) => Promise<void>;
   setStaffShowIds: (showIds: string[]) => void;
-  setRouteShowId: (showId: string | null) => Promise<void>;
+  setRouteShowId: (showId: string | null, alreadyRead?: boolean) => Promise<void>;
   unsubscribe: () => void;
   fetchThreads: (showId: string, isCurrent?: () => boolean) => Promise<boolean>;
   /** Reads several shows in batched requests; `accept` filters shows no longer wanted. */

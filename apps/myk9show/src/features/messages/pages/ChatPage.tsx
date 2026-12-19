@@ -40,23 +40,23 @@ export default function ChatPage() {
   useEffect(() => {
     if (!showId || !user?.id) return;
     let active = true;
-    fetchThreads(showId).finally(() => {
-      if (active) setThreadsHydrated(true);
-    });
+    // The page's own screen-priority read comes first; the show then joins the live set marked as
+    // already read, so a secretary reply arrives without a reload and nothing is read twice.
+    fetchThreads(showId)
+      .then(read => {
+        if (active) void setRouteShowId(showId, read);
+      })
+      .catch(() => {
+        if (active) void setRouteShowId(showId);
+      })
+      .finally(() => {
+        if (active) setThreadsHydrated(true);
+      });
     return () => {
       active = false;
-    };
-  }, [showId, user?.id, fetchThreads]);
-
-  // Join the live set so a secretary reply arrives without a reload (signals for shows outside the
-  // app-level scope are dropped otherwise).
-  useEffect(() => {
-    if (!showId || !user?.id) return;
-    void setRouteShowId(showId);
-    return () => {
       void setRouteShowId(null);
     };
-  }, [showId, user?.id, setRouteShowId]);
+  }, [showId, user?.id, fetchThreads, setRouteShowId]);
 
   useEffect(() => {
     if (thread?.id) {

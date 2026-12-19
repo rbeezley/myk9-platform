@@ -36,6 +36,16 @@ describe('ListToolbarLayout', () => {
     expect(order(container)).toEqual(['filters', 'views', 'applied', 'count']);
   });
 
+  it('lets the compact row wrap so search keeps a width floor without a select action', () => {
+    render(<ListToolbarLayout compact {...parts} />);
+    const slot = screen.getByText('filters').parentElement as HTMLElement;
+    expect(screen.getAllByText('filters')).toHaveLength(1);
+    expect(screen.getAllByText('views')).toHaveLength(1);
+    expect(slot).toHaveClass('min-w-[12rem]');
+    expect(slot.parentElement).toHaveClass('flex-wrap');
+    expect(slot.parentElement).toContainElement(screen.getByText('views'));
+  });
+
   it('puts the select action on the search row, in both widths', () => {
     for (const compact of [true, false]) {
       const { unmount } = render(

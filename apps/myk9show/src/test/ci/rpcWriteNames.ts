@@ -19,7 +19,6 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   'clear_flagged_pull',
   'clear_my_sms_consent',
   'confirm_operator_page_test',
-  'count_blocking_entries_by_dog',
   'create_dog_with_registrations',
   'create_or_reuse_club',
   'create_role_with_permissions',
@@ -128,19 +127,16 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Database function names that appear as plain strings in source but are not called through the
- * client as RPCs: server-only helpers (no execute grant for authenticated) and names that double
- * as ordinary words in a file name, comment or label. Checked against prod grants 2026-12-18.
+ * Server-only helpers: the authenticated role has no EXECUTE on them (checked against prod
+ * 2026-12-18), so a client call would be refused anyway. They show up in source only as plain
+ * strings (labels, file names). The test refuses any name here that a real call site passes to
+ * an rpc helper, so this list cannot hide a read.
  */
 export const NOT_CLIENT_RPCS: ReadonlySet<string> = new Set([
-  'can_manage_show',
-  'derive_registry_id',
   'emergency_packet_input',
   'entry_queue_places_for_classes',
   'evaluate_entry_capacity',
   'get_judge_day_capacity_live',
-  'is_show_club_admin',
-  'is_trial_secretary',
   'people_protect_status',
   'promote_waitlist_entry_internal',
   'recalculate_class_placements',

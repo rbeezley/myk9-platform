@@ -10,12 +10,18 @@ const APP_SRC = resolve(__dirname, '../..');
 const PACKAGES = resolve(APP_SRC, '../../../packages');
 const MIGRATIONS = resolve(APP_SRC, '../../../supabase/migrations');
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'test', '__tests__', 'e2e']);
+// The lists under test would otherwise satisfy their own scan.
+const SKIP_FILES = new Set(['rpcClassification.ts', 'readDeadlineFetch.ts']);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return SKIP_DIRS.has(entry.name) ? [] : sourceFiles(path);
-    return /\.tsx?$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name) ? [path] : [];
+    return /\.tsx?$/.test(entry.name) &&
+      !/\.(test|spec)\./.test(entry.name) &&
+      !SKIP_FILES.has(entry.name)
+      ? [path]
+      : [];
   });
 }
 
@@ -51,18 +57,27 @@ function databaseFunctionNames(): Set<string> {
   return names;
 }
 
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
 function literalsIn(source: string): string[] {
-  return [...source.matchAll(/['"`]([a-z][a-z0-9_]+)['"`]/g)].map(match => match[1]);
+  return [...stripComments(source).matchAll(/['"`]([a-z][a-z0-9_]+)['"`]/g)].map(match => match[1]);
 }
 
 describe('RPC deadline classification (MYK9-3227)', () => {
   const found = new Set<string>();
+  /** Names a real call site passes to an rpc helper (the strict match). */
+  const called = new Set<string>();
   const dbFunctions = databaseFunctionNames();
   const packageRoots = readdirSync(PACKAGES).map(p => join(PACKAGES, p, 'src'));
   for (const root of [APP_SRC, ...packageRoots].filter(dir => existsSync(dir))) {
     for (const file of sourceFiles(root)) {
       const source = readFileSync(file, 'utf8');
-      for (const name of rpcNamesIn(source)) found.add(name);
+      for (const name of rpcNamesIn(source)) {
+        found.add(name);
+        called.add(name);
+      }
       for (const name of literalsIn(source)) if (dbFunctions.has(name)) found.add(name);
     }
   }
@@ -82,9 +97,15 @@ describe('RPC deadline classification (MYK9-3227)', () => {
     ).toEqual([]);
   });
 
-  it('catches a cast call the call patterns cannot see', () => {
+  it('sees calls the call patterns cannot match, by their string literal', () => {
+    // `(supabase.rpc as CallableFunction)('person_email_lock_facts')` and a ternary name.
     expect(found.has('person_email_lock_facts')).toBe(true);
+    expect(called.has('person_email_lock_facts')).toBe(false);
     expect(found.has('grant_club_secretary')).toBe(true);
+  });
+
+  it('never lets a called rpc hide in the server-only list', () => {
+    expect([...called].filter(name => NOT_CLIENT_RPCS.has(name))).toEqual([]);
   });
 
   it('puts no name in two sets', () => {

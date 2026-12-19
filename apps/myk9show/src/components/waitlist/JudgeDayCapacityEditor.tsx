@@ -42,7 +42,7 @@ export function JudgeDayCapacityEditor({ showId, day }: { showId: string; day: J
     mutation.mutate(limit);
   };
   return (
-    <div className="space-y-2 border-t pt-3">
+    <div className="space-y-2 border-t pt-3 [@container(min-width:40rem)]:border-t-0 [@container(min-width:40rem)]:pt-0">
       <Label htmlFor={id}>Entry limit for this judge-day</Label>
       <Input
         id={id}

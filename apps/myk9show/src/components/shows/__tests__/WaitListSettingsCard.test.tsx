@@ -533,6 +533,18 @@ describe('WaitListSettingsCard', () => {
     });
   });
   describe('what a save writes (MYK9-3184 review)', () => {
+    it('stays locked, and says so, when the stored settings cannot be read', async () => {
+      mockSingle.mockResolvedValue({ data: null, error: { message: 'offline' } });
+      render(<WaitListSettingsCard showId="show-1" />);
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load these settings");
+      expect(screen.getByLabelText('Judge Daily Capacity')).toBeDisabled();
+      expect(screen.getByRole('switch', { name: 'Allow waitlists' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+
     it('locks every field until the stored settings arrive, so Save cannot write placeholders', async () => {
       let release: (value: unknown) => void = () => {};
       mockSingle.mockReturnValue(new Promise(resolve => (release = resolve)));

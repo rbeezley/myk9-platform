@@ -45,7 +45,7 @@ interface WaitListSettingsCardProps {
 // ---------------------------------------------------------------------------
 
 export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
-  const { data, isLoading } = useQuery(waitListSettingsQueryOptions(showId));
+  const { data, isLoading, isError: loadFailed } = useQuery(waitListSettingsQueryOptions(showId));
 
   const [form, setForm] = useState<WaitListShowConfig>({
     defaultJudgeDayCapacity: 125,
@@ -83,7 +83,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     saveError?.step === 'entryMethod' ? saveError.cause?.code : undefined;
   // The legacy "deadline" strategy held no spots and reads as None.
   const mailInHeld = form.mailInStrategy === 'fixed' || form.mailInStrategy === 'percentage';
-  const locked = isLoading || mutation.isPending;
+  // Locked until the stored settings are in hand (a failed read never unlocks the placeholders).
+  const locked = !data || mutation.isPending;
 
   function stage(update: () => void) {
     // While a save is in flight an edit would be dropped by the save landing, so it waits.
@@ -147,6 +148,12 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
       </CardHeader>
       <CardContent>
         <fieldset disabled={locked} className="m-0 min-w-0 space-y-6 border-0 p-0">
+          {loadFailed && !data && (
+            <p className="text-sm text-destructive" role="alert">
+              Couldn't load these settings. Check your connection and try again.
+            </p>
+          )}
+
           {/* How entries are accepted (MYK9-3045) */}
           <div className="space-y-1">
             <Label htmlFor="entry-method">How entries are accepted</Label>

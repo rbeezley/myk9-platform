@@ -21,6 +21,9 @@ describe('requestBudget', () => {
     expect(classifyRequest('POST', `${base}/rest/v1/rpc/get_shows`)).toBe('api');
     expect(classifyRequest('POST', `${base}/auth/v1/token`)).toBe('auth');
     expect(classifyRequest('GET', 'https://app.example/assets/a.js')).toBe('other');
+    expect(classifyRequest('POST', `${base}/functions/v1/stripe-checkout`)).toBe('functions');
+    expect(classifyRequest('GET', `${base}/storage/v1/object/a.png`)).toBe('storage');
+    expect(classifyRequest('GET', 'not a url')).toBe('other');
   });
 
   it('summarises one phase and groups RPCs by name', () => {

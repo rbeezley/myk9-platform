@@ -28,8 +28,18 @@ import { signInAsExhibitor, signInAsJudge, signInAsSecretary } from '../helpers/
 const SHOW_ID = 'dededede-0000-0000-0000-000000000010';
 // Assigned to judge@myk9t.com (seed-demo.sql section 11); other Heartland classes are not.
 const JUDGE_CLASS_ID = 'dec1a55e-0000-0000-0000-000000000031';
+// Gates, role denials, load failures, empty replicas and closed windows (the wizard, whose marker is its first step, catches a closed one). A window that lands on one
+// of these records a small count and would pass its ceiling, so each window also names the content it
+// must show (SCREENS below).
 const DENIED_OR_ERROR =
-  /Ringside isn.t open|don.t have ringside access|couldn.t confirm your entries|Checking ringside access|something went wrong|page not found|not found/i;
+  /Ringside isn.t open|don.t have ringside access|couldn.t confirm your entries|Checking ringside access|You don.t have access|couldn.t load|couldn.t refresh|failed to load|isn.t saved on this device|not on this device yet|No classes assigned|something went wrong|page not found/i;
+const DUMP_SCREENS = process.env.REQUEST_BUDGET_DUMP === '1';
+
+interface Screen {
+  path: RegExp;
+  /** Content the screen must show once it has settled. */
+  text: RegExp;
+}
 const REPORT_ONLY = process.env.REQUEST_BUDGET_REPORT === '1';
 const SECOND = 1_000;
 
@@ -62,14 +72,18 @@ async function findShowDayShowId(): Promise<string> {
   return (data.trials as unknown as { show_id: string }).show_id;
 }
 
-/** After the settle window: still on the target path, no denial or error screen, and real content on it. */
-async function expectScreenRendered(page: Page, path: RegExp, text?: RegExp) {
-  await expect(page).toHaveURL(path);
+/** After the settle window: the screen this window is meant to measure, showing its own content. */
+async function expectScreenRendered(page: Page, window: string, screen: Screen) {
   const body = page.locator('body');
-  await expect(body).not.toContainText(DENIED_OR_ERROR);
-  if (text) await expect(body).toContainText(text);
-  const shown = ((await body.innerText()) ?? '').trim();
-  expect(shown.length, `screen text: ${shown.slice(0, 300)}`).toBeGreaterThan(100);
+  if (DUMP_SCREENS) {
+    console.info(
+      `SCREEN ${window} ${page.url()} :: ${(await body.innerText()).replace(/\s+/g, ' ').slice(0, 600)}`
+    );
+    return;
+  }
+  await expect(page, `${window}: URL`).toHaveURL(screen.path);
+  await expect(body, `${window}: denial or error screen`).not.toContainText(DENIED_OR_ERROR);
+  await expect(body, `${window}: expected content`).toContainText(screen.text);
 }
 
 class Meter {
@@ -77,8 +91,17 @@ class Meter {
   readonly summaries: PhaseSummary[] = [];
   private phase = 'boot';
 
-  static async attach(context: BrowserContext, page: Page): Promise<Meter> {
-    const meter = new Meter();
+  private constructor(
+    private readonly page: Page,
+    private readonly screens: Record<string, Screen>
+  ) {}
+
+  static async attach(
+    context: BrowserContext,
+    page: Page,
+    screens: Record<string, Screen>
+  ): Promise<Meter> {
+    const meter = new Meter(page, screens);
     const cdp: CDPSession = await context.newCDPSession(page);
     await cdp.send('Network.enable');
     cdp.on('Network.requestWillBeSent', event => {
@@ -91,17 +114,14 @@ class Meter {
     return meter;
   }
 
-  async window(
-    name: string,
-    action: () => Promise<unknown>,
-    settleMs = 0,
-    verify?: { page: Page; path: RegExp; text?: RegExp }
-  ) {
+  /** Every window must name its screen: a window with none is a bug in this spec, not a pass. */
+  async window(name: string, action: () => Promise<unknown>, settleMs = 0) {
+    const screen = this.screens[name];
+    if (!screen) throw new Error(`window "${name}" has no screen to verify`);
     this.phase = name;
     await action();
     if (settleMs) await new Promise(resolve => setTimeout(resolve, settleMs));
-    // A window that landed on a gate, a redirect or an error screen would record a tiny count and pass.
-    if (verify) await expectScreenRendered(verify.page, verify.path, verify.text);
+    await expectScreenRendered(this.page, name, screen);
     this.summaries.push(summarizePhase(name, this.events));
     this.phase = 'between';
   }
@@ -130,29 +150,40 @@ test('secretary: startup, returning, idle, open show, messages, reconnect', asyn
   context,
 }) => {
   test.setTimeout(300_000);
-  const meter = await Meter.attach(context, page);
+  const dashboard: Screen = { path: /\/secretary\/dashboard/, text: /Managing \d+ shows/ };
+  const meter = await Meter.attach(context, page, {
+    'secretary-cold-first-minute': dashboard,
+    'secretary-returning-reload': dashboard,
+    'secretary-steady-idle-60s': dashboard,
+    'secretary-open-show': {
+      path: new RegExp(`/shows/${SHOW_ID}(?:\\?|$)`),
+      text: /Entry Forms/,
+    },
+    'secretary-messages': {
+      path: new RegExp(`/secretary/messages.*${SHOW_ID}`),
+      text: /Sent messages/,
+    },
+    'secretary-reconnect-after-5s-offline': {
+      path: new RegExp(`/secretary/messages.*${SHOW_ID}`),
+      text: /Sent messages/,
+    },
+  });
   await meter.window(
     'secretary-cold-first-minute',
     () => signInAsSecretary(page, '/secretary/dashboard', { reuseSession: false }),
-    60 * SECOND,
-    { page, path: /\/secretary\/dashboard/ }
+    60 * SECOND
   );
-  await meter.window('secretary-returning-reload', () => page.reload(), 30 * SECOND, {
-    page,
-    path: /\/secretary\/dashboard/,
-  });
+  await meter.window('secretary-returning-reload', () => page.reload(), 30 * SECOND);
   await meter.window('secretary-steady-idle-60s', () => page.waitForTimeout(60 * SECOND));
   await meter.window(
     'secretary-open-show',
     () => page.goto(`/shows/${SHOW_ID}`, { waitUntil: 'domcontentloaded' }),
-    15 * SECOND,
-    { page, path: new RegExp(`/shows/${SHOW_ID}(?:\\?|$)`) }
+    15 * SECOND
   );
   await meter.window(
     'secretary-messages',
     () => page.goto(`/secretary/messages/${SHOW_ID}`, { waitUntil: 'domcontentloaded' }),
-    15 * SECOND,
-    { page, path: new RegExp(`/secretary/messages.*${SHOW_ID}`) }
+    15 * SECOND
   );
   await meter.window(
     'secretary-reconnect-after-5s-offline',
@@ -168,26 +199,25 @@ test('secretary: startup, returning, idle, open show, messages, reconnect', asyn
 
 test('judge: ringside class list and scoring sheet', async ({ page, context }) => {
   test.setTimeout(240_000);
-  const meter = await Meter.attach(context, page);
+  const classPath = new RegExp(`/at-show/${SHOW_ID}/class/${JUDGE_CLASS_ID}`);
+  const meter = await Meter.attach(context, page, {
+    'judge-cold-class-list-first-minute': {
+      path: new RegExp(`/at-show/${SHOW_ID}(?:\\?|$)`),
+      text: /Heartland/,
+    },
+    'judge-open-class': { path: classPath, text: /Container Novice A/ },
+    'judge-steady-idle-60s': { path: classPath, text: /Container Novice A/ },
+  });
   await meter.window(
     'judge-cold-class-list-first-minute',
     () => signInAsJudge(page, `/at-show/${SHOW_ID}`, { reuseSession: false }),
-    60 * SECOND,
-    { page, path: new RegExp(`/at-show/${SHOW_ID}(?:\\?|$)`) }
+    60 * SECOND
   );
   await meter.window(
     'judge-open-class',
-    async () => {
-      await page.goto(`/at-show/${SHOW_ID}/class/${JUDGE_CLASS_ID}`, {
-        waitUntil: 'domcontentloaded',
-      });
-    },
-    15 * SECOND,
-    {
-      page,
-      path: new RegExp(`/at-show/${SHOW_ID}/class/${JUDGE_CLASS_ID}`),
-      text: /Container Novice A/,
-    }
+    () =>
+      page.goto(`/at-show/${SHOW_ID}/class/${JUDGE_CLASS_ID}`, { waitUntil: 'domcontentloaded' }),
+    15 * SECOND
   );
   await meter.window('judge-steady-idle-60s', () => page.waitForTimeout(60 * SECOND));
   await conclude(meter);
@@ -195,34 +225,43 @@ test('judge: ringside class list and scoring sheet', async ({ page, context }) =
 
 test('exhibitor: My Entries, run schedule, wizard, idle', async ({ page, context }) => {
   test.setTimeout(300_000);
-  const meter = await Meter.attach(context, page);
+  const todayShowId = await findShowDayShowId();
+  const entries: Screen = { path: /\/exhibitor\/entries/, text: /Enter a Show/ };
+  const wizardPath = new RegExp(`/shows/${SHOW_ID}/register`);
+  const meter = await Meter.attach(context, page, {
+    'exhibitor-cold-my-entries-first-minute': entries,
+    'exhibitor-returning-reload': entries,
+    'exhibitor-run-schedule': {
+      path: new RegExp(`/at-show/${todayShowId}(?:\\?|$)`),
+      text: /Your dogs today/,
+    },
+    'exhibitor-announcements': {
+      path: new RegExp(`/messages/${SHOW_ID}`),
+      text: /Message the show secretary/,
+    },
+    'exhibitor-registration-wizard': { path: wizardPath, text: /Choose dogs to enter/ },
+    'exhibitor-steady-idle-60s': { path: wizardPath, text: /Choose dogs to enter/ },
+  });
   await meter.window(
     'exhibitor-cold-my-entries-first-minute',
     () => signInAsExhibitor(page, '/exhibitor/entries', { reuseSession: false }),
-    60 * SECOND,
-    { page, path: /\/exhibitor\/entries/ }
+    60 * SECOND
   );
   await meter.window('exhibitor-returning-reload', () => page.reload(), 30 * SECOND);
-  const todayShowId = await findShowDayShowId();
   await meter.window(
     'exhibitor-run-schedule',
-    async () => {
-      await page.goto(`/at-show/${todayShowId}`, { waitUntil: 'domcontentloaded' });
-    },
-    15 * SECOND,
-    { page, path: new RegExp(`/at-show/${todayShowId}(?:\\?|$)`) }
+    () => page.goto(`/at-show/${todayShowId}`, { waitUntil: 'domcontentloaded' }),
+    15 * SECOND
   );
   await meter.window(
     'exhibitor-announcements',
     () => page.goto(`/messages/${SHOW_ID}`, { waitUntil: 'domcontentloaded' }),
-    15 * SECOND,
-    { page, path: new RegExp(`/messages/${SHOW_ID}`) }
+    15 * SECOND
   );
   await meter.window(
     'exhibitor-registration-wizard',
     () => page.goto(`/shows/${SHOW_ID}/register`, { waitUntil: 'domcontentloaded' }),
-    20 * SECOND,
-    { page, path: new RegExp(`/shows/${SHOW_ID}/register`) }
+    20 * SECOND
   );
   await meter.window('exhibitor-steady-idle-60s', () => page.waitForTimeout(60 * SECOND));
   await conclude(meter);

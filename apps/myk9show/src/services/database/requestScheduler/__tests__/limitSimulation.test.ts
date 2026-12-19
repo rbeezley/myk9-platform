@@ -97,8 +97,12 @@ async function runFleet(config: Config, rampMs: number, serial = false): Promise
 }
 
 describe('per-device cap simulation (model, not measurement)', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it.each([
     ['120 s ramp (baseline run)', 120_000],

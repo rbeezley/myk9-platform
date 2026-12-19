@@ -1,6 +1,8 @@
 import { describeWorkloadVersion, type LoadRunEvidence } from './loadEvidence';
 import { describeCadenceMix } from './loadVirtualUserCadenceMix';
 import { formatApiErrorCounts } from './loadErrorCodes';
+import { pressureSummaryRow } from './loadPlatformPressure';
+import { requestTrafficSummaryRows } from './loadRequestTraffic';
 import { summarizeResourceSeries } from './loadPlatformResources';
 import { MIN_PLATFORM_COVERAGE_PERCENT, verdictLabel, coveragePercent } from './loadVerdict';
 
@@ -51,7 +53,9 @@ export function renderLoadStepSummary(evidence: LoadRunEvidence): string {
     `| Supabase CPU mean / p95 / peak | ${resources ? `${resources.cpuMeanPercent} / ${resources.cpuP95Percent} / ${resources.cpuPeakPercent}%` : 'missing'} |`,
     `| Supabase IO mean / p95 / peak | ${resources ? `${resources.ioMeanPercent} / ${resources.ioP95Percent} / ${resources.ioPeakPercent}%` : 'missing'} |`,
     `| Peak connections / cap | ${platform?.peakConnections ?? 'missing'} / ${platform?.connectionCap ?? 'missing'} |`,
-    `| API errors by code | ${formatApiErrorCounts(observation.apiErrorCounts)} |`
+    `| API errors by code | ${formatApiErrorCounts(observation.apiErrorCounts)} |`,
+    pressureSummaryRow(platform?.pressureSummary),
+    ...requestTrafficSummaryRows(observation.requestTraffic)
   );
   if (evaluation.failures.length > 0) {
     lines.push('', '### Failures', ...evaluation.failures.map(failure => `- ${failure}`));

@@ -220,6 +220,24 @@ describe('the wrong topology withholds PASS and the ceiling', () => {
     );
   });
 
+  it('a simultaneous browser start cannot claim the ramped contract', () => {
+    const base = passingG9Observation();
+    const lifecycle = base.sessionLifecycle!;
+    const together: LoadObservation = {
+      ...base,
+      sessionLifecycle: {
+        ...lifecycle,
+        activityIntervals: lifecycle.activityIntervals.map(interval => ({
+          ...interval,
+          origin: 'browser' as const,
+        })),
+      },
+    };
+    const { evaluation } = expectWithheld(together);
+    expect(evaluation.verdict).toBe('not-comparable');
+    expect(evaluation.notComparableReasons.join(' ')).toMatch(/simultaneous-start scenario/);
+  });
+
   it('a missing or NaN target counts as looser, never as the contract', () => {
     for (const throughputMin of [Number.NaN, undefined as unknown as number]) {
       const broken: LoadScenario = {

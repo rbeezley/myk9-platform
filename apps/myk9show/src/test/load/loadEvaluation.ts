@@ -15,7 +15,10 @@ import type { VirtualUserCadenceMix } from './loadVirtualUserCadenceMix';
 import type { ApiErrorCount } from './loadErrorCodes';
 import { noVerdictReasons, verdictOf, type LoadVerdict } from './loadVerdict';
 import { contractMetricFailures, g9ContractMismatches } from './loadG9Contract';
+import { simultaneousStartReason } from './loadStartDistribution';
 import type { PlatformPressureSample, PlatformPressureSummary } from './loadPlatformPressure';
+import type { DatabaseActivityObservation } from './loadPlatformDatabase';
+import type { RequestTrafficObservation } from './loadRequestTraffic';
 import type { PlatformResourceSample, PlatformResourceSummary } from './loadPlatformResources';
 
 export interface ResourceSamplingFailure {
@@ -101,6 +104,8 @@ export interface PlatformObservation {
   resourceSeries?: readonly PlatformResourceSample[];
   resourceSummary?: PlatformResourceSummary;
   /** Memory, swap, CPU-versus-disk-wait and disk per sample interval (MYK9-3223). */
+  /** Postgres-side activity and counter growth (MYK9-3229). */
+  databaseActivity?: DatabaseActivityObservation;
   pressureSeries?: readonly PlatformPressureSample[];
   pressureSummary?: PlatformPressureSummary;
 }
@@ -139,6 +144,8 @@ export interface LoadObservation {
   failedRequestCount: number;
   /** Failed requests by HTTP status and PostgREST/Postgres error code. */
   apiErrorCounts?: readonly ApiErrorCount[];
+  /** Browser request traffic per device and endpoint (MYK9-3229). Absent on older artifacts. */
+  requestTraffic?: RequestTrafficObservation;
   workflowFailures: number;
   workflowFailureDetails: readonly WorkflowFailureDetail[];
   scoringWriteP95Ms: number;
@@ -270,7 +277,14 @@ export function evaluateLoadResult(
   // reduced run (the `sessions` input) keeps gate G9 and all its diagnostics,
   // and reads NOT COMPARABLE rather than FAIL, so a real threshold miss on the
   // same run still reads FAIL and the ladder keeps its signal.
-  const notComparableReasons = scenario.gate === 'G9' ? g9ContractMismatches(scenario) : [];
+  const startReason =
+    scenario.gate === 'G9'
+      ? simultaneousStartReason(scenario.rampUpMs, lifecycle?.activityIntervals)
+      : undefined;
+  const notComparableReasons =
+    scenario.gate === 'G9'
+      ? [...g9ContractMismatches(scenario), ...(startReason ? [startReason] : [])]
+      : [];
 
   let coverageReasons: string[] = [];
   if (scenario.gate === 'G9') {

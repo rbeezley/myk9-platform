@@ -265,6 +265,7 @@ export async function runBrowserLoad(
         const delayMs = Math.max(0, assignmentStartsAt - Date.now());
         if (delayMs > 0) await delay(delayMs);
         lifecycle.markStarted(assignment);
+        metrics.markWorkflowStarted(page);
 
         try {
           const result = await runPrimaryWorkflow(

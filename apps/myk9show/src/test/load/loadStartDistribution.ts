@@ -84,6 +84,22 @@ export function summarizeStartDistribution(
   };
 }
 
+/**
+ * Why a run that started its browsers together cannot claim the ramped contract.
+ * Measured from the recorded starts, so it holds in the aggregate job whatever its
+ * environment says. Undefined when the starts match the scenario's ramp or are unknown.
+ */
+export function simultaneousStartReason(
+  rampUpMs: number,
+  intervals: readonly LoadSessionActivityInterval[] | undefined
+): string | undefined {
+  const browser = summarizeStartDistribution(intervals)?.browser;
+  if (!browser || rampUpMs / 1_000 <= SIMULTANEOUS_START_WINDOW_SECONDS) return undefined;
+  const spread = browser.lastOffsetSeconds - browser.firstOffsetSeconds;
+  if (spread > SIMULTANEOUS_START_WINDOW_SECONDS) return undefined;
+  return `Browsers started within ${round1(spread)} s instead of the scenario's ${round1(rampUpMs / 1_000)} s ramp: this is the simultaneous-start scenario, not comparable with the ramped G9 contract.`;
+}
+
 function line(label: string, value: StartGroupDistribution | undefined): string {
   if (!value) return `- ${label}: none`;
   const spread = round1(value.lastOffsetSeconds - value.firstOffsetSeconds);

@@ -17,7 +17,9 @@ import { LOAD_SHOWS, LOAD_TOTAL_ENTRY_COUNT } from './loadFixture';
 import { assessGeneratorShard } from './loadGeneratorSampler';
 import { formatApiErrorCounts } from './loadErrorCodes';
 import { verdictLabel } from './loadVerdict';
+import { renderRequestTraffic } from './loadRequestTraffic';
 import { renderStartDistribution } from './loadStartDistribution';
+import { renderDatabaseActivity } from './loadPlatformDatabase';
 import { renderPressureEvidence } from './loadPlatformPressure';
 import { renderResourceEvidence } from './loadPlatformResources';
 import { renderDatabaseCost } from './loadStatementCost';
@@ -221,9 +223,17 @@ ${generator || '- Missing'}
 
 ${renderStartDistribution(lifecycle.activityIntervals, { configured: lifecycle.configuredSessions, prepared: lifecycle.preparedSessions })}
 
+## Browser request traffic
+
+${renderRequestTraffic(evidence.observation.requestTraffic)}
+
 ## Supabase CPU and IO
 
 ${renderResourceEvidence(platform?.resourceSeries, loadStartMs(lifecycle.activityIntervals))}
+
+## Database activity
+
+${renderDatabaseActivity(platform?.databaseActivity)}
 
 ## Memory, swap, disk wait and disk
 

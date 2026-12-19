@@ -13,6 +13,7 @@ import {
   type LoadPlatformArtifact,
 } from './loadPlatformArtifact';
 import { DISTRIBUTED_G9_SHARD_COUNT, type LoadShard } from './loadShard';
+import { mergeRequestTraffic } from './loadRequestTraffic';
 import { calculatePeakActiveWorkflows } from './loadSessionLifecycle';
 
 const MAX_START_SKEW_MS = 5_000;
@@ -164,6 +165,7 @@ export function aggregateLoadShardArtifacts(
       observation.browserRequestCount ??
       observation.requestCount - (observation.virtualUserRequestCount ?? 0)
   );
+  const mergedTraffic = mergeRequestTraffic(observations.map(o => o.requestTraffic));
   const workflowFailures = sum(observations, observation => observation.workflowFailures);
   const workflowFailureDetails = mergeWorkflowFailureDetails(
     observations.flatMap(observation => [...observation.workflowFailureDetails])
@@ -249,6 +251,7 @@ export function aggregateLoadShardArtifacts(
         : {}),
       workflowFailures,
       workflowFailureDetails,
+      ...(mergedTraffic ? { requestTraffic: mergedTraffic } : {}),
       scoringWriteP95Ms: percentile(samples.scoring, 95),
       apiP95Ms: percentile(samples.api, 95),
       pageP95Ms: percentile(samples.page, 95),

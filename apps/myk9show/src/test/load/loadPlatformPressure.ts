@@ -385,3 +385,13 @@ export function renderPressureEvidence(
     ...rows,
   ].join('\n');
 }
+
+/** One step-summary row: whether the instance was executing, waiting on disk, or swapping. */
+export function pressureSummaryRow(summary: PlatformPressureSummary | undefined): string {
+  if (!summary) return '| CPU executing / disk wait / swap peak | missing |';
+  const lowerBound =
+    summary.staleSamples + summary.gapSamples + summary.missingMetricSamples > 0
+      ? ' (lower bounds, some samples lost)'
+      : '';
+  return `| CPU executing / disk wait peak, memory available min, swap used peak, OOM kills | ${cell(summary.cpuExecutionPeakPercent, '%')} / ${cell(summary.cpuIowaitPeakPercent, '%')}, ${cell(summary.memAvailableMinMb, ' MB')}, ${cell(summary.swapUsedPeakMb, ' MB')}, ${cell(summary.oomKills)}${lowerBound} |`;
+}

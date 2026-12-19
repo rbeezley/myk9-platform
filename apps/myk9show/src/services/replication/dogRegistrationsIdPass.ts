@@ -13,7 +13,7 @@ import {
   type PendingMutation,
   type ReplicatedRow,
 } from '@myk9/replication';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import {
   DOG_REGISTRATIONS_PAGE_SIZE,
   asServerBacked,

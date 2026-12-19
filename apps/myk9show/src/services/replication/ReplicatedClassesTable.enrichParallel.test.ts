@@ -154,7 +154,7 @@ describe('class enrichment runs in parallel on one trials read (MYK9-1345)', () 
       TRIALS,
       expect.any(Function)
     );
-    expect(resolvers.timeLimits).toHaveBeenCalledWith(ROWS, TRIALS);
+    expect(resolvers.timeLimits).toHaveBeenCalledWith(ROWS, TRIALS, true);
     expect(resolvers.judges).toHaveBeenCalledWith(
       ROWS,
       expect.any(Function),
@@ -180,7 +180,7 @@ describe('class enrichment runs in parallel on one trials read (MYK9-1345)', () 
         undefined,
         expect.any(Function)
       );
-      expect(resolvers.timeLimits).toHaveBeenCalledWith(ROWS, undefined);
+      expect(resolvers.timeLimits).toHaveBeenCalledWith(ROWS, undefined, true);
       expect(resolvers.judges).toHaveBeenCalledWith(
         ROWS,
         expect.any(Function),

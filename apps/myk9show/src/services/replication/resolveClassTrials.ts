@@ -4,7 +4,7 @@
  * (MYK9-1345). Each resolver takes the result as an optional trailing parameter and reads
  * `trials` itself when it is absent, so a direct caller is unchanged.
  */
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 
 /** The columns any of the four enrichments reads off a trial. */
 export interface ClassTrialRow {

@@ -15,7 +15,7 @@
  */
 
 import { logger } from '@myk9/core';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 
 async function countOrUndefined(
   label: string,

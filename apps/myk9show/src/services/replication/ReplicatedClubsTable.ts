@@ -251,6 +251,7 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
       // request returned only the oldest 1,000 clubs and never advanced.
       fetchRemoteRows: async ({ since, signal }) =>
         (await fetchKeysetPages({
+          background: true,
           base: () => supabase.from('clubs').select('*').is('deleted_at', null),
           since,
           signal,

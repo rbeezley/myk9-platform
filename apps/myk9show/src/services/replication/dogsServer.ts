@@ -3,7 +3,7 @@
  * watermark, optionally narrowed to one owner.
  */
 import { pageEndsRead } from './pagerServerLimit';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import type { Database } from '@/types/supabase';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 

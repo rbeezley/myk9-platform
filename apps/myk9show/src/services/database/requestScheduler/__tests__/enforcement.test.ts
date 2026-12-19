@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ReadDeadlineError } from '../../readDeadlineFetch';
 import { createScheduledFetch } from '../createScheduledFetch';
 import { createPressureController, GROW_AFTER } from '../pressureController';
 import { createRequestScheduler, RequestDroppedError } from '../requestScheduler';
@@ -241,5 +242,118 @@ describe('review fixes (agy, PR B)', () => {
     await vi.advanceTimersByTimeAsync(200);
     await Promise.all([first, late]);
     expect(order).toEqual(['queued first', 'arrived late']);
+  });
+});
+
+describe('offline and sign-out (agy, PR C)', () => {
+  const REST_URL = 'https://x.supabase.co/rest/v1/dogs';
+  const setOnline = (value: boolean) =>
+    Object.defineProperty(navigator, 'onLine', { value, configurable: true });
+  afterEach(() => {
+    setOnline(true);
+  });
+
+  const controlled = (background = 3) => {
+    const stats = createRequestStats();
+    const scheduler = createRequestScheduler({ limits: { screen: 4, background }, stats });
+    const pressure = createPressureController({
+      scheduler,
+      ceiling: { screen: 4, background: 3 },
+      floor: { screen: 2, background: 1 },
+    });
+    return { stats, scheduler, pressure };
+  };
+  const bg = { headers: { 'x-myk9-priority': 'background' } };
+
+  it('an offline read fails at once, ahead of a full lane, and never throttles it', async () => {
+    const { stats, scheduler, pressure } = controlled(3);
+    const releases: Array<() => void> = [];
+    const blockers = [1, 2, 3].map(() =>
+      scheduler.run('background', () => new Promise<void>(resolve => releases.push(resolve)))
+    ); // all three background slots are taken
+    setOnline(false);
+    const base = vi.fn<typeof fetch>(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const f = createScheduledFetch(base, scheduler, stats, pressure);
+    await expect(f(REST_URL, bg)).rejects.toBeInstanceOf(TypeError);
+    expect(base).toHaveBeenCalledTimes(1); // it did not wait for a slot
+    expect(stats.snapshot().classes.background.queuedNow).toBe(0);
+    expect(scheduler.limits().background).toBe(3); // not halved
+    setOnline(true);
+    releases.forEach(release => release());
+    await Promise.all(blockers);
+    let started = false;
+    const next = scheduler.run('background', async () => {
+      started = true;
+    });
+    expect(started).toBe(true); // started at once: the lane is not paused
+    await next;
+  });
+
+  it('a read-deadline timeout while offline does not throttle either', async () => {
+    const { stats, scheduler, pressure } = controlled(3);
+    const base = vi.fn<typeof fetch>(async () => {
+      setOnline(false);
+      throw new ReadDeadlineError(30_000);
+    });
+    const f = createScheduledFetch(base, scheduler, stats, pressure);
+    await expect(f(REST_URL, bg)).rejects.toBeDefined();
+    expect(scheduler.limits().background).toBe(3);
+  });
+
+  it('a request that fails because the device went offline mid-flight does not throttle', async () => {
+    const { stats, scheduler, pressure } = controlled(3);
+    const base = vi.fn<typeof fetch>(async () => {
+      setOnline(false); // the network drops while the request is on the wire
+      throw new TypeError('Failed to fetch');
+    });
+    const f = createScheduledFetch(base, scheduler, stats, pressure);
+    await expect(f(REST_URL, bg)).rejects.toBeInstanceOf(TypeError);
+    expect(scheduler.limits().background).toBe(3); // not halved
+    setOnline(true);
+    let started = false;
+    const next = scheduler.run('background', async () => {
+      started = true;
+    });
+    expect(started).toBe(true); // started at once: the lane is not paused
+    await next;
+  });
+
+  it('a network error while online still counts as overload', async () => {
+    const stats = createRequestStats();
+    const scheduler = createRequestScheduler({ limits: { screen: 4, background: 3 }, stats });
+    const pressure = createPressureController({
+      scheduler,
+      ceiling: { screen: 4, background: 3 },
+      floor: { screen: 2, background: 1 },
+    });
+    const f = createScheduledFetch(
+      vi.fn<typeof fetch>(async () => {
+        throw new TypeError('Failed to fetch');
+      }),
+      scheduler,
+      stats,
+      pressure
+    );
+    await expect(f(REST_URL, { headers: { 'x-myk9-priority': 'background' } })).rejects.toThrow();
+    expect(scheduler.limits().background).toBeLessThan(3);
+  });
+
+  it('cancelQueued rejects reads still waiting and leaves running ones alone', async () => {
+    const stats = createRequestStats();
+    const scheduler = createRequestScheduler({ limits: { screen: 1, background: 1 }, stats });
+    let finish: () => void = () => undefined;
+    const running = scheduler.run(
+      'background',
+      () => new Promise<string>(resolve => (finish = () => resolve('done')))
+    );
+    const waiting = scheduler.run('background', async () => 'late');
+    const outcome = waiting.catch((error: unknown) => error);
+    scheduler.cancelQueued(new Error('Signed out'));
+    expect(await outcome).toEqual(new Error('Signed out'));
+    expect(stats.snapshot().classes.background.queuedNow).toBe(0);
+    finish();
+    expect(await running).toBe('done');
   });
 });

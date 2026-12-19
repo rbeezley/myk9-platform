@@ -14,7 +14,7 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import { verifyEntriesScopeEmpty } from '@/services/database/entries/secretaryEmptyProof';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { planEntriesRead } from './entriesChangedSince';

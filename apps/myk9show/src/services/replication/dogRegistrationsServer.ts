@@ -2,6 +2,7 @@
  * The registrations replica's PostgREST reads (MYK9-1090): rows by id or by
  * dog, and the changes pass. Always the named column list, never `*`.
  */
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { abortReason } from '@myk9/replication';
 import { supabase } from '@/services/database/supabaseClient';
 import { pageEndsRead } from './pagerServerLimit';
@@ -15,13 +16,16 @@ import {
 export async function fetchRegistrationsWhere(
   column: 'id' | 'dog_id',
   values: readonly string[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** The id-pass backfill nobody waits on; edits, refetches and writes stay screen reads. */
+  background = false
 ): Promise<DogRegistrationRow[]> {
   const rows: DogRegistrationRow[] = [];
   // Batched: the filter travels in the URL (MYK9-272).
   for (const batch of chunk(values, ID_CHUNK_SIZE)) {
     if (signal?.aborted) throw abortReason(signal);
     let query = supabase.from('dog_registrations').select(DOG_REGISTRATION_SELECT);
+    if (background) query = asBackgroundRead(query);
     if (signal) query = query.abortSignal(signal);
     const { data, error } = await query.in(column, batch);
     if (error) throw new Error(`Supabase query failed: ${error.message}`);
@@ -41,7 +45,9 @@ export async function fetchChangedRegistrations(since: number): Promise<DogRegis
   let cursorId: string | null = null;
   let previousPageLength = 0;
   for (;;) {
-    let query = supabase.from('dog_registrations').select(DOG_REGISTRATION_SELECT);
+    let query = asBackgroundRead(
+      supabase.from('dog_registrations').select(DOG_REGISTRATION_SELECT)
+    );
     query =
       cursorUpdatedAt && cursorId
         ? query.or(

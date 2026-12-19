@@ -11,6 +11,7 @@
  * Uses @myk9/replication package for offline-first data sync.
  */
 
+import { requestScheduler } from '@/services/database/requestScheduler';
 import { adoptHeldRingsideScoresForLiveClaim } from '@/services/replication/heldRingsideScores';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -274,6 +275,14 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   const prevIsAuthenticated = useRef(false);
   const syncDeferredForSessionRef = useRef(false);
 
+  // A read still queued was built for the old user and never dispatches under the next one. It is
+  // rejected as an abort, and the running pass is aborted with it, so the cancelled tables read as
+  // a cancelled pass and not as download failures (no toast, no follow-up pass).
+  const cancelPassForAccountChange = () => {
+    passControllerRef.current?.abort();
+    requestScheduler.cancelQueued(new DOMException('Account changed', 'AbortError'));
+  };
+
   // INITIAL_SESSION fires on subscribe with the current session (null for guests),
   // so getSession() is not needed — onAuthStateChange covers both initial state and changes.
   useEffect(() => {
@@ -288,12 +297,14 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       if (resolvedUserId !== lastAuthUserIdRef.current) {
         // A direct account switch fires SIGNED_IN with no SIGNED_OUT; a pass already running for
         // the old user must not warm the new one.
+        if (lastAuthUserIdRef.current !== null) cancelPassForAccountChange();
         lastAuthUserIdRef.current = resolvedUserId;
         authGenerationRef.current += 1;
         replicaWarmRef.current = false;
       }
       // One user's download-failure history never carries to the next (MYK9-2748).
       if (event === 'SIGNED_OUT') {
+        cancelPassForAccountChange();
         replicaWarmRef.current = false;
         failedDownloadTablesRef.current = new Set();
         toastedFailuresRef.current.clear();

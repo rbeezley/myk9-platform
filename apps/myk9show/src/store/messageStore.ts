@@ -24,11 +24,12 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
     set({ currentUserId: userId });
   },
 
-  fetchThreads: (showId: string, isCurrent = () => true) => get().fetchShows([showId], isCurrent),
+  fetchThreads: (showId: string, isCurrent = () => true) =>
+    get().fetchShows([showId], isCurrent, () => true, 'screen'),
 
-  fetchShows: async (showIds, isCurrent = () => true, accept = () => true) => {
+  fetchShows: async (showIds, isCurrent = () => true, accept = () => true, lane = 'background') => {
     try {
-      const reads = await readShowMessages(showIds, isCurrent);
+      const reads = await readShowMessages(showIds, isCurrent, lane);
       if (!reads) return false;
       // A show dropped from the membership while this read was in flight is not re-added.
       const wanted = new Set(showIds.filter(accept));

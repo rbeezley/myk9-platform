@@ -1,4 +1,4 @@
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import { logger } from '@/utils/logger';
 import { getTrialRegistry } from '@/features/registries';
 import { readNow, type ShareRead } from '@/services/database/_shared/shareInFlight';

@@ -7,6 +7,7 @@
  * Conflict Resolution: Server-authoritative
  */
 
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { pageEndsRead } from './pagerServerLimit';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import {
@@ -150,9 +151,9 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
         remotePageSize: JUDGE_ASSIGNMENTS_PAGE_SIZE,
         getRemoteRowCount: async ({ signal }) => {
           try {
-            let countQuery = supabase
-              .from('judge_assignments')
-              .select('id', { count: 'exact', head: true });
+            let countQuery = asBackgroundRead(
+              supabase.from('judge_assignments').select('id', { count: 'exact', head: true })
+            );
             if (signal) countQuery = countQuery.abortSignal(signal);
             const { count, error } = await countQuery;
 
@@ -190,7 +191,9 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
           let previousPageLength = 0;
           for (;;) {
             if (signal?.aborted) throw abortReason(signal);
-            let query = supabase.from('judge_assignments').select(JUDGE_ASSIGNMENT_SELECT);
+            let query = asBackgroundRead(
+              supabase.from('judge_assignments').select(JUDGE_ASSIGNMENT_SELECT)
+            );
             query =
               cursorUpdatedAt && cursorId
                 ? query.or(

@@ -1,3 +1,4 @@
+import { asBackgroundRead } from '../requestScheduler/backgroundRead';
 import { logger } from '@/utils/logger';
 import { supabase } from '../supabaseClient';
 
@@ -109,7 +110,8 @@ export function showIdBatches(ids: ReadonlyArray<string>): string[][] {
  * judge. A show is ABSENT only when its batch failed, which a caller must not read as "no judge".
  */
 export async function fetchShowsJudgeNameParts(
-  showIds: ReadonlyArray<string>
+  showIds: ReadonlyArray<string>,
+  options: { background?: boolean } = {}
 ): Promise<Map<string, Map<string, JudgeNameParts>>> {
   const byShow = new Map<string, Map<string, JudgeNameParts>>();
   await Promise.all(
@@ -117,7 +119,9 @@ export async function fetchShowsJudgeNameParts(
       // A failed batch leaves its shows absent: unknown, not "no judge". Logged, because that
       // state is otherwise silent (the absent classes are simply not cached, MYK9-1450 review).
       try {
-        const { data, error } = await supabase.rpc('get_shows_judges', { p_show_ids: batch });
+        const { data, error } = await (
+          options.background ? asBackgroundRead : <Q>(query: Q) => query
+        )(supabase.rpc('get_shows_judges', { p_show_ids: batch }));
         if (error) {
           logger.warn(
             `[judgeNamesByClass] Judge names unavailable for ${batch.length} show(s): ${error.message}`,

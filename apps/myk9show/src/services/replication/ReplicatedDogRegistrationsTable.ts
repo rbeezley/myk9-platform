@@ -264,7 +264,7 @@ export class ReplicatedDogRegistrationsTable extends ReplicatedTable<ReplicatedD
       const localIds = await this.getAllLocalIds();
       const missing = [...serverIds].filter(id => !localIds.has(id));
       const fetchedRows =
-        missing.length > 0 ? await fetchRegistrationsWhere('id', missing, signal) : [];
+        missing.length > 0 ? await fetchRegistrationsWhere('id', missing, signal, true) : [];
       const fetched = await this.applyServerRows(fetchedRows);
       // Rows kept for "the next pass" (queued, dirty, written mid-pass) leave the
       // debt owed, so the next pass scans again instead of waiting an hour.

@@ -8,6 +8,7 @@
  * oldest watermark in the batch and each pass keeps only its own trial's rows newer than its own.
  * A lone pass sends the same single-trial requests as before.
  */
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { abortReason } from '@myk9/replication';
 import { supabase } from '@/services/database/supabaseClient';
 import { fetchKeysetPages } from './keysetPager';
@@ -71,10 +72,9 @@ export function createClassScopeReads(
     if (live.length === 0) return reqs.map(() => 0);
     if (live.length === 1) {
       const only = live[0]!;
-      let query = supabase
-        .from('classes')
-        .select('id', { count: 'exact', head: true })
-        .eq('trial_id', only.trialId);
+      let query = asBackgroundRead(
+        supabase.from('classes').select('id', { count: 'exact', head: true })
+      ).eq('trial_id', only.trialId);
       if (only.signal) query = query.abortSignal(only.signal);
       const { count, error } = await query;
       if (error) throw new Error(error.message);
@@ -82,6 +82,7 @@ export function createClassScopeReads(
     }
     const trialIds = [...new Set(live.map(req => req.trialId))];
     const rows = await fetchKeysetPages({
+      background: true,
       base: () => supabase.from('classes').select('id, trial_id'),
       cursor: 'id',
       signal: allAborted(live.map(req => req.signal)),
@@ -100,6 +101,7 @@ export function createClassScopeReads(
     if (live.length === 1) {
       const only = live[0]!;
       const rows = (await fetchKeysetPages({
+        background: true,
         base: () => supabase.from('classes').select(selectColumns()),
         since: only.since,
         signal: only.signal,
@@ -111,6 +113,7 @@ export function createClassScopeReads(
     // The oldest watermark among the passes still waiting, never an aborted pass's.
     const since = Math.min(...live.map(req => req.since));
     const rows = (await fetchKeysetPages({
+      background: true,
       base: () => supabase.from('classes').select(selectColumns()),
       since,
       signal: allAborted(live.map(req => req.signal)),

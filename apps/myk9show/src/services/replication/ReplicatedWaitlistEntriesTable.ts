@@ -11,6 +11,7 @@
  * - Incremental sync (waitlist_entries has updated_at column)
  */
 
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import {
   ReplicatedTable,
   syncReplicatedTable,
@@ -127,9 +128,9 @@ export class ReplicatedWaitlistEntriesTable extends ReplicatedTable<ReplicatedWa
       // full sync. Same mechanism as classes, trials and entries.
       getRemoteRowCount: async () => {
         try {
-          const { count, error } = await supabase
-            .from('waitlist_entries')
-            .select('id', { count: 'exact', head: true });
+          const { count, error } = await asBackgroundRead(
+            supabase.from('waitlist_entries').select('id', { count: 'exact', head: true })
+          );
 
           if (error) {
             logger.warn(
@@ -152,6 +153,7 @@ export class ReplicatedWaitlistEntriesTable extends ReplicatedTable<ReplicatedWa
       },
       fetchRemoteRows: async ({ since, signal }) => {
         return (await fetchKeysetPages({
+          background: true,
           base: () => supabase.from('waitlist_entries').select('*'),
           since,
           signal,

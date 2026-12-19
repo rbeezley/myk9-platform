@@ -179,6 +179,7 @@ export class ReplicatedPaperworkPrintsTable extends ReplicatedTable<ReplicatedPa
       // A full sync arrives with `since` already at zero, so it reads every row.
       fetchRemoteRows: async ({ since, signal }) =>
         (await fetchKeysetPages({
+          background: true,
           base: () => paperworkPagedClient.from('paperwork_prints').select('*'),
           since,
           signal,

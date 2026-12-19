@@ -214,6 +214,7 @@ export class ReplicatedShowsTable extends ReplicatedTable<ReplicatedShow> {
       },
       fetchRemoteRows: async ({ scope, since, signal }) => {
         return (await fetchKeysetPages({
+          background: true,
           base: () =>
             supabase
               .from('shows')

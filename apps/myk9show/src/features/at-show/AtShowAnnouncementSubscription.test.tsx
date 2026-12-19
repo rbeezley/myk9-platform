@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import { AtShowAnnouncementSubscription } from './AtShowAnnouncementSubscription';
 import { useAnnouncementStore } from '@/store/announcementStore';

@@ -52,9 +52,13 @@ export function useAnnouncementSubscription() {
     [subscriptionKey]
   );
 
+  // A boolean, not the show id: entering or leaving ringside for a show already subscribed must
+  // not tear the live channels down and re-read (offline that leaves them dead).
+  const canSubscribe = Boolean(userWithRoles || ringsideShowId);
+
   useEffect(() => {
     // A passcode session has no roles but the gate admitted it to this show.
-    if (!userWithRoles && !ringsideShowId) {
+    if (!canSubscribe) {
       unsubscribe();
       return;
     }
@@ -64,5 +68,5 @@ export function useAnnouncementSubscription() {
     return () => {
       unsubscribe();
     };
-  }, [userWithRoles, ringsideShowId, subscriptionKey, showIds, subscribe, unsubscribe]);
+  }, [userWithRoles, canSubscribe, subscriptionKey, showIds, subscribe, unsubscribe]);
 }

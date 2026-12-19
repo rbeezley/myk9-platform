@@ -176,4 +176,17 @@ describe('useAnnouncementSubscription', () => {
     expect(mockSubscribe).not.toHaveBeenCalled();
     expect(mockUnsubscribe).toHaveBeenCalled();
   });
+
+  it('does not tear down or re-subscribe when the ringside show toggles for an already-subscribed show', () => {
+    mockUseAccountTodayEntries.mockReturnValue({ data: [{ showId: 'show-1' }] });
+
+    const { rerender } = renderHook(() => useAnnouncementSubscription());
+    mockRingside.showId = 'show-1';
+    rerender();
+    mockRingside.showId = null;
+    rerender();
+
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+    expect(mockUnsubscribe).not.toHaveBeenCalled();
+  });
 });

@@ -30,9 +30,9 @@ export interface WaitListDraft {
 export class WaitListSaveError extends Error {
   constructor(
     readonly step: 'entryMethod' | 'settings',
-    readonly cause: { code?: string; message?: string } | null
+    readonly detail: { code?: string; message?: string } | null
   ) {
-    super(cause?.message ?? 'The waitlist settings were not saved');
+    super(detail?.message ?? 'The waitlist settings were not saved');
   }
 }
 

@@ -80,7 +80,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   const mutation = useSaveWaitListSettings(showId, data);
   const saveError = mutation.error instanceof WaitListSaveError ? mutation.error : null;
   const entryMethodErrorCode =
-    saveError?.step === 'entryMethod' ? saveError.cause?.code : undefined;
+    saveError?.step === 'entryMethod' ? saveError.detail?.code : undefined;
   // The legacy "deadline" strategy held no spots and reads as None.
   const mailInHeld = form.mailInStrategy === 'fixed' || form.mailInStrategy === 'percentage';
   // Locked until the stored settings are in hand (a failed read never unlocks the placeholders).
@@ -189,9 +189,9 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
                   ? 'This show already has entries, a waitlist or draw requests, so how entries are accepted can no longer change.'
                   : entryMethodErrorCode === '23514'
                     ? 'Random draw is not available while spots are held for mail-in entries. Set the mail-in reservation to None first.'
-                    : entryMethodErrorCode === '22023' && saveError.cause?.message
+                    : entryMethodErrorCode === '22023' && saveError.detail?.message
                       ? // MYK9-3070: the 7-day minimum, in the database's own plain wording.
-                        saveError.cause.message
+                        saveError.detail.message
                       : "Couldn't save that change. Check your connection and try again."}
               </p>
             )}

@@ -3,7 +3,7 @@
  * caps a response at 500 rows while the pagers ask for 1,000 (a hosted max_rows
  * below the page size), so every page comes back short and rows remain behind it.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { createFakePostgrestTable } from '@/test/utils/fakePostgrestTable';
 
 const server = vi.hoisted(() => ({
@@ -17,6 +17,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
 import { fetchChangedDogs } from '../dogsServer';
 import { fetchChangedRegistrations } from '../dogRegistrationsServer';
 import { fetchVisibleRegistrationIds } from '../dogRegistrationsIdPass';
+import { resetObservedServerLimit } from '../pagerServerLimit';
 
 const T0 = Date.parse('2026-01-01T00:00:00.000Z');
 const COUNT = 1300;
@@ -29,7 +30,19 @@ const makeRows = () =>
   }));
 
 describe('pagers stop on an empty page, not a short one (MYK9-2252)', () => {
+  beforeEach(() => {
+    resetObservedServerLimit();
+  });
+
+  // MYK9-3234: a short page ends a read while the 1,000-row floor stands. An id scan
+  // (which always ends on an empty page) shows the lowered limit, so later reads page on.
+  const learnLoweredLimit = async () => {
+    server.table = createFakePostgrestTable(makeRows(), 500);
+    await fetchVisibleRegistrationIds();
+  };
+
   it('fetchChangedDogs reads every dog', async () => {
+    await learnLoweredLimit();
     server.table = createFakePostgrestTable(makeRows(), 500);
 
     const rows = await fetchChangedDogs(0);
@@ -39,6 +52,7 @@ describe('pagers stop on an empty page, not a short one (MYK9-2252)', () => {
   });
 
   it('fetchChangedRegistrations reads every registration', async () => {
+    await learnLoweredLimit();
     server.table = createFakePostgrestTable(makeRows(), 500);
 
     const rows = await fetchChangedRegistrations(0);

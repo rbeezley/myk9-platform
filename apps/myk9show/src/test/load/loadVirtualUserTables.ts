@@ -150,6 +150,7 @@ async function scanIds(
   narrow: Narrow = q => q
 ): Promise<boolean> {
   let lastId: string | undefined;
+  let previousLength = 0;
   for (let page = 0; page < ID_SCAN_MAX_PAGES; page++) {
     const out = await ctx.request<{ id: string }>(`${table} (id scan)`, () => {
       let query = narrow(ctx.client.from(table).select('id'));
@@ -159,6 +160,8 @@ async function scanIds(
     if (!out.ok) return false;
     // Only an empty page completes the scan (MYK9-2252).
     if (out.rows.length === 0) return true;
+    if (previousLength > 0) ctx.observeFollowedPage(previousLength, KEYSET_PAGE_SIZE);
+    previousLength = out.rows.length;
     lastId = String(out.rows[out.rows.length - 1].id);
   }
   return false;
@@ -232,6 +235,7 @@ async function syncClubs(ctx: ReaderContext): Promise<void> {
   );
   if (!out.ok || out.count === null) return;
   let seen = 0;
+  let previousLength = 0;
   let lastId: string | undefined;
   for (let page = 0; page < ID_SCAN_MAX_PAGES; page++) {
     const ids = await ctx.request<{ id: string }>('clubs (id scan)', () => {
@@ -244,6 +248,8 @@ async function syncClubs(ctx: ReaderContext): Promise<void> {
       if (seen >= out.count) gate.record();
       return;
     }
+    if (previousLength > 0) ctx.observeFollowedPage(previousLength, KEYSET_PAGE_SIZE);
+    previousLength = ids.rows.length;
     seen += ids.rows.length;
     lastId = String(ids.rows[ids.rows.length - 1].id);
   }

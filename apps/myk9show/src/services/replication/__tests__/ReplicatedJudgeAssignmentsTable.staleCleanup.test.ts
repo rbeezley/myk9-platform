@@ -49,10 +49,12 @@ import {
   JUDGE_ASSIGNMENTS_PAGE_SIZE,
   ReplicatedJudgeAssignmentsTable,
 } from '../ReplicatedJudgeAssignmentsTable';
+import { observeFollowedPage, resetObservedServerLimit } from '../pagerServerLimit';
 
 // Module-scope state shared by both describes: reset it before every test, or
 // a shuffled order leaks one test's captured sync calls and pages into another.
 beforeEach(() => {
+  resetObservedServerLimit();
   engine.calls.length = 0;
   db.pages = [];
   db.cursors = [];
@@ -98,6 +100,9 @@ describe('ReplicatedJudgeAssignmentsTable fetch', () => {
   const row = (i: number) => ({ id: `ja-${i}`, updated_at: '2026-09-25T00:00:00Z' });
 
   it('hands the sync signal to every page request, including the terminal empty page', async () => {
+    // MYK9-3234: a short page ends a read while the 1,000-row floor stands; these cases
+    // page one row at a time, so show the pager a server that caps responses at one row.
+    observeFollowedPage(1, 1000);
     db.pages = [[row(1)], [row(2)]];
     await new ReplicatedJudgeAssignmentsTable().sync();
     const adapter = engine.calls[0] as { fetchRemoteRows: SignalFetch };
@@ -111,6 +116,9 @@ describe('ReplicatedJudgeAssignmentsTable fetch', () => {
   });
 
   it('never requests page two once the signal aborts after page one', async () => {
+    // MYK9-3234: a short page ends a read while the 1,000-row floor stands; these cases
+    // page one row at a time, so show the pager a server that caps responses at one row.
+    observeFollowedPage(1, 1000);
     db.pages = [[row(1)], [row(2)]];
     await new ReplicatedJudgeAssignmentsTable().sync();
     const adapter = engine.calls[0] as { fetchRemoteRows: SignalFetch };

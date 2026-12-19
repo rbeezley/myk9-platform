@@ -137,7 +137,7 @@ export class LoadVirtualUser {
    */
   /** Held across passes, as the app's cache is held across a device's polls (MYK9-3028). */
   private readonly enrichmentCache = new EnrichmentCache();
-  private readonly pageEndsRead = createDevicePageLimit();
+  private readonly pageLimit = createDevicePageLimit();
   /** MYK9-3017: this reader's change-probe answers and settled reads, held across passes. */
   private readonly changeProbe = new ChangeProbeState();
   private readonly inFlight = new Set<Promise<void>>();
@@ -256,7 +256,8 @@ export class LoadVirtualUser {
           },
         };
       },
-      pageEndsRead: this.pageEndsRead,
+      pageEndsRead: this.pageLimit.pageEndsRead,
+      observeFollowedPage: this.pageLimit.observeFollowedPage,
       enrichmentCache: this.enrichmentCache,
       attendedShowIds:
         // The app's kill switch (`features.replicationAttendedShowsOnly`) turns the filter off.

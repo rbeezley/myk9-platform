@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAllUsers } from '@/services/database/users';
 import { mockSupabase, resetMockSupabase } from '@/test/mocks/supabase';
 import { createFakePeopleServer, makePeopleRows } from '@/test/mocks/fakePeopleServer';
+import { observeFollowedPage } from '@/services/replication/pagerServerLimit';
 import { resetShortReplicaReportsForTests } from '@/services/observability/shortReplicaAlert';
 
 const captureMessage = vi.hoisted(() => vi.fn());
@@ -21,6 +22,9 @@ describe('getAllUsers paging (MYK9-2253)', () => {
     resetMockSupabase();
     captureMessage.mockClear();
     resetShortReplicaReportsForTests();
+    // MYK9-3234: a short page ends a read while the 1,000-row floor stands; an earlier read
+    // already showed this server caps responses at 500.
+    observeFollowedPage(500, 1000);
   });
 
   afterEach(() => {

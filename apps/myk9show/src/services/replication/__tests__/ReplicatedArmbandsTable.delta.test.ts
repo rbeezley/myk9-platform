@@ -8,6 +8,7 @@ import {
 } from '@myk9/replication';
 import { ReplicatedArmbandsTable } from '../ReplicatedArmbandsTable';
 import { POSTGREST_MAX_ROWS } from '../postgrestMaxRows';
+import { observeFollowedPage } from '../pagerServerLimit';
 
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
@@ -349,13 +350,16 @@ describe('ReplicatedArmbandsTable incremental sync (MYK9-1300)', () => {
   it('hands the sync signal to the count and every page request (MYK9-2420)', async () => {
     const { supabase } = await import('@/services/database/supabaseClient');
     const { state } = mockQuery(vi.mocked(supabase.from));
-    state.data = [remoteRow('a', '101', T1)];
-    state.count = 1;
+    // MYK9-3234: a short page ends a read while the 1,000-row floor stands; show the pager a
+    // server that caps responses at one row so the read continues to a second page.
+    observeFollowedPage(1, 1000);
+    state.pages = [[remoteRow('a', '101', T1)], [remoteRow('b', '102', T1)]];
+    state.count = 2;
     const controller = new AbortController();
 
     expect((await table.sync(undefined, { signal: controller.signal })).success).toBe(true);
 
-    // The count request carries it, and so does every row read, empty terminal page included.
+    // The count request carries it, and so does every row read, continuation pages included.
     expect(state.countSignals.length).toBeGreaterThanOrEqual(1);
     expect(state.countSignals.every(signal => signal === controller.signal)).toBe(true);
     expect(state.rowReads.length).toBeGreaterThanOrEqual(2);

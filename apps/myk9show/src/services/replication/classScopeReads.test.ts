@@ -85,8 +85,8 @@ describe('createClassScopeReads', () => {
     );
     expect(await reads.count('t1')).toBe(2);
     expect((await reads.rows('t1', 0)).map(r => r.id)).toEqual(['c1', 'c2']);
-    // The head count, then a page and the empty page that proves the end: all one trial.
-    expect(calls.map(c => c.head)).toEqual([true, false, false]);
+    // The head count, then one short page that ends the read (MYK9-3234): all one trial.
+    expect(calls.map(c => c.head)).toEqual([true, false]);
     expect(calls.every(c => c.filters.some(([k, v]) => k === 'eq:trial_id' && v === 't1'))).toBe(
       true
     );
@@ -101,7 +101,7 @@ describe('createClassScopeReads', () => {
     await vi.advanceTimersByTimeAsync(WINDOW_BATCH_MS);
     expect(await counts).toEqual([2, 1, 0]);
     expect(calls.filter(c => c.head)).toHaveLength(0);
-    expect(calls.filter(c => c.filters.some(([k]) => k === 'in:trial_id'))).toHaveLength(2);
+    expect(calls.filter(c => c.filters.some(([k]) => k === 'in:trial_id'))).toHaveLength(1);
   });
 
   it('reads the trials of passes that run together once, each keeping its own newer rows', async () => {
@@ -121,8 +121,8 @@ describe('createClassScopeReads', () => {
     expect(warm.map(r => r.id)).toEqual(['c2']);
     expect(other.map(r => r.id)).toEqual(['c3']);
     const reads1 = calls.filter(c => !c.head);
-    // one page and the empty page that proves the end
-    expect(reads1).toHaveLength(2);
+    // one short page ends the read (MYK9-3234)
+    expect(reads1).toHaveLength(1);
     expect(reads1.every(c => c.filters.some(([k]) => k === 'in:trial_id'))).toBe(true);
   });
 

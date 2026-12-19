@@ -14,6 +14,7 @@ import {
   type ReplicatedRow,
 } from '@myk9/replication';
 import { supabase } from './supabaseBackground';
+import { observeFollowedPage } from './pagerServerLimit';
 import {
   DOG_REGISTRATIONS_PAGE_SIZE,
   asServerBacked,
@@ -48,6 +49,7 @@ export async function fetchVisibleRegistrationIds(
   const ids = new Set<string>();
   let lastId: string | undefined;
 
+  let previousLength = 0;
   for (let page = 0; page < DOG_REGISTRATION_ID_PASS_MAX_PAGES; page++) {
     // Cancelled: an incomplete id set must never drive a removal.
     if (signal?.aborted) return null;
@@ -63,6 +65,9 @@ export async function fetchVisibleRegistrationIds(
     // Only an empty page completes the set (MYK9-2252): a lower hosted max_rows
     // returns short pages with more ids behind them.
     if (data.length === 0) return ids;
+    // A page after a non-empty page shows what the server caps a response at (MYK9-3234).
+    if (previousLength > 0) observeFollowedPage(previousLength, DOG_REGISTRATIONS_PAGE_SIZE);
+    previousLength = data.length;
     lastId = String((data[data.length - 1] as { id: string }).id);
   }
   return null;

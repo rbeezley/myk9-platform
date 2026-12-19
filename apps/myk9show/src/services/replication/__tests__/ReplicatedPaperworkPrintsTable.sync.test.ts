@@ -53,6 +53,7 @@ vi.mock('@/services/database/supabaseClient', () => {
 });
 
 import { ReplicatedPaperworkPrintsTable } from '../ReplicatedPaperworkPrintsTable';
+import { observeFollowedPage, resetObservedServerLimit } from '../pagerServerLimit';
 
 type Adapter = {
   fetchRemoteRows: (args: {
@@ -69,6 +70,7 @@ beforeEach(() => {
   db.log = [];
   db.signals = [];
   db.afterRange = undefined;
+  resetObservedServerLimit();
 });
 
 // MYK9-2420: the print-history fetch was one unpaged request with no abort signal.
@@ -76,6 +78,9 @@ describe('ReplicatedPaperworkPrintsTable fetch', () => {
   const row = (i: number) => ({ id: `pp-${i}`, updated_at: '2026-09-25T00:00:00Z' });
 
   async function adapterFor(showId: string): Promise<Adapter> {
+    // MYK9-3234: a short page ends a read while the 1,000-row floor stands. These cases page
+    // one row at a time, so show the pager a server that caps responses at one row.
+    observeFollowedPage(1, 1000);
     await new ReplicatedPaperworkPrintsTable().sync(showId);
     return engine.calls[0] as Adapter;
   }

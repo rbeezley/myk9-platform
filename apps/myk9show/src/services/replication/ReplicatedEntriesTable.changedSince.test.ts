@@ -179,7 +179,7 @@ describe('entries incremental pull probes entry_results_changed_since (MYK9-1369
     expect((await table.get(ID))?.resultStatus).toBe('pending');
   });
 
-  it('a delta with rows costs exactly one empty follow-up read; an empty delta costs none (MYK9-2252)', async () => {
+  it('a short delta page ends the read: no empty follow-up read either way (MYK9-3234)', async () => {
     await pass(W, quiet(SETTLED));
     const changed: Answer = {
       data: { changed: true, server_now: iso(SETTLED + 60_000) },
@@ -192,7 +192,7 @@ describe('entries incremental pull probes entry_results_changed_since (MYK9-1369
     mockServerRows([serverRow]);
     await pass(W, changed);
     expect(viewReads()).toHaveLength(1);
-    expect(followUpReads).toBe(1);
+    expect(followUpReads).toBe(0);
   });
 
   it('reads the view when the settled probe says changed', async () => {

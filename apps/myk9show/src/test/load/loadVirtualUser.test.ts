@@ -93,8 +93,8 @@ describe('request set', () => {
       await user.syncOnce();
       await user.syncOnce();
 
-      // The cold read ends on its empty second page, so the warm read is the third.
-      const [cold, , warm] = armbandReads(urls);
+      // The cold read ends on its short page (MYK9-3234), so the warm read is the second.
+      const [cold, warm] = armbandReads(urls);
       expect(cold).toContain('is_available=eq.false');
       expect(cold).not.toContain('updated_at=gt.');
       expect(warm).toContain(
@@ -147,8 +147,8 @@ describe('request set', () => {
       await user.syncOnce();
 
       const reads = armbandReads(urls);
-      // Pass one: the full page and the failed one. Pass two: the cold read and its empty page.
-      expect(reads).toHaveLength(4);
+      // Pass one: the full page and the failed one. Pass two: the cold read, one short page.
+      expect(reads).toHaveLength(3);
       expect(reads[1]).toContain('or=');
       // Nothing applied by the failed pass: the next read is the cold one again.
       expect(reads[2]).toContain('is_available=eq.false');

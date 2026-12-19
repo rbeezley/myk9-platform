@@ -11,7 +11,7 @@ import {
   initialState,
 } from './messageStore.types';
 import { createMessageSubscriptions } from './messageStore.subscription';
-import { applyShowMessages, readShowMessages } from './messageStore.fetch';
+import { applyShowMessages, readAllPages, readShowMessages } from './messageStore.fetch';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase.from.bind(supabase) as (table: string) => any;
@@ -49,16 +49,18 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
 
   fetchMessages: async (threadId: string) => {
     try {
-      // Step 1: Fetch raw messages
-      const { data: rawMessages, error } = (await db('show_messages')
-        .select('id, show_id, thread_id, sender_id, body, group_label, read_at, created_at')
-        .eq('thread_id', threadId)
-        .order('created_at', { ascending: true })) as {
-        data: DbMessage[] | null;
-        error: Error | null;
-      };
-
-      if (error) throw error;
+      const idsBeforeRead = new Set((get().messagesByThread[threadId] ?? []).map(m => m.id));
+      // Step 1: Fetch every page of the thread's messages
+      const rawMessages = await readAllPages<DbMessage>(
+        (from, to) =>
+          db('show_messages')
+            .select('id, show_id, thread_id, sender_id, body, group_label, read_at, created_at')
+            .eq('thread_id', threadId)
+            .order('created_at', { ascending: true })
+            .order('id')
+            .range(from, to),
+        () => true
+      );
 
       const rows = rawMessages ?? [];
 
@@ -84,12 +86,27 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
         return msg;
       });
 
-      set(state => ({
-        messagesByThread: {
-          ...state.messagesByThread,
-          [threadId]: enriched,
-        },
-      }));
+      // The read is the whole thread, so it is authoritative for everything that existed before
+      // it began (a message RLS no longer returns is dropped). Pending sends and messages that
+      // arrived while it ran are kept, and a cached sender name survives a failed name lookup.
+      set(state => {
+        const cached = new Map((state.messagesByThread[threadId] ?? []).map(m => [m.id, m]));
+        const merged = new Map<string, Message>();
+        for (const [id, m] of cached) {
+          if (id.startsWith('temp-') || !idsBeforeRead.has(id)) merged.set(id, m);
+        }
+        for (const message of enriched) {
+          merged.set(message.id, { ...cached.get(message.id), ...message });
+        }
+        return {
+          messagesByThread: {
+            ...state.messagesByThread,
+            [threadId]: [...merged.values()].sort((a, b) =>
+              a.created_at.localeCompare(b.created_at)
+            ),
+          },
+        };
+      });
 
       // Step 4: Recalculate unread and enrich thread metadata
       get().recalculateUnread();
@@ -267,7 +284,7 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
         .select('id, show_id, participant_id, last_message_at, created_at')
         .eq('show_id', showId)
         .eq('participant_id', participantId)
-        .single()) as { data: DbThread | null; error: Error | null };
+        .maybeSingle()) as { data: DbThread | null; error: Error | null };
 
       if (existing) {
         const thread: MessageThread = {

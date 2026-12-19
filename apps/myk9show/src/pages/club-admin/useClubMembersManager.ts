@@ -35,7 +35,7 @@ import { useClubMembershipRequests } from './useClubMembershipRequests';
 
 export function useClubMembersManager(clubId: string) {
   const queryClient = useQueryClient();
-  const { people, loadUsers } = useUserStore();
+  const { people, loadUsers, isLoading: peopleLoading } = useUserStore();
 
   // URL-backed so a refresh or shared link keeps the same result set (docs/plan-list-toolkit.md).
   const [searchParams, setSearchParams] = useSearchParams();
@@ -67,10 +67,13 @@ export function useClubMembersManager(clubId: string) {
   } | null>(null);
   const [isShowAccessRevokeOpen, setIsShowAccessRevokeOpen] = useState(false);
 
-  // Load people on mount for the add-member and appoint dialogs.
+  // MYK9-3195: the app already loads the people directory at sign-in for management roles,
+  // so opening Members must not restart that whole-directory read. Fetch only when nothing
+  // is there yet (cold or failed first load) and no load is already running.
+  const needsPeopleLoad = people.length === 0 && !peopleLoading;
   useEffect(() => {
-    loadUsers();
-  }, [loadUsers]);
+    if (needsPeopleLoad) void loadUsers();
+  }, [needsPeopleLoad, loadUsers]);
 
   // Queries
   const membersQuery = useQuery({

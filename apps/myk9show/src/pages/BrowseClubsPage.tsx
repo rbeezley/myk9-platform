@@ -20,6 +20,7 @@ import { UserRole } from '@/types/auth-types';
 import { useViewPreference } from '@/hooks/useViewPreference';
 import { defaultListView } from '@/utils/defaultListView';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { useCurrentValidatedClubContext } from '@/hooks/useValidatedClubContext';
 import { refreshScopesAfterClubUpload } from '@/components/clubs/refreshScopesAfterClubUpload';
 
 // Shared primitives
@@ -115,6 +116,14 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
 
   // An empty directory has nothing to put beside a list, unless a club is already open.
   const splitOpen = detail !== null && (clubs.length > 0 || Boolean(selectedId));
+  // On the viewer's own club (My Club) the directory pane is noise; the club page's own
+  // "Browse the club directory" link is the way back (MYK9-3084).
+  const validatedClub = useCurrentValidatedClubContext();
+  const ownClubOpen =
+    hasRole(UserRole.CLUB_ADMIN) &&
+    validatedClub.status === 'ready' &&
+    Boolean(selectedId) &&
+    validatedClub.clubId === selectedId;
 
   // The whole-list export the table's own button used to be (owner decision 4: header Actions
   // menu). Registered here, not in the table, so it survives the compact list beside a club.
@@ -292,6 +301,7 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
             detail={detail}
             listHeader={splitListStatus ? undefined : listHeader}
             list={splitListStatus ?? renderContent()}
+            listHidden={ownClubOpen}
           />
         </>
       ) : (

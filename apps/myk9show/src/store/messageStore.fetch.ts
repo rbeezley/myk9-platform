@@ -16,7 +16,7 @@ export const SHOW_BATCH = 25;
 type Page<T> = PromiseLike<{ data: T[] | null; error: Error | null }>;
 
 /** Reads every page of one query. Returns null once the caller no longer owns the read. */
-async function readAllPages<T>(
+export async function readAllPages<T>(
   page: (from: number, to: number) => Page<T>,
   isCurrent: () => boolean
 ): Promise<T[] | null> {

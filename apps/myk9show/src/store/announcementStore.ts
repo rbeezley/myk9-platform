@@ -90,7 +90,6 @@ function createAnnouncementSubscriptions(
     const isCurrent = () => owner === generation;
 
     if (showIds.length === 0) {
-      recentSubscribeReads.clear();
       set({ announcements: [], unreadCount: 0 });
       return;
     }
@@ -98,7 +97,7 @@ function createAnnouncementSubscriptions(
     set({ isLoading: true, error: null, currentShowIds: showIds });
 
     try {
-      const results = await Promise.all(showIds.map(readShowForSubscribe));
+      const results = await Promise.all(showIds.map(getAnnouncementsByShow));
       if (!isCurrent()) return;
       const all = results
         .flat()
@@ -132,32 +131,6 @@ function createAnnouncementSubscriptions(
   };
 
   return { subscribe, unsubscribe };
-}
-
-/**
- * MYK9-3243: the subscribed show set grows as the account's shows resolve (replica, then the
- * account-entries read), and each growth tore the subscription down and read every show again
- * a few milliseconds later. A subscribe reuses a show's read from the last few seconds; the
- * refreshes a live signal or a channel join triggers always read fresh.
- */
-const SUBSCRIBE_READ_REUSE_MS = 5_000;
-const recentSubscribeReads = new Map<string, { at: number; read: Promise<ShowAnnouncement[]> }>();
-
-/** Drops the reads a subscribe could reuse (an account change, and tests, start from nothing). */
-export function forgetRecentAnnouncementReads(): void {
-  recentSubscribeReads.clear();
-}
-
-function readShowForSubscribe(showId: string): Promise<ShowAnnouncement[]> {
-  const recent = recentSubscribeReads.get(showId);
-  if (recent && Date.now() - recent.at < SUBSCRIBE_READ_REUSE_MS) return recent.read;
-  const read = getAnnouncementsByShow(showId);
-  recentSubscribeReads.set(showId, { at: Date.now(), read });
-  // A failed read must not be served again.
-  read.catch(() => {
-    if (recentSubscribeReads.get(showId)?.read === read) recentSubscribeReads.delete(showId);
-  });
-  return read;
 }
 
 export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
@@ -213,7 +186,6 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   },
 
   createAnnouncement: async (input, authorId, authorRole, authorName) => {
-    recentSubscribeReads.clear();
     // Optimistic add
     const tempId = crypto.randomUUID();
     const optimistic: ShowAnnouncement = {
@@ -290,7 +262,6 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   },
 
   deleteAnnouncement: async id => {
-    recentSubscribeReads.clear();
     const prev = get().announcements;
 
     set(state => {
@@ -307,7 +278,6 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   },
 
   markRead: async (id, userId) => {
-    recentSubscribeReads.clear();
     set(state => {
       const updated = state.announcements.map(a => (a.id === id ? { ...a, is_read: true } : a));
       return { announcements: updated, unreadCount: computeUnreadCount(updated) };
@@ -321,7 +291,6 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   },
 
   markAllRead: async userId => {
-    recentSubscribeReads.clear();
     const unreadIds = get()
       .announcements.filter(a => !a.is_read)
       .map(a => a.id);

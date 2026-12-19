@@ -38,13 +38,6 @@ export interface ClearQueryCacheOnAccountChangeOptions {
   userId: string | null;
 }
 
-/** True when the key carries this account's id: such a read can only belong to that account. */
-function queryKeyNamesViewer(queryKey: readonly unknown[], userId: string): boolean {
-  return queryKey.some(
-    part => part === userId || (part as { viewerScope?: unknown })?.viewerScope === userId
-  );
-}
-
 export function useClearQueryCacheOnAccountChange({
   authReady,
   userId,
@@ -68,7 +61,9 @@ export function useClearQueryCacheOnAccountChange({
         queryClient.removeQueries({
           predicate: ({ state, queryKey }) =>
             (state.dataUpdatedAt > 0 || state.errorUpdatedAt > 0) &&
-            !queryKeyNamesViewer(queryKey, userId),
+            !queryKey.some(
+              part => part === userId || (part as { viewerScope?: unknown })?.viewerScope === userId
+            ),
         });
       } else {
         queryClient.clear();

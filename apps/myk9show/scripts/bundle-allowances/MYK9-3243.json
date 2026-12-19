@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3243",
-  "kb": 1,
-  "reason": "The sign-in cache rule, the announcement read reuse and the new self check-in key add about 0.3 KB; the router chunk sat 0.1 KB under its budget before this."
-}

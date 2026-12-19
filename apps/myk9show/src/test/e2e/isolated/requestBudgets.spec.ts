@@ -28,7 +28,8 @@ import { signInAsExhibitor, signInAsJudge, signInAsSecretary } from '../helpers/
 const SHOW_ID = 'dededede-0000-0000-0000-000000000010';
 // Assigned to judge@myk9t.com (seed-demo.sql section 11); other Heartland classes are not.
 const JUDGE_CLASS_ID = 'dec1a55e-0000-0000-0000-000000000031';
-const CLOSED_GATE = /Ringside isn.t open for this show yet/i;
+const DENIED_OR_ERROR =
+  /Ringside isn.t open|don.t have ringside access|couldn.t confirm your entries|Checking ringside access|something went wrong|page not found|not found/i;
 const REPORT_ONLY = process.env.REQUEST_BUDGET_REPORT === '1';
 const SECOND = 1_000;
 
@@ -61,6 +62,16 @@ async function findShowDayShowId(): Promise<string> {
   return (data.trials as unknown as { show_id: string }).show_id;
 }
 
+/** After the settle window: still on the target path, no denial or error screen, and real content on it. */
+async function expectScreenRendered(page: Page, path: RegExp, text?: RegExp) {
+  await expect(page).toHaveURL(path);
+  const body = page.locator('body');
+  await expect(body).not.toContainText(DENIED_OR_ERROR);
+  if (text) await expect(body).toContainText(text);
+  const shown = ((await body.innerText()) ?? '').trim();
+  expect(shown.length, `screen text: ${shown.slice(0, 300)}`).toBeGreaterThan(100);
+}
+
 class Meter {
   readonly events: RequestEvent[] = [];
   readonly summaries: PhaseSummary[] = [];
@@ -80,10 +91,17 @@ class Meter {
     return meter;
   }
 
-  async window(name: string, action: () => Promise<unknown>, settleMs = 0) {
+  async window(
+    name: string,
+    action: () => Promise<unknown>,
+    settleMs = 0,
+    verify?: { page: Page; path: RegExp; text?: RegExp }
+  ) {
     this.phase = name;
     await action();
     if (settleMs) await new Promise(resolve => setTimeout(resolve, settleMs));
+    // A window that landed on a gate, a redirect or an error screen would record a tiny count and pass.
+    if (verify) await expectScreenRendered(verify.page, verify.path, verify.text);
     this.summaries.push(summarizePhase(name, this.events));
     this.phase = 'between';
   }
@@ -116,19 +134,25 @@ test('secretary: startup, returning, idle, open show, messages, reconnect', asyn
   await meter.window(
     'secretary-cold-first-minute',
     () => signInAsSecretary(page, '/secretary/dashboard', { reuseSession: false }),
-    60 * SECOND
+    60 * SECOND,
+    { page, path: /\/secretary\/dashboard/ }
   );
-  await meter.window('secretary-returning-reload', () => page.reload(), 30 * SECOND);
+  await meter.window('secretary-returning-reload', () => page.reload(), 30 * SECOND, {
+    page,
+    path: /\/secretary\/dashboard/,
+  });
   await meter.window('secretary-steady-idle-60s', () => page.waitForTimeout(60 * SECOND));
   await meter.window(
     'secretary-open-show',
     () => page.goto(`/shows/${SHOW_ID}`, { waitUntil: 'domcontentloaded' }),
-    15 * SECOND
+    15 * SECOND,
+    { page, path: new RegExp(`/shows/${SHOW_ID}(?:\\?|$)`) }
   );
   await meter.window(
     'secretary-messages',
     () => page.goto(`/secretary/messages/${SHOW_ID}`, { waitUntil: 'domcontentloaded' }),
-    15 * SECOND
+    15 * SECOND,
+    { page, path: new RegExp(`/secretary/messages.*${SHOW_ID}`) }
   );
   await meter.window(
     'secretary-reconnect-after-5s-offline',
@@ -148,7 +172,8 @@ test('judge: ringside class list and scoring sheet', async ({ page, context }) =
   await meter.window(
     'judge-cold-class-list-first-minute',
     () => signInAsJudge(page, `/at-show/${SHOW_ID}`, { reuseSession: false }),
-    60 * SECOND
+    60 * SECOND,
+    { page, path: new RegExp(`/at-show/${SHOW_ID}(?:\\?|$)`) }
   );
   await meter.window(
     'judge-open-class',
@@ -156,9 +181,13 @@ test('judge: ringside class list and scoring sheet', async ({ page, context }) =
       await page.goto(`/at-show/${SHOW_ID}/class/${JUDGE_CLASS_ID}`, {
         waitUntil: 'domcontentloaded',
       });
-      await expect(page.getByText(CLOSED_GATE)).toHaveCount(0, { timeout: 10_000 });
     },
-    15 * SECOND
+    15 * SECOND,
+    {
+      page,
+      path: new RegExp(`/at-show/${SHOW_ID}/class/${JUDGE_CLASS_ID}`),
+      text: /Container Novice A/,
+    }
   );
   await meter.window('judge-steady-idle-60s', () => page.waitForTimeout(60 * SECOND));
   await conclude(meter);
@@ -170,7 +199,8 @@ test('exhibitor: My Entries, run schedule, wizard, idle', async ({ page, context
   await meter.window(
     'exhibitor-cold-my-entries-first-minute',
     () => signInAsExhibitor(page, '/exhibitor/entries', { reuseSession: false }),
-    60 * SECOND
+    60 * SECOND,
+    { page, path: /\/exhibitor\/entries/ }
   );
   await meter.window('exhibitor-returning-reload', () => page.reload(), 30 * SECOND);
   const todayShowId = await findShowDayShowId();
@@ -178,19 +208,21 @@ test('exhibitor: My Entries, run schedule, wizard, idle', async ({ page, context
     'exhibitor-run-schedule',
     async () => {
       await page.goto(`/at-show/${todayShowId}`, { waitUntil: 'domcontentloaded' });
-      await expect(page.getByText(CLOSED_GATE)).toHaveCount(0, { timeout: 10_000 });
     },
-    15 * SECOND
+    15 * SECOND,
+    { page, path: new RegExp(`/at-show/${todayShowId}(?:\\?|$)`) }
   );
   await meter.window(
     'exhibitor-announcements',
     () => page.goto(`/messages/${SHOW_ID}`, { waitUntil: 'domcontentloaded' }),
-    15 * SECOND
+    15 * SECOND,
+    { page, path: new RegExp(`/messages/${SHOW_ID}`) }
   );
   await meter.window(
     'exhibitor-registration-wizard',
     () => page.goto(`/shows/${SHOW_ID}/register`, { waitUntil: 'domcontentloaded' }),
-    20 * SECOND
+    20 * SECOND,
+    { page, path: new RegExp(`/shows/${SHOW_ID}/register`) }
   );
   await meter.window('exhibitor-steady-idle-60s', () => page.waitForTimeout(60 * SECOND));
   await conclude(meter);

@@ -97,15 +97,13 @@ describe('useClearQueryCacheOnAccountChange', () => {
       expect(queryClient.getQueryData(['public-list'])).toBeUndefined();
     });
 
-    it('keeps a read keyed by the new account, which can only be that account', () => {
+    it('keeps a read keyed by the new account id, which can only be that account', () => {
       const { queryClient, rerender } = setup({ authReady: true, userId: null });
       queryClient.setQueryData(['exhibitorProfile', 'viewer-1'], { id: 'p1' });
-      queryClient.setQueryData(CACHED_KEY, [{ reference: 'scoped' }]);
 
       rerender({ authReady: true, userId: 'viewer-1' });
 
       expect(queryClient.getQueryData(['exhibitorProfile', 'viewer-1'])).toEqual({ id: 'p1' });
-      expect(queryClient.getQueryData(CACHED_KEY)).toEqual([{ reference: 'scoped' }]);
     });
 
     it('keeps a read still waiting for its first answer instead of sending it twice', async () => {

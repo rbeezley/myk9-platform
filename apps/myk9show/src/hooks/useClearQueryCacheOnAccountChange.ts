@@ -60,10 +60,7 @@ export function useClearQueryCacheOnAccountChange({
         // an error) from before the sign-in is dropped as before.
         queryClient.removeQueries({
           predicate: ({ state, queryKey }) =>
-            (state.dataUpdatedAt > 0 || state.errorUpdatedAt > 0) &&
-            !queryKey.some(
-              part => part === userId || (part as { viewerScope?: unknown })?.viewerScope === userId
-            ),
+            state.status !== 'pending' && !queryKey.includes(userId),
         });
       } else {
         queryClient.clear();

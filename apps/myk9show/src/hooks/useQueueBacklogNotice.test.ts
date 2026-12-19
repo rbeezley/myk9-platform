@@ -25,7 +25,9 @@ describe('useQueueBacklogNotice', () => {
     vi.mocked(toast.info).mockClear();
     vi.mocked(toast.dismiss).mockClear();
   });
-  afterEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('shows the plain-words note once when the count passes the line, not again while above it', async () => {
     renderHook(() => useQueueBacklogNotice(readCount, 10_000_000));

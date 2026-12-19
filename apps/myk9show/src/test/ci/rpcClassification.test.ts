@@ -1,13 +1,14 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BACKGROUND_IDEMPOTENT_RPCS, READ_ONLY_RPCS } from '@/services/database/rpcClassification';
-import { WRITE_RPCS } from './rpcWriteNames';
+import { NOT_CLIENT_RPCS, WRITE_RPCS } from './rpcWriteNames';
 
 // MYK9-3227: every RPC name the app calls must be classified, so a new read cannot silently
 // skip the client deadline in readDeadlineFetch.ts.
 const APP_SRC = resolve(__dirname, '../..');
 const PACKAGES = resolve(APP_SRC, '../../../packages');
+const MIGRATIONS = resolve(APP_SRC, '../../../supabase/migrations');
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'test', '__tests__', 'e2e']);
 
 function sourceFiles(dir: string): string[] {
@@ -28,16 +29,41 @@ function rpcNamesIn(source: string): string[] {
   return patterns.flatMap(pattern => [...source.matchAll(pattern)].map(match => match[1]));
 }
 
-const classified = new Set([...READ_ONLY_RPCS, ...BACKGROUND_IDEMPOTENT_RPCS, ...WRITE_RPCS]);
+const classified = new Set([
+  ...READ_ONLY_RPCS,
+  ...BACKGROUND_IDEMPOTENT_RPCS,
+  ...WRITE_RPCS,
+  ...NOT_CLIENT_RPCS,
+]);
+
+/** Every function the migrations create in public. A call form the patterns below cannot see (a cast
+ *  `(supabase.rpc as T)('name')`, a ternary or variable name) still shows up as a string literal. */
+function databaseFunctionNames(): Set<string> {
+  const names = new Set<string>();
+  for (const file of readdirSync(MIGRATIONS).filter(f => f.endsWith('.sql'))) {
+    const sql = readFileSync(join(MIGRATIONS, file), 'utf8');
+    for (const match of sql.matchAll(
+      /create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?"?([a-z0-9_]+)"?\s*\(/gi
+    )) {
+      names.add(match[1].toLowerCase());
+    }
+  }
+  return names;
+}
+
+function literalsIn(source: string): string[] {
+  return [...source.matchAll(/['"`]([a-z][a-z0-9_]+)['"`]/g)].map(match => match[1]);
+}
 
 describe('RPC deadline classification (MYK9-3227)', () => {
   const found = new Set<string>();
-  for (const root of [
-    APP_SRC,
-    ...['replication', 'ringside', 'scoring', 'secretary'].map(p => join(PACKAGES, p, 'src')),
-  ]) {
+  const dbFunctions = databaseFunctionNames();
+  const packageRoots = readdirSync(PACKAGES).map(p => join(PACKAGES, p, 'src'));
+  for (const root of [APP_SRC, ...packageRoots].filter(dir => existsSync(dir))) {
     for (const file of sourceFiles(root)) {
-      for (const name of rpcNamesIn(readFileSync(file, 'utf8'))) found.add(name);
+      const source = readFileSync(file, 'utf8');
+      for (const name of rpcNamesIn(source)) found.add(name);
+      for (const name of literalsIn(source)) if (dbFunctions.has(name)) found.add(name);
     }
   }
 
@@ -56,8 +82,18 @@ describe('RPC deadline classification (MYK9-3227)', () => {
     ).toEqual([]);
   });
 
+  it('catches a cast call the call patterns cannot see', () => {
+    expect(found.has('person_email_lock_facts')).toBe(true);
+    expect(found.has('grant_club_secretary')).toBe(true);
+  });
+
   it('puts no name in two sets', () => {
-    const all = [...READ_ONLY_RPCS, ...BACKGROUND_IDEMPOTENT_RPCS, ...WRITE_RPCS];
+    const all = [
+      ...READ_ONLY_RPCS,
+      ...BACKGROUND_IDEMPOTENT_RPCS,
+      ...WRITE_RPCS,
+      ...NOT_CLIENT_RPCS,
+    ];
     expect(all.length).toBe(classified.size);
   });
 

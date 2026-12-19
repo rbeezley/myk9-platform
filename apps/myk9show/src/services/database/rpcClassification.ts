@@ -12,6 +12,9 @@
  * mutation queue would replay it. BACKGROUND_IDEMPOTENT_RPCS are VOLATILE but telemetry or
  * presence upserts that are safe to abandon: they get the deadline and no retry.
  *
+ * get_show_email_content is VOLATILE only because its migration omitted STABLE; it is a pure SELECT,
+ * so it is deadlined as a read.
+ *
  * Adding an RPC: a read goes in a set here; a write goes in WRITE_RPCS in test/ci/rpcWriteNames.ts
  * (test-only, so the list is not shipped to every phone).
  */
@@ -68,6 +71,9 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'get_presence_summary',
   'get_secretary_live_entry_count',
   'get_show_class_availability',
+  'get_show_class_hide_counts',
+  'get_show_email_content',
+  'person_email_lock_facts',
   'get_show_class_judge_day_availability',
   'get_show_club_admin_contacts',
   'get_show_club_officers',

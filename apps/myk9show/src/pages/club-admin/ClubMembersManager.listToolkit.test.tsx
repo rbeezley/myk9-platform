@@ -215,6 +215,10 @@ describe('ClubMembersManager list toolkit', () => {
         'All (2)'
       )
     );
+    // Both people are rendered: a stale link must not hide rows behind a quiet result line.
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('Grace Hopper')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Any status');
     expect(screen.queryByText(/^Showing /)).not.toBeInTheDocument();
   });
 

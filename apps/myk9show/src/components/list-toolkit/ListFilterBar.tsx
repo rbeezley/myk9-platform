@@ -46,6 +46,8 @@ interface ListFilterBarProps {
   layout?: 'inline' | 'panel';
   /** Inline layout only: a control (the view select) placed on the same row right after search. */
   afterSearch?: ReactNode;
+  /** Inline layout only: replaces the search's default width (for a tight pane). */
+  searchClassName?: string;
   className?: string;
 }
 
@@ -156,6 +158,7 @@ export function ListFilterBar({
   compact = false,
   layout = 'inline',
   afterSearch,
+  searchClassName,
   className,
 }: ListFilterBarProps) {
   const anythingActive = fields.some(isFieldActive) || searchValue.trim() !== '';
@@ -195,7 +198,7 @@ export function ListFilterBar({
         onChange={onSearchChange}
         placeholder={searchPlaceholder}
         size="sm"
-        className={compact ? 'min-w-0 flex-1' : 'w-full sm:w-72 lg:w-80'}
+        className={compact ? 'min-w-0 flex-1' : (searchClassName ?? 'w-full sm:w-72 lg:w-80')}
       />
       {afterSearch}
       {fields.map(field =>

@@ -194,7 +194,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
 
             {/* Views, search and result line: the list toolkit (docs/plan-list-toolkit.md,
                 MYK9-797). No bulk bar: no bulk action was drafted for club members. */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               {list.complete ? (
                 <ListFilterBar
                   searchValue={searchQuery}
@@ -203,6 +203,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
                   fields={[list.statusField]}
                   className="contents"
                   afterSearch={memberViews}
+                  searchClassName="w-full sm:w-48"
                 />
               ) : (
                 memberViews

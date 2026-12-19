@@ -17,13 +17,10 @@ export default function ChatPage() {
   const threads = useMessageStore(s => s.threads);
   const messagesByThread = useMessageStore(s => s.messagesByThread);
   const isLoading = useMessageStore(s => s.isLoading);
-  const fetchThreads = useMessageStore(s => s.fetchThreads);
   const fetchMessages = useMessageStore(s => s.fetchMessages);
   const getOrCreateThread = useMessageStore(s => s.getOrCreateThread);
   const storeMarkThreadRead = useMessageStore(s => s.markThreadRead);
 
-  // Subscribe this route's show so a secretary reply arrives live: the app-level scope (entered
-  // today / Mission Control) can leave it out, and live signals for unsubscribed shows are dropped.
   const setRouteShowId = useMessageStore(s => s.setRouteShowId);
   const { sendMessage, isSending } = useMessageMutations();
 
@@ -32,35 +29,22 @@ export default function ChatPage() {
   const [isComposingFirstMessage, setIsComposingFirstMessage] = useState(false);
   const [startThreadError, setStartThreadError] = useState('');
 
-  // Cold-load hydration: a push-notification tap can deep-link here before the
-  // app-level message subscription has fetched this show's threads (it only
-  // tracks entered-today / Mission-Control shows, not the route param). Fetch on
-  // mount so the secretary thread renders instead of the "Start a conversation"
-  // empty state. The flag is set only after the fetch settles so the empty state
-  // is gated until hydration is attempted (see render guard below).
+  // The route's show joins the message subscription: its channels open first, then one
+  // screen-priority read loads the threads, so a push-notification deep-link renders the thread
+  // (not the "Start a conversation" empty state) and a secretary reply arrives live with no gap.
+  // The flag is set only after that read settles, gating the empty state (see render guard below).
   const [threadsHydrated, setThreadsHydrated] = useState(false);
   useEffect(() => {
     if (!showId || !user?.id) return;
     let active = true;
-    // Subscribe this show for live replies only after the screen read, marked as already read so
-    // the subscription adds no second read; a secretary reply then arrives without a reload.
-    fetchThreads(showId).then(
-      read => {
-        if (!active) return;
-        setRouteShowId(showId, read);
-        setThreadsHydrated(true);
-      },
-      () => {
-        if (!active) return;
-        setRouteShowId(showId);
-        setThreadsHydrated(true);
-      }
-    );
+    setRouteShowId(showId).finally(() => {
+      if (active) setThreadsHydrated(true);
+    });
     return () => {
       active = false;
-      setRouteShowId(null);
+      void setRouteShowId(null);
     };
-  }, [showId, user?.id, fetchThreads, setRouteShowId]);
+  }, [showId, user?.id, setRouteShowId]);
 
   useEffect(() => {
     if (thread?.id) {
@@ -70,13 +54,21 @@ export default function ChatPage() {
     }
   }, [thread?.id, fetchMessages, storeMarkThreadRead]);
 
-  // A reply that arrives while the conversation is open is read the moment it shows.
+  // A reply that arrives while the conversation is open is read once it can be seen: not while the
+  // page loads or the tab is hidden, and again when the tab comes back.
   const unreadFromOthers = messages.filter(
     m => m.read_at === null && m.sender_id !== user?.id
   ).length;
+  const threadId = thread?.id;
   useEffect(() => {
-    if (thread?.id && unreadFromOthers > 0) storeMarkThreadRead(thread.id);
-  }, [thread?.id, unreadFromOthers, storeMarkThreadRead]);
+    if (!threadId || unreadFromOthers === 0 || isLoading || !threadsHydrated) return;
+    const markIfVisible = () => {
+      if (document.visibilityState === 'visible') storeMarkThreadRead(threadId);
+    };
+    markIfVisible();
+    document.addEventListener('visibilitychange', markIfVisible);
+    return () => document.removeEventListener('visibilitychange', markIfVisible);
+  }, [threadId, unreadFromOthers, isLoading, threadsHydrated, storeMarkThreadRead]);
 
   useEffect(() => {
     if (messagesEndRef.current?.scrollIntoView) {

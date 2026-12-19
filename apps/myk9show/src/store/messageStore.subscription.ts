@@ -158,7 +158,9 @@ export function createMessageSubscriptions(
     let ok = true;
     for (let start = 0; start < showIds.length; start += SHOW_BATCH) {
       const batch = showIds.slice(start, start + SHOW_BATCH);
-      const read = await get().fetchShows(batch, isCurrent, accept);
+      // The open /messages page waits on its show, so that read is not queued behind the preload.
+      const lane = batch.includes(get().routeShowId ?? '') ? 'screen' : 'background';
+      const read = await get().fetchShows(batch, isCurrent, accept, lane);
       // A show dropped while its read was in flight was discarded, so it stays unread.
       if (isCurrent() && read) {
         for (const id of batch) if (accept(id)) hydrated.add(id);
@@ -465,16 +467,15 @@ export function createMessageSubscriptions(
   /**
    * The open /messages/:showId page needs its show's live signals even when the app-level scope
    * (today's and entered shows) leaves it out; the signal filter drops shows not subscribed.
-   * Only a show not already wanted costs a read.
+   * The show joins the subscription (channels first, then one screen-priority read), so there is
+   * no gap between reading and listening and no second read. The returned promise settles when
+   * that read does. Leaving the page keeps the live channel as is; the next app-level membership
+   * change drops it.
    */
-  const setRouteShowId = (showId: string | null, alreadyRead = false) => {
-    if (showId === get().routeShowId) return;
-    // The page already read this show's threads on its own screen-priority read; subscribing
-    // must not read them again, or its loading state would hide the open conversation.
-    if (showId && alreadyRead) hydrated.add(showId);
+  const setRouteShowId = (showId: string | null): Promise<void> => {
+    if (showId === get().routeShowId) return Promise.resolve();
     set({ routeShowId: showId });
-    // Leaving the page keeps the live channel as is; the next app-level membership change drops it.
-    if (showId) void subscribe(get().currentShowIds);
+    return showId ? subscribe(get().currentShowIds) : Promise.resolve();
   };
 
   return { subscribe, unsubscribe, setStaffShowIds, setRouteShowId };

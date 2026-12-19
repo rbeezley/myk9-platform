@@ -163,6 +163,7 @@ interface RenderCockpitOptions {
   markedEntryId?: string;
   sendDecisionEmailsUnasked?: boolean;
   onBulkStatusChange?: BulkHandler;
+  waitlistCount?: number;
 }
 
 type BulkHandler = (
@@ -207,6 +208,7 @@ function Harness({
       showHasNoRegistrations={registrationGroups.length === 0}
       trialScopePending={false}
       showId="show-1"
+      waitlistCount={options.waitlistCount}
       {...(options.sendDecisionEmailsUnasked === undefined
         ? {}
         : { sendDecisionEmailsUnasked: options.sendDecisionEmailsUnasked })}
@@ -589,6 +591,23 @@ describe('EntryManagementCockpit whole-show totals line (MYK9-635)', () => {
     );
 
     expect(screen.queryByTestId('registration-totals')).toBeNull();
+  });
+
+  it('MYK9-3186: shows the show-wide waitlist count only when nothing is filtered', () => {
+    const handler = vi.fn<StatusChangeHandler>(async () => true);
+    const { unmount } = renderCockpit(handler, {
+      entries: SPLIT_CLASS_ENTRIES,
+      waitlistCount: 8,
+    });
+    expect(screen.getByRole('link', { name: '8 on the waitlist' })).toBeInTheDocument();
+    unmount();
+
+    renderCockpit(handler, {
+      entries: SPLIT_CLASS_ENTRIES,
+      classId: 'class-a',
+      waitlistCount: 8,
+    });
+    expect(screen.queryByTestId('waitlist-count')).toBeNull();
   });
 
   it('withholds the line under a trial scope', () => {

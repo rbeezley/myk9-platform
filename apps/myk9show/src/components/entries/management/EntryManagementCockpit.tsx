@@ -284,7 +284,10 @@ export function EntryManagementCockpit({
         </p>
       )}
 
-      <WaitlistCountLink showId={showId} count={waitlistCount} />
+      {/* Show-wide, like the totals line: withheld under a trial, class or search scope. */}
+      {!trialScopePending && cockpit.queueTotalsDescribeWholeShow && (
+        <WaitlistCountLink showId={showId} count={waitlistCount} />
+      )}
 
       {cockpit.state.search && (
         <p role="status" className="text-sm text-muted-foreground">

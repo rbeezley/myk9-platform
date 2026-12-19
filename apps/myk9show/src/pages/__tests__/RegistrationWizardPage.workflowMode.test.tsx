@@ -83,13 +83,18 @@ vi.mock('@/hooks/useReplicationSyncActions', () => ({
   useReplicationSyncActions: () => ({ triggerSync: vi.fn() }),
 }));
 
+const draftPersistenceConfigs: Array<{ suppressSave?: boolean }> = [];
+
 vi.mock('@/hooks/useDraftPersistence', () => ({
-  useDraftPersistence: () => ({
-    loadDraft: vi.fn(),
-    deleteDraft: vi.fn(),
-    availableDrafts: [],
-    hasUnsavedChanges: false,
-  }),
+  useDraftPersistence: (_showId: string, _userId: string, _step: string, config = {}) => {
+    draftPersistenceConfigs.push(config);
+    return {
+      loadDraft: vi.fn(),
+      deleteDraft: vi.fn(),
+      availableDrafts: [],
+      hasUnsavedChanges: false,
+    };
+  },
 }));
 
 vi.mock('@/hooks/useDogStoreCompat', () => ({
@@ -135,7 +140,9 @@ vi.mock('@/components/shows/RegistrationWorkflow/WorkflowStepContent', () => ({
 }));
 
 vi.mock('@/components/shows/wizard/components/HorizontalProgressIndicator', () => ({
-  default: () => <div data-testid="progress" />,
+  default: ({ trailing }: { trailing?: React.ReactNode }) => (
+    <div data-testid="progress">{trailing}</div>
+  ),
 }));
 
 vi.mock('@/components/shows/wizard/components/WizardNavigation', () => ({
@@ -160,6 +167,7 @@ import RegistrationWizardPage from '../RegistrationWizardPage';
 describe('RegistrationWizardPage — workflowMode derivation', () => {
   beforeEach(() => {
     capturedWorkflowConfig = null;
+    draftPersistenceConfigs.length = 0;
     navigateMock.mockReset();
     // Reset to exhibitor defaults
     mockPermissions.canCreateExhibitor = false;
@@ -242,6 +250,29 @@ describe('RegistrationWizardPage — workflowMode derivation', () => {
 
     expect(capturedWorkflowConfig?.features.advancedSearch).toBe(true);
     expect(capturedWorkflowConfig?.features.createNew).toBe(true);
+  });
+
+  it('does not save drafts for staff on-behalf entries, so they never resurface as the exhibitor resume prompt (MYK9-3181)', async () => {
+    mockPermissions.isSecretary = true;
+    mockPermissions.canCreateExhibitor = true;
+    mockIsSecretaryRoute.current = true;
+
+    render(<RegistrationWizardPage />, { initialRoute: '/secretary/register/show-1' });
+
+    await waitFor(() => expect(screen.getByTestId('step-content')).toBeInTheDocument());
+
+    expect(draftPersistenceConfigs.length).toBeGreaterThan(0);
+    expect(draftPersistenceConfigs.every(config => config.suppressSave === true)).toBe(true);
+    expect(screen.queryByTestId('draft-indicator')).not.toBeInTheDocument();
+  });
+
+  it('still saves drafts for exhibitor self-service entries (MYK9-3181)', async () => {
+    render(<RegistrationWizardPage />, { initialRoute: '/shows/show-1/register' });
+
+    await waitFor(() => expect(screen.getByTestId('step-content')).toBeInTheDocument());
+
+    expect(draftPersistenceConfigs.some(config => config.suppressSave === false)).toBe(true);
+    expect(screen.getByTestId('draft-indicator')).toBeInTheDocument();
   });
 
   it('uses club_admin config when user is a club admin', async () => {

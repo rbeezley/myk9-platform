@@ -333,12 +333,7 @@ describe('WaitListSettingsCard', () => {
 
       await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
       expect(mockFrom).toHaveBeenCalledWith('shows');
-      expect(mockUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({ waitlist_auto_offer: false })
-      );
-      expect(mockUpdate).toHaveBeenCalledWith(
-        expect.not.objectContaining({ allow_waitlist: expect.anything() })
-      );
+      expect(mockUpdate).toHaveBeenCalledWith({ waitlist_auto_offer: false });
       expect(mockUpdateEq).toHaveBeenCalledWith('id', 'show-1');
       await waitFor(() => expect(toggle).not.toBeChecked());
     });
@@ -398,9 +393,10 @@ describe('WaitListSettingsCard', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
-      expect(mockUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({ allow_waitlist: true, default_judge_day_capacity: 150 })
-      );
+      expect(mockUpdate).toHaveBeenCalledWith({
+        allow_waitlist: true,
+        default_judge_day_capacity: 150,
+      });
       expect(mockUpdateEq).toHaveBeenCalledWith('id', 'show-1');
       await waitFor(() => expect(toggle).toBeChecked());
       expect(invalidate).toHaveBeenCalledWith({ queryKey: classAvailabilityQueryKey('show-1') });
@@ -468,9 +464,7 @@ describe('WaitListSettingsCard', () => {
 
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
-      await waitFor(() =>
-        expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining(payload))
-      );
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith(payload));
     }
   );
 
@@ -521,7 +515,7 @@ describe('WaitListSettingsCard', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
       expect(await screen.findByRole('alert')).toBeVisible();
-      expect(window.localStorage.getItem('myk9.showEntryPhase.show-1')).toBeNull();
+      expect(window.localStorage.getItem('myk9.showEntryPhase.v2.show-1')).toBeNull();
     });
 
     it('says why the method cannot change once the show has entries', async () => {
@@ -539,6 +533,18 @@ describe('WaitListSettingsCard', () => {
     });
   });
   describe('what a save writes (MYK9-3184 review)', () => {
+    it('locks every field until the stored settings arrive, so Save cannot write placeholders', async () => {
+      let release: (value: unknown) => void = () => {};
+      mockSingle.mockReturnValue(new Promise(resolve => (release = resolve)));
+      render(<WaitListSettingsCard showId="show-1" />);
+      const capacity = await screen.findByLabelText('Judge Daily Capacity');
+      expect(capacity).toBeDisabled();
+      expect(screen.getByLabelText('Waitlist size')).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+      release({ data: makeRow(), error: null });
+      await waitFor(() => expect(capacity).toBeEnabled());
+    });
+
     it('sends only the columns that changed', async () => {
       render(<WaitListSettingsCard showId="show-1" />);
       await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));

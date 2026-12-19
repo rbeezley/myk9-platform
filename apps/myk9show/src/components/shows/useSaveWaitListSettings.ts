@@ -37,7 +37,7 @@ export class WaitListSaveError extends Error {
 }
 
 /** The columns each config field writes. Only the fields that moved are sent (a stale second device keeps its own edits). */
-function configPayload(
+export function configPayload(
   next: WaitListShowConfig,
   stored: WaitListShowConfig
 ): TablesUpdate<'shows'> {
@@ -128,8 +128,13 @@ export function useSaveWaitListSettings(showId: string, stored: WaitListSettings
               ...current,
               config: {
                 ...draft.config,
+                // Not written here: entries close as stored (Edit show can move it).
+                entryCloseDate: current.config.entryCloseDate ?? null,
+                entryCloseTime: current.config.entryCloseTime ?? null,
+                // The legacy "deadline" strategy was cleared to none, with its date.
                 mailInStrategy:
                   draft.config.mailInStrategy === 'deadline' ? 'none' : draft.config.mailInStrategy,
+                mailInDeadline: null,
               },
               allowWaitlists: draft.allowWaitlists,
               autoOffer: draft.autoOffer,

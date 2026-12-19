@@ -1,7 +1,7 @@
 import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { logger } from '@myk9/core';
 import { features } from '@/config/features';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 
 export const ENTRY_RESULTS_CHANGED_SINCE_RPC = 'entry_results_changed_since';
 

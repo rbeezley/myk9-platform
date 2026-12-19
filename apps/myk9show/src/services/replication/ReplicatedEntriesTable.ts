@@ -10,7 +10,7 @@
  */
 
 import { logger } from '@myk9/core';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import { rowToEntry, type ReplicatedEntry } from './ReplicatedEntriesTable.mapper';
 import {
   classifyMoveUpRpcError,

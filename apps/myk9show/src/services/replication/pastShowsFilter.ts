@@ -14,7 +14,7 @@
  */
 import { logger } from '@myk9/core';
 import { features } from '@/config/features';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 
 /** Request URLs top out near 8 KB; 150 uuids is about 5.5 KB. */
 export const MAX_PAST_SHOW_IDS = 150;

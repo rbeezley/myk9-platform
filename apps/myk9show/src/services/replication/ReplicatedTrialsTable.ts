@@ -24,7 +24,7 @@ import {
   exclusionShrank,
   getPastShowsFilter,
 } from './pastShowsFilter';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { PendingDeletes } from './pendingDeletes';

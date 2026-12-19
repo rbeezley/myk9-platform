@@ -14,7 +14,7 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { fetchKeysetPages } from './keysetPager';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';

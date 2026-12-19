@@ -1,4 +1,4 @@
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 
 /** P0002 (no_data_found): `delete_preview` found no LIVE show with that id. */
 const NO_DATA_FOUND = 'P0002';

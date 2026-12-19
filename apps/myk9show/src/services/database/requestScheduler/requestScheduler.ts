@@ -22,6 +22,8 @@ export interface RequestScheduler {
   limits(): SchedulerLimits;
   /** No request of this lane starts for `ms`; running ones finish. Extends, never shortens. */
   pauseLane(lane: Lane, ms: number): void;
+  /** Rejects every read still waiting for a slot (sign-out); running ones finish. */
+  cancelQueued(reason: unknown): void;
 }
 
 /** A telemetry request that waited too long is dropped, not run late (its next tick replaces it). */
@@ -39,6 +41,7 @@ interface Waiter {
   seq: number;
   queuedAt: number;
   start: () => void;
+  cancel: (reason: unknown) => void;
 }
 
 export const DEFAULT_AGING_MS = 5_000;
@@ -134,7 +137,13 @@ export function createRequestScheduler(options: {
           return;
         }
         wasQueued = true;
-        const waiter: Waiter = { cls, seq: seq++, queuedAt, start: launch };
+        const waiter: Waiter = {
+          cls,
+          seq: seq++,
+          queuedAt,
+          start: launch,
+          cancel: () => undefined,
+        };
         waiting[lane].push(waiter);
         stats.queued(cls);
         let dropTimer: ReturnType<typeof setTimeout> | undefined;
@@ -163,6 +172,15 @@ export function createRequestScheduler(options: {
           };
           signal.addEventListener('abort', onAbort, { once: true });
         }
+        waiter.cancel = reason => {
+          const i = waiting[lane].indexOf(waiter);
+          if (i < 0) return;
+          waiting[lane].splice(i, 1);
+          stats.dequeued(cls);
+          clearTimeout(dropTimer);
+          if (onAbort) signal?.removeEventListener('abort', onAbort);
+          reject(reason);
+        };
         pump(lane); // starts it if the lane has room, or arms the resume timer if it is paused
       });
     },
@@ -174,6 +192,11 @@ export function createRequestScheduler(options: {
       }
       pump('screen');
       pump('background');
+    },
+    cancelQueued(reason) {
+      for (const lane of ['screen', 'background'] as const) {
+        for (const waiter of [...waiting[lane]]) waiter.cancel(reason);
+      }
     },
     limits: () => ({ ...limit }),
     pauseLane(lane, ms) {

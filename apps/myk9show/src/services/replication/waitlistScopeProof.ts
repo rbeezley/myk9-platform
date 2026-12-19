@@ -1,5 +1,5 @@
 import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 
 /** Ids per call; the server refuses more than 500 (22023). */
 const BATCH_SIZE = 200;

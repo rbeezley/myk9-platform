@@ -3,7 +3,7 @@
  * dog, and the changes pass. Always the named column list, never `*`.
  */
 import { abortReason } from '@myk9/replication';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { pageEndsRead } from './pagerServerLimit';
 import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';

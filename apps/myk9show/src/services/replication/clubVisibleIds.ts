@@ -4,7 +4,7 @@
  * so the caller prunes nothing.
  */
 import { logger } from '@myk9/core';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 

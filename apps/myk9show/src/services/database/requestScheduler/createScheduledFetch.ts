@@ -14,6 +14,8 @@ import type { RequestStats } from './requestStats';
 
 type Fetch = typeof fetch;
 
+const isOffline = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
+
 const isOverloadStatus = (status: number): boolean => status === 429 || status >= 500;
 
 function retryAfterMs(res: Response): number | null {
@@ -25,7 +27,9 @@ function retryAfterMs(res: Response): number | null {
 /** A caller's own abort says nothing about the server; a timeout or network failure does. */
 function isOverloadError(error: unknown): boolean {
   if (isReadDeadlineTimeout(error)) return true;
-  return error instanceof TypeError;
+  // A TypeError with no network is the device's problem, not the server's: it must not throttle
+  // the lanes, or the reconnect starts from a halved cap and a paused queue.
+  return error instanceof TypeError && !isOffline();
 }
 
 export function createScheduledFetch(
@@ -36,7 +40,9 @@ export function createScheduledFetch(
 ): Fetch {
   return async (input, init) => {
     const { cls, init: cleanInit } = classifyRequest(input, init);
-    if (!READ_CLASSES.includes(cls as ReadClass)) {
+    // Offline, a read fails at once as it did before the scheduler, so sync marks the table failed
+    // and retries on reconnect instead of waiting in a queue behind requests that cannot succeed.
+    if (!READ_CLASSES.includes(cls as ReadClass) || isOffline()) {
       stats.started(cls, 0, false);
       try {
         return await baseFetch(input, cleanInit);

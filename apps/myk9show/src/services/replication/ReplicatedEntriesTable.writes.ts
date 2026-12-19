@@ -4,7 +4,7 @@
  */
 import { logger } from '@myk9/core';
 import type { CheckInStatus } from '@myk9/core';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import { entryChangedColumnsRow } from './ReplicatedEntriesTable.changedColumns';
 import {
   entryToSupabaseRow,

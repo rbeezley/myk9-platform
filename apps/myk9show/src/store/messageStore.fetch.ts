@@ -50,11 +50,14 @@ export interface ShowMessageReads {
  */
 export async function readShowMessages(
   showIds: readonly string[],
-  isCurrent: () => boolean
+  isCurrent: () => boolean,
+  lane: 'screen' | 'background' = 'background'
 ): Promise<ShowMessageReads | null> {
+  // A chat the user is opening waits on this read; the preload behind it does not.
+  const tagRead = <Q>(query: Q): Q => (lane === 'background' ? asBackgroundRead(query) : query);
   const threads = await readAllPages<DbThread>(
     (from, to) =>
-      asBackgroundRead(
+      tagRead(
         db('show_message_threads')
           .select('id, show_id, participant_id, last_message_at, created_at')
           .in('show_id', showIds)
@@ -70,7 +73,7 @@ export async function readShowMessages(
   const participantIds = [...new Set(threads.map(row => row.participant_id))];
   for (const ids of chunks(participantIds, ID_CHUNK)) {
     // Names are display-only: a failed read leaves the thread unnamed rather than failing the load.
-    const { data } = (await asBackgroundRead(
+    const { data } = (await tagRead(
       db('people').select('auth_user_id, first_name, last_name').in('auth_user_id', ids)
     )) as { data: DbPerson[] | null };
     if (!isCurrent()) return null;
@@ -84,7 +87,7 @@ export async function readShowMessages(
   )) {
     const rows = await readAllPages<DbMessage>(
       (from, to) =>
-        asBackgroundRead(
+        tagRead(
           db('show_messages')
             .select('id, show_id, thread_id, sender_id, body, group_label, read_at, created_at')
             .in('thread_id', ids)

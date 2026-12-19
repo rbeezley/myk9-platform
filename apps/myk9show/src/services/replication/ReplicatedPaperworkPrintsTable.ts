@@ -10,7 +10,7 @@ import {
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
 
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import type { ReportScope } from '@/lib/reports/types';
 
 import { fetchKeysetPages, type KeysetQuery } from './keysetPager';

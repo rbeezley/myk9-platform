@@ -1,3 +1,4 @@
+import { asBackgroundRead } from '../requestScheduler/backgroundRead';
 import { supabase } from '../supabaseClient';
 
 /** A replica's zero count is not proof that its RLS-filtered feed was complete. */
@@ -6,9 +7,11 @@ export async function verifySecretaryEmptyShow(showId: string): Promise<boolean>
     return false;
   }
 
-  const { data, error } = await supabase.rpc('get_secretary_live_entry_count', {
-    p_show_id: showId,
-  });
+  const { data, error } = await asBackgroundRead(
+    supabase.rpc('get_secretary_live_entry_count', {
+      p_show_id: showId,
+    })
+  );
   if (error || typeof data !== 'number') {
     return false;
   }
@@ -29,9 +32,8 @@ export async function verifyCallerHasNoShowAccess(showId: string): Promise<boole
 
   // Not in the generated types until the MYK9-1476 migration is applied; the
   // same cast other not-yet-typed RPCs use (see entries/writes.ts).
-  const { data, error } = await supabase.rpc(
-    'entry_results_caller_has_no_show_access' as never,
-    { p_show_id: showId } as never
+  const { data, error } = await asBackgroundRead(
+    supabase.rpc('entry_results_caller_has_no_show_access' as never, { p_show_id: showId } as never)
   );
   return !error && data === true;
 }

@@ -12,7 +12,7 @@
  * - `unavailable`: offline or a request failed; the class may exist, so do not say it is gone.
  */
 import { features } from '@/config/features';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import { replicatedClassesTable, type ReplicatedClass } from './ReplicatedClassesTable';
 import { replicatedTrialsTable } from './ReplicatedTrialsTable';
 

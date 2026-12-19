@@ -243,3 +243,72 @@ describe('review fixes (agy, PR B)', () => {
     expect(order).toEqual(['queued first', 'arrived late']);
   });
 });
+
+describe('offline and sign-out (agy, PR C)', () => {
+  const REST_URL = 'https://x.supabase.co/rest/v1/dogs';
+  const setOnline = (value: boolean) =>
+    Object.defineProperty(navigator, 'onLine', { value, configurable: true });
+  afterEach(() => {
+    setOnline(true);
+  });
+
+  it('an offline read fails at once and never throttles the lanes', async () => {
+    const stats = createRequestStats();
+    const scheduler = createRequestScheduler({ limits: { screen: 4, background: 1 }, stats });
+    const pressure = createPressureController({
+      scheduler,
+      ceiling: { screen: 4, background: 3 },
+      floor: { screen: 2, background: 1 },
+    });
+    setOnline(false);
+    const base = vi.fn<typeof fetch>(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const f = createScheduledFetch(base, scheduler, stats, pressure);
+    const headers = { 'x-myk9-priority': 'background' };
+    await Promise.all(
+      [1, 2, 3, 4].map(() => expect(f(REST_URL, { headers })).rejects.toBeInstanceOf(TypeError))
+    );
+    expect(base).toHaveBeenCalledTimes(4); // none waited behind a pause
+    expect(scheduler.limits().background).toBe(1);
+    setOnline(true);
+    expect(scheduler.limits()).toEqual({ screen: 4, background: 1 });
+  });
+
+  it('a network error while online still counts as overload', async () => {
+    const stats = createRequestStats();
+    const scheduler = createRequestScheduler({ limits: { screen: 4, background: 3 }, stats });
+    const pressure = createPressureController({
+      scheduler,
+      ceiling: { screen: 4, background: 3 },
+      floor: { screen: 2, background: 1 },
+    });
+    const f = createScheduledFetch(
+      vi.fn<typeof fetch>(async () => {
+        throw new TypeError('Failed to fetch');
+      }),
+      scheduler,
+      stats,
+      pressure
+    );
+    await expect(f(REST_URL, { headers: { 'x-myk9-priority': 'background' } })).rejects.toThrow();
+    expect(scheduler.limits().background).toBeLessThan(3);
+  });
+
+  it('cancelQueued rejects reads still waiting and leaves running ones alone', async () => {
+    const stats = createRequestStats();
+    const scheduler = createRequestScheduler({ limits: { screen: 1, background: 1 }, stats });
+    let finish: () => void = () => undefined;
+    const running = scheduler.run(
+      'background',
+      () => new Promise<string>(resolve => (finish = () => resolve('done')))
+    );
+    const waiting = scheduler.run('background', async () => 'late');
+    const outcome = waiting.catch((error: unknown) => error);
+    scheduler.cancelQueued(new Error('Signed out'));
+    expect(await outcome).toEqual(new Error('Signed out'));
+    expect(stats.snapshot().classes.background.queuedNow).toBe(0);
+    finish();
+    expect(await running).toBe('done');
+  });
+});

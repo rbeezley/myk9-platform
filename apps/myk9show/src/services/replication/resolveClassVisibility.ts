@@ -8,7 +8,7 @@
 
 import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { resolveCheckinCascade, type VisibilityPreset } from '@myk9/secretary';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import type { ClassTrialRow } from './resolveClassTrials';
 
 export interface ResolvedClassVisibility {

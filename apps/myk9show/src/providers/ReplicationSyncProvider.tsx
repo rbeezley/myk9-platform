@@ -11,6 +11,7 @@
  * Uses @myk9/replication package for offline-first data sync.
  */
 
+import { requestScheduler } from '@/services/database/requestScheduler';
 import { adoptHeldRingsideScoresForLiveClaim } from '@/services/replication/heldRingsideScores';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -294,6 +295,8 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       }
       // One user's download-failure history never carries to the next (MYK9-2748).
       if (event === 'SIGNED_OUT') {
+        // A read still queued was built for the old user; it never dispatches under the next one.
+        requestScheduler.cancelQueued(new Error('Signed out'));
         replicaWarmRef.current = false;
         failedDownloadTablesRef.current = new Set();
         toastedFailuresRef.current.clear();

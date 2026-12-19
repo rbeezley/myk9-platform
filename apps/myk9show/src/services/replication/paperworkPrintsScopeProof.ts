@@ -1,5 +1,5 @@
 import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 
 /**
  * Proof that the show's paperwork prints are really empty, for the paperwork

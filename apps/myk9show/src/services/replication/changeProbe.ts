@@ -9,7 +9,7 @@ import {
 } from '@myk9/replication';
 import { onAccountBoundary } from '@/lib/accountBoundary';
 import { features } from '@/config/features';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 
 export const REPLICATION_CHANGES_SINCE_RPC = 'replication_changes_since';
 

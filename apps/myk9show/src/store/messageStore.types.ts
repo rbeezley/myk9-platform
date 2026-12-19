@@ -49,7 +49,9 @@ export interface MessageState {
   fetchShows: (
     showIds: readonly string[],
     isCurrent?: () => boolean,
-    accept?: (showId: string) => boolean
+    accept?: (showId: string) => boolean,
+    /** `screen` when a page waits on the read; defaults to `background` (the preload). */
+    lane?: 'screen' | 'background'
   ) => Promise<boolean>;
   fetchMessages: (threadId: string) => Promise<void>;
   addMessage: (message: Message) => void;

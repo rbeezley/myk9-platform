@@ -12,7 +12,7 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { supabase } from '@/services/database/supabaseClient';
+import { supabase } from './supabaseBackground';
 import { PendingDeletes } from './pendingDeletes';
 import {
   entryToSupabaseRow,

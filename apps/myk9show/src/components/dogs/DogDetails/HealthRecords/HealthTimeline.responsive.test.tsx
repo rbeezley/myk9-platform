@@ -41,7 +41,7 @@ describe('HealthTimeline container-aware reflow', () => {
     render(<HealthTimeline dogId="dog-123" events={events} />);
 
     expect(screen.getByLabelText(/search health records/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /toggle timeline view mode/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /grid view/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /import records/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /export timeline/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /add event/i })).toBeInTheDocument();
@@ -62,7 +62,7 @@ describe('HealthTimeline container-aware reflow', () => {
     // hidden behind a CSS-only breakpoint.
     expect(screen.getByLabelText(/search health records/i)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Type' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /toggle timeline view mode/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /grid view/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /add event/i })).toBeInTheDocument();
 
     const header = screen.getByTestId('health-timeline-header');

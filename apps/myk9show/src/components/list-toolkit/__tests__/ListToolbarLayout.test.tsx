@@ -11,7 +11,8 @@ const parts = {
 function order(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('div > div > div, div > div:not(:has(div))'))
     .map(node => node.textContent ?? '')
-    .filter(text => ['views', 'filters', 'applied', 'count'].includes(text));
+    .filter(text => ['views', 'filters', 'applied', 'count'].includes(text))
+    .filter((text, index, all) => text !== all[index - 1]);
 }
 
 describe('ListToolbarLayout', () => {

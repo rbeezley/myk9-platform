@@ -1,161 +1,124 @@
-# One startup read per show: the sync bundle
+# Fewer startup requests: a class bundle and a duplicate-read cleanup
 
 > **Status:** Active
 
-Linear: MYK9-3236. Follows MYK9-3234 (PRs 5441, 5455, 5457) and MYK9-3017 (`plan-one-request-sync.md`, the change probe). Measured with the MYK9-3228 request-budget spec. Design only: no code until the owner approves the choices at the end.
+Linear: MYK9-3236. Follows MYK9-3234 (PRs 5441, 5455, 5457) and MYK9-3017 (`plan-one-request-sync.md`, the change probe). Measured with the MYK9-3228 request-budget spec. Design only: no code until the owner approves the choice at the end. Revised after a Codex design critique (2026-12-19, below).
 
 ## Problem, measured
 
-The owner's target is about 60 API requests in a role's first minute. Measured on `main` at `da10308b` (2026-12-19, local isolated stack, seeded 517-entry Heartland show, `REQUEST_BUDGET_REPORT=1`):
+The owner's target is about 60 API requests in a role's first minute. Measured on `main` at `da10308b` (2026-12-19, local isolated stack, seeded 517-entry Heartland show, `REQUEST_BUDGET_REPORT=1`; raw files in the project folder `myk9-3236/`):
 
-| Window                     | API requests | Sync reads | Class lookups | Everything else |
-| -------------------------- | -----------: | ---------: | ------------: | --------------: |
-| Secretary cold first min   |          139 |         70 |            16 |              53 |
-| Secretary returning reload |          130 |         64 |            16 |              50 |
-| Exhibitor cold first min   |          169 |         88 |            31 |              50 |
-| Exhibitor returning reload |          100 |         52 |            19 |              29 |
-| Judge cold first min       |           83 |         42 |            16 |              25 |
+| Window                     | API requests | Replication reads | Trials, classes and class lookups | Everything else |
+| -------------------------- | -----------: | ----------------: | --------------------------------: | --------------: |
+| Secretary cold first min   |          139 |                38 |                                39 |              62 |
+| Secretary returning reload |          130 |                38 |                                34 |              58 |
+| Exhibitor cold first min   |          169 |                54 |                                60 |              55 |
+| Judge cold first min       |           83 |                27 |                                28 |              28 |
 
-- **Sync reads**: the 12 replicated tables (shows, trials, classes, entries via `view_authenticated_entry_results_replication`, dogs, dog_registrations, people, clubs, judge_assignments, armbands, waitlist_entries, paperwork_prints), their `HEAD` counts (12 to 18 per window) and probes.
-- **Class lookups**: the sources the classes replica derives values from: `show_visibility_settings`, `trial_visibility_overrides`, `class_visibility_overrides`, `sport_class_rules`, `get_shows_judges`, `get_shows_class_hide_counts`.
-- **Everything else**: screen and app-shell reads that are not replication (announcements, message threads, lifecycle email jobs, today's entries, permissions, entitlement, profiles, favorites, heartbeat and so on).
-- Each window also sends about as many browser preflights (`OPTIONS`) again (127 for the secretary). They reach the API gateway, not Postgres, and are not budgeted.
+- **Replication reads**: shows, dogs, dog_registrations, clubs, judge_assignments, armbands, waitlist_entries, entries (`view_authenticated_entry_results_replication`), their `HEAD` counts and probes. Twelve tables are registered, but `people` is local-only (its `sync()` reads nothing), so nine read the server on an unscoped pass.
+- **Trials, classes and class lookups**: `trials` and `classes` reads and counts, plus the sources classes derive values from (`show_visibility_settings`, `trial_visibility_overrides`, `class_visibility_overrides`, `sport_class_rules`, `get_shows_judges`, `get_shows_class_hide_counts`). These repeat per scope: the unscoped pass, then scoped hydrations when a screen opens a show or trial. The exhibitor reads `show_visibility_settings` 15 times in one minute.
+- **Everything else**: screen and app-shell reads that are not replication, including `people` directory reads (8 to 10). Many are the same read sent two or three times: `club_first_show_state` 3, `get_account_today_entries` 3 to 4, `platform_settings` 2 to 3, `get_own_entitlement_context` 2 to 3, `exhibitor_profiles` 2 to 3, `people_private` 2 to 3, `show_announcements` 5 to 8, `show_lifecycle_email_jobs` 8 (deliberately chunked, MYK9-1186).
+- Each window also sends about as many browser preflights (`OPTIONS`). They reach the API gateway, not Postgres, and are not budgeted.
 
-Two corrections to the earlier framing:
+So the count has three similar-sized parts, and no single redesign gets under 60.
 
-1. It is **12 replicated tables, not 35**. The count is high because each table is read **once per scope** (the unscoped pass, then a pass per show or trial), with a count beside most reads, and the class lookups run per round. The exhibitor reads `show_visibility_settings` 15 times in one minute.
-2. **About 50 requests per role are not sync at all.** Even a perfect sync redesign leaves the secretary and exhibitor at about 55 to 65. Reaching under 60 needs this plan **and** a smaller companion issue that removes duplicate startup reads in the "everything else" bucket (many are the same read sent two or three times: `club_first_show_state` 3, `get_account_today_entries` 3 to 4, `platform_settings` 2 to 3, `get_own_entitlement_context` 2 to 3, `exhibitor_profiles` 2 to 3, `show_announcements` 5 to 8).
+## What the Codex critique changed
 
-## Options
+The first draft proposed two bundles covering every table on a cold start. Codex (read-only design review, five P1 findings) showed that version breaks replication invariants:
 
-### A. PostgREST embedding, no migration
+1. A batch of shows is not a complete replication scope: applying one batch with its own count lets stale cleanup delete rows that belong to the next batch.
+2. Fetching ahead of the engine moves the network read before the guards it captures (account, clean server versions, cleanup cutoff), so an edit acknowledged during the call could be overwritten.
+3. `people` must stay out: it holds desk-added contacts and downloads nothing today. Bundling it would add a new download of personal data.
+4. Replacing `fetchRemoteRows` skips behavior that lives there: trial tombstones and pending-delete guards, class enrichment and owed hide-count retries, registration id bookkeeping.
+5. Waitlist and judge-assignment rows are visible on their own terms (an exhibitor's own waitlist row, a judge's own assignment), not only through a visible show, so a show-joined bundle can miss them.
 
-One `GET` per scope that nests related tables: `shows?select=*,trials(*,classes(*,judge_assignments(*)))`. PostgREST applies each embedded table's RLS and column grants exactly as a direct read, because it is the same role and the same query engine.
+It also corrected claims (cold entries use `select('*')`; `get_shows_judges` is `SECURITY DEFINER`; past-show filtering applies to trials and classes, not shows) and recommended keeping the probe for warm passes. All accepted; this version is the narrower design Codex recommended.
 
-- For: no migration, no new database surface, nothing to drift.
-- Against: it only follows foreign keys, so the account tables (dogs, registrations, clubs, people) and the RPC-backed lookups stay separate requests. It returns no counts, so the `HEAD` counts stay. `max_rows` caps only the top level, so nested arrays are unbounded. Estimated saving: about half of what B saves.
+## Two workstreams
 
-### B. A same-permissions bundle function (recommended)
+### 1. Duplicate startup reads (no migration)
 
-Two `SECURITY INVOKER` functions that read every table the cold start needs, in one statement each, under the caller's own RLS:
+Find each read in the "everything else" bucket sent more than once in the first minute and make the callers share one result (shared React Query keys and `staleTime`, or one loader per session). No change to what any screen shows. Estimated saving: 15 to 25 per role. Separate issue and thread; it touches screen code, not the sync engine, so it can run in parallel with workstream 2.
 
-- `replication_account_bundle()`: the account-wide tables (shows the device keeps, dogs, dog_registrations, clubs, people), each with its live row count.
-- `replication_show_bundle(p_show_ids uuid[])`: for a batch of shows, their trials, classes, judge_assignments, armbands, waitlist_entries, paperwork_prints, plus the class lookup sources (visibility settings and overrides, sport class rules for the shows' registries, judge names and hide counts from the existing `get_shows_judges` and `get_shows_class_hide_counts`), each with its count.
+### 2. A class bundle (one migration)
 
-Both return `{"bundle_version": 1, "server_now": …, "tables": {"<name>": {"rows": [...], "count": n}}}`.
+One `SECURITY INVOKER` function returns, for **one complete scope** that a trials or classes sync already uses (the unscoped pass with its past-show filter, one show, or one trial):
 
-- For: the biggest cut (see the counts below); counts ride along, so the `HEAD` requests go; every table in one call is read from **one database snapshot**, which is more consistent than 12 reads at 12 moments; the RPC URL never changes, so its browser preflight is cached.
-- Against: a migration and a new function to review; the function must repeat the client's filters (deleted rows, past-show skip, the exhibitor armband scope), so those can drift; a bundle is all-or-nothing, so a slow one holds a database connection longer.
+- the trial rows and the class rows the adapters read today, with the same columns and filters;
+- the class lookup sources (visibility settings and overrides, sport class rules for the scope's registries, judge names, hide counts) for those rows;
+- each table's count for the same scope and filter.
 
-### C. A definer bundle that restates the access rules
+`replication_class_bundle(p_show_id uuid, p_trial_id uuid, p_excluded_show_ids uuid[], p_excluded_trial_ids uuid[])` returns `{"bundle_version": 1, "trials": {...}, "classes": {...}, "lookups": {...}}`. Rows are capped server-side (count first; over the cap it answers `too_large` and the device reads per table as today).
 
-Rejected, as in MYK9-3017: it copies a dozen RLS policies into one function, drifts whenever a policy changes, and is the riskiest security review.
+Why this part first: it is the largest repeated cost (28 to 60 requests per role), it is one parent-child family with no independently visible rows, and its reads are already grouped by scope.
 
-### D. An edge function that fans out server-side
+A local prototype (one statement as the seeded secretary and exhibitor for the Heartland show: 4 trials, 11 classes, 69 armbands and the visibility rows) took 34 to 40 ms and returned 56 KB. Entries alone would be 1.64 MB and 244 ms, which is why entries stay on their own paged read.
 
-Rejected: the phone makes one request, but Postgres still sees every read, so Micro gains nothing. It adds an edge function cold start to every app open.
+#### How it plugs in
 
-### E. Precomputed per-show snapshots in Storage or a CDN
+- **Inside the adapters, not ahead of them.** The trials and classes adapters keep their `fetchRemoteRows`, counts and enrichment resolvers. Only their raw network calls change: they ask a per-pass `ClassBundleLoader` for the scope instead of PostgREST. Tombstones, pending-delete guards, enrichment cache invalidation, owed hide-count retries and the hide-count generation all stay where they are.
+- **Guards before the call.** The loader sends the RPC only after both the trials and classes syncs for that scope have captured their account, clean versions and cleanup cutoff (a barrier with a short timeout; on timeout each table reads per table). The loader is keyed by account generation and scope, and an answer for another generation is discarded.
+- **Watermarks unchanged.** Each table's watermark still advances to the highest `updated_at` it receives, empty answers leave it alone, and the late-commit buffers (60 s, 30 s for classes) apply as today. The bundle reads both tables in one snapshot, which removes today's trial-before-class gaps but changes nothing in the watermark rule.
+- **Counts and deletes unchanged.** The bundle's counts feed the same short-replica check; a short result still triggers a fresh recount, and zero rows over a populated replica still need the independent proof. Past-show exclusions use the same lists, the same 150-id fail-open and the same backfill when exclusions shrink.
+- **Fallback per scope.** A failed, refused (404 before the migration is live), unparsable or `too_large` answer, or an unknown `bundle_version`, sends that scope down today's path. Flag `features.classBundle`, default off until measured.
+- **Warm passes unchanged.** The MYK9-3017 probe still decides whether trials need a read; classes still read every pass.
 
-Rejected for now: what a person may see differs by role and account (an exhibitor's armbands, unreleased results), so one shared file per show leaks or needs a file per viewer, and it goes stale between rebuilds. Worth revisiting later for public show data only.
+#### Permission safety
 
-## Prototype (local stack, 2026-12-19)
+- `SECURITY INVOKER`, `STABLE`, `SET search_path = ''`. Trials, classes, visibility rows and rules pass through their own RLS and column grants. `get_shows_judges` and the hide-count function are `SECURITY DEFINER` today and keep their own checks; the bundle calls them exactly as the client does.
+- `REVOKE ALL … FROM PUBLIC, anon`; `GRANT EXECUTE … TO authenticated`; verified with `pg_proc.proacl` on the applied database.
+- **Parity tests** compare decoded results, not column names: for each role (the show's secretary, another club's secretary, an exhibitor entered and one not, an assigned and an unassigned judge, a steward, a site admin), the bundle's rows and the local rows the adapters build from them equal today's per-table reads, including nested embeds (`classReplicationSelect()` embeds assignment and person ids), restricted columns, null embeds, mixed registries and hidden parents. Anon is refused.
+- **Mutation check:** a `SECURITY DEFINER` copy must fail a named assertion.
+- Review: Codex (migration tier) and the `security-audit` skill in diff mode.
 
-One statement as `secretary@myk9t.com`, then as the demo exhibitor, for the Heartland show (4 trials, 11 classes, 69 armbands, visibility rows), rolled back:
+#### Expected effect (estimates from the traces; measured in step 2 with the flag on)
 
-| Bundle content                        | Size    | Time        |
-| ------------------------------------- | ------- | ----------- |
-| Show tables and class lookup sources  | 56 KB   | 34 to 40 ms |
-| The same plus all 517 entries (`*`)   | 1.7 MB  | 680 ms      |
-| The 517 entries alone (`*`, no build) | 1.64 MB | 244 ms      |
+| Role           | Today | Class bundle | Plus duplicate-read cleanup |
+| -------------- | ----: | -----------: | --------------------------: |
+| Secretary cold |   139 |    about 105 |                 about 80–90 |
+| Exhibitor cold |   169 |    about 115 |                about 90–100 |
+| Judge cold     |    83 |     about 60 |                 about 45–50 |
 
-Entries are 97% of the bytes and most of the time. The cold entries read already selects fewer columns (`COLD_ENTRY_ROW_SELECT`), pages at 1,000 and has its own tuned probe. So **entries stay out of the bundle in the first version**: their own paged cold read is one or two requests per show, and keeping them out keeps the bundle small and fast. Folding them in is a later, separately measured step.
+These do not reach 60 for the secretary and exhibitor. The remaining replication reads (about 40 to 55) are the next step, only after the class bundle has proven its parity: the same pattern for armbands and judge assignments per show, keeping their independently visible rows as separate global reads. Each widening is its own migration, critique and measurement.
 
-## Design (option B)
+## Options considered
 
-### Cold start sequence
+- **PostgREST embedding (no migration).** Worth a benchmark for class and trial hydration (PostgREST applies RLS and ranges to embedded resources). It cannot express RPC-backed lookups or independently visible rows, so it covers less of workstream 2. Measured in step 2 against the bundle before the migration is written.
+- **One bundle for every table.** Rejected for now (the critique above).
+- **A definer bundle that restates access rules.** Rejected: it copies policies and drifts.
+- **An edge function that fans out.** Rejected: Postgres sees the same reads.
+- **Precomputed per-show snapshots.** Rejected: what a person may see differs by role and account.
 
-1. The full pass starts as today (upload phase, entry replica version check).
-2. **Cold only** (a table with no completed sync for this account, or the 24 h self-heal): call `replication_account_bundle()`. Its shows list is filtered exactly as `ReplicatedShowsTable` filters today (`deleted_at IS NULL`, plus the past-show skip list the client sends).
-3. Call `replication_show_bundle()` with the shows the device keeps, in batches capped by a row budget (start at 20 shows or about 2,000 class rows, whichever comes first).
-4. Each table's `sync()` receives its rows, count and `server_now` as **prefetched results** through `SyncOptions`. The engine uses them in place of `adapter.fetchRemoteRows` and `getRemoteRowCount`. Everything after the fetch is unchanged: ownership stamps, dirty-row reconcile, pending-mutation protection, the short-replica check, stale cleanup, the watermark.
-5. Entries keep their own cold read per show.
-6. Warm passes are unchanged (the MYK9-3017 probe, then per-table deltas). A later phase may add a delta mode to the same functions (below).
+## Delivery
 
-### Watermarks
+0. This plan (docs only).
+1. **Duplicate startup reads** (its own issue and thread, no migration): measure per caller, share reads, lower the request-budget ceilings.
+2. **Class bundle spike** behind the flag, against a local-only migration: loader, barrier, fallback; request-budget spec with the flag on and off; the embedding benchmark. Decides whether the migration is worth it. Nothing merges from the spike except measurements.
+3. **Migration PR** (never batched): the function, grants, rollback (`DROP FUNCTION`), parity and mutation tests, `EXPLAIN` as a real secretary and exhibitor on production-sized data. Codex and `security-audit`. `supabase db push` on the owner's typed go after merge.
+4. **Client PR**: the loader in the trials and classes adapters, flag default off. Tests below.
+5. **Load harness mirror**, then flag on after the request-budget spec and one owner-approved Micro run.
 
-Each table's watermark is the bundle's `server_now`, the start time of the one transaction that read every table. The engine's existing late-commit buffer still applies to the next delta read (it reads from the watermark minus the buffer), so a row that committed during the bundle with an older timestamp is still caught. No device clock is used.
+## Tests
 
-### Columns and filters
-
-- Tables the client reads with `select('*')` use `to_jsonb(r)` of the whole row, which needs the same column privileges as `*` through PostgREST.
-- Tables read with a named column list (classes via `classReplicationSelect()`, judge assignments via `JUDGE_ASSIGNMENT_SELECT`, dog registrations via `DOG_REGISTRATION_SELECT`) use the same names in SQL. A Vitest test parses the migration and fails if a client constant and the function's list differ.
-- Filters the client adds to a read (deleted rows, past-show skip, the exhibitor armband scope from MYK9-3018) become SQL predicates, and the parity tests below pin each one.
-
-### Fallback (anything uncertain uses today's path)
-
-A failed, timed-out, refused (404 before the migration is live) or unparsable bundle, an unknown `bundle_version`, a table missing from the answer, or a batch over its row budget (the function answers `too_large`) sends that table, or the whole pass, down today's per-table path. The flag `features.startupSyncBundle` turns the bundle off entirely.
-
-## Permission safety (RLS)
-
-- **`SECURITY INVOKER`**, `STABLE`, `SET search_path = ''`. Every row passes through the table's own RLS policy and column grants, the same ones the per-table read uses. The bundle returns nothing the caller could not get by making each read themselves, and it restates no access rule, so a later policy change applies to both paths at once.
-- The two existing RPCs it calls keep their own security mode and checks.
-- Grants: `REVOKE ALL … FROM PUBLIC, anon`; `GRANT EXECUTE … TO authenticated`; verified on the applied database with `pg_proc.proacl`.
-- **Parity tests** (behavioral SQL, CI): for each role fixture (the show's secretary, another club's secretary, an exhibitor entered in the show, an exhibitor not entered, an assigned judge, an unassigned judge, a steward, a site admin), the bundle's rows equal the per-table selects the client runs, row for row and column for column. Anon is refused.
-- **Mutation check**: a `SECURITY DEFINER` copy of the function must fail a named assertion (it would return another club's rows), proving the tests can catch a leak.
-- Review: Codex (migration tier, independent) plus the `security-audit` skill in diff mode.
-
-## Offline and replica correctness
-
-- The bundle replaces only the network fetch. Writing rows to IndexedDB, account ownership, unsent work and conflicts go through the same engine code as today, so offline behavior does not change. A device that boots offline does not sync at all, as today.
-- One snapshot for all tables removes today's cross-table gaps on a cold start (a class arriving before its trial, or the reverse).
-- Each table still applies on its own. If the app closes halfway, the tables that did not finish are not stamped and read again on the next pass.
-- An account switch during the bundle is caught by the existing auth-generation check: the pass is discarded.
-- Deletes and widened access are still found on the count cadence (MYK9-1301). The bundle's counts make the cold start's short-replica check free.
-
-## Expected first-minute requests (estimates from the measured traces, not measured)
-
-| Role                | Today | With the bundle | With the bundle and the duplicate-read cleanup |
-| ------------------- | ----: | --------------: | ---------------------------------------------: |
-| Secretary cold      |   139 |     about 60–65 |                                    about 45–50 |
-| Exhibitor cold      |   169 |     about 55–65 |                                    about 40–50 |
-| Judge cold          |    83 |     about 30–35 |                                    about 25–30 |
-| Secretary returning |   130 | unchanged in v1 |                    about 55–60 with delta mode |
-
-The bundle turns about 85 sync and lookup requests into the account bundle, one show bundle per batch, and each show's entries read. The returning reload only improves with the later delta mode, because a warm replica does not use the cold path.
-
-## Delivery: PRs behind an off switch
-
-0. **This plan** (docs only).
-1. **Migration PR** (never batched): both functions, grants, written rollback (`DROP FUNCTION`), parity and mutation tests, the `EXPLAIN` of each bundle as a real secretary and exhibitor. Codex and `security-audit`. `supabase db push` only on the owner's typed go after merge.
-2. **Client PR**, flag `features.startupSyncBundle` **default off**: prefetched results in `SyncOptions`, the provider's cold-start calls, batching, fallback, the column-list drift test. Tests: a cold pass sends exactly the bundle calls and no per-table reads; each fallback case reads per table; an account switch mid-bundle discards it; a short bundle triggers the short-replica repair; replication suites shuffled six times.
-3. **Load harness mirror** (G9 virtual users call the bundle the same way), so the next load test measures it.
-4. **Flag on by default**, after the request-budget spec with the flag on and one owner-approved Micro run. Lower the request-budget ceilings in the same PR.
-5. **Later, separately measured**: delta mode (`p_watermarks`) so warm passes use the same call, retiring the separate change probe; then entries in the bundle.
-
-Companion issue (separate thread, can run in parallel with 1 and 2): remove duplicate startup reads in the "everything else" bucket.
+- Two scopes in one pass, one failing; overlapping scoped and unscoped passes; interruption between scopes.
+- Account A to B to A, a role downgrade during the call, an edit acknowledged during the call.
+- Partial answers with matching partial counts, duplicate and missing ids, the empty-scope proof.
+- Completed and reopened shows, a trial tombstone, the last class deleted, owed hide-count retries.
+- Hidden parents with visible children, restricted columns, mixed registries.
+- Timeout fallback under concurrent load (the burst of per-table reads it causes), production-sized data.
+- Replication suites shuffled six times; `ringsidePhoneWalk` and the offline specs with the flag on.
 
 ## Risks
 
-- **Filter drift.** The function repeats the client's filters. Mitigated by the parity tests and the column-list test, and by the bundle covering only the cold path, where filters are simplest.
-- **One big call under load.** On a saturated Micro a 40 ms bundle can wait as long as any request, and an 8 s statement timeout fails the whole bundle, not one table. Mitigated by the row budget per batch, entries kept out, and falling back to the per-table path after one failure. Measure the bundle's time on production-sized data before turning the flag on.
-- **Large shows.** A show with thousands of classes would exceed the row budget; the batch splits, and a single oversized show falls back.
-- **Review cost.** Core sync code, a migration and a security surface in one project: expect several Codex rounds. The split above keeps each PR reviewable.
-- **Two cold paths to maintain** until the flag is removed. Remove the per-table cold path only after the bundle has run through a real show weekend.
-
-## Testing phase
-
-1. Behavioral SQL parity and mutation tests in CI (PR 1).
-2. Unit and engine tests, replication suites shuffled (PR 2).
-3. Request-budget spec with the flag on and off on the isolated stack; record the numbers in the PR.
-4. `ringsidePhoneWalk` and the offline specs with the flag on.
-5. One Micro load run with the flag on, owner-approved, compared with the last run.
+- **Filter drift** between SQL and the adapters: parity tests on decoded rows; the flag and per-scope fallback.
+- **One call under load**: on a saturated Micro a timeout fails a whole scope and then sends the per-table burst. Server-side caps, and measure on production-sized data first.
+- **Savings smaller than hoped**: the estimates are from traces. The spike (step 2) measures before the migration.
+- **Review cost**: core sync code plus a security surface; expect several Codex rounds.
 
 ## Non-goals
 
-No change to who sees what, to warm-pass cadence, to the entries probe, or to the server tier and pool settings.
+No change to who sees what, the warm-pass probe, entries, people, or the server tier and pool settings.
 
-## Choices for the owner
+## Choice for the owner
 
-1. Approach: B (bundle function, recommended), A (embedding, no migration, about half the cut) or wait until after launch.
-2. Order: build the companion duplicate-read cleanup first (cheap, no migration), the bundle first, or both in parallel (recommended).
+Which to build: both workstreams in parallel (recommended), the duplicate-read cleanup first and the bundle after measuring, or neither until after launch.

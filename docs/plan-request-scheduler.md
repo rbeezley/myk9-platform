@@ -48,7 +48,7 @@ On a 5xx, 429, 520/503, gateway timeout or `ReadDeadlineError`, both read lanes 
 
 - **Background lane:** B halves (floor 1) and pauses for `Retry-After` or 2 s plus jitter. After 10 consecutive successes B grows by 1 up to its max.
 - **Screen lane:** S halves too, but the floor is 2 so the current screen always makes progress. It recovers by 1 per 10 successes. Screen reads stay ahead of background in order; they are slowed, not demoted.
-- **Timeouts are not retried at once.** A request that hit the read deadline is re-enqueued after a jittered delay (full jitter, 2 to 8 s) and coalesces with any identical in-flight copy, so we never run two copies of the same read.
+- **Timeouts are not retried at once.** A request that hit the read deadline is re-enqueued after a jittered delay (full jitter, 2 to 8 s).
 - Retries by callers (queryClient 0.5 s/1 s, read-deadline retries) re-enter the queue as new requests and obey the same backpressure.
 - P1 is never throttled by this state; its own backoff stays in the mutation queue.
 
@@ -56,7 +56,7 @@ On a 5xx, 429, 520/503, gateway timeout or `ReadDeadlineError`, both read lanes 
 
 - Screen reads reduce concurrency under overload (done: screen lane AIMD, floor 2); background backs off progressively on timeouts, connection failures and overload; recovery is gradual (+1 per 10 successes).
 - Jitter on every retry and pause, so devices never retry in step.
-- No overlapping identical reads (coalescing) and cancel obsolete reads when safe (abort while queued, supersede key).
+- No overlapping identical reads and cancel obsolete reads when safe (abort while queued, supersede key). Overlap is removed at the source (MYK9-3198, 3204, 3206, 3222); fetch-level coalescing was tried and dropped, see Dedup and cancellation.
 - Critical writes keep priority (bypass) and background cannot starve (aging).
 - **Fleet math decides the limits, not the per-device number alone.** Six screen reads times 40 browsers is 240 concurrent reads, which a Micro server cannot serve. The target is a fleet budget (for example at most about 40 to 60 reads in flight across 40 devices), so the measurement step reports per-device peak and the fleet sum, and B and S are chosen so the sum fits the server's measured safe concurrency. The screen cap therefore starts lower than 6 (hypothesis S = 3, B = 2) and the simulation tests S in {2,3,4,6} against B in {1,2,3,4}.
 - **Serial baseline (from the myK9Q comparison, 2026-12-19):** the older myK9Q app syncs serially, one request in flight per device, with the screen's own reads in the same lane. The measurement matrix therefore includes a serial case (S = 1, B = 1, screen and background sharing one slot) beside the lane configurations, and reports first-sync time and screen-read latency for it. If serial meets the first-sync and score-save targets, it becomes the fleet-safe default; the lanes stay available for cases where it does not.
@@ -84,7 +84,7 @@ Decision for PR B: start at S = 4 and B = 3 (a device's first sync stays under a
 
 ## Dedup and cancellation
 
-- Coalesce identical in-flight **GET/HEAD** (same URL, same Authorization subject, same `Prefer`/`Range` headers) onto one network request; each caller gets `response.clone()`. Never for writes or RPC POSTs.
+- **Fetch-level coalescing was built and dropped from PR B (2026-12-19).** Five agy rounds in a row found abort-semantics bugs in it (sharing one body between callers with different `AbortSignal`s, clones, listener leaks). Sharing a response below postgrest-js cannot give each caller its own abort and body lifetime cheaply. Duplicates are removed at their source instead; if measurement still shows duplicate reads, dedupe above the fetch (a keyed in-flight promise of parsed rows in the replication pass), where each caller's abort is simple.
 - A queued background request whose `AbortSignal` fires is removed without sending (sync pass abort, sign-out, navigation). A tag `x-myk9-supersede: <key>` lets a newer queued request replace an older queued one (for example message threads for a show).
 - Sign-out or user switch clears all queued non-P1 work, so one account's reads never run under another's token (token is read at dispatch, not at enqueue, to avoid stale auth).
 
@@ -113,7 +113,6 @@ Decision for PR B: start at S = 4 and B = 3 (a device's first sync stays under a
 ## Risks
 
 - A mistagged read waiting behind background work: mitigated by default P2 and by tagging only known background paths.
-- Coalescing sharing one response across callers with different `signal`s: each caller aborts only its own wait; the shared request is cancelled only when all waiters abort.
 - Added latency from queueing on a healthy server: measured in step 3; B is raised until first sync regression is under 20%.
 
 ## Testing phase

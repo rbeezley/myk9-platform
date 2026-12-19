@@ -141,7 +141,7 @@ export const features = {
   // Per-device request scheduler (MYK9-3224, docs/plan-request-scheduler.md). Reads are ranked
   // (screen, live, background, telemetry) in two lanes with caps (screen 4, background 3) that
   // halve on server overload and grow back; identical in-flight reads share one request; writes,
-  // check-ins and auth are never queued. KILL SWITCH: false = no caps, no coalescing, counters only
+  // check-ins and auth are never queued. KILL SWITCH: false = no caps, no pressure control, counters only
   // (the PR A behaviour). OFF until PR C tags the replication, message and heartbeat reads as
   // background: untagged reads count as screen reads and would fill the screen lane.
   requestScheduler: false,

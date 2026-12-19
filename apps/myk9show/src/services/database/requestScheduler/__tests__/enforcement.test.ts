@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createCoalescingFetch } from '../coalesceReads';
 import { createScheduledFetch } from '../createScheduledFetch';
 import { createPressureController, GROW_AFTER } from '../pressureController';
 import { createRequestScheduler, RequestDroppedError } from '../requestScheduler';
@@ -165,73 +164,6 @@ describe('scheduled fetch reports pressure', () => {
   });
 });
 
-describe('coalescing identical reads', () => {
-  it('makes one request for two identical reads and gives each its own body', async () => {
-    const gate = deferred();
-    const base = vi.fn<typeof fetch>(async () => {
-      await gate.promise;
-      return new Response('{"a":1}', { headers: { 'Content-Type': 'application/json' } });
-    });
-    const f = createCoalescingFetch(base);
-    const one = f(`${REST}/dogs?select=*`, { headers: { Authorization: 'Bearer a' } });
-    const two = f(`${REST}/dogs?select=*`, { headers: { Authorization: 'Bearer a' } });
-    gate.resolve();
-    const [a, b] = await Promise.all([one, two]);
-    expect(base).toHaveBeenCalledTimes(1);
-    expect(await a.json()).toEqual({ a: 1 });
-    expect(await b.json()).toEqual({ a: 1 });
-  });
-
-  it('never shares across users, priorities, or writes', async () => {
-    const base = vi.fn<typeof fetch>(async () => new Response('[]'));
-    const f = createCoalescingFetch(base);
-    await Promise.all([
-      f(`${REST}/dogs`, { headers: { Authorization: 'Bearer a' } }),
-      f(`${REST}/dogs`, { headers: { Authorization: 'Bearer b' } }),
-      f(`${REST}/dogs`, {
-        headers: { Authorization: 'Bearer a', 'x-myk9-priority': 'background' },
-      }),
-      f(`${REST}/dogs`, { method: 'POST', body: '{}' }),
-      f(`${REST}/dogs`, { method: 'POST', body: '{}' }),
-    ]);
-    expect(base).toHaveBeenCalledTimes(5);
-  });
-
-  it('one caller aborting leaves the others; the last one leaving cancels the request', async () => {
-    let seenSignal: AbortSignal | undefined;
-    const gate = deferred();
-    const base = vi.fn<typeof fetch>(async (_i, init) => {
-      seenSignal = init?.signal ?? undefined;
-      await gate.promise;
-      return new Response('[]');
-    });
-    const f = createCoalescingFetch(base);
-    const c1 = new AbortController();
-    const c2 = new AbortController();
-    const one = f(`${REST}/dogs`, { signal: c1.signal });
-    const two = f(`${REST}/dogs`, { signal: c2.signal });
-    c1.abort(new DOMException('gone', 'AbortError'));
-    await expect(one).rejects.toMatchObject({ name: 'AbortError' });
-    expect(seenSignal?.aborted).toBe(false);
-    c2.abort(new DOMException('gone', 'AbortError'));
-    await expect(two).rejects.toMatchObject({ name: 'AbortError' });
-    expect(seenSignal?.aborted).toBe(true);
-    gate.resolve();
-  });
-
-  it('does not cancel a finished request whose bodies are still being read', async () => {
-    let seenSignal: AbortSignal | undefined;
-    const base = vi.fn<typeof fetch>(async (_i, init) => {
-      seenSignal = init?.signal ?? undefined;
-      return new Response('{"a":1}');
-    });
-    const f = createCoalescingFetch(base);
-    const res = await f(`${REST}/dogs`);
-    expect(seenSignal?.aborted).toBe(false);
-    expect(await res.json()).toEqual({ a: 1 });
-  });
-});
-
 describe('review fixes (agy, PR B)', () => {
   it('re-arms the resume timer when it fires before the pause has really ended', async () => {
     let t = 0; // the scheduler's clock, held back from the fake timers on purpose
@@ -271,25 +203,6 @@ describe('review fixes (agy, PR B)', () => {
     expect(ran).toBe(true);
   });
 
-  it('removes its abort listener from a signal once the read has finished', async () => {
-    const controller = new AbortController();
-    const added = vi.spyOn(controller.signal, 'addEventListener');
-    const removed = vi.spyOn(controller.signal, 'removeEventListener');
-    const f = createCoalescingFetch(vi.fn<typeof fetch>(async () => new Response('[]')));
-    const res = await f(`${REST}/dogs`, { signal: controller.signal });
-    await res.text();
-    const listener = added.mock.calls.find(call => call[0] === 'abort')?.[1];
-    expect(listener).toBeDefined();
-    expect(removed).toHaveBeenCalledWith('abort', listener);
-  });
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it('a fractional pause resumes and does not strand the queue', async () => {
     const stats = createRequestStats();
     const scheduler = createRequestScheduler({
@@ -321,84 +234,5 @@ describe('review fixes (agy, PR B)', () => {
     await vi.advanceTimersByTimeAsync(200);
     await Promise.all([first, late]);
     expect(order).toEqual(['queued first', 'arrived late']);
-  });
-
-  it('a refetch in the same turn as an abort never joins the cancelled read', async () => {
-    const signals: AbortSignal[] = [];
-    const gate = deferred();
-    const base = vi.fn<typeof fetch>(async (_i, init) => {
-      signals.push(init!.signal!);
-      await new Promise<void>((resolve, reject) => {
-        gate.promise.then(resolve);
-        init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason), { once: true });
-      });
-      return new Response('[]');
-    });
-    const f = createCoalescingFetch(base);
-    const c = new AbortController();
-    const stale = f(`${REST}/dogs`, { signal: c.signal });
-    const staleResult = stale.catch(e => e);
-    c.abort(new DOMException('gone', 'AbortError'));
-    const fresh = f(`${REST}/dogs`);
-    expect(base).toHaveBeenCalledTimes(2);
-    expect(signals[0].aborted).toBe(true);
-    gate.resolve();
-    await fresh;
-    expect(await staleResult).toMatchObject({ name: 'AbortError' });
-  });
-
-  it('shares only PostgREST reads, and does not clone for a sole caller', async () => {
-    const response = new Response('[]');
-    const base = vi.fn<typeof fetch>(async () => response);
-    const f = createCoalescingFetch(base);
-    const result = await f(`${REST}/dogs`);
-    expect(await result.text()).toBe('[]');
-    expect(response.bodyUsed).toBe(true); // read directly, not through a clone
-    await Promise.all([
-      f('https://x.supabase.co/auth/v1/user'),
-      f('https://x.supabase.co/auth/v1/user'),
-    ]);
-    expect(base).toHaveBeenCalledTimes(3);
-  });
-
-  it('a caller abort after the headers still cancels the upstream read (sole caller)', async () => {
-    let upstream: AbortSignal | undefined;
-    const base = vi.fn<typeof fetch>(async (_input, init) => {
-      upstream = init?.signal ?? undefined;
-      // Headers arrive at once; the body then stalls until the upstream signal aborts.
-      const body = new ReadableStream<Uint8Array>({
-        start(c) {
-          upstream?.addEventListener('abort', () => c.error(upstream?.reason), { once: true });
-        },
-      });
-      return new Response(body);
-    });
-    const f = createCoalescingFetch(base);
-    const caller = new AbortController();
-    const res = await f(`${REST}/dogs`, { signal: caller.signal });
-    expect(upstream?.aborted).toBe(false);
-    const reading = res.text().catch((error: unknown) => error);
-    caller.abort(new DOMException('gone', 'AbortError'));
-    expect(upstream?.aborted).toBe(true);
-    expect(await reading).toBeDefined();
-  });
-
-  it('a shared read stays alive until the last caller leaves after the headers', async () => {
-    let upstream: AbortSignal | undefined;
-    const base = vi.fn<typeof fetch>(async (_input, init) => {
-      upstream = init?.signal ?? undefined;
-      return new Response(new ReadableStream<Uint8Array>({ start() {} }));
-    });
-    const f = createCoalescingFetch(base);
-    const a = new AbortController();
-    const b = new AbortController();
-    const first = f(`${REST}/dogs`, { signal: a.signal });
-    const second = f(`${REST}/dogs`, { signal: b.signal });
-    await Promise.all([first, second]);
-    expect(base).toHaveBeenCalledTimes(1);
-    a.abort();
-    expect(upstream?.aborted).toBe(false);
-    b.abort();
-    expect(upstream?.aborted).toBe(true);
   });
 });

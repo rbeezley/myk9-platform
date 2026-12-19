@@ -1,5 +1,4 @@
 import { features } from '@/config/features';
-import { createCoalescingFetch } from './coalesceReads';
 import { createScheduledFetch } from './createScheduledFetch';
 import { createPressureController } from './pressureController';
 import { createRequestScheduler, type SchedulerLimits } from './requestScheduler';
@@ -31,10 +30,8 @@ const pressure = features.requestScheduler
     })
   : undefined;
 
-export const withRequestScheduler = (baseFetch: typeof fetch): typeof fetch => {
-  const scheduled = createScheduledFetch(baseFetch, requestScheduler, requestStats, pressure);
-  return features.requestScheduler ? createCoalescingFetch(scheduled) : scheduled;
-};
+export const withRequestScheduler = (baseFetch: typeof fetch): typeof fetch =>
+  createScheduledFetch(baseFetch, requestScheduler, requestStats, pressure);
 
 if (typeof window !== 'undefined') {
   (window as unknown as { __myk9RequestStats?: unknown }).__myk9RequestStats = {

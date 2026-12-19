@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3224",
   "kb": 9,
-  "reason": "Request scheduler in the fetch chain (classifier, two-lane queue, counters). Caps, pressure control and read coalescing (PR B); the saving is runtime database requests, the bytes are the cost."
+  "reason": "Request scheduler in the fetch chain (classifier, two-lane queue, counters). Caps and pressure control (PR B); the saving is runtime database requests, the bytes are the cost."
 }

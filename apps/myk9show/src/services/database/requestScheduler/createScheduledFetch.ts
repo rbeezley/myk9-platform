@@ -1,8 +1,7 @@
 /**
  * MYK9-3224: the scheduling layer of the Supabase client's fetch chain:
- * `stepUp( coalesce( scheduled( readDeadline( fetch ) ) ) )`. It sits above the read deadline so
+ * `stepUp( scheduled( readDeadline( fetch ) ) )`. It sits above the read deadline so
  * time spent queued never spends the 30 s budget, which starts when the request is dispatched.
- * Coalescing sits above it so a duplicate read never takes a queue slot.
  *
  * Writes, auth and other services are never queued: they are only counted. A finished read
  * tells the pressure controller whether the server is healthy.

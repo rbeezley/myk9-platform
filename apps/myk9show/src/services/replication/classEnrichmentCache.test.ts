@@ -37,6 +37,8 @@ import {
   affectsClassEnrichment,
   invalidateClassEnrichment,
   invalidateClassEnrichmentForAssignments,
+  invalidateStaleClassEnrichment,
+  FULL_SYNC_REUSE_MS,
   resolveClassEnrichment,
   type ClassEnrichmentDeps,
 } from './classEnrichmentCache';
@@ -405,6 +407,51 @@ describe('class enrichment cache (MYK9-1360)', () => {
 
     it('is false for status and score edits', () => {
       expect(affectsClassEnrichment({ classStatus: 'completed', scoredCount: 4 })).toBe(false);
+    });
+  });
+  describe('invalidateStaleClassEnrichment (MYK9-3234)', () => {
+    it('keeps what a sibling forced pass looked up moments ago', async () => {
+      const rows = [row('c1', 'trial-1')];
+      await resolve(rows);
+      clock += FULL_SYNC_REUSE_MS - 1;
+
+      invalidateStaleClassEnrichment();
+      await resolve(rows);
+
+      for (const mock of Object.values(resolvers)) expect(mock).toHaveBeenCalledTimes(1);
+      expect(trialsReads()).toBe(1);
+    });
+
+    it('drops everything once an entry is older than the reuse window', async () => {
+      const rows = [row('c1', 'trial-1')];
+      await resolve(rows);
+      clock += FULL_SYNC_REUSE_MS;
+
+      invalidateStaleClassEnrichment();
+      await resolve(rows);
+
+      for (const mock of Object.values(resolvers)) expect(mock).toHaveBeenCalledTimes(2);
+      expect(trialsReads()).toBe(2);
+    });
+
+    it('does not discard a lookup that is still in flight when nothing is stale', async () => {
+      let release: (value: Map<string, unknown>) => void = () => {};
+      await resolve([row('c2', 'trial-2')]);
+      resolvers.judges.mockClear();
+      resolvers.judges.mockImplementationOnce(
+        () => new Promise<Map<string, unknown>>(resolveJudges => (release = resolveJudges))
+      );
+      const rows = [row('c1', 'trial-1')];
+      const pending = resolve(rows);
+      await vi.waitFor(() => expect(resolvers.judges).toHaveBeenCalled());
+
+      invalidateStaleClassEnrichment();
+      release(new Map([['c1', null]]));
+      await pending;
+      await resolve(rows);
+
+      // The first lookup was remembered, so the repeat makes no second one.
+      expect(resolvers.judges).toHaveBeenCalledTimes(1);
     });
   });
 });

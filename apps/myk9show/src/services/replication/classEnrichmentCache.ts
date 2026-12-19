@@ -130,6 +130,26 @@ export function invalidateClassEnrichment(showId?: string): void {
   }
 }
 
+/** How recent an entry must be for a forced full sync to reuse it (MYK9-3234). */
+export const FULL_SYNC_REUSE_MS = 15_000;
+
+/**
+ * A forced full sync re-derives its enrichment, but a cold device runs one forced pass per trial
+ * within a second or two: each would wipe what the pass before it just looked up, and bump the
+ * generation so a lookup still in flight is not remembered either. Drop everything only when some
+ * entry is older than `maxAgeMs`; entries all newer than that were resolved moments ago and are
+ * as current as a new lookup would be.
+ */
+export function invalidateStaleClassEnrichment(maxAgeMs: number = FULL_SYNC_REUSE_MS): void {
+  const at = nowMs();
+  for (const entry of entries.values()) {
+    if (at - entry.storedAt >= maxAgeMs) {
+      invalidateClassEnrichment();
+      return;
+    }
+  }
+}
+
 /**
  * Start the `trials` read for a trial-scoped class sync before its class rows arrive. A no-op
  * when the show of this trial is already known (a warm device needs no read), a recent read is

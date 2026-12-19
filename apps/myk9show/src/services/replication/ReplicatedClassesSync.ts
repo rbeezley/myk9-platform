@@ -21,7 +21,7 @@ import { createInFlightSharer, type ShareRead } from '@/services/database/_share
 import { readPersistedAuthUserId } from '@/services/database/persistedAuthUserId';
 import {
   HideCountLookupFailedError,
-  invalidateClassEnrichment,
+  invalidateStaleClassEnrichment,
   noteTrialHadNoClasses,
   prefetchClassTrials,
   resolveClassEnrichment,
@@ -377,7 +377,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       },
       fetchRemoteRows: async ({ scope, since, forceFullSync, signal }) => {
         // A full sync re-derives everything; never answer it from the enrichment cache.
-        if (forceFullSync) invalidateClassEnrichment();
+        // MYK9-3234: passes of one cold start share what the pass before them just looked up.
+        if (forceFullSync) invalidateStaleClassEnrichment();
         // MYK9-2907: a cold or forced (full) trial-scoped pass names its trial now, so its
         // `trials` read overlaps the class fetch instead of following it.
         // MYK9-3232: with sibling trial passes running, enrichment reads `trials` once for all.

@@ -179,7 +179,11 @@ export function EntryStatusCard({
             {card.pill}
           </span>
           <p className="text-sm font-semibold">{card.headline}</p>
-          <p className="text-sm text-muted-foreground">{card.detail}</p>
+          <p className="text-sm text-muted-foreground">
+            {lateEntryReason && card.primary?.kind === 'late-entry'
+              ? `Late entries are unavailable: ${lateEntryReason}.`
+              : card.detail}
+          </p>
         </div>
         {blocked && card.secondary.some(action => action.kind === 'copy-link') && (
           <div className="mt-2">

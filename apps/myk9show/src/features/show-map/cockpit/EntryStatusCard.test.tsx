@@ -201,5 +201,9 @@ describe('EntryStatusCard', () => {
     const button = screen.getByRole('button', { name: 'Add late entry' });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('title', 'No classes with space');
+    expect(
+      screen.getByText('Late entries are unavailable: No classes with space.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/You can still add late/)).not.toBeInTheDocument();
   });
 });

@@ -4,8 +4,10 @@ import { supabase } from '@/lib/supabase';
 import { PUBLISH_BLOCKERS_DEADLINE_MS } from '@/features/publishing/usePublishBlockers';
 import { ScopeType, UserRole, type RoleScope } from '@/types/auth-types';
 
-export const clubFirstShowStateQueryKey = (clubId: string) =>
-  ['clubs', clubId, 'first-show-state'] as const;
+// Not under the ['clubs'] prefix (MYK9-3243): the clubs replication invalidates that prefix on every
+// download pass, and this online-only read would be sent again each time. The card only needs a fresh
+// answer per visit (staleTime 0 plus refetch on mount).
+export const clubFirstShowStateQueryKey = (clubId: string) => ['first-show-state', clubId] as const;
 
 interface FirstShowAnswer {
   publishedEver: boolean;

@@ -11,8 +11,6 @@ interface ChannelStatuses {
   byShow: Readonly<Record<string, ShowChangeStatus>>;
 }
 
-const noop = (): void => {};
-
 /**
  * True only while the browser is online AND every show's realtime change channel
  * reports SUBSCRIBED (MYK9-1306). Anything else, including no status yet, is
@@ -28,15 +26,21 @@ export function useShowChannelsLive(showIds: readonly string[]): boolean {
 
   useEffect(() => {
     const unsubscribes = showIds.map(showId =>
-      subscribeToShowChanges(showId, noop, status => {
-        setStatuses(previous => ({
-          forShowIds: showIds,
-          byShow: {
-            ...(previous.forShowIds === showIds ? previous.byShow : {}),
-            [showId]: status,
-          },
-        }));
-      })
+      subscribeToShowChanges(
+        showId,
+        // A fresh listener per subscription: the registry keeps listeners in a Set, so a
+        // shared one would count two mounts as one and close the channel under the other.
+        () => {},
+        status => {
+          setStatuses(previous => ({
+            forShowIds: showIds,
+            byShow: {
+              ...(previous.forShowIds === showIds ? previous.byShow : {}),
+              [showId]: status,
+            },
+          }));
+        }
+      )
     );
     return () => {
       for (const unsubscribe of unsubscribes) unsubscribe();

@@ -199,4 +199,33 @@ describe('ElementCard', () => {
     expect(screen.getByText('Advanced')).toBeInTheDocument();
     expect(screen.getByText('$10/class')).toBeInTheDocument();
   });
+
+  // MYK9-3160: a class with its own fee must not show the show's fee.
+  it('shows one header price when every class costs the same, even from its own fee', () => {
+    const levels = baseLevels.map(l => ({ ...l, fee: 30 }));
+    render(<ElementCard {...defaultProps} levels={levels} />);
+    expect(screen.getByText('$30/class')).toBeInTheDocument();
+    expect(screen.queryByText('$10/class')).not.toBeInTheDocument();
+    expect(screen.queryByText('$30')).not.toBeInTheDocument();
+  });
+
+  it('names each class its own price when the fees differ', () => {
+    const levels = baseLevels.slice(0, 2).map((l, i) => (i === 0 ? { ...l, fee: 35 } : l));
+    render(<ElementCard {...defaultProps} levels={levels} />);
+    expect(screen.queryByText(/\/class/)).not.toBeInTheDocument();
+    expect(screen.getByText('$35')).toBeInTheDocument();
+    expect(screen.getByText('$10')).toBeInTheDocument();
+  });
+
+  it("shows a single-class element's own fee", () => {
+    render(
+      <ElementCard
+        {...defaultProps}
+        isSingleClass
+        levels={[{ ...baseLevels[0], displayLabel: '', fee: 40 }]}
+      />
+    );
+    expect(screen.getByText('$40')).toBeInTheDocument();
+    expect(screen.queryByText('$10')).not.toBeInTheDocument();
+  });
 });

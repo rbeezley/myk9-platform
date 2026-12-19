@@ -143,6 +143,22 @@ describe('planCopy (MYK9-3092)', () => {
     ]);
   });
 
+  it("charges the target class's own fee, not the show's (MYK9-3160)", () => {
+    const plan = planCopy({
+      sourceTrialId: 't1',
+      targetTrialIds: ['t2', 't3'],
+      groupsByTrial: trials({
+        t1: [group('Interior', [level('a1', { isSelected: true })])],
+        t2: [group('Interior', [level('b1', { fee: 42 })])],
+        t3: [group('Interior', [level('c1')])],
+      }),
+    });
+    expect(plan.additions).toMatchObject([
+      { trialId: 't2', classId: 'b1', fee: 42 },
+      { trialId: 't3', classId: 'c1', fee: 30 },
+    ]);
+  });
+
   it('copies a class the dog is already entered in as a source', () => {
     const plan = planCopy({
       sourceTrialId: 't1',

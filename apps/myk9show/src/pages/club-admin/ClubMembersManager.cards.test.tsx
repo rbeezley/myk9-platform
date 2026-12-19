@@ -233,13 +233,12 @@ describe('notices above the list', () => {
     expect(await screen.findByText(/3 upcoming shows and nobody appointed/i)).toBeVisible();
   });
 
-  it('says it is the only appointed secretary while shows are coming up', async () => {
+  it('keeps the only-secretary warning for the revoke dialog, not the list header', async () => {
     m.countUpcomingClubShows.mockResolvedValue(2);
     renderList();
 
-    expect(
-      await screen.findByText(/only appointed secretary, with 2 upcoming shows/i)
-    ).toBeVisible();
+    await screen.findByText('Grace Hopper');
+    expect(screen.queryByText(/only appointed secretary/i)).not.toBeInTheDocument();
   });
 
   it('stays quiet about the last secretary when no shows are upcoming', async () => {

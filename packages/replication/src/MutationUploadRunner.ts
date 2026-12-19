@@ -237,13 +237,14 @@ export class MutationUploadRunner {
       for (const mutation of sortedMutations) {
         // Cancelled: start no further mutation. Unconfirmed ones stay pending.
         if (signal?.aborted) break;
+        if (mutationOwner.holdForPassOwner(mutation, passAuthUserId, blockedDependencyIds, skipped))
+          continue;
+        // After the owner check: another user's write is never sent by this pass, so it holds no row.
         if (rowOrder.waitsBehindEarlierWrite(mutation)) {
           skipped.dependency++;
           blockedDependencyIds.add(mutation.id);
           continue;
         }
-        if (mutationOwner.holdForPassOwner(mutation, passAuthUserId, blockedDependencyIds, skipped))
-          continue;
 
         const unresolvedDependencies = (mutation.dependsOn ?? []).filter(
           dependencyId =>
@@ -298,6 +299,7 @@ export class MutationUploadRunner {
         );
         if (!queuedMutation) {
           skipped.vanished++;
+          rowOrder.release(mutation);
           continue;
         }
 
@@ -413,6 +415,8 @@ export class MutationUploadRunner {
               failedDependencyIds,
               requestRowRefetch: this.requestRowRefetch,
             });
+            // Null: parked at the OCC cap or already gone, so it no longer holds its row.
+            if (backoffCandidate === null) rowOrder.release(queuedMutation);
             if (
               backoffCandidate !== null &&
               (earliestBackoff === null || backoffCandidate < earliestBackoff)
@@ -429,7 +433,10 @@ export class MutationUploadRunner {
             REPLICATION_STORES.PENDING_MUTATIONS,
             queuedMutation.id
           )) as PendingMutation | undefined;
-          if (!current) continue;
+          if (!current) {
+            rowOrder.release(queuedMutation);
+            continue;
+          }
           const failure = classifyMutationFailure({
             mutation: current,
             error,

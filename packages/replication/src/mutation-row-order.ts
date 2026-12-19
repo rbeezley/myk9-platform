@@ -33,8 +33,13 @@ export class RowOrderGate {
     return false;
   }
 
-  /** The write was acknowledged: later writes to its row may go. */
+  /**
+   * The write left the queue (acknowledged, parked or gone): later writes to its row may go.
+   * Only an ordered write releases, as only one acquires: an unrelated write to the same row
+   * must not free a hold an earlier ringside write still has.
+   */
   release(mutation: PendingMutation): void {
+    if (mutation.rpc?.name !== ORDERED_RPC) return;
     this.held.delete(rowKey(mutation));
   }
 }

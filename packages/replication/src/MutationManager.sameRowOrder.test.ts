@@ -178,4 +178,127 @@ describe('MutationManager: later writes to a row wait for earlier ones (MYK9-326
     expect(await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS)).toHaveLength(0);
     expect(await db.getAll(REPLICATION_STORES.FAILED_MUTATIONS)).toHaveLength(1);
   });
+
+  function managerWith(rpc: unknown, extra: Record<string, unknown> = {}) {
+    const supabase = { rpc, ...extra } as never;
+    manager = new MutationManager(supabase, {
+      logger: createLogger(),
+      maxOccAttempts: 1,
+      getCurrentUserId: async () => AUTH_USER_ID,
+      getCurrentUploadContext: async () => ({ authUserId: AUTH_USER_ID, supabaseClient: supabase }),
+    });
+  }
+
+  function ringside(id: string, fields: Record<string, unknown>, overrides = {}) {
+    return {
+      id,
+      authUserId: AUTH_USER_ID,
+      tableName: 'entries',
+      operation: 'UPDATE' as const,
+      rowId: 'entry-25',
+      data: { id: 'entry-25' },
+      timestamp: Date.now(),
+      retries: 0,
+      status: 'pending' as const,
+      serverVersion: 3,
+      rpc: { name: RPC, fields },
+      ...overrides,
+    };
+  }
+
+  it("does not hold the current judge's score behind another user's queued write", async () => {
+    const sent: string[][] = [];
+    const rpc = vi.fn((_name: string, args: RpcArgs) => {
+      sent.push(Object.keys(args.p_fields));
+      return Promise.resolve({ data: 4, error: null, status: 200 });
+    });
+    managerWith(rpc);
+    await db.put(
+      REPLICATION_STORES.PENDING_MUTATIONS,
+      ringside(
+        'foreign',
+        { check_in_status: 'in-ring' },
+        { authUserId: 'previous-user', timestamp: 1 }
+      )
+    );
+    await queue('entry-25', { is_scored: true });
+
+    await manager.uploadPendingMutations();
+
+    expect(sent).toEqual([['is_scored']]);
+    expect((await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS)).map(m => m.id)).toEqual([
+      'foreign',
+    ]);
+  });
+
+  it('lets the score go when the earlier write is parked at the version-conflict cap', async () => {
+    const sent: string[][] = [];
+    const rpc = vi.fn((_name: string, args: RpcArgs) => {
+      const fields = Object.keys(args.p_fields);
+      sent.push(fields);
+      if (fields.includes('check_in_status')) {
+        return Promise.resolve({
+          data: null,
+          error: { code: '40001', message: 'Version conflict', details: '9' },
+          status: 409,
+        });
+      }
+      return Promise.resolve({ data: 10, error: null, status: 200 });
+    });
+    managerWith(rpc);
+    await queue('entry-25', { check_in_status: 'in-ring' });
+    await queue('entry-25', { is_scored: true });
+
+    await manager.uploadPendingMutations();
+
+    expect(sent).toEqual([['check_in_status'], ['is_scored']]);
+    expect(await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS)).toHaveLength(0);
+    expect(await db.getAll(REPLICATION_STORES.FAILED_MUTATIONS)).toHaveLength(1);
+  });
+
+  it('keeps the hold when an unrelated direct write to the same entry uploads in between', async () => {
+    const sent: string[][] = [];
+    const rpc = vi.fn((_name: string, args: RpcArgs) => {
+      const fields = Object.keys(args.p_fields);
+      sent.push(fields);
+      if (fields.includes('check_in_status')) {
+        return Promise.resolve({
+          data: null,
+          error: { code: '', message: 'internal' },
+          status: 500,
+        });
+      }
+      return Promise.resolve({ data: 4, error: null, status: 200 });
+    });
+    // A direct UPDATE filters on id and version, then selects the row back.
+    const filtered: Record<string, unknown> = {
+      select: () => Promise.resolve({ data: [{ id: 'entry-25', version: 4 }], error: null }),
+    };
+    filtered.eq = () => filtered;
+    const from = vi.fn(() => ({ update: () => filtered }));
+    managerWith(rpc, { from });
+    const t = Date.now();
+    await db.put(
+      REPLICATION_STORES.PENDING_MUTATIONS,
+      ringside('in-ring', { check_in_status: 'in-ring' }, { timestamp: t })
+    );
+    await db.put(REPLICATION_STORES.PENDING_MUTATIONS, {
+      ...ringside('desk', {}, { timestamp: t + 1 }),
+      rpc: undefined,
+      data: { id: 'entry-25', notes: 'desk' },
+    });
+    await db.put(
+      REPLICATION_STORES.PENDING_MUTATIONS,
+      ringside('score', { is_scored: true }, { timestamp: t + 2 })
+    );
+
+    await manager.uploadPendingMutations();
+
+    expect(from).toHaveBeenCalled();
+    expect(sent).toEqual([['check_in_status']]);
+    expect((await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS)).map(m => m.id).sort()).toEqual([
+      'in-ring',
+      'score',
+    ]);
+  });
 });

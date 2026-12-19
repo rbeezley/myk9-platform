@@ -69,6 +69,9 @@ vi.mock('@/lib/notifications', () => ({
   },
 }));
 
+// The backlog note reads the queue count itself; this suite scripts that count call by call.
+vi.mock('@/hooks/useQueueBacklogNotice', () => ({ useQueueBacklogNotice: vi.fn() }));
+
 vi.mock('@/hooks/useStoreSubscriptions', () => ({
   useStoreSubscriptions: () => undefined,
 }));

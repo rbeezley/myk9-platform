@@ -16,6 +16,7 @@ import { adoptHeldRingsideScoresForLiveClaim } from '@/services/replication/held
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
+import { useQueueBacklogNotice } from '@/hooks/useQueueBacklogNotice';
 import { useStoreSubscriptions } from '@/hooks/useStoreSubscriptions';
 import { resolveSessionUser } from '@/hooks/authSessionUser';
 import { logger } from '@/services/LoggingService';
@@ -840,6 +841,9 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
     window.addEventListener('replication:queue-overflow', handleQueueOverflow);
     return () => window.removeEventListener('replication:queue-overflow', handleQueueOverflow);
   }, []);
+
+  // A calm one-time note when many changes are waiting to be sent (MYK9-3164).
+  useQueueBacklogNotice();
 
   // Listen for circuit breaker recovery — show toast and re-sync
   useEffect(() => {

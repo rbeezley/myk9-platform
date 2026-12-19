@@ -18,6 +18,9 @@ import { syncAtShowData } from '@/features/at-show/atShowDataAdapter';
 import { replicatedArmbandsTable } from '@/services/replication';
 import { logger } from '@/services/LoggingService';
 
+/** The page's own passes already fetched armbands this recently: the batch's refresh is skipped (MYK9-3206). */
+const ARMBANDS_FRESH_MS = 60_000;
+
 /** A cap, so an account with many shows cannot start an unbounded sync burst. */
 export const MAX_SHOWS_SAVED_OFFLINE = 6;
 
@@ -73,7 +76,7 @@ export function saveEnteredShowsOffline(
       }
     }
     try {
-      await replicatedArmbandsTable.sync();
+      await replicatedArmbandsTable.syncUnlessFresh(ARMBANDS_FRESH_MS);
     } catch (error) {
       logger.warn('Could not save the armbands for offline use', 'database', {
         error: error instanceof Error ? error.message : String(error),

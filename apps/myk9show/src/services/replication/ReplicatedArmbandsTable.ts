@@ -195,6 +195,31 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
     return this.syncCoalesced();
   }
 
+  /** When a sync of any kind last succeeded, for `syncUnlessFresh`. */
+  private lastSuccessAt = 0;
+
+  /**
+   * Sync unless a sync succeeded within `maxAgeMs` and the attended set has not grown since (MYK9-3206).
+   * For a caller that only wants the armbands to be on the device (the My Entries offline save, which
+   * runs after the page's own passes already fetched them), not the latest realtime change.
+   */
+  async syncUnlessFresh(maxAgeMs: number): Promise<SyncResult> {
+    const attended = await getAttendedShowsFilter();
+    if (
+      Date.now() - this.lastSuccessAt < maxAgeMs &&
+      !attendedScopeGrew(this.getTableName(), attended)
+    ) {
+      return {
+        tableName: this.getTableName(),
+        success: true,
+        operation: 'incremental-sync',
+        rowsAffected: 0,
+        duration: 0,
+      } as SyncResult;
+    }
+    return this.sync();
+  }
+
   /** The plain sync a caller is running now, and the one trailing run that follows it (MYK9-3206). */
   private plainRun: Promise<SyncResult> | null = null;
   private plainTrailing: Promise<SyncResult> | null = null;
@@ -371,6 +396,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
     );
 
     if (result.success) commitAttendedScope(this.getTableName(), attended, syncAccountId);
+    if (result.success) this.lastSuccessAt = Date.now();
 
     if (!result.success && result.error && !isAbortSyncError(result.error)) {
       logger.error(`[${this.getTableName()}] Sync failed:`, result.error);

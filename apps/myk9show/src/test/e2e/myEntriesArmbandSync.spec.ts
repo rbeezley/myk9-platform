@@ -8,14 +8,15 @@ import { goOffline, reportOffline } from './helpers/offlineBackend';
  * refresh), and a cold offline reload afterwards must still hold the account's armbands.
  *
  * The unit tests mock the table adapters, so they cannot see the total a real page load makes;
- * this counts the real `armbands` REST requests. The ceiling allows the replication pass plus one
- * shared run and its one trailing run, and fails on the five-call pattern seen in production.
+ * this counts the real `armbands` GET requests (a cold sync also sends one HEAD count, which is not a
+ * download). The ceiling allows the replication pass, the account read's backfill and one spare; the
+ * offline save no longer adds its own, and production showed five requests before this change.
  */
 const MAX_ARMBAND_REQUESTS_ON_LOAD = 3;
 
 test.describe.configure({ timeout: 150_000 });
 
-function savedArmbandRows(page: Page): Promise<number> {
+function savedRows(page: Page, tableName: string): Promise<number> {
   return page.evaluate(
     () =>
       new Promise<number>(resolve => {
@@ -26,11 +27,13 @@ function savedArmbandRows(page: Page): Promise<number> {
             .transaction('replicated_tables')
             .objectStore('replicated_tables')
             .getAll();
-          rows.onsuccess = () =>
+          rows.onsuccess = () => {
+            open.result.close();
             resolve(
-              rows.result.filter((row: { tableName?: string }) => row.tableName === 'armbands')
+              rows.result.filter((row: { tableName?: string }) => row.tableName === tableName)
                 .length
             );
+          };
           rows.onerror = () => resolve(0);
         };
       })
@@ -43,7 +46,8 @@ test('My Entries syncs armbands in one shared run, and a cold offline reload kee
 }) => {
   let armbandRequests = 0;
   page.on('request', request => {
-    if (/\/rest\/v1\/armbands(\?|$)/.test(request.url())) armbandRequests += 1;
+    if (request.method() === 'GET' && /\/rest\/v1\/armbands(\?|$)/.test(request.url()))
+      armbandRequests += 1;
   });
 
   await signInAsExhibitor(page, '/exhibitor/entries');
@@ -52,9 +56,13 @@ test('My Entries syncs armbands in one shared run, and a cold offline reload kee
     timeout: 45_000,
   });
 
-  // The offline save runs in the background after the read: wait for armbands to land on the device.
+  // The offline save runs in the background after the read: wait for both the entries and the
+  // armbands to land on the device before counting or cutting the backend off.
   await expect
-    .poll(() => savedArmbandRows(page), { timeout: 120_000, intervals: [3_000] })
+    .poll(() => savedRows(page, 'entries'), { timeout: 120_000, intervals: [3_000] })
+    .toBeGreaterThan(0);
+  await expect
+    .poll(() => savedRows(page, 'armbands'), { timeout: 60_000, intervals: [2_000] })
     .toBeGreaterThan(0);
   // Let every caller finish before counting, so a late straggler is not missed.
   await page.waitForTimeout(6_000);
@@ -68,6 +76,6 @@ test('My Entries syncs armbands in one shared run, and a cold offline reload kee
   await expect(page.getByRole('status').filter({ hasText: /class entr/i })).toBeVisible({
     timeout: 90_000,
   });
-  expect(await savedArmbandRows(page)).toBeGreaterThan(0);
+  expect(await savedRows(page, 'armbands')).toBeGreaterThan(0);
   expect(interceptedCount()).toBeGreaterThan(0);
 });

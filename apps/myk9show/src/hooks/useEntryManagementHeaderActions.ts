@@ -61,9 +61,10 @@ export function useEntryManagementHeaderActions({
   entriesVersion,
   exportEnabled,
   onExport,
-}: UseEntryManagementHeaderActionsOptions): void {
+}: UseEntryManagementHeaderActionsOptions): number | undefined {
   const { pulls, moveUps, registrationNeeded } = counts;
-  const waitlist = useWaitlistWaiting(showId, canManage)?.count;
+  const waiting = useWaitlistWaiting(showId, canManage);
+  const waitlist = waiting?.count;
   // No capacity read at all when the viewer could not act on the answer. While it loads the row
   // stays enabled: a disabled flash is worse than a wizard that says the class is full.
   const capacity = useQuery({
@@ -107,4 +108,7 @@ export function useEntryManagementHeaderActions({
     showId
   );
   usePageExportAction({ id: 'entries', enabled: exportEnabled, run: onExport });
+  // MYK9-3186: everyone on the waitlists, for the count link on the page. Handed back from this
+  // one read so the page mounts no second subscriber to the same replica tables.
+  return waiting?.onWaitlist;
 }

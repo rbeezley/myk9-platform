@@ -266,7 +266,7 @@ const EntryManagementPage: React.FC = () => {
     [entries]
   );
 
-  useEntryManagementHeaderActions({
+  const waitlistCount = useEntryManagementHeaderActions({
     isShowClosed,
     showId: selectedShowId || undefined,
     canManage: manageScope.status === 'resolved' && manageScope.canManage,
@@ -502,6 +502,7 @@ const EntryManagementPage: React.FC = () => {
                       trialClassesUnknown={trialClassesUnknown}
                       onRetryTrialClasses={() => void refetchTrialClasses()}
                       showId={selectedShowId}
+                      waitlistCount={waitlistCount}
                       {...(selectedShow?.name ? { showName: selectedShow.name } : {})}
                       busy={isProcessing}
                       lastEmailedMap={lastEmailedMap}

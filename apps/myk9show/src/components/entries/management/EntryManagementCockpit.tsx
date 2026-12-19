@@ -66,6 +66,8 @@ interface EntryManagementCockpitProps {
   trialClassesUnknown?: boolean;
   onRetryTrialClasses?: () => void;
   showId: string;
+  /** Everyone on the show's waitlists (MYK9-3186); unset while unread. */
+  waitlistCount?: number | undefined;
   showName?: string;
   busy?: boolean;
   lastEmailedMap?: Record<string, string>;
@@ -116,6 +118,7 @@ export function EntryManagementCockpit({
   trialClassesUnknown = false,
   onRetryTrialClasses,
   showId,
+  waitlistCount,
   showName,
   busy = false,
   lastEmailedMap = {},
@@ -281,7 +284,7 @@ export function EntryManagementCockpit({
         </p>
       )}
 
-      <WaitlistCountLink showId={showId} />
+      <WaitlistCountLink showId={showId} count={waitlistCount} />
 
       {cockpit.state.search && (
         <p role="status" className="text-sm text-muted-foreground">

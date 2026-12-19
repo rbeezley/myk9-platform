@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { useWaitlistWaiting } from '@/features/waiting-for-you/useWaitlistWaiting';
 import { getEntryListHref } from './entryManagementViews';
 
 /** "8 on the waitlist": the count is dogs-in-classes, the unit the Waitlist list itself shows. */
@@ -11,12 +10,17 @@ function waitlistCountLabel(count: number): string {
  * MYK9-3186: entries that went to a waitlist are not in the entry forms below, so a secretary
  * looking at "4 entries from 1 entry form" had no sign that more dogs were waiting. This says how
  * many, with a link to the Waitlist list. Nothing renders while the count is unread or zero, so
- * a show with no waitlist looks as it did. The count comes from the replica read the Actions menu
- * row already shares, so it adds no server request.
+ * a show with no waitlist looks as it did. The page hands it the count from the waitlist read the
+ * Actions menu already holds (replica data, no extra request, no second subscriber).
  */
-export function WaitlistCountLink({ showId }: { showId: string }) {
-  const count = useWaitlistWaiting(showId)?.onWaitlist ?? 0;
-  if (count <= 0) return null;
+export function WaitlistCountLink({
+  showId,
+  count,
+}: {
+  showId: string;
+  count: number | undefined;
+}) {
+  if (count === undefined || count <= 0) return null;
   return (
     <p className="text-sm text-muted-foreground" data-testid="waitlist-count">
       <Link

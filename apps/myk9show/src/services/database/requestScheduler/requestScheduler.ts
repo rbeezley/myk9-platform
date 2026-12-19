@@ -20,7 +20,19 @@ export interface RequestScheduler {
   run<R>(cls: ReadClass, task: () => Promise<R>, signal?: AbortSignal | null): Promise<R>;
   setLimits(limits: Partial<SchedulerLimits>): void;
   limits(): SchedulerLimits;
+  /** No request of this lane starts for `ms`; running ones finish. Extends, never shortens. */
+  pauseLane(lane: Lane, ms: number): void;
 }
+
+/** A telemetry request that waited too long is dropped, not run late (its next tick replaces it). */
+export class RequestDroppedError extends Error {
+  override readonly name = 'RequestDroppedError';
+  constructor() {
+    super('Telemetry request dropped after waiting too long in the queue');
+  }
+}
+
+export const TELEMETRY_DROP_MS = 15_000;
 
 interface Waiter {
   cls: ReadClass;
@@ -35,12 +47,20 @@ export function createRequestScheduler(options: {
   limits: SchedulerLimits;
   stats: RequestStats;
   agingMs?: number;
+  telemetryDropMs?: number;
   now?: () => number;
 }): RequestScheduler {
-  const { stats, agingMs = DEFAULT_AGING_MS, now = () => performance.now() } = options;
+  const {
+    stats,
+    agingMs = DEFAULT_AGING_MS,
+    telemetryDropMs = TELEMETRY_DROP_MS,
+    now = () => performance.now(),
+  } = options;
   const limit: SchedulerLimits = { ...options.limits };
   const active: Record<Lane, number> = { screen: 0, background: 0 };
   const waiting: Record<Lane, Waiter[]> = { screen: [], background: [] };
+  const pausedUntil: Record<Lane, number> = { screen: 0, background: 0 };
+  const resumeTimer: Partial<Record<Lane, ReturnType<typeof setTimeout>>> = {};
   let seq = 0;
 
   const rank = (cls: ReadClass) => READ_CLASSES.indexOf(cls);
@@ -54,6 +74,7 @@ export function createRequestScheduler(options: {
   function pump(lane: Lane): void {
     while (active[lane] < limit[lane] && waiting[lane].length > 0) {
       const at = now();
+      if (at < pausedUntil[lane]) return;
       let best = 0;
       for (let i = 1; i < waiting[lane].length; i++) {
         const a = waiting[lane][i];
@@ -97,7 +118,7 @@ export function createRequestScheduler(options: {
             }
           );
         };
-        if (active[lane] < limit[lane]) {
+        if (active[lane] < limit[lane] && now() >= pausedUntil[lane]) {
           active[lane]++;
           launch();
           return;
@@ -106,12 +127,28 @@ export function createRequestScheduler(options: {
         const waiter: Waiter = { cls, seq: seq++, queuedAt, start: launch };
         waiting[lane].push(waiter);
         stats.queued(cls);
+        let dropTimer: ReturnType<typeof setTimeout> | undefined;
+        if (cls === 'telemetry') {
+          dropTimer = setTimeout(() => {
+            const i = waiting[lane].indexOf(waiter);
+            if (i < 0) return;
+            waiting[lane].splice(i, 1);
+            stats.dequeued(cls);
+            if (onAbort) signal?.removeEventListener('abort', onAbort);
+            reject(new RequestDroppedError());
+          }, telemetryDropMs);
+          waiter.start = () => {
+            clearTimeout(dropTimer);
+            launch();
+          };
+        }
         if (signal) {
           onAbort = () => {
             const i = waiting[lane].indexOf(waiter);
             if (i < 0) return;
             waiting[lane].splice(i, 1);
             stats.dequeued(cls);
+            clearTimeout(dropTimer);
             reject(signal.reason);
           };
           signal.addEventListener('abort', onAbort, { once: true });
@@ -128,5 +165,12 @@ export function createRequestScheduler(options: {
       pump('background');
     },
     limits: () => ({ ...limit }),
+    pauseLane(lane, ms) {
+      const until = now() + Math.max(0, ms);
+      if (until <= pausedUntil[lane]) return;
+      pausedUntil[lane] = until;
+      clearTimeout(resumeTimer[lane]);
+      resumeTimer[lane] = setTimeout(() => pump(lane), Math.max(0, until - now()) + 1);
+    },
   };
 }

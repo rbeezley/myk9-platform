@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageNotKeptNotice } from '../StorageNotKeptNotice';
@@ -12,6 +12,13 @@ function renderNotice(endDate: string | undefined) {
       <StorageNotKeptNotice endDate={endDate} />
     </MemoryRouter>
   );
+}
+
+async function flush() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
 }
 
 describe('StorageNotKeptNotice', () => {
@@ -35,16 +42,14 @@ describe('StorageNotKeptNotice', () => {
   it('shows nothing when storage is kept', async () => {
     storage.request.mockResolvedValue('persisted');
     const { container } = renderNotice('2999-01-01');
-    await Promise.resolve();
-    await Promise.resolve();
+    await flush();
     expect(container.textContent).toBe('');
   });
 
   it('shows nothing once the show has ended', async () => {
     storage.request.mockResolvedValue('not-persisted');
     const { container } = renderNotice('2000-01-01');
-    await Promise.resolve();
-    await Promise.resolve();
+    await flush();
     expect(container.textContent).toBe('');
   });
 });

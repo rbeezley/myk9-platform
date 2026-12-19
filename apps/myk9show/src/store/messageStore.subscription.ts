@@ -184,7 +184,11 @@ export function createMessageSubscriptions(
    */
   const hydrateMissing = async (showIds: readonly string[], isCurrent: () => boolean) => {
     // The open page read its own show already (setRouteShowId): joining the live set adds no read.
-    if (routeRead && showIds.includes(routeRead)) hydrated.add(routeRead);
+    // Used once: a later failed read of this show must really be re-read on retry.
+    if (routeRead && showIds.includes(routeRead)) {
+      hydrated.add(routeRead);
+      routeRead = null;
+    }
     const missing = showIds.filter(id => !hydrated.has(id) && !inflight.has(id));
     const waiting = new Set(
       showIds.filter(id => inflight.has(id)).map(id => inflight.get(id) as Promise<boolean>)

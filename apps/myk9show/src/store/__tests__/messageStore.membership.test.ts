@@ -192,6 +192,13 @@ describe('message membership changes (MYK9-3221 review)', () => {
     expect(db.threadReads).toEqual([]);
     expect(useMessageStore.getState().currentShowIds).toEqual(['c']);
     expect(useMessageStore.getState().isLoading).toBe(false);
+
+    // The exemption is spent: once the show is dropped and wanted again it is read for real.
+    void useMessageStore.getState().setRouteShowId(null);
+    await useMessageStore.getState().subscribe(['a']);
+    db.threadReads = [];
+    await useMessageStore.getState().subscribe(['a', 'c']);
+    expect(db.threadReads).toEqual([['c']]);
   });
 
   it('lets only the newest membership change settle the error', async () => {

@@ -91,7 +91,12 @@ describe('buildEntryStatusCard', () => {
       headline: 'Closes Monday, February 1, 2027 at 11:59 PM CST',
       detail: 'Closes in 13 days.',
     });
-    expect(card?.secondary).toContainEqual({ kind: 'edit-dates' });
+    expect(card?.primary).toBeNull();
+    expect(card?.secondary).toEqual([
+      { kind: 'copy-link' },
+      { kind: 'preview' },
+      { kind: 'edit-dates' },
+    ]);
   });
 
   it('published and closed', () => {

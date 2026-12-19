@@ -74,7 +74,7 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
 
   const render = (action: EntryStatusAction, main: boolean) => {
     const variant = main ? 'default' : 'link';
-    const className = cn('min-h-11 sm:min-h-9', !main && 'h-auto justify-start px-0');
+    const className = cn('min-h-11', !main && 'h-auto justify-start px-0');
     switch (action.kind) {
       case 'finish-steps':
         return (
@@ -143,7 +143,7 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
     <section
       aria-labelledby="entry-status-title"
       data-testid="entry-status-card"
-      className="flex flex-col gap-1 rounded-xl border bg-card px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+      className="flex flex-col gap-1 rounded-xl border bg-card px-3 py-2 lg:flex-row lg:items-center lg:justify-between lg:gap-3"
     >
       {/* INTENT (MYK9-3082): one wrapped line on a laptop, so entry rows stay above the fold. */}
       <div className="min-w-0 flex-1">
@@ -172,7 +172,7 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-0 sm:shrink-0 sm:justify-end">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-0 lg:shrink-0 lg:justify-end">
         {card.primary && render(card.primary, true)}
         {card.secondary.map(action => render(action, false))}
       </div>

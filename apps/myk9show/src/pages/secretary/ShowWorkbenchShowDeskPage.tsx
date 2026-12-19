@@ -1,10 +1,6 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
-import { useFastShowDetails } from '@/hooks/useFastShowDetails';
-import { useSecretaryShowEntriesQuery } from '@/hooks/queries/useEntriesDatabase';
-import { useShowJudges } from '@/hooks/queries/useShowJudges';
-import { useShowEntryMethod } from '@/features/registration/useShowEntryMethod';
 import { useShowStore } from '@/store/showStore';
 import { useShowSettings } from '@/hooks/queries/useShowSettingsDatabase';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
@@ -22,48 +18,17 @@ import {
   getRetiredPeopleAtShowRedirect,
 } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
 import { SelfCheckinTool } from '@/features/show-workbench/SelfCheckinTool';
-import { getTrialTimezone } from '@/features/registries';
-import { useResultSubmissions } from '@/hooks/mutations/useResultSubmission';
-import { trialResultsInAt } from '@/features/show-closeout/submissionTimes';
-import { useQuery } from '@tanstack/react-query';
-import { useShowEntriesRefreshAfterWrite } from './useShowEntriesRefreshAfterWrite';
-import {
-  listShowIncidentCloseout,
-  showIncidentCloseoutQueryKey,
-} from '@/services/database/show-incidents';
-import { summarizeShowIncidents } from '@/features/show-workbench/showIncidents';
-import { useSecretaryTasks } from '@/hooks/queries/useSecretaryTasks';
-import type { SecretaryTask } from '@/pages/secretary/SecretaryDashboardPage/types';
-import { computeShowDeskActionable } from '@/features/show-map/showDeskActionable';
 import type { ShowDeskToolSection } from '@/features/show-map/ShowDeskToolsSheet';
-import type { SyncableTrialClass } from '@/store/trial-store-types';
-import { CLASS_STATUS } from '@myk9/core';
-import type { ShowWorkbenchClassSummary } from '@/features/show-workbench/showWorkbenchTypes';
-import {
-  EMPTY_ENTRIES,
-  getShowDeskEntriesAvailability,
-  tallyEntriesByClass,
-  useShowDeskEntryViews,
-} from './showDeskEntryAvailability';
 import { ShowDeskEntriesUnavailable } from './ShowDeskEntriesUnavailable';
 import { ShowDeskEntriesFailed } from './ShowDeskEntriesFailed';
-import { resolveOverviewJudgesWithRoster } from '@/components/shows/overview/overviewJudges';
 import { isValidUUID } from '@/utils/validation';
-import { buildClassEntryBreakdowns } from '@/features/entry-operations/classEntryBreakdown';
-import type { IncidentEntryOption } from '@/features/show-workbench/showIncidents';
 import {
   ShowDeskScheduleRefreshWarning,
   ShowDeskScheduleUnavailable,
 } from './ShowDeskScheduleReadState';
-import { useShowDeskScheduleRead } from './useShowDeskScheduleRead';
+import { useShowDeskData } from './useShowDeskData';
 import { filterShowDeskTools } from './showDeskToolSwitches';
 import { buildShowDeskDoorTools } from './showDeskDoorTools';
-import { associateShowTrials } from './associateShowTrials';
-import { toIncidentEntryOption } from './showDeskIncidentEntryOptions';
-
-/** Stable identities so a missing read does not remint an array each render. */
-const EMPTY_INCIDENTS: Awaited<ReturnType<typeof listShowIncidentCloseout>> = [];
-const EMPTY_TASKS: SecretaryTask[] = [];
 
 const ShowDeskPanel = lazy(() => import('@/features/show-map/ShowDeskPanel'));
 
@@ -84,33 +49,31 @@ export function ShowWorkbenchShowDeskPage() {
 function ShowWorkbenchShowDeskBody() {
   const params = useParams<{ showId?: string; id?: string }>();
   const showId = params.showId ?? params.id;
-  // MYK9-3076: while online, ask the server how this show takes entries so the offline desk has a confirmed answer.
-  useShowEntryMethod(showId, Boolean(showId) && isValidUUID(showId ?? ''));
-  const { show: currentShow, isLoading } = useFastShowDetails(showId);
   const {
-    trials,
-    trialClasses,
-    hasConfirmedSnapshot: scheduleHasConfirmedSnapshot,
-    readFailed: scheduleReadFailed,
-    readPending: scheduleReadPending,
-    retry: retrySchedule,
-  } = useShowDeskScheduleRead();
-  const {
-    data: showEntriesData,
-    isLoading: showEntriesLoading,
-    isError: showEntriesIsError,
-    refetch: refetchShowEntries,
-  } = useSecretaryShowEntriesQuery(showId ?? '', Boolean(showId));
-  const refreshAfterWrite = useShowEntriesRefreshAfterWrite(showId ?? '', refetchShowEntries);
-  const showEntries = useMemo(() => showEntriesData ?? EMPTY_ENTRIES, [showEntriesData]);
-  const { entriesKnown, entriesUnavailable } = getShowDeskEntriesAvailability({
-    data: showEntriesData,
-    isLoading: showEntriesLoading,
-    isError: showEntriesIsError,
-    isEnabled: Boolean(showId),
-  });
-  const { showMapEntries, putBackEntries } = useShowDeskEntryViews(showEntries);
-  const { data: showJudgeRoster = [] } = useShowJudges(showId);
+    currentShow,
+    isLoading,
+    scheduleHasConfirmedSnapshot,
+    scheduleReadFailed,
+    scheduleReadPending,
+    retrySchedule,
+    showEntriesLoading,
+    showEntriesIsError,
+    refetchShowEntries,
+    refreshAfterWrite,
+    showEntries,
+    entriesUnavailable,
+    showMapEntries,
+    associatedTrials,
+    putBackEntries,
+    entryBreakdownByClassId,
+    showClasses,
+    showMapTrials,
+    effectiveJudges,
+    incidentEntryOptions,
+    incidentAttentionLabel,
+    tasksOpenCount,
+    actionable,
+  } = useShowDeskData(showId);
   // "May this viewer OPERATE this show?" — strictly narrower than "may they
   // manage it". Volunteers routes into a `ProtectedRoute(SECRETARY |
   // SITE_ADMIN)` path (`/secretary/volunteers`), so for a club admin — whom
@@ -120,128 +83,6 @@ function ShowWorkbenchShowDeskBody() {
   // one action cannot disagree.
   const manageScope = useShowManageScope(showId);
   const secretaryOnlyReason = trialSecretaryOnlyReason(manageScope);
-  const { data: resultSubmissions = [] } = useResultSubmissions(showId || '');
-
-  const entryTallies = useMemo(() => tallyEntriesByClass(showEntries), [showEntries]);
-  // Rows and trial pills show entered + pending (MYK9-943), only once read.
-  const entryBreakdownByClassId = useMemo(
-    () => (entriesKnown ? buildClassEntryBreakdowns(showEntries) : undefined),
-    [entriesKnown, showEntries]
-  );
-
-  const associatedTrials = useMemo(() => associateShowTrials(trials, showId), [showId, trials]);
-
-  const showClasses = useMemo<ShowWorkbenchClassSummary[]>(
-    () =>
-      associatedTrials.flatMap(trial => {
-        const classes: SyncableTrialClass[] = trialClasses[trial.id] || [];
-        return classes.map(cls => ({
-          id: cls.id,
-          name: `${cls.element} ${cls.level}`,
-          element: cls.element,
-          level: cls.level,
-          section: cls.section || '',
-          judgeName: cls.judgeName || '',
-          judgeId: cls.judgeId || undefined,
-          judgeSignedOffAt: cls.judgeSignedOffAt ?? null,
-          resultsReleasedAt: cls.resultsReleasedAt ?? null,
-          scoresOnPaper: cls.scoresOnPaper ?? null,
-          trialId: trial.id,
-          time: cls.startTime || '',
-          revisedExpectedStart: cls.revisedExpectedStart ?? null,
-          actualStartTime: cls.actualStartTime,
-          actualFinishTime: cls.actualFinishTime,
-          displayOrder: cls.displayOrder,
-          status: cls.status || CLASS_STATUS.SCHEDULED,
-          entryCount: entriesKnown ? (entryTallies.get(cls.id)?.total ?? 0) : null,
-          scoredCount: entriesKnown ? (entryTallies.get(cls.id)?.scored ?? 0) : null,
-          runListCount: entriesKnown ? (entryTallies.get(cls.id)?.runList ?? 0) : null,
-          trialDate: trial.trialDate || '',
-          timezone: getTrialTimezone(trial),
-          trialNumber: trial.trialNumber || '',
-          trialName: trial.name || '',
-        }));
-      }),
-    [associatedTrials, entriesKnown, entryTallies, trialClasses]
-  );
-
-  // The show-map readiness stamp: sent or marked submitted, never an undone record.
-  const showMapTrials = useMemo(
-    () =>
-      associatedTrials.map(trial => ({
-        ...trial,
-        resultSubmittedAt: trialResultsInAt(resultSubmissions, trial),
-      })),
-    [associatedTrials, resultSubmissions]
-  );
-
-  const effectiveJudges = useMemo(
-    () =>
-      resolveOverviewJudgesWithRoster(currentShow?.assignedJudges, showJudgeRoster, showClasses),
-    [currentShow?.assignedJudges, showClasses, showJudgeRoster]
-  );
-
-  const incidentEntryOptions = useMemo(() => {
-    const classById = new Map(showClasses.map(cls => [cls.id, cls]));
-    return showMapEntries
-      .map(entry => toIncidentEntryOption(entry, classById))
-      .filter((entry): entry is IncidentEntryOption => entry !== null);
-  }, [showClasses, showMapEntries]);
-
-  // INTENT: Urgent or reportable incidents surface themselves (attentionLabel: a
-  // badge on the tool's Actions row and the attention badge on the header
-  // trigger) instead of waiting silently while the secretary handles a crisis.
-  const { data: closeoutIncidentsData } = useQuery({
-    queryKey: showIncidentCloseoutQueryKey(showId ?? ''),
-    queryFn: () => listShowIncidentCloseout(showId ?? ''),
-    enabled: Boolean(showId),
-  });
-  const closeoutIncidents = useMemo(
-    () => closeoutIncidentsData ?? EMPTY_INCIDENTS,
-    [closeoutIncidentsData]
-  );
-  const incidentsKnown = closeoutIncidentsData !== undefined;
-  const incidentSummary = useMemo(
-    () => summarizeShowIncidents(closeoutIncidents),
-    [closeoutIncidents]
-  );
-  const incidentAttentionLabel = useMemo(() => {
-    if (incidentSummary.urgentCount > 0) {
-      return `${incidentSummary.urgentCount} urgent`;
-    }
-    if (incidentSummary.reportableCount > 0) {
-      return `${incidentSummary.reportableCount} reportable`;
-    }
-    return undefined;
-  }, [incidentSummary]);
-
-  // Aggregate every attention-worthy tool into one ambient signal for the
-  // Actions trigger badge. Without this, open tasks were invisible until the
-  // secretary opened a tool. Tasks share the React Query cache with TasksNotesCard.
-  const { data: showTasksData } = useSecretaryTasks(showId);
-  const showTasks = useMemo(() => showTasksData ?? EMPTY_TASKS, [showTasksData]);
-  /**
-   * `null` when the tasks read did not succeed. Both this and the incident
-   * count feed the Actions trigger badge, which is the secretary's only "is
-   * anything waiting?" glance -- so an unread source has to withhold the
-   * count rather than contribute a zero to it.
-   */
-  const tasksOpenCount = useMemo(
-    () =>
-      showTasksData === undefined
-        ? null
-        : showTasks.filter((task: SecretaryTask) => task.status === 'todo').length,
-    [showTasks, showTasksData]
-  );
-  const actionable = useMemo(
-    () =>
-      computeShowDeskActionable({
-        incidentReportableCount: incidentsKnown ? incidentSummary.reportableCount : null,
-        tasksOpenCount,
-      }),
-    [incidentsKnown, incidentSummary.reportableCount, tasksOpenCount]
-  );
-
   // The order inside each group is the order in the sheet (MYK9-954).
   const allShowDeskTools = useMemo<ShowDeskToolSection[]>(() => {
     if (!currentShow) return [];

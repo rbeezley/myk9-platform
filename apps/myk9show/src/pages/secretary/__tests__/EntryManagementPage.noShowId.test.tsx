@@ -46,6 +46,8 @@ vi.mock('@/hooks/queries/useShowsDatabase', () => ({
   showQueryKeys: { detail: (id: string) => ['shows', id], lists: () => ['shows'] },
 }));
 
+// The entry status card has its own test (MYK9-3246); this one is about access.
+vi.mock('../EntryFormsStatusCard', () => ({ EntryFormsStatusCard: () => null }));
 vi.mock('../WaitlistManagementPage/index', () => ({ default: () => <div>Waitlist</div> }));
 vi.mock('@/components/entries/MoveUpRequestsTab', () => ({
   MoveUpRequestsTab: () => <div>Move-ups</div>,

@@ -23,7 +23,10 @@ import {
 } from '@/hooks/useEntryManagementTrialScope';
 import { useEntryManagementCockpit } from '@/hooks/useEntryManagementCockpit';
 import { useMoveUpRequestsCount } from '@/hooks/useMoveUpRequestsCount';
-import { useEntryManagementHeaderActions } from '@/hooks/useEntryManagementHeaderActions';
+import {
+  useEntryManagementHeaderActions,
+  useLateEntryReason,
+} from '@/hooks/useEntryManagementHeaderActions';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { useEnrollmentLedgerActions } from '@/hooks/useEnrollmentLedgerActions';
 import { ArmbandDialog, CompEntryDialog } from '@/components/entries/management';
@@ -50,6 +53,7 @@ import { parseListParam } from '@/components/list-toolkit';
 import { groupEntriesByShowRegistration } from '@/components/entries/management/showRegistrationProjection';
 import { useShowExhibitorNotes } from '@/features/exhibitor-notes/useShowExhibitorNotes';
 import { ShowDeskReturnLink } from '@/features/show-map/cockpit/ShowDeskReturnLink';
+import { EntryFormsStatusCard } from './EntryFormsStatusCard';
 import { EntryManagementUnresolvedShow } from './EntryManagementUnresolvedShow';
 import { EntryManagementExceptionPanes } from './EntryManagementExceptionPanes';
 import { useRegistrationNeededEntries } from '@/hooks/useRegistrationNeededEntries';
@@ -266,6 +270,12 @@ const EntryManagementPage: React.FC = () => {
     [entries]
   );
 
+  const lateEntryReason = useLateEntryReason({
+    showId: selectedShowId || undefined,
+    secretaryOnlyReason,
+    isShowClosed,
+    entriesVersion,
+  });
   const waitlistCount = useEntryManagementHeaderActions({
     isShowClosed,
     showId: selectedShowId || undefined,
@@ -419,6 +429,10 @@ const EntryManagementPage: React.FC = () => {
           <CarriedClassNotice
             name={trialClassScope.classNameById.get(missedClassId) ?? undefined}
           />
+        )}
+        {/* MYK9-3246: the one answer to "can exhibitors enter?" (moved from Show Desk). */}
+        {selectedShowId && cockpitUrl.state.tab === 'registrations' && (
+          <EntryFormsStatusCard showId={selectedShowId} lateEntryReason={lateEntryReason} />
         )}
         {selectedShowId && cockpitUrl.state.tab === 'registrations' && (
           <EntryManagementViewToolbar

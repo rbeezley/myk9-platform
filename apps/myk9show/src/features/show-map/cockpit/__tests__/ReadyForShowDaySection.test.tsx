@@ -66,7 +66,8 @@ const paperwork = {
 
 function renderSection(
   now: string,
-  overrides: Partial<Parameters<typeof ReadyForShowDaySection>[0]> = {}
+  overrides: Partial<Parameters<typeof ReadyForShowDaySection>[0]> = {},
+  options?: { initialRoute: string }
 ) {
   return render(
     <ReadyForShowDaySection
@@ -78,7 +79,8 @@ function renderSection(
       paperwork={paperwork}
       printTrackingInUse
       {...overrides}
-    />
+    />,
+    options
   );
 }
 
@@ -127,6 +129,17 @@ describe('ReadyForShowDaySection', () => {
     expect(screen.getByText('Ready for show day')).toBeInTheDocument();
     expect(screen.queryByText('Everything is handled.')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /1 entry is waiting for review/ })).toBeInTheDocument();
+  });
+
+  it('scrolls to the checklist when the Entry Forms card links to the publish steps (MYK9-3246)', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    renderSection(
+      '2026-10-15T16:00:00Z',
+      { entryBreakdownByClassId: new Map([['c1', { entered: 4, pending: 1 }]]) },
+      { initialRoute: '/shows/s1#before-you-can-publish' }
+    );
+    expect(scrollIntoView).toHaveBeenCalled();
   });
 
   it("says it can't check, never ready, when the publish read is paused offline", () => {

@@ -25,6 +25,7 @@ import { filtersUpdate, focusedPanelShows } from './cockpitFocusRules';
 import { FinishClassSetNotice } from './FinishClassSetNotice';
 import { CockpitAttentionStrip } from './CockpitAttentionStrip';
 import { readAttentionOpenChoice } from './attentionOpenChoice';
+import { useAttentionDefaultOpen } from './useAttentionDefaultOpen';
 import { SecretaryCockpitFocusedClass } from './SecretaryCockpitFocusedClass';
 import { useFocusedClassSetupActions } from './FocusedClassSetupActions';
 import { useClassJudgeAssignment } from '@/components/classes/useClassJudgeAssignment';
@@ -153,6 +154,7 @@ export function SecretaryCockpit({
   const [attentionOpenChoice, setAttentionOpenChoice] = useState<boolean | null>(
     readAttentionOpenChoice
   );
+  const attentionDefaultOpen = useAttentionDefaultOpen(snapshot.showId, model.attention.all);
   const { shows: panelShows, listed: focusedClassIsVisible } = focusedPanelShows(
     model,
     state.pickedClassId
@@ -183,7 +185,7 @@ export function SecretaryCockpit({
   if (waitlistPending && !waitlistSeen) setWaitlistSeen(true);
   const attentionStrip = (model.attention.items.length > 0 || waitlistPending || waitlistSeen) && (
     <CockpitAttentionStrip
-      openChoice={attentionOpenChoice}
+      openChoice={attentionOpenChoice ?? attentionDefaultOpen}
       onOpenChoiceChange={setAttentionOpenChoice}
       items={model.attention.items}
       all={model.attention.all}

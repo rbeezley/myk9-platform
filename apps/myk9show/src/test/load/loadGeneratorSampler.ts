@@ -300,6 +300,8 @@ export function createBoundedBrowserControlProbe(
     async sample() {
       if (disabled) return { attempted: false, durationMs: undefined };
       const result = await measureBrowserControl(probe, timeoutMs);
+      // One-way latch: it only ever turns on, so an interleaved sample cannot undo it.
+      // eslint-disable-next-line require-atomic-updates
       if (result.durationMs === undefined) disabled = true;
       return { attempted: true, durationMs: result.durationMs };
     },

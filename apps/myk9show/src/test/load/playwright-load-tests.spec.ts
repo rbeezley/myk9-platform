@@ -138,5 +138,6 @@ test('bounded approved-target show-day load smoke', async ({ browser }, testInfo
   expect(observation.expectedPersistedScores).toBe(1);
   expect(observation.persistedScores).toBe(1);
   expect(observation.finalReplicationQueueDepth).toBe(0);
+  expect(observation.parkedReplicationWrites).toBe(0);
   expect(observation.queueTelemetryFailures).toBe(0);
 });

@@ -79,6 +79,7 @@ export function passingG9Observation(
     exhaustedRetries: 0,
     maxReplicationQueueDepth: 1,
     finalReplicationQueueDepth: 0,
+    parkedReplicationWrites: 0,
     queueTelemetryFailures: 0,
     expectedPersistedScores: 10,
     persistedScores: 10,

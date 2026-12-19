@@ -73,7 +73,11 @@ const trial = (registryId: string) =>
   });
 
 // 2026-10-15 is five days out (inside the window); 2026-09-01 is seven weeks out.
-function renderOutside(registryId: string, now = '2026-09-01T16:00:00Z') {
+function renderOutside(
+  registryId: string,
+  now = '2026-09-01T16:00:00Z',
+  options?: { initialRoute: string }
+) {
   return render(
     <BeforeYouCanPublishSection
       show={show}
@@ -81,7 +85,8 @@ function renderOutside(registryId: string, now = '2026-09-01T16:00:00Z') {
       classes={classes}
       judges={fromAny<never, unknown>(judges)}
       now={new Date(now)}
-    />
+    />,
+    options
   );
 }
 
@@ -113,6 +118,19 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
       screen.getByRole('link', { name: /Fix it: AKC requires the show's location/ })
     ).toHaveAttribute('href', '/shows/show-1?edit=true');
     expect(screen.queryByTestId('before-you-can-publish')).not.toBeNull();
+  });
+
+  it('opens the list and scrolls to it when the link names it (MYK9-3246)', async () => {
+    harness.blockers = {
+      state: 'ready',
+      blockers: [{ key: 'entry_dates_missing', waitingOn: 'secretary', eta: null }],
+    };
+    const scrollIntoView = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    renderOutside('UKC', undefined, { initialRoute: '/shows/show-1#before-you-can-publish' });
+    const list = await screen.findByTestId('before-you-can-publish');
+    expect(list).toHaveAttribute('open');
+    expect(scrollIntoView).toHaveBeenCalled();
   });
 
   it('outside the window, lists the publish blockers with their Fix it targets', async () => {

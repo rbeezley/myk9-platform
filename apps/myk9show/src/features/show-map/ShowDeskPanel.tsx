@@ -6,7 +6,6 @@ import { SecretaryCockpit } from './cockpit/SecretaryCockpit';
 import { buildSecretaryCockpitSnapshot } from './cockpit/buildSecretaryCockpitSnapshot';
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
 import { BeforeYouCanPublishSection } from './cockpit/BeforeYouCanPublishSection';
-import { EntryStatusCard } from './cockpit/EntryStatusCard';
 import { isPublishListCollapsed } from './cockpit/publishList';
 import { useShowClassPaperwork } from './cockpit/useShowClassPaperwork';
 import { FocusedClassResultsDataProvider } from './cockpit/FocusedClassResultsData';
@@ -280,7 +279,7 @@ export default function ShowDeskPanel({
   // On show day the publish list is one closed line after the class work (MYK9-2775).
   const publishListLast = isPublishListCollapsed(show, trials, effectiveScopeNow);
   // MYK9-3246: with classes on the schedule, the schedule and the class panel come first and the
-  // readiness rows (entry status, publish steps, show-day checklist) follow them. Every row keeps
+  // readiness rows (publish steps, show-day checklist) follow them. Every row keeps
   // its place on this page; only its order changes. With no classes yet the rows ARE the work, so
   // they stay on top.
   const scheduleFirst = canManageShow && classes.length > 0;
@@ -294,16 +293,6 @@ export default function ShowDeskPanel({
           Show-day work has not started. Entries are on the Entry Forms tab, and show setup is here
           on Show Desk.
         </div>
-      )}
-      {/* MYK9-3058: one answer to "can exhibitors enter?"; gone once the show-day work starts. */}
-      {canManageShow && !publishListLast && (
-        <EntryStatusCard
-          show={show}
-          trials={trials}
-          classes={classes}
-          now={effectiveScopeNow}
-          judges={judges}
-        />
       )}
       {!publishListLast && publishList}
       {canManageShow && (

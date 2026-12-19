@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
@@ -68,6 +69,29 @@ describe('EntryStatusCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish 2 steps' }));
     expect(screen.getByTestId('before-you-can-publish')).toHaveAttribute('open');
     expect(scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('Finish steps goes to the page that lists them when this card is elsewhere (MYK9-3246)', () => {
+    state.steps = { state: 'ready', count: 2 };
+    function Where() {
+      const location = useLocation();
+      return <p data-testid="where">{location.pathname + location.hash}</p>;
+    }
+    render(
+      <>
+        <EntryStatusCard
+          show={show}
+          trials={[]}
+          classes={[]}
+          now={now}
+          stepsHref="/shows/s1#before-you-can-publish"
+        />
+        <Where />
+      </>,
+      { initialRoute: '/shows/s1/entries' }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Finish 2 steps' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/shows/s1#before-you-can-publish');
   });
 
   it('published: copies the entry link and previews as exhibitor', () => {

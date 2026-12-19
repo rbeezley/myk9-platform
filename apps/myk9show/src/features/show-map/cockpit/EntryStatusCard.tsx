@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { getShowEntryDatesHref } from '@/components/shows/showEditRoutes';
@@ -25,6 +25,8 @@ interface EntryStatusCardProps {
   classes: ShowMapClassInput[];
   now: Date;
   judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
+  /** Where the publish steps are listed, when this card is not on the page that lists them. */
+  stepsHref?: string | undefined;
 }
 
 const PILL: Record<EntryStatusTone, string> = {
@@ -51,14 +53,23 @@ function showPublishSteps() {
  * dates are edited where they already are, and there is deliberately no "open now" button.
  * Secretary only; gone from the start date on, when the class work takes the window.
  */
-export function EntryStatusCard({ show, trials, classes, now, judges }: EntryStatusCardProps) {
+export function EntryStatusCard({
+  show,
+  trials,
+  classes,
+  now,
+  judges,
+  stepsHref,
+}: EntryStatusCardProps) {
+  const navigate = useNavigate();
+  const seeSteps = stepsHref ? () => navigate(stepsHref) : showPublishSteps;
   const { steps, retry } = usePublishSteps(show, trials, classes, judges);
   const { copy, copied, url, blocked } = useCopyShowLink(show.id);
   const change = useShowStatusChange({
     showId: show.id,
     status: show.status,
     clubId: show.clubId,
-    onSeeBlockers: showPublishSteps,
+    onSeeBlockers: seeSteps,
   });
   const card = buildEntryStatusCard({
     status: show.status,
@@ -78,12 +89,7 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
     switch (action.kind) {
       case 'finish-steps':
         return (
-          <Button
-            key={action.kind}
-            variant={variant}
-            className={className}
-            onClick={showPublishSteps}
-          >
+          <Button key={action.kind} variant={variant} className={className} onClick={seeSteps}>
             {action.count === 1 ? 'Finish 1 step' : `Finish ${action.count} steps`}
           </Button>
         );

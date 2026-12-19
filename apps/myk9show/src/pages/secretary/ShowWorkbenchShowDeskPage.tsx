@@ -58,6 +58,7 @@ import {
 import { useShowDeskScheduleRead } from './useShowDeskScheduleRead';
 import { filterShowDeskTools } from './showDeskToolSwitches';
 import { buildShowDeskDoorTools } from './showDeskDoorTools';
+import { associateShowTrials } from './associateShowTrials';
 import { toIncidentEntryOption } from './showDeskIncidentEntryOptions';
 
 /** Stable identities so a missing read does not remint an array each render. */
@@ -128,20 +129,7 @@ function ShowWorkbenchShowDeskBody() {
     [entriesKnown, showEntries]
   );
 
-  const associatedTrials = useMemo(
-    () =>
-      showId
-        ? trials
-            .filter(trial => trial.showId === showId)
-            .sort((a, b) => {
-              const orderA = a.order ? parseInt(a.order, 10) : Infinity;
-              const orderB = b.order ? parseInt(b.order, 10) : Infinity;
-              if (orderA !== orderB) return orderA - orderB;
-              return (a.trialDate || '').localeCompare(b.trialDate || '');
-            })
-        : [],
-    [showId, trials]
-  );
+  const associatedTrials = useMemo(() => associateShowTrials(trials, showId), [showId, trials]);
 
   const showClasses = useMemo<ShowWorkbenchClassSummary[]>(
     () =>

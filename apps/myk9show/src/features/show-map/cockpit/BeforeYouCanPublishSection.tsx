@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 
 import { getTrialTimezone } from '@/features/registries';
@@ -13,6 +14,8 @@ import type { Show } from '@/types/show-types';
 import type { ShowMapClassInput, ShowMapTrialInput } from '../showMapTypes';
 
 import { isReadyForShowDayWindow } from './readyForShowDay';
+
+export const PUBLISH_STEPS_ANCHOR = 'before-you-can-publish';
 
 interface BeforeYouCanPublishSectionProps {
   show: Show;
@@ -44,7 +47,13 @@ function BeforeYouCanPublishContent({ show: routeShow, trials, classes, judges }
   // A check still running has not found anything yet; do not flash an empty card for it.
   const hasContent = hasKnownItems || blockers.state === 'offline' || blockers.state === 'failed';
 
-  const [open, setOpen] = useState(false);
+  // MYK9-3246: the Entry Forms status card links here with this hash, opened and in view.
+  const wantedByLink = useLocation().hash === `#${PUBLISH_STEPS_ANCHOR}`;
+  const [open, setOpen] = useState(wantedByLink);
+  const listRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (wantedByLink) listRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [wantedByLink, hasContent]);
 
   if (!hasContent) return null;
 
@@ -64,6 +73,7 @@ function BeforeYouCanPublishContent({ show: routeShow, trials, classes, judges }
   // could not run, quietly (docs/INTENT.md, Offline Is Normal).
   return (
     <details
+      ref={listRef}
       data-testid="before-you-can-publish"
       data-collapsed={open ? 'false' : 'true'}
       open={open}

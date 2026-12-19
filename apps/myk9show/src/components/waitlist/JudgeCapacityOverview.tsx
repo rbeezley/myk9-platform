@@ -36,7 +36,7 @@ export function JudgeCapacityOverview({
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] gap-4">
       {judgeDays.map(day => {
         const fillPct =
           day.capacity > 0 ? Math.min(100, (day.confirmedCount / day.capacity) * 100) : 0;
@@ -48,6 +48,7 @@ export function JudgeCapacityOverview({
           <Card
             key={`${day.judgeId}-${day.showDate}`}
             id={judgeDayCardId(day.judgeId, day.showDate)}
+            className="[container-type:inline-size]"
           >
             <CardHeader className="pb-2">
               <div className="flex items-start justify-between gap-2">
@@ -69,63 +70,66 @@ export function JudgeCapacityOverview({
               <p className="text-muted-foreground text-sm">{formatWeekdayMonthDay(day.showDate)}</p>
             </CardHeader>
 
-            <CardContent className="space-y-3">
-              <div>
-                <div className="mb-1 flex justify-between text-sm">
-                  <span className="font-medium">
-                    {day.confirmedCount} / {day.capacity}{' '}
-                    {pluralize(day.capacity, 'entry', 'entries')}
-                  </span>
-                  {overLimit ? (
-                    <span className="text-destructive font-medium">{overLimit}</span>
-                  ) : (
-                    <span className="text-muted-foreground">
-                      {day.availableSpots} spot{day.availableSpots !== 1 ? 's' : ''} available
+            <CardContent className="grid gap-x-8 gap-y-3 pb-6 [@container(min-width:40rem)]:grid-cols-2">
+              <div className="space-y-3">
+                <div>
+                  <div className="mb-1 flex flex-wrap justify-between gap-x-3 text-sm">
+                    <span className="font-medium">
+                      {day.confirmedCount} / {day.capacity}{' '}
+                      {pluralize(day.capacity, 'entry', 'entries')}
+                    </span>
+                    {overLimit ? (
+                      <span className="text-destructive font-medium">{overLimit}</span>
+                    ) : (
+                      <span className="text-muted-foreground">
+                        {day.availableSpots} spot{day.availableSpots !== 1 ? 's' : ''} available
+                      </span>
+                    )}
+                  </div>
+                  {overLimit && (
+                    <p className="text-muted-foreground mb-1 text-xs">{OVER_LIMIT_EXPLANATION}</p>
+                  )}
+                  <div className="bg-muted h-2 w-full overflow-hidden rounded-full">
+                    <div
+                      className={`h-full rounded-full transition-all ${barColor}`}
+                      style={{ width: `${fillPct}%` }}
+                      role="progressbar"
+                      aria-valuenow={day.confirmedCount}
+                      aria-valuemin={0}
+                      aria-valuemax={day.capacity}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {day.waitlistCount > 0 && (
+                    <Badge variant="secondary">{day.waitlistCount} on waitlist</Badge>
+                  )}
+                  {day.mailInReserved > 0 && (
+                    <span className="text-muted-foreground text-xs">
+                      {day.mailInReserved} mail-in reserved
                     </span>
                   )}
                 </div>
-                {overLimit && (
-                  <p className="text-muted-foreground mb-1 text-xs">{OVER_LIMIT_EXPLANATION}</p>
-                )}
-                <div className="bg-muted h-2 w-full overflow-hidden rounded-full">
-                  <div
-                    className={`h-full rounded-full transition-all ${barColor}`}
-                    style={{ width: `${fillPct}%` }}
-                    role="progressbar"
-                    aria-valuenow={day.confirmedCount}
-                    aria-valuemin={0}
-                    aria-valuemax={day.capacity}
+              </div>
+              <div className="space-y-3">
+                {capacityShowId && (
+                  <JudgeDayCapacityEditor
+                    key={`${capacityShowId}-${day.judgeId}-${day.showDate}`}
+                    showId={capacityShowId}
+                    day={day}
                   />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {day.waitlistCount > 0 && (
-                  <Badge variant="secondary">{day.waitlistCount} on waitlist</Badge>
                 )}
-                {day.mailInReserved > 0 && (
-                  <span className="text-muted-foreground text-xs">
-                    {day.mailInReserved} mail-in reserved
-                  </span>
-                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  id={`${judgeDayCardId(day.judgeId, day.showDate)}-view`}
+                  onClick={() => onViewWaitList(day.judgeId, day.showDate)}
+                >
+                  View Waitlist
+                </Button>
               </div>
-
-              {capacityShowId && (
-                <JudgeDayCapacityEditor
-                  key={`${capacityShowId}-${day.judgeId}-${day.showDate}`}
-                  showId={capacityShowId}
-                  day={day}
-                />
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full"
-                id={`${judgeDayCardId(day.judgeId, day.showDate)}-view`}
-                onClick={() => onViewWaitList(day.judgeId, day.showDate)}
-              >
-                View Waitlist
-              </Button>
             </CardContent>
           </Card>
         );

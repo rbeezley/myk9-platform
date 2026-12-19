@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3187",
+  "kb": 1,
+  "reason": "Layout classes for the judge-day capacity card (container-query columns); the base precache was already at its limit."
+}

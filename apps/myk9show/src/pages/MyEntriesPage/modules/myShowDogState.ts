@@ -307,10 +307,18 @@ export function deriveDogChip(dog: MyShowDog, ctx: DogChipContext): DogChipState
     return { kind: 'status', label: OFFER_PAYMENT_NEEDED_LABEL, status: 'pending' };
   }
 
+  // The collapsed `in_ring` kind never speaks for the dog here: a live check-in
+  // column already returned above, so what is left is a stale day-of
+  // `entry_status` (or a kind a reset left behind until reload) — MYK9-3174. A
+  // day-of value means the entry was accepted.
+  const staleRing = dog.entryStatusKind === 'in_ring';
+  const own = staleRing
+    ? { entryStatus: EntryStatus.ACCEPTED, entryStatusKind: 'accepted' as const }
+    : { entryStatus: dog.entryStatus, entryStatusKind: dog.entryStatusKind };
   return {
     kind: 'status',
-    label: entryStatusLabel(dog, ctx),
-    status: getStatusBadgeValue(dog.entryStatus ?? EntryStatus.PENDING, dog.entryStatusKind),
+    label: entryStatusLabel(own, ctx),
+    status: getStatusBadgeValue(own.entryStatus ?? EntryStatus.PENDING, own.entryStatusKind),
   };
 }
 

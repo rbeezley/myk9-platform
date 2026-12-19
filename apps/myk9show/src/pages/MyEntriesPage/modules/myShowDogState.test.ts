@@ -103,11 +103,18 @@ describe('deriveClassRowState', () => {
     });
   });
 
-  it('chips a dog with an unset check-in column and a stale in_ring kind as not in the ring', () => {
-    const { dog } = build([makeRow([makeClass({ entryStatusKind: 'in_ring' })])]);
+  it('chips a dog with an unset check-in column and a stale in_ring kind as accepted, not in the ring', () => {
+    // The shape useMyEntriesData emits: the kind sits on the class AND the row.
+    const { dog } = build([
+      makeRow([makeClass({ entryStatus: EntryStatus.PENDING, entryStatusKind: 'in_ring' })], {
+        entryStatus: EntryStatus.PENDING,
+        entryStatusKind: 'in_ring',
+      }),
+    ]);
     const chip = deriveDogChip(dog, { isPastShow: false, isShowCancelled: false });
-    expect(chip.kind).not.toBe('in_ring');
+    expect(chip.kind).toBe('status');
     expect(chip.label).not.toBe('In the ring');
+    expect(chip.status).not.toBe('in_ring');
   });
 
   // The production mapper sets `entryStatusKind` from the SAME column, and

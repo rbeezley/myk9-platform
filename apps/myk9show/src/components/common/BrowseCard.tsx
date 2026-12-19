@@ -40,12 +40,14 @@ export function BrowseCard({
     // cmd-click, middle-click, "open in new tab" and the browser's own URL
     // preview all did nothing, and the accessible name came out empty.
     <div className="group relative rounded-xl bg-card shadow-card transition-all hover:shadow-card-hover focus-within:ring-2 focus-within:ring-ring">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+      <div
+        className={`flex items-center p-4 ${actionLabel ? 'flex-wrap gap-x-4 gap-y-3' : 'gap-4'}`}
+      >
         {/* Cover / avatar */}
         <div className="shrink-0">{avatar}</div>
 
         {/* Facts */}
-        <div className="flex-1 basis-48 min-w-0">
+        <div className={`flex-1 min-w-0 ${actionLabel ? 'basis-48' : ''}`}>
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-base font-semibold text-card-foreground line-clamp-2 break-words">
               <Link

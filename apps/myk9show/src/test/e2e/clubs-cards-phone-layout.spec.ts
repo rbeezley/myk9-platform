@@ -47,7 +47,7 @@ test('/clubs cards at 375px: View Club overlaps nothing and names are not cut sh
           clipped:
             title.scrollWidth > title.clientWidth + 1 ||
             title.scrollHeight > title.clientHeight + 1,
-          titleWidth: title.getBoundingClientRect().width,
+          titleWidth: title.parentElement!.getBoundingClientRect().width,
           buttonInsideCard:
             buttonBox.right <= cardBox.right + 1 && buttonBox.left >= cardBox.left - 1,
         };

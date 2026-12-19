@@ -225,6 +225,8 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
               id: row.id,
               updated_at: row.updated_at,
               showId: row.show_id ?? row.classes?.trials?.show_id,
+              personId: row.person_id,
+              status: row.status,
             }))
           );
           return rows;

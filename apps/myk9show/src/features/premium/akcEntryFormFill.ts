@@ -7,6 +7,7 @@ import {
   type EntryGridLevel,
 } from '@/features/organization-forms/akcScentWorkEntryForm';
 import { toWinAnsiSafeText } from '@/features/organization-forms/winAnsiText';
+import { removeTextInRegions, type TextRegion } from './akcEntryFormTemplateText';
 
 /**
  * MYK9-1952: the blank AKC entry form carries "Fri., x/x/17" dates and a yellow "CLUBS: Remove any
@@ -223,6 +224,17 @@ export async function fillAkcEntryFormForShow(
   const page = formDoc.getPage(0);
   const font = await formDoc.embedFont(StandardFonts.Helvetica);
   const boldFont = await formDoc.embedFont(StandardFonts.HelveticaBold);
+
+  // The white boxes below only hide the template's text (MYK9-3154); take it out of the page too.
+  removeTextInRegions(formDoc, page, PAGE_HEIGHT, [
+    ...ENTRY_GRID_ROWS.map((_, rowIndex): TextRegion => ({
+      left: LABEL_LEFT,
+      top: FIRST_ROW_TOP + rowIndex * ROW_PITCH - 1,
+      width: LABEL_WIDTH,
+      height: ROW_HEIGHT,
+    })),
+    { left: 10, top: KEY_BOX.top - 1, width: 370, height: KEY_BOX.height + 1 },
+  ]);
 
   ENTRY_GRID_ROWS.forEach((row, rowIndex) => {
     const rowTop = FIRST_ROW_TOP + rowIndex * ROW_PITCH - 1;

@@ -3,6 +3,7 @@ import { classAllowsWaitlist } from '@/utils/classAllowsWaitlist';
 import { entryPick } from '@/features/_shared/entryWindowPick';
 import { formatPremiumClassLabel } from './premiumClassLabel';
 import { formatPremiumEntryMoment } from './premiumEntryWindow';
+import { printableDayOfFee } from '@/features/_shared/dayOfFee';
 
 /**
  * MYK9-2231 (owner decision, 2026-11-19): the waitlist, class-fee and move-up lines a premium
@@ -204,6 +205,17 @@ export function premiumDayOfEntryText(
     : 'Day-of-trial entries are accepted.';
   // MYK9-3085: AKC s.11, a club that discounts early entries states when the discount ends.
   return discountEnds ? `${base} The early-entry discount ends ${discountEnds}.` : base;
+}
+
+/**
+ * MYK9-3183: the day-of fee a premium prints. A pre-entry-only show (accepts_day_of_entries
+ * false) prints none, even when a stale fee is still stored; absent/null keeps the old rule.
+ */
+export function premiumPrintableDayOfFee(
+  show: Pick<PremiumShow, 'dayOfFee' | 'acceptsDayOfEntries'> | null | undefined
+): number | null {
+  if (show?.acceptsDayOfEntries === false) return null;
+  return printableDayOfFee(show?.dayOfFee);
 }
 
 /** The owner's exact wording; null (no line) on a premium generated before the column. */

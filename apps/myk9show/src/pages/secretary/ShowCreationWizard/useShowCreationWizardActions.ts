@@ -568,6 +568,7 @@ export function useShowCreationWizardActions({
       navigate,
       queryClient,
       triggerSync,
+      syncTable,
       isOnline,
       setIsLoading,
       loadTrialClasses,

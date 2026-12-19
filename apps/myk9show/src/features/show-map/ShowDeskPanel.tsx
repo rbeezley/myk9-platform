@@ -1,32 +1,24 @@
-import { useLaptopClassLifecycles } from '@/features/placements/useLaptopClassLifecycles';
 import { useCallback, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
 
 import { SecretaryCockpit } from './cockpit/SecretaryCockpit';
-import { buildSecretaryCockpitSnapshot } from './cockpit/buildSecretaryCockpitSnapshot';
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
 import { BeforeYouCanPublishSection } from './cockpit/BeforeYouCanPublishSection';
 import { isPublishListCollapsed } from './cockpit/publishList';
-import { useShowClassPaperwork } from './cockpit/useShowClassPaperwork';
 import { FocusedClassResultsDataProvider } from './cockpit/FocusedClassResultsData';
 import { ShowDeskToolPanel, type ShowDeskToolSection } from './ShowDeskToolsSheet';
 import { ShowMapMessageHandlerDialog } from './ShowMapMessageHandlerDialog';
 import { ShowMapMoveUpDialog } from './ShowMapMoveUpDialog';
 import { useMoveUpTargets } from './useMoveUpTargets';
 import { buildMoveUpClassLabeler, classIdsEnteredByDog } from './buildMoveUpTargets';
-import { computeShowDeskPendingSignals } from './showDeskPendingSignals';
-import { useShowDeskWaiting } from '@/features/waiting-for-you/useShowDeskWaiting';
 import { getTrialTimezone } from '@/features/registries';
 import { showIsNationals } from '@/features/registries/akcNationals';
 import { RefusedScoresSection } from './refusedScores/RefusedScoresSection';
 import { computeShowDeskStatus } from './showDeskStatus';
 import { getRankedActions } from './showMapActions';
 import { getClosedShowEntryBlock, isShowClosedForEntries } from './closedShowEntryBlock';
-import { formatTrialLabel } from '@/pages/secretary/WaitlistManagementPage/trialLabel';
+import { useShowDeskSnapshot } from './useShowDeskSnapshot';
 import { WaitlistSpotChoice } from './cockpit/WaitlistSpotChoice';
-import { useWaitlistSpotPending } from './cockpit/waitlistSpotAnswerable';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
-import { useShowMapWorkbenchState } from './useShowMapWorkbenchState';
 import type { BuildShowMapTreeInput } from './showMapTypes';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
@@ -64,22 +56,25 @@ export default function ShowDeskPanel({
   putBackEntries,
   judges,
 }: ShowDeskPanelProps) {
-  const location = useLocation();
-  const state = useShowMapWorkbenchState({
+  const {
+    state,
+    tree,
+    waiting,
+    waitlistPending,
+    trialLabelById,
+    paperwork,
+    snapshot,
+    effectiveScopeNow,
+  } = useShowDeskSnapshot({
     show,
     trials,
     classes,
     entries,
-    showId: show.id,
-    ...(scopeNow !== undefined && { scopeNow }),
-    // Show Desk does not render the tree -- it renders the cockpit, and reads the
-    // tree only for actions and counts. The 25-entry preview cap is a TREE-RENDERING
-    // concern (the retired Show Map table), and applying it here silently truncated two
-    // things: move-up was offered for a class's first 25 entries only, and the
-    // attention count missed `review-entry` on every pending entry past the 25th.
-    entryPreviewLimit: Number.POSITIVE_INFINITY,
+    canManageShow,
+    scopeNow,
+    putBackEntries,
   });
-  const { tree, executor, navigateTo, effectiveScopeNow, runOrderAutoSort } = state;
+  const { executor, navigateTo, runOrderAutoSort } = state;
   const {
     executeAction,
     moveUpAction,
@@ -93,99 +88,7 @@ export default function ShowDeskPanel({
     confirmMessageHandler,
     isExecuting,
   } = executor;
-
-  const waiting = useShowDeskWaiting({
-    showId: show.id,
-    entries: canManageShow ? putBackEntries : undefined,
-    showEndDate: show.endDate,
-    timeZone: trials.length > 0 ? getTrialTimezone(trials[0]) : null,
-    enabled: canManageShow,
-  });
-  const waitlistPending = useWaitlistSpotPending(canManageShow ? waiting.waitlist : null);
-  const pendingSignals = useMemo(
-    () =>
-      canManageShow
-        ? computeShowDeskPendingSignals({
-            showId: show.id,
-            tree,
-            entries,
-            currentDate: effectiveScopeNow,
-            waiting,
-            trials,
-          })
-        : [],
-    [canManageShow, effectiveScopeNow, entries, show.id, tree, trials, waiting]
-  );
-  const returnTo = `${location.pathname}${location.search}`;
-  const trialLabelById = useMemo(
-    () =>
-      new Map(
-        trials.map(trialItem => [
-          trialItem.id,
-          formatTrialLabel({
-            name: /^trial\b/i.test(trialItem.trialNumber?.trim() ?? '')
-              ? (trialItem.trialNumber ?? '').trim()
-              : `Trial ${trialItem.trialNumber}`,
-            date: trialItem.trialDate,
-          }),
-        ])
-      ),
-    [trials]
-  );
-  const trialRefs = useMemo(
-    () =>
-      trials.map(trialItem => ({
-        id: trialItem.id,
-        trialDate: trialItem.trialDate,
-        registryId: trialItem.registryId,
-      })),
-    [trials]
-  );
-  // One class projection for paperwork fingerprints, shared with Reports -- never the camelCase
-  // tree rows, which lack the facts a fingerprint includes (time limit, area count).
-  const paperwork = useShowClassPaperwork({
-    showId: show.id,
-    trials: trialRefs,
-    classes,
-    entries,
-    returnTo,
-  });
-  const {
-    byClassId: paperworkByClassId,
-    available: paperworkAvailable,
-    hasPrintRecords,
-  } = paperwork;
-  // A class this laptop placed offline is finished (or reopened) before the server says so (MYK9-3162).
-  const lifecycleOverrides = useLaptopClassLifecycles(show.id, entries);
-  const snapshot = useMemo(
-    () =>
-      buildSecretaryCockpitSnapshot({
-        showId: show.id,
-        trials,
-        classes,
-        tree,
-        pendingSignals,
-        returnTo,
-        now: effectiveScopeNow,
-        paperworkByClassId,
-        paperworkAvailable,
-        hasPrintRecords,
-        lifecycleOverrides,
-      }),
-    [
-      classes,
-      lifecycleOverrides,
-      effectiveScopeNow,
-      hasPrintRecords,
-      paperworkAvailable,
-      paperworkByClassId,
-      pendingSignals,
-      returnTo,
-      show.id,
-      tree,
-      trials,
-    ]
-  );
+  const { byClassId: paperworkByClassId, available: paperworkAvailable } = paperwork;
   const desk = useMemo(
     () => computeShowDeskStatus({ show, trials, tree, now: effectiveScopeNow }),
     [effectiveScopeNow, show, tree, trials]

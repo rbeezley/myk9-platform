@@ -41,10 +41,7 @@ describe('requestBudget', () => {
   });
 
   it('reports a total overrun, an endpoint overrun and a missing budget', () => {
-    const summary = summarizePhase('p', [
-      ev('GET', '/rest/v1/dogs'),
-      ev('GET', '/rest/v1/dogs'),
-    ]);
+    const summary = summarizePhase('p', [ev('GET', '/rest/v1/dogs'), ev('GET', '/rest/v1/dogs')]);
     expect(evaluateBudget(summary, { maxApi: 2 })).toEqual([]);
     expect(evaluateBudget(summary, { maxApi: 1 })).toEqual(['p: 2 API requests, budget 1']);
     expect(

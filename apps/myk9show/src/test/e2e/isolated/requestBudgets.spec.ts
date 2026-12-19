@@ -10,7 +10,7 @@ import {
   type PhaseSummary,
   type RequestEvent,
 } from '../../e2e-helpers/requestBudget';
-import { isIsolatedTarget } from '../helpers/isolatedFixtures';
+import { getIsolatedAdminClient, isIsolatedTarget } from '../helpers/isolatedFixtures';
 import { signInAsExhibitor, signInAsJudge, signInAsSecretary } from '../helpers/testUsers';
 
 /**
@@ -33,7 +33,10 @@ test.skip(!isIsolatedTarget(), 'measures the isolated stack only');
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
 const budgets: BudgetFile = JSON.parse(
-  readFileSync(fileURLToPath(new URL('../../e2e-helpers/requestBudgets.json', import.meta.url)), 'utf8')
+  readFileSync(
+    fileURLToPath(new URL('../../e2e-helpers/requestBudgets.json', import.meta.url)),
+    'utf8'
+  )
 );
 
 class Meter {
@@ -124,12 +127,16 @@ test('judge: ringside class list and scoring sheet', async ({ page, context }) =
     () => signInAsJudge(page, `/at-show/${SHOW_ID}`),
     60 * SECOND
   );
+  const { data: classRow, error } = await getIsolatedAdminClient()
+    .from('classes')
+    .select('id, trials!inner(show_id)')
+    .eq('trials.show_id', SHOW_ID)
+    .limit(1)
+    .single();
+  expect(error).toBeNull();
   await meter.window(
     'judge-open-class',
-    async () => {
-      const link = page.locator('a[href*="/class/"]').first();
-      if (await link.isVisible().catch(() => false)) await link.click();
-    },
+    () => page.goto(`/at-show/${SHOW_ID}/class/${classRow!.id}`, { waitUntil: 'domcontentloaded' }),
     15 * SECOND
   );
   await meter.window('judge-steady-idle-60s', () => page.waitForTimeout(60 * SECOND));

@@ -35,6 +35,8 @@ export interface WorkflowBudget {
   maxApi: number;
   /** Optional cap per endpoint key (see PhaseSummary.endpoints). */
   maxPerEndpoint?: Record<string, number>;
+  /** Where the budget should end up (owner target); the ceiling ratchets down toward it. */
+  targetApi?: number;
 }
 
 export type BudgetFile = Record<string, WorkflowBudget>;
@@ -88,8 +90,12 @@ export function summarizePhase(phase: string, events: RequestEvent[]): PhaseSumm
   return summary;
 }
 
-export function evaluateBudget(summary: PhaseSummary, budget: WorkflowBudget | undefined): string[] {
-  if (!budget) return [`${summary.phase}: no budget written (measured ${summary.api} API requests)`];
+export function evaluateBudget(
+  summary: PhaseSummary,
+  budget: WorkflowBudget | undefined
+): string[] {
+  if (!budget)
+    return [`${summary.phase}: no budget written (measured ${summary.api} API requests)`];
   const problems: string[] = [];
   if (summary.api > budget.maxApi) {
     problems.push(`${summary.phase}: ${summary.api} API requests, budget ${budget.maxApi}`);

@@ -63,6 +63,25 @@ On a 5xx, 429, 520/503, gateway timeout or `ReadDeadlineError`, both read lanes 
 - Overlap with the deadline thread ("Cover every background read with a deadline"): that work owns `readDeadlineFetch.ts` (RPC name lists, deadline for every read, shared retry budget). This plan only sits above it in the chain and reuses its `isDeadlinedRead` classifier; it does not edit that file.
 - No Supabase pool, timeout, memory or compute-tier changes; this is application-side only.
 
+## Simulation result (2026-12-19; a model, not a measurement)
+
+`requestScheduler/__tests__/limitSimulation.test.ts` runs the shipped scheduler on fake timers for 40 cold devices against a shared-capacity server model (idle read 40 ms, full speed up to 16 concurrent reads, slower beyond). Per device: 36 background table pages plus 8 screen reads. Run `pnpm vitest run limitSimulation --disableConsoleIntercept` for the table.
+
+| Case                                         | First sync (all devices) | Screen read p95 | Fleet reads in flight (peak) |
+| -------------------------------------------- | ------------------------ | --------------- | ---------------------------- |
+| Simultaneous start, no cap                   | 3.6 s                    | 3.4 s           | 1440                         |
+| Simultaneous start, background cap 4 (today) | 4.4 s                    | 1.2 s           | 480                          |
+| Simultaneous start, S3 B2                    | 4.4 s                    | 1.4 s           | 200                          |
+| Simultaneous start, S2 B1                    | 4.4 s                    | 1.2 s           | 120                          |
+| Simultaneous start, serial                   | 4.4 s                    | 1.6 s           | 80                           |
+| 120 s ramp, no cap                           | 0.09 s                   | 0.04 s          | 36                           |
+| 120 s ramp, S3 B2                            | 0.72 s                   | 0.12 s          | 3                            |
+| 120 s ramp, serial                           | 1.4 s                    | 0.32 s          | 2                            |
+
+Reading it: when everyone starts at once, any cap finishes the fleet's first sync about as fast as no cap (the server is the bottleneck either way), cuts fleet concurrency 3x to 18x, and halves screen-read latency. On a staggered start the server is idle, so a cap only adds delay (up to 16x on one device's first sync, still under 1.5 s). So a fixed low cap costs little and protects a lot, but it should not be harsher than needed.
+
+Decision for PR B: start at S = 4 and B = 3 (a device's first sync stays under about 0.5 s on an idle server, fleet peak falls about 5x on a simultaneous start) and let the AIMD loop move both down to 1 under pressure and back up when reads are healthy. The serial case is kept as the floor the loop can reach, not the default. These numbers choose what to test; PR C's load-harness comparison on the real server confirms or changes them.
+
 ## Dedup and cancellation
 
 - Coalesce identical in-flight **GET/HEAD** (same URL, same Authorization subject, same `Prefer`/`Range` headers) onto one network request; each caller gets `response.clone()`. Never for writes or RPC POSTs.

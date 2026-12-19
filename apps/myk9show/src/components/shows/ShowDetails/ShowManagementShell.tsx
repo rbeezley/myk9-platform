@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { EntryDataUnavailableNotice } from './EntryDataUnavailableNotice';
+import { StorageNotKeptNotice } from './StorageNotKeptNotice';
 import { ShowHeader } from './ShowHeader';
 import { ShowHeaderControls } from './ShowHeaderControls';
 import { ShowStatusLine } from './ShowStatusLine';
@@ -313,6 +314,8 @@ function AuthorizedShowManagementShell({
             }
           />
         </>
+
+        {canManageShow && <StorageNotKeptNotice endDate={show.endDate} />}
 
         {entryDataUnavailable && (
           <EntryDataUnavailableNotice

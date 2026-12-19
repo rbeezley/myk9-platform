@@ -1,6 +1,6 @@
 {
   "secretary-cold-first-minute": {
-    "maxApi": 433,
+    "maxApi": 340,
     "targetApi": 60
   },
   "secretary-returning-reload": {
@@ -38,7 +38,7 @@
   "exhibitor-run-schedule": {
     "maxApi": 190
   },
-  "exhibitor-announcements": {
+  "exhibitor-show-messages": {
     "maxApi": 85
   },
   "exhibitor-registration-wizard": {

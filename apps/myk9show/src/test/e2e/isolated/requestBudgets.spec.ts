@@ -115,14 +115,30 @@ class Meter {
   }
 
   /** Every window must name its screen: a window with none is a bug in this spec, not a pass. */
-  async window(name: string, action: () => Promise<unknown>, settleMs = 0) {
+  /**
+   * Counts the requests the browser starts from the moment `action` begins until the window closes,
+   * then checks the screen. `settle` is a wait after the action, or `{ untilMs }` to close the window
+   * a fixed time after it began (the first minute, sign-in included). The screen check runs after the
+   * window closes, so its own requests are never counted.
+   */
+  async window(
+    name: string,
+    action: () => Promise<unknown>,
+    settle: number | { untilMs: number } = 0
+  ) {
     const screen = this.screens[name];
     if (!screen) throw new Error(`window "${name}" has no screen to verify`);
     this.phase = name;
+    const started = performance.now();
     await action();
-    if (settleMs) await new Promise(resolve => setTimeout(resolve, settleMs));
+    const wait =
+      typeof settle === 'number' ? settle : settle.untilMs - (performance.now() - started);
+    if (wait < 0) throw new Error(`window "${name}": the action alone outlasted the window`);
+    if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+    const events = this.events.filter(event => event.phase === name);
+    this.phase = 'verify';
+    this.summaries.push(summarizePhase(name, events));
     await expectScreenRendered(this.page, name, screen);
-    this.summaries.push(summarizePhase(name, this.events));
     this.phase = 'between';
   }
 }
@@ -150,14 +166,14 @@ test('secretary: startup, returning, idle, open show, messages, reconnect', asyn
   context,
 }) => {
   test.setTimeout(300_000);
-  const dashboard: Screen = { path: /\/secretary\/dashboard/, text: /Managing \d+ shows/ };
+  const dashboard: Screen = { path: /\/secretary\/dashboard/, text: /Managing [1-9]\d* shows/ };
   const meter = await Meter.attach(context, page, {
     'secretary-cold-first-minute': dashboard,
     'secretary-returning-reload': dashboard,
     'secretary-steady-idle-60s': dashboard,
     'secretary-open-show': {
       path: new RegExp(`/shows/${SHOW_ID}(?:\\?|$)`),
-      text: /Entry Forms/,
+      text: /Entry Forms\s*[1-9]/,
     },
     'secretary-messages': {
       path: new RegExp(`/secretary/messages.*${SHOW_ID}`),
@@ -171,7 +187,7 @@ test('secretary: startup, returning, idle, open show, messages, reconnect', asyn
   await meter.window(
     'secretary-cold-first-minute',
     () => signInAsSecretary(page, '/secretary/dashboard', { reuseSession: false }),
-    60 * SECOND
+    { untilMs: 60 * SECOND }
   );
   await meter.window('secretary-returning-reload', () => page.reload(), 30 * SECOND);
   await meter.window('secretary-steady-idle-60s', () => page.waitForTimeout(60 * SECOND));
@@ -203,15 +219,18 @@ test('judge: ringside class list and scoring sheet', async ({ page, context }) =
   const meter = await Meter.attach(context, page, {
     'judge-cold-class-list-first-minute': {
       path: new RegExp(`/at-show/${SHOW_ID}(?:\\?|$)`),
-      text: /Heartland/,
+      text: /Your ring\s*[1-9][\s\S]*of [1-9]\d* scored/,
     },
-    'judge-open-class': { path: classPath, text: /Container Novice A/ },
-    'judge-steady-idle-60s': { path: classPath, text: /Container Novice A/ },
+    'judge-open-class': { path: classPath, text: /Container Novice A[\s\S]*Completed\s*[1-9]/ },
+    'judge-steady-idle-60s': {
+      path: classPath,
+      text: /Container Novice A[\s\S]*Completed\s*[1-9]/,
+    },
   });
   await meter.window(
     'judge-cold-class-list-first-minute',
     () => signInAsJudge(page, `/at-show/${SHOW_ID}`, { reuseSession: false }),
-    60 * SECOND
+    { untilMs: 60 * SECOND }
   );
   await meter.window(
     'judge-open-class',
@@ -226,26 +245,32 @@ test('judge: ringside class list and scoring sheet', async ({ page, context }) =
 test('exhibitor: My Entries, run schedule, wizard, idle', async ({ page, context }) => {
   test.setTimeout(300_000);
   const todayShowId = await findShowDayShowId();
-  const entries: Screen = { path: /\/exhibitor\/entries/, text: /Enter a Show/ };
+  const entries: Screen = { path: /\/exhibitor\/entries/, text: /Next class today/i };
   const wizardPath = new RegExp(`/shows/${SHOW_ID}/register`);
   const meter = await Meter.attach(context, page, {
     'exhibitor-cold-my-entries-first-minute': entries,
     'exhibitor-returning-reload': entries,
     'exhibitor-run-schedule': {
       path: new RegExp(`/at-show/${todayShowId}(?:\\?|$)`),
-      text: /Your dogs today/,
+      text: /Your dogs today[\s\S]*Willow/,
     },
-    'exhibitor-announcements': {
+    'exhibitor-show-messages': {
       path: new RegExp(`/messages/${SHOW_ID}`),
       text: /Message the show secretary/,
     },
-    'exhibitor-registration-wizard': { path: wizardPath, text: /Choose dogs to enter/ },
-    'exhibitor-steady-idle-60s': { path: wizardPath, text: /Choose dogs to enter/ },
+    'exhibitor-registration-wizard': {
+      path: wizardPath,
+      text: /Choose dogs to enter[\s\S]*[1-9]\d* of [1-9]\d* dogs shown/,
+    },
+    'exhibitor-steady-idle-60s': {
+      path: wizardPath,
+      text: /Choose dogs to enter[\s\S]*[1-9]\d* of [1-9]\d* dogs shown/,
+    },
   });
   await meter.window(
     'exhibitor-cold-my-entries-first-minute',
     () => signInAsExhibitor(page, '/exhibitor/entries', { reuseSession: false }),
-    60 * SECOND
+    { untilMs: 60 * SECOND }
   );
   await meter.window('exhibitor-returning-reload', () => page.reload(), 30 * SECOND);
   await meter.window(
@@ -254,7 +279,7 @@ test('exhibitor: My Entries, run schedule, wizard, idle', async ({ page, context
     15 * SECOND
   );
   await meter.window(
-    'exhibitor-announcements',
+    'exhibitor-show-messages',
     () => page.goto(`/messages/${SHOW_ID}`, { waitUntil: 'domcontentloaded' }),
     15 * SECOND
   );

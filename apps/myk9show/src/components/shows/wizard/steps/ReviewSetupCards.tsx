@@ -2,6 +2,7 @@ import React from 'react';
 import { useWizardStore } from '@/store/wizardStore';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import { ReviewClassFees } from './ReviewClassFees';
+import { ReviewEntryAcceptance } from './ReviewEntryAcceptance';
 import { ReviewLimits } from './ReviewLimits';
 
 interface ReviewSetupCardsProps {
@@ -22,6 +23,7 @@ export const ReviewSetupCards: React.FC<ReviewSetupCardsProps> = ({ trialView, o
         trialView={trialView}
         onEdit={onEdit}
       />
+      <ReviewEntryAcceptance onEdit={onEdit} />
     </>
   );
 };

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3185",
+  "kb": 10,
+  "reason": "New Waitlist & draw tab, wizard entry-acceptance card and review card are new UI that cannot shrink; the settings form itself is reused, not duplicated."
+}

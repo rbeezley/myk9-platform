@@ -49,10 +49,6 @@ vi.mock('@/hooks/queries/useJudgeDayCapacity', async importOriginal => ({
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ hasRole: () => true }),
 }));
-vi.mock('@/components/shows/WaitListSettingsCard', () => ({
-  WaitListSettingsCard: () => <div />,
-}));
-
 const classRow = (trial: { id: string; name: string; date: string } | null) => ({
   id: 'c1',
   name: 'Novice A',

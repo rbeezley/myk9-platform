@@ -55,10 +55,6 @@ vi.mock('@/hooks/queries/useJudgeDayCapacity', async importOriginal => ({
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ hasRole: () => true }),
 }));
-vi.mock('@/components/shows/WaitListSettingsCard', () => ({
-  WaitListSettingsCard: () => <div />,
-}));
-
 describe('WaitlistManagementPage remount', () => {
   it('re-reads the replica when the tab comes back, instead of showing the cached queue', async () => {
     const queryClient = createTestQueryClient();

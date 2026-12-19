@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useWizardStore } from '@/store/wizardStore';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import { ClassLimitsGrid } from './ClassLimitsGrid';
+import { EntryAcceptanceCard } from './EntryAcceptanceCard';
 import { JudgeDayLimitsCard } from './JudgeDayLimitsCard';
 import {
   applyLimits,
@@ -24,8 +25,10 @@ interface LimitsStepProps {
  * blocks Next; an empty step keeps today's behavior.
  */
 const LimitsStep: React.FC<LimitsStepProps> = ({ className, trialView }) => {
-  const { trials, judgeDayLimits, updateTrial } = useWizardStore(
+  const { trials, judgeDayLimits, updateTrial, isNewShow } = useWizardStore(
     useShallow(state => ({
+      // Add trials / Add classes edit a show that exists; how it accepts entries is not theirs.
+      isNewShow: state.editBaselineJudgeIds === null,
       trials: state.trials,
       judgeDayLimits: state.judgeDayLimits,
       updateTrial: state.updateTrial,
@@ -77,6 +80,7 @@ const LimitsStep: React.FC<LimitsStepProps> = ({ className, trialView }) => {
           </p>
         </CardContent>
       </Card>
+      {isNewShow && <EntryAcceptanceCard />}
       <JudgeDayLimitsCard />
       <ClassLimitsGrid key={gridKey} trialView={trialView} />
       <div className="flex flex-wrap items-center gap-3 text-sm" role="status">

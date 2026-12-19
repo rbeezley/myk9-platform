@@ -55,7 +55,7 @@ test.describe('Phase 1 UAT - Secretary evidence pass', () => {
 
     // Waitlist is an entry list in the header Actions menu (MYK9-1594).
     await chooseAction(page, /^Waitlist/);
-    await expect(page.getByText(/Waitlist settings:/)).toBeVisible();
+    await expect(page.getByRole('link', { name: /Waitlist settings:/ })).toBeVisible();
     await attachScreenshot(page, testInfo, 'secretary-waitlist');
 
     await captureSecretaryPage(

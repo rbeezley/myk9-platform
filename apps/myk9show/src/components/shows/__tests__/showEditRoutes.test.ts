@@ -13,6 +13,7 @@ import {
   getShowOwnPremiumHref,
   normalizeShowEditFocus,
   getShowJudgesHref,
+  getShowWaitlistSettingsHref,
   normalizeShowEditTab,
 } from '../showEditRoutes';
 
@@ -32,8 +33,16 @@ describe('getShowJudgesHref', () => {
     expect(normalizeShowEditTab('venue')).toBe('venue');
   });
 
-  it('places venue between fees and premium', () => {
-    expect(SHOW_EDIT_TABS).toEqual(['basic', 'personnel', 'judges', 'fees', 'venue', 'premium']);
+  it('places venue and waitlist between fees and premium', () => {
+    expect(SHOW_EDIT_TABS).toEqual([
+      'basic',
+      'personnel',
+      'judges',
+      'fees',
+      'venue',
+      'waitlist',
+      'premium',
+    ]);
   });
 
   it('omits the tab param for the default tab, keeping existing links byte-identical', () => {
@@ -87,5 +96,12 @@ describe('focus deep links (MYK9-2836, MYK9-2837)', () => {
 
   it.each(Object.keys(SHOW_EDIT_FOCUS_TARGETS))('accepts %s', key => {
     expect(normalizeShowEditFocus(key)).toBe(key);
+  });
+});
+
+describe('getShowWaitlistSettingsHref (MYK9-3185)', () => {
+  it('opens the Edit panel on the Waitlist & draw tab', () => {
+    expect(getShowWaitlistSettingsHref('show-1')).toBe('/shows/show-1?edit=true&editTab=waitlist');
+    expect(normalizeShowEditTab('waitlist')).toBe('waitlist');
   });
 });

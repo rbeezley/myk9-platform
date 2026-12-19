@@ -298,8 +298,12 @@ export async function runBrowserLoad(
             const queueDepth = await readPendingMutationCount(page);
             maxQueueDepth = Math.max(maxQueueDepth, queueDepth);
             await waitForQueueDrain(page);
-            finalQueueDepth += await readPendingMutationCount(page);
-            parkedWrites += await readParkedMutationCount(page);
+            // Await into locals first: sessions finish together, and `total += await`
+            // would read the shared total before the await and lose a concurrent count.
+            const finalDepth = await readPendingMutationCount(page);
+            const parked = await readParkedMutationCount(page);
+            finalQueueDepth += finalDepth;
+            parkedWrites += parked;
           } catch {
             queueTelemetryFailures += 1;
           }
@@ -461,6 +465,8 @@ export async function mapWithConcurrency<T, TResult>(
       try {
         results[index] = await mapper(values[index], index);
       } catch (error) {
+        // Any worker's error stops the pool; which one is kept does not matter.
+        // eslint-disable-next-line require-atomic-updates
         firstError = error;
       }
     }

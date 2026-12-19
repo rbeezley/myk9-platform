@@ -10915,6 +10915,7 @@ export type Database = {
           created_at: string
           id: string
           is_from_operator: boolean
+          is_private_note: boolean
           read_at: string | null
           sender_id: string
           ticket_id: string
@@ -10925,6 +10926,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_from_operator?: boolean
+          is_private_note?: boolean
           read_at?: string | null
           sender_id: string
           ticket_id: string
@@ -10934,6 +10936,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_from_operator?: boolean
+          is_private_note?: boolean
           read_at?: string | null
           sender_id?: string
           ticket_id?: string

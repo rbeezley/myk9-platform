@@ -25,6 +25,7 @@ function message(ticketId: string, overrides: Partial<SupportMessage> = {}): Sup
     sender_id: `owner-${ticketId}`,
     body: 'Where do I find my armband number?',
     is_from_operator: false,
+    is_private_note: false,
     created_at: NOW.toISOString(),
     ...overrides,
   };

@@ -72,7 +72,10 @@ export async function classifyThread(
 }
 
 function renderThread(thread: TicketThread): string {
-  const ordered = [...thread.messages].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  // Second lock behind the gateway's filter: a private note never reaches the model.
+  const ordered = thread.messages
+    .filter(message => message.is_private_note === false)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
   const body = ordered
     .map(message => `${message.is_from_operator ? 'OPERATOR' : 'EXHIBITOR'}: ${message.body}`)
     .join('\n\n');

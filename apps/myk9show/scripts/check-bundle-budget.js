@@ -134,7 +134,9 @@ export const BUDGETS = {
   // launcher, so it ships in this chunk; it measured 1254.5 KB against main's 1213.3 KB. Raised to
   // about 1.2% above that.
   // MYK9-3230: the live-channel backoff (about 1 KB) lives in the shell; raised 2 KB for it.
-  routerChunkKb: 1272,
+  // MYK9-3201: the support thread (AskQ help in the shell) gained the private-note choice and
+  // styling (about 0.6 KB); raised 2 KB for it.
+  routerChunkKb: 1274,
   // Everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3)
   // with the site-admin pages cached on first use. MYK9-3064: main measured 12543.5, 0.5 KB under,
   // so any new screen tripped it. The club waiver screens and their library load on first use

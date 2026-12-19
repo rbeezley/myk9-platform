@@ -20,6 +20,7 @@ const THREAD: TicketThread = {
       sender_id: 'owner-1',
       body: 'Where do I find my armband number?',
       is_from_operator: false,
+      is_private_note: false,
       created_at: '2026-08-01T10:00:00.000Z',
     },
   ],
@@ -135,5 +136,30 @@ describe('classifyThread', () => {
     };
     expect(request.messages[0].content).toContain('<ticket_thread>');
     expect(request.messages[0].content).toContain('EXHIBITOR: Where do I find my armband number?');
+  });
+
+  it('never puts a private note in the model request (MYK9-3201)', async () => {
+    const createMessage = reply({ kind: 'canned', answerId: 'armband-lookup' });
+    const first = THREAD.messages[0]!;
+    const withNote: TicketThread = {
+      ...THREAD,
+      messages: [
+        first,
+        {
+          ...first,
+          id: 'n1',
+          sender_id: 'operator-1',
+          body: 'SECRET operator note about her refund',
+          is_from_operator: true,
+          is_private_note: true,
+          created_at: '2026-08-01T10:05:00.000Z',
+        },
+      ],
+    };
+    await classifyThread(withNote, { createMessage, answers: ANSWERS });
+    const request = createMessage.mock.calls[0][0] as { messages: Array<{ content: string }> };
+    expect(request.messages[0].content).toContain('EXHIBITOR: Where do I find my armband number?');
+    expect(request.messages[0].content).not.toContain('SECRET operator note');
+    expect(request.messages[0].content).not.toContain('OPERATOR:');
   });
 });

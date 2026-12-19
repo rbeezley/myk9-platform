@@ -17,7 +17,15 @@
 export const SHOW_EDIT_TAB_PARAM = 'editTab';
 
 /** Tabs the Edit panel can be deep-linked to. Must match `ShowEditForm`'s tab values. */
-export const SHOW_EDIT_TABS = ['basic', 'personnel', 'judges', 'fees', 'venue', 'premium'] as const;
+export const SHOW_EDIT_TABS = [
+  'basic',
+  'personnel',
+  'judges',
+  'fees',
+  'venue',
+  'waitlist',
+  'premium',
+] as const;
 
 export type ShowEditTab = (typeof SHOW_EDIT_TABS)[number];
 
@@ -91,4 +99,9 @@ export function getShowDayOfEntriesHref(showId: string): string {
 /** The one place that owns which judges a show has. */
 export function getShowJudgesHref(showId: string): string {
   return getShowEditHref(showId, 'judges');
+}
+
+/** The one place that owns how entries are accepted (first received or random draw) and the waitlist (MYK9-3185). */
+export function getShowWaitlistSettingsHref(showId: string): string {
+  return getShowEditHref(showId, 'waitlist');
 }

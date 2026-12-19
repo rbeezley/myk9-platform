@@ -1,7 +1,7 @@
 /**
  * ShowEditForm - Internal form component for ShowEditPanel
  *
- * Renders the tabbed form (Basic Info, Officials, Judges, Fees, Venue & policies, Premium)
+ * Renders the tabbed form (Basic Info, Officials, Judges, Fees, Venue & policies, Waitlist & draw, Premium)
  * using the EditPanel context for data and update callbacks.
  */
 
@@ -9,10 +9,10 @@ import React, { useCallback, useEffect, useMemo } from 'react';
 import { useEditPanel } from './useEditPanel';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Calendar, Users, UserCheck, DollarSign, FileText, MapPin, Plus } from 'lucide-react';
+import { Users, UserCheck, Plus } from 'lucide-react';
 import { useTemplateStore } from '@/store/templateStore';
 import { useClubStore } from '@/store/clubStore';
 import { useUserStore } from '@/store/userStore';
@@ -28,6 +28,8 @@ import { ShowEditFeesTab } from './ShowEditFeesTab';
 import { ShowEditPremiumTab } from './ShowEditPremiumTab';
 import { premiumOrgOf } from '@/features/premium/premiumOrg';
 import { ShowEditVenueTab } from './ShowEditVenueTab';
+import { ShowEditWaitlistTab } from './ShowEditWaitlistTab';
+import { ShowEditTabsList } from './ShowEditTabsList';
 import { ShowEditAddJudgeDialog } from './ShowEditAddJudge';
 import { useShowEditJudgeCreate } from './useShowEditJudgeCreate';
 import { AffiliationRoster, AssignedJudgeNote, JudgeAffiliation } from './JudgeAffiliationField';
@@ -202,50 +204,7 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
         onValueChange={value => onTabChange(value as ShowEditTab)}
         className="w-full"
       >
-        <TabsList className="flex w-full justify-start overflow-x-auto bg-transparent bg-gradient-to-r from-muted/50 to-muted/30 border border-border/30 rounded-xl p-1 transition-all duration-300 ease-out">
-          <TabsTrigger
-            value="basic"
-            className="shrink-0 gap-2 rounded-lg transition-all duration-300"
-          >
-            <Calendar className="h-4 w-4" />
-            Basic Info
-          </TabsTrigger>
-          <TabsTrigger
-            value="personnel"
-            className="shrink-0 gap-2 rounded-lg transition-all duration-300"
-          >
-            <Users className="h-4 w-4" />
-            Officials
-          </TabsTrigger>
-          <TabsTrigger
-            value="judges"
-            className="shrink-0 gap-2 rounded-lg transition-all duration-300"
-          >
-            <UserCheck className="h-4 w-4" />
-            Judges
-          </TabsTrigger>
-          <TabsTrigger
-            value="fees"
-            className="shrink-0 gap-2 rounded-lg transition-all duration-300"
-          >
-            <DollarSign className="h-4 w-4" />
-            Fees
-          </TabsTrigger>
-          <TabsTrigger
-            value="venue"
-            className="shrink-0 gap-2 rounded-lg transition-all duration-300"
-          >
-            <MapPin className="h-4 w-4" />
-            Venue &amp; policies
-          </TabsTrigger>
-          <TabsTrigger
-            value="premium"
-            className="shrink-0 gap-2 rounded-lg transition-all duration-300"
-          >
-            <FileText className="h-4 w-4" />
-            Premium
-          </TabsTrigger>
-        </TabsList>
+        <ShowEditTabsList />
 
         {/* Basic Information Tab */}
         <ShowEditBasicInfoTab
@@ -465,6 +424,11 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
           showId={typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined}
           showStatus={initialStatus ?? data.status}
           isActive={activeTab === 'venue'}
+        />
+
+        <ShowEditWaitlistTab
+          showId={typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined}
+          isActive={activeTab === 'waitlist'}
         />
 
         <ShowEditPremiumTab

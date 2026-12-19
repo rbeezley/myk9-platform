@@ -125,10 +125,6 @@ vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ hasRole: () => true }),
 }));
 
-vi.mock('@/components/shows/WaitListSettingsCard', () => ({
-  WaitListSettingsCard: () => <div data-testid="waitlist-settings-card" />,
-}));
-
 const offeredGroup = () => screen.findByTestId('waitlist-offered-group');
 
 describe('WaitlistManagementPage offers', () => {

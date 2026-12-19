@@ -14,8 +14,8 @@ import {
   pickPersistedDraft,
   type PersistedWizardDraft,
 } from './wizardStore.draft';
-
 import type { CloneHydrationState, CloneHydrationSnapshot } from './wizardStore.cloneTypes';
+import type { WizardEntryAcceptance } from './wizardStore.entryAcceptance';
 
 export type {
   CloneHydrationState,
@@ -101,10 +101,7 @@ export interface WizardState {
     nameOverride?: string | undefined;
     /** The trial's day, `yyyy-MM-dd`, or '' while it has none (a cloned trial). */
     trialDate: string;
-    /**
-     * The start-time box exactly as typed. With `trialDate` it is joined ONLY by
-     * `combineTrialDateTime`; nothing writes a default time into the date.
-     */
+    /** The start-time box as typed; only `combineTrialDateTime` joins it to `trialDate`. */
     startTimeDraft?: string | undefined;
     eventNumber: string;
     trialType?: string | undefined; // e.g. 'Scent Work', 'Agility', 'Obedience'
@@ -119,6 +116,7 @@ export interface WizardState {
 
   /** Daily entry limit per judge and day, keyed `judgeId|yyyy-MM-dd` (MYK9-3043); optional for old drafts. */
   judgeDayLimits?: Record<string, number> | undefined;
+  entryAcceptance?: WizardEntryAcceptance | undefined; // New show's entry method and waitlist (MYK9-3185)
 
   // Judge assignments (from show pool)
   judgeAssignments: Record<string, string>; // classId -> judgeId
@@ -235,6 +233,7 @@ const initialState: WizardState = {
   trials: [],
   judgeAssignments: {},
   judgeDayLimits: {},
+  entryAcceptance: undefined,
   judgeDetails: {},
 };
 

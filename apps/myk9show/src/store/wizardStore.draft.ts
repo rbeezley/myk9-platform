@@ -11,6 +11,7 @@ export type PersistedWizardDraft = Pick<
   | 'trials'
   | 'judgeAssignments'
   | 'judgeDayLimits'
+  | 'entryAcceptance'
   | 'judgeDetails'
   | 'editBaselineJudgeIds'
   | 'editBaselineEntryWindow'
@@ -27,6 +28,7 @@ export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
     trials: state.trials,
     judgeAssignments: state.judgeAssignments,
     judgeDayLimits: state.judgeDayLimits,
+    entryAcceptance: state.entryAcceptance,
     judgeDetails: state.judgeDetails,
     // Kept with the draft it describes: a draft restored without it could only
     // add judges, never remove them.

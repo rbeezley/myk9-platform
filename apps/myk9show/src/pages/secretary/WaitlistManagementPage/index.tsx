@@ -9,7 +9,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertCircle, ListOrdered } from 'lucide-react';
@@ -25,7 +25,7 @@ import { RunOutOffersNotice } from './RunOutOffersNotice';
 import { formatTrialLabel } from './trialLabel';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { resolveOfferWindowHours } from '@/lib/format/offerDeadline';
-import { WaitListSettingsCard } from '@/components/shows/WaitListSettingsCard';
+import { getShowWaitlistSettingsHref } from '@/components/shows/showEditRoutes';
 import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useShowWaitlistState } from '@/hooks/queries/useShowWaitlistState';
 import { RunDrawPanel } from '@/components/shows/RunDrawPanel';
@@ -166,17 +166,23 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
     <div className="space-y-6">
       {waitListSettings?.entryMethod === 'random_draw' && <RunDrawPanel showId={showId} />}
 
-      {/* MYK9-999: judge-day capacity, offer window and mail-in hold live here, scoped to the show
-          the tab is showing. The card also holds the show's automatic-offer switch (MYK9-1003). */}
-      <details className="rounded-lg border bg-card" data-testid="waitlist-settings-disclosure">
-        <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium">
+      {/* MYK9-3185: the settings form lives once, on the show's Edit panel (Waitlist & draw tab);
+          this tab links there instead of repeating it. */}
+      <div
+        className="rounded-lg border bg-card px-4 py-3 text-sm"
+        data-testid="waitlist-settings-link"
+      >
+        <Link
+          to={getShowWaitlistSettingsHref(showId)}
+          className="inline-flex min-h-[44px] items-center font-medium text-primary underline"
+        >
           Waitlist settings: how entries are accepted, automatic offers, judge-day capacity, offer
           window, mail-in hold
-        </summary>
-        <div className="px-4 pb-4">
-          <WaitListSettingsCard key={showId} showId={showId} />
-        </div>
-      </details>
+        </Link>
+        <p className="text-muted-foreground">
+          These settings are in Edit show, on the Waitlist &amp; draw tab.
+        </p>
+      </div>
 
       {error && (
         <Alert variant="destructive">

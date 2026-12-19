@@ -481,7 +481,11 @@ export function createMessageSubscriptions(
     if (showId === get().routeShowId) return Promise.resolve();
     routeRead = showId && alreadyRead ? showId : null;
     set({ routeShowId: showId });
-    return showId ? subscribe(get().currentShowIds) : Promise.resolve();
+    if (!showId) return Promise.resolve();
+    // The exemption covers this registration only, whichever way subscribe settles.
+    return subscribe(get().currentShowIds).finally(() => {
+      routeRead = null;
+    });
   };
 
   return { subscribe, unsubscribe, setStaffShowIds, setRouteShowId };

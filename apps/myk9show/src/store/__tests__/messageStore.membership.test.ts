@@ -192,13 +192,25 @@ describe('message membership changes (MYK9-3221 review)', () => {
     expect(db.threadReads).toEqual([]);
     expect(useMessageStore.getState().currentShowIds).toEqual(['c']);
     expect(useMessageStore.getState().isLoading).toBe(false);
+  });
 
-    // The exemption is spent: once the show is dropped and wanted again it is read for real.
-    void useMessageStore.getState().setRouteShowId(null);
+  it('re-reads the open route show on retry after a failed live read', async () => {
     await useMessageStore.getState().subscribe(['a']);
+    await useMessageStore.getState().setRouteShowId('c', true);
     db.threadReads = [];
-    await useMessageStore.getState().subscribe(['a', 'c']);
-    expect(db.threadReads).toEqual([['c']]);
+    db.failReads = 1;
+    useMessageStore.setState({ error: null });
+    const user = live.subs.find(s => s.topic === 'user:me:messages');
+    user?.onStatus?.('CLOSED');
+    user?.onStatus?.('SUBSCRIBED');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+
+    db.threadReads = [];
+    await useMessageStore.getState().subscribe(['a']);
+
+    expect(db.threadReads.flat()).toContain('c');
+    expect(useMessageStore.getState().error).toBeNull();
   });
 
   it('lets only the newest membership change settle the error', async () => {

@@ -37,10 +37,17 @@ describe('useQueueBacklogNotice', () => {
     await change(QUEUE_WARNING_THRESHOLD + 40);
     await change(QUEUE_WARNING_THRESHOLD + 41);
     expect(toast.info).toHaveBeenCalledTimes(1);
+    expect(toast.dismiss).not.toHaveBeenCalled();
     expect(toast.info).toHaveBeenCalledWith(
       QUEUE_BACKLOG_MESSAGE,
       expect.objectContaining({ id: QUEUE_BACKLOG_TOAST_ID })
     );
+  });
+
+  it('shows the note at exactly the warning line', async () => {
+    renderHook(() => useQueueBacklogNotice(readCount, 10_000_000));
+    await change(QUEUE_WARNING_THRESHOLD);
+    expect(toast.info).toHaveBeenCalledTimes(1);
   });
 
   it('comes back after the list drains below the line and grows again', async () => {
@@ -49,6 +56,40 @@ describe('useQueueBacklogNotice', () => {
     await change(QUEUE_WARNING_THRESHOLD - 500); // a partial upload
     await change(QUEUE_WARNING_THRESHOLD + 10);
     expect(toast.info).toHaveBeenCalledTimes(2);
+    // The note is taken down once when the list drains, not on every read.
+    expect(toast.dismiss).toHaveBeenCalledTimes(1);
+    expect(toast.dismiss).toHaveBeenCalledWith(QUEUE_BACKLOG_TOAST_ID);
+  });
+
+  it('never dismisses while the list stays healthy', async () => {
+    renderHook(() => useQueueBacklogNotice(readCount, 10_000_000));
+    await change(3);
+    await change(10);
+    expect(toast.dismiss).not.toHaveBeenCalled();
+  });
+
+  it('takes the note down when the list reaches the limit, and stays quiet on the way back', async () => {
+    renderHook(() => useQueueBacklogNotice(readCount, 10_000_000));
+    await change(QUEUE_WARNING_THRESHOLD + 1);
+    await change(QUEUE_MAX_SIZE);
+    expect(toast.dismiss).toHaveBeenCalledTimes(1);
+    await change(QUEUE_MAX_SIZE - 1);
+    expect(toast.info).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores an older read that finishes after a newer one', async () => {
+    const resolvers: Array<(n: number) => void> = [];
+    const slow = () => new Promise<number>(resolve => resolvers.push(resolve));
+    renderHook(() => useQueueBacklogNotice(slow, 10_000_000));
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent('replication:mutation-queued'));
+    });
+    // resolvers[0] = mount read (older), resolvers[1] = event read (newer).
+    await act(async () => {
+      resolvers[1]!(0);
+      resolvers[0]!(QUEUE_WARNING_THRESHOLD + 1);
+    });
+    expect(toast.info).not.toHaveBeenCalled();
   });
 
   it('shows the note on mount when the device already holds a backlog', async () => {

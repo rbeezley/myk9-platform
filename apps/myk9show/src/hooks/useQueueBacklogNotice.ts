@@ -10,10 +10,10 @@ export const QUEUE_BACKLOG_MESSAGE =
 
 const readQueueCount = () => mutationManager.getPendingCount();
 
-type Band = 'ok' | 'backlog';
+type Band = 'ok' | 'backlog' | 'overflow';
 
 /** `overflow` has its own louder notice, so at the limit this one steps aside. */
-function bandFor(count: number): Band | 'overflow' {
+function bandFor(count: number): Band {
   if (count >= QUEUE_MAX_SIZE) return 'overflow';
   return count >= QUEUE_WARNING_THRESHOLD ? 'backlog' : 'ok';
 }
@@ -42,15 +42,12 @@ export function useQueueBacklogNotice(
         .then(count => {
           if (cancelled || request !== latest) return;
           const band = bandFor(count);
-          if (band === 'overflow') {
-            lastBand = 'backlog';
-            toast.dismiss(QUEUE_BACKLOG_TOAST_ID);
-            return;
-          }
+          // Shown only on the way up from the ok band, so overflow back to backlog stays quiet.
           if (band === 'backlog' && lastBand === 'ok') {
             toast.info(QUEUE_BACKLOG_MESSAGE, { id: QUEUE_BACKLOG_TOAST_ID, duration: 20000 });
           }
-          if (band === 'ok') toast.dismiss(QUEUE_BACKLOG_TOAST_ID);
+          // Dismiss only a note that was shown, never on every healthy read.
+          if (lastBand === 'backlog' && band !== 'backlog') toast.dismiss(QUEUE_BACKLOG_TOAST_ID);
           lastBand = band;
         })
         .catch(() => {

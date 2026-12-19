@@ -39,6 +39,8 @@ interface Screen {
   path: RegExp;
   /** Content the screen must show once it has settled. */
   text: RegExp;
+  /** An API request that must have been answered with a 2xx inside the window (proves the read ran and worked). */
+  served?: RegExp;
 }
 const REPORT_ONLY = process.env.REQUEST_BUDGET_REPORT === '1';
 const SECOND = 1_000;
@@ -81,15 +83,19 @@ async function expectScreenRendered(page: Page, window: string, screen: Screen) 
     );
     return;
   }
-  await expect(page, `${window}: URL`).toHaveURL(screen.path);
-  await expect(body, `${window}: denial or error screen`).not.toContainText(DENIED_OR_ERROR);
-  await expect(body, `${window}: expected content`).toContainText(screen.text);
+  // No retry: the screen must already be showing when the window closes, so a late load can
+  // never finish unmetered after the count was taken.
+  const now = { timeout: 0 };
+  await expect(page, `${window}: URL`).toHaveURL(screen.path, now);
+  await expect(body, `${window}: denial or error screen`).not.toContainText(DENIED_OR_ERROR, now);
+  await expect(body, `${window}: expected content`).toContainText(screen.text, now);
 }
 
 class Meter {
   readonly events: RequestEvent[] = [];
   readonly summaries: PhaseSummary[] = [];
-  private phase = 'boot';
+  readonly answered: Array<{ url: string; status: number; phase: string }> = [];
+  phase = 'boot';
 
   private constructor(
     private readonly page: Page,
@@ -104,7 +110,15 @@ class Meter {
     const meter = new Meter(page, screens);
     const cdp: CDPSession = await context.newCDPSession(page);
     await cdp.send('Network.enable');
+    const phaseOf = new Map<string, string>();
+    cdp.on('Network.responseReceived', event => {
+      const phase = phaseOf.get(event.requestId);
+      if (phase) {
+        meter.answered.push({ url: event.response.url, status: event.response.status, phase });
+      }
+    });
     cdp.on('Network.requestWillBeSent', event => {
+      phaseOf.set(event.requestId, meter.phase);
       meter.events.push({
         method: event.request.method,
         url: event.request.url,
@@ -136,10 +150,15 @@ class Meter {
     if (wait < 0) throw new Error(`window "${name}": the action alone outlasted the window`);
     if (wait) await new Promise(resolve => setTimeout(resolve, wait));
     const events = this.events.filter(event => event.phase === name);
-    this.phase = 'verify';
+    const answered = this.answered.filter(r => r.phase === name);
+    this.phase = 'between';
     this.summaries.push(summarizePhase(name, events));
     await expectScreenRendered(this.page, name, screen);
-    this.phase = 'between';
+    const { served } = screen;
+    if (served && !DUMP_SCREENS) {
+      const ok = answered.some(r => served.test(r.url) && r.status >= 200 && r.status < 300);
+      expect(ok, `${name}: no successful ${served} read inside the window`).toBe(true);
+    }
   }
 }
 
@@ -178,10 +197,12 @@ test('secretary: startup, returning, idle, open show, messages, reconnect', asyn
     'secretary-messages': {
       path: new RegExp(`/secretary/messages.*${SHOW_ID}`),
       text: /Sent messages/,
+      served: /show_message_threads/,
     },
     'secretary-reconnect-after-5s-offline': {
       path: new RegExp(`/secretary/messages.*${SHOW_ID}`),
       text: /Sent messages/,
+      served: /show_message_threads/,
     },
   });
   await meter.window(
@@ -257,6 +278,7 @@ test('exhibitor: My Entries, run schedule, wizard, idle', async ({ page, context
     'exhibitor-show-messages': {
       path: new RegExp(`/messages/${SHOW_ID}`),
       text: /Message the show secretary/,
+      served: /show_message_threads/,
     },
     'exhibitor-registration-wizard': {
       path: wizardPath,

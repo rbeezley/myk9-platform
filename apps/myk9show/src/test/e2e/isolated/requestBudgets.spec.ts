@@ -204,12 +204,12 @@ test('secretary: startup, returning, idle, open show, messages, reconnect', asyn
     'secretary-messages': {
       path: new RegExp(`/secretary/messages.*${SHOW_ID}`),
       text: /Sent messages/,
-      served: /show_message_threads/,
+      served: new RegExp(`show_message_threads.*${SHOW_ID}`),
     },
     'secretary-reconnect-after-5s-offline': {
       path: new RegExp(`/secretary/messages.*${SHOW_ID}`),
       text: /Sent messages/,
-      served: /show_message_threads/,
+      served: new RegExp(`show_message_threads.*${SHOW_ID}`),
     },
   });
   await meter.window(
@@ -285,7 +285,7 @@ test('exhibitor: My Entries, run schedule, wizard, idle', async ({ page, context
     'exhibitor-show-messages': {
       path: new RegExp(`/messages/${SHOW_ID}`),
       text: /Message the show secretary/,
-      served: /show_message_threads/,
+      served: new RegExp(`show_message_threads.*${SHOW_ID}`),
     },
     'exhibitor-registration-wizard': {
       path: wizardPath,

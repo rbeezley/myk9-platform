@@ -276,7 +276,8 @@ describe('review fixes (agy, PR B)', () => {
     const added = vi.spyOn(controller.signal, 'addEventListener');
     const removed = vi.spyOn(controller.signal, 'removeEventListener');
     const f = createCoalescingFetch(vi.fn<typeof fetch>(async () => new Response('[]')));
-    await f(`${REST}/dogs`, { signal: controller.signal });
+    const res = await f(`${REST}/dogs`, { signal: controller.signal });
+    await res.text();
     const listener = added.mock.calls.find(call => call[0] === 'abort')?.[1];
     expect(listener).toBeDefined();
     expect(removed).toHaveBeenCalledWith('abort', listener);
@@ -350,11 +351,54 @@ describe('review fixes (agy, PR B)', () => {
     const response = new Response('[]');
     const base = vi.fn<typeof fetch>(async () => response);
     const f = createCoalescingFetch(base);
-    expect(await f(`${REST}/dogs`)).toBe(response);
+    const result = await f(`${REST}/dogs`);
+    expect(await result.text()).toBe('[]');
+    expect(response.bodyUsed).toBe(true); // read directly, not through a clone
     await Promise.all([
       f('https://x.supabase.co/auth/v1/user'),
       f('https://x.supabase.co/auth/v1/user'),
     ]);
     expect(base).toHaveBeenCalledTimes(3);
+  });
+
+  it('a caller abort after the headers still cancels the upstream read (sole caller)', async () => {
+    let upstream: AbortSignal | undefined;
+    const base = vi.fn<typeof fetch>(async (_input, init) => {
+      upstream = init?.signal ?? undefined;
+      // Headers arrive at once; the body then stalls until the upstream signal aborts.
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          upstream?.addEventListener('abort', () => c.error(upstream?.reason), { once: true });
+        },
+      });
+      return new Response(body);
+    });
+    const f = createCoalescingFetch(base);
+    const caller = new AbortController();
+    const res = await f(`${REST}/dogs`, { signal: caller.signal });
+    expect(upstream?.aborted).toBe(false);
+    const reading = res.text().catch((error: unknown) => error);
+    caller.abort(new DOMException('gone', 'AbortError'));
+    expect(upstream?.aborted).toBe(true);
+    expect(await reading).toBeDefined();
+  });
+
+  it('a shared read stays alive until the last caller leaves after the headers', async () => {
+    let upstream: AbortSignal | undefined;
+    const base = vi.fn<typeof fetch>(async (_input, init) => {
+      upstream = init?.signal ?? undefined;
+      return new Response(new ReadableStream<Uint8Array>({ start() {} }));
+    });
+    const f = createCoalescingFetch(base);
+    const a = new AbortController();
+    const b = new AbortController();
+    const first = f(`${REST}/dogs`, { signal: a.signal });
+    const second = f(`${REST}/dogs`, { signal: b.signal });
+    await Promise.all([first, second]);
+    expect(base).toHaveBeenCalledTimes(1);
+    a.abort();
+    expect(upstream?.aborted).toBe(false);
+    b.abort();
+    expect(upstream?.aborted).toBe(true);
   });
 });

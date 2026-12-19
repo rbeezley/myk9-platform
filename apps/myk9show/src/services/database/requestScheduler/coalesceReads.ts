@@ -24,7 +24,6 @@ const KEY_HEADERS = [
 interface Shared {
   response: Promise<Response>;
   waiters: number;
-  settled: boolean;
   everShared: boolean;
   controller: AbortController;
 }
@@ -55,14 +54,12 @@ export function createCoalescingFetch(baseFetch: Fetch): Fetch {
       const created: Shared = {
         response,
         waiters: 0,
-        settled: false,
         everShared: false,
         controller,
       };
       shared = created;
       inFlight.set(key, created);
       const forget = () => {
-        created.settled = true;
         if (inFlight.get(key) === created) inFlight.delete(key);
       };
       response.then(forget, forget);
@@ -84,9 +81,9 @@ export function createCoalescingFetch(baseFetch: Fetch): Fetch {
       if (left) return;
       left = true;
       callerSignal?.removeEventListener('abort', onAbort);
-      if (--entry.waiters === 0 && !entry.settled) {
-        // The last caller to leave an UNFINISHED request cancels it. A settled one is left
-        // alone: aborting it would cut off bodies callers are still reading.
+      if (--entry.waiters === 0) {
+        // The last caller to leave cancels the request. Callers stay waiters until their body is
+        // done, so nobody is still reading it; aborting a finished one is harmless.
         if (inFlight.get(key) === entry) inFlight.delete(key);
         entry.controller.abort();
       }
@@ -95,12 +92,46 @@ export function createCoalescingFetch(baseFetch: Fetch): Fetch {
       reject = rejectCancelled;
       callerSignal?.addEventListener('abort', onAbort, { once: true });
     });
+    let res: Response;
     try {
-      const res = await Promise.race([entry.response, cancelled]);
-      // The sole caller gets the response itself; a shared one is cloned per caller.
-      return entry.everShared ? res.clone() : res;
-    } finally {
+      res = await Promise.race([entry.response, cancelled]);
+    } catch (error) {
       leave();
+      throw error;
     }
+    // A request that was ever joined hands every caller a clone, even if others have since left.
+    const mine = entry.everShared ? res.clone() : res;
+    if (!mine.body) {
+      leave();
+      return mine;
+    }
+    // The caller stays a waiter until its body is read, cancelled or aborted, so an abort while
+    // the body streams still reaches the deadline fetch below (the last waiter aborts it).
+    const reader = mine.body.getReader();
+    const tail = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const { done, value } = await reader.read();
+          if (done) {
+            leave();
+            controller.close();
+          } else {
+            controller.enqueue(value);
+          }
+        } catch (error) {
+          leave();
+          controller.error(error);
+        }
+      },
+      cancel(reason) {
+        leave();
+        return reader.cancel(reason);
+      },
+    });
+    return new Response(tail, {
+      status: mine.status,
+      statusText: mine.statusText,
+      headers: mine.headers,
+    });
   };
 }

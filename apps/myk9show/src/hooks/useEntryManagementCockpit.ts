@@ -119,7 +119,11 @@ export function useEntryManagementCockpit({
   // "Showing X-Y of N" describe the filtered view.
   const queueTotals = useMemo(() => summarizeShowRegistrationTotals(groups), [groups]);
   const queueTotalsDescribeWholeShow =
-    !state.search && state.classIds.length === 0 && state.trialIds.length === 0;
+    !state.search &&
+    state.classIds.length === 0 &&
+    state.trialIds.length === 0 &&
+    // Named dogs (a handler-clash landing) narrow the list too (MYK9-3186).
+    state.entryIds.length === 0;
   const focusedGroup =
     builtPage.effectiveGroups.find(group => group.groupKey === state.registrationKey) ??
     builtPage.page.items[0] ??

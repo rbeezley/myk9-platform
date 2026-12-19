@@ -118,6 +118,10 @@ export function useWaitlistWaiting(
       spots,
       spotsWaitForAPerson,
       dogNameById: dogNames.data,
+      onWaitlist: classes.reduce(
+        (total, cls) => total + (cls.waitlist_count ?? 0) + (cls.offered_count ?? 0),
+        0
+      ),
     });
   }, [enabled, read.data, spots, spotsWaitForAPerson, dogNames.data]);
 }

@@ -18,6 +18,7 @@ import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { getEntryRegistrationRowId } from './showRegistrationProjection';
 import { EntryFocusedRegistration } from './EntryFocusedRegistration';
 import { cockpitGridClass } from './cockpitGridClass';
+import { WaitlistCountLink } from './WaitlistCountLink';
 import { EntryManagementBulkBar } from './EntryManagementBulkBar';
 import { useDecisionEmailedStatusChange } from './useDecisionEmailedStatusChange';
 import {
@@ -65,6 +66,8 @@ interface EntryManagementCockpitProps {
   trialClassesUnknown?: boolean;
   onRetryTrialClasses?: () => void;
   showId: string;
+  /** Everyone on the show's waitlists (MYK9-3186); unset while unread. */
+  waitlistCount?: number | undefined;
   showName?: string;
   busy?: boolean;
   lastEmailedMap?: Record<string, string>;
@@ -115,6 +118,7 @@ export function EntryManagementCockpit({
   trialClassesUnknown = false,
   onRetryTrialClasses,
   showId,
+  waitlistCount,
   showName,
   busy = false,
   lastEmailedMap = {},
@@ -278,6 +282,12 @@ export function EntryManagementCockpit({
           {cockpit.queueTotals.registrationCount === 1 ? 'entry form' : 'entry forms'}. The All view
           includes Needs review.
         </p>
+      )}
+
+      {/* A show-wide fact: shown only where the totals line is (nothing narrows the list), so it
+          can never read as the count for what is on screen. */}
+      {!trialScopePending && cockpit.queueTotalsDescribeWholeShow && (
+        <WaitlistCountLink showId={showId} count={waitlistCount} />
       )}
 
       {cockpit.state.search && (

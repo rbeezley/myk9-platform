@@ -112,8 +112,18 @@ describe('deriveClassRowState', () => {
       }),
     ]);
     const chip = deriveDogChip(dog, { isPastShow: false, isShowCancelled: false });
-    expect(chip.kind).toBe('status');
-    expect(chip.label).not.toBe('In the ring');
+    expect(chip).toEqual({ kind: 'status', label: 'Accepted', status: 'accepted' });
+  });
+
+  it('keeps a move-up request on the chip when the stale in_ring kind rides beside it', () => {
+    const { dog } = build([
+      makeRow(
+        [makeClass({ entryStatus: EntryStatus.MOVE_UP_REQUESTED, entryStatusKind: 'in_ring' })],
+        { entryStatus: EntryStatus.MOVE_UP_REQUESTED, entryStatusKind: 'in_ring' }
+      ),
+    ]);
+    const chip = deriveDogChip(dog, { isPastShow: false, isShowCancelled: false });
+    expect(chip.status).not.toBe('accepted');
     expect(chip.status).not.toBe('in_ring');
   });
 

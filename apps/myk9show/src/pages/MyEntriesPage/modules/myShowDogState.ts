@@ -311,9 +311,17 @@ export function deriveDogChip(dog: MyShowDog, ctx: DogChipContext): DogChipState
   // column already returned above, so what is left is a stale day-of
   // `entry_status` (or a kind a reset left behind until reload) — MYK9-3174. A
   // day-of value means the entry was accepted.
+  // Only a PENDING projection came from the stale day-of value; any other status
+  // (move-up-requested, waitlist, ...) is the dog's own and stays as it is.
   const staleRing = dog.entryStatusKind === 'in_ring';
   const own = staleRing
-    ? { entryStatus: EntryStatus.ACCEPTED, entryStatusKind: 'accepted' as const }
+    ? {
+        entryStatus:
+          dog.entryStatus && dog.entryStatus !== EntryStatus.PENDING
+            ? dog.entryStatus
+            : EntryStatus.ACCEPTED,
+        entryStatusKind: undefined,
+      }
     : { entryStatus: dog.entryStatus, entryStatusKind: dog.entryStatusKind };
   return {
     kind: 'status',

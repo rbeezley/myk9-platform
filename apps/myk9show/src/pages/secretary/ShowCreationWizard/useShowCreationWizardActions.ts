@@ -50,6 +50,10 @@ import {
   saveAndReportJudgeDayLimits,
   warnJudgeDayLimitsNeedConnection,
 } from './saveWizardJudgeDayLimits';
+import {
+  saveAndReportEntryAcceptance,
+  warnEntryAcceptanceNeedsConnection,
+} from './saveWizardEntryAcceptance';
 import { buildRuleMap } from './buildRuleMap';
 import { plannedStartTimeForSave, requireTrialDate } from './trialPlannedStartTime';
 import { createWizardClasses } from './createWizardClasses';
@@ -308,6 +312,7 @@ export function useShowCreationWizardActions({
 
           // MYK9-3043: judge-day entry limits need the judge's assignment rows the RPC just wrote.
           await saveAndReportJudgeDayLimits(realShowId, trials, notifications);
+          await saveAndReportEntryAcceptance(realShowId, notifications);
           // MYK9-3064: a cloned show requires the same club waivers as its source.
           await copyCloneWaiverPicks(realShowId, notifications);
 
@@ -426,6 +431,7 @@ export function useShowCreationWizardActions({
 
         // Offline, the judges' assignment rows are not on the server yet.
         warnJudgeDayLimitsNeedConnection(trials, notifications);
+        warnEntryAcceptanceNeedsConnection(notifications);
         warnCloneWaiversNeedConnection(notifications, editMode);
 
         // Grant official roles scoped to the show. Throws
@@ -506,6 +512,7 @@ export function useShowCreationWizardActions({
           });
           // The show and its judge assignments are committed, so the judge limits still apply.
           await saveAndReportJudgeDayLimits(error.showId, trials, notifications);
+          await saveAndReportEntryAcceptance(error.showId, notifications);
           await copyCloneWaiverPicks(error.showId, notifications);
           completePartialShowSave(error, {
             warn: notifications.warning,

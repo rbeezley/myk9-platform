@@ -97,10 +97,6 @@ vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ hasRole: () => true }),
 }));
 
-vi.mock('@/components/shows/WaitListSettingsCard', () => ({
-  WaitListSettingsCard: () => <div />,
-}));
-
 describe('WaitlistManagementPage offline', () => {
   beforeEach(() => {
     onlineManager.setOnline(false);

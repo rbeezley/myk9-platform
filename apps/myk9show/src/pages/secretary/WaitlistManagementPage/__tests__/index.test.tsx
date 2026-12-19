@@ -164,12 +164,6 @@ vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ hasRole: () => state.hasRole }),
 }));
 
-vi.mock('@/components/shows/WaitListSettingsCard', () => ({
-  WaitListSettingsCard: ({ showId }: { showId: string }) => (
-    <div data-testid="waitlist-settings-card">settings for {showId}</div>
-  ),
-}));
-
 const viewWaitList = (judgeName: string) => {
   const card = screen.getByText(judgeName).closest('[data-slot="card"], .rounded-xl, div.border');
   const button = within(card as HTMLElement).getByRole('button', { name: 'View Waitlist' });
@@ -410,14 +404,15 @@ describe('WaitlistManagementPage', () => {
     expect(screen.getByText(/Showing 1 of 4 dogs./)).toBeInTheDocument();
   });
 
-  // MYK9-999: the settings are reachable from the Waitlist tab, scoped to the tab's show.
-  it('offers Waitlist Settings from the tab, for the show the tab was opened for', async () => {
+  // MYK9-3185: the settings form lives once, on Edit show; the tab links to it for its own show.
+  it('links Waitlist Settings to the show Edit panel instead of repeating the form', async () => {
     render(<WaitlistManagementPage showId="show-1" />);
     await screen.findByText('Bella');
-    expect(
-      screen.getByText(/Waitlist settings: how entries are accepted, automatic offers/)
-    ).toBeVisible();
-    expect(screen.getByTestId('waitlist-settings-card')).toHaveTextContent('settings for show-1');
+    const link = screen.getByRole('link', {
+      name: /Waitlist settings: how entries are accepted, automatic offers/,
+    });
+    expect(link).toHaveAttribute('href', '/shows/show-1?edit=true&editTab=waitlist');
+    expect(screen.queryByTestId('waitlist-settings-card')).not.toBeInTheDocument();
   });
 
   it('is closed to a user without a secretary role', () => {

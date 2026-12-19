@@ -88,7 +88,7 @@ test.describe('Browse entries', () => {
 
     await openActionsMenu(page);
     await launcherOption(page, /^Waitlist/).click();
-    await expect(page.getByText(/Waitlist settings:/)).toBeVisible();
+    await expect(page.getByRole('link', { name: /Waitlist settings:/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Waitlist', exact: true })).toBeVisible();
 
     await page.getByRole('link', { name: 'Back to entry forms' }).click();

@@ -52,10 +52,6 @@ vi.mock('@/services/database/waitlists', () => ({
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ hasRole: () => true }),
 }));
-vi.mock('@/components/shows/WaitListSettingsCard', () => ({
-  WaitListSettingsCard: () => <div />,
-}));
-
 const setDay = (confirmed: number, capacity = 3) => {
   const days = {
     data: [

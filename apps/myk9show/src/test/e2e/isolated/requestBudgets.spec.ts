@@ -26,6 +26,9 @@ import { signInAsExhibitor, signInAsJudge, signInAsSecretary } from '../helpers/
  */
 
 const SHOW_ID = 'dededede-0000-0000-0000-000000000010';
+// Assigned to judge@myk9t.com (seed-demo.sql section 11); other Heartland classes are not.
+const JUDGE_CLASS_ID = 'dec1a55e-0000-0000-0000-000000000031';
+const CLOSED_GATE = /Ringside isn.t open for this show yet/i;
 const REPORT_ONLY = process.env.REQUEST_BUDGET_REPORT === '1';
 const SECOND = 1_000;
 
@@ -38,6 +41,25 @@ const budgets: BudgetFile = JSON.parse(
     'utf8'
   )
 );
+
+/** The show-day fixture show whose trial runs today, the only show a non-staff exhibitor can open in Ringside. */
+async function findShowDayShowId(): Promise<string> {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(
+    new Date()
+  );
+  const { data, error } = await getIsolatedAdminClient()
+    .from('classes')
+    .select('id, trials!inner(show_id, date)')
+    .gte('id', 'dededede-0000-0000-0731-000000000000')
+    .lt('id', 'dededede-0000-0000-0732-000000000000')
+    .eq('trials.date', today)
+    .is('deleted_at', null)
+    .order('id')
+    .limit(1)
+    .single();
+  if (error || !data) throw new Error(`No show-day fixture class today: ${error?.message}`);
+  return (data.trials as unknown as { show_id: string }).show_id;
+}
 
 class Meter {
   readonly events: RequestEvent[] = [];
@@ -67,10 +89,9 @@ class Meter {
   }
 }
 
-const allReports: Array<PhaseSummary & { suggested: { maxApi: number } }> = [];
-
 async function conclude(meter: Meter) {
   const problems: string[] = [];
+  const allReports: Array<PhaseSummary & { suggested: { maxApi: number } }> = [];
   for (const summary of meter.summaries) {
     allReports.push({ ...summary, suggested: suggestBudget(summary) });
     problems.push(...evaluateBudget(summary, budgets[summary.phase]));
@@ -82,7 +103,9 @@ async function conclude(meter: Meter) {
   if (!REPORT_ONLY) expect(problems).toEqual([]);
 }
 
-test.describe.configure({ mode: 'serial' });
+test.beforeEach(({ browserName }) => {
+  test.skip(browserName !== 'chromium', 'CDP request counting requires Chromium');
+});
 
 test('secretary: startup, returning, idle, open show, messages, reconnect', async ({
   page,
@@ -92,7 +115,7 @@ test('secretary: startup, returning, idle, open show, messages, reconnect', asyn
   const meter = await Meter.attach(context, page);
   await meter.window(
     'secretary-cold-first-minute',
-    () => signInAsSecretary(page, '/secretary/dashboard'),
+    () => signInAsSecretary(page, '/secretary/dashboard', { reuseSession: false }),
     60 * SECOND
   );
   await meter.window('secretary-returning-reload', () => page.reload(), 30 * SECOND);
@@ -124,19 +147,17 @@ test('judge: ringside class list and scoring sheet', async ({ page, context }) =
   const meter = await Meter.attach(context, page);
   await meter.window(
     'judge-cold-class-list-first-minute',
-    () => signInAsJudge(page, `/at-show/${SHOW_ID}`),
+    () => signInAsJudge(page, `/at-show/${SHOW_ID}`, { reuseSession: false }),
     60 * SECOND
   );
-  const { data: classRow, error } = await getIsolatedAdminClient()
-    .from('classes')
-    .select('id, trials!inner(show_id)')
-    .eq('trials.show_id', SHOW_ID)
-    .limit(1)
-    .single();
-  expect(error).toBeNull();
   await meter.window(
     'judge-open-class',
-    () => page.goto(`/at-show/${SHOW_ID}/class/${classRow!.id}`, { waitUntil: 'domcontentloaded' }),
+    async () => {
+      await page.goto(`/at-show/${SHOW_ID}/class/${JUDGE_CLASS_ID}`, {
+        waitUntil: 'domcontentloaded',
+      });
+      await expect(page.getByText(CLOSED_GATE)).toHaveCount(0, { timeout: 10_000 });
+    },
     15 * SECOND
   );
   await meter.window('judge-steady-idle-60s', () => page.waitForTimeout(60 * SECOND));
@@ -148,13 +169,17 @@ test('exhibitor: My Entries, run schedule, wizard, idle', async ({ page, context
   const meter = await Meter.attach(context, page);
   await meter.window(
     'exhibitor-cold-my-entries-first-minute',
-    () => signInAsExhibitor(page, '/exhibitor/entries'),
+    () => signInAsExhibitor(page, '/exhibitor/entries', { reuseSession: false }),
     60 * SECOND
   );
   await meter.window('exhibitor-returning-reload', () => page.reload(), 30 * SECOND);
+  const todayShowId = await findShowDayShowId();
   await meter.window(
     'exhibitor-run-schedule',
-    () => page.goto(`/at-show/${SHOW_ID}`, { waitUntil: 'domcontentloaded' }),
+    async () => {
+      await page.goto(`/at-show/${todayShowId}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.getByText(CLOSED_GATE)).toHaveCount(0, { timeout: 10_000 });
+    },
     15 * SECOND
   );
   await meter.window(

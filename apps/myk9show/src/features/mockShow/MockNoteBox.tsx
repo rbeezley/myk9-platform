@@ -24,7 +24,8 @@ export function MockNoteBox({ target, ticket, label, placeholder, id }: MockNote
   const isFree = target.part === 'free';
   const save = useSaveMockNote();
   const messages = useSupportTicketMessages(ticket?.id ?? null);
-  const sent = messages.data ?? [];
+  // Private notes are support's own (MYK9-3201); RLS already hides them from the owner.
+  const sent = (messages.data ?? []).filter(message => !message.isPrivateNote);
 
   const submit = () => {
     const body = draft.trim();

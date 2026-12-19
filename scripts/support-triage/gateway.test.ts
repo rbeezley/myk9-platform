@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildThreads, needsReply, sendOperatorReply } from './gateway';
+import { buildThreads, needsReply, sendOperatorReply, withoutPrivateNotes } from './gateway';
 import type { SupportMessage, SupportTicket, TicketThread } from './types';
 
 const TICKET: SupportTicket = {
@@ -19,6 +19,7 @@ function message(overrides: Partial<SupportMessage>): SupportMessage {
     sender_id: 'owner-1',
     body: 'Hello',
     is_from_operator: false,
+    is_private_note: false,
     created_at: '2026-08-01T10:00:00.000Z',
     ...overrides,
   };
@@ -86,6 +87,41 @@ describe('needsReply', () => {
 
   it('is false for a thread with no messages', () => {
     expect(needsReply({ ticket: TICKET, messages: [] })).toBe(false);
+  });
+});
+
+describe('withoutPrivateNotes (MYK9-3201)', () => {
+  const exhibitor = message({ id: 'm1', created_at: '2026-08-01T10:00:00.000Z' });
+  const note = message({
+    id: 'n1',
+    sender_id: 'operator-1',
+    is_from_operator: true,
+    is_private_note: true,
+    created_at: '2026-08-01T10:05:00.000Z',
+  });
+
+  it('drops notes, so a ticket whose latest entry is a note still needs a reply', () => {
+    expect(needsReply({ ticket: TICKET, messages: [exhibitor, note] })).toBe(false);
+    const messages = withoutPrivateNotes([exhibitor, note]);
+    expect(messages.map(m => m.id)).toEqual(['m1']);
+    expect(needsReply({ ticket: TICKET, messages })).toBe(true);
+  });
+
+  it('keeps an ordinary operator reply, which is still an answer', () => {
+    const reply = message({
+      id: 'm2',
+      is_from_operator: true,
+      created_at: '2026-08-01T10:05:00.000Z',
+    });
+    const messages = withoutPrivateNotes([exhibitor, reply]);
+    expect(messages.map(m => m.id)).toEqual(['m1', 'm2']);
+    expect(needsReply({ ticket: TICKET, messages })).toBe(false);
+  });
+
+  it('treats a row with no readable flag as a note', () => {
+    const unknown = { ...exhibitor, id: 'm9' } as Partial<SupportMessage>;
+    delete unknown.is_private_note;
+    expect(withoutPrivateNotes([unknown as SupportMessage])).toEqual([]);
   });
 });
 

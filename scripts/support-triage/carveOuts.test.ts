@@ -22,6 +22,7 @@ function message(overrides: Partial<SupportMessage> = {}): SupportMessage {
     sender_id: 'owner-1',
     body: 'How do I find my armband number?',
     is_from_operator: false,
+    is_private_note: false,
     created_at: '2026-08-01T10:00:00.000Z',
     ...overrides,
   };

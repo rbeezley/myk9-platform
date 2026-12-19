@@ -3,6 +3,7 @@ import {
   buildTicketSubject,
   createSupportTicket,
   listSupportTickets,
+  postSupportTicketMessage,
   updateSupportTicketQuestionTag,
 } from './supportTickets';
 
@@ -184,5 +185,68 @@ describe('support tickets', () => {
       'Choose a question from the list.'
     );
     expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  describe('postSupportTicketMessage (MYK9-3201)', () => {
+    function wireTables() {
+      const insert = vi.fn().mockResolvedValue({ error: null });
+      const eq = vi.fn().mockResolvedValue({ error: null });
+      const update = vi.fn().mockReturnValue({ eq });
+      mockFrom.mockImplementation((table: string) =>
+        table === 'support_ticket_messages' ? { insert } : { update }
+      );
+      return { insert, update, eq };
+    }
+
+    it('stores a private note and leaves the ticket status alone', async () => {
+      const { insert, update } = wireTables();
+
+      await postSupportTicketMessage({
+        ticketId: 'ticket-1',
+        senderId: 'admin-1',
+        body: ' Waiting on club ',
+        isFromOperator: true,
+        isPrivateNote: true,
+      });
+
+      expect(insert).toHaveBeenCalledWith({
+        ticket_id: 'ticket-1',
+        sender_id: 'admin-1',
+        body: 'Waiting on club',
+        is_from_operator: true,
+        is_private_note: true,
+      });
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('still moves an operator reply to waiting', async () => {
+      const { insert, update, eq } = wireTables();
+
+      await postSupportTicketMessage({
+        ticketId: 'ticket-1',
+        senderId: 'admin-1',
+        body: 'Open My Entries',
+        isFromOperator: true,
+      });
+
+      expect(insert).toHaveBeenCalledWith(expect.objectContaining({ is_private_note: false }));
+      expect(update).toHaveBeenCalledWith({ status: 'waiting' });
+      expect(eq).toHaveBeenCalledWith('id', 'ticket-1');
+    });
+
+    it('refuses a note from someone who is not support', async () => {
+      const { insert } = wireTables();
+
+      await expect(
+        postSupportTicketMessage({
+          ticketId: 'ticket-1',
+          senderId: 'owner-1',
+          body: 'hidden',
+          isFromOperator: false,
+          isPrivateNote: true,
+        })
+      ).rejects.toThrow('Only support can write a private note.');
+      expect(insert).not.toHaveBeenCalled();
+    });
   });
 });

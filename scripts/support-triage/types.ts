@@ -16,6 +16,8 @@ export interface SupportMessage {
   sender_id: string;
   body: string;
   is_from_operator: boolean;
+  /** MYK9-3201: an operator-only note. Never an answer, never sent to the model. */
+  is_private_note: boolean;
   created_at: string;
 }
 

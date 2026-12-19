@@ -176,6 +176,7 @@ describe('mock show notes', () => {
       sender_id: 'tester-1',
       body: 'Also, the check field lost my typing.',
       is_from_operator: false,
+      is_private_note: false,
     });
   });
 

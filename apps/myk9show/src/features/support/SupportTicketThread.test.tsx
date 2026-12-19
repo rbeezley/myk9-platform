@@ -6,6 +6,7 @@ import { SupportTicketThread } from './SupportTicketThread';
 const hookState = vi.hoisted(() => ({
   markRead: vi.fn(),
   postMessage: vi.fn(),
+  withNote: false,
 }));
 
 vi.mock('./useSupportTickets', () => ({
@@ -19,6 +20,7 @@ vi.mock('./useSupportTickets', () => ({
         senderId: 'user-1',
         body: 'My armband is missing.',
         isFromOperator: false,
+        isPrivateNote: false,
         readAt: null,
         createdAt: '2026-07-05T01:00:00.000Z',
       },
@@ -28,9 +30,24 @@ vi.mock('./useSupportTickets', () => ({
         senderId: 'admin-1',
         body: 'I am checking that now.',
         isFromOperator: true,
+        isPrivateNote: false,
         readAt: null,
         createdAt: '2026-07-05T01:01:00.000Z',
       },
+      ...(hookState.withNote
+        ? [
+            {
+              id: 'n1',
+              ticketId: 'ticket-1',
+              senderId: 'admin-1',
+              body: 'Checked her entry; filed a bug.',
+              isFromOperator: true,
+              isPrivateNote: true,
+              readAt: null,
+              createdAt: '2026-07-05T01:02:00.000Z',
+            },
+          ]
+        : []),
     ],
   }),
   useMarkSupportTicketMessagesRead: () => ({ mutate: hookState.markRead, error: null }),
@@ -45,6 +62,7 @@ describe('SupportTicketThread', () => {
   beforeEach(() => {
     hookState.markRead.mockClear();
     hookState.postMessage.mockClear();
+    hookState.withNote = false;
   });
 
   it('renders the thread, marks unread replies read, and posts a reply', async () => {
@@ -91,5 +109,63 @@ describe('SupportTicketThread', () => {
     const bubble = screen.getByText('My armband is missing.');
     expect(bubble).toHaveClass('whitespace-pre-wrap', 'select-text');
     expect(screen.getByRole('button', { name: 'Send reply' })).toBeDisabled();
+  });
+
+  describe('private notes (MYK9-3201)', () => {
+    it('shows the owner no note and no Reply / Private note choice', () => {
+      hookState.withNote = true;
+      render(<SupportTicketThread ticketId="ticket-1" currentUserId="user-1" />);
+
+      expect(screen.queryByText('Checked her entry; filed a bug.')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Private note' })).not.toBeInTheDocument();
+    });
+
+    it('shows the operator the note, marked private', () => {
+      hookState.withNote = true;
+      render(<SupportTicketThread ticketId="ticket-1" currentUserId="admin-1" isOperator />);
+
+      const note = screen.getByText('Checked her entry; filed a bug.');
+      expect(note).toHaveTextContent('Private note, not sent');
+    });
+
+    it('lets the operator save a private note instead of a reply', async () => {
+      render(<SupportTicketThread ticketId="ticket-1" currentUserId="admin-1" isOperator />);
+
+      expect(screen.getByRole('button', { name: 'Reply' })).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(screen.getByRole('button', { name: 'Private note' }));
+      await userEvent.type(
+        screen.getByLabelText('Private note on support ticket'),
+        'Waiting on club'
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Save private note' }));
+
+      expect(hookState.postMessage).toHaveBeenCalledWith(
+        {
+          ticketId: 'ticket-1',
+          senderId: 'admin-1',
+          body: 'Waiting on club',
+          isFromOperator: true,
+          isPrivateNote: true,
+        },
+        expect.anything()
+      );
+    });
+
+    it('still sends an operator reply as a reply', async () => {
+      render(<SupportTicketThread ticketId="ticket-1" currentUserId="admin-1" isOperator />);
+
+      await userEvent.type(screen.getByLabelText('Reply to support ticket'), 'Open My Entries');
+      await userEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+
+      expect(hookState.postMessage).toHaveBeenCalledWith(
+        {
+          ticketId: 'ticket-1',
+          senderId: 'admin-1',
+          body: 'Open My Entries',
+          isFromOperator: true,
+        },
+        expect.anything()
+      );
+    });
   });
 });

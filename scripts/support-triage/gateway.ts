@@ -24,7 +24,8 @@ export interface SupportDataSource {
 }
 
 const TICKET_COLUMNS = 'id, owner_id, subject, status, is_show_day_priority, show_id, created_at';
-const MESSAGE_COLUMNS = 'id, ticket_id, sender_id, body, is_from_operator, created_at';
+const MESSAGE_COLUMNS =
+  'id, ticket_id, sender_id, body, is_from_operator, is_private_note, created_at';
 
 export function createSupabaseSource(url: string, serviceRoleKey: string): SupportDataSource {
   const client = createClient(url, serviceRoleKey, { auth: { persistSession: false } });
@@ -48,7 +49,7 @@ export function createSupabaseSource(url: string, serviceRoleKey: string): Suppo
         .in('ticket_id', ticketIds)
         .order('created_at', { ascending: true });
       if (error) throw new Error(`Failed to read support_ticket_messages: ${error.message}`);
-      return (data ?? []) as SupportMessage[];
+      return withoutPrivateNotes((data ?? []) as SupportMessage[]);
     },
 
     async sendOperatorReplyAtomic(ticketId, senderId, body, expectedLastMessageId) {
@@ -72,6 +73,16 @@ export function createSupabaseSource(url: string, serviceRoleKey: string): Suppo
       return (data ?? []) as TicketOwner[];
     },
   };
+}
+
+/**
+ * INTENT: Private notes (MYK9-3201) are the operator talking to himself. They are
+ * dropped where messages enter the triage run, so a note never counts as an answer
+ * (needsReply, sendOperatorReply, the carve-outs) and its text never reaches the
+ * model. A row whose flag is anything but false is treated as a note.
+ */
+export function withoutPrivateNotes(messages: SupportMessage[]): SupportMessage[] {
+  return messages.filter(message => message.is_private_note === false);
 }
 
 export function buildThreads(tickets: SupportTicket[], messages: SupportMessage[]): TicketThread[] {

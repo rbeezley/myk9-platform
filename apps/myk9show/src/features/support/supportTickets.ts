@@ -42,6 +42,8 @@ export interface SupportTicketMessage {
   senderId: string;
   body: string;
   isFromOperator: boolean;
+  /** An operator-only note (MYK9-3201): never shown to the owner, never emailed or pushed. */
+  isPrivateNote: boolean;
   readAt: string | null;
   createdAt: string;
 }
@@ -83,7 +85,8 @@ type SupportQueryBuilder = PromiseLike<{
 
 const TICKET_COLUMNS =
   'id, owner_id, subject, status, is_show_day_priority, diagnostics, show_id, question_tag, created_at, updated_at';
-const MESSAGE_COLUMNS = 'id, ticket_id, sender_id, body, is_from_operator, read_at, created_at';
+const MESSAGE_COLUMNS =
+  'id, ticket_id, sender_id, body, is_from_operator, is_private_note, read_at, created_at';
 
 export async function createSupportTicket(
   input: CreateSupportTicketInput
@@ -179,9 +182,16 @@ export async function postSupportTicketMessage(input: {
   senderId: string;
   body: string;
   isFromOperator: boolean;
+  /** Operator only. A note is stored but sent to nobody and leaves the status alone. */
+  isPrivateNote?: boolean;
 }): Promise<void> {
+  const isPrivateNote = input.isPrivateNote === true;
   const body = input.body.trim();
-  if (!body) throw new Error('Add a reply before sending.');
+  if (!body)
+    throw new Error(isPrivateNote ? 'Write a note before saving.' : 'Add a reply before sending.');
+  if (isPrivateNote && !input.isFromOperator) {
+    throw new Error('Only support can write a private note.');
+  }
 
   const client = supabase as unknown as SupportTableClient;
   const { error } = await client.from('support_ticket_messages').insert({
@@ -189,9 +199,13 @@ export async function postSupportTicketMessage(input: {
     sender_id: input.senderId,
     body,
     is_from_operator: input.isFromOperator,
+    is_private_note: isPrivateNote,
   });
   if (error) throw new Error(error.message);
 
+  // INTENT: A private note is not an answer. Leaving the status as it was keeps an
+  // unanswered ticket in "Needs a look" (MYK9-3201).
+  if (isPrivateNote) return;
   await updateSupportTicketStatus(input.ticketId, input.isFromOperator ? 'waiting' : 'open');
 }
 
@@ -266,6 +280,7 @@ function mapSupportTicketMessage(row: Record<string, unknown>): SupportTicketMes
     senderId: String(row.sender_id),
     body: String(row.body),
     isFromOperator: row.is_from_operator === true,
+    isPrivateNote: row.is_private_note === true,
     readAt: typeof row.read_at === 'string' ? row.read_at : null,
     createdAt: String(row.created_at),
   };

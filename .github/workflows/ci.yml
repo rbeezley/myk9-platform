@@ -224,7 +224,10 @@ jobs:
   quality:
     name: Quality Checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # MYK9-3214: a serial chain of ~35 steps that already ran ~12 min on a normal
+    # runner, so one slow runner tipped it over 15 and cost a full re-run. 30 keeps
+    # the check name and job count unchanged (free plan, limited concurrency).
+    timeout-minutes: 30
     # On push events `github.event.pull_request` is null, and `null.draft == false`
     # evaluates to false in GHA expressions — which would silently skip CI on main.
     # Push and merge-queue runs pass (unless Queue verdict says the queue already

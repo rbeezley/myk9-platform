@@ -18,6 +18,7 @@ export default function ChatPage() {
   const messagesByThread = useMessageStore(s => s.messagesByThread);
   const isLoading = useMessageStore(s => s.isLoading);
   const fetchMessages = useMessageStore(s => s.fetchMessages);
+  const fetchThreads = useMessageStore(s => s.fetchThreads);
   const getOrCreateThread = useMessageStore(s => s.getOrCreateThread);
   const storeMarkThreadRead = useMessageStore(s => s.markThreadRead);
 
@@ -29,19 +30,30 @@ export default function ChatPage() {
   const [isComposingFirstMessage, setIsComposingFirstMessage] = useState(false);
   const [startThreadError, setStartThreadError] = useState('');
 
-  // The route's show joins the message subscription: its channels open first, then one
-  // screen-priority read loads the threads, so a push-notification deep-link renders the thread
-  // (not the "Start a conversation" empty state) and a secretary reply arrives live with no gap.
-  // The flag is set only after that read settles, gating the empty state (see render guard below).
+  // Cold-load hydration: a push-notification tap can deep-link here before the
+  // app-level message subscription has fetched this show's threads (it only
+  // tracks entered-today / Mission-Control shows, not the route param). Fetch on
+  // mount so the secretary thread renders instead of the "Start a conversation"
+  // empty state. The flag is set only after the fetch settles so the empty state
+  // is gated until hydration is attempted (see render guard below).
   const [threadsHydrated, setThreadsHydrated] = useState(false);
   useEffect(() => {
     if (!showId || !user?.id) return;
     let active = true;
-    setRouteShowId(showId).finally(() => {
+    fetchThreads(showId).finally(() => {
       if (active) setThreadsHydrated(true);
     });
     return () => {
       active = false;
+    };
+  }, [showId, user?.id, fetchThreads]);
+
+  // Join the live set so a secretary reply arrives without a reload (signals for shows outside the
+  // app-level scope are dropped otherwise).
+  useEffect(() => {
+    if (!showId || !user?.id) return;
+    void setRouteShowId(showId);
+    return () => {
       void setRouteShowId(null);
     };
   }, [showId, user?.id, setRouteShowId]);

@@ -91,7 +91,7 @@ describe('ChatPage', () => {
   beforeEach(() => {
     mockStoreState.threads = originalThreads;
     mockStoreState.messagesByThread = originalMessagesByThread;
-    mockStoreState.setRouteShowId = vi.fn().mockResolvedValue(undefined);
+    mockStoreState.fetchThreads = vi.fn().mockResolvedValue(undefined);
     mockStoreState.fetchMessages = vi.fn().mockResolvedValue(undefined);
     mockStoreState.markThreadRead = vi.fn();
     mockStoreState.getOrCreateThread = vi.fn().mockResolvedValue({ id: 'thread-1' });
@@ -107,47 +107,47 @@ describe('ChatPage', () => {
     expect(screen.getByPlaceholderText(/message/i)).toBeInTheDocument();
   });
 
-  it('subscribes the route show so a secretary reply arrives live, and releases it on leave', async () => {
+  it('joins the live set for the route show and leaves it on unmount', () => {
     const { unmount } = render(<ChatPage />);
-    await waitFor(() => expect(mockStoreState.setRouteShowId).toHaveBeenCalledWith('show-1'));
+    expect(mockStoreState.setRouteShowId).toHaveBeenCalledWith('show-1');
     unmount();
     expect(mockStoreState.setRouteShowId).toHaveBeenLastCalledWith(null);
   });
 
-  it('marks a reply read once the conversation is visible, not while the tab is hidden', async () => {
+  it('marks a live reply read only while the tab is visible', async () => {
     let visibility: DocumentVisibilityState = 'hidden';
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
-    mockStoreState.markThreadRead = vi.fn();
     render(<ChatPage />);
     await screen.findByText('Your paperwork is missing');
-    // The open-time read (fetchMessages) is separate from the live-reply rule under test.
     await waitFor(() => expect(mockStoreState.fetchMessages).toHaveBeenCalled());
     await Promise.resolve();
     mockStoreState.markThreadRead.mockClear();
     document.dispatchEvent(new Event('visibilitychange'));
     expect(mockStoreState.markThreadRead).not.toHaveBeenCalled();
-
     visibility = 'visible';
     document.dispatchEvent(new Event('visibilitychange'));
     expect(mockStoreState.markThreadRead).toHaveBeenCalledWith('thread-1');
     vi.restoreAllMocks();
   });
 
-  it('cold-load: shows loading (not the empty state) until the route show has been read', async () => {
+  it("cold-load: fetches this show's threads on mount and shows loading (not the empty state) until hydrated", async () => {
     // Simulate a cold push-tap deep-link: the store has no threads yet, and the
-    // route subscription's read populates them before it settles.
+    // hydration fetch populates them (which then re-renders via the page's flag).
     mockStoreState.threads = [];
-    mockStoreState.setRouteShowId = vi.fn().mockImplementation(async () => {
+    mockStoreState.fetchThreads = vi.fn().mockImplementation(async () => {
       mockStoreState.threads = originalThreads;
     });
 
     try {
       render(<ChatPage />);
 
-      expect(mockStoreState.setRouteShowId).toHaveBeenCalledWith('show-1');
+      // Hydration is triggered for the route's showId...
+      expect(mockStoreState.fetchThreads).toHaveBeenCalledWith('show-1');
+      // ...and while cold we show loading, never the misleading empty state.
       expect(screen.getByText('Loading messages...')).toBeInTheDocument();
       expect(screen.queryByText('Start a conversation')).not.toBeInTheDocument();
 
+      // Once threads hydrate, the secretary message renders.
       expect(await screen.findByText('Your paperwork is missing')).toBeInTheDocument();
     } finally {
       mockStoreState.threads = originalThreads;

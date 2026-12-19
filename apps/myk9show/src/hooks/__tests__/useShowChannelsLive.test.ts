@@ -74,6 +74,14 @@ describe('useShowChannelsLive', () => {
     expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
+  it('hands the registry a distinct change listener per mount, so one unmounting cannot drop the other', () => {
+    const ids = ['a'];
+    renderHook(() => useShowChannelsLive(ids));
+    renderHook(() => useShowChannelsLive(ids));
+    const [first, second] = vi.mocked(subscribeToShowChanges).mock.calls.map(call => call[1]);
+    expect(first).not.toBe(second);
+  });
+
   it('forgets statuses when the show list changes', () => {
     let ids = ['a'];
     const { result, rerender } = renderHook(() => useShowChannelsLive(ids));

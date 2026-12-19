@@ -27,6 +27,10 @@ interface EntryStatusCardProps {
   judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
   /** Where the publish steps are listed, when this card is not on the page that lists them. */
   stepsHref?: string | undefined;
+  /** Why "Add late entry" is unavailable (the Actions menu's reason); the button is disabled with it. */
+  lateEntryReason?: string | undefined;
+  /** Where leaving the exhibitor preview returns to; Show Desk when absent. */
+  previewReturnTo?: string | undefined;
 }
 
 const PILL: Record<EntryStatusTone, string> = {
@@ -60,6 +64,8 @@ export function EntryStatusCard({
   now,
   judges,
   stepsHref,
+  lateEntryReason,
+  previewReturnTo,
 }: EntryStatusCardProps) {
   const navigate = useNavigate();
   const seeSteps = stepsHref ? () => navigate(stepsHref) : showPublishSteps;
@@ -102,7 +108,17 @@ export function EntryStatusCard({
           </Button>
         );
       case 'late-entry':
-        return (
+        return lateEntryReason ? (
+          <Button
+            key={action.kind}
+            variant={variant}
+            className={className}
+            disabled
+            title={lateEntryReason}
+          >
+            Add late entry
+          </Button>
+        ) : (
           <Button key={action.kind} variant={variant} className={className} asChild>
             <Link to={buildShowDeskLateEntryPath(show.id)}>Add late entry</Link>
           </Button>
@@ -133,7 +149,9 @@ export function EntryStatusCard({
       case 'preview':
         return (
           <Button key={action.kind} variant={variant} className={className} asChild>
-            <Link to={getShowPreviewHref(show.id, `/shows/${show.id}`)}>Preview as exhibitor</Link>
+            <Link to={getShowPreviewHref(show.id, previewReturnTo ?? `/shows/${show.id}`)}>
+              Preview as exhibitor
+            </Link>
           </Button>
         );
       case 'retry':

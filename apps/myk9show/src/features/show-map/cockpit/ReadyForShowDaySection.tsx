@@ -1,6 +1,8 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, CircleHelp } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+
+import { PUBLISH_STEPS_ANCHOR } from './BeforeYouCanPublishSection';
 
 import { getTrialTimezone } from '@/features/registries';
 import { isInOfflinePromptWindow } from '@/features/offline-readiness/offlinePromptWindow';
@@ -158,6 +160,14 @@ function ReadyForShowDayContent({
     trials,
   ]);
 
+  // In the last week this list replaces the publish list, so the Entry Forms status card's
+  // "Finish steps" link (#before-you-can-publish) lands here instead (MYK9-3246).
+  const sectionRef = useRef<HTMLElement>(null);
+  const wantedByLink = useLocation().hash === `#${PUBLISH_STEPS_ANCHOR}`;
+  useEffect(() => {
+    if (wantedByLink) sectionRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [wantedByLink]);
+
   if (result.allClear) {
     return (
       <>
@@ -176,6 +186,7 @@ function ReadyForShowDayContent({
 
   return (
     <section
+      ref={sectionRef}
       aria-labelledby="ready-for-show-day-title"
       className="scroll-mt-20 space-y-3 rounded-xl border bg-card px-4 py-4"
     >

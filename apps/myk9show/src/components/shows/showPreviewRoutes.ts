@@ -19,7 +19,7 @@ export function getShowPreviewHref(showId: string, returnTo: string): string {
 /**
  * Validate a `returnTo` candidate before using it to leave preview: same
  * origin, the same show's non-preview `/shows/:id` page. Rejects anything
- * else — including a stale or tampered `returnTo` that points back into
+ * else — Show Desk or its Entry Forms tab (MYK9-3246) — including a stale or tampered `returnTo` that points back into
  * preview itself, which would trap the exit in a loop.
  */
 export function resolvePreviewReturnHref(
@@ -35,7 +35,7 @@ export function resolvePreviewReturnHref(
   }
   if (url.origin !== 'https://myk9.internal') return null;
   if (url.searchParams.get('preview') === 'public') return null;
-  const match = url.pathname.match(/^\/shows\/([^/]+)$/);
+  const match = url.pathname.match(/^\/shows\/([^/]+)(?:\/entries)?$/);
   if (!match?.[1]) return null;
   let showId: string;
   try {

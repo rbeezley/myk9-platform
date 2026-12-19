@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 
 import { PUBLISH_STEPS_ANCHOR } from '@/features/show-map/cockpit/BeforeYouCanPublishSection';
 import { EntryStatusCard } from '@/features/show-map/cockpit/EntryStatusCard';
@@ -16,9 +17,16 @@ import { useShowDeskScheduleRead } from './useShowDeskScheduleRead';
  * It reads the same show, trials, classes and judges as Show Desk (the publish steps it counts are
  * the ones Show Desk lists), and its "Finish N steps" goes to that list.
  */
-export function EntryFormsStatusCard({ showId }: { showId: string }) {
+export function EntryFormsStatusCard({
+  showId,
+  lateEntryReason,
+}: {
+  showId: string;
+  lateEntryReason?: string | undefined;
+}) {
+  const location = useLocation();
   const { show } = useFastShowDetails(showId);
-  const { trials, trialClasses } = useShowDeskScheduleRead();
+  const { trials, trialClasses, hasConfirmedSnapshot } = useShowDeskScheduleRead();
   const { data: roster = [] } = useShowJudges(showId);
   const now = new Date(useNow(60_000));
 
@@ -44,7 +52,9 @@ export function EntryFormsStatusCard({ showId }: { showId: string }) {
     [classes, roster, show?.assignedJudges]
   );
 
-  if (!show) return null;
+  // Empty trials and classes from an unread or failed schedule would state wrong publishing
+  // requirements and entry times, so the card waits for a confirmed read (as Show Desk does).
+  if (!show || !hasConfirmedSnapshot) return null;
   return (
     <EntryStatusCard
       show={show}
@@ -52,6 +62,8 @@ export function EntryFormsStatusCard({ showId }: { showId: string }) {
       classes={classes}
       now={now}
       judges={judges}
+      lateEntryReason={lateEntryReason}
+      previewReturnTo={`${location.pathname}${location.search}`}
       stepsHref={`${getShowHomeHref({ showId, state: { statuses: [] } })}#${PUBLISH_STEPS_ANCHOR}`}
     />
   );

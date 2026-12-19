@@ -17,8 +17,10 @@ vi.mock('@/hooks/useFastShowDetails', () => ({
   useFastShowDetails: (id: string) => ({ show: id === 'show-1' ? { id: 'show-1' } : undefined }),
 }));
 vi.mock('@/hooks/queries/useShowJudges', () => ({ useShowJudges: () => ({ data: [] }) }));
+const schedule = vi.hoisted(() => ({ confirmed: true }));
 vi.mock('./useShowDeskScheduleRead', () => ({
   useShowDeskScheduleRead: () => ({
+    hasConfirmedSnapshot: schedule.confirmed,
     trials: [
       { id: 't2', showId: 'show-1', order: '2', trialDate: '2026-06-13' },
       { id: 't1', showId: 'show-1', order: '1', trialDate: '2026-06-12' },
@@ -45,6 +47,20 @@ describe('EntryFormsStatusCard (MYK9-3246)', () => {
       expect.objectContaining({ id: 'c1', name: 'Container Novice', trialId: 't1' }),
     ]);
     expect(props.stepsHref).toBe('/shows/show-1#before-you-can-publish');
+  });
+
+  it('waits for a confirmed schedule read before stating readiness', () => {
+    schedule.confirmed = false;
+    render(<EntryFormsStatusCard showId="show-1" />);
+    expect(screen.queryByTestId('entry-status-card')).not.toBeInTheDocument();
+    schedule.confirmed = true;
+  });
+
+  it('passes the late-entry reason and this page as the preview return', () => {
+    render(<EntryFormsStatusCard showId="show-1" lateEntryReason="Show is closed" />);
+    const props = card.props as { lateEntryReason: string; previewReturnTo: string };
+    expect(props.lateEntryReason).toBe('Show is closed');
+    expect(props.previewReturnTo).toBe('/');
   });
 
   it('renders nothing until the show is known', () => {

@@ -23,7 +23,10 @@ import {
 } from '@/hooks/useEntryManagementTrialScope';
 import { useEntryManagementCockpit } from '@/hooks/useEntryManagementCockpit';
 import { useMoveUpRequestsCount } from '@/hooks/useMoveUpRequestsCount';
-import { useEntryManagementHeaderActions } from '@/hooks/useEntryManagementHeaderActions';
+import {
+  useEntryManagementHeaderActions,
+  useLateEntryReason,
+} from '@/hooks/useEntryManagementHeaderActions';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { useEnrollmentLedgerActions } from '@/hooks/useEnrollmentLedgerActions';
 import { ArmbandDialog, CompEntryDialog } from '@/components/entries/management';
@@ -267,6 +270,12 @@ const EntryManagementPage: React.FC = () => {
     [entries]
   );
 
+  const lateEntryReason = useLateEntryReason({
+    showId: selectedShowId || undefined,
+    secretaryOnlyReason,
+    isShowClosed,
+    entriesVersion,
+  });
   const waitlistCount = useEntryManagementHeaderActions({
     isShowClosed,
     showId: selectedShowId || undefined,
@@ -423,7 +432,7 @@ const EntryManagementPage: React.FC = () => {
         )}
         {/* MYK9-3246: the one answer to "can exhibitors enter?" (moved from Show Desk). */}
         {selectedShowId && cockpitUrl.state.tab === 'registrations' && (
-          <EntryFormsStatusCard showId={selectedShowId} />
+          <EntryFormsStatusCard showId={selectedShowId} lateEntryReason={lateEntryReason} />
         )}
         {selectedShowId && cockpitUrl.state.tab === 'registrations' && (
           <EntryManagementViewToolbar

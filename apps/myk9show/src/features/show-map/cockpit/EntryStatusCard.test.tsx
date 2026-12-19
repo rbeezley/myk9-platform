@@ -107,6 +107,23 @@ describe('EntryStatusCard', () => {
     );
   });
 
+  it('previews back to the page the card sits on (MYK9-3246)', () => {
+    state.steps = { state: 'ready', count: 0 };
+    render(
+      <EntryStatusCard
+        show={{ ...show, status: 'published' }}
+        trials={[]}
+        classes={[]}
+        now={now}
+        previewReturnTo="/shows/s1/entries?tab=registrations"
+      />
+    );
+    expect(screen.getByRole('link', { name: 'Preview as exhibitor' })).toHaveAttribute(
+      'href',
+      '/shows/s1?preview=public&returnTo=%2Fshows%2Fs1%2Fentries%3Ftab%3Dregistrations'
+    );
+  });
+
   it('failed check offers Try again and never says ready', () => {
     state.steps = { state: 'unavailable', offline: false };
     render(<EntryStatusCard show={show} trials={[]} classes={[]} now={now} />);
@@ -167,5 +184,22 @@ describe('EntryStatusCard', () => {
       expect.stringContaining('entryMode=late')
     );
     expect(screen.getByRole('link', { name: 'Change dates for everyone' })).toBeInTheDocument();
+  });
+
+  it('disables Add late entry with the Actions menu reason (MYK9-3246)', () => {
+    state.steps = { state: 'ready', count: 0 };
+    render(
+      <EntryStatusCard
+        show={{ ...show, status: 'published' }}
+        trials={[]}
+        classes={[]}
+        now={new Date('2027-02-05T18:00:00Z')}
+        lateEntryReason="No classes with space"
+      />
+    );
+    expect(screen.queryByRole('link', { name: 'Add late entry' })).not.toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Add late entry' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('title', 'No classes with space');
   });
 });

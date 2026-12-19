@@ -136,6 +136,13 @@ describe('useSelfCheckinEnabled', () => {
       expect(result.current[id]).toBe(false);
       expect(queryClient.getQueryData(['self-checkin', id])).toBe(false);
     }
+
+    // Replication no longer re-reads these every pass, so an open screen refreshes on its own.
+    const options = queryClient
+      .getQueryCache()
+      .find({ queryKey: ['self-checkin', ids[0]] })?.options;
+    expect(options?.refetchInterval).toBe(5 * 60 * 1000);
+    expect(options?.refetchOnWindowFocus).toBe(true);
   });
 
   describe('null classId', () => {

@@ -17,6 +17,11 @@ import { resolveCheckinCascade } from '@myk9/secretary';
  */
 const selfCheckinQueryKey = (classId: string | null) => ['self-checkin', classId] as const;
 const SELF_CHECKIN_STALE_MS = 60 * 1000;
+// The replication no longer re-reads this on every pass, so an open screen re-reads on its own.
+const SELF_CHECKIN_REFRESH = {
+  refetchInterval: 5 * 60 * 1000,
+  refetchOnWindowFocus: true,
+} as const;
 
 interface SelfCheckinResult {
   /** Whether self-check-in is enabled for this class */
@@ -94,6 +99,7 @@ function useSelfCheckinQueries(classIds: string[]) {
       queryKey: selfCheckinQueryKey(classId),
       queryFn: () => loadSettings(classId),
       staleTime: SELF_CHECKIN_STALE_MS,
+      ...SELF_CHECKIN_REFRESH,
       gcTime: 10 * 60 * 1000,
     })),
   });
@@ -164,6 +170,7 @@ export function useSelfCheckinEnabled(classId: string | null): SelfCheckinResult
     queryFn: () => fetchSelfCheckinEnabled(classId!),
     enabled: !!classId,
     staleTime: SELF_CHECKIN_STALE_MS,
+    ...SELF_CHECKIN_REFRESH,
     gcTime: 10 * 60 * 1000,
   });
 

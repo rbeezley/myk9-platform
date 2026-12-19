@@ -180,8 +180,8 @@ export function buildEntryStatusCard(input: EntryStatusCardInput): EntryStatusCa
       pill: countdown(window.opensAt, now, 'Opens'),
       headline: opens,
       detail: `Closes ${closes}.`,
-      primary: COPY,
-      secondary: [PREVIEW, DATES],
+      primary: null,
+      secondary: [COPY, PREVIEW, DATES],
     };
   }
   if (phase === 'closed') {
@@ -200,7 +200,7 @@ export function buildEntryStatusCard(input: EntryStatusCardInput): EntryStatusCa
     pill: 'Entries open',
     headline: `Closes ${closes}`,
     detail: countdown(window.closesAt, now, 'Closes') + '.',
-    primary: COPY,
-    secondary: [PREVIEW, DATES],
+    primary: null,
+    secondary: [COPY, PREVIEW, DATES],
   };
 }

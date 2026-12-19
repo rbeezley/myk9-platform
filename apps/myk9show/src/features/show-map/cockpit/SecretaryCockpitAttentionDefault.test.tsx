@@ -46,15 +46,18 @@ describe('SecretaryCockpit attention default (MYK9-3074)', () => {
 
   const strip = () => screen.getByRole('button', { name: /needs attention/i });
   const withAttention = (
-    kinds: Array<'blocker' | 'administrative' | 'command-blocker'>
+    kinds: Array<'blocker' | 'administrative' | 'command-blocker' | 'prepare'>
   ): SecretaryCockpitSnapshot => ({
     ...snapshot,
     classes: [
       {
         ...snapshot.classes[0]!,
         attention: kinds.map((kind, index) => ({
-          id: `issue-${index + 1}`,
-          kind: kind === 'administrative' ? ('administrative' as const) : ('blocker' as const),
+          id: kind === 'prepare' ? `prepare:class-1:report-${index}` : `issue-${index + 1}`,
+          kind:
+            kind === 'administrative' || kind === 'prepare'
+              ? ('administrative' as const)
+              : ('blocker' as const),
           label: `Issue ${index + 1}`,
           reason: `Resolve issue ${index + 1}`,
           destination:
@@ -86,36 +89,28 @@ describe('SecretaryCockpit attention default (MYK9-3074)', () => {
     expect(strip()).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('does not open for placeholder items before settling, then opens and stays open', () => {
+  it('does not open for a "Prepare" sheet item, which loads as a placeholder', () => {
+    const prepare = withAttention(['blocker', 'prepare']);
+    render(<SecretaryCockpit snapshot={prepare} canManageShow onCommand={vi.fn()} />, {
+      initialRoute: '/shows/show-1/show-day',
+    });
+    expect(strip()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('stays open once opened, after the last non-blocker clears', () => {
     const view = render(
       <SecretaryCockpit
         snapshot={withAttention(['blocker', 'administrative'])}
-        attentionSettled={false}
         canManageShow
         onCommand={vi.fn()}
       />,
       { initialRoute: '/shows/show-1/show-day' }
     );
-    expect(strip()).toHaveAttribute('aria-expanded', 'false');
-
-    view.rerender(
-      <SecretaryCockpit
-        snapshot={withAttention(['blocker', 'administrative'])}
-        attentionSettled
-        canManageShow
-        onCommand={vi.fn()}
-      />
-    );
     expect(strip()).toHaveAttribute('aria-expanded', 'true');
 
     // The last non-blocker clears: the strip is not folded out from under the secretary.
     view.rerender(
-      <SecretaryCockpit
-        snapshot={withAttention(['blocker'])}
-        attentionSettled
-        canManageShow
-        onCommand={vi.fn()}
-      />
+      <SecretaryCockpit snapshot={withAttention(['blocker'])} canManageShow onCommand={vi.fn()} />
     );
     expect(strip()).toHaveAttribute('aria-expanded', 'true');
   });

@@ -247,8 +247,6 @@ export default function ShowDeskPanel({
           />
         ),
         waitlistPending,
-        // Placeholder paperwork items must not open the strip before that read answers (MYK9-3074).
-        attentionSettled: paperworkAvailable,
       })}
       canManageShow={canManageShow}
       onCommand={runCommand}

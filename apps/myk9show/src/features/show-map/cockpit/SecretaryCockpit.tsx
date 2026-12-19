@@ -56,7 +56,6 @@ export function SecretaryCockpit({
   showName,
   waitlist,
   waitlistPending = false,
-  attentionSettled = true,
 }: {
   snapshot: SecretaryCockpitSnapshot;
   canManageShow: boolean;
@@ -77,11 +76,6 @@ export function SecretaryCockpit({
   /** The waitlist offer, shown inside Needs attention (MYK9-2968). */
   waitlist?: ReactNode;
   waitlistPending?: boolean;
-  /**
-   * True once the paperwork read that feeds Needs attention has answered; before that the strip
-   * does not open itself for placeholder items (MYK9-3074).
-   */
-  attentionSettled?: boolean;
 }) {
   const { state: urlState, updateState } = useSecretaryCockpitUrlState();
   // A Select classes link's trial or class (MYK9-1324) opens and scrolls like the cockpit's own.
@@ -160,11 +154,7 @@ export function SecretaryCockpit({
   const [attentionOpenChoice, setAttentionOpenChoice] = useState<boolean | null>(
     readAttentionOpenChoice
   );
-  const attentionDefaultOpen = useAttentionDefaultOpen(
-    snapshot.showId,
-    attentionSettled,
-    model.attention.all
-  );
+  const attentionDefaultOpen = useAttentionDefaultOpen(snapshot.showId, model.attention.all);
   const { shows: panelShows, listed: focusedClassIsVisible } = focusedPanelShows(
     model,
     state.pickedClassId

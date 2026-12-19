@@ -78,8 +78,8 @@ describe('buildEntryStatusCard', () => {
   it('published and scheduled: counts down and offers the link', () => {
     expect(build({})).toMatchObject({
       pill: 'Opens in 4 days',
-      primary: { kind: 'copy-link' },
-      secondary: [{ kind: 'preview' }, { kind: 'edit-dates' }],
+      primary: null,
+      secondary: [{ kind: 'copy-link' }, { kind: 'preview' }, { kind: 'edit-dates' }],
     });
   });
 

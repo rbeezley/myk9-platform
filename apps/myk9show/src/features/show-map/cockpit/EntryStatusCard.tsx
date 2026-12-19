@@ -74,7 +74,7 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
 
   const render = (action: EntryStatusAction, main: boolean) => {
     const variant = main ? 'default' : 'link';
-    const className = cn('min-h-11', !main && 'h-auto justify-start px-0');
+    const className = cn('min-h-11 sm:min-h-9', !main && 'h-auto justify-start px-0');
     switch (action.kind) {
       case 'finish-steps':
         return (
@@ -143,20 +143,21 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
     <section
       aria-labelledby="entry-status-title"
       data-testid="entry-status-card"
-      className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-1 rounded-xl border bg-card px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
     >
+      {/* INTENT (MYK9-3082): one wrapped line on a laptop, so entry rows stay above the fold. */}
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <h2 id="entry-status-title" className="text-sm font-semibold">
             Entry status
           </h2>
           <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', PILL[card.tone])}>
             {card.pill}
           </span>
+          <p className="text-sm font-semibold">{card.headline}</p>
+          <p className="text-sm text-muted-foreground">{card.detail}</p>
         </div>
-        <p className="mt-1 text-base font-semibold">{card.headline}</p>
-        <p className="text-sm text-muted-foreground">{card.detail}</p>
-        {blocked && card.primary?.kind === 'copy-link' && (
+        {blocked && card.secondary.some(action => action.kind === 'copy-link') && (
           <div className="mt-2">
             <label htmlFor="entry-status-link" className="text-sm font-medium">
               Copying was blocked. Select the link below and copy it.
@@ -171,7 +172,7 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
           </div>
         )}
       </div>
-      <div className="flex flex-col items-start gap-0.5 sm:items-end">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-0 sm:shrink-0 sm:justify-end">
         {card.primary && render(card.primary, true)}
         {card.secondary.map(action => render(action, false))}
       </div>

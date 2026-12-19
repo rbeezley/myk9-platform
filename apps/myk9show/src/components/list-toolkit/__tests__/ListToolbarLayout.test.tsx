@@ -11,7 +11,8 @@ const parts = {
 function order(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('div > div > div, div > div:not(:has(div))'))
     .map(node => node.textContent ?? '')
-    .filter(text => ['views', 'filters', 'applied', 'count'].includes(text));
+    .filter(text => ['views', 'filters', 'applied', 'count'].includes(text))
+    .filter((text, index, all) => text !== all[index - 1]);
 }
 
 describe('ListToolbarLayout', () => {
@@ -33,6 +34,16 @@ describe('ListToolbarLayout', () => {
       <ListToolbarLayout compact {...parts} appliedFilters={<div>applied</div>} />
     );
     expect(order(container)).toEqual(['filters', 'views', 'applied', 'count']);
+  });
+
+  it('lets the compact row wrap so search keeps a width floor without a select action', () => {
+    render(<ListToolbarLayout compact {...parts} />);
+    const slot = screen.getByText('filters').parentElement as HTMLElement;
+    expect(screen.getAllByText('filters')).toHaveLength(1);
+    expect(screen.getAllByText('views')).toHaveLength(1);
+    expect(slot).toHaveClass('min-w-[12rem]');
+    expect(slot.parentElement).toHaveClass('flex-wrap');
+    expect(slot.parentElement).toContainElement(screen.getByText('views'));
   });
 
   it('puts the select action on the search row, in both widths', () => {

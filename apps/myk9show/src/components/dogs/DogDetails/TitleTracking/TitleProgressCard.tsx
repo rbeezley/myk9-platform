@@ -24,7 +24,7 @@ const TitleProgressCard: React.FC<TitleProgressCardProps> = ({ progress }) => {
           earnedDate={progress.earnedDate}
           isSuperseded={progress.isSuperseded}
         />
-        <span className="text-sm text-muted-foreground truncate">{progress.fullName}</span>
+        <span className="min-w-0 text-sm text-muted-foreground">{progress.fullName}</span>
       </div>
     );
   }
@@ -35,7 +35,7 @@ const TitleProgressCard: React.FC<TitleProgressCardProps> = ({ progress }) => {
       <div className="flex items-center gap-3 py-2 px-3 rounded-lg bg-muted/30 opacity-50">
         <Lock className="w-4 h-4 text-muted-foreground" />
         <span className="font-semibold text-sm">{progress.abbreviation}</span>
-        <span className="text-sm text-muted-foreground truncate">{progress.fullName}</span>
+        <span className="min-w-0 text-sm text-muted-foreground">{progress.fullName}</span>
         <span className="text-xs text-muted-foreground ml-auto">Prerequisite needed</span>
       </div>
     );
@@ -57,7 +57,7 @@ const TitleProgressCard: React.FC<TitleProgressCardProps> = ({ progress }) => {
           <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
         )}
         <span className="font-bold text-base">{progress.abbreviation}</span>
-        <span className="text-sm text-muted-foreground truncate">{progress.fullName}</span>
+        <span className="min-w-0 text-sm text-muted-foreground">{progress.fullName}</span>
         <span className="text-sm font-medium ml-auto shrink-0">{progress.percentage}%</span>
       </button>
 

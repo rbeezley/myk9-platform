@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3146",
+  "kb": 2,
+  "reason": "Visible labels on the Training Goals inputs, the health view toggle text and the wrapping dog toolbar add about 1 KB of app code."
+}

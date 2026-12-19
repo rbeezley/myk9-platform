@@ -1,5 +1,6 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import { countLabel } from '@/utils/pluralize';
 import { buildTrainingProgressReport, getProgressReportRows } from './trainingInsights';
 import type { TrainingEntry } from './EnhancedTrainingJournal';
 
@@ -60,7 +61,7 @@ export function TrainingProgressReportDialog({
                   >
                     <span>{row.skill}</span>
                     <Badge variant="outline">
-                      {row.sessions} sessions · {row.minutes} min
+                      {countLabel(row.sessions, 'session')} · {row.minutes} min
                     </Badge>
                   </div>
                 ))}
@@ -89,7 +90,7 @@ export function TrainingProgressReportDialog({
                   >
                     <span>{row.month}</span>
                     <Badge variant="secondary">
-                      {row.sessions} sessions · {row.minutes} min
+                      {countLabel(row.sessions, 'session')} · {row.minutes} min
                     </Badge>
                   </div>
                 ))}

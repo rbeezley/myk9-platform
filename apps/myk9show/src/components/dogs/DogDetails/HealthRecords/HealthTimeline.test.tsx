@@ -46,7 +46,7 @@ describe('HealthTimeline card affordances', () => {
     const onDeleteEvent = vi.fn();
     render(<HealthTimeline dogId="dog-123" events={[event]} onDeleteEvent={onDeleteEvent} />);
     if (mode === 'grid') {
-      fireEvent.click(screen.getByRole('button', { name: 'Toggle timeline view mode' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Grid view' }));
     }
 
     const card = screen.getByText(event.title).closest('.shadow-card');
@@ -56,6 +56,13 @@ describe('HealthTimeline card affordances', () => {
     expect(onDeleteEvent).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: `Delete ${event.title}` }));
     expect(onDeleteEvent).toHaveBeenCalledWith(event);
+  });
+
+  it('names the view toggle and counts one event in the singular', () => {
+    render(<HealthTimeline dogId="dog-123" events={[event]} />);
+    expect(screen.getByText('1 event')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }));
+    expect(screen.getByRole('button', { name: 'Timeline view' })).toBeInTheDocument();
   });
 
   it.each(['timeline', 'grid'])('preserves real %s card actions', mode => {
@@ -70,7 +77,7 @@ describe('HealthTimeline card affordances', () => {
       />
     );
     if (mode === 'grid') {
-      fireEvent.click(screen.getByRole('button', { name: 'Toggle timeline view mode' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Grid view' }));
     }
 
     expect(screen.getByText(event.title).closest('.shadow-card')).toHaveClass(

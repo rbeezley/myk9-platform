@@ -52,7 +52,7 @@ describe('EnhancedTrainingJournal quick actions', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Progress Report')).toBeInTheDocument();
     expect(screen.getAllByText('Containers').length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/1 sessions .* 30 min/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1 session . 30 min/i).length).toBeGreaterThan(0);
   });
 
   it('creates and completes training goals', () => {

@@ -12,6 +12,8 @@ import {
   Stethoscope,
   FileText,
   Filter,
+  LayoutGrid,
+  List,
   Download,
   Upload,
   AlertTriangle,
@@ -31,6 +33,7 @@ import {
 } from './HealthTimeline.filters';
 import { buildHealthTimelineFilterFields } from './HealthTimeline.filterFields';
 import { HealthTimelineEvent } from './HealthTimelineEvent';
+import { countLabel } from '@/utils/pluralize';
 
 export interface HealthEvent {
   id: string;
@@ -311,9 +314,13 @@ export function HealthTimeline({
               size="sm"
               className={cn('shrink-0', isNarrow && 'w-full')}
               onClick={() => setViewMode(viewMode === 'timeline' ? 'grid' : 'timeline')}
-              aria-label="Toggle timeline view mode"
             >
-              <Filter className="h-4 w-4" />
+              {viewMode === 'timeline' ? (
+                <LayoutGrid className="mr-2 h-4 w-4" aria-hidden="true" />
+              ) : (
+                <List className="mr-2 h-4 w-4" aria-hidden="true" />
+              )}
+              {viewMode === 'timeline' ? 'Grid view' : 'Timeline view'}
             </Button>
           </div>
           <ListResultLine
@@ -342,7 +349,7 @@ export function HealthTimeline({
                 <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
                   <Calendar className="h-5 w-5" />
                   {year}
-                  <Badge variant="outline">{eventsByYear[year].length} events</Badge>
+                  <Badge variant="outline">{countLabel(eventsByYear[year].length, 'event')}</Badge>
                 </h3>
                 <div className="space-y-6">
                   {eventsByYear[year].map((event, index) => (

@@ -3,6 +3,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import type { TrainingGoal } from '@/types/training';
 
@@ -57,22 +58,34 @@ export function TrainingGoalsDialog({
           <DialogTitle>Training Goals</DialogTitle>
         </DialogHeader>
         <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-[1fr_10rem_9rem_auto]">
-            <Input
-              value={title}
-              onChange={event => setTitle(event.target.value)}
-              placeholder="Earn NW1 by September"
-            />
-            <Input
-              type="date"
-              value={targetDate}
-              onChange={event => setTargetDate(event.target.value)}
-            />
-            <Input
-              value={sportTag}
-              onChange={event => setSportTag(event.target.value)}
-              placeholder="Scent Work"
-            />
+          <div className="grid gap-3 sm:grid-cols-[1fr_10rem_11rem_auto] sm:items-end">
+            <div className="space-y-1.5">
+              <Label htmlFor="training-goal-title">Goal</Label>
+              <Input
+                id="training-goal-title"
+                value={title}
+                onChange={event => setTitle(event.target.value)}
+                placeholder="e.g., Earn NW1"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="training-goal-date">Target date</Label>
+              <Input
+                id="training-goal-date"
+                type="date"
+                value={targetDate}
+                onChange={event => setTargetDate(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="training-goal-sport">Sport</Label>
+              <Input
+                id="training-goal-sport"
+                value={sportTag}
+                onChange={event => setSportTag(event.target.value)}
+                placeholder="e.g., Scent Work"
+              />
+            </div>
             <Button onClick={handleCreate} disabled={!title.trim() || isCreating}>
               {isCreating ? 'Adding...' : 'Add'}
             </Button>

@@ -49,8 +49,10 @@ export function ListToolbarLayout({
   return (
     <div className="flex flex-col gap-3">
       {compact ? (
-        <div className="flex items-center gap-2">
-          {filterBar}
+        // Wraps rather than squeezing: the pane beside an open record can be ~300px, and the
+        // search keeps a floor wide enough to read its placeholder while the views drop below.
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-[12rem] flex-1">{filterBar}</div>
           {viewTabs}
         </div>
       ) : (

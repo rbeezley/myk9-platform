@@ -188,7 +188,7 @@ export default function SupportInboxPage() {
             {selectedTicket && user && (
               <div className="space-y-5">
                 <div className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">
-                  <div>
+                  <div className="select-text">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-xl font-semibold">{selectedTicket.subject}</h3>
                       <StatusBadge status={selectedTicket.status} />
@@ -253,6 +253,7 @@ export default function SupportInboxPage() {
 
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
                   <SupportTicketThread
+                    key={selectedTicket.id}
                     ticketId={selectedTicket.id}
                     currentUserId={user.id}
                     isOperator

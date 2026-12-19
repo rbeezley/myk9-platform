@@ -8,6 +8,7 @@
  * a fixed rule caps at its fixed time, a judge-set rule spans min..max, otherwise
  * 1..900 seconds.
  */
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { supabase } from '@/services/database/supabaseClient';
 import { logger } from '@/utils/logger';
 import { getTrialRegistry } from '@/features/registries';
@@ -110,8 +111,11 @@ export function isRuleCurrent(
  */
 export async function resolveTimeLimitRulesForClassRows(
   rows: RuleClassRow[],
-  preloadedTrials?: ReadonlyArray<ClassTrialRow>
+  preloadedTrials?: ReadonlyArray<ClassTrialRow>,
+  /** A sync pass nobody waits on; a judge's Set Max Time lookup stays a screen read. */
+  background = false
 ): Promise<Map<string, TimeLimitRule> | null> {
+  const tag = <Q>(query: Q): Q => (background ? asBackgroundRead(query) : query);
   const withTrial = rows.filter(row => !!row.trial_id);
   const trialIds = [...new Set(withTrial.map(row => row.trial_id as string))];
   if (trialIds.length === 0) return new Map();
@@ -120,10 +124,9 @@ export async function resolveTimeLimitRulesForClassRows(
   if (preloadedTrials) {
     trials = preloadedTrials;
   } else {
-    const { data, error: trialsError } = await supabase
-      .from('trials')
-      .select('id, registry_id')
-      .in('id', trialIds);
+    const { data, error: trialsError } = await tag(
+      supabase.from('trials').select('id, registry_id')
+    ).in('id', trialIds);
     if (trialsError) {
       logger.warn(
         `[resolveClassTimeLimitRules] Trial lookup failed: ${trialsError.message}`,
@@ -138,12 +141,13 @@ export async function resolveTimeLimitRulesForClassRows(
     ...new Set(withTrial.map(row => getTrialRegistry(trialById.get(row.trial_id as string)).id)),
   ];
 
-  const { data: rules, error: rulesError } = await supabase
-    .from('sport_class_rules')
-    .select(
-      'element, level, max_time_seconds_fixed, max_time_seconds_min, max_time_seconds_max, has_30_second_warning, hide_count_fixed, hide_count_min, hide_count_max, hides_known, distraction_count_min, distraction_count_max, area_count, has_blank, timer_mode, odors, sport_templates!inner(organization)'
-    )
-    .in('sport_templates.organization', registries);
+  const { data: rules, error: rulesError } = await tag(
+    supabase
+      .from('sport_class_rules')
+      .select(
+        'element, level, max_time_seconds_fixed, max_time_seconds_min, max_time_seconds_max, has_30_second_warning, hide_count_fixed, hide_count_min, hide_count_max, hides_known, distraction_count_min, distraction_count_max, area_count, has_blank, timer_mode, odors, sport_templates!inner(organization)'
+      )
+  ).in('sport_templates.organization', registries);
   if (rulesError) {
     logger.warn(
       `[resolveClassTimeLimitRules] Rule lookup failed: ${rulesError.message}`,

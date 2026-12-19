@@ -16,13 +16,16 @@ import {
 export async function fetchRegistrationsWhere(
   column: 'id' | 'dog_id',
   values: readonly string[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** The id-pass backfill nobody waits on; edits, refetches and writes stay screen reads. */
+  background = false
 ): Promise<DogRegistrationRow[]> {
   const rows: DogRegistrationRow[] = [];
   // Batched: the filter travels in the URL (MYK9-272).
   for (const batch of chunk(values, ID_CHUNK_SIZE)) {
     if (signal?.aborted) throw abortReason(signal);
     let query = supabase.from('dog_registrations').select(DOG_REGISTRATION_SELECT);
+    if (background) query = asBackgroundRead(query);
     if (signal) query = query.abortSignal(signal);
     const { data, error } = await query.in(column, batch);
     if (error) throw new Error(`Supabase query failed: ${error.message}`);

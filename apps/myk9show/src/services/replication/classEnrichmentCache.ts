@@ -318,7 +318,7 @@ async function runResolvers(
     // MYK9-1086: a failed lookup must not read as "no rule", so carry the rule already on this
     // device into the synced row.
     (async () => {
-      const rules = await resolveTimeLimitRulesForClassRows(rows, trials).catch(() => null);
+      const rules = await resolveTimeLimitRulesForClassRows(rows, trials, true).catch(() => null);
       if (rules) return rules;
       clean = false;
       return deps.localTimeLimitRules(rows.map(row => String(row.id)));

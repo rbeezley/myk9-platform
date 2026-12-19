@@ -284,10 +284,11 @@ describe('offline and sign-out (agy, PR C)', () => {
     releases.forEach(release => release());
     await Promise.all(blockers);
     let started = false;
-    await scheduler.run('background', async () => {
+    const next = scheduler.run('background', async () => {
       started = true;
     });
-    expect(started).toBe(true); // and the lane is not paused
+    expect(started).toBe(true); // started at once: the lane is not paused
+    await next;
   });
 
   it('a read-deadline timeout while offline does not throttle either', async () => {
@@ -312,10 +313,11 @@ describe('offline and sign-out (agy, PR C)', () => {
     expect(scheduler.limits().background).toBe(3); // not halved
     setOnline(true);
     let started = false;
-    await scheduler.run('background', async () => {
+    const next = scheduler.run('background', async () => {
       started = true;
     });
-    expect(started).toBe(true); // and the lane is not paused
+    expect(started).toBe(true); // started at once: the lane is not paused
+    await next;
   });
 
   it('a network error while online still counts as overload', async () => {

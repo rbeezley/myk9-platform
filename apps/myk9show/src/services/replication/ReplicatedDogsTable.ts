@@ -8,6 +8,7 @@
  * - Local changes to optional fields preserved
  */
 
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import {
   ReplicatedTable,
   syncReplicatedTable,
@@ -335,7 +336,7 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
     let lastId: string | undefined;
 
     for (let page = 0; page < MAX_PAGES; page++) {
-      let query = supabase.from('dogs').select('id');
+      let query = asBackgroundRead(supabase.from('dogs').select('id'));
       if (signal) query = query.abortSignal(signal);
       query = query.is('deleted_at', null);
       if (scopeValue) {

@@ -56,6 +56,8 @@ export interface FetchKeysetPagesOptions<Q extends KeysetQuery<Q>> {
   signal?: AbortSignal | undefined;
   /** Prefix for the thrown error message. */
   errorPrefix?: string;
+  /** A sync pass nobody waits on: queued behind screen reads (MYK9-3224). Default: a screen read. */
+  background?: boolean;
 }
 
 /**
@@ -73,6 +75,7 @@ export async function fetchKeysetPages<Q extends KeysetQuery<Q>>({
   pageSize = POSTGREST_MAX_ROWS,
   signal,
   errorPrefix = 'Supabase query failed',
+  background = false,
 }: FetchKeysetPagesOptions<Q>): Promise<KeysetRow[]> {
   const rows: KeysetRow[] = [];
   let cursorUpdatedAt: string | null = null;
@@ -81,7 +84,8 @@ export async function fetchKeysetPages<Q extends KeysetQuery<Q>>({
 
   for (;;) {
     if (signal?.aborted) throw abortReason(signal);
-    let query = asBackgroundRead(base());
+    let query = base();
+    if (background) query = asBackgroundRead(query);
     if (cursor === 'id') {
       if (cursorId) query = query.gt('id', cursorId);
       query = query.order('id', { ascending: true });

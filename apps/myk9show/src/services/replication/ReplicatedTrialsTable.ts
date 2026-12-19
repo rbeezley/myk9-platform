@@ -5,6 +5,7 @@
  * Trials are date-specific events within a show.
  */
 
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import {
   ReplicatedTable,
   syncReplicatedTable,
@@ -277,10 +278,9 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
       countsTowardRemoteCoverage: remote => !remote.deleted_at,
       getRemoteRowCount: async ({ scope }) => {
         try {
-          let query = supabase
-            .from('trials')
-            .select('id', { count: 'exact', head: true })
-            .is('deleted_at', null);
+          let query = asBackgroundRead(
+            supabase.from('trials').select('id', { count: 'exact', head: true })
+          ).is('deleted_at', null);
 
           if (scope.value) {
             query = query.eq('show_id', scope.value);
@@ -309,6 +309,7 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
       },
       fetchRemoteRows: async ({ scope, since, cache, signal }) => {
         const rows = (await fetchKeysetPages({
+          background: true,
           base: () => supabase.from('trials').select('*'),
           since,
           signal,

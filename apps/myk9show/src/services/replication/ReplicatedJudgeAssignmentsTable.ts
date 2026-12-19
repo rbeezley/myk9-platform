@@ -151,9 +151,9 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
         remotePageSize: JUDGE_ASSIGNMENTS_PAGE_SIZE,
         getRemoteRowCount: async ({ signal }) => {
           try {
-            let countQuery = supabase
-              .from('judge_assignments')
-              .select('id', { count: 'exact', head: true });
+            let countQuery = asBackgroundRead(
+              supabase.from('judge_assignments').select('id', { count: 'exact', head: true })
+            );
             if (signal) countQuery = countQuery.abortSignal(signal);
             const { count, error } = await countQuery;
 

@@ -295,7 +295,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
       getRemoteRowCount: async ({ signal }) => {
         try {
           let countQuery = scopeQuery(
-            supabase.from('armbands').select('id', { count: 'exact', head: true })
+            asBackgroundRead(supabase.from('armbands').select('id', { count: 'exact', head: true }))
           ).eq('is_available', false);
           if (signal) countQuery = countQuery.abortSignal(signal);
           const { count, error } = await countQuery;

@@ -3,6 +3,7 @@
  * counts, time limits, judges) and conflict resolution. ReplicatedClassesTable adds the writes
  * (MYK9-2423 split from ReplicatedClassesTable.ts).
  */
+import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import {
   ReplicatedTable,
   syncReplicatedTable,
@@ -166,10 +167,9 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     for (let start = 0; start < owed.length; start += OWED_CLASS_FETCH_CHUNK) {
       const chunk = owed.slice(start, start + OWED_CLASS_FETCH_CHUNK);
       try {
-        const { data, error } = await supabase
-          .from('classes')
-          .select(classReplicationSelect())
-          .in('id', chunk);
+        const { data, error } = await asBackgroundRead(
+          supabase.from('classes').select(classReplicationSelect())
+        ).in('id', chunk);
         if (error) throw new Error(error.message);
         const fetched = (data ?? []) as unknown as ClassRow[];
         // A class the server no longer returns (deleted, or no longer visible) is owed nothing,
@@ -351,7 +351,9 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         try {
           // A trial-scoped pass never carries the past-show exclusion (`getPastShowsFilter`).
           if (scope.value) return await this.classScopeReads.count(scope.value, signal);
-          let query = supabase.from('classes').select('id', { count: 'exact', head: true });
+          let query = asBackgroundRead(
+            supabase.from('classes').select('id', { count: 'exact', head: true })
+          );
           query = excludeIds(query, 'trial_id', past?.trialIds);
 
           if (signal) query = query.abortSignal(signal);
@@ -387,6 +389,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         const rows = scope.value
           ? await this.classScopeReads.rows(scope.value, since, signal)
           : ((await fetchKeysetPages({
+              background: true,
               base: () => supabase.from('classes').select(classReplicationSelect()),
               since,
               signal,

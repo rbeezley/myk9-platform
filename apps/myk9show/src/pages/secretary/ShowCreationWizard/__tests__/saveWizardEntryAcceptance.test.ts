@@ -62,6 +62,27 @@ describe('saveAndReportEntryAcceptance', () => {
     expect(syncTable).toHaveBeenCalledWith('shows');
   });
 
+  it('a random draw with waitlists off writes only the method', async () => {
+    useWizardStore.setState({
+      entryAcceptance: { entryMethod: 'random_draw', allowWaitlists: false, waitlistLimit: null },
+    });
+    await saveAndReportEntryAcceptance('show-1', notifications, refresh);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith({ entry_method: 'random_draw' });
+  });
+
+  it('a refused waitlist write on a first received show refreshes nothing and says so once', async () => {
+    useWizardStore.setState({
+      entryAcceptance: { entryMethod: 'first_received', allowWaitlists: true, waitlistLimit: null },
+    });
+    select.mockResolvedValue({ data: [], error: null });
+    await saveAndReportEntryAcceptance('show-1', notifications, refresh);
+    expect(syncTable).not.toHaveBeenCalled();
+    expect(invalidateQueries).not.toHaveBeenCalled();
+    const message = notifications.warning.mock.calls[0]![0] as string;
+    expect(message.match(/Waitlist & draw tab/g)).toHaveLength(1);
+  });
+
   it('a size typed and then abandoned by turning waitlists off is not a choice', async () => {
     useWizardStore.setState({
       entryAcceptance: { entryMethod: 'first_received', allowWaitlists: false, waitlistLimit: 12 },

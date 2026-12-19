@@ -41,38 +41,39 @@ export async function saveAndReportEntryAcceptance(
   if (state.editBaselineJudgeIds !== null) return;
   const choice = state.entryAcceptance;
   if (!choice || isDefaultEntryAcceptance(choice)) return;
+  // Only what differs from a new show's defaults is written, so each write is a real change.
+  const writes: Array<{ patch: TablesUpdate<'shows'>; failure: string }> = [];
+  if (choice.allowWaitlists) {
+    writes.push({
+      patch: { allow_waitlist: true, waitlist_limit: choice.waitlistLimit },
+      failure: "The show's waitlist settings could not be saved.",
+    });
+  }
+  if (choice.entryMethod === 'random_draw') {
+    writes.push({
+      patch: { entry_method: 'random_draw' },
+      failure: "The show's entry method could not be saved.",
+    });
+  }
   const failures: string[] = [];
-  const attempt = async (patch: TablesUpdate<'shows'>, failure: string) => {
+  let anySaved = false;
+  for (const { patch, failure } of writes) {
     try {
       await writeShow(showId, patch);
-      return true;
+      anySaved = true;
     } catch (error) {
       logger.warn('Failed to save the wizard entry settings', 'wizard', {
         error: error instanceof Error ? error.message : String(error),
       });
       failures.push(drawWindowRefusalMessage(error) ?? failure);
-      return false;
     }
-  };
-  const waitlistSaved = await attempt(
-    {
-      allow_waitlist: choice.allowWaitlists,
-      waitlist_limit: choice.allowWaitlists ? choice.waitlistLimit : null,
-    },
-    `The show's waitlist settings could not be saved. ${WHERE}`
-  );
-  const methodSaved =
-    choice.entryMethod === 'first_received' ||
-    (await attempt(
-      { entry_method: choice.entryMethod },
-      `The show's entry method could not be saved. ${WHERE}`
-    ));
+  }
   if (failures.length > 0) {
     notifications.warning(
       `The show was saved, but some entry settings were not. ${failures.join(' ')} ${WHERE}`
     );
   }
-  if (!waitlistSaved && !methodSaved) return;
+  if (!anySaved) return;
   // The write went straight to the database: refresh this device's copy of the show and what reads it.
   void refresh.syncTable('shows').catch(() => undefined);
   const { queryClient } = refresh;

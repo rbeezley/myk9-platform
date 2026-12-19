@@ -156,6 +156,21 @@ describe('ReplicatedShowsTable.pullShowById (MYK9-1348)', () => {
       await expect(table.getShowById('s1')).resolves.toMatchObject({ id: 's1' });
     });
 
+    it('keeps a row edited while the proof is in flight', async () => {
+      const table = new ReplicatedShowsTable();
+      await table.set('s1', held);
+      verifyShowsGone.mockImplementation(async () => {
+        await table.set('s1', { ...held, name: 'Edited mid-proof' }, true);
+        return true;
+      });
+      serverReturns([]);
+
+      await table.pullShowById('s1');
+
+      expect(verifyShowsGone).toHaveBeenCalled();
+      await expect(table.getShowById('s1')).resolves.toMatchObject({ name: 'Edited mid-proof' });
+    });
+
     it('keeps other shows on the device', async () => {
       const table = new ReplicatedShowsTable();
       await table.set('s1', held);

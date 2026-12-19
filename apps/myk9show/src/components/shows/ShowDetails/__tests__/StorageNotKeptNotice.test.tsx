@@ -1,5 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, render, screen } from '@/test/utils/testUtils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageNotKeptNotice } from '../StorageNotKeptNotice';
 
@@ -7,11 +6,7 @@ const storage = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('@/lib/persistentStorage', () => ({ requestPersistentStorage: storage.request }));
 
 function renderNotice(endDate: string | undefined) {
-  return render(
-    <MemoryRouter>
-      <StorageNotKeptNotice endDate={endDate} />
-    </MemoryRouter>
-  );
+  return render(<StorageNotKeptNotice endDate={endDate} />);
 }
 
 async function flush() {
@@ -23,6 +18,7 @@ async function flush() {
 
 describe('StorageNotKeptNotice', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     storage.request.mockReset();
   });
@@ -31,12 +27,30 @@ describe('StorageNotKeptNotice', () => {
     storage.request.mockResolvedValue('not-persisted');
     renderNotice('2999-01-01');
     expect(await screen.findByText(/may clear the show data saved on this laptop/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'install the app' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Installing the app' }).getAttribute('href')).toBe(
       '/account?section=install'
     );
     expect(
       screen.getByRole('link', { name: 'save a copy of unsent work' }).getAttribute('href')
     ).toBe('/account?section=data');
+  });
+
+  it('leaves out the install advice when the app is already installed', async () => {
+    storage.request.mockResolvedValue('not-persisted');
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      q =>
+        ({
+          matches: q.includes('standalone'),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList
+    );
+    renderNotice('2999-01-01');
+    expect(await screen.findByText(/may clear the show data/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Installing the app' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'save a copy of unsent work' })).toBeTruthy();
   });
 
   it('shows nothing when storage is kept', async () => {

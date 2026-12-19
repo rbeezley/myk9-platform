@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { usePWAInstall } from '@/hooks/usePWAInstall';
 import { requestPersistentStorage } from '@/lib/persistentStorage';
 
 /** True once the browser has refused to keep this device's saved data (MYK9-3168). */
@@ -30,6 +31,7 @@ function localToday(): string {
  */
 export function StorageNotKeptNotice({ endDate }: { endDate: string | undefined }) {
   const refused = useStorageRefused();
+  const { isInstalled } = usePWAInstall();
   if (!refused) return null;
   if (endDate && endDate.slice(0, 10) < localToday()) return null;
   return (
@@ -41,16 +43,20 @@ export function StorageNotKeptNotice({ endDate }: { endDate: string | undefined 
         This browser may clear the show data saved on this laptop.
       </div>
       <p className="mt-1 text-muted-foreground">
-        If the internet drops on show day, changes made offline are kept only on this laptop. Before
-        the show,{' '}
-        <Link className="underline" to="/account?section=install">
-          install the app
-        </Link>{' '}
-        so the browser keeps them, and{' '}
+        If the internet drops on show day, changes made offline are kept only on this laptop.{' '}
+        {!isInstalled && (
+          <>
+            <Link className="underline" to="/account?section=install">
+              Installing the app
+            </Link>{' '}
+            makes it less likely the browser clears them.{' '}
+          </>
+        )}
+        Whenever changes are waiting,{' '}
         <Link className="underline" to="/account?section=data">
           save a copy of unsent work
-        </Link>{' '}
-        whenever changes are waiting.
+        </Link>
+        .
       </p>
     </div>
   );

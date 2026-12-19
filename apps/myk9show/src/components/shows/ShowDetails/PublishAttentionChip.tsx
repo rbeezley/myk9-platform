@@ -50,9 +50,8 @@ export const PublishAttentionChip: React.FC<PublishAttentionChipProps> = ({
       <button
         type="button"
         onClick={() => onOpen(target.anchor)}
-        // Small to sit in the line under the name; the pseudo-element stretches the target to 44px
-        // (docs/INTENT.md) without taking any layout space.
-        className="relative inline-flex items-center font-medium text-warning underline-offset-2 before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        // A real 44px-tall target (docs/INTENT.md); a pseudo-element hit area measures 20px.
+        className="inline-flex min-h-11 items-center font-medium text-warning underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {target.label}
       </button>

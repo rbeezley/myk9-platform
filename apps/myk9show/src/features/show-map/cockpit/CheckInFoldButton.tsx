@@ -32,7 +32,7 @@ export function CheckInFoldButton({
       type="button"
       variant="ghost"
       size="sm"
-      className="min-h-10 px-2.5 font-semibold text-warning hover:text-warning"
+      className="min-h-11 px-2.5 font-semibold text-warning hover:text-warning"
       onClick={onOpen}
     >
       {count} not checked in

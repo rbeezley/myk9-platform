@@ -33,7 +33,7 @@ export function RunOrderPresetItems({
       key={preset.kind}
       disabled={disabled}
       onClick={() => onAutoSort({ classId, kind: preset.kind, classLabel })}
-      className="items-center gap-3"
+      className="min-h-11 items-center gap-3"
     >
       <preset.icon className="h-4 w-4" />
       <span className="text-sm font-medium">{preset.label}</span>

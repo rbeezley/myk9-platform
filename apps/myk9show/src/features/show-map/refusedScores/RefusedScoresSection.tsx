@@ -57,14 +57,14 @@ function RefusedScoreItem({ row, showId }: { row: RefusedScoreRow; showId: strin
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button asChild size="sm" className="min-h-10 px-4">
+        <Button asChild size="sm" className="min-h-11 px-4">
           <Link to={getPaperScoringEntryHref(row.classId, row.entryId)}>Key it in</Link>
         </Button>
         <Button
           type="button"
           size="sm"
           variant="outline"
-          className="min-h-10 px-4"
+          className="min-h-11 px-4"
           disabled={busy}
           onClick={done}
         >

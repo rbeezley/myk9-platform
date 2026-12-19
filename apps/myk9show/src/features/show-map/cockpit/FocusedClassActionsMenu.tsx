@@ -86,18 +86,22 @@ export function FocusedClassActionsMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
           {editClass && (
-            <DropdownMenuItem disabled={editClass.disabled} onClick={editClass.onSelect}>
+            <DropdownMenuItem
+              className="min-h-11"
+              disabled={editClass.disabled}
+              onClick={editClass.onSelect}
+            >
               <Pencil className="h-4 w-4" aria-hidden="true" />
               Edit class
             </DropdownMenuItem>
           )}
           {secretaryOnlyReason !== undefined ? (
-            <DropdownMenuItem disabled title={secretaryOnlyReason}>
+            <DropdownMenuItem className="min-h-11" disabled title={secretaryOnlyReason}>
               <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
               Score this class
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem asChild>
+            <DropdownMenuItem asChild className="min-h-11">
               <Link to={scoringHref} className="flex w-full items-center gap-2">
                 <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                 Score this class
@@ -105,7 +109,7 @@ export function FocusedClassActionsMenu({
             </DropdownMenuItem>
           )}
           {showDelay && (
-            <DropdownMenuItem onClick={() => setDelayOpen(true)}>
+            <DropdownMenuItem className="min-h-11" onClick={() => setDelayOpen(true)}>
               <Megaphone className="h-4 w-4" aria-hidden="true" />
               Announce a delay
             </DropdownMenuItem>
@@ -114,7 +118,7 @@ export function FocusedClassActionsMenu({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger disabled={sortLocked}>
+                <DropdownMenuSubTrigger className="min-h-11" disabled={sortLocked}>
                   <ListOrdered className="h-4 w-4" aria-hidden="true" />
                   Auto-sort run order
                 </DropdownMenuSubTrigger>

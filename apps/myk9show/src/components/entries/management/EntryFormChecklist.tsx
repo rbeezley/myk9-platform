@@ -37,14 +37,30 @@ interface EntryFormChecklistProps {
   };
 }
 
-function ItemCard({ item, actions }: { item: FormChecklistItem; actions: ReactNode }) {
+function ItemCard({
+  item,
+  actions,
+  stacked = false,
+}: {
+  item: FormChecklistItem;
+  actions: ReactNode;
+  /**
+   * MYK9-3247: the payment line stays one column at every width. Its text is an amount sentence
+   * and its controls are three buttons, so a side-by-side split at a container width squeezed the
+   * amounts onto five lines right at the 40rem edge. Stacked, the summary gets the full row and
+   * the buttons wrap on their own line.
+   */
+  stacked?: boolean;
+}) {
   // MYK9-2970: a line, not a box. Title left, actions right where the form pane is wide, stacked
   // under the title where it is not (container query, so an open side list counts).
   return (
     <li
       className={
         'grid grid-cols-1 gap-x-3 gap-y-1 border-t border-border/60 py-1.5 first:border-t-0 ' +
-        '[@container(min-width:40rem)]:grid-cols-[minmax(0,1fr)_auto] [@container(min-width:40rem)]:items-center'
+        (stacked
+          ? ''
+          : '[@container(min-width:40rem)]:grid-cols-[minmax(0,1fr)_auto] [@container(min-width:40rem)]:items-center')
       }
     >
       <div className="min-w-0">
@@ -52,7 +68,12 @@ function ItemCard({ item, actions }: { item: FormChecklistItem; actions: ReactNo
         {item.detail && <p className="text-sm text-muted-foreground">{item.detail}</p>}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2 [@container(min-width:40rem)]:justify-end">
+        <div
+          className={
+            'flex flex-wrap items-center gap-2' +
+            (stacked ? '' : ' [@container(min-width:40rem)]:justify-end')
+          }
+        >
           {actions}
         </div>
       )}
@@ -165,6 +186,7 @@ export function EntryFormChecklist({
                 <ItemCard
                   key={item.id}
                   item={item}
+                  stacked
                   actions={
                     item.canRecord ? (
                       <>

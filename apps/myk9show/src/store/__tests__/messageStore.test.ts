@@ -319,6 +319,30 @@ describe('messageStore', () => {
     });
   });
 
+  describe('fetchMessages cached names', () => {
+    it('keeps a cached sender name when the name lookup returns nothing', async () => {
+      const now = new Date().toISOString();
+      const row = {
+        id: 'msg-1',
+        show_id: 'show-1',
+        thread_id: 'thread-1',
+        sender_id: 'user-2',
+        body: 'Hello',
+        group_label: null,
+        read_at: null,
+        created_at: now,
+      };
+      dbState.messages = [row];
+      useMessageStore.getState().addMessage({ ...row, sender_name: 'Laura Secretary' });
+
+      await useMessageStore.getState().fetchMessages('thread-1');
+
+      expect(useMessageStore.getState().messagesByThread['thread-1'][0].sender_name).toBe(
+        'Laura Secretary'
+      );
+    });
+  });
+
   describe('reset', () => {
     it('clears all state', () => {
       const { addMessage, reset } = useMessageStore.getState();

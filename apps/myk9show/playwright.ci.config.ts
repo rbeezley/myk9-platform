@@ -70,6 +70,8 @@ const REGRESSION_SPECS = [
   // MYK9-3064: club waivers: secretary adds and requires one, exhibitor must type her name at
   // Payment (stops before Stripe), a paper acceptance shows on the entry form. Skips unless isolated.
   '**/isolated/clubWaiversJourney.spec.ts',
+  // MYK9-3218: /clubs cards at 375px, View Club overlaps nothing and names are not cut short.
+  '**/clubs-cards-phone-layout.spec.ts',
   // MYK9-1498: walks promoted from the 2026-10-29 evidence sweep. Each writes real
   // rows (disposable entries, a disposable steward, planted cart lines) and skips
   // unless the target is the isolated stack. The channel flap runs ~6 minutes.

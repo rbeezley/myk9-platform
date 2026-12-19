@@ -1,0 +1,97 @@
+// MYK9-3254 step 1: the ONE answer to "what is outstanding on this show?".
+//
+// Two counts used to answer it. The header Show tools badge counted incidents plus open tasks
+// (`computeShowDeskActionable`); the Show Desk strip counted class attention items plus pending
+// signals. A secretary saw "2" in one place and "6" in another. This module folds both into one
+// ordered list and one count; the sixth tab, the strip's slim link and the header all read it
+// (steps 2 and 3), so they cannot disagree.
+//
+// Pure on purpose: callers pass what they read. A source that could not be read is `null`, never
+// zero, and it makes the count a floor ("3+") or, when nothing reliable is known, "?".
+
+import { namedWhenFolded } from './cockpit/attentionKinds';
+import type { SecretaryCockpitAttention } from './cockpit/secretaryCockpitTypes';
+import { getShowToolHref } from './showToolHref';
+
+export interface ShowAttentionInput {
+  showId: string;
+  /** The deduped class attention items and pending signals the cockpit already builds. */
+  cockpitItems: readonly SecretaryCockpitAttention[];
+  /** The cockpit's own items could not be built (schedule or entries unread). */
+  cockpitUnread: boolean;
+  /** Reportable plus urgent incidents; `null` = the incidents read did not succeed. */
+  incidentReportableCount: number | null;
+  /** Open ("todo") tasks for this show; `null` = the read did not succeed. */
+  tasksOpenCount: number | null;
+}
+
+export interface ShowAttention {
+  /** Every outstanding item: incidents first, then blockers, then the rest in cockpit order. */
+  items: readonly SecretaryCockpitAttention[];
+  /** How many items are known. A floor when `incomplete`. */
+  count: number;
+  /** At least one source could not be read, so `count` is a floor. */
+  incomplete: boolean;
+  /** What the tab and header show: "5", "3+" (floor), or "?" (nothing reliable known). */
+  countLabel: string;
+  /** A reportable or urgent incident is waiting: the one thing that must stay loud. */
+  urgentIncidents: number;
+  /** Blockers among the items, which a folded strip names. */
+  blockerCount: number;
+}
+
+function plural(count: number, one: string, many: string): string {
+  return count === 1 ? one : many;
+}
+
+export function buildShowAttention(input: ShowAttentionInput): ShowAttention {
+  const incidents = input.incidentReportableCount ?? 0;
+  const tasks = input.tasksOpenCount ?? 0;
+  const incomplete =
+    input.cockpitUnread || input.incidentReportableCount === null || input.tasksOpenCount === null;
+
+  const extra: SecretaryCockpitAttention[] = [];
+  if (incidents > 0) {
+    const label = `${incidents} incident ${plural(incidents, 'report needs', 'reports need')} follow-up`;
+    extra.push({
+      id: 'incidents-follow-up',
+      kind: 'blocker',
+      label,
+      reason: label,
+      destinationName: 'Incident log',
+      destination: { kind: 'href', href: getShowToolHref(input.showId, 'incident-log') },
+    });
+  }
+  if (tasks > 0) {
+    const label = `${tasks} open ${plural(tasks, 'task', 'tasks')}`;
+    extra.push({
+      id: 'tasks-open',
+      kind: 'administrative',
+      label,
+      reason: label,
+      destinationName: 'Tasks and notes',
+      destination: { kind: 'href', href: getShowToolHref(input.showId, 'tasks-notes') },
+    });
+  }
+
+  const cockpit = input.cockpitUnread ? [] : input.cockpitItems;
+  const blockers = [...extra.filter(namedWhenFolded), ...cockpit.filter(namedWhenFolded)];
+  const rest = [
+    ...cockpit.filter(item => !namedWhenFolded(item)),
+    ...extra.filter(item => !namedWhenFolded(item)),
+  ];
+  const items = [...blockers, ...rest];
+
+  const count = items.length;
+  // Zero from an unread source is not "nothing waiting": say "?" rather than a calm "0".
+  const countLabel = incomplete ? (count > 0 ? `${count}+` : '?') : String(count);
+
+  return {
+    items,
+    count,
+    incomplete,
+    countLabel,
+    urgentIncidents: incidents,
+    blockerCount: blockers.length,
+  };
+}

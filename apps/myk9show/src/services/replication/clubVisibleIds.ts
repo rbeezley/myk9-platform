@@ -36,14 +36,14 @@ export async function readVisibleClubIds(
       .limit(POSTGREST_MAX_ROWS);
     if (error || !data) return null;
     if (data.length === 0) break;
-    // A page after a non-empty page shows what the server caps a response at (MYK9-3234).
-    if (previousLength > 0) observeFollowedPage(previousLength, POSTGREST_MAX_ROWS);
-    previousLength = data.length;
     for (const row of data) liveIds.add(String((row as { id: string }).id));
     const pageLastId = String((data[data.length - 1] as { id: string }).id);
     // A page ending on the id the cursor already sits on means the server ignored it;
     // the count check below then refuses to prune against whatever was read.
     if (pageLastId === lastId) break;
+    // A page after a non-empty page shows what the server caps a response at (MYK9-3234).
+    if (previousLength > 0) observeFollowedPage(previousLength, POSTGREST_MAX_ROWS);
+    previousLength = data.length;
     lastId = pageLastId;
   }
 

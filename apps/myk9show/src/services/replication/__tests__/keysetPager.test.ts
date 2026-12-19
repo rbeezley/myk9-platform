@@ -102,7 +102,8 @@ describe('fetchKeysetPages', () => {
 
     // A 500-row page that more rows followed: Max rows was lowered, so 500 is the new floor.
     expect(pageEndsRead(500, 300, 1000)).toBe(true);
-    expect(pageEndsRead(0, 700, 1000)).toBe(false);
+    expect(pageEndsRead(0, 500, 1000)).toBe(false);
+    expect(pageEndsRead(0, 499, 1000)).toBe(true);
   });
 
   it('does not end a read on a full page of a smaller request after a larger limit was shown', async () => {

@@ -141,6 +141,7 @@ describe('ReplicatedClubsTable paging (MYK9-2252)', () => {
     await table.reconcileVisibility();
 
     // 500 rows were followed by more, so 500 is the limit now: a 700-row page is not the last.
-    expect(pageEndsRead(0, 700, 1000)).toBe(false);
+    expect(pageEndsRead(0, 500, 1000)).toBe(false);
+    expect(pageEndsRead(0, 499, 1000)).toBe(true);
   });
 });

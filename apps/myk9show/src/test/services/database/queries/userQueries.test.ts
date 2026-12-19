@@ -15,6 +15,7 @@ import type { DbUserInsert, DbUserUpdate } from '@/types/database-mappings';
 import { mockSupabase, createChainableQuery, resetMockSupabase } from '@/test/mocks/supabase';
 import { logger } from '@/services/LoggingService';
 import { createFakePeopleServer } from '@/test/mocks/fakePeopleServer';
+import { observeFollowedPage } from '@/services/replication/pagerServerLimit';
 
 const servePeople = (rows: Array<Record<string, unknown> & { id: string }>) =>
   mockSupabase.from.mockImplementation(createFakePeopleServer(rows).from);
@@ -107,6 +108,8 @@ describe('User Queries', () => {
     });
 
     it('paginates role labels beyond the PostgREST response cap', async () => {
+      // MYK9-3234: the fake server caps responses at 500, which an earlier read already showed.
+      observeFollowedPage(500, 1000);
       const mockData = Array.from({ length: 501 }, (_, index) => ({ id: `person-${index}` }));
       servePeople(mockData);
       mockSupabase.rpc

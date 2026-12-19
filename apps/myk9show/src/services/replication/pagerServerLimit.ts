@@ -15,7 +15,7 @@
  * so they always end on an empty page, but they report followed pages through
  * observeFollowedPage so a lowered limit is noticed there too.
  */
-import { logger } from '@/utils/logger';
+import { logger } from '@myk9/core';
 
 /**
  * Hosted Max rows is at least 1000: a prod read with limit=1000 returned

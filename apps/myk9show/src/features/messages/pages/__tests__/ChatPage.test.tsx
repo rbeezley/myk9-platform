@@ -36,6 +36,7 @@ const mockStoreState = {
   currentShowIds: ['show-1'],
   channels: [],
   subscribe: vi.fn(),
+  setRouteShowId: vi.fn(),
   unsubscribe: vi.fn(),
   fetchMessages: vi.fn().mockResolvedValue(undefined),
   sendMessage: vi.fn(),
@@ -104,6 +105,13 @@ describe('ChatPage', () => {
   it('renders the message input', () => {
     render(<ChatPage />);
     expect(screen.getByPlaceholderText(/message/i)).toBeInTheDocument();
+  });
+
+  it('subscribes the route show so a secretary reply arrives live, and releases it on leave', () => {
+    const { unmount } = render(<ChatPage />);
+    expect(mockStoreState.setRouteShowId).toHaveBeenCalledWith('show-1');
+    unmount();
+    expect(mockStoreState.setRouteShowId).toHaveBeenLastCalledWith(null);
   });
 
   it("cold-load: fetches this show's threads on mount and shows loading (not the empty state) until hydrated", async () => {

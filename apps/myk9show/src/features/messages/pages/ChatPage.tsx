@@ -22,6 +22,15 @@ export default function ChatPage() {
   const getOrCreateThread = useMessageStore(s => s.getOrCreateThread);
   const storeMarkThreadRead = useMessageStore(s => s.markThreadRead);
 
+  // Subscribe this route's show so a secretary reply arrives live: the app-level scope (entered
+  // today / Mission Control) can leave it out, and live signals for unsubscribed shows are dropped.
+  const setRouteShowId = useMessageStore(s => s.setRouteShowId);
+  useEffect(() => {
+    if (!showId || !user?.id) return;
+    setRouteShowId(showId);
+    return () => setRouteShowId(null);
+  }, [showId, user?.id, setRouteShowId]);
+
   const { sendMessage, isSending } = useMessageMutations();
 
   const thread = threads.find(t => t.show_id === showId && t.participant_id === user?.id);

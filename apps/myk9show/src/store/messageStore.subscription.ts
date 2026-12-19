@@ -35,7 +35,7 @@ const LOAD_ERROR = 'Failed to load message threads';
 export function createMessageSubscriptions(
   set: StoreApi<MessageState>['setState'],
   get: StoreApi<MessageState>['getState']
-): Pick<MessageState, 'subscribe' | 'unsubscribe' | 'setStaffShowIds'> {
+): Pick<MessageState, 'subscribe' | 'unsubscribe' | 'setStaffShowIds' | 'setRouteShowId'> {
   let generation = 0;
   let pending: { key: string; task: Promise<void> } | undefined;
   const staffStops = new Map<string, () => void>();
@@ -419,7 +419,8 @@ export function createMessageSubscriptions(
   };
 
   const subscribe = (showIds: string[]): Promise<void> => {
-    const ids = [...new Set(showIds)].sort();
+    const routeShowId = get().routeShowId;
+    const ids = [...new Set(routeShowId ? [...showIds, routeShowId] : showIds)].sort();
     const key = JSON.stringify(ids);
     if (pending?.key === key) return pending.task;
     if (!pending && !get().error && key === JSON.stringify([...get().currentShowIds].sort())) {
@@ -461,5 +462,17 @@ export function createMessageSubscriptions(
     });
   };
 
-  return { subscribe, unsubscribe, setStaffShowIds };
+  /**
+   * The open /messages/:showId page needs its show's live signals even when the app-level scope
+   * (today's and entered shows) leaves it out; the signal filter drops shows not subscribed.
+   * Only a show not already wanted costs a read.
+   */
+  const setRouteShowId = (showId: string | null) => {
+    if (showId === get().routeShowId) return;
+    set({ routeShowId: showId });
+    // Leaving the page keeps the live channel as is; the next app-level membership change drops it.
+    if (showId) void subscribe(get().currentShowIds);
+  };
+
+  return { subscribe, unsubscribe, setStaffShowIds, setRouteShowId };
 }

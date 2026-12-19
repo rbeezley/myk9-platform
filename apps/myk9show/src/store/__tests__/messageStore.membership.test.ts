@@ -157,6 +157,26 @@ describe('message membership changes (MYK9-3221 review)', () => {
     ).toEqual(['a', 'b']);
   });
 
+  it('keeps the open /messages show subscribed when the app-level scope leaves it out', async () => {
+    await useMessageStore.getState().subscribe(['a']);
+    db.threadReads = [];
+
+    useMessageStore.getState().setRouteShowId('c');
+    await vi.waitFor(() => expect(db.threadReads).toEqual([['c']]));
+    expect(useMessageStore.getState().currentShowIds).toEqual(['a', 'c']);
+
+    // The app-level hook re-subscribes with its own scope: the route show stays, with no re-read.
+    db.threadReads = [];
+    await useMessageStore.getState().subscribe(['a']);
+    expect(useMessageStore.getState().currentShowIds).toEqual(['a', 'c']);
+    expect(db.threadReads).toEqual([]);
+
+    // Leaving the page drops it at the next app-level membership change.
+    useMessageStore.getState().setRouteShowId(null);
+    await useMessageStore.getState().subscribe(['a', 'b']);
+    expect(useMessageStore.getState().currentShowIds).toEqual(['a', 'b']);
+  });
+
   it('lets only the newest membership change settle the error', async () => {
     let release!: () => void;
     db.gate = new Promise<void>(resolve => {

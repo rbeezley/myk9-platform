@@ -11,12 +11,16 @@ import { useShowStore } from '@/store/showStore';
  *   - Exhibitors: shows they have entries for today (via useShowDayData AND
  *     useAccountTodayEntries — see below)
  *   - Officials: the show they're managing in Mission Control (via showStore)
+ *   - Ringside: the show the access gate admitted this device to, registered by
+ *     `AtShowAnnouncementSubscription`, so a judge or steward with no entry in that show (or a
+ *     passcode session) keeps its announcements (MYK9-3191). Only admitted visitors register one.
  * Mount once inside AuthProvider tree (App.tsx, not main.tsx — needs useAuthContext).
  */
 export function useAnnouncementSubscription() {
   const { userWithRoles } = useAuthContext();
   const subscribe = useAnnouncementStore(s => s.subscribe);
   const unsubscribe = useAnnouncementStore(s => s.unsubscribe);
+  const ringsideShowId = useAnnouncementStore(s => s.ringsideShowId);
 
   // Exhibitor path: shows they have entries for today. Two sources, unioned:
   // `useShowDayData` reads the offline REPLICA, which can still be cold-empty
@@ -36,19 +40,25 @@ export function useAnnouncementSubscription() {
   // Official path: show they're managing in Mission Control
   const selectedShowId = useShowStore(s => s.selectedShowId);
 
-  // Union both sources, deduplicated
+  // Union all sources, deduplicated
   const subscriptionKey = useMemo(() => {
     const ids = new Set(exhibitorShowIds);
     if (selectedShowId) ids.add(selectedShowId);
+    if (ringsideShowId) ids.add(ringsideShowId);
     return [...ids].sort().join('\0');
-  }, [exhibitorShowIds, selectedShowId]);
+  }, [exhibitorShowIds, selectedShowId, ringsideShowId]);
   const showIds = useMemo(
     () => (subscriptionKey ? subscriptionKey.split('\0') : []),
     [subscriptionKey]
   );
 
+  // A boolean, not the show id: entering or leaving ringside for a show already subscribed must
+  // not tear the live channels down and re-read (offline that leaves them dead).
+  const canSubscribe = Boolean(userWithRoles || ringsideShowId);
+
   useEffect(() => {
-    if (!userWithRoles) {
+    // A passcode session has no roles but the gate admitted it to this show.
+    if (!canSubscribe) {
       unsubscribe();
       return;
     }
@@ -58,5 +68,5 @@ export function useAnnouncementSubscription() {
     return () => {
       unsubscribe();
     };
-  }, [userWithRoles, subscriptionKey, showIds, subscribe, unsubscribe]);
+  }, [userWithRoles, canSubscribe, subscriptionKey, showIds, subscribe, unsubscribe]);
 }

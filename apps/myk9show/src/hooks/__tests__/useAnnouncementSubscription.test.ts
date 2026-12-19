@@ -16,6 +16,7 @@ const {
   mockUseAccountTodayEntries,
   mockAuth,
   mockShowState,
+  mockRingside,
 } = vi.hoisted(() => ({
   mockSubscribe: vi.fn(),
   mockUnsubscribe: vi.fn(),
@@ -23,6 +24,7 @@ const {
   mockUseAccountTodayEntries: vi.fn(() => ({ data: [] as { showId: string }[] })),
   mockAuth: { userWithRoles: null as { databaseUserId: string } | null },
   mockShowState: { selectedShowId: null as string | null },
+  mockRingside: { showId: null as string | null },
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
@@ -37,7 +39,11 @@ vi.mock('@/store/showStore', () => ({
 }));
 vi.mock('@/store/announcementStore', () => ({
   useAnnouncementStore: (selector: (state: Record<string, unknown>) => unknown) =>
-    selector({ subscribe: mockSubscribe, unsubscribe: mockUnsubscribe }),
+    selector({
+      subscribe: mockSubscribe,
+      unsubscribe: mockUnsubscribe,
+      ringsideShowId: mockRingside.showId,
+    }),
 }));
 
 beforeEach(() => {
@@ -46,6 +52,7 @@ beforeEach(() => {
   mockUseShowDayData.mockReturnValue({ activeShows: [] });
   mockUseAccountTodayEntries.mockReturnValue({ data: [] });
   mockShowState.selectedShowId = null;
+  mockRingside.showId = null;
 });
 
 afterEach(() => {
@@ -130,5 +137,56 @@ describe('useAnnouncementSubscription', () => {
 
     expect(mockSubscribe).not.toHaveBeenCalled();
     expect(mockUnsubscribe).toHaveBeenCalled();
+  });
+
+  // MYK9-3191: a judge or steward with no entries and no selected show used to get subscribe([]),
+  // which cleared the show the ringside surface had just subscribed.
+  it('keeps the admitted ringside show for an official with no entries and no selected show', () => {
+    mockRingside.showId = 'show-ringside';
+
+    renderHook(() => useAnnouncementSubscription());
+
+    expect(mockSubscribe).toHaveBeenCalledWith(['show-ringside']);
+    expect(mockSubscribe).not.toHaveBeenCalledWith([]);
+  });
+
+  it('unions the ringside show with the exhibitor shows', () => {
+    mockRingside.showId = 'show-ringside';
+    mockUseAccountTodayEntries.mockReturnValue({ data: [{ showId: 'show-b' }] });
+
+    renderHook(() => useAnnouncementSubscription());
+
+    expect(mockSubscribe).toHaveBeenLastCalledWith(['show-b', 'show-ringside']);
+  });
+
+  it('keeps the ringside show for a passcode session that has no roles', () => {
+    mockAuth.userWithRoles = null;
+    mockRingside.showId = 'show-ringside';
+
+    renderHook(() => useAnnouncementSubscription());
+
+    expect(mockSubscribe).toHaveBeenCalledWith(['show-ringside']);
+  });
+
+  it('subscribes to no show when the gate admitted none, whoever the route is on', () => {
+    mockAuth.userWithRoles = null;
+
+    renderHook(() => useAnnouncementSubscription());
+
+    expect(mockSubscribe).not.toHaveBeenCalled();
+    expect(mockUnsubscribe).toHaveBeenCalled();
+  });
+
+  it('does not tear down or re-subscribe when the ringside show toggles for an already-subscribed show', () => {
+    mockUseAccountTodayEntries.mockReturnValue({ data: [{ showId: 'show-1' }] });
+
+    const { rerender } = renderHook(() => useAnnouncementSubscription());
+    mockRingside.showId = 'show-1';
+    rerender();
+    mockRingside.showId = null;
+    rerender();
+
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+    expect(mockUnsubscribe).not.toHaveBeenCalled();
   });
 });

@@ -73,12 +73,12 @@ export const TabContentSkeleton: React.FC = () => (
 export const DogPageSkeleton: React.FC = () => (
   <div role="status" aria-label="Loading dog" className="space-y-6">
     <div className="h-8 w-48 bg-muted/50 rounded-lg animate-pulse" />
-    <div className="flex gap-6">
-      <div className="h-48 w-48 bg-muted/50 rounded-xl animate-pulse shrink-0" />
-      <div className="flex-1 space-y-4">
-        <div className="h-6 w-64 bg-muted/50 rounded animate-pulse" />
+    <div className="flex flex-col gap-6 sm:flex-row">
+      <div className="h-48 w-48 max-w-full bg-muted/50 rounded-xl animate-pulse shrink-0" />
+      <div className="min-w-0 flex-1 space-y-4">
+        <div className="h-6 w-64 max-w-full bg-muted/50 rounded animate-pulse" />
         <div className="h-4 w-40 bg-muted/50 rounded animate-pulse" />
-        <div className="h-4 w-56 bg-muted/50 rounded animate-pulse" />
+        <div className="h-4 w-56 max-w-full bg-muted/50 rounded animate-pulse" />
         <div className="h-4 w-32 bg-muted/50 rounded animate-pulse" />
       </div>
     </div>

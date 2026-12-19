@@ -41,11 +41,7 @@ export interface ClearQueryCacheOnAccountChangeOptions {
 /** True when the key carries this account's id: such a read can only belong to that account. */
 function queryKeyNamesViewer(queryKey: readonly unknown[], userId: string): boolean {
   return queryKey.some(
-    part =>
-      part === userId ||
-      (typeof part === 'object' &&
-        part !== null &&
-        (part as { viewerScope?: unknown }).viewerScope === userId)
+    part => part === userId || (part as { viewerScope?: unknown })?.viewerScope === userId
   );
 }
 

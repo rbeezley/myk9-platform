@@ -8,7 +8,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,22 +21,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { reconfirmShowPhase, showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
-import { saveEntryMethod } from './saveEntryMethod';
 import { DrawSettingsFields } from './DrawSettingsFields';
-import { supabase } from '@/lib/supabase';
-import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
-import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
-import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicationSyncActions';
 import type { WaitListShowConfig, MailInStrategy } from '@/types/waitlist-types';
-import type { TablesUpdate } from '@/types/supabase';
 import { waitListSettingsQueryOptions } from './waitListSettingsQuery';
-import {
-  useWaitListSwitch,
-  waitListSettingsKey,
-  type EntryMethod,
-  type WaitListSwitch,
-} from './useWaitListSwitch';
+import type { EntryMethod } from './useWaitListSwitch';
+import { WaitListSettingSwitch } from './WaitListSettingSwitch';
+import { useSaveWaitListSettings, WaitListSaveError } from './useSaveWaitListSettings';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -47,57 +37,10 @@ interface WaitListSettingsCardProps {
 }
 
 // ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/** One self-saving switch, with what its position means and a calm failure line. */
-function SettingSwitch({
-  id,
-  label,
-  help,
-  control,
-  disabled,
-}: {
-  id: string;
-  label: string;
-  help: string;
-  control: WaitListSwitch;
-  disabled: boolean;
-}) {
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center gap-3">
-        <Switch
-          id={id}
-          aria-describedby={`${id}-help`}
-          checked={control.checked}
-          disabled={disabled || control.isPending}
-          onCheckedChange={checked => control.save(checked)}
-        />
-        {/* The label is the switch's 44px target (docs/INTENT.md § Accessibility First). */}
-        <Label htmlFor={id} className="flex min-h-11 items-center">
-          {label}
-        </Label>
-      </div>
-      <p className="text-sm text-muted-foreground" id={`${id}-help`}>
-        {help}
-      </p>
-      {control.isError && (
-        <p className="text-sm text-destructive" role="alert">
-          Couldn't save that change. Check your connection and try again.
-        </p>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
 export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
-  const queryClient = useQueryClient();
-
   const { data, isLoading } = useQuery(waitListSettingsQueryOptions(showId));
 
   const [form, setForm] = useState<WaitListShowConfig>({
@@ -112,84 +55,60 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     waitlistCloseDate: null,
     waitlistCloseTime: null,
   });
+  // The switches and the entry method are staged with the rest and written by the one Save.
+  const [allowWaitlists, setAllowWaitlists] = useState(false);
+  const [autoOffer, setAutoOffer] = useState(true);
+  const [entryMethod, setEntryMethod] = useState<EntryMethod>('first_received');
   const isDirty = useRef(false);
 
   // Sync remote data into form only on initial load — never overwrite in-progress edits
   useEffect(() => {
     if (data && !isDirty.current) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+      /* eslint-disable react-hooks/set-state-in-effect */
       setForm(data.config);
+      setAllowWaitlists(data.allowWaitlists);
+      setAutoOffer(data.autoOffer);
+      setEntryMethod(data.entryMethod);
+      /* eslint-enable react-hooks/set-state-in-effect */
     }
   }, [data]);
 
-  // Optional: the provider wraps the app; a test without it simply skips the pull.
-  const syncTable = useOptionalReplicationSyncActions()?.syncTable;
-  const allowWaitlists = useWaitListSwitch(
-    showId,
-    'allowWaitlists',
-    data?.allowWaitlists,
-    false,
-    () => {
-      // Every class without its own setting changed with it: the wizard's and
-      // the cart's Full / waitlist reads, and the show row Edit class reads
-      // the inherited value from.
-      void queryClient.invalidateQueries({ queryKey: classAvailabilityQueryKey(showId) });
-      void syncTable?.('shows');
-    }
-  );
-  const autoOffer = useWaitListSwitch(showId, 'autoOffer', data?.autoOffer, true);
+  const mutation = useSaveWaitListSettings(showId, data);
+  const saveError = mutation.error instanceof WaitListSaveError ? mutation.error : null;
+  const entryMethodErrorCode =
+    saveError?.step === 'entryMethod' ? saveError.cause?.code : undefined;
+  const mailInHeld = form.mailInStrategy !== 'none';
 
-  const entryMethodMutation = useMutation({
-    mutationFn: (method: EntryMethod) => saveEntryMethod(showId, method),
-    onSuccess: () => {
-      void reconfirmShowPhase(showId, { changed: true });
-      queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
-      queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });
-    },
-  });
-  const entryMethodError = entryMethodMutation.error as { code?: string; message?: string } | null;
-  const entryMethodErrorCode = entryMethodError?.code;
-  const entryMethodSaved = data?.entryMethod ?? 'first_received';
-  const entryMethod = entryMethodMutation.isPending
-    ? (entryMethodMutation.variables ?? entryMethodSaved)
-    : entryMethodSaved;
-  const mailInHeld = (data?.config.mailInStrategy ?? 'none') !== 'none';
-
-  const mutation = useMutation({
-    mutationFn: async (config: WaitListShowConfig) => {
-      const payload: TablesUpdate<'shows'> = {
-        default_judge_day_capacity: config.defaultJudgeDayCapacity,
-        mail_in_strategy: config.mailInStrategy === 'deadline' ? 'none' : config.mailInStrategy,
-        mail_in_value: config.mailInValue,
-        mail_in_deadline: null,
-        mail_in_auto_release: config.mailInAutoRelease,
-        mail_in_release_date: config.mailInReleaseDate,
-        waitlist_payment_deadline_hours: config.waitlistPaymentDeadlineHours,
-        waitlist_limit: config.waitlistLimit,
-        waitlist_close_date: config.waitlistCloseDate,
-        waitlist_close_time: config.waitlistCloseDate ? config.waitlistCloseTime : null,
-      };
-      const { error } = await supabase.from('shows').update(payload).eq('id', showId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      isDirty.current = false;
-      queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
-      // The size and closing time change the server's Full / waitlist decision (MYK9-3059).
-      void queryClient.invalidateQueries({ queryKey: classAvailabilityQueryKey(showId) });
-      // The Waitlist tab's Full / spots-available cards are computed from these settings.
-      queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });
-    },
-  });
+  function stage(update: () => void) {
+    isDirty.current = true;
+    // A new edit retires the last "Saved" and any old failure.
+    mutation.reset();
+    update();
+  }
 
   function updateForm(update: Partial<WaitListShowConfig>) {
-    isDirty.current = true;
-    setForm(f => ({ ...f, ...update }));
+    stage(() => setForm(f => ({ ...f, ...update })));
   }
 
   function handleSave() {
-    mutation.mutate(form);
+    mutation.mutate(
+      { config: form, allowWaitlists, autoOffer, entryMethod },
+      {
+        onSuccess: () => {
+          isDirty.current = false;
+        },
+      }
+    );
   }
+
+  // The legacy "deadline" strategy reads as None, and saving clears it, so it counts as a change.
+  const hasChanges =
+    !!data &&
+    (JSON.stringify(form) !== JSON.stringify(data.config) ||
+      allowWaitlists !== data.allowWaitlists ||
+      autoOffer !== data.autoOffer ||
+      entryMethod !== data.entryMethod ||
+      form.mailInStrategy === 'deadline');
 
   const strategy = form.mailInStrategy;
   const limitInvalid =
@@ -217,8 +136,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           <Label htmlFor="entry-method">How entries are accepted</Label>
           <Select
             value={entryMethod}
-            onValueChange={value => entryMethodMutation.mutate(value as EntryMethod)}
-            disabled={isLoading || entryMethodMutation.isPending}
+            onValueChange={value => stage(() => setEntryMethod(value as EntryMethod))}
+            disabled={isLoading || mutation.isPending}
           >
             <SelectTrigger id="entry-method">
               <SelectValue placeholder="Select a method" />
@@ -241,47 +160,47 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
               reservation to None first.
             </p>
           )}
-          {entryMethodMutation.isError && (
+          {saveError?.step === 'entryMethod' && (
             <p className="text-sm text-destructive" role="alert">
               {entryMethodErrorCode === '55000'
                 ? 'This show already has entries, a waitlist or draw requests, so how entries are accepted can no longer change.'
                 : entryMethodErrorCode === '23514'
                   ? 'Random draw is not available while spots are held for mail-in entries. Set the mail-in reservation to None first.'
-                  : entryMethodErrorCode === '22023' && entryMethodError?.message
+                  : entryMethodErrorCode === '22023' && saveError.cause?.message
                     ? // MYK9-3070: the 7-day minimum, in the database's own plain wording.
-                      entryMethodError.message
+                      saveError.cause.message
                     : "Couldn't save that change. Check your connection and try again."}
             </p>
           )}
         </div>
 
-        {entryMethod === 'random_draw' && data && (
-          <DrawSettingsFields showId={showId} data={data} />
-        )}
+        {data?.entryMethod === 'random_draw' && <DrawSettingsFields showId={showId} data={data} />}
 
         {/* The show-wide waitlist switch (MYK9-1019) */}
-        <SettingSwitch
+        <WaitListSettingSwitch
           id="allow-waitlists"
           label="Allow waitlists"
           help={
-            allowWaitlists.checked
+            allowWaitlists
               ? "When a class or a judge's day is full, new entries join the waitlist. A class set on its own in Edit class keeps its own setting."
               : "When a class or a judge's day is full, new entries are turned away. A class set on its own in Edit class keeps its own setting."
           }
-          control={allowWaitlists}
+          checked={allowWaitlists}
+          onCheckedChange={checked => stage(() => setAllowWaitlists(checked))}
           disabled={isLoading}
         />
 
         {/* Automatic offers (MYK9-1003) */}
-        <SettingSwitch
+        <WaitListSettingSwitch
           id="auto-offer"
           label="Offer open spots automatically"
           help={
-            autoOffer.checked
+            autoOffer
               ? 'When a spot opens, the next dog in line is offered it within 15 minutes, and you get a notification each time.'
               : 'You offer every open spot yourself, from the queue below.'
           }
-          control={autoOffer}
+          checked={autoOffer}
+          onCheckedChange={checked => stage(() => setAutoOffer(checked))}
           disabled={isLoading}
         />
 
@@ -473,18 +392,25 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           />
         </div>
 
-        {mutation.isError && (
+        {saveError?.step !== 'entryMethod' && mutation.isError && (
           <p className="text-sm text-destructive" role="alert">
             Couldn't save these settings. Check your connection and try again.
           </p>
         )}
 
-        <Button
-          onClick={handleSave}
-          disabled={mutation.isPending || limitInvalid || closeTooLate || !data}
-        >
-          {mutation.isPending ? 'Saving…' : 'Save'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            onClick={handleSave}
+            disabled={mutation.isPending || limitInvalid || closeTooLate || !hasChanges}
+          >
+            {mutation.isPending ? 'Saving…' : 'Save'}
+          </Button>
+          {mutation.isSuccess && (
+            <p className="text-sm text-muted-foreground" role="status">
+              Saved
+            </p>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

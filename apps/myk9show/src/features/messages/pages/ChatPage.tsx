@@ -17,11 +17,12 @@ export default function ChatPage() {
   const threads = useMessageStore(s => s.threads);
   const messagesByThread = useMessageStore(s => s.messagesByThread);
   const isLoading = useMessageStore(s => s.isLoading);
-  const fetchThreads = useMessageStore(s => s.fetchThreads);
   const fetchMessages = useMessageStore(s => s.fetchMessages);
+  const fetchThreads = useMessageStore(s => s.fetchThreads);
   const getOrCreateThread = useMessageStore(s => s.getOrCreateThread);
   const storeMarkThreadRead = useMessageStore(s => s.markThreadRead);
 
+  const setRouteShowId = useMessageStore(s => s.setRouteShowId);
   const { sendMessage, isSending } = useMessageMutations();
 
   const thread = threads.find(t => t.show_id === showId && t.participant_id === user?.id);
@@ -39,21 +40,46 @@ export default function ChatPage() {
   useEffect(() => {
     if (!showId || !user?.id) return;
     let active = true;
-    fetchThreads(showId).finally(() => {
-      if (active) setThreadsHydrated(true);
-    });
+    // The page's own screen-priority read comes first; the show then joins the live set marked as
+    // already read, so a secretary reply arrives without a reload and nothing is read twice.
+    fetchThreads(showId)
+      .then(read => {
+        if (active) void setRouteShowId(showId, read);
+      })
+      .catch(() => {
+        if (active) void setRouteShowId(showId);
+      })
+      .finally(() => {
+        if (active) setThreadsHydrated(true);
+      });
     return () => {
       active = false;
+      void setRouteShowId(null);
     };
-  }, [showId, user?.id, fetchThreads]);
+  }, [showId, user?.id, fetchThreads, setRouteShowId]);
 
   useEffect(() => {
     if (thread?.id) {
-      fetchMessages(thread.id).then(() => {
-        storeMarkThreadRead(thread.id!);
-      });
+      // Read receipts are the visibility-gated effect below; this only loads the history.
+      void fetchMessages(thread.id);
     }
-  }, [thread?.id, fetchMessages, storeMarkThreadRead]);
+  }, [thread?.id, fetchMessages]);
+
+  // A reply that arrives while the conversation is open is read once it can be seen: not while the
+  // page loads or the tab is hidden, and again when the tab comes back.
+  const unreadFromOthers = messages.filter(
+    m => m.read_at === null && m.sender_id !== user?.id
+  ).length;
+  const threadId = thread?.id;
+  useEffect(() => {
+    if (!threadId || unreadFromOthers === 0 || isLoading || !threadsHydrated) return;
+    const markIfVisible = () => {
+      if (document.visibilityState === 'visible') storeMarkThreadRead(threadId);
+    };
+    markIfVisible();
+    document.addEventListener('visibilitychange', markIfVisible);
+    return () => document.removeEventListener('visibilitychange', markIfVisible);
+  }, [threadId, unreadFromOthers, isLoading, threadsHydrated, storeMarkThreadRead]);
 
   useEffect(() => {
     if (messagesEndRef.current?.scrollIntoView) {

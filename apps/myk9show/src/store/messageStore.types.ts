@@ -39,10 +39,13 @@ export interface MessageState {
   channels: Array<() => void>;
   /** Shows whose threads this user may read as staff; each gets a `message-staff` topic. */
   staffShowIds: string[];
+  /** The show whose /messages page is open: always subscribed, so its replies arrive live. */
+  routeShowId: string | null;
   _subscribing: boolean;
   setCurrentUserId: (userId: string) => void;
   subscribe: (showIds: string[]) => Promise<void>;
   setStaffShowIds: (showIds: string[]) => void;
+  setRouteShowId: (showId: string | null, alreadyRead?: boolean) => Promise<void>;
   unsubscribe: () => void;
   fetchThreads: (showId: string, isCurrent?: () => boolean) => Promise<boolean>;
   /** Reads several shows in batched requests; `accept` filters shows no longer wanted. */
@@ -72,5 +75,6 @@ export const initialState = {
   currentUserId: null as string | null,
   channels: [] as Array<() => void>,
   staffShowIds: [] as string[],
+  routeShowId: null as string | null,
   _subscribing: false as boolean,
 };

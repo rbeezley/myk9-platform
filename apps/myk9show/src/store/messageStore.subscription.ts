@@ -35,7 +35,7 @@ const LOAD_ERROR = 'Failed to load message threads';
 export function createMessageSubscriptions(
   set: StoreApi<MessageState>['setState'],
   get: StoreApi<MessageState>['getState']
-): Pick<MessageState, 'subscribe' | 'unsubscribe' | 'setStaffShowIds'> {
+): Pick<MessageState, 'subscribe' | 'unsubscribe' | 'setStaffShowIds' | 'setRouteShowId'> {
   let generation = 0;
   let pending: { key: string; task: Promise<void> } | undefined;
   const staffStops = new Map<string, () => void>();
@@ -47,6 +47,8 @@ export function createMessageSubscriptions(
   const recoverShows = new Set<string>();
   /** Shows read since the channels were last built; a membership change reads only the rest. */
   const hydrated = new Set<string>();
+  /** The route show whose threads the open page has already read itself. */
+  let routeRead: string | null = null;
   const inflight = new Map<string, Promise<boolean>>();
   /** Set while the channels are live for one user, so a membership change keeps them. */
   let live: { owner: number; userId: string | null } | undefined;
@@ -181,6 +183,12 @@ export function createMessageSubscriptions(
    * not read twice, so overlapping membership changes never repeat a read.
    */
   const hydrateMissing = async (showIds: readonly string[], isCurrent: () => boolean) => {
+    // The open page read its own show already (setRouteShowId): joining the live set adds no read.
+    // Used once: a later failed read of this show must really be re-read on retry.
+    if (routeRead && showIds.includes(routeRead)) {
+      hydrated.add(routeRead);
+      routeRead = null;
+    }
     const missing = showIds.filter(id => !hydrated.has(id) && !inflight.has(id));
     const waiting = new Set(
       showIds.filter(id => inflight.has(id)).map(id => inflight.get(id) as Promise<boolean>)
@@ -419,7 +427,8 @@ export function createMessageSubscriptions(
   };
 
   const subscribe = (showIds: string[]): Promise<void> => {
-    const ids = [...new Set(showIds)].sort();
+    const routeShowId = get().routeShowId;
+    const ids = [...new Set(routeShowId ? [...showIds, routeShowId] : showIds)].sort();
     const key = JSON.stringify(ids);
     if (pending?.key === key) return pending.task;
     if (!pending && !get().error && key === JSON.stringify([...get().currentShowIds].sort())) {
@@ -461,5 +470,23 @@ export function createMessageSubscriptions(
     });
   };
 
-  return { subscribe, unsubscribe, setStaffShowIds };
+  /**
+   * The open /messages/:showId page needs its show's live signals even when the app-level scope
+   * (today's and entered shows) leaves it out: signals for shows not subscribed are dropped.
+   * The show joins the subscription like any other; a show the page already read (`alreadyRead`)
+   * or one already subscribed costs no read.
+   * Leaving the page keeps the live channel as is; the next app-level membership change drops it.
+   */
+  const setRouteShowId = (showId: string | null, alreadyRead = false): Promise<void> => {
+    if (showId === get().routeShowId) return Promise.resolve();
+    routeRead = showId && alreadyRead ? showId : null;
+    set({ routeShowId: showId });
+    if (!showId) return Promise.resolve();
+    // The exemption covers this registration only, whichever way subscribe settles.
+    return subscribe(get().currentShowIds).finally(() => {
+      routeRead = null;
+    });
+  };
+
+  return { subscribe, unsubscribe, setStaffShowIds, setRouteShowId };
 }

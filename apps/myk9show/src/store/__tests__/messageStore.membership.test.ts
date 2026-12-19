@@ -157,6 +157,65 @@ describe('message membership changes (MYK9-3221 review)', () => {
     ).toEqual(['a', 'b']);
   });
 
+  it('keeps the open /messages show subscribed when the app-level scope leaves it out', async () => {
+    await useMessageStore.getState().subscribe(['a']);
+    db.threadReads = [];
+
+    useMessageStore.getState().setRouteShowId('c');
+    await vi.waitFor(() => expect(db.threadReads).toEqual([['c']]));
+    expect(useMessageStore.getState().currentShowIds).toEqual(['a', 'c']);
+
+    // The app-level hook re-subscribes with its own scope: the route show stays, with no re-read.
+    db.threadReads = [];
+    await useMessageStore.getState().subscribe(['a']);
+    expect(useMessageStore.getState().currentShowIds).toEqual(['a', 'c']);
+    expect(db.threadReads).toEqual([]);
+
+    // Leaving the page drops it at the next app-level membership change.
+    useMessageStore.getState().setRouteShowId(null);
+    await useMessageStore.getState().subscribe(['a', 'b']);
+    expect(useMessageStore.getState().currentShowIds).toEqual(['a', 'b']);
+  });
+
+  it('reads a cold route show once, on the screen lane, with no other show scope', async () => {
+    await useMessageStore.getState().setRouteShowId('c');
+
+    expect(db.threadReads).toEqual([['c']]);
+    expect(useMessageStore.getState().currentShowIds).toEqual(['c']);
+    expect(useMessageStore.getState().isLoading).toBe(false);
+    expect(live.subs.some(sub => sub.topic.includes('me'))).toBe(true);
+  });
+
+  it('adds no read for a route show the page already read, even on a cold first subscription', async () => {
+    await useMessageStore.getState().setRouteShowId('c', true);
+
+    expect(db.threadReads).toEqual([]);
+    expect(useMessageStore.getState().currentShowIds).toEqual(['c']);
+    expect(useMessageStore.getState().isLoading).toBe(false);
+  });
+
+  it.each([[['a']], [['a', 'c']]])(
+    're-reads the open route show on retry after a failed live read (scope %j)',
+    async scope => {
+      await useMessageStore.getState().subscribe(scope);
+      await useMessageStore.getState().setRouteShowId('c', true);
+      db.threadReads = [];
+      db.failReads = 1;
+      useMessageStore.setState({ error: null });
+      const user = live.subs.find(s => s.topic === 'user:me:messages');
+      user?.onStatus?.('CLOSED');
+      user?.onStatus?.('SUBSCRIBED');
+      await vi.advanceTimersByTimeAsync(400);
+      expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+
+      db.threadReads = [];
+      await useMessageStore.getState().subscribe(['a']);
+
+      expect(db.threadReads.flat()).toContain('c');
+      expect(useMessageStore.getState().error).toBeNull();
+    }
+  );
+
   it('lets only the newest membership change settle the error', async () => {
     let release!: () => void;
     db.gate = new Promise<void>(resolve => {

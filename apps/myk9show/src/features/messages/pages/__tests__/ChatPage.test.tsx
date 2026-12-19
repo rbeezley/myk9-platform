@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import ChatPage from '../ChatPage';
 
@@ -36,6 +36,7 @@ const mockStoreState = {
   currentShowIds: ['show-1'],
   channels: [],
   subscribe: vi.fn(),
+  setRouteShowId: vi.fn().mockResolvedValue(undefined),
   unsubscribe: vi.fn(),
   fetchMessages: vi.fn().mockResolvedValue(undefined),
   sendMessage: vi.fn(),
@@ -104,6 +105,31 @@ describe('ChatPage', () => {
   it('renders the message input', () => {
     render(<ChatPage />);
     expect(screen.getByPlaceholderText(/message/i)).toBeInTheDocument();
+  });
+
+  it('joins the live set for the route show and leaves it on unmount', async () => {
+    mockStoreState.fetchThreads = vi.fn().mockResolvedValue(true);
+    const { unmount } = render(<ChatPage />);
+    // Joined after the page's own read, marked read so the subscription adds no second read.
+    await waitFor(() => expect(mockStoreState.setRouteShowId).toHaveBeenCalledWith('show-1', true));
+    unmount();
+    expect(mockStoreState.setRouteShowId).toHaveBeenLastCalledWith(null);
+  });
+
+  it('marks a live reply read only while the tab is visible', async () => {
+    let visibility: DocumentVisibilityState = 'hidden';
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    render(<ChatPage />);
+    await screen.findByText('Your paperwork is missing');
+    await waitFor(() => expect(mockStoreState.fetchMessages).toHaveBeenCalled());
+    await Promise.resolve();
+    mockStoreState.markThreadRead.mockClear();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(mockStoreState.markThreadRead).not.toHaveBeenCalled();
+    visibility = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(mockStoreState.markThreadRead).toHaveBeenCalledWith('thread-1');
+    vi.restoreAllMocks();
   });
 
   it("cold-load: fetches this show's threads on mount and shows loading (not the empty state) until hydrated", async () => {

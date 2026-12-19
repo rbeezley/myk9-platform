@@ -4,9 +4,9 @@ import { AtShowAnnouncementSubscription } from './AtShowAnnouncementSubscription
 import { useAnnouncementStore } from '@/store/announcementStore';
 import type { ShowAnnouncement } from '@/types/announcement-types';
 
-// Ringside is mounted outside UnifiedAppLayout, so this is the only thing that
-// subscribes the announcement store to the show. Reading happens through the
-// ringside menu (Message Center); MYK9-1697 deleted the inline bar.
+// Ringside is mounted outside UnifiedAppLayout, so this is what registers the admitted show with
+// the announcement subscription (MYK9-3191). Reading happens through the ringside menu (Message
+// Center); MYK9-1697 deleted the inline bar.
 
 function makeAnnouncement(): ShowAnnouncement {
   return {
@@ -31,38 +31,30 @@ describe('AtShowAnnouncementSubscription', () => {
     useAnnouncementStore.setState({
       announcements: [],
       unreadCount: 0,
-      subscribe: vi.fn().mockResolvedValue(undefined),
-      unsubscribe: vi.fn(),
+      ringsideShowId: null,
     });
   });
 
-  it('subscribes to the current show on mount and unsubscribes on unmount', () => {
-    const subscribe = vi.fn().mockResolvedValue(undefined);
-    const unsubscribe = vi.fn();
-    useAnnouncementStore.setState({ subscribe, unsubscribe });
-
+  it('registers the admitted show on mount and clears it on unmount', () => {
     const { unmount } = render(
       <AtShowAnnouncementSubscription showId="show-1">
         <div>RINGSIDE CONTENT</div>
       </AtShowAnnouncementSubscription>
     );
 
-    expect(subscribe).toHaveBeenCalledWith(['show-1']);
+    expect(useAnnouncementStore.getState().ringsideShowId).toBe('show-1');
     unmount();
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(useAnnouncementStore.getState().ringsideShowId).toBeNull();
   });
 
-  it('does not subscribe without a show', () => {
-    const subscribe = vi.fn().mockResolvedValue(undefined);
-    useAnnouncementStore.setState({ subscribe });
-
+  it('registers no show without one', () => {
     render(
       <AtShowAnnouncementSubscription showId={undefined}>
         <div>RINGSIDE CONTENT</div>
       </AtShowAnnouncementSubscription>
     );
 
-    expect(subscribe).not.toHaveBeenCalled();
+    expect(useAnnouncementStore.getState().ringsideShowId).toBeNull();
   });
 
   it('renders only the ringside screen, never an announcements bar, even with unread announcements', () => {

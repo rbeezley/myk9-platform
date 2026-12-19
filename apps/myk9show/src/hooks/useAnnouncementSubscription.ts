@@ -1,5 +1,4 @@
 import { useEffect, useMemo } from 'react';
-import { useMatch } from 'react-router-dom';
 import { useAnnouncementStore } from '@/store/announcementStore';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowDayData } from '@/hooks/queries/useShowDayData';
@@ -12,17 +11,16 @@ import { useShowStore } from '@/store/showStore';
  *   - Exhibitors: shows they have entries for today (via useShowDayData AND
  *     useAccountTodayEntries — see below)
  *   - Officials: the show they're managing in Mission Control (via showStore)
- *   - Ringside: the show the `/at-show/:showId` route is on, so a judge or steward with no
- *     entry in that show (or an anonymous passcode session) keeps its announcements
- *     (MYK9-3191). `AtShowAnnouncementSubscription` subscribes the same store to that show, and
- *     this app-level hook runs after it, so without the route show it replaced the ringside
- *     subscription with an empty one.
+ *   - Ringside: the show the access gate admitted this device to, registered by
+ *     `AtShowAnnouncementSubscription`, so a judge or steward with no entry in that show (or a
+ *     passcode session) keeps its announcements (MYK9-3191). Only admitted visitors register one.
  * Mount once inside AuthProvider tree (App.tsx, not main.tsx — needs useAuthContext).
  */
 export function useAnnouncementSubscription() {
   const { userWithRoles } = useAuthContext();
   const subscribe = useAnnouncementStore(s => s.subscribe);
   const unsubscribe = useAnnouncementStore(s => s.unsubscribe);
+  const ringsideShowId = useAnnouncementStore(s => s.ringsideShowId);
 
   // Exhibitor path: shows they have entries for today. Two sources, unioned:
   // `useShowDayData` reads the offline REPLICA, which can still be cold-empty
@@ -42,9 +40,6 @@ export function useAnnouncementSubscription() {
   // Official path: show they're managing in Mission Control
   const selectedShowId = useShowStore(s => s.selectedShowId);
 
-  // Ringside path: the show on the URL, whoever the account is.
-  const ringsideShowId = useMatch('/at-show/:showId/*')?.params.showId;
-
   // Union all sources, deduplicated
   const subscriptionKey = useMemo(() => {
     const ids = new Set(exhibitorShowIds);
@@ -58,7 +53,7 @@ export function useAnnouncementSubscription() {
   );
 
   useEffect(() => {
-    // An anonymous ringside passcode session has no account but is admitted to this show.
+    // A passcode session has no roles but the gate admitted it to this show.
     if (!userWithRoles && !ringsideShowId) {
       unsubscribe();
       return;

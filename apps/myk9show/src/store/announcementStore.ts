@@ -28,6 +28,13 @@ interface AnnouncementState {
   isLoading: boolean;
   error: string | null;
   currentShowIds: string[];
+  /**
+   * The show the ringside surface has admitted this device to (MYK9-3191). Set only by
+   * `AtShowAnnouncementSubscription`, which the access gate mounts only for admitted visitors;
+   * `useAnnouncementSubscription` folds it into the one full-set subscription it owns.
+   */
+  ringsideShowId: string | null;
+  setRingsideShowId: (showId: string | null) => void;
   /** Unsubscribe functions for the per-show announcement signal topics. */
   channels: Array<() => void>;
 
@@ -132,6 +139,8 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   isLoading: false,
   error: null,
   currentShowIds: [],
+  ringsideShowId: null,
+  setRingsideShowId: showId => set({ ringsideShowId: showId }),
   channels: [],
 
   ...createAnnouncementSubscriptions(set, get),

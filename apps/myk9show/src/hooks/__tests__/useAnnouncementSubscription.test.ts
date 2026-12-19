@@ -5,18 +5,9 @@
  * single-source (`useShowDayData`, offline-replica-only) subscription got
  * populated in time.
  */
-import { renderHook as renderHookBare } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAnnouncementSubscription } from '../useAnnouncementSubscription';
-
-let routePath = '/';
-const renderHook = <T>(callback: () => T) =>
-  renderHookBare(callback, {
-    wrapper: ({ children }: { children: ReactNode }) =>
-      createElement(MemoryRouter, { initialEntries: [routePath] }, children),
-  });
 
 const {
   mockSubscribe,
@@ -25,6 +16,7 @@ const {
   mockUseAccountTodayEntries,
   mockAuth,
   mockShowState,
+  mockRingside,
 } = vi.hoisted(() => ({
   mockSubscribe: vi.fn(),
   mockUnsubscribe: vi.fn(),
@@ -32,6 +24,7 @@ const {
   mockUseAccountTodayEntries: vi.fn(() => ({ data: [] as { showId: string }[] })),
   mockAuth: { userWithRoles: null as { databaseUserId: string } | null },
   mockShowState: { selectedShowId: null as string | null },
+  mockRingside: { showId: null as string | null },
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
@@ -46,7 +39,11 @@ vi.mock('@/store/showStore', () => ({
 }));
 vi.mock('@/store/announcementStore', () => ({
   useAnnouncementStore: (selector: (state: Record<string, unknown>) => unknown) =>
-    selector({ subscribe: mockSubscribe, unsubscribe: mockUnsubscribe }),
+    selector({
+      subscribe: mockSubscribe,
+      unsubscribe: mockUnsubscribe,
+      ringsideShowId: mockRingside.showId,
+    }),
 }));
 
 beforeEach(() => {
@@ -55,7 +52,7 @@ beforeEach(() => {
   mockUseShowDayData.mockReturnValue({ activeShows: [] });
   mockUseAccountTodayEntries.mockReturnValue({ data: [] });
   mockShowState.selectedShowId = null;
-  routePath = '/';
+  mockRingside.showId = null;
 });
 
 afterEach(() => {
@@ -144,8 +141,8 @@ describe('useAnnouncementSubscription', () => {
 
   // MYK9-3191: a judge or steward with no entries and no selected show used to get subscribe([]),
   // which cleared the show the ringside surface had just subscribed.
-  it('keeps the ringside show for an official with no entries and no selected show', () => {
-    routePath = '/at-show/show-ringside/class/c1';
+  it('keeps the admitted ringside show for an official with no entries and no selected show', () => {
+    mockRingside.showId = 'show-ringside';
 
     renderHook(() => useAnnouncementSubscription());
 
@@ -154,7 +151,7 @@ describe('useAnnouncementSubscription', () => {
   });
 
   it('unions the ringside show with the exhibitor shows', () => {
-    routePath = '/at-show/show-ringside';
+    mockRingside.showId = 'show-ringside';
     mockUseAccountTodayEntries.mockReturnValue({ data: [{ showId: 'show-b' }] });
 
     renderHook(() => useAnnouncementSubscription());
@@ -162,12 +159,21 @@ describe('useAnnouncementSubscription', () => {
     expect(mockSubscribe).toHaveBeenLastCalledWith(['show-b', 'show-ringside']);
   });
 
-  it('keeps the ringside show for an anonymous passcode session', () => {
+  it('keeps the ringside show for a passcode session that has no roles', () => {
     mockAuth.userWithRoles = null;
-    routePath = '/at-show/show-ringside';
+    mockRingside.showId = 'show-ringside';
 
     renderHook(() => useAnnouncementSubscription());
 
     expect(mockSubscribe).toHaveBeenCalledWith(['show-ringside']);
+  });
+
+  it('subscribes to no show when the gate admitted none, whoever the route is on', () => {
+    mockAuth.userWithRoles = null;
+
+    renderHook(() => useAnnouncementSubscription());
+
+    expect(mockSubscribe).not.toHaveBeenCalled();
+    expect(mockUnsubscribe).toHaveBeenCalled();
   });
 });

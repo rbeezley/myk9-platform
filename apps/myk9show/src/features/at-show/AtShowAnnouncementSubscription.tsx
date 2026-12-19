@@ -2,8 +2,8 @@ import { useEffect, type ReactNode } from 'react';
 import { useAnnouncementStore } from '@/store/announcementStore';
 
 /**
- * Keeps the current show's announcements live on the ringside `/at-show` surface
- * (J5.4 / R1), and renders nothing of its own.
+ * Registers the current show with the announcement subscription for the ringside `/at-show`
+ * surface (J5.4 / R1), and renders nothing of its own.
  *
  * Ringside is mounted outside `UnifiedAppLayout`, so nothing else subscribes the
  * announcement store to this show. The subscription feeds the ringside menu's
@@ -31,14 +31,17 @@ export function AtShowAnnouncementSubscription({
   showId: string | undefined;
   children: ReactNode;
 }) {
-  const subscribe = useAnnouncementStore(state => state.subscribe);
-  const unsubscribe = useAnnouncementStore(state => state.unsubscribe);
+  const setRingsideShowId = useAnnouncementStore(state => state.setRingsideShowId);
 
+  // The access gate mounts this only for admitted visitors. It hands the show to
+  // `useAnnouncementSubscription`, which owns the store's single full-set subscription: two
+  // owners replaced each other's shows, and an app-level `subscribe([])` cleared this one for
+  // an official with no entries (MYK9-3191).
   useEffect(() => {
     if (!showId) return;
-    void subscribe([showId]);
-    return () => unsubscribe();
-  }, [showId, subscribe, unsubscribe]);
+    setRingsideShowId(showId);
+    return () => setRingsideShowId(null);
+  }, [showId, setRingsideShowId]);
 
   return <>{children}</>;
 }

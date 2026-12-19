@@ -1,18 +1,37 @@
+import { features } from '@/config/features';
 import { createScheduledFetch } from './createScheduledFetch';
-import { createRequestScheduler } from './requestScheduler';
+import { createPressureController } from './pressureController';
+import { createRequestScheduler, type SchedulerLimits } from './requestScheduler';
 import { createRequestStats, type RequestStats } from './requestStats';
 
 /** One scheduler per device (module scope is the device here; every client shares it). */
 export const requestStats: RequestStats = createRequestStats();
 
-// Observe-only (MYK9-3224 PR A): no limit until the measured values are chosen.
+/**
+ * Starting caps from docs/plan-request-scheduler.md (simulation, 2026-12-19): the pressure
+ * controller lowers them toward the floor on overload and grows them back when reads are healthy.
+ * KILL SWITCH features.requestScheduler = false: no cap and no pressure control (counters only).
+ */
+export const SCHEDULER_CEILING: SchedulerLimits = { screen: 4, background: 3 };
+export const SCHEDULER_FLOOR: SchedulerLimits = { screen: 2, background: 1 };
+
 export const requestScheduler = createRequestScheduler({
-  limits: { screen: Infinity, background: Infinity },
+  limits: features.requestScheduler
+    ? SCHEDULER_CEILING
+    : { screen: Infinity, background: Infinity },
   stats: requestStats,
 });
 
+const pressure = features.requestScheduler
+  ? createPressureController({
+      scheduler: requestScheduler,
+      ceiling: SCHEDULER_CEILING,
+      floor: SCHEDULER_FLOOR,
+    })
+  : undefined;
+
 export const withRequestScheduler = (baseFetch: typeof fetch): typeof fetch =>
-  createScheduledFetch(baseFetch, requestScheduler, requestStats);
+  createScheduledFetch(baseFetch, requestScheduler, requestStats, pressure);
 
 if (typeof window !== 'undefined') {
   (window as unknown as { __myk9RequestStats?: unknown }).__myk9RequestStats = {

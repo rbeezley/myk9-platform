@@ -48,7 +48,7 @@ On a 5xx, 429, 520/503, gateway timeout or `ReadDeadlineError`, both read lanes 
 
 - **Background lane:** B halves (floor 1) and pauses for `Retry-After` or 2 s plus jitter. After 10 consecutive successes B grows by 1 up to its max.
 - **Screen lane:** S halves too, but the floor is 2 so the current screen always makes progress. It recovers by 1 per 10 successes. Screen reads stay ahead of background in order; they are slowed, not demoted.
-- **Timeouts are not retried at once.** A request that hit the read deadline is re-enqueued after a jittered delay (full jitter, 2 to 8 s) and coalesces with any identical in-flight copy, so we never run two copies of the same read.
+- **Timeouts are not retried at once.** A request that hit the read deadline is re-enqueued after a jittered delay (full jitter, 2 to 8 s).
 - Retries by callers (queryClient 0.5 s/1 s, read-deadline retries) re-enter the queue as new requests and obey the same backpressure.
 - P1 is never throttled by this state; its own backoff stays in the mutation queue.
 
@@ -56,15 +56,35 @@ On a 5xx, 429, 520/503, gateway timeout or `ReadDeadlineError`, both read lanes 
 
 - Screen reads reduce concurrency under overload (done: screen lane AIMD, floor 2); background backs off progressively on timeouts, connection failures and overload; recovery is gradual (+1 per 10 successes).
 - Jitter on every retry and pause, so devices never retry in step.
-- No overlapping identical reads (coalescing) and cancel obsolete reads when safe (abort while queued, supersede key).
+- No overlapping identical reads and cancel obsolete reads when safe (abort while queued, supersede key). Overlap is removed at the source (MYK9-3198, 3204, 3206, 3222); fetch-level coalescing was tried and dropped, see Dedup and cancellation.
 - Critical writes keep priority (bypass) and background cannot starve (aging).
 - **Fleet math decides the limits, not the per-device number alone.** Six screen reads times 40 browsers is 240 concurrent reads, which a Micro server cannot serve. The target is a fleet budget (for example at most about 40 to 60 reads in flight across 40 devices), so the measurement step reports per-device peak and the fleet sum, and B and S are chosen so the sum fits the server's measured safe concurrency. The screen cap therefore starts lower than 6 (hypothesis S = 3, B = 2) and the simulation tests S in {2,3,4,6} against B in {1,2,3,4}.
+- **Serial baseline (from the myK9Q comparison, 2026-12-19):** the older myK9Q app syncs serially, one request in flight per device, with the screen's own reads in the same lane. The measurement matrix therefore includes a serial case (S = 1, B = 1, screen and background sharing one slot) beside the lane configurations, and reports first-sync time and screen-read latency for it. If serial meets the first-sync and score-save targets, it becomes the fleet-safe default; the lanes stay available for cases where it does not.
 - Overlap with the deadline thread ("Cover every background read with a deadline"): that work owns `readDeadlineFetch.ts` (RPC name lists, deadline for every read, shared retry budget). This plan only sits above it in the chain and reuses its `isDeadlinedRead` classifier; it does not edit that file.
 - No Supabase pool, timeout, memory or compute-tier changes; this is application-side only.
 
+## Simulation result (2026-12-19; a model, not a measurement)
+
+`requestScheduler/__tests__/limitSimulation.test.ts` runs the shipped scheduler on fake timers for 40 cold devices against a shared-capacity server model (idle read 40 ms, full speed up to 16 concurrent reads, slower beyond). Per device: 36 background table pages plus 8 screen reads. Run `pnpm vitest run limitSimulation --disableConsoleIntercept` for the table.
+
+| Case                                                 | First sync (all devices) | Screen read p95 | Fleet reads in flight (peak) |
+| ---------------------------------------------------- | ------------------------ | --------------- | ---------------------------- |
+| Simultaneous start, no cap                           | 3.6 s                    | 3.4 s           | 1440                         |
+| Simultaneous start, background cap 4 (today)         | 4.4 s                    | 1.2 s           | 480                          |
+| Simultaneous start, S3 B2                            | 4.4 s                    | 1.4 s           | 200                          |
+| Simultaneous start, S2 B1                            | 4.4 s                    | 1.2 s           | 120                          |
+| Simultaneous start, serial (one lane, one in flight) | 3.6 s                    | 3.4 s           | 40                           |
+| 120 s ramp, no cap                                   | 0.09 s                   | 0.04 s          | 36                           |
+| 120 s ramp, S3 B2                                    | 0.72 s                   | 0.12 s          | 3                            |
+| 120 s ramp, serial (one lane, one in flight)         | 1.4 s                    | 0.76 s          | 1                            |
+
+Reading it: when everyone starts at once, any cap finishes the fleet's first sync about as fast as no cap (the server is the bottleneck either way), cuts fleet concurrency 3x to 18x, and halves screen-read latency. On a staggered start the server is idle, so a cap only adds delay (up to 16x on one device's first sync, still under 1.5 s). So a fixed low cap costs little and protects a lot, but it should not be harsher than needed.
+
+Decision for PR B: start at S = 4 and B = 3 (a device's first sync stays under about 0.5 s on an idle server, fleet peak falls about 5x on a simultaneous start) and let the AIMD loop move both down to 1 under pressure and back up when reads are healthy. The serial case (one request in flight, screen and sync sharing one lane) has the lowest fleet load but the worst screen latency, because screen reads wait behind 36 sync pages with no priority: it is a floor the loop can approach, never the default. Two lanes with priority are what keep the open screen quick. These numbers choose what to test; PR C's load-harness comparison on the real server confirms or changes them.
+
 ## Dedup and cancellation
 
-- Coalesce identical in-flight **GET/HEAD** (same URL, same Authorization subject, same `Prefer`/`Range` headers) onto one network request; each caller gets `response.clone()`. Never for writes or RPC POSTs.
+- **Fetch-level coalescing was built and dropped from PR B (2026-12-19).** Five agy rounds in a row found abort-semantics bugs in it (sharing one body between callers with different `AbortSignal`s, clones, listener leaks). Sharing a response below postgrest-js cannot give each caller its own abort and body lifetime cheaply. Duplicates are removed at their source instead; if measurement still shows duplicate reads, dedupe above the fetch (a keyed in-flight promise of parsed rows in the replication pass), where each caller's abort is simple.
 - A queued background request whose `AbortSignal` fires is removed without sending (sync pass abort, sign-out, navigation). A tag `x-myk9-supersede: <key>` lets a newer queued request replace an older queued one (for example message threads for a show).
 - Sign-out or user switch clears all queued non-P1 work, so one account's reads never run under another's token (token is read at dispatch, not at enqueue, to avoid stale auth).
 
@@ -87,13 +107,12 @@ On a 5xx, 429, 520/503, gateway timeout or `ReadDeadlineError`, both read lanes 
 
 - **PR A**: scheduler core + classification + counters in observe-only mode, unit tests (priority order, aging, cap, abort, dedup, AIMD, writes bypass). No limits enforced.
 - **PR B**: enforcement behind `features.requestScheduler`, limits from the measurement, error-pressure state.
-- **PR C**: tag call sites (replication adapter, messages, heartbeats, prefetch), replace `createConcurrencyLimiter` use, remove table limiter if redundant, harness mirror of the stats.
+- **PR C**: tag call sites (about 40 replication files issue reads directly; the shared pager and the message and heartbeat hooks first), turn the flag on, replace `createConcurrencyLimiter` use, remove table limiter if redundant, harness mirror of the stats.
   Review: Codex (everyday tier is agy; this touches show-day writes and sync, so request `independent`).
 
 ## Risks
 
 - A mistagged read waiting behind background work: mitigated by default P2 and by tagging only known background paths.
-- Coalescing sharing one response across callers with different `signal`s: each caller aborts only its own wait; the shared request is cancelled only when all waiters abort.
 - Added latency from queueing on a healthy server: measured in step 3; B is raised until first sync regression is under 20%.
 
 ## Testing phase

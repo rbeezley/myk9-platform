@@ -253,6 +253,7 @@ export default function SupportInboxPage() {
 
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
                   <SupportTicketThread
+                    key={selectedTicket.id}
                     ticketId={selectedTicket.id}
                     currentUserId={user.id}
                     isOperator

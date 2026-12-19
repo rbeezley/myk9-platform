@@ -49,6 +49,7 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
 
   fetchMessages: async (threadId: string) => {
     try {
+      const idsBeforeRead = new Set((get().messagesByThread[threadId] ?? []).map(m => m.id));
       // Step 1: Fetch raw messages
       const { data: rawMessages, error } = (await db('show_messages')
         .select('id, show_id, thread_id, sender_id, body, group_label, read_at, created_at')
@@ -84,11 +85,15 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
         return msg;
       });
 
-      // Merge by id, never replace: a read that began before this device's own send (or before a
-      // live reply landed) returns without it, and replacing would drop the optimistic message
-      // and the reply until some later signal brought them back.
+      // Merge by id so a read that began before this device's own send (or before a live reply
+      // landed) cannot drop it. Only messages that arrived after the read began, and pending
+      // sends, are kept: a message cached before the read that the server no longer returns
+      // (access revoked, row removed) is dropped.
       set(state => {
-        const merged = new Map((state.messagesByThread[threadId] ?? []).map(m => [m.id, m]));
+        const merged = new Map<string, Message>();
+        for (const m of state.messagesByThread[threadId] ?? []) {
+          if (m.id.startsWith('temp-') || !idsBeforeRead.has(m.id)) merged.set(m.id, m);
+        }
         for (const message of enriched)
           merged.set(message.id, { ...merged.get(message.id), ...message });
         return {

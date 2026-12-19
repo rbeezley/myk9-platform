@@ -295,6 +295,30 @@ describe('messageStore', () => {
     });
   });
 
+  describe('fetchMessages access revoked', () => {
+    it('drops cached messages the server no longer returns but keeps pending sends', async () => {
+      const now = new Date().toISOString();
+      const base = {
+        show_id: 'show-1',
+        thread_id: 'thread-1',
+        group_label: null,
+        read_at: null,
+        created_at: now,
+      };
+      useMessageStore
+        .getState()
+        .addMessage({ ...base, id: 'msg-old', sender_id: 'user-2', body: 'Private' });
+      useMessageStore
+        .getState()
+        .addMessage({ ...base, id: 'temp-1', sender_id: 'user-1', body: 'Pending' });
+
+      await useMessageStore.getState().fetchMessages('thread-1');
+
+      const ids = useMessageStore.getState().messagesByThread['thread-1'].map(m => m.id);
+      expect(ids).toEqual(['temp-1']);
+    });
+  });
+
   describe('reset', () => {
     it('clears all state', () => {
       const { addMessage, reset } = useMessageStore.getState();

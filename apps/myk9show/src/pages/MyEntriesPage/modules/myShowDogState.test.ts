@@ -123,8 +123,11 @@ describe('deriveClassRowState', () => {
       ),
     ]);
     const chip = deriveDogChip(dog, { isPastShow: false, isShowCancelled: false });
-    expect(chip.status).not.toBe('accepted');
-    expect(chip.status).not.toBe('in_ring');
+    expect(chip).toEqual({
+      kind: 'status',
+      label: 'Change requested',
+      status: 'move-up-requested',
+    });
   });
 
   // The production mapper sets `entryStatusKind` from the SAME column, and

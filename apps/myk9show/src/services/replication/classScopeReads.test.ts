@@ -4,9 +4,11 @@ interface Call {
   select: string;
   head: boolean;
   filters: Array<[string, unknown]>;
+  signal?: AbortSignal;
 }
 
 const calls: Call[] = [];
+let gate: Promise<void> = Promise.resolve();
 let classRows: Array<{ id: string; trial_id: string; updated_at: string }> = [];
 
 vi.mock('@/services/database/supabaseClient', () => {
@@ -33,8 +35,11 @@ vi.mock('@/services/database/supabaseClient', () => {
     }
     chain.order = () => chain;
     chain.or = () => chain;
-    chain.abortSignal = () => chain;
-    chain.range = () => Promise.resolve(result());
+    chain.abortSignal = (signal: AbortSignal) => {
+      call.signal = signal;
+      return chain;
+    };
+    chain.range = () => gate.then(result);
     chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result()).then(resolve);
     return chain;
   };
@@ -59,6 +64,7 @@ const at = (id: string, trial: string, iso: string) => ({ id, trial_id: trial, u
 describe('createClassScopeReads', () => {
   beforeEach(() => {
     calls.length = 0;
+    gate = Promise.resolve();
     vi.useFakeTimers();
     classRows = [
       at('c1', 't1', '2026-01-01T00:00:00.000Z'),
@@ -163,5 +169,33 @@ describe('createClassScopeReads', () => {
     expect(calls.every(c => c.filters.some(([k, v]) => k === 'eq:trial_id' && v === 't2'))).toBe(
       true
     );
+  });
+
+  it('cancels the shared read only once every pass waiting on it has aborted', async () => {
+    const reads = createClassScopeReads(
+      () => true,
+      () => 'id, trial_id, updated_at'
+    );
+    let release: () => void = () => {};
+    gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const first = new AbortController();
+    const second = new AbortController();
+    const answers = Promise.allSettled([
+      reads.count('t1', first.signal),
+      reads.count('t2', second.signal),
+    ]);
+    await vi.advanceTimersByTimeAsync(WINDOW_BATCH_MS);
+    const shared = calls.find(c => c.filters.some(([k]) => k === 'in:trial_id'));
+    expect(shared?.signal).toBeDefined();
+    first.abort(new Error('first gone'));
+    expect(shared!.signal!.aborted).toBe(false);
+    second.abort(new Error('second gone'));
+    expect(shared!.signal!.aborted).toBe(true);
+    release();
+    const [one, two] = await answers;
+    expect(one.status).toBe('rejected');
+    expect(two.status).toBe('rejected');
   });
 });

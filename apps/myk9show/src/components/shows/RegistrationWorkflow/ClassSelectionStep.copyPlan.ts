@@ -54,7 +54,7 @@ function indexTrial(groups: readonly ElementGroup[]): Map<string, Candidate[]> {
     for (const level of group.levels) {
       const key = matchKey(group.element, level.level, level.section);
       const list = index.get(key);
-      const candidate = { element: group.element, fee: group.fee, level };
+      const candidate = { element: group.element, fee: level.fee ?? group.fee, level };
       if (list) list.push(candidate);
       else index.set(key, [candidate]);
     }
@@ -67,7 +67,7 @@ export function sourceClasses(groups: readonly ElementGroup[]): Candidate[] {
   return groups.flatMap(group =>
     group.levels
       .filter(level => level.isSelected || level.isAlreadyEntered)
-      .map(level => ({ element: group.element, fee: group.fee, level }))
+      .map(level => ({ element: group.element, fee: level.fee ?? group.fee, level }))
   );
 }
 
@@ -85,7 +85,7 @@ export function applyAllScope(groups: readonly ElementGroup[]): ApplyAllScope {
   const picks = groups.flatMap(group =>
     group.levels
       .filter(level => level.isSelected && !level.isAlreadyEntered)
-      .map(level => ({ element: group.element, fee: group.fee, level }))
+      .map(level => ({ element: group.element, fee: level.fee ?? group.fee, level }))
   );
   if (picks.length > 0) return { kind: 'picks', classes: picks };
   return { kind: 'entered', classes: sourceClasses(groups) };

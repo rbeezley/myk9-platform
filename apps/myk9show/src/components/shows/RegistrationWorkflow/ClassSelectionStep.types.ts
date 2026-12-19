@@ -53,6 +53,11 @@ export interface RegistrationClassSource {
    * through `getClassEntryWindow`, which normalises both (MYK9-516).
    */
   status?: string | undefined;
+  /**
+   * `classes.entry_fee`, the class's own fee (MYK9-1931); 0 or undefined means
+   * the show's fee applies. The availability read does not carry it.
+   */
+  entryFee?: number | undefined;
 }
 
 export interface LevelInfo {
@@ -62,6 +67,11 @@ export interface LevelInfo {
   level: string;
   section: string | undefined;
   displayLabel: string;
+  /**
+   * What this class costs, the class's own fee where it has one (MYK9-3160).
+   * Omitted, the element's fee applies.
+   */
+  fee?: number | undefined;
   isSelected: boolean;
   isAlreadyEntered: boolean;
   requiresJumpHeight?: boolean | undefined;
@@ -99,6 +109,7 @@ export interface LevelInfo {
 
 export interface ElementGroup {
   element: string;
+  /** The show's fee: what a level without a fee of its own costs. */
   fee: number;
   levels: LevelInfo[];
   /** True when the element has no levels (e.g., "Detective") — render checkbox inline in header */

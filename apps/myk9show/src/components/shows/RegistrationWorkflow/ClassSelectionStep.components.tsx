@@ -212,6 +212,11 @@ export const ElementCard: React.FC<ElementCardProps> = ({
   registrationHelp,
 }) => {
   const isCartPending = Boolean(cartBlockedReason);
+  // MYK9-3160: one price in the header while every class here costs the same; when a class
+  // has a fee of its own that differs, each chip names its own price instead.
+  const feeOf = (level: LevelInfo) => level.fee ?? fee;
+  const levelFees = levels.map(feeOf);
+  const sharedFee = levelFees.every(f => f === levelFees[0]) ? (levelFees[0] ?? fee) : null;
   if (isSingleClass) {
     const cls = levels[0];
     if (!cls) return null;
@@ -295,7 +300,7 @@ export const ElementCard: React.FC<ElementCardProps> = ({
               <span className="text-sm text-muted-foreground">{cls.registrationGuidance}</span>
             )}
           </div>
-          <span className="text-xs text-muted-foreground">${fee}</span>
+          <span className="text-xs text-muted-foreground">${feeOf(cls)}</span>
         </div>
         {cls.isRegistrationBlocked && cls.registrationGuidance && (
           <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-warning/10 p-2">
@@ -320,7 +325,9 @@ export const ElementCard: React.FC<ElementCardProps> = ({
     <div className="myk9-element-card">
       <div className="flex items-center justify-between mb-2.5">
         <span className="font-semibold text-sm text-card-foreground">{element}</span>
-        <span className="text-xs text-muted-foreground">${fee}/class</span>
+        {sharedFee !== null && (
+          <span className="text-xs text-muted-foreground">${sharedFee}/class</span>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         {levels.map(cls => (
@@ -344,6 +351,7 @@ export const ElementCard: React.FC<ElementCardProps> = ({
             isClassClosed={cls.isClassClosed}
             classClosedReason={cls.classClosedReason}
             fullReason={cls.fullReason}
+            fee={sharedFee === null ? feeOf(cls) : undefined}
             cartBlockedReason={cartBlockedReason}
             onToggle={onToggle}
           />
@@ -399,6 +407,8 @@ interface LevelChipProps {
   isClassClosed?: boolean | undefined;
   classClosedReason?: string | null | undefined;
   fullReason?: string | null | undefined;
+  /** Shown beside the label only when the classes in this element cost different amounts. */
+  fee?: number | undefined;
   cartBlockedReason?: string | null | undefined;
   onToggle: (classId: string) => void;
 }
@@ -418,6 +428,7 @@ const LevelChip: React.FC<LevelChipProps> = ({
   isClassClosed = false,
   classClosedReason,
   fullReason,
+  fee,
   cartBlockedReason = null,
   onToggle,
 }) => {
@@ -475,6 +486,7 @@ const LevelChip: React.FC<LevelChipProps> = ({
             accessible name (e.g. "Select Advanced Select Advanced"). */}
         <span className="sr-only">{namePrefix}</span>{' '}
         <span className="text-xs">{displayLabel}</span>
+        {fee !== undefined && <span className="text-xs text-muted-foreground">${fee}</span>}
       </label>
       {description && (
         <span id={descriptionId} className="max-w-64 text-xs text-muted-foreground">

@@ -51,6 +51,7 @@ const CLASS_DATA = [
     status: 'upcoming',
     max_entries: 1,
     allow_waitlist: false,
+    entry_fee: null as string | null,
     trial_id: 't1',
     trials: { id: 't1', name: 'Trial 1', date: '2026-10-10', show_id: 'show-1' },
   },
@@ -179,6 +180,17 @@ describe('useClassAvailability', () => {
     expect(cls.allowsWaitlist).toBe(true);
     expect(cls.hasWaitlist).toBe(true);
     expect(cls.waitlistCount).toBe(3);
+  });
+
+  it("carries the class's own fee, and null when it has none (MYK9-3160)", async () => {
+    serve([row(), row({ class_id: 'c2' })], null, [
+      { ...CLASS_DATA[0]!, entry_fee: '42.00' },
+      { ...CLASS_DATA[0]!, id: 'c2', entry_fee: null },
+    ]);
+
+    const result = await renderFor('show-1');
+
+    expect(result.current.classes.map(c => c.entryFee)).toEqual([42, null]);
   });
 
   it('reports a class another exhibitor has in the ring as started', async () => {

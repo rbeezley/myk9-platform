@@ -32,6 +32,7 @@ import type {
 import {
   getDogById,
   getClassFee,
+  levelFee,
   getCartCountForDog,
   buildDisplayLabel,
   reconcileCartToSelections,
@@ -226,10 +227,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     // store, not of this component, and the error branch already produces
     // "trials populated, not ready". Priced from an unresolved zone this would
     // be a third answer to the question MYK9-642 exists to make singular.
-    const defaultFee = getClassFee(
-      show && entryWindowTimezoneReady ? { ...show, entryWindowTimezone } : undefined,
-      { entryFee: undefined }
-    );
+    const feeShow = show && entryWindowTimezoneReady ? { ...show, entryWindowTimezone } : undefined;
+    const defaultFee = getClassFee(feeShow, { entryFee: undefined });
 
     // Keyed by class id, NOT read off the chosen source: the step prefers the
     // replicated class list, and only the availability read knows whether dogs
@@ -258,6 +257,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           section: cls.section,
           className: cls.name,
           status: cls.status,
+          entryFee: cls.entryFee,
         })
       );
       const queryBackedClasses: RegistrationClassSource[] = queryClasses
@@ -269,6 +269,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           section: cls.section,
           className: cls.className,
           status: cls.status,
+          entryFee: cls.entryFee,
         }));
       const availabilityBackedClasses: RegistrationClassSource[] = availabilityClasses
         .filter(cls => cls.trialId === trial.id)
@@ -279,6 +280,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           section: cls.section ?? undefined,
           className: cls.className,
           status: cls.status ?? undefined,
+          entryFee: cls.entryFee ?? undefined,
         }));
       const classes =
         replicatedClasses.length > 0
@@ -294,6 +296,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           level: string;
           section: string;
           displayLabel: string;
+          fee: number;
           isClassClosed: boolean;
           classClosedReason: string | null;
         }[]
@@ -342,6 +345,12 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           level,
           section: cls.section || '',
           displayLabel: displayLabel ?? '',
+          // MYK9-3160: the class's own fee wins, by the rule the Entries panel and checkout use.
+          // A non-positive fee is "none of its own", kept out so an unready show still prices
+          // as before rather than as $0.
+          fee: getClassFee(feeShow, {
+            entryFee: cls.entryFee && cls.entryFee > 0 ? cls.entryFee : undefined,
+          }),
           isClassClosed: !entryWindow.enterable,
           classClosedReason: entryWindow.reason,
         };
@@ -842,7 +851,12 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                                 levels={group.levels}
                                 cartBlockedReason={blockedReason}
                                 onToggle={classId =>
-                                  handleClassToggle(dogId, trial.id, classId, group.fee)
+                                  handleClassToggle(
+                                    dogId,
+                                    trial.id,
+                                    classId,
+                                    levelFee(group, classId)
+                                  )
                                 }
                                 onAddRegistration={() => {
                                   setRegistrationRegistryId(trialRegistryId);

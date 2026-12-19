@@ -56,6 +56,17 @@ export function getClassFee(
 }
 
 /**
+ * What a chip tap writes to the cart: the class's own fee where the step priced one, else the
+ * element's show fee (MYK9-3160).
+ */
+export function levelFee(
+  group: { fee: number; levels: readonly { classId: string; fee?: number | undefined }[] },
+  classId: string
+): number {
+  return group.levels.find(level => level.classId === classId)?.fee ?? group.fee;
+}
+
+/**
  * Find a cart item matching a specific dog + class.
  */
 export function findCartItem(

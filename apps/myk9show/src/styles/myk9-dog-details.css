@@ -339,6 +339,8 @@
   display: flex !important;
   justify-content: space-between !important;
   align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px 12px !important;
   margin-bottom: 24px !important;
 }
 

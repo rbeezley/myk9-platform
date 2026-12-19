@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { render } from '@/test/utils/testUtils';
@@ -45,17 +45,22 @@ describe('SecretaryCockpit attention default (MYK9-3074)', () => {
   });
 
   const strip = () => screen.getByRole('button', { name: /needs attention/i });
-  const withAttention = (kinds: Array<'blocker' | 'administrative'>): SecretaryCockpitSnapshot => ({
+  const withAttention = (
+    kinds: Array<'blocker' | 'administrative' | 'command-blocker'>
+  ): SecretaryCockpitSnapshot => ({
     ...snapshot,
     classes: [
       {
         ...snapshot.classes[0]!,
         attention: kinds.map((kind, index) => ({
           id: `issue-${index + 1}`,
-          kind,
+          kind: kind === 'administrative' ? ('administrative' as const) : ('blocker' as const),
           label: `Issue ${index + 1}`,
           reason: `Resolve issue ${index + 1}`,
-          destination: { kind: 'href' as const, href: `/issues/${index + 1}` },
+          destination:
+            kind === 'command-blocker'
+              ? { kind: 'command' as const, commandId: `command-${index + 1}` }
+              : { kind: 'href' as const, href: `/issues/${index + 1}` },
         })),
       },
     ],
@@ -81,11 +86,10 @@ describe('SecretaryCockpit attention default (MYK9-3074)', () => {
     expect(strip()).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('waits for the sources to settle, then decides once and keeps it', () => {
-    const open = withAttention(['blocker', 'administrative']);
+  it('does not open for placeholder items before settling, then opens and stays open', () => {
     const view = render(
       <SecretaryCockpit
-        snapshot={withAttention(['blocker'])}
+        snapshot={withAttention(['blocker', 'administrative'])}
         attentionSettled={false}
         canManageShow
         onCommand={vi.fn()}
@@ -94,9 +98,13 @@ describe('SecretaryCockpit attention default (MYK9-3074)', () => {
     );
     expect(strip()).toHaveAttribute('aria-expanded', 'false');
 
-    // Held entries and waitlist work arrive, then the sources settle.
     view.rerender(
-      <SecretaryCockpit snapshot={open} attentionSettled canManageShow onCommand={vi.fn()} />
+      <SecretaryCockpit
+        snapshot={withAttention(['blocker', 'administrative'])}
+        attentionSettled
+        canManageShow
+        onCommand={vi.fn()}
+      />
     );
     expect(strip()).toHaveAttribute('aria-expanded', 'true');
 
@@ -112,13 +120,36 @@ describe('SecretaryCockpit attention default (MYK9-3074)', () => {
     expect(strip()).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('leaves a folded strip showing blockers but not command pills', () => {
-    render(
+  it('opens when non-blocker work arrives after the strip first showed blockers only', () => {
+    const view = render(
       <SecretaryCockpit snapshot={withAttention(['blocker'])} canManageShow onCommand={vi.fn()} />,
       { initialRoute: '/shows/show-1/show-day' }
     );
-    expect(screen.queryByRole('button', { name: "Collect judge's initials" })).toBeNull();
-    expect(screen.getAllByRole('link', { name: /Issue 1/ }).length).toBeGreaterThan(0);
+    expect(strip()).toHaveAttribute('aria-expanded', 'false');
+
+    view.rerender(
+      <SecretaryCockpit
+        snapshot={withAttention(['blocker', 'administrative'])}
+        canManageShow
+        onCommand={vi.fn()}
+      />
+    );
+    expect(strip()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('names every blocker, link or command, in a folded strip', () => {
+    render(
+      <SecretaryCockpit
+        snapshot={withAttention(['blocker', 'command-blocker'])}
+        canManageShow
+        onCommand={vi.fn()}
+      />,
+      { initialRoute: '/shows/show-1/show-day' }
+    );
+    const region = screen.getByRole('region', { name: /needs attention/i });
+    expect(strip()).toHaveAttribute('aria-expanded', 'false');
+    expect(within(region).getByRole('link', { name: /Issue 1/ })).toBeInTheDocument();
+    expect(within(region).getByRole('button', { name: /Issue 2/ })).toBeInTheDocument();
   });
 
   it("keeps the secretary's own fold over the default", () => {

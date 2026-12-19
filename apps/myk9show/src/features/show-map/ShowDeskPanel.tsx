@@ -247,8 +247,8 @@ export default function ShowDeskPanel({
           />
         ),
         waitlistPending,
-        // A stale count must not decide the strip's default (MYK9-3074).
-        attentionSettled: waiting.heldEntries !== undefined && waiting.waitlist !== null,
+        // Placeholder paperwork items must not open the strip before that read answers (MYK9-3074).
+        attentionSettled: paperworkAvailable,
       })}
       canManageShow={canManageShow}
       onCommand={runCommand}

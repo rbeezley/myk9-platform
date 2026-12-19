@@ -6,22 +6,23 @@ import type { SecretaryCockpitAttention } from './secretaryCockpitTypes';
 /**
  * Whether Needs attention starts open (MYK9-3074). Folded is the default (owner, MYK9-2968), but
  * work that is not a blocker (entries to review, payments due) is easy to miss behind a fold, so
- * the strip starts open when it holds any.
+ * the strip opens when it holds any.
  *
- * The default is decided once per show, and only after the strip's sources have settled
- * (`settled`: held entries and the waitlist have loaded). Deciding from the current items on every
- * render would fold the strip over a sent waitlist offer when the last item clears; deciding on
- * the first non-empty items would latch before held entries and waitlist work finish loading.
- * Until then it is `null`, which reads as folded.
+ * It only ever latches OPEN, once per show, and never latches folded. A late arrival (held
+ * entries, waitlist work, a failed read that recovers) therefore still opens the strip, nothing is
+ * hidden behind a default decided too early, and the strip never folds over a sent waitlist offer
+ * when the last item clears. `settled` holds the latch back while the paperwork read is in flight:
+ * until it answers, the cockpit adds placeholder "unknown" items that would open the strip for
+ * work that then turns out to be done. Until latched it is `null`, which reads as folded.
  */
 export function useAttentionDefaultOpen(
   showId: string,
   settled: boolean,
   all: readonly SecretaryCockpitAttention[]
 ): boolean | null {
-  const [latched, setLatched] = useState<{ showId: string; open: boolean } | null>(null);
-  if (settled && latched?.showId !== showId) {
-    setLatched({ showId, open: all.some(item => !namedWhenFolded(item)) });
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  if (settled && openFor !== showId && all.some(item => !namedWhenFolded(item))) {
+    setOpenFor(showId);
   }
-  return latched?.showId === showId ? latched.open : null;
+  return openFor === showId ? true : null;
 }

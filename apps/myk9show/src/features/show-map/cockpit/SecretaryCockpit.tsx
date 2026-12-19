@@ -78,8 +78,8 @@ export function SecretaryCockpit({
   waitlist?: ReactNode;
   waitlistPending?: boolean;
   /**
-   * True once what feeds Needs attention (held entries, the waitlist) has loaded, which is when
-   * the strip decides whether to start open (MYK9-3074).
+   * True once the paperwork read that feeds Needs attention has answered; before that the strip
+   * does not open itself for placeholder items (MYK9-3074).
    */
   attentionSettled?: boolean;
 }) {

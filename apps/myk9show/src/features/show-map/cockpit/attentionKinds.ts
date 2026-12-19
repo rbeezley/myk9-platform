@@ -52,6 +52,19 @@ export function namedWhenFolded(item: { kind: CockpitAttentionKind }): boolean {
   return item.kind === 'blocker';
 }
 
+/** Id prefix of "Prepare <sheet>" items, which the cockpit builds from the paperwork read. */
+export const PREPARE_ATTENTION_ID_PREFIX = 'prepare:';
+
+/**
+ * Whether an item opens a folded Needs attention strip by itself (MYK9-3074): work other than a
+ * blocker (entries to review, payments due). "Prepare <sheet>" items do not. While the print
+ * records load, or when they cannot be read, the cockpit adds placeholder ones for every class
+ * about to start, so counting them would open the strip for sheets that turn out to be printed.
+ */
+export function opensStripByDefault(item: { id: string; kind: CockpitAttentionKind }): boolean {
+  return !namedWhenFolded(item) && !item.id.startsWith(PREPARE_ATTENTION_ID_PREFIX);
+}
+
 const ATTENTION_LIMIT = 3;
 
 /**

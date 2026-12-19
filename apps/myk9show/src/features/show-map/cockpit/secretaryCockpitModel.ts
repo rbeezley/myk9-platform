@@ -35,7 +35,7 @@ import {
   operationalMinutes,
 } from './cockpitClock';
 import { buildScheduleCardStatus } from './scheduleCardStatus';
-import { openAttention } from './attentionKinds';
+import { openAttention, PREPARE_ATTENTION_ID_PREFIX } from './attentionKinds';
 import { orderCockpitTrials } from './trialStanding';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 
@@ -191,8 +191,8 @@ function preparationAttention(
       Boolean(item.printHref?.startsWith('/'))
     )
     .map(item => ({
-      id: `prepare:${cls.id}:${item.reportId}`,
-      dedupeKey: `prepare:${cls.id}:${item.reportId}`,
+      id: `${PREPARE_ATTENTION_ID_PREFIX}${cls.id}:${item.reportId}`,
+      dedupeKey: `${PREPARE_ATTENTION_ID_PREFIX}${cls.id}:${item.reportId}`,
       classId: cls.id,
       kind: 'preparation' as const,
       label: `Prepare ${item.label}`,

@@ -94,10 +94,20 @@ describe('deriveClassRowState', () => {
     });
   });
 
-  it('reports in-ring from the entry status kind', () => {
+  // MYK9-3174: a class reset to "Not checked in" has no check-in state, but a
+  // stale day-of `entry_status` still maps to the collapsed `in_ring` kind. The
+  // row must offer Check in, matching the day button, not say "in the ring".
+  it('ignores a stale in_ring kind when the check-in column is unset', () => {
     expect(stateOf([makeRow([makeClass({ entryStatusKind: 'in_ring' })])])).toEqual({
-      kind: 'in-ring',
+      kind: 'check-in-available',
     });
+  });
+
+  it('chips a dog with an unset check-in column and a stale in_ring kind as not in the ring', () => {
+    const { dog } = build([makeRow([makeClass({ entryStatusKind: 'in_ring' })])]);
+    const chip = deriveDogChip(dog, { isPastShow: false, isShowCancelled: false });
+    expect(chip.kind).not.toBe('in_ring');
+    expect(chip.label).not.toBe('In the ring');
   });
 
   // The production mapper sets `entryStatusKind` from the SAME column, and

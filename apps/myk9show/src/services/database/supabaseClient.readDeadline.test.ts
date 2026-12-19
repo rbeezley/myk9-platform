@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 // Exercise the configured client and the installed SDK, including its retry loop.
 vi.unmock('@/services/database/supabaseClient');
 
-import { supabase } from './supabaseClient';
+import { supabase, publicSupabase, createSessionBoundSupabaseClient } from './supabaseClient';
 import { SUPABASE_READ_DEADLINE_MS } from './readDeadlineFetch';
 
 describe('configured Supabase read deadline (MYK9-1355)', () => {
@@ -272,5 +272,33 @@ describe('configured Supabase read deadline (MYK9-1355)', () => {
     finish(new Response(null, { status: 204 }));
     expect((await result).error).toBeNull();
     expect(transport).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('secondary clients retry once, inside the read budget (MYK9-3224)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['publicSupabase', () => publicSupabase],
+    ['the session-bound client', () => createSessionBoundSupabaseClient('token')],
+  ])('%s makes 4 attempts at most for a persistent 503, not 16', async (_name, client) => {
+    const transport = vi.fn<typeof fetch>(
+      async () => new Response('unavailable', { status: 503, headers: { 'Retry-After': '0' } })
+    );
+    vi.stubGlobal('fetch', transport);
+    const result = client()
+      .from('shows')
+      .select('id')
+      .then(response => response);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await result;
+    expect(transport).toHaveBeenCalledTimes(4);
   });
 });

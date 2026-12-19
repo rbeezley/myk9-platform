@@ -47,6 +47,8 @@ export function createSupabaseSource(url: string, serviceRoleKey: string): Suppo
         .from('support_ticket_messages')
         .select(MESSAGE_COLUMNS)
         .in('ticket_id', ticketIds)
+        // Excluded in the query too, so notes never use up the row limit.
+        .eq('is_private_note', false)
         .order('created_at', { ascending: true });
       if (error) throw new Error(`Failed to read support_ticket_messages: ${error.message}`);
       return withoutPrivateNotes((data ?? []) as SupportMessage[]);

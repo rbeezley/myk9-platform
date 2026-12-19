@@ -7,49 +7,57 @@ const hookState = vi.hoisted(() => ({
   markRead: vi.fn(),
   postMessage: vi.fn(),
   withNote: false,
+  // React Query hands back the same data array until it refetches; the mock does too.
+  cache: new Map<boolean, unknown>(),
 }));
 
 vi.mock('./useSupportTickets', () => ({
-  useSupportTicketMessages: () => ({
-    isLoading: false,
-    error: null,
-    data: [
-      {
-        id: 'm1',
-        ticketId: 'ticket-1',
-        senderId: 'user-1',
-        body: 'My armband is missing.',
-        isFromOperator: false,
-        isPrivateNote: false,
-        readAt: null,
-        createdAt: '2026-07-05T01:00:00.000Z',
-      },
-      {
-        id: 'm2',
-        ticketId: 'ticket-1',
-        senderId: 'admin-1',
-        body: 'I am checking that now.',
-        isFromOperator: true,
-        isPrivateNote: false,
-        readAt: null,
-        createdAt: '2026-07-05T01:01:00.000Z',
-      },
-      ...(hookState.withNote
-        ? [
-            {
-              id: 'n1',
-              ticketId: 'ticket-1',
-              senderId: 'admin-1',
-              body: 'Checked her entry; filed a bug.',
-              isFromOperator: true,
-              isPrivateNote: true,
-              readAt: null,
-              createdAt: '2026-07-05T01:02:00.000Z',
-            },
-          ]
-        : []),
-    ],
-  }),
+  useSupportTicketMessages: () => {
+    const cached = hookState.cache.get(hookState.withNote);
+    if (cached) return cached;
+    const result = {
+      isLoading: false,
+      error: null,
+      data: [
+        {
+          id: 'm1',
+          ticketId: 'ticket-1',
+          senderId: 'user-1',
+          body: 'My armband is missing.',
+          isFromOperator: false,
+          isPrivateNote: false,
+          readAt: null,
+          createdAt: '2026-07-05T01:00:00.000Z',
+        },
+        {
+          id: 'm2',
+          ticketId: 'ticket-1',
+          senderId: 'admin-1',
+          body: 'I am checking that now.',
+          isFromOperator: true,
+          isPrivateNote: false,
+          readAt: null,
+          createdAt: '2026-07-05T01:01:00.000Z',
+        },
+        ...(hookState.withNote
+          ? [
+              {
+                id: 'n1',
+                ticketId: 'ticket-1',
+                senderId: 'admin-1',
+                body: 'Checked her entry; filed a bug.',
+                isFromOperator: true,
+                isPrivateNote: true,
+                readAt: null,
+                createdAt: '2026-07-05T01:02:00.000Z',
+              },
+            ]
+          : []),
+      ],
+    };
+    hookState.cache.set(hookState.withNote, result);
+    return result;
+  },
   useMarkSupportTicketMessagesRead: () => ({ mutate: hookState.markRead, error: null }),
   usePostSupportTicketMessage: () => ({
     mutate: hookState.postMessage,
@@ -149,6 +157,30 @@ describe('SupportTicketThread', () => {
         },
         expect.anything()
       );
+    });
+
+    it('keeps the note draft out of the reply box when the operator switches back', async () => {
+      render(<SupportTicketThread ticketId="ticket-1" currentUserId="admin-1" isOperator />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Private note' }));
+      await userEvent.type(screen.getByLabelText('Private note on support ticket'), 'Secret');
+      await userEvent.click(screen.getByRole('button', { name: 'Reply' }));
+
+      expect(screen.getByLabelText('Reply to support ticket')).toHaveValue('');
+      expect(screen.getByRole('button', { name: 'Send reply' })).toBeDisabled();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Private note' }));
+      expect(screen.getByLabelText('Private note on support ticket')).toHaveValue('Secret');
+    });
+
+    it('marks the owner thread read once, not on every render', async () => {
+      hookState.withNote = true;
+      const { rerender } = render(
+        <SupportTicketThread ticketId="ticket-1" currentUserId="user-1" />
+      );
+      await waitFor(() => expect(hookState.markRead).toHaveBeenCalledTimes(1));
+      rerender(<SupportTicketThread ticketId="ticket-1" currentUserId="user-1" />);
+      expect(hookState.markRead).toHaveBeenCalledTimes(1);
     });
 
     it('still sends an operator reply as a reply', async () => {

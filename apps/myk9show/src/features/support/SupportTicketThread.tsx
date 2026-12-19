@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Lock, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -20,15 +20,21 @@ export function SupportTicketThread({
   currentUserId,
   isOperator = false,
 }: SupportTicketThreadProps) {
-  const [reply, setReply] = useState('');
   const [mode, setMode] = useState<'reply' | 'note'>('reply');
   const isNote = isOperator && mode === 'note';
+  // INTENT: A note and a reply are separate drafts. Switching from Private note to
+  // Reply must never carry the note's text into the box that emails the owner.
+  const [drafts, setDrafts] = useState({ reply: '', note: '' });
+  const draftKey = isNote ? 'note' : 'reply';
+  const reply = drafts[draftKey];
+  const setReply = (value: string) => setDrafts(current => ({ ...current, [draftKey]: value }));
   const messages = useSupportTicketMessages(ticketId);
   // INTENT: The database already hides notes from the ticket owner. This filter is
   // the second lock, for an operator who opens their own ticket on /support.
-  const visibleMessages = isOperator
-    ? messages.data
-    : messages.data?.filter(message => !message.isPrivateNote);
+  const visibleMessages = useMemo(
+    () => (isOperator ? messages.data : messages.data?.filter(message => !message.isPrivateNote)),
+    [isOperator, messages.data]
+  );
   const { mutate: markMessagesRead, error: markReadError } = useMarkSupportTicketMessagesRead(
     ticketId,
     currentUserId

@@ -56,7 +56,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;border-top:1px s
 <div class="dec"><b>Decisions this mockup asks you to approve</b><ol>
 <li><b>Where the rows go:</b> a "Before you publish" group at the top of Needs Attention for a draft show. Two kinds of row, labelled so they are never confused: <span class="tag r">Blocks publishing</span> (the server refuses to publish until fixed, for example the premium list) and <span class="tag a">AKC expects this</span> (the registry wants it on the premium; it warns and does not stop publishing).</li>
 <li><b>The count:</b> every row counts toward the Needs Attention number, one per row, both kinds. Link-one shows <b>3</b>. If the publishing check cannot run (offline or it failed), the count shows <b>2+</b>, the same "+" rule the tab already uses.</li>
-<li><b>What stays on Show Desk:</b> only the one existing line, "3 things need attention across the show. Open Needs Attention." The amber box is gone. The header button "See what blocks publishing" now opens Needs Attention, and so does the Entry Forms "Finish steps" link.</li>
+<li><b>What stays on Show Desk (your cleanup):</b> the amber box AND the "N things need attention across the show" line both go; the tab count above already says it. The schedule starts right below the tabs. Still visible on Show Desk: an urgent incident warning (header) and class-specific blockers (on the class in the schedule and its panel). The header button "See what blocks publishing" now opens Needs Attention, and so does the Entry Forms "Finish steps" link.</li>
 <li><b>After publishing:</b> AKC requirements still missing stay on Needs Attention as "AKC still needs" (no "before you publish" wording) and still count, as they do on Show Desk today.</li>
 </ol></div>
 
@@ -76,7 +76,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;border-top:1px s
 </div></div>
 
 <!-- 2 SHOW DESK AFTER -->
-<h2 id="s2">2. Show Desk, draft show, after</h2>
+<h2 id="s2">2. Show Desk, after (schedule right below the tabs)</h2>
 <div class="frame"><div class="hdr"><span>myK9Show</span><span class="mut sm" style="font-weight:500">MYK9-639 TEST link-one &middot; Nov 11</span><span class="sp"></span><span class="trig">Show tools <span class="kbd">Ctrl K</span></span></div>
 <div class="show"><span>Draft</span><span class="hdrbtn">See what blocks publishing</span><span class="amb">premium list not yet published</span></div>
 <div class="tabs"><div class="tab on">Show Desk</div><div class="tab">Needs Attention <span class="cnt red">3</span></div><div class="tab">Entry Forms <span class="pill">2</span></div><div class="tab">Finish</div><div class="tab">Reports</div><div class="tab">Details</div></div>
@@ -85,10 +85,18 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;border-top:1px s
 <div class="card"><h3 style="font-size:18px">Container Novice</h3><span class="sm mut">Not started &middot; No expected start &middot; link-one</span><p class="sm mut" style="margin:16px 0">No entries on the run list. 1 entry was moved out or not accepted.</p></div>
 </div>
 <div class="stat mutd">Show-day work has not started. Entries are on the Entry Forms tab, and show setup is here on Show Desk.</div>
-<div class="row" style="border:0"><span class="dot red"></span><b class="sm">3 things need attention across the show.</b><span class="lnk sm">Open Needs Attention</span></div>
-<div class="gone">Before you publish: items to fix (box removed from Show Desk)</div>
-<div class="ann">The line is the one Show Desk already has since MYK9-3254; it is red because a row blocks publishing. "See what blocks publishing" (header) and Entry Forms' "Finish steps" both open Needs Attention, scrolled to the "Before you publish" group. Last 7 days before the show: the "Ready for show day" checklist on Show Desk stays as it is (out of scope); its publish line links to Needs Attention instead of repeating the list under itself, so each list lives in one place.</div>
+<div class="gone">3 things need attention across the show. Open Needs Attention (line removed)</div>
+<div class="gone" style="margin-top:6px">Before you publish: items to fix (box removed)</div>
+<div class="ann">Nothing sits between the tabs and the schedule. The Needs Attention tab count is the only "how many". "See what blocks publishing" (header) and Entry Forms' "Finish steps" both open Needs Attention, scrolled to the "Before you publish" group. Last 7 days before the show: the "Ready for show day" checklist below the class work stays (out of scope); its publish line links to Needs Attention instead of repeating the list under itself, so each list lives in one place.</div>
 </div></div>
+<div class="cap">Show day: what stays visible on Show Desk</div>
+<div class="frame"><div class="hdr"><span>myK9Show</span><span class="mut sm" style="font-weight:500">Heartland Scent Work Classic &middot; Feb 1</span><span class="sp"></span><span class="tag r" style="font-size:13px;padding:4px 10px">Urgent incident: review</span><span class="trig">Show tools <span class="kbd">Ctrl K</span></span></div>
+<div class="tabs"><div class="tab on">Show Desk</div><div class="tab">Needs Attention <span class="cnt red">4+</span></div><div class="tab">Entry Forms</div><div class="tab">Finish</div><div class="tab">Reports</div><div class="tab">Details</div></div>
+<div class="pad"><div class="cols" style="grid-template-columns:300px 1fr">
+<div class="card sched"><h3>Show schedule</h3><div class="day">Mon, Feb 1 &middot; Trial 1</div><div class="it"><span>Container Novice</span><span class="pill o">Done</span></div><div class="it sel"><span><b>Exterior Masters</b><br><span class="sm mut">No judge</span></span><span class="pill r">Blocked: no judge</span></div><div class="it"><span>Interior Advanced</span><span class="pill">Not started</span></div></div>
+<div class="card"><h3 style="font-size:18px">Exterior Masters &middot; Trial 1</h3><div class="blk" style="margin-top:8px"><span class="dot red"></span><span class="sm" style="flex:1"><b>Set a judge before this class can start or print score sheets.</b></span><span class="btn s">Set judge</span></div></div>
+</div>
+<div class="ann">Kept: the urgent incident link in the header (only for a genuine urgent incident), and class blockers on the class itself, in the schedule row and at the top of its panel. Both are also rows on Needs Attention, counted once. Gone: the across-the-show summary line.</div></div></div>
 
 <!-- 3 STATES -->
 <h2 id="s3">3. States</h2>
@@ -122,6 +130,5 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;border-top:1px s
 <div class="ann">Tag moves under the line; Fix it stays a 44 px target. No sideways scroll at 150% zoom.</div></div></div></div>
 <div class="phone"><div class="frame" style="width:375px"><div class="hdr"><span>myK9Show</span></div><div class="tabs" style="padding:0 8px"><div class="tab on">Show Desk</div><div class="tab">Needs Attention <span class="cnt red">3</span></div><div class="tab">More</div></div><div class="pad">
 <div class="card sched"><div class="it sel"><span><b>Container Novice</b></span><span class="pill">Not started</span></div></div>
-<div class="row" style="border:0"><span class="dot red"></span><b class="sm">3 things need attention.</b></div><span class="lnk sm">Open Needs Attention</span>
-<div class="ann">Phone Show Desk: no amber box; the existing one line.</div></div></div></div>
+<div class="ann">Phone Show Desk: schedule right below the tabs; no amber box and no summary line.</div></div></div></div>
 </body></html>

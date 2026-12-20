@@ -35,8 +35,12 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
     return { startPath: `/shows/${SHOW_ID}` };
   },
   async ready(page) {
-    // The tab's count appears once the forms have synced; a click before that is lost.
-    await page.getByRole('tab', { name: /Entry Forms\s*\d+/ }).waitFor({ timeout: 60000 });
+    // The tab has no count (MYK9-3247); the show map's "N entries" line appears once the forms
+    // have synced, and a click before that is lost.
+    await page
+      .getByText(/[1-9]\d* entries/)
+      .first()
+      .waitFor({ timeout: 60000 });
   },
   async run(c) {
     const p = c.page;

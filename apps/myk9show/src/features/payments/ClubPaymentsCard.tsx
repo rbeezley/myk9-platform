@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { ClubBankStatusCard } from './ClubBankStatusCard';
 import { useIsThisClubsAdmin } from './useCanOpenClubPayments';
 import { ConnectBankChecklist } from './ConnectBankChecklist';
 import { ClubBankDetails } from './ClubBankDetails';
+import { useStripeHandoff } from './useStripeHandoff';
 
 // stripe-connect-onboard appends `?connect=return|refresh` to this path, so it must carry no query of
 // its own. The club rides as a path segment; ClubAdminRedirect turns it into /clubs/:id?tab=payments,
@@ -44,13 +45,16 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   const enabled = accountState === 'enabled';
   const [showChecklist, setShowChecklist] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
-  const [isStartingOnboarding, setIsStartingOnboarding] = useState(false);
-  const inFlightRef = useRef(false);
 
   // Returning from Stripe (?connect=return|refresh): the account row is written
   // by a webhook, so absence right after the redirect means "not yet", not "no".
   const connectParam = searchParams.get('connect');
   const { refetch } = accountQuery;
+  // Back from Stripe without finishing (Back, or the installed app's X): offer the button again
+  // and reread the account (MYK9-3283).
+  const { isOpening: isStartingOnboarding, open: openStripe } = useStripeHandoff(
+    () => void refetch()
+  );
   const clearConnectParam = useClearConnectParam(setSearchParams);
   const { status: connectReturnStatus } = useConnectReturn({
     connectParam,
@@ -74,25 +78,13 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   // `hasEin` is the checklist's answer, sent only from the checklist, when the club's
   // account is first created (MYK9-1954). Resume paths send none: the account exists.
   const handleContinueToStripe = async (hasEin?: boolean) => {
-    if (inFlightRef.current) return;
-    inFlightRef.current = true;
-    setIsStartingOnboarding(true);
     setConnectError(null);
-    try {
-      const url =
-        hasEin === undefined
-          ? await startConnectOnboarding(clubId, returnPathFor(clubId))
-          : await startConnectOnboarding(clubId, returnPathFor(clubId), hasEin);
-      window.location.assign(url);
-    } catch (error) {
-      setConnectError(error instanceof Error ? error.message : 'Something went wrong');
-      // Only released on the failure path: on success the browser is navigating
-      // away, and re-enabling the button would invite a second click during the
-      // hand-off to Stripe.
-      setIsStartingOnboarding(false);
-    } finally {
-      inFlightRef.current = false;
-    }
+    const error = await openStripe(() =>
+      hasEin === undefined
+        ? startConnectOnboarding(clubId, returnPathFor(clubId))
+        : startConnectOnboarding(clubId, returnPathFor(clubId), hasEin)
+    );
+    if (error) setConnectError(error);
   };
 
   const notConnected = !account;

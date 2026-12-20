@@ -88,6 +88,10 @@ describe('payouts line names the club admins (MYK9-2208)', () => {
     renderBlockers();
 
     expect(screen.getByText('Your club has not finished setting up payouts.')).toBeInTheDocument();
+    // MYK9-3283: only publishing waits on the bank, and the line says so.
+    expect(
+      screen.getByText('You can still add mail-in and paper entries without a bank account.')
+    ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Email them the link' })).not.toBeInTheDocument();
     expect(harness.rpc).not.toHaveBeenCalled();
   });

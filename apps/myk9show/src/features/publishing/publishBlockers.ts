@@ -70,6 +70,18 @@ export function publishBlockerSentence(blocker: PublishBlocker): string {
 }
 
 /**
+ * Owner decision 2026-12-20 (MYK9-3283): a secretary read the payouts line as "no entries until
+ * the bank is set up". Only publishing waits on the bank, so that line says so.
+ */
+export const PAYOUTS_ENTRIES_STILL_OPEN =
+  'You can still add mail-in and paper entries without a bank account.';
+
+/** A second line under a blocker's sentence, or null when it needs none. */
+export function publishBlockerAside(blocker: PublishBlocker): string | null {
+  return blocker.key === 'payouts_not_enabled' ? PAYOUTS_ENTRIES_STILL_OPEN : null;
+}
+
+/**
  * Who the line waits on and roughly how long, or null when it is the viewer's own job (the
  * secretary's lines, or the club admin's own payouts step).
  */

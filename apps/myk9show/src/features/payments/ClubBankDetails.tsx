@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AlertCircle } from 'lucide-react';
 import { useClubBankDetails, startChangeClubBank, type ClubPayoutDestination } from './clubBank';
+import { useStripeHandoff } from './useStripeHandoff';
 
 interface ClubBankDetailsProps {
   clubId: string;
@@ -28,36 +29,14 @@ function destinationLine(destination: ClubPayoutDestination): string {
 export function ClubBankDetails({ clubId }: ClubBankDetailsProps) {
   const details = useClubBankDetails(clubId, true);
   const [changeError, setChangeError] = useState<string | null>(null);
-  const [isOpening, setIsOpening] = useState(false);
-  const inFlightRef = useRef(false);
-
-  // Back from Stripe can restore this page from the back-forward cache mid-"Opening": offer the
-  // button again, and read the bank afresh in case it was just changed.
+  // Back from Stripe: offer the button again and read the bank afresh, in case it was just changed.
   const { refetch } = details;
-  useEffect(() => {
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      setIsOpening(false);
-      void refetch();
-    };
-    window.addEventListener('pageshow', onPageShow);
-    return () => window.removeEventListener('pageshow', onPageShow);
-  }, [refetch]);
+  const { isOpening, open } = useStripeHandoff(() => void refetch());
 
   const handleChange = async () => {
-    if (inFlightRef.current) return;
-    inFlightRef.current = true;
-    setIsOpening(true);
     setChangeError(null);
-    try {
-      window.location.assign(await startChangeClubBank(clubId));
-    } catch (error) {
-      setChangeError(error instanceof Error ? error.message : 'Something went wrong');
-      // Released only on failure: on success the browser is leaving for Stripe.
-      setIsOpening(false);
-    } finally {
-      inFlightRef.current = false;
-    }
+    const error = await open(() => startChangeClubBank(clubId));
+    if (error) setChangeError(error);
   };
 
   const destination = details.data?.destination ?? null;

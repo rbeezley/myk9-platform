@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { noteArmbandCatchUp, takeArmbandCatchUp } from '@/services/database/entries/armbandCatchUp';
 import { syncAtShowData } from '@/features/at-show/atShowDataAdapter';
 import {
   MAX_SHOWS_SAVED_OFFLINE,
@@ -12,6 +13,7 @@ vi.mock('@/features/at-show/atShowDataAdapter', () => ({ syncAtShowData: vi.fn()
 vi.mock('@/services/replication', () => ({
   replicatedArmbandsTable: { sync: armbandsSync },
 }));
+vi.mock('@/services/replication/attendedShowsFilter', () => ({ getSyncAccountId: () => 'acct-1' }));
 vi.mock('@/services/LoggingService', () => ({ logger: { warn: vi.fn() } }));
 
 const row = (showId: unknown, endDate?: string | null) => ({
@@ -70,6 +72,49 @@ describe('saveEnteredShowsOffline', () => {
     expect(
       Math.max(...(syncAtShowData as ReturnType<typeof vi.fn>).mock.invocationCallOrder)
     ).toBeLessThan(armbandsSync.mock.invocationCallOrder[0] as number);
+  });
+
+  it('reuses the armband catch-up the same read started instead of a second refresh (MYK9-3216)', async () => {
+    (syncAtShowData as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    noteArmbandCatchUp(Promise.resolve(true), 'acct-1', ['a']);
+    saveEnteredShowsOffline([row('a', '2026-12-10')], new Date('2026-12-08'));
+    await vi.waitFor(() => expect(syncAtShowData).toHaveBeenCalledTimes(1));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(armbandsSync).not.toHaveBeenCalled();
+  });
+
+  it('retries the armbands itself when the catch-up failed', async () => {
+    (syncAtShowData as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    noteArmbandCatchUp(Promise.resolve(false), 'acct-1', ['a']);
+    saveEnteredShowsOffline([row('a', '2026-12-10')], new Date('2026-12-08'));
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not reuse a catch-up from another account or one that missed a show', async () => {
+    (syncAtShowData as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    noteArmbandCatchUp(Promise.resolve(true), 'acct-2', ['a']);
+    saveEnteredShowsOffline([row('a', '2026-12-10')], new Date('2026-12-08'));
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+    armbandsSync.mockClear();
+    noteArmbandCatchUp(Promise.resolve(true), 'acct-1', ['a']);
+    saveEnteredShowsOffline(
+      [row('a', '2026-12-10'), row('b', '2026-12-11')],
+      new Date('2026-12-08')
+    );
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+  });
+
+  it('drops the handle even when no show qualifies', async () => {
+    noteArmbandCatchUp(Promise.resolve(true), 'acct-1', ['a']);
+    saveEnteredShowsOffline([], new Date('2026-12-08'));
+    expect(takeArmbandCatchUp('acct-1', ['a'])).toBeNull();
+  });
+
+  it('does not reuse a catch-up from an earlier read', async () => {
+    (syncAtShowData as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    noteArmbandCatchUp(Promise.resolve(true), 'acct-1', ['a'], Date.now() - 60_000);
+    saveEnteredShowsOffline([row('a', '2026-12-10')], new Date('2026-12-08'));
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
   });
 
   it('still refreshes the armbands when a show fails, and never when no show qualifies', async () => {

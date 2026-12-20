@@ -195,7 +195,6 @@
   [data-monogram] .mg-welcome,
   [data-monogram] .mg-twocol,
   [data-monogram] .mg-judges,
-  [data-monogram] .mg-particulars,
   [data-monogram] .mg-officers {
     grid-template-columns: 1fr !important;
   }

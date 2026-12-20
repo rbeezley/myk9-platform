@@ -89,7 +89,7 @@ export function ParticularsSection({
         }
       : null,
     { label: 'Entry limit', value: formatEntryLimit(entryLimit) },
-  ].filter((r): r is { label: string; value: string } => r !== null);
+  ].filter((r): r is NonNullable<typeof r> => r !== null);
 
   return (
     <section className="mx-auto max-w-3xl px-6 py-16">

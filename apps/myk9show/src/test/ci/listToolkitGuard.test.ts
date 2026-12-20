@@ -119,9 +119,14 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     reason: 'payment method choice card (MYK9-2020: shared by both payment lists)',
   },
   'pages/PricingPage.tsx': { count: 2, reason: 'billing period toggle' },
-  'pages/secretary/ReportsPage/ReportPhaseSections.tsx': {
+  'pages/secretary/ReportsPage/ReportPicker.tsx': {
+    count: 3,
+    reason:
+      'selected report row, per-report favorite star, and the owner-approved All reports / My favorites switch (MYK9-3251)',
+  },
+  'pages/secretary/ReportsPage/SelectedReportHeader.tsx': {
     count: 1,
-    reason: 'selected report card, a report chooser rather than a list filter',
+    reason: 'Financial Report / Trial entries and fees view choice, not a list filter (MYK9-3251)',
   },
   'features/results-tab/CoinFlipDialog.tsx': {
     count: 1,

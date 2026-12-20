@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 
 import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
@@ -10,6 +11,7 @@ import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 import { ResultsJudgeDayRow } from './ResultsJudgeDayRow';
 import { ResultsUnjudgedDayRow } from './ResultsUnjudgedDayRow';
 import { JUDGE_DAYS_ANCHOR } from './resultsTabRoutes';
+import { hasAnyScore, tallyJudgeDays } from './judgeDayTally';
 
 interface DaySection {
   day: string;
@@ -107,67 +109,116 @@ export function ResultsJudgeProgress({
       ),
     [records, rows, showId]
   );
+  const rowsById = useMemo(() => new Map(rows.map(row => [row.id, row])), [rows]);
+  // Which days are open: the secretary's own choice wins; otherwise a day that ever opened by
+  // itself stays open, so recording the last initials of a day never snaps it shut (MYK9-3249).
+  const [chosen, setChosen] = useState<Readonly<Record<string, boolean>>>({});
+  const [everOpen, setEverOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const dayKeys = days.map(day => day.day || 'no-date');
+  const dayTallies = days.map(day => tallyJudgeDays(day.records, day.unjudged));
+  const tally = tallyJudgeDays(records, unjudged);
+  const firstInProgress = dayTallies.findIndex(item => item.inProgress > 0);
+  // A day still being judged waits for a tap, except the first one when nothing is due anywhere.
+  // A day with initials due, or with any judge done (and so any delivery note), opens by itself.
+  const openByDefault = (index: number) =>
+    dayTallies[index]!.due > 0 ||
+    dayTallies[index]!.done > 0 ||
+    (tally.due === 0 && index === firstInProgress);
+  const defaultOpenKeys = dayKeys.filter((_, index) => openByDefault(index)).join('|');
+  // Remember each day that opened by itself (React's adjust-state-while-rendering pattern).
+  const [seenDefaults, setSeenDefaults] = useState('');
+  if (defaultOpenKeys !== seenDefaults) {
+    setSeenDefaults(defaultOpenKeys);
+    const missing = defaultOpenKeys.split('|').filter(key => key && !everOpen.has(key));
+    if (missing.length > 0) setEverOpen(new Set([...everOpen, ...missing]));
+  }
+  const isOpen = (index: number) =>
+    chosen[dayKeys[index]!] ?? (openByDefault(index) || everOpen.has(dayKeys[index]!));
   if (!hasRecords) return null;
   const { returnTo, pending, onRecordInitials, onUndo } = rowProps;
   const doneWord =
     (records[0]?.registryId ?? unjudged[0]?.registryId ?? 'AKC').trim().toUpperCase() === 'AKC'
       ? 'initialled'
       : 'signed';
-  // A day with no judge set counts too: its initials are still owed.
-  const total = records.length + unjudged.length;
-  const signedUnjudged = (group: JudgeSignOffGroup) =>
-    group.classes.every(item => item.signedOffAt !== null);
-  const initialled =
-    records.filter(record => record.ready).length + unjudged.filter(signedUnjudged).length;
-  // Due now: the day is over and the initials are owed. The rest are still being judged.
-  const dueNow =
-    records.filter(record => !record.ready && record.review.done).length +
-    unjudged.filter(group => !signedUnjudged(group) && group.dayComplete).length;
-  const inProgress = total - initialled - dueNow;
   const detail = [
-    dueNow > 0 ? `${dueNow} due now` : null,
-    inProgress > 0 ? `${inProgress} still in progress` : null,
+    tally.due > 0 ? `${tally.due} due now` : null,
+    tally.inProgress > 0 ? `${tally.inProgress} still in progress` : null,
+    `${tally.done} of ${tally.total} judge ${tally.total === 1 ? 'day' : 'days'} ${doneWord}`,
   ].filter(Boolean);
   return (
-    <section
-      id={JUDGE_DAYS_ANCHOR}
-      ref={ref}
-      aria-labelledby={headingId}
-      className="space-y-2 pb-2 pl-6"
-    >
-      <h3 id={headingId} className="text-xs font-semibold text-muted-foreground">
-        {`${initialled} of ${total} judge ${total === 1 ? 'day' : 'days'} ${doneWord}`}
+    <section id={JUDGE_DAYS_ANCHOR} ref={ref} aria-labelledby={headingId} className="space-y-2">
+      <h3
+        id={headingId}
+        className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+      >
+        {doneWord === 'initialled' ? 'Judge initials' : 'Judge signatures'}
       </h3>
-      {detail.length > 0 && <p className="text-xs text-muted-foreground">{detail.join(' · ')}</p>}
-      {days.map(day => (
-        <div key={day.day || 'no-date'} className="space-y-1">
-          <h4 className="text-xs font-medium uppercase text-muted-foreground">{day.label}</h4>
-          <ul className="divide-y divide-border rounded-md border">
-            {day.records.map(record => (
-              <ResultsJudgeDayRow
-                key={record.key}
-                showId={showId}
-                record={record}
-                group={groups.get(record.key) ?? null}
-                printed={printed.has(record.key)}
-                doneWord={doneWord}
-                {...rowProps}
+      <p className="text-sm text-muted-foreground">{detail.join(' · ')}</p>
+      {days.map((day, index) => {
+        const dayTally = dayTallies[index]!;
+        const allDone = dayTally.done === dayTally.total;
+        return (
+          <details
+            key={day.day || 'no-date'}
+            data-judge-day-group={day.day || 'no-date'}
+            open={isOpen(index)}
+            onToggle={event => {
+              const open = event.currentTarget.open;
+              const key = dayKeys[index]!;
+              if (open !== isOpen(index)) setChosen(current => ({ ...current, [key]: open }));
+            }}
+            className="group rounded-lg border bg-card"
+          >
+            <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+              <ChevronRight
+                className="h-4 w-4 flex-none text-muted-foreground transition-transform group-open:rotate-90"
+                aria-hidden="true"
               />
-            ))}
-            {day.unjudged.map(group => (
-              <ResultsUnjudgedDayRow
-                key={group.key}
-                showId={showId}
-                group={group}
-                returnTo={returnTo}
-                pending={pending}
-                onRecordInitials={onRecordInitials}
-                onUndo={onUndo}
-              />
-            ))}
-          </ul>
-        </div>
-      ))}
+              <h4 className="font-semibold">{day.label}</h4>
+              <span className="text-muted-foreground">
+                {allDone ? (
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                    {doneWord === 'initialled' ? 'Initials complete' : 'Signatures complete'}
+                  </span>
+                ) : (
+                  [
+                    dayTally.due > 0 ? `${dayTally.due} due now` : null,
+                    dayTally.inProgress > 0 ? `${dayTally.inProgress} in progress` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                )}
+              </span>
+            </summary>
+            <ul className="divide-y divide-border border-t">
+              {day.records.map(record => (
+                <ResultsJudgeDayRow
+                  key={record.key}
+                  showId={showId}
+                  record={record}
+                  group={groups.get(record.key) ?? null}
+                  printed={printed.has(record.key)}
+                  doneWord={doneWord}
+                  hasResults={hasAnyScore(record, rowsById)}
+                  {...rowProps}
+                />
+              ))}
+              {day.unjudged.map(group => (
+                <ResultsUnjudgedDayRow
+                  key={group.key}
+                  showId={showId}
+                  group={group}
+                  returnTo={returnTo}
+                  pending={pending}
+                  onRecordInitials={onRecordInitials}
+                  onUndo={onUndo}
+                />
+              ))}
+            </ul>
+          </details>
+        );
+      })}
     </section>
   );
 }

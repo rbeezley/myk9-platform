@@ -15,5 +15,14 @@ export const REPORT_SEARCH_ALIASES = {
   'results-sheet': ['results report', 'placements'],
   'armband-labels': ['armbands', 'armband numbers', 'labels'],
   'ribbon-counts': ['ribbon', 'ribbons', 'rosettes', 'placements count', 'pack ribbons'],
-  'financial-report': ['money', 'owe', 'outstanding', 'revenue', 'payments', 'totals'],
+  'financial-report': [
+    'money',
+    'owe',
+    'outstanding',
+    'revenue',
+    'payments',
+    'totals',
+    'trial financials',
+    'trial entries and fees',
+  ],
 } as const satisfies Record<string, readonly string[]>;

@@ -1,3 +1,4 @@
+import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { BannerSectionHead } from '../../components/BannerSectionHead';
@@ -48,8 +49,18 @@ export function ParticularsSection({
   const rows: Row[] = [
     { label: 'License', value: licenseLanguage },
     { label: 'Trials', value: trialsCount > 0 ? `${trialsCount}` : null },
-    { label: 'Entries open', value: entryWindow?.open?.short ?? fmt(entryOpenDate) },
-    { label: 'Entries close', value: entryWindow?.close?.short ?? fmt(entryCloseDate) },
+    {
+      label: 'Entries open',
+      value: entryWindow?.open ? <EntryMomentText moment={entryWindow.open} /> : fmt(entryOpenDate),
+    },
+    {
+      label: 'Entries close',
+      value: entryWindow?.close ? (
+        <EntryMomentText moment={entryWindow.close} />
+      ) : (
+        fmt(entryCloseDate)
+      ),
+    },
     { label: 'Confirmation', value: fmt(confirmationDate) },
     {
       label: 'Entry limit',

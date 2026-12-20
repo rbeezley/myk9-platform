@@ -14,7 +14,9 @@ import { usePlatformFeeRates } from '@/hooks/queries/usePlatformFeeRates';
 import { computePaymentTotals } from '@/components/shows/RegistrationWorkflow/EntriesPanel/EntriesPanel.helpers';
 import type { FeeCalculationResult } from '@/components/shows/RegistrationWorkflow/PaymentStep/types';
 import type { PaymentMethod } from '@/types/show-registration-types';
+import type { PaymentMethodResolution } from '@/components/shows/RegistrationWorkflow/PaymentStep/usePaymentMethodResolution';
 import { getPaymentSubmitLabel } from './commitLabels';
+import { isPaymentMethodSettling } from './useWizardJuniorDeclaration';
 
 export interface PaymentAmountDueInput {
   paymentMethod: PaymentMethod | '' | undefined;
@@ -45,10 +47,13 @@ export function usePaymentAmountDueCents({
 }
 
 export interface PaymentSubmitLabelInput extends Omit<PaymentAmountDueInput, 'paymentMethod'> {
-  /** The raw pick in wizard state, which the label has always named. */
+  /** The raw pick in wizard state: what Submit files. */
   selectedMethod: PaymentMethod | undefined;
-  /** The method in force, which prices the card amount. */
-  effectiveMethod: PaymentMethod | '';
+  /** The wizard's one payment answer; its method in force is what the panel and choices show. */
+  paymentResolution: Pick<
+    PaymentMethodResolution,
+    'effectivePaymentMethod' | 'isOnBehalf' | 'accountCheckPending'
+  >;
   staffWorkflow: boolean;
   waitlistOnly: boolean;
   /** MYK9-3045: a random-draw show; the button asks for a place in the draw. */
@@ -58,21 +63,26 @@ export interface PaymentSubmitLabelInput extends Omit<PaymentAmountDueInput, 'pa
 /**
  * The Payment step's commit label. MYK9-1964: a card Pay names the total the panel shows.
  * MYK9-2931: staff save first and take the card after, so no amount is named for them.
+ * MYK9-3291: it names the method in force, the one on screen, never the raw pick: a card pick the
+ * club cannot take falls back to check or cash, and the button said "Submit & pay" over it. While
+ * a card pick still waits on the club's card check, Submit waits too and the label promises neither.
  */
 export function usePaymentSubmitLabel({
   selectedMethod,
-  effectiveMethod,
+  paymentResolution,
   staffWorkflow,
   waitlistOnly,
   drawEntry = false,
   ...amountInput
 }: PaymentSubmitLabelInput): string {
+  const effectiveMethod = paymentResolution.effectivePaymentMethod;
   const amountDueCents = usePaymentAmountDueCents({
     ...amountInput,
     paymentMethod: staffWorkflow ? '' : effectiveMethod,
   });
+  const settling = isPaymentMethodSettling(selectedMethod, paymentResolution);
   return getPaymentSubmitLabel(
-    selectedMethod,
+    settling || !effectiveMethod ? undefined : effectiveMethod,
     amountDueCents,
     waitlistOnly,
     staffWorkflow,

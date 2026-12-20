@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
 import type { Show } from '@/types/show-types';
 import {
@@ -45,6 +45,25 @@ function currentMonthKey(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/**
+ * Scroll the strip so `tile` is in view and a whole tile starts the left edge. When the strip
+ * cannot scroll as far as `tile` (a wide screen near the end of the strip), it settles on the
+ * last whole tile it can start on instead of stopping partway through one, which left stray
+ * letters of the previous month beside All (MYK9-3299). If snapping back would push `tile`
+ * past the right edge, `tile` wins and the strip scrolls to its end.
+ */
+function startStripAt(strip: HTMLElement, tile: HTMLElement) {
+  const maxScroll = strip.scrollWidth - strip.clientWidth;
+  const goal = maxScroll > 0 ? Math.min(tile.offsetLeft, maxScroll) : tile.offsetLeft;
+  let left = 0;
+  for (const child of Array.from(strip.children)) {
+    const childLeft = (child as HTMLElement).offsetLeft;
+    if (childLeft <= goal + 0.5) left = Math.max(left, childLeft);
+  }
+  const tileRight = tile.offsetLeft + tile.offsetWidth;
+  strip.scrollLeft = tileRight > left + strip.clientWidth + 0.5 ? goal : left;
+}
+
 export function MonthScrubber({ shows, value, onChange, className }: MonthScrubberProps) {
   const tiles = useMemo(() => buildMonthTiles(shows, new Date(), value), [shows, value]);
   const selectedRef = useRef<HTMLButtonElement>(null);
@@ -53,19 +72,68 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
   const currentRef = useRef<HTMLButtonElement>(null);
   const currentKey = useMemo(() => currentMonthKey(), []);
 
+  // Once the visitor scrolls the strip themselves, later layout changes leave it where they put it.
+  const userScrolledRef = useRef(false);
+
   // Land with the selected tile in view. With All upcoming selected, the strip opens on the
   // current month instead of on the oldest past month (MYK9-2989). All upcoming sits outside
   // the scrolling strip, so a month can never slide under it (MYK9-3116).
-  useEffect(() => {
+  const alignStrip = useCallback(() => {
+    if (userScrolledRef.current) return;
     const strip = stripRef.current;
-    const current = currentRef.current;
-    if (value === ALL_MONTHS_KEY && strip && current) {
-      strip.scrollLeft = Math.max(0, current.offsetLeft);
+    if (!strip) return;
+    if (value === ALL_MONTHS_KEY) {
+      const current = currentRef.current;
+      if (current) startStripAt(strip, current);
       return;
     }
-    // Guarded: jsdom has no scrollIntoView.
-    selectedRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    // A selected month already fully in view stays put. One out of view starts the strip, so
+    // the left edge is a whole tile. Only the strip scrolls, never the page: this also runs
+    // when the layout settles, after the visitor may have scrolled down the list.
+    const selected = selectedRef.current;
+    if (!selected || !strip.contains(selected)) return;
+    const left = selected.offsetLeft;
+    const right = left + selected.offsetWidth;
+    if (left < strip.scrollLeft || right > strip.scrollLeft + strip.clientWidth) {
+      startStripAt(strip, selected);
+    }
   }, [value]);
+
+  // A new selection is a fresh landing: align to it even after an earlier swipe.
+  useEffect(() => {
+    userScrolledRef.current = false;
+  }, [value]);
+
+  // Tile widths settle after the first paint: counts arrive with the shows, the web font
+  // swaps in, and the strip resizes with the layout. Each change moves the current month,
+  // so a scroll position taken once left part of the previous month showing beside All
+  // (MYK9-3299). Re-align on each change until the visitor scrolls the strip.
+  useEffect(() => {
+    alignStrip();
+  }, [alignStrip, tiles]);
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    let cancelled = false;
+    const markUserScroll = () => {
+      userScrolledRef.current = true;
+    };
+    const realign = () => {
+      if (!cancelled) alignStrip();
+    };
+    const userEvents = ['pointerdown', 'touchstart', 'wheel'] as const;
+    userEvents.forEach(type => strip.addEventListener(type, markUserScroll, { passive: true }));
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(realign);
+    observer?.observe(strip);
+    strip.querySelectorAll('button').forEach(tile => observer?.observe(tile));
+    void document.fonts?.ready.then(realign);
+    return () => {
+      cancelled = true;
+      userEvents.forEach(type => strip.removeEventListener(type, markUserScroll));
+      observer?.disconnect();
+    };
+  }, [alignStrip, tiles]);
 
   // Roving arrow keys, as a radio group expects: the strip is one tab stop
   // and Left/Right move the selection.

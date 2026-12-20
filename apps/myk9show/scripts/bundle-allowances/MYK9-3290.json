@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3290",
+  "kb": 4,
+  "reason": "main at 4f079103 already builds 12715.2 KB against the 12713 KB ceiling; this PR adds 0.4 KB of CSS (the primary-fill skip on four dark-mode white-span rules), so it needs 2.6 KB plus a little margin. Nothing here can shrink further: the selector is the fix."
+}

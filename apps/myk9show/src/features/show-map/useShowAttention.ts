@@ -5,7 +5,7 @@ import type { Show } from '@/types/show-types';
 
 import { buildCockpitClassLabelResolver } from './cockpit/secretaryCockpitClassLabel';
 import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
-import { buildShowAttention, type ShowAttention } from './showAttention';
+import { attentionClassNames, buildShowAttention, type ShowAttention } from './showAttention';
 import { waitingSourcesUnread } from './showDeskWaitingSignals';
 import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
 import { useShowDeskSnapshot } from './useShowDeskSnapshot';
@@ -23,7 +23,7 @@ export interface ShowAttentionView extends ShowAttention {
 
 export function useShowAttention(show: Show): ShowAttentionView {
   const data = useShowDeskData(show.id);
-  const { snapshot, waiting } = useShowDeskSnapshot({
+  const { snapshot, waiting, trialLabelById } = useShowDeskSnapshot({
     show,
     trials: data.showMapTrials,
     classes: data.showClasses,
@@ -64,7 +64,7 @@ export function useShowAttention(show: Show): ShowAttentionView {
   usePublishShowAttentionLabel(show.id, attention.countLabel);
   const classNameById = useMemo(() => {
     const labelOf = buildCockpitClassLabelResolver(snapshot.classes);
-    return new Map(snapshot.classes.map(cls => [cls.id, labelOf(cls)]));
-  }, [snapshot.classes]);
+    return attentionClassNames(snapshot.classes, labelOf, trialLabelById);
+  }, [snapshot.classes, trialLabelById]);
   return useMemo(() => ({ ...attention, classNameById }), [attention, classNameById]);
 }

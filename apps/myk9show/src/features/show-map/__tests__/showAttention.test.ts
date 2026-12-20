@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildShowAttention } from '../showAttention';
+import { attentionClassNames, buildShowAttention } from '../showAttention';
+import { waitingSourcesUnread } from '../showDeskWaitingSignals';
 import type { SecretaryCockpitAttention } from '../cockpit/secretaryCockpitTypes';
 
 function item(id: string, kind: SecretaryCockpitAttention['kind']): SecretaryCockpitAttention {
@@ -90,5 +91,50 @@ describe('buildShowAttention (MYK9-3254)', () => {
     const some = buildShowAttention({ ...base, cockpitPartial: true });
     expect(some.countLabel).toBe('2+');
     expect(some.items).toHaveLength(2);
+  });
+});
+
+describe('attentionClassNames (MYK9-3254)', () => {
+  const classes = [
+    { id: 'a1', trialId: 't1' },
+    { id: 'a2', trialId: 't2' },
+    { id: 'b1', trialId: 't1' },
+  ];
+  const labelOf = (cls: { id: string }) =>
+    cls.id === 'b1' ? 'Exterior Novice' : 'Interior Novice';
+  const trials = new Map([
+    ['t1', 'Saturday trial'],
+    ['t2', 'Sunday trial'],
+  ]);
+
+  it('puts the trial in front of a class name that repeats across trials', () => {
+    const names = attentionClassNames(classes, labelOf, trials);
+    expect(names.get('a1')).toBe('Saturday trial · Interior Novice');
+    expect(names.get('a2')).toBe('Sunday trial · Interior Novice');
+  });
+
+  it('leaves a name that appears once as it is', () => {
+    expect(attentionClassNames(classes, labelOf, trials).get('b1')).toBe('Exterior Novice');
+  });
+});
+
+describe('waitingSourcesUnread (MYK9-3254)', () => {
+  const refunds = { count: 0, payoutDate: null };
+  const read = { count: 0, runOut: [], openSpots: [], spotsUnknown: false };
+
+  it('is false when every source was read', () => {
+    expect(waitingSourcesUnread({ heldEntries: 0, waitlist: read, refundsToDecide: refunds })).toBe(
+      false
+    );
+  });
+
+  it('is true when the waitlist could not say whether a spot is open', () => {
+    expect(
+      waitingSourcesUnread({
+        heldEntries: 0,
+        waitlist: { ...read, spotsUnknown: true },
+        refundsToDecide: refunds,
+      })
+    ).toBe(true);
   });
 });

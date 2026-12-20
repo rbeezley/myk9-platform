@@ -5,7 +5,6 @@ import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
 import { BeforeYouCanPublishSection } from './cockpit/BeforeYouCanPublishSection';
 import { isPublishListCollapsed } from './cockpit/publishList';
 import { FocusedClassResultsDataProvider } from './cockpit/FocusedClassResultsData';
-import { ShowDeskToolPanel, type ShowDeskToolSection } from './ShowDeskToolsSheet';
 import { ShowMapMessageHandlerDialog } from './ShowMapMessageHandlerDialog';
 import { ShowMapMoveUpDialog } from './ShowMapMoveUpDialog';
 import { useMoveUpTargets } from './useMoveUpTargets';
@@ -32,7 +31,6 @@ import type { EntriesRefresh } from '@/components/entries/management/checkInDesk
 interface ShowDeskPanelProps extends BuildShowMapTreeInput {
   canManageShow: boolean;
   scopeNow?: Date | undefined;
-  tools?: readonly ShowDeskToolSection[];
   /** Entered/pending per class for the schedule rows (MYK9-943); absent until read. */
   entryBreakdownByClassId?: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
   /** Re-reads the page's entries after a class-table Check-in write (MYK9-1797). */
@@ -58,7 +56,6 @@ export default function ShowDeskPanel({
   entries,
   canManageShow,
   scopeNow,
-  tools,
   entryBreakdownByClassId,
   onRefreshEntries,
   putBackEntries,
@@ -242,7 +239,6 @@ export default function ShowDeskPanel({
           rows; paper scoring is per class, in the focused class's Class work. The heading stays
           for screen readers and the load-readiness probe. */}
       <h2 className="sr-only">Your show</h2>
-      {tools && <ShowDeskToolPanel tools={tools} />}
       {/* MYK9-2017: scores a judge's device had refused, for the secretary to key. */}
       {canManageShow && (
         <RefusedScoresSection showId={show.id} isNationals={showIsNationals(show)} />

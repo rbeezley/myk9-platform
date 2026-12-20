@@ -153,30 +153,62 @@ vi.mock('@/store/trialStore', () => ({
 
 // The real panel needs a data router (useBlocker); this stub opens the tool named by ?tool=.
 vi.mock('@/features/show-map/ShowDeskToolsSheet', () => ({
-  ShowDeskToolPanel: ({ tools }: { tools: Array<{ id: string; title: string }> }) => {
+  ShowDeskToolPanel: ({
+    tools,
+  }: {
+    tools: Array<{
+      id: string;
+      group: string;
+      title: string;
+      href?: string;
+      content: ReactNode;
+      defaultOpen?: boolean;
+    }>;
+  }) => {
     const [searchParams] = useSearchParams();
     const requested = searchParams.get('tool');
-    const tool = tools.find(candidate => candidate.id === requested);
-    return tool ? <div data-testid="show-desk-tool-panel">{tool.title}</div> : null;
+    const open = tools.find(candidate => candidate.id === requested);
+    return (
+      <div data-testid="show-desk-tools">
+        {open && <div data-testid="show-desk-tool-panel">{open.title}</div>}
+        {/* The two this file already exercised, PLUS the one that carries a
+            secretary-only destination. A mock that renders a subset can only
+            answer the authorization question for the subset -- which is how the
+            add-entries and volunteers controls went ungated for a club admin in
+            the first place (REV-2341 P1). Rendering every tool is not an option
+            here: several mount heavy children this file does not stub. Each id is
+            listed, so adding a tool with a secretary-only link and not listing it
+            is a visible omission rather than a silent one. */}
+        <div data-testid="panel-tool-ids">{tools.map(tool => tool.id).join(',')}</div>
+        <ol data-testid="tool-inventory">
+          {tools.map(tool => (
+            <li key={tool.id} data-href={tool.href ?? ''}>
+              {`${tool.group}:${tool.id}`}
+            </li>
+          ))}
+        </ol>
+        {(['self-checkin', 'volunteers'] as const).map(id => {
+          const tool = tools.find(item => item.id === id);
+          if (!tool) return null;
+          return (
+            <div key={id} data-testid={`tool-${id}`} data-default-open={String(!!tool.defaultOpen)}>
+              {tool.content}
+            </div>
+          );
+        })}
+      </div>
+    );
   },
 }));
 vi.mock('@/features/show-map/ShowDeskPanel', () => ({
   default: ({
     entries,
     classes,
-    tools,
     onRefreshEntries,
   }: {
     onRefreshEntries?: (storedIds?: string[]) => Promise<void>;
     entries: unknown[];
     classes: Array<{ entryCount: number; scoredCount: number }>;
-    tools: Array<{
-      id: string;
-      group: string;
-      href?: string;
-      content: ReactNode;
-      defaultOpen?: boolean;
-    }>;
   }) => (
     <div data-testid="show-desk-panel">
       <button
@@ -209,31 +241,6 @@ vi.mock('@/features/show-map/ShowDeskPanel', () => ({
       <div data-testid="panel-class-scored-counts">
         {classes.map(cls => cls.scoredCount).join(',')}
       </div>
-      {/* The two this file already exercised, PLUS the one that carries a
-          secretary-only destination. A mock that renders a subset can only
-          answer the authorization question for the subset -- which is how the
-          add-entries and volunteers controls went ungated for a club admin in
-          the first place (REV-2341 P1). Rendering every tool is not an option
-          here: several mount heavy children this file does not stub. Each id is
-          listed, so adding a tool with a secretary-only link and not listing it
-          is a visible omission rather than a silent one. */}
-      <div data-testid="panel-tool-ids">{tools.map(tool => tool.id).join(',')}</div>
-      <ol data-testid="tool-inventory">
-        {tools.map(tool => (
-          <li key={tool.id} data-href={tool.href ?? ''}>
-            {`${tool.group}:${tool.id}`}
-          </li>
-        ))}
-      </ol>
-      {(['self-checkin', 'volunteers'] as const).map(id => {
-        const tool = tools.find(item => item.id === id);
-        if (!tool) return null;
-        return (
-          <div key={id} data-testid={`tool-${id}`} data-default-open={String(!!tool.defaultOpen)}>
-            {tool.content}
-          </div>
-        );
-      })}
     </div>
   ),
 }));

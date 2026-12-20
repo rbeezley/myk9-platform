@@ -271,57 +271,44 @@ function ShowWorkbenchShowDeskBody() {
     currentShow?.id
   );
 
-  if (deskLoading || !currentShow) {
-    return <LoadingSkeleton variant="cards" count={2} />;
-  }
+  // MYK9-3254: one tool panel for every state of this page, so a half-written incident or task
+  // survives the schedule or entries recovering (a panel per state would remount and drop it).
+  // Until the desk renders only the two tools Needs Attention links to are offered; they read
+  // their own data, so they work while the schedule or entries could not be read.
+  const toolPanelTools = deskRenders
+    ? allShowDeskTools
+    : allShowDeskTools.filter(tool => tool.id === 'incident-log' || tool.id === 'tasks-notes');
 
-  if (showEntriesLoading) {
-    return <LoadingSkeleton variant="cards" count={2} />;
-  }
+  const renderBody = () => {
+    if (deskLoading || !currentShow) {
+      return <LoadingSkeleton variant="cards" count={2} />;
+    }
 
-  // MYK9-3254: Needs Attention links an incident or task here with `?tool=`. These two tools read
-  // their own data, so they stay reachable while the schedule or entries could not be read.
-  const reachableTools = (
-    <Suspense fallback={null}>
-      <ShowDeskToolPanel
-        tools={allShowDeskTools.filter(
-          tool => tool.id === 'incident-log' || tool.id === 'tasks-notes'
-        )}
-      />
-    </Suspense>
-  );
+    if (showEntriesLoading) {
+      return <LoadingSkeleton variant="cards" count={2} />;
+    }
 
-  if (scheduleUnavailable) {
-    return (
-      <>
+    if (scheduleUnavailable) {
+      return (
         <ShowDeskScheduleUnavailable
           hasConfirmedSnapshot={scheduleHasConfirmedSnapshot}
           readFailed={scheduleReadFailed}
           readPending={scheduleReadPending}
           onRetry={() => void retrySchedule()}
         />
-        {reachableTools}
-      </>
-    );
-  }
+      );
+    }
 
-  if (entriesFailed) {
-    return (
-      <>
+    if (entriesFailed) {
+      return (
         <ShowDeskEntriesFailed
           pausedWhat="Entry counts and the Check-in desk are"
           onRetry={() => void refetchShowEntries()}
         />
-        {reachableTools}
-      </>
-    );
-  }
+      );
+    }
 
-  return (
-    // The whole Show Day surface carries one answer to "may this viewer operate
-    // the show?", so the cockpit body deep inside `ShowDeskPanel` can grey its
-    // one secretary-only action without four layers of prop threading.
-    <TrialSecretaryAccessProvider reason={secretaryOnlyReason}>
+    return (
       <Suspense fallback={<LoadingSkeleton variant="cards" count={2} />}>
         <ShowDeskScheduleRefreshWarning
           hasConfirmedSnapshot={scheduleHasConfirmedSnapshot}
@@ -337,7 +324,6 @@ function ShowWorkbenchShowDeskBody() {
           classes={showClasses}
           entries={showMapEntries}
           canManageShow
-          tools={allShowDeskTools}
           entryBreakdownByClassId={entryBreakdownByClassId}
           onRefreshEntries={refreshAfterWrite}
           putBackEntries={putBackEntries}
@@ -345,6 +331,18 @@ function ShowWorkbenchShowDeskBody() {
           attentionExtras={attentionExtras}
           attentionUnread={!scheduleHasConfirmedSnapshot || showEntriesLoading || !entriesKnown}
         />
+      </Suspense>
+    );
+  };
+
+  return (
+    // The whole Show Day surface carries one answer to "may this viewer operate
+    // the show?", so the cockpit body deep inside `ShowDeskPanel` can grey its
+    // one secretary-only action without four layers of prop threading.
+    <TrialSecretaryAccessProvider reason={secretaryOnlyReason}>
+      {renderBody()}
+      <Suspense fallback={null}>
+        <ShowDeskToolPanel tools={toolPanelTools} />
       </Suspense>
     </TrialSecretaryAccessProvider>
   );

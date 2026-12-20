@@ -38,6 +38,12 @@ export interface WaitlistWaiting {
   onWaitlist?: number;
   runOut: RunOutInClass[];
   openSpots: OpenSpotInClass[];
+  /**
+   * Whether `openSpots` being empty could be an unread answer: the show's offering setting is not
+   * read, or it waits for a person and the judge-day figures are not known (offline, failed).
+   * Unset where the caller does not ask.
+   */
+  spotsUnknown?: boolean;
 }
 
 /**
@@ -51,6 +57,8 @@ export function summarizeWaitlistWaiting(input: {
   spots?: WaitlistSpots | null;
   /** The show's automatic offering is off, so an open spot waits for a person. */
   spotsWaitForAPerson?: boolean;
+  /** The offering setting was read. Pass it to get `spotsUnknown` back. */
+  spotsSettingRead?: boolean;
   dogNameById?: ReadonlyMap<string, string> | undefined;
   /** Waiting plus offered rows across the show's classes. */
   onWaitlist?: number;
@@ -86,5 +94,10 @@ export function summarizeWaitlistWaiting(input: {
     ...(input.onWaitlist !== undefined && { onWaitlist: input.onWaitlist }),
     runOut: [...byClass.values()],
     openSpots,
+    ...(input.spotsSettingRead !== undefined && {
+      spotsUnknown:
+        !input.spotsSettingRead ||
+        (input.spotsWaitForAPerson === true && (!spots || spots.unknown)),
+    }),
   };
 }

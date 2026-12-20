@@ -103,3 +103,24 @@ export function buildShowAttention(input: ShowAttentionInput): ShowAttention {
     blockerCount: blockers.length,
   };
 }
+
+/**
+ * Each class's name for a row on the whole-show list. The same class often runs in more than one
+ * trial (a weekend show), and two rows with the same name could not be told apart, so a repeated
+ * name gets its trial in front.
+ */
+export function attentionClassNames<T extends { id: string; trialId: string }>(
+  classes: readonly T[],
+  labelOf: (cls: T) => string,
+  trialLabelById: ReadonlyMap<string, string>
+): Map<string, string> {
+  const labels = classes.map(cls => ({ cls, label: labelOf(cls) }));
+  const seen = new Map<string, number>();
+  for (const { label } of labels) seen.set(label, (seen.get(label) ?? 0) + 1);
+  return new Map(
+    labels.map(({ cls, label }) => {
+      const trial = trialLabelById.get(cls.trialId);
+      return [cls.id, (seen.get(label) ?? 0) > 1 && trial ? `${trial} · ${label}` : label];
+    })
+  );
+}

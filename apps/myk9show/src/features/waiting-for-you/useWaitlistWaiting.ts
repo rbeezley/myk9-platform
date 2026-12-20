@@ -117,11 +117,12 @@ export function useWaitlistWaiting(
       classNameById: new Map(classes.map(cls => [cls.id, cls.name])),
       spots,
       spotsWaitForAPerson,
+      spotsSettingRead: settings !== undefined,
       dogNameById: dogNames.data,
       onWaitlist: classes.reduce(
         (total, cls) => total + (cls.waitlist_count ?? 0) + (cls.offered_count ?? 0),
         0
       ),
     });
-  }, [enabled, read.data, spots, spotsWaitForAPerson, dogNames.data]);
+  }, [enabled, read.data, settings, spots, spotsWaitForAPerson, dogNames.data]);
 }

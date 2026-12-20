@@ -10,10 +10,11 @@ import { useCallback, useEffect, useRef } from 'react';
 export function useFocusReportControls(opts: { focusOnMount: boolean }) {
   const controlsRef = useRef<HTMLDivElement>(null);
 
-  const focusControls = useCallback(() => {
+  const focusControls = useCallback((options?: { scroll?: boolean }) => {
     const el = controlsRef.current;
     if (!el) return;
     el.focus({ preventScroll: true });
+    if (options?.scroll === false) return;
     const reduce =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -274,35 +274,34 @@ describe('ReportsPage shows the report phases as visible sections', () => {
   const card = (reportId: string) =>
     document.querySelector<HTMLElement>(`[data-report-id="${reportId}"]`) as HTMLElement;
 
-  it('shows Before, During and After as sections with the current phase first, marked Now', () => {
+  // MYK9-3251: the groups never reorder; the show's phase only earns its group a "Now" label.
+  it('keeps the everyday groups in a stable order and marks the running phase Now', () => {
     renderPage();
 
-    const headings = screen
+    const picker = screen.getByTestId('report-picker');
+    const headings = within(picker)
       .getAllByRole('heading', { level: 2 })
       .map(heading => heading.textContent ?? '');
-    expect(headings).toEqual(['During the show', 'After the show', 'Before the show', 'Anytime']);
-    // "Now" appears once, on the phase the show is in, and nowhere else.
-    expect(screen.getAllByText('Now')).toHaveLength(1);
-    const duringSection = screen.getByRole('region', { name: 'During the show' });
-    expect(within(duringSection).getByText('Now')).toBeInTheDocument();
-  });
-
-  it('puts Check-in Sheet and Score Sheet first within the current phase', () => {
-    renderPage();
-
-    const during = screen.getByRole('region', { name: 'During the show' });
+    expect(headings).toEqual(['Before', 'During', 'Results', 'Financials']);
+    expect(within(picker).getAllByText('Now')).toHaveLength(1);
+    const during = within(picker).getByRole('region', { name: 'During' });
+    expect(within(during).getByText('Now')).toBeInTheDocument();
     const ids = within(during)
       .getAllByTestId('report-card')
       .map(item => item.getAttribute('data-report-id'));
-    expect(ids.slice(0, 2)).toEqual(['check-in-sheet', 'scoresheet']);
+    expect(ids).toEqual(['check-in-sheet', 'scoresheet']);
   });
 
-  it('still lists the pre-show reports — the order is not a filter', () => {
+  it('keeps every other eligible report one tap away under More reports', async () => {
+    const user = userEvent.setup();
     renderPage();
 
-    const before = screen.getByRole('region', { name: 'Before the show' });
-    expect(within(before).getByText('Show Flyer')).toBeInTheDocument();
-    expect(within(before).getByText('Waitlist Report')).toBeInTheDocument();
+    const more = screen.getByRole('button', { name: /^More reports.* \(\d+\)$/ });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await user.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(card('waitlist-report')).toBeInTheDocument();
+    expect(card('ribbon-counts')).toBeInTheDocument();
   });
 
   it('selects a report from its card and shows which one is selected', async () => {
@@ -324,14 +323,19 @@ describe('ReportsPage shows the report phases as visible sections', () => {
       Element.prototype.scrollIntoView = scrollSpy;
     });
 
-    it('moves focus to the controls region and scrolls it into view when a card is picked', async () => {
+    it('on a phone, opens the picked report and moves focus to its controls', async () => {
       const user = userEvent.setup();
       renderPage();
       const controls = screen.getByRole('group', { name: 'Report controls' });
       await user.click(within(card('results-sheet')).getAllByRole('button')[0] as HTMLElement);
 
       expect(controls).toHaveFocus();
+      // The pane opens at its top (Change report and the title), not at the controls.
       expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(scrollSpy.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Selected report' }));
+      expect(screen.getByTestId('report-picker').parentElement).toHaveClass('hidden');
+      await user.click(screen.getByRole('button', { name: 'Change report' }));
+      expect(screen.getByTestId('report-picker').parentElement).not.toHaveClass('hidden');
     });
 
     it('lands a deep-linked report with its controls focused', () => {
@@ -349,14 +353,14 @@ describe('ReportsPage shows the report phases as visible sections', () => {
     });
   });
 
-  it('links a report the Show Desk also offers, and only those', () => {
+  it('links a report the Show Desk also offers, beside the selected report only', () => {
     renderPage();
 
-    const link = within(card('check-in-sheet')).getByRole('link', {
-      name: 'Also on Show Desk, per class',
-    });
+    // Said once beside the selected report, never on every row (MYK9-3251).
+    const header = screen.getByTestId('selected-report-header');
+    const link = within(header).getByRole('link', { name: 'Also on Show Desk, per class' });
     expect(link).toHaveAttribute('href', '/shows/show-1');
-    expect(within(card('show-flyer')).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(card('check-in-sheet')).queryByRole('link')).not.toBeInTheDocument();
     // Results offers no report today, so no card claims it does.
     expect(screen.queryByText(/Also on Results/)).not.toBeInTheDocument();
   });

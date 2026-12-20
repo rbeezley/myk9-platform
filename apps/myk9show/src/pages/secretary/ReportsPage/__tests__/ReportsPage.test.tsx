@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@/test/utils/testUtils';
+import { fireEvent, render, screen, waitFor, within } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router-dom';
 import ReportsPage, { resolveInitialReportId, resolveInitialReportScope } from '../index';
@@ -247,36 +247,54 @@ describe('ReportsPage', () => {
   });
 
   describe('Trial financials (MYK9-1320)', () => {
-    it('renders the trial FinancialSummary when the page is scoped to a trial', () => {
+    // MYK9-3251: the card is the "Trial entries and fees" view inside the Financial Report.
+    // Scoped to the header: a role query over the whole page is slow in jsdom.
+    const header = () => screen.getByTestId('selected-report-header');
+    const trialFeesView = () =>
+      within(header()).getByRole('button', { name: 'Trial entries and fees' });
+
+    it('opens the Trial entries and fees view from a trial financials link', () => {
       render(<ReportsPage />, { initialRoute: '/shows/show-1/reports?financialsTrial=trial-1' });
 
+      expect(trialFeesView()).toHaveAttribute('aria-pressed', 'true');
       const card = screen.getByTestId('trial-financials-card');
       expect(within(card).getByTestId('financial-summary')).toHaveAttribute(
         'data-trial-id',
         'trial-1'
       );
-      expect(within(card).getByText(/Trial financials: Trial 1/)).toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: 'Trial 1 · 4/12/2026' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      // The view shows entries and fees only: the report preview, Print and Download are hidden.
+      expect(screen.getByTestId('report-workspace')).toHaveClass('hidden');
     });
 
-    it('keeps the card on its own param: it neither reads nor moves the report scope', async () => {
-      render(<ReportsPage />, { initialRoute: '/shows/show-1/reports?trialId=trial-2' });
-
-      const card = screen.getByTestId('trial-financials-card');
-      // `trialId` scopes the report below, not the card.
-      expect(within(card).queryByTestId('financial-summary')).not.toBeInTheDocument();
+    it('keeps the view on its own trial pick: it neither reads nor moves the report scope', async () => {
+      render(<ReportsPage />, {
+        initialRoute: '/shows/show-1/reports?report=financial-report&trialId=trial-2',
+      });
       expect(screen.getByTestId('report-preview')).toHaveAttribute('data-trial-id', 'trial-2');
 
+      await userEvent.click(trialFeesView());
+      const card = screen.getByTestId('trial-financials-card');
+      // `trialId` scopes the report, not the view.
+      expect(within(card).queryByTestId('financial-summary')).not.toBeInTheDocument();
       await userEvent.click(within(card).getByRole('button', { name: 'Trial 1 · 4/12/2026' }));
-
       expect(within(card).getByTestId('financial-summary')).toHaveAttribute(
         'data-trial-id',
         'trial-1'
       );
+
+      // fireEvent: user-event's pointer walk over the full page takes seconds in jsdom here.
+      fireEvent.click(within(header()).getByRole('button', { name: 'Financial Report' }));
+      expect(screen.getByTestId('report-workspace')).not.toHaveClass('hidden');
       expect(screen.getByTestId('report-preview')).toHaveAttribute('data-trial-id', 'trial-2');
     });
 
     it('asks for a trial, and offers each one, when none is picked', async () => {
-      render(<ReportsPage />, { initialRoute: '/shows/show-1/reports' });
+      render(<ReportsPage />, { initialRoute: '/shows/show-1/reports?report=financial-report' });
+      await userEvent.click(trialFeesView());
 
       const card = screen.getByTestId('trial-financials-card');
       expect(within(card).queryByTestId('financial-summary')).not.toBeInTheDocument();
@@ -288,6 +306,12 @@ describe('ReportsPage', () => {
         'data-trial-id',
         'trial-2'
       );
+    });
+
+    it('offers the view only on the Financial Report', () => {
+      render(<ReportsPage />, { initialRoute: '/shows/show-1/reports' });
+      expect(screen.queryByRole('group', { name: 'Financial view' })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('trial-financials-card')).not.toBeInTheDocument();
     });
 
     it('keeps every trial offered after a pick, so another trial is one tap away', async () => {
@@ -313,11 +337,9 @@ describe('ReportsPage', () => {
     expect(screen.getByText('Reports')).toBeInTheDocument();
   });
 
-  it('keeps the intro to one line (MYK9-2973); Mark printed is offered on the print notice', () => {
+  it('has no intro line (MYK9-3251); Mark printed is offered on the print notice', () => {
     render(<ReportsPage />, { initialRoute: '/shows/show-1/reports' });
-    expect(
-      screen.getByText('Pick a report, narrow it to a trial or class, then print or download.')
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/Pick a report, narrow it/)).not.toBeInTheDocument();
     expect(screen.queryByText(/choose Mark printed/)).not.toBeInTheDocument();
   });
 
@@ -387,7 +409,7 @@ describe('ReportsPage', () => {
     const card = (id: string) =>
       within(
         screen.getAllByTestId('report-card').find(c => c.getAttribute('data-report-id') === id)!
-      ).getByRole('button', { name: /./, pressed: undefined });
+      ).getAllByRole('button')[0]!;
     await userEvent.click(card('check-in-sheet'));
     await userEvent.click(screen.getByRole('button', { name: /report=scoresheet/ }));
     await waitFor(() =>

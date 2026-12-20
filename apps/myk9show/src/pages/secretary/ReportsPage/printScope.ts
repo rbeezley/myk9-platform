@@ -1,0 +1,55 @@
+import { formatClassLabel } from '@/lib/utils';
+import type { ReportDefinition } from '@/lib/reports/types';
+
+import { formatTrialOptionLabel } from './trialOptionLabel';
+
+interface PrintScopeInput {
+  report: Pick<ReportDefinition, 'scopes' | 'supportsDogFilter'>;
+  showName: string | undefined;
+  trialId: string;
+  classId: string;
+  dogId: string;
+  trials: ReadonlyArray<{ id: string; name: string; trial_number: string; date: string }>;
+  classes: ReadonlyArray<{
+    id: string;
+    name: string;
+    element: string;
+    level: string;
+    section: string;
+  }>;
+  dogLabel?: string | undefined;
+  /** A picked judge's day; it replaces the trial and class picks. */
+  judgeDayLabel?: string | undefined;
+}
+
+/**
+ * MYK9-3251: the exact scope Print and Download act on, said once above them. Built from the same
+ * trial, class and dog picks the preview reads (owner: "preview and print scope must name the same
+ * trial and classes"), so the line and the preview cannot disagree.
+ */
+export function describePrintScope(input: PrintScopeInput): string[] {
+  const { report, trialId, classId, dogId } = input;
+  const parts: string[] = [];
+  if (input.showName) parts.push(input.showName);
+  const hasTrial = report.scopes.includes('trial') || report.scopes.includes('class');
+  if (input.judgeDayLabel) {
+    parts.push(input.judgeDayLabel);
+  } else if (hasTrial) {
+    const trial = input.trials.find(t => t.id === trialId);
+    parts.push(trialId !== 'all' && trial ? formatTrialOptionLabel(trial) : 'All trials');
+    if (report.scopes.includes('class')) {
+      const cls = input.classes.find(c => c.id === classId);
+      parts.push(
+        classId !== 'all' && cls
+          ? formatClassLabel(cls.element, cls.level, cls.name, cls.section) || 'Class'
+          : 'All classes'
+      );
+    }
+  } else {
+    parts.push('Whole show');
+  }
+  if (report.supportsDogFilter) {
+    parts.push(dogId !== 'all' && input.dogLabel ? input.dogLabel : 'All dogs');
+  }
+  return parts;
+}

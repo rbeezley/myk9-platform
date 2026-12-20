@@ -27,14 +27,6 @@ export function refetchShowEntriesAfterScopedSync(
   }
 }
 
-/** Tables whose rows feed the joined `['shows', showId, 'entries']` read (showEntriesPostSync). */
-const SHOW_ENTRIES_SOURCE_TABLES: ReadonlySet<string> = new Set([
-  'entries',
-  'armbands',
-  'dogs',
-  'trials',
-]);
-
 type SucceededTable = { name: string; scope: string };
 
 /** Shows a successful scoped `entries` pass downloaded. */
@@ -62,13 +54,11 @@ export function invalidatePostSyncQueries(
 ): Promise<void[]> {
   const refetchedByScopedPass = scopedEntriesShowIds(succeeded);
   const keys = getPostSyncInvalidationKeys(tableNames);
-  // MYK9-3215: a full pass names `shows`, which reaches the joined show-entries queries. A retry of
-  // only some tables does not, so a recovered table that feeds those rows names the prefix itself.
-  if (
-    partialRetry &&
-    !tableNames.includes('shows') &&
-    succeeded.some(({ name }) => SHOW_ENTRIES_SOURCE_TABLES.has(name))
-  ) {
+  // MYK9-3215: a full pass names `shows`, which reaches the joined show queries (entries, list,
+  // detail: classes, clubs, judge assignments and more feed them). A retry of only some tables does
+  // not, so once any table recovered, the retry names the prefix itself. A retry that failed again
+  // recovered nothing and leaves the screens alone.
+  if (partialRetry && !tableNames.includes('shows') && succeeded.length > 0) {
     keys.push(['shows']);
   }
   return Promise.all(

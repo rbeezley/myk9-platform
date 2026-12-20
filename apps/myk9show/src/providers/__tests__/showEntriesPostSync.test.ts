@@ -88,16 +88,27 @@ describe('post-sync show entries refetch (MYK9-1066)', () => {
     stop();
   });
 
-  it('a partial retry of tables that feed no show-entries rows leaves them alone', async () => {
+  it('a partial retry that recovered classes refreshes the show screens too', async () => {
     const s = setup();
     const stop = await mountObservers(s);
 
     await invalidatePostSyncQueries(
       s.queryClient,
-      ['people'],
-      [{ name: 'people', scope: '' }],
+      ['classes', 'armbands'],
+      [{ name: 'classes', scope: '' }],
       true
     );
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    expect(s.showEntriesFn).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('a partial retry that failed again leaves the show screens alone', async () => {
+    const s = setup();
+    const stop = await mountObservers(s);
+
+    await invalidatePostSyncQueries(s.queryClient, ['armbands'], [], true);
     await new Promise(resolve => setTimeout(resolve, 30));
 
     expect(s.showEntriesFn).toHaveBeenCalledTimes(1);

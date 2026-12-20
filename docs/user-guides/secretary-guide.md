@@ -375,10 +375,10 @@ Do these on the one laptop you will use at the show, with the internet still on.
 
 1. Sign in and open the show. Press **Save for show day** and wait until the line reads "Offline copy: saved on this device".
 2. Use an ordinary browser window, not a private one, and use the same browser and the same laptop all weekend. The copy lives in that browser. Your sign-in lasts seven days on the laptop, so you stay signed in on day two.
-3. Open **Show Desk**, **Entry Forms** and the reports you expect to use once, so each has loaded.
+3. Open **Show Desk**, **Entry Forms**, the reports you expect to use, and the late-entry page once, so each has loaded.
 4. Print what you can on paper before you leave: check-in sheets, score sheets, the catalog, the judge's schedule and armband labels.
-5. Money has two paths with no internet. A payment you choose while taking a late entry (Cash received or Check received, if you may record payments) is saved with that entry and goes up when you reconnect, so do not enter it again. Any other payment, such as one for an entry that is already in myK9Show, is not recorded on the day: write it down (who, how much, which form) and record it once you are back online.
-6. A late entry can be taken at the table. It waits on the laptop and goes up when you reconnect. If your show requires club waivers, a late entry cannot be saved without a connection at all: keep the whole entry on paper until you are online, not just the waiver.
+5. Money has two paths with no internet. A payment you choose while taking a late entry (Cash received, Check received or Paid by a club or group, if you may record payments) is saved with that entry and goes up when you reconnect, so do not enter it again. Any other payment, such as one for an entry that is already in myK9Show, is not recorded on the day: write it down (who, how much, which form) and record it once you are back online.
+6. A late entry can be taken at the table. It waits on the laptop and goes up when you reconnect. If your show requires club waivers, open the late-entry page once while online so the laptop has learned that. With no internet, a show the laptop knows requires waivers will not save a late entry at all: keep the whole entry on paper until you are online, not just the waiver. If the laptop never learned it, the entry may save and then be refused when it goes up.
 7. Expect these to wait for a connection: posting results to exhibitors, messages to exhibitors, and offering a waitlist spot.
 8. At the end of each day, if the show header shows a button to save a copy of unsent work, press it and keep the file. When you reconnect, leave the laptop open until it reads "All changes saved".
 

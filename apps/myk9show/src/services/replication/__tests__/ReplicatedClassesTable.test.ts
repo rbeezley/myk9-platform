@@ -78,6 +78,7 @@ import {
 } from '../ReplicatedClassesTable';
 import { REPLICATION_STORES } from '@myk9/replication';
 import { spyOnWriteAndQueue } from '@/test/utils/spyOnWriteAndQueue';
+import { classColumnsBackfill } from '../classReplicaColumnBackfill';
 
 describe('ReplicatedClassesTable', () => {
   let classesTable: ReplicatedClassesTable;
@@ -708,6 +709,8 @@ describe('ReplicatedClassesTable', () => {
   describe('Sync Status Tracking', () => {
     it('should set operation type correctly', async () => {
       mockSupabaseOrder.mockResolvedValue({ data: [], error: null });
+      // The one-off new-column backfill is done (MYK9-3294), so the pass is incremental.
+      vi.spyOn(classColumnsBackfill, 'owed').mockReturnValue(false);
 
       const result = await classesTable.sync('trial-1');
 

@@ -29,7 +29,7 @@ export function ClassRingField() {
       fieldId="classRing"
       optional
       error={error}
-      hint="Where this class runs, for example Ring 2 or Gym. Exhibitors and the judge see it once you post it."
+      hint="Where this class runs, for example Ring 2 or Gym. The judge sees it on their class list once you save."
     >
       <Input
         id="classRing"

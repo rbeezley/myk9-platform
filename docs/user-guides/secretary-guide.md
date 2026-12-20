@@ -486,7 +486,7 @@ Volunteers only shows here while its **This show uses…** switch is on (card 3;
 - **Expected start** — press the time (or **Set expected start**) to give a revised start when a class runs late or early, then press the check mark (**Use this expected start**).
 - **Stewards** — the class's ring jobs from the volunteer list.
 
-To post where a class runs, open the **Timing** tab in the same panel and type it in **Ring**, for example Ring 2 or Gym. Exhibitors and the judge see it once you save. Empty the box to take it down.
+To post where a class runs, type it in **Ring**, for example Ring 2 or Gym. In Edit class from the trial's class list, **Ring** is under **Number of Entries**; in the full class settings it is on the **Timing** tab. The judge sees it on their class list once you save. Empty the box to take it down.
 
 Press **Save Changes** to keep any of these, and an entry limit or wait list change, together.
 The actual start and finish times are on the class checklist: press **Class started** to correct the start.

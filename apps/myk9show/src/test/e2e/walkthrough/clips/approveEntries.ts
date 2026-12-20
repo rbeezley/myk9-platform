@@ -61,7 +61,7 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
       )
       .toBe('3');
     await c.caption('payment');
-    await c.click(p.getByRole('button', { name: /^Cash/ }), 1800);
+    await c.click(p.getByRole('button', { name: 'Record cash payment' }), 1800);
     await c.click(p.getByRole('button', { name: 'Confirm', exact: true }), 3000);
     // The cash went into the form's ledger, and the entries read paid.
     await expect

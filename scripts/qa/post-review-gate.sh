@@ -67,7 +67,9 @@
 #
 # An agent caller (CLAUDECODE etc. in the environment) is further limited to a
 # `convergence stop — ` reason on a PR with no money/migration/security/ringside/
-# review-tooling paths (agent-override-scope.ts); MYK9_OWNER_OVERRIDE_UNSCOPED=1
+# review-tooling paths (agent-override-scope.ts), or, after three Codex/agy
+# rounds, to one whose open findings the reviewer tagged all [ui] on a PR
+# auto-merge would accept (agent-override-ui.ts, MYK9-3309); MYK9_OWNER_OVERRIDE_UNSCOPED=1
 # lifts that and is for the owner alone. A withdrawal and a dry run are never scoped.
 #
 # POST_REVIEW_GATE_DRY_RUN=1 validates the reviewer token, the owner-tier env
@@ -301,7 +303,8 @@ if [ "$REVIEWER" = "owner" ]; then
   # either way, so the record can never go green on a misstated floor.
   OWNER_DIFF="$(git diff --name-only "$BASE...$HEAD" 2>/dev/null || true)"
   # Agent callers (Claude Code / Codex shells) may override only a convergence
-  # stop on an everyday PR (Richard, 2026-12-10). Anything else needs the owner
+  # stop on an everyday PR (Richard, 2026-12-10), or a UI-only one after three
+  # rounds (Richard, 2026-12-20, MYK9-3309). Anything else needs the owner
   # typing it himself, so he sets MYK9_OWNER_OVERRIDE_UNSCOPED=1; an agent never does.
   # If the PR's file list cannot be read the scope cannot be checked, so an agent is refused.
   if [ "$WITHDRAW" != 1 ] && [ "${POST_REVIEW_GATE_DRY_RUN:-}" != "1" ] \
@@ -326,9 +329,15 @@ if [ "$REVIEWER" = "owner" ]; then
       echo "post-review-gate: agent override refused: GitHub lists ${PR_LISTED:-0} PR files but declares ${PR_DECLARED:-unknown}; the file list is incomplete, so the scope cannot be checked; nothing posted" >&2
       exit 2
     fi
+    # Second route (MYK9-3309): after three Codex/agy rounds, a convergence stop
+    # whose open findings the reviewer tagged all [ui], on a PR auto-merge would accept.
     if ! printf '%s\n' "$SCOPE_FILES" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/agent-override-scope.ts" "$OVERRIDE_REASON"; then
-      echo "post-review-gate: agent override refused (see above); the owner must type it himself; nothing posted" >&2
-      exit 2
+      if printf '%s\n' "$SCOPE_FILES" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/agent-override-ui.ts" "$PR" "$HEAD" "$OVERRIDE_REASON"; then
+        echo "post-review-gate: agent override allowed on the UI-only route (every open finding tagged [ui] after 3+ rounds)"
+      else
+        echo "post-review-gate: agent override refused (see above); the owner must type it himself; nothing posted" >&2
+        exit 2
+      fi
     fi
   fi
   if [ -n "$OWNER_DIFF" ]; then

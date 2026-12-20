@@ -61,7 +61,7 @@ Threads start independent reviews themselves, without the owner's typed words, s
 
 **Conditions:** at most two review runs on the Mac at once (`pgrep -fl 'codex|agy'`, wait if two are running); no builds, test suites or Playwright on the Mac; remove each review worktree right after its post; a rate-limited reviewer is reported to the owner, never retried in a loop.
 
-**Still needs the owner's typed words in the thread:** an `owner` override (including `convergence stop`, except the narrow everyday scope in `scripts/qa/agent-override-scope.ts`), a `fallback` or `none` post, `--withdraw`, rewriting or editing a review log, `supabase db push`, `supabase functions deploy`, and Deploy myK9Show outside the table above.
+**Still needs the owner's typed words in the thread:** an `owner` override (including `convergence stop`, except the narrow everyday scope in `scripts/qa/agent-override-scope.ts` and the UI-only route in `scripts/qa/agent-override-ui.ts`), a `fallback` or `none` post, `--withdraw`, rewriting or editing a review log, `supabase db push`, `supabase functions deploy`, and Deploy myK9Show outside the table above.
 
 The Mac's auto mode reads allow rules, so the matching entry is in the checked-in `.claude/settings.json` (a reviewed PR, owner 2026-12-18), not a local file the owner adds.
 

@@ -154,6 +154,18 @@ unavailable — <why>"` and `DEFERRED_REVIEW=<ISSUE-ID>` for the Codex re-review
   exists to prevent. A convergence stop still owes the `Deferred re-review:` issue
   AND the restructure proposal.
 
+  From an agent shell, a convergence stop posts only on the narrow everyday scope
+  (`scripts/qa/agent-override-scope.ts`) or on the UI-only route
+  (`scripts/qa/agent-override-ui.ts`, MYK9-3309): after three or more FINISHED
+  Codex/agy findings rounds on distinct heads, the latest round is of this head,
+  every finding in it is a P2 or P3 tagged `[ui]` by the reviewer, and every
+  finished round on the PR wrote `Sensitive: none` for the code it read, on a PR whose files are app source, public
+  assets or docs outside `docs/agents/`, and outside the hard guardrails
+  (review-tier guardrail folders, ringside and check-in desk, offline data, guard
+  test suites). File names are not matched: the reviewer's `Sensitive:` line rules
+  out money, sign-in, security and the rest. Anything else needs the owner's typed
+  words.
+
   Then run:
 
   ```bash

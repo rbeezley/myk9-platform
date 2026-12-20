@@ -128,7 +128,7 @@ describe('PremiumDownloadCard', () => {
 
     renderCard();
 
-    expect(await screen.findByText('Premium PDF is not published yet')).toBeInTheDocument();
+    expect(await screen.findByText('Not published')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /generate & publish premium/i })).toBeInTheDocument();
   });
 
@@ -202,7 +202,7 @@ describe('PremiumDownloadCard', () => {
     renderCard();
 
     expect(await screen.findAllByText('Publish state could not be read')).toHaveLength(2);
-    expect(screen.queryByText('Premium PDF is not published yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not published')).not.toBeInTheDocument();
   });
 
   it('does not carry publish info from the previous show while the next read is pending', async () => {

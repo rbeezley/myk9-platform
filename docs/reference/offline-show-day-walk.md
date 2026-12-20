@@ -15,12 +15,12 @@ For Richard. One real laptop, the show saved the night before, network off from 
 | --- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------ |
 | 1   | Reopen and reach pages                                         | Show Desk, Entry Forms, Reports load after a full browser restart                             |        |
 | 2   | Reload paper scoresheet and late-entry pages (MYK9-3134)       | Press reload on each                                                                          |        |
-| 3   | Check a dog in, undo; mark absent                              | Check-in desk; then Show Desk, the class, its ⋯ menu, Mark absent                             |        |
-| 4   | Pull, Withdraw…, Remove entry                                  | One of each; note "Put back" needs a connection                                               |        |
+| 3   | Check a dog in, undo; mark absent                              | Check-in desk; then Show Desk, the class, the dog's row ⋯ menu, Mark absent                   |        |
+| 4   | Pull, Withdraw…                                                | One of each; "Put back" and Remove entry need a connection (expected)                         |        |
 | 5   | Run order                                                      | Change it, auto-sort                                                                          |        |
 | 6   | Class started, completed, reopened                             | One class                                                                                     |        |
 | 7   | Type results from paper, correct a score                       | One class, then fix one score                                                                 |        |
-| 8   | Placements and tie coin flip (MYK9-3130)                       | Place a class from the typed scores                                                           |        |
+| 8   | Placements (MYK9-3130)                                         | Place a class from the typed scores; exact ties stay unresolved offline (expected)            |        |
 | 9   | Print results sheet and labels, class not yet posted           | Placements should show                                                                        |        |
 | 10  | Print catalog, check-in sheet, score sheets, judge's schedule  |                                                                                               |        |
 | 11  | Print armband labels (MYK9-3138)                               |                                                                                               |        |
@@ -38,7 +38,7 @@ Also confirm: Show Desk print panel and reports show the header with no internet
 
 ## Day two, still no internet
 
-Repeat rows 1, 3, 5, 7, 8 and 19. Confirm you are still signed in (seven-day identity) and day-one work is still on the laptop.
+Repeat rows 1, 3, 5, 7, 8 (placements) and 19. Confirm you are still signed in (seven-day identity) and day-one work is still on the laptop.
 
 ## Reconnect
 
@@ -48,4 +48,4 @@ Repeat rows 1, 3, 5, 7, 8 and 19. Confirm you are still signed in (seven-day ide
 
 ## Expected to need a connection (not gaps)
 
-Posting results to exhibitors, marking scores checked, messages and announcements, saving or sending the emergency trial packet, official registry PDFs, owner addresses in the results catalog, officer lines in the Trial Secretary Report.
+Removing an entry, recording or reordering a tie coin flip, posting results to exhibitors, marking scores checked, messages and announcements, saving or sending the emergency trial packet, official registry PDFs, owner addresses in the results catalog, officer lines in the Trial Secretary Report.

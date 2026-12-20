@@ -181,6 +181,7 @@ describe('message live signals', () => {
   });
 
   it('names a secretary reply that arrives live, and asks the server once per new sender', async () => {
+    useMessageStore.getState().setCurrentUserId('participant-1');
     const sub = await joined();
     db.names = [{ sender_id: 'secretary-1', sender_name: 'Laura Lee' }];
     db.messages = [
@@ -199,7 +200,25 @@ describe('message live signals', () => {
     expect(db.nameReads).toBe(1);
   });
 
+  it('names a first reply that arrived while offline when the reconnect re-reads the show', async () => {
+    useMessageStore.getState().setCurrentUserId('participant-1');
+    const sub = await joined();
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+    db.names = [{ sender_id: 'secretary-1', sender_name: 'Laura Lee' }];
+    db.messages = [message('missed', { sender_id: 'secretary-1' })];
+
+    sub.onStatus?.('CLOSED');
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+
+    expect(
+      useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.sender_name)
+    ).toEqual(['Laura Lee']);
+  });
+
   it('keeps resolved sender names when a reconnect re-reads the show', async () => {
+    useMessageStore.getState().setCurrentUserId('participant-1');
     const sub = await joined();
     sub.onStatus?.('SUBSCRIBED');
     await settle();

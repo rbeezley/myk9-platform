@@ -31,7 +31,7 @@ export async function readAllPages<T>(
   }
 }
 
-function chunks<T>(items: readonly T[], size: number): T[][] {
+export function chunks<T>(items: readonly T[], size: number): T[][] {
   const out: T[][] = [];
   for (let start = 0; start < items.length; start += size)
     out.push(items.slice(start, start + size));
@@ -64,24 +64,6 @@ export function knownSenderNames(
   const names = new Map<string, string>();
   for (const messages of Object.values(messagesByThread)) {
     for (const m of messages) if (m.sender_name) names.set(m.sender_id, m.sender_name);
-  }
-  return names;
-}
-
-/**
- * Names for freshly read live messages. A live reply carries no sender name: reuse names already
- * resolved on this device and ask the server once only for senders not seen yet.
- */
-export async function liveSenderNames(
-  rows: readonly DbMessage[],
-  messagesByThread: Readonly<Record<string, readonly Message[]>>,
-  currentUserId: string | null
-): Promise<Map<string, string>> {
-  const names = knownSenderNames(messagesByThread);
-  const unnamed = rows.filter(r => r.sender_id !== currentUserId && !names.has(r.sender_id));
-  if (unnamed.length > 0) {
-    const fetched = await fetchSenderNames([...new Set(unnamed.map(r => r.thread_id))]);
-    for (const [id, name] of fetched) names.set(id, name);
   }
   return names;
 }

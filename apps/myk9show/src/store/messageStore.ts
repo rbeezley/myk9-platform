@@ -9,6 +9,7 @@ import {
   type MessageState,
   initialState,
 } from './messageStore.types';
+import { resolveSenderNames } from './messageStore.names';
 import { createMessageSubscriptions } from './messageStore.subscription';
 import {
   applyShowMessages,
@@ -44,6 +45,7 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
       };
       set(state => applyShowMessages(state, wanted, kept));
       get().recalculateUnread();
+      await resolveSenderNames(get, set);
       return true;
     } catch (err) {
       logger.error('Failed to fetch threads:', 'messages', { data: err });

@@ -11,7 +11,8 @@ import {
 import { supabase } from '@/services/database/supabaseClient';
 import { logger } from '@/services/LoggingService';
 import { useToastStore } from '@/store/toastStore';
-import { SHOW_BATCH, liveSenderNames } from './messageStore.fetch';
+import { SHOW_BATCH } from './messageStore.fetch';
+import { resolveSenderNames } from './messageStore.names';
 import type { DbMessage, MessageState } from './messageStore.types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows not yet in generated types
@@ -124,20 +125,13 @@ export function createMessageSubscriptions(
       }
       if (!isCurrent()) return true;
       const touched = new Set(rows.map(row => row.thread_id));
-      const names = await liveSenderNames(rows, get().messagesByThread, get().currentUserId);
-      if (!isCurrent()) return true;
       set(state => {
         const messagesByThread = { ...state.messagesByThread };
         for (const threadId of touched) {
           const merged = new Map((messagesByThread[threadId] ?? []).map(m => [m.id, m]));
           for (const row of rows) {
             if (row.thread_id !== threadId) continue;
-            const name = names.get(row.sender_id);
-            merged.set(row.id, {
-              ...(name === undefined ? {} : { sender_name: name }),
-              ...merged.get(row.id),
-              ...row,
-            });
+            merged.set(row.id, { ...merged.get(row.id), ...row });
           }
           messagesByThread[threadId] = [...merged.values()].sort((a, b) =>
             a.created_at.localeCompare(b.created_at)
@@ -154,6 +148,8 @@ export function createMessageSubscriptions(
         };
       });
       get().recalculateUnread();
+      await resolveSenderNames(get, set);
+      if (!isCurrent()) return true;
       notifyNew(before, touched);
       return true;
     } catch (err) {

@@ -93,10 +93,9 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
       'href',
       '/shows/show-1?focus=c1'
     );
-    expect(screen.getByRole('link', { name: /^Open Entry Forms: .*4 entries waiting for review/ })).toHaveAttribute(
-      'href',
-      '/shows/show-1/entries?tab=registrations'
-    );
+    expect(
+      screen.getByRole('link', { name: /^Open Entry Forms: .*4 entries waiting for review/ })
+    ).toHaveAttribute('href', '/shows/show-1/entries?tab=registrations');
   });
 
   it('says plainly when nothing needs attention', () => {

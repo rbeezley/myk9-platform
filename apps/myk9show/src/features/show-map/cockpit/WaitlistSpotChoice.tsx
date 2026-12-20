@@ -103,9 +103,7 @@ export function WaitlistSpotChoice({
   );
 
   const hasContent =
-    (spot !== undefined && spot.nextEntryId !== null) ||
-    sent !== null ||
-    failureCards.length > 0;
+    (spot !== undefined && spot.nextEntryId !== null) || sent !== null || failureCards.length > 0;
   useEffect(() => {
     onHasContent?.(hasContent);
   }, [hasContent, onHasContent]);

@@ -114,13 +114,13 @@ function NeedsAttentionBody({ show }: { show: Show }) {
         </p>
       )}
       <WaitlistSpotChoice
-          showId={show.id}
-          waitlist={attention.waitlist}
-          timeZone={attention.timeZone}
-          trialLabelById={attention.trialLabelById}
-          closedBlock={getClosedShowEntryBlock(isShowClosedForEntries(show.status), 'accept')}
-          onHasContent={setWaitlistCardShows}
-        />
+        showId={show.id}
+        waitlist={attention.waitlist}
+        timeZone={attention.timeZone}
+        trialLabelById={attention.trialLabelById}
+        closedBlock={getClosedShowEntryBlock(isShowClosedForEntries(show.status), 'accept')}
+        onHasContent={setWaitlistCardShows}
+      />
       <AttentionList
         showId={show.id}
         title="Blocking the show"

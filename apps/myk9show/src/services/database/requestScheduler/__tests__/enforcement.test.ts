@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadDeadlineError } from '../../readDeadlineFetch';
 import { createScheduledFetch } from '../createScheduledFetch';
-import { createPressureController, GROW_AFTER } from '../pressureController';
+import { createPressureController, DEEP_AFTER, GROW_AFTER } from '../pressureController';
 import { createRequestScheduler, RequestDroppedError } from '../requestScheduler';
 import { createRequestStats } from '../requestStats';
 
@@ -53,9 +53,29 @@ describe('pressure controller', () => {
     expect(pause).toHaveBeenCalledWith('background', 5_000);
   });
 
-  it('never takes the screen lane below 2', () => {
+  it('never takes the screen lane below 2 without a deep floor', () => {
     const { scheduler, pressure } = make();
     for (let i = 0; i < 6; i++) pressure.overload('screen');
+    expect(scheduler.limits().screen).toBe(2);
+  });
+
+  it('drops the screen lane to 1 after repeated overloads and restores 2 on a healthy answer', () => {
+    const stats = createRequestStats();
+    const scheduler = createRequestScheduler({ limits: { screen: 4, background: 3 }, stats });
+    const pressure = createPressureController({
+      scheduler,
+      ceiling: { screen: 4, background: 3 },
+      floor: { screen: 2, background: 1 },
+      deepFloor: { screen: 1, background: 1 },
+    });
+    for (let i = 0; i < DEEP_AFTER - 1; i++) pressure.overload('screen');
+    expect(scheduler.limits().screen).toBe(2);
+    pressure.overload('screen');
+    expect(scheduler.limits().screen).toBe(1);
+    pressure.ok('screen');
+    expect(scheduler.limits().screen).toBe(2);
+    // A healthy answer resets the streak: the next overloads start counting again.
+    pressure.overload('screen');
     expect(scheduler.limits().screen).toBe(2);
   });
 });

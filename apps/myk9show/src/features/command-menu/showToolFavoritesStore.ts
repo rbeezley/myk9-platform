@@ -134,6 +134,20 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
   },
 }));
 
+/**
+ * Keeps the loaded list in step with the person's other tabs: the browser tells every other tab when
+ * one saves, so the next open of the menu here already shows (and edits) the newest list. Returns the
+ * function that stops listening.
+ */
+export function followOtherTabs(): () => void {
+  const onStorage = (event: StorageEvent) => {
+    const { userId } = useShowToolFavoritesStore.getState();
+    if (userId && event.key === keyFor(userId)) useShowToolFavoritesStore.getState().load(userId);
+  };
+  window.addEventListener('storage', onStorage);
+  return () => window.removeEventListener('storage', onStorage);
+}
+
 /** Whether the launcher should ask the server on opening: once a session, or with a change unsent. */
 export function favoritesNeedSync(state: Pick<ShowToolFavoritesState, 'userId' | 'favorites'>) {
   return state.userId !== null && (!syncedUsers.has(state.userId) || state.favorites.pending);

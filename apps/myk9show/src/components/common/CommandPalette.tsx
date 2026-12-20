@@ -95,7 +95,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
   // Returns false when no such row is on screen (filtered out, or in a folded group).
   const moveSelection = useCallback((value: string): boolean => {
     const items = listRef.current?.querySelectorAll<HTMLElement>('[cmdk-item]') ?? [];
-    const item = Array.from(items).find(element => element.getAttribute('data-value') === value);
+    const item = Array.from(items).find(
+      element =>
+        element.getAttribute('data-value') === value &&
+        element.getAttribute('aria-disabled') !== 'true'
+    );
     if (!item) return false;
     movingOnly.current = true;
     try {

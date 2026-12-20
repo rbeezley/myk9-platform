@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { render } from '@/test/utils/testUtils';
 import { CommandPalette } from '@/components/common/CommandPalette';
@@ -236,28 +236,45 @@ describe('My Tools in Show tools (MYK9-3255)', () => {
   });
 
   it('moves the highlight to the one before when the last of several is removed', async () => {
-    saveFavorites('ann', ['show-tool-incident-log', 'show-tool-check-in-desk']);
+    saveFavorites('ann', [
+      'show-tool-incident-log',
+      'show-tool-access-codes',
+      'show-tool-check-in-desk',
+    ]);
     renderLauncher();
+    const copy = (id: string) => screen.getByTestId(`launcher-my-tools-${id}`);
     await waitFor(() =>
-      expect(screen.getByTestId('launcher-my-tools-show-tool-incident-log')).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
+      expect(copy('show-tool-incident-log')).toHaveAttribute('aria-selected', 'true')
     );
     fireEvent.keyDown(searchInput(), { key: 'ArrowDown' });
+    fireEvent.keyDown(searchInput(), { key: 'ArrowDown' });
     await waitFor(() =>
-      expect(screen.getByTestId('launcher-my-tools-show-tool-check-in-desk')).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
+      expect(copy('show-tool-check-in-desk')).toHaveAttribute('aria-selected', 'true')
     );
     fireEvent.click(screen.getByTestId('launcher-my-tools-show-tool-check-in-desk-star'));
+    // The one before, not the first of the list.
     await waitFor(() =>
-      expect(screen.getByTestId('launcher-my-tools-show-tool-incident-log')).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
+      expect(copy('show-tool-access-codes')).toHaveAttribute('aria-selected', 'true')
     );
+  });
+
+  it('opens with a star another tab saved while this menu was closed', () => {
+    const { reopen } = renderLauncher();
+    expect(strip()).toBeNull();
+    const saved = JSON.stringify({
+      ids: ['show-tool-volunteers'],
+      changedAt: Date.now() + 1000,
+      pending: false,
+      starredOnce: true,
+    });
+    localStorage.setItem('myk9-show-tool-favorites:ann', saved);
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'myk9-show-tool-favorites:ann', newValue: saved })
+      );
+    });
+    reopen();
+    expect(launcherRowLabels(strip() as HTMLElement)).toEqual(['Volunteers']);
   });
 
   it('moves the highlight to the tool in its group when the only favorite is removed', async () => {

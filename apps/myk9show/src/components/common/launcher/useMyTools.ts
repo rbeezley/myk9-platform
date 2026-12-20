@@ -11,6 +11,7 @@ import {
 } from '@/features/command-menu/showToolFavorites';
 import {
   favoritesNeedSync,
+  followOtherTabs,
   readDeviceFavorites,
   useShowToolFavoritesStore,
 } from '@/features/command-menu/showToolFavoritesStore';
@@ -82,8 +83,9 @@ export function useMyTools({
   const current = loadedFor === userId ? favorites : deviceCopy;
   const ids: readonly string[] = current?.ids ?? NONE;
 
-  // Again on each open, so a list another tab saved meanwhile is the one she sees and edits.
-  useEffect(() => load(userId), [load, userId, open]);
+  useEffect(() => load(userId), [load, userId]);
+  // A list another tab saves reaches this one at once, before the menu next opens here.
+  useEffect(() => followOtherTabs(), []);
 
   // Ask the account only when the show's menu opens online: once a session, or with a change unsent.
   useEffect(() => {
@@ -120,6 +122,7 @@ export function useMyTools({
   // The strip and every row as last rendered, for placing the highlight after an unstar.
   const stripRows = useRef<readonly LauncherRowData[]>([]);
   const rowIds = useRef<readonly string[]>([]);
+  const typingNow = useRef(typing);
 
   // Where the highlight goes when the row it was on left the strip: the first of these that is on
   // screen, else the first row that is (a phone folds most groups). cmdk answers a lost row by
@@ -133,6 +136,8 @@ export function useMyTools({
     if (moveTimer.current) clearTimeout(moveTimer.current);
     moveTimer.current = setTimeout(() => {
       moveTimer.current = null;
+      // She started typing meanwhile: the highlight is the search's now.
+      if (typingNow.current) return;
       for (const value of [...candidates, ...rowIds.current]) {
         if (moveSelection(value)) return;
       }
@@ -209,7 +214,11 @@ export function useMyTools({
 
   useEffect(() => {
     stripRows.current = decoratedGroups.find(group => group.id === MY_TOOLS_GROUP_ID)?.rows ?? [];
-    rowIds.current = visible.flatMap(group => group.rows.map(row => row.id));
+    // Browse rows only, and only ones that can be chosen: a typed result runs when selected this way.
+    rowIds.current = typing
+      ? []
+      : decoratedGroups.flatMap(group => group.rows.filter(row => row.select).map(row => row.id));
+    typingNow.current = typing;
   });
 
   const toggleSelected = useCallback(() => {

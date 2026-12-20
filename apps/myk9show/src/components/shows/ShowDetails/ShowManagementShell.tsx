@@ -306,6 +306,7 @@ function AuthorizedShowManagementShell({
             // way up is the Shows list.
             backHref={isShowDesk ? '/shows' : canonicalShowHref}
             backLabel={isShowDesk ? 'Back to Shows' : 'Back to Show Desk'}
+            statusOnOwnRow={isShowDesk}
             status={
               <ShowStatusLine
                 show={show}
@@ -340,7 +341,7 @@ function AuthorizedShowManagementShell({
             tabs={tabsWithAttention}
             value={activeTabId}
             onValueChange={goToTab}
-            className="mt-2 max-sm:!mt-0 sm:mt-4"
+            className="mt-2 max-sm:!mt-0 lg:!mt-2"
             stripClassName={SHOW_TAB_STRIP_CLASS}
             fit
           >

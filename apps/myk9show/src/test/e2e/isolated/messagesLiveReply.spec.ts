@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { getIsolatedAdminClient, isIsolatedTarget } from '../helpers/isolatedFixtures';
 import { TEST_USERS, signInAsExhibitor, signInAsSecretary } from '../helpers/testUsers';
 
@@ -95,10 +95,10 @@ async function routeRealtime(page: Page) {
     }
     const server = ws.connectToServer();
     server.onMessage(message => {
-      if (severed) return;
+      // Counted even while severed: a frame here would mean the upstream socket is still open.
       const payload = typeof message === 'string' ? message : message.toString('utf8');
       if (payload.includes('message_change')) liveFrames.push(payload);
-      ws.send(message);
+      if (!severed) ws.send(message);
     });
     open.push({ ws, server });
   });
@@ -144,15 +144,12 @@ async function messageId(body: string): Promise<string> {
   return data.id as string;
 }
 
-async function openSecretaryThread(browser: Browser, exhibitorName: string) {
-  const context = await browser.newContext();
-  const page = await context.newPage();
+async function openSecretaryThread(page: Page, exhibitorName: string) {
   await signInAsSecretary(page, `/secretary/messages?showId=${SHOW_ID}`);
   await page
     .getByRole('button', { name: new RegExp(exhibitorName, 'i') })
     .first()
     .click();
-  return { context, page };
 }
 
 test('exhibitor and secretary: first message, live reply, reconnect, names', async ({
@@ -171,7 +168,8 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
   const exhibitor = await exhibitorContext.newPage();
   const seen = watch(exhibitor);
   const realtime = await routeRealtime(exhibitor);
-  let secretaryContext: Awaited<ReturnType<typeof openSecretaryThread>>['context'] | undefined;
+  const secretaryContext = await browser.newContext();
+  const secretaryPage = await secretaryContext.newPage();
 
   try {
     // 1. First message appears at once, nothing refused.
@@ -192,12 +190,11 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
         .single()
     ).data;
     const exhibitorName = `${exhibitorLabel?.first_name ?? ''}`.trim();
-    const secretary = await openSecretaryThread(browser, exhibitorName || FIRST);
-    secretaryContext = secretary.context;
-    await expect(bubble(secretary.page, FIRST)).toBeVisible();
+    await openSecretaryThread(secretaryPage, exhibitorName || FIRST);
+    await expect(bubble(secretaryPage, FIRST)).toBeVisible();
 
     // 2. Live reply, no reload.
-    await sendAndWait(secretary.page, LIVE_REPLY);
+    await sendAndWait(secretaryPage, LIVE_REPLY);
     await expect(bubble(exhibitor, LIVE_REPLY)).toBeVisible({ timeout: 20_000 });
     // The INSERT broadcast for this very reply, not a read-receipt update sharing the event name.
     const liveReplyId = await messageId(LIVE_REPLY);
@@ -223,10 +220,10 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
     await exhibitor.evaluate(() => window.dispatchEvent(new Event('offline')));
     await realtime.sever();
     const framesWhenSevered = realtime.liveFrames.length;
-    await sendAndWait(secretary.page, OFFLINE_REPLY);
-    await expect(bubble(secretary.page, OFFLINE_REPLY)).toBeVisible();
-    await sendAndWait(secretary.page, OFFLINE_REPLY_2);
-    await expect(bubble(secretary.page, OFFLINE_REPLY_2)).toBeVisible();
+    await sendAndWait(secretaryPage, OFFLINE_REPLY);
+    await expect(bubble(secretaryPage, OFFLINE_REPLY)).toBeVisible();
+    await sendAndWait(secretaryPage, OFFLINE_REPLY_2);
+    await expect(bubble(secretaryPage, OFFLINE_REPLY_2)).toBeVisible();
     // Longer than the store's refresh delay: a signal that got through would have shown by now.
     await exhibitor.waitForTimeout(2_000);
     await expect(bubble(exhibitor, OFFLINE_REPLY)).toHaveCount(0);
@@ -253,8 +250,11 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
     }
     expect(seen.refused, 'refused requests over the whole run').toEqual([]);
   } finally {
-    await removeThread(exhibitorId);
-    await secretaryContext?.close();
-    await exhibitorContext.close();
+    try {
+      await removeThread(exhibitorId);
+    } finally {
+      await secretaryContext.close();
+      await exhibitorContext.close();
+    }
   }
 });

@@ -485,7 +485,8 @@ export interface EvaluateReviewGateInput {
   /**
    * Full SHA of an earlier reviewed head whose evidence still stands because
    * everything since is a merge of the base branch that left the PR's own files
-   * untouched (review-gate-carry.ts, MYK9-3166). Owner overrides never carry.
+   * untouched (MYK9-3166) or a test-only commit (MYK9-3308); see
+   * review-gate-carry.ts. Owner overrides never carry.
    */
   carriedFrom?: string;
 }
@@ -605,7 +606,7 @@ export function carriesToNewerHead(e: GateEvidence): boolean {
 
 function carriedNoteFor(latest: GateEvidence, head: string, carriedFrom?: string): string {
   return carriedFrom && !head.startsWith(latest.head.toLowerCase())
-    ? ` (carried over a merge of the base from ${latest.head.slice(0, 9)})`
+    ? ` (carried from ${latest.head.slice(0, 9)} over base merges or test-only commits)`
     : '';
 }
 

@@ -202,7 +202,19 @@ that follows this playbook can regress.
   own floor still applies. An `owner` override is never carried, but an owner
   withdrawal is, so it keeps blocking; a later withdrawal on the reviewed commit
   still wins; any GitHub error means no carry. Any push that is not such a merge
-  needs a fresh review as before.
+  needs a fresh review as before, except the test-only commits below.
+- **A review also survives test-only commits (MYK9-3308).** A commit of the
+  PR's own may sit on that chain when every file it touches is carry-safe: a
+  `*.test.*` or `*.spec.*` file under `apps/*/src/` or `packages/*/src/` (not
+  `src/test/ci|security|rbac|database|architecture/` or a `*.source.test.*`
+  file), a walkthrough clip script (`src/test/e2e/walkthrough/clips/*.ts`), or a
+  bundle allowance file (`apps/myk9show/scripts/bundle-allowances/MYK9-<n>.json`).
+  The tree diff since the reviewed commit may then touch a PR file only when
+  that file is carry-safe, still exists, and its patch adds no `skip`, `only`,
+  `todo`, `fixme` or failing marker and removes no more test cases than it adds.
+  A change GitHub sends without a patch, test helpers, fixtures, SQL and
+  anything under `scripts/qa/` still need a fresh review. The status line says
+  `carried from <sha>`.
 - **Deferred re-review reconciliation (MYK9-533).** The `owner` override's
   `Deferred re-review: <ISSUE-ID>` line is validated by shape only at merge
   time (`[A-Z][A-Z0-9]*-\d+`), never checked to resolve — `MYK9-999999` parses

@@ -14,9 +14,10 @@
  *  1. The head has NO evidence of its own. Evidence for the exact head always
  *     decides alone, so a withdrawal or a fresh review is never outvoted.
  *  2. Walking the FIRST-parent chain from the head, every commit is a merge
- *     with exactly two parents, and its second parent is an ancestor of (or
- *     equal to) the base branch tip. A commit of the PR's own, or a merge of
- *     any other branch, ends the walk with no carry.
+ *     with exactly two parents whose second parent is an ancestor of (or
+ *     equal to) the base branch tip, or a carry-safe commit of the PR's own
+ *     (see TEST-ONLY COMMITS). Any other commit of the PR's own, or a merge
+ *     of any other branch, ends the walk with no carry.
  *  3. The walk reaches a commit that has carryable evidence within MAX_STEPS.
  *     The NEAREST such commit decides, so a later withdrawal on it still wins.
  *  4. PROTECTED files = what the PR changed at the reviewed commit, what it
@@ -30,6 +31,18 @@
  *     most COMPARE_FILE_CAP (300) files whatever the paging, so a list that
  *     reaches the cap may be cut short and is refused, as is an unusable PR
  *     file list.
+ *
+ * TEST-ONLY COMMITS (MYK9-3308). A commit of the PR's own (one parent) may
+ * also sit on the walk when every file it touches is CARRY-SAFE: a unit test
+ * or e2e spec under app or package source (not a guard test), a walkthrough
+ * clip script, or a bundle allowance file (see carrySafe below). Such a commit
+ * changes nothing the review judged, only how CI checks it or how much
+ * precache room it gets. Rule 2 then reads "a base merge or a carry-safe
+ * commit", and rule 4(b) relaxes to: the tree diff since the reviewed commit
+ * may touch a protected file only when that file is carry-safe and its patch
+ * neither deletes it, adds a skip, only, todo, fixme or failing marker, nor
+ * removes more test cases than it adds. What the base brought in must still
+ * miss every protected file.
  *
  * Owner overrides are never carried (withdrawals of them are: see
  * review-gate.ts). Any error from GitHub means no carry (fail closed).
@@ -54,6 +67,62 @@ export interface CarryInput {
   changedFiles: readonly string[];
   renamedFromFiles: readonly string[];
   fileListUnusable: boolean;
+}
+
+/**
+ * Files a commit of the PR's own may touch without voiding a clean review
+ * (MYK9-3308). Deliberately a short allowlist: tests that guard something
+ * else (CI wiring, security, RBAC, database contracts, architecture rules and
+ * source-reading `*.source.test.*` files) are not here, nor is anything under
+ * scripts/ or supabase/ besides the allowance files, nor test helpers, fixtures
+ * or the walkthrough's SQL and stack guard.
+ */
+const CARRY_SAFE_TEST =
+  /^(apps|packages)\/[^/]+\/src\/(?:[^/]+\/)*[^/]+\.(test|spec)\.[cm]?[jt]sx?$/;
+const GUARD_TEST =
+  /^apps\/[^/]+\/src\/test\/(ci|security|rbac|database|architecture)\/|\.source\.test\.[cm]?[jt]sx?$/;
+const CARRY_SAFE_OTHER: readonly RegExp[] = [
+  /^apps\/myk9show\/src\/test\/e2e\/walkthrough\/clips\/[A-Za-z0-9]+\.ts$/,
+  /^apps\/myk9show\/scripts\/bundle-allowances\/MYK9-\d+\.json$/,
+];
+
+export function carrySafe(file: string): boolean {
+  if (CARRY_SAFE_OTHER.some(p => p.test(file))) return true;
+  return CARRY_SAFE_TEST.test(file) && !GUARD_TEST.test(file);
+}
+
+/** An added line that turns a test off, marks it as failing, or narrows a run to one test. */
+const DISABLING_MARKER =
+  /\.\s*(skip|only|todo|fixme|fails|fail|skipIf|runIf)\s*[(.`]|\b(xit|xtest|xdescribe|fit|fdescribe|ftest)\s*\(/;
+/** A line that declares one test case (`it('…'`, `test.each(…)('…'`). */
+const TEST_DECLARATION = /\b(it|test)\s*(\.each\b[^(]*\([^)]*\))?\s*\(\s*['"`]/;
+
+/**
+ * True when a patch could switch tests off: an added skip, only, todo, fixme
+ * or failing marker, or fewer test declarations added than removed (a test
+ * case deleted). Renaming a test keeps the counts level.
+ */
+export function patchDisablesTests(patch: string): boolean {
+  let added = 0;
+  let removed = 0;
+  for (const line of patch.split('\n')) {
+    if (line.startsWith('+++') || line.startsWith('---')) continue;
+    if (line.startsWith('+')) {
+      if (DISABLING_MARKER.test(line)) return true;
+      if (TEST_DECLARATION.test(line)) added += 1;
+    } else if (line.startsWith('-') && TEST_DECLARATION.test(line)) {
+      removed += 1;
+    }
+  }
+  return removed > added;
+}
+
+interface FileChange {
+  filename: string;
+  previous: string;
+  status: string;
+  /** Undefined when GitHub left the patch out (binary or too large). */
+  patch: string | undefined;
 }
 
 export interface CarryResult {
@@ -103,6 +172,48 @@ function filesInCompare(
   return records.flatMap(line => line.split('\t').filter(Boolean));
 }
 
+/** Every changed file in `from...to` with its patch; undefined when the list may be cut short. */
+function changesInCompare(
+  run: CarryGhRunner,
+  repo: string,
+  from: string,
+  to: string
+): FileChange[] | undefined {
+  const records = run([
+    'api',
+    '--paginate',
+    '--jq',
+    '(.files // [])[] | {filename, previous_filename, status, patch} | @json',
+    `repos/${repo}/compare/${encodeURIComponent(from)}...${encodeURIComponent(to)}?per_page=100`,
+  ])
+    .split('\n')
+    .filter(line => line.trim() !== '');
+  if (records.length >= COMPARE_FILE_CAP) return undefined;
+  return records.map(line => {
+    const r = JSON.parse(line) as Record<string, unknown>;
+    if (typeof r.filename !== 'string' || typeof r.status !== 'string') {
+      throw new Error('compare file record without a name or status');
+    }
+    return {
+      filename: r.filename,
+      previous: typeof r.previous_filename === 'string' ? r.previous_filename : '',
+      status: r.status,
+      patch: typeof r.patch === 'string' ? r.patch : undefined,
+    };
+  });
+}
+
+/** A change a carried review may ride: carry-safe on both names, kept, and no test turned off. */
+function harmlessTestChange(c: FileChange): boolean {
+  return (
+    carrySafe(c.filename) &&
+    (c.previous === '' || carrySafe(c.previous)) &&
+    c.status !== 'removed' &&
+    c.patch !== undefined &&
+    !patchDisablesTests(c.patch)
+  );
+}
+
 function isAheadOf(run: CarryGhRunner, repo: string, from: string, to: string): boolean {
   return (
     run(['api', `repos/${repo}/compare/${from}...${to}`, '--jq', '.status']).trim() === 'ahead'
@@ -119,15 +230,21 @@ export function findCarriedHead(run: CarryGhRunner, input: CarryInput): CarryRes
     let cur = input.headSha.toLowerCase();
     for (let step = 0; step < MAX_CARRY_STEPS; step += 1) {
       const [first, second, ...rest] = parents(run, input.repo, cur);
-      if (!first || !second || rest.length > 0) return undefined;
-      if (!isAncestorOfBase(run, input.repo, second, input.baseRefName)) return undefined;
-      const brought = filesInCompare(run, input.repo, first, second);
-      if (!brought) return undefined;
-      incoming.push(...brought);
+      if (!first || rest.length > 0) return undefined;
+      if (second) {
+        if (!isAncestorOfBase(run, input.repo, second, input.baseRefName)) return undefined;
+        const brought = filesInCompare(run, input.repo, first, second);
+        if (!brought) return undefined;
+        incoming.push(...brought);
+      } else {
+        // A commit of the PR's own: only carry-safe test or allowance changes (MYK9-3308).
+        const own = changesInCompare(run, input.repo, first, cur);
+        if (!own || own.length === 0 || !own.every(harmlessTestChange)) return undefined;
+      }
       cur = first;
       if (!matchesReviewed(cur, input.reviewedHeads)) continue;
       if (!isAheadOf(run, input.repo, cur, input.headSha)) return undefined;
-      const sinceReview = filesInCompare(run, input.repo, cur, input.headSha);
+      const sinceReview = changesInCompare(run, input.repo, cur, input.headSha);
       const reviewedPr = filesInCompare(run, input.repo, input.baseRefName, cur);
       if (!sinceReview || !reviewedPr) return undefined;
       const protectedFiles = new Set([
@@ -135,7 +252,12 @@ export function findCarriedHead(run: CarryGhRunner, input: CarryInput): CarryRes
         ...input.renamedFromFiles,
         ...reviewedPr,
       ]);
-      const touched = [...incoming, ...sinceReview].some(file => protectedFiles.has(file));
+      if (incoming.some(file => protectedFiles.has(file))) return undefined;
+      const touched = sinceReview.some(
+        c =>
+          (protectedFiles.has(c.filename) || protectedFiles.has(c.previous)) &&
+          !harmlessTestChange(c)
+      );
       return touched ? undefined : { from: cur };
     }
   } catch {

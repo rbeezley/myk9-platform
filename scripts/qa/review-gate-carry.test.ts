@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateReviewGate, runCli, type GateComment } from './review-gate';
-import { COMPARE_FILE_CAP, findCarriedHead, MAX_CARRY_STEPS } from './review-gate-carry';
+import {
+  carrySafe,
+  COMPARE_FILE_CAP,
+  findCarriedHead,
+  MAX_CARRY_STEPS,
+  patchDisablesTests,
+} from './review-gate-carry';
 
 /** Synthetic SHAs and a repo that does not exist; nothing here can reach GitHub. */
 const sha = (c: string) => c.repeat(40);
@@ -16,6 +22,10 @@ interface Graph {
   inBase: Set<string>;
   /** Files by compare range `<from>...<to>`; a missing range is empty. */
   files: Record<string, string[]>;
+  /** Patches by file name for the `@json` change records; absent means an empty patch. */
+  patches?: Record<string, string | null>;
+  /** Status by file name for the `@json` change records; absent means `modified`. */
+  statuses?: Record<string, string>;
   /** Status of the reviewed commit against the head. */
   diffStatus?: string;
   calls: string[][];
@@ -46,6 +56,18 @@ function fakeGraph(overrides: Partial<Graph> = {}): { run: (a: string[]) => stri
     if (compare) {
       const from = decodeURIComponent(compare[1] ?? '');
       const to = decodeURIComponent(compare[2] ?? '');
+      if (args.some(a => a.includes('@json'))) {
+        return (g.files[`${from}...${to}`] ?? [])
+          .map(f =>
+            JSON.stringify({
+              filename: f,
+              previous_filename: null,
+              status: g.statuses?.[f] ?? 'modified',
+              patch: g.patches?.[f] === null ? null : (g.patches?.[f] ?? ''),
+            })
+          )
+          .join('\n');
+      }
       if (args.includes('--paginate')) {
         return (g.files[`${from}...${to}`] ?? []).map(f => `${f}\t`).join('\n');
       }
@@ -95,8 +117,9 @@ describe('findCarriedHead', () => {
     expect(g.calls).toHaveLength(0);
   });
 
-  it('refuses when the head is a commit of the PR, not a merge', () => {
-    const { run } = fakeGraph({ parents: { [MERGE]: [REVIEWED] } });
+  it('refuses when the head is a commit of the PR that changes app code', () => {
+    const { run, g } = fakeGraph({ parents: { [MERGE]: [REVIEWED] } });
+    g.files[RANGE_SINCE_REVIEW] = ['apps/myk9show/src/features/x/Thing.tsx'];
     expect(findCarriedHead(run, input())).toBeUndefined();
   });
 
@@ -191,6 +214,98 @@ describe('findCarriedHead', () => {
   });
 });
 
+describe('findCarriedHead over test-only commits (MYK9-3308)', () => {
+  const OWN = sha('6');
+  const SPEC = 'apps/myk9show/src/test/e2e/isolated/requestBudgets.spec.ts';
+  const CLIP = 'apps/myk9show/src/test/e2e/walkthrough/clips/approveEntries.ts';
+  const ALLOWANCE = 'apps/myk9show/scripts/bundle-allowances/MYK9-3247.json';
+  const APP = 'apps/myk9show/src/features/x/Thing.tsx';
+  const ownCommit = (files: string[], over: Partial<Graph> = {}) =>
+    fakeGraph({
+      parents: { [OWN]: [REVIEWED] },
+      files: { [`${REVIEWED}...${OWN}`]: files, [RANGE_REVIEWED_PR]: [APP] },
+      ...over,
+    });
+  const ownInput = (files: string[]) => input({ headSha: OWN, changedFiles: [APP, ...files] });
+
+  it('carries over a commit that only fixes an e2e spec, a clip and an allowance', () => {
+    const files = [SPEC, CLIP, ALLOWANCE];
+    const { run } = ownCommit(files);
+    expect(findCarriedHead(run, ownInput(files))).toEqual({ from: REVIEWED });
+  });
+
+  it('carries over a test-only commit followed by a merge of the base', () => {
+    const { run } = fakeGraph({
+      parents: { [MERGE]: [OWN, MAIN_OLD], [OWN]: [REVIEWED] },
+      files: {
+        [`${REVIEWED}...${OWN}`]: [SPEC],
+        [`${OWN}...${MAIN_OLD}`]: ['src/other/main.ts'],
+        [RANGE_SINCE_REVIEW]: [SPEC, 'src/other/main.ts'],
+        [RANGE_REVIEWED_PR]: [APP],
+      },
+    });
+    expect(findCarriedHead(run, input({ changedFiles: [APP, SPEC] }))).toEqual({ from: REVIEWED });
+  });
+
+  it.each([
+    ['app code', [SPEC, APP]],
+    ['a CI guard test', ['apps/myk9show/src/test/ci/lessonGuards.test.ts']],
+    ['a source-reading contract test', ['apps/myk9show/src/test/dayOfUndoToast.source.test.ts']],
+    ['a review-tooling test', ['scripts/qa/review-gate.test.ts']],
+    ['a walkthrough SQL fixture', ['apps/myk9show/src/test/e2e/walkthrough/sql/showDay.sql']],
+  ])('refuses a commit of the PR that touches %s', (_label, files) => {
+    const { run } = ownCommit(files);
+    expect(findCarriedHead(run, ownInput(files))).toBeUndefined();
+  });
+
+  it.each([
+    ['adds a skip', `+  it.skip('saves', () => {})`],
+    ['adds an only', `+  test.only('saves', async () => {})`],
+    ['marks a test as failing', `+  it.fails('saves', () => {})`],
+    ['deletes a test case', `-  it('saves', () => {\n-    expect(1).toBe(1);\n-  });`],
+  ])('refuses a spec change that %s', (_label, patch) => {
+    const { run } = ownCommit([SPEC], { patches: { [SPEC]: patch } });
+    expect(findCarriedHead(run, ownInput([SPEC]))).toBeUndefined();
+  });
+
+  it('refuses a deleted test file and a change GitHub sent without a patch', () => {
+    const removed = ownCommit([SPEC], { statuses: { [SPEC]: 'removed' } });
+    expect(findCarriedHead(removed.run, ownInput([SPEC]))).toBeUndefined();
+    const noPatch = ownCommit([SPEC], { patches: { [SPEC]: null } });
+    expect(findCarriedHead(noPatch.run, ownInput([SPEC]))).toBeUndefined();
+  });
+
+  it('still refuses when the base brought in a change to a test the PR touches', () => {
+    const { run } = fakeGraph({
+      parents: { [MERGE]: [OWN, MAIN_OLD], [OWN]: [REVIEWED] },
+      files: {
+        [`${REVIEWED}...${OWN}`]: [SPEC],
+        [`${OWN}...${MAIN_OLD}`]: [SPEC],
+        [RANGE_SINCE_REVIEW]: [SPEC],
+        [RANGE_REVIEWED_PR]: [APP],
+      },
+    });
+    expect(findCarriedHead(run, input({ changedFiles: [APP, SPEC] }))).toBeUndefined();
+  });
+
+  it('names carry-safe paths narrowly', () => {
+    expect(carrySafe('packages/replication/src/sync.test.ts')).toBe(true);
+    expect(carrySafe('apps/myk9show/src/test/pages/ShowDetailsPage.test.tsx')).toBe(true);
+    expect(carrySafe('apps/myk9show/src/test/security/rls.test.ts')).toBe(false);
+    expect(carrySafe('apps/myk9show/src/test/e2e-helpers/auth.ts')).toBe(false);
+    expect(carrySafe('apps/myk9show/src/test/e2e/walkthrough/localStackGuard.ts')).toBe(false);
+    expect(carrySafe('apps/myk9show/scripts/bundle-allowances/notes.json')).toBe(false);
+    expect(carrySafe('supabase/tests/entries.test.sql')).toBe(false);
+  });
+
+  it('lets a renamed or reworded test through', () => {
+    expect(patchDisablesTests(`-  it('saves', () => {\n+  it('saves the form', () => {`)).toBe(
+      false
+    );
+    expect(patchDisablesTests(`+    await page.getByText(/entries/).waitFor();`)).toBe(false);
+  });
+});
+
 const clean = (head: string, reviewer = 'codex', verdict = 'no findings') =>
   `Review gate: ${reviewer} reviewed abc1234..${head.slice(0, 9)} — ${verdict}`;
 const gateComment = (body: string, updatedAt = '2026-12-17T01:00:00Z'): GateComment => ({
@@ -211,7 +326,7 @@ describe('evaluateReviewGate with carriedFrom', () => {
       comments: [gateComment(clean(REVIEWED))],
     });
     expect(result.state).toBe('success');
-    expect(result.description).toContain('carried over a merge of the base');
+    expect(result.description).toContain('carried from ');
   });
 
   it('is red without carriedFrom: the review is pinned to the old head', () => {
@@ -332,6 +447,6 @@ describe('runCli carries a review over a merge of main', () => {
     expect(code).toBe(0);
     const fields = posted.flat().join(' ');
     expect(fields).toContain('state=success');
-    expect(fields).toContain('carried over a merge of the base');
+    expect(fields).toContain('carried from ');
   });
 });

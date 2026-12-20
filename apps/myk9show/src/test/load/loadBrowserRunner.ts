@@ -27,6 +27,7 @@ import { startLoadGeneratorSampler, type LoadGeneratorSampler } from './loadGene
 import { FailurePageStateCollector } from './loadFailurePageState';
 import { LoadMetrics, type LoadMetricSamples } from './loadMetrics';
 import {
+  readParkedMutationCount,
   readPendingMutationCount,
   waitForQueueDrain,
   waitForReplicatedEntry,
@@ -130,6 +131,7 @@ export async function runBrowserLoad(
   let generatorSampler: LoadGeneratorSampler | undefined;
   let maxQueueDepth = 0;
   let finalQueueDepth = 0;
+  let parkedWrites = 0;
   let queueTelemetryFailures = 0;
   const lifecycle = new LoadSessionLifecycle(assignments);
   const durationMs = options.smoke ? 30_000 : scenario.durationMs;
@@ -296,7 +298,14 @@ export async function runBrowserLoad(
             const queueDepth = await readPendingMutationCount(page);
             maxQueueDepth = Math.max(maxQueueDepth, queueDepth);
             await waitForQueueDrain(page);
-            finalQueueDepth += await readPendingMutationCount(page);
+            // Await into a local, then add at once: sessions finish together, and
+            // `total += await` would read the shared total before the await and lose a
+            // concurrent count. Adding each count as soon as it is read keeps it if the
+            // next probe fails.
+            const finalDepth = await readPendingMutationCount(page);
+            finalQueueDepth += finalDepth;
+            const parked = await readParkedMutationCount(page);
+            parkedWrites += parked;
           } catch {
             queueTelemetryFailures += 1;
           }
@@ -373,6 +382,7 @@ export async function runBrowserLoad(
       elapsedMs,
       maxReplicationQueueDepth: maxQueueDepth,
       finalReplicationQueueDepth: finalQueueDepth,
+      parkedReplicationWrites: parkedWrites,
       queueTelemetryFailures,
       expectedPersistedScores: scoredEntryIds.size,
       persistedScores: persistence.count,
@@ -457,6 +467,8 @@ export async function mapWithConcurrency<T, TResult>(
       try {
         results[index] = await mapper(values[index], index);
       } catch (error) {
+        // Any worker's error stops the pool; which one is kept does not matter.
+        // eslint-disable-next-line require-atomic-updates
         firstError = error;
       }
     }

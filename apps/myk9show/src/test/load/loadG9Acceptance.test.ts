@@ -120,6 +120,8 @@ describe('a required metric that misses its target withholds PASS and the ceilin
 describe('integrity invariants keep withholding PASS and the ceiling', () => {
   it.each([
     ['queues did not drain', { finalReplicationQueueDepth: 3 }],
+    // Dec 19 Small run: three scores parked on devices while every queue read 0 (MYK9-3259).
+    ['writes parked as refused with drained queues', { parkedReplicationWrites: 3 }],
     ['queue telemetry incomplete', { queueTelemetryFailures: 1 }],
     ['persistence did not reconcile', { persistedScores: 9 }],
     ['availability below target', { availabilityPercent: 10 }],

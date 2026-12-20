@@ -81,6 +81,7 @@ const observation: LoadObservation = {
   exhaustedRetries: 0,
   maxReplicationQueueDepth: 3,
   finalReplicationQueueDepth: 0,
+  parkedReplicationWrites: 0,
   queueTelemetryFailures: 0,
   expectedPersistedScores: 440,
   persistedScores: 440,

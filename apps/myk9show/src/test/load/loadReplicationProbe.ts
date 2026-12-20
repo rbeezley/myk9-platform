@@ -3,6 +3,8 @@ import type { Page } from '@playwright/test';
 
 const REPLICATION_DB_NAME = 'myK9_Replication';
 const PENDING_MUTATIONS_STORE = 'pending_mutations';
+/** The device dead-letter store: writes parked as refused, which no drain will ever send. */
+const FAILED_MUTATIONS_STORE = 'failed_mutations';
 export const QUEUE_DRAIN_TIMEOUT_MS = SYNC_INTERVAL_MS + 30_000;
 /** Each individual queue probe retries against its own deadline. */
 export const QUEUE_PROBE_DEADLINE_MS = 20_000;
@@ -17,13 +19,26 @@ export async function waitForQueueDrain(page: Page): Promise<void> {
 }
 
 export async function readPendingMutationCount(page: Page): Promise<number> {
+  return readStoreCount(page, PENDING_MUTATIONS_STORE);
+}
+
+/**
+ * Writes this device parked as refused (MYK9-3259). A parked write leaves the
+ * pending queue, so a drained queue alone does not mean every write reached the
+ * server: in the Dec 19 Small run three scores sat here while the queue read 0.
+ */
+export async function readParkedMutationCount(page: Page): Promise<number> {
+  return readStoreCount(page, FAILED_MUTATIONS_STORE);
+}
+
+async function readStoreCount(page: Page, storeName: string): Promise<number> {
   const deadline = Date.now() + QUEUE_PROBE_DEADLINE_MS;
   let lastError: unknown;
 
   while (Date.now() < deadline) {
     if (page.isClosed()) throw new Error('Cannot read replication queue from a closed page.');
     try {
-      return await evaluatePendingMutationCount(page);
+      return await evaluateStoreCount(page, storeName);
     } catch (error) {
       lastError = error;
       await page.waitForLoadState('domcontentloaded', { timeout: 2_000 }).catch(() => undefined);
@@ -36,7 +51,7 @@ export async function readPendingMutationCount(page: Page): Promise<number> {
   });
 }
 
-async function evaluatePendingMutationCount(page: Page): Promise<number> {
+async function evaluateStoreCount(page: Page, storeName: string): Promise<number> {
   return page.evaluate(
     ({ dbName, storeName, timeoutMs }) =>
       new Promise<number>((resolve, reject) => {
@@ -84,7 +99,7 @@ async function evaluatePendingMutationCount(page: Page): Promise<number> {
       }),
     {
       dbName: REPLICATION_DB_NAME,
-      storeName: PENDING_MUTATIONS_STORE,
+      storeName,
       timeoutMs: QUEUE_PROBE_TIMEOUT_MS,
     }
   );

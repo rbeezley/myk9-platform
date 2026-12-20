@@ -273,6 +273,10 @@ export function aggregateLoadShardArtifacts(
         observations,
         observation => observation.finalReplicationQueueDepth
       ),
+      parkedReplicationWrites: sum(
+        observations,
+        observation => observation.parkedReplicationWrites
+      ),
       queueTelemetryFailures: sum(observations, observation => observation.queueTelemetryFailures),
       expectedPersistedScores: sum(
         observations,

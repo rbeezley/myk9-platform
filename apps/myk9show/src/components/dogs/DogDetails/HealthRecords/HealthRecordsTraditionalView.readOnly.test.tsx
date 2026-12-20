@@ -8,7 +8,7 @@ const d = '2026-01-02';
 const data = {
   vetVisitsData: [{ id: 'v1', reason: 'Checkup', visit_date: d, vet_name: 'Dr Lee' }],
   vaccinationsData: [
-    { id: 'p1', vaccine_name: 'Rabies', administered_date: d, next_due_date: '2027-01-02' },
+    { id: 'p1', vaccine_name: 'Rabies', date_given: d, expiration_date: '2027-01-02' },
   ],
   medicationsData: [{ id: 'm1', medication_name: 'Apoquel', start_date: d }],
   allergiesData: [{ id: 'a1', allergen: 'Chicken' }],

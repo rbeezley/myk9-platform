@@ -17,7 +17,7 @@ import { goOffline, reportOffline } from './helpers/offlineBackend';
  */
 const MAX_ARMBAND_GET_REQUESTS = 3;
 /** The request count must hold still this long before it is asserted on. */
-const QUIET_MS = 8_000;
+const QUIET_MS = 15_000;
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -29,6 +29,11 @@ function savedIds(page: Page, tableName: string): Promise<string[]> {
         open.onerror = () => resolve([]);
         open.onsuccess = () => {
           const db = open.result;
+          if (!db.objectStoreNames.contains('replicated_tables')) {
+            db.close();
+            resolve([]);
+            return;
+          }
           const rows = db
             .transaction('replicated_tables')
             .objectStore('replicated_tables')
@@ -51,14 +56,68 @@ function savedIds(page: Page, tableName: string): Promise<string[]> {
   );
 }
 
+interface SavedArmband {
+  showId: string;
+  dogId: string;
+  armbandNumber: string;
+}
+
+/** The armband assignments on the device, read from each row's stored data. */
+function savedArmbands(page: Page): Promise<SavedArmband[]> {
+  return page.evaluate(
+    () =>
+      new Promise<SavedArmband[]>(resolve => {
+        const open = indexedDB.open('myK9_Replication');
+        open.onerror = () => resolve([]);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains('replicated_tables')) {
+            db.close();
+            resolve([]);
+            return;
+          }
+          const rows = db
+            .transaction('replicated_tables')
+            .objectStore('replicated_tables')
+            .getAll();
+          rows.onsuccess = () => {
+            db.close();
+            const out: SavedArmband[] = [];
+            for (const row of rows.result as Array<{
+              tableName?: string;
+              data?: Record<string, unknown>;
+            }>) {
+              if (row.tableName !== 'armbands' || !row.data) continue;
+              const showId = row.data.showId ?? row.data.show_id;
+              const dogId = row.data.dogId ?? row.data.dog_id;
+              const number = row.data.armbandNumber ?? row.data.armband_number;
+              if (showId && dogId && number != null) {
+                out.push({
+                  showId: String(showId),
+                  dogId: String(dogId),
+                  armbandNumber: String(number),
+                });
+              }
+            }
+            resolve(out);
+          };
+          rows.onerror = () => {
+            db.close();
+            resolve([]);
+          };
+        };
+      })
+  );
+}
+
 test('My Entries keeps armband requests low and the own armbands survive a cold offline reload', async ({
   page,
   context,
 }) => {
   let armbandGets = 0;
-  const armbandRows: Array<{ id: string; dog_id: string | null; is_available: boolean | null }> =
-    [];
-  const ownDogIds = new Set<string>();
+  // The assignments the account's own entries say exist, read from the entries view rather than
+  // from the armband requests under test, so a show or dog the armband sync drops cannot hide.
+  const expectedAssignments = new Map<string, { showId: string; dogId: string; armband: string }>();
 
   page.on('response', async response => {
     const request = response.request();
@@ -71,14 +130,18 @@ test('My Entries keeps armband requests low and the own armbands survive a cold 
     try {
       const rows = (await response.json()) as Array<Record<string, unknown>>;
       for (const row of rows) {
-        if (isArmbands) {
-          armbandRows.push({
-            id: String(row.id),
-            dog_id: typeof row.dog_id === 'string' ? row.dog_id : null,
-            is_available: typeof row.is_available === 'boolean' ? row.is_available : null,
+        if (
+          !isArmbands &&
+          typeof row.dog_id === 'string' &&
+          typeof row.show_id === 'string' &&
+          row.armband != null &&
+          String(row.armband) !== ''
+        ) {
+          expectedAssignments.set(`${row.show_id}:${row.dog_id}`, {
+            showId: row.show_id,
+            dogId: row.dog_id,
+            armband: String(row.armband),
           });
-        } else if (typeof row.dog_id === 'string') {
-          ownDogIds.add(row.dog_id);
         }
       }
     } catch {
@@ -119,24 +182,28 @@ test('My Entries keeps armband requests low and the own armbands survive a cold 
   expect(armbandGets).toBeGreaterThan(0);
   expect(armbandGets).toBeLessThanOrEqual(MAX_ARMBAND_GET_REQUESTS);
 
-  const ownArmbandIds = [
-    ...new Set(
-      armbandRows
-        .filter(row => row.is_available === false && row.dog_id && ownDogIds.has(row.dog_id))
-        .map(row => row.id)
-    ),
-  ];
+  const expected = [...expectedAssignments.values()];
   expect(
-    ownArmbandIds.length,
-    "the demo exhibitor's dogs should hold at least one assigned armband"
+    expected.length,
+    "the demo exhibitor's entries should name at least one assigned armband"
   ).toBeGreaterThan(0);
-  expect(await savedIds(page, 'armbands')).toEqual(expect.arrayContaining(ownArmbandIds));
+  const missing = (saved: SavedArmband[]) =>
+    expected.filter(
+      want =>
+        !saved.some(
+          have =>
+            have.showId === want.showId &&
+            have.dogId === want.dogId &&
+            have.armbandNumber === want.armband
+        )
+    );
+  expect(missing(await savedArmbands(page))).toEqual([]);
 
   const interceptedCount = await goOffline(context);
   await reportOffline(context);
   await page.reload({ waitUntil: 'domcontentloaded' });
 
   await expect(countStatus).toBeVisible({ timeout: 30_000 });
-  expect(await savedIds(page, 'armbands')).toEqual(expect.arrayContaining(ownArmbandIds));
+  expect(missing(await savedArmbands(page))).toEqual([]);
   expect(interceptedCount()).toBeGreaterThan(0);
 });

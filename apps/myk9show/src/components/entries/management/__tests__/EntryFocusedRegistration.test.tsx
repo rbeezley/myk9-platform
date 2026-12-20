@@ -291,6 +291,26 @@ describe('EntryFocusedRegistration', () => {
     ).toBeVisible();
   });
 
+  it('does not name an owner on Accept and Reject when no owner is recorded (MYK9-3247)', () => {
+    const unowned = groupEntriesByShowRegistration([
+      entry('entry-1', 'Poppy', 'Alice Martin', 'dog-1'),
+    ])[0]!;
+
+    render(
+      <EntryFocusedRegistration
+        registration={unowned}
+        onStatusChange={vi.fn()}
+        onCheckInStatusChange={vi.fn()}
+        onOpenArmbandDialog={vi.fn()}
+        onEntryRemoved={vi.fn()}
+        onBulkStatusChange={vi.fn()}
+        paymentLedger={{ record: vi.fn(), markPaidOnline: vi.fn(), todayInShowZone: '2026-09-17' }}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /^Accept this entry on this form/ })).toBeVisible();
+  });
+
   describe('Add entry for the exhibitor (MYK9-1594)', () => {
     const props = () => ({
       onStatusChange: vi.fn(),

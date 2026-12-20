@@ -14,6 +14,10 @@ import {
 export interface LandingEntryMomentLabels {
   /** "Dec 5", the day alone, for styles that print the time in a cell of its own */
   day: string;
+  /** "Dec 5, 2026", the day alone with its year, for the particulars rows (EntryMomentText) */
+  shortDay: string;
+  /** "Friday, December 5, 2026", the long day alone (EntryMomentText) */
+  longDay: string;
   /** "Dec 5 at 8:00 AM" */
   monthDay: string;
   /** "December 5 at 8:00 AM" */
@@ -56,6 +60,8 @@ function momentLabels(
   const zone = entryZoneAbbreviation(instant, timeZone);
   return {
     day: formatEntryDay(day, 'monthDay'),
+    shortDay: formatEntryDay(day, 'short'),
+    longDay: formatEntryDay(day, 'long'),
     monthDay: formatEntryMoment(day, time, 'monthDay'),
     monthDayLong: formatEntryMoment(day, time, 'monthDayLong'),
     short: formatEntryMoment(day, time, 'short'),

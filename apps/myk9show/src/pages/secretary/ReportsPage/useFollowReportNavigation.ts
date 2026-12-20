@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getReportById } from '@/lib/reports/reportRegistry';
+import { requestedReportParam } from './useFinancialView';
 
 const EDIT_PANEL_PARAMS = ['edit', 'editTab', 'editFocus'];
 
@@ -43,7 +44,7 @@ export function useFollowReportNavigation({
       withoutEditPanelParams(search) === withoutEditPanelParams(seenSearch);
     const requested = onlyEditPanelMoved
       ? undefined
-      : getReportById(searchParams.get('report') ?? '');
+      : getReportById(requestedReportParam(searchParams) ?? '');
     if (requested?.enabled) {
       onRequested(requested, searchParams);
       setFollowed(count => count + 1);

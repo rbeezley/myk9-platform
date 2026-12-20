@@ -7,11 +7,10 @@ import { expandReportPhases } from '../helpers/reportPhases';
  *
  * Strategy:
  *   - Sign in as the secretary fixture, land on /secretary/reports.
- *   - Verify the four SHOW-PHASE sections render (Before / During / After the
- *     show, Anytime). MYK9-630 phase 3
- *     replaced the old category headings (Operational / Organization /
- *     Financial / Statistics) with these; the reports themselves are
- *     unchanged and none is gated by show status.
+ *   - Verify the everyday groups render (Before / During / Results /
+ *     Financials; MYK9-3251 replaced the four show-phase sections), and that
+ *     the rest stay reachable under "More reports & AKC forms". None is gated
+ *     by show status.
  *   - Pick "Financial Report" and verify it renders the report header (with
  *     either fee-bearing rows or the empty-state — either path proves
  *     reachability).
@@ -40,16 +39,16 @@ test.describe('Reports UI — secretary', () => {
     await signInAsSecretary(page);
   });
 
-  test('report catalog renders all four phase sections', async ({ page }) => {
+  test('report picker renders every everyday group', async ({ page }) => {
     await page.goto(REPORTS_PATH);
 
-    // INTENT (regression guard, carried across the MYK9-630 phase-3 regroup):
-    // all four group labels must be present in the listbox. The guard exists
+    // INTENT (regression guard, carried across the MYK9-630 phase-3 regroup and the MYK9-3251
+    // picker): every everyday group label must be present. The guard exists
     // because a grouping map that omits a bucket silently hides every report in
     // it — that is how Financial Report and the four entry-counts reports
     // disappeared for weeks under the old category headings.
-    for (const label of ['Before the show', 'During the show', 'After the show', 'Anytime']) {
-      await expect(page.getByRole('region', { name: label })).toBeVisible();
+    for (const label of ['Before', 'During', 'Results', 'Financials']) {
+      await expect(page.getByRole('region', { name: label, exact: true })).toBeVisible();
     }
 
     // Financial Report and the four statistics reports are reachable.
@@ -73,8 +72,13 @@ test.describe('Reports UI — secretary', () => {
     const card = getReportCard(page, 'Financial Report');
     await card.getByRole('button').first().click();
 
-    // The card reflects the financial-report selection.
-    await expect(card.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
+    // The selected report's own heading names it. Below 1024px the list hides once a report is
+    // open (MYK9-3251), so the card itself is not the thing to check.
+    await expect(
+      page
+        .getByRole('region', { name: 'Selected report' })
+        .getByRole('heading', { level: 2, name: 'Financial Report' })
+    ).toBeVisible();
 
     // Codex 4869 r2 (MYK9-2710): the Financial Report renders without entries, so every result
     // is inside the preview frame: the net total (the show holds money), the money notice (the

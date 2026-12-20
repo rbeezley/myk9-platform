@@ -330,8 +330,8 @@ export function buildShowToolsCatalogue(
   const secretaryReason = viewer.canOperateShow ? undefined : TRIAL_SECRETARY_ONLY_REASON;
   const rows = ROWS.filter(row => !viewer.hiddenToolIds?.has(row.id)).map((row): AppAction => {
     const page = pageTools.get(row.id);
-    const disabledReason =
-      (row.secretaryOnly ? secretaryReason : undefined) ?? page?.disabledReason;
+    const roleReason = row.secretaryOnly ? secretaryReason : undefined;
+    const disabledReason = roleReason ?? page?.disabledReason;
     return {
       id: `show-tool-${row.id}`,
       label: row.label,
@@ -343,6 +343,7 @@ export function buildShowToolsCatalogue(
       ...(page?.attentionLabel ? { badge: page.attentionLabel } : {}),
       ...(page?.attentionLabel && page.attentionTone ? { badgeTone: page.attentionTone } : {}),
       ...(disabledReason ? { disabledReason } : {}),
+      ...(roleReason ? { roleLocked: true as const } : {}),
     };
   });
 
@@ -365,6 +366,7 @@ export function buildShowToolsCatalogue(
       group: 'tools-entries',
       icon: 'add-entry',
       ...(addEntryReason ? { disabledReason: addEntryReason } : {}),
+      ...(secretaryReason ? { roleLocked: true as const } : {}),
     },
     // A manager who is not the trial secretary cannot reach the secretary flow, so the exhibitor
     // path stays for them.
@@ -389,6 +391,7 @@ export function buildShowToolsCatalogue(
       group: 'tools-entries',
       icon: 'add-entry',
       ...(lateEntryReason ? { disabledReason: lateEntryReason } : {}),
+      ...(secretaryReason ? { roleLocked: true as const } : {}),
     },
   ];
 

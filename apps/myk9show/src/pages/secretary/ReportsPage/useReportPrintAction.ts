@@ -1,0 +1,106 @@
+import type { RefObject } from 'react';
+import { toast } from 'sonner';
+
+import type { PaperworkDescriptor } from '@/features/show-map/cockpit/paperworkPrintState';
+import { recordPaperworkPrinted } from '@/features/show-map/cockpit/paperworkPrintActions';
+
+import { blockedPrintMessage, type PrintReadiness } from './reportReadinessCopy';
+import { printIframe } from './reportPreviewUtils';
+
+interface ReportPrintActionInput {
+  reportType: string;
+  judgeBlock: string | null | undefined;
+  printReadiness: PrintReadiness;
+  judgeDayNotFoundMessage: string | null | undefined;
+  iframeRef: RefObject<HTMLIFrameElement | null>;
+  paperworkDescriptor: PaperworkDescriptor | null;
+  printStatusKnown: boolean;
+  printStatusUnavailable: boolean;
+  printState: unknown;
+  user: Parameters<typeof recordPaperworkPrinted>[0]['user'] | null | undefined;
+}
+
+/**
+ * The Reports page's Print button (moved out of the page, MYK9-3251, unchanged). Every guard runs
+ * before the browser's print dialog, and a print is offered for recording, never assumed.
+ */
+export function useReportPrintAction(input: ReportPrintActionInput): () => void {
+  const confirmPrinted = async (descriptor: PaperworkDescriptor) => {
+    if (!input.user || !input.printStatusKnown || !input.printState) {
+      toast.error('Print status is unavailable. Restart the app before recording it printed.');
+      return;
+    }
+    try {
+      await recordPaperworkPrinted({
+        descriptor,
+        user: input.user,
+        message: 'Marked as printed.',
+        undoReason: 'Undid print confirmation',
+        undoFailureMessage: 'Could not undo that. The packet is still marked printed.',
+      });
+    } catch {
+      toast.error('Could not save that. Nothing was recorded, so try marking it printed again.');
+    }
+  };
+
+  return () => {
+    // MYK9-1854: an official AKC form never prints while a class has no judge.
+    if (input.judgeBlock) {
+      toast(input.judgeBlock);
+      return;
+    }
+    // Check the DATA before the iframe. A paused query renders an empty report
+    // whose iframe body is non-empty, so printIframe() happily returns true and
+    // the secretary gets a roster with no dogs on it.
+    //
+    // Armband labels are exempt (see blockedPrintMessage).
+    const blockedMessage = blockedPrintMessage(input.reportType, input.printReadiness);
+    if (blockedMessage) {
+      toast(blockedMessage);
+      return;
+    }
+    // A linked judge day that is not in this show would print an empty catalog (MYK9-1036).
+    if (input.judgeDayNotFoundMessage) {
+      toast(input.judgeDayNotFoundMessage);
+      return;
+    }
+    const printResult = printIframe(input.iframeRef);
+    if (printResult === 'empty') {
+      toast('There are no eligible entries to print for this selection.');
+      return;
+    }
+    if (printResult === 'not-ready') {
+      toast('Still building the preview. It will be ready in a moment.');
+      return;
+    }
+    // Offered, not demanded. window.print() reports nothing back -- not whether
+    // a printer was chosen, not whether the secretary pressed Escape -- so a
+    // modal raised here asks "Did the Check-in Sheet print correctly?" about
+    // paper that may not exist, which is the confirmation-dialog-for-a-routine-
+    // action that docs/INTENT.md names as a secretary anti-pattern. A toast
+    // makes the same record available and costs nothing to ignore.
+    //
+    // The packet panel's "Mark printed" button still opens the dialog, and
+    // should: there the secretary asked for it.
+    if (input.paperworkDescriptor) {
+      const descriptor = input.paperworkDescriptor;
+      if (!input.printStatusKnown || !input.printState) {
+        toast(
+          input.printStatusUnavailable
+            ? 'Print dialog opened. Restart the app before recording it printed because print status is unavailable.'
+            : 'Print dialog opened. Wait for print status to finish loading before recording it printed.'
+        );
+        return;
+      }
+      // "Print dialog opened", not "Sent to your printer" -- the comment above
+      // says window.print() reports nothing back, so claiming it printed would
+      // assert the very thing that is unknowable.
+      toast('Print dialog opened.', {
+        action: {
+          label: 'Mark printed',
+          onClick: () => void confirmPrinted(descriptor),
+        },
+      });
+    }
+  };
+}

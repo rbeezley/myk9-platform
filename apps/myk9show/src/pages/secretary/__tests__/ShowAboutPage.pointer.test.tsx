@@ -22,21 +22,19 @@ vi.mock('@/components/shows/ShowDetails/showManagementOutlet', () => ({
   }),
 }));
 vi.mock('@/features/premium/PremiumDownloadCard', () => ({ PremiumDownloadCard: () => null }));
-vi.mock('@/features/premium/LandingPageCard', () => ({ LandingPageCard: () => null }));
 vi.mock('@/features/show-workbench/useShowWithLiveUses', () => ({
   useShowWithLiveUses: (show: unknown) => show,
 }));
 vi.mock('@/components/shows/about/ShowAboutFacts', () => ({
   ShowAboutEntries: () => null,
   ShowAboutWhere: () => null,
+}));
+vi.mock('@/components/shows/about/ShowAboutWithdrawal', () => ({
   ShowAboutWithdrawal: () => null,
+  WITHDRAWAL_POLICY_ANCHOR: 'details-withdrawal-policy',
 }));
-vi.mock('@/components/shows/overview/AboutThisShowCard', () => ({
-  AboutThisShowCard: () => null,
-}));
-vi.mock('@/components/shows/about/ShowAboutAccessCodesLink', () => ({
-  ShowAboutAccessCodesLink: () => null,
-}));
+vi.mock('@/components/shows/about/ShowAboutPeople', () => ({ ShowAboutPeople: () => null }));
+vi.mock('@/components/shows/about/ShowAboutTools', () => ({ ShowAboutTools: () => null }));
 
 describe('ShowAboutPage requirement lists (MYK9-2643)', () => {
   it('shows no requirement or blocker boxes, only a link to Show Desk', () => {

@@ -115,11 +115,51 @@ export function LauncherShowBar({
 }
 
 /**
+ * My Tools (MYK9-3255): the tools she starred, above the usual groups and never folded, in a quiet
+ * tinted strip that runs across the columns. Each row is a copy of its catalogue row (its own cmdk
+ * value), so the original stays where she knows it.
+ */
+function MyToolsStrip({ group, columns }: { group: LauncherGroupData; columns: number }) {
+  return (
+    <Command.Group
+      heading={group.heading}
+      className={cn(
+        LAUNCHER_HEADING_CLASS,
+        'mb-2 [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-primary',
+        '[&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:grid-cols-1 [&_[cmdk-group-items]]:gap-x-4',
+        '[&_[cmdk-group-items]]:rounded-lg [&_[cmdk-group-items]]:border [&_[cmdk-group-items]]:border-border [&_[cmdk-group-items]]:bg-muted/40 [&_[cmdk-group-items]]:p-1',
+        STRIP_COLUMNS[Math.min(columns, 3)]
+      )}
+      data-testid={`header-action-group-${group.id}`}
+    >
+      {group.rows.map(row => (
+        <LauncherRow key={row.id} row={row} />
+      ))}
+    </Command.Group>
+  );
+}
+
+/** Literal classes for the strip's grid, so Tailwind sees each one. Index is the column count. */
+const STRIP_COLUMNS = [
+  '',
+  '',
+  'sm:[&_[cmdk-group-items]]:grid-cols-2',
+  'sm:[&_[cmdk-group-items]]:grid-cols-3',
+] as const;
+
+/**
  * The view before typing: the page's groups in columns that follow the content, then Create new.
  * On a desktop Create new is a quiet bar along the bottom; on a phone its rows end the sheet.
  */
-export function LauncherBrowse({ layout }: { layout: LauncherLayout<LauncherGroupData> }) {
-  const { columns, create, close } = layout;
+export function LauncherBrowse({
+  layout,
+  tip,
+}: {
+  layout: LauncherLayout<LauncherGroupData>;
+  /** A one-line hint above the groups (My Tools' first-use tip), when there is one. */
+  tip?: string | undefined;
+}) {
+  const { columns, create, close, pinned } = layout;
   const isPhone = useMediaQuery(PHONE_QUERY);
   const flat = columns.flat();
   const folds = isPhone && flat.length >= FOLD_FROM_GROUPS;
@@ -131,6 +171,12 @@ export function LauncherBrowse({ layout }: { layout: LauncherLayout<LauncherGrou
     setChosen(current => new Map(current).set(id, !(current.get(id) ?? id === flat[0]?.id)));
   return (
     <>
+      {tip && (
+        <p className="px-2 pb-1 pt-1 text-sm text-muted-foreground" data-testid="launcher-tip">
+          {tip}
+        </p>
+      )}
+      {pinned && <MyToolsStrip group={pinned} columns={folds ? 1 : columns.length} />}
       {folds ? (
         <div data-testid="launcher-columns" data-columns={1} className="space-y-1">
           {flat.map(group => (

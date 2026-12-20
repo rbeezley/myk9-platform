@@ -1,3 +1,4 @@
+import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { MagazineHeading } from '../../components/MagazineHeading';
@@ -20,7 +21,7 @@ interface ParticularsSectionProps {
 
 interface ParticularsRow {
   label: string;
-  primary: string;
+  primary: React.ReactNode;
   secondary?: string;
 }
 
@@ -43,17 +44,21 @@ function buildRows(props: ParticularsSectionProps): ParticularsRow[] {
   if (props.entryOpenDate) {
     rows.push({
       label: 'Opens',
-      primary:
-        props.entryWindow?.open?.long ??
-        formatDateInTimezone(props.entryOpenDate, props.timezone, 'long'),
+      primary: props.entryWindow?.open ? (
+        <EntryMomentText moment={props.entryWindow.open} dayStyle="long" />
+      ) : (
+        formatDateInTimezone(props.entryOpenDate, props.timezone, 'long')
+      ),
     });
   }
   if (props.entryCloseDate) {
     rows.push({
       label: 'Closes',
-      primary:
-        props.entryWindow?.close?.long ??
-        formatDateInTimezone(props.entryCloseDate, props.timezone, 'long'),
+      primary: props.entryWindow?.close ? (
+        <EntryMomentText moment={props.entryWindow.close} dayStyle="long" />
+      ) : (
+        formatDateInTimezone(props.entryCloseDate, props.timezone, 'long')
+      ),
     });
   }
   if (props.confirmationDate) {

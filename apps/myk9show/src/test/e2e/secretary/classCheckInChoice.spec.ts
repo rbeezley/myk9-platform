@@ -59,11 +59,37 @@ async function serverCheckedInCount(): Promise<number> {
   return count;
 }
 
+/**
+ * The show-day clock is set after sign-in, so the real session token (issued on the real clock)
+ * reads as expired and the app refreshed it before every request: 457 refreshes in one 40 s test
+ * in CI, which slowed each local write and made this spec time out at a different step on
+ * different runs (MYK9-3273). Each refresh answer now carries an expiry an hour after the
+ * show-day clock, as it would on a device whose clock was right (2 refreshes per test). The
+ * server still checks the real token.
+ */
+async function keepSessionFreshOnShowDayClock(page: Page, showDay: Date) {
+  await page.route(/\/auth\/v1\/token\?grant_type=refresh_token/, async route => {
+    const response = await route.fetch();
+    const body = (await response.json()) as Record<string, unknown>;
+    const expiresIn = 3600;
+    await route.fulfill({
+      response,
+      json: {
+        ...body,
+        expires_in: expiresIn,
+        expires_at: Math.floor(showDay.getTime() / 1000) + expiresIn,
+      },
+    });
+  });
+}
+
 async function openClass(page: Page, viewport: { width: number; height: number }) {
   await installSharedStagingWriteGuard(page);
   await page.setViewportSize(viewport);
   await signInAsSecretary(page, '/', { reuseSession: false });
-  await page.clock.setSystemTime(await showDayClock());
+  const showDay = await showDayClock();
+  await keepSessionFreshOnShowDayClock(page, showDay);
+  await page.clock.setSystemTime(showDay);
   await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}?focus=${CLASS_ID}`);
   await expect(page.getByRole('heading', { level: 2, name: CLASS_NAME })).toBeVisible({
     timeout: 60_000,
@@ -113,9 +139,8 @@ for (const viewport of [
     await expect.poll(serverCheckedInCount, { timeout: 30_000 }).toBe(serverBefore + 2);
 
     await result.getByRole('button', { name: 'Undo' }).click();
-    // As long as the other waits here: the show-day clock is set after sign-in, so the session
-    // token reads as expired and the page refreshes it about every 200ms, which slows every
-    // local write (MYK9-2968: 25 refreshes in 5s pinned, none on the real clock).
+    // The show-day clock slows local writes unless the refresh answers follow it
+    // (`keepSessionFreshOnShowDayClock`, MYK9-2968, MYK9-3273).
     await expect(page.getByTestId('class-check-in-result')).toHaveCount(0, { timeout: 30_000 });
     await expect.poll(() => waitingCount(page), { timeout: 20_000 }).toBe(before);
     // Cleanup is only done when the server is back where it started, not just this device.

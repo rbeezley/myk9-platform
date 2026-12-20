@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { useStripeHandoff } from '../useStripeHandoff';
+import { STRIPE_HANDOFF_STALL_MS, useStripeHandoff } from '../useStripeHandoff';
 
 /** Longer than any wait the hand-off could plausibly use. */
 const LONG_WAIT_MS = 120_000;
@@ -61,6 +61,19 @@ describe('useStripeHandoff (MYK9-3283)', () => {
     });
 
     expect(onReturn).not.toHaveBeenCalled();
+  });
+
+  it('a page that never left offers the button again after the stall limit', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useStripeHandoff(vi.fn()));
+    await act(async () => {
+      await result.current.open(async () => 'https://connect.stripe.com/setup/x');
+    });
+
+    act(() => vi.advanceTimersByTime(STRIPE_HANDOFF_STALL_MS - 1));
+    expect(result.current.isOpening).toBe(true);
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.isOpening).toBe(false);
   });
 
   it('a slow link keeps the one-press guard (Codex round 1)', async () => {

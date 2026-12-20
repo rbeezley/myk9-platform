@@ -126,7 +126,7 @@ describe('MYK9-423 fee-card payment recovery', () => {
     // remain intact. The real row mapper, summary and both displays must agree.
     rerender(<MoneySurfaces paid />);
     expect(paymentBalance.getByText('$0.00')).toBeInTheDocument();
-    expect(paymentBalance.getByText('Current entries are paid up.')).toBeInTheDocument();
+    expect(paymentBalance.getByText('Nothing is due right now.')).toBeInTheDocument();
     expect(screen.queryByText('$90.00')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Finish payment' })).not.toBeInTheDocument();
   });

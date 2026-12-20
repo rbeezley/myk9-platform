@@ -56,7 +56,7 @@ describe('ExhibitorPaymentsPage balance states', () => {
 
     render(<ExhibitorPaymentsPage />);
 
-    expect(screen.queryByText('Current entries are paid up.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing is due right now.')).not.toBeInTheDocument();
     expect(screen.getByText(/haven't been able to confirm your balance/i)).toBeInTheDocument();
     expect(
       document.querySelector('.text-success.tabular-nums, .tabular-nums.text-success')
@@ -66,7 +66,7 @@ describe('ExhibitorPaymentsPage balance states', () => {
   it('still says "paid up" when the balance is genuinely zero', () => {
     render(<ExhibitorPaymentsPage />);
 
-    expect(screen.getByText('Current entries are paid up.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing is due right now.')).toBeInTheDocument();
     expect(screen.getAllByText('$0.00').length).toBeGreaterThan(0);
   });
 
@@ -74,7 +74,7 @@ describe('ExhibitorPaymentsPage balance states', () => {
     balanceState.isLoading = true;
     render(<ExhibitorPaymentsPage />);
     expect(screen.getByRole('status', { name: /loading your current balance/i })).toBeVisible();
-    expect(screen.queryByText('Current entries are paid up.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing is due right now.')).not.toBeInTheDocument();
   });
 
   it('names the show in the single-show amount-due case', () => {

@@ -39,6 +39,13 @@ export const ENTRIES_LOAD_ERROR =
  */
 export const PENDING_REVIEW_REASSURANCE = 'The show secretary is reviewing this entry.';
 
+/**
+ * Under a dog waiting on the waitlist with nothing paid (MYK9-3287): what
+ * happens next, without promising a spot or asking for money now.
+ */
+export const WAITLIST_NEXT_STEP =
+  'Nothing is due for a waitlisted class. If a spot opens and is offered to you, you pay then.';
+
 /** The dog card's armband line: the number, or what is still to come. */
 export function armbandLabel(armband: string | undefined): string {
   const display = formatArmbandDisplay(armband);

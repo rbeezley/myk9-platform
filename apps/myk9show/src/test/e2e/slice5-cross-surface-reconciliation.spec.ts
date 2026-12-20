@@ -125,7 +125,7 @@ test.describe('Slice 5: cross-surface reconciliation', () => {
     // Scope to the balance card: read the currency that immediately follows the
     // "Amount due" label, never the historical order amounts further down.
     const paymentsDueMatch = paymentsBody.match(/Amount due\s*\$([\d,]+\.\d{2})/);
-    const paymentsPaidUp = /Current entries are paid up\./.test(paymentsBody);
+    const paymentsPaidUp = /Nothing is due right now\./.test(paymentsBody);
     const paymentsDueCents = paymentsDueMatch
       ? toCents(paymentsDueMatch[1])
       : paymentsPaidUp

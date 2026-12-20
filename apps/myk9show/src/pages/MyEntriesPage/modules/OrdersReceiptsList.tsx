@@ -32,6 +32,7 @@ import { formatShortCalendarDate } from '@/lib/format/dates';
 import { PaymentStatus } from '@/types/show-registration-types';
 import { getOrderOnlinePrompt } from './myEntryOrderBalance';
 import type { ShowMoneyKind } from './showMoneyState';
+import { isUnpaidWaitlisted } from './settledMoneyWord';
 import type { EntryClass, MyEntry } from './my-entries-types';
 
 /** Statuses that mean the money for a row actually arrived (mirrors `myEntryOrderBalance`'s). */
@@ -116,6 +117,10 @@ function describeOrderMoney(order: MyEntry): string {
       : `${formatPaymentCents(dueCents, 'USD')} due`;
   }
   if (order.paymentStatus === PaymentStatus.REFUNDED) return 'Refunded';
+  // A waitlisted class owes nothing yet and paid nothing (MYK9-3287).
+  if (paidCentsForOrder(order) === 0 && order.classes.some(isUnpaidWaitlisted)) {
+    return 'Waitlisted · Nothing due now';
+  }
   return 'Paid';
 }
 

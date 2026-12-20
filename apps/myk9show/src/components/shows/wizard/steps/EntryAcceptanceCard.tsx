@@ -113,6 +113,7 @@ export const EntryAcceptanceCard: React.FC = () => {
                   stored={
                     stored.drawCloseDate ? (stored.drawCloseTime ?? DEFAULT_ENTRY_CLOSE_TIME) : ''
                   }
+                  emptyValue={DEFAULT_ENTRY_CLOSE_TIME}
                   onIncomplete={setBadCloseTime}
                   onCommit={next => change({ drawCloseTime: next ?? DEFAULT_ENTRY_CLOSE_TIME })}
                 />

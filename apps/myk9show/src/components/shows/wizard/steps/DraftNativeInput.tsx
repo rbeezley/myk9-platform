@@ -21,6 +21,8 @@ export interface DraftNativeInputProps extends InputProps {
   type: 'date' | 'time';
   /** The stored value shown (`YYYY-MM-DD` or `HH:MM`), '' for none. */
   stored: string;
+  /** What the box shows once cleared: '' for a date, the default time for a time. */
+  emptyValue?: string;
   /** A complete value, or null for an intentional clear. */
   onCommit: (next: string | null) => void;
   onIncomplete?: (incomplete: boolean) => void;
@@ -28,6 +30,7 @@ export interface DraftNativeInputProps extends InputProps {
 
 export const DraftNativeInput: React.FC<DraftNativeInputProps> = ({
   stored,
+  emptyValue = '',
   onCommit,
   onIncomplete,
   ...props
@@ -65,14 +68,19 @@ export const DraftNativeInput: React.FC<DraftNativeInputProps> = ({
         onCommit(value || null);
       }}
       onBlur={event => {
-        if (event.target.validity.badInput) {
-          setIncomplete(false);
-          setDraft(stored);
-          return;
-        }
-        // Empty and complete: segments were deleted one by one and no change event followed.
-        if (event.target.value === '' && stored !== '') onCommit(null);
+        const box = event.target;
+        // What the box must show now: the stored value after a half-typed entry, the value a clear
+        // resolves to after an intentional clear (a time goes back to its default).
+        const effective = box.validity.badInput
+          ? stored
+          : box.value === ''
+            ? emptyValue
+            : box.value;
+        if (!box.validity.badInput && box.value === '' && stored !== emptyValue) onCommit(null);
         setIncomplete(false);
+        setDraft(effective);
+        // React skips a state change that equals the draft, so the native segments are reset directly.
+        if (box.value !== effective) box.value = effective;
       }}
     />
   );

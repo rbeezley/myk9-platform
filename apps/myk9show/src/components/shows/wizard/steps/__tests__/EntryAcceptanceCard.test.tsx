@@ -189,4 +189,34 @@ describe('draw dates (MYK9-3270)', () => {
     fireEvent.blur(box);
     expect(box).toHaveValue('2027-03-16');
   });
+
+  it('clearing the default closing time puts the default back in the box on blur', () => {
+    useWizardStore.setState({
+      entryAcceptance: { ...drawn, drawCloseDate: '2027-03-01', drawCloseTime: '23:59' },
+    });
+    render(<EntryAcceptanceCard />);
+    const box = screen.getByLabelText('Draw period ending time');
+    fireEvent.change(box, { target: { value: '' } });
+    fireEvent.blur(box);
+    expect(box).toHaveValue('23:59');
+    expect(useWizardStore.getState().entryAcceptance?.drawCloseTime).toBe('23:59');
+  });
+
+  it('a half-typed date in an empty box is emptied on blur, not left showing segments', () => {
+    useWizardStore.setState({ entryAcceptance: drawn });
+    render(<EntryAcceptanceCard />);
+    const box = screen.getByLabelText('Day the draw is held') as HTMLInputElement;
+    halfTyped(box);
+    fireEvent.change(box, { target: { value: '' } });
+    // The native box is still showing typed segments (its value reads empty).
+    const resets: string[] = [];
+    Object.defineProperty(box, 'value', {
+      get: () => '',
+      set: v => resets.push(String(v)),
+      configurable: true,
+    });
+    fireEvent.blur(box);
+    expect(useWizardStore.getState().entryAcceptance?.drawHeldOn ?? null).toBeNull();
+    expect(resets).toEqual([]);
+  });
 });

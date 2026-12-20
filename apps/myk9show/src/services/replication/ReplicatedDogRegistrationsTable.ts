@@ -88,6 +88,8 @@ export class ReplicatedDogRegistrationsTable extends ReplicatedTable<ReplicatedD
   private queue: MutationManager | null = null;
   private readonly deletions = new Map<string, Promise<void>>();
   private detachUploadListener: (() => void) | undefined;
+  /** This page load's last pass that finished without error, and the account that ran it (MYK9-3257). */
+  private completedSync: { at: number; authUserId: string | null } | null = null;
 
   constructor() {
     super('dog_registrations', { logger });
@@ -192,6 +194,7 @@ export class ReplicatedDogRegistrationsTable extends ReplicatedTable<ReplicatedD
       if (!result.success) return result;
       const cache = new SyncCacheWriter(this, options?.signal);
       await this.markServerBacked(downloaded);
+      this.completedSync = { at: Date.now(), authUserId: await this.getCurrentAuthUserId() };
 
       // Side effect only: a failure here never turns a good download into a
       // failed sync.
@@ -470,6 +473,41 @@ export class ReplicatedDogRegistrationsTable extends ReplicatedTable<ReplicatedD
   async getRegistrationsForDogs(dogIds: string[]): Promise<Record<string, unknown>[]> {
     if (dogIds.length === 0) return [];
     return visibleRegistrationRows(await this.getAllOrThrow(), dogIds).map(registrationToDbRow);
+  }
+
+  /**
+   * When this page load's last error-free pass finished, if the signed-in account ran it. Not
+   * persisted: the stored `lastIncrementalSyncAt` is the newest row's server `updated_at`, which a
+   * quiet table never advances, so it cannot say how long ago the device last checked (MYK9-3257).
+   */
+  async lastCompletedSyncAt(): Promise<number | null> {
+    if (!this.completedSync) return null;
+    return this.completedSync.authUserId === (await this.getCurrentAuthUserId())
+      ? this.completedSync.at
+      : null;
+  }
+
+  /**
+   * The server's copy of these dogs' registrations as this device holds it: rows with no unsent
+   * work only. A dog with any unsent row (queued add, edit or delete, a device-only placeholder) is
+   * left out entirely, so the caller asks the server for it, as a server read would answer.
+   */
+  async getServerBackedRegistrationsForDogs(dogIds: string[]): Promise<Record<string, unknown>[]> {
+    if (dogIds.length === 0) return [];
+    const wanted = new Set(dogIds);
+    const tx = (await this.init()).transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readonly');
+    const stored = (await tx.store.index('tableName').getAll(this.getTableName())) as {
+      isDirty?: boolean;
+      data: ReplicatedDogRegistration;
+    }[];
+    await tx.done;
+    const unsent = new Set<string>();
+    for (const row of stored) {
+      if (row.isDirty || row.data._localOnly === true) unsent.add(row.data.dogId);
+    }
+    return stored
+      .filter(row => wanted.has(row.data.dogId) && !unsent.has(row.data.dogId))
+      .map(row => registrationToDbRow(row.data));
   }
 
   /** Unsent work only (`unsentRegistrationWork`), merged into a server read by `mergeUnsentWork`. */

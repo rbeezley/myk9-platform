@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDatabaseError } from '@/services/database/databaseError';
 
 /**
@@ -24,11 +24,17 @@ const { calls, db } = vi.hoisted(() => ({
 vi.mock('@/services/replication/ReplicatedDogsTable', () => ({
   replicatedDogsTable: { getAllDogsWithStatus: vi.fn(), getDogsByOwner: vi.fn() },
 }));
-vi.mock('@/services/replication/ReplicatedDogRegistrationsTable', () => ({
-  replicatedDogRegistrationsTable: {
+const { replica } = vi.hoisted(() => ({
+  replica: {
     getRegistrationsForDogs: vi.fn(async () => []),
     getUnsentWorkForDogs: vi.fn(async () => []),
+    getSyncMetadata: vi.fn(async () => null as unknown),
+    lastCompletedSyncAt: vi.fn(async () => null as number | null),
+    getServerBackedRegistrationsForDogs: vi.fn(async () => [] as Record<string, unknown>[]),
   },
+}));
+vi.mock('@/services/replication/ReplicatedDogRegistrationsTable', () => ({
+  replicatedDogRegistrationsTable: replica,
 }));
 vi.mock('@/services/database/persistedAuthUserId', () => ({
   readPersistedAuthUserId: () => 'user-1',
@@ -243,5 +249,53 @@ describe('server roster read without embeds (MYK9-1303)', () => {
     } finally {
       Object.defineProperty(db, 'people', { configurable: true, writable: true, value: original });
     }
+  });
+});
+
+describe('roster registrations from the device copy (MYK9-3257)', () => {
+  const whole = { lastFullSyncAt: 1, syncStatus: 'idle', totalRows: 5, expectedRemoteRows: 5 };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    clearOwnerNameCache();
+    calls.length = 0;
+    db.dogs = [DOG, { ...DOG, id: 'dog-2', name: 'Moxie' }];
+    db.people = [OWNER];
+    db.registrations = [REG, { ...REG, dog_id: 'dog-2', id: 'reg-2', registration_number: 'DN2' }];
+    db.registrationsError = null;
+    db.peopleError = null;
+    replica.getSyncMetadata.mockResolvedValue(whole);
+    replica.lastCompletedSyncAt.mockResolvedValue(Date.now());
+    replica.getServerBackedRegistrationsForDogs.mockResolvedValue([REG]);
+  });
+
+  afterEach(() => {
+    replica.getSyncMetadata.mockResolvedValue(null);
+    replica.lastCompletedSyncAt.mockResolvedValue(null);
+    replica.getServerBackedRegistrationsForDogs.mockResolvedValue([]);
+  });
+
+  it('getAllDogs takes the registrations the device holds and asks the server only for the other dog', async () => {
+    const { data, error } = await getAllDogs('owner-1', true);
+
+    expect(error).toBeNull();
+    const regCalls = calls.filter(c => c.table === 'dog_registrations');
+    expect(regCalls.map(c => c.ids)).toEqual([['dog-2']]);
+    expect(
+      data.map(d => ({ id: d.id, regs: (d.registrations as { id: string }[]).map(r => r.id) }))
+    ).toEqual([
+      { id: 'dog-2', regs: ['reg-2'] },
+      { id: 'dog-1', regs: ['reg-1'] },
+    ]);
+  });
+
+  it('asks the server for every dog when no pass has finished on this page load', async () => {
+    replica.lastCompletedSyncAt.mockResolvedValue(null);
+
+    await getAllDogs('owner-1', true);
+
+    expect(calls.filter(c => c.table === 'dog_registrations').map(c => c.ids)).toEqual([
+      ['dog-2', 'dog-1'],
+    ]);
   });
 });

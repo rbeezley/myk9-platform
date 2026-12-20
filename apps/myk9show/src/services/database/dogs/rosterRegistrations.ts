@@ -8,10 +8,13 @@
  * asks the server for the dogs the replica has no registration for (a new dog's rows may not have
  * arrived yet), which is also the answer for a cold device.
  *
- * "Known current" is the sync's own record: a finished sync, not in error, within
- * `ROSTER_REPLICA_MAX_AGE_MS`, whose cached row count reached the server's count at that sync.
+ * "Known current" is two records: the stored one (a full sync finished, the last pass did not fail,
+ * the cached row count reached a server count) and this page load's last error-free pass by the
+ * signed-in account, within `ROSTER_REPLICA_MAX_AGE_MS`. A fresh page load asks the server until
+ * its first pass finishes.
  * The registrations table keeps no per-account stamp, but only the dogs the server roster returned
- * are asked for, so another account's rows are never shown. Printed sheets, dog detail and reports
+ * are asked for, so another account's rows are never shown, and a dog with unsent work on this device
+ * goes to the server (a server read has no queue overlay). Printed sheets, dog detail and reports
  * keep `loadDogRegistrations` (server first): they need a read that says it was complete.
  */
 import type { SyncMetadata } from '@myk9/replication';
@@ -31,20 +34,26 @@ export interface RosterRegistrationsRead {
 
 type ReplicaSyncRecord = Pick<
   SyncMetadata,
-  'lastFullSyncAt' | 'lastIncrementalSyncAt' | 'syncStatus' | 'totalRows' | 'expectedRemoteRows'
+  'lastFullSyncAt' | 'syncStatus' | 'totalRows' | 'expectedRemoteRows'
 >;
 
-/** True when the registrations replica finished a recent sync that reached the server's row count. */
-export function replicaIsCurrent(
-  metadata: ReplicaSyncRecord | null | undefined,
-  now: number
-): boolean {
+/**
+ * True when the registrations replica is whole as of its last counted sync: a full sync finished,
+ * the last pass did not fail, and the rows cached reached the count the server gave. A sync that
+ * recorded no server count was never checked, so it is not trusted.
+ * `lastIncrementalSyncAt` is not used: it is the newest row's server `updated_at`, which a quiet
+ * table never advances, so it says nothing about when the device last checked.
+ */
+export function replicaIsWhole(metadata: ReplicaSyncRecord | null | undefined): boolean {
   if (!metadata || !(metadata.lastFullSyncAt > 0)) return false;
   if (metadata.syncStatus === 'error') return false;
-  const lastSyncAt = Math.max(metadata.lastFullSyncAt, metadata.lastIncrementalSyncAt ?? 0);
-  if (now - lastSyncAt > ROSTER_REPLICA_MAX_AGE_MS) return false;
-  if (metadata.expectedRemoteRows === undefined) return true;
+  if (metadata.expectedRemoteRows === undefined) return false;
   return (metadata.totalRows ?? 0) >= metadata.expectedRemoteRows;
+}
+
+/** True when a pass this page load, by the signed-in account, finished error-free within the window. */
+export function checkedRecently(lastCompletedSyncAt: number | null, now: number): boolean {
+  return lastCompletedSyncAt !== null && now - lastCompletedSyncAt <= ROSTER_REPLICA_MAX_AGE_MS;
 }
 
 export async function readRosterRegistrations(
@@ -55,9 +64,14 @@ export async function readRosterRegistrations(
 
   let local: Record<string, unknown>[];
   try {
-    const metadata = await replicatedDogRegistrationsTable.getSyncMetadata();
-    if (!replicaIsCurrent(metadata, Date.now())) return readServer(dogIds);
-    local = await replicatedDogRegistrationsTable.getRegistrationsForDogs(dogIds);
+    const [metadata, lastCompletedSyncAt] = await Promise.all([
+      replicatedDogRegistrationsTable.getSyncMetadata(),
+      replicatedDogRegistrationsTable.lastCompletedSyncAt(),
+    ]);
+    if (!replicaIsWhole(metadata) || !checkedRecently(lastCompletedSyncAt, Date.now())) {
+      return readServer(dogIds);
+    }
+    local = await replicatedDogRegistrationsTable.getServerBackedRegistrationsForDogs(dogIds);
   } catch {
     // A replica that cannot be read is not an answer: the server read is the roster's authority.
     return readServer(dogIds);
@@ -69,5 +83,7 @@ export async function readRosterRegistrations(
     return { data: local, error: null, answered: 1, unreachableDogIds: [] };
   }
   const server = await readServer(missing);
-  return { ...server, data: server.data ? [...local, ...server.data] : server.data };
+  // The replica's rows stay even when the server could not answer for the rest: the read is
+  // reported as failed through `error`, and the caller decides.
+  return { ...server, data: [...local, ...(server.data ?? [])] };
 }

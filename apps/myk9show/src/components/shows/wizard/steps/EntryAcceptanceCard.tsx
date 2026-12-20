@@ -9,6 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { DEFAULT_ENTRY_CLOSE_TIME } from '@/features/_shared/entryWindowMoment';
+import { wizardDrawPeriodProblem, wizardDrawWindowProblem } from './wizardDrawProblems';
 import { WaitListSettingSwitch } from '@/components/shows/WaitListSettingSwitch';
 import { useWizardStore } from '@/store/wizardStore';
 import {
@@ -19,8 +21,8 @@ import {
 /**
  * "How entries are accepted" on the Limits step (MYK9-3185): first received or random draw, whether
  * full classes take a waitlist, and how many dogs it holds. The same three settings Edit show >
- * Waitlist & draw edits later; the rest of that card (offers, mail-in hold, draw dates) keeps its
- * defaults until then.
+ * Waitlist & draw edits later; the rest of that card (offers, mail-in hold) keeps its defaults until
+ * then. A random draw also takes its draw period end and the day it is held (MYK9-3270).
  */
 export const EntryAcceptanceCard: React.FC = () => {
   const stored = useWizardStore(state => state.entryAcceptance) ?? DEFAULT_ENTRY_ACCEPTANCE;
@@ -33,6 +35,10 @@ export const EntryAcceptanceCard: React.FC = () => {
       isDirty: true,
     }));
   const drawn = stored.entryMethod === 'random_draw';
+  const show = useWizardStore(state => state.show);
+  const periodProblem = wizardDrawPeriodProblem(stored, show);
+  const windowProblem = periodProblem ? null : wizardDrawWindowProblem(stored, show);
+  const drawProblem = periodProblem ?? windowProblem;
 
   return (
     <Card data-testid="entry-acceptance-card">
@@ -62,10 +68,75 @@ export const EntryAcceptanceCard: React.FC = () => {
           </Select>
           <p className="text-sm text-muted-foreground">
             {drawn
-              ? 'Exhibitors ask for a place without paying. When the draw period ends you run the draw: dogs drawn in get a payment link and the rest join the waitlist in drawn order. Set the draw period in Edit show after you save.'
+              ? 'Exhibitors ask for a place without paying. When the draw period ends you run the draw: dogs drawn in get a payment link and the rest join the waitlist in drawn order. Set when the draw period ends below.'
               : 'Entries are taken in the order they are paid.'}
           </p>
         </div>
+        {drawn && (
+          <div className="space-y-4" data-testid="wizard-draw-dates">
+            <div className="space-y-1">
+              <Label htmlFor="wizard-draw-close-date">Draw period ends</Label>
+              <div className="flex flex-wrap gap-3">
+                <Input
+                  id="wizard-draw-close-date"
+                  type="date"
+                  className="min-h-11 w-auto"
+                  aria-describedby="wizard-draw-close-help"
+                  aria-invalid={!!drawProblem}
+                  value={stored.drawCloseDate ?? ''}
+                  onChange={event => {
+                    const next = event.target.value || null;
+                    // Clearing the date clears the time with it; a date alone ends at the usual closing time.
+                    change({
+                      drawCloseDate: next,
+                      drawCloseTime: next
+                        ? (stored.drawCloseTime ?? DEFAULT_ENTRY_CLOSE_TIME)
+                        : null,
+                    });
+                  }}
+                />
+                <Input
+                  id="wizard-draw-close-time"
+                  type="time"
+                  className="min-h-11 w-auto"
+                  aria-label="Draw period ending time"
+                  disabled={!stored.drawCloseDate}
+                  value={
+                    stored.drawCloseDate ? (stored.drawCloseTime ?? DEFAULT_ENTRY_CLOSE_TIME) : ''
+                  }
+                  onChange={event =>
+                    change({ drawCloseTime: event.target.value || DEFAULT_ENTRY_CLOSE_TIME })
+                  }
+                />
+              </div>
+              <p
+                id="wizard-draw-close-help"
+                className={
+                  drawProblem ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'
+                }
+                role={drawProblem ? 'alert' : undefined}
+              >
+                {drawProblem ??
+                  'Exhibitors can enter the draw until this moment. Entries need to stay open at least 7 days before it. Leave it empty and the draw period ends when entries close.'}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="wizard-draw-held-date">Day the draw is held</Label>
+              <Input
+                id="wizard-draw-held-date"
+                type="date"
+                className="min-h-11 w-auto"
+                aria-describedby="wizard-draw-held-help"
+                value={stored.drawHeldOn ?? ''}
+                onChange={event => change({ drawHeldOn: event.target.value || null })}
+              />
+              <p id="wizard-draw-held-help" className="text-sm text-muted-foreground">
+                The premium states it. Add the time and place in Edit show, on the Waitlist &amp;
+                draw tab.
+              </p>
+            </div>
+          </div>
+        )}
         <WaitListSettingSwitch
           id="wizard-allow-waitlists"
           label="Allow waitlists"

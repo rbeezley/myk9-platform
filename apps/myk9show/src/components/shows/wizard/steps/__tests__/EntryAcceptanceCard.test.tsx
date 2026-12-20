@@ -74,3 +74,70 @@ describe('ReviewEntryAcceptance', () => {
     expect(screen.getByText(/Waitlist: On, up to 8 dogs/)).toBeInTheDocument();
   });
 });
+
+describe('draw dates (MYK9-3270)', () => {
+  const window = {
+    entryOpenDate: '2027-02-01',
+    entryOpenTime: '08:00',
+    entryCloseDate: '2027-03-15',
+    entryCloseTime: '23:59',
+  };
+  const drawn = { entryMethod: 'random_draw', allowWaitlists: false, waitlistLimit: null } as const;
+
+  beforeEach(() => {
+    useWizardStore.setState(state => ({ show: { ...state.show, ...window } }));
+  });
+
+  it('offers the draw dates only for a random draw', () => {
+    render(<EntryAcceptanceCard />);
+    expect(screen.queryByTestId('wizard-draw-dates')).not.toBeInTheDocument();
+    useWizardStore.setState({ entryAcceptance: drawn });
+    render(<EntryAcceptanceCard />);
+    expect(screen.getByLabelText('Draw period ends')).toBeInTheDocument();
+  });
+
+  it('stores the draw period end with the usual closing time, and clearing it clears both', () => {
+    useWizardStore.setState({ entryAcceptance: drawn });
+    render(<EntryAcceptanceCard />);
+    fireEvent.change(screen.getByLabelText('Draw period ends'), {
+      target: { value: '2027-03-01' },
+    });
+    expect(useWizardStore.getState().entryAcceptance).toMatchObject({
+      drawCloseDate: '2027-03-01',
+      drawCloseTime: '23:59',
+    });
+    fireEvent.change(screen.getByLabelText('Draw period ends'), { target: { value: '' } });
+    expect(useWizardStore.getState().entryAcceptance).toMatchObject({
+      drawCloseDate: null,
+      drawCloseTime: null,
+    });
+  });
+
+  it('refuses a draw period under 7 days after entries open', () => {
+    useWizardStore.setState({ entryAcceptance: { ...drawn, drawCloseDate: '2027-02-05' } });
+    render(<EntryAcceptanceCard />);
+    expect(screen.getByRole('alert')).toHaveTextContent(/at least 7 days/);
+  });
+
+  it('stores the held day', () => {
+    useWizardStore.setState({ entryAcceptance: drawn });
+    render(<EntryAcceptanceCard />);
+    fireEvent.change(screen.getByLabelText('Day the draw is held'), {
+      target: { value: '2027-03-16' },
+    });
+    expect(useWizardStore.getState().entryAcceptance?.drawHeldOn).toBe('2027-03-16');
+  });
+
+  it('Review flags a window under 7 days even with no draw period set, and is quiet when long enough', () => {
+    useWizardStore.setState(state => ({
+      entryAcceptance: drawn,
+      show: { ...state.show, entryCloseDate: '2027-02-04' },
+    }));
+    const { unmount } = render(<ReviewEntryAcceptance onEdit={vi.fn()} />);
+    expect(screen.getByTestId('review-draw-window-problem')).toHaveTextContent(/at least 7 days/);
+    unmount();
+    useWizardStore.setState(state => ({ show: { ...state.show, entryCloseDate: '2027-03-15' } }));
+    render(<ReviewEntryAcceptance onEdit={vi.fn()} />);
+    expect(screen.queryByTestId('review-draw-window-problem')).not.toBeInTheDocument();
+  });
+});

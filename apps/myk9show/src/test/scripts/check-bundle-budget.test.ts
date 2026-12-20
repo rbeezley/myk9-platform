@@ -441,7 +441,7 @@ describe('check-bundle-budget — initial-load ceilings', () => {
   it('pins the initial-load ceilings', () => {
     expect(BUDGETS.initialJsKb).toBe(1030);
     expect(BUDGETS.maxChunkKb).toBe(1345);
-    expect(BUDGETS.routerChunkKb).toBe(1282);
+    expect(BUDGETS.routerChunkKb).toBe(1290);
   });
 });
 

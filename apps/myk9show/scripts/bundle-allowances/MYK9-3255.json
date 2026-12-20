@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3255",
+  "kb": 10,
+  "reason": "My Tools favorites in the Show tools menu (store, strip, star buttons, Alt+S) ship in the always-mounted command palette; CI measured 12714.3 KB against 12707."
+}

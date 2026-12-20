@@ -1,3 +1,4 @@
+import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { MonogramSectionHead } from '../../components/MonogramSectionHead';
@@ -63,11 +64,19 @@ export function ParticularsSection({
     },
     {
       label: 'Entries open',
-      value: entryWindow?.open?.short ?? formatParticularDate(entryOpenDate),
+      value: entryWindow?.open ? (
+        <EntryMomentText moment={entryWindow.open} />
+      ) : (
+        formatParticularDate(entryOpenDate)
+      ),
     },
     {
       label: 'Entries close',
-      value: entryWindow?.close?.short ?? formatParticularDate(entryCloseDate),
+      value: entryWindow?.close ? (
+        <EntryMomentText moment={entryWindow.close} />
+      ) : (
+        formatParticularDate(entryCloseDate)
+      ),
     },
     {
       label: 'Confirmation',
@@ -115,47 +124,34 @@ export function ParticularsSection({
           borderTop: `1px solid ${monogramColors.ink}`,
         }}
       >
-        {rows.map((row, i) => {
-          const isOdd = i % 2 === 0;
-          return (
-            <div
-              key={`${row.label}-${i}`}
-              className="mg-particulars__row"
+        {rows.map((row, i) => (
+          // Row grid, padding and inner rule live in monogram.css so the phone layout can stack
+          // the label over its value (MYK9-3288); inline values would shadow the media query.
+          <div key={`${row.label}-${i}`} className="mg-particulars__row">
+            <span
               style={{
-                display: 'grid',
-                gridTemplateColumns: '200px 1fr',
-                gap: 32,
-                alignItems: 'baseline',
-                padding: isOdd ? '22px 36px 22px 4px' : '22px 4px 22px 36px',
-                borderBottom: '1px solid rgba(28, 24, 21, 0.16)',
-                borderRight: isOdd ? '1px solid rgba(28, 24, 21, 0.16)' : 'none',
+                fontFamily: MONOGRAM_BODY_FAMILY,
+                fontSize: 11,
+                fontWeight: 500,
+                letterSpacing: '0.32em',
+                textTransform: 'uppercase',
+                color: monogramColors.bronze,
               }}
             >
-              <span
-                style={{
-                  fontFamily: MONOGRAM_BODY_FAMILY,
-                  fontSize: 11,
-                  fontWeight: 500,
-                  letterSpacing: '0.32em',
-                  textTransform: 'uppercase',
-                  color: monogramColors.bronze,
-                }}
-              >
-                {row.label}
-              </span>
-              <span
-                style={{
-                  fontFamily: MONOGRAM_DISPLAY_FAMILY,
-                  fontSize: 22,
-                  color: monogramColors.ink,
-                  letterSpacing: '-0.01em',
-                }}
-              >
-                {row.value}
-              </span>
-            </div>
-          );
-        })}
+              {row.label}
+            </span>
+            <span
+              style={{
+                fontFamily: MONOGRAM_DISPLAY_FAMILY,
+                fontSize: 22,
+                color: monogramColors.ink,
+                letterSpacing: '-0.01em',
+              }}
+            >
+              {row.value}
+            </span>
+          </div>
+        ))}
       </div>
       <ServiceFeeLineInline />
     </section>

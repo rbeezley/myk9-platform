@@ -15,6 +15,14 @@ export interface LauncherRowData extends SearchableRow {
   testId?: string | undefined;
   /** Absent on a greyed row. */
   select?: (() => void) | undefined;
+  /** The tool id she may star into My Tools (MYK9-3255); absent on rows that cannot be starred. */
+  favoriteId?: string | undefined;
+  /** The greyed reason is her role here, not the show's state now: My Tools leaves it out. */
+  roleLocked?: true | undefined;
+  /** In My Tools now; drawn as a filled star and said as "In My Tools". */
+  starred?: boolean | undefined;
+  /** The star beside the row (pointer and touch): toggles without opening the tool. */
+  toggleFavorite?: (() => void) | undefined;
 }
 
 /** One labelled group of rows in the browse view. */

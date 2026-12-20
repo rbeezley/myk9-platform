@@ -160,9 +160,11 @@ unavailable — <why>"` and `DEFERRED_REVIEW=<ISSUE-ID>` for the Codex re-review
   Codex/agy findings rounds on distinct heads, the latest round is of this head,
   every finding in it is a P2 or P3 tagged `[ui]` by the reviewer, and every
   finished round on the PR wrote `Sensitive: none` for the code it read, on a PR whose files are app source, public
-  assets or docs outside `docs/agents/`, with no money, migration, security,
-  sign-in, ringside, scoring, offline-data or review-tooling file. Anything else
-  needs the owner's typed words.
+  assets or docs outside `docs/agents/`, and outside the hard guardrails
+  (review-tier guardrail folders, ringside and check-in desk, offline data, guard
+  test suites). File names are not matched: the reviewer's `Sensitive:` line rules
+  out money, sign-in, security and the rest. Anything else needs the owner's typed
+  words.
 
   Then run:
 

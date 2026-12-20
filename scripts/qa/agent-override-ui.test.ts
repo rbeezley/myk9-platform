@@ -218,21 +218,33 @@ describe('uiOverrideRefusal (MYK9-3309)', () => {
   it.each([
     'supabase/migrations/20261220000000_x.sql',
     'apps/myk9show/src/features/payments/x.ts',
-    'apps/myk9show/src/components/entries/EntryFeeLine.tsx',
     'apps/myk9show/src/services/replication/ReplicatedShowsTable.ts',
     'apps/myk9show/src/features/at-show/Board.tsx',
     'apps/myk9show/src/context/auth/useSession.ts',
     'apps/myk9show/src/test/ci/lessonGuards.test.ts',
-    // Real files Codex named on PR 5543, round 1.
-    'apps/myk9show/src/pages/SmartSignInPage.tsx',
-    'apps/myk9show/src/hooks/useAuth.ts',
-    'apps/myk9show/src/components/shows/useRefundEntryForms.ts',
-    'apps/myk9show/src/components/scoring/RegisteredScoresheetActionBar.tsx',
     'scripts/qa/review-gate.ts',
     'package.json',
     'docs/agents/shared-rules.md',
   ])('refuses a PR that also touches %s', file => {
     expect(uiOverrideRefusal(input({ files: [...UI_FILES, file] }))).toMatch(/outside everyday/);
+  });
+
+  it.each([
+    // Sensitive files a name list would have to know about (Codex, PR 5543 rounds 1 and 3).
+    ['apps/myk9show/src/pages/SmartSignInPage.tsx', 'Sensitive: sign-in'],
+    ['apps/myk9show/src/components/shows/useRefundEntryForms.ts', 'Sensitive: refunds'],
+    ['apps/myk9show/src/components/cart/CartSummary.tsx', 'Sensitive: fees'],
+    [
+      'apps/myk9show/src/components/security/TurnstileChallenge.tsx',
+      'Sensitive: security (CAPTCHA)',
+    ],
+  ])('leaves %s to the reviewer, who refuses it with %s', (file, line) => {
+    const files = [...UI_FILES, file];
+    expect(uiOverrideRefusal(input({ files }))).toBeUndefined();
+    const flagged = round(sha('1'), ['- [P2][code] **x** — y', line], '2026-12-20T01:00:00Z');
+    expect(
+      uiOverrideRefusal(input({ files, comments: [...flagged, ...earlier.slice(2), ...latestUi] }))
+    ).toMatch(/not every finished review/);
   });
 
   it('accepts everyday app source, public assets and docs', () => {

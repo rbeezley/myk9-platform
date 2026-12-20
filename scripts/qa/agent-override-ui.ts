@@ -34,22 +34,21 @@ import { commentTrusted, flattenPages, type GateComment } from './review-gate.ts
 /** Where every file of a UI-route PR must sit: app source, app public assets, or docs. */
 const UI_ROUTE_FILES = /^apps\/[^/]+\/(src|public)\/|^docs\/(?!agents\/)/;
 /**
- * Never on the UI route, on top of the review tier's guardrail list
- * (INDEPENDENT_PATTERNS: workflows, scripts/qa, edge functions, packages/replication,
- * rls/grants, auth/rbac/roles/permissions directories, stripe/payout/refund/checkout/payments)
- * and the ringside and check-in desk surfaces (phone-walk.ts). Matched on the whole
- * path, so a file NAME such as SmartSignInPage.tsx or useRefundEntryForms.ts counts.
- * This list is the second limit, not the first: the reviewer's own `Sensitive:`
- * line (see SENSITIVE_NONE) decides first, so a name this list misses still needs
- * the reviewer to have said the diff touches none of these areas.
+ * Hard guardrails: never on the UI route, whatever the reviewer says. The review
+ * tier's guardrail list (INDEPENDENT_PATTERNS: workflows, scripts/qa, edge
+ * functions, migrations, packages/replication, rls/grants, auth/rbac/roles/
+ * permissions folders, stripe/payout/refund/checkout/payments folders), the
+ * ringside and check-in desk surfaces (phone-walk.ts), offline-data folders and
+ * the guard test suites.
+ *
+ * File NAMES are deliberately not matched (Richard, 2026-12-20, after three Codex
+ * rounds each found another sensitive name a keyword list missed, the same
+ * lesson as PR 5107). Everything else is ruled out by the reviewer, who reads the
+ * diff: every finished round must say `Sensitive: none` (see attestsNone).
  */
 const UI_ROUTE_EXCLUDED: readonly RegExp[] = [
   /(^|\/)replication\//i, // offline show-day data
-  /fee|billing|invoice|ledger|money|price|pricing|promo|discount|subscription|refund|payment|payout|stripe|checkout|charge|receipt|order/i,
-  /sign-?in|sign-?up|log-?in|log-?out|auth|session|password|passkey|token|oauth|otp|role|permission|rbac|access|impersonat|invite/i,
-  /ringside|scor(e|ing)|judge|steward|check-?in|armband|result|placement|qualif|offline|sync|outbox|mutation/i,
-  /^apps\/[^/]+\/src\/test\//, // tests, including the guard suites
-  /(^|\/)(lib|services|api|db|database|supabase|store|stores)\//i, // data and server access layers
+  /^apps\/[^/]+\/src\/test\/(ci|security|rbac|database|architecture)\//, // guard suites
 ];
 
 /** Files that keep a PR off the UI-only route. */

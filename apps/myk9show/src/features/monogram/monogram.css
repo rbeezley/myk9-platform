@@ -133,6 +133,45 @@
   opacity: 1;
 }
 
+/* Trial particulars rows (MYK9-3288). Two columns of label + value from tablet width up. In CSS,
+   not inline, so the queries below can drop the inner rule and stack the label over its value:
+   the fixed 200px label column plus padding measured 381px on a 320px phone. */
+[data-monogram] .mg-particulars__row {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 32px;
+  align-items: baseline;
+  padding: 22px 4px 22px 36px;
+  border-bottom: 1px solid rgba(28, 24, 21, 0.16);
+}
+[data-monogram] .mg-particulars__row:nth-child(odd) {
+  padding: 22px 36px 22px 4px;
+  border-right: 1px solid rgba(28, 24, 21, 0.16);
+}
+@media (max-width: 900px) {
+  [data-monogram] .mg-particulars {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  [data-monogram] .mg-particulars__row,
+  [data-monogram] .mg-particulars__row:nth-child(odd) {
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 24px;
+    padding: 20px 4px;
+    border-right: none;
+  }
+}
+@media (max-width: 560px) {
+  [data-monogram] .mg-particulars__row,
+  [data-monogram] .mg-particulars__row:nth-child(odd) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 16px 0;
+  }
+  [data-monogram] .mg-particulars__row > :last-child {
+    overflow-wrap: break-word;
+  }
+}
+
 /* Mobile collapse — under 900px sections stack to single column and lose
    their internal grid borders. Matches the handoff's responsive block. */
 @media (max-width: 900px) {

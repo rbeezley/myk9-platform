@@ -1,3 +1,4 @@
+import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { HeritageSectionFolio } from '../../components/HeritageSectionFolio';
@@ -19,7 +20,7 @@ interface ParticularsSectionProps {
   timezone: string;
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div
       className="flex items-baseline justify-between gap-4 border-b py-2"
@@ -31,12 +32,14 @@ function DetailRow({ label, value }: { label: string; value: string }) {
       >
         {label}
       </dt>
+      {/* MYK9-3288: the leader keeps a short minimum and the value may wrap, right-aligned, so a
+          long date stays on a 320px phone instead of pushing past its edge. */}
       <span
-        className="h-px flex-1 border-b border-dotted"
+        className="h-px min-w-4 flex-1 border-b border-dotted"
         style={{ borderColor: 'var(--hl-gold)' }}
       />
       <dd
-        className="shrink-0 text-sm"
+        className="min-w-0 text-right text-sm"
         style={{ color: 'var(--hl-ink)', fontFamily: "'EB Garamond', Georgia, serif" }}
       >
         {value}
@@ -57,18 +60,26 @@ export function ParticularsSection({
 }: ParticularsSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
 
-  const rows: Array<{ label: string; value: string }> = [
+  const rows: Array<{ label: string; value: React.ReactNode }> = [
     { label: 'Sanctioning', value: licenseLanguage },
     entryOpenDate
       ? {
           label: 'Opens',
-          value: entryWindow?.open?.long ?? formatDateInTimezone(entryOpenDate, timezone, 'long'),
+          value: entryWindow?.open ? (
+            <EntryMomentText moment={entryWindow.open} dayStyle="long" />
+          ) : (
+            formatDateInTimezone(entryOpenDate, timezone, 'long')
+          ),
         }
       : null,
     entryCloseDate
       ? {
           label: 'Closes',
-          value: entryWindow?.close?.long ?? formatDateInTimezone(entryCloseDate, timezone, 'long'),
+          value: entryWindow?.close ? (
+            <EntryMomentText moment={entryWindow.close} dayStyle="long" />
+          ) : (
+            formatDateInTimezone(entryCloseDate, timezone, 'long')
+          ),
         }
       : null,
     confirmationDate

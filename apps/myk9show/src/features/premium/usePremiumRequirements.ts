@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { isQueryCurrent } from '@/lib/queryIsCurrent';
 import { isLivePremiumTrial, parseStoredClockTime, premiumRecordingFeeDates } from '@myk9/core';
 import { COMMITTEE_QUERY_KEY, committeeScopeKey } from '@/components/committee/useCommittee';
 import {
@@ -204,6 +206,16 @@ export interface PremiumRequirements {
   incomplete?: boolean;
 }
 
+/** The facts read from the show's officials (secretary and chair). */
+const OFFICIAL_FACTS: readonly PremiumFactId[] = [
+  'secretary',
+  'chair',
+  'secretaryAddress',
+  'chairAddress',
+  'secretaryContact',
+  'chairContact',
+];
+
 /** The template with its vet and hotels replaced by the show's venue profile where it has them. */
 function withVenueContacts(
   template: ClubPremiumTemplate | null,
@@ -238,6 +250,7 @@ export function usePremiumRequirements(
   const registry: RegistryId | null = trials[0]
     ? getTrialRegistry(trials[0]).id
     : resolveConfiguredRegistryId(show.organization);
+  const isOnline = useIsOnline();
   const officials = useShowOfficials(enabled ? show.id : undefined);
   // The same query the Personnel tab's committee editor runs, so an edit there refreshes this.
   const committee = useQuery({
@@ -300,12 +313,7 @@ export function usePremiumRequirements(
   // A source that has not answered is left out, never reported as empty.
   const unavailable = new Set<PremiumFactId>();
   if (!officials.data) {
-    unavailable.add('secretary');
-    unavailable.add('chair');
-    unavailable.add('secretaryAddress');
-    unavailable.add('chairAddress');
-    unavailable.add('secretaryContact');
-    unavailable.add('chairContact');
+    for (const id of OFFICIAL_FACTS) unavailable.add(id);
   }
   if (!templates.data) unavailable.add('awards');
   if (!templates.data || venueProfiles.isError) {
@@ -316,6 +324,25 @@ export function usePremiumRequirements(
   if (!officers.data) unavailable.add('officers');
   if (!judges) unavailable.add('judges');
   if (!judges || !affiliations.data) unavailable.add('judgeAffiliation');
+
+  // MYK9-3285: a cached answer left after a failed or offline re-read is still used for the list,
+  // but the list is then a floor, never "nothing missing" (the one rule, src/lib/queryIsCurrent).
+  const uncertain = new Set(unavailable);
+  const notCurrent = (query: Parameters<typeof isQueryCurrent>[0]) =>
+    !isQueryCurrent(query, isOnline);
+  if (notCurrent(officials)) {
+    for (const id of OFFICIAL_FACTS) uncertain.add(id);
+  }
+  if (notCurrent(committee)) uncertain.add('committee');
+  if (registry === 'AKC' && notCurrent(officers)) uncertain.add('officers');
+  if (registry === 'ASCA') {
+    if (notCurrent(templates)) uncertain.add('awards');
+    if (notCurrent(templates) || notCurrent(venueProfiles)) {
+      uncertain.add('vetClinic');
+      uncertain.add('accommodations');
+    }
+    if (judges && notCurrent(affiliations)) uncertain.add('judgeAffiliation');
+  }
 
   const facts = requirementFactsFromShow({
     show,
@@ -353,6 +380,6 @@ export function usePremiumRequirements(
       unavailable
     ),
     registry,
-    incomplete: requiredFactUnread(registry, unavailable),
+    incomplete: requiredFactUnread(registry, uncertain),
   };
 }

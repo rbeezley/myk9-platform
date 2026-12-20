@@ -342,6 +342,7 @@ function ShowWorkbenchShowDeskBody() {
           attentionExtras={attentionExtras}
           attentionStale={readsStale}
           attentionUnread={!scheduleHasConfirmedSnapshot || showEntriesLoading || !entriesKnown}
+          scheduleUnread={!scheduleHasConfirmedSnapshot}
         />
       </Suspense>
     );

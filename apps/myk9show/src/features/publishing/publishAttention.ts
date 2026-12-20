@@ -96,8 +96,9 @@ const REQUIREMENT_ACTION: Partial<Record<PremiumFactId, string>> = {
   chair: 'Add trial chair',
   secretaryAddress: 'Add address',
   chairAddress: 'Add address',
-  secretaryContact: 'Add contact',
-  chairContact: 'Add contact',
+  // The contact lives on the official's own profile; Personnel is where they are chosen.
+  secretaryContact: 'Review personnel',
+  chairContact: 'Review personnel',
   vetClinic: 'Add vet clinic',
   accommodations: 'Add hotels',
   awards: 'Add awards',
@@ -105,18 +106,6 @@ const REQUIREMENT_ACTION: Partial<Record<PremiumFactId, string>> = {
   officers: 'Add officers',
   committee: 'Add committee',
 };
-
-/**
- * Requirements judged from the trials and classes. Until the schedule read is confirmed they are
- * held back (a cold replica would say "Select classes" for a show that has them); the rest stay.
- */
-export const SCHEDULE_FACTS: ReadonlySet<PremiumFactId> = new Set<PremiumFactId>([
-  'classes',
-  'judges',
-  'judgeAffiliation',
-  'eventNumber',
-  'recordingFee',
-]);
 
 /** The words on a registry requirement's button; "Fix it" when no short name fits. */
 export function requirementActionLabel(id: PremiumFactId): string {

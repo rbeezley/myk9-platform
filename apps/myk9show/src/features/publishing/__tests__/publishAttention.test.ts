@@ -84,6 +84,7 @@ describe('publish requirement links and words (MYK9-3285)', () => {
     expect(requirementActionLabel('eventNumber')).toBe('Add event number');
     expect(requirementActionLabel('judges')).toBe('Assign judge');
     expect(requirementActionLabel('recordingFee')).toBe('Fix it');
+    expect(requirementActionLabel('secretaryContact')).toBe('Review personnel');
   });
 
   it('splits a requirement into its line and hint without changing a word', () => {

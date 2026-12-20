@@ -9,7 +9,7 @@ import type { ShowMapClassInput, ShowMapTrialInput } from '@/features/show-map/s
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Show } from '@/types/show-types';
 
-import { countPublishAttention, SCHEDULE_FACTS } from './publishAttention';
+import { countPublishAttention } from './publishAttention';
 import { usePublishBlockers, type PublishBlockersState } from './usePublishBlockers';
 
 export interface PublishAttention {
@@ -46,7 +46,11 @@ export function usePublishAttention({
   judges: ReadonlyArray<ShowJudgeAssignment> | undefined;
   /** Manager-only: nothing is read for anyone else. */
   enabled: boolean;
-  /** The schedule (trials, classes) is not a confirmed read yet: hold back what it decides. */
+  /**
+   * The schedule (trials, classes) is not a confirmed read yet. The registry list waits for it
+   * whole: trials and classes decide several facts directly and, for ASCA, which club template
+   * (awards, vet, hotels) applies, so no part of it is trusted until the schedule is.
+   */
   scheduleUnread?: boolean | undefined;
 }): PublishAttention {
   const show = useShowWithLiveUses(routeShow);
@@ -63,11 +67,7 @@ export function usePublishAttention({
     enabled && (premium.loading === true || premium.incomplete === true || scheduleUnread);
   // One object per change of what it holds, so callers can memoize on it.
   return useMemo(() => {
-    const registryItems = !enabled
-      ? []
-      : scheduleUnread
-        ? premium.items.filter(item => !SCHEDULE_FACTS.has(item.id))
-        : premium.items;
+    const registryItems = enabled && !scheduleUnread ? premium.items : [];
     const { count, unread } = countPublishAttention({
       isDraft,
       required,

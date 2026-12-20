@@ -51,10 +51,10 @@ describe('usePublishAttention (MYK9-3285)', () => {
     expect(result).toMatchObject({ count: 2, unread: false });
   });
 
-  it('holds back schedule items until the schedule is confirmed, keeping the rest, as a floor', () => {
+  it('holds the registry list back until the schedule is confirmed, as a floor', () => {
     const result = run(true);
-    expect(result.registryItems.map(i => i.id)).toEqual(['venue']);
-    expect(result).toMatchObject({ count: 1, unread: true });
+    expect(result.registryItems).toEqual([]);
+    expect(result).toMatchObject({ count: 0, unread: true });
   });
 
   it('never reads as a calm exact count when a required source could not be read', () => {

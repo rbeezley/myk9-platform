@@ -41,6 +41,11 @@ interface ShowDeskPanelProps extends BuildShowMapTreeInput {
   attentionUnread?: boolean;
   /** A read behind the count failed its last refresh: keep its rows, show a floor. */
   attentionStale?: boolean;
+  /**
+   * The schedule is not a confirmed read: the registry requirements wait for it. The same signal
+   * Needs Attention uses (`scheduleHasConfirmedSnapshot`), so both tabs count alike (MYK9-3285).
+   */
+  scheduleUnread?: boolean;
 }
 
 // INTENT: This is the secretary's live operations cockpit. It projects the
@@ -61,6 +66,7 @@ export default function ShowDeskPanel({
   attentionExtras,
   attentionUnread,
   attentionStale,
+  scheduleUnread,
 }: ShowDeskPanelProps) {
   const { state, tree, paperwork, snapshot, effectiveScopeNow, waiting } = useShowDeskSnapshot({
     show,
@@ -78,7 +84,7 @@ export default function ShowDeskPanel({
     classes,
     judges,
     enabled: canManageShow,
-    scheduleUnread: attentionUnread === true,
+    scheduleUnread: scheduleUnread === true,
   });
   // MYK9-3254: the Needs Attention tab count, from this page's own snapshot (no second build).
   const attention = useMemo(

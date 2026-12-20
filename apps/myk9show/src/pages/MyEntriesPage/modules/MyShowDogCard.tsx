@@ -29,6 +29,7 @@ import type { JudgeByClassId } from './useMyShowJudges';
 import { deriveDogChip } from './myShowDogState';
 import { dogCardAnchorId } from './dogCardAnchor';
 import { armbandLabel, PENDING_REVIEW_REASSURANCE } from './myShowsCopy';
+import { unpaidWaitlistedIds } from './settledMoneyWord';
 import { formatArmbandDisplay, UNASSIGNED_ARMBAND_DISPLAY } from '@/utils/armbandUtils';
 import type { RefundNote } from './showMoneyState';
 import { refundNoteText } from './refundNoteText';
@@ -54,6 +55,8 @@ export interface MyShowDogCardProps {
   classRefunds?: Record<string, RefundNote> | undefined;
   /** The dog's entry is still awaiting the secretary. */
   isPendingReview: boolean;
+  /** The rows were never confirmed, so the card makes no claim about money (MYK9-629). */
+  moneyUnknown?: boolean | undefined;
   seenResultReleaseKeys: Set<string>;
   onCheckInDay: (dog: MyShowDog, classes: MyShowClass[]) => void;
   onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
@@ -81,6 +84,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
   refundNote,
   classRefunds,
   isPendingReview,
+  moneyUnknown = false,
   seenResultReleaseKeys,
   onCheckInDay,
   onOpenCheckIn,
@@ -90,6 +94,13 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
   onClassChanged,
   onResultRevealClick,
 }) => {
+  // Rows the waitlist note speaks for, read through each row's money root like
+  // the show header. Unconfirmed rows make no money claim (MYK9-629).
+  const showWaitlistNote = !moneyUnknown && !checkInContext.isPastShow && !isShowCancelled;
+  const waitingIds = React.useMemo(
+    () => (showWaitlistNote ? unpaidWaitlistedIds(allOrders) : new Set<string>()),
+    [showWaitlistNote, allOrders]
+  );
   const chip = deriveDogChip(dog, {
     isPastShow: checkInContext.isPastShow,
     isShowCancelled,
@@ -156,6 +167,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
             onPaper={cls.classId ? paperClassIds?.has(cls.classId) === true : false}
             order={ordersById[cls.orderId]}
             refundNote={classRefunds?.[cls.id]}
+            waitlistNothingDue={waitingIds.has(cls.id)}
             checkInContext={checkInContext}
             showTrialNumber={showTrialNumber}
             showId={showId}

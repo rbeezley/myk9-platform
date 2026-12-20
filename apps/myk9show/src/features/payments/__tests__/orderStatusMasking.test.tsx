@@ -117,7 +117,7 @@ describe('the exhibitor money surfaces agree on the unmasked balance (MYK9-495)'
     render(<AmountDueSection summary={summary()} isLoading={false} isError={false} />);
 
     expect(screen.getByText('$30.00')).toBeInTheDocument();
-    expect(screen.queryByText('Current entries are paid up.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing is due right now.')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Finish payment/i })).toBeInTheDocument();
   });
 });

@@ -2,8 +2,8 @@
  * One show on My Shows: a header, the money strips that need attention, then
  * one dog card per dog.
  *
- * Money is deliberately quiet here. A settled show says "Paid" in the meta
- * line and nothing else; only a balance the exhibitor can act on earns a
+ * Money is deliberately quiet here. A settled show says "Paid" (or, with no
+ * payment behind it, "Nothing due now") in the meta line and nothing else; only a balance the exhibitor can act on earns a
  * strip, and a refund is a note on the dog it touched. No payment chip renders
  * anywhere on this page (exhibitor-money-on-exception).
  *
@@ -34,7 +34,7 @@ import type { MyShowGroup as MyShowGroupModel } from './groupEntriesByShow';
 import { MyShowActionsMenu } from './MyShowActionsMenu';
 import { MyShowDogCard } from './MyShowDogCard';
 import { findResultsPromptTarget } from './firstResultsPromptClass';
-import { hasOpenWaitlistOffer, isOpenOfferOnly } from './ownEntryVisibility';
+import { isOpenOfferOnly } from './ownEntryVisibility';
 import { SettledMoneyMeta } from './SettledMoneyMeta';
 import type { LeaveClassTarget, MyEntry } from './my-entries-types';
 import { deriveMyEntryCardState } from './myEntryCardState';
@@ -138,7 +138,6 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
   const resultsPrompt = findResultsPromptTarget(group, resultsPromptClassId);
   const money = deriveShowMoneyState(group.orders, now, source);
   const moneyUnknown = money.kind === 'unknown';
-  const hasOpenOffer = hasOpenWaitlistOffer(group.orders); // unpaid whatever the balances say
 
   const refunds = refundNotesByDog(group.orders, source);
   const classRefunds = refundNotesByClass(group.orders, source);
@@ -237,12 +236,8 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 )}
               </>
             )}
-            {money.kind === 'settled' && <SettledMoneyMeta hasOpenOffer={hasOpenOffer} />}
-            {money.kind === 'pay-at-show' && (
-              <>
-                <span>Pay at show</span>
-              </>
-            )}
+            {money.kind === 'settled' && <SettledMoneyMeta orders={group.orders} />}
+            {money.kind === 'pay-at-show' && <span>Pay at show</span>}
             {editableOrders.length > 0 && group.entryCloseDate && (
               <>
                 <span>Entries close {formatShortCalendarDate(group.entryCloseDate)}</span>
@@ -446,6 +441,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 showId={group.showId}
                 refundNote={refunds[dog.dogId]}
                 classRefunds={classRefunds}
+                moneyUnknown={moneyUnknown}
                 isPendingReview={
                   !isPastShow &&
                   !isOpenOfferOnly(dog.classes) &&

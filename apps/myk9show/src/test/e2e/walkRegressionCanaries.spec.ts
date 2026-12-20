@@ -249,7 +249,7 @@ test('an owed entry is never reported as paid on My Shows or My Payments (MYK9-4
   await expect(heading, 'My Payments never showed an Amount due figure').toBeVisible({
     timeout: 30000,
   });
-  await expect(page.getByText('Current entries are paid up.')).toHaveCount(0);
+  await expect(page.getByText('Nothing is due right now.')).toHaveCount(0);
   const amount = heading.locator('xpath=following-sibling::p[1]');
   await expect(amount).toHaveText(/^\$[\d,]+\.\d{2}$/);
   const shownCents = cents((await amount.textContent()) ?? '');

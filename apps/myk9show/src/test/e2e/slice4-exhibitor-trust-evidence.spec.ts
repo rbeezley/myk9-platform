@@ -87,7 +87,9 @@ test.describe('Slice 4: exhibitor trust contracts', () => {
       await expect(first.getByLabel(/amount: /i)).toBeVisible();
       await expect(first.getByLabel(/status: /i)).toBeVisible();
     } else {
-      await expect(page.getByText(/no payments|nothing to pay|paid up/i).first()).toBeVisible();
+      await expect(
+        page.getByText(/no payments|nothing to pay|nothing is due|paid up/i).first()
+      ).toBeVisible();
     }
 
     await expect(page.getByRole('table')).toHaveCount(0);
@@ -110,7 +112,7 @@ test.describe('Slice 4: exhibitor trust contracts', () => {
 
     await page.goto('/exhibitor/payments');
     await settle(page);
-    const paymentsPaidUp = (await page.getByText('Current entries are paid up.').count()) > 0;
+    const paymentsPaidUp = (await page.getByText('Nothing is due right now.').count()) > 0;
     await shoot(page, 'my-payments-amount-due');
 
     // The contradiction this slice fixed was one surface claiming debt while

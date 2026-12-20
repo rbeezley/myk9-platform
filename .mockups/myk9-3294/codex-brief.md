@@ -16,3 +16,7 @@ Please critique as a senior product designer + accessibility reviewer:
 5. Counts and wording ("4 shows · 5 class entries · 1 waitlist position", "Waitlisted · nothing due now", "Changes until Feb 20", Official vs Preliminary results).
 6. Visual: hierarchy, color use, density, the phone layouts at 320 and 150% text.
 Give a prioritized list: must change / should change / fine as is. Be concise and concrete.
+
+## Round 2
+
+This is a second review. Round 1 must-change points have been applied: Finish paying stays on the show card as well as in Needs your attention; per-dog check-in plus a "check in all dogs at this show" shortcut, armbands shown; "Paid · 2 accepted · 1 awaiting review" separates payment from acceptance; privacy prompt reworded to the account setting; attention sorted by deadline and placed above results; address reminder only when missing (new simulation toggle); menus constrained at 320px/150%; stronger control borders; focus restored after check-in and the privacy answer; show names in repeated link labels; "Checking for updates…" after reconnect; Decline disabled offline; labelled "Actions" menu on show cards; wording table applied; counts follow filters; ring number removed (not in data). Check whether these are done well, and give any remaining or new must change / should change / fine as is. Be concise.

@@ -17,6 +17,9 @@ function Probe() {
       <button type="button" onClick={() => navigate(-1)}>
         back
       </button>
+      <button type="button" onClick={() => navigate('/shows/s1/about', { replace: true })}>
+        close tool
+      </button>
       <button type="button" onClick={() => navigate('/shows/s1/about#setup-publish')}>
         publish link
       </button>
@@ -42,6 +45,21 @@ describe('useDetailsAnchorNavigation (MYK9-3253)', () => {
     });
     expect(hash()).toBe('#details-withdrawal-policy');
     expect(key()).toBe(firstKey);
+  });
+
+  it('ignores closing a tool with Escape or Close (a replace that drops the hash), then follows the next anchor link', () => {
+    render(<Probe />, { initialRoute: '/shows/s1/about#details-withdrawal-policy' });
+    const firstKey = key();
+
+    fireEvent.click(screen.getByRole('button', { name: 'open tool' }));
+    fireEvent.click(screen.getByRole('button', { name: 'close tool' }));
+    expect(hash()).toBe('#details-withdrawal-policy');
+    expect(key()).toBe(firstKey);
+
+    // The tool is closed again, so the next link is a real anchor navigation.
+    fireEvent.click(screen.getByRole('button', { name: 'publish link' }));
+    expect(hash()).toBe('#setup-publish');
+    expect(key()).not.toBe(firstKey);
   });
 
   it('treats any other navigation, a repeat anchor link included, as a new one', () => {

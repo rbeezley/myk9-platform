@@ -54,6 +54,10 @@ DECLARE
   v_trial_ids uuid[];
   v_show_ids uuid[];
   v_orgs text[];
+  v_judges jsonb := '[]'::jsonb;
+  v_hide_counts jsonb := '[]'::jsonb;
+  v_batch uuid[];
+  v_i integer;
 BEGIN
   IF p_mode = 'counts' THEN
     SELECT count(*) INTO v_trial_count FROM public.trials t
@@ -123,6 +127,19 @@ BEGIN
   -- The client falls back to AKC for an unknown registry, so AKC's rules always come along.
   v_orgs := array_append(v_orgs, 'AKC');
 
+  -- get_shows_judges and get_shows_class_hide_counts take at most 200 show ids per call, so
+  -- read them in batches of 200, as the client's own reads do (showIdBatches).
+  IF cardinality(v_show_ids) > 0 THEN
+    FOR v_i IN 0 .. (cardinality(v_show_ids) - 1) / 200 LOOP
+      v_batch := v_show_ids[v_i * 200 + 1 : v_i * 200 + 200];
+      v_judges := v_judges || COALESCE(
+        (SELECT jsonb_agg(to_jsonb(j)) FROM public.get_shows_judges(v_batch) j), '[]'::jsonb);
+      v_hide_counts := v_hide_counts || COALESCE(
+        (SELECT jsonb_agg(to_jsonb(h)) FROM public.get_shows_class_hide_counts(v_batch) h),
+        '[]'::jsonb);
+    END LOOP;
+  END IF;
+
   RETURN jsonb_build_object(
     'bundle_version', 1,
     'trials', v_trials,
@@ -163,12 +180,8 @@ BEGIN
           FROM public.sport_class_rules r
           JOIN public.sport_templates st ON st.id = r.sport_template_id
          WHERE st.organization = ANY (v_orgs)),
-      'judges', (
-        SELECT COALESCE(jsonb_agg(to_jsonb(j)), '[]'::jsonb)
-          FROM public.get_shows_judges(v_show_ids) j),
-      'hide_counts', (
-        SELECT COALESCE(jsonb_agg(to_jsonb(h)), '[]'::jsonb)
-          FROM public.get_shows_class_hide_counts(v_show_ids) h)
+      'judges', v_judges,
+      'hide_counts', v_hide_counts
     )
   );
 END;

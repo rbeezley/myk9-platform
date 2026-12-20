@@ -4,12 +4,17 @@
 --       not anon or PUBLIC; the body never names the official-only class column num_hides.
 --   F1  Fixtures mean what the cases say: the secretary reads show 101's trial and class, the
 --       outsider reads none of the fixture trials or classes.
---   P1  Parity, for every caller (secretary, outsider, judge, exhibitor): the bundle's trial and
+--   P1  Parity, for every caller (the show's secretary, another club's secretary, an outsider, an
+--       assigned and an unassigned judge, a steward, a site admin, an exhibitor waiting on a class
+--       and one entered in nothing), over mixed registries (an AKC and a UKC show) and a deleted parent
+--       show: the bundle's trial and
 --       class ids equal the caller's own RLS-filtered reads (tombstoned trial included in rows);
 --       the counts equal the caller's own counts (live trials only); each class carries exactly
 --       the authenticated column allowlist plus judge_assignments, whose ids equal the caller's
 --       own read of that class's assignments; the lookups equal the caller's own reads of the
---       trials, the three visibility sources, get_shows_judges and get_shows_class_hide_counts.
+--       trials, the three visibility sources, the sport_class_rules rows (as the client's
+--       sport_templates!inner(organization) read returns them, for the trials' registries plus
+--       AKC), get_shows_judges and get_shows_class_hide_counts.
 --   M1  A definer variant of the same body returns the hidden show's class to the outsider, so P1
 --       can fail.
 --   X1  Exclusions: an excluded show's trials and an excluded trial's classes are left out of
@@ -17,6 +22,8 @@
 --   X2  Over p_max_rows rows the answer is {"too_large": true} and nothing else.
 --   X3  An unknown mode raises 22023.
 --   R2  anon cannot call it (42501).
+--   B1  Over 200 shows (the enrichment RPCs' per-call cap) the rows answer still comes back, and
+--       its judges and hide counts equal the caller's own reads in batches of 200.
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -100,7 +107,12 @@ VALUES
   (pg_temp.fid('012'), 'MYK9-3244', 'Outsider', 'myk9-3244-out@example.test'),
   (pg_temp.fid('013'), 'MYK9-3244', 'Judge', 'myk9-3244-judge@example.test'),
   (pg_temp.fid('014'), 'MYK9-3244', 'OtherJudge', 'myk9-3244-judge2@example.test'),
-  (pg_temp.fid('016'), 'MYK9-3244', 'Exhibitor', 'myk9-3244-exh@example.test');
+  (pg_temp.fid('016'), 'MYK9-3244', 'Exhibitor', 'myk9-3244-exh@example.test'),
+  (pg_temp.fid('017'), 'MYK9-3244', 'OtherSecretary', 'myk9-3244-sec2@example.test'),
+  (pg_temp.fid('018'), 'MYK9-3244', 'UnassignedJudge', 'myk9-3244-judge3@example.test'),
+  (pg_temp.fid('019'), 'MYK9-3244', 'Steward', 'myk9-3244-steward@example.test'),
+  (pg_temp.fid('020'), 'MYK9-3244', 'SiteAdmin', 'myk9-3244-admin@example.test'),
+  (pg_temp.fid('025'), 'MYK9-3244', 'NewExhibitor', 'myk9-3244-exh2@example.test');
 
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -114,35 +126,64 @@ FROM (VALUES
   ('021', 'myk9-3244-sec@example.test'),
   ('022', 'myk9-3244-out@example.test'),
   ('023', 'myk9-3244-judge@example.test'),
-  ('026', 'myk9-3244-exh@example.test')
+  ('026', 'myk9-3244-exh@example.test'),
+  ('027', 'myk9-3244-sec2@example.test'),
+  ('028', 'myk9-3244-judge3@example.test'),
+  ('029', 'myk9-3244-steward@example.test'),
+  ('030', 'myk9-3244-admin@example.test'),
+  ('035', 'myk9-3244-exh2@example.test')
 ) AS v(auth_suffix, email);
 
 UPDATE public.people p
 SET auth_user_id = pg_temp.fid(v.auth_suffix)
-FROM (VALUES ('011', '021'), ('012', '022'), ('013', '023'), ('016', '026'))
+FROM (VALUES ('011', '021'), ('012', '022'), ('013', '023'), ('016', '026'), ('017', '027'),
+             ('018', '028'), ('019', '029'), ('020', '030'), ('025', '035'))
   AS v(person_suffix, auth_suffix)
 WHERE p.id = pg_temp.fid(v.person_suffix);
 
-INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
-SELECT pg_temp.fid('011'), id, pg_temp.fid('001'), true, pg_temp.fid('021')
-FROM public.roles WHERE name = 'secretary';
 
 INSERT INTO public.shows (id, name, organization, start_date, end_date, status, club_id)
 VALUES (pg_temp.fid('101'), 'MYK9-3244 Show', 'AKC',
         current_date + 30, current_date + 30, 'draft', pg_temp.fid('001')),
        (pg_temp.fid('102'), 'MYK9-3244 Other Show', 'AKC',
-        current_date + 30, current_date + 30, 'draft', pg_temp.fid('002'));
+        current_date + 30, current_date + 30, 'draft', pg_temp.fid('002')),
+       (pg_temp.fid('103'), 'MYK9-3244 Deleted Show', 'AKC',
+        current_date + 30, current_date + 30, 'draft', pg_temp.fid('001')),
+       (pg_temp.fid('104'), 'MYK9-3244 UKC Show', 'UKC',
+        current_date + 30, current_date + 30, 'draft', pg_temp.fid('001'));
+-- A deleted parent: show 103 is soft-deleted while its trial and class are not.
+UPDATE public.shows SET deleted_at = now() WHERE id = pg_temp.fid('103');
 
-INSERT INTO public.trials (id, show_id, name, date, deleted_at)
-VALUES (pg_temp.fid('201'), pg_temp.fid('101'), 'MYK9-3244 Trial', current_date + 30, NULL),
-       (pg_temp.fid('202'), pg_temp.fid('102'), 'MYK9-3244 Other Trial', current_date + 30, NULL),
+INSERT INTO public.user_roles (user_id, role_id, club_id, show_id, is_active, auth_user_id)
+SELECT pg_temp.fid(v.person), r.id, v.club, v.show, true, pg_temp.fid(v.auth)
+FROM (VALUES
+  ('011', '021', 'secretary', pg_temp.fid('001'), NULL::uuid),
+  ('017', '027', 'secretary', pg_temp.fid('002'), NULL),
+  ('018', '028', 'judge', NULL, NULL),
+  ('019', '029', 'steward', pg_temp.fid('001'), pg_temp.fid('101')),
+  ('020', '030', 'site_admin', NULL, NULL)
+) AS v(person, auth, role, club, show)
+JOIN public.roles r ON r.name = v.role;
+
+INSERT INTO public.trials (id, show_id, name, date, deleted_at, registry_id)
+VALUES (pg_temp.fid('201'), pg_temp.fid('101'), 'MYK9-3244 Trial', current_date + 30, NULL, 'AKC'),
+       (pg_temp.fid('202'), pg_temp.fid('102'), 'MYK9-3244 Other Trial', current_date + 30, NULL,
+        'AKC'),
        (pg_temp.fid('203'), pg_temp.fid('101'), 'MYK9-3244 Deleted Trial', current_date + 30,
-        now());
+        now(), 'AKC'),
+       (pg_temp.fid('204'), pg_temp.fid('104'), 'MYK9-3244 UKC Trial', current_date + 30, NULL,
+        'UKC'),
+       (pg_temp.fid('206'), pg_temp.fid('103'), 'MYK9-3244 Orphan Trial', current_date + 30, NULL,
+        'AKC');
 
 INSERT INTO public.classes (id, trial_id, name, status, element, level)
 VALUES (pg_temp.fid('301'), pg_temp.fid('201'), 'Container Novice', 'upcoming',
         'Container', 'Novice'),
        (pg_temp.fid('302'), pg_temp.fid('202'), 'Container Novice', 'upcoming',
+        'Container', 'Novice'),
+       (pg_temp.fid('303'), pg_temp.fid('204'), 'Interior Novice', 'upcoming',
+        'Interior', 'Novice'),
+       (pg_temp.fid('306'), pg_temp.fid('206'), 'Container Novice', 'upcoming',
         'Container', 'Novice');
 
 INSERT INTO public.judge_assignments (id, person_id, show_id, trial_id, class_id, status)
@@ -155,9 +196,10 @@ INSERT INTO public.dogs (id, name, call_name, breed, owner_id)
 VALUES (pg_temp.fid('401'), 'MYK9-3244 Alpha', 'Alpha', 'Beagle', pg_temp.fid('016'));
 
 INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
-SELECT pg_temp.fid('016'), pg_temp.fid('026')
+SELECT pg_temp.fid(v.person), pg_temp.fid(v.auth)
+FROM (VALUES ('016', '026'), ('025', '035')) AS v(person, auth)
 WHERE NOT EXISTS (
-  SELECT 1 FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.fid('026'));
+  SELECT 1 FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.fid(v.auth));
 
 INSERT INTO public.waitlist_entries (id, class_id, exhibitor_id, dog_id, position)
 SELECT pg_temp.fid('801'), pg_temp.fid('301'), ep.id, pg_temp.fid('401'), 1
@@ -332,6 +374,22 @@ BEGIN
       || '''class_id'', class_id, ''self_checkin_enabled'', self_checkin_enabled) j '
       || 'FROM public.class_visibility_overrides WHERE class_id IN (%s)) q', v_class_ids)), ''),
     'P1 ' || p_label || ': class override lookups match the caller''s read');
+  -- The rules, as the client's sport_templates!inner(organization) read returns them, for the
+  -- registries of the caller's trial lookups (blank reads as AKC) plus AKC.
+  PERFORM pg_temp.expect_eq(pg_temp.canon(v_lookups -> 'sport_class_rules'),
+    coalesce(pg_temp.as_caller(p_auth, format(
+      'SELECT string_agg(to_jsonb(q)::text, ''|'' ORDER BY to_jsonb(q)::text) FROM ('
+      || 'SELECT r.element, r.level, r.section, r.max_time_seconds_fixed, r.max_time_seconds_min,'
+      || ' r.max_time_seconds_max, r.has_30_second_warning, r.hide_count_fixed, r.hide_count_min,'
+      || ' r.hide_count_max, r.hides_known, r.distraction_count_min, r.distraction_count_max,'
+      || ' r.area_count, r.has_blank, r.timer_mode, r.odors,'
+      || ' jsonb_build_object(''organization'', st.organization) AS sport_templates'
+      || ' FROM public.sport_class_rules r JOIN public.sport_templates st'
+      || ' ON st.id = r.sport_template_id WHERE st.organization = ANY (%L::text[])) q',
+      (SELECT array_agg(DISTINCT coalesce(nullif(btrim(e ->> 'registry_id'), ''), 'AKC'))
+                || ARRAY['AKC']
+         FROM jsonb_array_elements(v_lookups -> 'trials') e))), ''),
+    'P1 ' || p_label || ': rules match the caller''s sport_class_rules read');
   PERFORM pg_temp.expect_eq(pg_temp.canon(v_lookups -> 'judges'),
     coalesce(pg_temp.as_caller(p_auth, format(
       'SELECT string_agg(to_jsonb(j)::text, ''|'' ORDER BY to_jsonb(j)::text) '
@@ -349,6 +407,11 @@ SELECT pg_temp.parity('021', 'secretary');
 SELECT pg_temp.parity('022', 'outsider');
 SELECT pg_temp.parity('023', 'judge');
 SELECT pg_temp.parity('026', 'exhibitor');
+SELECT pg_temp.parity('027', 'other club secretary');
+SELECT pg_temp.parity('028', 'unassigned judge');
+SELECT pg_temp.parity('029', 'steward');
+SELECT pg_temp.parity('030', 'site admin');
+SELECT pg_temp.parity('035', 'exhibitor entered in nothing');
 
 -- The secretary's bundle carries the fixture rows P1 compared (so P1 is not vacuous).
 DO $$
@@ -367,6 +430,14 @@ BEGIN
     (SELECT count(*)::text FROM jsonb_array_elements(v_rows -> 'lookups' -> 'class_visibility_overrides') e
       WHERE e ->> 'class_id' = pg_temp.fid('301')::text),
     '1', 'P1 secretary: class 301''s override is in the lookups');
+  PERFORM pg_temp.expect_eq(
+    (SELECT count(DISTINCT e -> 'sport_templates' ->> 'organization')::text
+       FROM jsonb_array_elements(v_rows -> 'lookups' -> 'sport_class_rules') e
+      WHERE e -> 'sport_templates' ->> 'organization' IN ('AKC', 'UKC')),
+    '2', 'P1 secretary: mixed registries bring both AKC and UKC rules');
+  PERFORM pg_temp.expect_eq(
+    (pg_temp.ids(v_rows -> 'classes') LIKE '%' || pg_temp.fid('303')::text || '%')::text,
+    'true', 'P1 secretary: the UKC show''s class is in the rows');
 END;
 $$;
 
@@ -441,6 +512,63 @@ BEGIN
     RESET ROLE;
     RAISE NOTICE 'PASS R2 anon cannot call it (42501)';
   END;
+END;
+$$;
+
+-- B1: 201 more shows of club 001, each with a trial and a class; judge 013 is confirmed on the
+-- class of the last one, so the second batch of 200 carries a judge.
+INSERT INTO public.shows (id, name, organization, start_date, end_date, status, club_id)
+SELECT ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, 'MYK9-3244 Batch ' || g,
+       'AKC', current_date + 30, current_date + 30, 'draft', pg_temp.fid('001')
+FROM generate_series(1, 201) g;
+INSERT INTO public.trials (id, show_id, name, date, registry_id)
+SELECT ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid,
+       ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, 'MYK9-3244 Batch',
+       current_date + 30, 'AKC'
+FROM generate_series(1, 201) g;
+INSERT INTO public.classes (id, trial_id, name, status, element, level)
+SELECT ('00000000-0000-0000-0003-' || lpad(g::text, 12, '0'))::uuid,
+       ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid, 'Container Novice',
+       'upcoming', 'Container', 'Novice'
+FROM generate_series(1, 201) g;
+INSERT INTO public.judge_assignments (person_id, show_id, trial_id, class_id, status)
+VALUES (pg_temp.fid('013'), '00000000-0000-0000-0001-000000000201',
+        '00000000-0000-0000-0002-000000000201', '00000000-0000-0000-0003-000000000201',
+        'confirmed');
+
+DO $$
+DECLARE
+  v_rows jsonb := pg_temp.bundle('021', 'rows', p_max => 5000);
+  v_shows uuid[] := ARRAY(SELECT (e #>> '{}')::uuid
+                            FROM jsonb_array_elements(v_rows -> 'lookups' -> 'show_ids') e
+                           ORDER BY 1);
+  v_judges text := '';
+  v_hides text := '';
+  v_batch uuid[];
+BEGIN
+  PERFORM pg_temp.expect_eq((cardinality(v_shows) > 200)::text, 'true',
+    'B1 the secretary''s bundle spans more than 200 shows');
+  FOR i IN 0 .. (cardinality(v_shows) - 1) / 200 LOOP
+    v_batch := v_shows[i * 200 + 1 : i * 200 + 200];
+    v_judges := v_judges || '|' || coalesce(pg_temp.as_caller('021', format(
+      'SELECT string_agg(to_jsonb(j)::text, ''|'') FROM public.get_shows_judges(%L::uuid[]) j',
+      v_batch)), '');
+    v_hides := v_hides || '|' || coalesce(pg_temp.as_caller('021', format(
+      'SELECT string_agg(to_jsonb(h)::text, ''|'') '
+      || 'FROM public.get_shows_class_hide_counts(%L::uuid[]) h', v_batch)), '');
+  END LOOP;
+  PERFORM pg_temp.expect_eq(pg_temp.canon(v_rows -> 'lookups' -> 'judges'),
+    coalesce((SELECT string_agg(x, '|' ORDER BY x)
+                FROM unnest(string_to_array(v_judges, '|')) x WHERE x <> ''), ''),
+    'B1 judges equal the caller''s get_shows_judges in batches of 200');
+  PERFORM pg_temp.expect_eq(
+    (pg_temp.canon(v_rows -> 'lookups' -> 'judges')
+       LIKE '%00000000-0000-0000-0003-000000000201%')::text,
+    'true', 'B1 the judge of the 201st show is in the answer');
+  PERFORM pg_temp.expect_eq(pg_temp.canon(v_rows -> 'lookups' -> 'hide_counts'),
+    coalesce((SELECT string_agg(x, '|' ORDER BY x)
+                FROM unnest(string_to_array(v_hides, '|')) x WHERE x <> ''), ''),
+    'B1 hide counts equal the caller''s get_shows_class_hide_counts in batches of 200');
 END;
 $$;
 

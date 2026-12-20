@@ -23,7 +23,7 @@ If you're coming from paper entries or mySWT, the main change is that entries, p
 
 > **Watch:** [How to find a show (1 min 43 s)](https://youtu.be/zOYfTAR1ALM)
 
-No account needed to browse. On myK9Show, click **Find a show**. If you are signed in, tap **Enter a Show** at the top of **My Shows** to get there.
+No account needed to browse. On myK9Show, click **Find a show**. If you are signed in, tap **Find a show** at the top of **My Shows** to get there.
 
 ![E-01: Shows list — an upcoming show with an "Accepting Entries" badge](../screenshots/E-01.png)
 

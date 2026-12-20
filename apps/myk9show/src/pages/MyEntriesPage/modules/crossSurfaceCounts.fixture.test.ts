@@ -23,10 +23,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
-import {
-  computeMyEntriesShowProgressStats,
-  countUpcomingClassesByDog,
-} from './myEntriesStats.helpers';
+import { computeMyEntriesShowProgressStats } from './myEntriesStats.helpers';
 import type { MyEntry, MyEntryDogGroup, EntryClass } from './my-entries-types';
 import { deriveDogActivity } from '@/features/_shared/dogActivity';
 import {
@@ -123,11 +120,6 @@ describe('cross-surface count fixture — MyEntriesPage/My Shows (order-level)',
       isScored: true,
       resultStatus: 'qualified',
     };
-    const order = makeOrder({
-      showDate: new Date(2026, 5, 1),
-      showEndDate: new Date(2026, 5, 2),
-      dogs: [dog],
-    });
     // Match the ordinary authenticated dog read: result_status is withheld.
     const activityRows = dog.classes.map(cls => ({
       id: cls.id,
@@ -137,7 +129,6 @@ describe('cross-surface count fixture — MyEntriesPage/My Shows (order-level)',
       show: { id: 'show-1', start_date: '2026-06-01', end_date: '2026-06-02' },
     }));
 
-    expect(countUpcomingClassesByDog([order], NOW).rex).toBe(1);
     expect(deriveDogActivity(activityRows, NOW).upcoming.map(entry => entry.id)).toEqual([
       'still-to-run',
     ]);
@@ -152,7 +143,6 @@ describe('cross-surface count fixture — MyEntriesPage/My Shows (order-level)',
       checkInStatus: 'completed',
       isScored: false,
     };
-    const order = makeOrder({ dogs: [dog] });
     const activityRows = [
       {
         id: 'run',
@@ -164,7 +154,6 @@ describe('cross-surface count fixture — MyEntriesPage/My Shows (order-level)',
       },
     ];
 
-    expect(countUpcomingClassesByDog([order], NOW).rex).toBe(1);
     expect(deriveDogActivity(activityRows, NOW).upcoming).toHaveLength(1);
   });
 

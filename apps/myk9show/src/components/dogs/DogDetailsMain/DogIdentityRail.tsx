@@ -5,7 +5,7 @@
  *
  * Replaces the hero card plus the About / Owner contact / Registrations
  * sidebar cards (docs/plan-dog-detail-passport-rail.md). The registry table
- * is the same component the /dogs card and the My Shows dog strip render, so
+ * is the same component the /dogs card renders, so
  * one dog reads the same way on every surface.
  */
 

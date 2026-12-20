@@ -104,9 +104,8 @@ function registerZoomReflowChecks(
         ).toBeGreaterThan(0);
 
         // 1. No two-dimensional hunting: the document must not scroll sideways.
-        //    The dog strip is deliberately an `overflow-x-auto` scroller, so it is
-        //    excluded by construction — this asserts the PAGE stays one-
-        //    dimensional, not that no element anywhere scrolls.
+        //    This asserts the PAGE stays one-dimensional, not that no element
+        //    anywhere scrolls.
         const documentOverflow = await page.evaluate(() =>
           Math.max(0, document.documentElement.scrollWidth - window.innerWidth)
         );

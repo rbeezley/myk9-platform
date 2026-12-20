@@ -70,7 +70,7 @@ The sign-in/sign-up gate is triggered only by "Enter This Show" — not by brows
 
 **Friction findings:**
 
-- The "Find Shows" nav link in the sidebar goes to `/shows`; the "Enter a Show" CTA on the exhibitor dashboard also goes to `/shows` — consistent. Document only `/shows` as the entry point.
+- The "Find Shows" nav link in the sidebar goes to `/shows`; the "Find a show" button at the top of My Shows also goes to `/shows` — consistent. Document only `/shows` as the entry point.
 
 ---
 

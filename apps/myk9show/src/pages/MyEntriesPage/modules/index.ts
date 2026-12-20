@@ -67,5 +67,3 @@ export {
 } from './MyEntriesDialogs';
 export { LeaveClassDialog } from './LeaveClassDialog';
 export { WaitListSection } from './WaitListSection';
-export { MyEntriesOverview } from './MyEntriesOverview';
-export type { OverviewDog } from './MyEntriesOverview';

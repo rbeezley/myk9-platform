@@ -8,7 +8,6 @@ import {
   getPartiallyScoredState,
   isScoredEntry,
   isCompletedEntry,
-  countUpcomingClassesByDog,
 } from './myEntriesStats.helpers';
 import type { EntryClass, MyEntry } from './my-entries-types';
 
@@ -186,58 +185,6 @@ describe('computeMyEntriesShowProgressStats', () => {
       upcomingShows: 0,
       upcomingEntries: 0,
     });
-  });
-});
-
-describe('countUpcomingClassesByDog', () => {
-  it('counts only unscored classes for each dog in a mixed order', () => {
-    const scored: EntryClass = {
-      id: 'scored',
-      name: 'Container Novice A',
-      number: '1',
-      fee: 0,
-      status: 'entered',
-      entryStatusKind: 'completed',
-      entryStatus: EntryStatus.COMPLETED,
-      isScored: true,
-      resultStatus: 'qualified',
-    };
-    const unscored: EntryClass = {
-      id: 'unscored',
-      name: 'Interior Advanced',
-      number: '2',
-      fee: 0,
-      status: 'entered',
-      entryStatusKind: 'accepted',
-      entryStatus: EntryStatus.ACCEPTED,
-      isScored: false,
-    };
-    const willowClasses = [scored, { ...scored, id: 'scored-2' }, unscored];
-    const rangerClasses = [
-      { ...scored, id: 'ranger-scored' },
-      { ...unscored, id: 'ranger-unscored' },
-    ];
-    const mixedOrder = makeEntry({
-      classes: [...willowClasses, ...rangerClasses],
-      dogs: [
-        {
-          id: 'willow-row',
-          dogId: 'willow',
-          dogName: 'Willow',
-          classes: willowClasses,
-          entryStatus: EntryStatus.COMPLETED,
-        },
-        {
-          id: 'ranger-row',
-          dogId: 'ranger',
-          dogName: 'Ranger',
-          classes: rangerClasses,
-          entryStatus: EntryStatus.COMPLETED,
-        },
-      ],
-    });
-
-    expect(countUpcomingClassesByDog([mixedOrder], NOW)).toEqual({ willow: 1, ranger: 1 });
   });
 });
 
@@ -477,35 +424,6 @@ describe('computeMyEntriesShowProgressStats — one verdict per show', () => {
 
     expect(stats.completedShows).toBe(1);
     expect(stats.upcomingShows).toBe(0);
-  });
-});
-
-describe('unpublished classes are not a known upcoming schedule (MYK9-1147)', () => {
-  it('does not add undated classes to the scheduled count', () => {
-    const cls: EntryClass = {
-      id: 'draft-class',
-      name: 'Class not published yet',
-      number: '',
-      fee: 25,
-      status: 'entered',
-      entryStatus: EntryStatus.ACCEPTED,
-      entryStatusKind: 'accepted',
-    };
-    const draft = makeEntry({
-      showDate: undefined,
-      showEndDate: undefined,
-      isShowUnreadable: true,
-      dogs: [
-        {
-          id: 'draft-dog',
-          dogId: 'dog-1',
-          dogName: 'Dog',
-          classes: [cls],
-          entryStatus: EntryStatus.ACCEPTED,
-        },
-      ],
-    });
-    expect(countUpcomingClassesByDog([draft], NOW)).toEqual({});
   });
 });
 

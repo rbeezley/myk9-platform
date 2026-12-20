@@ -8,8 +8,6 @@ import React, { useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { BrowseTabs } from '@/components/layout/BrowseTabs';
-import { MASTER_DETAIL_QUERY } from '@/components/layout/MasterDetailLayout';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useEntriesPersonId } from '@/hooks/useEntriesPersonId';
 import { deriveMyEntriesDogState } from './modules/myEntriesDogState';
@@ -28,10 +26,9 @@ import { FinishSetupLine } from './modules/FinishSetupLine';
 import { FirstRunZeroState } from '@/components/exhibitor/FirstRunZeroState';
 import { areReplicationTablesPendingFirstSync } from '@/utils/replicationSyncEmptyState';
 import { useCheckInMutation } from '@/hooks/mutations/useCheckInMutation';
-import { Calendar as CalendarIcon } from 'lucide-react';
+import { Search as SearchIcon } from 'lucide-react';
 import '@/styles/myk9-show-details.css';
 import '@/styles/myk9-my-shows.css';
-import { DashboardGreeting } from '@/components/ui/DashboardGreeting';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
 import { useMyWaitlistEntries } from '@/hooks/queries/useMyWaitlistEntries';
 import { useSelfCheckinMap } from '@/hooks/queries/useSelfCheckinEnabled';
@@ -53,8 +50,6 @@ import {
   MyEntriesDialogGroup,
   WaitListSection,
   EntryFilterStrip,
-  MyEntriesOverview,
-  type OverviewDog,
   MyShowsListHeading,
 } from './modules';
 import type { MyEntriesPresentation } from './modules/entriesIdentityState';
@@ -66,7 +61,7 @@ import {
 } from './modules/entryFilterStripVisibility';
 
 const MyEntriesPage: React.FC = () => {
-  const { user, firstName } = useAuthContext();
+  const { user } = useAuthContext();
   const checkInMutation = useCheckInMutation({ writer: 'self-checkin-rpc' });
   const { status: syncStatus } = useReplicationSync();
   // MYK9-1531: `isPending` tracks only the newest mutation; count them all.
@@ -179,8 +174,6 @@ const MyEntriesPage: React.FC = () => {
 
   const navigate = useNavigate();
 
-  // From lg the dog strip is the My Dogs tab's job.
-  const isWide = useMediaQuery(MASTER_DETAIL_QUERY);
   const showFilterStrip = useEntryFilterStripVisible({
     distinctShowCount: countDistinctShows(entries),
     selectedTab,
@@ -206,11 +199,7 @@ const MyEntriesPage: React.FC = () => {
     isPlaceholderData: dogsIsPlaceholder,
   } = useDogsByOwnerQuery(ownerId, !!ownerId);
 
-  const {
-    dogs: visibleDogs,
-    hasDogs,
-    currentUserPersonId,
-  } = deriveMyEntriesDogState({
+  const { hasDogs, currentUserPersonId } = deriveMyEntriesDogState({
     ownerId,
     dogs,
     isLoading: dogsLoading,
@@ -304,11 +293,9 @@ const MyEntriesPage: React.FC = () => {
     return (
       <div className="min-h-screen bg-background">
         <div>
-          {/* Flex stack (not space-y) so the dog strip and the entries section can
-            swap order on phones. On mobile the schedule (entries) sits directly
-            under the collapsed stats; the dog strip drops below the first fold.
-            Desktop keeps source order (dog strip above entries) — INTENT.md
-            Exhibitor: "this respects my time". gap-8 == the prior space-y-8. */}
+          {/* Flex stack (not space-y) so sections can take an explicit order on
+            phones: the schedule (entries) sits directly under the today context.
+            INTENT.md Exhibitor: "this respects my time". */}
           <div className="flex flex-col gap-8">
             {/* A reload that failed while entries are already on screen. The
               list below stays readable; this only offers the retry. */}
@@ -319,28 +306,21 @@ const MyEntriesPage: React.FC = () => {
                 onRetry={refreshEntries}
               />
             )}
-            {/* MYK9-2988: a compact header, not a card. On a show day the greeting steps aside and
-              "Enter a Show" drops to an outline button, so the show-day card below carries the one
-              filled action. Without a show today, "Enter a Show" stays the filled primary. */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                  My Shows
-                </h1>
-                {!showDayActive && (
-                  <DashboardGreeting
-                    firstName={firstName}
-                    className="mt-0.5 text-base font-medium text-muted-foreground"
-                  />
-                )}
-              </div>
+            {/* MYK9-2988 / MYK9-3294: a compact header, not a card, and no greeting. The button
+              wraps under the heading on a narrow phone instead of crowding it (it touched the
+              last letter of "My Shows" at 320px). On a show day "Find a show" drops to an
+              outline button, so the show-day card below carries the one filled action. */}
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+              <h1 className="min-w-0 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                My Shows
+              </h1>
               <Button
                 variant={showDayActive ? 'outline' : 'default'}
                 onClick={() => navigate('/shows')}
                 className={`min-h-[44px] shrink-0 ${showDayActive ? 'border-primary bg-background text-primary' : ''}`}
               >
-                <CalendarIcon className="mr-2 hidden h-4 w-4 sm:block" />
-                Enter a Show
+                <SearchIcon className="mr-2 h-4 w-4" aria-hidden="true" />
+                Find a show
               </Button>
             </div>
 
@@ -352,7 +332,7 @@ const MyEntriesPage: React.FC = () => {
             <DrawRequestsCard draw={drawRequests} />
 
             {/* First-run zero-state: a brand-new exhibitor with no entries would
-              otherwise see all-zero stat cards, an empty dog-strip gap, and an
+              otherwise see all-zero stat cards, and an
               empty tab — noise that reads as a data-entry chore. Suppress the
               whole stack and present one calm, adaptive call-to-action instead.
               INTENT: Exhibitor first run must feel frictionless ("respects my
@@ -401,30 +381,21 @@ const MyEntriesPage: React.FC = () => {
               <FirstRunZeroState hasDogs={hasDogs} onAddDog={dialogs.openAddDog} />
             ) : (
               <>
-                {/* A wait-list-only exhibitor skips this: an empty dog strip is
-                  the noise FirstRunZeroState exists to suppress, and they have
-                  no entries to summarise. Money owed is stated per show on each
-                  show card, never added up here (MYK9-2030).
-                  The filter section below still renders for them, so the
-                  filters keep working and every filter that hides their
-                  position still explains itself — the alternative was a blank
-                  page under `?status=accepted`. */}
-                {entries.length > 0 && (
-                  <MyEntriesOverview
-                    moneyWarning={
-                      balanceSummary.kind === 'unknown' ||
-                      (balanceSummary.unresolvedShowIds?.length ?? 0) > 0
-                    }
-                    dogs={visibleDogs as OverviewDog[]}
-                    entries={entries}
-                    showDogStrip={!isWide}
-                    onAddDog={dialogs.openAddDog}
-                  />
-                )}
+                {/* Money owed is stated per show on each show card, never added up
+                  here (MYK9-2030). This line only says that some of those
+                  per-show amounts could not be confirmed. The dog strip that
+                  used to sit here repeated My Dogs and is gone (MYK9-3294). */}
+                {entries.length > 0 &&
+                  (balanceSummary.kind === 'unknown' ||
+                    (balanceSummary.unresolvedShowIds?.length ?? 0) > 0) && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      Some balances could not be confirmed yet; each show lists only the amounts we
+                      could confirm.
+                    </p>
+                  )}
 
                 {/* Entries section — order-1 on mobile puts the primary filters directly
-                  below the hero/today context, while the dog strip remains secondary.
-                  Desktop keeps source order (dogs, entries). */}
+                  below the today context. */}
                 <div data-testid="entries-filter-section" className="space-y-8 max-[720px]:order-1">
                   {/* The scope note says this count is all-time. */}
                   {/* Also the focus fallback after leaving a class (MYK9-658). */}
@@ -502,8 +473,7 @@ const MyEntriesPage: React.FC = () => {
               standing on this page is a wait-list position still sees it. */}
             {selectedStatus !== 'waitlist' && waitlistSection && (
               /* order-4 keeps the phone stack as it was when this section hung
-                 off the bottom of the page: entries (1), balance (2), dogs (3),
-                 wait list (4). Its siblings carry explicit orders, so an
+                 off the bottom of the page: entries (1), balance (2), wait list (4). Its siblings carry explicit orders, so an
                  unordered flex child would default to 0 and jump to the top. */
               <div className="max-[720px]:order-4">{waitlistSection}</div>
             )}

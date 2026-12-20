@@ -9,7 +9,7 @@ import { exhibitorNav } from './helpers/exhibitorNav';
  *
  * Tests the following features:
  * - No fake trend data in stat cards
- * - "Enter a Show" primary CTA button
+ * - "Find a show" primary CTA button
  * - Mobile-friendly scrollable tabs
  * - Direct status labels instead of progress bars or lifecycle steppers
  * - Context-aware "last updated" messaging
@@ -87,19 +87,19 @@ test.describe('My Shows Page - Fake Trend Data Removal', () => {
   });
 });
 
-test.describe('My Shows Page - Enter a Show CTA', () => {
+test.describe('My Shows Page - Find a show button', () => {
   test.beforeEach(async ({ page }) => {
     await login(page);
     await navigateToMyShows(page);
   });
 
-  test('should display "Enter a Show" button in header', async ({ page }) => {
-    const enterShowButton = page.getByRole('button', { name: 'Enter a Show' });
+  test('should display "Find a show" button in header', async ({ page }) => {
+    const enterShowButton = page.getByRole('button', { name: 'Find a show' });
     await expect(enterShowButton).toBeVisible();
   });
 
-  test('should navigate to Browse Shows when clicking "Enter a Show"', async ({ page }) => {
-    const enterShowButton = page.getByRole('button', { name: 'Enter a Show' });
+  test('should navigate to Browse Shows when clicking "Find a show"', async ({ page }) => {
+    const enterShowButton = page.getByRole('button', { name: 'Find a show' });
     await enterShowButton.click();
 
     // Should navigate to browse shows page

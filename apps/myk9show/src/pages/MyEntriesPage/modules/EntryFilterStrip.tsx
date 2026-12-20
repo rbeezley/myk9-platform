@@ -71,7 +71,7 @@ function EntryFilterChipGroup<T extends string>({
               aria-checked={active}
               onClick={() => onSelect(option.id)}
               // 44px: the exhibitors most likely to zoom are the ones least
-              // able to hit a small control (same rule as the DogStrip action,
+              // able to hit a small control (same rule as the other My Shows actions,
               // MYK9-124).
               className={cn(
                 'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors duration-state focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',

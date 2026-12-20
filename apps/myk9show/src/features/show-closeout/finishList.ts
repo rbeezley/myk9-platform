@@ -37,6 +37,8 @@ export interface FinishListItem {
   opensClassList: boolean;
   /** The judges' initials step: the judge-day rows are nested under it (MYK9-2693 D10). */
   isJudgeSignOff?: true;
+  /** A registry submission line: Finish lists it under Wrap up with Close (MYK9-3249). */
+  isSubmission?: true;
 }
 
 /** The classes the line counted and the exact dogs in them (MYK9-2704). */
@@ -173,10 +175,12 @@ function itemFor(
           state: 'info',
           opensClassList: false,
           href: null,
-          // An unreadable release is not an empty print queue: say so rather than "none waiting".
-          label: line.releaseUnknown
+          // MYK9-3249: routine print information is the secondary line under "Printing". An
+          // unreadable release is not an empty print queue: say so rather than "none waiting".
+          label: 'Printing',
+          note: line.releaseUnknown
             ? 'Print status not known yet'
-            : 'No posted results waiting to print',
+            : 'No posted results waiting to print. myK9 cannot tell whether results were printed.',
         };
       }
       return {
@@ -227,6 +231,7 @@ function itemFor(
           key: line.key,
           state: 'open',
           opensClassList: false,
+          isSubmission: true,
           ...(resendDeadline ? { deadlineText: resendDeadline } : {}),
           href: getResultsStepHref(showId, 'submit'),
           label: SENT_FILE_TEXT.changed,
@@ -238,6 +243,7 @@ function itemFor(
           key: line.key,
           state: 'unknown',
           opensClassList: false,
+          isSubmission: true,
           href: null,
           label: line.label,
           note: SENT_FILE_TEXT.checking,
@@ -251,6 +257,7 @@ function itemFor(
         key: line.key,
         state,
         opensClassList: false,
+        isSubmission: true,
         ...(deadlineText ? { deadlineText } : {}),
         href: line.open === false ? null : getResultsStepHref(showId, 'submit'),
         label: line.open === false ? line.label : `Submit to ${line.registryId ?? 'the registry'}`,

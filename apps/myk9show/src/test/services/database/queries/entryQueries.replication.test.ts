@@ -1,6 +1,6 @@
 import { createDatabaseError } from '@/services/database/databaseError';
 import { UNSYNCED_UNREADABLE_MESSAGE } from '@/services/database/_shared/replication-fallback';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import type { ReplicatedDog } from '@/services/replication/ReplicatedDogsTable';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
@@ -95,14 +95,26 @@ vi.mock('@/services/replication/ReplicatedArmbandsTable', () => ({
 // account rather than to one show. The replica is the offline fallback, and
 // (because an empty view may not contradict a populated snapshot) the source
 // of record whenever the view comes back empty.
-const { mockViewRows } = vi.hoisted(() => ({
+const { mockViewRows, mockViewOrFilters, mockOwnedDogRows } = vi.hoisted(() => ({
   mockViewRows: { current: [] as Record<string, unknown>[] },
+  mockViewOrFilters: { current: [] as string[] },
+  mockOwnedDogRows: { current: [] as string[] },
 }));
 
 // Mock supabase client (for fetchMissingArmbands and the
 // view_authenticated_entry_results read in postgrestGetUserEntries).
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
+    // MYK9-3261: the owned-dog function behind the My Entries prefilter.
+    rpc: () => ({
+      limit: () => ({
+        abortSignal: () =>
+          Promise.resolve({
+            data: mockOwnedDogRows.current.map(dog_id => ({ person_id: 'user-1', dog_id })),
+            error: null,
+          }),
+      }),
+    }),
     from: (table: string) => {
       if (table === 'view_authenticated_entry_results') {
         // `.abortSignal()` sits between the orders and `.range()` since
@@ -110,13 +122,22 @@ vi.mock('@/services/database/supabaseClient', () => ({
         const eq = (column: string, value: unknown) => ({
           order: () => ({
             order: () => ({
-              abortSignal: () => ({
-                range: () =>
-                  Promise.resolve({
-                    data: mockViewRows.current.filter(row => row[column] === value),
-                    error: null,
-                  }),
-              }),
+              abortSignal: () => {
+                // MYK9-3261: the own-entry prefilter is a pushdown hint; is_own_entry stays the
+                // exact filter, so the mock records the hint and still filters on the column.
+                const page = {
+                  range: () =>
+                    Promise.resolve({
+                      data: mockViewRows.current.filter(row => row[column] === value),
+                      error: null,
+                    }),
+                  or: (expression: string) => {
+                    mockViewOrFilters.current.push(expression);
+                    return page;
+                  },
+                };
+                return page;
+              },
             }),
           }),
         });
@@ -269,9 +290,17 @@ function setupListMocks(
 // ---------------------------------------------------------------------------
 
 describe('entryQueries (replication)', () => {
+  afterEach(() => {
+    // The view-failure tests spy on supabase.from for the whole test (the owned-dog lookup runs
+    // first, so a one-shot spy would be spent on it); put the real one back.
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockViewRows.current = [];
+    mockViewOrFilters.current = [];
+    mockOwnedDogRows.current = ['dog-owned-1'];
   });
 
   // -----------------------------------------------------------------------
@@ -794,6 +823,8 @@ describe('entryQueries (replication)', () => {
         'stale-replica-1',
         'added-after-last-sync',
       ]);
+      // MYK9-3261: the read narrows to the caller's own entries before the view builds its rows.
+      expect(mockViewOrFilters.current[0]).toBe('handler_id.eq.user-1,dog_id.in.(dog-owned-1)');
     });
 
     it('falls back to the replica when the view read fails', async () => {
@@ -880,7 +911,7 @@ describe('entryQueries (replication)', () => {
       setupListMocks([]);
       const restore = failDeviceRead(mockEntriesTable);
       const client = await import('@/services/database/supabaseClient');
-      vi.spyOn(client.supabase, 'from').mockImplementationOnce(() => {
+      const fromSpy = vi.spyOn(client.supabase, 'from').mockImplementation(() => {
         throw new TypeError('Failed to fetch');
       });
       try {
@@ -889,6 +920,7 @@ describe('entryQueries (replication)', () => {
         expect(result.error).not.toBeNull();
         expect(result.data).toEqual([]);
       } finally {
+        fromSpy.mockRestore();
         restore();
       }
     });

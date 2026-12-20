@@ -29,6 +29,7 @@ import { withTimeout, DEFAULT_TIMEOUT_MS } from '@myk9/core';
 import { buildReplicatedUserEntryRows } from './userEntriesReplication';
 import { serverUnreachable } from '../registrations/serverUnreachable';
 import { applyOrderReferenceRule } from './orderReferenceRule';
+import { buildOwnEntryPrefilter } from './userEntriesOwnerScope';
 import { buildUserEntriesSelect } from './userEntriesSelect';
 export { USER_ENTRIES_SELECT } from './userEntriesSelect';
 import { selectOwnedDogIds } from '@/utils/dogOwnership';
@@ -95,6 +96,7 @@ async function postgrestGetUserEntries() {
   // single signal across every page stops the orphaned paging at the same
   // instant the caller gives up.
   const deadline = AbortSignal.timeout(USER_ENTRIES_VIEW_TIMEOUT_MS);
+  const ownEntryPrefilter = await buildOwnEntryPrefilter(deadline);
   let cursorCreatedAt: string | null = null;
   let cursorId: string | null = null;
 
@@ -117,6 +119,8 @@ async function postgrestGetUserEntries() {
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .abortSignal(deadline);
+
+      if (ownEntryPrefilter) query = query.or(ownEntryPrefilter);
 
       if (cursorCreatedAt && cursorId) {
         query = query.or(

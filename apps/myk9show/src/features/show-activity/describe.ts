@@ -61,6 +61,29 @@ function dogIn(row: ShowActivityRow): string {
   return row.dogName ?? row.className ?? 'an entry';
 }
 
+function describePayment(row: ShowActivityRow): string {
+  const d = row.detail;
+  const amount = typeof d.amount === 'number' ? d.amount : Number(d.amount);
+  const money = Number.isFinite(amount) ? `$${Math.abs(amount).toFixed(2)}` : 'An amount';
+  const paymentKind = str(d.payment_kind);
+  const method = str(d.method);
+  const who = row.dogName ? ` for ${row.dogName}` : '';
+  // A reset to Payment Due writes a reversal of either sign: it undoes a record, it moves no cash.
+  if (paymentKind === 'reversal') {
+    return `${money} ${method ? `${method} ` : ''}payment record reversed${who}`;
+  }
+  const refund = paymentKind === 'refund' || amount < 0;
+  return `${money} ${refund ? 'refunded' : 'received'}${method ? ` by ${method}` : ''}${who}`;
+}
+
+function describeEmail(row: ShowActivityRow): string {
+  const d = row.detail;
+  const type = words(d.email_type) || 'Email';
+  const to = str(d.recipient);
+  const status = words(d.status);
+  return `${type}${/email$/i.test(type) ? '' : ' email'}${to ? ` to ${to}` : ''}${status ? ` (${status.toLowerCase()})` : ''}`;
+}
+
 /** One plain sentence for a line, without who and when (those print beside it). */
 export function describeActivity(row: ShowActivityRow): string {
   const d = row.detail;
@@ -89,31 +112,16 @@ export function describeActivity(row: ShowActivityRow): string {
         reason ? ` (${reason})` : ''
       }`;
     }
-    case 'payment': {
-      const amount = typeof d.amount === 'number' ? d.amount : Number(d.amount);
-      const money = Number.isFinite(amount) ? `$${Math.abs(amount).toFixed(2)}` : 'An amount';
-      const paymentKind = str(d.payment_kind);
-      const method = str(d.method);
-      const who = row.dogName ? ` for ${row.dogName}` : '';
-      // A reset to Payment Due writes a reversal of either sign: it undoes a record, it moves no cash.
-      if (paymentKind === 'reversal') {
-        return `${money} ${method ? `${method} ` : ''}payment record reversed${who}`;
-      }
-      const refund = paymentKind === 'refund' || amount < 0;
-      return `${money} ${refund ? 'refunded' : 'received'}${method ? ` by ${method}` : ''}${who}`;
-    }
+    case 'payment':
+      return describePayment(row);
     case 'incident': {
       const summary = str(d.summary).trim();
       return `Incident (${words(d.incident_type) || 'other'}): ${summary || 'no summary'}${
         row.dogName ? `, ${row.dogName}` : ''
       }`;
     }
-    case 'email': {
-      const type = words(d.email_type) || 'Email';
-      const to = str(d.recipient);
-      const status = words(d.status);
-      return `${type}${/email$/i.test(type) ? '' : ' email'}${to ? ` to ${to}` : ''}${status ? ` (${status.toLowerCase()})` : ''}`;
-    }
+    case 'email':
+      return describeEmail(row);
     case 'show_closed':
       return 'Show closed';
     case 'show_reopened': {
@@ -190,4 +198,51 @@ export function groupByDay(rows: readonly ShowActivityRow[], timeZone: string): 
     else days.push({ day, rows: [row] });
   }
   return days;
+}
+
+/**
+ * MYK9-3253: the search box matches what a person reads on the line (what happened, who, the dog,
+ * the class), never a field the line does not show. Case and extra spaces are ignored.
+ */
+export function matchesActivitySearch(row: ShowActivityRow, search: string): boolean {
+  const terms = search.toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return true;
+  const haystack = [describeActivity(row), describeActor(row), row.dogName, row.className]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return terms.every(term => haystack.includes(term));
+}
+
+/** The kind filter, then the search, in that order (what the table and the printout both show). */
+export function visibleActivity(
+  rows: readonly ShowActivityRow[],
+  filter: string,
+  search: string
+): ShowActivityRow[] {
+  return filterActivity(rows, filter).filter(row => matchesActivitySearch(row, search));
+}
+
+/** "Jan 20, 3:12 PM" in the show's time zone. */
+export function dateTimeInZone(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso));
+}
+
+/** "CT" for America/Chicago; the zone's own name when the browser has no short form. */
+export function zoneLabel(timeZone: string): string {
+  try {
+    const part = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortGeneric' })
+      .formatToParts(new Date())
+      .find(p => p.type === 'timeZoneName')?.value;
+    if (part) return part;
+  } catch {
+    // An unknown zone or an older browser: fall through to the plain name.
+  }
+  return timeZone.replace(/_/g, ' ');
 }

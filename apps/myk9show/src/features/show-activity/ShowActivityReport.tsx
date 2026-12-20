@@ -4,9 +4,9 @@ import {
   dayLabel,
   describeActivity,
   describeActor,
-  filterActivity,
   groupByDay,
   timeInZone,
+  visibleActivity,
 } from './describe';
 import { SHOW_ACTIVITY_LIMIT, type ShowActivityRow } from './types';
 
@@ -21,6 +21,8 @@ export interface ShowActivityReportProps {
   showName: string;
   /** One of `ACTIVITY_FILTERS`' values. */
   filter: string;
+  /** The search typed above the table (MYK9-3253); the printout lists the same lines. */
+  search?: string;
   showActivity?: { data: ShowActivityRow[]; isError: boolean; timeZone: string };
 }
 
@@ -28,6 +30,7 @@ export const ShowActivityReport: React.FC<ShowActivityReportProps> = ({
   showId,
   showName,
   filter: filterValue,
+  search = '',
   showActivity,
 }) => {
   const header = (
@@ -51,7 +54,8 @@ export const ShowActivityReport: React.FC<ShowActivityReportProps> = ({
   }
 
   const filter = ACTIVITY_FILTERS.find(f => f.value === filterValue) ?? ACTIVITY_FILTERS[0];
-  const rows = filterActivity(showActivity.data, filter.value);
+  const trimmedSearch = search.trim();
+  const rows = visibleActivity(showActivity.data, filter.value, trimmedSearch);
   const days = groupByDay(rows, showActivity.timeZone);
   const mayBeCutOff = showActivity.data.length >= SHOW_ACTIVITY_LIMIT;
 
@@ -59,17 +63,20 @@ export const ShowActivityReport: React.FC<ShowActivityReportProps> = ({
     <div className="report-page">
       {header}
       <p className="report-subtitle">
-        {filter.label} · times in {showActivity.timeZone.replace(/_/g, ' ')}
+        {filter.label}
+        {trimmedSearch ? ` · matching "${trimmedSearch}"` : ''} · times in{' '}
+        {showActivity.timeZone.replace(/_/g, ' ')}
       </p>
       {mayBeCutOff && (
         <p role="status" className="report-warning">
-          This is the newest {SHOW_ACTIVITY_LIMIT} lines. Older activity is not shown.
+          Showing the newest {SHOW_ACTIVITY_LIMIT.toLocaleString('en-US')} events. Older matches may
+          exist.
         </p>
       )}
       {days.length === 0 ? (
         <p className="report-empty-state">
           {showActivity.data.length > 0
-            ? `No loaded activity matches "${filter.label}". Choose a different filter to see the rest.`
+            ? 'No loaded activity matches this search or filter.'
             : 'Nothing has been recorded for this show yet.'}
         </p>
       ) : (

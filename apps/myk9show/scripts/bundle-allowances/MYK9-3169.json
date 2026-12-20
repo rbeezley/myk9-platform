@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3169",
+  "kb": 3,
+  "reason": "Loading a saved copy of unsent scores and check-ins adds one lazily loaded chunk and a button in Saved data."
+}

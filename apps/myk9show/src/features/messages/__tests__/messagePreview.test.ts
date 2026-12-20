@@ -31,6 +31,19 @@ describe('messagePreviewText', () => {
     expect(messagePreviewText('Thanks')).toBe('Thanks');
   });
 
+  it('adds no period when only line breaks were folded', () => {
+    expect(messagePreviewText('Hi\nSee you Saturday')).toBe('Hi See you Saturday');
+  });
+
+  it('keeps the brackets and words around an address in mid-sentence', () => {
+    expect(messagePreviewText('Premium (https://x.com/a) posted')).toBe('Premium posted.');
+    expect(messagePreviewText('Visit https://x.com/a, then reply')).toBe('Visit, then reply.');
+  });
+
+  it('says a link was sent when the message is only a link', () => {
+    expect(messagePreviewText('https://checkout.stripe.com/c/pay/cs_test_1')).toBe('Sent a link.');
+  });
+
   it('shortens a long preview at the limit with an ellipsis', () => {
     const text = messagePreviewText('word '.repeat(60), 20);
     expect(text.length).toBeLessThanOrEqual(20);

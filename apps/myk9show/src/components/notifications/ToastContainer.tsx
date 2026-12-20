@@ -71,7 +71,7 @@ function Toast({ entry, onDismiss }: { entry: ToastEntry; onDismiss: (id: string
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold leading-tight">{payload.title}</p>
-          <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{payload.body}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{payload.body}</p>
           <div className="mt-2 flex items-center gap-2">
             {payload.actionUrl && (
               <a

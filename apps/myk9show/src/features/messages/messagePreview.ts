@@ -9,15 +9,24 @@ import type { Message } from './types';
 export const MESSAGE_TOAST_MAX_AGE_MS = 10 * 60 * 1000;
 
 const PREVIEW_LENGTH = 100;
-const URL_PATTERN = /:?\s*\bhttps?:\/\/\S+/gi;
+/** A web address, without the bracket or punctuation that closes the sentence around it. */
+const URL_PATTERN = /:?\s*\bhttps?:\/\/[^\s<>()[\]]*[^\s<>()[\].,;:!?'"]/gi;
+const LINK_ONLY = 'Sent a link.';
 
 /**
  * The message text for a preview (thread list, toast): web addresses removed, so a raw checkout
  * link is never shown out of context. The message itself keeps its full text.
  */
 export function messagePreviewText(body: string, maxLength = PREVIEW_LENGTH): string {
-  let text = body.replace(URL_PATTERN, '').replace(/\s+/g, ' ').trim();
-  if (text !== body.trim() && text.length > 0 && !/[.!?]$/.test(text)) text += '.';
+  const withoutLinks = body.replace(URL_PATTERN, '');
+  const linkRemoved = withoutLinks !== body;
+  let text = withoutLinks
+    .replace(/\(\s*\)|\[\s*\]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([.,;!?)\]])/g, '$1')
+    .trim();
+  if (linkRemoved && text.length === 0) return LINK_ONLY;
+  if (linkRemoved && !/[.!?]$/.test(text)) text += '.';
   return text.length > maxLength ? `${text.substring(0, maxLength - 1).trimEnd()}…` : text;
 }
 

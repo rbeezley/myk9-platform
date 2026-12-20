@@ -15,7 +15,7 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { bundledColdCount, bundledFullRows } from './classBundle';
+import { bundledColdCount, bundledFullRows, usableLookups } from './classBundle';
 import type { ClassLookupRows } from './classLookupRows';
 import { supabase } from '@/services/database/supabaseClient';
 import { fetchKeysetPages } from './keysetPager';
@@ -29,8 +29,8 @@ import {
   noteTrialHadNoClasses,
   prefetchClassTrials,
   resolveClassEnrichment,
+  type ClassEnrichment,
 } from './classEnrichmentCache';
-import type { ClassEnrichment } from './classEnrichmentCache';
 import { createClassEnrichmentCoalescer } from './classEnrichmentCoalescer';
 import { createClassScopeReads } from './classScopeReads';
 import {
@@ -402,7 +402,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         }
         // MYK9-3244: a cold unscoped full fetch reads together with the trials pass.
         const fetch = { scope, since, forceFullSync, signal };
-        const bundled = await bundledFullRows('classes', fetch, past?.trialIds);
+        const bundled = await bundledFullRows('classes', this, fetch, past?.trialIds);
         const rows = bundled
           ? (bundled.rows as ClassRow[])
           : scope.value
@@ -417,7 +417,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         if (scope.value && forceFullSync && rows.length === 0) noteTrialHadNoClasses(scope.value);
         const owed = await this.fetchOwedClassRows(rows, scope, past?.trialIds);
         // The bundle's lookups cover its own rows only, never owed rows riding along.
-        const lookups = owed.length === 0 ? bundled?.lookups : undefined;
+        const lookups = usableLookups(bundled, owed.length === 0);
         return this.enrichClassRows([...rows, ...owed], answered, lookups);
       },
       getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),

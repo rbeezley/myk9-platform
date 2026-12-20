@@ -10,6 +10,7 @@ import {
 import { observingFetch, type ApiErrorObservation } from './loadVirtualUserFetch';
 import { runReaderPass } from './loadVirtualUserTables';
 import { features } from '@/config/features';
+import { loadClassBundleOn } from './loadVirtualUserClassBundle';
 import { ChangeProbeState } from './loadVirtualUserChangeProbe';
 import { EnrichmentCache } from './loadVirtualUserEnrichmentCache';
 
@@ -143,6 +144,8 @@ export class LoadVirtualUser {
   private readonly inFlight = new Set<Promise<void>>();
   /** Ticks that fired while the previous pass was still running, and so did nothing. */
   private skipped = 0;
+  /** MYK9-3244: the device's first full trials and classes download went through the bundle. */
+  private classBundleDone = false;
 
   /**
    * Cancels outstanding requests at the workload boundary.
@@ -266,6 +269,16 @@ export class LoadVirtualUser {
         this.options.attendedShowIds
           ? this.options.attendedShowIds
           : null,
+      ...(loadClassBundleOn()
+        ? {
+            classBundle: {
+              due: !this.classBundleDone,
+              done: () => {
+                this.classBundleDone = true;
+              },
+            },
+          }
+        : {}),
       deltaPlan: (table, bufferMs) =>
         this.changeProbe.plan(table, this.watermarks.get(table)?.since ?? 0, bufferMs),
       probeChanges: () =>

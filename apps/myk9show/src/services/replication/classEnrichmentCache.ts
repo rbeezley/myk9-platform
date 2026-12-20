@@ -117,6 +117,18 @@ const signatureOf = (row: ClassRow): string =>
     row.time_limit_area3_seconds,
   ]);
 
+/**
+ * MYK9-3244: the account and generation a read starts under. Bundle lookups apply only while
+ * `enrichmentUnchangedSince` holds: never across an account change or an invalidation.
+ */
+export const enrichmentReadStart = () => ({
+  userId: readPersistedAuthUserId() ?? 'anon',
+  generation,
+});
+
+export const enrichmentUnchangedSince = (start: ReturnType<typeof enrichmentReadStart>): boolean =>
+  start.generation === generation && start.userId === (readPersistedAuthUserId() ?? 'anon');
+
 /** Drop one show's cached enrichment, or everything when no show is named. */
 export function invalidateClassEnrichment(showId?: string): void {
   generation += 1;
@@ -426,14 +438,16 @@ function remember(
 export async function resolveClassEnrichment(
   rows: ClassRow[],
   deps: ClassEnrichmentDeps,
-  /** MYK9-3244: the class bundle's sources, read for exactly these rows. */
+  /** MYK9-3244: the class bundle's sources, read for these rows (a superset is fine). */
   lookups?: ClassLookupRows
 ): Promise<ClassEnrichment> {
   const userId = readPersistedAuthUserId() ?? 'anon';
   const startedGeneration = generation;
+  // The bundle's trials are the caller's whole answer for these rows' trials: a trial missing
+  // from them is hidden from this caller, not unknown, so it costs no `trials` read.
   let trials: ClassTrialRow[] | undefined = lookups?.trials;
   if (lookups) for (const trial of lookups.trials) showByTrial.set(trial.id, trial.show_id);
-  if (distinctTrialIds(rows).some(id => !showByTrial.has(id))) {
+  if (!lookups && distinctTrialIds(rows).some(id => !showByTrial.has(id))) {
     trials = await trialsFor(rows, userId);
     // A failed read leaves each resolver to read `trials` itself, uncached, as before.
     if (!trials) {
@@ -468,11 +482,12 @@ export async function resolveClassEnrichment(
   }
   if (missed.length === 0) return result;
 
+  // The bundle's lookups cover every one of its rows, so they also answer any subset of them.
   const outcome = await runResolvers(
     missed,
-    trials && missed.length === rows.length ? trials : await trialsFor(missed, userId),
+    lookups || (trials && missed.length === rows.length) ? trials : await trialsFor(missed, userId),
     deps,
-    lookups && missed.length === rows.length ? lookups : undefined
+    lookups
   );
   if (outcome.clean) remember(missed, outcome, userId, startedGeneration);
   const fresh = outcome.enrichment;

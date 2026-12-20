@@ -423,6 +423,15 @@ entry-rush test. Every report prints `LOAD_WORKLOAD_VERSION` (`loadWorkloadVersi
 change alters reader requests or the browser sample, and never read a result across versions as an
 app change. Browser traces against modelled requests need a hosted run, which waits for the operator.
 
+### Class bundle switch (MYK9-3244)
+
+The rehearsal and entry-rush workflows take a `class_bundle` input (`off` by default). `on` builds
+the browsers' app with `VITE_CLASS_BUNDLE=true` and turns on the readers' twin
+(`loadVirtualUserClassBundle.ts`), so a cold device reads trials and classes through
+`replication_class_bundle` (two calls) instead of per table. Production keeps `features.classBundle`
+off; the switch exists only to measure it. Warm readers and browsers never meet the bundle, so in
+the standard rehearsal it moves only the pre-barrier download; compare runs only at the same setting.
+
 ## Known coverage caveats
 
 The harness runs with `serviceWorkers: 'block'` (`load-request-phases.spec.ts`,

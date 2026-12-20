@@ -13,6 +13,9 @@ import { features } from '@/config/features';
 import { readPersistedAuthUserId } from '@/services/database/persistedAuthUserId';
 import { supabase } from './supabaseBackground';
 import type { ClassLookupRows } from './classLookupRows';
+import { enrichmentReadStart, enrichmentUnchangedSince } from './classEnrichmentCache';
+
+type EnrichmentReadStart = ReturnType<typeof enrichmentReadStart>;
 
 type Side = 'trials' | 'classes';
 const BARRIER_MS = 1_500;
@@ -35,6 +38,20 @@ function createRendezvous<A, R>(run: (args: Record<Side, A>) => Promise<Record<S
   return (key: string, side: Side, arg: A, signal?: AbortSignal): Promise<R | null> =>
     new Promise(resolve => {
       if (signal?.aborted) return resolve(null);
+      // A cancelled pass answers null at once (its read then aborts like every other read) and never
+      // takes the bundle's answer later; its partner keeps the meeting it is already in. A pass
+      // still waiting alone closes the meeting it opened.
+      signal?.addEventListener(
+        'abort',
+        () => {
+          if (open?.resolvers[side] === resolve && Object.keys(open.resolvers).length === 1) {
+            clearTimeout(open.timer);
+            open = null;
+          }
+          resolve(null);
+        },
+        { once: true }
+      );
       const meeting = open;
       if (meeting && meeting.key === key && !meeting.resolvers[side]) {
         clearTimeout(meeting.timer);
@@ -61,9 +78,15 @@ function createRendezvous<A, R>(run: (args: Record<Side, A>) => Promise<Record<S
         timer: setTimeout(() => release(next), BARRIER_MS),
       };
       open = next;
-      signal?.addEventListener('abort', () => release(next), { once: true });
     });
 }
+
+/**
+ * On with the flag, or in a build made with `VITE_CLASS_BUNDLE=true`: the load rehearsals build
+ * the app that way (their `class_bundle` input) to measure the bundle while production stays off.
+ */
+export const classBundleOn = (): boolean =>
+  features.classBundle || import.meta.env?.VITE_CLASS_BUNDLE === 'true';
 
 const accountKey = (): string => readPersistedAuthUserId() ?? 'anon';
 const list = (ids: ReadonlySet<string> | undefined): string[] => [...(ids ?? [])].sort();
@@ -139,18 +162,20 @@ export async function bundledColdCount(
   count: { scope: { value?: string | undefined }; signal?: AbortSignal | undefined },
   excluded: ReadonlySet<string> | undefined
 ): Promise<number | null> {
-  if (!features.classBundle || count.scope.value) return null;
+  if (!classBundleOn() || count.scope.value) return null;
   if ((await table.getSyncMetadata(''))?.lastFullSyncAt) return null;
   return countsMeeting(`${accountKey()}:counts`, side, excluded, count.signal);
 }
 
 /**
- * The rows for one side of an unscoped full fetch (since 0), read together with the other
- * side's, inside `fetchRemoteRows` so each pass has already captured its guards. `null` means
- * read per table as before.
+ * The rows for one side of an unscoped full fetch (since 0) on a replica that has never finished a
+ * full sync, read together with the other side's, inside `fetchRemoteRows` so each pass has
+ * already captured its guards. A warm replica's full sync (self-healing, a refresh, a backfill)
+ * never waits at the barrier. `null` means read per table as before.
  */
-export function bundledFullRows(
+export async function bundledFullRows(
   side: Side,
+  table: ColdScopeTable,
   fetch: {
     scope: { value?: string | undefined };
     forceFullSync: boolean;
@@ -158,9 +183,22 @@ export function bundledFullRows(
     signal?: AbortSignal | undefined;
   },
   excluded: ReadonlySet<string> | undefined
-): Promise<BundledClassRows | null> {
-  if (!features.classBundle || fetch.scope.value || !fetch.forceFullSync || fetch.since > 0) {
-    return Promise.resolve(null);
-  }
-  return rowsMeeting(`${accountKey()}:rows`, side, excluded, fetch.signal);
+): Promise<(BundledClassRows & { readStart: EnrichmentReadStart }) | null> {
+  if (!classBundleOn() || fetch.scope.value || !fetch.forceFullSync || fetch.since > 0) return null;
+  if ((await table.getSyncMetadata(''))?.lastFullSyncAt) return null;
+  const readStart = enrichmentReadStart();
+  const bundled = await rowsMeeting(`${accountKey()}:rows`, side, excluded, fetch.signal);
+  return bundled && { ...bundled, readStart };
+}
+
+/**
+ * The bundle's lookups when `ok` and nothing changed since they were read: the same account, and
+ * no invalidation (a role boundary, a local write, a full refresh) in between. Otherwise the
+ * enrichment reads its sources afresh, under whoever is signed in now.
+ */
+export function usableLookups(
+  bundled: { lookups: ClassLookupRows | undefined; readStart: EnrichmentReadStart } | null,
+  ok: boolean
+): ClassLookupRows | undefined {
+  return ok && bundled && enrichmentUnchangedSince(bundled.readStart) ? bundled.lookups : undefined;
 }

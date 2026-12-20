@@ -11,7 +11,8 @@ vi.mock('@/services/database/persistedAuthUserId', () => ({
   readPersistedAuthUserId: () => 'user-1',
 }));
 
-import { bundledColdCount, bundledFullRows } from './classBundle';
+import { bundledColdCount, bundledFullRows, usableLookups } from './classBundle';
+import { invalidateClassEnrichment } from './classEnrichmentCache';
 
 const cold = { getSyncMetadata: vi.fn(async () => null) };
 const unscoped = { scope: { value: undefined } };
@@ -127,11 +128,11 @@ describe('bundledFullRows', () => {
       data: { bundle_version: 1, trials: [{ id: 't1' }], classes: [{ id: 'c1' }], lookups },
       error: null,
     });
-    const trials = bundledFullRows('trials', full, undefined);
-    const classes = bundledFullRows('classes', full, undefined);
+    const trials = bundledFullRows('trials', cold, full, undefined);
+    const classes = bundledFullRows('classes', cold, full, undefined);
 
-    await expect(trials).resolves.toEqual({ rows: [{ id: 't1' }], lookups: undefined });
-    await expect(classes).resolves.toEqual({ rows: [{ id: 'c1' }], lookups });
+    await expect(trials).resolves.toMatchObject({ rows: [{ id: 't1' }], lookups: undefined });
+    await expect(classes).resolves.toMatchObject({ rows: [{ id: 'c1' }], lookups });
     expect(rpc).toHaveBeenCalledWith('replication_class_bundle', {
       p_mode: 'rows',
       p_excluded_show_ids: [],
@@ -141,8 +142,8 @@ describe('bundledFullRows', () => {
 
   it('answers null to both when the server says the bundle is too large', async () => {
     rpc.mockResolvedValue({ data: { bundle_version: 1, too_large: true }, error: null });
-    const trials = bundledFullRows('trials', full, undefined);
-    const classes = bundledFullRows('classes', full, undefined);
+    const trials = bundledFullRows('trials', cold, full, undefined);
+    const classes = bundledFullRows('classes', cold, full, undefined);
     await expect(trials).resolves.toBeNull();
     await expect(classes).resolves.toBeNull();
   });
@@ -152,7 +153,71 @@ describe('bundledFullRows', () => {
     ['a delta pass', { ...full, forceFullSync: false }],
     ['a pass with a since', { ...full, since: 5 }],
   ])('stays out of the way for %s', async (_label, fetch) => {
-    await expect(bundledFullRows('trials', fetch, undefined)).resolves.toBeNull();
+    await expect(bundledFullRows('trials', cold, fetch, undefined)).resolves.toBeNull();
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('keeps a warm replica out of the barrier (self-healing, refresh, backfill)', async () => {
+    const warm = { getSyncMetadata: vi.fn(async () => ({ lastFullSyncAt: 1 })) };
+    await expect(bundledFullRows('trials', warm, full, undefined)).resolves.toBeNull();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('a pass cancelled after pairing answers null and its partner still gets the bundle', async () => {
+    let answer!: (value: unknown) => void;
+    rpc.mockReturnValue(new Promise(resolve => (answer = resolve)));
+    const abort = new AbortController();
+    const trials = bundledFullRows('trials', cold, full, undefined);
+    const classes = bundledFullRows('classes', cold, { ...full, signal: abort.signal }, undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    abort.abort();
+    await expect(classes).resolves.toBeNull();
+    answer({
+      data: { bundle_version: 1, trials: [{ id: 't1' }], classes: [], lookups },
+      error: null,
+    });
+    await expect(trials).resolves.toMatchObject({ rows: [{ id: 't1' }] });
+  });
+
+  it('the first pass cancelled after pairing does not release its partner', async () => {
+    let answer!: (value: unknown) => void;
+    rpc.mockReturnValue(new Promise(resolve => (answer = resolve)));
+    const abort = new AbortController();
+    const trials = bundledFullRows('trials', cold, { ...full, signal: abort.signal }, undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    const classes = bundledFullRows('classes', cold, full, undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    abort.abort();
+    await expect(trials).resolves.toBeNull();
+    answer({
+      data: { bundle_version: 1, trials: [], classes: [{ id: 'c1' }], lookups },
+      error: null,
+    });
+    await expect(classes).resolves.toMatchObject({ rows: [{ id: 'c1' }], lookups });
+  });
+});
+
+describe('usableLookups', () => {
+  async function bundledClasses() {
+    rpc.mockResolvedValue({
+      data: { bundle_version: 1, trials: [], classes: [{ id: 'c1' }], lookups },
+      error: null,
+    });
+    void bundledFullRows('trials', cold, full, undefined);
+    return bundledFullRows('classes', cold, full, undefined);
+  }
+
+  it('hands back the lookups when nothing changed since they were read', async () => {
+    const bundled = await bundledClasses();
+    expect(usableLookups(bundled, true)).toBe(lookups);
+    expect(usableLookups(bundled, false)).toBeUndefined();
+    expect(usableLookups(null, true)).toBeUndefined();
+  });
+
+  it('drops them after an invalidation (a role or account boundary) while they were in flight', async () => {
+    const bundled = await bundledClasses();
+    invalidateClassEnrichment();
+    expect(usableLookups(bundled, true)).toBeUndefined();
   });
 });

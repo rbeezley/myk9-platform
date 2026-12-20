@@ -314,7 +314,7 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
       fetchRemoteRows: async ({ scope, since, cache, signal, forceFullSync }) => {
         // MYK9-3244: a cold unscoped full fetch reads together with the classes pass.
         const fetch = { scope, since, forceFullSync, signal };
-        const bundled = await bundledFullRows('trials', fetch, past?.showIds);
+        const bundled = await bundledFullRows('trials', this, fetch, past?.showIds);
         const rows = (bundled?.rows ??
           (await fetchKeysetPages({
             background: true,

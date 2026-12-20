@@ -163,6 +163,42 @@ describe('entries incremental pull reads entry_results_delta (MYK9-3264)', () =>
     expect(pageReads()).toHaveLength(0);
   });
 
+  it('a short delta page ends the read, and a fall back to the view starts its own page-length memory', async () => {
+    // 600 rows from the function is a complete answer (its limit is 1000), not a server cap.
+    const some = Array.from({ length: 600 }, (_, i) =>
+      serverRow(`entry-${String(i).padStart(4, '0')}`, iso(W + 60_000 + i))
+    );
+    mockRpc([{ data: some, error: null }]);
+    await pass();
+    expect(deltaCalls()).toHaveLength(1);
+
+    // One pass: a full delta page, then the function goes missing mid-pass and the view takes
+    // over with a 700-row page then an empty one. The delta's 1000 must not count as an observed
+    // view cap, or the 700-row view page would be taken for the last and the empty one never read.
+    const full = Array.from({ length: 1000 }, (_, i) =>
+      serverRow(`entry-a${String(i).padStart(4, '0')}`, iso(W + 70_000 + i))
+    );
+    mockRpc([
+      { data: full, error: null },
+      { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } },
+    ]);
+    const viewPages = [
+      Array.from({ length: 700 }, (_, i) =>
+        serverRow(`entry-b${String(i).padStart(4, '0')}`, iso(W + 80_000 + i))
+      ),
+      [],
+    ];
+    const chain: Record<string, unknown> = {};
+    for (const step of ['select', 'gt', 'or', 'order', 'eq', 'range', 'in', 'abortSignal']) {
+      chain[step] = vi.fn(() => chain);
+    }
+    chain.then = (resolve: (value: unknown) => unknown) =>
+      Promise.resolve({ data: viewPages.shift() ?? [], error: null, count: 1 }).then(resolve);
+    vi.mocked(supabase.from).mockReturnValue(chain as never);
+    await pass();
+    expect(viewPages).toHaveLength(0);
+  });
+
   it('a full sync reads the view and never the delta function', async () => {
     mockView([serverRow(ID, iso(W + 60_000))]);
     await pass({ forceFullSync: true });

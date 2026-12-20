@@ -542,4 +542,92 @@ BEGIN
 END;
 $$;
 
+-- ---------------------------------------------------------------------------
+-- 8. The narrowing itself (parity alone would also pass if every read scanned the whole show).
+--    private.entry_results_delta_ids is the id set the page read is restricted to: exactly the
+--    moved entries for an entry-level change, NULL (no restriction) for a show-wide one. And the
+--    public function must actually go through it (pg_stat_xact_user_functions counts the call).
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.ids_for(p_since timestamptz) RETURNS uuid[] LANGUAGE plpgsql AS $$
+DECLARE
+  r uuid[];
+BEGIN
+  PERFORM pg_temp.act_as('00000000-0000-0000-0000-000000136114');
+  r := private.entry_results_delta_ids('00000000-0000-0000-0000-000000136020', p_since);
+  RETURN r;
+END;
+$$;
+
+SELECT pg_temp.backdate();
+DO $$
+BEGIN
+  IF pg_temp.ids_for('2001-01-01') IS DISTINCT FROM '{}'::uuid[] THEN
+    RAISE EXCEPTION 'FAIL 8 nothing moved must give an empty id set, got %', pg_temp.ids_for('2001-01-01');
+  END IF;
+END;
+$$;
+
+UPDATE public.entries SET armband = '903' WHERE id = '00000000-0000-0000-0000-000000136062';
+DO $$
+BEGIN
+  IF pg_temp.ids_for('2001-01-01') IS DISTINCT FROM ARRAY['00000000-0000-0000-0000-000000136062']::uuid[] THEN
+    RAISE EXCEPTION 'FAIL 8 one edited entry must give exactly that entry, got %', pg_temp.ids_for('2001-01-01');
+  END IF;
+END;
+$$;
+
+SELECT pg_temp.backdate();
+UPDATE public.dogs SET call_name = 'Bravo4' WHERE id = '00000000-0000-0000-0000-000000136052';
+DO $$
+BEGIN
+  IF pg_temp.ids_for('2001-01-01') IS DISTINCT FROM ARRAY['00000000-0000-0000-0000-000000136062']::uuid[] THEN
+    RAISE EXCEPTION 'FAIL 8 one edited dog must give exactly its entry, got %', pg_temp.ids_for('2001-01-01');
+  END IF;
+END;
+$$;
+
+SELECT pg_temp.backdate();
+UPDATE public.classes SET name = 'Container Novice (again)' WHERE id = '00000000-0000-0000-0000-000000136040';
+DO $$
+BEGIN
+  IF cardinality(pg_temp.ids_for('2001-01-01')) <> 3 THEN
+    RAISE EXCEPTION 'FAIL 8 an edited class must give its three entries, got %', pg_temp.ids_for('2001-01-01');
+  END IF;
+END;
+$$;
+
+SELECT pg_temp.backdate();
+UPDATE public.shows SET name = 'MYK9-3264 Show (again)' WHERE id = '00000000-0000-0000-0000-000000136020';
+DO $$
+BEGIN
+  IF pg_temp.ids_for('2001-01-01') IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL 8 a show-wide change must give NULL (no restriction), got %', pg_temp.ids_for('2001-01-01');
+  END IF;
+END;
+$$;
+
+-- The client roles cannot call the helper, and the public function calls it exactly once.
+DO $$
+DECLARE
+  n_calls bigint;
+BEGIN
+  IF has_function_privilege('authenticated', 'private.entry_results_delta_ids(uuid, timestamptz)', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.entry_results_delta_ids(uuid, timestamptz)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL 8 a client role can EXECUTE private.entry_results_delta_ids';
+  END IF;
+  SET LOCAL track_functions = 'all';
+  PERFORM pg_temp.act_as('00000000-0000-0000-0000-000000136114');
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  PERFORM public.entry_results_delta('00000000-0000-0000-0000-000000136020', '2001-01-01');
+  EXECUTE 'RESET ROLE';
+  SELECT COALESCE(sum(f.calls), 0) INTO n_calls
+  FROM pg_stat_xact_user_functions f
+  WHERE f.funcid = 'private.entry_results_delta_ids(uuid, timestamptz)'::regprocedure;
+  IF n_calls <> 1 THEN
+    RAISE EXCEPTION 'FAIL 8 entry_results_delta must read through the id set exactly once, calls=%', n_calls;
+  END IF;
+  RAISE NOTICE 'PASS 8 the id set is exactly the moved entries (NULL when show-wide) and the page read goes through it';
+END;
+$$;
+
 ROLLBACK;

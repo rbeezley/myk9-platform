@@ -289,10 +289,18 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
           // returns short pages with more rows behind them.
           const lastRow = pageRows[pageRows.length - 1];
           if (!lastRow?.updated_at || !lastRow.id) return completed(rows);
-          // A page shorter than a server limit already observed is the last (MYK9-3019).
-          if (pageEndsRead(previousPageLength, pageRows.length, ENTRIES_REPLICATION_PAGE_SIZE))
-            return completed(rows);
-          previousPageLength = pageRows.length;
+          if (deltaRows) {
+            // The delta function honours its own limit exactly, whatever PostgREST's row cap
+            // is: a short page is the last, and its length says nothing about the server's cap,
+            // so it never feeds the learned-limit rule below (MYK9-3264).
+            if (pageRows.length < ENTRIES_REPLICATION_PAGE_SIZE) return completed(rows);
+            previousPageLength = 0;
+          } else {
+            // A page shorter than a server limit already observed is the last (MYK9-3019).
+            if (pageEndsRead(previousPageLength, pageRows.length, ENTRIES_REPLICATION_PAGE_SIZE))
+              return completed(rows);
+            previousPageLength = pageRows.length;
+          }
           cursorUpdatedAt = String(lastRow.updated_at);
           cursorId = String(lastRow.id);
         }

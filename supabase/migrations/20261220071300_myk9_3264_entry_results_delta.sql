@@ -39,39 +39,22 @@
 -- The client reads the view directly when this RPC is missing or fails, so the app is safe before
 -- it is applied and after a rollback.
 
-CREATE OR REPLACE FUNCTION public.entry_results_delta(
-  p_show_id uuid,
-  p_since timestamptz,
-  p_after_updated_at timestamptz DEFAULT NULL,
-  p_after_id uuid DEFAULT NULL,
-  p_limit integer DEFAULT 1000
-)
-RETURNS json
+-- The entries the view's updated_at moved for after p_since, or NULL when no id set can narrow it
+-- (a show-wide input moved, or a flood of people did). Separate from the page read so a test can
+-- see the narrowing itself. Internal: no client role may execute it; the public function below
+-- calls it as its definer.
+CREATE OR REPLACE FUNCTION private.entry_results_delta_ids(p_show_id uuid, p_since timestamptz)
+RETURNS uuid[]
 LANGUAGE plpgsql
 STABLE
-SECURITY DEFINER
 SET search_path = ''
--- A generic plan, planned once per connection: the replication view is large, and planning it
--- afresh for every call cost more (about 12 ms) than reading the handful of rows it now returns.
--- The id set is the only parameter that changes shape, and the generic plan uses the entries
--- primary key for it.
-SET plan_cache_mode = force_generic_plan
 AS $$
 DECLARE
-  v_since timestamptz;
-  v_limit integer;
+  v_since timestamptz := COALESCE(p_since, '-infinity'::timestamptz);
   v_wide boolean;
   v_moved_people uuid[];
   v_ids uuid[];
-  v_result json;
 BEGIN
-  IF p_show_id IS NULL THEN
-    RETURN '[]'::json;
-  END IF;
-
-  v_since := COALESCE(p_since, '-infinity'::timestamptz);
-  v_limit := LEAST(GREATEST(COALESCE(p_limit, 1000), 1), 1000);
-
   -- Inputs that move EVERY row of the show (or of this caller): no id restriction can narrow them.
   v_wide :=
     EXISTS (SELECT 1 FROM public.shows s WHERE s.id = p_show_id AND s.updated_at > v_since)
@@ -147,6 +130,52 @@ BEGIN
         AND (d.owner_id = ANY (v_moved_people) OR d.co_owner_id = ANY (v_moved_people))
     ) AS c;
   END IF;
+
+  IF v_wide THEN
+    RETURN NULL;
+  END IF;
+  RETURN v_ids;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.entry_results_delta_ids(uuid, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.entry_results_delta_ids(uuid, timestamptz) FROM anon;
+REVOKE ALL ON FUNCTION private.entry_results_delta_ids(uuid, timestamptz) FROM authenticated;
+
+CREATE OR REPLACE FUNCTION public.entry_results_delta(
+  p_show_id uuid,
+  p_since timestamptz,
+  p_after_updated_at timestamptz DEFAULT NULL,
+  p_after_id uuid DEFAULT NULL,
+  p_limit integer DEFAULT 1000
+)
+RETURNS json
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+-- A generic plan, planned once per connection: the replication view is large, and planning it
+-- afresh for every call cost more (about 12 ms) than reading the handful of rows it now returns.
+-- The id set is the only parameter that changes shape, and the generic plan uses the entries
+-- primary key for it.
+SET plan_cache_mode = force_generic_plan
+AS $$
+DECLARE
+  v_since timestamptz;
+  v_limit integer;
+  v_wide boolean;
+  v_ids uuid[];
+  v_result json;
+BEGIN
+  IF p_show_id IS NULL THEN
+    RETURN '[]'::json;
+  END IF;
+
+  v_since := COALESCE(p_since, '-infinity'::timestamptz);
+  v_limit := LEAST(GREATEST(COALESCE(p_limit, 1000), 1), 1000);
+
+  v_ids := private.entry_results_delta_ids(p_show_id, v_since);
+  v_wide := v_ids IS NULL;
 
   IF p_after_updated_at IS NULL OR p_after_id IS NULL THEN
     IF v_wide THEN

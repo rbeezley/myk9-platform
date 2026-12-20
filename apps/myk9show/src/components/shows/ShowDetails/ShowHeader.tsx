@@ -27,6 +27,13 @@ interface ShowHeaderProps {
   /** The show's one status line (status, plus a publishing nudge), under the name. */
   status?: React.ReactNode;
   /**
+   * Give the status line its own row under the name and the device controls (MYK9-3276). Show
+   * Desk's status line carries the publishing nudge and its device line is long, so inline the
+   * 44px change button and the nudge stacked three lines tall in the name's narrow column.
+   * Tabs whose status line is short keep it beside the dates.
+   */
+  statusOnOwnRow?: boolean;
+  /**
    * A phone's way back to the list (MYK9-2969): the breadcrumb row is not drawn below `sm`, so a
    * 44px chevron beside the name takes its place. Home stays in the menu.
    */
@@ -55,6 +62,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   entryCount,
   controls,
   status,
+  statusOnOwnRow = false,
   wrapName = false,
   backHref,
   backLabel = 'Back to Shows',
@@ -77,8 +85,10 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         // Phones: the name (one line, truncated) and facts on top, the device line and presence on one
         // row under them, so Show Desk starts in the top half of a 375x812 screen (MYK9-1729). From lg
         // it is one line (name, controls).
-        'flex flex-wrap items-center gap-x-3 gap-y-0 border-b border-border bg-background py-1 lg:flex-nowrap lg:gap-y-2 lg:py-2',
+        'flex flex-wrap items-center gap-x-3 gap-y-0 border-b border-border bg-background py-1 lg:gap-y-0 lg:py-1',
         // Phones: the breadcrumb row is gone, so the header also gives back most of the page's top gap.
+        // One line (name, controls) unless the status line takes its own row below them.
+        !statusOnOwnRow && 'lg:flex-nowrap',
         backHref && 'max-sm:!-mt-4',
         SHOW_HEADER_CLASS
       )}
@@ -125,9 +135,14 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
           {facts.map(fact => (
             <span key={fact}>{fact}</span>
           ))}
-          {status}
+          {!statusOnOwnRow && status}
         </p>
       </div>
+      {statusOnOwnRow && status && (
+        <div className="w-full min-w-0 text-xs text-muted-foreground lg:order-last lg:basis-full">
+          {status}
+        </div>
+      )}
       <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-0 lg:w-auto lg:gap-x-2 lg:flex-initial lg:justify-end lg:gap-y-2">
         {controls}
       </div>

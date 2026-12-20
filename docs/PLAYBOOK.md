@@ -156,11 +156,12 @@ unavailable — <why>"` and `DEFERRED_REVIEW=<ISSUE-ID>` for the Codex re-review
 
   From an agent shell, a convergence stop posts only on the narrow everyday scope
   (`scripts/qa/agent-override-scope.ts`) or on the UI-only route
-  (`scripts/qa/agent-override-ui.ts`, MYK9-3309): after three or more Codex/agy
-  rounds on distinct heads, the latest round is of this head and every open finding
-  in it is P2 or P3 and tagged `[ui]` by the reviewer, on a PR whose files are app
-  source, public assets or docs outside `docs/agents/`, with no money, migration,
-  security, sign-in, ringside, replication or review-tooling file. Anything else
+  (`scripts/qa/agent-override-ui.ts`, MYK9-3309): after three or more FINISHED
+  Codex/agy findings rounds on distinct heads, the latest round is of this head,
+  every finding in it is a P2 or P3 tagged `[ui]` by the reviewer, and the reviewer
+  wrote `Sensitive: none` for the diff, on a PR whose files are app source, public
+  assets or docs outside `docs/agents/`, with no money, migration, security,
+  sign-in, ringside, scoring, offline-data or review-tooling file. Anything else
   needs the owner's typed words.
 
   Then run:

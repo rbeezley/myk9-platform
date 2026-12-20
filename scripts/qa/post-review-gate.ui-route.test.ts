@@ -18,18 +18,9 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
+/** A finished round's findings comment, as codex-review.sh posts it. */
 const review = (head: string, finding: string, at: string) => ({
-  body: [
-    `Review gate: codex reviewed 0a2020c7a..${head} — 1 findings, not addressed`,
-    'log sha256: 00',
-    '',
-    '<details><summary>codex verdict</summary>',
-    '',
-    '```text',
-    finding,
-    '```',
-    '</details>',
-  ].join('\n'),
+  body: `Codex findings for ${head} (not gate evidence):\nCoverage: complete from 0a2020c7a\n\n${finding}\nSensitive: none\n`,
   created_at: at,
   updated_at: at,
   author_association: 'OWNER',
@@ -116,7 +107,7 @@ describe('post-review-gate.sh UI-only agent override (MYK9-3309)', () => {
     const r = run(gh);
     expect(r.code).toBe(2);
     expect(r.out).toContain('agent override refused');
-    expect(r.out).toContain('did not tag [ui]');
+    expect(r.out).toContain('not a P2 or P3 tagged [ui]');
     expect(readFileSync(gh.calls, 'utf8')).not.toContain('--body');
   });
 });

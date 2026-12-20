@@ -30,6 +30,8 @@ interface TraditionalViewProps {
   now: Date;
   thirtyDaysFromNow: Date;
   readOnly?: boolean;
+  /** Owners keep Delete on a Premium downgrade; only non-owners lose it. */
+  canDelete?: boolean;
   onAddItem: (type: HealthItemType) => void;
   onEditVaccination: (record: VaccinationRecord) => void;
   onEditMedication: (record: MedicationRecord) => void;
@@ -49,6 +51,7 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
   now,
   thirtyDaysFromNow,
   readOnly = false,
+  canDelete = true,
   onAddItem,
   onEditVaccination,
   onEditMedication,
@@ -118,7 +121,7 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                     Edit
                   </Button>
                 )}
-                {!readOnly && (
+                {canDelete && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -188,7 +191,7 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                       Edit
                     </Button>
                   )}
-                  {!readOnly && (
+                  {canDelete && (
                     <Button
                       variant="ghost"
                       size="icon"
@@ -247,7 +250,7 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                     Edit
                   </Button>
                 )}
-                {!readOnly && (
+                {canDelete && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -312,7 +315,7 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                     Edit
                   </Button>
                 )}
-                {!readOnly && (
+                {canDelete && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -368,7 +371,7 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                     {ofa.certification_number}
                   </span>
                 )}
-                {!readOnly && (
+                {canDelete && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -415,7 +418,7 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                   <p className="text-sm text-muted-foreground">{formatHealthDate(gen.test_date)}</p>
                 </div>
               </div>
-              {!readOnly && (
+              {canDelete && (
                 <Button
                   variant="ghost"
                   size="icon"

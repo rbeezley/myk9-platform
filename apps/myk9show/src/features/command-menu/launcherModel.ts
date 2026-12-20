@@ -21,6 +21,9 @@ export const CREATE_GROUP_ID = 'create';
  */
 export const CLOSE_GROUP_ID = 'tools-close';
 
+/** The viewer's own My Tools (MYK9-3255): a strip across the top, above the columns. */
+export const MY_TOOLS_GROUP_ID = 'my-tools';
+
 export interface LauncherLayout<G> {
   /** Browse columns, left to right; each holds one or more whole groups in their order. */
   columns: G[][];
@@ -28,6 +31,8 @@ export interface LauncherLayout<G> {
   create: G | null;
   /** The Close the show block, when the viewer may close this show. */
   close: G | null;
+  /** My Tools, when the viewer starred tools this show offers. */
+  pinned: G | null;
 }
 
 /**
@@ -43,11 +48,11 @@ export function launcherLayout<G extends { id: string }>(
 ): LauncherLayout<G> {
   const create = groups.find(group => group.id === CREATE_GROUP_ID) ?? null;
   const close = groups.find(group => group.id === CLOSE_GROUP_ID) ?? null;
-  const content = groups.filter(
-    group => group.id !== CREATE_GROUP_ID && group.id !== CLOSE_GROUP_ID
-  );
+  const pinned = groups.find(group => group.id === MY_TOOLS_GROUP_ID) ?? null;
+  const apart = new Set([CREATE_GROUP_ID, CLOSE_GROUP_ID, MY_TOOLS_GROUP_ID]);
+  const content = groups.filter(group => !apart.has(group.id));
   if (content.length <= MAX_LAUNCHER_COLUMNS) {
-    return { columns: content.map(group => [group]), create, close };
+    return { columns: content.map(group => [group]), create, close, pinned };
   }
 
   // A heading counts as a row: it takes about the same height.
@@ -72,7 +77,7 @@ export function launcherLayout<G extends { id: string }>(
     rows += size(group);
   });
   columns.push(current);
-  return { columns, create, close };
+  return { columns, create, close, pinned };
 }
 
 export type LauncherRowKind = 'action' | 'navigation' | 'data';
@@ -193,16 +198,20 @@ export function groupRankedRows<T, G extends { id: string }>(
 /**
  * Where Left or Right moves the selection in the browse view. Across columns it keeps the row's
  * position (or the nearest row a shorter column has), skipping empty columns; along the Create new
- * bar it steps to the next item. Undefined: nowhere to go, so the key does nothing.
+ * bar, and along the My Tools strip, it steps to the next item. Undefined: nowhere to go, so the key
+ * does nothing.
  */
 export function launcherArrowTarget(
   columns: readonly (readonly string[])[],
   createRow: readonly string[],
   current: string,
-  direction: -1 | 1
+  direction: -1 | 1,
+  pinnedRow: readonly string[] = []
 ): string | undefined {
-  const inCreate = createRow.indexOf(current);
-  if (inCreate >= 0) return createRow[inCreate + direction];
+  for (const strip of [createRow, pinnedRow]) {
+    const at = strip.indexOf(current);
+    if (at >= 0) return strip[at + direction];
+  }
 
   const column = columns.findIndex(values => values.includes(current));
   if (column < 0) return undefined;

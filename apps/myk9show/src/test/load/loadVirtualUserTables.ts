@@ -2,7 +2,6 @@ import { features } from '@/config/features';
 import { createConcurrencyLimiter } from '../../providers/createConcurrencyLimiter';
 import type { ReaderContext } from './loadVirtualUserContext';
 import { enrichClassRows, type EnrichableClassRow } from './loadVirtualUserEnrichment';
-import { syncClassBundle } from './loadVirtualUserClassBundle';
 
 /**
  * One table's share of the app's 60 s replication pass, as a virtual reader issues it.
@@ -395,22 +394,8 @@ export const READER_TABLE_CONCURRENCY = 4;
 export async function runReaderPass(ctx: ReaderContext): Promise<void> {
   await ctx.probeChanges();
   const limiter = createConcurrencyLimiter(READER_TABLE_CONCURRENCY);
-  // MYK9-3244: a device that has not downloaded trials and classes yet reads both through the
-  // class bundle; each pass still holds its own download slot, as the app's two passes do while
-  // they meet, and reads for itself when the bundle fails.
-  let bundled: Promise<boolean> | null = null;
-  const viaBundle = (run: (c: ReaderContext) => Promise<void>) => async () => {
-    bundled ??= syncClassBundle(ctx);
-    if (!(await bundled)) await run(ctx);
-  };
   await Promise.all([
     lookupCompletedShows(ctx),
-    ...READER_TABLE_PASSES.map(({ table, run }) =>
-      limiter.run(
-        ctx.classBundle?.due && (table === 'trials' || table === 'classes')
-          ? viaBundle(run)
-          : () => run(ctx)
-      )
-    ),
+    ...READER_TABLE_PASSES.map(({ run }) => limiter.run(() => run(ctx))),
   ]);
 }

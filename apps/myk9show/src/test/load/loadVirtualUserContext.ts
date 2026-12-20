@@ -88,11 +88,6 @@ export interface ReaderContext {
    * ask for these shows only. Null for staff, which the app never filters.
    */
   readonly attendedShowIds: readonly string[] | null;
-  /**
-   * MYK9-3244: whether this device's trials and classes have yet to finish a download, bundled or
-   * per table (the app's `lastFullSyncAt` guard). Absent when the bundle is off.
-   */
-  readonly classBundle?: { readonly due: boolean };
   /** MYK9-3017: whether this pass's change probe lets `table`'s delta read be skipped. */
   deltaPlan(table: string, bufferMs: number): DeltaReadPlan;
   /** MYK9-3017: send the pass's one change probe (nothing when cold or with the flag off). */

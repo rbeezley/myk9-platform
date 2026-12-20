@@ -60,14 +60,6 @@ on:
           - '250'
           - '300'
           - '358'
-      class_bundle:
-        description: 'MYK9-3244: build the app with the class bundle on (VITE_CLASS_BUNDLE) for this run only; production stays off. A run with it on is a different app: compare it only with a run on the same commit with it off'
-        required: true
-        default: 'off'
-        type: choice
-        options:
-          - 'off'
-          - 'on'
       ladder_next:
         description: 'Step series (MYK9-3026): sizes still to run after this one, comma separated, e.g. 150,200,250,300. Leave empty for a single run. Each step continues only when the previous one passed.'
         required: false
@@ -524,7 +516,6 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_CLASS_BUNDLE: ${{ inputs.class_bundle == 'on' && 'true' || 'false' }}
 
       - name: Run synchronized load shard with generator telemetry
         working-directory: apps/myk9show
@@ -544,7 +535,6 @@ jobs:
           LOAD_TEST_SESSIONS: ${{ inputs.sessions }}
           LOAD_TEST_SUBSCRIBED_PERCENT: ${{ inputs.subscribed_percent }}
           LOAD_TEST_START_MODE: ${{ inputs.start_mode }}
-          VITE_CLASS_BUNDLE: ${{ inputs.class_bundle == 'on' && 'true' || 'false' }}
           LOAD_TEST_SHARD_INDEX: ${{ matrix.shard }}
           LOAD_TEST_SHARD_FAILURE_FILE: shard-${{ matrix.shard }}-failure.json
           LOAD_TEST_RUN_ID: ${{ needs.prepare.outputs.run-id }}
@@ -621,7 +611,6 @@ jobs:
         run: pnpm exec tsx scripts/aggregate-load-shards.ts
         env:
           LOAD_TEST_SESSIONS: ${{ inputs.sessions }}
-          VITE_CLASS_BUNDLE: ${{ inputs.class_bundle == 'on' && 'true' || 'false' }}
           LOAD_TEST_EVIDENCE_DIR: ../../openspec/changes/repair-load-rehearsal-harness/evidence
 
       - name: Upload aggregate evidence
@@ -818,7 +807,6 @@ jobs:
           COMPUTE_TIER: ${{ inputs.compute_tier }}
           SUBSCRIBED_PERCENT: ${{ inputs.subscribed_percent }}
           START_MODE: ${{ inputs.start_mode }}
-          CLASS_BUNDLE: ${{ inputs.class_bundle }}
           THIS_STEP: ${{ inputs.sessions }}
           SERIES_SHA: ${{ inputs.ladder_sha || github.sha }}
         run: |
@@ -835,7 +823,6 @@ jobs:
             -f compute_tier="$COMPUTE_TIER" \
             -f subscribed_percent="$SUBSCRIBED_PERCENT" \
             -f start_mode="$START_MODE" \
-            -f class_bundle="$CLASS_BUNDLE" \
             -f sessions="$next" \
             -f ladder_next="$rest" \
             -f ladder_sha="$SERIES_SHA"

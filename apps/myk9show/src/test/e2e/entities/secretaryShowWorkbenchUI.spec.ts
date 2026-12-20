@@ -82,7 +82,7 @@ test.describe('Secretary show management UI', () => {
 
     // The publishing cards live on the Details tab (MYK9-1683).
     await page.getByRole('tab', { name: /^Details/ }).click();
-    await expect(page.getByRole('heading', { name: 'Premium List' }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Premium list' }).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Show Map' })).toHaveCount(0);
 
     await expectBrowserHealthClean(testInfo);

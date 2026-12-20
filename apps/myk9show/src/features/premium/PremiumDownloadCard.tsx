@@ -1,6 +1,5 @@
-import { FileText, AlertTriangle, Upload } from 'lucide-react';
+import { AlertTriangle, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
@@ -11,6 +10,7 @@ import { openPublishedPremium } from './usePublishInfo';
 import { UnpublishPremiumButton } from './UnpublishPremiumButton';
 import type { ShowStyle } from '@/features/registries';
 import { PREMIUM_STYLE_LABELS } from '@/types/premium-types';
+import { PublishStateChip } from '@/components/shows/about/detailsStyles';
 
 // `scroll-mt-20` only. The `target:ring-*` classes that used to live here could
 // never fire: the one link that carried `#setup-publish-premium` was a router
@@ -118,9 +118,10 @@ export function PremiumDownloadCard({
     : '';
 
   return (
-    <Card
+    // MYK9-3253: a row of Details' Publishing and sharing list, not a card of its own.
+    <div
       id={PREMIUM_CARD_ANCHOR}
-      className={cn('p-4 flex flex-wrap items-center gap-4', ANCHOR_CLASS)}
+      className={cn('flex flex-wrap items-center gap-4 p-4', ANCHOR_CLASS)}
     >
       {publishFailed && (
         <PublishFailureNotice
@@ -131,14 +132,15 @@ export function PremiumDownloadCard({
       )}
       {!hasPublishedPremium ? (
         <>
-          <div className="bg-muted text-muted-foreground rounded-md p-3">
-            <FileText className="h-6 w-6" />
-          </div>
-          <div className="flex-1">
-            <h3 className="font-semibold text-sm">Premium List</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {infoState === 'ready' ? 'Premium PDF is not published yet' : action.disabledReason}
-            </p>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold">Premium list</h3>
+              {/* Only a read that answered may say "Not published"; loading or offline says why. */}
+              {infoState === 'ready' && <PublishStateChip published={false} />}
+            </div>
+            {infoState !== 'ready' && (
+              <p className="mt-0.5 text-xs text-muted-foreground">{action.disabledReason}</p>
+            )}
             {showStyle && (
               <p className="text-xs text-muted-foreground">
                 Draft style: {PREMIUM_STYLE_LABELS[showStyle] ?? showStyle}
@@ -170,12 +172,10 @@ export function PremiumDownloadCard({
         </>
       ) : (
         <>
-          <div className="bg-primary/10 text-primary rounded-md p-3">
-            <FileText className="h-6 w-6" />
-          </div>
-          <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <h3 className="font-semibold text-sm">Premium List</h3>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold">Premium list</h3>
+              <PublishStateChip published />
               {stale ? (
                 <span className="inline-flex items-center gap-1 text-xs text-warning ">
                   <AlertTriangle className="h-3 w-3" />
@@ -236,6 +236,6 @@ export function PremiumDownloadCard({
           )}
         </>
       )}
-    </Card>
+    </div>
   );
 }

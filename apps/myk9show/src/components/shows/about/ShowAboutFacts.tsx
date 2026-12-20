@@ -1,24 +1,19 @@
 import { ExternalLink, MapPin, Wifi } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
-import { QuickInfoCards } from '@/components/shows/overview/QuickInfoCards';
 import { useShowVenueWifi } from '@/hooks/queries/useShowVenueWifi';
-import { useEffectiveWithdrawalPolicy } from '@/features/payments/useEffectiveWithdrawalPolicy';
-import {
-  SERVICE_FEE_SENTENCE,
-  type WithdrawalPolicyTextSource,
-} from '@/features/payments/withdrawalPolicyText';
+import { formatFee } from '@/utils/format';
+import { printableDayOfFee } from '@/features/_shared/dayOfFee';
+import { acceptsOnlineEntries } from '@/features/payments/onlineEntryGate';
+import { useLandingEntryWindow } from '@/features/_shared/landing/entryWindowContext';
+import { entryCloseLabel } from '@/components/shows/overview/quickInfoLabels';
 import { buildVenueMapsUrls } from '@/utils/venueMaps';
 import type { Show } from '@/types/show-types';
-
-const SECTION_CLASS = 'rounded-xl border bg-card text-card-foreground shadow-sm';
-const LINK_CLASS =
-  'inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+import { DETAILS_LINK, DETAILS_SUBHEADING, DetailsLabel } from './detailsStyles';
 
 /**
- * The show's facts, read-only (MYK9-1683): where it is, what entering costs and the withdrawal
- * policy. Every value is text; changing one is "Edit show" -> Venue & policies, linked here,
- * never a second editor. The editable cards stay on that tab (MYK9-1682).
+ * The show's facts, read-only (MYK9-1683, laid out by MYK9-3253): where it is and what entering
+ * costs. Every value is text; changing one is "Edit show", never a second editor here. Each is a
+ * divided part of an At a glance column, not a card of its own.
  */
 export function ShowAboutWhere({ show }: { show: Show }) {
   const wifi = useShowVenueWifi(show.id);
@@ -27,8 +22,8 @@ export function ShowAboutWhere({ show }: { show: Show }) {
   const network = wifi.data?.venueWifiNetwork?.trim() || null;
   const password = wifi.data?.venueWifiPassword?.trim() || null;
   return (
-    <section aria-label="Where" className={`${SECTION_CLASS} space-y-2 p-4`}>
-      <h2 className="font-semibold">Where</h2>
+    <section aria-label="Venue and Wi-Fi" className="space-y-1 p-4">
+      <h3 className={DETAILS_SUBHEADING}>Venue &amp; Wi-Fi</h3>
       <p className="flex items-start gap-2 text-sm">
         <MapPin className="mt-0.5 h-4 w-4 flex-none text-muted-foreground" aria-hidden="true" />
         <span>{location || 'No venue set yet.'}</span>
@@ -38,7 +33,7 @@ export function ShowAboutWhere({ show }: { show: Show }) {
           href={maps.viewOnMapsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className={LINK_CLASS}
+          className={DETAILS_LINK}
         >
           <ExternalLink className="h-4 w-4" aria-hidden="true" />
           View on Google Maps
@@ -64,56 +59,52 @@ export function ShowAboutWhere({ show }: { show: Show }) {
   );
 }
 
-export function ShowAboutEntries({
-  show,
-  canManageShow,
-  entryCount,
-}: {
-  show: Show;
-  canManageShow: boolean;
-  entryCount: number | null;
-}) {
-  return (
-    <section aria-label="Entries and fees" className={SECTION_CLASS}>
-      <h2 className="px-4 pt-4 font-semibold">Entries &amp; fees</h2>
-      <QuickInfoCards show={show} canManageShow={canManageShow} entryCount={entryCount} />
-    </section>
-  );
+/** Blank means unset. A fee of 0 is a real (free) fee, so this is not a truthiness check. */
+function isBlank(value: string | number | null | undefined): boolean {
+  return value === null || value === undefined || String(value).trim() === '';
 }
-
-const POLICY_SOURCE_NOTE: Record<WithdrawalPolicyTextSource, string> = {
-  show: 'This show’s own text.',
-  club: 'The club’s text, used by every show that sets none of its own.',
-  default: 'The default text, built from the policy fields and the show’s registry.',
-};
 
 /**
- * MYK9-1976: the policy text exhibitors read, exactly as they read it (the show's text, else
- * the club's, else the default), and which of the three it is.
+ * The secretary's entries and fees: the count, the close with its time and zone, both prices and
+ * how exhibitors may pay. The venue is NOT repeated here (it is in Venue & Wi-Fi). A payment
+ * method whose value is not known yet (a partial or stale read) claims nothing.
  */
-export function ShowAboutWithdrawal({ showId }: { showId: string }) {
-  const policy = useEffectiveWithdrawalPolicy(showId);
+export function ShowAboutEntries({ show, entryCount }: { show: Show; entryCount: number | null }) {
+  const close = entryCloseLabel(useLandingEntryWindow(show));
+  const dayOfFee = printableDayOfFee(show.dayOfShowFee);
+  const methods = [
+    acceptsOnlineEntries(show) && 'Card',
+    show.acceptCheckPayments && 'Check',
+    show.acceptCashPayments && 'Cash',
+  ].filter((method): method is string => typeof method === 'string');
+  const count =
+    entryCount === null
+      ? 'Entry count unavailable'
+      : `${entryCount} ${entryCount === 1 ? 'entry' : 'entries'}`;
   return (
-    <section aria-label="Withdrawal policy" className={`${SECTION_CLASS} space-y-1 p-4`}>
-      <h2 className="font-semibold">Withdrawal policy</h2>
-      {policy.isLoading ? (
-        <Skeleton className="h-5 w-56" aria-label="Loading withdrawal policy" />
-      ) : !policy.data ? (
-        <p className="text-sm">The withdrawal policy is unavailable right now.</p>
-      ) : (
-        <>
-          <p className="whitespace-pre-line text-sm" data-testid="withdrawal-policy-text">
-            {policy.data.text}
-          </p>
-          <p className="text-sm">{SERVICE_FEE_SENTENCE}</p>
-          <p className="text-xs text-muted-foreground">
-            {POLICY_SOURCE_NOTE[policy.data.textSource]}
-          </p>
-        </>
+    <section aria-label="Entries and fees" className="space-y-1 p-4">
+      <h3 className={DETAILS_SUBHEADING}>Entries &amp; fees</h3>
+      <p className="text-sm">
+        {count} · {close ? close.sentence : 'No closing date set'}
+      </p>
+      <p className="text-sm">
+        {isBlank(show.preEntryFee)
+          ? 'No entry fee set yet'
+          : `Entry fee ${formatFee(show.preEntryFee)}`}
+        {dayOfFee !== null && ` · Day of show ${formatFee(dayOfFee)}`}
+      </p>
+      {methods.length > 0 && (
+        <ul aria-label="Payment methods" className="flex flex-wrap gap-1.5 pt-1">
+          {methods.map(method => (
+            <li key={method}>
+              <DetailsLabel>{method}</DetailsLabel>
+            </li>
+          ))}
+        </ul>
       )}
-      <Link to="?edit=true&editTab=venue" className={LINK_CLASS}>
-        Change in Venue &amp; policies
-      </Link>
     </section>
   );
 }
+
+// The withdrawal policy lives in its own file (MYK9-3253); its consumers keep this import.
+export { ShowAboutWithdrawal } from './ShowAboutWithdrawal';

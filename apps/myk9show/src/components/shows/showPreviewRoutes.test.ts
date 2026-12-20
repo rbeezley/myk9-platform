@@ -36,6 +36,11 @@ describe('resolvePreviewReturnHref', () => {
     expect(resolvePreviewReturnHref('/shows/show-2/entries', 'show-1')).toBeNull();
   });
 
+  it("accepts the show's Details tab, so View as exhibitor returns there (MYK9-3253)", () => {
+    expect(resolvePreviewReturnHref('/shows/show-1/about', 'show-1')).toBe('/shows/show-1/about');
+    expect(resolvePreviewReturnHref('/shows/show-2/about', 'show-1')).toBeNull();
+  });
+
   it('rejects a protocol-relative destination', () => {
     expect(resolvePreviewReturnHref('//evil.example/steal', 'show-1')).toBeNull();
   });

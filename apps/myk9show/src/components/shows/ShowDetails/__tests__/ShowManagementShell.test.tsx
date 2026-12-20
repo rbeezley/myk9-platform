@@ -167,9 +167,6 @@ vi.mock('@/features/premium/PremiumDownloadCard', () => ({
     />
   ),
 }));
-vi.mock('@/features/premium/LandingPageCard', () => ({
-  LandingPageCard: () => <div data-testid="landing-page-card" />,
-}));
 vi.mock('@/hooks/useShowManageScope', () => ({
   useShowManageScope: () => ({
     status: manageScope.status,
@@ -221,9 +218,6 @@ vi.mock('@/components/shows/tabs/ShowOverviewTab', () => ({
 }));
 vi.mock('@/pages/secretary/ShowWorkbenchShowDeskPage', () => ({
   ShowWorkbenchShowDeskPage: () => <div data-testid="show-home-cockpit" />,
-}));
-vi.mock('@/components/shows/overview/AboutThisShowCard', () => ({
-  AboutThisShowCard: () => <div data-testid="about-this-show" />,
 }));
 vi.mock('@/store/showStore', () => ({
   useShowStore: (
@@ -612,7 +606,7 @@ describe('ShowManagementShell', () => {
     renderShell();
     expect(document.getElementById('setup-publish')).toBeNull();
     expect(screen.queryByTestId('premium-download-card')).toBeNull();
-    expect(screen.queryByTestId('landing-page-card')).toBeNull();
+    expect(document.getElementById('setup-publish-landing')).toBeNull();
   });
 
   it.each(['setup-publish', 'setup-publish-premium', 'setup-publish-landing'])(
@@ -670,7 +664,6 @@ describe('ShowManagementShell', () => {
   it('renders the show home at /shows/:id — Overview is a tab, not a redirect', async () => {
     renderShell();
     expect(await screen.findByTestId('show-home-cockpit')).toBeInTheDocument();
-    expect(screen.queryByTestId('about-this-show')).toBeNull();
     expect(screen.queryByTestId('show-overview-tab')).toBeNull();
   });
 

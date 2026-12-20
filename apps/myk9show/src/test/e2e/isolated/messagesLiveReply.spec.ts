@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page, type WebSocketRoute } from '@playwright/test';
 import { getIsolatedAdminClient, isIsolatedTarget } from '../helpers/isolatedFixtures';
 import { TEST_USERS, signInAsExhibitor, signInAsSecretary } from '../helpers/testUsers';
 
@@ -25,7 +25,6 @@ const OFFLINE_REPLY_2 = `Offline reply B ${RUN}`;
 
 test.skip(!isIsolatedTarget(), 'writes message rows; isolated stack only');
 test.describe.configure({ mode: 'serial' });
-test.use({ trace: 'off', video: 'off' });
 
 async function authUserId(email: string): Promise<string> {
   const admin = getIsolatedAdminClient();
@@ -67,26 +66,56 @@ async function removeThread(exhibitorId: string) {
   if (removed.error) throw new Error(`Could not delete the thread: ${removed.error.message}`);
 }
 
-/** Collects refused Supabase requests and the live Broadcast frames the page receives. */
+/** Collects the Supabase requests the page had refused. */
 function watch(page: Page) {
   const refused: string[] = [];
-  const liveFrames: string[] = [];
   const api = process.env.VITE_SUPABASE_URL ?? '';
   page.on('response', response => {
     if (response.url().startsWith(api) && response.status() >= 400) {
       refused.push(`${response.status()} ${response.request().method()} ${response.url()}`);
     }
   });
-  page.on('websocket', socket => {
-    socket.on('framereceived', frame => {
-      // Broadcast pushes arrive as binary frames; control replies as text.
-      const payload =
-        typeof frame.payload === 'string' ? frame.payload : frame.payload.toString('utf8');
-      if (payload.includes('message_change')) liveFrames.push(payload);
-    });
-  });
-  return { refused, liveFrames };
+  return { refused };
 }
+
+/**
+ * Sits between the page and Supabase Realtime so the test can both read the Broadcast frames the
+ * page receives (binary, so decoded here) and really drop the socket: while `severed` is true every
+ * open socket is closed and new ones are refused, as a dead zone would. (`setOffline` alone leaves
+ * an open WebSocket open.)
+ */
+async function routeRealtime(page: Page) {
+  const liveFrames: string[] = [];
+  const open: WebSocketRoute[] = [];
+  let severed = false;
+  await page.routeWebSocket(/\/realtime\/v1\/websocket/, ws => {
+    if (severed) {
+      void ws.close({ code: 4000, reason: 'spec: connection down' });
+      return;
+    }
+    const server = ws.connectToServer();
+    server.onMessage(message => {
+      const payload = typeof message === 'string' ? message : message.toString('utf8');
+      if (payload.includes('message_change')) liveFrames.push(payload);
+      ws.send(message);
+    });
+    open.push(ws);
+  });
+  return {
+    liveFrames,
+    async sever() {
+      severed = true;
+      for (const ws of open.splice(0))
+        await ws.close({ code: 4000, reason: 'spec: connection down' });
+    },
+    restore() {
+      severed = false;
+    },
+  };
+}
+
+/** A message bubble (not the thread-list preview or a toast that repeats the text). */
+const bubble = (page: Page, text: string) => page.locator('[data-own-message]', { hasText: text });
 
 /** Types a message and waits until the server has stored it, so nothing is still in flight afterwards. */
 async function sendAndWait(page: Page, text: string) {
@@ -137,6 +166,7 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
   const exhibitorContext = await browser.newContext();
   const exhibitor = await exhibitorContext.newPage();
   const seen = watch(exhibitor);
+  const realtime = await routeRealtime(exhibitor);
   let secretaryContext: Awaited<ReturnType<typeof openSecretaryThread>>['context'] | undefined;
 
   try {
@@ -144,7 +174,7 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
     await signInAsExhibitor(exhibitor, `/messages/${SHOW_ID}`);
     await exhibitor.getByRole('button', { name: 'Start message' }).click();
     await sendAndWait(exhibitor, FIRST);
-    await expect(exhibitor.getByText(FIRST)).toBeVisible();
+    await expect(bubble(exhibitor, FIRST)).toBeVisible();
     await expect(exhibitor.getByText(/No messages yet/)).toHaveCount(0);
     await exhibitor.waitForLoadState('networkidle');
     expect(seen.refused, 'refused requests after the first message').toEqual([]);
@@ -160,48 +190,62 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
     const exhibitorName = `${exhibitorLabel?.first_name ?? ''}`.trim();
     const secretary = await openSecretaryThread(browser, exhibitorName || FIRST);
     secretaryContext = secretary.context;
-    await expect(secretary.page.getByText(FIRST).last()).toBeVisible();
+    await expect(bubble(secretary.page, FIRST)).toBeVisible();
 
     // 2. Live reply, no reload.
     await sendAndWait(secretary.page, LIVE_REPLY);
-    await expect(exhibitor.getByText(LIVE_REPLY)).toBeVisible({ timeout: 20_000 });
+    await expect(bubble(exhibitor, LIVE_REPLY)).toBeVisible({ timeout: 20_000 });
     // The INSERT broadcast for this very reply, not a read-receipt update sharing the event name.
     const liveReplyId = await messageId(LIVE_REPLY);
     await expect
-      .poll(() => seen.liveFrames.some(f => f.includes('"INSERT"') && f.includes(liveReplyId)), {
-        message: 'message_change INSERT frame for the live reply',
-        timeout: 10_000,
-      })
+      .poll(
+        () => realtime.liveFrames.some(f => f.includes('"INSERT"') && f.includes(liveReplyId)),
+        {
+          message: 'message_change INSERT frame for the live reply',
+          timeout: 10_000,
+        }
+      )
       .toBe(true);
 
     // 4. The reply is named, not "Unknown".
-    const liveBubble = exhibitor.locator('[data-own-message="false"]', { hasText: LIVE_REPLY });
+    const liveBubble = bubble(exhibitor, LIVE_REPLY);
     await expect(liveBubble).toContainText(secretaryName);
     await expect(liveBubble).not.toContainText('Unknown');
 
-    // 3. Replies sent while the exhibitor is offline arrive after reconnecting, no reload.
+    // 3. The connection really drops (socket closed, new ones refused, requests blocked); two
+    // replies are sent meanwhile and must not reach the page; after reconnecting they arrive with
+    // no reload.
+    const framesWhileUp = realtime.liveFrames.length;
     await exhibitorContext.setOffline(true);
     await exhibitor.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await realtime.sever();
     await sendAndWait(secretary.page, OFFLINE_REPLY);
-    await expect(secretary.page.getByText(OFFLINE_REPLY)).toBeVisible();
+    await expect(bubble(secretary.page, OFFLINE_REPLY)).toBeVisible();
     await sendAndWait(secretary.page, OFFLINE_REPLY_2);
-    await expect(secretary.page.getByText(OFFLINE_REPLY_2)).toBeVisible();
-    await expect(exhibitor.getByText(OFFLINE_REPLY)).toHaveCount(0);
+    await expect(bubble(secretary.page, OFFLINE_REPLY_2)).toBeVisible();
+    // Longer than the store's refresh delay: a signal that got through would have shown by now.
+    await exhibitor.waitForTimeout(2_000);
+    await expect(bubble(exhibitor, OFFLINE_REPLY)).toHaveCount(0);
+    await expect(bubble(exhibitor, OFFLINE_REPLY_2)).toHaveCount(0);
+    expect(realtime.liveFrames.length, 'no Broadcast frame while the socket is down').toBe(
+      framesWhileUp
+    );
 
     const navigations: string[] = [];
     exhibitor.on('framenavigated', frame => {
       if (frame === exhibitor.mainFrame()) navigations.push(frame.url());
     });
+    realtime.restore();
     await exhibitorContext.setOffline(false);
     await exhibitor.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect(exhibitor.getByText(OFFLINE_REPLY)).toBeVisible({ timeout: 60_000 });
-    await expect(exhibitor.getByText(OFFLINE_REPLY_2)).toBeVisible({ timeout: 30_000 });
+    await expect(bubble(exhibitor, OFFLINE_REPLY)).toBeVisible({ timeout: 60_000 });
+    await expect(bubble(exhibitor, OFFLINE_REPLY_2)).toBeVisible({ timeout: 30_000 });
     expect(navigations, 'the exhibitor page was not reloaded').toEqual([]);
 
     for (const text of [OFFLINE_REPLY, OFFLINE_REPLY_2]) {
-      const bubble = exhibitor.locator('[data-own-message="false"]', { hasText: text });
-      await expect(bubble).toContainText(secretaryName);
-      await expect(bubble).not.toContainText('Unknown');
+      const reply = bubble(exhibitor, text);
+      await expect(reply).toContainText(secretaryName);
+      await expect(reply).not.toContainText('Unknown');
     }
     expect(seen.refused, 'refused requests over the whole run').toEqual([]);
   } finally {

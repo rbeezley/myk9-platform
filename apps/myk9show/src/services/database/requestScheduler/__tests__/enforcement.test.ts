@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadDeadlineError } from '../../readDeadlineFetch';
-import { createScheduledFetch } from '../createScheduledFetch';
+import { createScheduledFetch, LINK_DOWN_AFTER, LINK_DOWN_PROBES } from '../createScheduledFetch';
 import { createPressureController, DEEP_AFTER, GROW_AFTER } from '../pressureController';
 import { createRequestScheduler, RequestDroppedError } from '../requestScheduler';
 import { createRequestStats } from '../requestStats';
@@ -340,24 +340,111 @@ describe('offline and sign-out (agy, PR C)', () => {
     await next;
   });
 
-  it('a network error while online still counts as overload', async () => {
-    const stats = createRequestStats();
-    const scheduler = createRequestScheduler({ limits: { screen: 4, background: 3 }, stats });
-    const pressure = createPressureController({
-      scheduler,
-      ceiling: { screen: 4, background: 3 },
-      floor: { screen: 2, background: 1 },
+  const noResponse = () =>
+    vi.fn<typeof fetch>(async () => {
+      throw new TypeError('Failed to fetch');
     });
-    const f = createScheduledFetch(
-      vi.fn<typeof fetch>(async () => {
-        throw new TypeError('Failed to fetch');
-      }),
-      scheduler,
-      stats,
-      pressure
-    );
-    await expect(f(REST_URL, { headers: { 'x-myk9-priority': 'background' } })).rejects.toThrow();
+
+  it('a network error after the server has answered still counts as overload', async () => {
+    const { stats, scheduler, pressure } = controlled(3);
+    let answer = true;
+    const base = vi.fn<typeof fetch>(async () => {
+      if (answer) return new Response('[]');
+      throw new TypeError('Failed to fetch');
+    });
+    const f = createScheduledFetch(base, scheduler, stats, pressure);
+    await f(REST_URL, bg);
+    answer = false;
+    await expect(f(REST_URL, bg)).rejects.toThrow();
     expect(scheduler.limits().background).toBeLessThan(3);
+  });
+
+  it('no-response failures before any answer do not throttle: the link is down, not the server loaded (MYK9-3272)', async () => {
+    const { stats, scheduler, pressure } = controlled(3);
+    const f = createScheduledFetch(noResponse(), scheduler, stats, pressure);
+    for (let i = 0; i < 4; i++) await expect(f(REST_URL, bg)).rejects.toThrow();
+    expect(scheduler.limits().background).toBe(3);
+  });
+
+  it('a device the server never answered, with two failed reads, stops queueing the rest', async () => {
+    const { stats, scheduler, pressure } = controlled(1);
+    const base = noResponse();
+    const f = createScheduledFetch(base, scheduler, stats, pressure);
+    await expect(f(REST_URL, bg)).rejects.toThrow();
+    await expect(f(REST_URL, bg)).rejects.toThrow();
+    // The single background slot is now taken by a read that never ends.
+    const release = deferred();
+    void scheduler.run('background', () => release.promise);
+    await expect(f(REST_URL, bg)).rejects.toThrow(); // fails at once instead of waiting for the slot
+    expect(base).toHaveBeenCalledTimes(3);
+    expect(stats.snapshot().classes.background.queuedNow).toBe(0);
+    release.resolve();
+  });
+
+  it('at most LINK_DOWN_PROBES reads bypass the queue while the link looks down', async () => {
+    const { stats, scheduler, pressure } = controlled(1);
+    const gates: Array<() => void> = [];
+    let hang = false;
+    const base = vi.fn<typeof fetch>(async () => {
+      if (!hang) throw new TypeError('Failed to fetch');
+      await new Promise<void>(resolve => gates.push(resolve));
+      throw new TypeError('Failed to fetch');
+    });
+    const f = createScheduledFetch(base, scheduler, stats, pressure);
+    for (let i = 0; i < LINK_DOWN_AFTER; i++) await expect(f(REST_URL, bg)).rejects.toThrow();
+    hang = true;
+    const pending = Array.from({ length: LINK_DOWN_PROBES + 3 }, () =>
+      f(REST_URL, bg).catch(() => undefined)
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    // Six probes went out at once; the cap-1 background lane admitted one more; two still wait.
+    expect(base).toHaveBeenCalledTimes(LINK_DOWN_AFTER + LINK_DOWN_PROBES + 1);
+    expect(stats.snapshot().classes.background.queuedNow).toBe(2);
+    while (gates.length < base.mock.calls.length - LINK_DOWN_AFTER) await Promise.resolve();
+    gates.splice(0).forEach(open => open());
+    await vi.waitFor(() => expect(base.mock.calls.length).toBeGreaterThan(LINK_DOWN_AFTER + 7));
+    for (let i = 0; i < 50; i++) {
+      gates.splice(0).forEach(open => open());
+      await Promise.resolve();
+    }
+    await Promise.all(pending);
+  });
+
+  it('a busy answer to a bypassed read still reaches the pressure control', async () => {
+    const { stats, scheduler, pressure } = controlled(3);
+    let busy = false;
+    const base = vi.fn<typeof fetch>(async () => {
+      if (busy) return new Response('', { status: 503 });
+      throw new TypeError('Failed to fetch');
+    });
+    const f = createScheduledFetch(base, scheduler, stats, pressure);
+    for (let i = 0; i < LINK_DOWN_AFTER; i++) await expect(f(REST_URL, bg)).rejects.toThrow();
+    busy = true;
+    await f(REST_URL, bg); // link looked down: bypassed, answered 503
+    expect(scheduler.limits().background).toBeLessThan(3);
+  });
+
+  it('the first answer ends the doubt: reads queue and count as load again', async () => {
+    const { stats, scheduler, pressure } = controlled(1);
+    let answer = false;
+    const base = vi.fn<typeof fetch>(async () => {
+      if (answer) return new Response('[]');
+      throw new TypeError('Failed to fetch');
+    });
+    const f = createScheduledFetch(base, scheduler, stats, pressure);
+    await expect(f(REST_URL, bg)).rejects.toThrow();
+    await expect(f(REST_URL, bg)).rejects.toThrow();
+    answer = true;
+    await f(REST_URL, bg); // link looked down, so this one went straight out and was answered
+    const release = deferred();
+    void scheduler.run('background', () => release.promise);
+    let started = false;
+    const waiting = f(REST_URL, bg).then(() => (started = true));
+    await Promise.resolve();
+    expect(started).toBe(false); // queued behind the full slot again
+    release.resolve();
+    await waiting;
   });
 
   it('cancelQueued rejects reads still waiting and leaves running ones alone', async () => {

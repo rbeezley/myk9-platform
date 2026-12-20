@@ -30,6 +30,8 @@ const SHOW_ID = 'dededede-0000-0000-0000-000000000010'; // Heartland Scent Work 
 const AT_SHOW_URL = `/at-show/${SHOW_ID}`;
 const CLASS_ID = 'dec1a55e-0000-0000-0000-000000000032'; // a Heartland class with seeded entries
 const CLASS_URL = `${AT_SHOW_URL}/class/${CLASS_ID}`;
+/** The show sync's own deadline (60 s) plus headroom: a page decides "not on this device" by then. */
+const NOT_ON_DEVICE_DECISION_MS = 90_000;
 
 /**
  * Like `goOffline`, but the backend can be switched back on mid-test.
@@ -188,15 +190,19 @@ test.describe('offline cold boot', () => {
     page,
     context,
   }) => {
-    await primeThenClearReplica(page, { keepShowRow: true });
+    // Each page decides when its show data sync gives up, and that run is bounded by
+    // AT_SHOW_SYNC_DEADLINE_MS (60 s). With the request scheduler on (MYK9-3224) the failing
+    // reads of this venue-Wi-Fi shape go through at most three at a time, so the decision lands
+    // near that bound for each of the two pages (MYK9-3272).
+    test.setTimeout(300_000);
+    const interceptedCount = await primeThenClearReplica(page, context, { keepShowRow: true });
 
-    const interceptedCount = await goOffline(context);
     await page.goto(CLASS_URL, { waitUntil: 'domcontentloaded' });
 
     // Positive control first: the not-on-device state IS on this page, so the absence
     // check below is made against a page that finished deciding.
     await expect(page.getByRole('heading', { name: 'Entries are not on this device' })).toBeVisible(
-      { timeout: 45_000 }
+      { timeout: NOT_ON_DEVICE_DECISION_MS }
     );
     await expect(page.getByRole('button', { name: /try again/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'No Entries Yet' })).toHaveCount(0);
@@ -204,7 +210,7 @@ test.describe('offline cold boot', () => {
     // The show's class list makes the same claim instead of "No classes".
     await page.goto(AT_SHOW_URL, { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'Classes not on this device yet' })).toBeVisible(
-      { timeout: 45_000 }
+      { timeout: NOT_ON_DEVICE_DECISION_MS }
     );
     await expect(page.getByRole('button', { name: /try again/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'No classes' })).toHaveCount(0);
@@ -216,9 +222,8 @@ test.describe('offline cold boot', () => {
   // (b) Nothing about the show saved at all. `RingsideShowBoundary` stops before either
   //     list mounts and says the whole show is missing, so the lists are never asked.
   test('a show never saved on this device says so at the show level', async ({ page, context }) => {
-    await primeThenClearReplica(page, { keepShowRow: false });
+    const interceptedCount = await primeThenClearReplica(page, context, { keepShowRow: false });
 
-    const interceptedCount = await goOffline(context);
     await page.goto(CLASS_URL, { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByText("This show isn't saved on this device")).toBeVisible({
@@ -489,7 +494,11 @@ test.describe('offline cold boot', () => {
  * `sync_metadata` markers and leaves `shows` alone: the device knows the show but never
  * synced its lists. `false` deletes the whole database: the device knows nothing.
  */
-async function primeThenClearReplica(page: Page, options: { keepShowRow: boolean }) {
+async function primeThenClearReplica(
+  page: Page,
+  context: BrowserContext,
+  options: { keepShowRow: boolean }
+): Promise<() => number> {
   await signInAsSecretary(page, AT_SHOW_URL);
   await page.waitForURL(`**${AT_SHOW_URL}`, { timeout: 30_000 });
   await expect(
@@ -499,6 +508,29 @@ async function primeThenClearReplica(page: Page, options: { keepShowRow: boolean
       .or(page.getByRole('button', { name: /save for show day/i }))
       .first()
   ).toBeVisible({ timeout: 45_000 });
+
+  // The badge turns ready while the page is still downloading this show's entries. A download
+  // that lands after the clear brings the entries back, and the offline page then shows rows
+  // the test removed (MYK9-3272). Wait until the three lists stop growing, then cut the backend
+  // (the route outlives the reload, so the caller's offline boot uses this same cut).
+  if (options.keepShowRow) {
+    let previous = -1;
+    let stableSince = Date.now();
+    await expect
+      .poll(
+        async () => {
+          const count = await countListRows(page);
+          if (count !== previous) {
+            previous = count;
+            stableSince = Date.now();
+          }
+          return count > 0 && Date.now() - stableSince >= 3_000;
+        },
+        { timeout: 60_000, intervals: [500] }
+      )
+      .toBe(true);
+  }
+  const interceptedCount = await goOffline(context);
 
   await page.evaluate(async keepShowRow => {
     const DB_NAME = 'myK9_Replication';
@@ -536,4 +568,34 @@ async function primeThenClearReplica(page: Page, options: { keepShowRow: boolean
     await clearStore('sync_metadata');
     db.close();
   }, options.keepShowRow);
+
+  if (options.keepShowRow) {
+    // Prove the clear held: with the show row kept, no trial, class or entry row may be back.
+    await page.waitForTimeout(2_000);
+    const remaining = await countListRows(page);
+    expect(remaining).toBe(0);
+  }
+  return interceptedCount;
+}
+
+/** Trial, class and entry rows on this device's replica; the lists this spec strips. */
+async function countListRows(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('myK9_Replication');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise<{ tableName?: string }[]>((resolve, reject) => {
+      const request = db
+        .transaction('replicated_tables', 'readonly')
+        .objectStore('replicated_tables')
+        .getAll();
+      request.onsuccess = () => resolve(request.result as { tableName?: string }[]);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return rows.filter(row => ['trials', 'classes', 'entries'].includes(row.tableName ?? ''))
+      .length;
+  });
 }

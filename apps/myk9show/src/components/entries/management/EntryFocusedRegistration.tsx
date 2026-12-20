@@ -1,3 +1,4 @@
+import { OWNER_NAME_NOT_ON_DEVICE } from '@/hooks/entryDisplayNames';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -99,7 +100,11 @@ export function EntryFocusedRegistration({
   // "Unknown". Name the form only when every entry has a recorded owner and it is the same person.
   const ownerIds = new Set(registration.entries.map(entry => entry.ownerId ?? null));
   const singleOwnerName =
-    ownerIds.size === 1 && !ownerIds.has(null) ? registration.exhibitorName : undefined;
+    ownerIds.size === 1 &&
+    !ownerIds.has(null) &&
+    registration.exhibitorName !== OWNER_NAME_NOT_ON_DEVICE
+      ? registration.exhibitorName
+      : undefined;
   const exhibitorId = firstEntry?.ownerId ?? firstEntry?.handlerId ?? null;
   // Only a form with an enrollment row: new entries join that enrollment (one per person per
   // show). An online-checkout group (`pi:`/`entry:` key) has none, so the new entries would land
@@ -212,7 +217,6 @@ export function EntryFocusedRegistration({
             checkInBusy={checkIn.busyIds.size > 0}
             checkInUnknown={checkIn.scheduleFailed}
             formName={singleOwnerName}
-            formEntryCount={registration.entryCount}
             payment={controls}
           />
         </div>

@@ -1,3 +1,4 @@
+import { OWNER_NAME_NOT_ON_DEVICE } from '@/hooks/entryDisplayNames';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TrialSecretaryAccessProvider } from '@/features/actions/TrialSecretaryAccessContext';
 import { screen, within } from '@testing-library/react';
@@ -308,6 +309,31 @@ describe('EntryFocusedRegistration', () => {
       />
     );
 
+    expect(screen.getByRole('button', { name: /^Accept this entry on this form/ })).toBeVisible();
+  });
+
+  it('does not print the offline placeholder as an owner name on Accept and Reject (MYK9-3247)', () => {
+    const offline = groupEntriesByShowRegistration([
+      {
+        ...entry('entry-1', 'Poppy', 'Alice Martin', 'dog-1'),
+        ownerId: 'person-alice',
+        ownerName: OWNER_NAME_NOT_ON_DEVICE,
+      },
+    ])[0]!;
+
+    render(
+      <EntryFocusedRegistration
+        registration={offline}
+        onStatusChange={vi.fn()}
+        onCheckInStatusChange={vi.fn()}
+        onOpenArmbandDialog={vi.fn()}
+        onEntryRemoved={vi.fn()}
+        onBulkStatusChange={vi.fn()}
+        paymentLedger={{ record: vi.fn(), markPaidOnline: vi.fn(), todayInShowZone: '2026-09-17' }}
+      />
+    );
+
+    expect(screen.queryByText(/Owner name not on this device's form only/)).toBeNull();
     expect(screen.getByRole('button', { name: /^Accept this entry on this form/ })).toBeVisible();
   });
 

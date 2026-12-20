@@ -31,7 +31,6 @@ interface EntryFormChecklistProps {
   /** MYK9-3247: whose form this is, so Accept and Reject name their scope ("for Mary Smith's form only"). */
   formName?: string | undefined;
   /** MYK9-3247: how many entries the whole form holds, for the payment line's "all 11 entries". */
-  formEntryCount?: number | undefined;
   /** The same openers the Payment section's menu uses (no second implementation). */
   payment: {
     openFullPayment: (method: 'cash' | 'check') => void;
@@ -106,7 +105,6 @@ export function EntryFormChecklist({
   checkInBusy = false,
   checkInUnknown = false,
   formName,
-  formEntryCount,
   payment,
 }: EntryFormChecklistProps) {
   const { items, done } = checklist;
@@ -224,10 +222,7 @@ export function EntryFormChecklist({
                   stacked
                   lead={
                     <p className="text-xs font-medium text-muted-foreground">
-                      Payment for this form
-                      {formEntryCount !== undefined && formEntryCount > 0
-                        ? ` (all ${formEntryCount} ${formEntryCount === 1 ? 'entry' : 'entries'}, not one dog or trial)`
-                        : ''}
+                      Payment for this form (not one dog or trial)
                     </p>
                   }
                   actions={

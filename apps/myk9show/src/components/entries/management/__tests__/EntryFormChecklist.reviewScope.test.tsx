@@ -46,7 +46,6 @@ describe('EntryFormChecklist review scope', () => {
         onBulkStatusChange={onBulkStatusChange}
         onOpenArmbandDialog={vi.fn()}
         formName="Mary Smith"
-        formEntryCount={11}
         payment={payment}
       />
     );
@@ -108,12 +107,9 @@ describe('EntryFormChecklist review scope', () => {
         onBulkStatusChange={vi.fn()}
         onOpenArmbandDialog={vi.fn()}
         formName="Mary Smith"
-        formEntryCount={11}
         payment={payment}
       />
     );
-    expect(
-      screen.getByText('Payment for this form (all 11 entries, not one dog or trial)')
-    ).toBeInTheDocument();
+    expect(screen.getByText('Payment for this form (not one dog or trial)')).toBeInTheDocument();
   });
 });

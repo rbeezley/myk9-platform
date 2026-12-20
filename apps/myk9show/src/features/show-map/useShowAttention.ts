@@ -5,12 +5,13 @@ import type { Show } from '@/types/show-types';
 
 import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
 import { buildShowAttention, type ShowAttention } from './showAttention';
+import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
 import { useShowDeskSnapshot } from './useShowDeskSnapshot';
 
 /**
  * MYK9-3254: what is outstanding on this show, from the SAME reads and snapshot Show Desk builds
- * its strip from. The Needs attention tab, its badge and (step 3) the Show Desk link all call this,
- * so there is one count. Always the whole show: no day, class or status filter applies here.
+ * its strip from. The Needs attention page calls this and publishes the tab count; Show Desk publishes the same
+ * count from its own snapshot, so there is one count. Always the whole show: no day, class or status filter applies here.
  * Call it only for a viewer who manages the show.
  */
 export function useShowAttention(show: Show): ShowAttention {
@@ -32,7 +33,7 @@ export function useShowAttention(show: Show): ShowAttention {
     [snapshot]
   );
 
-  return useMemo(
+  const attention = useMemo(
     () =>
       buildShowAttention({
         showId: show.id,
@@ -50,4 +51,6 @@ export function useShowAttention(show: Show): ShowAttention {
       show.id,
     ]
   );
+  usePublishShowAttentionLabel(show.id, attention.countLabel);
+  return attention;
 }

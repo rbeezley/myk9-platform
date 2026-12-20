@@ -71,9 +71,19 @@ function ShowWorkbenchShowDeskBody() {
     effectiveJudges,
     incidentEntryOptions,
     incidentAttentionLabel,
+    incidentsKnown,
+    incidentSummary,
+    entriesKnown,
     tasksOpenCount,
     actionable,
   } = useShowDeskData(showId);
+  const attentionExtras = useMemo(
+    () => ({
+      incidentReportableCount: incidentsKnown ? incidentSummary.reportableCount : null,
+      tasksOpenCount,
+    }),
+    [incidentSummary.reportableCount, incidentsKnown, tasksOpenCount]
+  );
   // "May this viewer OPERATE this show?" — strictly narrower than "may they
   // manage it". Volunteers routes into a `ProtectedRoute(SECRETARY |
   // SITE_ADMIN)` path (`/secretary/volunteers`), so for a club admin — whom
@@ -309,6 +319,8 @@ function ShowWorkbenchShowDeskBody() {
           onRefreshEntries={refreshAfterWrite}
           putBackEntries={putBackEntries}
           judges={effectiveJudges}
+          attentionExtras={attentionExtras}
+          attentionUnread={!scheduleHasConfirmedSnapshot || showEntriesLoading || !entriesKnown}
         />
       </Suspense>
     </TrialSecretaryAccessProvider>

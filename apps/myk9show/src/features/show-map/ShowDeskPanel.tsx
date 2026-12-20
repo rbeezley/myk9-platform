@@ -17,6 +17,9 @@ import { computeShowDeskStatus } from './showDeskStatus';
 import { getRankedActions } from './showMapActions';
 import { getClosedShowEntryBlock, isShowClosedForEntries } from './closedShowEntryBlock';
 import { useShowDeskSnapshot } from './useShowDeskSnapshot';
+import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
+import { buildShowAttention } from './showAttention';
+import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
 import { WaitlistSpotChoice } from './cockpit/WaitlistSpotChoice';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
 import type { BuildShowMapTreeInput } from './showMapTypes';
@@ -37,6 +40,10 @@ interface ShowDeskPanelProps extends BuildShowMapTreeInput {
   putBackEntries?: ReadonlyMap<string, EntryManagementEntry> | undefined;
   /** The show's judge roster, for the Ready for show day premium requirements (MYK9-2643). */
   judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
+  /** MYK9-3254: incident and task counts (null = unread) so this page can publish the tab count. */
+  attentionExtras?: { incidentReportableCount: number | null; tasksOpenCount: number | null };
+  /** True while the schedule or entries are not read yet, so the count is not a calm zero. */
+  attentionUnread?: boolean;
 }
 
 // INTENT: This is the secretary's live operations cockpit. It projects the
@@ -55,6 +62,8 @@ export default function ShowDeskPanel({
   onRefreshEntries,
   putBackEntries,
   judges,
+  attentionExtras,
+  attentionUnread,
 }: ShowDeskPanelProps) {
   const {
     state,
@@ -74,6 +83,19 @@ export default function ShowDeskPanel({
     scopeNow,
     putBackEntries,
   });
+  // MYK9-3254: the Needs Attention tab count, from this page's own snapshot (no second build).
+  const attention = useMemo(
+    () =>
+      buildShowAttention({
+        showId: show.id,
+        cockpitItems: buildSecretaryCockpitModel(snapshot, {}).attention.all,
+        cockpitUnread: attentionUnread ?? false,
+        incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
+        tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
+      }),
+    [attentionExtras, attentionUnread, show.id, snapshot]
+  );
+  usePublishShowAttentionLabel(show.id, canManageShow ? attention.countLabel : '');
   const { executor, navigateTo, runOrderAutoSort } = state;
   const {
     executeAction,

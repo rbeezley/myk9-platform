@@ -67,6 +67,7 @@ export function FinalFlagBand({
           </p>
         )}
         <h2
+          className="bn-final-title"
           style={{
             fontFamily: BANNER_DISPLAY_FAMILY,
             fontWeight: 900,

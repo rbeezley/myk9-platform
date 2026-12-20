@@ -1,18 +1,24 @@
 import { useState, useRef, useMemo, useCallback } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useReportData } from '@/hooks/queries/useReportData';
 import { getReportById } from '@/lib/reports/reportRegistry';
 import { useFollowReportNavigation } from './useFollowReportNavigation';
 import { ReportControlsBar } from './ReportControlsBar';
-import { ReportPhaseSections } from './ReportPhaseSections';
+import { ReportPicker } from './ReportPicker';
+import { SelectedReportHeader } from './SelectedReportHeader';
+import { nonEmptyParam, requestedReportParam, useFinancialView } from './useFinancialView';
+import { useReportFavorites } from './useReportFavorites';
+import { useReportPane } from './useReportPane';
+import { useReportPrintAction } from './useReportPrintAction';
+import { describePrintScope } from './printScope';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { cn } from '@/lib/utils';
 import { useReportPrintStatus } from './useReportPrintStatus';
 import { useFocusReportControls } from './useFocusReportControls';
 import { resolveShowTimePhase } from '@/lib/reports/reportPhaseOrder';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { ReportPreviewBody } from './ReportPreviewBody';
-import { printIframe } from './reportPreviewUtils';
 import { useOfficialReportDownload } from './useOfficialReportDownload';
 import { ShowDeskReturnLink } from '@/features/show-map/cockpit/ShowDeskReturnLink';
 import type { ReportScope } from '@/lib/reports/types';
@@ -20,7 +26,6 @@ import { resolveReportScope } from '@/lib/reports/reportScope';
 import { buildReportPaperworkDescriptor } from '@/features/show-map/cockpit/buildReportPaperworkDescriptor';
 import { isEmptyDescriptor } from '@/features/show-map/cockpit/printedSheetDescriptor';
 import type { PaperworkDescriptor } from '@/features/show-map/cockpit/paperworkPrintState';
-import { recordPaperworkPrinted } from '@/features/show-map/cockpit/paperworkPrintActions';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useReportDogOptions } from './useReportDogOptions';
 import { useReportScopeOptions } from './useReportScopeOptions';
@@ -28,7 +33,7 @@ import { useJudgeDayReportScope } from './useJudgeDayReportScope';
 import type { ReportDbEntry } from '@/lib/reports/types';
 import type { DbClass, DbTrial } from '@/types/database-mappings';
 import { useHostedReportData } from './useHostedReportData';
-import { blockedPrintMessage, resolvePrintReadiness } from './reportReadinessCopy';
+import { resolvePrintReadiness } from './reportReadinessCopy';
 import { ReportPrintStatus } from './ReportPrintStatus';
 import { TrialFinancialsCard } from './TrialFinancialsCard';
 import { isReportForeignToScope } from './reportScopedRegistries';
@@ -41,11 +46,6 @@ export interface InitialReportScope {
   trialId: string;
   classId: string;
   dogId: string;
-}
-
-function nonEmptyParam(params: URLSearchParams, key: string): string | undefined {
-  const value = params.get(key)?.trim();
-  return value ? value : undefined;
 }
 
 // Exported for unit testing — keeps the deep-link logic verifiable without
@@ -78,17 +78,19 @@ export default function ReportsPage() {
   // Resolve once on mount so subsequent ?report= changes don't fight the
   // user's manual dropdown selection.
   const [reportType, setReportType] = useState(() =>
-    resolveInitialReportId(searchParams.get('report'))
+    resolveInitialReportId(requestedReportParam(searchParams))
   );
   const [trialId, setTrialId] = useState<string>(initialScope.trialId);
   const [classId, setClassId] = useState<string>(initialScope.classId);
   const [dogId, setDogId] = useState<string>(initialScope.dogId);
-  // The Trial financials card has its own pick (`financialsTrial`): it must not move the scope of
-  // the report below it, and `trialId` keeps meaning the report's trial.
-  const [financialsTrialId, setFinancialsTrialId] = useState<string>(
-    () => nonEmptyParam(searchParams, 'financialsTrial') ?? 'all'
-  );
+  const { financialView, setFinancialView, financialsTrialId, setFinancialsTrialId, ...financial } =
+    useFinancialView(searchParams);
+  const isTrialFeesView = reportType === 'financial-report' && financialView === 'trial';
   const { user } = useAuthContext();
+  const favorites = useReportFavorites(user?.id);
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const reportPaneRef = useRef<HTMLElement>(null);
+  const pane = useReportPane(Boolean(requestedReportParam(searchParams)), reportPaneRef);
   const [armbandDescriptor, setArmbandDescriptor] = useState<PaperworkDescriptor | null>(null);
   const effectiveScope = useMemo<ReportScope>(
     () => resolveReportScope({ showId: showId ?? '', trialId, classId }),
@@ -98,7 +100,8 @@ export default function ReportsPage() {
   const [sortOrder, setSortOrder] = useState(report?.defaultSort ?? 'run-order');
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const { controlsRef, focusControls } = useFocusReportControls({
-    focusOnMount: Boolean(getReportById(searchParams.get('report') ?? '')?.enabled),
+    fallbackRef: reportPaneRef,
+    focusOnMount: Boolean(getReportById(requestedReportParam(searchParams) ?? '')?.enabled),
   });
 
   useFollowReportNavigation({
@@ -112,6 +115,8 @@ export default function ReportsPage() {
       setTrialId(scope.trialId);
       setClassId(scope.classId);
       setDogId(scope.dogId);
+      financial.followLink(linkParams);
+      pane.openReport();
     },
   });
 
@@ -282,83 +287,18 @@ export default function ReportsPage() {
     classId
   );
 
-  const handlePrint = () => {
-    if (judgeBlock) {
-      toast(judgeBlock);
-      return;
-    }
-    // Check the DATA before the iframe. A paused query renders an empty report
-    // whose iframe body is non-empty, so printIframe() happily returns true and
-    // the secretary gets a roster with no dogs on it.
-    //
-    // Armband labels are exempt (see blockedPrintMessage).
-    const blockedMessage = blockedPrintMessage(reportType, printReadiness);
-    if (blockedMessage) {
-      toast(blockedMessage);
-      return;
-    }
-    // A linked judge day that is not in this show would print an empty catalog (MYK9-1036).
-    if (judgeDay.notFoundMessage) {
-      toast(judgeDay.notFoundMessage);
-      return;
-    }
-    const printResult = printIframe(iframeRef);
-    if (printResult === 'empty') {
-      toast('There are no eligible entries to print for this selection.');
-      return;
-    }
-    if (printResult === 'not-ready') {
-      toast('Still building the preview. It will be ready in a moment.');
-      return;
-    }
-    // Offered, not demanded. window.print() reports nothing back -- not whether
-    // a printer was chosen, not whether the secretary pressed Escape -- so a
-    // modal raised here asks "Did the Check-in Sheet print correctly?" about
-    // paper that may not exist, which is the confirmation-dialog-for-a-routine-
-    // action that docs/INTENT.md names as a secretary anti-pattern. A toast
-    // makes the same record available and costs nothing to ignore.
-    //
-    // The packet panel's "Mark printed" button still opens the dialog, and
-    // should: there the secretary asked for it.
-    if (paperworkDescriptor) {
-      const descriptor = paperworkDescriptor;
-      if (!printStatusKnown || !printState) {
-        toast(
-          printStatusUnavailable
-            ? 'Print dialog opened. Restart the app before recording it printed because print status is unavailable.'
-            : 'Print dialog opened. Wait for print status to finish loading before recording it printed.'
-        );
-        return;
-      }
-      // "Print dialog opened", not "Sent to your printer" -- the comment above
-      // says window.print() reports nothing back, so claiming it printed would
-      // assert the very thing that is unknowable.
-      toast('Print dialog opened.', {
-        action: {
-          label: 'Mark printed',
-          onClick: () => void confirmPrinted(descriptor),
-        },
-      });
-    }
-  };
-
-  const confirmPrinted = async (descriptor: PaperworkDescriptor) => {
-    if (!user || !printStatusKnown || !printState) {
-      toast.error('Print status is unavailable. Restart the app before recording it printed.');
-      return;
-    }
-    try {
-      await recordPaperworkPrinted({
-        descriptor,
-        user,
-        message: 'Marked as printed.',
-        undoReason: 'Undid print confirmation',
-        undoFailureMessage: 'Could not undo that. The packet is still marked printed.',
-      });
-    } catch {
-      toast.error('Could not save that. Nothing was recorded, so try marking it printed again.');
-    }
-  };
+  const handlePrint = useReportPrintAction({
+    reportType,
+    judgeBlock,
+    printReadiness,
+    judgeDayNotFoundMessage: judgeDay.notFoundMessage,
+    iframeRef,
+    paperworkDescriptor,
+    printStatusKnown,
+    printStatusUnavailable,
+    printState,
+    user,
+  });
 
   const downloadAction = useOfficialReportDownload({
     reportType,
@@ -389,109 +329,169 @@ export default function ReportsPage() {
       ? { ...downloadAction, disabled: true, disabledReason: judgeBlock }
       : downloadAction;
 
+  // Armband labels pick their own day, range and dog inside the preview, so a trial and class
+  // line here would promise a scope the labels do not use. A report with no Print (foreign
+  // registry, no trials) promises nothing. Download-only forms get no line at all: each form's
+  // own config decides what its PDF holds, so a line built from the page picks cannot match it
+  // (Codex rounds 3-4); the Download button's own label and hint speak for it.
+  const scopeParts =
+    report &&
+    !isTrialFeesView &&
+    reportType !== 'armband-labels' &&
+    !isForeignReport &&
+    !hasNoTrialsToPrint &&
+    !report.pdfOnly
+      ? describePrintScope({
+          report,
+          showName: show?.name ?? currentShow?.name,
+          trialId,
+          classId,
+          dogId,
+          trials: trialOptions,
+          classes: classOptions,
+          dogLabel: dogOptions.find(dog => dog.id === dogId)?.callName,
+          judgeDayLabel:
+            judgeDay.control && judgeDay.control.value !== judgeDay.control.options[0]?.key
+              ? judgeDay.control.selectedLabel
+              : undefined,
+        })
+      : undefined;
+
   return (
     // px-4: this project's `.container` compiles to width + max-widths only,
     // with no horizontal padding, and nothing up the tree supplies any -- so at
     // 375px the heading and the packet card sat flush against both edges.
     <div className="container mx-auto flex flex-col px-4 py-6">
       <ShowDeskReturnLink showId={showId} className="mb-2 self-start" />
-      {/* Page header */}
-      <div className="mb-4">
-        <h1 className="text-2xl font-bold tracking-tight">Reports</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Pick a report, narrow it to a trial or class, then print or download.
-        </p>
-      </div>
+      {/* No intro line (MYK9-3251): the list and the selected report say what to do, and the
+          height goes to the preview. */}
+      <h1 className="mb-4 text-2xl font-bold tracking-tight">Reports</h1>
 
-      <ReportPhaseSections
-        reportType={reportType}
-        trialId={trialId}
-        trials={trialOptions}
-        showId={linkShowId}
-        showPhase={showTimePhase}
-        printChips={printChips}
-        onReportTypeChange={value => {
-          handleReportTypeChange(value);
-          focusControls();
-        }}
-      />
+      {/* MYK9-3251: list left (about a third), selected report, actions and preview right. On a
+          phone one pane shows at a time; the list stays mounted so its search and spot survive. */}
+      <div className="lg:grid lg:grid-cols-[minmax(300px,1fr)_2fr] lg:items-start lg:gap-6">
+        <div className={cn(pane.showing === 'report' && 'hidden lg:block')}>
+          <ReportPicker
+            reportType={reportType}
+            trialId={trialId}
+            trials={trialOptions}
+            showPhase={showTimePhase}
+            printChips={printChips}
+            favoriteIds={favorites.ids}
+            onToggleFavorite={favorites.toggle}
+            onSelect={value => {
+              handleReportTypeChange(value);
+              // A laptop keeps focus on the list, beside the preview. A phone opens the report
+              // pane and lands on its controls once the pane is shown.
+              if (isDesktop) {
+                pane.revealReport();
+                return;
+              }
+              pane.openReport();
+              queueMicrotask(() => focusControls({ scroll: false }));
+            }}
+          />
+        </div>
 
-      <TrialFinancialsCard
-        trialId={financialsTrialId}
-        trials={trialOptions}
-        onPickTrial={setFinancialsTrialId}
-      />
+        <section
+          ref={reportPaneRef}
+          tabIndex={-1}
+          aria-label="Selected report"
+          className={cn(
+            'min-w-0 scroll-mt-4 focus:outline-none',
+            pane.showing === 'list' && 'hidden lg:block'
+          )}
+        >
+          <SelectedReportHeader
+            report={report}
+            showId={linkShowId}
+            scopeParts={scopeParts}
+            financialView={financialView}
+            onFinancialViewChange={setFinancialView}
+            onChangeReport={pane.backToList}
+          />
 
-      <ReportPrintStatus
-        hasDescriptor={Boolean(paperworkDescriptor)}
-        isChecking={printStatusChecking}
-        isUnavailable={printStatusUnavailable}
-        state={printState}
-      />
+          {isTrialFeesView && (
+            <TrialFinancialsCard
+              trialId={financialsTrialId}
+              trials={trialOptions}
+              onPickTrial={setFinancialsTrialId}
+            />
+          )}
+          {/* Hidden, not unmounted, behind the trial view: switching back keeps the built preview. */}
+          <div className={cn(isTrialFeesView && 'hidden')} data-testid="report-workspace">
+            <ReportPrintStatus
+              hasDescriptor={Boolean(paperworkDescriptor)}
+              isChecking={printStatusChecking}
+              isUnavailable={printStatusUnavailable}
+              state={printState}
+            />
 
-      {/* Controls */}
-      <div
-        ref={controlsRef}
-        tabIndex={-1}
-        role="group"
-        aria-label="Report controls"
-        className="scroll-mt-4 focus:outline-none"
-      >
-        <ReportControlsBar
-          reportType={reportType}
-          trialId={trialId}
-          classId={classId}
-          dogId={dogId}
-          sortOrder={sortOrder}
-          trials={trialOptions}
-          classes={classOptions}
-          dogs={dogOptions}
-          dogsUnavailable={dogOptionsUnavailable}
-          onTrialChange={handleTrialChange}
-          onClassChange={handleClassChange}
-          onDogChange={setDogId}
-          onSortChange={setSortOrder}
-          onPrint={handlePrint}
-          printDisabled={isForeignReport || hasNoTrialsToPrint}
-          officialPdfAction={officialPdfAction}
-          judgeDay={judgeDay.control && { ...judgeDay.control, onChange: handleJudgeDayChange }}
-        />
-      </div>
+            <div
+              ref={controlsRef}
+              tabIndex={-1}
+              role="group"
+              aria-label="Report controls"
+              className="scroll-mt-4 focus:outline-none"
+            >
+              <ReportControlsBar
+                reportType={reportType}
+                trialId={trialId}
+                classId={classId}
+                dogId={dogId}
+                sortOrder={sortOrder}
+                trials={trialOptions}
+                classes={classOptions}
+                dogs={dogOptions}
+                dogsUnavailable={dogOptionsUnavailable}
+                onTrialChange={handleTrialChange}
+                onClassChange={handleClassChange}
+                onDogChange={setDogId}
+                onSortChange={setSortOrder}
+                onPrint={handlePrint}
+                printDisabled={isForeignReport || hasNoTrialsToPrint}
+                officialPdfAction={officialPdfAction}
+                judgeDay={
+                  judgeDay.control && { ...judgeDay.control, onChange: handleJudgeDayChange }
+                }
+              />
+            </div>
 
-      {/* Preview — the report iframe is a fixed 8.5in (letter) page. On viewports
-          narrower than that (tablet/phone) it must scroll horizontally inside this
-          container rather than overflow the page and clip the report's left edge.
-          `w-fit mx-auto` centers it when there's room and keeps the left edge
-          reachable when it overflows (unlike `flex justify-center`). */}
-      <div className="mt-6 overflow-x-auto">
-        <ReportPreviewBody
-          reportType={reportType}
-          showId={showId}
-          scope={effectiveScope}
-          show={show}
-          trials={trials}
-          classes={previewClasses}
-          entries={previewEntries}
-          trialId={trialId}
-          classId={classId}
-          dogId={dogId}
-          sortOrder={sortOrder}
-          isLoading={isLoading}
-          isError={isError}
-          dataState={dataState}
-          hosted={hosted}
-          catalogProfilesReadComplete={catalogProfilesReadComplete}
-          hasDownloadAction={Boolean(officialPdfAction)}
-          downloadBlockedReason={
-            officialPdfAction?.disabled ? officialPdfAction.disabledReason : undefined
-          }
-          onRetry={() => {
-            refetch();
-            hosted.refetch();
-          }}
-          iframeRef={iframeRef}
-          onArmbandDescriptorChange={setCurrentArmbandDescriptor}
-        />
+            {/* The report iframe is a fixed 8.5in (letter) page: narrower than that, it scrolls
+                  sideways inside this box, never the page. `w-fit mx-auto` keeps its left edge
+                  reachable when it overflows. */}
+            <div className="mt-4 overflow-x-auto">
+              <ReportPreviewBody
+                reportType={reportType}
+                showId={showId}
+                scope={effectiveScope}
+                show={show}
+                trials={trials}
+                classes={previewClasses}
+                entries={previewEntries}
+                trialId={trialId}
+                classId={classId}
+                dogId={dogId}
+                sortOrder={sortOrder}
+                isLoading={isLoading}
+                isError={isError}
+                dataState={dataState}
+                hosted={hosted}
+                catalogProfilesReadComplete={catalogProfilesReadComplete}
+                hasDownloadAction={Boolean(officialPdfAction)}
+                downloadBlockedReason={
+                  officialPdfAction?.disabled ? officialPdfAction.disabledReason : undefined
+                }
+                onRetry={() => {
+                  refetch();
+                  hosted.refetch();
+                }}
+                iframeRef={iframeRef}
+                onArmbandDescriptorChange={setCurrentArmbandDescriptor}
+              />
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );

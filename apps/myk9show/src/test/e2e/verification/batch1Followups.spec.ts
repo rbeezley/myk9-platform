@@ -502,7 +502,7 @@ test('own premium switch removes the publish nudge; Premium card stays (MYK9-162
     .toMatchObject({ publishes_own_premium: true });
   await page.goto(`/shows/${showId}/about`);
   // MYK9-2054: the club's own premium card replaces "Generate & publish", and no nudge remains.
-  await expect(page.getByRole('heading', { name: "Premium List (your club's own)" })).toBeVisible({
+  await expect(page.getByRole('heading', { name: "Premium list (your club's own)" })).toBeVisible({
     timeout: 60_000,
   });
   await page.goto(`/shows/${showId}`);

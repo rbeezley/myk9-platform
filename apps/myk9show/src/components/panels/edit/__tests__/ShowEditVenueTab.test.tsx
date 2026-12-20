@@ -91,8 +91,6 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
 }));
 vi.mock('@/components/shows/overview/QuickInfoCards', () => ({ QuickInfoCards: () => null }));
 vi.mock('@/features/premium/PremiumDownloadCard', () => ({ PremiumDownloadCard: () => null }));
-vi.mock('@/features/premium/LandingPageCard', () => ({ LandingPageCard: () => null }));
-vi.mock('@/components/shows/overview/AboutThisShowCard', () => ({ AboutThisShowCard: () => null }));
 // The store's selection must never be what the cards key on.
 const storeHarness = vi.hoisted(() => ({
   updateShow: vi.fn().mockResolvedValue(undefined),

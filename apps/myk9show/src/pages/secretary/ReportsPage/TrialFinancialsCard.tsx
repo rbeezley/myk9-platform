@@ -1,5 +1,3 @@
-import { ChevronDown } from 'lucide-react';
-
 import { FinancialSummary } from '@/components/secretary/FinancialSummary';
 import { Button } from '@/components/ui/button';
 import { formatTrialOptionLabel } from './trialOptionLabel';
@@ -12,7 +10,8 @@ interface TrialFinancialsCardProps {
 }
 
 /**
- * MYK9-1320: one trial's entries and fees, in the After phase beside the Financial Report. This
+ * MYK9-1320: one trial's entries and fees. MYK9-3251: shown as the "Trial entries and fees" view
+ * inside the Financial Report, with its own trial pick independent of the report's. This
  * is the view the trial page's Financials tab was, the same FinancialSummary on the same trial
  * id, so the figures cannot drift. With no trial picked it asks for one rather than repeating
  * the show-wide Financial Report.
@@ -29,43 +28,36 @@ export function TrialFinancialsCard({ trialId, trials, onPickTrial }: TrialFinan
   const picked = trials.find(t => t.id === trialId);
 
   return (
-    <details
-      className="group mb-6 rounded-lg border"
-      data-testid="trial-financials-card"
-      open={Boolean(picked)}
-    >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-base font-semibold [&::-webkit-details-marker]:hidden">
-        {picked ? `Trial financials: ${formatTrialOptionLabel(picked)}` : 'Trial financials'}
-        <ChevronDown
-          className="ml-auto h-4 w-4 text-muted-foreground group-open:rotate-180"
-          aria-hidden="true"
-        />
-      </summary>
-      <div className="space-y-4 border-t p-3">
-        {!picked && (
-          <p className="text-sm text-muted-foreground">
-            Pick a trial to see its entries and fees. For the whole show, use the Financial Report.
-          </p>
-        )}
-        {/* Stays after a pick: another trial is one tap away, without leaving Reports. */}
-        <div className="flex flex-wrap gap-2">
-          {trials.map(trial => (
-            <Button
-              key={trial.id}
-              type="button"
-              size="sm"
-              variant={trial.id === picked?.id ? 'secondary' : 'outline'}
-              aria-pressed={trial.id === picked?.id}
-              className="min-h-11"
-              onClick={() => onPickTrial(trial.id)}
-            >
-              {formatTrialOptionLabel(trial)}
-            </Button>
-          ))}
-        </div>
-        {picked && <p className="text-sm text-muted-foreground">{TRIAL_MONEY_NOTE}</p>}
-        {picked && <FinancialSummary trialId={picked.id} />}
+    <div className="space-y-4 rounded-lg border p-3" data-testid="trial-financials-card">
+      {picked && (
+        <h3 className="text-base font-semibold">
+          Entries and fees: {formatTrialOptionLabel(picked)}
+        </h3>
+      )}
+      {!picked && (
+        <p className="text-sm text-muted-foreground">
+          Pick a trial to see its entries and fees. For the whole show, switch to Financial Report
+          above.
+        </p>
+      )}
+      {/* Stays after a pick: another trial is one tap away, without leaving Reports. */}
+      <div className="flex flex-wrap gap-2">
+        {trials.map(trial => (
+          <Button
+            key={trial.id}
+            type="button"
+            size="sm"
+            variant={trial.id === picked?.id ? 'secondary' : 'outline'}
+            aria-pressed={trial.id === picked?.id}
+            className="min-h-11"
+            onClick={() => onPickTrial(trial.id)}
+          >
+            {formatTrialOptionLabel(trial)}
+          </Button>
+        ))}
       </div>
-    </details>
+      {picked && <p className="text-sm text-muted-foreground">{TRIAL_MONEY_NOTE}</p>}
+      {picked && <FinancialSummary trialId={picked.id} />}
+    </div>
   );
 }

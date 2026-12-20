@@ -112,7 +112,7 @@ export function MyEntriesTab({
         </div>
         <Button
           variant="outline"
-          size="sm"
+          size="touch"
           onClick={() => navigate(`/shows/${showId}?tab=details#classes`)}
           className="mt-4 gap-1.5 sm:mt-0 sm:shrink-0"
         >

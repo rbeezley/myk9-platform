@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3253",
+  "kb": 3,
+  "reason": "The Details tab layout: header actions, the Publishing and sharing rows with a Share menu, the At a glance columns, the policy preview and the Tools & logs list. It replaces LandingPageCard and AboutThisShowCard, which are deleted."
+}

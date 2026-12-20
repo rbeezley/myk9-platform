@@ -369,6 +369,19 @@ In the week before the show (from seven days out to the day before), **Show Desk
 
 **Save an offline copy on the device you will use.** **Save for show day**, at the top of the show page beside "All changes saved", puts the show and your permissions on that device so it keeps working with no internet. From three days before the show until its last day ends, a device with no copy shows an amber "Offline copy: not saved on this device" with the **Save for show day** button. Earlier than that the amber stays away and the button is quiet, so save it on the show-day device in the days before. Once saved, the line reads "Offline copy: saved on this device".
 
+### The night before a show with no internet
+
+Do these on the one laptop you will use at the show, with the internet still on.
+
+1. Sign in and open the show. Press **Save for show day** and wait until the line reads "Offline copy: saved on this device".
+2. Use an ordinary browser window, not a private one, and use the same browser and the same laptop all weekend. The copy lives in that browser. Your sign-in lasts seven days on the laptop, so you stay signed in on day two.
+3. Open **Show Desk**, **Entry Forms**, the reports you expect to use, and the late-entry page once, so each has loaded.
+4. Print what you can on paper before you leave: check-in sheets, score sheets, the catalog, the judge's schedule and armband labels.
+5. Money has two paths with no internet. A payment you choose while taking a late entry (Cash received, Check received or Paid by a club or group, if you may record payments) is saved with that entry and goes up when you reconnect, so do not enter it again. Any other payment, such as one for an entry that is already in myK9Show, is not recorded on the day: write it down (who, how much, which form) and record it once you are back online.
+6. A late entry can be taken at the table. It waits on the laptop and goes up when you reconnect. If your show requires club waivers, open the late-entry page once while online so the laptop has learned that. With no internet, a show the laptop knows requires waivers will not save a late entry at all: keep the whole entry on paper until you are online, not just the waiver. If the laptop never learned it, the entry may save and then be refused when it goes up.
+7. Expect these to wait for a connection: posting results to exhibitors, messages to exhibitors, and offering a waitlist spot.
+8. At the end of each day, if the show header shows a button to save a copy of unsent work, press it and keep the file. When you reconnect, leave the laptop open until it reads "All changes saved".
+
 ## 11 · Set the run order
 
 > **Watch:** [Show day: run order and check-in (1 min 28 s)](https://youtu.be/mKj5PIHfAmY)
@@ -530,7 +543,7 @@ There are two doors to the same action, and either one works until the dog has r
 - **Show Desk → click the class**, then open the **⋯** menu at the end of that dog's row in the entries table and choose **Change class**.
 - On **Entry Forms**, open the exhibitor's form and use **Change class…** in the **⋯** menu on that dog's entry.
 
-Choose the target class; the reason is optional. The list holds every class in the show that has not finished or been cancelled and that the dog is not already entered in, on either day and at any level. A class known to be full shows **Full** and cannot be chosen; if the move would still overfill a class, saving refuses it. On the class panel, the menu of a dog that cannot move now (a pending entry, for one) has no change-class item: accept the entry first. On **Entry Forms**, **Change class…** is always in the menu, greyed with the reason when the dog cannot move now. Either door needs a connection.
+Choose the target class; the reason is optional. The list holds every class in the show that has not finished or been cancelled and that the dog is not already entered in, on either day and at any level. A class known to be full shows **Full** and cannot be chosen; if the move would still overfill a class, saving refuses it. On the class panel, the menu of a dog that cannot move now (a pending entry, for one) has no change-class item: accept the entry first. On **Entry Forms**, **Change class…** is always in the menu, greyed with the reason when the dog cannot move now. Changing a dog's class, handler or judge also works with no internet and is sent when you reconnect. Until then the dog does not appear in its new class for scoring or check-in, so write the change on the paper sheets.
 
 > The original entry stays on the books as _moved_ and keeps its fee; the new entry is created at no extra charge. A class change never charges or refunds anyone: if the two classes' fees differ, settle it with the exhibitor yourself.
 
@@ -574,9 +587,9 @@ Per dog, record the result (Q, NQ, ABS, EX or DQ), the search time, and any faul
 1. **Record coin flip** appears only when dogs finished tied for a ribbon. Flip, say who won, then check the scores. With no tie, the class skips this step.
 2. Look the scores over and fix anything that is off, then choose **Post and print results**. That saves your check, makes the scores visible to exhibitors and opens the results sheet to print. If the post does not go through, nothing prints. Exhibitors see the scores marked **preliminary** until the judge initials (step 4). If scores change after posting, the button reads **Confirm scores**.
 3. Print the result labels from the class checklist (card 14). Printing records itself when the print window closes; **Undo** takes it back.
-4. **Finish → the judge's day.** Record the judge's initials (a signature for UKC and ASCA) on the judge's row. There is one row per judge per day, because the judge initials once for the whole day, not once per class. While the judge is still judging, the row offers **Print results so far**. Once their last class of the day is finished it offers **Print results for initials**: print it, have the judge initial it, then choose **Record initials** (**Record signature** for UKC and ASCA). It records only the classes marked complete. If a class under the row reads **Mark complete first**, mark it complete on **Show Desk** before you record, or it stays unsigned. Once recorded, the row offers **Judge's record**.
+4. **Finish → the judge's day.** Record the judge's initials (a signature for UKC and ASCA) on the judge's row. There is one row per judge per day, because the judge initials once for the whole day, not once per class. Judge initials sit beside the **Finish the show** list on a wide screen (below the next step on a phone), grouped by day: each day says how many are due now and how many are still in progress, and a day with initials due opens by itself. While the judge is still judging, the row reads Initials later and offers **Print results so far** once a dog is scored. Once their last class of the day is finished it offers **Print results for initials**: print it, have the judge initial it, then choose **Record initials** (**Record signature** for UKC and ASCA). It records only the classes marked complete. If a class under the row reads **Mark complete first**, mark it complete on **Show Desk** before you record, or it stays unsigned. Once recorded, the row offers **Judge's record**.
 
-A line on the **Finish the show** list that counts classes, such as the classes still to post, opens **Show Desk** with just those classes listed. **Show all classes** under the schedule brings the rest back. Under the list, **After-show packet** (one button per trial when there are several) opens the packet to print, and **Show Stats** shows the show's numbers once a dog has a score.
+A line on the **Finish the show** list that counts classes, such as the classes still to post, opens **Show Desk** with just those classes listed. **Show all classes** under the schedule brings the rest back. The next thing to do sits at the top of the Finish tab with one filled button, such as Review entries, and is not listed again below. Under the list, **After-show packet** opens the packet to print; with several trials it asks which trial first. **Show Stats**, beside the **Finish the show** heading, shows the show's numbers once a dog has a score.
 
 A posted class also shows **Hide results**. It takes the class back out of exhibitors' view until you post it again, and it needs a connection. Someone who already has the results open keeps seeing them until they restart the app.
 
@@ -590,7 +603,7 @@ To keep a whole show's results private, turn on **Keep this show's results priva
 
 ## 24 · Submit results to the registry
 
-**Finish → Submit to AKC (or UKC, or ASCA).** It is a row in the **Finish the show** list at the top of the Finish tab, in the same list as **Close the show**. What you see here depends on the registry.
+**Finish → Submit to AKC (or UKC, or ASCA).** It is a row under Wrap up in the **Finish the show** list, beside **Close the show**. What you see here depends on the registry.
 
 ![Submit Results with Send to AKC, Download XML and Mark as submitted](../screenshots/S-22.png)
 

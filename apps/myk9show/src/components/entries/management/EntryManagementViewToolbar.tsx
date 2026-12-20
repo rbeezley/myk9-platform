@@ -96,7 +96,7 @@ export function EntryManagementViewToolbar({
         viewTabs={null}
         filterBar={
           // From lg the search is a fixed-width field; below it the group fills the row.
-          <div className="flex min-w-0 flex-1 items-center gap-2 lg:flex-none">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 lg:flex-none lg:flex-nowrap">
             <ListSearchField
               value={state.search}
               onChange={cockpit.setSearch}
@@ -104,7 +104,7 @@ export function EntryManagementViewToolbar({
               // Finding an entry is this tab's main job: a full field on a phone, never the icon.
               alwaysOpen
               // Wide enough that the long placeholder is not cut off mid-phrase (MYK9-3105).
-              className="lg:w-96 xl:w-[28rem]"
+              className="min-w-[12rem] flex-1 lg:w-96 lg:flex-none xl:w-[28rem]"
             />
             <Popover>
               <PopoverTrigger asChild>
@@ -118,7 +118,7 @@ export function EntryManagementViewToolbar({
                   <CircleHelp className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-72 text-sm" align="start">
+              <PopoverContent className="w-72 max-w-[calc(100vw-2rem)] text-sm" align="start">
                 Search finds an exhibitor, dog, handler, armband, confirmation number or class,
                 across the whole show.
               </PopoverContent>

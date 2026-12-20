@@ -141,27 +141,52 @@ describe('draw dates (MYK9-3270)', () => {
     expect(screen.queryByTestId('review-draw-window-problem')).not.toBeInTheDocument();
   });
 
-  it('a half-typed date changes nothing stored and says so (it is not a clear)', () => {
+  const halfTyped = (box: HTMLElement) =>
+    Object.defineProperty(box, 'validity', { value: { badInput: true }, configurable: true });
+
+  it('a half-typed date changes nothing stored, says so, and goes back to the stored date on blur', () => {
     useWizardStore.setState({
       entryAcceptance: { ...drawn, drawCloseDate: '2027-03-01', drawCloseTime: '18:00' },
     });
     render(<EntryAcceptanceCard />);
     const box = screen.getByLabelText('Draw period ends');
-    Object.defineProperty(box, 'validity', { value: { badInput: true }, configurable: true });
+    halfTyped(box);
     fireEvent.change(box, { target: { value: '' } });
     expect(useWizardStore.getState().entryAcceptance).toMatchObject({
       drawCloseDate: '2027-03-01',
       drawCloseTime: '18:00',
     });
     expect(screen.getByRole('alert')).toHaveTextContent('Enter the whole date and time');
+    fireEvent.blur(box);
+    expect(box).toHaveValue('2027-03-01');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('a half-typed held day keeps the stored day', () => {
+  it('a date cleared segment by segment with no further change event is cleared on blur', () => {
+    useWizardStore.setState({
+      entryAcceptance: { ...drawn, drawCloseDate: '2027-03-01', drawCloseTime: '18:00' },
+    });
+    render(<EntryAcceptanceCard />);
+    const box = screen.getByLabelText('Draw period ends');
+    halfTyped(box);
+    fireEvent.change(box, { target: { value: '' } });
+    // Last segment deleted: complete and empty, and the browser raised no change event.
+    Object.defineProperty(box, 'validity', { value: { badInput: false }, configurable: true });
+    fireEvent.blur(box);
+    expect(useWizardStore.getState().entryAcceptance).toMatchObject({
+      drawCloseDate: null,
+      drawCloseTime: null,
+    });
+  });
+
+  it('a half-typed held day keeps the stored day and shows it again on blur', () => {
     useWizardStore.setState({ entryAcceptance: { ...drawn, drawHeldOn: '2027-03-16' } });
     render(<EntryAcceptanceCard />);
     const box = screen.getByLabelText('Day the draw is held');
-    Object.defineProperty(box, 'validity', { value: { badInput: true }, configurable: true });
+    halfTyped(box);
     fireEvent.change(box, { target: { value: '' } });
     expect(useWizardStore.getState().entryAcceptance?.drawHeldOn).toBe('2027-03-16');
+    fireEvent.blur(box);
+    expect(box).toHaveValue('2027-03-16');
   });
 });

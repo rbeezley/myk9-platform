@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { DEFAULT_ENTRY_CLOSE_TIME } from '@/features/_shared/entryWindowMoment';
+import { DraftNativeInput } from './DraftNativeInput';
 import { wizardDrawPeriodProblem, wizardDrawWindowProblem } from './wizardDrawProblems';
 import { WaitListSettingSwitch } from '@/components/shows/WaitListSettingSwitch';
 import { useWizardStore } from '@/store/wizardStore';
@@ -19,10 +20,6 @@ import {
 } from '@/store/wizardStore.entryAcceptance';
 
 /**
- * The three draw date inputs are uncontrolled on purpose: the browser owns a half-typed date or time
- * while the secretary edits it, and only a complete value or an intentional clear reaches the store
- * (a controlled input snaps back to the old value and cuts into keyboard entry, Codex PR 5510 r2).
- *
  * "How entries are accepted" on the Limits step (MYK9-3185): first received or random draw, whether
  * full classes take a waitlist, and how many dogs it holds. The same three settings Edit show >
  * Waitlist & draw edits later; the rest of that card (offers, mail-in hold) keeps its defaults until
@@ -38,8 +35,7 @@ export const EntryAcceptanceCard: React.FC = () => {
       entryAcceptance: { ...(state.entryAcceptance ?? DEFAULT_ENTRY_ACCEPTANCE), ...patch },
       isDirty: true,
     }));
-  // A half-typed date or time reads as empty with validity.badInput: not a wish to clear it, so it
-  // changes nothing stored (as DrawPeriodField does).
+  // Half-typed dates and times (DraftNativeInput): said while typing, never stored.
   const [badClose, setBadClose] = useState(false);
   const [badCloseTime, setBadCloseTime] = useState(false);
   const [badHeld, setBadHeld] = useState(false);
@@ -89,17 +85,15 @@ export const EntryAcceptanceCard: React.FC = () => {
             <div className="space-y-1">
               <Label htmlFor="wizard-draw-close-date">Draw period ends</Label>
               <div className="flex flex-wrap gap-3">
-                <Input
+                <DraftNativeInput
                   id="wizard-draw-close-date"
                   type="date"
                   className="min-h-11 w-auto"
                   aria-describedby="wizard-draw-close-help"
                   aria-invalid={!!drawProblem}
-                  defaultValue={stored.drawCloseDate ?? ''}
-                  onChange={event => {
-                    setBadClose(event.target.validity.badInput);
-                    if (event.target.validity.badInput) return;
-                    const next = event.target.value || null;
+                  stored={stored.drawCloseDate ?? ''}
+                  onIncomplete={setBadClose}
+                  onCommit={next => {
                     if (!next) setBadCloseTime(false);
                     // Clearing the date clears the time with it; a date alone ends at the usual closing time.
                     change({
@@ -110,21 +104,17 @@ export const EntryAcceptanceCard: React.FC = () => {
                     });
                   }}
                 />
-                <Input
-                  key={stored.drawCloseDate ? 'time-on' : 'time-off'}
+                <DraftNativeInput
                   id="wizard-draw-close-time"
                   type="time"
                   className="min-h-11 w-auto"
                   aria-label="Draw period ending time"
                   disabled={!stored.drawCloseDate}
-                  defaultValue={
+                  stored={
                     stored.drawCloseDate ? (stored.drawCloseTime ?? DEFAULT_ENTRY_CLOSE_TIME) : ''
                   }
-                  onChange={event => {
-                    setBadCloseTime(event.target.validity.badInput);
-                    if (event.target.validity.badInput) return;
-                    change({ drawCloseTime: event.target.value || DEFAULT_ENTRY_CLOSE_TIME });
-                  }}
+                  onIncomplete={setBadCloseTime}
+                  onCommit={next => change({ drawCloseTime: next ?? DEFAULT_ENTRY_CLOSE_TIME })}
                 />
               </div>
               <p
@@ -140,18 +130,15 @@ export const EntryAcceptanceCard: React.FC = () => {
             </div>
             <div className="space-y-1">
               <Label htmlFor="wizard-draw-held-date">Day the draw is held</Label>
-              <Input
+              <DraftNativeInput
                 id="wizard-draw-held-date"
                 type="date"
                 className="min-h-11 w-auto"
                 aria-describedby="wizard-draw-held-help"
-                defaultValue={stored.drawHeldOn ?? ''}
                 aria-invalid={badHeld}
-                onChange={event => {
-                  setBadHeld(event.target.validity.badInput);
-                  if (event.target.validity.badInput) return;
-                  change({ drawHeldOn: event.target.value || null });
-                }}
+                stored={stored.drawHeldOn ?? ''}
+                onIncomplete={setBadHeld}
+                onCommit={next => change({ drawHeldOn: next })}
               />
               <p
                 id="wizard-draw-held-help"

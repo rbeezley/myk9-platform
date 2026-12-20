@@ -7,6 +7,7 @@
  * focus is inside the dialog again.
  */
 import { describe, it, expect, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor, within } from '@/test/utils/testUtils';
 import { RemoveFromClassDialog } from './RemoveFromClassDialog';
 import type { ShowRegistryResolution } from './useShowRegistryId';
@@ -40,6 +41,24 @@ describe('RemoveFromClassDialog: focus (MYK9-3286)', () => {
     // The old Pull button is gone with the old body; focus must not be left on <body>.
     expect(pull.isConnected).toBe(false);
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  });
+
+  it('keeps focus inside the dialog when a step change removes the pressed button', async () => {
+    const user = userEvent.setup();
+    render(dialogFor({ status: 'resolved', registry: 'AKC' }));
+    const dialog = await screen.findByRole('alertdialog');
+    const inside = () => dialog.contains(document.activeElement);
+
+    // choose -> confirm (Pull), confirm -> choose (Back), choose -> reason (Withdraw),
+    // reason -> confirm (a reason): each press unmounts the button that held focus.
+    await user.click(within(dialog).getByRole('button', { name: /^pull$/i }));
+    await waitFor(() => expect(inside()).toBe(true));
+    await user.click(within(dialog).getByRole('button', { name: /^back$/i }));
+    await waitFor(() => expect(inside()).toBe(true));
+    await user.click(within(dialog).getByRole('button', { name: /^withdraw$/i }));
+    await waitFor(() => expect(inside()).toBe(true));
+    await user.click(within(dialog).getByRole('button', { name: /dog in season/i }));
+    await waitFor(() => expect(inside()).toBe(true));
   });
 
   it('names the dog in the title and the class line', async () => {

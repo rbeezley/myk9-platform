@@ -69,14 +69,16 @@ const KEEP_QUIET_CLASS = 'border-transparent bg-transparent text-muted-foregroun
  * viewport (so a phone's browser bars and a 150% text size still fit), and the popup itself
  * scrolls, so the wheel or a swipe anywhere in it reaches every choice and the club's policy.
  */
-const CONTENT_FIT_CLASS = 'max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain';
+const CONTENT_FIT_CLASS = 'max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain pb-0';
 /**
  * The footer stays pinned to the bottom of that scrolling popup, so the way out ("Keep my
- * entry") and the confirm button are always on screen. The negative offsets reach the popup's
- * own padding, so scrolled content never shows below or beside the pinned footer.
+ * entry") and the confirm button are always on screen. The popup has no bottom padding (the
+ * footer carries it), so `bottom-0` is the popup's bottom edge in every engine, whether or not
+ * it insets sticky positioning by the scroll container's padding. The side offsets reach the
+ * popup's own padding, so scrolled content never shows beside the pinned footer.
  */
 const FOOTER_PINNED_CLASS =
-  'sticky -bottom-6 -mx-6 -mb-6 border-t bg-background px-6 pb-6 pt-3 sm:rounded-b-lg';
+  'sticky bottom-0 -mx-6 border-t bg-background px-6 pb-6 pt-3 sm:rounded-b-lg';
 
 export interface RemoveFromClassDialogProps {
   open: boolean;
@@ -203,16 +205,6 @@ function RemoveFromClassBody({
   const policy = registry.status === 'resolved' ? getWithdrawalPolicy(registry.registry) : null;
   const [step, setStep] = useState<Step>('choose');
   const titleRef = useRef<HTMLHeadingElement>(null);
-  // MYK9-3286: this body is keyed on the rulebook, so it REMOUNTS when the show's registry
-  // lookup lands, a moment after the dialog opens. The button that held focus is removed with
-  // the old body, focus fell to <body>, and Tab then walked the page underneath. On every mount
-  // where focus is not already inside the dialog, put it on the dialog itself, so Tab and
-  // Shift+Tab stay in its trap. The first mount is a no-op once the primitive has placed focus.
-  useEffect(() => {
-    const popup = titleRef.current?.closest<HTMLElement>('[role="alertdialog"]');
-    if (!popup || popup.contains(document.activeElement)) return;
-    popup.focus({ preventScroll: true });
-  }, []);
   const [kind, setKind] = useState<RemoveFromClassKind>('pull');
   const [reason, setReason] = useState<WithdrawalReasonCode | null>(null);
 
@@ -233,6 +225,18 @@ function RemoveFromClassBody({
   // rather than on a confirm step whose sentence has quietly lost its clause.
   const effectiveStep: Step =
     step === 'confirm' && kind === 'withdraw' && !selectedReason ? 'reason' : step;
+
+  // MYK9-3286: keep focus inside the dialog. Focus was lost to <body> two ways, and Tab then
+  // walked the page underneath: (1) this body is keyed on the rulebook, so it REMOUNTS when the
+  // show's registry lookup lands a moment after the dialog opens, removing the focused button;
+  // (2) moving between steps (Withdraw, Pull, a reason, Back) unmounts the button just pressed.
+  // After a mount or a step change where focus is no longer inside, put it on the dialog itself,
+  // so Tab and Shift+Tab stay in its trap. A no-op whenever focus is already inside.
+  useEffect(() => {
+    const popup = titleRef.current?.closest<HTMLElement>('[role="alertdialog"]');
+    if (!popup || popup.contains(document.activeElement)) return;
+    popup.focus({ preventScroll: true });
+  }, [effectiveStep]);
 
   const chooseWithdraw = () => {
     setKind('withdraw');

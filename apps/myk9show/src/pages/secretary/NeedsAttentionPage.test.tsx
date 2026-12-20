@@ -19,9 +19,10 @@ vi.mock('@/hooks/useFastShowDetails', () => ({
 }));
 vi.mock('@/features/show-map/cockpit/WaitlistSpotChoice', () => ({
   WaitlistSpotChoice: ({ onHasContent }: { onHasContent?: (has: boolean) => void }) => {
+    const hasContent = state.cardHasContent;
     useEffect(() => {
-      onHasContent?.(state.cardHasContent);
-    }, [onHasContent]);
+      onHasContent?.(hasContent);
+    }, [hasContent, onHasContent]);
     return <div data-testid="waitlist-card" />;
   },
 }));
@@ -144,15 +145,17 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     expect(screen.getByText('The judge has not initialed the scoresheet')).toBeInTheDocument();
   });
 
-  it('hides the empty state while the waitlist card has an offer, and shows it once the offer is gone', () => {
+  it('shows the empty state again once the last waitlist offer is dismissed, on the same page', () => {
     state.attention = attention({});
     state.cardHasContent = true;
-    const { unmount } = renderPage();
-    expect(screen.getByTestId('waitlist-card')).toBeInTheDocument();
+    const { rerender } = renderPage();
     expect(screen.queryByText('Nothing needs attention.')).toBeNull();
-    unmount();
     state.cardHasContent = false;
-    renderPage();
+    rerender(
+      <Routes>
+        <Route path="/shows/:id/attention" element={<NeedsAttentionPage />} />
+      </Routes>
+    );
     expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument();
   });
 });

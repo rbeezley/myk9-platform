@@ -1,7 +1,8 @@
 import {
   LOAD_WORKLOAD_KNOWN_GAPS,
   LOAD_WORKLOAD_PHASE,
-  LOAD_WORKLOAD_VERSION,
+  loadClassBundleOn,
+  loadWorkloadVersion,
 } from './loadWorkloadVersion';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -82,6 +83,8 @@ export function buildLoadEvidence(input: {
   observation: LoadObservation;
   evaluation: LoadEvaluation;
   generatedAt?: string;
+  /** MYK9-3244: whether the run had the class bundle on; the run's effective setting by default. */
+  classBundle?: boolean;
 }): LoadRunEvidence {
   const configuredRingsideSessions = scenarioRingsideSessionCount(input.scenario);
   return {
@@ -101,7 +104,7 @@ export function buildLoadEvidence(input: {
       configuredSessions: scenarioSessionCount(input.scenario),
       configuredRingsideSessions,
     },
-    workloadVersion: LOAD_WORKLOAD_VERSION,
+    workloadVersion: loadWorkloadVersion(input.classBundle ?? loadClassBundleOn()),
     supportedCeiling:
       // Fail closed: only a PASS with no gating failure, on a gate-eligible
       // scenario and target, states a ceiling (MYK9-109, 2026-11-17 contract).

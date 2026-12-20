@@ -1,4 +1,4 @@
-import { LOAD_WORKLOAD_VERSION } from '../src/test/load/loadWorkloadVersion';
+import { loadWorkloadVersion } from '../src/test/load/loadWorkloadVersion';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
@@ -180,9 +180,11 @@ for (const size of config.sizes) {
 }
 
 const generatedAt = new Date().toISOString();
+// MYK9-3244: a probe with the class bundle on is a different reader workload.
+const workloadVersion = loadWorkloadVersion();
 const markdown = renderProbeEvidence({
   generatedAt,
-  workloadVersion: LOAD_WORKLOAD_VERSION,
+  workloadVersion,
   computeTier: process.env.LOAD_PROBE_COMPUTE_TIER ?? 'unlabelled',
   config,
   phases,
@@ -192,7 +194,7 @@ mkdirSync(directory, { recursive: true });
 writeFileSync(resolve(directory, 'probe.md'), markdown, 'utf8');
 writeFileSync(
   resolve(directory, 'probe.json'),
-  `${JSON.stringify({ generatedAt, workloadVersion: LOAD_WORKLOAD_VERSION, config, phases }, null, 2)}\n`,
+  `${JSON.stringify({ generatedAt, workloadVersion, config, phases }, null, 2)}\n`,
   'utf8'
 );
 process.stdout.write(`${markdown}\n`);

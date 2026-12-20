@@ -31,6 +31,14 @@ on:
           - 'Small'
           - 'Medium'
           - 'Large'
+      class_bundle:
+        description: 'MYK9-3244: build the app with the class bundle on (VITE_CLASS_BUNDLE) for this run only; production stays off. A run with it on is a different app: compare it only with a run on the same commit with it off'
+        required: true
+        default: 'off'
+        type: choice
+        options:
+          - 'off'
+          - 'on'
       step:
         description: 'Exhibitors arriving in this step'
         required: true
@@ -300,6 +308,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_CLASS_BUNDLE: ${{ inputs.class_bundle == 'on' && 'true' || 'false' }}
 
       - name: Run the entry rush runner
         working-directory: apps/myk9show
@@ -410,6 +419,7 @@ jobs:
         working-directory: apps/myk9show
         env:
           COMPUTE_TIER: ${{ inputs.compute_tier }}
+          VITE_CLASS_BUNDLE: ${{ inputs.class_bundle == 'on' && 'true' || 'false' }}
         run: |
           # Actions runs this as `bash -e`; the evidence must reach the summary on a failed step too.
           set +e

@@ -2,6 +2,7 @@ import { features } from '@/config/features';
 import { createConcurrencyLimiter } from '../../providers/createConcurrencyLimiter';
 import type { ReaderContext } from './loadVirtualUserContext';
 import { enrichClassRows, type EnrichableClassRow } from './loadVirtualUserEnrichment';
+import { createClassBundlePass, type ClassBundlePass } from './loadVirtualUserClassBundle';
 
 /**
  * One table's share of the app's 60 s replication pass, as a virtual reader issues it.
@@ -79,11 +80,21 @@ async function countedDelta<T>(
   ctx: ReaderContext,
   table: string,
   narrow: Narrow,
-  readDeltaRows: () => Promise<T[] | null>
+  readDeltaRows: () => Promise<T[] | null>,
+  /** MYK9-3244: a cold pass's class bundle; each stage it cannot answer reads per table. */
+  bundled?: { count(): Promise<number | null>; rows(): Promise<T[] | null> }
 ): Promise<T[] | null> {
   const gate = ctx.countGate(table);
-  const remoteCount = gate.count ? await takeCount(ctx, table, narrow) : null;
-  const rows = await readDeltaRows();
+  const remoteCount = gate.count
+    ? ((await bundled?.count()) ?? (await takeCount(ctx, table, narrow)))
+    : null;
+  const fromBundle = (await bundled?.rows()) ?? null;
+  if (fromBundle) {
+    // A cold pass sends no change probe, so only the watermark and the tally follow the rows.
+    ctx.advance(table, fromBundle as { updated_at?: string }[]);
+    ctx.tally(fromBundle.length);
+  }
+  const rows = fromBundle ?? (await readDeltaRows());
   if (rows) gate.record(remoteCount !== null, rows.length, remoteCount ?? undefined);
   return rows;
 }
@@ -182,11 +193,18 @@ async function syncShows(ctx: ReaderContext): Promise<void> {
   );
 }
 
-async function syncTrials(ctx: ReaderContext): Promise<void> {
-  await countedDelta(ctx, 'trials', live, () => readKeysetDelta(ctx, 'trials', '*'));
+async function syncTrials(ctx: ReaderContext, bundle?: ClassBundlePass): Promise<void> {
+  await countedDelta(
+    ctx,
+    'trials',
+    live,
+    () => readKeysetDelta(ctx, 'trials', '*'),
+    bundle && { count: () => bundle.count('trials'), rows: () => bundle.rows('trials') }
+  );
 }
 
-async function syncClasses(ctx: ReaderContext): Promise<void> {
+async function syncClasses(ctx: ReaderContext, bundle?: ClassBundlePass): Promise<void> {
+  let fromBundle = false;
   const rows = await countedDelta(
     ctx,
     'classes',
@@ -197,9 +215,20 @@ async function syncClasses(ctx: ReaderContext): Promise<void> {
         'classes',
         `${ctx.classColumnSelect}, ${CLASS_JUDGE_EMBED}`,
         INCREMENTAL_BUFFER_MS_HIGH_CHURN
-      )
+      ),
+    bundle && {
+      count: () => bundle.count('classes'),
+      rows: async () => {
+        const bundled = (await bundle.rows('classes')) as
+          (TimestampedRow & EnrichableClassRow)[] | null;
+        fromBundle = bundled !== null;
+        return bundled;
+      },
+    }
   );
-  if (rows && rows.length > 0) await enrichClassRows(ctx, rows);
+  if (!rows || rows.length === 0) return;
+  if (fromBundle && bundle) await bundle.enrich(rows);
+  else await enrichClassRows(ctx, rows);
 }
 
 async function syncDogs(ctx: ReaderContext): Promise<void> {
@@ -346,7 +375,7 @@ async function syncWaitlistEntries(ctx: ReaderContext): Promise<void> {
 /** The tables the poll reads, in the provider's order. The provider runs them concurrently. */
 export const READER_TABLE_PASSES: readonly {
   readonly table: string;
-  readonly run: (ctx: ReaderContext) => Promise<void>;
+  readonly run: (ctx: ReaderContext, bundle?: ClassBundlePass) => Promise<void>;
 }[] = [
   { table: 'shows', run: syncShows },
   { table: 'trials', run: syncTrials },
@@ -394,8 +423,13 @@ export const READER_TABLE_CONCURRENCY = 4;
 export async function runReaderPass(ctx: ReaderContext): Promise<void> {
   await ctx.probeChanges();
   const limiter = createConcurrencyLimiter(READER_TABLE_CONCURRENCY);
+  // MYK9-3244: a device that has not downloaded trials and classes yet meets both passes at the
+  // class bundle; each pass still holds its own download slot, as the app's two passes do.
+  const bundle = ctx.classBundle?.due ? createClassBundlePass(ctx) : undefined;
   await Promise.all([
     lookupCompletedShows(ctx),
-    ...READER_TABLE_PASSES.map(({ run }) => limiter.run(() => run(ctx))),
+    ...READER_TABLE_PASSES.map(({ table, run }) =>
+      limiter.run(() => run(ctx, table === 'trials' || table === 'classes' ? bundle : undefined))
+    ),
   ]);
 }

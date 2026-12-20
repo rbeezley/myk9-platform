@@ -1,5 +1,6 @@
 import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import { supabase } from '@/services/database/supabaseClient';
+import { logger } from '@/services/LoggingService';
 import type { Message, MessageThread } from '@/features/messages/types';
 import type { DbMessage, DbPerson, DbThread, MessageState } from './messageStore.types';
 
@@ -35,6 +36,36 @@ function chunks<T>(items: readonly T[], size: number): T[][] {
   for (let start = 0; start < items.length; start += size)
     out.push(items.slice(start, start + size));
   return out;
+}
+
+/**
+ * Display names of the senders in the given threads, through the RPC scoped to threads the caller
+ * may read (an exhibitor cannot read the secretary's people row). Display-only: a failed lookup
+ * returns an empty map, never an error, so the messages themselves still load.
+ */
+export async function fetchSenderNames(threadIds: readonly string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  if (threadIds.length === 0) return names;
+  try {
+    const { data } = await supabase.rpc('get_message_sender_names', {
+      p_thread_ids: [...threadIds],
+    });
+    for (const row of data ?? []) if (row.sender_name) names.set(row.sender_id, row.sender_name);
+  } catch (err) {
+    logger.error('Failed to fetch sender names:', 'messages', { data: err });
+  }
+  return names;
+}
+
+/** Sender names already resolved on this device, keyed by sender id. */
+export function knownSenderNames(
+  messagesByThread: Readonly<Record<string, readonly Message[]>>
+): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const messages of Object.values(messagesByThread)) {
+    for (const m of messages) if (m.sender_name) names.set(m.sender_id, m.sender_name);
+  }
+  return names;
 }
 
 export interface ShowMessageReads {
@@ -109,10 +140,13 @@ export function applyShowMessages(
   showIds: ReadonlySet<string>,
   reads: ShowMessageReads
 ): Pick<MessageState, 'threads' | 'messagesByThread'> {
+  // A reconnect re-reads every message without names: keep the ones already resolved here.
+  const names = knownSenderNames(state.messagesByThread);
   const byThread = new Map<string, Message[]>();
   for (const row of reads.messages) {
     const list = byThread.get(row.thread_id) ?? [];
-    list.push(row as Message);
+    const name = names.get(row.sender_id);
+    list.push((name === undefined ? row : { ...row, sender_name: name }) as Message);
     byThread.set(row.thread_id, list);
   }
   const threads: MessageThread[] = reads.threads.map(row => {

@@ -43,9 +43,15 @@ const db = vi.hoisted(() => ({
   showReads: 0,
   requestedIds: [] as string[][],
   failIdReads: false,
+  names: [] as Array<{ sender_id: string; sender_name: string }>,
+  nameReads: 0,
 }));
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
+    rpc: vi.fn(() => {
+      db.nameReads += 1;
+      return Promise.resolve({ data: db.names, error: null });
+    }),
     from: (table: string) => ({
       select: () => ({
         in: (column: string, values: string[]) => {
@@ -114,6 +120,8 @@ describe('message live signals', () => {
     db.showReads = 0;
     db.requestedIds = [];
     db.failIdReads = false;
+    db.names = [];
+    db.nameReads = 0;
     toasts.addToast.mockReset();
   });
 
@@ -170,6 +178,47 @@ describe('message live signals', () => {
     expect(toasts.addToast).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: 'msg-m1' })
     );
+  });
+
+  it('names a secretary reply that arrives live, and asks the server once per new sender', async () => {
+    const sub = await joined();
+    db.names = [{ sender_id: 'secretary-1', sender_name: 'Laura Lee' }];
+    db.messages = [
+      message('r1', { sender_id: 'secretary-1' }),
+      message('r2', { sender_id: 'secretary-1', created_at: '2026-12-14T10:01:00.000Z' }),
+    ];
+
+    sub.listener(signal('r1', 'INSERT', { sender_id: 'secretary-1' }));
+    await settle();
+    sub.listener(signal('r2', 'INSERT', { sender_id: 'secretary-1' }));
+    await settle();
+
+    expect(
+      useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.sender_name)
+    ).toEqual(['Laura Lee', 'Laura Lee']);
+    expect(db.nameReads).toBe(1);
+  });
+
+  it('keeps resolved sender names when a reconnect re-reads the show', async () => {
+    const sub = await joined();
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+    db.names = [{ sender_id: 'secretary-1', sender_name: 'Laura Lee' }];
+    db.messages = [message('r1', { sender_id: 'secretary-1' })];
+    sub.listener(signal('r1', 'INSERT', { sender_id: 'secretary-1' }));
+    await settle();
+
+    db.messages = [
+      message('r1', { sender_id: 'secretary-1' }),
+      message('r2', { sender_id: 'secretary-1', created_at: '2026-12-14T10:01:00.000Z' }),
+    ];
+    sub.onStatus?.('CLOSED');
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+
+    expect(
+      useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.sender_name)
+    ).toEqual(['Laura Lee', 'Laura Lee']);
   });
 
   it('reads a thread once for a burst of signals and orders messages by time', async () => {

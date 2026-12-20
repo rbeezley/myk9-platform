@@ -10,7 +10,12 @@ import {
   initialState,
 } from './messageStore.types';
 import { createMessageSubscriptions } from './messageStore.subscription';
-import { applyShowMessages, readAllPages, readShowMessages } from './messageStore.fetch';
+import {
+  applyShowMessages,
+  fetchSenderNames,
+  readAllPages,
+  readShowMessages,
+} from './messageStore.fetch';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase.from.bind(supabase) as (table: string) => any;
@@ -66,18 +71,7 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
       // Step 2: Sender names come from an RPC scoped to threads the caller may read: an exhibitor
       // cannot read the secretary's people row, so a direct people read left the name "Unknown".
       // A failed lookup leaves names unset (a cached name survives the merge below).
-      const peopleMap = new Map<string, string>();
-      try {
-        const { data: nameRows } = await supabase.rpc('get_message_sender_names', {
-          p_thread_ids: [threadId],
-        });
-        for (const row of nameRows ?? []) {
-          if (row.sender_name) peopleMap.set(row.sender_id, row.sender_name);
-        }
-      } catch (err) {
-        // Names are display-only: a failed lookup must not drop the messages themselves.
-        logger.warn('Failed to fetch sender names:', 'messages', { data: err });
-      }
+      const peopleMap = await fetchSenderNames([threadId]);
 
       // Step 3: Map enriched messages into state
       const enriched: Message[] = rows.map(row => {

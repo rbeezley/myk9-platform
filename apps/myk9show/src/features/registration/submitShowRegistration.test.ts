@@ -227,7 +227,12 @@ describe('submitShowRegistration', () => {
         expect.objectContaining({
           paymentMethod: 'check',
           entries: [expect.objectContaining({ paymentMethod: 'check' })],
-          payment: { method: 'check', receivedOn: '2026-07-07', reference: 'receipt-100' },
+          payment: {
+            method: 'check',
+            receivedOn: '2026-07-07',
+            reference: 'receipt-100',
+            note: null,
+          },
         })
       );
       // MYK9-1634: the follow-up enrollment write carries only the payment
@@ -250,7 +255,12 @@ describe('submitShowRegistration', () => {
 
       expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
         expect.objectContaining({
-          payment: { method: 'cash', receivedOn: null, reference: null },
+          payment: {
+            method: 'cash',
+            receivedOn: null,
+            reference: null,
+            note: null,
+          },
         })
       );
     });
@@ -304,7 +314,27 @@ describe('submitShowRegistration', () => {
         expect.objectContaining({
           paymentMethod: 'check',
           entries: [expect.objectContaining({ paymentMethod: 'check' })],
-          payment: { method: 'check', receivedOn: null, reference: null },
+          payment: {
+            method: 'check',
+            receivedOn: null,
+            reference: null,
+            note: 'Club or group reference: Club batch 7',
+          },
+        })
+      );
+    });
+
+    it('MYK9-3140: a club or group payment with no reference sends no note', async () => {
+      const params = makeParams({
+        paymentMethod: 'group_payment',
+        paymentDetails: { groupReference: '  ', receivedMethod: 'cash' },
+      });
+
+      await submitShowRegistration(params);
+
+      expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payment: { method: 'cash', receivedOn: null, reference: null, note: null },
         })
       );
     });
@@ -323,7 +353,12 @@ describe('submitShowRegistration', () => {
 
       expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
         expect.objectContaining({
-          payment: { method: 'check', receivedOn: null, reference: null },
+          payment: {
+            method: 'check',
+            receivedOn: null,
+            reference: null,
+            note: 'Club or group reference: Club batch 7',
+          },
         })
       );
     });
@@ -342,7 +377,12 @@ describe('submitShowRegistration', () => {
 
       expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
         expect.objectContaining({
-          payment: { method: 'cash', receivedOn: null, reference: null },
+          payment: {
+            method: 'cash',
+            receivedOn: null,
+            reference: null,
+            note: null,
+          },
         })
       );
     });
@@ -361,7 +401,12 @@ describe('submitShowRegistration', () => {
 
       expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
         expect.objectContaining({
-          payment: { method: 'check', receivedOn: null, reference: null },
+          payment: {
+            method: 'check',
+            receivedOn: null,
+            reference: null,
+            note: 'Club or group reference: Club batch 7',
+          },
         })
       );
     });
@@ -381,7 +426,12 @@ describe('submitShowRegistration', () => {
 
       expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
         expect.objectContaining({
-          payment: { method: 'cash', receivedOn: '2026-11-02', reference: null },
+          payment: {
+            method: 'cash',
+            receivedOn: '2026-11-02',
+            reference: null,
+            note: null,
+          },
         })
       );
     });

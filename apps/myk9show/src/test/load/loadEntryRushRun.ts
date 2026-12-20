@@ -20,6 +20,7 @@ import {
 } from './loadEntryRushScenario';
 import type { RushStep } from './loadEntryRush';
 import { resolveRushDelivery, type RushWebhookDelivery } from './loadEntryRushHosted';
+import { loadClassBundleOn } from './loadWorkloadVersion';
 
 export interface RushRunConfig {
   readonly delivery: RushWebhookDelivery;
@@ -119,6 +120,8 @@ export interface RushShardArtifact {
   readonly timings: readonly RushTiming[];
   readonly operations: readonly RushOperation[];
   readonly ledger: readonly RushLedgerEntry[];
+  /** MYK9-3244: whether the app this shard drove was built with the class bundle on. */
+  readonly classBundle?: boolean;
 }
 
 export function buildRushShardArtifact(
@@ -147,6 +150,7 @@ export function buildRushShardArtifact(
     timings: results.flatMap(result => result.timings),
     operations: results.flatMap(result => result.operations),
     ledger: results.map(result => result.ledger),
+    classBundle: loadClassBundleOn(),
   };
 }
 

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3270",
+  "kb": 5,
+  "reason": "Wizard entry-acceptance card gains the draw period end and held day fields, a Review flag and its shared check; the draw checks are reused from Edit show, not duplicated."
+}

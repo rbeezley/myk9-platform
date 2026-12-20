@@ -324,7 +324,7 @@ describe('MYK9-486 — exhibitor non-card submit never writes enrollments.paymen
       'submit_show_entries',
       expect.objectContaining({
         p_payment_method: 'cash',
-        p_payment: { method: 'cash', received_on: '2026-07-07', reference: null },
+        p_payment: { method: 'cash', received_on: '2026-07-07', reference: null, note: null },
       })
     );
     expect(rpcMock).not.toHaveBeenCalledWith('record_enrollment_payment', expect.anything());

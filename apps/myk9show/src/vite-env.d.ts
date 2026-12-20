@@ -15,4 +15,6 @@ interface ImportMetaEnv {
   readonly VITE_TURNSTILE_SITE_KEY?: string;
   /** Ring-alert sending number, shown to an exhibitor who replied STOP. */
   readonly VITE_SMS_SENDING_NUMBER?: string;
+  /** MYK9-3244: 'true' builds the app with the class bundle on (load rehearsals only). */
+  readonly VITE_CLASS_BUNDLE?: string;
 }

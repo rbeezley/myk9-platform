@@ -85,12 +85,13 @@ export function ShowStatusPill({
           ? 'See what blocks publishing'
           : changeButtonLabel(change.next);
     return (
-      <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-1">
         {text}
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 px-4"
+          // Wraps instead of pushing the page sideways at 150% zoom on a phone (MYK9-3277).
+          className="h-auto min-h-11 max-w-full whitespace-normal px-4 py-2"
           disabled={isPending || offline || checking}
           onClick={() => void handleTransition(change.next)}
         >

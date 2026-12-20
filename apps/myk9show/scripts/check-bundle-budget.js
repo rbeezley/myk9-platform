@@ -140,7 +140,12 @@ export const BUDGETS = {
   // raised 2 KB, the same step as the two entries above.
   // MYK9-3254: the Needs Attention tab count (label store, tab badge) lives in the shell; the chunk
   // measured 1276.2 KB on CI against 1276. Raised 2 KB, the same step as the entries above.
-  routerChunkKb: 1278,
+  // MYK9-3267: the notification monitor (in the shell) looks up its watched classes and rereads a
+  // show when a class newly holds a watched dog (about 1.2 KB); it measured 1276.6 against 1276, so
+  // raised 2 KB, the same step as the entries above.
+  // MYK9-3254 + MYK9-3267 together: both land in the same chunk, so the combined ceiling is one more
+  // 2 KB step so neither PR trips the other's check.
+  routerChunkKb: 1280,
   // Everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3)
   // with the site-admin pages cached on first use. MYK9-3064: main measured 12543.5, 0.5 KB under,
   // so any new screen tripped it. The club waiver screens and their library load on first use

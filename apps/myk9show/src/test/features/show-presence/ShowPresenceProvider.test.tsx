@@ -46,6 +46,9 @@ const { h, resetH } = vi.hoisted(() => {
 
 beforeEach(resetH);
 
+const { liveSync } = vi.hoisted(() => ({ liveSync: vi.fn() }));
+vi.mock('@/features/show-live-sync/useShowLiveSync', () => ({ useShowLiveSync: liveSync }));
+
 vi.mock('@/features/show-presence/useShowPresence', () => ({
   useShowPresence: () => ({ present: h.roster, setEditing: vi.fn(), clearEditing: vi.fn() }),
 }));
@@ -65,6 +68,20 @@ function Probe() {
     </div>
   );
 }
+
+describe('ShowPresenceProvider live-sync role (MYK9-3265)', () => {
+  it('hands live-sync the resolved role, so exhibitors spread wide', () => {
+    h.viewer = { userId: 'ex1', name: 'Ann', role: 'exhibitor' };
+    render(<ShowPresenceProvider showId="s1">{null}</ShowPresenceProvider>);
+    expect(liveSync).toHaveBeenLastCalledWith('s1', 'exhibitor');
+  });
+
+  it('hands live-sync no role when presence is off or unresolved, never the exhibitor fallback', () => {
+    h.viewer = null;
+    render(<ShowPresenceProvider showId="s1">{null}</ShowPresenceProvider>);
+    expect(liveSync).toHaveBeenLastCalledWith('s1', undefined);
+  });
+});
 
 describe('ShowPresenceProvider', () => {
   it('exposes the full roster to a staff viewer', () => {

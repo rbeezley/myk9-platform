@@ -462,13 +462,12 @@ const ShowCreationWizardPageContent: React.FC = () => {
         {createdShow && (
           <WizardSuccessOverlay
             createdShow={createdShow}
-            onReviewShow={() => {
-              const createdShowId = createdShow.id;
+            onReviewShow={href => {
               setCreatedShow(null);
               resetWizard();
               selfNavigationRef.current += 1;
               try {
-                navigate(`/shows/${createdShowId}`);
+                navigate(href);
               } finally {
                 selfNavigationRef.current -= 1;
               }

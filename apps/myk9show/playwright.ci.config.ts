@@ -67,11 +67,18 @@ const REGRESSION_SPECS = [
   '**/isolated/volunteerAtThisShow.spec.ts',
   // MYK9-3228: API requests per workflow (cold, returning, idle) against written budgets; read-only.
   '**/isolated/requestBudgets.spec.ts',
+  // MYK9-3237: two browsers on /messages/:showId: first message, live reply (real message_change frame),
+  // offline-then-online catch-up, sender names. Writes and removes its own thread; skips unless isolated.
+  '**/isolated/messagesLiveReply.spec.ts',
   // MYK9-3064: club waivers: secretary adds and requires one, exhibitor must type her name at
   // Payment (stops before Stripe), a paper acceptance shows on the entry form. Skips unless isolated.
   '**/isolated/clubWaiversJourney.spec.ts',
   // MYK9-3218: /clubs cards at 375px, View Club overlaps nothing and names are not cut short.
   '**/clubs-cards-phone-layout.spec.ts',
+  // MYK9-3039: club-admin Members roster contained at 375, 390, 768, 820 and 1440px (Actions never
+  // scrolls out of view). Signs in as the club-admin account; the workflow mints a throwaway
+  // password every run, so it never skips here.
+  '**/club-admin/clubAdminResponsiveMembers.spec.ts',
   // MYK9-1498: walks promoted from the 2026-10-29 evidence sweep. Each writes real
   // rows (disposable entries, a disposable steward, planted cart lines) and skips
   // unless the target is the isolated stack. The channel flap runs ~6 minutes.
@@ -86,12 +93,16 @@ const REGRESSION_SPECS = [
   '**/registration/fullClassCheckoutRefused.spec.ts',
   // MYK9-3092: "Apply to all trials" on the class step at desktop and phone width, with Undo.
   '**/registration/copyClassesAcrossTrials.spec.ts',
+  // MYK9-3171: the same two shortcuts on four trials that share classes (disposable fixture classes).
+  '**/registration/copyAcrossFourTrials.spec.ts',
   '**/show/channelFlapCadence.spec.ts',
   // Offline cold boot (MYK9-200 AC 1 / MYK9-203 AC 2). Secretary-authed, so it
   // is credential-eligible for PR smoke, but it depends on the Heartland seed
   // fixture exactly as atShowOfflineScoring does — same reason, same home.
   '**/offline-cold-boot.spec.ts',
   '**/offline-cold-boot-dogs.spec.ts',
+  // MYK9-3172: Armband Labels report loads from the device copy on a cold offline load.
+  '**/offline-armband-labels.spec.ts',
   '**/myEntriesArmbandSync.spec.ts',
   // scoring/scoringWorkflow and show/showManagement are obsolete candidate
   // suites; current coverage lives in focused scoring and management specs

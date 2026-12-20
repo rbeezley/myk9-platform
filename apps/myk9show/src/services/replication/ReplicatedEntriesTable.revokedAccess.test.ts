@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReplicatedEntriesTable, type ReplicatedEntry } from './ReplicatedEntriesTable';
 import { resetEntriesChangedSinceWarning } from './entriesChangedSince';
+import { features } from '@/config/features';
 import { REPLICATION_INCREMENTAL_BUFFER_MS_HIGH_CHURN as BUFFER } from '@myk9/replication';
 import { supabase } from '@/services/database/supabaseClient';
 import { logger } from '@myk9/core';
@@ -85,6 +86,8 @@ describe('revoke-to-zero clears the show on the next sync (MYK9-1521)', () => {
     await databaseManager.reset();
     vi.mocked(logger.warn).mockClear();
     resetEntriesChangedSinceWarning();
+    // These tests are about the probe and the view read; the delta read has its own file (MYK9-3264).
+    (features as { replicationEntryResultsDelta: boolean }).replicationEntryResultsDelta = false;
     vi.spyOn(Date, 'now').mockImplementation(() => deviceClock);
     deviceClock = W;
     table = new ReplicatedEntriesTable();
@@ -100,6 +103,7 @@ describe('revoke-to-zero clears the show on the next sync (MYK9-1521)', () => {
   });
 
   afterEach(async () => {
+    (features as { replicationEntryResultsDelta: boolean }).replicationEntryResultsDelta = true;
     vi.restoreAllMocks();
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();

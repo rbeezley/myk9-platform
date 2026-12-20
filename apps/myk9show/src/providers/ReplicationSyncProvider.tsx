@@ -660,7 +660,12 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         const succeededTables = selectedTables
           .filter((_, i) => syncResults[i]?.ok)
           .map(({ name, scope }) => ({ name, scope }));
-        void invalidatePostSyncQueries(queryClient, selectedNames, succeededTables);
+        void invalidatePostSyncQueries(
+          queryClient,
+          selectedNames,
+          succeededTables,
+          !targets && onlyTables !== undefined
+        );
         // MYK9-1064: the canonical show-entries query for each show a scoped
         // entries pass downloaded, whatever component or hook asked for it.
         refetchShowEntriesAfterScopedSync(queryClient, succeededTables);

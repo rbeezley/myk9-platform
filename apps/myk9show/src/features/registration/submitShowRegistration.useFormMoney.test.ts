@@ -94,7 +94,7 @@ describe('using the money already on the form (MYK9-2149)', () => {
     expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
       expect.objectContaining({
         paymentMethod: 'cash',
-        payment: { method: 'cash', receivedOn: null, reference: null },
+        payment: { method: 'cash', receivedOn: null, reference: null, note: null },
       })
     );
   });

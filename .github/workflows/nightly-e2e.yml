@@ -52,6 +52,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The isolated stack is thrown away every run, so the club-admin account needs no stored
+      # secret: mint a one-run password after the install (so no install script ever sees it) and
+      # before prepare, so the account is created with it and the responsive Members suite signs
+      # in instead of skipping (MYK9-3039).
+      - name: Mint throwaway club-admin password
+        run: |
+          pw="Tmp-$(openssl rand -hex 16)!"
+          echo "::add-mask::$pw"
+          echo "E2E_CLUB_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"
+
       - name: Reserve Supabase host ports
         run: bash scripts/ci/reserve-supabase-ports.sh
 
@@ -71,7 +81,6 @@ jobs:
           # string and the account is skipped with a warning rather than failing
           # the run. Safe to land before the secrets exist; without these lines
           # the accounts are skipped even once they do (MYK9-141, MYK9-137).
-          E2E_CLUB_ADMIN_PASSWORD: ${{ secrets.E2E_CLUB_ADMIN_PASSWORD }}
           # MYK9-971: a Stripe sandbox sk_test_ key for the wait-list journey's paid leg. Staging
           # writes it into the runner's throwaway functions/.env as STRIPE_SECRET_KEY; any value
           # that is not sk_test_ refuses to stage (scripts/qa/isolated-e2e-functions.ts). Unset
@@ -122,7 +131,6 @@ jobs:
           # signs in as one of these accounts has no other source for the password.
           # No *_EMAIL companions on purpose — both addresses are hard-coded in the
           # seeds, so an override could only point at an ungranted account.
-          E2E_CLUB_ADMIN_PASSWORD: ${{ secrets.E2E_CLUB_ADMIN_PASSWORD }}
           # The paid leg pays on Stripe's test-mode Checkout and reads the resulting event back
           # through the Stripe API; without it, that one test skips with a named reason.
           STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
@@ -147,7 +155,6 @@ jobs:
           # `reset` re-runs resetAndSeed, which re-runs the account setup, so it
           # needs the same optional secrets as `prepare` or the second regression
           # pass runs against a database missing these two accounts.
-          E2E_CLUB_ADMIN_PASSWORD: ${{ secrets.E2E_CLUB_ADMIN_PASSWORD }}
 
       - name: Run Playwright Regression Again
         if: success()
@@ -160,7 +167,6 @@ jobs:
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           E2E_JUDGE_PASSWORD: ${{ secrets.E2E_JUDGE_PASSWORD }}
           E2E_DEMO_EXHIBITOR_PASSWORD: ${{ secrets.E2E_DEMO_EXHIBITOR_PASSWORD }}
-          E2E_CLUB_ADMIN_PASSWORD: ${{ secrets.E2E_CLUB_ADMIN_PASSWORD }}
           STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
 
       # MYK9-1128: fail the job (and so skip the upload below) if a configured secret is
@@ -179,7 +185,6 @@ jobs:
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           E2E_JUDGE_PASSWORD: ${{ secrets.E2E_JUDGE_PASSWORD }}
           E2E_DEMO_EXHIBITOR_PASSWORD: ${{ secrets.E2E_DEMO_EXHIBITOR_PASSWORD }}
-          E2E_CLUB_ADMIN_PASSWORD: ${{ secrets.E2E_CLUB_ADMIN_PASSWORD }}
 
       - name: Upload Playwright regression reports
         if: ${{ always() && steps.verify-artifacts.outcome != 'failure' }}

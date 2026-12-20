@@ -21,17 +21,23 @@ export interface PdfPage {
 
 let fontsPatched = false;
 
+/**
+ * Drops Vite's `/@fs` prefix: `/@fs/Users/x/f.ttf` -> `/Users/x/f.ttf` on POSIX, and
+ * `/@fs/C:/x/f.ttf` -> `C:/x/f.ttf` on Windows (a leading `/C:/` would resolve to `C:\C:\`).
+ */
+export const stripFsPrefix = (src: string) =>
+  src.replace(/^\/@fs\/(?=[A-Za-z]:[\\/])/, '').replace(/^\/@fs/, '');
+
 /** Vite turns each font import into `/@fs/<absolute path>`; react-pdf in node reads files by path. */
 async function patchFontPaths() {
   if (fontsPatched) return;
   const { Font } = await import('@react-pdf/renderer');
   const register = Font.register.bind(Font);
-  const strip = (src: string) => src.replace(/^\/@fs/, '');
   Font.register = (descriptor: Parameters<typeof Font.register>[0]) =>
     register({
       ...descriptor,
       ...('fonts' in descriptor && descriptor.fonts
-        ? { fonts: descriptor.fonts.map(f => ({ ...f, src: strip(f.src) })) }
+        ? { fonts: descriptor.fonts.map(f => ({ ...f, src: stripFsPrefix(f.src) })) }
         : {}),
     } as Parameters<typeof Font.register>[0]);
   fontsPatched = true;

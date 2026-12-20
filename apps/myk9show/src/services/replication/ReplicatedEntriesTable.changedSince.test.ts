@@ -128,6 +128,8 @@ describe('entries incremental pull probes entry_results_changed_since (MYK9-1369
     await databaseManager.reset();
     vi.mocked(logger.warn).mockClear();
     resetEntriesChangedSinceWarning();
+    // These tests are about the probe and the view read; the delta read has its own file (MYK9-3264).
+    (features as { replicationEntryResultsDelta: boolean }).replicationEntryResultsDelta = false;
     vi.spyOn(Date, 'now').mockImplementation(() => deviceClock);
     deviceClock = W;
     table = new ReplicatedEntriesTable();
@@ -141,6 +143,7 @@ describe('entries incremental pull probes entry_results_changed_since (MYK9-1369
   });
 
   afterEach(async () => {
+    (features as { replicationEntryResultsDelta: boolean }).replicationEntryResultsDelta = true;
     vi.restoreAllMocks();
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();

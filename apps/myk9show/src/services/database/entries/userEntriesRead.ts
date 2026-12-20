@@ -18,6 +18,7 @@ import {
 import { supabase, createDatabaseError, logQuery, type DatabaseError } from '../supabaseClient';
 import { ATTENDED_SHOW_LOADED_EVENT } from '@/services/replication/pastShowLoader';
 import { replicatedArmbandsTable } from '@/services/replication/ReplicatedArmbandsTable';
+import { noteArmbandCatchUp } from './armbandCatchUp';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
@@ -29,6 +30,7 @@ import { withTimeout, DEFAULT_TIMEOUT_MS } from '@myk9/core';
 import { buildReplicatedUserEntryRows } from './userEntriesReplication';
 import { serverUnreachable } from '../registrations/serverUnreachable';
 import { applyOrderReferenceRule } from './orderReferenceRule';
+import { buildOwnEntryPrefilter } from './userEntriesOwnerScope';
 import { buildUserEntriesSelect } from './userEntriesSelect';
 export { USER_ENTRIES_SELECT } from './userEntriesSelect';
 import { selectOwnedDogIds } from '@/utils/dogOwnership';
@@ -95,6 +97,7 @@ async function postgrestGetUserEntries() {
   // single signal across every page stops the orphaned paging at the same
   // instant the caller gives up.
   const deadline = AbortSignal.timeout(USER_ENTRIES_VIEW_TIMEOUT_MS);
+  const ownEntryPrefilter = await buildOwnEntryPrefilter(deadline);
   let cursorCreatedAt: string | null = null;
   let cursorId: string | null = null;
 
@@ -117,6 +120,8 @@ async function postgrestGetUserEntries() {
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .abortSignal(deadline);
+
+      if (ownEntryPrefilter) query = query.or(ownEntryPrefilter);
 
       if (cursorCreatedAt && cursorId) {
         query = query.or(
@@ -334,20 +339,18 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
     logQuery('entries', 'select_user_entries', Date.now() - startTime);
     // MYK9-3018: the account's own entries name the shows an exhibitor device keeps armbands for.
     // A newly named show backfills its armbands now, not at the next background pass.
-    if (
-      rememberOpenedShows(
-        result.data.map(row => String(row.show_id ?? '')),
-        attendanceAccountId
-      ) &&
-      isExhibitorOnlyAccount()
-    ) {
-      void replicatedArmbandsTable
+    const namedShowIds = result.data.map(row => String(row.show_id ?? ''));
+    if (rememberOpenedShows(namedShowIds, attendanceAccountId) && isExhibitorOnlyAccount()) {
+      const catchUp = replicatedArmbandsTable
         .sync()
         .then(synced => {
           if (synced.success && typeof window !== 'undefined')
             window.dispatchEvent(new Event(ATTENDED_SHOW_LOADED_EVENT));
+          return synced.success;
         })
-        .catch(() => undefined);
+        .catch(() => false);
+      // MYK9-3216: the offline save that follows this read reuses this sync.
+      noteArmbandCatchUp(catchUp, attendanceAccountId, namedShowIds);
     }
     if (typeof replicatedEntriesTable.refreshReceiptReferencesForUser === 'function') {
       void replicatedEntriesTable.refreshReceiptReferencesForUser(userId).catch(error => {

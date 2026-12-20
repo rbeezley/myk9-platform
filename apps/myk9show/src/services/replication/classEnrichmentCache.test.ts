@@ -383,7 +383,8 @@ describe('class enrichment cache (MYK9-1360)', () => {
         rows,
         expect.any(Function),
         undefined,
-        expect.any(Function)
+        expect.any(Function),
+        undefined
       );
     });
   });

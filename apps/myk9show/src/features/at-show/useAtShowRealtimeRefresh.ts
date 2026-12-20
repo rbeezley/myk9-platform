@@ -3,6 +3,10 @@ import {
   subscribeToShowChanges,
   type ShowChangeSignal,
 } from '@/features/show-live-sync/showChangeSignal';
+import {
+  SHOW_NUDGE_EXHIBITOR_MAX_JITTER_MS,
+  SHOW_NUDGE_MIN_GAP_MS,
+} from '@/features/show-live-sync/showNudgeGate';
 import { showLiveSyncEnabled } from '@/features/show-live-sync/useShowLiveSync';
 import {
   SCOPED_SYNC_COMPLETE_EVENT,
@@ -13,8 +17,15 @@ import { replicatedArmbandsTable, replicatedClassesTable } from '@/services/repl
 import { syncAtShowChangeSignals } from './atShowDataAdapter';
 
 const DEBOUNCE_MS = 1500;
-/** No scoped pass finished this long after a signal: download directly, as before. */
-const PROVIDER_FALLBACK_MS = 15_000;
+/** Room for the scoped download itself, after the nudge gate has held it as long as it can. */
+const PROVIDER_SYNC_HEADROOM_MS = 10_000;
+/**
+ * No scoped pass finished this long after a signal: download directly, as before. Derived from the
+ * nudge gate's longest hold (gap plus the widest exhibitor spread, MYK9-3265), so a phone the gate
+ * is still spacing never trips this on top of its own pass.
+ */
+export const PROVIDER_FALLBACK_MS =
+  SHOW_NUDGE_MIN_GAP_MS + SHOW_NUDGE_EXHIBITOR_MAX_JITTER_MS + PROVIDER_SYNC_HEADROOM_MS;
 const PROVIDER_SETTLE_DEBOUNCE_MS = 300;
 
 /**

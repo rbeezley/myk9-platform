@@ -18,13 +18,10 @@
  *   E2E_CLUB_ADMIN_PASSWORD — a club-admin-only actor. Its email is fixed, not
  * overridable; the seeds hard-code it.
  *
- * LOCAL-ONLY FOR NOW. It is NOT part of the CI/Nightly canonical set, and no
- * workflow passes E2E_CLUB_ADMIN_PASSWORD, so it is skipped there even once the
- * secret exists in GitHub. Turning it on means adding the secret AND wiring it
- * into the isolated-e2e lifecycle steps in .github/workflows — until both are
- * done, specs that sign in as CLUB_ADMIN cannot run anywhere but a developer
- * machine. Assertions about club SCOPING that need no browser belong in
- * supabase/tests/club_secretary_grant_test.sql, which builds its own actor inside
+ * Nightly (nightly-e2e.yml) mints a throwaway password for the isolated stack on every run
+ * (MYK9-3039), so specs that sign in as CLUB_ADMIN run there instead of skipping. Pull-request smoke does not run them. Assertions about
+ * club SCOPING that need no browser belong in supabase/tests/club_secretary_grant_test.sql, which
+ * builds its own actor inside
  * a rolled-back transaction and runs on every CI push.
  */
 

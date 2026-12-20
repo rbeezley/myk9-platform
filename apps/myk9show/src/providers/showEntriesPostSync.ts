@@ -49,11 +49,20 @@ const scopedEntriesShowIds = (succeeded: readonly SucceededTable[]): Set<string>
 export function invalidatePostSyncQueries(
   queryClient: QueryClient,
   tableNames: readonly string[],
-  succeeded: readonly SucceededTable[] = []
+  succeeded: readonly SucceededTable[] = [],
+  partialRetry = false
 ): Promise<void[]> {
   const refetchedByScopedPass = scopedEntriesShowIds(succeeded);
+  const keys = getPostSyncInvalidationKeys(tableNames);
+  // MYK9-3215: a full pass names `shows`, which reaches the joined show queries (entries, list,
+  // detail: classes, clubs, judge assignments and more feed them). A retry of only some tables does
+  // not, so once any table recovered, the retry names the prefix itself. A retry that failed again
+  // recovered nothing and leaves the screens alone.
+  if (partialRetry && !tableNames.includes('shows') && succeeded.length > 0) {
+    keys.push(['shows']);
+  }
   return Promise.all(
-    getPostSyncInvalidationKeys(tableNames).map(queryKey =>
+    keys.map(queryKey =>
       queryClient.invalidateQueries({
         queryKey,
         predicate: query => {

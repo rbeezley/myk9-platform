@@ -168,6 +168,15 @@ describe('load evidence', () => {
       'Workload version (never compare runs across versions as an app change): g9-readers-2'
     );
     expect(renderLoadEvidenceMarkdown(evidence)).toContain('Not modelled by virtual readers:');
+    // MYK9-3244: shards that recorded no workload are never relabelled with the current one.
+    const legacy = buildLoadEvidence({
+      target: { mode: 'e2e', projectRef: 'approved', computeTier: 'Small', gateEligible: true },
+      scenario: G9_NORMAL_SCENARIO,
+      observation,
+      evaluation,
+      workloadVersion: null,
+    });
+    expect(legacy.workloadVersion).toBeUndefined();
     // A record from an older version keeps its own label when it is re-rendered later.
     expect(renderLoadEvidenceMarkdown({ ...evidence, workloadVersion: 'g9-readers-1' })).toContain(
       'across versions as an app change): g9-readers-1;'

@@ -96,6 +96,9 @@ if (platformArtifact) {
   );
 }
 const evidence = buildLoadEvidence({
+  // Recorded by the shards that ran (MYK9-3244), never this process's environment; shards older
+  // than the field may be any earlier workload, so their evidence says it was not recorded.
+  workloadVersion: aggregate.workloadVersion ?? null,
   target: aggregate.target,
   scenario,
   observation: aggregate.observation,

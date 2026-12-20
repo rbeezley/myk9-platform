@@ -14,6 +14,8 @@ export const requestStats: RequestStats = createRequestStats();
  */
 export const SCHEDULER_CEILING: SchedulerLimits = { screen: 4, background: 3 };
 export const SCHEDULER_FLOOR: SchedulerLimits = { screen: 2, background: 1 };
+/** MYK9-3268: reached only after repeated overloads with no healthy answer between them. */
+export const SCHEDULER_DEEP_FLOOR: SchedulerLimits = { screen: 1, background: 1 };
 
 export const requestScheduler = createRequestScheduler({
   limits: features.requestScheduler
@@ -27,6 +29,7 @@ const pressure = features.requestScheduler
       scheduler: requestScheduler,
       ceiling: SCHEDULER_CEILING,
       floor: SCHEDULER_FLOOR,
+      deepFloor: SCHEDULER_DEEP_FLOOR,
     })
   : undefined;
 

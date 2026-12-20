@@ -330,6 +330,8 @@ export interface ReceivedEntryPayment {
   /** `YYYY-MM-DD`; omitted means today on the show's calendar (server-side). */
   receivedOn?: string | null | undefined;
   reference?: string | null | undefined;
+  /** MYK9-3140: the ledger row's own note, such as a club or group payment's batch reference. */
+  note?: string | null | undefined;
 }
 
 // Submit show entries via the server-side RPC (enforces ownership, fees, payment auth, and capacity)
@@ -396,6 +398,7 @@ export async function submitShowEntries(params: {
               method: payment.method,
               received_on: payment.receivedOn ?? null,
               reference: payment.reference ?? null,
+              note: payment.note ?? null,
             },
           }
         : {}),

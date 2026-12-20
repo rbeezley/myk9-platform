@@ -15285,6 +15285,16 @@ export type Database = {
         Args: { p_show_id: string; p_since: string }
         Returns: Record<string, unknown>
       }
+      entry_results_delta: {
+        Args: {
+          p_after_id?: string
+          p_after_updated_at?: string
+          p_limit?: number
+          p_show_id: string
+          p_since: string
+        }
+        Returns: Json
+      }
       evaluate_entry_capacity: {
         Args: {
           p_allow_override?: boolean
@@ -16006,6 +16016,13 @@ export type Database = {
           message: string
           organization: string
           status: string
+        }[]
+      }
+      get_my_owned_dog_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          dog_id: string
+          person_id: string
         }[]
       }
       get_my_person_id: { Args: Record<PropertyKey, never>; Returns: string }

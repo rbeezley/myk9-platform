@@ -40,8 +40,8 @@ export function secretaryReceivedMethod(
  * check); a check at the show, its number. Blank is not typed.
  *
  * A club or group payment files none: the server copies a check's reference into the form's
- * check number, and a group reference such as "Club batch 7" is not one. It is kept in the
- * form's group reference online and in the payment note offline (`groupPaymentNote`).
+ * check number, and a group reference such as "Club batch 7" is not one. It goes in the
+ * payment's own note instead (`groupPaymentNote`), online and offline (MYK9-3140).
  */
 export function receivedPaymentReference(
   paymentMethod: PaymentMethod | undefined,
@@ -56,9 +56,10 @@ export function receivedPaymentReference(
 }
 
 /**
- * MYK9-3131: the payment note for a club or group payment saved offline, which carries its
- * group reference (an offline entry has no group reference field). `null` for any other choice
- * or a blank reference.
+ * MYK9-3131: the payment note for a club or group payment, which carries its group reference.
+ * Saved offline on the late entry's payment, and since MYK9-3140 sent online as the ledger row's
+ * note, so each payment keeps its own batch reference even when a later one on the same form
+ * names another. `null` for any other choice or a blank reference.
  */
 export function groupPaymentNote(
   paymentMethod: PaymentMethod | undefined,

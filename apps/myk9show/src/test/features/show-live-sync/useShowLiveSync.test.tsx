@@ -89,6 +89,43 @@ describe('showLiveSyncEnabled', () => {
   });
 });
 
+describe('useShowLiveSync spread by role (MYK9-3265)', () => {
+  const syncEventsAfter = async (ms: number) => {
+    setScoped(true);
+    setShowNudgeRandom(() => 0.5);
+    emitChange('entries');
+    await vi.advanceTimersByTimeAsync(ms);
+    return dispatchedSyncEvents().length;
+  };
+
+  it('holds an exhibitor phone past the staff window, up to 10 s', async () => {
+    renderHook(() => useShowLiveSync('show-1', 'exhibitor'));
+    expect(await syncEventsAfter(1_500)).toBe(0);
+    expect(await syncEventsAfter(3_500)).toBeGreaterThan(0);
+  });
+
+  it('keeps staff and an unresolved role on the tight window', async () => {
+    renderHook(() => useShowLiveSync('show-1', 'secretary'));
+    expect(await syncEventsAfter(1_500)).toBeGreaterThan(0);
+  });
+
+  it('tightens back when the role goes from exhibitor to unresolved', async () => {
+    const { rerender } = renderHook(({ role }) => useShowLiveSync('show-1', role), {
+      initialProps: { role: 'exhibitor' as string | undefined },
+    });
+    rerender({ role: undefined });
+    expect(await syncEventsAfter(1_500)).toBeGreaterThan(0);
+  });
+
+  it('tightens back when the role resolves from exhibitor to a staff role', async () => {
+    const { rerender } = renderHook(({ role }) => useShowLiveSync('show-1', role), {
+      initialProps: { role: 'exhibitor' as string | undefined },
+    });
+    rerender({ role: 'judge' });
+    expect(await syncEventsAfter(1_500)).toBeGreaterThan(0);
+  });
+});
+
 describe('useShowLiveSync', () => {
   it('registers one show-scoped change consumer', () => {
     renderHook(() => useShowLiveSync('show-1'));

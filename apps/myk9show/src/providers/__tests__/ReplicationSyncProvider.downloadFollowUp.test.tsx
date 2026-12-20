@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { useEffect } from 'react';
 import { act, render } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import type { AuthChangeEvent, Session, Subscription } from '@supabase/supabase-js';
 import { NetworkStatusTestProvider } from '@/test/utils/NetworkStatusTestProvider';
 
@@ -147,10 +147,13 @@ function ContextProbe() {
   return null;
 }
 
+let currentQueryClient: QueryClient | null = null;
+
 function renderProvider() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  currentQueryClient = queryClient;
   return render(
     <QueryClientProvider client={queryClient}>
       <NetworkStatusTestProvider
@@ -350,6 +353,51 @@ describe('ReplicationSyncProvider: first download failure follow-up', () => {
     // alone: not dismissed, and not popped up a second time after it timed out.
     expect(toast.dismiss).not.toHaveBeenCalled();
     expect(downloadToastCalls()).toHaveLength(0);
+  });
+
+  // MYK9-3215: the retry used to refresh only the retried table's own queries, so an open show
+  // screen kept the rows read while armbands was missing.
+  it('refreshes a mounted show-entries query when the follow-up retry recovers', async () => {
+    await startWithArmbandsFailing();
+    const entriesFn = vi.fn().mockResolvedValue([]);
+    const observer = new QueryObserver(currentQueryClient as QueryClient, {
+      queryKey: ['shows', 'show-1', 'entries'],
+      queryFn: entriesFn,
+      staleTime: 60_000,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    const before = entriesFn.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_000);
+    });
+    expect(entriesFn.mock.calls.length).toBeGreaterThan(before);
+    unsubscribe();
+  });
+
+  it('leaves a mounted show-entries query alone when the follow-up retry fails again', async () => {
+    await startWithArmbandsFailing();
+    syncSpies.armbands.mockResolvedValue(failure);
+    const entriesFn = vi.fn().mockResolvedValue([]);
+    const observer = new QueryObserver(currentQueryClient as QueryClient, {
+      queryKey: ['shows', 'show-1', 'entries'],
+      queryFn: entriesFn,
+      staleTime: 60_000,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    const before = entriesFn.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_000);
+    });
+    expect(entriesFn.mock.calls.length).toBe(before);
+    unsubscribe();
   });
 
   it('counts both tables when the retried one fails again beside an untouched failure', async () => {

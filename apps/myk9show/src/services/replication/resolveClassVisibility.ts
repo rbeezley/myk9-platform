@@ -9,6 +9,7 @@
 import { resolveCheckinCascade, type VisibilityPreset } from '@myk9/secretary';
 import { supabase } from './supabaseBackground';
 import type { ClassTrialRow } from './resolveClassTrials';
+import type { ClassLookupRows } from './classLookupRows';
 
 export interface ResolvedClassVisibility {
   selfCheckinEnabled: boolean;
@@ -32,7 +33,9 @@ type ClassScopeRow = { id: string | number; trial_id?: string | null };
  */
 export async function resolveVisibilityForClassRows(
   rows: ClassScopeRow[],
-  preloadedTrials?: ReadonlyArray<ClassTrialRow>
+  preloadedTrials?: ReadonlyArray<ClassTrialRow>,
+  /** MYK9-3244: the class bundle's sources, read for these rows. */
+  lookups?: ClassLookupRows
 ): Promise<Map<string, ResolvedClassVisibility>> {
   const result = new Map<string, ResolvedClassVisibility>();
   const scopedRows = [
@@ -49,26 +52,32 @@ export async function resolveVisibilityForClassRows(
           supabase.from('trials').select('id, show_id').in('id', trialIds)
         );
     const showIds = [...new Set(trials.flatMap(trial => (trial.show_id ? [trial.show_id] : [])))];
-    const [shows, trialOverrides, classOverrides] = await Promise.all([
-      readBatch('show_visibility_settings', showIds, () =>
-        supabase
-          .from('show_visibility_settings')
-          .select(`show_id, ${VISIBILITY_COLUMNS}`)
-          .in('show_id', showIds)
-      ),
-      readBatch('trial_visibility_overrides', trialIds, () =>
-        supabase
-          .from('trial_visibility_overrides')
-          .select(`trial_id, ${VISIBILITY_COLUMNS}`)
-          .in('trial_id', trialIds)
-      ),
-      readBatch('class_visibility_overrides', classIds, () =>
-        supabase
-          .from('class_visibility_overrides')
-          .select(`class_id, ${VISIBILITY_COLUMNS}`)
-          .in('class_id', classIds)
-      ),
-    ]);
+    const [shows, trialOverrides, classOverrides] = lookups
+      ? [
+          lookups.show_visibility_settings.filter(row => showIds.includes(row.show_id)),
+          lookups.trial_visibility_overrides.filter(row => trialIds.includes(row.trial_id)),
+          lookups.class_visibility_overrides.filter(row => classIds.includes(row.class_id)),
+        ]
+      : await Promise.all([
+          readBatch('show_visibility_settings', showIds, () =>
+            supabase
+              .from('show_visibility_settings')
+              .select(`show_id, ${VISIBILITY_COLUMNS}`)
+              .in('show_id', showIds)
+          ),
+          readBatch('trial_visibility_overrides', trialIds, () =>
+            supabase
+              .from('trial_visibility_overrides')
+              .select(`trial_id, ${VISIBILITY_COLUMNS}`)
+              .in('trial_id', trialIds)
+          ),
+          readBatch('class_visibility_overrides', classIds, () =>
+            supabase
+              .from('class_visibility_overrides')
+              .select(`class_id, ${VISIBILITY_COLUMNS}`)
+              .in('class_id', classIds)
+          ),
+        ]);
     const showByTrial = new Map(trials.map(trial => [trial.id, trial.show_id]));
     const showById = new Map(shows.map(show => [show.show_id, show]));
     const trialById = new Map(trialOverrides.map(trial => [trial.trial_id, trial]));

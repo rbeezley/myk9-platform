@@ -56,6 +56,7 @@ const RecordsSection: React.FC<RecordsSectionProps> = ({
           dogId={dogId}
           vaccinationsOnly
           readOnly={forceReadOnly}
+          canDelete={!forceReadOnly}
         />
       </Suspense>
     );

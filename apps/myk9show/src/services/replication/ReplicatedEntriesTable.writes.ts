@@ -6,6 +6,7 @@ import { logger } from '@myk9/core';
 import type { CheckInStatus } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
 import { entryChangedColumnsRow } from './ReplicatedEntriesTable.changedColumns';
+import { sameColumnValue } from './entryColumnValues';
 import {
   entryToSupabaseRow,
   rowToEntry,
@@ -17,6 +18,14 @@ import { buildRingsideRpcFields, RINGSIDE_RPC_FUNCTION } from './ringsideEntryRp
 import { ringTimeClearPayload, staleRingTimeClear } from './entryRingTime';
 import { clearStalePullSource } from './ReplicatedEntriesTable.support';
 import { ReplicatedEntriesSync } from './ReplicatedEntriesTable.sync';
+
+const snakeToCamel = (column: string) =>
+  column.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase());
+
+/** Entry keys that hold a column when they are not just its camelCase and snake_case names. */
+const ENTRY_KEYS_FOR_COLUMN: Record<string, string[]> = {
+  total_score: ['totalScore', 'total_score'],
+};
 
 export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
   /**
@@ -144,6 +153,62 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
     this.reportSetResult(entryId, result);
     this._lastMutationId = mutationId;
     logger.log(`[${this.getTableName()}] Updated entry ${entryId} check-in status to ${status}`);
+    return mutationId;
+  }
+
+  /**
+   * Write saved ringside columns (check-in, run order, scores, placements) back to an entry,
+   * for loading a saved copy of unsent work (MYK9-3169).
+   *
+   * The queued payload and RPC fields ARE the given columns, so no entry-key alias can change
+   * how the write is routed. A column the row already holds is left out, so loading the same
+   * copy twice queues nothing. The cached row gets each value under the keys the mapper
+   * reads, and the write is refused (throws) if the row would not then serialise to the saved
+   * values, rather than queueing something different from what was saved.
+   * @returns the mutation id, or null when the row already held every column.
+   */
+  async writeSavedRingsideColumns(
+    entryId: string,
+    saved: Record<string, unknown>
+  ): Promise<string | null> {
+    const entry = await this.getOrHydrateEntryForWrite(entryId);
+    const stored = entryToSupabaseRow(entry);
+    const changed = Object.entries(saved).filter(
+      ([col, value]) => !sameColumnValue(stored[col], value)
+    );
+    if (changed.length === 0) return null;
+
+    const columns = Object.fromEntries(changed);
+    const patch: Record<string, unknown> = {};
+    for (const [column, value] of changed) {
+      for (const key of ENTRY_KEYS_FOR_COLUMN[column] ?? [snakeToCamel(column), column]) {
+        patch[key] = value;
+      }
+    }
+    // The mapper falls back to these when the first two are unset, so a clear must reach them.
+    if ('total_score' in columns)
+      Object.assign(patch, { totalPoints: undefined, total_points: undefined });
+    const updated: ReplicatedEntry = {
+      ...entry,
+      ...patch,
+      _lastModified: new Date(),
+      _syncStatus: 'pending',
+    };
+    const row = entryToSupabaseRow(updated);
+    for (const [column, value] of changed) {
+      if (!(column in row) || !sameColumnValue(row[column], value)) {
+        throw new Error(`Column ${column} cannot be loaded into an entry`);
+      }
+    }
+
+    const { mutationId, result } = await this.writeAndQueue(entryId, updated, {
+      operation: 'UPDATE',
+      payload: { id: entryId, ...columns, updated_at: new Date().toISOString() },
+      rpc: { name: RINGSIDE_RPC_FUNCTION, fields: columns },
+    });
+    this.reportSetResult(entryId, result);
+    this._lastMutationId = mutationId;
+    logger.log(`[${this.getTableName()}] Loaded saved columns into entry ${entryId}`);
     return mutationId;
   }
 

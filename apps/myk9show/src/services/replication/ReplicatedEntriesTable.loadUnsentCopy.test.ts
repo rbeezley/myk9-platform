@@ -9,6 +9,8 @@ import type { PendingMutation } from '@myk9/replication';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReplicatedEntriesTable, type ReplicatedEntry } from './ReplicatedEntriesTable';
 import { loadUnsentCopy, parseUnsentCopy } from '@/features/unsent-copy/loadUnsentCopy';
+import { entryToSupabaseRow, rowToEntry, type EntryRow } from './ReplicatedEntriesTable.mapper';
+import { RINGSIDE_RPC_COLUMNS } from './ringsideEntryRpc';
 
 vi.mock('@myk9/core', () => ({
   logger: { log: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
@@ -40,17 +42,6 @@ const saved = (id: string, fields: Record<string, unknown>) =>
     retries: 0,
     status: 'pending',
   }) as PendingMutation;
-
-const file = JSON.stringify({
-  format: 'myk9-unsent-work',
-  version: 1,
-  savedAt: '2026-12-20T00:00:00Z',
-  accountId: AUTH,
-  changes: [
-    saved('m1', { check_in_status: 'checked-in' }),
-    saved('m2', { is_scored: true, result_status: 'qualified' }),
-  ],
-});
 
 describe('loading a saved copy through the real write path (MYK9-3169)', () => {
   let table: ReplicatedEntriesTable;
@@ -84,26 +75,117 @@ describe('loading a saved copy through the real write path (MYK9-3169)', () => {
     await databaseManager.reset();
   });
 
-  it('restores the check-in and score, sends them as the ringside RPC, and a second load sends nothing', async () => {
-    const parsed = parseUnsentCopy(file, AUTH);
+  const load = async (changes: PendingMutation[]) => {
+    const parsed = parseUnsentCopy(
+      JSON.stringify({
+        format: 'myk9-unsent-work',
+        version: 1,
+        savedAt: '2026-12-20T00:00:00Z',
+        accountId: AUTH,
+        changes,
+      }),
+      AUTH
+    );
     if (!parsed.ok) throw new Error(parsed.reason);
+    return loadUnsentCopy(parsed.copy, table);
+  };
+  const settle = async () =>
+    vi.waitFor(async () => expect(await manager.getPendingCount()).toBe(0));
 
-    const first = await loadUnsentCopy(parsed.copy, table);
+  it('restores the check-in and score as ONE ringside RPC, and a second load sends nothing', async () => {
+    const first = await load([
+      saved('m1', { check_in_status: 'checked-in' }),
+      saved('m2', { check_in_status: 'completed', is_scored: true, result_status: 'qualified' }),
+    ]);
     expect(first).toEqual({ loaded: 2, alreadyHere: 0, skipped: 0, failed: 0 });
     const row = await table.get(ID);
-    expect(row?.checkInStatus).toBe('checked-in');
+    expect(row?.checkInStatus).toBe('completed');
     expect(row?.resultStatus).toBe('qualified');
 
-    await vi.waitFor(() => expect(rpcFields.length).toBeGreaterThanOrEqual(1));
-    const sentFields = Object.assign({}, ...rpcFields);
-    expect(sentFields.check_in_status).toBe('checked-in');
-    expect(sentFields.result_status).toBe('qualified');
-    await vi.waitFor(async () => expect(await manager.getPendingCount()).toBe(0));
+    await settle();
+    expect(rpcFields).toEqual([
+      { check_in_status: 'completed', is_scored: true, result_status: 'qualified' },
+    ]);
 
-    const sent = rpcFields.length;
-    const second = await loadUnsentCopy(parsed.copy, table);
+    const second = await load([
+      saved('m1', { check_in_status: 'checked-in' }),
+      saved('m2', { check_in_status: 'completed', is_scored: true, result_status: 'qualified' }),
+    ]);
     expect(second).toEqual({ loaded: 0, alreadyHere: 2, skipped: 0, failed: 0 });
     expect(await manager.getPendingCount()).toBe(0);
-    expect(rpcFields).toHaveLength(sent);
+    expect(rpcFields).toHaveLength(1);
+  });
+
+  it('keeps a null clear of score-detail columns, and reloading after a server pull sends nothing', async () => {
+    // A row as the server returns it: the detail columns hold values, then a reset clears them.
+    await table.batchSet(
+      [{ ...seed, area1_time_seconds: 12.5, total_correct_finds: 2, totalScore: 100 }],
+      new Map([[ID, 2]])
+    );
+    const clear = {
+      area1_time_seconds: null,
+      total_correct_finds: null,
+      total_score: null,
+      is_scored: false,
+    };
+    expect(await load([saved('m1', clear)])).toEqual({
+      loaded: 1,
+      alreadyHere: 0,
+      skipped: 0,
+      failed: 0,
+    });
+    await settle();
+    expect(rpcFields).toEqual([clear]);
+
+    // The server's copy comes back with nulls, which the mapper reads as missing keys.
+    await table.batchSet(
+      [rowToEntry({ id: ID, show_id: 'show-1', is_scored: false } as unknown as EntryRow)],
+      new Map([[ID, 5]])
+    );
+    expect(await load([saved('m1', clear)])).toEqual({
+      loaded: 0,
+      alreadyHere: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(rpcFields).toHaveLength(1);
+  });
+
+  it('updates total_score even when the row carries a stale points alias, and stays on the RPC', async () => {
+    await table.batchSet([{ ...seed, totalScore: 100, totalPoints: 100 }], new Map([[ID, 2]]));
+    await load([saved('m1', { total_score: 95 })]);
+    await settle();
+    expect(rpcFields).toEqual([{ total_score: 95 }]);
+    const row = await table.get(ID);
+    expect(entryToSupabaseRow(row as ReplicatedEntry).total_score).toBe(95);
+  });
+
+  it('treats the same instant in two timestamp formats as already here', async () => {
+    await table.batchSet(
+      [{ ...seed, scoringCompletedAt: '2026-12-20T15:30:00.120+00:00' }],
+      new Map([[ID, 2]])
+    );
+    const summary = await load([saved('m1', { scoring_completed_at: '2026-12-20T15:30:00.12Z' })]);
+    expect(summary.alreadyHere).toBe(1);
+    expect(rpcFields).toHaveLength(0);
+  });
+
+  it('can load every ringside column the app writes, or says plainly it cannot', async () => {
+    for (const column of RINGSIDE_RPC_COLUMNS) {
+      const value = /_at$|_time$/.test(column)
+        ? '2026-12-20T15:30:00.000Z'
+        : /^(is_|has_)/.test(column)
+          ? true
+          : /(status|reason|notes|signature)$/.test(column)
+            ? 'x'
+            : 7;
+      const summary = await load([saved(`c-${column}`, { [column]: value })]);
+      // Either it is written (and reads back as saved) or it is refused: never a silent no-op.
+      expect(summary.loaded + summary.failed + summary.alreadyHere).toBe(1);
+      if (summary.loaded === 1) {
+        const row = entryToSupabaseRow((await table.get(ID)) as ReplicatedEntry);
+        expect(row[column]).toBeDefined();
+      }
+    }
   });
 });

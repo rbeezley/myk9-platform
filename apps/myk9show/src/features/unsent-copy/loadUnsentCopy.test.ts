@@ -1,15 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PendingMutation } from '@myk9/replication';
 import {
-  entryToSupabaseRow,
-  rowToEntry,
-} from '@/services/replication/ReplicatedEntriesTable.mapper';
-import type {
-  EntryRow,
-  ReplicatedEntry,
-} from '@/services/replication/ReplicatedEntriesTable.mapper';
-import {
-  entryUpdatesFor,
   loadSummaryText,
   loadUnsentCopy,
   parseUnsentCopy,
@@ -17,9 +8,6 @@ import {
   runLoadUnsentCopy,
   type EntryWriter,
 } from './loadUnsentCopy';
-
-const base = (): ReplicatedEntry =>
-  rowToEntry({ id: 'e1', check_in_status: 'no-status', is_scored: false } as unknown as EntryRow);
 
 const change = (
   id: string,
@@ -49,6 +37,26 @@ const copyOf = (changes: PendingMutation[], accountId = 'me') =>
     changes,
   });
 
+function parsedCopy(changes: PendingMutation[]) {
+  const parsed = parseUnsentCopy(copyOf(changes), 'me');
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return parsed.copy;
+}
+
+/** A writer that remembers what it was given, as a row would: a repeat finds it already here. */
+function writer() {
+  const held: Record<string, Record<string, unknown>> = {};
+  const writeSavedRingsideColumns = vi.fn<EntryWriter['writeSavedRingsideColumns']>(
+    async (id, saved) => {
+      const row = (held[id] ??= {});
+      const differs = Object.entries(saved).some(([column, value]) => row[column] !== value);
+      Object.assign(row, saved);
+      return differs ? 'mutation-id' : null;
+    }
+  );
+  return { writeSavedRingsideColumns };
+}
+
 describe('parseUnsentCopy', () => {
   it("accepts this account's copy", () => {
     expect(parseUnsentCopy(copyOf([]), 'me').ok).toBe(true);
@@ -75,119 +83,42 @@ describe('replayableFields', () => {
   });
 });
 
-describe('entryUpdatesFor', () => {
-  it('returns only the changed columns, so a row that already holds them needs none', () => {
-    const entry = base();
-    const updates = entryUpdatesFor(entry, { check_in_status: 'checked-in' });
-    expect(updates.checkInStatus).toBe('checked-in');
-    const after = { ...entry, ...updates } as ReplicatedEntry;
-    expect(entryUpdatesFor(after, { check_in_status: 'checked-in' })).toEqual({});
-  });
-
-  it('keeps an explicit null clear of a score-detail column, and sends it as null', () => {
-    const scored = {
-      ...base(),
-      area1_time_seconds: 12.5,
-      total_correct_finds: 2,
-    } as ReplicatedEntry;
-    const updates = entryUpdatesFor(scored, {
-      area1_time_seconds: null,
-      total_correct_finds: null,
-    });
-    const row = entryToSupabaseRow({ ...scored, ...updates } as ReplicatedEntry);
-    expect(row.area1_time_seconds).toBeNull();
-    expect(row.total_correct_finds).toBeNull();
-    const cleared = { ...scored, ...updates } as ReplicatedEntry;
-    expect(
-      entryUpdatesFor(cleared, { area1_time_seconds: null, total_correct_finds: null })
-    ).toEqual({});
-  });
-
-  it('writes a clear to a detail column the cached row never carried', () => {
-    const updates = entryUpdatesFor(base(), { area2_time_seconds: null });
-    expect(Object.keys(updates).length).toBeGreaterThan(0);
-  });
-
-  it('updates every total_score alias, so a clear or a new score is not read back stale', () => {
-    const scored = { ...base(), totalScore: 100, totalPoints: 100 } as ReplicatedEntry;
-    const cleared = { ...scored, ...entryUpdatesFor(scored, { total_score: null }) };
-    expect(entryToSupabaseRow(cleared as ReplicatedEntry).total_score).toBeNull();
-    const rescored = { ...scored, ...entryUpdatesFor(scored, { total_score: 95 }) };
-    expect(entryToSupabaseRow(rescored as ReplicatedEntry).total_score).toBe(95);
-    expect(rescored.totalPoints).toBe(95);
-  });
-
-  it('treats the same instant in two timestamp formats as already here', () => {
-    const entry = {
-      ...base(),
-      scoringCompletedAt: '2026-12-20T15:30:00.120+00:00',
-    } as ReplicatedEntry;
-    expect(entryUpdatesFor(entry, { scoring_completed_at: '2026-12-20T15:30:00.12Z' })).toEqual({});
-  });
-
-  it('refuses a column the write path would drop, instead of sending a no-op', () => {
-    expect(() => entryUpdatesFor(base(), { is_in_ring: true })).toThrow(/cannot be loaded/);
-  });
-});
-
 describe('loadUnsentCopy', () => {
-  function writer(entry: ReplicatedEntry) {
-    let current = entry;
-    const updateEntryWith = vi.fn<EntryWriter['updateEntryWith']>(async (_id, build) => {
-      const updates = build(current);
-      if (!updates) return null;
-      current = { ...current, ...updates };
-      return 'mutation-id';
+  it('writes the net state once per entry, never the superseded value', async () => {
+    const w = writer();
+    const copy = parsedCopy([
+      change('1', { check_in_status: 'checked-in' }),
+      change('2', { check_in_status: 'completed', is_scored: true }),
+      change('3', { armband: 7 }),
+    ]);
+    expect(await loadUnsentCopy(copy, w)).toEqual({
+      loaded: 2,
+      alreadyHere: 0,
+      skipped: 1,
+      failed: 0,
     });
-    return { updateEntryWith };
-  }
-
-  it('replays scores and check-ins as one write per entry and reports the rest', async () => {
-    const w = writer(base());
-    const parsed = parseUnsentCopy(
-      copyOf([
-        change('1', { check_in_status: 'checked-in' }),
-        change('2', { is_scored: true, result_status: 'qualified' }),
-        change('3', { armband: 7 }),
-      ]),
-      'me'
-    );
-    if (!parsed.ok) throw new Error('parse');
-    const summary = await loadUnsentCopy(parsed.copy, w);
-    expect(summary).toEqual({ loaded: 2, alreadyHere: 0, skipped: 1, failed: 0 });
-    expect(w.updateEntryWith.mock.calls.map(c => c[0])).toEqual(['e1']);
+    expect(w.writeSavedRingsideColumns).toHaveBeenCalledTimes(1);
+    expect(w.writeSavedRingsideColumns).toHaveBeenCalledWith('e1', {
+      check_in_status: 'completed',
+      is_scored: true,
+    });
   });
 
-  it('writes the net state once per entry, never the superseded value', async () => {
-    const w = writer(base());
-    const parsed = parseUnsentCopy(
-      copyOf([
-        change('1', { check_in_status: 'checked-in' }),
-        change('2', { check_in_status: 'completed', is_scored: true }),
-      ]),
-      'me'
-    );
-    if (!parsed.ok) throw new Error('parse');
-    const summary = await loadUnsentCopy(parsed.copy, w);
-    expect(summary).toEqual({ loaded: 2, alreadyHere: 0, skipped: 0, failed: 0 });
-    expect(w.updateEntryWith).toHaveBeenCalledTimes(1);
-    // Loading it again, with the row already at the final state, writes nothing.
-    expect(await loadUnsentCopy(parsed.copy, w)).toEqual({
+  it('queues nothing the second time the same file is loaded', async () => {
+    const w = writer();
+    const copy = parsedCopy([change('1', { check_in_status: 'checked-in' })]);
+    await loadUnsentCopy(copy, w);
+    expect(await loadUnsentCopy(copy, w)).toEqual({
       loaded: 0,
-      alreadyHere: 2,
+      alreadyHere: 1,
       skipped: 0,
       failed: 0,
     });
   });
 
   it('skips a malformed change instead of aborting the load', async () => {
-    const w = writer(base());
-    const parsed = parseUnsentCopy(
-      copyOf([null as never, change('1', { check_in_status: 'x' })]),
-      'me'
-    );
-    if (!parsed.ok) throw new Error('parse');
-    expect(await loadUnsentCopy(parsed.copy, w)).toEqual({
+    const copy = parsedCopy([null as never, change('1', { check_in_status: 'x' })]);
+    expect(await loadUnsentCopy(copy, writer())).toEqual({
       loaded: 1,
       alreadyHere: 0,
       skipped: 1,
@@ -195,28 +126,10 @@ describe('loadUnsentCopy', () => {
     });
   });
 
-  it('queues nothing the second time the same file is loaded', async () => {
-    const w = writer(base());
-    const parsed = parseUnsentCopy(copyOf([change('1', { check_in_status: 'checked-in' })]), 'me');
-    if (!parsed.ok) throw new Error('parse');
-    await loadUnsentCopy(parsed.copy, w);
-    const again = await loadUnsentCopy(parsed.copy, w);
-    expect(again).toEqual({ loaded: 0, alreadyHere: 1, skipped: 0, failed: 0 });
-  });
-
-  it('counts an entry that cannot be found as failed, not lost silently', async () => {
-    const w = { updateEntryWith: vi.fn().mockRejectedValue(new Error('Entry e1 not found')) };
-    const parsed = parseUnsentCopy(copyOf([change('1', { check_in_status: 'checked-in' })]), 'me');
-    if (!parsed.ok) throw new Error('parse');
-    expect((await loadUnsentCopy(parsed.copy, w)).failed).toBe(1);
-  });
-});
-
-describe('loadSummaryText', () => {
-  it('says what happened in plain words', () => {
-    expect(loadSummaryText({ loaded: 2, alreadyHere: 1, skipped: 3, failed: 0 })).toBe(
-      'Loaded 2 changes. 1 was already here. 3 were not scores or check-ins and stay in the file.'
-    );
+  it('counts an entry that cannot be loaded as failed, not lost silently', async () => {
+    const w = { writeSavedRingsideColumns: vi.fn().mockRejectedValue(new Error('not found')) };
+    const copy = parsedCopy([change('1', { check_in_status: 'checked-in' })]);
+    expect((await loadUnsentCopy(copy, w)).failed).toBe(1);
   });
 });
 
@@ -233,5 +146,13 @@ describe('runLoadUnsentCopy', () => {
     );
     expect(result.tone).toBe('problem');
     expect(result.text).toMatch(/not a saved copy/);
+  });
+});
+
+describe('loadSummaryText', () => {
+  it('says what happened in plain words', () => {
+    expect(loadSummaryText({ loaded: 2, alreadyHere: 1, skipped: 3, failed: 0 })).toBe(
+      'Loaded 2 changes. 1 was already here. 3 were not scores or check-ins and stay in the file.'
+    );
   });
 });

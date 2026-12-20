@@ -3,19 +3,15 @@
  *
  * Only scores, check-ins and run order are replayed: `entries` UPDATEs that went through the
  * ringside RPC and touch only its columns. Each one is written through the entries table's own
- * write path (`updateEntryWith`), so the cached row, its base copy and the queue entry are
- * written together and conflicts, refusals and offline display behave as for a live edit.
- * A change whose values the row already holds is skipped, so loading a file twice, or after the
- * changes were sent, queues nothing. Everything else in the file is counted and left in it.
+ * write path (`writeSavedRingsideColumns`), so the cached row, its base copy and the queue entry
+ * are written together and conflicts, refusals and offline display behave as for a live edit.
+ * Columns the row already holds are skipped, so loading a file twice, or after the changes
+ * were sent, queues nothing. Everything else in the file is counted and left in it.
  */
 import {
   RINGSIDE_RPC_COLUMNS,
   RINGSIDE_RPC_FUNCTION,
 } from '@/services/replication/ringsideEntryRpc';
-import {
-  entryToSupabaseRow,
-  type ReplicatedEntry,
-} from '@/services/replication/ReplicatedEntriesTable.mapper';
 import {
   UNSENT_COPY_FORMAT,
   UNSENT_COPY_VERSION,
@@ -69,57 +65,10 @@ export function replayableFields(change: PendingMutation): Record<string, unknow
 
 /** The slice of ReplicatedEntriesTable this needs, so tests can stand in for it. */
 export interface EntryWriter {
-  updateEntryWith(
+  writeSavedRingsideColumns(
     entryId: string,
-    build: (current: ReplicatedEntry) => Partial<ReplicatedEntry> | null
+    saved: Record<string, unknown>
   ): Promise<string | null>;
-}
-
-/** Entry keys that hold one column, besides its camelCase name (the mapper reads them in order). */
-const ALIASES: Record<string, string[]> = {
-  total_score: ['totalScore', 'total_score', 'totalPoints', 'total_points'],
-};
-
-const camel = (column: string) =>
-  column.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase());
-
-/** null, undefined and "" read as one value; timestamps compare as instants, not as text. */
-function normalise(value: unknown): unknown {
-  if (value === undefined || value === null || value === '') return null;
-  if (value instanceof Date) return value.getTime();
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
-    const time = Date.parse(value);
-    return Number.isNaN(time) ? value : time;
-  }
-  return value;
-}
-
-const same = (a: unknown, b: unknown) =>
-  JSON.stringify(normalise(a)) === JSON.stringify(normalise(b));
-
-/**
- * The entry keys that must change for `current` to hold `fields`; empty when it already does.
- * Values are set under the keys the mapper reads, with an explicit null kept as null (a real
- * clear), and checked against the row the write path will actually serialise: a column it
- * would drop throws, so the change is reported as not loaded rather than sent as a no-op.
- */
-export function entryUpdatesFor(
-  current: ReplicatedEntry,
-  fields: Record<string, unknown>
-): Partial<ReplicatedEntry> {
-  const stored = entryToSupabaseRow(current);
-  const updates: Record<string, unknown> = {};
-  for (const [column, value] of Object.entries(fields)) {
-    // A column the row does not carry yet is unknown, not null: write it so a clear is not lost.
-    if (column in stored && same(stored[column], value)) continue;
-    for (const key of ALIASES[column] ?? [camel(column), column]) updates[key] = value;
-  }
-  if (Object.keys(updates).length === 0) return {};
-  const after = entryToSupabaseRow({ ...current, ...updates } as ReplicatedEntry);
-  for (const column of Object.keys(fields)) {
-    if (!(column in after)) throw new Error(`Column ${column} cannot be loaded`);
-  }
-  return updates as Partial<ReplicatedEntry>;
 }
 
 export interface LoadSummary {
@@ -153,10 +102,7 @@ export async function loadUnsentCopy(
   }
   for (const [entryId, net] of byEntry) {
     try {
-      const queued = await writer.updateEntryWith(entryId, current => {
-        const updates = entryUpdatesFor(current, net.fields);
-        return Object.keys(updates).length > 0 ? updates : null;
-      });
+      const queued = await writer.writeSavedRingsideColumns(entryId, net.fields);
       if (queued) summary.loaded += net.changes;
       else summary.alreadyHere += net.changes;
     } catch {

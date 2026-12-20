@@ -64,6 +64,9 @@ export function useUnsentCopy() {
         // Loaded on use: most sessions never load a copy, so it stays out of the main bundle.
         const { runLoadUnsentCopy } = await import('./loadUnsentCopy');
         setMessage(await runLoadUnsentCopy(file, accountId));
+      } catch {
+        // The code itself could not be fetched (a stale tab after a deploy, or no connection).
+        setMessage({ tone: 'problem', text: "Couldn't load that file. Try again." });
       } finally {
         setBusy(false);
       }

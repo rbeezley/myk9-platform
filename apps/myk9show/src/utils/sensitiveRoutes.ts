@@ -1,3 +1,5 @@
+import { isVenueDisplayPath } from './venueDisplayRoutes';
+
 /**
  * Routes where interrupting the user could lose work or break a live flow:
  * checkout and registration, and every show-day surface a judge, steward or
@@ -21,10 +23,12 @@ const SENSITIVE_PATH_PATTERNS: readonly RegExp[] = [
   /^\/at-show(\/|$)/,
   // Secretary/judge scoring: the class entries list and each scoresheet.
   /^\/scoring\//,
-  // TV display: unattended, nobody to answer a prompt or a form.
-  /^\/tv\//,
 ];
 
 export function isSensitivePath(pathname: string): boolean {
-  return SENSITIVE_PATH_PATTERNS.some(pattern => pattern.test(pathname));
+  // Venue displays (the TV board) are unattended: nobody to answer a prompt or
+  // a form. Matched the way the router matches them (venueDisplayRoutes.ts).
+  return (
+    isVenueDisplayPath(pathname) || SENSITIVE_PATH_PATTERNS.some(pattern => pattern.test(pathname))
+  );
 }

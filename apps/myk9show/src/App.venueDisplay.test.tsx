@@ -77,14 +77,17 @@ const PRIVATE_SHELL = [
 ];
 
 describe('App shell on a venue display (MYK9-3303)', () => {
-  it('renders only the board on /tv, none of the personal shell', () => {
-    render(<App />, { queryClient, initialRoute: '/tv/show-1' });
+  it.each(['/tv/show-1', '/TV/show-1'])(
+    'renders only the board on %s, none of the personal shell',
+    path => {
+      render(<App />, { queryClient, initialRoute: path });
 
-    expect(screen.getByText('Board content')).toBeInTheDocument();
-    for (const text of PRIVATE_SHELL) {
-      expect(screen.queryByText(text)).not.toBeInTheDocument();
+      expect(screen.getByText('Board content')).toBeInTheDocument();
+      for (const text of PRIVATE_SHELL) {
+        expect(screen.queryByText(text)).not.toBeInTheDocument();
+      }
     }
-  });
+  );
 
   it('keeps the personal shell on every other page', () => {
     render(<App />, { queryClient, initialRoute: '/my-shows' });

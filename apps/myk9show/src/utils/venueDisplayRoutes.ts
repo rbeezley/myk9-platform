@@ -10,7 +10,9 @@
  *
  * INTENT: a venue screen shows the show, never the person who opened it.
  */
-const VENUE_DISPLAY_PATH_PATTERNS: readonly RegExp[] = [/^\/tv(\/|$)/];
+// Case-insensitive, like React Router's own matching: `/TV/show-1` renders the
+// same board, so it must get the same treatment.
+const VENUE_DISPLAY_PATH_PATTERNS: readonly RegExp[] = [/^\/tv(\/|$)/i];
 
 export function isVenueDisplayPath(pathname: string): boolean {
   return VENUE_DISPLAY_PATH_PATTERNS.some(pattern => pattern.test(pathname));

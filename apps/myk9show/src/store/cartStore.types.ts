@@ -105,7 +105,10 @@ export interface CartWithDetails extends EntryCart {
         start_date: string;
         entry_close_date: string;
         entry_close_time?: string | null | undefined;
-        trials?: { id: string; date: string | null; timezone: string | null }[] | null | undefined;
+        trials?:
+          | { id: string; name?: string | null; date: string | null; timezone: string | null }[]
+          | null
+          | undefined;
       }
     | undefined;
 }

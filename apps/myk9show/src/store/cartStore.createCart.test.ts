@@ -143,7 +143,7 @@ describe('cartStore.createCart', () => {
     // The cart gate needs the close time and the trials' zones, spelled out here so dropping
     // either from the projection fails this test.
     expect(insert?.selected).toBe(
-      '*, show:shows(id, name, start_date, entry_close_date, entry_close_time, trials(id, date, timezone))'
+      '*, show:shows(id, name, start_date, entry_close_date, entry_close_time, trials(id, name, date, timezone))'
     );
 
     // `.or('expires_at…')` on entry_carts is banned: a raw ISO timestamp inside

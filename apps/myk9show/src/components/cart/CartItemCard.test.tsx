@@ -101,4 +101,20 @@ describe('CartItemCard', () => {
     render(<CartItemCard item={baseItem} onRemove={vi.fn()} />);
     expect(screen.getByText('Handler: Pat Jones')).toBeInTheDocument();
   });
+
+  // MYK9-3292: two lines for one dog and class differ only by trial, so the trial is on the line
+  // and in Remove's accessible name, and the call name is never truncated.
+  it('shows the trial label and names the line on Remove', () => {
+    render(<CartItemCard item={baseItem} onRemove={vi.fn()} trialLabel="Sun Jan 17 · Sunday T1" />);
+    expect(screen.getByText('Sun Jan 17 · Sunday T1')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Remove Willow, Novice A, Sun Jan 17 · Sunday T1' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Willow' }).className).not.toContain('truncate');
+  });
+
+  it('names the line on Remove without a trial label', () => {
+    render(<CartItemCard item={baseItem} onRemove={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Remove Willow, Novice A' })).toBeInTheDocument();
+  });
 });

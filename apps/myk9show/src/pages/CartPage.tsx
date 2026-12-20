@@ -26,6 +26,7 @@ import { useCartStore, useCartItems } from '@/store/cartStore';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
 import { CartItemCard } from '@/components/cart/CartItemCard';
+import { cartTrialLabelsById } from '@/components/cart/cartItemTrialLabel';
 import { CartSummary } from '@/components/cart/CartSummary';
 import { ContinueEntryPrompt } from '@/components/cart/ContinueEntryPrompt';
 import { startCartCheckout } from '@/features/payments/startCartCheckout';
@@ -132,6 +133,10 @@ export default function CartPage() {
     !isCapacityLoading &&
     (!isCapacityFetching || isCheckingOut) &&
     !capacityError;
+  const trialLabelById = useMemo(
+    () => cartTrialLabelsById(cart?.show?.trials),
+    [cart?.show?.trials]
+  );
   const fulfillment = useMemo(
     () =>
       buildCartFulfillmentView(
@@ -215,9 +220,10 @@ export default function CartPage() {
       // suffix forces a re-read when two removals produce identical text (two
       // unnamed entries both yield "Removed entry."), which a live region
       // otherwise ignores as an unchanged value.
+      const removedTrial = trialLabelById.get(removed?.class?.trial_id ?? '');
       const what = `${removed?.dog?.call_name ?? 'entry'}${
         removed?.class?.name ? ` from ${removed.class.name}` : ''
-      }`;
+      }${removedTrial ? `, ${removedTrial}` : ''}`;
       announcementSeqRef.current += 1;
       setRemovalAnnouncement(
         `Removed ${what}.${wasLastItem ? ' Your entry is now empty.' : ''}${'\u200b'.repeat(
@@ -534,6 +540,7 @@ export default function CartPage() {
                 fulfillment={fulfillment.fulfillmentByItemId[item.id] ?? 'payable'}
                 fullReason={fulfillment.fullReasonByItemId.get(item.id)}
                 judgeNameById={judgeNameById}
+                trialLabel={trialLabelById.get(item.class?.trial_id ?? '')}
               />
             ))}
           </div>

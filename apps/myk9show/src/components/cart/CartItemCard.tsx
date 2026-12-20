@@ -5,7 +5,7 @@
  * Used in the full cart review page for detailed display.
  */
 
-import { Trash2, Dog, Users, Ruler, Loader2 } from 'lucide-react';
+import { Trash2, Dog, Users, Ruler, Loader2, CalendarDays } from 'lucide-react';
 import { getDogBreedLabel } from '@/types/dog-types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,11 @@ interface CartItemCardProps {
   fullReason?: CartFullReason | undefined;
   /** Judge names by person id, so a full judge day can be named. */
   judgeNameById?: ReadonlyMap<string, string>;
+  /**
+   * The line's trial day and label, e.g. "Sat Jan 16 · Saturday T1" (MYK9-3292). Two lines for
+   * the same dog and class on different days are otherwise identical.
+   */
+  trialLabel?: string | null | undefined;
   className?: string;
 }
 
@@ -66,6 +71,7 @@ export function CartItemCard({
   fulfillment = 'payable',
   fullReason,
   judgeNameById,
+  trialLabel,
   className,
 }: CartItemCardProps) {
   const isWaitlist = fulfillment === 'waitlist';
@@ -81,23 +87,36 @@ export function CartItemCard({
   const handlerName =
     item.handler_name?.trim() ||
     (item.handler ? `${item.handler.first_name} ${item.handler.last_name}` : null);
+  // Remove must say which line it removes: dog, class and trial (MYK9-3292).
+  const lineName = [dogName, className_, trialLabel].filter(Boolean).join(', ');
 
   return (
     <Card className={cn('overflow-hidden', className)}>
       <CardContent className="p-4">
-        <div className="flex items-start gap-4">
-          {/* Dog Icon */}
-          <div className="flex-shrink-0 w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+          {/* Dog Icon: dropped on phones so the dog's name has the width (MYK9-3292). */}
+          <div className="hidden flex-shrink-0 w-12 h-12 rounded-full bg-primary/10 items-center justify-center sm:flex">
             <Dog className="h-6 w-6 text-primary" />
           </div>
 
           {/* Item Details */}
           <div className="flex-1 min-w-0">
             {/* Dog Name and Breed */}
-            <div className="flex items-center gap-2 mb-1">
-              <h3 className="font-semibold text-base truncate">{dogName}</h3>
-              <span className="text-sm text-muted-foreground">({dogBreed})</span>
+            {/* The full call name wraps rather than truncating: "Wi…" and "Ra…" could not be told
+                apart (MYK9-3292). */}
+            <div className="flex flex-wrap items-baseline gap-x-2 mb-1">
+              <h3 className="font-semibold text-base break-words min-w-0">{dogName}</h3>
+              <span className="text-sm text-muted-foreground break-words min-w-0">
+                ({dogBreed})
+              </span>
             </div>
+
+            {trialLabel && (
+              <div className="flex items-center gap-1 mb-1 text-sm font-medium text-foreground">
+                <CalendarDays className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+                <span>{trialLabel}</span>
+              </div>
+            )}
 
             {/* Class Name and Level */}
             <div className="flex flex-wrap items-center gap-2 mb-2">
@@ -160,9 +179,9 @@ export function CartItemCard({
           </div>
 
           {/* Price and Remove */}
-          <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-col sm:flex-nowrap sm:items-end sm:justify-start">
             {isWaitlist || isBlocked ? (
-              <span className="text-right">
+              <span className="sm:text-right">
                 <span className="block text-lg font-semibold">
                   {isWaitlist ? 'Pending' : <span aria-hidden="true">-</span>}
                 </span>
@@ -180,6 +199,7 @@ export function CartItemCard({
               size="sm"
               onClick={onRemove}
               disabled={isRemoving}
+              aria-label={`${isRemoving ? 'Removing' : 'Remove'} ${lineName}`}
               className="min-h-[44px] text-muted-foreground hover:text-destructive hover:bg-destructive/10"
             >
               {isRemoving ? (

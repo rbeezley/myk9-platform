@@ -38,10 +38,19 @@ vi.mock('@/hooks/useAuthContext', () => ({
 vi.mock('@/components/dogs/DogDetails/HealthRecords/HealthRecordsSection', () => ({
   // `user.isPremium` is surfaced too: it is the `enabled` flag for the
   // Premium-only statistics/alerts reads, a separate axis from `readOnly`.
-  default: ({ readOnly, user }: { readOnly?: boolean; user: { isPremium: boolean } }) => (
+  default: ({
+    readOnly,
+    canDelete,
+    user,
+  }: {
+    readOnly?: boolean;
+    canDelete?: boolean;
+    user: { isPremium: boolean };
+  }) => (
     <div data-testid="health-records-section">
       Health records {readOnly ? 'read-only' : 'editable'}{' '}
-      {user.isPremium ? 'premium-reads' : 'free-reads'}
+      {user.isPremium ? 'premium-reads' : 'free-reads'}{' '}
+      {canDelete === false ? 'delete-blocked' : 'delete-allowed'}
     </div>
   ),
 }));
@@ -121,10 +130,28 @@ describe('RecordsSection downgrade state', () => {
     );
 
     expect(await screen.findByTestId('health-records-section')).toHaveTextContent('read-only');
+    // The notice promises owners can still delete, so Delete stays on.
+    expect(screen.getByTestId('health-records-section')).toHaveTextContent('delete-allowed');
     expect(screen.queryByText('Premium Feature')).not.toBeInTheDocument();
     expect(
       await screen.findByRole('heading', { name: /records are read-only/i })
     ).toBeInTheDocument();
+  });
+
+  it('blocks Delete on the non-owner vaccinations-only surface', async () => {
+    render(
+      <RecordsSection
+        dogId="dog-1"
+        view="health"
+        isPremium={false}
+        canWrite={false}
+        vaccinationsOnly
+        readOnly
+        onViewChange={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByTestId('health-records-section')).toHaveTextContent('delete-blocked');
   });
 
   it('keeps Training and Pedigree readable for free users and marks them read-only', async () => {

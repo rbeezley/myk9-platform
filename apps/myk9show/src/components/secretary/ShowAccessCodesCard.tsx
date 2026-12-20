@@ -70,6 +70,11 @@ interface ShowAccessCodesCardProps {
    * surface is not.
    */
   canRegenerate?: boolean;
+  /**
+   * The card sits inside a tool panel that already titles it "Access codes" (MYK9-3253): keep the
+   * card's own title for screen readers only, so the panel shows one title.
+   */
+  inPanel?: boolean;
 }
 
 type RegenerateRpcRow = {
@@ -121,7 +126,11 @@ function ShowAccessCodesCardForShow({
   initialError = null,
   canLoadCodes = false,
   canRegenerate = false,
+  inPanel = false,
 }: ShowAccessCodesCardProps) {
+  const title = (
+    <CardTitle className={inPanel ? 'sr-only' : undefined}>Show Access Codes</CardTitle>
+  );
   // The non-judge codes a regeneration returned. They are only the fallback if the re-read
   // below fails: neither RPC returns a judge code, so the re-read is what lists the judges.
   const [generatedPasscodes, setGeneratedPasscodes] = useState<ShowPasscodes | null>(null);
@@ -256,7 +265,7 @@ function ShowAccessCodesCardForShow({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Show Access Codes</CardTitle>
+          {title}
           <CardDescription>Loading the codes available to your show role.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -273,7 +282,7 @@ function ShowAccessCodesCardForShow({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Show Access Codes</CardTitle>
+          {title}
           <CardDescription>Your current codes are still active.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -303,7 +312,7 @@ function ShowAccessCodesCardForShow({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Show Access Codes</CardTitle>
+          {title}
           <CardDescription>
             {canRegenerate
               ? 'These codes were created before saved display was available. Their original values cannot be recovered.'
@@ -339,7 +348,7 @@ function ShowAccessCodesCardForShow({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Show Access Codes</CardTitle>
+          {title}
           <CardDescription>No access codes are available for this show yet.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -357,7 +366,7 @@ function ShowAccessCodesCardForShow({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Show Access Codes</CardTitle>
+        {title}
         <CardDescription>
           {regenerationState === 'success'
             ? 'New access codes were generated and saved. They will remain available here until you regenerate them.'

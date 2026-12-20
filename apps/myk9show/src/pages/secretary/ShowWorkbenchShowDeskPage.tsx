@@ -146,6 +146,7 @@ function ShowWorkbenchShowDeskBody() {
             showDate={currentShow.startDate}
             canLoadCodes
             canRegenerate
+            inPanel
           />
         ),
       },

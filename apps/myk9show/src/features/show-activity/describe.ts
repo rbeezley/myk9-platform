@@ -223,15 +223,20 @@ export function visibleActivity(
   return filterActivity(rows, filter).filter(row => matchesActivitySearch(row, search));
 }
 
-/** "Jan 20, 3:12 PM" in the show's time zone. */
-export function dateTimeInZone(iso: string, timeZone: string): string {
+/** Formats "Jan 20, 3:12 PM" in the show's time zone; build once, use for every line. */
+export function dateTimeFormatter(timeZone: string): Intl.DateTimeFormat {
   return new Intl.DateTimeFormat('en-US', {
     timeZone,
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-  }).format(new Date(iso));
+  });
+}
+
+/** "Jan 20, 3:12 PM" in the show's time zone. */
+export function dateTimeInZone(iso: string, timeZone: string): string {
+  return dateTimeFormatter(timeZone).format(new Date(iso));
 }
 
 /** "CT" for America/Chicago; the zone's own name when the browser has no short form. */

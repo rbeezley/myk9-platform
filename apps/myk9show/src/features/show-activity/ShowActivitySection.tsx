@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import ReactDOMServer from 'react-dom/server';
 import { ChevronDown, ChevronRight, MoreHorizontal, Printer, Search } from 'lucide-react';
@@ -26,7 +26,7 @@ import { getShowActivity } from './api';
 import { ACTIVITY_FILTERS, visibleActivity } from './describe';
 import { ShowActivityReport } from './ShowActivityReport';
 import { ShowActivityTable } from './ShowActivityTable';
-import { SHOW_ACTIVITY_LIMIT } from './types';
+import { SHOW_ACTIVITY_LIMIT, type ShowActivityRow } from './types';
 
 interface ShowActivitySectionProps {
   showId: string;
@@ -44,8 +44,8 @@ interface ShowActivitySectionProps {
  * route admits show managers only, and the server function refuses anyone else.
  *
  * MYK9-3253: the lines show as a native table in the app's theme, with a search box and the
- * kind filter. Print (under More) prints a hidden frame built from the same rows, filter and
- * search, so what is shown is what prints.
+ * kind filter. Print (under More) builds a hidden frame from the same rows, filter and search at
+ * the moment it is chosen, so what is shown is what prints, and typing never rebuilds it.
  */
 export function ShowActivitySection({
   showId,
@@ -58,7 +58,17 @@ export function ShowActivitySection({
   const [openedAt, setOpenedAt] = useState(0);
   const [filter, setFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
+  // The list follows the typing a beat behind, so a long list never makes the box lag.
+  const deferredSearch = useDeferredValue(search);
+  // The printout, built only when Print is chosen; `id` makes each choice a fresh frame.
+  const [printDoc, setPrintDoc] = useState<{
+    id: number;
+    html: string;
+    rows: readonly ShowActivityRow[];
+  } | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  // The printout frame is dropped while rows reload; coming back must not print it again.
+  const printedId = useRef<number | null>(null);
   const isOnline = useOnlineStatus();
   const query = useQuery({
     queryKey: queryKeys.showActivityTimeline(showId),
@@ -74,36 +84,29 @@ export function ShowActivitySection({
   const hasFreshRead = query.isSuccess && query.dataUpdatedAt >= openedAt;
   const readyRows = open && hasFreshRead && !query.isFetching && !query.isError ? query.data : null;
   const shownRows = useMemo(
-    () => (readyRows ? visibleActivity(readyRows, filter, search) : []),
-    [readyRows, filter, search]
+    () => (readyRows ? visibleActivity(readyRows, filter, deferredSearch) : []),
+    [readyRows, filter, deferredSearch]
   );
 
-  const srcDoc = useMemo(() => {
-    // Never a frame to read or print while the rows are being replaced, stale, or the read failed.
-    if (!open || !hasFreshRead || query.isFetching || query.isError) return null;
-    return renderReportToHtml(
-      ReactDOMServer.renderToStaticMarkup(
-        <ShowActivityReport
-          showId={showId}
-          showName={showName}
-          filter={filter}
-          search={search}
-          showActivity={{ data: query.data ?? [], isError: false, timeZone }}
-        />
-      )
-    );
-  }, [
-    open,
-    hasFreshRead,
-    query.isFetching,
-    query.isError,
-    query.data,
-    showId,
-    showName,
-    filter,
-    search,
-    timeZone,
-  ]);
+  const printActivity = () => {
+    // Never a printout while the rows are being replaced, stale, or the read failed.
+    if (!readyRows) return;
+    setPrintDoc({
+      id: Date.now(),
+      rows: readyRows,
+      html: renderReportToHtml(
+        ReactDOMServer.renderToStaticMarkup(
+          <ShowActivityReport
+            showId={showId}
+            showName={showName}
+            filter={filter}
+            search={search}
+            showActivity={{ data: readyRows, isError: false, timeZone }}
+          />
+        )
+      ),
+    });
+  };
 
   return (
     <Collapsible
@@ -184,8 +187,8 @@ export function ShowActivitySection({
                   <DropdownMenuContent align="end" className="min-w-[200px]">
                     <DropdownMenuItem
                       className="min-h-11"
-                      disabled={srcDoc === null}
-                      onClick={() => printIframe(frameRef)}
+                      disabled={readyRows === null}
+                      onClick={printActivity}
                     >
                       <Printer aria-hidden="true" />
                       Print activity
@@ -228,12 +231,19 @@ export function ShowActivitySection({
                   ) : (
                     <ShowActivityTable showId={showId} rows={shownRows} timeZone={timeZone} />
                   )}
-                  {srcDoc !== null && (
+                  {/* A printout built from rows since replaced is dropped, never shown or printed. */}
+                  {printDoc !== null && printDoc.rows === readyRows && (
                     // Print only: never seen, never focused; the table above is what people read.
                     <iframe
+                      key={printDoc.id}
                       ref={frameRef}
                       title="Show activity printout"
-                      srcDoc={srcDoc}
+                      srcDoc={printDoc.html}
+                      onLoad={() => {
+                        if (printedId.current === printDoc.id) return;
+                        printedId.current = printDoc.id;
+                        printIframe(frameRef);
+                      }}
                       aria-hidden="true"
                       tabIndex={-1}
                       className="pointer-events-none fixed -left-[10000px] top-0 h-px w-px opacity-0"

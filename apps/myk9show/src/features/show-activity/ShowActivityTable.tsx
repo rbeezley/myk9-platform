@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { dateTimeInZone, describeActivity, describeActor, zoneLabel } from './describe';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { dateTimeFormatter, describeActivity, describeActor, zoneLabel } from './describe';
 import type { ShowActivityRow } from './types';
 
 interface ShowActivityTableProps {
@@ -27,34 +29,20 @@ function WhatHappened({ showId, row }: { showId: string; row: ShowActivityRow })
 }
 
 export function ShowActivityTable({ showId, rows, timeZone }: ShowActivityTableProps) {
-  return (
-    <>
-      {/* Phones: one stacked line per event, so nothing scrolls sideways. */}
-      <ul
-        aria-label="Show activity, newest first"
-        className="max-h-[28rem] divide-y overflow-y-auto rounded-md border text-sm sm:hidden"
-      >
-        {rows.map((row, index) => (
-          <li key={`${row.occurredAt}-${row.kind}-${index}`} className="space-y-1 px-3 py-2">
-            <div className="flex justify-between gap-3 text-xs text-muted-foreground">
-              <span>
-                {dateTimeInZone(row.occurredAt, timeZone)} {zoneLabel(timeZone)}
-              </span>
-              <span>{describeActor(row)}</span>
-            </div>
-            <div>
-              <WhatHappened showId={showId} row={row} />
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="hidden max-h-[28rem] overflow-auto rounded-md border sm:block">
+  // One formatter and one zone label per render, not one per line.
+  const format = useMemo(() => dateTimeFormatter(timeZone), [timeZone]);
+  const zone = useMemo(() => zoneLabel(timeZone), [timeZone]);
+  // Tailwind's `sm` breakpoint: only one of the two layouts is ever built.
+  const wide = useMediaQuery('(min-width: 640px)', true);
+  if (wide) {
+    return (
+      <div className="max-h-[28rem] overflow-auto rounded-md border">
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">Show activity, newest first</caption>
           <thead className="sticky top-0 bg-muted text-left text-xs font-medium text-muted-foreground">
             <tr>
               <th scope="col" className="whitespace-nowrap px-3 py-2">
-                Date &amp; time ({zoneLabel(timeZone)})
+                Date &amp; time ({zone})
               </th>
               <th scope="col" className="px-3 py-2">
                 What happened
@@ -65,22 +53,43 @@ export function ShowActivityTable({ showId, rows, timeZone }: ShowActivityTableP
             </tr>
           </thead>
           <tbody className="divide-y">
-            {rows.map((row, index) => {
-              return (
-                <tr key={`${row.occurredAt}-${row.kind}-${index}`} className="align-top">
-                  <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
-                    {dateTimeInZone(row.occurredAt, timeZone)}
-                  </td>
-                  <td className="px-3 py-2">
-                    <WhatHappened showId={showId} row={row} />
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2">{describeActor(row)}</td>
-                </tr>
-              );
-            })}
+            {rows.map((row, index) => (
+              <tr key={`${row.occurredAt}-${row.kind}-${index}`} className="align-top">
+                <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                  {format.format(new Date(row.occurredAt))}
+                </td>
+                <td className="px-3 py-2">
+                  <WhatHappened showId={showId} row={row} />
+                </td>
+                <td className="whitespace-nowrap px-3 py-2">{describeActor(row)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
+    );
+  }
+  return (
+    <>
+      {/* Phones: one stacked line per event, so nothing scrolls sideways. */}
+      <ul
+        aria-label="Show activity, newest first"
+        className="max-h-[28rem] divide-y overflow-y-auto rounded-md border text-sm"
+      >
+        {rows.map((row, index) => (
+          <li key={`${row.occurredAt}-${row.kind}-${index}`} className="space-y-1 px-3 py-2">
+            <div className="flex justify-between gap-3 text-xs text-muted-foreground">
+              <span>
+                {format.format(new Date(row.occurredAt))} {zone}
+              </span>
+              <span>{describeActor(row)}</span>
+            </div>
+            <div>
+              <WhatHappened showId={showId} row={row} />
+            </div>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

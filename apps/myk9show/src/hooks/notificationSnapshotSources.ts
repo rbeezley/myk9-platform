@@ -58,7 +58,9 @@ export async function fetchEntryRowsByClass(classIds: string[]): Promise<unknown
  */
 export async function fetchWatchedClassIds(
   showIds: string[],
-  watch: NotificationWatchSet
+  watch: NotificationWatchSet,
+  /** Only look inside these classes: asks whether a class the monitor lacks now holds a watched dog. */
+  withinClassIds?: string[]
 ): Promise<string[]> {
   const classIds = new Set<string>();
   const collect = (rows: unknown[] | null) => {
@@ -66,31 +68,33 @@ export async function fetchWatchedClassIds(
   };
   const reads: Array<PromiseLike<void>> = [];
   if (watch.ownedDogIds.size > 0) {
+    let query = supabase
+      .from('view_authenticated_entry_results')
+      .select('class_id')
+      .in('show_id', showIds)
+      .in('dog_id', [...watch.ownedDogIds]);
+    if (withinClassIds) query = query.in('class_id', withinClassIds);
     reads.push(
-      supabase
-        .from('view_authenticated_entry_results')
-        .select('class_id')
-        .in('show_id', showIds)
-        .in('dog_id', [...watch.ownedDogIds])
-        .then(({ data, error }) => {
-          if (error) throw error;
-          collect(data);
-        })
+      query.then(({ data, error }) => {
+        if (error) throw error;
+        collect(data);
+      })
     );
   }
   for (const showId of showIds) {
     const armbands = watch.favoriteArmbandsByShow.get(showId);
     if (!armbands || armbands.size === 0) continue;
+    let query = supabase
+      .from('view_authenticated_entry_results')
+      .select('class_id')
+      .eq('show_id', showId)
+      .in('armband', [...armbands]);
+    if (withinClassIds) query = query.in('class_id', withinClassIds);
     reads.push(
-      supabase
-        .from('view_authenticated_entry_results')
-        .select('class_id')
-        .eq('show_id', showId)
-        .in('armband', [...armbands])
-        .then(({ data, error }) => {
-          if (error) throw error;
-          collect(data);
-        })
+      query.then(({ data, error }) => {
+        if (error) throw error;
+        collect(data);
+      })
     );
   }
   await Promise.all(reads);

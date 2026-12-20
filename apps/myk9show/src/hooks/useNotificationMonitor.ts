@@ -4,7 +4,11 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useNotificationDelivery } from '@/hooks/useNotificationDelivery';
 import { useShowChannelsLive } from '@/hooks/useShowChannelsLive';
-import { fetchClassSnapshot, fetchNotificationSnapshot } from '@/hooks/notificationSnapshotSources';
+import {
+  fetchClassSnapshot,
+  fetchNotificationSnapshot,
+  fetchWatchedClassIds,
+} from '@/hooks/notificationSnapshotSources';
 import { mergeClassSnapshot, mergeShowSnapshot } from '@/hooks/notificationSnapshotMerge';
 import { useShowDayData } from '@/hooks/queries/useShowDayData';
 import { useShowStore } from '@/store/showStore';
@@ -597,13 +601,30 @@ export function useNotificationMonitor(): void {
         // Legacy or unscoped: nothing says what changed, so read everything.
         fullPending = true;
       } else {
-        // MYK9-3267: the snapshot holds only watched classes; a change to any other class
-        // cannot alert, so it costs no read. Before a base exists the first read is full anyway.
+        // MYK9-3267: the snapshot holds only watched classes, so a change to a class it lacks
+        // costs a read only when that class now holds a watched dog (a late entry, a move-up, an
+        // armband assigned): then its whole show is read and the class is a silent baseline.
         const base = latestSnapshotRef.current;
         const known = base ? new Set(base.classes.map(row => (row as { id: string }).id)) : null;
         const named = known
           ? signal.classIds.filter(classId => known.has(classId))
           : signal.classIds;
+        const unknown = known ? signal.classIds.filter(classId => !known.has(classId)) : [];
+        if (unknown.length > 0) {
+          void fetchWatchedClassIds([showId], watchSetRef.current, unknown).then(
+            watched => {
+              if (disposed || watched.length === 0) return;
+              showsPending.add(showId);
+              nudge();
+            },
+            () => {
+              // A failed look-up must not lose the change: the next read is a full one.
+              if (disposed) return;
+              fullPending = true;
+              nudge();
+            }
+          );
+        }
         if (named.length === 0) return;
         const ids = classesPending.get(showId) ?? new Set<string>();
         for (const classId of named) ids.add(classId);

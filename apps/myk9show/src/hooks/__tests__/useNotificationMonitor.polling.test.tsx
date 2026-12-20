@@ -297,11 +297,19 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
     beforeEach(() => {
       mocks.from.mockImplementation((table: keyof typeof mocks.tables) => {
         const inArgs: Array<[string, unknown]> = [];
+        // Like the server, a class_id filter keeps only the rows in those classes.
+        const rows = () => {
+          const wanted = inArgs.find(([col]) => col === 'class_id')?.[1] as string[] | undefined;
+          const all = mocks.tables[table] as Array<{ class_id?: string }>;
+          return wanted && table === 'view_authenticated_entry_results'
+            ? all.filter(row => row.class_id && wanted.includes(row.class_id))
+            : all;
+        };
         const settle = () =>
           Promise.resolve(
             failReads
               ? { data: null, error: { message: 'offline' } }
-              : { data: mocks.tables[table], error: null }
+              : { data: rows(), error: null }
           );
         const chain: Record<string, unknown> = {
           inArgs,
@@ -413,8 +421,27 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
         changeListener?.({ table: 'entries', classIds: ['class-other'] });
         await vi.advanceTimersByTimeAsync(400);
       });
+      // One look-up inside that class finds no watched dog; no class or entry snapshot follows.
+      expect(showReads()).toBe(2);
       expect(fromCalls('classes')).toBe(1);
-      expect(showReads()).toBe(1);
+      expect(inValues('view_authenticated_entry_results', 'class_id')).toHaveLength(2);
+    });
+
+    it('reads the show when a class the monitor lacks now holds a watched dog (MYK9-3267)', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      mocks.tables.classes = [...classesWithShow(), ...classesWithShow({ id: 'class-new' })];
+      mocks.tables.view_authenticated_entry_results = [
+        entry({ check_in_status: 'no-status' }),
+        entry({ id: 'e-new', class_id: 'class-new' }),
+      ];
+      await act(async () => {
+        changeListener?.({ table: 'entries', classIds: ['class-new'] });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(showReads()).toBe(3);
+      expect(inValues('classes', 'id').at(-1)).toEqual(['class-1', 'class-new']);
+      expect(deliveredTypes()).toEqual([]);
     });
 
     it('keeps reading in full after a failed resume until a full read succeeds', async () => {

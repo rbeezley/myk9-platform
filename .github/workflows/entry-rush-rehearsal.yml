@@ -332,6 +332,8 @@ jobs:
           RUSH_START_AT: ${{ needs.prepare.outputs.start-at-ms }}
           RUSH_EXHIBITOR_PASSWORD: ${{ secrets.RUSH_EXHIBITOR_PASSWORD }}
           STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+          # MYK9-3244: recorded in each shard artifact; the build step bakes it into the app.
+          VITE_CLASS_BUNDLE: ${{ inputs.class_bundle == 'on' && 'true' || 'false' }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
@@ -419,7 +421,6 @@ jobs:
         working-directory: apps/myk9show
         env:
           COMPUTE_TIER: ${{ inputs.compute_tier }}
-          VITE_CLASS_BUNDLE: ${{ inputs.class_bundle == 'on' && 'true' || 'false' }}
         run: |
           # Actions runs this as `bash -e`; the evidence must reach the summary on a failed step too.
           set +e

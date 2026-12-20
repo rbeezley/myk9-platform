@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BARRIER_MS } from '@/services/replication/classBundleRendezvous';
 import { LoadVirtualUser } from './loadVirtualUser';
 
 /**
@@ -32,7 +33,7 @@ type Stage = 'answers' | 'fails' | 'too_large';
 
 function reader(
   bundle: Stage | { counts: Stage; rows: Stage },
-  options: { rowsDelayMs?: number; assignments?: unknown[] } = {}
+  options: { rowsDelayMs?: number; trialsCountDelayMs?: number; assignments?: unknown[] } = {}
 ) {
   const stages = typeof bundle === 'string' ? { counts: bundle, rows: bundle } : bundle;
   const paths: string[] = [];
@@ -56,6 +57,9 @@ function reader(
       );
     }
     if (path === 'judge_assignments' && !head) return json(options.assignments ?? []);
+    if (path === 'trials' && head && options.trialsCountDelayMs) {
+      await new Promise(resolve => setTimeout(resolve, options.trialsCountDelayMs));
+    }
     return json([]);
   }) as unknown as typeof fetch;
   const user = new LoadVirtualUser(
@@ -131,6 +135,19 @@ describe('reader class bundle (MYK9-3244)', () => {
     expect(bundleCalls(paths)).toBe(2);
     expect(tableCounts(paths).sort()).toEqual(['classes (count)', 'trials (count)']);
     expect(tableReads(paths)).toEqual([]);
+  });
+
+  it('reads rows per table when the passes reach the rows stage too far apart', async () => {
+    // The counts call fails and the trials HEAD count is slow, so the classes pass waits alone
+    // at the rows meeting past the app's barrier, as a phone under load would.
+    const { user, paths } = reader(
+      { counts: 'fails', rows: 'answers' },
+      { trialsCountDelayMs: BARRIER_MS + 300 }
+    );
+    await user.syncOnce();
+
+    expect(bundleCalls(paths)).toBe(1);
+    expect(tableReads(paths)).toEqual(expect.arrayContaining(['trials', 'classes']));
   });
 
   it('enriches with its own reads when an invalidation lands during the rows call', async () => {

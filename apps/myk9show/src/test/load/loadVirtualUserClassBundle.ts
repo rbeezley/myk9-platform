@@ -1,4 +1,5 @@
 import type { ReaderContext } from './loadVirtualUserContext';
+import { createRendezvous } from '@/services/replication/classBundleRendezvous';
 import { enrichClassRows, type EnrichableClassRow } from './loadVirtualUserEnrichment';
 
 /**
@@ -11,8 +12,9 @@ import { enrichClassRows, type EnrichableClassRow } from './loadVirtualUserEnric
  * the lookups only if no invalidation happened while the rows call ran (the app's
  * `usableLookups`); otherwise they are enriched with the reader's own reads, as the app does.
  *
- * On with the effective setting (`loadClassBundleOn`, `loadWorkloadVersion.ts`). Restated, not
- * imported, for the reason in `loadVirtualUserContext.ts`.
+ * The passes meet through the app's own `classBundleRendezvous.ts` (no imports, so safe under
+ * Node); only the calls are restated, for the reason in `loadVirtualUserContext.ts`. On with the
+ * effective setting (`loadClassBundleOn`, `loadWorkloadVersion.ts`).
  */
 
 const BUNDLE_VERSION = 1;
@@ -27,12 +29,6 @@ interface BundleAnswer {
   trials?: BundledRow[];
   classes?: Array<EnrichableClassRow & BundledRow>;
   lookups?: { trials?: Array<{ id: string; show_id?: string | null }> };
-}
-
-interface BundledRows {
-  readonly answer: BundleAnswer & { trials: BundledRow[]; classes: EnrichableClassRow[] };
-  /** The enrichment generation when the rows call began. */
-  readonly startedGeneration: number;
 }
 
 /** One pass's meeting of the trials and classes downloads; each stage calls the RPC at most once. */
@@ -65,34 +61,38 @@ async function callBundle(
 }
 
 export function createClassBundlePass(ctx: ReaderContext): ClassBundlePass {
-  let counts: Promise<BundleAnswer | null> | undefined;
-  let rows: Promise<BundledRows | null> | undefined;
-  const readRows = async (): Promise<BundledRows | null> => {
-    const startedGeneration = ctx.enrichmentCache.startedGeneration;
+  // The app's own meeting code: each stage starts only when both passes arrive within
+  // `BARRIER_MS`; a pass left alone, or a failed call, reads per table.
+  const meetCounts = createRendezvous<undefined, number | null>(async () => {
+    const answer = await callBundle(ctx, 'counts');
+    const pick = (table: BundledTable) => {
+      const value = answer?.counts?.[table];
+      return typeof value === 'number' ? value : null;
+    };
+    return answer ? { trials: pick('trials'), classes: pick('classes') } : null;
+  });
+  const meetRows = createRendezvous<undefined, BundleAnswer>(async () => {
     const answer = await callBundle(ctx, 'rows');
     if (!answer || !Array.isArray(answer.trials) || !Array.isArray(answer.classes)) return null;
-    return {
-      answer: answer as BundledRows['answer'],
-      startedGeneration,
-    };
-  };
+    return { trials: answer, classes: answer };
+  });
+  // The classes pass's generation when it reached the rows meeting (the app's `readStart`).
+  let classesReadStart: number | undefined;
+  let classesAnswer: BundleAnswer | null = null;
   return {
-    async count(table) {
-      counts ??= callBundle(ctx, 'counts');
-      const value = (await counts)?.counts?.[table];
-      return typeof value === 'number' ? value : null;
-    },
+    count: table => meetCounts('pass', table, undefined, ctx.signal).then(value => value ?? null),
     async rows(table) {
-      rows ??= readRows();
-      return (await rows)?.answer[table] ?? null;
+      if (table === 'classes') classesReadStart = ctx.enrichmentCache.startedGeneration;
+      const answer = await meetRows('pass', table, undefined, ctx.signal);
+      if (table === 'classes') classesAnswer = answer;
+      return (answer?.[table] as BundledRow[] | undefined) ?? null;
     },
     async enrich(classRows) {
-      const bundled = await rows;
       const cache = ctx.enrichmentCache;
-      if (bundled && bundled.startedGeneration === cache.startedGeneration) {
+      if (classesAnswer && classesReadStart === cache.startedGeneration) {
         // The lookups came with the rows: the classes are enriched with no further request.
-        cache.learnTrials(bundled.answer.lookups?.trials ?? []);
-        cache.remember(classRows, bundled.startedGeneration);
+        cache.learnTrials(classesAnswer.lookups?.trials ?? []);
+        cache.remember(classRows, classesReadStart);
         return;
       }
       await enrichClassRows(ctx, classRows);

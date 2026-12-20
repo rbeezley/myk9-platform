@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildLoadEvidence, writeLoadEvidence } from '../src/test/load/loadEvidence';
+import { LOAD_WORKLOAD_VERSION } from '../src/test/load/loadWorkloadVersion';
 import { readUsablePlatformArtifact } from '../src/test/load/loadPlatformArtifact';
 import { evaluateLoadResult } from '../src/test/load/loadEvaluation';
 import {
@@ -96,6 +97,9 @@ if (platformArtifact) {
   );
 }
 const evidence = buildLoadEvidence({
+  // Recorded by the shards that ran (MYK9-3244), never this process's environment; shards older
+  // than the field predate the class bundle, so they ran the base workload.
+  workloadVersion: aggregate.workloadVersion ?? LOAD_WORKLOAD_VERSION,
   target: aggregate.target,
   scenario,
   observation: aggregate.observation,

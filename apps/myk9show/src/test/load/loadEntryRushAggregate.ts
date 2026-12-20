@@ -46,6 +46,9 @@ export function assertRushShardSet(artifacts: readonly RushShardArtifact[]): voi
     if (artifact.shard.count !== first.shard.count) {
       throw new Error('Shard artifacts disagree on the shard count.');
     }
+    if ((artifact.classBundle ?? false) !== (first.classBundle ?? false)) {
+      throw new Error('Shard artifacts mix class bundle on and off.');
+    }
   }
   const seen = new Set<number>();
   for (const artifact of artifacts) {
@@ -128,6 +131,7 @@ export function aggregateRushStep(
     plannedRampMs: first.rampMs,
     evaluation,
     platform: [...platform],
+    classBundle: first.classBundle ?? false,
   };
 }
 

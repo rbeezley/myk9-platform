@@ -1,5 +1,5 @@
 import { ArrowRight, MessageSquareText } from 'lucide-react';
-import { entryFormDogLabels } from './entryFormDogLabels';
+import { entryFormDogLabels, summarizeDogLabels } from './entryFormDogLabels';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
@@ -277,6 +277,8 @@ export function EntryRegistrationQueue({
             const focused = focusedKey === group.groupKey;
             const selected = selectedKeys.has(group.groupKey);
             const dogNames = entryFormDogLabels(group.entries);
+            const dogSummary = summarizeDogLabels(dogNames);
+            const allDogs = dogNames.join(', ');
 
             return (
               <div
@@ -320,9 +322,16 @@ export function EntryRegistrationQueue({
                       </div>
                     </div>
 
-                    <p className="text-sm font-medium">
-                      {dogNames.join(', ')} · {group.entryCount}{' '}
-                      {group.entryCount === 1 ? 'Entry' : 'Entries'}
+                    <p className="text-sm font-medium" title={allDogs}>
+                      {dogSummary === allDogs ? (
+                        dogSummary
+                      ) : (
+                        <>
+                          <span aria-hidden="true">{dogSummary}</span>
+                          <span className="sr-only">{allDogs}</span>
+                        </>
+                      )}{' '}
+                      · {group.entryCount} {group.entryCount === 1 ? 'Entry' : 'Entries'}
                     </p>
 
                     <EntryFormTrialClasses entries={group.entries} truncate={false} />
@@ -366,8 +375,15 @@ export function EntryRegistrationQueue({
                     </div>
 
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium" title={dogNames.join(', ')}>
-                        {dogNames.join(', ')}
+                      <p className="truncate text-sm font-medium" title={allDogs}>
+                        {dogSummary === allDogs ? (
+                          dogSummary
+                        ) : (
+                          <>
+                            <span aria-hidden="true">{dogSummary}</span>
+                            <span className="sr-only">{allDogs}</span>
+                          </>
+                        )}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {group.entryCount} {group.entryCount === 1 ? 'Entry' : 'Entries'} ·{' '}
@@ -414,26 +430,28 @@ export function EntryRegistrationQueue({
         <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
           Showing {rangeStart}&ndash;{rangeEnd} of {total} {total === 1 ? 'form' : 'forms'}
         </p>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="touch"
-            onClick={() => onPageChange(pageIndex - 1)}
-            disabled={pageIndex === 0}
-          >
-            Previous
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="touch"
-            onClick={() => onPageChange(pageIndex + 1)}
-            disabled={pageIndex >= pageCount - 1}
-          >
-            Next
-          </Button>
-        </div>
+        {pageCount > 1 && (
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="touch"
+              onClick={() => onPageChange(pageIndex - 1)}
+              disabled={pageIndex === 0}
+            >
+              Previous
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="touch"
+              onClick={() => onPageChange(pageIndex + 1)}
+              disabled={pageIndex >= pageCount - 1}
+            >
+              Next
+            </Button>
+          </div>
+        )}
       </nav>
     </section>
   );

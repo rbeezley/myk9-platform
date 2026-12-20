@@ -84,7 +84,7 @@ test.describe('Phase 1 UAT - Secretary disposable entry management', () => {
 
     await page
       .getByRole('textbox', {
-        name: 'Search exhibitor, dog, handler, armband, confirmation, class…',
+        name: 'Search entry forms',
       })
       .fill(seed.dogName);
     const registrationRow = page

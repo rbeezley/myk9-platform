@@ -118,6 +118,47 @@ describe('EntryRegistrationQueue', () => {
   });
 
   describe('desktop layout (viewport >= 768px)', () => {
+    it('shows the first dog and how many more, with every dog still readable (MYK9-3247)', () => {
+      const groups = groupEntriesByShowRegistration([
+        {
+          ...entry('entry-1', 'registration-1', 'Mary Smith'),
+          dogName: 'Willow',
+          armbandNumber: '100',
+        },
+        { ...entry('entry-2', 'registration-1', 'Mary Smith'), dogName: 'Ranger' },
+        { ...entry('entry-3', 'registration-1', 'Mary Smith'), dogName: 'Juni' },
+      ]);
+      render(
+        <EntryRegistrationQueue
+          groups={groups}
+          focusedKey={null}
+          selectedKeys={new Set()}
+          allSelected={false}
+          partiallySelected={false}
+          onFocus={vi.fn()}
+          onToggle={vi.fn()}
+          onToggleAll={vi.fn()}
+          rangeStart={1}
+          rangeEnd={1}
+          total={1}
+          pageIndex={0}
+          pageCount={1}
+          onPageChange={vi.fn()}
+        />
+      );
+
+      expect(screen.getByText('Willow #100 + 2 more')).toBeInTheDocument();
+      expect(screen.getByText('Willow #100, Ranger, Juni')).toHaveClass('sr-only');
+    });
+
+    it('draws no Previous and Next buttons when everything fits on one page (MYK9-3247)', () => {
+      renderQueue();
+
+      expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+      expect(screen.getByRole('status')).toHaveTextContent('Showing 1–2 of 2 forms');
+    });
+
     it('marks the focused row persistently and shows one primary action', () => {
       restoreMatchMedia = stubMatchMedia(true);
       renderQueue();

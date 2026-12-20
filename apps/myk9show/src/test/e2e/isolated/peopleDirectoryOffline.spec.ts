@@ -89,7 +89,7 @@ async function readSavedDirectory(page: Page): Promise<SavedDirectory | null> {
 }
 
 async function searchEntryForms(page: Page): Promise<void> {
-  const search = page.getByPlaceholder(/Search exhibitor, dog, handler/i);
+  const search = page.getByPlaceholder(/Search entry forms/i);
   await expect(search).toBeVisible({ timeout: 45_000 });
   await search.fill(TARGET_PERSON.lastName);
 }

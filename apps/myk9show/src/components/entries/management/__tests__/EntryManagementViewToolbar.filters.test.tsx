@@ -103,9 +103,9 @@ describe('EntryManagementViewToolbar filters', () => {
     renderToolbar({ queues: ['needs-review', 'payment-due'] }, { shown: 15, total: 214 });
 
     expect(screen.getByRole('button', { name: /^Filter/ })).toBeInTheDocument();
-    expect(
-      screen.getByRole('textbox', { name: /Search exhibitor, dog, handler/ })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^Search entry forms/ })).toBeInTheDocument();
+    // What search covers is one tap away, not crammed into the placeholder (MYK9-3247).
+    expect(screen.getByRole('button', { name: 'What search covers' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Show:/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /add entry/i })).not.toBeInTheDocument();

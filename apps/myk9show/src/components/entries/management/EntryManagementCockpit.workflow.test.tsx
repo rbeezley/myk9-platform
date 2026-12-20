@@ -563,17 +563,13 @@ describe('EntryManagementCockpit whole-show totals line (MYK9-635)', () => {
       { entries: SPLIT_CLASS_ENTRIES }
     );
 
-    expect(screen.getByTestId('registration-totals')).toHaveTextContent(
-      '3 entries from 2 entry forms. The All view includes Needs review.'
-    );
+    expect(screen.getByTestId('registration-totals')).toHaveTextContent('2 forms · 3 entries');
   });
 
-  it('says "entry form" and "entry" in the singular for a one-entry show', () => {
+  it('says "form" and "entry" in the singular for a one-entry show', () => {
     renderCockpit(vi.fn<StatusChangeHandler>(async () => true));
 
-    expect(screen.getByTestId('registration-totals')).toHaveTextContent(
-      '1 entry from 1 entry form.'
-    );
+    expect(screen.getByTestId('registration-totals')).toHaveTextContent('1 form · 1 entry');
   });
 
   it('withholds the line under a class scope rather than printing a wrong entry count', () => {
@@ -599,7 +595,7 @@ describe('EntryManagementCockpit whole-show totals line (MYK9-635)', () => {
       entries: SPLIT_CLASS_ENTRIES,
       waitlistCount: 8,
     });
-    expect(screen.getByRole('link', { name: '8 on the waitlist' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^8 on waitlist/ })).toBeInTheDocument();
     unmount();
 
     renderCockpit(handler, {

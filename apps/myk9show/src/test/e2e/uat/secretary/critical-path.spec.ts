@@ -150,7 +150,7 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
     await expect(page.getByRole('button', { name: /^View:/ })).toHaveCount(0);
     await expect(
       page.getByRole('textbox', {
-        name: 'Search exhibitor, dog, handler, armband, confirmation, class…',
+        name: 'Search entry forms',
       })
     ).toBeVisible();
     await expect(page.getByRole('button', { name: /^Filter/ })).toBeVisible();
@@ -172,7 +172,7 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
     await page.getByRole('link', { name: 'Back to entry forms' }).click();
     await expect(
       page.getByRole('textbox', {
-        name: 'Search exhibitor, dog, handler, armband, confirmation, class…',
+        name: 'Search entry forms',
       })
     ).toBeVisible();
 

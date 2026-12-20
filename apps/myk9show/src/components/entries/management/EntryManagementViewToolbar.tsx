@@ -5,6 +5,9 @@
  * (Pulls, Move-ups, ...) are their own views and draw no toolbar.
  */
 import { useMemo, useRef } from 'react';
+import { CircleHelp } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { MASTER_DETAIL_QUERY } from '@/components/layout/MasterDetailLayout';
 import {
@@ -97,12 +100,29 @@ export function EntryManagementViewToolbar({
             <ListSearchField
               value={state.search}
               onChange={cockpit.setSearch}
-              placeholder="Search exhibitor, dog, handler, armband, confirmation, class…"
+              placeholder="Search entry forms"
               // Finding an entry is this tab's main job: a full field on a phone, never the icon.
               alwaysOpen
               // Wide enough that the long placeholder is not cut off mid-phrase (MYK9-3105).
               className="lg:w-96 xl:w-[28rem]"
             />
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-11 shrink-0"
+                  aria-label="What search covers"
+                >
+                  <CircleHelp className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-72 text-sm" align="start">
+                Search finds an exhibitor, dog, handler, armband, confirmation number or class,
+                across the whole show.
+              </PopoverContent>
+            </Popover>
             <ListFilterMenu fields={filterFields} triggerRef={filterButtonRef} />
           </div>
         }

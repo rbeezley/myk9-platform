@@ -14,6 +14,7 @@ import {
   assertMayRecordDeskPayment,
   deskPaymentRecordsMoney,
   assertReceivedMethodChosen,
+  groupPaymentNote,
   receivedPaymentDate,
   receivedPaymentReference,
   secretaryReceivedMethod,
@@ -225,6 +226,8 @@ export async function submitShowRegistration({
               method: receivedMethod,
               receivedOn: receivedPaymentDate(paymentMethod, paymentDetails),
               reference: receivedPaymentReference(paymentMethod, paymentDetails),
+              // MYK9-3140: each club or group payment keeps its own batch reference.
+              note: groupPaymentNote(paymentMethod, paymentDetails),
             },
           }
         : {}),

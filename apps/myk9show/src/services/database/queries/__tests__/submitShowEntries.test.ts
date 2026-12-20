@@ -124,6 +124,34 @@ describe('submitShowEntries', () => {
     });
   });
 
+  it("MYK9-3140: sends a received payment's note as p_payment.note", async () => {
+    mockRpc.mockResolvedValue(rpcSuccess);
+
+    await submitShowEntries({
+      ...baseParams,
+      paymentMethod: 'check',
+      submissionSource: 'show_desk' as const,
+      payment: {
+        method: 'check',
+        receivedOn: null,
+        reference: null,
+        note: 'Club or group reference: Club batch 7',
+      },
+    });
+
+    expect(mockRpc).toHaveBeenCalledWith(
+      'submit_show_entries',
+      expect.objectContaining({
+        p_payment: {
+          method: 'check',
+          received_on: null,
+          reference: null,
+          note: 'Club or group reference: Club batch 7',
+        },
+      })
+    );
+  });
+
   it('idempotent retry — same submissionId returns the same result on second call', async () => {
     // Both calls return the same data (RPC handles idempotency internally)
     mockRpc.mockResolvedValue(rpcSuccess);

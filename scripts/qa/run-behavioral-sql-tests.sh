@@ -171,6 +171,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1625_ringside_class_num_areas_test.sql"
   "$TEST_DIR/myk9_677_show_payments_ledger_test.sql"
   "$TEST_DIR/myk9_677_submit_entries_payment_test.sql"
+  "$TEST_DIR/myk9_3140_group_payment_note_test.sql"
   "$TEST_DIR/myk9_773_inherited_refund_follows_payment_test.sql"
   "$TEST_DIR/myk9_773_online_paid_server_cascade_test.sql"
   "$TEST_DIR/notification_preferences_sms_rls_test.sql"

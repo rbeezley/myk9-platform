@@ -67,6 +67,9 @@ const REGRESSION_SPECS = [
   '**/isolated/volunteerAtThisShow.spec.ts',
   // MYK9-3228: API requests per workflow (cold, returning, idle) against written budgets; read-only.
   '**/isolated/requestBudgets.spec.ts',
+  // MYK9-3237: two browsers on /messages/:showId: first message, live reply (real message_change frame),
+  // offline-then-online catch-up, sender names. Writes and removes its own thread; skips unless isolated.
+  '**/isolated/messagesLiveReply.spec.ts',
   // MYK9-3064: club waivers: secretary adds and requires one, exhibitor must type her name at
   // Payment (stops before Stripe), a paper acceptance shows on the entry form. Skips unless isolated.
   '**/isolated/clubWaiversJourney.spec.ts',

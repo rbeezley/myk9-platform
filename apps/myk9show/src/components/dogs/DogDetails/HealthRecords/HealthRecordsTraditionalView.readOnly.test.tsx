@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { HealthRecordsTraditionalView } from './HealthRecordsTraditionalView';
-import type { VetVisitRecord } from './HealthRecordsSection.types';
+import type { VetVisitRecord } from '@/types/health';
 
 const visit = {
   id: 'v1',

@@ -111,6 +111,8 @@ const signal = (id: string, op: 'INSERT' | 'UPDATE' = 'INSERT', extra = {}) => (
 describe('message live signals', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    // A minute after the fixtures were sent, so they are still news (MYK9-3293).
+    vi.setSystemTime(new Date(Date.parse(stamp) + 60_000));
     useMessageStore.getState().reset();
     useMessageStore.getState().setCurrentUserId('me');
     live.subs.length = 0;
@@ -315,6 +317,23 @@ describe('message live signals', () => {
 
     expect(useMessageStore.getState().threads).toHaveLength(1);
     expect(toasts.addToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an old unread message in the inbox without replaying it as a new toast', async () => {
+    db.threads = [];
+    const sub = await joined();
+    db.threads = [thread];
+    // MYK9-3293: a Dec 4 waitlist offer, still unread, found by a later read on another day.
+    db.messages = [message('old-offer', { created_at: '2026-12-04T18:00:00.000Z' })];
+
+    sub.listener(signal('old-offer'));
+    await settle();
+
+    expect(useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.id)).toEqual([
+      'old-offer',
+    ]);
+    expect(useMessageStore.getState().unreadCount).toBe(1);
+    expect(toasts.addToast).not.toHaveBeenCalled();
   });
 
   it('ignores signals for shows it is not subscribed to and malformed ones', async () => {

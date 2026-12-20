@@ -89,10 +89,11 @@ function Toast({ entry, onDismiss }: { entry: ToastEntry; onDismiss: (id: string
         </div>
         <button
           onClick={dismiss}
+          type="button"
           aria-label="Dismiss notification"
-          className="flex-shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="-mr-2 -mt-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 

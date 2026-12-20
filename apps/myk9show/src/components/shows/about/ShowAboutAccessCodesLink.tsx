@@ -5,7 +5,7 @@ import { SHOW_DESK_TOOL_PARAM } from '@/features/actions/showToolActions';
 const ACCESS_CODES_TOOL_ID = 'access-codes';
 
 /** Show Desk with the Access codes panel open: the same `?tool=` link the Actions menu row uses. */
-function getAccessCodesHref(showId: string): string {
+export function getAccessCodesHref(showId: string): string {
   const params = new URLSearchParams({ [SHOW_DESK_TOOL_PARAM]: ACCESS_CODES_TOOL_ID });
   return `/shows/${encodeURIComponent(showId)}?${params.toString()}`;
 }

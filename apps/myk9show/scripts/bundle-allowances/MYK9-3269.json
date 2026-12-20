@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3269",
+  "kb": 2,
+  "reason": "The finish-setup list on the Show Created screen is five rows of app text and links to existing Edit show tabs; it measured 1.5 KB over the ceiling."
+}

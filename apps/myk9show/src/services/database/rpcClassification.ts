@@ -116,6 +116,7 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'recorded_entry_handler_junior_flags',
   'registry_identity_taken',
   'replication_changes_since',
+  'replication_class_bundle',
   'ringside_claim_generation_current',
   'show_activity_timeline',
   'show_dogs_limited_view',

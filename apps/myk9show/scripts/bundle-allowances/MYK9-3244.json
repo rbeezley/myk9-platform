@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3244",
+  "kb": 4,
+  "reason": "Class bundle client (rendezvous, lookup reuse, account guard) behind features.classBundle adds about 3 KB of replication code."
+}

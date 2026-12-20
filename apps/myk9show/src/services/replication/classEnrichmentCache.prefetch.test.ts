@@ -82,7 +82,7 @@ describe('class trials prefetch (MYK9-2907)', () => {
     await resolveClassEnrichment(ROWS, deps);
 
     expect(trialsCalls()).toHaveLength(1);
-    expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, [TRIAL]);
+    expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, [TRIAL], undefined);
   });
 
   it('hands the sync signal to the read so a cancelled sync releases it', () => {
@@ -116,7 +116,7 @@ describe('class trials prefetch (MYK9-2907)', () => {
     prefetchClassTrials('trial-2');
     await resolveClassEnrichment(ROWS, deps);
     expect(trialsCalls()).toHaveLength(2);
-    expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, [TRIAL]);
+    expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, [TRIAL], undefined);
   });
 
   it('adds no request once the show of the trial is known', async () => {
@@ -133,7 +133,7 @@ describe('class trials prefetch (MYK9-2907)', () => {
     prefetchClassTrials('trial-1');
     await resolveClassEnrichment(ROWS, deps);
     expect(trialsCalls()).toHaveLength(2);
-    expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, [TRIAL]);
+    expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, [TRIAL], undefined);
   });
 
   it('lets a retry prefetch again after a failed read', async () => {

@@ -23,8 +23,9 @@ export function layoutFinishList(
   const wrapUp: FinishListItem[] = [];
   for (const item of items) {
     if (item === next) continue;
-    // The judge-day column answers the initials step itself, so its line is not listed again.
-    if (item.isJudgeSignOff && options.judgeDaysShown) continue;
+    // The judge-day column answers an open initials step itself, so that line is not listed
+    // again. Once every initial is in, the quiet "collected" tick stays in the list.
+    if (item.isJudgeSignOff && options.judgeDaysShown && item.state !== 'done') continue;
     if (item.isSubmission || item.key === 'close') wrapUp.push(item);
     else review.push(item);
   }

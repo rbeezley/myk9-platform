@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 
@@ -110,24 +110,41 @@ export function ResultsJudgeProgress({
     [records, rows, showId]
   );
   const rowsById = useMemo(() => new Map(rows.map(row => [row.id, row])), [rows]);
+  // Which days are open: the secretary's own choice wins; otherwise a day that ever opened by
+  // itself stays open, so recording the last initials of a day never snaps it shut (MYK9-3249).
+  const [chosen, setChosen] = useState<Readonly<Record<string, boolean>>>({});
+  const [everOpen, setEverOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const dayKeys = days.map(day => day.day || 'no-date');
+  const dayTallies = days.map(day => tallyJudgeDays(day.records, day.unjudged));
+  const tally = tallyJudgeDays(records, unjudged);
+  const firstInProgress = dayTallies.findIndex(item => item.inProgress > 0);
+  // A day still being judged waits for a tap, except the first one when nothing is due anywhere.
+  // A day with initials due, or with any judge done (and so any delivery note), opens by itself.
+  const openByDefault = (index: number) =>
+    dayTallies[index]!.due > 0 ||
+    dayTallies[index]!.done > 0 ||
+    (tally.due === 0 && index === firstInProgress);
+  const defaultOpenKeys = dayKeys.filter((_, index) => openByDefault(index)).join('|');
+  // Remember each day that opened by itself (React's adjust-state-while-rendering pattern).
+  const [seenDefaults, setSeenDefaults] = useState('');
+  if (defaultOpenKeys !== seenDefaults) {
+    setSeenDefaults(defaultOpenKeys);
+    const missing = defaultOpenKeys.split('|').filter(key => key && !everOpen.has(key));
+    if (missing.length > 0) setEverOpen(new Set([...everOpen, ...missing]));
+  }
+  const isOpen = (index: number) =>
+    chosen[dayKeys[index]!] ?? (openByDefault(index) || everOpen.has(dayKeys[index]!));
   if (!hasRecords) return null;
   const { returnTo, pending, onRecordInitials, onUndo } = rowProps;
   const doneWord =
     (records[0]?.registryId ?? unjudged[0]?.registryId ?? 'AKC').trim().toUpperCase() === 'AKC'
       ? 'initialled'
       : 'signed';
-  const tally = tallyJudgeDays(records, unjudged);
   const detail = [
     tally.due > 0 ? `${tally.due} due now` : null,
     tally.inProgress > 0 ? `${tally.inProgress} still in progress` : null,
     `${tally.done} of ${tally.total} judge ${tally.total === 1 ? 'day' : 'days'} ${doneWord}`,
   ].filter(Boolean);
-  // MYK9-3249: a day with initials due opens itself; with none due anywhere, the first day still
-  // being judged opens instead, so "Print results so far" is one look away. Others open on demand.
-  const dayTallies = days.map(day => tallyJudgeDays(day.records, day.unjudged));
-  const firstInProgress = dayTallies.findIndex(item => item.inProgress > 0);
-  const openByDefault = (index: number) =>
-    dayTallies[index]!.due > 0 || (tally.due === 0 && index === firstInProgress);
   return (
     <section id={JUDGE_DAYS_ANCHOR} ref={ref} aria-labelledby={headingId} className="space-y-2">
       <h3
@@ -144,7 +161,12 @@ export function ResultsJudgeProgress({
           <details
             key={day.day || 'no-date'}
             data-judge-day-group={day.day || 'no-date'}
-            open={openByDefault(index) || undefined}
+            open={isOpen(index)}
+            onToggle={event => {
+              const open = event.currentTarget.open;
+              const key = dayKeys[index]!;
+              if (open !== isOpen(index)) setChosen(current => ({ ...current, [key]: open }));
+            }}
             className="group rounded-lg border bg-card"
           >
             <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">

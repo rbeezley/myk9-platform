@@ -38,6 +38,15 @@ describe('layoutFinishList (MYK9-3249)', () => {
     expect(layout.review.map(line => line.key)).toContain('akc-judge');
   });
 
+  it('keeps the quiet collected tick in the list once every initial is in', () => {
+    const layout = layoutFinishList(
+      [item('akc-judge', 'done', { isJudgeSignOff: true }), item('close', 'open')],
+      { judgeDaysShown: true }
+    );
+
+    expect(layout.review.map(line => line.key)).toEqual(['akc-judge']);
+  });
+
   it('promotes the initials line when it is first, even with the judge-day column shown', () => {
     const layout = layoutFinishList(items.slice(2), { judgeDaysShown: true });
 

@@ -225,9 +225,7 @@ describe('ResultsTab Finish page', () => {
     renderAt();
 
     const finish = within(screen.getByRole('region', { name: 'Finish the show' }));
-    // MYK9-3249: the judge column says the initials are in; no separate checklist line repeats it.
-    expect(finish.getByText(/^1 of 1 judge day initialled$/)).toBeInTheDocument();
-    expect(finish.queryByText("Judge's initials collected")).not.toBeInTheDocument();
+    expect(finish.getByText("Judge's initials collected")).toBeInTheDocument();
     expect(finish.getByText('Every class is posted')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Submit to AKC/ })).toHaveAttribute(
       'href',
@@ -262,7 +260,7 @@ describe('ResultsTab Finish page', () => {
 
     hook.value = { ...hook.value, rows: build('2026-10-10T21:00:00Z') };
     renderAt();
-    expect(screen.getByText('1 of 1 judge day initialled')).toBeInTheDocument();
+    expect(screen.getByText("Judge's initials collected")).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: '1 judge day needs initials' })
     ).not.toBeInTheDocument();

@@ -156,7 +156,8 @@ describe('ResultsJudgeProgress', () => {
     expect(dayOf('Mon, Dec 7')).toHaveAttribute('open');
     expect(dayOf('Tue, Dec 8')).not.toHaveAttribute('open');
     expect(dayOf('Tue, Dec 8')).toHaveTextContent('1 in progress');
-    expect(dayOf('Wed')).not.toHaveAttribute('open');
+    // A finished day opens too, so a note under it (an email that did not arrive) is in view.
+    expect(dayOf('Wed')).toHaveAttribute('open');
     expect(dayOf('Wed')).toHaveTextContent('Initials complete');
   });
 
@@ -176,6 +177,54 @@ describe('ResultsJudgeProgress', () => {
     expect(p.onPrint).toHaveBeenCalledWith(expect.objectContaining({ key: 'judge:p1|2026-12-07' }));
     expect(screen.queryByRole('button', { name: /Record initials/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Judge's record/ })).toBeNull();
+  });
+
+  it('keeps a day open after its last initials are recorded, and a closed day closed (MYK9-3249)', async () => {
+    const user = userEvent.setup();
+    const monday = record({});
+    const tuesday = record({
+      judgeKey: 'judge:p2',
+      day: '2026-12-08',
+      dayLabel: 'Tue, Dec 8',
+      done: false,
+      finished: 1,
+    });
+    const p = props({ records: [monday, tuesday] });
+    const { rerender } = render(<ResultsJudgeProgress {...p} />);
+    const dayOf = (name: string) => screen.getByRole('heading', { name }).closest('details')!;
+    expect(dayOf('Mon, Dec 7')).toHaveAttribute('open');
+
+    // Recording the day's initials ends what is due; the day the secretary is looking at stays open.
+    const initialled = record({ ready: true });
+    rerender(
+      <ResultsJudgeProgress
+        {...p}
+        records={[initialled, tuesday]}
+        rows={[...rowsFor(initialled), ...rowsFor(tuesday)]}
+      />
+    );
+    expect(dayOf('Mon, Dec 7')).toHaveAttribute('open');
+    expect(dayOf('Mon, Dec 7')).toHaveTextContent('Initials complete');
+
+    // A day the secretary closes stays closed when the tally changes again.
+    await user.click(screen.getByText('Mon, Dec 7'));
+    expect(dayOf('Mon, Dec 7')).not.toHaveAttribute('open');
+    rerender(
+      <ResultsJudgeProgress
+        {...p}
+        records={[initialled, record({ ...tuesday, done: true, finished: 2 } as never)]}
+        rows={[...rowsFor(initialled), ...rowsFor(tuesday)]}
+      />
+    );
+    expect(dayOf('Mon, Dec 7')).not.toHaveAttribute('open');
+  });
+
+  it('opens a finished day, so a delivery note under it is in view (MYK9-3249)', () => {
+    render(<ResultsJudgeProgress {...props({ records: [record({ ready: true })] })} />);
+
+    expect(screen.getByRole('heading', { name: 'Mon, Dec 7' }).closest('details')).toHaveAttribute(
+      'open'
+    );
   });
 
   it('says when results become available instead of offering an empty print (MYK9-3249)', () => {

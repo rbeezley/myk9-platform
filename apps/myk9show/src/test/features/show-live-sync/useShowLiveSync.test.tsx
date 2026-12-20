@@ -109,6 +109,14 @@ describe('useShowLiveSync spread by role (MYK9-3265)', () => {
     expect(await syncEventsAfter(1_500)).toBeGreaterThan(0);
   });
 
+  it('tightens back when the role goes from exhibitor to unresolved', async () => {
+    const { rerender } = renderHook(({ role }) => useShowLiveSync('show-1', role), {
+      initialProps: { role: 'exhibitor' as string | undefined },
+    });
+    rerender({ role: undefined });
+    expect(await syncEventsAfter(1_500)).toBeGreaterThan(0);
+  });
+
   it('tightens back when the role resolves from exhibitor to a staff role', async () => {
     const { rerender } = renderHook(({ role }) => useShowLiveSync('show-1', role), {
       initialProps: { role: 'exhibitor' as string | undefined },

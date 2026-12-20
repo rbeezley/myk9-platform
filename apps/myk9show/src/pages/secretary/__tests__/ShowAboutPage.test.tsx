@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
 import ShowAboutPage from '../ShowAboutPage';
@@ -28,17 +28,23 @@ vi.mock('@/features/premium/PremiumDownloadCard', () => ({
 vi.mock('@/features/premium/usePremiumRequirements', () => ({
   usePremiumRequirements: () => ({ items: [], registry: 'AKC' }),
 }));
-vi.mock('@/features/premium/LandingPageCard', () => ({
-  LandingPageCard: () => <div id="setup-publish-landing" data-testid="landing-card" />,
-}));
-vi.mock('@/components/shows/overview/ShowOfficials', () => ({
-  ShowOfficials: () => <div data-testid="officials" />,
-}));
-vi.mock('@/components/shows/overview/JudgesList', () => ({
-  JudgesList: () => <div data-testid="judges" />,
-}));
-vi.mock('@/components/shows/overview/ShareEvent', () => ({
-  ShareEvent: () => <div data-testid="share" />,
+vi.mock('@/hooks/queries/useShowOfficials', () => ({
+  useShowOfficials: () => ({
+    data: {
+      chairmen: [],
+      secretaries: [
+        {
+          personId: 'p-1',
+          firstName: 'Laura',
+          lastName: 'Keys',
+          email: 'laura@example.test',
+          role: 'secretary',
+        },
+      ],
+      stewards: [],
+    },
+    isLoading: false,
+  }),
 }));
 
 const show = {
@@ -47,11 +53,19 @@ const show = {
   location: 'Tulsa Expo Hall, Tulsa, OK',
   clubName: 'Heartland Club',
   preEntryFee: '25',
+  dayOfShowFee: '30',
+  acceptCashPayments: true,
+  status: 'published',
   assignedJudges: [],
 } as unknown as Show;
 
 beforeEach(() => {
-  harness.outlet = { show, canManageShow: true, judges: [], managerEntryCount: 12 };
+  harness.outlet = {
+    show,
+    canManageShow: true,
+    judges: [{ judgeId: 'j-1', judgeName: 'Pat Donovan', assignedClasses: [{}, {}, {}] }],
+    managerEntryCount: 12,
+  };
   harness.wifi = {
     data: { venueWifiNetwork: 'ExpoGuest', venueWifiPassword: 'dogs1234' },
     isLoading: false,
@@ -71,28 +85,135 @@ beforeEach(() => {
 });
 
 describe('ShowAboutPage (MYK9-1683)', () => {
-  it('renders the publish cards, facts, officials, judges and share for a manager', () => {
+  it('puts Edit show, View as exhibitor and Copy link at the top, once each', () => {
     render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
-    expect(screen.getByTestId('premium-card')).toBeInTheDocument();
-    expect(screen.getByTestId('landing-card')).toBeInTheDocument();
-    expect(screen.getAllByText('Tulsa Expo Hall, Tulsa, OK').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 1, name: 'Show details' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /^edit show$/i })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /^edit show$/i })).toHaveAttribute(
+      'href',
+      '/shows/show-1/about?edit=true'
+    );
+    expect(screen.getAllByRole('link', { name: /view as exhibitor/i })).toHaveLength(1);
+    // The one preview link carries the way back to Details.
+    expect(screen.getByRole('link', { name: /view as exhibitor/i }).getAttribute('href')).toContain(
+      encodeURIComponent('/shows/show-1/about')
+    );
+    expect(screen.getAllByRole('button', { name: /copy link/i })).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: /^preview$/i })).toBeNull();
+  });
+
+  it('says the public page and the premium list are published apart, in two rows', () => {
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
+    const publishing = screen.getByRole('region', { name: 'Publishing and sharing' });
+    const publicRow = document.getElementById('setup-publish-landing')!;
+    expect(publishing).toContainElement(publicRow);
+    expect(within(publicRow).getByText('Public page')).toBeInTheDocument();
+    expect(within(publicRow).getByText('Published')).toBeInTheDocument();
+    expect(within(publishing).getByTestId('premium-card')).toBeInTheDocument();
+    expect(within(publicRow).getByRole('button', { name: /share/i })).toBeInTheDocument();
+    // No truncated raw URL on the page.
+    expect(screen.queryByText(/\/shows\/show-1$/)).toBeNull();
+  });
+
+  it('keeps the page query on Edit show and opens the public preview from View as exhibitor', () => {
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about?focus=class-1' });
+    expect(screen.getByRole('link', { name: /^edit show$/i })).toHaveAttribute(
+      'href',
+      '/shows/show-1/about?focus=class-1&edit=true'
+    );
+    const preview = screen.getByRole('link', { name: /view as exhibitor/i }).getAttribute('href');
+    expect(preview).toContain('preview=public');
+    expect(decodeURIComponent(preview ?? '')).toContain(
+      'returnTo=/shows/show-1/about?focus=class-1'
+    );
+  });
+
+  it('opens a Share menu with working email and Facebook links', async () => {
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
+    fireEvent.click(screen.getByRole('button', { name: /^share/i }));
+    const email = await screen.findByRole('menuitem', { name: /share by email/i });
+    const href = email.getAttribute('href') ?? '';
+    expect(href.startsWith('mailto:?subject=Heartland%20Classic&body=')).toBe(true);
+    expect(decodeURIComponent(href)).toContain(
+      'Dog Show in Tulsa Expo Hall, Tulsa, OK · Heartland Club'
+    );
+    expect(decodeURIComponent(href)).toContain('/shows/show-1');
+    const facebook = screen.getByRole('menuitem', { name: /share on facebook/i });
+    expect(facebook.getAttribute('href')).toMatch(
+      /^https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?u=.*%2Fshows%2Fshow-1$/
+    );
+    expect(facebook).toHaveAttribute('target', '_blank');
+  });
+
+  it('says a draft show is not published, whatever the premium says', () => {
+    harness.outlet = {
+      show: { ...show, status: 'draft' },
+      canManageShow: true,
+      judges: [],
+      managerEntryCount: 0,
+    };
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
+    const publicRow = document.getElementById('setup-publish-landing')!;
+    expect(within(publicRow).getByText('Not published')).toBeInTheDocument();
+  });
+
+  it('shows venue, people, entries, fees and policy at a glance, the venue once', () => {
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
+    expect(screen.getAllByText('Tulsa Expo Hall, Tulsa, OK')).toHaveLength(1);
     expect(screen.getByRole('link', { name: /view on google maps/i })).toHaveAttribute(
       'href',
       expect.stringContaining('google.com/maps')
     );
     expect(screen.getByText(/ExpoGuest/)).toBeInTheDocument();
-    // MYK9-1976: About prints the text exhibitors read, here the club's, line breaks kept.
+    const people = screen.getByRole('region', { name: 'Judges and officials' });
+    expect(within(people).getByText(/Pat Donovan/).textContent).toBe(
+      'Pat Donovan · Judge · 3 classes'
+    );
+    expect(within(people).getByRole('link', { name: 'laura@example.test' })).toHaveAttribute(
+      'href',
+      'mailto:laura@example.test'
+    );
+    const entries = screen.getByRole('region', { name: 'Entries and fees' });
+    expect(within(entries).getByText(/12 entries/)).toBeInTheDocument();
+    expect(within(entries).getByText('Entry fee $25.00 · Day of show $30.00')).toBeInTheDocument();
+    expect(within(entries).getByRole('list', { name: 'Payment methods' })).toHaveTextContent(
+      'Cash'
+    );
+    // MYK9-1976: Details prints the text exhibitors read, here the club's, line breaks kept.
     expect(screen.getByTestId('withdrawal-policy-text').textContent).toBe(
       'Heartland refunds: full until December 1.\nAfter that, $5.00 is kept.'
     );
-    expect(screen.getByText(/The club’s text/)).toBeInTheDocument();
     expect(screen.getByText('Service fees are non-refundable.')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Entries and fees' })).toBeInTheDocument();
-    expect(screen.getByTestId('officials')).toBeInTheDocument();
-    expect(screen.getByTestId('judges')).toBeInTheDocument();
-    expect(screen.getByTestId('share')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^edit show$/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /view as exhibitor/i })).toBeInTheDocument();
+  });
+
+  it('previews the policy in two lines and opens every word on Read full policy', () => {
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
+    const text = screen.getByTestId('withdrawal-policy-text');
+    expect(text).toHaveClass('line-clamp-2');
+    expect(screen.queryByText(/The club’s text/)).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'Read full policy' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(text).not.toHaveClass('line-clamp-2');
+    expect(screen.getByText(/The club’s text/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+  });
+
+  it('opens the full policy when a link lands on it', async () => {
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about#details-withdrawal-policy' });
+    expect(screen.getByTestId('withdrawal-policy-text')).not.toHaveClass('line-clamp-2');
+    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
+  });
+
+  it('groups Access codes, Show activity and Email delivery under Tools & logs', () => {
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
+    const tools = screen.getByRole('region', { name: 'Tools & logs' });
+    expect(within(tools).getByRole('link', { name: /access codes/i })).toBeInTheDocument();
+    expect(within(tools).getByRole('button', { name: /show activity/i })).toBeInTheDocument();
+    expect(within(tools).getByRole('link', { name: /email delivery/i })).toBeInTheDocument();
   });
 
   it('links managers to the Access codes panel on Show Desk, the Actions menu href', () => {
@@ -129,7 +250,7 @@ describe('ShowAboutPage (MYK9-1683)', () => {
 
   it('links to Email delivery for this show', () => {
     render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
-    expect(screen.getByRole('link', { name: 'Email delivery' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Email delivery/ })).toHaveAttribute(
       'href',
       '/secretary/messages?showId=show-1&view=email'
     );
@@ -154,6 +275,7 @@ describe('ShowAboutPage (MYK9-1683)', () => {
     render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
     expect(screen.getByText('No Wi-Fi set.')).toBeInTheDocument();
     expect(screen.getByText('Refund policy: contact the club.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Read full policy' }));
     expect(screen.getByText(/The default text/)).toBeInTheDocument();
   });
 
@@ -180,9 +302,10 @@ describe('ShowAboutPage (MYK9-1683)', () => {
     expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
   });
 
-  it('always shows the Landing page card: a show is published or not, with no switch (MYK9-2054)', () => {
+  it('always shows the Public page row: a show is published or not, with no switch (MYK9-2054)', () => {
     render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
-    expect(screen.getByTestId('landing-card')).toBeInTheDocument();
+    expect(document.getElementById('setup-publish-landing')).not.toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.getByTestId('premium-card')).toBeInTheDocument();
   });
 

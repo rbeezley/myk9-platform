@@ -187,12 +187,12 @@ function expectNoShowAState() {
 describe("MYK9-648: navigating show A -> show B never renders A's premium publish state", () => {
   // (a) is two tests so a regression reddens each surface on its own, rather
   // than the first failed assertion hiding whether the other one leaked too.
-  it('(a) while B’s publish read is pending: the Premium List card says "checking", with no A href', async () => {
+  it('(a) while B’s publish read is pending: the Premium list row says "checking", with no A href', async () => {
     await mountOnAThenGoToB();
 
     expectNoShowAState();
-    expect(screen.getByText('Premium List').closest('div')?.textContent).toBe(
-      `Premium List${PREMIUM_LOADING_REASON}`
+    expect(screen.getByText('Premium list').closest('div')?.parentElement?.textContent).toBe(
+      `Premium list${PREMIUM_LOADING_REASON}`
     );
   });
 
@@ -201,7 +201,7 @@ describe("MYK9-648: navigating show A -> show B never renders A's premium publis
 
     await act(async () => settleB({ data: SHOW_B_ROW, error: null }));
 
-    expect(await screen.findByText('Premium PDF is not published yet')).toBeInTheDocument();
+    expect(await screen.findByText('Not published')).toBeInTheDocument();
     expectNoShowAState();
     const publishButton = screen.getByRole('button', { name: /generate & publish premium/i });
     expect(publishButton).toBeEnabled();
@@ -215,8 +215,8 @@ describe("MYK9-648: navigating show A -> show B never renders A's premium publis
     );
 
     await waitFor(() =>
-      expect(screen.getByText('Premium List').closest('div')?.textContent).toBe(
-        `Premium List${PREMIUM_UNAVAILABLE_REASON}`
+      expect(screen.getByText('Premium list').closest('div')?.parentElement?.textContent).toBe(
+        `Premium list${PREMIUM_UNAVAILABLE_REASON}`
       )
     );
     expectNoShowAState();

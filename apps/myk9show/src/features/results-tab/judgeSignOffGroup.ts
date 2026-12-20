@@ -10,6 +10,10 @@
  *
  * Pure, so the grouping and the record/undo gates are tested on the real row shape.
  */
+import {
+  getCockpitJudgeDayCatalogHref,
+  getCockpitReportHref,
+} from '@/features/show-map/cockpit/cockpitRoutes';
 import { formatJudgeDayDate, trialCalendarDate } from '@/features/show-map/judgeDay';
 import type { ReportScope } from '@/lib/reports/types';
 import type { ResultsClassRow } from './buildResultsClassRows';
@@ -100,4 +104,11 @@ export function buildJudgeSignOffGroup(
       : {}),
     catalogScope: catalogScopeFor(showId, members),
   };
+}
+
+/** MYK9-1036: the catalog for this judge's day alone, not the trial or show that contains it. */
+export function markedCatalogHref(showId: string, group: JudgeSignOffGroup, returnTo: string) {
+  return group.catalogJudgeDay
+    ? getCockpitJudgeDayCatalogHref({ showId, ...group.catalogJudgeDay, returnTo })
+    : getCockpitReportHref({ reportId: 'result-catalog', scope: group.catalogScope, returnTo });
 }

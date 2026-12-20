@@ -87,9 +87,6 @@ vi.mock('@/hooks/queries/useSelfCheckinEnabled', () => ({
   useSelfCheckinMap: (classIds: string[]) =>
     Object.fromEntries(classIds.map(classId => [classId, true])),
 }));
-vi.mock('@/components/exhibitor/DogStrip', () => ({
-  DogStrip: () => null,
-}));
 const mockUseCurrentUserPersonId = vi.hoisted(() => vi.fn((): string | null => null));
 vi.mock('@/hooks/useRoleBasedData', async () => {
   // MIRRORS THE REAL HOOK, and must keep doing so. `useCurrentUserPersonId`
@@ -467,13 +464,13 @@ describe('MyEntriesPage UI Improvements', () => {
     });
   });
 
-  describe('Enter a Show CTA', () => {
-    it('should display "Enter a Show" button in header', async () => {
+  describe('Find a show button', () => {
+    it('should display "Find a show" button in header, with no greeting', async () => {
       // The header CTA is present in every state, including the zero-state.
       renderWithProviders(<MyEntriesPage />);
 
-      const enterShowButton = await screen.findByRole('button', { name: /enter a show/i });
-      expect(enterShowButton).toBeInTheDocument();
+      const findShowButton = await screen.findByRole('button', { name: /^find a show$/i });
+      expect(findShowButton).toBeInTheDocument();
     });
   });
 
@@ -601,7 +598,7 @@ describe('MyEntriesPage UI Improvements', () => {
   });
 
   describe('Mobile information density', () => {
-    it('orders the entries section above the dog strip on phones via flex order', async () => {
+    it('puts the entries section first on phones via flex order', async () => {
       seedLoadedEntry();
       renderWithProviders(<MyEntriesPage />);
 
@@ -611,14 +608,7 @@ describe('MyEntriesPage UI Improvements', () => {
       const entriesWrapper = screen.getByText('Class entries').closest('div');
       expect(entriesWrapper).not.toBeNull();
       expect(entriesWrapper).toHaveClass('max-[720px]:order-1');
-
-      // The dog strip lives in a sibling wrapper that drops below on mobile.
-      const stack = entriesWrapper!.parentElement!;
-      expect(stack).toHaveClass('flex', 'flex-col', 'gap-8');
-      const dogWrapper = Array.from(stack.children).find(child =>
-        child.className.includes('max-[720px]:order-3')
-      );
-      expect(dogWrapper).toBeTruthy();
+      expect(entriesWrapper!.parentElement!).toHaveClass('flex', 'flex-col', 'gap-8');
     });
   });
 
@@ -742,7 +732,9 @@ describe('MyEntriesPage UI Improvements', () => {
       // No entries seeded (default getUserEntries → []), so still zero-state.
       renderWithProviders(<MyEntriesPage />);
 
-      expect(await screen.findByText(/find a show/i)).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: /let.s find a show/i })
+      ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /add your first dog/i })).not.toBeInTheDocument();
     });
 
@@ -777,7 +769,9 @@ describe('MyEntriesPage UI Improvements', () => {
       renderWithProviders(<MyEntriesPage />);
 
       // hasDogs resolves true → leads with browsing, no first-dog CTA.
-      expect(await screen.findByText(/find a show/i)).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: /let.s find a show/i })
+      ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /add your first dog/i })).not.toBeInTheDocument();
       // The query was enabled with the durable id (second arg = enabled flag).
       expect(mockUseDogsByOwnerQuery).toHaveBeenCalledWith('person-durable-1', true);

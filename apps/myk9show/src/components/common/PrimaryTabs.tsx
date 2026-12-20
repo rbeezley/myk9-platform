@@ -91,8 +91,7 @@ export function PrimaryTabs({
         className={cn('relative max-w-full', stripClassName)}
         hidden={hideWhenSingle && tabs.length <= 1}
       >
-        {/* scroll-shadow-x — the same content-aware overflow cue used by the
-            exhibitor DogStrip rail (only shows a fade on an edge while there
+        {/* scroll-shadow-x — a content-aware overflow cue (only shows a fade on an edge while there
             is more to scroll toward, and disappears once that edge is
             reached). Replaces a static right-edge gradient that stayed
             visible even when the strip fit entirely on screen, and pairs

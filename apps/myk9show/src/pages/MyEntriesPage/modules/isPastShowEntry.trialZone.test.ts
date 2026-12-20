@@ -11,7 +11,7 @@ import { summarizeEntryBalances } from '@/features/payments/entryBalanceSummary'
 import { deriveEntryNextAction } from './entryNextAction';
 import { groupEntriesByOrder } from './groupEntriesByOrder';
 import { deriveMyEntryCardState } from './myEntryCardState';
-import { countUpcomingClassesByDog, isPastShowEntry } from './myEntriesStats.helpers';
+import { isPastShowEntry } from './myEntriesStats.helpers';
 import { getContextualStatusMessage } from './myEntriesUtils';
 import { derivePaidStrip } from './paidStripSeen';
 import { deriveShowMoneyState } from './showMoneyState';
@@ -145,12 +145,6 @@ describe('callers agree with the trial-zone rule near device midnight', () => {
     expect(message()).toMatch(/still to run|In ring/);
     vi.setSystemTime(ZONE_ROLLED);
     expect(message()).toMatch(/without a result/);
-  });
-
-  it('myEntriesStats per-dog upcoming count keeps the dog until the zone rolls over', () => {
-    const [order] = groupEntriesByOrder([makeRow()], DEVICE_AHEAD);
-    expect(countUpcomingClassesByDog([order], DEVICE_AHEAD)).toEqual({ d1: 1 });
-    expect(countUpcomingClassesByDog([order], ZONE_ROLLED)).toEqual({});
   });
 
   it('paidStripSeen still shows the payment strip until the zone rolls over', () => {

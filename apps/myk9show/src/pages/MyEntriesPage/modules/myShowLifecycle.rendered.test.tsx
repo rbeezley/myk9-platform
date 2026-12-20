@@ -19,7 +19,7 @@ import { render } from '@/test/utils/testUtils';
 import { makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
 import { groupEntriesByShow } from './groupEntriesByShow';
 import { MyShowsList, type MyShowsListProps } from './MyShowsList';
-import { countUpcomingClassesByDog, getPartiallyScoredState } from './myEntriesStats.helpers';
+import { getPartiallyScoredState } from './myEntriesStats.helpers';
 import { TAB_PREDICATES } from './entryTabDefs';
 import type { EntryClass, MyEntry } from './my-entries-types';
 
@@ -118,7 +118,6 @@ describe('My Shows lifecycle — an absent class beside a scored one', () => {
     const [group] = groupEntriesByShow(orders);
 
     expect(getPartiallyScoredState(group!.dogs[0]!)).toBeUndefined();
-    expect(countUpcomingClassesByDog(orders, NOW)['dog-maple']).toBe(0);
   });
 });
 
@@ -187,7 +186,6 @@ describe('My Shows lifecycle — a result recorded as withdrawn', () => {
     ]);
 
     expect(TAB_PREDICATES.upcoming(orders[0]!, NOW)).toBe(false);
-    expect(countUpcomingClassesByDog(orders, NOW)['dog-maple'] ?? 0).toBe(0);
   });
 
   // A WD the judge recorded AS a result (`is_scored` true) is a result; the

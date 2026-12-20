@@ -115,9 +115,8 @@ test.describe('Slice 5: audited-path regression', () => {
     await page.goto('/my-entries');
     await settle(page);
     const listBody = (await page.locator('body').textContent()) ?? '';
-    expect(
-      listBody,
-      'dog present on its detail page but missing from the My Shows dog strip'
-    ).toContain('Willow');
+    expect(listBody, 'dog present on its detail page but missing from My Shows').toContain(
+      'Willow'
+    );
   });
 });

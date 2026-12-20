@@ -668,12 +668,9 @@ describe('entryQueries (replication)', () => {
     // exhibitor from seeing rows that are not theirs.
     async function failTheViewRead() {
       const client = await import('@/services/database/supabaseClient');
-      const realFrom = client.supabase.from.bind(client.supabase);
-      // Only the view read fails; the owned-dog lookup before it (MYK9-3261) still answers.
-      vi.spyOn(client.supabase, 'from').mockImplementation(((table: string) => {
-        if (table === 'view_authenticated_entry_results') throw new Error('view unreachable');
-        return realFrom(table);
-      }) as typeof client.supabase.from);
+      vi.spyOn(client.supabase, 'from').mockImplementationOnce(() => {
+        throw new Error('view unreachable');
+      });
     }
 
     it('filters the replica fallback by handlerId', async () => {
@@ -758,12 +755,9 @@ describe('entryQueries (replication)', () => {
       // replication fallback rows — those must have the scored fields nulled.
       mockViewRows.current = [];
       const view = await import('@/services/database/supabaseClient');
-      const realFrom = view.supabase.from.bind(view.supabase);
-      // Only the view read fails; the owned-dog lookup before it (MYK9-3261) still answers.
-      vi.spyOn(view.supabase, 'from').mockImplementation(((table: string) => {
-        if (table === 'view_authenticated_entry_results') throw new Error('view unreachable');
-        return realFrom(table);
-      }) as typeof view.supabase.from);
+      vi.spyOn(view.supabase, 'from').mockImplementationOnce(() => {
+        throw new Error('view unreachable');
+      });
 
       const result = await getUserEntries('user-1');
 
@@ -838,12 +832,9 @@ describe('entryQueries (replication)', () => {
       setupListMocks(entries);
       mockViewRows.current = [];
       const client = await import('@/services/database/supabaseClient');
-      const realFrom = client.supabase.from.bind(client.supabase);
-      // Only the view read fails; the owned-dog lookup before it (MYK9-3261) still answers.
-      vi.spyOn(client.supabase, 'from').mockImplementation(((table: string) => {
-        if (table === 'view_authenticated_entry_results') throw new Error('view unreachable');
-        return realFrom(table);
-      }) as typeof client.supabase.from);
+      vi.spyOn(client.supabase, 'from').mockImplementationOnce(() => {
+        throw new Error('view unreachable');
+      });
 
       const result = await getUserEntries('user-1');
 

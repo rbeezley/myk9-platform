@@ -18,7 +18,10 @@ export const ShowStatusLine: React.FC<{
   /** MYK9-2643: what blocks publishing is listed on Show Desk, not Details. */
   onSeeBlockers: () => void;
 }> = ({ show, canManageShow, showPublishing, onOpenPublishing, onSeeBlockers }) => (
-  <span id={SHOW_STATUS_CONTROL_ANCHOR} className="inline-flex max-w-full scroll-mt-20 items-center gap-x-1.5">
+  <span
+    id={SHOW_STATUS_CONTROL_ANCHOR}
+    className="inline-flex max-w-full scroll-mt-20 items-center gap-x-1.5"
+  >
     <ShowStatusPill
       plain
       showId={show.id}

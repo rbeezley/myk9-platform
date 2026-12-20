@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   loggerWarn: vi.fn(),
   logQuery: vi.fn(),
   supabaseFrom: vi.fn(),
+  supabaseRpc: vi.fn(),
   replicatedEntriesGetAll: vi.fn(),
   replicatedDogsGetAllDogs: vi.fn(),
   replicatedClassesGetAll: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock('../supabaseClient', () => ({
   logQuery: mocks.logQuery,
   supabase: {
     from: mocks.supabaseFrom,
+    rpc: mocks.supabaseRpc,
   },
 }));
 
@@ -127,7 +129,7 @@ function mockSupabaseTables(options: {
   viewEntryPages?: Array<Array<Record<string, unknown>>>;
   viewEntriesError?: Error | null;
   enrollmentRows?: Array<Record<string, unknown>>;
-  ownedDogRows?: Array<{ id: string }> | null;
+  ownedDogRows?: string[] | null;
 }) {
   const viewQuery = makeViewEntriesQuery(
     options.viewEntryRows ?? [],
@@ -136,26 +138,23 @@ function mockSupabaseTables(options: {
   );
   const enrollmentsQuery = makeEnrollmentsQuery(options.enrollmentRows ?? []);
 
-  // MYK9-3261: the owned-dog lookup behind the My Entries prefilter. null = the lookup fails.
-  const ownedDogRows =
-    options.ownedDogRows === undefined ? [{ id: 'dog-9' }] : options.ownedDogRows;
+  // MYK9-3261: the owned-dog function behind the My Entries prefilter. null = the lookup fails.
+  const ownedDogRows = options.ownedDogRows === undefined ? ['dog-9'] : options.ownedDogRows;
   const dogsQuery = {
-    select: vi.fn(() => dogsQuery),
-    eq: vi.fn(() => dogsQuery),
     limit: vi.fn(() => dogsQuery),
     abortSignal: vi.fn(() =>
       Promise.resolve(
         ownedDogRows === null
-          ? { data: null, error: new Error('dogs read failed') }
+          ? { data: null, error: new Error('owned dogs read failed') }
           : { data: ownedDogRows, error: null }
       )
     ),
   };
+  mocks.supabaseRpc.mockImplementation(() => dogsQuery);
 
   mocks.supabaseFrom.mockImplementation((table: string) => {
     if (table === 'view_authenticated_entry_results') return viewQuery;
     if (table === 'enrollments') return enrollmentsQuery;
-    if (table === 'dogs') return dogsQuery;
     throw new Error(`Unexpected table: ${table}`);
   });
 
@@ -526,6 +525,7 @@ describe('getUserEntries account-scope read', () => {
     expect(viewQuery.is).not.toHaveBeenCalledWith('deleted_at', null);
     expect(mocks.mapReplicatedEntryToDbRow).not.toHaveBeenCalled();
     expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('entries');
+    expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('dogs');
     expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('enrollments');
     expect(mocks.logQuery).toHaveBeenCalledWith(
       'entries',
@@ -815,6 +815,7 @@ describe('getUserEntries account-scope read', () => {
     expect(mocks.supabaseFrom).toHaveBeenCalledWith('view_authenticated_entry_results');
     expect(mocks.supabaseFrom).toHaveBeenCalledWith('enrollments');
     expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('entries');
+    expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('dogs');
     expect(mocks.logQuery).toHaveBeenCalledWith(
       'entries',
       'select_user_entries_partial',

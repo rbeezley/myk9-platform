@@ -1,6 +1,6 @@
 import { createDatabaseError } from '@/services/database/databaseError';
 import { UNSYNCED_UNREADABLE_MESSAGE } from '@/services/database/_shared/replication-fallback';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import type { ReplicatedDog } from '@/services/replication/ReplicatedDogsTable';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
@@ -98,13 +98,19 @@ vi.mock('@/services/replication/ReplicatedArmbandsTable', () => ({
 const { mockViewRows, mockViewOrFilters, mockOwnedDogRows } = vi.hoisted(() => ({
   mockViewRows: { current: [] as Record<string, unknown>[] },
   mockViewOrFilters: { current: [] as string[] },
-  mockOwnedDogRows: { current: [] as { id: string }[] },
+  mockOwnedDogRows: { current: [] as string[] },
 }));
 
 // Mock supabase client (for fetchMissingArmbands and the
 // view_authenticated_entry_results read in postgrestGetUserEntries).
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
+    // MYK9-3261: the owned-dog function behind the My Entries prefilter.
+    rpc: () => ({
+      limit: () => ({
+        abortSignal: () => Promise.resolve({ data: mockOwnedDogRows.current, error: null }),
+      }),
+    }),
     from: (table: string) => {
       if (table === 'view_authenticated_entry_results') {
         // `.abortSignal()` sits between the orders and `.range()` since
@@ -140,18 +146,6 @@ vi.mock('@/services/database/supabaseClient', () => ({
             // not use it because the view retains own tombstones.
             is: () => ({ eq }),
             eq,
-          }),
-        };
-      }
-      if (table === 'dogs') {
-        // MYK9-3261: the owned-dog lookup behind the My Entries prefilter.
-        return {
-          select: () => ({
-            eq: () => ({
-              limit: () => ({
-                abortSignal: () => Promise.resolve({ data: mockOwnedDogRows.current, error: null }),
-              }),
-            }),
           }),
         };
       }
@@ -292,11 +286,17 @@ function setupListMocks(
 // ---------------------------------------------------------------------------
 
 describe('entryQueries (replication)', () => {
+  afterEach(() => {
+    // The view-failure tests spy on supabase.from for the whole test (the owned-dog lookup runs
+    // first, so a one-shot spy would be spent on it); put the real one back.
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockViewRows.current = [];
     mockViewOrFilters.current = [];
-    mockOwnedDogRows.current = [{ id: 'dog-owned-1' }];
+    mockOwnedDogRows.current = ['dog-owned-1'];
   });
 
   // -----------------------------------------------------------------------
@@ -664,9 +664,12 @@ describe('entryQueries (replication)', () => {
     // exhibitor from seeing rows that are not theirs.
     async function failTheViewRead() {
       const client = await import('@/services/database/supabaseClient');
-      vi.spyOn(client.supabase, 'from').mockImplementationOnce(() => {
-        throw new Error('view unreachable');
-      });
+      const realFrom = client.supabase.from.bind(client.supabase);
+      // Only the view read fails; the owned-dog lookup before it (MYK9-3261) still answers.
+      vi.spyOn(client.supabase, 'from').mockImplementation(((table: string) => {
+        if (table === 'view_authenticated_entry_results') throw new Error('view unreachable');
+        return realFrom(table);
+      }) as typeof client.supabase.from);
     }
 
     it('filters the replica fallback by handlerId', async () => {
@@ -751,9 +754,12 @@ describe('entryQueries (replication)', () => {
       // replication fallback rows — those must have the scored fields nulled.
       mockViewRows.current = [];
       const view = await import('@/services/database/supabaseClient');
-      vi.spyOn(view.supabase, 'from').mockImplementationOnce(() => {
-        throw new Error('view unreachable');
-      });
+      const realFrom = view.supabase.from.bind(view.supabase);
+      // Only the view read fails; the owned-dog lookup before it (MYK9-3261) still answers.
+      vi.spyOn(view.supabase, 'from').mockImplementation(((table: string) => {
+        if (table === 'view_authenticated_entry_results') throw new Error('view unreachable');
+        return realFrom(table);
+      }) as typeof view.supabase.from);
 
       const result = await getUserEntries('user-1');
 
@@ -828,9 +834,12 @@ describe('entryQueries (replication)', () => {
       setupListMocks(entries);
       mockViewRows.current = [];
       const client = await import('@/services/database/supabaseClient');
-      vi.spyOn(client.supabase, 'from').mockImplementationOnce(() => {
-        throw new Error('view unreachable');
-      });
+      const realFrom = client.supabase.from.bind(client.supabase);
+      // Only the view read fails; the owned-dog lookup before it (MYK9-3261) still answers.
+      vi.spyOn(client.supabase, 'from').mockImplementation(((table: string) => {
+        if (table === 'view_authenticated_entry_results') throw new Error('view unreachable');
+        return realFrom(table);
+      }) as typeof client.supabase.from);
 
       const result = await getUserEntries('user-1');
 

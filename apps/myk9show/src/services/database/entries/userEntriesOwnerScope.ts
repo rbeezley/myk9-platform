@@ -7,10 +7,11 @@ import { supabase } from '../supabaseClient';
 // read proportional to the caller's own entries. `is_own_entry = true` stays on the query as the
 // exact check.
 //
-// The owned dogs are read from the server, not the device copy: a cold or stale device copy
-// would silently drop entries the caller owns through a dog someone else handles, and this read
-// is the online authoritative one (the device copy is its fallback, never its filter). The read
-// is one indexed lookup (dogs.owner_id) of ids only.
+// The owned dogs come from get_my_owned_dog_ids(), which includes soft-deleted dogs: a plain dogs
+// read hides them (RLS), but is_own_entry still matches them, and those tombstoned entries stay in
+// My Entries so cancelled-show payments reconcile. The device copy is not used: a cold or stale
+// copy would drop entries the caller owns through a dog someone else handles. Until the function
+// is deployed the call errors and the read goes unfiltered (the old shape), so ship order is safe.
 const MAX_OWNED_DOGS_IN_FILTER = 150;
 // The lookup is an optimisation: a slow one gives up and the read goes unfiltered.
 const OWNED_DOGS_LOOKUP_TIMEOUT_MS = 5000;
@@ -25,21 +26,19 @@ export async function buildOwnEntryPrefilter(
   signal: AbortSignal
 ): Promise<string | null> {
   if (!personId) return null;
-  let rows: { id: string }[] | null;
+  let rows: string[] | null;
   try {
     const response = await supabase
-      .from('dogs')
-      .select('id')
-      .eq('owner_id', personId)
+      .rpc('get_my_owned_dog_ids')
       .limit(MAX_OWNED_DOGS_IN_FILTER + 1)
       .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(OWNED_DOGS_LOOKUP_TIMEOUT_MS)]));
     if (response.error) return null;
-    rows = response.data;
+    rows = response.data ?? null;
   } catch {
     return null;
   }
   if (!rows || rows.length > MAX_OWNED_DOGS_IN_FILTER) return null;
   const arms = [`handler_id.eq.${personId}`];
-  if (rows.length > 0) arms.push(`dog_id.in.(${rows.map(d => d.id).join(',')})`);
+  if (rows.length > 0) arms.push(`dog_id.in.(${rows.join(',')})`);
   return arms.join(',');
 }

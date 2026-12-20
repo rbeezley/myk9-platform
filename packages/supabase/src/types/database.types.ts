@@ -16008,6 +16008,7 @@ export type Database = {
           status: string
         }[]
       }
+      get_my_owned_dog_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       get_my_person_id: { Args: Record<PropertyKey, never>; Returns: string }
       get_nationals_leaderboard_inputs: {
         Args: { p_show_id: string }

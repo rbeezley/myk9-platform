@@ -66,6 +66,7 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'get_my_club_membership_request_status',
   'get_my_entry_queue_places',
   'get_my_followed_clubs',
+  'get_my_owned_dog_ids',
   'get_nationals_leaderboard_inputs',
   'get_own_entitlement_context',
   'get_person_sign_in_status',

@@ -264,6 +264,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1521_changed_since_caller_access_test.sql"
   "$TEST_DIR/myk9_1517_show_dogs_limited_view_test.sql"
   "$TEST_DIR/myk9_822_blocking_entries_rpc_test.sql"
+  "$TEST_DIR/myk9_3261_owned_dog_ids_rpc_test.sql"
   "$TEST_DIR/myk9_970_role_onboarding_test.sql"
   "$TEST_DIR/user_roles_show_manager_read_test.sql"
   "$TEST_DIR/myk9_1514_trials_auto_complete_stale_classes_test.sql"

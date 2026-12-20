@@ -45,8 +45,11 @@ export interface SidebarLayoutProps {
   children: ReactNode;
   /** Optional custom class name for the container */
   className?: string;
-  /** Sidebar width in pixels (default: 288px / w-72) */
-  sidebarWidth?: number;
+  /**
+   * Sidebar width: a number is pixels (default: 288px / w-72); a string is any CSS length, such as
+   * a rem width that grows with the reader's text size (the desktop rail, MYK9-3297).
+   */
+  sidebarWidth?: number | string;
   /** Label for the mobile menu button */
   mobileMenuLabel?: string;
   /** Whether to show the mobile menu button (default: true) */
@@ -75,6 +78,8 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   const [internalMobileOpen, setInternalMobileOpen] = useState(false);
 
   // Use controlled or uncontrolled mobile state
+  const sidebarWidthCss = typeof sidebarWidth === 'number' ? `${sidebarWidth}px` : sidebarWidth;
+
   const mobileOpen = controlledMobileOpen !== undefined ? controlledMobileOpen : internalMobileOpen;
   const setMobileOpen = onMobileOpenChange || setInternalMobileOpen;
 
@@ -108,7 +113,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
           // Mobile: slide in/out
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         )}
-        style={{ width: sidebarWidth }}
+        style={{ width: sidebarWidthCss }}
       >
         {/* Clone sidebar and inject onCloseMobile prop if it accepts it */}
         {React.isValidElement(sidebar)
@@ -145,7 +150,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
           isGuestLanding ? 'pt-0' : 'pt-[var(--app-header-height,3rem)]',
           'md:ml-[var(--sidebar-width)]'
         )}
-        style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
+        style={{ '--sidebar-width': sidebarWidthCss } as React.CSSProperties}
       >
         {/* Mobile header with menu button. Sticks flush under the app chrome
             (header, or header + PWA banner) via --app-top-inset — matching the

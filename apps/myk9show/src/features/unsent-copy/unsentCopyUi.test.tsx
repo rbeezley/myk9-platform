@@ -4,17 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SaveUnsentCopyButton } from './SaveUnsentCopyButton';
 import { UnsentCopyPanel } from './UnsentCopyPanel';
 
-const { sync, save, load } = vi.hoisted(() => ({
+const { sync, save } = vi.hoisted(() => ({
   sync: { canUse: true, total: 0, online: true, refusedCount: 0 },
   save: vi.fn(async () => {}),
-  load: vi.fn(async () => {}),
 }));
 vi.mock('@/hooks/useUnsentWork', () => ({ useUnsentWork: () => sync }));
 vi.mock('@/lib/networkUtils', () => ({ useOnlineStatus: () => sync.online }));
 vi.mock('./useUnsentCopy', () => ({
   useUnsentCopy: () => ({
     save,
-    load,
     busy: false,
     message: null,
     canUse: sync.canUse,
@@ -88,16 +86,5 @@ describe('UnsentCopyPanel', () => {
     expect(screen.getByText(/2 changes have not been sent yet/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
     expect(save).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('UnsentCopyPanel load', () => {
-  it('offers loading a saved copy even when nothing is waiting, and hands the file over', async () => {
-    sync.total = 0;
-    render(<UnsentCopyPanel />);
-    expect(screen.getByRole('button', { name: 'Load a saved copy' })).toBeTruthy();
-    const file = new File(['{}'], 'copy.json', { type: 'application/json' });
-    await userEvent.upload(screen.getByLabelText('Saved copy file'), file);
-    expect(load).toHaveBeenCalledWith(file);
   });
 });

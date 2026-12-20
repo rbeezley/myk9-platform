@@ -369,6 +369,19 @@ In the week before the show (from seven days out to the day before), **Show Desk
 
 **Save an offline copy on the device you will use.** **Save for show day**, at the top of the show page beside "All changes saved", puts the show and your permissions on that device so it keeps working with no internet. From three days before the show until its last day ends, a device with no copy shows an amber "Offline copy: not saved on this device" with the **Save for show day** button. Earlier than that the amber stays away and the button is quiet, so save it on the show-day device in the days before. Once saved, the line reads "Offline copy: saved on this device".
 
+### The night before a show with no internet
+
+Do these on the one laptop you will use at the show, with the internet still on.
+
+1. Sign in and open the show. Press **Save for show day** and wait until the line reads "Offline copy: saved on this device".
+2. Use an ordinary browser window, not a private one, and use the same browser and the same laptop all weekend. The copy lives in that browser. Your sign-in lasts seven days on the laptop, so you stay signed in on day two.
+3. Open **Show Desk**, **Entries** and the reports you expect to use once, so each has loaded.
+4. Print what you can on paper before you leave: check-in sheets, score sheets, the catalog, the judge's schedule and armband labels.
+5. Plan for money on paper. At the table with no internet, write down every cash or check payment (who, how much, which form). Record them in myK9Show once you are back online. They are not recorded on the day.
+6. A late entry can be taken at the table. It waits on the laptop and goes up when you reconnect. If your club uses paper waivers, keep the signed waiver with the entry; filing it in myK9Show waits for a connection.
+7. Expect these to wait for a connection: posting results to exhibitors, messages to exhibitors, and offering a waitlist spot.
+8. At the end of each day, if the show header shows a button to save a copy of unsent work, press it and keep the file. When you reconnect, leave the laptop open until it reads "All changes saved".
+
 ## 11 · Set the run order
 
 > **Watch:** [Show day: run order and check-in (1 min 28 s)](https://youtu.be/mKj5PIHfAmY)

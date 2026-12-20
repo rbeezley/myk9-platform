@@ -45,6 +45,7 @@ function shard(index: number, overrides: Partial<LoadShardArtifact> = {}): LoadS
     exhaustedRetries: 0,
     maxReplicationQueueDepth: 0,
     finalReplicationQueueDepth: 0,
+    parkedReplicationWrites: 0,
     queueTelemetryFailures: 0,
     expectedPersistedScores: 0,
     persistedScores: 0,

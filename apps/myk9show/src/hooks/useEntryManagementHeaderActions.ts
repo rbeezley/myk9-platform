@@ -46,6 +46,40 @@ async function hasOpenClass(showId: string): Promise<boolean> {
 }
 
 /**
+ * Why "Add late entry" is unavailable, or undefined when it is open. One decision for the Actions
+ * menu row and the Entry Forms status card (MYK9-3246), so the card never offers what the menu refuses.
+ */
+export function useLateEntryReason({
+  showId,
+  secretaryOnlyReason,
+  isShowClosed,
+  entriesVersion,
+}: {
+  showId: string | undefined;
+  secretaryOnlyReason?: string | undefined;
+  isShowClosed?: boolean | undefined;
+  entriesVersion: string;
+}): string | undefined {
+  // No capacity read at all when the viewer could not act on the answer. While it loads the row
+  // stays enabled: a disabled flash is worse than a wizard that says the class is full.
+  const capacity = useQuery({
+    queryKey: classCapacityKey(showId ?? '', entriesVersion),
+    queryFn: () => hasOpenClass(showId ?? ''),
+    enabled: Boolean(showId) && secretaryOnlyReason === undefined,
+  });
+  // The role reason outranks the capacity one.
+  return (
+    secretaryOnlyReason ??
+    getClosedShowEntryBlock(isShowClosed, 'add') ??
+    (capacity.isError
+      ? 'Class availability is unavailable'
+      : capacity.data === false
+        ? 'No classes with space'
+        : undefined)
+  );
+}
+
+/**
  * What Entry Forms hands the header Actions menu (MYK9-1594): the four entry lists (badged when
  * one has something waiting, which also lights the Actions button), Add late entry
  * (the Check-in desk is one of the lists), and Export CSV. These were the toolbar's Show: select, More popover and Add Entry; the
@@ -65,22 +99,12 @@ export function useEntryManagementHeaderActions({
   const { pulls, moveUps, registrationNeeded } = counts;
   const waiting = useWaitlistWaiting(showId, canManage);
   const waitlist = waiting?.count;
-  // No capacity read at all when the viewer could not act on the answer. While it loads the row
-  // stays enabled: a disabled flash is worse than a wizard that says the class is full.
-  const capacity = useQuery({
-    queryKey: classCapacityKey(showId ?? '', entriesVersion),
-    queryFn: () => hasOpenClass(showId ?? ''),
-    enabled: Boolean(showId) && secretaryOnlyReason === undefined,
+  const lateEntryReason = useLateEntryReason({
+    showId,
+    secretaryOnlyReason,
+    isShowClosed,
+    entriesVersion,
   });
-  // The role reason outranks the capacity one.
-  const lateEntryReason =
-    secretaryOnlyReason ??
-    getClosedShowEntryBlock(isShowClosed, 'add') ??
-    (capacity.isError
-      ? 'Class availability is unavailable'
-      : capacity.data === false
-        ? 'No classes with space'
-        : undefined);
   const tools = useMemo<ShowToolItem[]>(() => {
     if (!showId) return [];
     return [

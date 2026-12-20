@@ -71,7 +71,13 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
   );
 
   return (
-    <PrimaryTabs tabs={tabs} value={activeTab} onValueChange={setActiveTab} className="w-full">
+    <PrimaryTabs
+      tabs={tabs}
+      value={activeTab}
+      onValueChange={setActiveTab}
+      className="w-full"
+      dense
+    >
       <PrimaryTabsContent value="vetVisits" className="space-y-4">
         <div className="flex flex-wrap justify-between items-center gap-2">
           <h3 className="text-lg font-semibold">Vet Visits</h3>

@@ -136,7 +136,9 @@ export const BUDGETS = {
   // MYK9-3230: the live-channel backoff (about 1 KB) lives in the shell; raised 2 KB for it.
   // MYK9-3201: the support thread (AskQ help in the shell) gained the private-note choice and
   // styling (about 0.6 KB); raised 2 KB for it.
-  routerChunkKb: 1274,
+  // MYK9-3243: the sign-in cache rule (about 0.2 KB) sat on a chunk already 0.1 KB from this ceiling;
+  // raised 2 KB, the same step as the two entries above.
+  routerChunkKb: 1276,
   // Everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3)
   // with the site-admin pages cached on first use. MYK9-3064: main measured 12543.5, 0.5 KB under,
   // so any new screen tripped it. The club waiver screens and their library load on first use

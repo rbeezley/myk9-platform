@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { databaseManager, REPLICATION_STORES } from './core/DatabaseManager';
 import type { Logger } from './dependencies';
 import { MutationManager } from './MutationManager';
-import { TimeoutError } from './mutation-utils';
+import { MAX_BACKOFF_MS, TimeoutError } from './mutation-utils';
 import { createMutationManagerTestDb } from './test-utils/createMutationManagerTestDb';
 import type { PendingMutation } from './types';
 
@@ -260,6 +260,44 @@ describe('MutationManager transport outage (MYK9-1474)', () => {
         ]);
       });
     });
+  });
+
+  // MYK9-3262 (Dec 19 Small run): a slow server answered the probe, so three device timeouts
+  // parked each judge's 4th score as refused. A score write now waits the slow server out.
+  it('a score sent through ringside_update_entry survives repeated timeouts with the server reachable', async () => {
+    makeManagerWith(async () => true);
+    await db.put(
+      PENDING,
+      mutation({
+        id: 'score-4',
+        serverVersion: 3,
+        rpc: { name: 'ringside_update_entry', fields: { is_scored: true } },
+      })
+    );
+    vi.mocked(supabase.rpc).mockImplementation((() =>
+      Promise.reject(new TimeoutError('timed out', 15_000))) as never);
+
+    // Eight passes 31 s apart: past the 3-try budget the same timeout used to park after.
+    for (let i = 0; i < 8; i++) {
+      await manager.uploadPendingMutations();
+      await vi.advanceTimersByTimeAsync(31_000);
+    }
+    const parked = await pendingAndFailed();
+    expect(parked.failed).toHaveLength(0);
+    expect(parked.pending).toEqual([
+      expect.objectContaining({ id: 'score-4', status: 'pending', retries: 0 }),
+    ]);
+
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: 4, error: null } as never);
+    await vi.advanceTimersByTimeAsync(MAX_BACKOFF_MS + 1_000);
+    await manager.uploadPendingMutations();
+    const { pending, failed } = await pendingAndFailed();
+    expect(pending).toHaveLength(0);
+    expect(failed).toHaveLength(0);
+    expect(vi.mocked(supabase.rpc)).toHaveBeenLastCalledWith(
+      'ringside_update_entry',
+      expect.objectContaining({ p_entry_id: 'entry-1', p_fields: { is_scored: true } })
+    );
   });
 
   function makeManagerWith(check: (() => Promise<boolean>) | undefined) {

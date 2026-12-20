@@ -59,5 +59,14 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  // MYK9-3259: load sessions run concurrently, so `total += await count()` reads
+  // the total before the await and a session finishing with 0 erases another's count.
+  {
+    files: ['src/test/load/**/*.ts'],
+    ignores: ['src/test/load/**/*.test.ts'],
+    rules: {
+      'require-atomic-updates': 'error',
+    },
   }
 );

@@ -187,7 +187,44 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
    * keeps just the shows it attends (MYK9-3018, `attendedShowsFilter`).
    */
   async sync(_syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
-    return this.runSync(options?.forceFullSync === true, options?.signal, options?.changeProbe);
+    const hasOptions =
+      options?.forceFullSync === true || options?.signal || options?.changeProbe !== undefined;
+    if (hasOptions) {
+      return this.runSync(options?.forceFullSync === true, options?.signal, options?.changeProbe);
+    }
+    return this.syncCoalesced();
+  }
+
+  /** The plain sync a caller is running now, and the one trailing run that follows it (MYK9-3206). */
+  private plainRun: Promise<SyncResult> | null = null;
+  private plainTrailing: Promise<SyncResult> | null = null;
+
+  /**
+   * Plain syncs (no signal, no forced full pass) come from several places at once on My Entries:
+   * the account read's backfill, the offline save, a realtime refresh. Callers that arrive while one
+   * runs share ONE trailing run instead of each starting their own, so a burst of N costs two armband
+   * syncs at most. The trailing run starts after the caller arrived, so a show remembered just before
+   * the call is never missed by joining a run that had already read the attended set.
+   */
+  private syncCoalesced(): Promise<SyncResult> {
+    if (!this.plainRun) {
+      const run = this.runSync(false).finally(() => {
+        if (this.plainRun === run) this.plainRun = null;
+      });
+      this.plainRun = run;
+      return run;
+    }
+    if (!this.plainTrailing) {
+      const previous = this.plainRun;
+      const trailing = previous
+        .catch(() => undefined)
+        .then(() => {
+          this.plainTrailing = null;
+          return this.syncCoalesced();
+        });
+      this.plainTrailing = trailing;
+    }
+    return this.plainTrailing;
   }
 
   private async runSync(

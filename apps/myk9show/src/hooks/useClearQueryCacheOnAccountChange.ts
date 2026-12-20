@@ -52,7 +52,19 @@ export function useClearQueryCacheOnAccountChange({
 
     const priorUserId = previousUserId.current;
     if (priorUserId !== undefined && priorUserId !== userId) {
-      queryClient.clear();
+      if (priorUserId === null && userId !== null) {
+        // MYK9-3243: signing in from the signed-out screen. Nothing was fetched for another viewer:
+        // a read still waiting for its first answer has no rows to leak, and a key that carries the
+        // new id can only be that account's. Clearing those too wiped the reads this sign-in had
+        // just started and sent each a second time. Everything that already holds an answer (or
+        // an error) from before the sign-in is dropped as before.
+        queryClient.removeQueries({
+          predicate: ({ state, queryKey }) =>
+            state.status !== 'pending' && !queryKey.includes(userId),
+        });
+      } else {
+        queryClient.clear();
+      }
     }
 
     previousUserId.current = userId;

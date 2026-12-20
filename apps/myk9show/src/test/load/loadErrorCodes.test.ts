@@ -85,6 +85,7 @@ function observationOf(metrics: LoadMetrics) {
     elapsedMs: 1_000,
     maxReplicationQueueDepth: 0,
     finalReplicationQueueDepth: 0,
+    parkedReplicationWrites: 0,
     queueTelemetryFailures: 0,
     expectedPersistedScores: 0,
     persistedScores: 0,

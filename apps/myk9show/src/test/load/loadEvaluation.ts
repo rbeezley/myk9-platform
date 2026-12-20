@@ -161,6 +161,8 @@ export interface LoadObservation {
   exhaustedRetries: number;
   maxReplicationQueueDepth: number;
   finalReplicationQueueDepth: number;
+  /** Writes parked as refused on devices after the drain (MYK9-3259). */
+  parkedReplicationWrites: number;
   queueTelemetryFailures: number;
   expectedPersistedScores: number;
   persistedScores: number | null;
@@ -260,6 +262,11 @@ export function evaluateLoadResult(
   }
   if (observation.finalReplicationQueueDepth !== 0) {
     failures.push('Replication queues did not drain to zero.');
+  }
+  // A parked write left the queue without reaching the server, so a drained
+  // queue would otherwise hide it (MYK9-3259).
+  if (observation.parkedReplicationWrites !== 0) {
+    integrity('Writes were parked as refused on devices.');
   }
   if (observation.queueTelemetryFailures !== 0) {
     integrity('Replication queue telemetry was incomplete.');

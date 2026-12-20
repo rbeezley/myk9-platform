@@ -65,6 +65,10 @@ vi.mock('@/components/common/SkeletonLoaders', () => ({
   BrowseClubsSkeleton: () => <div data-testid="clubs-skeleton">Loading...</div>,
 }));
 
+vi.mock('@/hooks/useValidatedClubContext', () => ({
+  useCurrentValidatedClubContext: () => ({ status: 'not-applicable' }),
+}));
+
 import BrowseClubsPage from '../BrowseClubsPage';
 
 function makeClub(id: string, name: string, overrides: Partial<Club> = {}): Club {

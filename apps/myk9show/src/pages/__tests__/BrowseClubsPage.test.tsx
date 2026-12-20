@@ -146,6 +146,10 @@ vi.mock('@/components/common/SkeletonLoaders', () => ({
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
+vi.mock('@/hooks/useValidatedClubContext', () => ({
+  useCurrentValidatedClubContext: () => ({ status: 'not-applicable' }),
+}));
+
 import BrowseClubsPage from '../BrowseClubsPage';
 
 function LocationProbe() {

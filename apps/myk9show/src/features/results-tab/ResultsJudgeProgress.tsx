@@ -11,6 +11,13 @@ import { ResultsJudgeDayRow } from './ResultsJudgeDayRow';
 import { ResultsUnjudgedDayRow } from './ResultsUnjudgedDayRow';
 import { JUDGE_DAYS_ANCHOR } from './resultsTabRoutes';
 
+interface DaySection {
+  day: string;
+  label: string;
+  records: JudgeRecord[];
+  unjudged: JudgeSignOffGroup[];
+}
+
 interface ResultsJudgeProgressProps {
   showId: string;
   rows: readonly ResultsClassRow[];
@@ -71,15 +78,25 @@ export function ResultsJudgeProgress({
       ref.current?.scrollIntoView?.({ block: 'start' });
     // The location key changes on every navigation, so a second click on the same link scrolls too.
   }, [hash, key, hasRecords]);
+  // One section per calendar day, in date order. A class with no judge sits under its own day, so
+  // it never reads as part of the last dated day; classes with no date at all come last, headed
+  // "Date not set" (MYK9-3249).
   const days = useMemo(() => {
-    const byDay = new Map<string, JudgeRecord[]>();
-    for (const record of records) {
-      const day = byDay.get(record.day);
-      if (day) day.push(record);
-      else byDay.set(record.day, [record]);
-    }
-    return [...byDay.values()];
-  }, [records]);
+    const byDay = new Map<string, DaySection>();
+    const section = (day: string, label: string) => {
+      let found = byDay.get(day);
+      if (!found) {
+        found = { day, label: day ? label : 'Date not set', records: [], unjudged: [] };
+        byDay.set(day, found);
+      }
+      return found;
+    };
+    for (const record of records) section(record.day, record.dayLabel).records.push(record);
+    for (const group of unjudged) section(group.day, group.dayLabel).unjudged.push(group);
+    return [...byDay.values()].sort((a, b) =>
+      a.day === b.day ? 0 : !a.day ? 1 : !b.day ? -1 : a.day < b.day ? -1 : 1
+    );
+  }, [records, unjudged]);
   const groups = useMemo(
     () =>
       new Map(
@@ -98,9 +115,19 @@ export function ResultsJudgeProgress({
       : 'signed';
   // A day with no judge set counts too: its initials are still owed.
   const total = records.length + unjudged.length;
+  const signedUnjudged = (group: JudgeSignOffGroup) =>
+    group.classes.every(item => item.signedOffAt !== null);
   const initialled =
-    records.filter(record => record.ready).length +
-    unjudged.filter(group => group.classes.every(item => item.signedOffAt !== null)).length;
+    records.filter(record => record.ready).length + unjudged.filter(signedUnjudged).length;
+  // Due now: the day is over and the initials are owed. The rest are still being judged.
+  const dueNow =
+    records.filter(record => !record.ready && record.review.done).length +
+    unjudged.filter(group => !signedUnjudged(group) && group.dayComplete).length;
+  const inProgress = total - initialled - dueNow;
+  const detail = [
+    dueNow > 0 ? `${dueNow} due now` : null,
+    inProgress > 0 ? `${inProgress} still in progress` : null,
+  ].filter(Boolean);
   return (
     <section
       id={JUDGE_DAYS_ANCHOR}
@@ -111,13 +138,12 @@ export function ResultsJudgeProgress({
       <h3 id={headingId} className="text-xs font-semibold text-muted-foreground">
         {`${initialled} of ${total} judge ${total === 1 ? 'day' : 'days'} ${doneWord}`}
       </h3>
+      {detail.length > 0 && <p className="text-xs text-muted-foreground">{detail.join(' · ')}</p>}
       {days.map(day => (
-        <div key={day[0]!.day} className="space-y-1">
-          <h4 className="text-xs font-medium uppercase text-muted-foreground">
-            {day[0]!.dayLabel}
-          </h4>
+        <div key={day.day || 'no-date'} className="space-y-1">
+          <h4 className="text-xs font-medium uppercase text-muted-foreground">{day.label}</h4>
           <ul className="divide-y divide-border rounded-md border">
-            {day.map(record => (
+            {day.records.map(record => (
               <ResultsJudgeDayRow
                 key={record.key}
                 showId={showId}
@@ -128,24 +154,20 @@ export function ResultsJudgeProgress({
                 {...rowProps}
               />
             ))}
+            {day.unjudged.map(group => (
+              <ResultsUnjudgedDayRow
+                key={group.key}
+                showId={showId}
+                group={group}
+                returnTo={returnTo}
+                pending={pending}
+                onRecordInitials={onRecordInitials}
+                onUndo={onUndo}
+              />
+            ))}
           </ul>
         </div>
       ))}
-      {unjudged.length > 0 && (
-        <ul className="divide-y divide-border rounded-md border">
-          {unjudged.map(group => (
-            <ResultsUnjudgedDayRow
-              key={group.key}
-              showId={showId}
-              group={group}
-              returnTo={returnTo}
-              pending={pending}
-              onRecordInitials={onRecordInitials}
-              onUndo={onUndo}
-            />
-          ))}
-        </ul>
-      )}
     </section>
   );
 }

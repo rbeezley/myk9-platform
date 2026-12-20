@@ -6,7 +6,7 @@ import {
   isRetryableError,
   isTransportError,
 } from './mutation-utils';
-import { isServerTransientError } from './mutation-transient';
+import { isScoreWriteTimeout, isServerTransientError } from './mutation-transient';
 import type { PendingMutation } from './types';
 
 export interface ClassifyMutationFailureOptions {
@@ -40,11 +40,13 @@ export function classifyMutationFailure({
   // MYK9-1474: transport loss, confirmed by the connectivity probe, keeps retrying with capped backoff and spends no retry budget.
   // MYK9-1488: so does a gateway 502/503/504, by its own status and never by the probe (the gateway answered, so the probe says "up").
   // MYK9-2011: and a server answer that means "not this time" (see mutation-transient.ts).
+  // MYK9-3262: and a score write that timed out on the device, probe or not.
   if (
     canRetry &&
     ((uplinkDown && isTransportError(error)) ||
       isGatewayTransientError(error) ||
-      isServerTransientError(error))
+      isServerTransientError(error) ||
+      isScoreWriteTimeout(error, mutation))
   ) {
     const transportRetries = (mutation.transportRetries || 0) + 1;
     const pending: PendingMutation = {

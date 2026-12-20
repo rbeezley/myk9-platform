@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
@@ -70,6 +71,29 @@ describe('EntryStatusCard', () => {
     expect(scrollIntoView).toHaveBeenCalled();
   });
 
+  it('Finish steps goes to the page that lists them when this card is elsewhere (MYK9-3246)', () => {
+    state.steps = { state: 'ready', count: 2 };
+    function Where() {
+      const location = useLocation();
+      return <p data-testid="where">{location.pathname + location.hash}</p>;
+    }
+    render(
+      <>
+        <EntryStatusCard
+          show={show}
+          trials={[]}
+          classes={[]}
+          now={now}
+          stepsHref="/shows/s1#before-you-can-publish"
+        />
+        <Where />
+      </>,
+      { initialRoute: '/shows/s1/entries' }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Finish 2 steps' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/shows/s1#before-you-can-publish');
+  });
+
   it('published: copies the entry link and previews as exhibitor', () => {
     state.steps = { state: 'ready', count: 0 };
     render(
@@ -80,6 +104,23 @@ describe('EntryStatusCard', () => {
     expect(screen.getByRole('link', { name: 'Preview as exhibitor' })).toHaveAttribute(
       'href',
       '/shows/s1?preview=public&returnTo=%2Fshows%2Fs1'
+    );
+  });
+
+  it('previews back to the page the card sits on (MYK9-3246)', () => {
+    state.steps = { state: 'ready', count: 0 };
+    render(
+      <EntryStatusCard
+        show={{ ...show, status: 'published' }}
+        trials={[]}
+        classes={[]}
+        now={now}
+        previewReturnTo="/shows/s1/entries?tab=registrations"
+      />
+    );
+    expect(screen.getByRole('link', { name: 'Preview as exhibitor' })).toHaveAttribute(
+      'href',
+      '/shows/s1?preview=public&returnTo=%2Fshows%2Fs1%2Fentries%3Ftab%3Dregistrations'
     );
   });
 
@@ -143,5 +184,26 @@ describe('EntryStatusCard', () => {
       expect.stringContaining('entryMode=late')
     );
     expect(screen.getByRole('link', { name: 'Change dates for everyone' })).toBeInTheDocument();
+  });
+
+  it('disables Add late entry with the Actions menu reason (MYK9-3246)', () => {
+    state.steps = { state: 'ready', count: 0 };
+    render(
+      <EntryStatusCard
+        show={{ ...show, status: 'published' }}
+        trials={[]}
+        classes={[]}
+        now={new Date('2027-02-05T18:00:00Z')}
+        lateEntryReason="No classes with space"
+      />
+    );
+    expect(screen.queryByRole('link', { name: 'Add late entry' })).not.toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Add late entry' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('title', 'No classes with space');
+    expect(
+      screen.getByText('Late entries are unavailable: No classes with space.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/You can still add late/)).not.toBeInTheDocument();
   });
 });

@@ -19,6 +19,7 @@ import { markPerf, measurePerf } from './perf';
 import type { PendingMutation, SyncResult, UploadedMutation } from './types';
 import type { MutationQueueStore } from './MutationQueueStore';
 import type { MutationUploadAuthContext } from './mutation-manager-options';
+import { RowOrderGate } from './mutation-row-order';
 
 /**
  * RPCs the MYK9-115 breaker actually sheds.
@@ -231,11 +232,19 @@ export class MutationUploadRunner {
       // earliest skipped nextRetryAt so we can self-schedule a follow-up pass.
       let earliestBackoff: number | null = null;
 
+      const rowOrder = new RowOrderGate();
+
       for (const mutation of sortedMutations) {
         // Cancelled: start no further mutation. Unconfirmed ones stay pending.
         if (signal?.aborted) break;
         if (mutationOwner.holdForPassOwner(mutation, passAuthUserId, blockedDependencyIds, skipped))
           continue;
+        // After the owner check: another user's write is never sent by this pass, so it holds no row.
+        if (rowOrder.waitsBehindEarlierWrite(mutation)) {
+          skipped.dependency++;
+          blockedDependencyIds.add(mutation.id);
+          continue;
+        }
 
         const unresolvedDependencies = (mutation.dependsOn ?? []).filter(
           dependencyId =>
@@ -290,6 +299,7 @@ export class MutationUploadRunner {
         );
         if (!queuedMutation) {
           skipped.vanished++;
+          rowOrder.release(mutation);
           continue;
         }
 
@@ -328,6 +338,7 @@ export class MutationUploadRunner {
 
           await db.delete(REPLICATION_STORES.PENDING_MUTATIONS, uploadedMutation.id);
           uploadedMutationIds.add(uploadedMutation.id);
+          rowOrder.release(queuedMutation);
 
           uploadedMutations.push(uploadEvents.toUploadedMutation(uploadedMutation));
           results.push({
@@ -404,6 +415,8 @@ export class MutationUploadRunner {
               failedDependencyIds,
               requestRowRefetch: this.requestRowRefetch,
             });
+            // Null: parked at the OCC cap or already gone, so it no longer holds its row.
+            if (backoffCandidate === null) rowOrder.release(queuedMutation);
             if (
               backoffCandidate !== null &&
               (earliestBackoff === null || backoffCandidate < earliestBackoff)
@@ -420,7 +433,10 @@ export class MutationUploadRunner {
             REPLICATION_STORES.PENDING_MUTATIONS,
             queuedMutation.id
           )) as PendingMutation | undefined;
-          if (!current) continue;
+          if (!current) {
+            rowOrder.release(queuedMutation);
+            continue;
+          }
           const failure = classifyMutationFailure({
             mutation: current,
             error,
@@ -442,6 +458,8 @@ export class MutationUploadRunner {
             // silently destroy offline work (e.g. ringside scores blocked by an
             // RLS/auth failure) with nothing for the user to review or retry.
             await moveMutationToFailed(db, failure.mutation);
+            // Dead-lettered: it no longer holds its row (MYK9-3263).
+            rowOrder.release(queuedMutation);
           } else {
             blockedDependencyIds.add(queuedMutation.id);
             this.logger.warn(

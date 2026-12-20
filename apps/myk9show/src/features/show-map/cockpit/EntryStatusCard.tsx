@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { getShowEntryDatesHref } from '@/components/shows/showEditRoutes';
@@ -25,6 +25,12 @@ interface EntryStatusCardProps {
   classes: ShowMapClassInput[];
   now: Date;
   judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
+  /** Where the publish steps are listed, when this card is not on the page that lists them. */
+  stepsHref?: string | undefined;
+  /** Why "Add late entry" is unavailable (the Actions menu's reason); the button is disabled with it. */
+  lateEntryReason?: string | undefined;
+  /** Where leaving the exhibitor preview returns to; Show Desk when absent. */
+  previewReturnTo?: string | undefined;
 }
 
 const PILL: Record<EntryStatusTone, string> = {
@@ -51,14 +57,25 @@ function showPublishSteps() {
  * dates are edited where they already are, and there is deliberately no "open now" button.
  * Secretary only; gone from the start date on, when the class work takes the window.
  */
-export function EntryStatusCard({ show, trials, classes, now, judges }: EntryStatusCardProps) {
+export function EntryStatusCard({
+  show,
+  trials,
+  classes,
+  now,
+  judges,
+  stepsHref,
+  lateEntryReason,
+  previewReturnTo,
+}: EntryStatusCardProps) {
+  const navigate = useNavigate();
+  const seeSteps = stepsHref ? () => navigate(stepsHref) : showPublishSteps;
   const { steps, retry } = usePublishSteps(show, trials, classes, judges);
   const { copy, copied, url, blocked } = useCopyShowLink(show.id);
   const change = useShowStatusChange({
     showId: show.id,
     status: show.status,
     clubId: show.clubId,
-    onSeeBlockers: showPublishSteps,
+    onSeeBlockers: seeSteps,
   });
   const card = buildEntryStatusCard({
     status: show.status,
@@ -78,12 +95,7 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
     switch (action.kind) {
       case 'finish-steps':
         return (
-          <Button
-            key={action.kind}
-            variant={variant}
-            className={className}
-            onClick={showPublishSteps}
-          >
+          <Button key={action.kind} variant={variant} className={className} onClick={seeSteps}>
             {action.count === 1 ? 'Finish 1 step' : `Finish ${action.count} steps`}
           </Button>
         );
@@ -96,7 +108,17 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
           </Button>
         );
       case 'late-entry':
-        return (
+        return lateEntryReason ? (
+          <Button
+            key={action.kind}
+            variant={variant}
+            className={className}
+            disabled
+            title={lateEntryReason}
+          >
+            Add late entry
+          </Button>
+        ) : (
           <Button key={action.kind} variant={variant} className={className} asChild>
             <Link to={buildShowDeskLateEntryPath(show.id)}>Add late entry</Link>
           </Button>
@@ -127,7 +149,9 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
       case 'preview':
         return (
           <Button key={action.kind} variant={variant} className={className} asChild>
-            <Link to={getShowPreviewHref(show.id, `/shows/${show.id}`)}>Preview as exhibitor</Link>
+            <Link to={getShowPreviewHref(show.id, previewReturnTo ?? `/shows/${show.id}`)}>
+              Preview as exhibitor
+            </Link>
           </Button>
         );
       case 'retry':
@@ -155,7 +179,11 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
             {card.pill}
           </span>
           <p className="text-sm font-semibold">{card.headline}</p>
-          <p className="text-sm text-muted-foreground">{card.detail}</p>
+          <p className="text-sm text-muted-foreground">
+            {lateEntryReason && card.primary?.kind === 'late-entry'
+              ? `Late entries are unavailable: ${lateEntryReason}.`
+              : card.detail}
+          </p>
         </div>
         {blocked && card.secondary.some(action => action.kind === 'copy-link') && (
           <div className="mt-2">

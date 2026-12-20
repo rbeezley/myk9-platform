@@ -29,6 +29,13 @@ describe('resolvePreviewReturnHref', () => {
     expect(resolvePreviewReturnHref('https://evil.example/steal', 'show-1')).toBeNull();
   });
 
+  it("accepts the show's Entry Forms page, filters included (MYK9-3246)", () => {
+    expect(resolvePreviewReturnHref('/shows/show-1/entries?tab=registrations', 'show-1')).toBe(
+      '/shows/show-1/entries?tab=registrations'
+    );
+    expect(resolvePreviewReturnHref('/shows/show-2/entries', 'show-1')).toBeNull();
+  });
+
   it('rejects a protocol-relative destination', () => {
     expect(resolvePreviewReturnHref('//evil.example/steal', 'show-1')).toBeNull();
   });

@@ -266,6 +266,8 @@ export async function fetchJudgeAssignments(personId: string): Promise<JudgeClas
             totalEntries: live.totalEntriesCount ?? jc.totalEntries,
             checkedInEntries: live.checkedInCount ?? jc.checkedInEntries,
             completedEntries: live.scoredCount ?? jc.completedEntries,
+            // MYK9-3294: a ring posted or cleared after the snapshot; null is a real clear.
+            ...(live.ring !== undefined && { ringNumber: live.ring }),
           };
         })
         .filter((c): c is JudgeClass => c !== null);

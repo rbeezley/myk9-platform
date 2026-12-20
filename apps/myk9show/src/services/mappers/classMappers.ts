@@ -258,7 +258,8 @@ export const mapDatabaseToClass = (dbClass: DbClassWithRelations): SyncableClass
     classOrder: '',
     startTime: formatClassStartTime(dbClass.start_time),
     revisedExpectedStart: dbClass.revised_expected_start ?? null,
-    ring: dbClass.ring ?? null,
+    // undefined = the read did not carry the ring; null = not posted (MYK9-3294).
+    ring: dbClass.ring,
     scoresOnPaper: dbClass.scores_on_paper ?? null,
     timeLimitSeconds: dbClass.time_limit_seconds ?? null,
     timeLimitArea2Seconds: dbClass.time_limit_area2_seconds ?? null,
@@ -501,7 +502,6 @@ export const mapReplicatedClassToDbRow = (
       handler_age_max: 'handlerAgeMax',
       start_time: 'startTime',
       revised_expected_start: 'revisedExpectedStart',
-      ring: 'ring',
       estimated_duration: 'estimatedDuration',
       element: 'element',
       section: 'section',
@@ -540,6 +540,9 @@ export const mapReplicatedClassToDbRow = (
     ring_phase: cls.ringPhase ?? null,
     ring_phase_time: cls.ringPhaseTime ?? null,
     scores_on_paper: cls.scoresOnPaper ?? null,
+    // MYK9-3294: a row synced before the ring column existed has no ring; keep it absent so the
+    // editor hides the field instead of offering "not posted" as fact.
+    ...(cls.ring !== undefined ? { ring: cls.ring } : {}),
     deleted_at: null,
   };
 

@@ -208,7 +208,8 @@ export function rowToClass(row: ClassRow): ReplicatedClass {
     startTime: row.start_time ?? undefined,
     revisedExpectedStart: (dbRow.revised_expected_start as string | null | undefined) ?? null,
     ...ringPhaseFromRow(dbRow),
-    ring: row.ring ?? null,
+    // undefined = synced before the ring column existed; null = not posted (MYK9-3294).
+    ring: row.ring,
     statusBeforeClose: (dbRow.status_before_close as string | null | undefined) ?? null,
     scoresOnPaper: (dbRow.scores_on_paper as boolean | null | undefined) ?? null,
     estimatedDuration: row.estimated_duration ?? undefined,

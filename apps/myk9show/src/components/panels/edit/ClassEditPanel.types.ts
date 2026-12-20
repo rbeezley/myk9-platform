@@ -123,4 +123,8 @@ export interface TrialClassEditFormData extends Record<string, unknown> {
   entryFee?: number;
   entryFeeLoaded?: boolean;
   entryFeeEdited?: boolean;
+  /** MYK9-3294: the class's posted ring; see ClassEditFormData. */
+  ring?: string;
+  ringLoaded?: boolean;
+  ringEdited?: boolean;
 }

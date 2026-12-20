@@ -442,6 +442,29 @@ describe('useJudgeAssignments', () => {
     });
   });
 
+  it('overlays a ring posted or cleared after the snapshot, and keeps it when unknown (MYK9-3294)', async () => {
+    mockGetAll.mockResolvedValueOnce([
+      makeReplicated({ id: 'a-1', classId: 'class-1', classRing: 'Ring 1' }),
+      makeReplicated({ id: 'a-2', classId: 'class-2', classRing: 'Ring 1' }),
+      makeReplicated({ id: 'a-3', classId: 'class-3', classRing: 'Ring 1' }),
+    ]);
+    mockClassesGetAll.mockResolvedValueOnce([
+      { id: 'class-1', classStatus: 'setup', ring: 'Gym' },
+      { id: 'class-2', classStatus: 'setup', ring: null },
+      { id: 'class-3', classStatus: 'setup' },
+    ]);
+
+    const { result } = renderHook(() => useJudgeAssignments(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    const ringOf = (classId: string) =>
+      result.current.assignments.find(a => a.classId === classId)?.ringNumber;
+    expect(ringOf('class-1')).toBe('Gym');
+    expect(ringOf('class-2')).toBeNull();
+    expect(ringOf('class-3')).toBe('Ring 1');
+  });
+
   it('drops a class the live classes store reports as cancelled', async () => {
     mockGetAll.mockResolvedValueOnce([makeReplicated({ id: 'a-1', classId: 'class-1' })]);
     mockClassesGetAll.mockResolvedValueOnce([{ id: 'class-1', classStatus: 'cancelled' }]);

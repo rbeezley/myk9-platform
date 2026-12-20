@@ -84,6 +84,11 @@ export interface TrialClass {
    * undefined = the source did not load it (the editor then shows no fee field).
    */
   entryFee?: number | undefined;
+  /**
+   * `classes.ring` (MYK9-3294): where the class runs, such as "Ring 2". null = not posted;
+   * undefined = the source did not load it (the editor then shows no ring field).
+   */
+  ring?: string | null | undefined;
   /** The class's run-order position (`classes.class_order`), shown on Setup → Classes. */
   runOrder?: number | undefined;
   // Optional fields for enhanced class cards

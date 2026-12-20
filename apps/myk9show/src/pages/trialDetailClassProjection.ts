@@ -26,5 +26,7 @@ export function toTrialDetailClass(classData: SyncableClassData, entries: number
     entries,
     maxEntries: classData.maxEntries ?? null,
     allowsWaitlist: classData.allowsWaitlist,
+    // MYK9-3294: carried so Edit class can show and keep the posted ring.
+    ...(classData.ring !== undefined && { ring: classData.ring }),
   };
 }

@@ -168,6 +168,7 @@ export const trialClassToFormData = (trialClass: Partial<TrialClass>): TrialClas
     allowsWaitlist: (trialClass as Partial<ClassData>).allowsWaitlist ?? null,
     editedCapacity: [],
     ...entryFeeFormFields(trialClass),
+    ...ringFormFields(trialClass),
   };
 };
 
@@ -183,6 +184,7 @@ export const formDataToTrialClass = (formData: TrialClassEditFormData): Partial<
   entries: formData.entries,
   ...editedCapacityPatch(formData),
   ...entryFeePatch(formData),
+  ...ringPatch(formData),
 });
 
 /**

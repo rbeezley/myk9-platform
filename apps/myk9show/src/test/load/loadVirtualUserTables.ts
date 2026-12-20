@@ -40,7 +40,7 @@ const JUDGE_ASSIGNMENT_SELECT = `id, person_id, show_id, trial_id, class_id, sta
                invited_at, confirmed_at, created_at, updated_at,
                day_capacity_override, version,
                classes (
-               name, element, level, status, start_time, checked_in_count, scored_count,
+               name, element, level, status, start_time, ring, checked_in_count, scored_count,
                total_entries_count, trial_id,
                trials ( date, timezone, show_id )
              )`;

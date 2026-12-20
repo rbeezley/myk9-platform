@@ -367,13 +367,15 @@ BEGIN
       -- anon 51 -> 52: judge_signed_off_at (20261202175300, MYK9-2709), so the
       -- signed-out class page can say "preliminary" until the judge initials.
       -- judge_signed_off_by stays staff-only.
-      ('classes','anon',52),
+      -- anon 52 -> 53: ring (20261220215700, MYK9-3294), the posted ring is public.
+      ('classes','anon',53),
       -- authenticated 57 -> 59: ring_phase / ring_phase_time (20261030174300, MYK9-1513);
       -- anon stays 51.
       -- authenticated 59 -> 60: status_before_close (20261114194300, MYK9-1945); anon stays 51.
       -- authenticated 60 -> 61: scores_on_paper (20261114205300, MYK9-1969); anon stays 51.
       -- authenticated 61 -> 62: time_limit_set_at (20261117083700, MYK9-2120); anon stays 51.
-      ('classes','authenticated',62),
+      -- authenticated 62 -> 63: ring (20261220215700, MYK9-3294).
+      ('classes','authenticated',63),
       ('entries','anon',0),
       -- 54 became 55 when entries.withdrawal_reason_code was added and granted
       -- to authenticated (20260917214300, MYK9-632). anon stays 0: the same

@@ -113,9 +113,9 @@ for (const viewport of [
     const pagination = page.getByRole('navigation', { name: 'Entry form pagination' });
     // One page draws no Previous and Next (MYK9-3247); several pages must draw both at the floor.
     // The expectation comes from the displayed range and total, not from the buttons themselves.
-    const status = pagination.getByText(/Showing \d[\d,]*.\d[\d,]* of \d[\d,]* forms/);
+    const status = pagination.getByText(/Showing \d[\d,]*.\d[\d,]* of \d[\d,]* forms?/);
     await expect(status).toBeVisible({ timeout: 30_000 });
-    const match = /Showing \d[\d,]*.(\d[\d,]*) of (\d[\d,]*) forms/.exec(
+    const match = /Showing \d[\d,]*.(\d[\d,]*) of (\d[\d,]*) forms?/.exec(
       (await status.textContent()) ?? ''
     );
     expect(match, 'pagination status must show a range and total').not.toBeNull();

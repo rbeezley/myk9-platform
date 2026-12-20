@@ -397,3 +397,16 @@ describe('getShowDeskClassSetHref (MYK9-2693)', () => {
     );
   });
 });
+
+describe('resolveShowDeskReturn from the Needs Attention tab (MYK9-3254)', () => {
+  it("returns to the same show's Needs Attention tab", () => {
+    expect(resolveShowDeskReturn('/shows/show-1/attention', 'show-1')).toEqual({
+      href: '/shows/show-1/attention',
+      label: 'Back to Needs Attention',
+    });
+  });
+
+  it("refuses another show's attention tab", () => {
+    expect(resolveShowDeskReturn('/shows/show-2/attention', 'show-1')).toBeNull();
+  });
+});

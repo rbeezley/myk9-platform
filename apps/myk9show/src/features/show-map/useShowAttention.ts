@@ -42,7 +42,7 @@ export function useShowAttention(show: Show): ShowAttentionView {
   // Items built from an unread schedule or entries would read as a calm zero.
   const cockpitUnread =
     !data.scheduleHasConfirmedSnapshot || data.showEntriesLoading || !data.entriesKnown;
-  const waitingPartial = waitingSourcesUnread(waiting);
+  const waitingPartial = waitingSourcesUnread(waiting) || data.readsStale;
   const cockpitItems = useMemo(
     () => buildSecretaryCockpitModel(snapshot, {}).attention.all,
     [snapshot]
@@ -55,6 +55,7 @@ export function useShowAttention(show: Show): ShowAttentionView {
         cockpitItems,
         cockpitUnread,
         cockpitPartial: waitingPartial,
+        independentItems: snapshot.administrativeAttention,
         incidentReportableCount: data.incidentsKnown ? data.incidentSummary.reportableCount : null,
         tasksOpenCount: data.tasksOpenCount,
       }),
@@ -62,6 +63,7 @@ export function useShowAttention(show: Show): ShowAttentionView {
       cockpitItems,
       cockpitUnread,
       waitingPartial,
+      snapshot.administrativeAttention,
       data.incidentSummary.reportableCount,
       data.incidentsKnown,
       data.tasksOpenCount,

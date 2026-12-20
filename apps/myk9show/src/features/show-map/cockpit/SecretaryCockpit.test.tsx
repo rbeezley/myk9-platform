@@ -89,6 +89,9 @@ describe('SecretaryCockpit class selection (show home overview)', () => {
       'aria-pressed',
       'true'
     );
+    expect(document.getElementById('cockpit-anchor-class-2')?.className).toContain(
+      'shadow-[inset_4px_0_0_0_var(--primary)]'
+    );
     // The secretary is looking at the row they clicked. Moving the page carried
     // the focused panel off screen and slid rows under the pointer.
     expect(scrollIntoView).not.toHaveBeenCalled();

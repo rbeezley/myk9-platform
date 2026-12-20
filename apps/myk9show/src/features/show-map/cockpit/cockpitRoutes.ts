@@ -294,7 +294,8 @@ export function getShowHomeTrialHref(
  * Where a "back" link from a cockpit deep link returns, and what it is called.
  * Accepts the show home (`/shows/:id`) of the expected show, and the retired
  * Show Day URLs (`/show-day`, `/show-desk`) a `returnTo` in an open tab may
- * still carry, which now mean the home too (MYK9-957); anything else is refused.
+ * still carry, which now mean the home too (MYK9-957), and the show's Needs Attention tab
+ * (MYK9-3254); anything else is refused.
  */
 export function resolveShowDeskReturn(
   candidate: string | null | undefined,
@@ -308,7 +309,7 @@ export function resolveShowDeskReturn(
     return null;
   }
   if (url.origin !== 'https://myk9.internal') return null;
-  const match = url.pathname.match(/^\/shows\/([^/]+)(\/(?:show-day|show-desk))?$/);
+  const match = url.pathname.match(/^\/shows\/([^/]+)(\/(?:show-day|show-desk|attention))?$/);
   if (!match?.[1]) return null;
   let showId: string;
   try {
@@ -317,6 +318,13 @@ export function resolveShowDeskReturn(
     return null;
   }
   if (expectedShowId && showId !== expectedShowId) return null;
+  // MYK9-3254: a link followed from the Needs Attention tab comes back to that tab.
+  if (match[2] === '/attention') {
+    return {
+      href: `/shows/${encodeURIComponent(showId)}/attention`,
+      label: 'Back to Needs Attention',
+    };
+  }
   const state = normalizeCockpitUrlState(url.searchParams);
   return { href: getShowHomeHref({ showId, state }), label: 'Back to show' };
 }

@@ -41,6 +41,8 @@ interface ShowDeskPanelProps extends BuildShowMapTreeInput {
   attentionExtras?: { incidentReportableCount: number | null; tasksOpenCount: number | null };
   /** True while the schedule or entries are not read yet, so the count is not a calm zero. */
   attentionUnread?: boolean;
+  /** A read behind the count failed its last refresh: keep its rows, show a floor. */
+  attentionStale?: boolean;
 }
 
 // INTENT: This is the secretary's live operations cockpit. It projects the
@@ -60,6 +62,7 @@ export default function ShowDeskPanel({
   judges,
   attentionExtras,
   attentionUnread,
+  attentionStale,
 }: ShowDeskPanelProps) {
   const { state, tree, paperwork, snapshot, effectiveScopeNow, waiting } = useShowDeskSnapshot({
     show,
@@ -77,11 +80,12 @@ export default function ShowDeskPanel({
         showId: show.id,
         cockpitItems: buildSecretaryCockpitModel(snapshot, {}).attention.all,
         cockpitUnread: attentionUnread ?? false,
-        cockpitPartial: waitingSourcesUnread(waiting),
+        cockpitPartial: waitingSourcesUnread(waiting) || attentionStale === true,
+        independentItems: snapshot.administrativeAttention,
         incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
         tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
       }),
-    [attentionExtras, attentionUnread, show.id, snapshot, waiting]
+    [attentionExtras, attentionStale, attentionUnread, show.id, snapshot, waiting]
   );
   usePublishShowAttentionLabel(show.id, canManageShow ? attention.countLabel : '');
   const { executor, navigateTo, runOrderAutoSort } = state;

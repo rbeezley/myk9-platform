@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { InlineChoiceCard, type InlineChoice } from '@/components/common/InlineChoiceCard';
 import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
@@ -35,6 +35,7 @@ export function WaitlistSpotChoice({
   trialLabelById,
   /** The reason offers are blocked on a closed show; null when they are not. */
   closedBlock,
+  onHasContent,
 }: {
   showId: string;
   waitlist: WaitlistWaiting | null;
@@ -42,6 +43,8 @@ export function WaitlistSpotChoice({
   /** Trial label by trial id: a show repeats a class across trials, so the card names which. */
   trialLabelById: ReadonlyMap<string, string>;
   closedBlock: string | null;
+  /** Tells the page whether the card is showing anything, so its empty state can be honest. */
+  onHasContent?: (hasContent: boolean) => void;
 }) {
   const online = useIsOnline();
   const queryClient = useQueryClient();
@@ -98,6 +101,14 @@ export function WaitlistSpotChoice({
       {sentLine}
     </>
   );
+
+  const hasContent =
+    (spot !== undefined && spot.nextEntryId !== null) ||
+    sent !== null ||
+    failureCards.length > 0;
+  useEffect(() => {
+    onHasContent?.(hasContent);
+  }, [hasContent, onHasContent]);
 
   if (!spot || spot.nextEntryId === null) return sentCard;
 

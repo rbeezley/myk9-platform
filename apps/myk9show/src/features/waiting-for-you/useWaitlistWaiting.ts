@@ -7,19 +7,12 @@ import { WAITLIST_READ_TABLES } from '@/services/database/waitlists/replicaDepen
 import { judgeDayCapacityKey, useJudgeDayCapacity } from '@/hooks/queries/useJudgeDayCapacity';
 import { judgeDaysIfCurrent } from '@/hooks/queries/judgeDaysIfCurrent';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { isQueryCurrent } from '@/lib/queryIsCurrent';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { findRunOutOffers } from './runOutOffers';
 import { toSpotClass } from './spotClass';
 import { findOpenWaitlistSpots } from './waitlistSpots';
 import { summarizeWaitlistWaiting, type WaitlistWaiting } from './waitlistWaiting';
-
-/** A read is current only when it succeeded, is not a cached answer after a failed re-read, is not parked, and the device is online (the same rule `judgeDaysIfCurrent` applies). */
-function isCurrent(
-  query: { isSuccess: boolean; isRefetchError: boolean; fetchStatus: string },
-  isOnline: boolean
-): boolean {
-  return query.isSuccess && !query.isRefetchError && query.fetchStatus !== 'paused' && isOnline;
-}
 
 /** Under the Waitlist tab's own key, so its one `reload` also refreshes this read. */
 const waitingKey = (showId: string) => ['waitlist', showId, 'waiting'] as const;
@@ -127,8 +120,8 @@ export function useWaitlistWaiting(
       classNameById: new Map(classes.map(cls => [cls.id, cls.name])),
       spots,
       spotsWaitForAPerson,
-      settingRead: isCurrent(settingsRead, isOnline),
-      readCurrent: isCurrent(read, isOnline),
+      settingRead: isQueryCurrent(settingsRead, isOnline),
+      readCurrent: isQueryCurrent(read, isOnline),
       dogNameById: dogNames.data,
       onWaitlist: classes.reduce(
         (total, cls) => total + (cls.waitlist_count ?? 0) + (cls.offered_count ?? 0),

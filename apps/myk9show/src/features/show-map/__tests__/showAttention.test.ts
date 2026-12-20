@@ -138,3 +138,25 @@ describe('waitingSourcesUnread (MYK9-3254)', () => {
     ).toBe(true);
   });
 });
+
+describe('buildShowAttention independent items', () => {
+  it('keeps waitlist and refund items when the schedule or entries could not be read', () => {
+    const waitlist = {
+      id: 'waitlist-offer',
+      kind: 'administrative' as const,
+      label: 'A waitlist spot is open',
+      reason: 'A waitlist spot is open',
+      destination: { kind: 'href' as const, href: '/shows/s/attention' },
+    };
+    const result = buildShowAttention({
+      showId: 's',
+      cockpitItems: [],
+      cockpitUnread: true,
+      independentItems: [waitlist],
+      incidentReportableCount: 0,
+      tasksOpenCount: 0,
+    });
+    expect(result.items.map(item => item.id)).toEqual(['waitlist-offer']);
+    expect(result.countLabel).toBe('1+');
+  });
+});

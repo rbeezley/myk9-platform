@@ -24,6 +24,11 @@ export interface ShowAttentionInput {
    * decisions) was not read, so known items stay listed and the count is a floor.
    */
   cockpitPartial?: boolean;
+  /**
+   * Items that do not depend on the schedule or entries (waitlist offers, refund decisions, held
+   * entries). When the cockpit's own items cannot be built these still count, as a floor.
+   */
+  independentItems?: readonly SecretaryCockpitAttention[] | undefined;
   /** Reportable plus urgent incidents; `null` = the incidents read did not succeed. */
   incidentReportableCount: number | null;
   /** Open ("todo") tasks for this show; `null` = the read did not succeed. */
@@ -82,7 +87,7 @@ export function buildShowAttention(input: ShowAttentionInput): ShowAttention {
     });
   }
 
-  const cockpit = input.cockpitUnread ? [] : input.cockpitItems;
+  const cockpit = input.cockpitUnread ? (input.independentItems ?? []) : input.cockpitItems;
   const blockers = [...extra.filter(namedWhenFolded), ...cockpit.filter(namedWhenFolded)];
   const rest = [
     ...cockpit.filter(item => !namedWhenFolded(item)),

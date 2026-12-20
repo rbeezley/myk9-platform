@@ -52,6 +52,7 @@ function AttentionList({
           // A reason that only repeats the row adds nothing to read.
           const reason =
             item.reason && item.reason !== item.label && item.reason !== text ? item.reason : null;
+          const openLabel = item.destinationName ? `Open ${item.destinationName}` : 'Open';
           return (
             <li
               key={item.id}
@@ -64,10 +65,11 @@ function AttentionList({
               {href && (
                 <Link
                   to={href}
+                  // The visible words lead the name, then the item, so two "Open" links differ.
+                  aria-label={`${openLabel}: ${text}`}
                   className="min-h-11 shrink-0 content-center text-sm font-medium text-primary underline-offset-2 hover:underline"
                 >
-                  {item.destinationName ? `Open ${item.destinationName}` : 'Open'}
-                  {className && <span className="sr-only"> for {className}</span>}
+                  {openLabel}
                 </Link>
               )}
             </li>
@@ -82,12 +84,9 @@ function NeedsAttentionBody({ show }: { show: Show }) {
   const attention = useShowAttention(show);
   const blockers = attention.items.filter(namedWhenFolded);
   const rest = attention.items.filter(item => !namedWhenFolded(item));
-  // Once a waitlist spot has been open the card stays, so a sent offer's confirmation (or its
-  // failure line) is still readable after the spot clears (MYK9-2968, moved here by MYK9-3254).
-  const [waitlistSeen, setWaitlistSeen] = useState(false);
-  if (attention.waitlistPending && !waitlistSeen) setWaitlistSeen(true);
-  const showWaitlistCard = attention.waitlistPending || waitlistSeen;
-
+  // The card keeps a sent offer's confirmation on screen (MYK9-2968), so it stays mounted and says
+  // whether it shows anything; the empty state waits only while it does.
+  const [waitlistCardShows, setWaitlistCardShows] = useState(false);
   return (
     <div className="space-y-4">
       <h1 className="text-lg font-semibold">
@@ -105,7 +104,7 @@ function NeedsAttentionBody({ show }: { show: Show }) {
           Some checks could not run, so there may be more than shown. Reconnect or try again.
         </p>
       )}
-      {attention.items.length === 0 && !attention.incomplete && !showWaitlistCard && (
+      {attention.items.length === 0 && !attention.incomplete && !waitlistCardShows && (
         <p
           role="status"
           className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm font-medium text-success"
@@ -114,15 +113,14 @@ function NeedsAttentionBody({ show }: { show: Show }) {
           Nothing needs attention.
         </p>
       )}
-      {showWaitlistCard && (
-        <WaitlistSpotChoice
+      <WaitlistSpotChoice
           showId={show.id}
           waitlist={attention.waitlist}
           timeZone={attention.timeZone}
           trialLabelById={attention.trialLabelById}
           closedBlock={getClosedShowEntryBlock(isShowClosedForEntries(show.status), 'accept')}
+          onHasContent={setWaitlistCardShows}
         />
-      )}
       <AttentionList
         showId={show.id}
         title="Blocking the show"

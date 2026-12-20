@@ -23,6 +23,9 @@ import { resolveOverviewJudgesWithRoster } from '@/components/shows/overview/ove
 import { buildClassEntryBreakdowns } from '@/features/entry-operations/classEntryBreakdown';
 import { isValidUUID } from '@/utils/validation';
 
+import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { isQueryCurrent } from '@/lib/queryIsCurrent';
+
 import { associateShowTrials } from './associateShowTrials';
 import {
   EMPTY_ENTRIES,
@@ -143,11 +146,12 @@ export function useShowDeskData(showId: string | undefined) {
   // INTENT: Urgent or reportable incidents surface themselves (attentionLabel: a
   // badge on the tool's Actions row and the attention badge on the header
   // trigger) instead of waiting silently while the secretary handles a crisis.
-  const { data: closeoutIncidentsData } = useQuery({
+  const incidentsQuery = useQuery({
     queryKey: showIncidentCloseoutQueryKey(showId ?? ''),
     queryFn: () => listShowIncidentCloseout(showId ?? ''),
     enabled: Boolean(showId),
   });
+  const closeoutIncidentsData = incidentsQuery.data;
   const closeoutIncidents = useMemo(
     () => closeoutIncidentsData ?? EMPTY_INCIDENTS,
     [closeoutIncidentsData]
@@ -170,7 +174,9 @@ export function useShowDeskData(showId: string | undefined) {
   // Aggregate every attention-worthy tool into one ambient signal for the
   // Actions trigger badge. Without this, open tasks were invisible until the
   // secretary opened a tool. Tasks share the React Query cache with TasksNotesCard.
-  const { data: showTasksData } = useSecretaryTasks(showId);
+  const tasksQuery = useSecretaryTasks(showId);
+  const showTasksData = tasksQuery.data;
+  const isOnline = useIsOnline();
   const showTasks = useMemo(() => showTasksData ?? EMPTY_TASKS, [showTasksData]);
   /**
    * `null` when the tasks read did not succeed. Both this and the incident
@@ -185,7 +191,14 @@ export function useShowDeskData(showId: string | undefined) {
         : showTasks.filter((task: SecretaryTask) => task.status === 'todo').length,
     [showTasks, showTasksData]
   );
+  // A read that failed its last refresh still has rows to show, but a count built from it is a floor.
+  const readsStale =
+    (incidentsKnown && !isQueryCurrent(incidentsQuery, isOnline)) ||
+    (showTasksData !== undefined && !isQueryCurrent(tasksQuery, isOnline)) ||
+    (entriesKnown && showEntriesIsError) ||
+    (scheduleHasConfirmedSnapshot && scheduleReadFailed);
   return {
+    readsStale,
     currentShow,
     isLoading,
     scheduleHasConfirmedSnapshot,

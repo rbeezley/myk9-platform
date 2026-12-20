@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
@@ -7,13 +8,22 @@ import type { ShowAttentionView } from '@/features/show-map/useShowAttention';
 
 import NeedsAttentionPage from './NeedsAttentionPage';
 
-const state = vi.hoisted(() => ({ attention: null as unknown, show: { id: 'show-1' } as unknown }));
+const state = vi.hoisted(() => ({
+  attention: null as unknown,
+  show: { id: 'show-1' } as unknown,
+  cardHasContent: false,
+}));
 
 vi.mock('@/hooks/useFastShowDetails', () => ({
   useFastShowDetails: () => ({ show: state.show, isLoading: false }),
 }));
 vi.mock('@/features/show-map/cockpit/WaitlistSpotChoice', () => ({
-  WaitlistSpotChoice: () => <div data-testid="waitlist-card" />,
+  WaitlistSpotChoice: ({ onHasContent }: { onHasContent?: (has: boolean) => void }) => {
+    useEffect(() => {
+      onHasContent?.(state.cardHasContent);
+    }, [onHasContent]);
+    return <div data-testid="waitlist-card" />;
+  },
 }));
 vi.mock('@/features/show-map/useShowAttention', () => ({
   useShowAttention: () => state.attention,
@@ -78,11 +88,11 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     expect(screen.getByRole('heading', { name: /Needs Attention/ })).toHaveTextContent('2');
     const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
     expect(headings).toEqual(['Blocking the show', 'Other work']);
-    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Open: .*Exterior Masters/ })).toHaveAttribute(
       'href',
       '/shows/show-1?focus=c1'
     );
-    expect(screen.getByRole('link', { name: 'Open Entry Forms' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Open Entry Forms: .*4 entries waiting for review/ })).toHaveAttribute(
       'href',
       '/shows/show-1/entries?tab=registrations'
     );
@@ -134,17 +144,15 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     expect(screen.getByText('The judge has not initialed the scoresheet')).toBeInTheDocument();
   });
 
-  it('answers the waitlist spot offer here, and keeps the card once a spot has been open', () => {
-    state.attention = attention({ waitlistPending: true });
-    const { rerender } = renderPage();
+  it('hides the empty state while the waitlist card has an offer, and shows it once the offer is gone', () => {
+    state.attention = attention({});
+    state.cardHasContent = true;
+    const { unmount } = renderPage();
     expect(screen.getByTestId('waitlist-card')).toBeInTheDocument();
     expect(screen.queryByText('Nothing needs attention.')).toBeNull();
-    state.attention = attention({ waitlistPending: false });
-    rerender(
-      <Routes>
-        <Route path="/shows/:id/attention" element={<NeedsAttentionPage />} />
-      </Routes>
-    );
-    expect(screen.getByTestId('waitlist-card')).toBeInTheDocument();
+    unmount();
+    state.cardHasContent = false;
+    renderPage();
+    expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument();
   });
 });

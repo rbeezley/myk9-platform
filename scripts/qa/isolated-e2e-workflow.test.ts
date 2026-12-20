@@ -47,6 +47,12 @@ describe('isolated Playwright regression workflow', () => {
     expect(regressionScript).not.toContain('test:e2e:regression --');
   });
 
+  it('gives the club-admin account a password every run, minted when the secret is unset', () => {
+    expect(workflow).toContain('E2E_CLUB_ADMIN_PASSWORD: ${{ secrets.E2E_CLUB_ADMIN_PASSWORD }}');
+    expect(workflow.match(/E2E_CLUB_ADMIN_PASSWORD: \$\{\{ secrets/g)).toHaveLength(1);
+    expect(workflow).toContain('echo "E2E_CLUB_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"');
+  });
+
   it('hands the Stripe test key to staging and both regression passes, never to GITHUB_ENV', () => {
     const step = (name: string) => {
       const start = workflow.indexOf(`- name: ${name}\n`);

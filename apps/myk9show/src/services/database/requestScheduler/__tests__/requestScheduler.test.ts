@@ -31,8 +31,18 @@ describe('classifyRequest', () => {
     expect(
       classifyRequest(`${REST}/rpc/ringside_update_entry`, { ...tag, method: 'POST' }).cls
     ).toBe('critical');
-    expect(classifyRequest(`${REST}/rpc/get_user_roles`, { ...tag, method: 'POST' }).cls).toBe(
-      'telemetry'
+    expect(
+      classifyRequest(`${REST}/rpc/get_account_today_entries`, { ...tag, method: 'POST' }).cls
+    ).toBe('telemetry');
+  });
+
+  it('never queues the three access-gate reads, so offline fallback is not held up (MYK9-3272)', () => {
+    for (const name of ['get_user_permissions', 'get_user_roles', 'get_effective_permissions']) {
+      expect(classifyRequest(`${REST}/rpc/${name}`, { method: 'POST' }).cls).toBe('critical');
+    }
+    // Only those three: another read RPC still waits its turn.
+    expect(classifyRequest(`${REST}/rpc/get_my_owned_dog_ids`, { method: 'POST' }).cls).toBe(
+      'screen'
     );
   });
 

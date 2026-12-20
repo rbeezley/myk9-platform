@@ -15,7 +15,7 @@
  * one dialog (choose → reason, for a withdrawal → confirm) so the exhibitor can
  * back out at any point without the card underneath changing.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -63,8 +63,31 @@ const CHOICE_BUTTON_CLASS = 'w-full justify-start font-semibold';
 /** "Keep my entry" on the chooser: secondary, unfilled, so it never reads as the main action. */
 const KEEP_QUIET_CLASS = 'border-transparent bg-transparent text-muted-foreground hover:bg-muted';
 
+/**
+ * MYK9-3286: the dialog never grows past the visible screen. At 320×568 the chooser was 960px
+ * tall with "Keep my entry" below the fold and no way to scroll to it. Bounded to the dynamic
+ * viewport (so a phone's browser bars and a 150% text size still fit), and the popup itself
+ * scrolls, so the wheel or a swipe anywhere in it reaches every choice and the club's policy.
+ */
+const CONTENT_FIT_CLASS = 'max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain pb-0';
+/**
+ * The footer stays pinned to the bottom of that scrolling popup, so the way out ("Keep my
+ * entry") and the confirm button are always on screen. The popup has no bottom padding (the
+ * footer carries it), so `bottom-0` is the popup's bottom edge in every engine, whether or not
+ * it insets sticky positioning by the scroll container's padding. The side offsets reach the
+ * popup's own padding, so scrolled content never shows beside the pinned footer.
+ */
+const FOOTER_PINNED_CLASS =
+  'sticky bottom-0 -mx-6 border-t bg-background px-6 pb-6 pt-3 sm:rounded-b-lg';
+
 export interface RemoveFromClassDialogProps {
   open: boolean;
+  /**
+   * MYK9-3286: the dog leaving the class. Two dogs entered in the same class on the same day
+   * made every step read identically, so the exhibitor could not tell which entry was about to
+   * be removed. Named on every step when given.
+   */
+  dogName?: string | null;
   /** The class row's `entries.id`. Identity for the chooser's state, not display. */
   classId: string | null;
   /** The class the exhibitor is leaving. */
@@ -120,7 +143,7 @@ export function RemoveFromClassDialog({
 }: RemoveFromClassDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent finalFocus={finalFocus ?? true}>
+      <AlertDialogContent finalFocus={finalFocus ?? true} className={CONTENT_FIT_CLASS}>
         {/* Keyed on the class ID, and unmounted while closed, so the half-made
             choice can never be carried into a DIFFERENT class's dialog. The ID,
             not the name: two classes in one show can share a display name
@@ -128,15 +151,12 @@ export function RemoveFromClassDialog({
             hand the second one the first one's half-made choice. That is a
             remount, not a reset-in-an-effect (LESSONS: no setState in an effect
             body). */}
-        {/* The key carries the RULEBOOK as well as the class. A reason is only
-            meaningful under the registry it was offered by, so when the lookup
-            lands (or fails) after the exhibitor has already picked one, the
-            selection is discarded with the answer it belonged to instead of
-            being carried into a rulebook that may not recognise it. */}
-        <RemoveFromClassBody
-          key={`${rest.classId ?? ''}|${registryResolutionKey(rest.registry)}`}
-          {...rest}
-        />
+        {/* The key is the class ONLY, not the rulebook (MYK9-3286). Keying on the
+            rulebook remounted the body when the registry lookup landed a moment after
+            opening, which removed the focused button and dropped keyboard focus to the
+            page underneath. A reason picked under one rulebook is still never carried
+            into another: the body tags the pick with the rulebook it was offered by. */}
+        <RemoveFromClassBody key={rest.classId ?? ''} {...rest} />
       </AlertDialogContent>
     </AlertDialog>
   );
@@ -145,6 +165,7 @@ export function RemoveFromClassDialog({
 type RemoveFromClassBodyProps = Omit<RemoveFromClassDialogProps, 'open' | 'onOpenChange'>;
 
 function RemoveFromClassBody({
+  dogName = null,
   className,
   classWhen = null,
   registry,
@@ -165,10 +186,32 @@ function RemoveFromClassBody({
       {classWhen ? ` · ${classWhen}` : ''}
     </>
   );
+  // MYK9-3286: the dog AND the class, so two dogs in one class on one day never read alike.
+  const entryLabel = dogName ? (
+    <>
+      <strong>{dogName}</strong> in {classLabel}
+    </>
+  ) : (
+    classLabel
+  );
+  const dogFrom = dogName ? (
+    <>
+      <strong>{dogName}</strong> from{' '}
+    </>
+  ) : null;
   const policy = registry.status === 'resolved' ? getWithdrawalPolicy(registry.registry) : null;
   const [step, setStep] = useState<Step>('choose');
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [kind, setKind] = useState<RemoveFromClassKind>('pull');
-  const [reason, setReason] = useState<WithdrawalReasonCode | null>(null);
+  // A reason is only meaningful under the registry it was offered by, so the pick is tagged with
+  // that rulebook and reads as "no reason" once the lookup's answer changes (lands, fails, or
+  // names another registry). Derived, not reset in an effect.
+  const rulebookKey = registryResolutionKey(registry);
+  const [picked, setPicked] = useState<{
+    rulebookKey: string;
+    code: WithdrawalReasonCode;
+  } | null>(null);
+  const reason = picked && picked.rulebookKey === rulebookKey ? picked.code : null;
 
   // Withdraw needs the rulebook; Pull never does. Its own eligibility refusal
   // still wins, because that one is about THIS entry rather than the show.
@@ -185,24 +228,43 @@ function RemoveFromClassBody({
   // Derived, not reset in an effect: if the answer changed under us the
   // exhibitor lands back on the reason list for the rulebook now in force,
   // rather than on a confirm step whose sentence has quietly lost its clause.
+  // A withdrawal with no rulebook to read reasons from goes back to the chooser, where
+  // Withdraw is closed until the rules are known; never a reason list with nothing in it.
   const effectiveStep: Step =
-    step === 'confirm' && kind === 'withdraw' && !selectedReason ? 'reason' : step;
+    kind === 'withdraw' && step !== 'choose' && !policy
+      ? 'choose'
+      : step === 'confirm' && kind === 'withdraw' && !selectedReason
+        ? 'reason'
+        : step;
+
+  // MYK9-3286: moving between steps unmounts the button just pressed (Withdraw, Pull, a reason,
+  // Back), which dropped focus to <body> so Tab walked the page underneath. Each step button
+  // puts focus back on the dialog once the new step has rendered, if it left. Driven by the
+  // press itself, never by an effect, so nothing here can move focus while the dialog closes.
+  const goToStep = (next: Step) => {
+    setStep(next);
+    requestAnimationFrame(() => {
+      const popup = titleRef.current?.closest<HTMLElement>('[role="alertdialog"]');
+      if (!popup || !popup.isConnected || popup.contains(document.activeElement)) return;
+      popup.focus({ preventScroll: true });
+    });
+  };
 
   const chooseWithdraw = () => {
     setKind('withdraw');
-    setReason(null);
-    setStep('reason');
+    setPicked(null);
+    goToStep('reason');
   };
 
   const choosePull = () => {
     setKind('pull');
-    setReason(null);
-    setStep('confirm');
+    setPicked(null);
+    goToStep('confirm');
   };
 
   const pickReason = (code: WithdrawalReasonCode) => {
-    setReason(code);
-    setStep('confirm');
+    setPicked({ rulebookKey, code });
+    goToStep('confirm');
   };
 
   const confirm = () => {
@@ -215,23 +277,31 @@ function RemoveFromClassBody({
 
   const title =
     effectiveStep === 'choose'
-      ? 'Pull or withdraw?'
+      ? dogName
+        ? `Pull or withdraw ${dogName}?`
+        : 'Pull or withdraw?'
       : effectiveStep === 'reason'
-        ? 'Why are you withdrawing?'
+        ? dogName
+          ? `Why are you withdrawing ${dogName}?`
+          : 'Why are you withdrawing?'
         : kind === 'withdraw'
-          ? 'Withdraw from this class?'
-          : 'Pull from this class?';
+          ? dogName
+            ? `Withdraw ${dogName} from this class?`
+            : 'Withdraw from this class?'
+          : dogName
+            ? `Pull ${dogName} from this class?`
+            : 'Pull from this class?';
 
   return (
     <>
       <AlertDialogHeader>
-        <AlertDialogTitle>{title}</AlertDialogTitle>
+        <AlertDialogTitle ref={titleRef}>{title}</AlertDialogTitle>
         <AlertDialogDescription>
           {effectiveStep === 'choose' ? (
-            <>{classLabel}. Pick one. The club handles the fee differently for each.</>
+            <>{entryLabel}. Pick one. The club handles the fee differently for each.</>
           ) : effectiveStep === 'reason' ? (
             <>
-              {policy?.registryId} recognises{' '}
+              {entryLabel}. {policy?.registryId} recognises{' '}
               {policy?.reasons.length === 1 ? 'one reason' : 'these reasons'} for a withdrawal.
               Anything else is a pull.
             </>
@@ -239,12 +309,14 @@ function RemoveFromClassBody({
             <>
               {/* `effectiveStep` guarantees a selected reason here, so the
                   sentence can never quietly lose its clause. */}
-              You are withdrawing {classLabel} because of: {selectedReason?.label}. Your withdrawal
-              is recorded. The show secretary confirms the refund under the premium&apos;s rules.
+              You are withdrawing {dogFrom}
+              {classLabel} because of: {selectedReason?.label}. Your withdrawal is recorded. The
+              show secretary confirms the refund under the premium&apos;s rules.
             </>
           ) : (
             <>
-              You are pulling {classLabel}. {PULL_REFUND_FALLBACK}
+              You are pulling {dogFrom}
+              {classLabel}. {PULL_REFUND_FALLBACK}
             </>
           )}
         </AlertDialogDescription>
@@ -307,7 +379,9 @@ function RemoveFromClassBody({
           <WithdrawalPolicyDisclosure
             showId={showId}
             heading="The club’s refund and withdrawal policy"
-            className="max-h-48 overflow-y-auto rounded-lg border p-3"
+            // A nested scroll box only where there is room for one: on a phone the whole dialog
+            // scrolls, and a box inside it trapped the wheel and hid the choices (MYK9-3286).
+            className="rounded-lg border p-3 sm:max-h-48 sm:overflow-y-auto"
             // Never silent: offline and uncached, the chooser says why the text is missing.
             unavailable={POLICY_TEXT_UNAVAILABLE}
           />
@@ -334,7 +408,7 @@ function RemoveFromClassBody({
         </div>
       )}
 
-      <AlertDialogFooter>
+      <AlertDialogFooter className={FOOTER_PINNED_CLASS}>
         {effectiveStep === 'choose' ? (
           // The way out is the quiet option: with only one footer button, the
           // filled outline style read as the main action (MYK9-988).
@@ -356,7 +430,7 @@ function RemoveFromClassBody({
               // reasons" with no buttons, which is a dead end, under a title
               // asking why you are withdrawing when you are not.
               onClick={() =>
-                setStep(
+                goToStep(
                   effectiveStep === 'confirm' && kind === 'withdraw' && policy ? 'reason' : 'choose'
                 )
               }

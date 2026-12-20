@@ -7,11 +7,13 @@
  * wrote the wrong id would look correct on screen and be wrong in the database.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useState } from 'react';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { render } from '@/test/utils/testUtils';
 import { LeaveClassDialog } from './LeaveClassDialog';
+import { classDoorButtonId } from './dogCardAnchor';
 
 const mocks = vi.hoisted(() => ({
   withdrawEntry: vi.fn(),
@@ -193,7 +195,7 @@ describe('LeaveClassDialog', () => {
     renderDialog();
 
     const dialog = within(await chooser());
-    expect(dialog.getByText('Pull or withdraw?')).toBeInTheDocument();
+    expect(dialog.getByRole('heading', { name: 'Pull or withdraw Juni?' })).toBeInTheDocument();
     expect(dialog.getByText('Exterior Excellent')).toBeInTheDocument();
     // Round 1 (lens L): two trials of one show can run a class with the same
     // display name, so every step carries the row's own discriminator.
@@ -201,6 +203,62 @@ describe('LeaveClassDialog', () => {
     // No order picker: the whole point of AC3.
     expect(screen.queryByText(/Choose an entry/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/more than once/i)).not.toBeInTheDocument();
+  });
+
+  // MYK9-3286: two dogs in one class on one day read identically on every step, so the
+  // exhibitor could not tell which entry was about to be removed.
+  it('names the dog on the chooser, the reason list and both confirmations', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    const dialog = within(await chooser());
+    expect(dialog.getByText('Juni', { selector: 'strong' })).toBeInTheDocument();
+
+    await user.click(dialog.getByRole('button', { name: /^pull$/i }));
+    expect(dialog.getByRole('heading', { name: 'Pull Juni from this class?' })).toBeVisible();
+    expect(dialog.getByText(/You are pulling/)).toHaveTextContent(
+      'You are pulling Juni from Exterior Excellent · Sat, Nov 14 · Trial 2.'
+    );
+
+    await user.click(dialog.getByRole('button', { name: /^back$/i }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: /^withdraw$/i })).toBeEnabled());
+    await user.click(dialog.getByRole('button', { name: /^withdraw$/i }));
+    expect(dialog.getByRole('heading', { name: 'Why are you withdrawing Juni?' })).toBeVisible();
+    expect(dialog.getByText(/recognises/)).toHaveTextContent(/^Juni in Exterior Excellent/);
+
+    await user.click(dialog.getByRole('button', { name: /dog in season/i }));
+    expect(dialog.getByRole('heading', { name: 'Withdraw Juni from this class?' })).toBeVisible();
+    expect(dialog.getByText(/You are withdrawing/)).toHaveTextContent(
+      /^You are withdrawing Juni from Exterior Excellent · Sat, Nov 14 · Trial 2 because of/
+    );
+  });
+
+  // MYK9-3286: opened from the door sheet, the chooser had no mounted trigger to return to.
+  it('returns focus to the row’s door button when the exhibitor keeps the entry', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" id={classDoorButtonId(target.classId)}>
+            Change or leave this class
+          </button>
+          <LeaveClassDialog
+            dialog={{ open, target: open ? target : null }}
+            onClose={() => setOpen(false)}
+            onUpdate={vi.fn()}
+          />
+        </>
+      );
+    }
+    render(<Harness />);
+
+    const dialog = within(await chooser());
+    await user.click(dialog.getByRole('button', { name: /keep my entry/i }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Change or leave this class' })).toHaveFocus()
+    );
   });
 
   it('pulls THAT class id, with no reason', async () => {

@@ -8,6 +8,7 @@
 import React from 'react';
 import { ClassChangeRowControls } from './ClassChangeRowControls';
 import { ClassDoorSheet } from './ClassDoorSheet';
+import { classDoorButtonId } from './dogCardAnchor';
 import type { ClassRowKind } from './myShowDogState';
 import type { MyShowClass } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
@@ -104,6 +105,7 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
         <>
           <button
             type="button"
+            id={classDoorButtonId(cls.id)}
             onClick={() => setDoorOpen(true)}
             aria-haspopup="dialog"
             aria-label={

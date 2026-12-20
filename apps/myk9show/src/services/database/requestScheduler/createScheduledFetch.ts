@@ -40,6 +40,11 @@ function isOverloadError(error: unknown, serverHasAnswered: boolean): boolean {
  * `navigator.onLine` still says true). It is treated like an offline one (MYK9-3272).
  */
 export const LINK_DOWN_AFTER = 2;
+/**
+ * While the link looks down only this many reads go out at once as probes; the rest queue under
+ * the normal caps. A link that returns therefore meets a bounded burst, not the whole sync.
+ */
+export const LINK_DOWN_PROBES = 6;
 
 export function createScheduledFetch(
   baseFetch: Fetch,
@@ -50,7 +55,11 @@ export function createScheduledFetch(
   // Answers and no-response failures seen by this page load. The first answer ends the doubt.
   let serverHasAnswered = false;
   let noResponseFailures = 0;
-  const linkLooksDown = () => !serverHasAnswered && noResponseFailures >= LINK_DOWN_AFTER;
+  let probesInFlight = 0;
+  const linkLooksDown = () =>
+    !serverHasAnswered &&
+    noResponseFailures >= LINK_DOWN_AFTER &&
+    probesInFlight < LINK_DOWN_PROBES;
   const watched = async (input: Parameters<Fetch>[0], init: Parameters<Fetch>[1]) => {
     try {
       const res = await baseFetch(input, init);
@@ -65,11 +74,22 @@ export function createScheduledFetch(
     const { cls, init: cleanInit } = classifyRequest(input, init);
     // Offline, a read fails at once as it did before the scheduler, so sync marks the table failed
     // and retries on reconnect instead of waiting in a queue behind requests that cannot succeed.
-    if (!READ_CLASSES.includes(cls as ReadClass) || isOffline() || linkLooksDown()) {
+    const isRead = READ_CLASSES.includes(cls as ReadClass);
+    if (!isRead || isOffline() || linkLooksDown()) {
       stats.started(cls, 0, false);
+      probesInFlight++;
       try {
-        return await watched(input, cleanInit);
+        const res = await watched(input, cleanInit);
+        // A probe that finds the server busy still tells the pressure control (and its
+        // Retry-After), so a link coming back against an overloaded backend is not met at full caps.
+        if (isRead && !isOffline()) {
+          const bypassLane = laneOf(cls as ReadClass);
+          if (isOverloadStatus(res.status)) pressure?.overload(bypassLane, retryAfterMs(res));
+          else pressure?.ok(bypassLane);
+        }
+        return res;
       } finally {
+        probesInFlight--;
         stats.finished(cls);
       }
     }

@@ -9,7 +9,7 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
  * measured as the secretary meets it: the class opened and NOT scrolled. The owner, on a MacBook:
  * the headers stacked above the entries filled about three quarters of the window. From lg the
  * class header is always compact (the name, its status and the buttons on one line; the settings
- * are in Edit class, the class menu's first item: MYK9-2379, MYK9-2968), the breadcrumb row folds away, one "Open Needs Attention" line sits across the top (MYK9-2968, MYK9-3254), the class panel starts beside the
+ * are in Edit class, the class menu's first item: MYK9-2379, MYK9-2968), the breadcrumb row folds away, nothing sits between the tabs and the schedule (MYK9-3285), the class panel starts beside the
  * schedule heading, and a locked check-in is a lock icon, so every row is one line tall.
  *
  * The class's next step is one line above the entries (owner, 2026-12-12, MYK9-2968: the checklist
@@ -129,12 +129,9 @@ for (const viewport of [
     page,
   }) => {
     // Measured on show day, as the secretary meets it (MYK9-2775): the browser's date is the
-    // seeded show's start date, so the pre-show publish list is one closed line after the class.
+    // seeded show's start date. The publish list left Show Desk for Needs Attention (MYK9-3285).
     await openClassOnShowDay(page, viewport);
-    await expect(page.getByTestId('before-you-can-publish')).toHaveAttribute(
-      'data-collapsed',
-      'true'
-    );
+    await expect(page.getByTestId('before-you-can-publish')).toHaveCount(0);
     await expect(page.locator('[data-cockpit-layout]')).toHaveAttribute(
       'data-cockpit-layout',
       'split'
@@ -170,22 +167,18 @@ for (const viewport of [
   });
 }
 
-// MYK9-2775: on show day the publish list is one closed line that opens and closes in place.
-test('1280x800: on show day the publish list opens and closes in place (MYK9-2775)', async ({
-  page,
-}) => {
+// MYK9-3285: what the premium still needs is listed on Needs Attention, not on Show Desk.
+test('1280x800: the premium requirements live on Needs Attention (MYK9-3285)', async ({ page }) => {
   await openClassOnShowDay(page, { width: 1280, height: 800 });
-  const list = page.getByTestId('before-you-can-publish');
-  const summary = list.getByText('Before you publish: items to fix');
-  await expect(list).toHaveAttribute('data-collapsed', 'true');
-  await expect(list.getByText(/still needs:/)).toBeHidden();
-  await summary.click();
-  await expect(list.getByText(/still needs:/)).toBeVisible();
-  await summary.click();
-  await expect(list).toHaveAttribute('data-collapsed', 'true');
-  await expect(list.getByText(/still needs:/)).toBeHidden();
-  // It stayed on Show Desk: the class is still open beside it.
-  await expect(page.getByRole('heading', { level: 2, name: CLASS_NAME })).toBeVisible();
+  await expect(page.getByText(/still needs:/)).toHaveCount(0);
+  await expect(page.getByText(/attention across the show/i)).toHaveCount(0);
+  await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}/attention`);
+  const groups = page.getByTestId('publish-requirements');
+  // A cold replica on a fresh session: the same allowance the class itself gets.
+  await expect(groups).toBeVisible({ timeout: 60_000 });
+  await expect(
+    groups.getByRole('heading', { name: /still needs|requirements|Required to publish/ }).first()
+  ).toBeVisible();
 });
 
 // MYK9-2379: the header is one line, so opening Requirements leaves the class panel its height.

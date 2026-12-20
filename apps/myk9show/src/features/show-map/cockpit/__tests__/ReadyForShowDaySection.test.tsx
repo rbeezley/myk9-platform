@@ -131,17 +131,6 @@ describe('ReadyForShowDaySection', () => {
     expect(screen.getByRole('link', { name: /1 entry is waiting for review/ })).toBeInTheDocument();
   });
 
-  it('scrolls to the checklist when the Entry Forms card links to the publish steps (MYK9-3246)', () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-    renderSection(
-      '2026-10-15T16:00:00Z',
-      { entryBreakdownByClassId: new Map([['c1', { entered: 4, pending: 1 }]]) },
-      { initialRoute: '/shows/s1#before-you-can-publish' }
-    );
-    expect(scrollIntoView).toHaveBeenCalled();
-  });
-
   it("says it can't check, never ready, when the publish read is paused offline", () => {
     publishInfo.current = { ...publishInfo.current, fetchStatus: 'paused' };
     renderSection('2026-10-19T16:00:00Z');

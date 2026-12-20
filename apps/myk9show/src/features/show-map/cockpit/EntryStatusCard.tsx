@@ -1,3 +1,4 @@
+import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,7 @@ interface EntryStatusCardProps {
   classes: ShowMapClassInput[];
   now: Date;
   judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
-  /** Where the publish steps are listed, when this card is not on the page that lists them. */
+  /** Where the publish steps are listed; Needs Attention when absent (MYK9-3285). */
   stepsHref?: string | undefined;
   /** Why "Add late entry" is unavailable (the Actions menu's reason); the button is disabled with it. */
   lateEntryReason?: string | undefined;
@@ -38,18 +39,6 @@ const PILL: Record<EntryStatusTone, string> = {
   info: 'bg-primary/10 text-primary',
   ok: 'bg-success/15 text-success',
 };
-
-/** Opens the existing "Before you publish" list (or, in the last week, the show-day checklist). */
-function showPublishSteps() {
-  const list = document.querySelector<HTMLDetailsElement>('[data-testid="before-you-can-publish"]');
-  if (list) {
-    list.open = true;
-    list.scrollIntoView({ block: 'center' });
-    list.querySelector('summary')?.focus();
-    return;
-  }
-  document.getElementById('ready-for-show-day-title')?.scrollIntoView({ block: 'start' });
-}
 
 /**
  * MYK9-3058: Show Desk's one answer to "Am I ready to open entries, and what will exhibitors see?"
@@ -68,7 +57,7 @@ export function EntryStatusCard({
   previewReturnTo,
 }: EntryStatusCardProps) {
   const navigate = useNavigate();
-  const seeSteps = stepsHref ? () => navigate(stepsHref) : showPublishSteps;
+  const seeSteps = () => navigate(stepsHref ?? getPublishRequirementsHref(show.id));
   const { steps, retry } = usePublishSteps(show, trials, classes, judges);
   const { copy, copied, url, blocked } = useCopyShowLink(show.id);
   const change = useShowStatusChange({

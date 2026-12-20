@@ -43,6 +43,15 @@ function attention(overrides: Partial<ShowAttentionView>): ShowAttentionView {
     waitlistPending: false,
     trialLabelById: new Map(),
     timeZone: null,
+    publish: {
+      show: { id: 'show-1' } as never,
+      isDraft: false,
+      required: { state: 'ready', blockers: [] },
+      registryItems: [],
+      registry: null,
+      count: 0,
+      unread: false,
+    },
     ...overrides,
   };
 }
@@ -86,7 +95,8 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     });
     renderPage();
 
-    expect(screen.getByRole('heading', { name: /Needs Attention/ })).toHaveTextContent('2');
+    // The tab label carries the count; the heading does not repeat it (MYK9-3285).
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Needs Attention$/);
     const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
     expect(headings).toEqual(['Blocking the show', 'Other work']);
     expect(screen.getByRole('link', { name: /^Open: .*Exterior Masters/ })).toHaveAttribute(
@@ -156,5 +166,34 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
       </Routes>
     );
     expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument();
+  });
+
+  it('lists what publishing needs first, and never reads clear while a registry item waits (MYK9-3285)', () => {
+    state.attention = attention({
+      count: 2,
+      countLabel: '2',
+      publish: {
+        show: { id: 'show-1' } as never,
+        isDraft: false,
+        required: { state: 'ready', blockers: [] },
+        registryItems: [
+          {
+            id: 'eventNumber',
+            key: 'eventNumber-0',
+            message: 'AKC requires an event number for link-one. Open Trials and choose Edit.',
+            href: '/shows/show-1',
+          },
+        ],
+        registry: 'AKC',
+        count: 1,
+        unread: false,
+      },
+    });
+    renderPage();
+    expect(screen.queryByText('Nothing needs attention.')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'AKC still needs (1)' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /^Add event number: AKC requires an event number/ })
+    ).toHaveAttribute('href', '/shows/show-1');
   });
 });

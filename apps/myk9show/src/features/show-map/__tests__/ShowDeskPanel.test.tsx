@@ -8,6 +8,7 @@ import { render } from '@/test/utils/testUtils';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import type { Show } from '@/types/show-types';
 
+import { useShowAttentionLabelStore } from '../showAttentionLabelStore';
 import ShowDeskPanel from '../ShowDeskPanel';
 
 // The Requirements row reads the class replica; these tests do not exercise it.
@@ -43,6 +44,18 @@ vi.mock('@/store/messageStore', () => ({
   ) => selector({ getOrCreateThread: vi.fn(), sendMessage: vi.fn() }),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const publishState = vi.hoisted(() => ({ count: 0, unread: false }));
+vi.mock('@/features/publishing/usePublishAttention', () => ({
+  usePublishAttention: () => ({
+    show: null,
+    isDraft: false,
+    required: { state: 'ready', blockers: [] },
+    registryItems: [],
+    registry: null,
+    count: publishState.count,
+    unread: publishState.unread,
+  }),
+}));
 // The finished class's shared results read (MYK9-2693) is covered by its own tests.
 vi.mock('../cockpit/FocusedClassResultsData', () => ({
   FocusedClassResultsDataProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -406,7 +419,7 @@ describe('ShowDeskPanel cockpit', () => {
     expect(screen.getAllByRole('heading', { name: 'Interior Advanced' })).not.toHaveLength(0);
   });
 
-  it('uses plain words in the setup note and the schedule hint (MYK9-1282)', () => {
+  it('starts with the schedule: no setup note or summary line above or below it (MYK9-3285)', () => {
     render(
       <ShowDeskPanel
         show={show}
@@ -417,55 +430,16 @@ describe('ShowDeskPanel cockpit', () => {
         entries={[]}
         canManageShow
         scopeNow={new Date('2026-06-01T15:00:00.000Z')}
+        attentionExtras={{ incidentReportableCount: 0, tasksOpenCount: 0 }}
       />,
       { initialRoute: '/shows/show-1/show-day' }
     );
 
     expect(screen.queryByText(/Select a Class to focus it/)).not.toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Show-day work has not started. Entries are on the Entry Forms tab, and show setup is here on Show Desk.'
-      )
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/Show-day work has not started/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/attention across the show/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Before you publish/)).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/their normal pages/);
-  });
-
-  it('puts the schedule before the setup note, entry status and checklist (MYK9-3246)', () => {
-    render(
-      <ShowDeskPanel
-        show={show}
-        trials={[{ ...trial, status: 'Scheduled' } as SyncableTrial]}
-        classes={[
-          { id: 'class-1', trialId: 'trial-1', name: 'Container Novice', status: 'Scheduled' },
-        ]}
-        entries={[]}
-        canManageShow
-        scopeNow={new Date('2026-06-01T15:00:00.000Z')}
-      />,
-      { initialRoute: '/shows/show-1/show-day' }
-    );
-
-    const schedule = screen.getByRole('heading', { name: /schedule/i });
-    const note = screen.getByText(/Show-day work has not started/);
-    expect(schedule.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('keeps the setup note first while the show has no classes (MYK9-3246)', () => {
-    render(
-      <ShowDeskPanel
-        show={show}
-        trials={[{ ...trial, status: 'Scheduled' } as SyncableTrial]}
-        classes={[]}
-        entries={[]}
-        canManageShow
-        scopeNow={new Date('2026-06-01T15:00:00.000Z')}
-      />,
-      { initialRoute: '/shows/show-1/show-day' }
-    );
-
-    const cockpit = screen.getByTestId('secretary-cockpit');
-    const note = screen.getByText(/Show-day work has not started/);
-    expect(note.compareDocumentPosition(cockpit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('keeps the class Actions menu available even when it is not an attention item', async () => {
@@ -523,56 +497,77 @@ describe('ShowDeskPanel cockpit', () => {
     expect(screen.queryByRole('link', { name: /^enter results from scoresheet$/i })).toBeNull();
   });
 
-  it('says how many things need attention and opens the Needs Attention tab (MYK9-3254)', () => {
-    render(
+  it('leaves the count to the tab and keeps only an incident line loud (MYK9-3285)', () => {
+    const props = {
+      show,
+      trials: [trial],
+      classes: [
+        {
+          id: 'class-1',
+          trialId: 'trial-1',
+          name: 'Container Novice',
+          status: 'Scheduled',
+        } as const,
+      ],
+      entries: [
+        { id: 'entry-1', class_id: 'class-1', entry_status: 'submitted', check_in_status: null },
+      ],
+      canManageShow: true,
+      scopeNow: now,
+    };
+    const { rerender } = render(
       <ShowDeskPanel
-        show={show}
-        trials={[trial]}
-        classes={[
-          { id: 'class-1', trialId: 'trial-1', name: 'Container Novice', status: 'Scheduled' },
-        ]}
-        entries={[
-          { id: 'entry-1', class_id: 'class-1', entry_status: 'submitted', check_in_status: null },
-        ]}
-        canManageShow
-        scopeNow={now}
+        {...props}
         attentionExtras={{ incidentReportableCount: 0, tasksOpenCount: 0 }}
       />,
       { initialRoute: '/shows/show-1/show-day?focus=class-1&filter=all' }
     );
-
-    expect(screen.getByText(/things? needs? attention across the show/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Needs Attention' })).toHaveAttribute(
-      'href',
-      '/shows/show-1/attention'
-    );
+    expect(screen.queryByText(/attention across the show/i)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open Needs Attention' })).toBeNull();
     // The detail moved: no per-item pills on Show Desk any more.
     expect(screen.queryByRole('button', { name: /^Needs attention ·/i })).toBeNull();
+
+    rerender(
+      <ShowDeskPanel
+        {...props}
+        attentionExtras={{ incidentReportableCount: 1, tasksOpenCount: 0 }}
+      />
+    );
+    expect(screen.getByText('1 incident report needs follow-up.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Incident log' })).toBeInTheDocument();
   });
 
-  it('counts close-out work in the same link (MYK9-1727, MYK9-3254)', () => {
-    render(
-      <ShowDeskPanel
-        show={show}
-        trials={[trial]}
-        classes={[
-          {
-            id: 'class-1',
-            trialId: 'trial-1',
-            name: 'Container Novice',
-            status: 'Complete',
-            judgeSignedOffAt: '2026-06-12T14:30:00.000Z',
-          },
-        ]}
-        entries={[{ id: 'entry-1', class_id: 'class-1', is_scored: true }]}
-        canManageShow
-        scopeNow={now}
-        attentionExtras={{ incidentReportableCount: 0, tasksOpenCount: 0 }}
-      />,
-      { initialRoute: '/shows/show-1/show-day' }
-    );
+  it('counts close-out work and the publish rows in the tab count (MYK9-1727, MYK9-3285)', () => {
+    publishState.count = 0;
+    const props = {
+      show,
+      trials: [trial],
+      classes: [
+        {
+          id: 'class-1',
+          trialId: 'trial-1',
+          name: 'Container Novice',
+          status: 'Complete',
+          judgeSignedOffAt: '2026-06-12T14:30:00.000Z',
+        },
+      ],
+      entries: [{ id: 'entry-1', class_id: 'class-1', is_scored: true }],
+      canManageShow: true,
+      scopeNow: now,
+      attentionExtras: { incidentReportableCount: 0, tasksOpenCount: 0 },
+    };
+    const { rerender } = render(<ShowDeskPanel {...props} />, {
+      initialRoute: '/shows/show-1/show-day',
+    });
+    // A floor ("1+") when a waiting source is unread in this harness; the number is what counts.
+    const before = /^(\d+)(\+?)$/.exec(useShowAttentionLabelStore.getState().label ?? '');
+    const closeOut = Number(before?.[1]);
+    expect(closeOut).toBeGreaterThan(0);
 
-    expect(screen.getByText(/needs? attention across the show/i)).toBeInTheDocument();
+    publishState.count = 2;
+    rerender(<ShowDeskPanel {...props} />);
+    expect(useShowAttentionLabelStore.getState().label).toBe(`${closeOut + 2}${before?.[2]}`);
+    publishState.count = 0;
   });
 
   it('hides staff entry attention when the viewer cannot manage the Show', () => {

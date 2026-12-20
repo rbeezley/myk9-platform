@@ -1,0 +1,71 @@
+import { useMemo } from 'react';
+
+import { usePremiumRequirements } from '@/features/premium/usePremiumRequirements';
+import type { PremiumRequirementItem } from '@/features/premium/premiumRequirements';
+import type { RegistryId } from '@/features/registries';
+import { resolveShowUses } from '@/features/show-workbench/showUses';
+import { useShowWithLiveUses } from '@/features/show-workbench/useShowWithLiveUses';
+import type { ShowMapClassInput, ShowMapTrialInput } from '@/features/show-map/showMapTypes';
+import type { ShowJudgeAssignment } from '@/types/judge-types';
+import type { Show } from '@/types/show-types';
+
+import { countPublishAttention } from './publishAttention';
+import { usePublishBlockers, type PublishBlockersState } from './usePublishBlockers';
+
+export interface PublishAttention {
+  /** The show with its live "uses" (own premium list) applied. */
+  show: Show;
+  isDraft: boolean;
+  /** The server's blockers; only a draft asks, so a public show reads `ready` and empty. */
+  required: PublishBlockersState;
+  /** The registry's premium facts still empty (warn only). */
+  registryItems: readonly PremiumRequirementItem[];
+  registry: RegistryId | null;
+  /** Rows on the Needs Attention tab, both kinds. A floor when `unread`. */
+  count: number;
+  unread: boolean;
+}
+
+/**
+ * MYK9-3285: the two lists Show Desk's "Before you publish" box used to hold, read once for the
+ * Needs Attention page and for Show Desk's tab count. The reads are the box's own (same query
+ * keys), so the two pages share one request each.
+ */
+export function usePublishAttention({
+  show: routeShow,
+  trials,
+  classes,
+  judges,
+  enabled,
+}: {
+  show: Show;
+  trials: ShowMapTrialInput[];
+  classes: ShowMapClassInput[];
+  /** The show's judge roster; absent leaves judge requirements unchecked. */
+  judges: ReadonlyArray<ShowJudgeAssignment> | undefined;
+  /** Manager-only: nothing is read for anyone else. */
+  enabled: boolean;
+}): PublishAttention {
+  const show = useShowWithLiveUses(routeShow);
+  const premium = usePremiumRequirements(
+    show,
+    trials,
+    classes,
+    judges ?? null,
+    enabled && !resolveShowUses(show).publishesOwnPremium
+  );
+  const isDraft = enabled && show.status === 'draft';
+  const required = usePublishBlockers(show.id, isDraft);
+  const registryLoading = enabled && premium.loading === true;
+  // One object per change of what it holds, so callers can memoize on it.
+  return useMemo(() => {
+    const registryItems = enabled ? premium.items : [];
+    const { count, unread } = countPublishAttention({
+      isDraft,
+      required,
+      registryItemCount: registryItems.length,
+      registryLoading,
+    });
+    return { show, isDraft, required, registryItems, registry: premium.registry, count, unread };
+  }, [enabled, isDraft, premium.items, premium.registry, registryLoading, required, show]);
+}

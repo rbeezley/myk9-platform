@@ -1,16 +1,13 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, CircleHelp } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
-
-import { PUBLISH_STEPS_ANCHOR } from './BeforeYouCanPublishSection';
+import { Link } from 'react-router-dom';
 
 import { getTrialTimezone } from '@/features/registries';
 import { isInOfflinePromptWindow } from '@/features/offline-readiness/offlinePromptWindow';
 import { useOfflineReadiness } from '@/features/offline-readiness/useOfflineReadiness';
 import { usePublishInfo } from '@/features/premium/usePublishInfo';
 import { usePremiumRequirements } from '@/features/premium/usePremiumRequirements';
-import { PremiumRequirementsNotice } from '@/features/premium/PremiumRequirementsNotice';
-import { ShowPublishBlockers } from '@/features/publishing/ShowPublishBlockers';
+import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
 import { resolveShowUses } from '@/features/show-workbench/showUses';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
 import type { ShowMapClassInput, ShowMapTrialInput } from '../showMapTypes';
@@ -160,14 +157,6 @@ function ReadyForShowDayContent({
     trials,
   ]);
 
-  // In the last week this list replaces the publish list, so the Entry Forms status card's
-  // "Finish steps" link (#before-you-can-publish) lands here instead (MYK9-3246).
-  const sectionRef = useRef<HTMLElement>(null);
-  const wantedByLink = useLocation().hash === `#${PUBLISH_STEPS_ANCHOR}`;
-  useEffect(() => {
-    if (wantedByLink) sectionRef.current?.scrollIntoView?.({ block: 'start' });
-  }, [wantedByLink]);
-
   if (result.allClear) {
     return (
       <>
@@ -186,7 +175,6 @@ function ReadyForShowDayContent({
 
   return (
     <section
-      ref={sectionRef}
       aria-labelledby="ready-for-show-day-title"
       className="scroll-mt-20 space-y-3 rounded-xl border bg-card px-4 py-4"
     >
@@ -196,14 +184,15 @@ function ReadyForShowDayContent({
       <ul className="space-y-3">
         {result.lines.map(line => (
           <LineRow key={line.id} line={line}>
-            {line.id === 'premium' ? (
-              <PremiumRequirementsNotice
-                items={premiumRequirements.items}
-                registry={premiumRequirements.registry}
-                published={show.status !== 'draft'}
-              />
-            ) : line.id === 'visible' ? (
-              <ShowPublishBlockers showId={show.id} clubId={show.clubId} status={show.status} />
+            {(line.id === 'premium' && premiumRequirements.items.length > 0) ||
+            (line.id === 'visible' && show.status === 'draft') ? (
+              // MYK9-3285: the items themselves are listed once, on Needs Attention.
+              <Link
+                to={getPublishRequirementsHref(show.id)}
+                className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+              >
+                See them on Needs Attention
+              </Link>
             ) : null}
           </LineRow>
         ))}

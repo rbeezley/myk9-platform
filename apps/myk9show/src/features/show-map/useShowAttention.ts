@@ -1,5 +1,9 @@
 import { useMemo } from 'react';
 
+import {
+  usePublishAttention,
+  type PublishAttention,
+} from '@/features/publishing/usePublishAttention';
 import { getTrialTimezone } from '@/features/registries';
 import type { WaitlistWaiting } from '@/features/waiting-for-you/waitlistWaiting';
 import { useShowDeskData } from '@/pages/secretary/useShowDeskData';
@@ -26,6 +30,8 @@ export interface ShowAttentionView extends ShowAttention {
   waitlistPending: boolean;
   trialLabelById: ReadonlyMap<string, string>;
   timeZone: string | null;
+  /** MYK9-3285: what publishing still needs, listed first on the page. */
+  publish: PublishAttention;
 }
 
 export function useShowAttention(show: Show): ShowAttentionView {
@@ -37,6 +43,14 @@ export function useShowAttention(show: Show): ShowAttentionView {
     entries: data.showMapEntries,
     canManageShow: true,
     putBackEntries: data.putBackEntries,
+  });
+
+  const publish = usePublishAttention({
+    show,
+    trials: data.showMapTrials,
+    classes: data.showClasses,
+    judges: data.effectiveJudges,
+    enabled: true,
   });
 
   // Items built from an unread schedule or entries would read as a calm zero.
@@ -58,8 +72,12 @@ export function useShowAttention(show: Show): ShowAttentionView {
         independentItems: snapshot.administrativeAttention,
         incidentReportableCount: data.incidentsKnown ? data.incidentSummary.reportableCount : null,
         tasksOpenCount: data.tasksOpenCount,
+        publishCount: publish.count,
+        publishUnread: publish.unread,
       }),
     [
+      publish.count,
+      publish.unread,
       cockpitItems,
       cockpitUnread,
       waitingPartial,
@@ -84,7 +102,8 @@ export function useShowAttention(show: Show): ShowAttentionView {
       waitlistPending,
       trialLabelById,
       timeZone,
+      publish,
     }),
-    [attention, classNameById, timeZone, trialLabelById, waiting.waitlist, waitlistPending]
+    [attention, classNameById, publish, timeZone, trialLabelById, waiting.waitlist, waitlistPending]
   );
 }

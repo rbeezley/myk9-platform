@@ -54,24 +54,7 @@ describe('EntryStatusCard', () => {
     );
   });
 
-  it('Finish steps opens the existing publish list', () => {
-    state.steps = { state: 'ready', count: 2 };
-    const scrollIntoView = vi.fn();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
-    render(
-      <>
-        <details data-testid="before-you-can-publish">
-          <summary>Before you publish</summary>
-        </details>
-        <EntryStatusCard show={show} trials={[]} classes={[]} now={now} />
-      </>
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Finish 2 steps' }));
-    expect(screen.getByTestId('before-you-can-publish')).toHaveAttribute('open');
-    expect(scrollIntoView).toHaveBeenCalled();
-  });
-
-  it('Finish steps goes to the page that lists them when this card is elsewhere (MYK9-3246)', () => {
+  it('Finish steps goes to the publish requirements on Needs Attention (MYK9-3285)', () => {
     state.steps = { state: 'ready', count: 2 };
     function Where() {
       const location = useLocation();
@@ -79,19 +62,15 @@ describe('EntryStatusCard', () => {
     }
     render(
       <>
-        <EntryStatusCard
-          show={show}
-          trials={[]}
-          classes={[]}
-          now={now}
-          stepsHref="/shows/s1#before-you-can-publish"
-        />
+        <EntryStatusCard show={show} trials={[]} classes={[]} now={now} />
         <Where />
       </>,
       { initialRoute: '/shows/s1/entries' }
     );
     fireEvent.click(screen.getByRole('button', { name: 'Finish 2 steps' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('/shows/s1#before-you-can-publish');
+    expect(screen.getByTestId('where')).toHaveTextContent(
+      `/shows/${show.id}/attention#publish-requirements`
+    );
   });
 
   it('published: copies the entry link and previews as exhibitor', () => {

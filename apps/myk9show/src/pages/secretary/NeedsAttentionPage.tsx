@@ -12,6 +12,7 @@ import {
   isShowClosedForEntries,
 } from '@/features/show-map/closedShowEntryBlock';
 import { useShowAttention } from '@/features/show-map/useShowAttention';
+import { PublishAttentionGroups } from '@/features/publishing/PublishAttentionGroups';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import type { Show } from '@/types/show-types';
 
@@ -89,12 +90,8 @@ function NeedsAttentionBody({ show }: { show: Show }) {
   const [waitlistCardShows, setWaitlistCardShows] = useState(false);
   return (
     <div className="space-y-4">
-      <h1 className="text-lg font-semibold">
-        Needs Attention
-        <span className="ml-2 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">
-          {attention.countLabel}
-        </span>
-      </h1>
+      {/* The tab label carries the count; the heading does not repeat it (owner, MYK9-3285). */}
+      <h1 className="text-lg font-semibold">Needs Attention</h1>
       {attention.incomplete && (
         <p
           role="status"
@@ -104,7 +101,7 @@ function NeedsAttentionBody({ show }: { show: Show }) {
           Some checks could not run, so there may be more than shown. Reconnect or try again.
         </p>
       )}
-      {attention.items.length === 0 && !attention.incomplete && !waitlistCardShows && (
+      {attention.count === 0 && !attention.incomplete && !waitlistCardShows && (
         <p
           role="status"
           className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm font-medium text-success"
@@ -113,6 +110,7 @@ function NeedsAttentionBody({ show }: { show: Show }) {
           Nothing needs attention.
         </p>
       )}
+      <PublishAttentionGroups publish={attention.publish} />
       <WaitlistSpotChoice
         showId={show.id}
         waitlist={attention.waitlist}

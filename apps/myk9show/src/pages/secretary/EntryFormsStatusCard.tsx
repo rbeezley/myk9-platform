@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import { PUBLISH_STEPS_ANCHOR } from '@/features/show-map/cockpit/BeforeYouCanPublishSection';
+import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
 import { EntryStatusCard } from '@/features/show-map/cockpit/EntryStatusCard';
-import { getShowHomeHref } from '@/features/show-map/cockpit/cockpitRoutes';
 import { resolveOverviewJudgesWithRoster } from '@/components/shows/overview/overviewJudges';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useNow } from '@/hooks/useNow';
@@ -64,7 +63,7 @@ export function EntryFormsStatusCard({
       judges={judges}
       lateEntryReason={lateEntryReason}
       previewReturnTo={`${location.pathname}${location.search}`}
-      stepsHref={`${getShowHomeHref({ showId, state: { statuses: [] } })}#${PUBLISH_STEPS_ANCHOR}`}
+      stepsHref={getPublishRequirementsHref(showId)}
     />
   );
 }

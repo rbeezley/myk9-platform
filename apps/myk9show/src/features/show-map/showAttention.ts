@@ -33,10 +33,20 @@ export interface ShowAttentionInput {
   incidentReportableCount: number | null;
   /** Open ("todo") tasks for this show; `null` = the read did not succeed. */
   tasksOpenCount: number | null;
+  /**
+   * MYK9-3285: publish blockers plus registry premium requirements, listed in their own groups on
+   * the page but counted here so there is one number.
+   */
+  publishCount?: number | undefined;
+  /** The publish or registry check has not answered, so the count is a floor. */
+  publishUnread?: boolean | undefined;
 }
 
 export interface ShowAttention {
-  /** Every outstanding item: incidents first, then blockers, then the rest in cockpit order. */
+  /**
+   * Every outstanding item: incidents first, then blockers, then the rest in cockpit order. The
+   * publish rows are not here (the page lists them in their own groups) but are in `count`.
+   */
   items: readonly SecretaryCockpitAttention[];
   /** How many items are known. A floor when `incomplete`. */
   count: number;
@@ -61,7 +71,8 @@ export function buildShowAttention(input: ShowAttentionInput): ShowAttention {
     input.cockpitUnread ||
     input.cockpitPartial === true ||
     input.incidentReportableCount === null ||
-    input.tasksOpenCount === null;
+    input.tasksOpenCount === null ||
+    input.publishUnread === true;
 
   const extra: SecretaryCockpitAttention[] = [];
   if (incidents > 0) {
@@ -95,7 +106,7 @@ export function buildShowAttention(input: ShowAttentionInput): ShowAttention {
   ];
   const items = [...blockers, ...rest];
 
-  const count = items.length;
+  const count = items.length + (input.publishCount ?? 0);
   // Zero from an unread source is not "nothing waiting": say "?" rather than a calm "0".
   const countLabel = incomplete ? (count > 0 ? `${count}+` : '?') : String(count);
 

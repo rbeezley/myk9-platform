@@ -1,9 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  clubPaymentsHref,
-  useCanOpenClubPayments,
-} from '@/features/payments/useCanOpenClubPayments';
-import { getShowEntryDatesHref, getShowOwnPremiumHref } from '@/components/shows/showEditRoutes';
+import { useCanOpenClubPayments } from '@/features/payments/useCanOpenClubPayments';
 import { useShowStore } from '@/store/showStore';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { drawWindowProblem } from '@/features/_shared/drawWindowMinimum';
@@ -11,6 +7,7 @@ import { PublishBlockersList, type PublishBlockerFix } from './PublishBlockersLi
 import { entryWindowPublishError } from '@/features/payments/onlineEntryGate';
 import type { PublishBlocker } from './publishBlockers';
 import { usePublishBlockers } from './usePublishBlockers';
+import { savedShowBlockerHref } from './publishAttention';
 import { useClubAdminEmail } from './useClubAdminEmail';
 
 interface ShowPublishBlockersProps {
@@ -69,15 +66,6 @@ export function ShowPublishBlockers({
 
   const fixFor = (blocker: PublishBlocker): PublishBlockerFix | undefined => {
     switch (blocker.key) {
-      case 'club_not_approved':
-        // Waits on myK9Show: there is nothing for the secretary to fix, so no link.
-        return undefined;
-      case 'payouts_not_enabled':
-        return resolvedClubId && canOpenPayments
-          ? { href: clubPaymentsHref(resolvedClubId) }
-          : undefined;
-      case 'premium_not_published':
-        return { href: getShowOwnPremiumHref(showId) };
       case 'entry_dates_missing':
       case 'entry_dates_out_of_order':
         // The list reads the saved row; the draft may already hold valid dates (MYK9-2205).
@@ -92,9 +80,8 @@ export function ShowPublishBlockers({
           )
         )
           return { fixedInDraft: true };
-        return onEditEntryDates
-          ? { onFix: onEditEntryDates }
-          : { href: getShowEntryDatesHref(showId) };
+        if (onEditEntryDates) return { onFix: onEditEntryDates };
+        break;
       case 'draw_window_too_short':
         // MYK9-3070: the saved row is short; the draft may already hold dates that satisfy the rule.
         if (
@@ -111,12 +98,14 @@ export function ShowPublishBlockers({
           })
         )
           return { fixedInDraft: true };
-        return onEditEntryDates
-          ? { onFix: onEditEntryDates }
-          : { href: getShowEntryDatesHref(showId) };
+        if (onEditEntryDates) return { onFix: onEditEntryDates };
+        break;
       default:
-        return undefined;
+        break;
     }
+    // A saved show's own targets (club approval waits on myK9Show, so it has none).
+    const href = savedShowBlockerHref(blocker, showId, resolvedClubId, canOpenPayments);
+    return href ? { href } : undefined;
   };
 
   if (!isDraft) return null;

@@ -46,7 +46,7 @@ describe('EntryFormsStatusCard (MYK9-3246)', () => {
     expect(props.classes).toEqual([
       expect.objectContaining({ id: 'c1', name: 'Container Novice', trialId: 't1' }),
     ]);
-    expect(props.stepsHref).toBe('/shows/show-1#before-you-can-publish');
+    expect(props.stepsHref).toBe('/shows/show-1/attention#publish-requirements');
   });
 
   it('waits for a confirmed schedule read before stating readiness', () => {

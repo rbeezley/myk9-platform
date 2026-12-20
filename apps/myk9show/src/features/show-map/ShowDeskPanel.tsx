@@ -2,8 +2,6 @@ import { useCallback, useMemo } from 'react';
 
 import { SecretaryCockpit } from './cockpit/SecretaryCockpit';
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
-import { BeforeYouCanPublishSection } from './cockpit/BeforeYouCanPublishSection';
-import { isPublishListCollapsed } from './cockpit/publishList';
 import { FocusedClassResultsDataProvider } from './cockpit/FocusedClassResultsData';
 import { ShowMapMessageHandlerDialog } from './ShowMapMessageHandlerDialog';
 import { ShowMapMoveUpDialog } from './ShowMapMoveUpDialog';
@@ -11,14 +9,14 @@ import { useMoveUpTargets } from './useMoveUpTargets';
 import { buildMoveUpClassLabeler, classIdsEnteredByDog } from './buildMoveUpTargets';
 import { showIsNationals } from '@/features/registries/akcNationals';
 import { RefusedScoresSection } from './refusedScores/RefusedScoresSection';
-import { computeShowDeskStatus } from './showDeskStatus';
 import { getRankedActions } from './showMapActions';
 import { useShowDeskSnapshot } from './useShowDeskSnapshot';
 import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
 import { buildShowAttention } from './showAttention';
 import { waitingSourcesUnread } from './showDeskWaitingSignals';
 import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
-import { ShowDeskAttentionLink } from './ShowDeskAttentionLink';
+import { ShowDeskIncidentLine } from './ShowDeskIncidentLine';
+import { usePublishAttention } from '@/features/publishing/usePublishAttention';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
 import type { BuildShowMapTreeInput } from './showMapTypes';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
@@ -73,6 +71,8 @@ export default function ShowDeskPanel({
     scopeNow,
     putBackEntries,
   });
+  // MYK9-3285: the publish rows left this page for Needs Attention, but they still count.
+  const publish = usePublishAttention({ show, trials, classes, judges, enabled: canManageShow });
   // MYK9-3254: the Needs Attention tab count, from this page's own snapshot (no second build).
   const attention = useMemo(
     () =>
@@ -84,8 +84,19 @@ export default function ShowDeskPanel({
         independentItems: snapshot.administrativeAttention,
         incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
         tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
+        publishCount: publish.count,
+        publishUnread: publish.unread,
       }),
-    [attentionExtras, attentionStale, attentionUnread, show.id, snapshot, waiting]
+    [
+      attentionExtras,
+      attentionStale,
+      attentionUnread,
+      publish.count,
+      publish.unread,
+      show.id,
+      snapshot,
+      waiting,
+    ]
   );
   usePublishShowAttentionLabel(show.id, canManageShow ? attention.countLabel : '');
   const { executor, navigateTo, runOrderAutoSort } = state;
@@ -103,10 +114,6 @@ export default function ShowDeskPanel({
     isExecuting,
   } = executor;
   const { byClassId: paperworkByClassId, available: paperworkAvailable } = paperwork;
-  const desk = useMemo(
-    () => computeShowDeskStatus({ show, trials, tree, now: effectiveScopeNow }),
-    [effectiveScopeNow, show, tree, trials]
-  );
 
   const runCommand = useCallback(
     (commandId: string) => {
@@ -152,7 +159,7 @@ export default function ShowDeskPanel({
       showName={show.name}
       snapshot={snapshot}
       {...(canManageShow && {
-        attentionLink: <ShowDeskAttentionLink showId={show.id} attention={attention} />,
+        attentionLink: <ShowDeskIncidentLine attention={attention} />,
       })}
       canManageShow={canManageShow}
       onCommand={runCommand}
@@ -174,47 +181,21 @@ export default function ShowDeskPanel({
       })}
     />
   );
-  const publishList = canManageShow && (
-    <BeforeYouCanPublishSection
+  // MYK9-3246: with classes on the schedule, the schedule and the class panel come first and the
+  // show-day checklist follows them. With no classes yet it IS the work, so it stays on top. The
+  // publish steps live on Needs Attention (MYK9-3285).
+  const scheduleFirst = canManageShow && classes.length > 0;
+  const readinessRows = canManageShow && (
+    <ReadyForShowDaySection
       show={show}
       trials={trials}
       classes={classes}
       now={effectiveScopeNow}
+      entryBreakdownByClassId={entryBreakdownByClassId}
+      paperwork={{ byClassId: paperworkByClassId, available: paperworkAvailable }}
+      printTrackingInUse={snapshot.printTrackingInUse}
       judges={judges}
     />
-  );
-  // On show day the publish list is one closed line after the class work (MYK9-2775).
-  const publishListLast = isPublishListCollapsed(show, trials, effectiveScopeNow);
-  // MYK9-3246: with classes on the schedule, the schedule and the class panel come first and the
-  // readiness rows (publish steps, show-day checklist) follow them. Every row keeps
-  // its place on this page; only its order changes. With no classes yet the rows ARE the work, so
-  // they stay on top.
-  const scheduleFirst = canManageShow && classes.length > 0;
-  const readinessRows = (
-    <>
-      {desk.status === 'setup' && (
-        <div
-          className="rounded-md border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
-          role="status"
-        >
-          Show-day work has not started. Entries are on the Entry Forms tab, and show setup is here
-          on Show Desk.
-        </div>
-      )}
-      {!publishListLast && publishList}
-      {canManageShow && (
-        <ReadyForShowDaySection
-          show={show}
-          trials={trials}
-          classes={classes}
-          now={effectiveScopeNow}
-          entryBreakdownByClassId={entryBreakdownByClassId}
-          paperwork={{ byClassId: paperworkByClassId, available: paperworkAvailable }}
-          printTrackingInUse={snapshot.printTrackingInUse}
-          judges={judges}
-        />
-      )}
-    </>
   );
   return (
     <div className="space-y-2">
@@ -236,7 +217,6 @@ export default function ShowDeskPanel({
         cockpit
       )}
       {scheduleFirst && readinessRows}
-      {publishListLast && publishList}
 
       {canManageShow && (
         <>

@@ -16,8 +16,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { signInAsExhibitor } from '../helpers/testUsers';
-import { isIsolatedTarget } from '../helpers/isolatedFixtures';
-import { waitlistAdmin } from '../secretary/waitlistJourneyFixture';
+import { getIsolatedAdminClient, isIsolatedTarget } from '../helpers/isolatedFixtures';
 import {
   cartLines,
   createCopyFixture,
@@ -50,6 +49,12 @@ async function openClassStepWithBothDogs(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
     timeout: 30_000,
   });
+  // Availability and existing entries arrive after the chips render, and a copy decides from
+  // them: wait until trial 4's full class and Willow's seed entry both show.
+  await expect(page.getByText('Full', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Already entered', { exact: true }).first()).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 /** Willow's chip for a fixture class; Ranger's section is collapsed, so the id is unique. */
@@ -70,18 +75,27 @@ for (const viewport of VIEWPORTS) {
   test.describe(`copy classes across four trials, ${viewport.name}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    let admin: ReturnType<typeof waitlistAdmin>;
+    let admin: ReturnType<typeof getIsolatedAdminClient>;
     let fixture: CopyFixture;
+    let created = false;
     let before: Awaited<ReturnType<typeof untouchedState>>;
 
     test.beforeEach(async () => {
-      admin = waitlistAdmin();
+      test.skip(
+        test.info().project.name !== 'chromium',
+        'one project: the fixture classes and the exhibitor cart are shared'
+      );
+      admin = getIsolatedAdminClient();
+      created = false;
       fixture = await createCopyFixture(admin);
+      created = true;
       before = await untouchedState(admin, fixture);
     });
 
     test.afterEach(async () => {
-      await removeCopyFixture(admin, fixture);
+      // createCopyFixture cleans up after itself when it throws, so only a built fixture is removed.
+      if (created) await removeCopyFixture(admin, fixture);
+      created = false;
     });
 
     async function expectNothingElseChanged(): Promise<void> {

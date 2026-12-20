@@ -84,7 +84,6 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
     <div className="mt-4 space-y-4">
       <h1 className="sr-only">Finish</h1>
       {refreshFailed && <ResultsRefreshFailedAlert onRetry={retry} />}
-      {showStatsLink && entries.some(entry => entry.is_scored === true) && showStatsLink}
       <NationalsLeaderboardLink
         showId={showId}
         isNationals={isNationals && isAkcNationalsEnabled()}
@@ -99,6 +98,12 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
         paymentDue={paymentDue}
         entriesReadable={entriesReadable}
         timeZone={getTrialTimezone(trials[0])}
+        // MYK9-3249: Show Stats sits beside the "Finish the show" heading, once a dog is scored.
+        headerAction={
+          showStatsLink && entries.some(entry => entry.is_scored === true)
+            ? showStatsLink
+            : undefined
+        }
       />
     </div>
   );

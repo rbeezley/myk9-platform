@@ -104,3 +104,15 @@ export function hasPaymentMethodInForce(
 ): boolean {
   return resolution.isOnBehalf ? !!resolution.effectivePaymentMethod : !!selected;
 }
+
+/**
+ * MYK9-3291: on the exhibitor page a card pick stands while the club's card check is in flight,
+ * and the choices show check or cash meanwhile. Submit waits until the two agree, so it never
+ * files a card the club may not take, nor a check the exhibitor did not pick.
+ */
+export function isPaymentMethodSettling(
+  selected: PaymentMethod | undefined,
+  resolution: Pick<PaymentMethodResolution, 'isOnBehalf' | 'accountCheckPending'>
+): boolean {
+  return !resolution.isOnBehalf && resolution.accountCheckPending && selected === 'credit_card';
+}

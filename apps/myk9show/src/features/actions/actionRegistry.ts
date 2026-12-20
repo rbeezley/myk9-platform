@@ -139,6 +139,11 @@ export interface AppAction {
   /** Present when the item belongs here but the viewer cannot use it. */
   disabledReason?: string;
   /**
+   * The `disabledReason` is the viewer's role, not the show's state right now (MYK9-3255): My Tools
+   * hides such a favorite and keeps it saved, where a tool blocked for now stays, greyed.
+   */
+  roleLocked?: true;
+  /**
    * A short second line under the label, only where the label is not self-explanatory
    * (MYK9-2754: Access codes, Select classes). Never shown on a greyed row, which carries its reason.
    */

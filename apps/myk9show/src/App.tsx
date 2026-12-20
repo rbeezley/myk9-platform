@@ -3,7 +3,8 @@ import {
   useSyncAccountRegistration,
 } from '@/hooks/useSyncAccountRegistration';
 import React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import { isVenueDisplayPath } from '@/utils/venueDisplayRoutes';
 import { AppErrorFallback as ErrorFallback } from './components/common/AppErrorFallback';
 
 import { logger } from '@/services/LoggingService';
@@ -187,6 +188,9 @@ function ThemeSyncInitializer() {
 }
 
 function App() {
+  const { pathname } = useLocation();
+  const isVenueDisplay = isVenueDisplayPath(pathname);
+
   // Initialize global error handler - deferred to not block initial render
   React.useEffect(() => {
     if (initializationState.errorHandler) return;
@@ -235,22 +239,41 @@ function App() {
                 >
                   <AppShellMobileNavProvider>
                     <div className="min-h-screen transition-colors duration-300 bg-background text-foreground">
-                      <PWAInstallBanner />
-                      <RbacOfflineNotice />
-                      <AppHeader />
-                      <StaleSchemaBanner />
-                      <RingsideReturnBar />
-                      <NotificationCenter />
-                      <AppToaster />
-                      <ScoresNotSentNotice />
+                      {/* Background score reporting renders nothing and keeps
+                            running on every route. */}
                       <ScoreReporters />
-                      <ToastContainer />
-                      <StepUpReauthHost />
-                      <Outlet />
-                      {/* After the page, not before: the notice sits in flow at the
-                            end of the document so it reserves its own room there and
-                            never covers a page's last control (MYK9-1131). */}
-                      <NewRoleStepBanner />
+                      {/* Toast hosts stay mounted on every route, so their dismiss
+                            timers and page-change cleanup keep running. On a venue
+                            display they are hidden: a toast raised there expires
+                            unseen instead of replaying on the next personal page,
+                            and a notice that waits on a choice is still there
+                            afterwards (MYK9-3303). */}
+                      <div hidden={isVenueDisplay || undefined} data-testid="app-toast-hosts">
+                        <AppToaster />
+                        <ToastContainer />
+                      </div>
+                      {isVenueDisplay ? (
+                        // A venue display is a public screen: only the board, never
+                        // the header, account, notifications or prompts of whoever
+                        // is signed in on the device driving it (MYK9-3303).
+                        <Outlet />
+                      ) : (
+                        <>
+                          <PWAInstallBanner />
+                          <RbacOfflineNotice />
+                          <AppHeader />
+                          <StaleSchemaBanner />
+                          <RingsideReturnBar />
+                          <NotificationCenter />
+                          <ScoresNotSentNotice />
+                          <StepUpReauthHost />
+                          <Outlet />
+                          {/* After the page, not before: the notice sits in flow at the
+                                end of the document so it reserves its own room there and
+                                never covers a page's last control (MYK9-1131). */}
+                          <NewRoleStepBanner />
+                        </>
+                      )}
                     </div>
                   </AppShellMobileNavProvider>
                 </ErrorBoundary>

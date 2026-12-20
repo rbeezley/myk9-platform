@@ -333,6 +333,8 @@ export const queryKeys = {
     ['reports', showId, trialId, classId] as const,
   /** The printed sheets' rows (MYK9-2103): Reports' own show read, cached for the class card. */
   printedSheetEntries: (showId: string) => ['printed-sheet', showId, 'entries'] as const,
+  /** MYK9-3266: the people and dog reads hydrated onto those rows, held apart from the rows. */
+  printedSheetHydration: (showId: string) => ['printed-sheet', showId, 'hydration'] as const,
 
   // Organization Agreements
   organizationAgreement: (org: string) => ['organization-agreements', org] as const,

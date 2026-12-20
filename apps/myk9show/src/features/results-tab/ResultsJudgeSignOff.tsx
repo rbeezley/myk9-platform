@@ -2,13 +2,9 @@ import { CheckCircle2, Circle, Printer } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
-import {
-  getCockpitJudgeDayCatalogHref,
-  getCockpitReportHref,
-} from '@/features/show-map/cockpit/cockpitRoutes';
 import { getOverviewFocusHref } from './resultsTabRoutes';
 import { judgeSignOffWording } from '@/features/show-map/judgeSignOff';
-import type { JudgeSignOffGroup } from './judgeSignOffGroup';
+import { markedCatalogHref, type JudgeSignOffGroup } from './judgeSignOffGroup';
 
 interface ResultsJudgeSignOffProps {
   showId: string;
@@ -38,10 +34,7 @@ export function ResultsJudgeSignOff({
   const wording = judgeSignOffWording(group.registryId);
   // Two trials on one judge day can hold a class of the same name: say which one each row is.
   const spansTrials = nameTrial || new Set(group.classes.map(item => item.trialLabel)).size > 1;
-  // MYK9-1036: the catalog for this judge's day alone, not the trial or show that contains it.
-  const printHref = group.catalogJudgeDay
-    ? getCockpitJudgeDayCatalogHref({ showId, ...group.catalogJudgeDay, returnTo })
-    : getCockpitReportHref({ reportId: 'result-catalog', scope: group.catalogScope, returnTo });
+  const printHref = markedCatalogHref(showId, group, returnTo);
   return (
     <div className="space-y-2 pt-2">
       <ul className="divide-y divide-border rounded-md border">

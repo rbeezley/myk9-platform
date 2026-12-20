@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useNotificationDelivery } from '../useNotificationDelivery';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useToastStore } from '@/store/toastStore';
-import { DEFAULT_PREFERENCES, speakWithConfig } from '@myk9/notifications';
+import { DEFAULT_PREFERENCES, playNotificationSound, speakWithConfig } from '@myk9/notifications';
 import type { NotificationPayload } from '@myk9/notifications';
 
 // Mock sound/voice modules to avoid Web Audio API in tests
@@ -136,5 +136,61 @@ describe('useNotificationDelivery', () => {
     });
 
     expect(vi.mocked(speakWithConfig)).not.toHaveBeenCalled();
+  });
+
+  describe('on a venue display (MYK9-3303)', () => {
+    const vibrate = vi.fn();
+
+    beforeEach(() => {
+      window.history.pushState({}, '', '/tv/show-1');
+      Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+      useNotificationStore.setState({
+        preferences: {
+          ...DEFAULT_PREFERENCES,
+          enabled: true,
+          soundEnabled: true,
+          vibrationEnabled: true,
+          voiceEnabled: true,
+          voiceCategories: {
+            runOrder: true,
+            results: true,
+            classStarting: true,
+            announcements: true,
+          },
+        },
+      });
+    });
+
+    afterEach(() => {
+      window.history.pushState({}, '', '/');
+      Reflect.deleteProperty(navigator, 'vibrate');
+    });
+
+    it('keeps the alert unread in the inbox but shows, sounds, speaks and vibrates nothing', () => {
+      const { result } = renderHook(() => useNotificationDelivery());
+      act(() => {
+        result.current.deliver(makePayload('private-1'));
+      });
+
+      const { recentAlerts, unreadCount } = useNotificationStore.getState();
+      expect(recentAlerts.map(a => a.payload.id)).toEqual(['private-1']);
+      expect(unreadCount).toBe(1);
+      expect(useToastStore.getState().toasts).toHaveLength(0);
+      expect(vi.mocked(playNotificationSound)).not.toHaveBeenCalled();
+      expect(vi.mocked(speakWithConfig)).not.toHaveBeenCalled();
+      expect(vibrate).not.toHaveBeenCalled();
+    });
+
+    it('delivers normally again once the device leaves the board', () => {
+      const { result } = renderHook(() => useNotificationDelivery());
+      act(() => {
+        window.history.pushState({}, '', '/my-shows');
+        result.current.deliver(makePayload('after-board'));
+      });
+
+      expect(useToastStore.getState().toasts).toHaveLength(1);
+      expect(vi.mocked(speakWithConfig)).toHaveBeenCalled();
+      expect(vibrate).toHaveBeenCalled();
+    });
   });
 });

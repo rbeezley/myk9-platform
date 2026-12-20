@@ -17,6 +17,8 @@ interface ResultsJudgeDayRowProps {
   group: JudgeSignOffGroup | null;
   printed: boolean;
   doneWord: string;
+  /** A class has finished or a dog is scored: there is something for "Print results so far". */
+  hasResults: boolean;
   returnTo: string;
   pending: boolean;
   onPrint: (record: JudgeRecord) => void;
@@ -35,6 +37,7 @@ export function ResultsJudgeDayRow({
   group,
   printed,
   doneWord,
+  hasResults,
   returnTo,
   pending,
   onPrint,
@@ -52,7 +55,7 @@ export function ResultsJudgeDayRow({
     step === 'initialled'
       ? `All ${doneWord}`
       : step === 'so-far'
-        ? `${finished} of ${record.classCount} ${record.classCount === 1 ? 'class' : 'classes'} done`
+        ? `${finished} of ${record.classCount} ${record.classCount === 1 ? 'class' : 'classes'} done · ${doneWord === 'initialled' ? 'Initials' : 'Signature'} later`
         : `${record.classCount === 1 ? 'Class' : 'All classes'} done · ${wording.needsStatusLabel}`;
   // Why the initials cannot be recorded yet, when the day is done but nothing is recordable.
   const blocked =
@@ -95,6 +98,11 @@ export function ResultsJudgeDayRow({
           <span className="block font-medium">{record.judgeName}</span>
           <span className="block text-muted-foreground">{status}</span>
           {blocked && <span className="block text-muted-foreground">{blocked}</span>}
+          {step === 'so-far' && !hasResults && (
+            <span className="block text-muted-foreground">
+              Results to print appear once the first dog is scored.
+            </span>
+          )}
           {step === 'initialled' && reminder && (
             <span className="block text-muted-foreground">{reminder}</span>
           )}
@@ -103,7 +111,7 @@ export function ResultsJudgeDayRow({
           )}
         </span>
         <span className="flex flex-wrap items-center gap-2">
-          {step === 'so-far' && printButton('Print results so far', true)}
+          {step === 'so-far' && hasResults && printButton('Print results so far', true)}
           {step === 'for-initials' && (
             <>
               {printButton('Print results for initials', false)}

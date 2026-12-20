@@ -650,26 +650,34 @@
 /* Dark mode text color fixes - ONLY for field values, NOT labels */
 
 /* Target field values with text-foreground class specifically in detail pages */
-.dark .max-w-7xl span.text-foreground.text-sm.font-medium {
+.dark
+  .max-w-7xl
+  span.text-foreground.text-sm.font-medium:not([class~='bg-primary'], [class~='bg-primary'] *) {
   color: white !important;
 }
 
-.dark .max-w-7xl span.text-foreground.text-lg.font-semibold {
+.dark
+  .max-w-7xl
+  span.text-foreground.text-lg.font-semibold:not([class~='bg-primary'], [class~='bg-primary'] *) {
   color: white !important;
 }
 
-/* Target field values by excluding label characteristics (tracking-wide + uppercase) */
+/* Target field values by excluding label characteristics (tracking-wide + uppercase).
+   A span that is, or sits inside, a primary fill (a selected toggle, a filled
+   button, a filled badge) is a label, not a field value: it must keep --primary-foreground, which is dark
+   ink on the brighter dark-mode accents. White there measured 3.12:1 on clay
+   (MYK9-3290). */
 .dark
   span.text-sm.font-medium:not([class*='muted-foreground']):not([class*='tracking-wide']):not(
     [class*='uppercase']
-  ) {
+  ):not([class~='bg-primary'], [class~='bg-primary'] *) {
   color: white !important;
 }
 
 .dark
   span.text-lg.font-semibold:not([class*='muted-foreground']):not([class*='tracking-wide']):not(
     [class*='uppercase']
-  ) {
+  ):not([class~='bg-primary'], [class~='bg-primary'] *) {
   color: white !important;
 }
 

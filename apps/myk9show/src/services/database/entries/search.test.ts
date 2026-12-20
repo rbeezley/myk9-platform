@@ -127,6 +127,7 @@ function mockSupabaseTables(options: {
   viewEntryPages?: Array<Array<Record<string, unknown>>>;
   viewEntriesError?: Error | null;
   enrollmentRows?: Array<Record<string, unknown>>;
+  ownedDogRows?: Array<{ id: string }> | null;
 }) {
   const viewQuery = makeViewEntriesQuery(
     options.viewEntryRows ?? [],
@@ -135,13 +136,30 @@ function mockSupabaseTables(options: {
   );
   const enrollmentsQuery = makeEnrollmentsQuery(options.enrollmentRows ?? []);
 
+  // MYK9-3261: the owned-dog lookup behind the My Entries prefilter. null = the lookup fails.
+  const ownedDogRows =
+    options.ownedDogRows === undefined ? [{ id: 'dog-9' }] : options.ownedDogRows;
+  const dogsQuery = {
+    select: vi.fn(() => dogsQuery),
+    eq: vi.fn(() => dogsQuery),
+    limit: vi.fn(() => dogsQuery),
+    abortSignal: vi.fn(() =>
+      Promise.resolve(
+        ownedDogRows === null
+          ? { data: null, error: new Error('dogs read failed') }
+          : { data: ownedDogRows, error: null }
+      )
+    ),
+  };
+
   mocks.supabaseFrom.mockImplementation((table: string) => {
     if (table === 'view_authenticated_entry_results') return viewQuery;
     if (table === 'enrollments') return enrollmentsQuery;
+    if (table === 'dogs') return dogsQuery;
     throw new Error(`Unexpected table: ${table}`);
   });
 
-  return { viewQuery, enrollmentsQuery };
+  return { viewQuery, enrollmentsQuery, dogsQuery };
 }
 
 beforeEach(() => {
@@ -478,6 +496,18 @@ describe('getUserEntries account-scope read', () => {
     });
   });
 
+  it('reads the whole own-entry set unfiltered when the owned-dog lookup fails (MYK9-3261)', async () => {
+    mockReplicatedStores();
+    const onlineRows = [{ id: 'entry-1' }];
+    const { viewQuery } = mockSupabaseTables({ viewEntryRows: onlineRows, ownedDogRows: null });
+
+    const result = await getUserEntries('user-1');
+
+    expect(result.data).toEqual(onlineRows);
+    expect(viewQuery.eq).toHaveBeenCalledWith('is_own_entry', true);
+    expect(viewQuery.or).not.toHaveBeenCalled();
+  });
+
   it('reads the authoritative view even when the local replica looks fully hydrated', async () => {
     mockReplicatedStores();
     const onlineRows = [{ id: 'entry-1' }, { id: 'entry-2' }];
@@ -488,6 +518,8 @@ describe('getUserEntries account-scope read', () => {
     expect(result).toEqual({ data: onlineRows, error: null, source: 'confirmed' });
     expect(mocks.supabaseFrom).toHaveBeenCalledWith('view_authenticated_entry_results');
     expect(viewQuery.eq).toHaveBeenCalledWith('is_own_entry', true);
+    // MYK9-3261: the read narrows to the caller's own entries before the view builds its rows.
+    expect(viewQuery.or).toHaveBeenCalledWith('handler_id.eq.user-1,dog_id.in.(dog-9)');
     // The authenticated view retains the caller's own tombstoned entries so My
     // Entries can reconcile them with My Payments; the view itself enforces
     // owner-only deleted-row visibility.

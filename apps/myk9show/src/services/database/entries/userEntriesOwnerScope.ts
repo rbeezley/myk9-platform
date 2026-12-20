@@ -12,6 +12,8 @@ import { supabase } from '../supabaseClient';
 // is the online authoritative one (the device copy is its fallback, never its filter). The read
 // is one indexed lookup (dogs.owner_id) of ids only.
 const MAX_OWNED_DOGS_IN_FILTER = 150;
+// The lookup is an optimisation: a slow one gives up and the read goes unfiltered.
+const OWNED_DOGS_LOOKUP_TIMEOUT_MS = 5000;
 
 /**
  * PostgREST `or` expression selecting the caller's own entries, or null when the narrowing
@@ -30,7 +32,7 @@ export async function buildOwnEntryPrefilter(
       .select('id')
       .eq('owner_id', personId)
       .limit(MAX_OWNED_DOGS_IN_FILTER + 1)
-      .abortSignal(signal);
+      .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(OWNED_DOGS_LOOKUP_TIMEOUT_MS)]));
     if (response.error) return null;
     rows = response.data;
   } catch {

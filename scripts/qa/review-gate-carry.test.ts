@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateReviewGate, runCli, type GateComment } from './review-gate';
-import {
-  carrySafe,
-  COMPARE_FILE_CAP,
-  findCarriedHead,
-  MAX_CARRY_STEPS,
-  patchDisablesTests,
-} from './review-gate-carry';
+import { carrySafe, COMPARE_FILE_CAP, findCarriedHead, MAX_CARRY_STEPS } from './review-gate-carry';
 
 /** Synthetic SHAs and a repo that does not exist; nothing here can reach GitHub. */
 const sha = (c: string) => c.repeat(40);
@@ -22,8 +16,6 @@ interface Graph {
   inBase: Set<string>;
   /** Files by compare range `<from>...<to>`; a missing range is empty. */
   files: Record<string, string[]>;
-  /** Patches by file name for the `@json` change records; absent means an empty patch. */
-  patches?: Record<string, string | null>;
   /** Status by file name for the `@json` change records; absent means `modified`. */
   statuses?: Record<string, string>;
   /** Status of the reviewed commit against the head. */
@@ -63,7 +55,6 @@ function fakeGraph(overrides: Partial<Graph> = {}): { run: (a: string[]) => stri
               filename: f,
               previous_filename: null,
               status: g.statuses?.[f] ?? 'modified',
-              patch: g.patches?.[f] === null ? null : (g.patches?.[f] ?? ''),
             })
           )
           .join('\n');
@@ -87,7 +78,6 @@ const input = (over: Partial<Parameters<typeof findCarriedHead>[1]> = {}) => ({
   hasEvidenceForHead: false,
   changedFiles: ['apps/myk9show/src/features/x/Thing.tsx'],
   renamedFromFiles: [],
-  addedFiles: [],
   fileListUnusable: false,
   ...over,
 });
@@ -215,7 +205,7 @@ describe('findCarriedHead', () => {
   });
 });
 
-describe('findCarriedHead over test-only commits (MYK9-3308)', () => {
+describe('findCarriedHead over clip and allowance commits (MYK9-3308)', () => {
   const OWN = sha('6');
   const SPEC = 'apps/myk9show/src/test/e2e/isolated/requestBudgets.spec.ts';
   const CLIP = 'apps/myk9show/src/test/e2e/walkthrough/clips/approveEntries.ts';
@@ -227,108 +217,68 @@ describe('findCarriedHead over test-only commits (MYK9-3308)', () => {
       files: { [`${REVIEWED}...${OWN}`]: files, [RANGE_REVIEWED_PR]: [APP] },
       ...over,
     });
-  const ownInput = (files: string[], addedFiles: string[] = files) =>
-    input({ headSha: OWN, changedFiles: [APP, ...files], addedFiles });
+  const ownInput = (files: string[]) => input({ headSha: OWN, changedFiles: [APP, ...files] });
 
-  it('carries over a commit that only fixes an e2e spec, a clip and an allowance', () => {
-    const files = [SPEC, CLIP, ALLOWANCE];
+  it('carries over a commit that only changes a walkthrough clip and an allowance', () => {
+    const files = [CLIP, ALLOWANCE];
     const { run } = ownCommit(files);
     expect(findCarriedHead(run, ownInput(files))).toEqual({ from: REVIEWED });
   });
 
-  it('carries over a test-only commit followed by a merge of the base', () => {
+  it('carries over an allowance commit followed by a merge of the base', () => {
     const { run } = fakeGraph({
       parents: { [MERGE]: [OWN, MAIN_OLD], [OWN]: [REVIEWED] },
       files: {
-        [`${REVIEWED}...${OWN}`]: [SPEC],
+        [`${REVIEWED}...${OWN}`]: [ALLOWANCE],
         [`${OWN}...${MAIN_OLD}`]: ['src/other/main.ts'],
-        [RANGE_SINCE_REVIEW]: [SPEC, 'src/other/main.ts'],
+        [RANGE_SINCE_REVIEW]: [ALLOWANCE, 'src/other/main.ts'],
         [RANGE_REVIEWED_PR]: [APP],
       },
     });
-    expect(findCarriedHead(run, input({ changedFiles: [APP, SPEC], addedFiles: [SPEC] }))).toEqual({
+    expect(findCarriedHead(run, input({ changedFiles: [APP, ALLOWANCE] }))).toEqual({
       from: REVIEWED,
     });
   });
 
   it.each([
-    ['app code', [SPEC, APP]],
-    ['a CI guard test', ['apps/myk9show/src/test/ci/lessonGuards.test.ts']],
-    ['a package guard directory', ['packages/replication/src/security/rows.test.ts']],
-    ['a source-reading contract test', ['apps/myk9show/src/test/dayOfUndoToast.source.test.ts']],
+    ['app code', [CLIP, APP]],
+    ['an e2e spec', [SPEC]],
+    ['a unit test', ['apps/myk9show/src/test/pages/ShowDetailsPage.test.tsx']],
     ['a review-tooling test', ['scripts/qa/review-gate.test.ts']],
     ['a walkthrough SQL fixture', ['apps/myk9show/src/test/e2e/walkthrough/sql/showDay.sql']],
+    ['the walkthrough stack guard', ['apps/myk9show/src/test/e2e/walkthrough/localStackGuard.ts']],
   ])('refuses a commit of the PR that touches %s', (_label, files) => {
     const { run } = ownCommit(files);
     expect(findCarriedHead(run, ownInput(files))).toBeUndefined();
   });
 
-  it.each([
-    ['adds a skip', `+  it.skip('saves', () => {})`],
-    ['adds an only', `+  test.only('saves', async () => {})`],
-    ['marks a test as failing', `+  it.fails('saves', () => {})`],
-    ['deletes a test case', `-  it('saves', () => {\n-    expect(1).toBe(1);\n-  });`],
-    ['deletes a multiline test case', `-  it(\n-    'saves',\n-    () => {}\n-  );`],
-    ['deletes a parameterized case', `-  it.each([1, 2])(\n-    'saves %i',\n-    () => {}\n-  );`],
-    ['skips through an option', `+  it('saves', { skip: true }, () => {})`],
-    ['narrows through an option', `+  test('saves', { only: true }, async () => {})`],
-    ['marks failing through an option', `+  it('saves', { fails: true }, () => {})`],
-  ])('refuses a spec change that %s', (_label, patch) => {
-    const { run } = ownCommit([SPEC], { patches: { [SPEC]: patch } });
-    expect(findCarriedHead(run, ownInput([SPEC]))).toBeUndefined();
+  it('refuses a deleted allowance file and an empty commit', () => {
+    const removed = ownCommit([ALLOWANCE], { statuses: { [ALLOWANCE]: 'removed' } });
+    expect(findCarriedHead(removed.run, ownInput([ALLOWANCE]))).toBeUndefined();
+    const empty = ownCommit([]);
+    expect(findCarriedHead(empty.run, ownInput([]))).toBeUndefined();
   });
 
-  it('refuses an edit to a test the base already has, which may be a guard', () => {
-    const existing = 'apps/myk9show/src/routes/anonymousAccessBoundary.test.ts';
-    const { run } = ownCommit([existing]);
-    expect(findCarriedHead(run, ownInput([existing], []))).toBeUndefined();
-  });
-
-  it('refuses a deleted test file and a change GitHub sent without a patch', () => {
-    const removed = ownCommit([SPEC], { statuses: { [SPEC]: 'removed' } });
-    expect(findCarriedHead(removed.run, ownInput([SPEC]))).toBeUndefined();
-    const noPatch = ownCommit([SPEC], { patches: { [SPEC]: null } });
-    expect(findCarriedHead(noPatch.run, ownInput([SPEC]))).toBeUndefined();
-  });
-
-  it('still refuses when the base brought in a change to a test the PR touches', () => {
+  it('still refuses when the base brought in a change to a clip the PR touches', () => {
     const { run } = fakeGraph({
       parents: { [MERGE]: [OWN, MAIN_OLD], [OWN]: [REVIEWED] },
       files: {
-        [`${REVIEWED}...${OWN}`]: [SPEC],
-        [`${OWN}...${MAIN_OLD}`]: [SPEC],
-        [RANGE_SINCE_REVIEW]: [SPEC],
+        [`${REVIEWED}...${OWN}`]: [CLIP],
+        [`${OWN}...${MAIN_OLD}`]: [CLIP],
+        [RANGE_SINCE_REVIEW]: [CLIP],
         [RANGE_REVIEWED_PR]: [APP],
       },
     });
-    expect(
-      findCarriedHead(run, input({ changedFiles: [APP, SPEC], addedFiles: [SPEC] }))
-    ).toBeUndefined();
+    expect(findCarriedHead(run, input({ changedFiles: [APP, CLIP] }))).toBeUndefined();
   });
 
   it('names carry-safe paths narrowly', () => {
-    const added = (f: string) => carrySafe(f, new Set([f]));
-    expect(added('packages/replication/src/sync.test.ts')).toBe(true);
-    expect(added('apps/myk9show/src/test/pages/ShowDetailsPage.test.tsx')).toBe(true);
-    expect(carrySafe('apps/myk9show/src/test/pages/ShowDetailsPage.test.tsx', new Set())).toBe(
-      false
-    );
-    expect(carrySafe(ALLOWANCE, new Set())).toBe(true);
-    expect(carrySafe(CLIP, new Set())).toBe(true);
-    expect(added('apps/myk9show/src/test/security/rls.test.ts')).toBe(false);
-    expect(added('apps/myk9show/src/test/dayOfUndoToast.source.test.ts')).toBe(false);
-    expect(added('apps/myk9show/src/test/e2e-helpers/auth.ts')).toBe(false);
-    expect(added('apps/myk9show/src/test/e2e/walkthrough/localStackGuard.ts')).toBe(false);
-    expect(added('apps/myk9show/scripts/bundle-allowances/notes.json')).toBe(false);
-    expect(added('supabase/tests/entries.test.sql')).toBe(false);
-  });
-
-  it('lets a renamed or reworded test through', () => {
-    expect(patchDisablesTests(`-  it('saves', () => {\n+  it('saves the form', () => {`)).toBe(
-      false
-    );
-    expect(patchDisablesTests(`+    await page.getByText(/entries/).waitFor();`)).toBe(false);
-    expect(patchDisablesTests(`-  it(\n-    'saves',\n+  it(\n+    'saves the form',`)).toBe(false);
+    expect(carrySafe(CLIP)).toBe(true);
+    expect(carrySafe(ALLOWANCE)).toBe(true);
+    expect(carrySafe('apps/myk9show/scripts/bundle-allowances/notes.json')).toBe(false);
+    expect(carrySafe('apps/myk9show/src/test/e2e/walkthrough/clips/nested/x.ts')).toBe(false);
+    expect(carrySafe('apps/myk9show/src/test/e2e/walkthrough/clips/x.narration.ts')).toBe(false);
+    expect(carrySafe(SPEC)).toBe(false);
   });
 });
 

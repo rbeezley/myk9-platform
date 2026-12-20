@@ -485,7 +485,7 @@ export interface EvaluateReviewGateInput {
   /**
    * Full SHA of an earlier reviewed head whose evidence still stands because
    * everything since is a merge of the base branch that left the PR's own files
-   * untouched (MYK9-3166) or a test-only commit (MYK9-3308); see
+   * untouched (MYK9-3166) or a clip or allowance commit (MYK9-3308); see
    * review-gate-carry.ts. Owner overrides never carry.
    */
   carriedFrom?: string;
@@ -606,7 +606,7 @@ export function carriesToNewerHead(e: GateEvidence): boolean {
 
 function carriedNoteFor(latest: GateEvidence, head: string, carriedFrom?: string): string {
   return carriedFrom && !head.startsWith(latest.head.toLowerCase())
-    ? ` (carried from ${latest.head.slice(0, 9)} over base merges or test-only commits)`
+    ? ` (carried from ${latest.head.slice(0, 9)} over base merges, clip or allowance commits)`
     : '';
 }
 
@@ -1012,7 +1012,6 @@ export function runCli(
     }));
     const evidence = parseGateComments(gateComments);
     const headLower = view.headRefOid.toLowerCase();
-    const addedFiles = fetchAddedFiles(run, repo, prNumber);
     const carried = findCarriedHead(run, {
       repo,
       headSha: headLower,
@@ -1021,7 +1020,6 @@ export function runCli(
       hasEvidenceForHead: evidence.some(e => headLower.startsWith(e.head.toLowerCase())),
       changedFiles,
       renamedFromFiles,
-      addedFiles,
       fileListUnusable,
     });
     result = evaluate({
@@ -1029,7 +1027,7 @@ export function runCli(
       headSha: view.headRefOid,
       changedFiles,
       labels,
-      addedFiles,
+      addedFiles: fetchAddedFiles(run, repo, prNumber),
       dependencyManifestsVerified: verifyDependencyManifests(run, repo, {
         changedFiles,
         labels,

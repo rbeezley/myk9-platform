@@ -145,7 +145,6 @@ export class LoadVirtualUser {
   /** Ticks that fired while the previous pass was still running, and so did nothing. */
   private skipped = 0;
   /** MYK9-3244: the device's first full trials and classes download went through the bundle. */
-  private classBundleDone = false;
 
   /**
    * Cancels outstanding requests at the workload boundary.
@@ -272,10 +271,9 @@ export class LoadVirtualUser {
       ...(loadClassBundleOn()
         ? {
             classBundle: {
-              due: !this.classBundleDone,
-              done: () => {
-                this.classBundleDone = true;
-              },
+              // The app's guard: a replica with a finished download (here: a watermark, set only
+              // by a successful read, bundled or per table) never waits for the bundle again.
+              due: !this.watermarks.has('trials') && !this.watermarks.has('classes'),
             },
           }
         : {}),

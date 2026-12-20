@@ -17,6 +17,7 @@ import {
   rushPlatformLines,
 } from '../src/test/load/loadEntryRushAggregate';
 import { readUsablePlatformArtifact } from '../src/test/load/loadPlatformArtifact';
+import { classBundleFromEnv } from '../src/test/load/loadWorkloadVersion';
 import type { RushReconcileReport } from '../src/test/load/loadEntryRushReconcile';
 import type { RushShardArtifact } from '../src/test/load/loadEntryRushRun';
 
@@ -63,7 +64,10 @@ function main(): number {
       )
     : undefined;
   const platform = rushPlatformLines(sampled?.platform, unavailable);
-  const result = aggregateRushStep(artifacts, report, computeTier, platform);
+  const result = {
+    ...aggregateRushStep(artifacts, report, computeTier, platform),
+    classBundle: classBundleFromEnv(),
+  };
   const markdown = renderRushEvidence(result);
   writeFileSync(join(dir, 'entry-rush-result.json'), JSON.stringify(result, null, 2));
   writeFileSync(join(dir, 'entry-rush-evidence.md'), markdown);

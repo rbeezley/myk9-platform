@@ -91,6 +91,11 @@ describe('reader class bundle (MYK9-3244)', () => {
 
     expect(bundleCalls(paths)).toBe(1);
     expect(tableReads(paths)).toEqual(expect.arrayContaining(['trials', 'classes']));
+
+    // The per-table download finished, so the next poll never retries the bundle.
+    paths.length = 0;
+    await user.syncOnce();
+    expect(bundleCalls(paths)).toBe(0);
   });
 
   it('never calls the bundle with it off', async () => {

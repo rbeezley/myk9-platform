@@ -15,6 +15,16 @@
 export const LOAD_WORKLOAD_VERSION = 'g9-readers-2';
 
 /**
+ * MYK9-3244: the version a run records. A run with the class bundle on (the rehearsal's
+ * `class_bundle` input) is a different workload for readers and browsers alike, so it is marked.
+ */
+export const loadWorkloadVersion = (classBundle: boolean): string =>
+  classBundle ? `${LOAD_WORKLOAD_VERSION}+class-bundle` : LOAD_WORKLOAD_VERSION;
+
+/** Whether this process runs with the class bundle on, as the rehearsal sets it. */
+export const classBundleFromEnv = (): boolean => process.env.VITE_CLASS_BUNDLE === 'true';
+
+/**
  * Where the measured window starts. Virtual readers (and browser sessions) finish their first
  * download before the start barrier, so that initial download is NOT in the measured window; only
  * the polls that follow it are. A cold-start burst is a separate test (MYK9-3203).

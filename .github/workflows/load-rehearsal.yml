@@ -621,6 +621,7 @@ jobs:
         run: pnpm exec tsx scripts/aggregate-load-shards.ts
         env:
           LOAD_TEST_SESSIONS: ${{ inputs.sessions }}
+          VITE_CLASS_BUNDLE: ${{ inputs.class_bundle == 'on' && 'true' || 'false' }}
           LOAD_TEST_EVIDENCE_DIR: ../../openspec/changes/repair-load-rehearsal-harness/evidence
 
       - name: Upload aggregate evidence

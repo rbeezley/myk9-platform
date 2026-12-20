@@ -419,6 +419,7 @@ jobs:
         working-directory: apps/myk9show
         env:
           COMPUTE_TIER: ${{ inputs.compute_tier }}
+          VITE_CLASS_BUNDLE: ${{ inputs.class_bundle == 'on' && 'true' || 'false' }}
         run: |
           # Actions runs this as `bash -e`; the evidence must reach the summary on a failed step too.
           set +e

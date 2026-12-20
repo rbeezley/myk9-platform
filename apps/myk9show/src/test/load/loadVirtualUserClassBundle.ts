@@ -69,6 +69,5 @@ export async function syncClassBundle(ctx: ReaderContext): Promise<boolean> {
   // The lookups came with the rows: the classes are enriched with no further request.
   ctx.enrichmentCache.learnTrials(answer.lookups?.trials ?? []);
   ctx.enrichmentCache.remember(answer.classes, startedGeneration);
-  ctx.classBundle?.done();
   return true;
 }

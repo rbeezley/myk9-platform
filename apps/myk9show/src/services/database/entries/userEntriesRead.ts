@@ -29,6 +29,7 @@ import { withTimeout, DEFAULT_TIMEOUT_MS } from '@myk9/core';
 import { buildReplicatedUserEntryRows } from './userEntriesReplication';
 import { serverUnreachable } from '../registrations/serverUnreachable';
 import { applyOrderReferenceRule } from './orderReferenceRule';
+import { buildOwnEntryPrefilter } from './userEntriesOwnerScope';
 import { buildUserEntriesSelect } from './userEntriesSelect';
 export { USER_ENTRIES_SELECT } from './userEntriesSelect';
 import { selectOwnedDogIds } from '@/utils/dogOwnership';
@@ -77,7 +78,7 @@ export function isMoneyConfirmed(source: UserEntriesSource): boolean {
 const USER_ENTRIES_PAGE_SIZE = 1000;
 const USER_ENTRIES_MAX_PAGES = 100;
 
-async function postgrestGetUserEntries() {
+async function postgrestGetUserEntries(personId: string) {
   const rows: Record<string, unknown>[] = [];
   // Local to THIS read, never module state: a flag at module scope would leak
   // one page's schema verdict into every later read (and into the next test in
@@ -95,6 +96,7 @@ async function postgrestGetUserEntries() {
   // single signal across every page stops the orphaned paging at the same
   // instant the caller gives up.
   const deadline = AbortSignal.timeout(USER_ENTRIES_VIEW_TIMEOUT_MS);
+  const ownEntryPrefilter = await buildOwnEntryPrefilter(personId);
   let cursorCreatedAt: string | null = null;
   let cursorId: string | null = null;
 
@@ -117,6 +119,8 @@ async function postgrestGetUserEntries() {
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .abortSignal(deadline);
+
+      if (ownEntryPrefilter) query = query.or(ownEntryPrefilter);
 
       if (cursorCreatedAt && cursorId) {
         query = query.or(
@@ -307,7 +311,7 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
     // sits on its loading skeleton the whole time (MYK9-3206).
     if (serverUnreachable(null)) throw new Error('Failed to fetch');
     const result = await withTimeout(
-      postgrestGetUserEntries(),
+      postgrestGetUserEntries(userId),
       USER_ENTRIES_VIEW_TIMEOUT_MS,
       'My Entries account read'
     );

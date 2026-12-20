@@ -95,8 +95,9 @@ vi.mock('@/services/replication/ReplicatedArmbandsTable', () => ({
 // account rather than to one show. The replica is the offline fallback, and
 // (because an empty view may not contradict a populated snapshot) the source
 // of record whenever the view comes back empty.
-const { mockViewRows } = vi.hoisted(() => ({
+const { mockViewRows, mockViewOrFilters } = vi.hoisted(() => ({
   mockViewRows: { current: [] as Record<string, unknown>[] },
+  mockViewOrFilters: { current: [] as string[] },
 }));
 
 // Mock supabase client (for fetchMissingArmbands and the
@@ -110,13 +111,22 @@ vi.mock('@/services/database/supabaseClient', () => ({
         const eq = (column: string, value: unknown) => ({
           order: () => ({
             order: () => ({
-              abortSignal: () => ({
-                range: () =>
-                  Promise.resolve({
-                    data: mockViewRows.current.filter(row => row[column] === value),
-                    error: null,
-                  }),
-              }),
+              abortSignal: () => {
+                // MYK9-3261: the own-entry prefilter is a pushdown hint; is_own_entry stays the
+                // exact filter, so the mock records the hint and still filters on the column.
+                const page = {
+                  range: () =>
+                    Promise.resolve({
+                      data: mockViewRows.current.filter(row => row[column] === value),
+                      error: null,
+                    }),
+                  or: (expression: string) => {
+                    mockViewOrFilters.current.push(expression);
+                    return page;
+                  },
+                };
+                return page;
+              },
             }),
           }),
         });
@@ -272,6 +282,7 @@ describe('entryQueries (replication)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockViewRows.current = [];
+    mockViewOrFilters.current = [];
   });
 
   // -----------------------------------------------------------------------
@@ -794,6 +805,8 @@ describe('entryQueries (replication)', () => {
         'stale-replica-1',
         'added-after-last-sync',
       ]);
+      // MYK9-3261: the read narrows to the caller's own entries before the view builds its rows.
+      expect(mockViewOrFilters.current[0]).toMatch(/^handler_id\.eq\.user-1/);
     });
 
     it('falls back to the replica when the view read fails', async () => {

@@ -9,6 +9,7 @@ import {
 } from '@myk9/notifications';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useToastStore } from '@/store/toastStore';
+import { isOnVenueDisplay } from '@/utils/venueDisplayRoutes';
 
 /**
  * Returns a `deliver` function that sends a notification through all enabled channels:
@@ -27,6 +28,12 @@ export function useNotificationDelivery() {
 
       // Always add to store (for bell dropdown + center)
       addAlert(payload);
+
+      // A venue display (the /tv board) is a public screen: the alert waits
+      // unread in the owner's inbox, but nothing shows, sounds, speaks or
+      // vibrates there (MYK9-3303). Read at delivery time, not render time,
+      // so a notice arriving after navigation to the board is caught too.
+      if (isOnVenueDisplay()) return;
 
       // Toast (custom ToastContainer — NOT Sonner; Sonner remains for app-wide CRUD toasts)
       try {

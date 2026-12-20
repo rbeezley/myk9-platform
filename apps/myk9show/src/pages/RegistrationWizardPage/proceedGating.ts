@@ -15,6 +15,9 @@ export const CLASS_COPY_BUSY_REASON = 'Finishing your classes. One moment.';
 export const CART_OPEN_FAILED_REASON =
   'We couldn\u2019t open your entry. Use Try again above, then pick your classes.';
 const EMPTY_ENTRY_PAYMENT_REASON = 'No classes left. Go back to Classes to pick one.';
+/** MYK9-3291: Payment footer while a card pick waits on the club's card check. */
+export const PAYMENT_METHOD_SETTLING_REASON =
+  'Checking whether this club takes cards online. Please wait, then try again.';
 
 export interface ProceedGatingContext {
   stepId: string;
@@ -33,6 +36,8 @@ export interface ProceedGatingContext {
   classCopyBusy?: boolean | undefined;
   totalFees: number;
   hasPaymentMethod: boolean;
+  /** MYK9-3291: a card pick waits on the club's card check; what would be filed is not settled. */
+  paymentMethodSettling?: boolean | undefined;
   needsAgreement: boolean;
   /**
    * An agreement may apply but the query FAILED, so we do not know whether one
@@ -154,6 +159,7 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       if (ctx.totalFees > 0 && !ctx.hasPaymentMethod) {
         return 'Choose a payment method to continue.';
       }
+      if (ctx.totalFees > 0 && ctx.paymentMethodSettling) return PAYMENT_METHOD_SETTLING_REASON;
       if (ctx.agreementUnavailable) {
         // Never waived — entering a show requires agreeing to the organization's
         // terms. But say what is actually wrong, and point at the retry that is

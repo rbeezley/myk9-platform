@@ -32,7 +32,7 @@ describe('RegistrationWizardPage — commit-moment framing', () => {
     // MYK9-2673: a waitlist-only exhibitor selection says "Join waitlist" instead.
     // MYK9-2931: the label hook (usePaymentSubmitLabel) also says a staff card press only saves.
     expect(source).toMatch(
-      /usePaymentSubmitLabel\(\{\s*selectedMethod: registrationData\.paymentMethod,\s*effectiveMethod: paymentResolution\.effectivePaymentMethod,\s*staffWorkflow: isStaff,\s*waitlistOnly: waitlistOnly \|\| drawEntry,/
+      /usePaymentSubmitLabel\(\{\s*selectedMethod: registrationData\.paymentMethod,\s*paymentResolution,\s*staffWorkflow: isStaff,\s*waitlistOnly: waitlistOnly \|\| drawEntry,/
     );
     expect(source).toContain(
       "nextLabel={currentStepId === 'payment' ? paymentSubmitLabel : 'Next'}"

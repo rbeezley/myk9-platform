@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3249",
+  "kb": 6,
+  "reason": "Finish tab layout: promoted next-step card, grouped checklist, judge days by date with per-day summaries, and one after-show packet chooser; the lines and rules stay in finishList, only the layout is new."
+}

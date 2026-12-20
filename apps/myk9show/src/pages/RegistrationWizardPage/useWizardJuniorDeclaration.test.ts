@@ -40,6 +40,7 @@ vi.mock('@/store/showStore', () => ({ useShowStore: () => ({ shows: [SHOW] }) })
 
 import {
   hasPaymentMethodInForce,
+  isPaymentMethodSettling,
   useWizardJuniorDeclaration,
   wizardPaymentMode,
 } from './useWizardJuniorDeclaration';
@@ -148,6 +149,19 @@ describe('the payment helpers the wizard state reads (MYK9-2931)', () => {
     expect(
       hasPaymentMethodInForce('credit_card', { isOnBehalf: false, effectivePaymentMethod: '' })
     ).toBe(true);
+  });
+
+  // MYK9-3291: only an exhibitor's card pick waiting on the club's card check holds Submit.
+  it('settles only an exhibitor card pick while the club check is in flight', () => {
+    const pending = { isOnBehalf: false, accountCheckPending: true };
+    expect(isPaymentMethodSettling('credit_card', pending)).toBe(true);
+    expect(isPaymentMethodSettling('check', pending)).toBe(false);
+    expect(isPaymentMethodSettling(undefined, pending)).toBe(false);
+    expect(isPaymentMethodSettling('credit_card', { ...pending, accountCheckPending: false })).toBe(
+      false
+    );
+    // The staff wizard already holds a loading card out of force (hasPaymentMethodInForce).
+    expect(isPaymentMethodSettling('credit_card', { ...pending, isOnBehalf: true })).toBe(false);
   });
 });
 

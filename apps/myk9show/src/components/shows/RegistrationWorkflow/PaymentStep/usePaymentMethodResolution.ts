@@ -135,8 +135,13 @@ export function usePaymentMethodResolution(
   // through a payment link for those entries (stripe-payment-link), not through a cart.
   const cardCheckoutAvailable =
     !noEntryFeeSet && clubStripeAccountQuery.isSuccess && clubStripeAccountQuery.data === true;
+  // MYK9-3291: a show known to have no hosting club never runs the readiness query, and a disabled
+  // query stays `isPending` for good. Counting that as "still checking" held the card pick forever,
+  // so the button said "Submit & pay" over a check entry. Only an unknown show or club waits.
   const accountCheckPending =
-    !noEntryFeeSet && (clubStripeAccountQuery.isPending || clubStripeAccountQuery.isFetching);
+    !noEntryFeeSet &&
+    (!show ||
+      (!!show.clubId && (clubStripeAccountQuery.isPending || clubStripeAccountQuery.isFetching)));
   const acceptedMethods: AcceptedPaymentMethods = {
     check: show?.acceptCheckPayments ?? true,
     cash: show?.acceptCashPayments ?? true,

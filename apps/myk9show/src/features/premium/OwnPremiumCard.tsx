@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
-import { ExternalLink, FileText, Upload } from 'lucide-react';
-import { Card } from '@/components/ui/card';
+import { ExternalLink, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { notifications } from '@/lib/notifications';
@@ -17,6 +16,7 @@ import {
   validateOwnPremiumFile,
 } from './ownPremium';
 import { UnpublishPremiumButton } from './UnpublishPremiumButton';
+import { PublishStateChip } from '@/components/shows/about/detailsStyles';
 
 interface OwnPremiumCardProps {
   showId: string;
@@ -52,6 +52,9 @@ export function OwnPremiumCard({ showId, canManageShow, entryCount }: OwnPremium
   const downloadFailed = documentKey !== null && downloadFailedFor === documentKey;
   // Unknown (a read failed) keeps Unpublish on offer: a live document must never look absent.
   const published = hasFile || Boolean(link) || announced || unreadable;
+  // The chip speaks only once BOTH reads answered: pending, paused offline with nothing cached or
+  // not yet allowed says neither "Published" nor "Not published" (MYK9-3253).
+  const settled = infoQuery.isSuccess && linkQuery.isSuccess;
 
   const run = async (action: () => Promise<void>, success: string) => {
     setBusy(true);
@@ -112,19 +115,15 @@ export function OwnPremiumCard({ showId, canManageShow, entryCount }: OwnPremium
           : 'Upload your premium PDF or paste a link to it';
 
   return (
-    <Card id={PREMIUM_CARD_ANCHOR} className="scroll-mt-20 space-y-3 p-4">
+    // MYK9-3253: a row of Details' Publishing and sharing list, not a card of its own.
+    <div id={PREMIUM_CARD_ANCHOR} className="scroll-mt-20 space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-4">
-        <div
-          className={
-            published
-              ? 'rounded-md bg-primary/10 p-3 text-primary'
-              : 'rounded-md bg-muted p-3 text-muted-foreground'
-          }
-        >
-          <FileText className="h-6 w-6" />
-        </div>
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold">Premium List (your club's own)</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold">Premium list (your club's own)</h3>
+            {/* A failed or unanswered read claims neither; the status line says why. */}
+            {settled && <PublishStateChip published={published} />}
+          </div>
           <p className="mt-0.5 break-words text-xs text-muted-foreground">{status}</p>
           {link && <p className="mt-0.5 break-all text-xs text-muted-foreground">{link}</p>}
         </div>
@@ -220,6 +219,6 @@ export function OwnPremiumCard({ showId, canManageShow, entryCount }: OwnPremium
           {error}
         </p>
       )}
-    </Card>
+    </div>
   );
 }

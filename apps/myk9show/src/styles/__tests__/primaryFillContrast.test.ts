@@ -116,4 +116,37 @@ describe('bg-primary label contrast', () => {
     }
     expect(offenders, 'use text-primary-foreground on a bg-primary control').toEqual([]);
   });
+
+  it('no global dark-mode rule repaints a label inside a primary fill white', () => {
+    // MYK9-3290: the Cards/Table toggle carried text-primary-foreground, but a
+    // detail-page rule (`.dark span.text-sm.font-medium { color: white
+    // !important }`) won the cascade on its label span and measured 3.12:1 on
+    // clay. Any dark rule that whitens bare spans must skip a primary fill.
+    const offenders: string[] = [];
+    for (const file of cssFiles(appSrc)) {
+      const sheet = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const m of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const selector = m[1].replace(/\s+/g, ' ').trim();
+        const whitens = /(?:^|;)\s*color:\s*(?:white|#fff(?:fff)?)\s*!important/i.test(m[2]);
+        if (!whitens || !/\.dark\b/.test(selector) || !/(?:^|[\s>])span[.:]/.test(selector))
+          continue;
+        if (/\.max-w-7xl|text-foreground/.test(selector)) continue; // scoped to detail-page values
+        if (!selector.includes(":not([class~='bg-primary'] *)")) {
+          offenders.push(`${relative(appSrc, file)}: ${selector}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });
+
+/** Every .css file under the app's src/. */
+function cssFiles(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    if (entry === 'node_modules' || entry === 'dist') continue;
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) cssFiles(full, out);
+    else if (full.endsWith('.css')) out.push(full);
+  }
+  return out;
+}

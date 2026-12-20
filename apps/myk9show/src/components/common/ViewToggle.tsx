@@ -43,6 +43,7 @@ export function ViewToggle({
             key={mode.key}
             type="button"
             aria-label={`${mode.label} view`}
+            aria-pressed={isActive}
             title={`${mode.label} view`}
             onClick={() => onChange(mode.key)}
             className={cn(

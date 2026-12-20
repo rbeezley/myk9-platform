@@ -17,6 +17,18 @@ describe('ListViewToggle', () => {
     expect(onChange).toHaveBeenCalledWith('cards');
   });
 
+  it('tells assistive tech which view is chosen', () => {
+    render(<ListViewToggle active="table" onChange={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Table view' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'Cards view' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+  });
+
   it('sits in the result line, on the right of the sentence', () => {
     render(
       <ListResultLine

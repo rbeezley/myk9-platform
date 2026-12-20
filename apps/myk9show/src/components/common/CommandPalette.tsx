@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Command } from 'cmdk';
-import { Search, X } from 'lucide-react';
+import { Search, Star, X } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Kbd } from '@/components/ui/kbd';
 import { isApplePlatform } from './shortcutKeyLabels';
@@ -10,6 +10,7 @@ import { useLauncherRows } from './launcher/useLauncherRows';
 import { LauncherBrowse, LauncherGroup, LauncherShowBar } from './launcher/LauncherBrowse';
 import { useSheetDragDismiss } from './launcher/useSheetDragDismiss';
 import { keepActivationKeys } from './launcher/keepActivationKeys';
+import { useMyTools } from './launcher/useMyTools';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -57,10 +58,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
   const close = () => onOpenChange(false);
   const {
     groups: rowGroups,
-    results,
+    results: rowResults,
     entriesStatus,
     showName,
     showDates,
+    isShowToolsMenu,
   } = useLauncherRows(search, onOpenChange, open);
   // Entries still loading, or unreadable, must not read as "no match" (MYK9-2890).
   const entriesNote =
@@ -69,7 +71,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
       : null;
   // Set while Left or Right selects a row through cmdk, whose select event also chooses it.
   const movingOnly = useRef(false);
-  const groups = useMemo(
+  const wrappedGroups = useMemo(
     () =>
       rowGroups.map(group => ({
         ...group,
@@ -86,22 +88,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
       })),
     [rowGroups]
   );
-  const layout = useMemo(() => launcherLayout(groups, group => group.rows.length), [groups]);
   const typing = search.trim() !== '';
-  const drag = useSheetDragDismiss(close);
-
-  // What the arrow keys can land on: rows that can be chosen, by column.
-  const selectable = (rows: { id: string; select?: unknown }[]) =>
-    rows.filter(row => row.select).map(row => row.id);
-  const columnValues = useMemo(
-    () => layout.columns.map(column => selectable(column.flatMap(group => group.rows))),
-    [layout]
-  );
-  const createValues = useMemo(() => selectable(layout.create?.rows ?? []), [layout]);
 
   // Selects a row the way cmdk's own Up and Down do, so aria-activedescendant follows it, without
   // choosing it; then scrolls it into view (cmdk's select event leaves the scroll to the caller).
-  const moveSelection = (value: string) => {
+  const moveSelection = useCallback((value: string) => {
     const items = listRef.current?.querySelectorAll<HTMLElement>('[cmdk-item]') ?? [];
     const item = Array.from(items).find(element => element.getAttribute('data-value') === value);
     if (!item) return;
@@ -112,7 +103,31 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
       movingOnly.current = false;
     }
     item.scrollIntoView({ block: 'nearest' });
-  };
+  }, []);
+
+  // My Tools (MYK9-3255): stars on the show's tools, the strip above the groups, one confirmation.
+  const myTools = useMyTools({
+    groups: wrappedGroups,
+    results: rowResults,
+    open,
+    isShowToolsMenu,
+    typing,
+    selected,
+    moveSelection,
+  });
+  const { groups, results } = myTools;
+  const layout = useMemo(() => launcherLayout(groups, group => group.rows.length), [groups]);
+  const drag = useSheetDragDismiss(close);
+
+  // What the arrow keys can land on: rows that can be chosen, by column.
+  const selectable = (rows: { id: string; select?: unknown }[]) =>
+    rows.filter(row => row.select).map(row => row.id);
+  const columnValues = useMemo(
+    () => layout.columns.map(column => selectable(column.flatMap(group => group.rows))),
+    [layout]
+  );
+  const createValues = useMemo(() => selectable(layout.create?.rows ?? []), [layout]);
+  const pinnedValues = useMemo(() => selectable(layout.pinned?.rows ?? []), [layout]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const launcherModifier = isApplePlatform() ? event.metaKey : event.ctrlKey;
@@ -131,12 +146,22 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
       inputRef.current?.focus();
       return;
     }
+    // Alt+S stars or unstars the highlighted show tool (MYK9-3255). By key position, since Option+S
+    // types a character on a Mac.
+    if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyS') {
+      if (myTools.button) {
+        event.preventDefault();
+        myTools.toggleSelected();
+      }
+      return;
+    }
     if (!typing && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       const next = launcherArrowTarget(
         columnValues,
         createValues,
         selected,
-        event.key === 'ArrowLeft' ? -1 : 1
+        event.key === 'ArrowLeft' ? -1 : 1,
+        pinnedValues
       );
       if (next) {
         event.preventDefault();
@@ -203,6 +228,29 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
               onValueChange={setSearch}
               className="flex h-12 w-full min-w-0 bg-background py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
+            {myTools.button && (
+              // The keyboard and screen reader route to starring: one Tab from search, acting on the
+              // highlighted tool. A phone stars with the row's star; the button stays for a screen
+              // reader there and shows when it has focus.
+              <button
+                type="button"
+                aria-disabled={myTools.button.enabled ? undefined : 'true'}
+                title={myTools.button.enabled ? undefined : 'Highlight a show tool first'}
+                onKeyDown={keepActivationKeys}
+                onClick={() => {
+                  if (myTools.button?.enabled) myTools.toggleSelected();
+                }}
+                data-testid="launcher-favorite-button"
+                className={cn(
+                  'flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'max-sm:sr-only max-sm:focus:not-sr-only',
+                  !myTools.button.enabled && 'text-muted-foreground'
+                )}
+              >
+                <Star className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                {myTools.button.label}
+              </button>
+            )}
             <DialogClose
               aria-label="Close"
               onKeyDown={keepActivationKeys}
@@ -260,9 +308,21 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                 Type to search dogs, people, shows and clubs.
               </p>
             ) : (
-              <LauncherBrowse layout={layout} />
+              <LauncherBrowse layout={layout} tip={myTools.tip} />
             )}
           </Command.List>
+
+          {/* The My Tools confirmation, seen and heard; it sits below the list, over nothing. */}
+          <p
+            role="status"
+            className={cn(
+              'border-t border-border px-4 py-2 text-sm text-foreground',
+              !myTools.message && 'sr-only'
+            )}
+            data-testid="launcher-favorite-status"
+          >
+            {myTools.message}
+          </p>
 
           {/* Footer with keyboard hints; a phone has no keyboard to hint at. */}
           <div className="hidden items-center gap-4 border-t border-border px-3 py-2 text-xs text-muted-foreground sm:flex">
@@ -278,6 +338,12 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
               <Kbd size="lg">esc</Kbd>
               {search ? 'Clear' : 'Close'}
             </span>
+            {myTools.button && (
+              <span className="flex items-center gap-1">
+                <Kbd size="lg">{isApplePlatform() ? '⌥S' : 'Alt+S'}</Kbd>
+                Star or unstar
+              </span>
+            )}
             {onShowShortcuts && (
               <button
                 type="button"

@@ -2,6 +2,7 @@ import { asBackgroundRead } from '@/services/database/requestScheduler/backgroun
 import { supabase } from '@/services/database/supabaseClient';
 import { logger } from '@/services/LoggingService';
 import type { Message, MessageThread } from '@/features/messages/types';
+import { messagePreviewText } from '@/features/messages/messagePreview';
 import type { DbMessage, DbPerson, DbThread, MessageState } from './messageStore.types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows not yet in generated types
@@ -164,7 +165,7 @@ export function applyShowMessages(
     };
     const name = reads.people.get(row.participant_id);
     if (name !== undefined) thread.participant_name = name;
-    if (lastMessage?.body) thread.last_message_preview = lastMessage.body.substring(0, 100);
+    if (lastMessage?.body) thread.last_message_preview = messagePreviewText(lastMessage.body);
     return thread;
   });
 

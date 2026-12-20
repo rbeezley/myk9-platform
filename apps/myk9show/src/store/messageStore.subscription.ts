@@ -10,6 +10,7 @@ import {
 } from '@/features/show-live-sync/liveSignalChannel';
 import { supabase } from '@/services/database/supabaseClient';
 import { logger } from '@/services/LoggingService';
+import { messageToastPayload } from '@/features/messages/messagePreview';
 import { useToastStore } from '@/store/toastStore';
 import { SHOW_BATCH } from './messageStore.fetch';
 import { resolveSenderNames } from './messageStore.names';
@@ -84,7 +85,7 @@ export function createMessageSubscriptions(
         .map(message => message.id)
     );
 
-  /** Toast for incoming unread messages that were not on this device before the read. */
+  /** Toast for incoming unread messages that were not on this device before the read, while still news. */
   const notifyNew = (before: Set<string>, threadIds?: ReadonlySet<string>) => {
     const { messagesByThread, currentUserId } = get();
     if (currentUserId === null) return;
@@ -93,14 +94,8 @@ export function createMessageSubscriptions(
       for (const message of messages) {
         if (before.has(message.id) || message.id.startsWith('temp-')) continue;
         if (message.sender_id === currentUserId || message.read_at !== null) continue;
-        useToastStore.getState().addToast({
-          id: `msg-${message.id}`,
-          type: 'announcement',
-          title: message.sender_name ?? 'New message',
-          body: message.body,
-          priority: 'normal',
-          timestamp: Date.now(),
-        });
+        const toast = messageToastPayload(message);
+        if (toast) useToastStore.getState().addToast(toast);
       }
     }
   };

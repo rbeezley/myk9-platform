@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { supabase } from '@/services/database/supabaseClient';
 import type { Message, MessageThread } from '@/features/messages/types';
+import { messagePreviewText, messageToastPayload } from '@/features/messages/messagePreview';
 import { useToastStore } from '@/store/toastStore';
 import { logger } from '@/services/LoggingService';
 import {
@@ -136,7 +137,7 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
         return {
           ...t,
           last_message_at: message.created_at,
-          last_message_preview: message.body.substring(0, 100),
+          last_message_preview: messagePreviewText(message.body),
           unread_count: threadUnread,
         };
       });
@@ -153,14 +154,8 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
 
     // Trigger toast for messages from others (only when user identity is known)
     if (userKnown && message.sender_id !== currentUserId) {
-      useToastStore.getState().addToast({
-        id: `msg-${message.id}`,
-        type: 'announcement',
-        title: message.sender_name ?? 'New message',
-        body: message.body,
-        priority: 'normal',
-        timestamp: Date.now(),
-      });
+      const toast = messageToastPayload(message);
+      if (toast) useToastStore.getState().addToast(toast);
     }
   },
 
@@ -340,11 +335,10 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
       totalCount += threadUnread;
 
       const lastMessage = messages[messages.length - 1];
-      return {
-        ...thread,
-        unread_count: threadUnread,
-        last_message_preview: lastMessage?.body?.substring(0, 100) ?? undefined,
-      };
+      const updated: MessageThread = { ...thread, unread_count: threadUnread };
+      if (lastMessage?.body) updated.last_message_preview = messagePreviewText(lastMessage.body);
+      else delete updated.last_message_preview;
+      return updated;
     });
 
     set({ unreadCount: totalCount, threads: updatedThreads });

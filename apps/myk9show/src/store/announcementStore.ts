@@ -176,7 +176,8 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
             title: ann.title,
             body: ann.content,
             priority: ann.priority,
-            timestamp: Date.now(),
+            // When it was posted, not when this device read it (MYK9-3293).
+            timestamp: Math.min(Date.parse(ann.created_at) || Date.now(), Date.now()),
           });
         }
       }

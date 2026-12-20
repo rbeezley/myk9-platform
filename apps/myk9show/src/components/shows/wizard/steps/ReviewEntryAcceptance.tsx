@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useWizardStore } from '@/store/wizardStore';
 import { WIZARD_STEP } from '@/store/wizardSteps';
+import { formatEntryDay, formatEntryMoment } from '@/features/_shared/entryWindowMoment';
+import { wizardDrawPeriodProblem, wizardDrawWindowProblem } from './wizardDrawProblems';
 import {
   DEFAULT_ENTRY_ACCEPTANCE,
   isDefaultEntryAcceptance,
@@ -12,8 +14,13 @@ import {
 /** Review's "How entries are accepted" card (MYK9-3185): shown only when the secretary chose something. */
 export const ReviewEntryAcceptance: React.FC<{ onEdit: (step: number) => void }> = ({ onEdit }) => {
   const choice = useWizardStore(state => state.entryAcceptance);
+  const show = useWizardStore(state => state.show);
   if (isDefaultEntryAcceptance(choice)) return null;
-  const { entryMethod, allowWaitlists, waitlistLimit } = choice ?? DEFAULT_ENTRY_ACCEPTANCE;
+  const accepted = choice ?? DEFAULT_ENTRY_ACCEPTANCE;
+  const { entryMethod, allowWaitlists, waitlistLimit } = accepted;
+  const drawn = entryMethod === 'random_draw';
+  const drawProblem =
+    wizardDrawPeriodProblem(accepted, show) ?? wizardDrawWindowProblem(accepted, show);
   return (
     <Card>
       <CardHeader>
@@ -38,6 +45,22 @@ export const ReviewEntryAcceptance: React.FC<{ onEdit: (step: number) => void }>
               : `On, up to ${waitlistLimit} dogs`
             : 'Off'}
         </p>
+        {drawn && (
+          <p>
+            Draw period ends:{' '}
+            {accepted.drawCloseDate
+              ? formatEntryMoment(accepted.drawCloseDate, accepted.drawCloseTime ?? '23:59', 'long')
+              : 'when entries close'}
+          </p>
+        )}
+        {drawn && accepted.drawHeldOn && (
+          <p>Draw held: {formatEntryDay(accepted.drawHeldOn, 'long')}</p>
+        )}
+        {drawProblem && (
+          <p className="text-destructive" role="alert" data-testid="review-draw-window-problem">
+            {drawProblem}
+          </p>
+        )}
       </CardContent>
     </Card>
   );

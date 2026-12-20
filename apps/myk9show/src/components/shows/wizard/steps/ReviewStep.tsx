@@ -13,7 +13,9 @@ import { Badge } from '@/components/ui/badge';
 import { StatCard, StatsGrid } from '@myk9/ui';
 import { Calendar, Trophy, Edit, Building2, FileText, Users } from 'lucide-react';
 import { toast } from 'sonner';
+import { useShallow } from 'zustand/react/shallow';
 import { useWizardStore } from '@/store/wizardStore';
+import { wizardDrawPeriodProblem, wizardDrawWindowProblem } from './wizardDrawProblems';
 import { useClubStore } from '@/store/clubStore';
 import { useResolvePersonName } from '@/hooks/useResolvePersonName';
 import { format } from 'date-fns';
@@ -90,17 +92,30 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
 
   // Derive validation errors from current state (no useState needed). One choke point shared
   // with the step validators; add-classes only ever evaluates the class rules.
-  const errors = useMemo(
-    () =>
-      getReviewBlockingErrors({
-        show,
-        trials,
-        officialsUnknown,
-        scope,
-        trialNameOf: id => trialView.effectiveNamesByTrialId.get(id) ?? '',
-      }),
-    [show, trials, officialsUnknown, scope, trialView]
+  const { entryAcceptance, isNewShow } = useWizardStore(
+    useShallow(state => ({
+      entryAcceptance: state.entryAcceptance,
+      isNewShow: state.editBaselineJudgeIds === null,
+    }))
   );
+  const errors = useMemo(() => {
+    const blocking = getReviewBlockingErrors({
+      show,
+      trials,
+      officialsUnknown,
+      scope,
+      trialNameOf: id => trialView.effectiveNamesByTrialId.get(id) ?? '',
+    });
+    // MYK9-3270: a random draw with a draw period the database would refuse or move is not saved
+    // silently as first received; Edit show's own checks decide (one rule, one place).
+    if (scope === 'full' && isNewShow && entryAcceptance) {
+      const drawProblem =
+        wizardDrawPeriodProblem(entryAcceptance, show) ??
+        wizardDrawWindowProblem(entryAcceptance, show);
+      if (drawProblem) blocking.push(drawProblem);
+    }
+    return blocking;
+  }, [show, trials, officialsUnknown, scope, trialView, entryAcceptance, isNewShow]);
 
   const reportBlockingErrors = () => {
     const [first] = errors;

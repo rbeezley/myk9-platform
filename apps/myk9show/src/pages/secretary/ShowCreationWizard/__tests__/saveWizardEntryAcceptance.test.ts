@@ -46,6 +46,41 @@ describe('saveAndReportEntryAcceptance', () => {
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['waitlist-settings', 'show-1'] });
   });
 
+  it('writes the draw period end with the method and the held day on its own (MYK9-3270)', async () => {
+    useWizardStore.setState({
+      entryAcceptance: {
+        entryMethod: 'random_draw',
+        allowWaitlists: false,
+        waitlistLimit: null,
+        drawCloseDate: '2027-03-01',
+        drawCloseTime: '18:00',
+        drawHeldOn: '2027-03-02',
+      },
+    });
+    await saveAndReportEntryAcceptance('show-1', notifications, refresh);
+    expect(update).toHaveBeenNthCalledWith(1, {
+      entry_method: 'random_draw',
+      draw_close_date: '2027-03-01',
+      draw_close_time: '18:00',
+    });
+    expect(update).toHaveBeenNthCalledWith(2, { draw_held_on: '2027-03-02' });
+    expect(update).toHaveBeenCalledTimes(2);
+  });
+
+  it('draw dates typed and then abandoned by choosing first received are never written', async () => {
+    useWizardStore.setState({
+      entryAcceptance: {
+        entryMethod: 'first_received',
+        allowWaitlists: false,
+        waitlistLimit: null,
+        drawCloseDate: '2027-03-01',
+        drawHeldOn: '2027-03-02',
+      },
+    });
+    await saveAndReportEntryAcceptance('show-1', notifications, refresh);
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('a short draw window refuses only the method: the waitlist is kept and the database says why', async () => {
     select.mockResolvedValueOnce({ data: [{ id: 'show-1' }], error: null }).mockResolvedValueOnce({
       data: null,

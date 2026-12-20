@@ -22,6 +22,16 @@ export interface ShowDeskWaitingInput {
     { count: number; payoutDate: string | null; timeZone?: string | null | undefined } | undefined;
 }
 
+/** True when a waiting source is not read yet (offline, failed), so no pill says zero for it. */
+export function waitingSourcesUnread(waiting: ShowDeskWaitingInput): boolean {
+  return (
+    waiting.heldEntries === undefined ||
+    waiting.waitlist === null ||
+    waiting.waitlist.incomplete === true ||
+    waiting.refundsToDecide === undefined
+  );
+}
+
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 const DAY_MS = 24 * 60 * 60 * 1000;

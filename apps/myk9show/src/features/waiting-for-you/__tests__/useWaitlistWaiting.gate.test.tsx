@@ -40,7 +40,13 @@ describe('useWaitlistWaiting gate', () => {
     const { result } = mount(true);
     await waitFor(() => expect(mocks.getClasses).toHaveBeenCalledWith('show-1'));
     await waitFor(() =>
-      expect(result.current).toEqual({ count: 0, onWaitlist: 0, runOut: [], openSpots: [] })
+      expect(result.current).toEqual({
+        count: 0,
+        onWaitlist: 0,
+        runOut: [],
+        openSpots: [],
+        incomplete: false,
+      })
     );
   });
 });

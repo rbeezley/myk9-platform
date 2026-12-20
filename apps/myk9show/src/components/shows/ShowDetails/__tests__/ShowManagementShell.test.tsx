@@ -24,6 +24,16 @@ const saveHarness = vi.hoisted(() => ({
   payload: undefined as Record<string, unknown> | undefined,
 }));
 
+vi.mock('@/features/show-map/useShowAttention', () => ({
+  useShowAttention: () => ({
+    items: [],
+    count: 0,
+    incomplete: false,
+    countLabel: '0',
+    urgentIncidents: 0,
+    blockerCount: 0,
+  }),
+}));
 vi.mock('@/features/premium/premiumPublishCoordinator', () => ({
   premiumPublishDraftKey: () => 'draft-key',
   runPremiumPublishOperation: saveHarness.runPublish,
@@ -386,11 +396,11 @@ describe('ShowManagementShell', () => {
   });
 
   // MYK9-957: Setup and Show Day folded into the Overview; MYK9-2693: Results reads Finish.
-  it('renders exactly five tabs, in the decided order', () => {
+  it('renders exactly six tabs, in the decided order', () => {
     renderShell();
     expect(
       screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
-    ).toEqual(['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details']);
+    ).toEqual(['Show Desk', 'Needs Attention', 'Entry Forms', 'Finish', 'Reports', 'Details']);
   });
 
   it('carries NO standalone page links above the tabs — the tabs are the only row', () => {

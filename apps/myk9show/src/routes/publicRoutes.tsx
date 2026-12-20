@@ -45,6 +45,7 @@ const DogsMasterDetailPage = lazyWithRetry(() => import('@/pages/DogsMasterDetai
 const ClubsMasterDetailPage = lazyWithRetry(() => import('@/pages/ClubsMasterDetailPage'));
 const ShowDetailsPage = lazyWithRetry(() => import('@/pages/ShowDetailsPage'));
 const ShowsMasterDetailPage = lazyWithRetry(() => import('@/pages/ShowsMasterDetailPage'));
+const NeedsAttentionPage = lazyWithRetry(() => import('@/pages/secretary/NeedsAttentionPage'));
 const EntryManagementPage = lazyWithRetry(() => import('@/pages/secretary/EntryManagementPage'));
 const ReportsPage = lazyWithRetry(() => import('@/pages/secretary/ReportsPage'));
 const ShowAboutPage = lazyWithRetry(() => import('@/pages/secretary/ShowAboutPage'));
@@ -88,6 +89,7 @@ const CheckoutSuccessPage = lazyWithRetry(() => import('@/pages/CheckoutSuccessP
 const CheckoutCancelPage = lazyWithRetry(() => import('@/pages/CheckoutCancelPage'));
 
 const SHOW_MANAGEMENT_SECTION_ELEMENTS: Record<ShowManagementSectionPath, ReactNode> = {
+  attention: <NeedsAttentionPage />,
   entries: <EntryManagementPage />,
   results: <ShowResultsSection />,
   reports: <ReportsPage />,

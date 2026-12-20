@@ -19,7 +19,6 @@ vi.mock('@/hooks/useElementWidth', () => ({
   useElementWidth: () => ({ ref: { current: null }, width: cockpitWidth.value }),
 }));
 import type { SecretaryCockpitSnapshot } from './secretaryCockpitTypes';
-import { writeAttentionOpenChoice } from './attentionOpenChoice';
 
 const snapshot: SecretaryCockpitSnapshot = {
   showId: 'show-1',
@@ -52,34 +51,6 @@ const snapshot: SecretaryCockpitSnapshot = {
     },
   ],
 };
-
-describe('SecretaryCockpit attention remainder', () => {
-  it('expands every ranked issue instead of leaving the remainder unreachable', async () => {
-    // Needs attention starts folded (MYK9-2968); this reads the open strip.
-    writeAttentionOpenChoice(true);
-    const { user } = render(
-      <SecretaryCockpit snapshot={snapshot} canManageShow onCommand={vi.fn()} />,
-      { initialRoute: '/shows/show-1/show-day' }
-    );
-
-    const focusedClass = screen.getByRole('button', { name: 'Container Novice' });
-    expect(focusedClass).toHaveAttribute('aria-pressed', 'true');
-    expect(document.getElementById('cockpit-anchor-class-1')?.className).toContain(
-      'shadow-[inset_4px_0_0_0_var(--primary)]'
-    );
-    const attentionStrip = screen.getByRole('region', { name: /needs attention/i });
-    const issueLinks = () =>
-      within(attentionStrip)
-        .getAllByRole('link')
-        .filter(link => link.getAttribute('href')?.startsWith('/issues/'));
-
-    expect(issueLinks()).toHaveLength(3);
-    // One strip of pills, each naming its class (layout A).
-    expect(issueLinks()[0]).toHaveTextContent('Container Novice · Issue 1');
-    await user.click(screen.getByRole('button', { name: 'View 2 more issues' }));
-    expect(issueLinks()).toHaveLength(5);
-  });
-});
 
 function twoClassSnapshot(): SecretaryCockpitSnapshot {
   const base = snapshot.classes[0]!;
@@ -117,6 +88,9 @@ describe('SecretaryCockpit class selection (show home overview)', () => {
     expect(screen.getByRole('button', { name: 'Interior Novice' })).toHaveAttribute(
       'aria-pressed',
       'true'
+    );
+    expect(document.getElementById('cockpit-anchor-class-2')?.className).toContain(
+      'shadow-[inset_4px_0_0_0_var(--primary)]'
     );
     // The secretary is looking at the row they clicked. Moving the page carried
     // the focused panel off screen and slid rows under the pointer.

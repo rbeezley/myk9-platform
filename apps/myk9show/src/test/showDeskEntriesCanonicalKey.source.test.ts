@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+// MYK9-3254: the Show Desk page's reads moved into useShowDeskData, which the page and the Needs
+// Attention tab share, so the page's entries read is checked there.
 const showWorkbenchShowDeskSource = readFileSync(
-  join(__dirname, '..', 'pages', 'secretary', 'ShowWorkbenchShowDeskPage.tsx'),
+  join(__dirname, '..', 'pages', 'secretary', 'useShowDeskData.ts'),
   'utf8'
 );
 const showDetailsSource = readFileSync(
@@ -12,7 +14,7 @@ const showDetailsSource = readFileSync(
 );
 
 describe('Show Desk entries query key stays canonical', () => {
-  it('ShowWorkbenchShowDeskPage reads entries through queryKeys.showEntries', () => {
+  it('Show Desk data reads entries through queryKeys.showEntries', () => {
     expect(showWorkbenchShowDeskSource).toContain('useSecretaryShowEntriesQuery(');
     expect(showWorkbenchShowDeskSource).not.toContain('getEntriesForShow(');
     expect(showWorkbenchShowDeskSource).not.toContain("'secretary-show-entries'");

@@ -15,6 +15,16 @@ import { useTrialStore } from '@/store/trialStore';
 const dataMocks = vi.hoisted(() => ({ trialRows: [] as unknown[], canManage: true }));
 
 // The real useShowTrials runs (with its cache); only the replica read under it is stubbed.
+vi.mock('@/features/show-map/useShowAttention', () => ({
+  useShowAttention: () => ({
+    items: [],
+    count: 0,
+    incomplete: false,
+    countLabel: '0',
+    urgentIncidents: 0,
+    blockerCount: 0,
+  }),
+}));
 vi.mock('@/services/database/trials', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/database/trials')>()),
   getTrialsByShow: vi.fn(async () => ({ data: dataMocks.trialRows, error: null })),

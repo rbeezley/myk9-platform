@@ -140,6 +140,9 @@ vi.mock('@/pages/secretary/ShowWorkbenchShowDeskPage', () => ({
 vi.mock('@/pages/secretary/EntryManagementPage', () => ({
   default: () => <div data-testid="production-entry-management">Entry Management</div>,
 }));
+vi.mock('@/pages/secretary/NeedsAttentionPage', () => ({
+  default: () => <div data-testid="production-attention">Needs Attention</div>,
+}));
 vi.mock('@/pages/secretary/ReportsPage', () => ({
   default: () => <div data-testid="production-reports">Reports</div>,
 }));
@@ -156,6 +159,7 @@ vi.mock('@/pages/AccountPage', () => ({
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 const PRODUCTION_SECTION_TEST_IDS: Record<ShowManagementSectionPath, string> = {
+  attention: 'production-attention',
   entries: 'production-entry-management',
   results: 'production-results',
   reports: 'production-reports',
@@ -163,6 +167,7 @@ const PRODUCTION_SECTION_TEST_IDS: Record<ShowManagementSectionPath, string> = {
 };
 
 const HARNESS_SECTION_TEST_IDS: Record<ShowManagementSectionPath, string> = {
+  attention: 'attention-section',
   entries: 'entries-section',
   results: 'results-section',
   reports: 'reports-section',
@@ -205,6 +210,10 @@ function CanonicalShowRouteHarness() {
           </div>
         }
       >
+        <Route
+          path="attention"
+          element={<div data-testid="attention-section">Needs Attention</div>}
+        />
         <Route path="entries" element={<div data-testid="entries-section">Entries</div>} />
         <Route path="results" element={<div data-testid="results-section">Results</div>} />
         <Route path="reports" element={<div data-testid="reports-section">Reports</div>} />

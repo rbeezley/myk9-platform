@@ -1,11 +1,7 @@
-import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { render } from '@/test/utils/testUtils';
 import type { ShowMapTree } from '../showMapTypes';
 import { buildSecretaryCockpitSnapshot } from '../cockpit/buildSecretaryCockpitSnapshot';
-import { CockpitAttentionStrip } from '../cockpit/CockpitAttentionStrip';
 import { computeShowDeskPendingSignals } from '../showDeskPendingSignals';
-import { writeAttentionOpenChoice } from '../cockpit/attentionOpenChoice';
 
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
 
@@ -82,9 +78,7 @@ describe('Show Desk class changes pill (MYK9-2122)', () => {
     expect(pill([requested('c-early')], null)?.label).toBe('1 class change waiting');
   });
 
-  it('renders in the Needs attention strip as a link to the Class changes list', () => {
-    // Needs attention starts folded (MYK9-2968); this reads the open strip.
-    writeAttentionOpenChoice(true);
+  it('lists on the Needs Attention list as an item that opens the Class changes list', () => {
     const pendingSignals = computeShowDeskPendingSignals({
       showId: 'show-1',
       tree,
@@ -101,20 +95,12 @@ describe('Show Desk class changes pill (MYK9-2122)', () => {
       returnTo: '/shows/show-1',
       now: NOW,
     });
-    const attention = snapshot.administrativeAttention ?? [];
-    render(
-      <CockpitAttentionStrip
-        items={attention}
-        all={attention}
-        overflowCount={0}
-        classNameById={new Map()}
-        onCommand={vi.fn()}
-      />
-    );
-    expect(
-      screen.getByRole('link', {
-        name: '2 class changes waiting · 1 for a trial starting soon, opens Class changes',
-      })
-    ).toHaveAttribute('href', expect.stringContaining('tab=exceptions'));
+    const [item] = snapshot.administrativeAttention ?? [];
+    expect(item?.label).toBe('2 class changes waiting · 1 for a trial starting soon');
+    expect(item?.destinationName).toBe('Class changes');
+    expect(item?.destination).toEqual({
+      kind: 'href',
+      href: expect.stringContaining('tab=exceptions'),
+    });
   });
 });

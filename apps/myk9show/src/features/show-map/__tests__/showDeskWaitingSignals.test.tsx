@@ -1,6 +1,4 @@
-import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { render } from '@/test/utils/testUtils';
 import {
   buildEntryListTools,
   entryCountLabel,
@@ -13,10 +11,8 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { Dog } from '@/types/dog-types';
 import type { ShowMapTree } from '../showMapTypes';
 import { buildSecretaryCockpitSnapshot } from '../cockpit/buildSecretaryCockpitSnapshot';
-import { CockpitAttentionStrip } from '../cockpit/CockpitAttentionStrip';
 import { computeShowDeskPendingSignals } from '../showDeskPendingSignals';
 import type { ShowDeskWaitingInput } from '../showDeskWaitingSignals';
-import { writeAttentionOpenChoice } from '../cockpit/attentionOpenChoice';
 
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
 
@@ -162,9 +158,7 @@ describe('Show Desk waiting pills (MYK9-1949)', () => {
     expect(empty.every(tool => tool.attentionLabel === undefined)).toBe(true);
   });
 
-  it('renders each pill in the Needs attention strip as a link to its list', () => {
-    // Needs attention starts folded (MYK9-2968); this reads the open strip.
-    writeAttentionOpenChoice(true);
+  it('lists each pill on the Needs Attention list as an item that opens its list', () => {
     const pendingSignals = signalsFor({
       heldEntries: 2,
       waitlist: waitlistWaiting(),
@@ -179,25 +173,16 @@ describe('Show Desk waiting pills (MYK9-1949)', () => {
       now: new Date('2026-11-16T15:00:00.000Z'),
     });
     const attention = snapshot.administrativeAttention ?? [];
-    render(
-      <CockpitAttentionStrip
-        items={attention}
-        all={attention}
-        overflowCount={0}
-        classNameById={new Map()}
-        onCommand={vi.fn()}
-      />
+    expect(attention).toHaveLength(2);
+    const held = attention.find(item => item.label === '2 entries held for a registration number');
+    expect(held?.destinationName).toBe('Registration number needed');
+    const runOut = attention.find(
+      item => item.label === '2 offers have run out in Interior Advanced'
     );
-    expect(screen.getByRole('button', { name: /needs attention · 2/i })).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', {
-        name: '2 entries held for a registration number, opens Registration number needed',
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', {
-        name: '2 offers have run out in Interior Advanced, opens Waitlist',
-      })
-    ).toHaveAttribute('href', expect.stringContaining('exception=waitlist'));
+    expect(runOut?.destinationName).toBe('Waitlist');
+    expect(runOut?.destination).toEqual({
+      kind: 'href',
+      href: expect.stringContaining('exception=waitlist'),
+    });
   });
 });

@@ -117,7 +117,13 @@ describe('useWaitlistWaiting: spots to offer', () => {
     const { result } = mount();
     await waitFor(() => expect(result.current).not.toBeNull());
     await new Promise(resolve => setTimeout(resolve, 50));
-    expect(result.current).toEqual({ count: 0, onWaitlist: 1, runOut: [], openSpots: [] });
+    expect(result.current).toEqual({
+      count: 0,
+      onWaitlist: 1,
+      runOut: [],
+      openSpots: [],
+      incomplete: false,
+    });
   });
 
   it('shows no spot while the judge-day figures are not known, however empty the day looks', async () => {
@@ -193,7 +199,13 @@ describe('useWaitlistWaiting: spots to offer', () => {
     const { result } = mount();
     await waitFor(() => expect(result.current).not.toBeNull());
     await new Promise(resolve => setTimeout(resolve, 50));
-    expect(result.current).toEqual({ count: 0, onWaitlist: 1, runOut: [], openSpots: [] });
+    expect(result.current).toEqual({
+      count: 0,
+      onWaitlist: 1,
+      runOut: [],
+      openSpots: [],
+      incomplete: true,
+    });
   });
 
   it('names the dog after one that already has an open offer', async () => {

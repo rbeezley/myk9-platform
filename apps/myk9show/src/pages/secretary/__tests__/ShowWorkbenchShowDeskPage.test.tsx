@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShowWorkbenchShowDeskPage } from '@/pages/secretary/ShowWorkbenchShowDeskPage';
 import type { ReactNode } from 'react';
@@ -151,23 +151,64 @@ vi.mock('@/store/trialStore', () => ({
     selector(trialStoreState),
 }));
 
+// The real panel needs a data router (useBlocker); this stub opens the tool named by ?tool=.
+vi.mock('@/features/show-map/ShowDeskToolsSheet', () => ({
+  ShowDeskToolPanel: ({
+    tools,
+  }: {
+    tools: Array<{
+      id: string;
+      group: string;
+      title: string;
+      href?: string;
+      content: ReactNode;
+      defaultOpen?: boolean;
+    }>;
+  }) => {
+    const [searchParams] = useSearchParams();
+    const requested = searchParams.get('tool');
+    const open = tools.find(candidate => candidate.id === requested);
+    return (
+      <div data-testid="show-desk-tools">
+        {open && <div data-testid="show-desk-tool-panel">{open.title}</div>}
+        {/* The two this file already exercised, PLUS the one that carries a
+            secretary-only destination. A mock that renders a subset can only
+            answer the authorization question for the subset -- which is how the
+            add-entries and volunteers controls went ungated for a club admin in
+            the first place (REV-2341 P1). Rendering every tool is not an option
+            here: several mount heavy children this file does not stub. Each id is
+            listed, so adding a tool with a secretary-only link and not listing it
+            is a visible omission rather than a silent one. */}
+        <div data-testid="panel-tool-ids">{tools.map(tool => tool.id).join(',')}</div>
+        <ol data-testid="tool-inventory">
+          {tools.map(tool => (
+            <li key={tool.id} data-href={tool.href ?? ''}>
+              {`${tool.group}:${tool.id}`}
+            </li>
+          ))}
+        </ol>
+        {(['self-checkin', 'volunteers'] as const).map(id => {
+          const tool = tools.find(item => item.id === id);
+          if (!tool) return null;
+          return (
+            <div key={id} data-testid={`tool-${id}`} data-default-open={String(!!tool.defaultOpen)}>
+              {tool.content}
+            </div>
+          );
+        })}
+      </div>
+    );
+  },
+}));
 vi.mock('@/features/show-map/ShowDeskPanel', () => ({
   default: ({
     entries,
     classes,
-    tools,
     onRefreshEntries,
   }: {
     onRefreshEntries?: (storedIds?: string[]) => Promise<void>;
     entries: unknown[];
     classes: Array<{ entryCount: number; scoredCount: number }>;
-    tools: Array<{
-      id: string;
-      group: string;
-      href?: string;
-      content: ReactNode;
-      defaultOpen?: boolean;
-    }>;
   }) => (
     <div data-testid="show-desk-panel">
       <button
@@ -200,31 +241,6 @@ vi.mock('@/features/show-map/ShowDeskPanel', () => ({
       <div data-testid="panel-class-scored-counts">
         {classes.map(cls => cls.scoredCount).join(',')}
       </div>
-      {/* The two this file already exercised, PLUS the one that carries a
-          secretary-only destination. A mock that renders a subset can only
-          answer the authorization question for the subset -- which is how the
-          add-entries and volunteers controls went ungated for a club admin in
-          the first place (REV-2341 P1). Rendering every tool is not an option
-          here: several mount heavy children this file does not stub. Each id is
-          listed, so adding a tool with a secretary-only link and not listing it
-          is a visible omission rather than a silent one. */}
-      <div data-testid="panel-tool-ids">{tools.map(tool => tool.id).join(',')}</div>
-      <ol data-testid="tool-inventory">
-        {tools.map(tool => (
-          <li key={tool.id} data-href={tool.href ?? ''}>
-            {`${tool.group}:${tool.id}`}
-          </li>
-        ))}
-      </ol>
-      {(['self-checkin', 'volunteers'] as const).map(id => {
-        const tool = tools.find(item => item.id === id);
-        if (!tool) return null;
-        return (
-          <div key={id} data-testid={`tool-${id}`} data-default-open={String(!!tool.defaultOpen)}>
-            {tool.content}
-          </div>
-        );
-      })}
     </div>
   ),
 }));
@@ -622,6 +638,23 @@ describe('ShowWorkbenchShowDeskPage', () => {
     expect(trialStoreState.loadTrialClasses).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the Tasks and notes tool reachable from Needs Attention when the schedule read failed (MYK9-3254)', async () => {
+    trialStoreState.trialsReadStatus = 'error';
+    trialStoreState.trialsReadError = 'Trial read failed';
+    trialStoreState.trialsHasConfirmedSnapshot = false;
+    trialStoreState.trialClassesReadStatus = 'error';
+    trialStoreState.trialClassesReadError = 'Class read failed';
+    trialStoreState.trialClassesHasConfirmedSnapshot = false;
+    getEntriesForShowMock.mockResolvedValue({ data: [], error: null });
+
+    renderPage(undefined, '/shows/show-1/show-day?tool=tasks-notes');
+
+    expect(await screen.findByText("Couldn't load the show schedule.")).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('show-desk-tool-panel', {}, { timeout: 5000 })
+    ).toHaveTextContent('Tasks and notes');
+  });
+
   it('holds Show Desk while the initial schedule snapshot is loading', async () => {
     trialStoreState.trialsReadStatus = 'loading';
     trialStoreState.trialsHasConfirmedSnapshot = false;
@@ -726,7 +759,8 @@ describe('ShowWorkbenchShowDeskPage', () => {
     });
   });
 
-  // MYK9-1597: the header Actions trigger count is the sum of the row badges, on the rendered menu.
+  // MYK9-1597, MYK9-3254: the header Actions trigger carries only the incident count; open tasks are
+  // counted on the Needs Attention tab, and the Tasks row keeps its own badge.
   describe('Show Desk Actions trigger and row badges', () => {
     const incident = (id: string, severity: string) => ({
       id,
@@ -760,18 +794,15 @@ describe('ShowWorkbenchShowDeskPage', () => {
         );
       });
 
-    it('marks the Tasks and notes row with the same count the trigger shows', async () => {
+    it('marks the Tasks and notes row but leaves the trigger bare when only tasks are open (MYK9-3254)', async () => {
       deskSignals.tasks = [{ id: 't1', status: 'todo' }];
       await openMenu();
-      await waitFor(() =>
-        expect(screen.getByTestId('header-actions-badge')).toHaveTextContent(
-          '1 item needs attention'
-        )
-      );
-      expect(rowBadges()).toEqual(['1 open', null]);
+      await waitFor(() => expect(rowBadges()).toEqual(['1 open', null]));
+      // The combined count lives on the Needs Attention tab; the header keeps only incidents.
+      expect(screen.queryByTestId('header-actions-badge')).toBeNull();
     });
 
-    it('keeps the trigger count equal to the sum of the row badges across incidents and tasks', async () => {
+    it('keeps the trigger count equal to the incident row badge, urgent, whatever tasks are open', async () => {
       deskSignals.incidents = [incident('i1', 'reportable'), incident('i2', 'reportable')];
       deskSignals.tasks = [
         { id: 't1', status: 'todo' },
@@ -781,26 +812,23 @@ describe('ShowWorkbenchShowDeskPage', () => {
       await openMenu();
       await waitFor(() =>
         expect(screen.getByTestId('header-actions-badge')).toHaveTextContent(
-          '4 items need attention'
+          '2 items need attention'
         )
       );
       const [tasks, incidents] = rowBadges();
-      const sum = [tasks, incidents].reduce((n, text) => n + Number.parseInt(text ?? '0', 10), 0);
       expect(tasks).toBe('2 open');
       expect(incidents).toBe('2 reportable');
-      expect(sum).toBe(4);
       expect(screen.getByTestId('header-actions-badge')).toHaveAttribute('data-tone', 'urgent');
     });
 
-    it('draws the tasks badge calm and gives a lone open task a routine trigger', async () => {
+    it('draws the tasks badge calm, with no trigger badge for a lone open task', async () => {
       deskSignals.tasks = [{ id: 't1', status: 'todo' }];
       await openMenu();
-      await waitFor(() =>
-        expect(screen.getByTestId('header-actions-badge')).toHaveAttribute('data-tone', 'routine')
-      );
+      await waitFor(() => expect(rowBadges()[0]).toBe('1 open'));
       expect(screen.getByTestId('launcher-action-show-tool-tasks-notes-badge')).not.toHaveClass(
         'bg-destructive'
       );
+      expect(screen.queryByTestId('header-actions-badge')).toBeNull();
     });
 
     it('puts no badge on the Tasks row when nothing is open, and none when tasks are unread', async () => {
@@ -809,13 +837,13 @@ describe('ShowWorkbenchShowDeskPage', () => {
       expect(rowBadges()).toEqual([null, null]);
     });
 
-    it('keeps the incomplete trigger and no task badge when the tasks read is unknown', async () => {
+    it('keeps the incident count on the trigger and no task badge when the tasks read is unknown', async () => {
       deskSignals.tasks = undefined;
       deskSignals.incidents = [incident('i1', 'reportable')];
       await openMenu();
       await waitFor(() =>
         expect(screen.getByTestId('header-actions-badge')).toHaveTextContent(
-          '1 item needs attention, and some could not be checked'
+          '1 item needs attention'
         )
       );
       expect(rowBadges()).toEqual([null, '1 reportable']);

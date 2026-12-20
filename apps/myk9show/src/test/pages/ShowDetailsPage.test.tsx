@@ -324,6 +324,16 @@ vi.mock('@/features/delete/DeleteObjectDialog', () => ({
 vi.mock('@/components/shows/tabs/MyEntriesTab', () => ({
   MyEntriesTab: () => <div data-testid="my-entries-tab">MyEntriesTab</div>,
 }));
+vi.mock('@/features/show-map/useShowAttention', () => ({
+  useShowAttention: () => ({
+    items: [],
+    count: 0,
+    incomplete: false,
+    countLabel: '0',
+    urgentIncidents: 0,
+    blockerCount: 0,
+  }),
+}));
 vi.mock('@/features/show-map/ShowMapTab', () => ({
   default: ({ canManageShow }: { canManageShow: boolean }) => (
     <div data-testid="show-map-tab" data-can-manage={String(canManageShow)}>
@@ -995,7 +1005,7 @@ describe('ShowDetailsPage', () => {
     expect(screen.queryByRole('button', { name: /more show actions/i })).toBeNull();
   });
 
-  it('gives a manager ONE row of five tabs and no standalone page links (MYK9-957)', () => {
+  it('gives a manager ONE row of six tabs and no standalone page links (MYK9-957)', () => {
     // MYK9-630 phase 2 (Richard: "there are 11 or more and difficult to tell if
     // they are tabs or links or buttons"). The five-link row above the old
     // six-tab strip is deleted: Show Desk, Entry Management, Reports, Results
@@ -1006,7 +1016,7 @@ describe('ShowDetailsPage', () => {
 
     expect(
       screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
-    ).toEqual(['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details']);
+    ).toEqual(['Show Desk', 'Needs Attention', 'Entry Forms', 'Finish', 'Reports', 'Details']);
     expect(screen.queryByTestId('canonical-show-management-nav')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /show management section/i })).toBeNull();
     for (const label of ['Show Desk', 'Entry Management', 'Reports', 'Finish', 'Submit Results']) {
@@ -1014,7 +1024,7 @@ describe('ShowDetailsPage', () => {
     }
   });
 
-  it('keeps all five tabs in one tab row that never scrolls sideways (MYK9-1729)', () => {
+  it('keeps all six tabs in one tab row that never scrolls sideways (MYK9-1729)', () => {
     mockAuthContext.isSecretary = true;
 
     renderPage();
@@ -1022,7 +1032,7 @@ describe('ShowDetailsPage', () => {
     // Geometry at 375/768/1280 is measured in a real browser (MYK9-1729); jsdom has no layout, so
     // this pins the structure: one tablist, every tab in it, and no scroll container around them.
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(5);
+    expect(tabs).toHaveLength(6);
     const list = tabs[0].closest('[role="tablist"]');
     expect(list).not.toBeNull();
     expect(tabs.every(tab => tab.closest('[role="tablist"]') === list)).toBe(true);
@@ -1504,10 +1514,17 @@ describe('ShowDetailsPage', () => {
       expect(renderHook(() => useIsPageManagerView()).result.current).toBe(true);
     });
 
-    it('gets the five-tab management strip, like a secretary', () => {
+    it('gets the six-tab management strip, like a secretary', () => {
       renderPage();
 
-      for (const label of [/^Show Desk/, /^Entry Forms/, /^Finish/, /^Reports/, /^Details/]) {
+      for (const label of [
+        /^Show Desk/,
+        /^Needs Attention/,
+        /^Entry Forms/,
+        /^Finish/,
+        /^Reports/,
+        /^Details/,
+      ]) {
         expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
       }
     });

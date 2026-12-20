@@ -1,0 +1,160 @@
+import { useEffect } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
+
+import { render } from '@/test/utils/testUtils';
+import type { ShowAttentionView } from '@/features/show-map/useShowAttention';
+
+import NeedsAttentionPage from './NeedsAttentionPage';
+
+const state = vi.hoisted(() => ({
+  attention: null as unknown,
+  show: { id: 'show-1' } as unknown,
+  cardHasContent: false,
+}));
+
+vi.mock('@/hooks/useFastShowDetails', () => ({
+  useFastShowDetails: () => ({ show: state.show, isLoading: false }),
+}));
+vi.mock('@/features/show-map/cockpit/WaitlistSpotChoice', () => ({
+  WaitlistSpotChoice: ({ onHasContent }: { onHasContent?: (has: boolean) => void }) => {
+    const hasContent = state.cardHasContent;
+    useEffect(() => {
+      onHasContent?.(hasContent);
+    }, [hasContent, onHasContent]);
+    return <div data-testid="waitlist-card" />;
+  },
+}));
+vi.mock('@/features/show-map/useShowAttention', () => ({
+  useShowAttention: () => state.attention,
+}));
+
+function attention(overrides: Partial<ShowAttentionView>): ShowAttentionView {
+  return {
+    items: [],
+    count: 0,
+    incomplete: false,
+    countLabel: '0',
+    urgentIncidents: 0,
+    blockerCount: 0,
+    classNameById: new Map(),
+    waitlist: null,
+    waitlistPending: false,
+    trialLabelById: new Map(),
+    timeZone: null,
+    ...overrides,
+  };
+}
+
+function renderPage() {
+  return render(
+    <Routes>
+      <Route path="/shows/:id/attention" element={<NeedsAttentionPage />} />
+    </Routes>,
+    { initialRoute: '/shows/show-1/attention' }
+  );
+}
+
+describe('NeedsAttentionPage (MYK9-3254)', () => {
+  beforeEach(() => {
+    state.show = { id: 'show-1' };
+  });
+
+  it('lists blockers first, then other work, each linking to where it is cleared', () => {
+    state.attention = attention({
+      count: 2,
+      countLabel: '2',
+      items: [
+        {
+          id: 'judge',
+          kind: 'blocker',
+          label: 'Set a judge for Exterior Masters',
+          reason: 'x',
+          classId: 'c1',
+          destination: { kind: 'command', commandId: 'open-schedule:class:c1' },
+        },
+        {
+          id: 'review',
+          kind: 'preparation',
+          label: '4 entries waiting for review',
+          reason: 'x',
+          destinationName: 'Entry Forms',
+          destination: { kind: 'href', href: '/shows/show-1/entries?tab=registrations' },
+        },
+      ],
+    });
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: /Needs Attention/ })).toHaveTextContent('2');
+    const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
+    expect(headings).toEqual(['Blocking the show', 'Other work']);
+    expect(screen.getByRole('link', { name: /^Open: .*Exterior Masters/ })).toHaveAttribute(
+      'href',
+      '/shows/show-1?focus=c1'
+    );
+    expect(
+      screen.getByRole('link', { name: /^Open Entry Forms: .*4 entries waiting for review/ })
+    ).toHaveAttribute('href', '/shows/show-1/entries?tab=registrations');
+  });
+
+  it('says plainly when nothing needs attention', () => {
+    state.attention = attention({});
+    renderPage();
+    expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument();
+  });
+
+  it('never claims "nothing" when a check could not run', () => {
+    state.attention = attention({ incomplete: true, countLabel: '?' });
+    renderPage();
+    expect(screen.queryByText('Nothing needs attention.')).not.toBeInTheDocument();
+    expect(screen.getByText(/Some checks could not run/)).toBeInTheDocument();
+  });
+
+  it('names the class on each row and gives the reason when it adds something', () => {
+    state.attention = attention({
+      count: 2,
+      countLabel: '2',
+      classNameById: new Map([
+        ['c1', 'Interior Novice A'],
+        ['c2', 'Interior Novice B'],
+      ]),
+      items: [
+        {
+          id: 'sig-c1',
+          kind: 'blocker',
+          label: "Collect judge's initials",
+          reason: 'The judge has not initialed the scoresheet',
+          classId: 'c1',
+          destination: { kind: 'command', commandId: 'x' },
+        },
+        {
+          id: 'sig-c2',
+          kind: 'blocker',
+          label: "Collect judge's initials",
+          reason: "Collect judge's initials",
+          classId: 'c2',
+          destination: { kind: 'command', commandId: 'y' },
+        },
+      ],
+    });
+    renderPage();
+    expect(screen.getByText(/Interior Novice A · Collect judge's initials/)).toBeInTheDocument();
+    expect(screen.getByText(/Interior Novice B · Collect judge's initials/)).toBeInTheDocument();
+    expect(screen.getByText('The judge has not initialed the scoresheet')).toBeInTheDocument();
+  });
+
+  it('shows the empty state again once the last waitlist offer is dismissed, on the same page', () => {
+    state.attention = attention({});
+    state.cardHasContent = true;
+    const { rerender } = renderPage();
+    expect(screen.queryByText('Nothing needs attention.')).toBeNull();
+    state.cardHasContent = false;
+    rerender(
+      <Routes>
+        <Route path="/shows/:id/attention" element={<NeedsAttentionPage />} />
+      </Routes>
+    );
+    expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument();
+  });
+});

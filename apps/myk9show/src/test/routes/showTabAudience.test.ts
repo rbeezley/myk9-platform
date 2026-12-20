@@ -41,13 +41,13 @@ describe('SHOW_TABS audience', () => {
     );
   });
 
-  it('the secretary sees Show Desk, Entry Forms, Finish, Reports, Details', () => {
+  it('the secretary sees Show Desk, Needs Attention, Entry Forms, Finish, Reports, Details', () => {
     expect(
       buildShowManagementTabDefs({
         catalogEntryCount: 1,
         managerEntryDataUnavailable: false,
       }).map(tab => tab.label)
-    ).toEqual(['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details']);
+    ).toEqual(['Show Desk', 'Needs Attention', 'Entry Forms', 'Finish', 'Reports', 'Details']);
   });
 
   it('a signed-out visitor is not offered My Entries', () => {
@@ -73,6 +73,7 @@ describe('SHOW_TABS audience', () => {
       'manager',
       'manager',
       'manager',
+      'manager',
     ]);
   });
 });
@@ -90,7 +91,7 @@ describe('resolveShowSectionAdmission', () => {
     ).toBe('public-results');
   });
 
-  it.each(['entries', 'reports', 'about'] as const)(
+  it.each(['attention', 'entries', 'reports', 'about'] as const)(
     'sends a signed-out visitor on /%s to the front page',
     section => {
       expect(

@@ -226,36 +226,24 @@ describe('the class editor survives the split/stack switch', () => {
     { name: 'split and pinned', width: COCKPIT_SPLIT_MIN_WIDTH },
     { name: 'stacked', width: COCKPIT_SPLIT_MIN_WIDTH - 1 },
   ])(
-    // One line across the top in both layouts, never inside the schedule rail (MYK9-2968).
-    'places the Needs attention strip above the schedule when $name',
+    // One line across the top in both layouts, never inside the schedule rail (MYK9-2968, MYK9-3254).
+    'places the Needs Attention link above the schedule when $name',
     ({ width }) => {
       cockpit.width = width;
-      const flagged = {
-        ...snapshot,
-        classes: [
-          {
-            ...snapshot.classes[0]!,
-            attention: [
-              {
-                id: 'a-1',
-                classId: 'class-1',
-                kind: 'blocker' as const,
-                label: 'Score sheets not printed',
-                reason: 'Starts 10:45',
-                destination: null,
-              },
-            ],
-          },
-        ],
-      };
-      render(<SecretaryCockpit snapshot={flagged} canManageShow onCommand={vi.fn()} />, {
-        initialRoute: '/shows/show-1?focus=class-1',
-      });
-      const strip = screen.getByRole('region', { name: /needs attention/i });
+      render(
+        <SecretaryCockpit
+          snapshot={snapshot}
+          canManageShow
+          onCommand={vi.fn()}
+          attentionLink={<p data-testid="attention-link">2 things need attention</p>}
+        />,
+        { initialRoute: '/shows/show-1?focus=class-1' }
+      );
+      const strip = screen.getByTestId('attention-link');
       const scheduleHeading = screen.getByRole('heading', { name: /schedule/i });
       const section = scheduleHeading.closest('section');
       expect(section?.contains(strip)).toBe(false);
-      expect(screen.getAllByRole('region', { name: /needs attention/i })).toHaveLength(1);
+      expect(screen.getAllByTestId('attention-link')).toHaveLength(1);
     }
   );
 

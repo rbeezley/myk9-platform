@@ -9,8 +9,8 @@ export interface PrimaryTabDef {
   id: string;
   label: string;
   icon?: LucideIcon | React.ReactElement;
-  /** Neutral count badge shown after the label. */
-  count?: number;
+  /** Neutral count badge shown after the label. A string carries a floor such as "3+" or "?". */
+  count?: number | string;
   /** Alert-style numeric badge (amber circle) — for unread/attention counts. */
   badge?: number;
   /** Shows a small lock icon after the label — for premium-gated tabs. */

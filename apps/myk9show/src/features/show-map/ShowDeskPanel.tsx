@@ -1,32 +1,25 @@
-import { useLaptopClassLifecycles } from '@/features/placements/useLaptopClassLifecycles';
 import { useCallback, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
 
 import { SecretaryCockpit } from './cockpit/SecretaryCockpit';
-import { buildSecretaryCockpitSnapshot } from './cockpit/buildSecretaryCockpitSnapshot';
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
 import { BeforeYouCanPublishSection } from './cockpit/BeforeYouCanPublishSection';
 import { isPublishListCollapsed } from './cockpit/publishList';
-import { useShowClassPaperwork } from './cockpit/useShowClassPaperwork';
 import { FocusedClassResultsDataProvider } from './cockpit/FocusedClassResultsData';
-import { ShowDeskToolPanel, type ShowDeskToolSection } from './ShowDeskToolsSheet';
 import { ShowMapMessageHandlerDialog } from './ShowMapMessageHandlerDialog';
 import { ShowMapMoveUpDialog } from './ShowMapMoveUpDialog';
 import { useMoveUpTargets } from './useMoveUpTargets';
 import { buildMoveUpClassLabeler, classIdsEnteredByDog } from './buildMoveUpTargets';
-import { computeShowDeskPendingSignals } from './showDeskPendingSignals';
-import { useShowDeskWaiting } from '@/features/waiting-for-you/useShowDeskWaiting';
-import { getTrialTimezone } from '@/features/registries';
 import { showIsNationals } from '@/features/registries/akcNationals';
 import { RefusedScoresSection } from './refusedScores/RefusedScoresSection';
 import { computeShowDeskStatus } from './showDeskStatus';
 import { getRankedActions } from './showMapActions';
-import { getClosedShowEntryBlock, isShowClosedForEntries } from './closedShowEntryBlock';
-import { formatTrialLabel } from '@/pages/secretary/WaitlistManagementPage/trialLabel';
-import { WaitlistSpotChoice } from './cockpit/WaitlistSpotChoice';
-import { useWaitlistSpotPending } from './cockpit/waitlistSpotAnswerable';
+import { useShowDeskSnapshot } from './useShowDeskSnapshot';
+import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
+import { buildShowAttention } from './showAttention';
+import { waitingSourcesUnread } from './showDeskWaitingSignals';
+import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
+import { ShowDeskAttentionLink } from './ShowDeskAttentionLink';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
-import { useShowMapWorkbenchState } from './useShowMapWorkbenchState';
 import type { BuildShowMapTreeInput } from './showMapTypes';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
@@ -36,7 +29,6 @@ import type { EntriesRefresh } from '@/components/entries/management/checkInDesk
 interface ShowDeskPanelProps extends BuildShowMapTreeInput {
   canManageShow: boolean;
   scopeNow?: Date | undefined;
-  tools?: readonly ShowDeskToolSection[];
   /** Entered/pending per class for the schedule rows (MYK9-943); absent until read. */
   entryBreakdownByClassId?: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
   /** Re-reads the page's entries after a class-table Check-in write (MYK9-1797). */
@@ -45,6 +37,12 @@ interface ShowDeskPanelProps extends BuildShowMapTreeInput {
   putBackEntries?: ReadonlyMap<string, EntryManagementEntry> | undefined;
   /** The show's judge roster, for the Ready for show day premium requirements (MYK9-2643). */
   judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
+  /** MYK9-3254: incident and task counts (null = unread) so this page can publish the tab count. */
+  attentionExtras?: { incidentReportableCount: number | null; tasksOpenCount: number | null };
+  /** True while the schedule or entries are not read yet, so the count is not a calm zero. */
+  attentionUnread?: boolean;
+  /** A read behind the count failed its last refresh: keep its rows, show a floor. */
+  attentionStale?: boolean;
 }
 
 // INTENT: This is the secretary's live operations cockpit. It projects the
@@ -58,28 +56,39 @@ export default function ShowDeskPanel({
   entries,
   canManageShow,
   scopeNow,
-  tools,
   entryBreakdownByClassId,
   onRefreshEntries,
   putBackEntries,
   judges,
+  attentionExtras,
+  attentionUnread,
+  attentionStale,
 }: ShowDeskPanelProps) {
-  const location = useLocation();
-  const state = useShowMapWorkbenchState({
+  const { state, tree, paperwork, snapshot, effectiveScopeNow, waiting } = useShowDeskSnapshot({
     show,
     trials,
     classes,
     entries,
-    showId: show.id,
-    ...(scopeNow !== undefined && { scopeNow }),
-    // Show Desk does not render the tree -- it renders the cockpit, and reads the
-    // tree only for actions and counts. The 25-entry preview cap is a TREE-RENDERING
-    // concern (the retired Show Map table), and applying it here silently truncated two
-    // things: move-up was offered for a class's first 25 entries only, and the
-    // attention count missed `review-entry` on every pending entry past the 25th.
-    entryPreviewLimit: Number.POSITIVE_INFINITY,
+    canManageShow,
+    scopeNow,
+    putBackEntries,
   });
-  const { tree, executor, navigateTo, effectiveScopeNow, runOrderAutoSort } = state;
+  // MYK9-3254: the Needs Attention tab count, from this page's own snapshot (no second build).
+  const attention = useMemo(
+    () =>
+      buildShowAttention({
+        showId: show.id,
+        cockpitItems: buildSecretaryCockpitModel(snapshot, {}).attention.all,
+        cockpitUnread: attentionUnread ?? false,
+        cockpitPartial: waitingSourcesUnread(waiting) || attentionStale === true,
+        independentItems: snapshot.administrativeAttention,
+        incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
+        tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
+      }),
+    [attentionExtras, attentionStale, attentionUnread, show.id, snapshot, waiting]
+  );
+  usePublishShowAttentionLabel(show.id, canManageShow ? attention.countLabel : '');
+  const { executor, navigateTo, runOrderAutoSort } = state;
   const {
     executeAction,
     moveUpAction,
@@ -93,99 +102,7 @@ export default function ShowDeskPanel({
     confirmMessageHandler,
     isExecuting,
   } = executor;
-
-  const waiting = useShowDeskWaiting({
-    showId: show.id,
-    entries: canManageShow ? putBackEntries : undefined,
-    showEndDate: show.endDate,
-    timeZone: trials.length > 0 ? getTrialTimezone(trials[0]) : null,
-    enabled: canManageShow,
-  });
-  const waitlistPending = useWaitlistSpotPending(canManageShow ? waiting.waitlist : null);
-  const pendingSignals = useMemo(
-    () =>
-      canManageShow
-        ? computeShowDeskPendingSignals({
-            showId: show.id,
-            tree,
-            entries,
-            currentDate: effectiveScopeNow,
-            waiting,
-            trials,
-          })
-        : [],
-    [canManageShow, effectiveScopeNow, entries, show.id, tree, trials, waiting]
-  );
-  const returnTo = `${location.pathname}${location.search}`;
-  const trialLabelById = useMemo(
-    () =>
-      new Map(
-        trials.map(trialItem => [
-          trialItem.id,
-          formatTrialLabel({
-            name: /^trial\b/i.test(trialItem.trialNumber?.trim() ?? '')
-              ? (trialItem.trialNumber ?? '').trim()
-              : `Trial ${trialItem.trialNumber}`,
-            date: trialItem.trialDate,
-          }),
-        ])
-      ),
-    [trials]
-  );
-  const trialRefs = useMemo(
-    () =>
-      trials.map(trialItem => ({
-        id: trialItem.id,
-        trialDate: trialItem.trialDate,
-        registryId: trialItem.registryId,
-      })),
-    [trials]
-  );
-  // One class projection for paperwork fingerprints, shared with Reports -- never the camelCase
-  // tree rows, which lack the facts a fingerprint includes (time limit, area count).
-  const paperwork = useShowClassPaperwork({
-    showId: show.id,
-    trials: trialRefs,
-    classes,
-    entries,
-    returnTo,
-  });
-  const {
-    byClassId: paperworkByClassId,
-    available: paperworkAvailable,
-    hasPrintRecords,
-  } = paperwork;
-  // A class this laptop placed offline is finished (or reopened) before the server says so (MYK9-3162).
-  const lifecycleOverrides = useLaptopClassLifecycles(show.id, entries);
-  const snapshot = useMemo(
-    () =>
-      buildSecretaryCockpitSnapshot({
-        showId: show.id,
-        trials,
-        classes,
-        tree,
-        pendingSignals,
-        returnTo,
-        now: effectiveScopeNow,
-        paperworkByClassId,
-        paperworkAvailable,
-        hasPrintRecords,
-        lifecycleOverrides,
-      }),
-    [
-      classes,
-      lifecycleOverrides,
-      effectiveScopeNow,
-      hasPrintRecords,
-      paperworkAvailable,
-      paperworkByClassId,
-      pendingSignals,
-      returnTo,
-      show.id,
-      tree,
-      trials,
-    ]
-  );
+  const { byClassId: paperworkByClassId, available: paperworkAvailable } = paperwork;
   const desk = useMemo(
     () => computeShowDeskStatus({ show, trials, tree, now: effectiveScopeNow }),
     [effectiveScopeNow, show, tree, trials]
@@ -235,17 +152,7 @@ export default function ShowDeskPanel({
       showName={show.name}
       snapshot={snapshot}
       {...(canManageShow && {
-        // Inside Needs attention, not a banner of its own (MYK9-2968).
-        waitlist: (
-          <WaitlistSpotChoice
-            showId={show.id}
-            waitlist={waiting.waitlist}
-            timeZone={trials.length > 0 ? getTrialTimezone(trials[0]) : null}
-            trialLabelById={trialLabelById}
-            closedBlock={getClosedShowEntryBlock(isShowClosedForEntries(show.status), 'accept')}
-          />
-        ),
-        waitlistPending,
+        attentionLink: <ShowDeskAttentionLink showId={show.id} attention={attention} />,
       })}
       canManageShow={canManageShow}
       onCommand={runCommand}
@@ -315,7 +222,6 @@ export default function ShowDeskPanel({
           rows; paper scoring is per class, in the focused class's Class work. The heading stays
           for screen readers and the load-readiness probe. */}
       <h2 className="sr-only">Your show</h2>
-      {tools && <ShowDeskToolPanel tools={tools} />}
       {/* MYK9-2017: scores a judge's device had refused, for the secretary to key. */}
       {canManageShow && (
         <RefusedScoresSection showId={show.id} isNationals={showIsNationals(show)} />

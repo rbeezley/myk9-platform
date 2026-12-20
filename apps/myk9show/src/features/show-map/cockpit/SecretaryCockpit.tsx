@@ -23,9 +23,6 @@ import { pruneCockpitFilters, hasActiveCockpitFilters } from './cockpitClassFilt
 import { CarriedClassNotice } from '@/components/shows/ShowDetails/CarriedClassNotice';
 import { filtersUpdate, focusedPanelShows } from './cockpitFocusRules';
 import { FinishClassSetNotice } from './FinishClassSetNotice';
-import { CockpitAttentionStrip } from './CockpitAttentionStrip';
-import { readAttentionOpenChoice } from './attentionOpenChoice';
-import { useAttentionDefaultOpen } from './useAttentionDefaultOpen';
 import { SecretaryCockpitFocusedClass } from './SecretaryCockpitFocusedClass';
 import { useFocusedClassSetupActions } from './FocusedClassSetupActions';
 import { useClassJudgeAssignment } from '@/components/classes/useClassJudgeAssignment';
@@ -54,8 +51,7 @@ export function SecretaryCockpit({
   onRefreshEntries,
   putBackEntries,
   showName,
-  waitlist,
-  waitlistPending = false,
+  attentionLink,
 }: {
   snapshot: SecretaryCockpitSnapshot;
   canManageShow: boolean;
@@ -73,9 +69,8 @@ export function SecretaryCockpit({
   putBackEntries?: ReadonlyMap<string, EntryManagementEntry> | undefined;
   /** The show's name, for the in-place Change handler sheet (MYK9-1940). */
   showName?: string | undefined;
-  /** The waitlist offer, shown inside Needs attention (MYK9-2968). */
-  waitlist?: ReactNode;
-  waitlistPending?: boolean;
+  /** The one line across the top that opens the Needs Attention tab (MYK9-3254). */
+  attentionLink?: ReactNode;
 }) {
   const { state: urlState, updateState } = useSecretaryCockpitUrlState();
   // A Select classes link's trial or class (MYK9-1324) opens and scrolls like the cockpit's own.
@@ -148,13 +143,6 @@ export function SecretaryCockpit({
     ? (snapshot.trials.find(item => item.id === sourceClass.trialId) ?? null)
     : null;
   const focusedAttention = model.attention.all.filter(item => item.classId === focusedId);
-  // MYK9-1727: a class the secretary clicked stays open when her own work moves it out of the
-  // filter. `pick` is written only by a click (`focus` also records the automatic default), and it
-  // is in the address so a Fix round trip keeps it (MYK9-2693).
-  const [attentionOpenChoice, setAttentionOpenChoice] = useState<boolean | null>(
-    readAttentionOpenChoice
-  );
-  const attentionDefaultOpen = useAttentionDefaultOpen(snapshot.showId, model.attention.all);
   const { shows: panelShows, listed: focusedClassIsVisible } = focusedPanelShows(
     model,
     state.pickedClassId
@@ -179,23 +167,6 @@ export function SecretaryCockpit({
   const railShown = isSplit && panelShows && model.focusedClass !== null;
   // Pinned beside the rail, the panel starts at the schedule heading, not under it (MYK9-1989).
   const panelLifted = pinMode === 'panel' && railShown && !selecting;
-  // Once a waitlist spot has been open, the strip stays so the offer's "sent" or failure line
-  // stays readable after the last item clears (MYK9-2968).
-  const [waitlistSeen, setWaitlistSeen] = useState(false);
-  if (waitlistPending && !waitlistSeen) setWaitlistSeen(true);
-  const attentionStrip = (model.attention.items.length > 0 || waitlistPending || waitlistSeen) && (
-    <CockpitAttentionStrip
-      openChoice={attentionOpenChoice ?? attentionDefaultOpen}
-      onOpenChoiceChange={setAttentionOpenChoice}
-      items={model.attention.items}
-      all={model.attention.all}
-      overflowCount={model.attention.overflowCount}
-      classNameById={new Map(model.daySchedule.map(cls => [cls.id, cls.name]))}
-      onCommand={onCommand}
-      waitlist={waitlist}
-      waitlistPending={waitlistPending}
-    />
-  );
   const focusedPanel = model.focusedClass ? (
     <SecretaryCockpitFocusedClass
       showId={snapshot.showId}
@@ -292,8 +263,8 @@ export function SecretaryCockpit({
 
   return (
     <div className="space-y-2" data-testid="secretary-cockpit">
-      {/* Needs attention first (MYK9-1727): one line across the top, folded until opened (MYK9-2968). */}
-      {attentionStrip}
+      {/* One line across the top that opens the Needs Attention tab (MYK9-1727, MYK9-3254). */}
+      {attentionLink}
 
       {isEveryClassComplete(snapshot.classes) && <CockpitResultsHandoff showId={snapshot.showId} />}
 

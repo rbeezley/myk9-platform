@@ -121,14 +121,14 @@ describe('resolveResultsTabCount', () => {
   });
 });
 
-describe("buildShowManagementTabDefs — the secretary's one row of five", () => {
-  it('is exactly the five decided tabs, in order (MYK9-957, MYK9-1683)', () => {
+describe("buildShowManagementTabDefs — the secretary's one row of six", () => {
+  it('is exactly the six decided tabs, in order (MYK9-957, MYK9-1683)', () => {
     expect(
       buildShowManagementTabDefs({
         catalogEntryCount: 517,
         managerEntryDataUnavailable: false,
       }).map(tab => tab.label)
-    ).toEqual(['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details']);
+    ).toEqual(['Show Desk', 'Needs Attention', 'Entry Forms', 'Finish', 'Reports', 'Details']);
   });
 
   it('carries the tab ids the route model declares', () => {

@@ -7,6 +7,7 @@ import { WAITLIST_READ_TABLES } from '@/services/database/waitlists/replicaDepen
 import { judgeDayCapacityKey, useJudgeDayCapacity } from '@/hooks/queries/useJudgeDayCapacity';
 import { judgeDaysIfCurrent } from '@/hooks/queries/judgeDaysIfCurrent';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { isQueryCurrent } from '@/lib/queryIsCurrent';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { findRunOutOffers } from './runOutOffers';
 import { toSpotClass } from './spotClass';
@@ -58,10 +59,11 @@ export function useWaitlistWaiting(
     refetchOnMount: 'always',
   });
   const judgeDayRead = useJudgeDayCapacity(enabled ? showId! : undefined);
-  const { data: settings } = useQuery({
+  const settingsRead = useQuery({
     ...waitListSettingsQueryOptions(showId ?? ''),
     enabled,
   });
+  const settings = settingsRead.data;
   // Only an explicit "off" waits for a person; an unread or defaulted setting never shows a spot.
   const spotsWaitForAPerson = settings?.autoOffer === false;
 
@@ -80,7 +82,8 @@ export function useWaitlistWaiting(
   }, [manages, queryClient, showId]);
 
   // A cached answer is not used while offline, parked or failed (the page asks the same way).
-  const judgeDays = judgeDaysIfCurrent(judgeDayRead, useIsOnline());
+  const isOnline = useIsOnline();
+  const judgeDays = judgeDaysIfCurrent(judgeDayRead, isOnline);
   const spots = useMemo(
     () =>
       enabled && read.data
@@ -117,11 +120,13 @@ export function useWaitlistWaiting(
       classNameById: new Map(classes.map(cls => [cls.id, cls.name])),
       spots,
       spotsWaitForAPerson,
+      settingRead: isQueryCurrent(settingsRead, isOnline),
+      readCurrent: isQueryCurrent(read, isOnline),
       dogNameById: dogNames.data,
       onWaitlist: classes.reduce(
         (total, cls) => total + (cls.waitlist_count ?? 0) + (cls.offered_count ?? 0),
         0
       ),
     });
-  }, [enabled, read.data, spots, spotsWaitForAPerson, dogNames.data]);
+  }, [enabled, isOnline, read, settings, settingsRead, spots, spotsWaitForAPerson, dogNames.data]);
 }

@@ -43,23 +43,17 @@ test('Overview check-in chip names the Check-in desk and opens it filtered, sear
     .eq('id', f.willowId);
   if (error) throw error;
 
-  const secretary = await rolePage(browser, 'SECRETARY', `/shows/${f.showId}`);
+  // MYK9-3254: the check-in item lives on the Needs Attention tab, not in a Show Desk strip.
+  const secretary = await rolePage(browser, 'SECRETARY', `/shows/${f.showId}/attention`);
   const page = secretary.page;
-  const chip = page.getByRole('link', {
-    name: /^Check in \d+ entr(y|ies), opens Check-in desk$/,
-  });
-  await expect(async () => {
-    // Needs attention starts folded, naming only blockers; check-ins are routine (MYK9-2968).
-    const fold = page.getByRole('button', { name: /^Needs attention ·/, expanded: false });
-    if ((await fold.count()) > 0) await fold.first().click();
-    const more = page.getByRole('button', { name: /^View \d+ more issues$/ });
-    if ((await chip.count()) === 0 && (await more.count()) > 0) await more.click();
-    await expect(chip).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 60_000 });
-  const visibleText = (await chip.innerText()).trim();
-  const accessibleName = await chip.getAttribute('aria-label');
-  expect(accessibleName).toBe(`${visibleText}, opens Check-in desk`);
+  const row = page.getByRole('listitem').filter({ hasText: /Check in \d+ entr(y|ies)/ });
+  const chip = row.getByRole('link', { name: /^Open Check-in desk/ });
+  await expect(chip).toBeVisible({ timeout: 60_000 });
+  const visibleText = ((await row.innerText()).match(/Check in \d+ entr(y|ies)/) ?? [''])[0];
+  // The link's name is its aria-label: the destination, then the item it belongs to.
+  const accessibleName = (await chip.getAttribute('aria-label')) ?? '';
   expect(visibleText).toMatch(/^Check in \d+ entr(y|ies)$/);
+  expect(accessibleName).toBe(`Open Check-in desk: ${visibleText}`);
   await screenshot(page, info, 'check-in-chip');
 
   await chip.click();

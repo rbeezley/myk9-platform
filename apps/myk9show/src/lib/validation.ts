@@ -390,6 +390,9 @@ export const classSchemas = {
       allowsWaitlist: z.boolean().nullable().optional(),
       editedCapacity: z.array(z.enum(['maxEntries', 'allowsWaitlist'])).optional(),
       ...classEntryFeeFields,
+      ring: z.string().trim().max(40, 'Keep the ring to 40 characters or fewer').optional(),
+      ringLoaded: z.boolean().optional(),
+      ringEdited: z.boolean().optional(),
     })
     .superRefine((data, ctx) => {
       for (const issue of classDurationRangeIssues(data))

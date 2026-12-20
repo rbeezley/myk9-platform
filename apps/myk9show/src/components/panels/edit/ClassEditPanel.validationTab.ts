@@ -14,6 +14,7 @@ const FIELD_LOCATION: Record<string, FieldLocation<ClassTabValue>> = {
   section: at('basic', 'section'),
   status: at('basic', 'classStatus'),
   estimatedJudgingTime: at('timing', 'estimatedJudgingTime'),
+  ring: at('timing', 'classRing'),
   judge: at('officials', 'judgeId'),
   judgeId: at('officials', 'judgeId'),
   gateSteward: at('officials', 'gateSteward'),

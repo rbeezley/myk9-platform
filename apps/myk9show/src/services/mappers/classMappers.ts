@@ -196,6 +196,10 @@ export const mapClassInputToUpdate = (updates: Partial<ClassInput>): DbClassUpda
   if (updates.allowsWaitlist !== undefined) {
     updateData.allow_waitlist = updates.allowsWaitlist;
   }
+  // MYK9-3294: blank clears the posted ring.
+  if (updates.ring !== undefined) {
+    updateData.ring = updates.ring?.trim() || null;
+  }
   if (updates.requiresJumpHeight !== undefined) {
     updateData.jump_heights = updates.requiresJumpHeight ? ['12"', '16"', '20"', '24"'] : null;
   }
@@ -254,6 +258,7 @@ export const mapDatabaseToClass = (dbClass: DbClassWithRelations): SyncableClass
     classOrder: '',
     startTime: formatClassStartTime(dbClass.start_time),
     revisedExpectedStart: dbClass.revised_expected_start ?? null,
+    ring: dbClass.ring ?? null,
     scoresOnPaper: dbClass.scores_on_paper ?? null,
     timeLimitSeconds: dbClass.time_limit_seconds ?? null,
     timeLimitArea2Seconds: dbClass.time_limit_area2_seconds ?? null,
@@ -496,6 +501,7 @@ export const mapReplicatedClassToDbRow = (
       handler_age_max: 'handlerAgeMax',
       start_time: 'startTime',
       revised_expected_start: 'revisedExpectedStart',
+      ring: 'ring',
       estimated_duration: 'estimatedDuration',
       element: 'element',
       section: 'section',

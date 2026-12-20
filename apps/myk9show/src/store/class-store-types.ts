@@ -58,6 +58,8 @@ export interface ClassInput {
   maxEntries?: number | null | undefined;
   /** null follows the show's "Allow wait lists" (MYK9-1019). */
   allowsWaitlist?: boolean | null | undefined;
+  /** MYK9-3294: `classes.ring`; blank or null clears it. */
+  ring?: string | null | undefined;
   requiresJumpHeight?: boolean | undefined;
   customFields?: Record<string, string> | undefined;
   // Scent work specific fields

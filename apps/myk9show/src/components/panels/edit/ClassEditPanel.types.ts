@@ -95,6 +95,13 @@ export interface ClassEditFormData extends Record<string, unknown> {
   entryFeeLoaded?: boolean;
   /** Set once the fee is changed in this session; only then is it saved. */
   entryFeeEdited?: boolean;
+
+  /** MYK9-3294: `classes.ring`, where the class runs; empty = not posted. */
+  ring?: string;
+  /** False when the class came from a source that did not carry its ring: no field is shown. */
+  ringLoaded?: boolean;
+  /** Set once the ring is changed in this session; only then is it saved. */
+  ringEdited?: boolean;
 }
 
 // Form data interface for simple TrialClass

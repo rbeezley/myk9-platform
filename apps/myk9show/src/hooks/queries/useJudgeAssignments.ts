@@ -36,6 +36,7 @@ export const JUDGE_ASSIGNMENTS_SELECT = `
     level,
     status,
     start_time,
+    ring,
     total_entries_count,
     checked_in_count,
     scored_count,
@@ -62,6 +63,7 @@ export interface JudgeAssignmentRow {
     level: string | null;
     status: string | null;
     start_time: string | null;
+    ring?: string | null;
     total_entries_count: number | null;
     checked_in_count: number | null;
     scored_count: number | null;
@@ -118,7 +120,7 @@ export function mapAssignmentRowToJudgeClass(row: JudgeAssignmentRow): JudgeClas
     trialTimezone,
     scheduledTime: parseScheduledTime(trial.date, cls.start_time, trialTimezone),
     hasStartTime: hasStartTime(cls.start_time),
-    ringNumber: null,
+    ringNumber: cls.ring ?? null,
     totalEntries: cls.total_entries_count ?? 0,
     checkedInEntries: cls.checked_in_count ?? 0,
     completedEntries: cls.scored_count ?? 0,
@@ -153,7 +155,7 @@ export function mapReplicatedAssignmentToJudgeClass(
       a.trialTimezone ?? DEFAULT_TIMEZONE
     ),
     hasStartTime: hasStartTime(a.classStartTime),
-    ringNumber: null,
+    ringNumber: a.classRing ?? null,
     totalEntries: a.classTotalEntries ?? 0,
     checkedInEntries: a.classCheckedInCount ?? 0,
     completedEntries: a.classScoredCount ?? 0,

@@ -114,6 +114,7 @@ const makeReplicated = (
   classLevel: 'Novice',
   classStatus: 'in_progress',
   classStartTime: '09:00:00',
+  classRing: null,
   classCheckedInCount: 14,
   classScoredCount: 5,
   classTotalEntries: 20,
@@ -202,6 +203,13 @@ describe('mapAssignmentRowToJudgeClass (PostgREST shape)', () => {
     expect(mapAssignmentRowToJudgeClass(cancelled)).toBeNull();
   });
 
+  it('carries the posted ring to the card, and null until it is posted (MYK9-3294)', () => {
+    const posted = makeRow();
+    posted.classes = { ...posted.classes!, ring: 'Gym' };
+    expect(mapAssignmentRowToJudgeClass(posted)?.ringNumber).toBe('Gym');
+    expect(mapAssignmentRowToJudgeClass(makeRow())?.ringNumber).toBeNull();
+  });
+
   it('falls back to the trial show_id when the assignment show_id is null', () => {
     expect(mapAssignmentRowToJudgeClass(makeRow({ show_id: null }))?.showId).toBe('show-1');
   });
@@ -239,6 +247,12 @@ describe('mapAssignmentRowToJudgeClass (PostgREST shape)', () => {
 });
 
 describe('mapReplicatedAssignmentToJudgeClass (denormalized replication shape)', () => {
+  it('carries the posted ring from the synced class snapshot (MYK9-3294)', () => {
+    expect(
+      mapReplicatedAssignmentToJudgeClass(makeReplicated({ classRing: 'Ring 2' }))?.ringNumber
+    ).toBe('Ring 2');
+  });
+
   it('maps a denormalized assignment to a JudgeClass', () => {
     expect(mapReplicatedAssignmentToJudgeClass(makeReplicated())).toEqual({
       id: 'assignment-1',
@@ -306,7 +320,7 @@ describe('JUDGE_ASSIGNMENTS_SELECT', () => {
     // A typo'd column or broken embed nesting would otherwise pass every test
     // here and 400 only at runtime.
     expect(JUDGE_ASSIGNMENTS_SELECT.replace(/\s+/g, '')).toBe(
-      'id,class_id,show_id,status,classes(id,name,element,level,status,start_time,' +
+      'id,class_id,show_id,status,classes(id,name,element,level,status,start_time,ring,' +
         'total_entries_count,checked_in_count,scored_count,trial_id,' +
         'trials(id,date,timezone,show_id))'
     );

@@ -1302,6 +1302,7 @@ export type Database = {
           results_verified_by: string | null
           results_verified_fingerprint: string | null
           revised_expected_start: string | null
+          ring: string | null
           ring_phase: string | null
           ring_phase_time: string | null
           scored_count: number | null
@@ -1369,6 +1370,7 @@ export type Database = {
           results_verified_by?: string | null
           results_verified_fingerprint?: string | null
           revised_expected_start?: string | null
+          ring?: string | null
           ring_phase?: string | null
           ring_phase_time?: string | null
           scored_count?: number | null
@@ -1435,6 +1437,7 @@ export type Database = {
           results_verified_by?: string | null
           results_verified_fingerprint?: string | null
           revised_expected_start?: string | null
+          ring?: string | null
           ring_phase?: string | null
           ring_phase_time?: string | null
           scored_count?: number | null

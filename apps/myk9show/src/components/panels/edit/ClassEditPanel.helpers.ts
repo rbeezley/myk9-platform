@@ -34,6 +34,7 @@ export const classToFormData = (classItem: Partial<ClassData>): ClassEditFormDat
     allowsWaitlist: classItem.allowsWaitlist ?? null,
     editedCapacity: [],
     ...entryFeeFormFields(classItem),
+    ...ringFormFields(classItem),
   };
 };
 
@@ -61,6 +62,7 @@ export const formDataToClass = (formData: ClassEditFormData): Partial<ClassData>
   ...(formData.itemsUsed !== undefined && { itemsUsed: formData.itemsUsed }),
   ...editedCapacityPatch(formData),
   ...entryFeePatch(formData),
+  ...ringPatch(formData),
 });
 
 type EntryFeeSource = { entryFee?: number | undefined };
@@ -77,6 +79,26 @@ function entryFeeFormFields(source: EntryFeeSource) {
     entryFeeEdited: false,
     ...(source.entryFee !== undefined && { entryFee: source.entryFee }),
   };
+}
+
+/**
+ * The ring field's starting state (MYK9-3294). A source that did not carry `ring` shows no
+ * field, so saving can never clear a posted ring the editor never saw.
+ */
+function ringFormFields(source: { ring?: string | null | undefined }) {
+  return {
+    ringLoaded: source.ring !== undefined,
+    ringEdited: false,
+    ring: source.ring ?? '',
+  };
+}
+
+/** The ring, only when it was changed in this session. Blank clears it (stored as null). */
+export function ringPatch(formData: {
+  ring?: string | undefined;
+  ringEdited?: boolean | undefined;
+}): { ring?: string | null } {
+  return formData.ringEdited ? { ring: formData.ring?.trim() || null } : {};
 }
 
 /** The fee, only when it was changed in this session. 0 (an emptied field) clears it. */

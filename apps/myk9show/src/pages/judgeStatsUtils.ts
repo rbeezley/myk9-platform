@@ -18,7 +18,8 @@ export interface JudgeClass {
   /** False when classes.start_time is empty: scheduledTime is then a midnight placeholder for sorting only and must not be shown. */
   hasStartTime?: boolean;
   /** Rings are not modeled on classes yet; null hides the ring label. */
-  ringNumber: number | null;
+  /** MYK9-3294: the class's posted ring (`classes.ring`), shown through formatRingLabel. */
+  ringNumber: number | string | null;
   totalEntries: number;
   checkedInEntries: number;
   completedEntries: number;

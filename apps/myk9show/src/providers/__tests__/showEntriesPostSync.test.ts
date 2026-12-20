@@ -71,4 +71,58 @@ describe('post-sync show entries refetch (MYK9-1066)', () => {
     expect(s.showEntriesFn).toHaveBeenCalledTimes(2);
     stop();
   });
+
+  it('a partial retry that recovered armbands refreshes the show-entries query (MYK9-3215)', async () => {
+    const s = setup();
+    const stop = await mountObservers(s);
+
+    await invalidatePostSyncQueries(
+      s.queryClient,
+      ['armbands'],
+      [{ name: 'armbands', scope: '' }],
+      true
+    );
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    expect(s.showEntriesFn).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('a partial retry that recovered classes refreshes the show screens too', async () => {
+    const s = setup();
+    const stop = await mountObservers(s);
+
+    await invalidatePostSyncQueries(
+      s.queryClient,
+      ['classes', 'armbands'],
+      [{ name: 'classes', scope: '' }],
+      true
+    );
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    expect(s.showEntriesFn).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('a partial retry that failed again leaves the show screens alone', async () => {
+    const s = setup();
+    const stop = await mountObservers(s);
+
+    await invalidatePostSyncQueries(s.queryClient, ['armbands'], [], true);
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    expect(s.showEntriesFn).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('without the partial-retry flag an armbands pass leaves the prefix alone', async () => {
+    const s = setup();
+    const stop = await mountObservers(s);
+
+    await invalidatePostSyncQueries(s.queryClient, ['armbands'], [{ name: 'armbands', scope: '' }]);
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    expect(s.showEntriesFn).toHaveBeenCalledTimes(1);
+    stop();
+  });
 });

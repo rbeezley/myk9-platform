@@ -101,6 +101,8 @@ const REGRESSION_SPECS = [
   // fixture exactly as atShowOfflineScoring does — same reason, same home.
   '**/offline-cold-boot.spec.ts',
   '**/offline-cold-boot-dogs.spec.ts',
+  // MYK9-3172: Armband Labels report loads from the device copy on a cold offline load.
+  '**/offline-armband-labels.spec.ts',
   '**/myEntriesArmbandSync.spec.ts',
   // scoring/scoringWorkflow and show/showManagement are obsolete candidate
   // suites; current coverage lives in focused scoring and management specs

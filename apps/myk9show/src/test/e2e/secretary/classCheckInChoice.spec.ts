@@ -93,6 +93,18 @@ for (const viewport of [
   { name: 'phone', width: 390, height: 844 },
 ]) {
   test(`check in two dogs from the class card, then Undo (${viewport.name})`, async ({ page }) => {
+    const diag: string[] = [];
+    page.on('response', async response => {
+      if (!response.url().includes('ringside_update_entry')) return;
+      const body = await response.text().catch(() => '');
+      diag.push(
+        `${new Date().toISOString()} ${response.status()} req=${response.request().postData()} res=${body.slice(0, 200)}`
+      );
+    });
+    page.on('console', message => {
+      const text = message.text();
+      if (/mutation|occ|conflict|upload|dead|backoff/i.test(text)) diag.push(`console ${text.slice(0, 300)}`);
+    });
     await openClass(page, viewport);
     const before = await waitingCount(page);
     const serverBefore = await serverCheckedInCount();
@@ -119,6 +131,33 @@ for (const viewport of [
     await expect(page.getByTestId('class-check-in-result')).toHaveCount(0, { timeout: 30_000 });
     await expect.poll(() => waitingCount(page), { timeout: 20_000 }).toBe(before);
     // Cleanup is only done when the server is back where it started, not just this device.
-    await expect.poll(serverCheckedInCount, { timeout: 30_000 }).toBe(serverBefore);
+    try {
+      await expect.poll(serverCheckedInCount, { timeout: 30_000 }).toBe(serverBefore);
+    } catch (error) {
+      const stores = await page.evaluate(async () => {
+        const out: string[] = [];
+        const dbs = await indexedDB.databases();
+        for (const info of dbs) {
+          if (!info.name) continue;
+          const db: IDBDatabase = await new Promise((resolve, reject) => {
+            const req = indexedDB.open(info.name!);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+          for (const name of ['pending_mutations', 'failed_mutations']) {
+            if (!db.objectStoreNames.contains(name)) continue;
+            const rows: unknown[] = await new Promise(resolve => {
+              const req = db.transaction(name).objectStore(name).getAll();
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => resolve([]);
+            });
+            out.push(`${info.name}/${name}: ${JSON.stringify(rows).slice(0, 3000)}`);
+          }
+          db.close();
+        }
+        return out;
+      });
+      throw new Error(`DIAG ${String(error)}\n${stores.join('\n')}\n${diag.slice(-40).join('\n')}`);
+    }
   });
 }

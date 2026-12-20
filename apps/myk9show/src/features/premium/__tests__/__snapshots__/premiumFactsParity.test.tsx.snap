@@ -3052,9 +3052,11 @@ An A.K.C. Licensed Trial
 Trials
 1
 Entries open
-Apr 1, 2026 at 12:00 AM
+Apr 1, 2026 at
+12:00 AM EDT
 Entries close
-May 15, 2030 at 11:59 PM
+May 15, 2030 at
+11:59 PM EDT
 Entry limit
 No entry limit
 First entry
@@ -3130,7 +3132,7 @@ FORMAT
 ENTRY LIMIT
 NO ENTRY LIMIT
 OPEN — CLOSE
-2026-04-01 00:00 → 2030-05-15 23:59
+2026-04-01 00:00 EDT → 2030-05-15 23:59 EDT
 FIRST ENTRY
 $20.00 · PER DOG / PER TRIAL
 DAY-OF ENTRY
@@ -3442,9 +3444,11 @@ Trial Particulars
 Sanctioning
 An A.K.C. Licensed Trial
 Opens
-Wednesday, April 1, 2026 at 12:00 AM
+Wednesday, April 1, 2026 at
+12:00 AM EDT
 Closes
-Wednesday, May 15, 2030 at 11:59 PM
+Wednesday, May 15, 2030 at
+11:59 PM EDT
 Entry limit
 No entry limit
 Of the Fees
@@ -3541,9 +3545,11 @@ facts & figures
 Sanctioning
 An A.K.C. Licensed Trial
 Opens
-Wednesday, April 1, 2026 at 12:00 AM
+Wednesday, April 1, 2026 at
+12:00 AM EDT
 Closes
-Wednesday, May 15, 2030 at 11:59 PM
+Wednesday, May 15, 2030 at
+11:59 PM EDT
 Entry limit
 No entry limit
 First entry
@@ -3635,9 +3641,11 @@ An A.K.C. Licensed Trial
 Trials
 trial
 Entries open
-Apr 1, 2026 at 12:00 AM
+Apr 1, 2026 at
+12:00 AM EDT
 Entries close
-May 15, 2030 at 11:59 PM
+May 15, 2030 at
+11:59 PM EDT
 Entry limit
 No entry limit
 First entry
@@ -3698,7 +3706,8 @@ An A.K.C. Licensed Trial
 FORMAT
 1 trials
 ENTRIES OPEN
-Apr 1, 2026 at 12:00 AM
+Apr 1, 2026 at
+12:00 AM EDT
 ENTRIES CLOSE
 MAY 15 · 11:59 PM EDT
 ENTRY LIMIT

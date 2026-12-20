@@ -9,7 +9,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import { isVenueDisplayPath } from '@/utils/venueDisplayRoutes';
 import { SidebarLayout } from '@/components/layout/SidebarLayout';
 import { RoleSidebar } from '@/components/layout/sidebar';
 import { useSidebarLayoutState } from '@/hooks/useSidebarLayoutState';
@@ -27,11 +28,16 @@ import { useCurrentValidatedClubContext } from '@/hooks/useValidatedClubContext'
 
 // Desktop shows the labeled icon rail; below `md` the same config opens as the
 // full-width drawer (docs/plan-sidebar-browse-pane.md, phase 1).
-const RAIL_WIDTH_PX = 96;
+// INTENT: the rail is 6rem (96px at the default text size), not a pixel width, so it grows with
+// the reader's text size and labels such as My Payments and Ringside stay whole at 150% and 200%
+// text instead of clipping or splitting mid-word (MYK9-3297). Its labels, icons and padding are
+// rem too, so the rail scales as one piece.
+const RAIL_WIDTH = '6rem';
 const DRAWER_WIDTH_PX = 240;
 
 export const UnifiedAppLayout: React.FC = () => {
   const { user, getUserRoles, firstName } = useAuthContext();
+  const { pathname } = useLocation();
   const roles = getUserRoles();
   const ensureClubsReady = useClubStore(s => s.ensureClubsReady);
   const validatedClubContext = useCurrentValidatedClubContext();
@@ -68,15 +74,16 @@ export const UnifiedAppLayout: React.FC = () => {
   const openMobileNav = useCallback(() => setMobileOpen(true), [setMobileOpen]);
   useRegisterAppShellMobileNav(openMobileNav, mobileOpen);
 
-  // Guest users see content without sidebar
-  if (!user) {
+  // Guest users see content without sidebar. So does a venue display (the
+  // /tv board): the sidebar names the signed-in person (MYK9-3303).
+  if (!user || isVenueDisplayPath(pathname)) {
     return <Outlet />;
   }
 
   return (
     <SidebarLayout
       sidebar={<RoleSidebar config={sidebarConfig} variant={isDesktop ? 'rail' : 'drawer'} />}
-      sidebarWidth={isDesktop ? RAIL_WIDTH_PX : DRAWER_WIDTH_PX}
+      sidebarWidth={isDesktop ? RAIL_WIDTH : DRAWER_WIDTH_PX}
       mobileMenuLabel="Navigation"
       showMobileMenuButton={false}
       mobileOpen={mobileOpen}

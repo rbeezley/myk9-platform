@@ -108,6 +108,11 @@ export interface DataPreferences {
   enableOfflineMode: boolean;
   maxCacheSize: number; // MB
   backgroundSync: boolean;
+  /**
+   * The show tools starred into My Tools (MYK9-3255): catalogue ids only, never a show, link or
+   * code. Absent until the first star; the newer list (by `changedAt`, ms) wins as a whole.
+   */
+  showToolFavorites?: { ids: string[]; changedAt: number };
 }
 
 // Privacy preferences

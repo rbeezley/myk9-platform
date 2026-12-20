@@ -1,3 +1,4 @@
+import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { type ReactNode } from 'react';
@@ -61,7 +62,10 @@ export function ParticularsSection({
       label: 'Format',
       value: trialsCount > 0 ? `${trialsCount} trials` : null,
     },
-    { label: 'Entries open', value: entryWindow?.open?.short ?? fmt(entryOpenDate) },
+    {
+      label: 'Entries open',
+      value: entryWindow?.open ? <EntryMomentText moment={entryWindow.open} /> : fmt(entryOpenDate),
+    },
     {
       label: 'Entries close',
       value: fmtCloseUpper ? (

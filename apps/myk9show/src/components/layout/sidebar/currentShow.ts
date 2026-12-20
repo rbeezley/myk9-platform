@@ -15,7 +15,7 @@ const LAST_OPENED_KEY = 'myk9:current-show-last-opened';
 /** Kept from the Switch menu it replaced, so a show chosen there stays pinned. */
 export const CURRENT_SHOW_CHOICE_KEY = 'myk9:current-show-choice';
 
-/** Longest label the 96px rail holds on two short lines before it is shortened. */
+/** Longest label the 6rem (96px) rail holds on two short lines before it is shortened. */
 const RAIL_LABEL_MAX = 18;
 
 export interface CurrentShowInputs<T extends Show = Show> {

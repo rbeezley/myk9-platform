@@ -77,31 +77,56 @@ export const hydrateHandlerJuniorProfilesForTest = async (
 ): Promise<ReportDbEntry[]> =>
   applyHandlerJuniorProfiles(entries, await fetchHandlerJuniorProfiles(entries));
 
+/** The network half of the hydration: the three reads, keyed on the entries' own ids. */
+export interface ReportHydrationReads {
+  handlerRead: HandlerJuniorRead | null;
+  catalogRead: Awaited<ReturnType<typeof fetchCatalogDogProfiles>>;
+  registrationsRead: Awaited<ReturnType<typeof fetchDogRegistrations>>;
+}
+
 /**
- * THE hydration of report entries: handler junior profile, the AKC catalog's dog profile, then
- * the dog registrations. Reports (`useReportData`) and the class card's print fingerprint
- * (`usePrintedSheetEntries`) both call this one function, so their rows cannot diverge (MYK9-2103).
- *
  * MYK9-2948: the three reads are keyed on the ORIGINAL entries (entry + handler ids, dog ids), so
- * they start together and the wait is the slowest one, not the sum. The results are then applied
- * in the fixed order handler, catalog, registrations, whatever order they resolved in, so the
- * output is identical to the old sequential chain.
+ * they start together and the wait is the slowest one, not the sum.
  */
-export async function hydrateReportEntries(
+export async function fetchReportHydration(
   entries: ReportDbEntry[]
-): Promise<HydratedReportEntries> {
+): Promise<ReportHydrationReads> {
   const [handlerRead, catalogRead, registrationsRead] = await Promise.all([
     fetchHandlerJuniorProfiles(entries),
     fetchCatalogDogProfiles(entries),
     fetchDogRegistrations(entries),
   ]);
-  const withHandlerProfiles = applyHandlerJuniorProfiles(entries, handlerRead);
+  return { handlerRead, catalogRead, registrationsRead };
+}
+
+/**
+ * The pure half: apply finished reads in the fixed order handler, catalog, registrations, whatever
+ * order they resolved in, so the output is identical to the old sequential chain. Reads taken for
+ * a SUPERSET of `entries` apply the same way (each is looked up by entry id or dog id).
+ */
+export function applyReportHydration(
+  entries: ReportDbEntry[],
+  reads: ReportHydrationReads
+): HydratedReportEntries {
+  const withHandlerProfiles = applyHandlerJuniorProfiles(entries, reads.handlerRead);
   const { entries: withHandlers, readComplete: catalogProfilesReadComplete } =
-    applyCatalogDogProfiles(withHandlerProfiles, catalogRead);
+    applyCatalogDogProfiles(withHandlerProfiles, reads.catalogRead);
   const { entries: withRegistrations, registrationsReadComplete } = applyDogRegistrations(
     withHandlers,
-    registrationsRead
+    reads.registrationsRead
   );
-
   return { entries: withRegistrations, registrationsReadComplete, catalogProfilesReadComplete };
+}
+
+/**
+ * THE hydration of report entries: handler junior profile, the AKC catalog's dog profile, then
+ * the dog registrations. Reports (`useReportData`) runs it on every read; the class card's print
+ * fingerprint (`usePrintedSheetEntries`) runs the same two halves, holding the network half in its
+ * own query so a score does not re-ask for people and dogs (MYK9-3266). Same functions, so their
+ * rows cannot diverge (MYK9-2103).
+ */
+export async function hydrateReportEntries(
+  entries: ReportDbEntry[]
+): Promise<HydratedReportEntries> {
+  return applyReportHydration(entries, await fetchReportHydration(entries));
 }

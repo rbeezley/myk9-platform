@@ -84,7 +84,10 @@ export function PageHeader({
               <span
                 key={item.href}
                 className={cn(
-                  'flex min-w-0 items-center gap-1.5',
+                  // An ancestor crumb's floor is its chevron, gap and 44px link (64px), so a long
+                  // current-page label cannot squeeze the link out over the next chevron.
+                  'flex items-center gap-1.5',
+                  isLast ? 'min-w-0' : 'min-w-16',
                   isMiddle && 'shrink-[3]',
                   i < foldCount && 'hidden sm:flex'
                 )}
@@ -99,11 +102,13 @@ export function PageHeader({
                     {item.label}
                   </span>
                 ) : (
+                  // -my-3/py-3 and min-w-11 give the crumb a 44px tap box without
+                  // changing the row's height (MYK9-3289), as the Home link does.
                   <Link
                     to={item.href}
                     onClick={item.onClick}
                     title={item.label}
-                    className="truncate transition-colors hover:text-foreground"
+                    className="-my-3 block min-w-11 truncate rounded-sm py-3 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {item.label}
                   </Link>

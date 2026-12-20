@@ -138,7 +138,9 @@ export const BUDGETS = {
   // styling (about 0.6 KB); raised 2 KB for it.
   // MYK9-3243: the sign-in cache rule (about 0.2 KB) sat on a chunk already 0.1 KB from this ceiling;
   // raised 2 KB, the same step as the two entries above.
-  routerChunkKb: 1276,
+  // MYK9-3254: the Needs Attention tab count (label store, tab badge) lives in the shell; the chunk
+  // measured 1276.2 KB on CI against 1276. Raised 2 KB, the same step as the entries above.
+  routerChunkKb: 1278,
   // Everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3)
   // with the site-admin pages cached on first use. MYK9-3064: main measured 12543.5, 0.5 KB under,
   // so any new screen tripped it. The club waiver screens and their library load on first use

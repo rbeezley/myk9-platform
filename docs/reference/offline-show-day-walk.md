@@ -6,17 +6,17 @@ For Richard. One real laptop, the show saved the night before, network off from 
 
 1. Fresh browser profile on the laptop, ordinary window. Sign in as the trial secretary.
 2. Open the mock show. Press **Save for show day**. Wait for "Offline copy: saved on this device".
-3. Open Show Desk, Entries and Reports once. Follow the guide's "night before" list as the secretary would.
+3. Open Show Desk, Entry Forms and Reports once. Follow the guide's "night before" list as the secretary would.
 4. Turn Wi-Fi off. Close the browser fully, reopen it, and open the show from the address bar.
 
 ## Day one, network off
 
 | #   | Task                                                           | What to do                                                                                    | Result |
 | --- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------ |
-| 1   | Reopen and reach pages                                         | Show Desk, Entries, Reports load after a full browser restart                                 |        |
+| 1   | Reopen and reach pages                                         | Show Desk, Entry Forms, Reports load after a full browser restart                             |        |
 | 2   | Reload paper scoresheet and late-entry pages (MYK9-3134)       | Press reload on each                                                                          |        |
-| 3   | Check a dog in, mark absent, undo                              | Check-in desk                                                                                 |        |
-| 4   | Pull, withdraw, scratch                                        | One of each; note "Put back" needs a connection                                               |        |
+| 3   | Check a dog in, undo; mark absent                              | Check-in desk; then Show Desk, the class, its ⋯ menu, Mark absent                             |        |
+| 4   | Pull, Withdraw…, Remove entry                                  | One of each; note "Put back" needs a connection                                               |        |
 | 5   | Run order                                                      | Change it, auto-sort                                                                          |        |
 | 6   | Class started, completed, reopened                             | One class                                                                                     |        |
 | 7   | Type results from paper, correct a score                       | One class, then fix one score                                                                 |        |
@@ -34,7 +34,7 @@ For Richard. One real laptop, the show saved the night before, network off from 
 | 19  | Save a copy of unsent work (MYK9-3136)                         | Press the header button, open the file, confirm it lists the day's changes                    |        |
 | 20  | Unsent changes count (MYK9-3135)                               | Note the count shown; look for any "stopped saving" message                                   |        |
 
-Also confirm: Show Desk print panel and reports show the header with no internet; the paper scoresheet does not refuse a class with "Could not verify registrations" (MYK9-2273 context: Save for show day does not check dogs).
+Also confirm: Show Desk print panel and reports show the header with no internet; the paper scoresheet does not refuse a class with "Could not verify registrations" (Save for show day does not check dogs).
 
 ## Day two, still no internet
 

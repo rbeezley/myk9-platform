@@ -375,7 +375,7 @@ Do these on the one laptop you will use at the show, with the internet still on.
 
 1. Sign in and open the show. Press **Save for show day** and wait until the line reads "Offline copy: saved on this device".
 2. Use an ordinary browser window, not a private one, and use the same browser and the same laptop all weekend. The copy lives in that browser. Your sign-in lasts seven days on the laptop, so you stay signed in on day two.
-3. Open **Show Desk**, **Entries** and the reports you expect to use once, so each has loaded.
+3. Open **Show Desk**, **Entry Forms** and the reports you expect to use once, so each has loaded.
 4. Print what you can on paper before you leave: check-in sheets, score sheets, the catalog, the judge's schedule and armband labels.
 5. Plan for money on paper. At the table with no internet, write down every cash or check payment (who, how much, which form). Record them in myK9Show once you are back online. They are not recorded on the day.
 6. A late entry can be taken at the table. It waits on the laptop and goes up when you reconnect. If your club uses paper waivers, keep the signed waiver with the entry; filing it in myK9Show waits for a connection.
@@ -543,7 +543,7 @@ There are two doors to the same action, and either one works until the dog has r
 - **Show Desk → click the class**, then open the **⋯** menu at the end of that dog's row in the entries table and choose **Change class**.
 - On **Entry Forms**, open the exhibitor's form and use **Change class…** in the **⋯** menu on that dog's entry.
 
-Choose the target class; the reason is optional. The list holds every class in the show that has not finished or been cancelled and that the dog is not already entered in, on either day and at any level. A class known to be full shows **Full** and cannot be chosen; if the move would still overfill a class, saving refuses it. On the class panel, the menu of a dog that cannot move now (a pending entry, for one) has no change-class item: accept the entry first. On **Entry Forms**, **Change class…** is always in the menu, greyed with the reason when the dog cannot move now. Either door needs a connection.
+Choose the target class; the reason is optional. The list holds every class in the show that has not finished or been cancelled and that the dog is not already entered in, on either day and at any level. A class known to be full shows **Full** and cannot be chosen; if the move would still overfill a class, saving refuses it. On the class panel, the menu of a dog that cannot move now (a pending entry, for one) has no change-class item: accept the entry first. On **Entry Forms**, **Change class…** is always in the menu, greyed with the reason when the dog cannot move now. Changing a dog's class, handler or judge also works with no internet; it is sent when you reconnect.
 
 > The original entry stays on the books as _moved_ and keeps its fee; the new entry is created at no extra charge. A class change never charges or refunds anyone: if the two classes' fees differ, settle it with the exhibitor yourself.
 

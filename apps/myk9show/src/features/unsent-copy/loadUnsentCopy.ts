@@ -25,6 +25,12 @@ import {
   type UnsentWorkCopy,
 } from '@/services/replication/unsentWorkCopy';
 import type { PendingMutation } from '@myk9/replication';
+import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
+
+export interface LoadMessage {
+  tone: 'ok' | 'problem';
+  text: string;
+}
 
 export type ParseResult = { ok: true; copy: UnsentWorkCopy } | { ok: false; reason: string };
 
@@ -137,4 +143,20 @@ export function loadSummaryText(s: LoadSummary): string {
   }
   if (s.failed > 0) parts.push(`${s.failed} could not be loaded.`);
   return parts.join(' ');
+}
+
+/** Read a chosen file and load it for this account; never throws. */
+export async function runLoadUnsentCopy(
+  file: File,
+  accountId: string | null | undefined
+): Promise<LoadMessage> {
+  if (!accountId) return { tone: 'problem', text: 'Sign in to load a saved copy.' };
+  try {
+    const parsed = parseUnsentCopy(await file.text(), accountId);
+    if (!parsed.ok) return { tone: 'problem', text: parsed.reason };
+    const summary = await loadUnsentCopy(parsed.copy, replicatedEntriesTable);
+    return { tone: summary.failed > 0 ? 'problem' : 'ok', text: loadSummaryText(summary) };
+  } catch {
+    return { tone: 'problem', text: "Couldn't load that file. Try again." };
+  }
 }

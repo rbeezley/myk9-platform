@@ -5,8 +5,6 @@ import {
   readPersistedAuthUserId,
 } from '@/services/database/persistedAuthUserId';
 import { buildUnsentWorkCopy, readUnsentChanges } from '@/services/replication/unsentWorkCopy';
-import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
-import { loadSummaryText, loadUnsentCopy, parseUnsentCopy } from './loadUnsentCopy';
 import { saveCopyFile } from './saveCopyFile';
 
 export interface CopyMessage {
@@ -60,22 +58,12 @@ export function useUnsentCopy() {
   /** Load a saved copy: scores and check-ins go back through the normal write path (MYK9-3169). */
   const load = useCallback(
     async (file: File) => {
-      if (!accountId) {
-        setMessage({ tone: 'problem', text: 'Sign in to load a saved copy.' });
-        return;
-      }
       setBusy(true);
       setMessage(null);
       try {
-        const parsed = parseUnsentCopy(await file.text(), accountId);
-        if (!parsed.ok) {
-          setMessage({ tone: 'problem', text: parsed.reason });
-          return;
-        }
-        const summary = await loadUnsentCopy(parsed.copy, replicatedEntriesTable);
-        setMessage({ tone: summary.failed > 0 ? 'problem' : 'ok', text: loadSummaryText(summary) });
-      } catch {
-        setMessage({ tone: 'problem', text: "Couldn't load that file. Try again." });
+        // Loaded on use: most sessions never load a copy, so it stays out of the main bundle.
+        const { runLoadUnsentCopy } = await import('./loadUnsentCopy');
+        setMessage(await runLoadUnsentCopy(file, accountId));
       } finally {
         setBusy(false);
       }

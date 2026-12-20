@@ -15,6 +15,7 @@ import {
   loadUnsentCopy,
   parseUnsentCopy,
   replayableFields,
+  runLoadUnsentCopy,
   type EntryWriter,
 } from './loadUnsentCopy';
 
@@ -146,5 +147,18 @@ describe('loadSummaryText', () => {
     expect(loadSummaryText({ loaded: 2, alreadyHere: 1, skipped: 3, failed: 0 })).toBe(
       'Loaded 2 changes. 1 was already here. 3 were not scores or check-ins and stay in the file.'
     );
+  });
+});
+
+describe('runLoadUnsentCopy', () => {
+  it('asks to sign in when there is no account', async () => {
+    const result = await runLoadUnsentCopy(new File(['{}'], 'c.json'), null);
+    expect(result).toEqual({ tone: 'problem', text: 'Sign in to load a saved copy.' });
+  });
+
+  it('refuses a file that is not a copy without touching the entries', async () => {
+    const result = await runLoadUnsentCopy({ text: async () => 'not json' } as unknown as File, 'me');
+    expect(result.tone).toBe('problem');
+    expect(result.text).toMatch(/not a saved copy/);
   });
 });

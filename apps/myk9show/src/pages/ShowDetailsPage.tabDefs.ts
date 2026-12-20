@@ -110,28 +110,21 @@ export function buildShowDetailTabDefs(input: ShowDetailTabDefsInput): PrimaryTa
   );
 }
 
-export interface ShowManagementTabDefsInput {
-  /** Entries this show has, from the ONE manager read (`secretaryEntries`). */
-  catalogEntryCount: number;
-  /** That read is loading or failed — the badge is omitted, never shown as 0. */
-  managerEntryDataUnavailable: boolean;
-}
-
 /**
- * The secretary's tabs. Badges keep the sources they had: Entries counts
- * the manager entry read the page already performed (so the badge and the body
- * below it cannot disagree — MYK9-630 AC3). Finish carries no badge: a count of
+ * The secretary's tabs. Entry Forms carries no badge (MYK9-3247: it counted entries while
+ * its list shows forms, and Needs Attention owns the one count). Finish carries no badge: a count of
  * released result groups reads as zero work left before any class posts (MYK9-2961). Setup carries no badge: it absorbs three views with three different
  * counts, and those counts live on its own segmented control.
  */
-export function buildShowManagementTabDefs(input: ShowManagementTabDefsInput): PrimaryTabDef[] {
+export function buildShowManagementTabDefs(): PrimaryTabDef[] {
   return MANAGER_SHOW_TABS.map(tab => {
     if (tab.id === 'entries') {
       return {
         id: tab.id,
         label: tab.label,
         icon: ClipboardList,
-        ...(input.managerEntryDataUnavailable ? {} : { count: input.catalogEntryCount }),
+        // MYK9-3247: no count. It was the number of ENTRIES (13) on a tab whose list shows FORMS
+        // (2), so it read as "13 things to do". Needs Attention carries the one count.
       };
     }
     return { id: tab.id, label: tab.label, icon: SHOW_TAB_ICONS[tab.id] };

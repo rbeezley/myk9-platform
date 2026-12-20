@@ -123,53 +123,35 @@ describe('resolveResultsTabCount', () => {
 
 describe("buildShowManagementTabDefs — the secretary's one row of six", () => {
   it('is exactly the six decided tabs, in order (MYK9-957, MYK9-1683)', () => {
-    expect(
-      buildShowManagementTabDefs({
-        catalogEntryCount: 517,
-        managerEntryDataUnavailable: false,
-      }).map(tab => tab.label)
-    ).toEqual(['Show Desk', 'Needs Attention', 'Entry Forms', 'Finish', 'Reports', 'Details']);
+    expect(buildShowManagementTabDefs().map(tab => tab.label)).toEqual([
+      'Show Desk',
+      'Needs Attention',
+      'Entry Forms',
+      'Finish',
+      'Reports',
+      'Details',
+    ]);
   });
 
   it('carries the tab ids the route model declares', () => {
-    expect(
-      buildShowManagementTabDefs({
-        catalogEntryCount: 0,
-        managerEntryDataUnavailable: false,
-      }).map(tab => tab.id)
-    ).toEqual(MANAGER_SHOW_TABS.map(tab => tab.id));
+    expect(buildShowManagementTabDefs().map(tab => tab.id)).toEqual(
+      MANAGER_SHOW_TABS.map(tab => tab.id)
+    );
   });
 
   it('gives Finish no count: released groups read as no work left before any class posts (MYK9-2961)', () => {
-    const finish = buildShowManagementTabDefs({
-      catalogEntryCount: 5,
-      managerEntryDataUnavailable: false,
-    }).find(tab => tab.id === 'results');
+    const finish = buildShowManagementTabDefs().find(tab => tab.id === 'results');
     expect(finish?.label).toBe('Finish');
     expect(finish?.count).toBeUndefined();
   });
 
-  it('badges Entries with the show entry count the page already read', () => {
-    const entries = buildShowManagementTabDefs({
-      catalogEntryCount: 517,
-      managerEntryDataUnavailable: false,
-    }).find(tab => tab.id === 'entries');
-    expect(entries?.count).toBe(517);
-  });
-
-  it('omits the Entries badge rather than showing 0 while that read is unavailable', () => {
-    const entries = buildShowManagementTabDefs({
-      catalogEntryCount: 0,
-      managerEntryDataUnavailable: true,
-    }).find(tab => tab.id === 'entries');
+  it('gives Entry Forms no count: it counted entries while the list shows forms (MYK9-3247)', () => {
+    const entries = buildShowManagementTabDefs().find(tab => tab.id === 'entries');
     expect(entries?.count).toBeUndefined();
   });
 
   it('gives Setup no badge — its three views carry three different counts', () => {
-    const setup = buildShowManagementTabDefs({
-      catalogEntryCount: 5,
-      managerEntryDataUnavailable: false,
-    }).find(tab => tab.id === 'setup');
+    const setup = buildShowManagementTabDefs().find(tab => tab.id === 'setup');
     expect(setup?.count).toBeUndefined();
   });
 });

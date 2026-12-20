@@ -6,7 +6,6 @@ import { EntryStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { BirthDateDoor, FormChecklist, FormChecklistItem } from './formChecklist';
 import { EntryFormPaymentMoreOptions } from './EntryFormPaymentMoreOptions';
-import { STATUS_COMMAND_LABELS } from './reviewStateLabels';
 import { getClosedShowEntryBlock } from '@/features/show-map/closedShowEntryBlock';
 import { checkInAllRunsLabel } from './checkInDesk/checkInResultLines';
 import { useIsShowClosedForEntries } from './ClosedShowEntryContext';
@@ -29,6 +28,10 @@ interface EntryFormChecklistProps {
   checkInBusy?: boolean | undefined;
   /** Show-day eligibility is not known (schedule loading or failed): never claim "All set". */
   checkInUnknown?: boolean | undefined;
+  /** MYK9-3247: whose form this is, so Accept and Reject name their scope ("for Mary Smith's form only"). */
+  formName?: string | undefined;
+  /** MYK9-3247: how many entries the whole form holds, for the payment line's "all 11 entries". */
+  formEntryCount?: number | undefined;
   /** The same openers the Payment section's menu uses (no second implementation). */
   payment: {
     openFullPayment: (method: 'cash' | 'check') => void;
@@ -41,9 +44,15 @@ function ItemCard({
   item,
   actions,
   stacked = false,
+  lead,
+  body,
 }: {
   item: FormChecklistItem;
   actions: ReactNode;
+  /** MYK9-3247: a small label above the title ("Payment for this form"). */
+  lead?: ReactNode;
+  /** MYK9-3247: replaces the plain detail line (the review item lists its entries). */
+  body?: ReactNode;
   /**
    * MYK9-3247: the payment line stays one column at every width. Its text is an amount sentence
    * and its controls are three buttons, so a side-by-side split at a container width squeezed the
@@ -64,8 +73,9 @@ function ItemCard({
       }
     >
       <div className="min-w-0">
+        {lead}
         <p className="font-semibold">{item.title}</p>
-        {item.detail && <p className="text-sm text-muted-foreground">{item.detail}</p>}
+        {body ?? (item.detail && <p className="text-sm text-muted-foreground">{item.detail}</p>)}
       </div>
       {actions && (
         <div
@@ -95,6 +105,8 @@ export function EntryFormChecklist({
   onCheckInAll,
   checkInBusy = false,
   checkInUnknown = false,
+  formName,
+  formEntryCount,
   payment,
 }: EntryFormChecklistProps) {
   const { items, done } = checklist;
@@ -148,11 +160,31 @@ export function EntryFormChecklist({
       <ul className="mt-1 flex flex-col">
         {items.map(item => {
           switch (item.kind) {
-            case 'review':
+            case 'review': {
+              const count = item.entryIds.length;
+              const scope = formName ? `${formName}'s form` : 'this form';
+              const these = count === 1 ? 'this entry' : `these ${count}`;
+              // Sighted words stay short; the accessible name adds what the buttons act on.
+              const named = count === 1 ? 'this entry' : `these ${count} entries`;
               return (
                 <ItemCard
                   key={item.id}
                   item={item}
+                  body={
+                    <>
+                      <p className="text-sm text-muted-foreground">for {scope} only</p>
+                      <ul className="mt-1 space-y-0.5">
+                        {item.entries.map(line => (
+                          <li key={line.id} className="text-sm">
+                            <span className="font-medium">{line.dogName}</span>
+                            {line.where && (
+                              <span className="text-muted-foreground"> · {line.where}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  }
                   actions={
                     <>
                       <Button
@@ -160,9 +192,10 @@ export function EntryFormChecklist({
                         variant={mainVariant(item.id)}
                         className="min-h-11"
                         disabled={acceptBlock !== null}
+                        aria-label={`Accept ${named} on ${scope}`}
                         onClick={() => onBulkStatusChange(item.entryIds, EntryStatus.ACCEPTED)}
                       >
-                        {STATUS_COMMAND_LABELS[EntryStatus.ACCEPTED]}
+                        Accept {these}
                       </Button>
                       {acceptBlock !== null && (
                         <span className="self-center text-sm text-muted-foreground">
@@ -173,20 +206,30 @@ export function EntryFormChecklist({
                         size="sm"
                         variant="ghost"
                         className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        aria-label={`Reject ${named} on ${scope}`}
                         onClick={() => onBulkStatusChange(item.entryIds, EntryStatus.REJECTED)}
                       >
-                        {STATUS_COMMAND_LABELS[EntryStatus.REJECTED]}
+                        Reject {these}
                       </Button>
                     </>
                   }
                 />
               );
+            }
             case 'payment':
               return (
                 <ItemCard
                   key={item.id}
                   item={item}
                   stacked
+                  lead={
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Payment for this form
+                      {formEntryCount !== undefined && formEntryCount > 0
+                        ? ` (all ${formEntryCount} ${formEntryCount === 1 ? 'entry' : 'entries'}, not one dog or trial)`
+                        : ''}
+                    </p>
+                  }
                   actions={
                     item.canRecord ? (
                       <>

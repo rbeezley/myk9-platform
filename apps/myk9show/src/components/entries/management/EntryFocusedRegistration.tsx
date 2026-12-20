@@ -206,6 +206,8 @@ export function EntryFocusedRegistration({
             }
             checkInBusy={checkIn.busyIds.size > 0}
             checkInUnknown={checkIn.scheduleFailed}
+            formName={registration.exhibitorName}
+            formEntryCount={registration.entryCount}
             payment={controls}
           />
         </div>

@@ -7,14 +7,31 @@ import { PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { MIN_ENTRY_AGE_MONTHS } from '@/hooks/useEntryEligibility';
 import { AMOUNT_NOT_AVAILABLE, balanceLine } from './enrollmentPayment';
+import { summarizeTrialClasses } from './entryFormTrialSummary';
 import {
   projectedAttentionReasons,
   type ShowRegistrationGroup,
 } from './showRegistrationProjection';
 
+/** One entry a review decision covers: the dog and the trial and class it is entered in. */
+export interface ReviewEntryLine {
+  id: string;
+  dogName: string;
+  /** "Sat, Nov 9 · Trial 1 · Interior Advanced"; empty when the entry carries no class. */
+  where: string;
+}
+
 /** One open item on the entry form's "To finish this form" list. */
 export type FormChecklistItem =
-  | { kind: 'review'; id: string; title: string; detail: string; entryIds: string[] }
+  | {
+      kind: 'review';
+      id: string;
+      title: string;
+      detail: string;
+      entryIds: string[];
+      /** MYK9-3247: each entry the Accept and Reject buttons act on, with where it runs. */
+      entries: ReviewEntryLine[];
+    }
   | { kind: 'missing-information'; id: string; title: string; detail: string }
   | {
       kind: 'payment';
@@ -89,6 +106,13 @@ function onePerDog(
   return found;
 }
 
+function reviewEntryLine(entry: EntryManagementEntry): ReviewEntryLine {
+  const where = summarizeTrialClasses([entry], 4)
+    .lines.map(line => [line.label, line.classes.join(', ')].filter(Boolean).join(' · '))
+    .join('; ');
+  return { id: entry.id, dogName: entry.dogName, where };
+}
+
 const dogNames = (entries: readonly EntryManagementEntry[]) =>
   [...new Set(entries.map(entry => entry.dogName))].join(', ');
 
@@ -124,6 +148,7 @@ export function buildFormChecklist(
       title: `${review.length} ${entriesWord(review.length)} ${review.length === 1 ? 'needs' : 'need'} review`,
       detail: dogNames(review),
       entryIds: review.map(entry => entry.id),
+      entries: review.map(reviewEntryLine),
     });
   }
 

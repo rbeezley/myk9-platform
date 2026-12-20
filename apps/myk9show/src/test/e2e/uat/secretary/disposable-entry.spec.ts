@@ -120,7 +120,7 @@ test.describe('Phase 1 UAT - Secretary disposable entry management', () => {
       ),
     });
     await expect(entryStatusButton).toBeVisible({ timeout: 10000 });
-    await entryCard.getByRole('button', { name: 'Accept', exact: true }).click();
+    await entryCard.getByRole('button', { name: /^Accept (this entry|these \d+)/ }).click();
     await expect(entryStatusButton).toContainText('Accepted', { timeout: 10000 });
     await expect
       .poll(() => readSecretaryEntryState(seed.entryId), { timeout: 20_000 })

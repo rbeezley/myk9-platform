@@ -48,7 +48,7 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
     await c.caption('open');
     await c.click(form, 2500);
     await c.caption('accept');
-    await c.click(p.getByRole('button', { name: 'Accept', exact: true }), 3000);
+    await c.click(p.getByRole('button', { name: /^Accept (this entry|these \d+)/ }), 3000);
     await expect
       .poll(() =>
         c.db.scalar(

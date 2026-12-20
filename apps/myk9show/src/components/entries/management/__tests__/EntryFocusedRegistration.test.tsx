@@ -395,9 +395,9 @@ describe('EntryFocusedRegistration', () => {
       expect(within(list).getByText('Bean has no armband')).toBeInTheDocument();
       expect(within(list).getByText('Bean needs a registration number')).toBeInTheDocument();
 
-      await user.click(within(list).getByRole('button', { name: 'Accept' }));
+      await user.click(within(list).getByRole('button', { name: /^Accept this entry/ }));
       expect(props.onBulkStatusChange).toHaveBeenCalledWith(['entry-1'], EntryStatus.ACCEPTED);
-      await user.click(within(list).getByRole('button', { name: 'Reject' }));
+      await user.click(within(list).getByRole('button', { name: /^Reject this entry/ }));
       expect(props.onBulkStatusChange).toHaveBeenCalledWith(['entry-1'], EntryStatus.REJECTED);
 
       await user.click(within(list).getByRole('button', { name: /assign armband to Bean/i }));

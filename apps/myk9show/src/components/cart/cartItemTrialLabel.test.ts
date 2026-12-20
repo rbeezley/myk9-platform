@@ -40,6 +40,19 @@ describe('cartTrialLabelsById (MYK9-3292)', () => {
     expect(labels.get('c')).toBe('Sun Jan 17 \u00b7 Saturday');
   });
 
+  it('numbers colliding trials the same way whatever order the read returns', () => {
+    const trials = [
+      { id: 'b', name: 'Saturday', trial_number: null, date: '2027-01-16' },
+      { id: 'a', name: 'Saturday', trial_number: null, date: '2027-01-16' },
+    ];
+    const forward = cartTrialLabelsById(trials);
+    const reversed = cartTrialLabelsById([...trials].reverse());
+    expect(forward.get('a')).toBe('Sat Jan 16 · Saturday #1');
+    expect(forward.get('b')).toBe('Sat Jan 16 · Saturday #2');
+    expect(reversed.get('a')).toBe(forward.get('a'));
+    expect(reversed.get('b')).toBe(forward.get('b'));
+  });
+
   it('accepts a show with no trials', () => {
     expect(cartTrialLabelsById(undefined).size).toBe(0);
   });

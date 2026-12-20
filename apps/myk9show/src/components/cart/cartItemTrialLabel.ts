@@ -22,7 +22,12 @@ export interface CartTrialSource {
 export function cartTrialLabelsById(
   trials: readonly CartTrialSource[] | null | undefined
 ): ReadonlyMap<string, string> {
-  const sources = (trials ?? []).map(trial => ({
+  // The read returns trials in no fixed order, and the "#n" suffix follows input order, so sort
+  // first: a reload must never swap which line is "#1" (MYK9-3292, Codex round 2).
+  const ordered = [...(trials ?? [])].sort(
+    (a, b) => (a.date ?? '\uffff').localeCompare(b.date ?? '\uffff') || a.id.localeCompare(b.id)
+  );
+  const sources = ordered.map(trial => ({
     trialId: trial.id,
     trialName: trial.name,
     trialNumber: trial.trial_number,

@@ -86,7 +86,7 @@ function watch(page: Page) {
  */
 async function routeRealtime(page: Page) {
   const liveFrames: string[] = [];
-  const open: WebSocketRoute[] = [];
+  const open: Array<{ ws: WebSocketRoute; server: WebSocketRoute }> = [];
   let severed = false;
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, ws => {
     if (severed) {
@@ -95,18 +95,22 @@ async function routeRealtime(page: Page) {
     }
     const server = ws.connectToServer();
     server.onMessage(message => {
+      if (severed) return;
       const payload = typeof message === 'string' ? message : message.toString('utf8');
       if (payload.includes('message_change')) liveFrames.push(payload);
       ws.send(message);
     });
-    open.push(ws);
+    open.push({ ws, server });
   });
   return {
     liveFrames,
+    /** Closes both halves of every open socket, so nothing more reaches the page or the count. */
     async sever() {
       severed = true;
-      for (const ws of open.splice(0))
+      for (const { ws, server } of open.splice(0)) {
+        await server.close({ code: 4000, reason: 'spec: connection down' });
         await ws.close({ code: 4000, reason: 'spec: connection down' });
+      }
     },
     restore() {
       severed = false;
@@ -215,10 +219,10 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
     // 3. The connection really drops (socket closed, new ones refused, requests blocked); two
     // replies are sent meanwhile and must not reach the page; after reconnecting they arrive with
     // no reload.
-    const framesWhileUp = realtime.liveFrames.length;
     await exhibitorContext.setOffline(true);
     await exhibitor.evaluate(() => window.dispatchEvent(new Event('offline')));
     await realtime.sever();
+    const framesWhenSevered = realtime.liveFrames.length;
     await sendAndWait(secretary.page, OFFLINE_REPLY);
     await expect(bubble(secretary.page, OFFLINE_REPLY)).toBeVisible();
     await sendAndWait(secretary.page, OFFLINE_REPLY_2);
@@ -228,7 +232,7 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
     await expect(bubble(exhibitor, OFFLINE_REPLY)).toHaveCount(0);
     await expect(bubble(exhibitor, OFFLINE_REPLY_2)).toHaveCount(0);
     expect(realtime.liveFrames.length, 'no Broadcast frame while the socket is down').toBe(
-      framesWhileUp
+      framesWhenSevered
     );
 
     const navigations: string[] = [];

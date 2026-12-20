@@ -90,6 +90,24 @@ describe('showNudgeGate', () => {
     expect(fire).toHaveBeenCalledTimes(1);
   });
 
+  it('tightens back to the staff spread and keeps the same draw', () => {
+    const rng = vi.fn().mockReturnValue(0.5);
+    setShowNudgeRandom(rng);
+    setShowNudgeSpread('exhibitor');
+    setShowNudgeSpread('judge');
+    const fire = vi.fn();
+    scheduleShowNudge('show-1', tablesOf('entries'), fire);
+    advance(SHOW_NUDGE_MAX_JITTER_MS / 2 - 1);
+    expect(fire).not.toHaveBeenCalled();
+    advance(1);
+    expect(fire).toHaveBeenCalledTimes(1);
+    setShowNudgeSpread('exhibitor');
+    scheduleShowNudge('show-1', tablesOf('entries'), fire);
+    advance(SHOW_NUDGE_MIN_GAP_MS + SHOW_NUDGE_EXHIBITOR_MAX_JITTER_MS / 2);
+    expect(fire).toHaveBeenCalledTimes(2);
+    expect(rng).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps staff on the tight spread', () => {
     setShowNudgeRandom(() => 0.99);
     setShowNudgeSpread('secretary');

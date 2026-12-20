@@ -21,6 +21,16 @@ export function dogCardAnchorId(dogCardId: string): string {
   return `my-show-dog-card-${dogCardId}`;
 }
 
+/**
+ * DOM id of a class row's "Change or leave this class" button (MYK9-3286): where focus returns
+ * when the exhibitor backs out of the Pull/Withdraw chooser. The chooser opens from the door
+ * sheet, whose option button is gone by the time the chooser closes, so the primitive's own
+ * restore had nothing to return to. Keyed on the row's `entries.id`, unique per rendered row.
+ */
+export function classDoorButtonId(classRowId: string): string {
+  return `my-show-class-door-${classRowId}`;
+}
+
 /** Focus has nowhere to be: on `<body>`, or on a node the refresh removed. */
 function isFocusLost(): boolean {
   const active = document.activeElement;

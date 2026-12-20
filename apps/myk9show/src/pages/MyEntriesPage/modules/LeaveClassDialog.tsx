@@ -32,7 +32,7 @@ import { logger } from '@/services/LoggingService';
 import { GENERIC_FAILURE_MESSAGE } from '@/utils/errorMessages';
 import type { RemoveFromClassKind, WithdrawalReasonCode } from '@/features/registries';
 import type { LeaveClassDialogState } from './my-entries-types';
-import { dogCardAnchorId, settleFocusAfterLeave } from './dogCardAnchor';
+import { classDoorButtonId, dogCardAnchorId, settleFocusAfterLeave } from './dogCardAnchor';
 
 export interface LeaveClassDialogProps {
   dialog: LeaveClassDialogState;
@@ -106,15 +106,20 @@ export const LeaveClassDialog: React.FC<LeaveClassDialogProps> = ({
   // — Escape, "Keep my entry" — keeps the primitive's own restore to the
   // still-mounted trigger.
   //
+  // MYK9-3286: there IS no still-mounted trigger when the chooser was opened from the
+  // "Change or leave this class" sheet: the sheet's option button unmounted with the sheet, so
+  // Escape and "Keep my entry" dropped focus to `<body>`. Those closes now name the row's door
+  // button, the control the exhibitor started from.
+  //
   // The card does NOT always survive: under a status filter, leaving the last
   // matching class removes the card (or the whole list) on refresh, taking
   // the focused anchor with it. So once the refresh lands,
   // `settleFocusAfterLeave` re-homes focus that fell to `<body>` onto the
   // anchor if it still exists, else the always-mounted list heading.
-  const landedAnchorRef = React.useRef<string | null>(null);
+  const returnFocusIdRef = React.useRef<string | null>(null);
   const finalFocus = React.useCallback((): HTMLElement | boolean => {
-    const anchorId = landedAnchorRef.current;
-    landedAnchorRef.current = null;
+    const anchorId = returnFocusIdRef.current;
+    returnFocusIdRef.current = null;
     return (anchorId && document.getElementById(anchorId)) || true;
   }, []);
 
@@ -161,7 +166,7 @@ export const LeaveClassDialog: React.FC<LeaveClassDialogProps> = ({
       savingRef.current = false;
       setIsSaving(false);
       const anchorId = dogCardAnchorId(target.dogCardId);
-      landedAnchorRef.current = anchorId;
+      returnFocusIdRef.current = anchorId;
       onClose();
       const settle = () => settleFocusAfterLeave(anchorId);
       void Promise.resolve(onUpdate()).then(settle, settle);
@@ -178,6 +183,7 @@ export const LeaveClassDialog: React.FC<LeaveClassDialogProps> = ({
   return (
     <RemoveFromClassDialog
       open={open}
+      dogName={target?.dogName ?? null}
       classId={target?.classId ?? null}
       className={target?.className ?? null}
       classWhen={target?.classWhen ?? null}
@@ -193,7 +199,9 @@ export const LeaveClassDialog: React.FC<LeaveClassDialogProps> = ({
       // the overlay, "Keep my entry" — passes through untouched.
       finalFocus={finalFocus}
       onOpenChange={next => {
-        if (!next && !savingRef.current) onClose();
+        if (next || savingRef.current) return;
+        if (target) returnFocusIdRef.current = classDoorButtonId(target.classId);
+        onClose();
       }}
       onConfirm={choice => void confirm(choice)}
     />

@@ -462,6 +462,7 @@ export function EntryEditDialog({
 
       <RemoveFromClassDialog
         open={allowLeaveClass && pullDialog.open}
+        dogName={entry.dogName}
         classId={pullDialog.classId}
         className={pullDialog.className}
         registry={registry}

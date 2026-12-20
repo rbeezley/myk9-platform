@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -5,6 +6,17 @@ import { render } from '@/test/utils/testUtils';
 import { HealthRecordsTraditionalView } from './HealthRecordsTraditionalView';
 
 const d = '2026-01-02';
+type ViewProps = ComponentProps<typeof HealthRecordsTraditionalView>;
+type DataProps = Pick<
+  ViewProps,
+  | 'vetVisitsData'
+  | 'vaccinationsData'
+  | 'medicationsData'
+  | 'allergiesData'
+  | 'ofaScreeningsData'
+  | 'geneticScreeningsData'
+>;
+
 const data = {
   vetVisitsData: [{ id: 'v1', reason: 'Checkup', visit_date: d, vet_name: 'Dr Lee' }],
   vaccinationsData: [
@@ -14,7 +26,7 @@ const data = {
   allergiesData: [{ id: 'a1', allergen: 'Chicken' }],
   ofaScreeningsData: [{ id: 'o1', test_type: 'hips', status: 'normal', test_date: d }],
   geneticScreeningsData: [{ id: 'g1', provider: 'Embark', test_date: d, results: [] }],
-};
+} as unknown as DataProps;
 
 const tabs: Array<[string, RegExp]> = [
   ['Vet Visits', /delete checkup/i],
@@ -29,7 +41,7 @@ function renderView(props: { readOnly: boolean; canDelete?: boolean }) {
   const onDeleteItem = vi.fn();
   render(
     <HealthRecordsTraditionalView
-      {...(data as never)}
+      {...data}
       vaccinationAlerts={[]}
       now={new Date('2026-06-01')}
       thirtyDaysFromNow={new Date('2026-07-01')}

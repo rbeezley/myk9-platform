@@ -82,8 +82,11 @@ export function buildLoadEvidence(input: {
   observation: LoadObservation;
   evaluation: LoadEvaluation;
   generatedAt?: string;
-  /** MYK9-3244: the workload the shards recorded; this process's effective setting by default. */
-  workloadVersion?: string;
+  /**
+   * MYK9-3244: the workload the shards recorded; null when they recorded none (an older run,
+   * rendered as not recorded); this process's effective setting when omitted.
+   */
+  workloadVersion?: string | null;
 }): LoadRunEvidence {
   const configuredRingsideSessions = scenarioRingsideSessionCount(input.scenario);
   return {
@@ -103,7 +106,8 @@ export function buildLoadEvidence(input: {
       configuredSessions: scenarioSessionCount(input.scenario),
       configuredRingsideSessions,
     },
-    workloadVersion: input.workloadVersion ?? loadWorkloadVersion(),
+    workloadVersion:
+      input.workloadVersion === null ? undefined : (input.workloadVersion ?? loadWorkloadVersion()),
     supportedCeiling:
       // Fail closed: only a PASS with no gating failure, on a gate-eligible
       // scenario and target, states a ceiling (MYK9-109, 2026-11-17 contract).

@@ -24,6 +24,8 @@ interface ShowActivitySectionProps {
   showName: string;
   /** The show's IANA time zone; every time prints in it. */
   timeZone: string;
+  /** The outer box; Details' Tools & logs list draws it as a divided row instead (MYK9-3253). */
+  className?: string;
 }
 
 /**
@@ -35,7 +37,12 @@ interface ShowActivitySectionProps {
  * What is read is what prints: the list is the report markup in a frame, and Print prints that
  * frame, so there is one renderer.
  */
-export function ShowActivitySection({ showId, showName, timeZone }: ShowActivitySectionProps) {
+export function ShowActivitySection({
+  showId,
+  showName,
+  timeZone,
+  className = 'rounded-md border bg-card',
+}: ShowActivitySectionProps) {
   const [open, setOpen] = useState(false);
   // When this section was last opened. Only a read that finished after that may show or print.
   const [openedAt, setOpenedAt] = useState(0);
@@ -87,7 +94,7 @@ export function ShowActivitySection({ showId, showName, timeZone }: ShowActivity
         if (next) setOpenedAt(Date.now());
         setOpen(next);
       }}
-      className="rounded-md border bg-card"
+      className={className}
     >
       <CollapsibleTrigger className="min-h-12 px-4 py-3">
         <span className="flex items-center gap-2">

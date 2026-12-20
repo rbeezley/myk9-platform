@@ -176,7 +176,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
   const isStaff = currentWorkflowMode !== 'exhibitor';
   const paymentSubmitLabel = usePaymentSubmitLabel({
     selectedMethod: registrationData.paymentMethod,
-    effectiveMethod: paymentResolution.effectivePaymentMethod,
+    paymentResolution,
     staffWorkflow: isStaff,
     waitlistOnly: waitlistOnly || drawEntry,
     drawEntry,

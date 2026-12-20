@@ -14,7 +14,10 @@ import { render } from '@testing-library/react';
 import { ExhibitorOnboardingChecker } from './ExhibitorOnboardingChecker';
 
 const navigateSpy = vi.fn();
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router-dom', async importOriginal => ({
+  // The real matchRoutes: the exempt-path check matches venue displays the way
+  // the router does (venueDisplayRoutes.ts).
+  ...(await importOriginal<typeof import('react-router-dom')>()),
   useNavigate: () => navigateSpy,
   // Not /at-show: that route is exempt for everyone (MYK9-970), which would
   // make the anonymous exemption below untestable.

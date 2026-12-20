@@ -3,6 +3,7 @@ import {
   CART_OPEN_FAILED_REASON,
   CLASS_COPY_BUSY_REASON,
   handlerClashIsBlocking,
+  PAYMENT_METHOD_SETTLING_REASON,
   proceedBlockedReason,
   type ProceedGatingContext,
 } from './proceedGating';
@@ -232,6 +233,16 @@ describe('proceedBlockedReason', () => {
       expect(
         proceedBlockedReason(ctx({ stepId: 'payment', totalFees: 25, hasPaymentMethod: false }))
       ).toBe('Choose a payment method to continue.');
+    });
+
+    // MYK9-3291: a card pick still waiting on the club's card check is not yet what gets filed.
+    it('waits while a card pick is still being checked, and only when fees are due', () => {
+      expect(
+        proceedBlockedReason(ctx({ stepId: 'payment', totalFees: 25, paymentMethodSettling: true }))
+      ).toBe(PAYMENT_METHOD_SETTLING_REASON);
+      expect(
+        proceedBlockedReason(ctx({ stepId: 'payment', totalFees: 0, paymentMethodSettling: true }))
+      ).toBeNull();
     });
 
     it('blocks while recovered class availability is unresolved', () => {

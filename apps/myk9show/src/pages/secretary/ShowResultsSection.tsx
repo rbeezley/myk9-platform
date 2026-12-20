@@ -77,13 +77,13 @@ export default function ShowResultsSection() {
             isOnline ? (
               <Link
                 to={{ search: nextParams.toString() }}
-                className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-md border px-3 text-sm font-medium"
+                className="inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted/50"
               >
                 <BarChart3 className="h-4 w-4" aria-hidden="true" />
                 Show Stats
               </Link>
             ) : (
-              <p role="status" className="mt-4 text-sm text-muted-foreground">
+              <p role="status" className="text-sm text-muted-foreground">
                 Show Stats needs a connection.
               </p>
             )

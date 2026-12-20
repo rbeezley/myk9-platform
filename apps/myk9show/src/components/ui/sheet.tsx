@@ -112,7 +112,11 @@ const SheetContent = React.forwardRef<
   <SheetPortal>
     <SheetOverlay />
     <SheetPrimitive.Popup ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
-      <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[open]:bg-secondary">
+      {/* p-3.5/-m-3.5: the padding carries a 44px touch target around the
+          16px icon without moving it, as DialogContent's close does (MYK9-3289).
+          focus-visible, no offset: the ring traces that 44px box for keyboard
+          users only, inside the sheet edge, not on every tap-open. */}
+      <SheetPrimitive.Close className="absolute right-4 top-4 box-content -m-3.5 p-3.5 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none data-[open]:bg-secondary">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </SheetPrimitive.Close>

@@ -48,7 +48,7 @@ import { MANAGER_SHOW_TABS, type ShowTabId } from '@/routes/showManagementSectio
 import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessSignals';
 import type { Show } from '@/types/show-types';
 import type { GeneratedPremium } from '@/types/premium-types';
-import { useShowAttentionTabLabel } from '@/features/show-map/showAttentionLabelStore';
+import { useTabsWithAttentionCount } from '@/features/show-map/showAttentionLabelStore';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { premiumOrganizationMismatch } from './showFormPremiumSync';
 import { fetchPremiumFacts } from '@/features/premium/fetchPremium';
@@ -153,15 +153,7 @@ function AuthorizedShowManagementShell({
 }: AuthorizedShowManagementShellProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  // MYK9-3254: Show Desk and Needs Attention publish the count; other tabs show none (no extra cost).
-  const attentionLabel = useShowAttentionTabLabel(show.id);
-  const tabsWithAttention = useMemo(
-    () =>
-      sectionTabs.map(tab =>
-        tab.id === 'attention' && attentionLabel ? { ...tab, count: attentionLabel } : tab
-      ),
-    [attentionLabel, sectionTabs]
-  );
+  const tabsWithAttention = useTabsWithAttentionCount(show.id, sectionTabs);
   const [searchParams, setSearchParams] = useSearchParams();
   const updateShowLocally = useShowStore(s => s.updateShow);
   // Read from the ROUTER's params, not `window.location`: this shell is mounted

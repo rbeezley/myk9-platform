@@ -1,5 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
+
+import type { PrimaryTabDef } from '@/components/common/PrimaryTabs';
 
 /**
  * MYK9-3254: the Needs Attention count on the tab strip. Only the two pages that already build the
@@ -34,4 +36,13 @@ export function usePublishShowAttentionLabel(showId: string, label: string): voi
     publish(showId, label);
   }, [label, publish, showId]);
   useEffect(() => () => clear(showId), [clear, showId]);
+}
+
+/** The tab strip with the published count on the Needs Attention tab (no count until published). */
+export function useTabsWithAttentionCount(showId: string, tabs: PrimaryTabDef[]): PrimaryTabDef[] {
+  const label = useShowAttentionTabLabel(showId);
+  return useMemo(
+    () => tabs.map(tab => (tab.id === 'attention' && label ? { ...tab, count: label } : tab)),
+    [label, tabs]
+  );
 }

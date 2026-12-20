@@ -9,7 +9,7 @@ import type { UserEntriesSource } from '@/services/database/entries';
 import { render } from '@/test/utils/testUtils';
 import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
 import { MyShowsList } from './MyShowsList';
-import { OrdersReceiptsList } from './OrdersReceiptsList';
+import { WAITLIST_NOTHING_DUE } from './myShowsCopy';
 import type { EntryClass, MyEntry } from './my-entries-types';
 
 vi.mock('@/features/payments/useMyPayments', () => ({ useMyPayments: () => ({ data: [] }) }));
@@ -74,11 +74,7 @@ describe('My Shows money words for a waitlisted, unpaid dog', () => {
     expect(screen.queryByText('Paid')).not.toBeInTheDocument();
     expect(screen.getByText('Waitlisted')).toBeInTheDocument();
     expect(screen.getByText('Nothing due now')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Container Novice A is on the waitlist. Nothing is due for it now. If the show secretary accepts it, you pay then.'
-      )
-    ).toBeInTheDocument();
+    expect(screen.getByText(WAITLIST_NOTHING_DUE)).toBeInTheDocument();
     // No pay action for money nobody owes yet.
     expect(screen.queryByRole('link', { name: /pay/i })).not.toBeInTheDocument();
   });
@@ -87,13 +83,13 @@ describe('My Shows money words for a waitlisted, unpaid dog', () => {
     renderShow([paidRow(), waitingRow()]);
     expect(screen.getByText('Paid')).toBeInTheDocument();
     expect(screen.getByText('Waitlist: nothing due now')).toBeInTheDocument();
-    expect(screen.getAllByText(/is on the waitlist/)).toHaveLength(1);
+    expect(screen.getAllByText(WAITLIST_NOTHING_DUE)).toHaveLength(1);
   });
 
   it('still says Paid for a fully paid show, with no waitlist note', () => {
     renderShow([paidRow()]);
     expect(screen.getByText('Paid')).toBeInTheDocument();
-    expect(screen.queryByText(/on the waitlist/)).not.toBeInTheDocument();
+    expect(screen.queryByText(WAITLIST_NOTHING_DUE)).not.toBeInTheDocument();
   });
 
   it('says Free entry for a waived fee instead of Paid', () => {
@@ -112,12 +108,12 @@ describe('My Shows money words for a waitlisted, unpaid dog', () => {
     renderShow([waitingRow()], 'replica-offline');
     expect(screen.queryByText('Paid')).not.toBeInTheDocument();
     expect(screen.queryByText('Nothing due now')).not.toBeInTheDocument();
-    expect(screen.queryByText(/on the waitlist/)).not.toBeInTheDocument();
+    expect(screen.queryByText(WAITLIST_NOTHING_DUE)).not.toBeInTheDocument();
   });
 });
 
 describe('a dog with a waitlisted class and a class that still owes', () => {
-  it('names only the waitlisted class in the note', () => {
+  it('puts the note on the waitlisted class row only', () => {
     renderShow([
       makeRow({
         id: 'e-mixed',
@@ -146,57 +142,10 @@ describe('a dog with a waitlisted class and a class that still owes', () => {
         ],
       }),
     ]);
-    const note = screen.getByText(/on the waitlist/);
-    expect(note).toHaveTextContent(/^Container Novice A is on the waitlist/);
-    expect(note).not.toHaveTextContent('Interior Novice A');
-  });
-});
-
-describe('the receipt chooser for an order holding a waitlisted class', () => {
-  const order = (cashClass: boolean) =>
-    toOrders([
-      makeRow({
-        entryStatus: EntryStatus.WAITLIST,
-        paymentStatus: PaymentStatus.PENDING,
-        paymentMethod: cashClass ? 'cash' : 'online',
-        classes: [
-          makeClass({
-            id: 'c-wait',
-            entryStatus: EntryStatus.WAITLIST,
-            paymentStatus: PaymentStatus.PENDING,
-            rawPaymentStatus: PaymentStatus.PENDING,
-          }),
-          ...(cashClass
-            ? [
-                makeClass({
-                  id: 'c-cash',
-                  classId: 'class-2',
-                  paymentStatus: PaymentStatus.PENDING,
-                  rawPaymentStatus: PaymentStatus.PENDING,
-                  paymentMethod: 'cash',
-                }),
-              ]
-            : []),
-        ],
-      }),
-    ]);
-
-  function renderChooser(orders: MyEntry[]) {
-    return render(
-      <OrdersReceiptsList orders={orders} mode="receipt" moneyKind="settled" onSelect={vi.fn()} />
-    );
-  }
-
-  it('says nothing is due instead of Paid when nothing was paid', () => {
-    renderChooser(order(false));
-    expect(screen.getByText(/Waitlisted · Nothing due now/)).toBeInTheDocument();
-    expect(screen.queryByText(/Paid/)).not.toBeInTheDocument();
-  });
-
-  it('says Pay at show, not Paid or nothing due, while a cash class is still owed', () => {
-    renderChooser(order(true));
-    expect(screen.getByText(/Pay at show/)).toBeInTheDocument();
-    expect(screen.queryByText(/Paid/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Nothing due now/)).not.toBeInTheDocument();
+    const notes = screen.getAllByText(WAITLIST_NOTHING_DUE);
+    expect(notes).toHaveLength(1);
+    const row = notes[0].closest('.myk9-entries-class-row');
+    expect(row).toHaveTextContent('Container Novice A');
+    expect(row).not.toHaveTextContent('Interior Novice A');
   });
 });

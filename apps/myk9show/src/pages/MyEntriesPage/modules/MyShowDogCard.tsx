@@ -28,7 +28,7 @@ import type { MyEntry } from './my-entries-types';
 import type { JudgeByClassId } from './useMyShowJudges';
 import { deriveDogChip } from './myShowDogState';
 import { dogCardAnchorId } from './dogCardAnchor';
-import { armbandLabel, PENDING_REVIEW_REASSURANCE, waitlistNoteText } from './myShowsCopy';
+import { armbandLabel, PENDING_REVIEW_REASSURANCE } from './myShowsCopy';
 import { isUnpaidWaitlisted } from './settledMoneyWord';
 import { formatArmbandDisplay, UNASSIGNED_ARMBAND_DISPLAY } from '@/utils/armbandUtils';
 import type { RefundNote } from './showMoneyState';
@@ -94,11 +94,12 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
   onClassChanged,
   onResultRevealClick,
 }) => {
-  // Unconfirmed rows make no money claim at all (MYK9-629).
-  const waitingClasses =
+  // Rows the waitlist note speaks for. Unconfirmed rows make no money claim (MYK9-629).
+  const waitingIds = new Set(
     moneyUnknown || checkInContext.isPastShow || isShowCancelled
       ? []
-      : dog.classes.filter(isUnpaidWaitlisted);
+      : dog.classes.filter(isUnpaidWaitlisted).map(cls => cls.id)
+  );
   const chip = deriveDogChip(dog, {
     isPastShow: checkInContext.isPastShow,
     isShowCancelled,
@@ -165,6 +166,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
             onPaper={cls.classId ? paperClassIds?.has(cls.classId) === true : false}
             order={ordersById[cls.orderId]}
             refundNote={classRefunds?.[cls.id]}
+            waitlistNothingDue={waitingIds.has(cls.id)}
             checkInContext={checkInContext}
             showTrialNumber={showTrialNumber}
             showId={showId}
@@ -186,12 +188,6 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
       {refundNote && <p className="myk9-entries-dog-note">{refundNoteText(refundNote)}</p>}
 
       {isPendingReview && <p className="myk9-entries-dog-note">{PENDING_REVIEW_REASSURANCE}</p>}
-
-      {waitingClasses.length > 0 && (
-        <p className="myk9-entries-dog-note">
-          {waitlistNoteText(waitingClasses.map(cls => cls.name))}
-        </p>
-      )}
     </div>
   );
 };

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShowWorkbenchShowDeskPage } from '@/pages/secretary/ShowWorkbenchShowDeskPage';
 import type { ReactNode } from 'react';
@@ -151,6 +151,15 @@ vi.mock('@/store/trialStore', () => ({
     selector(trialStoreState),
 }));
 
+// The real panel needs a data router (useBlocker); this stub opens the tool named by ?tool=.
+vi.mock('@/features/show-map/ShowDeskToolsSheet', () => ({
+  ShowDeskToolPanel: ({ tools }: { tools: Array<{ id: string; title: string }> }) => {
+    const [searchParams] = useSearchParams();
+    const requested = searchParams.get('tool');
+    const tool = tools.find(candidate => candidate.id === requested);
+    return tool ? <div data-testid="show-desk-tool-panel">{tool.title}</div> : null;
+  },
+}));
 vi.mock('@/features/show-map/ShowDeskPanel', () => ({
   default: ({
     entries,
@@ -620,6 +629,23 @@ describe('ShowWorkbenchShowDeskPage', () => {
 
     expect(trialStoreState.loadTrials).toHaveBeenCalledTimes(1);
     expect(trialStoreState.loadTrialClasses).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the Tasks and notes tool reachable from Needs Attention when the schedule read failed (MYK9-3254)', async () => {
+    trialStoreState.trialsReadStatus = 'error';
+    trialStoreState.trialsReadError = 'Trial read failed';
+    trialStoreState.trialsHasConfirmedSnapshot = false;
+    trialStoreState.trialClassesReadStatus = 'error';
+    trialStoreState.trialClassesReadError = 'Class read failed';
+    trialStoreState.trialClassesHasConfirmedSnapshot = false;
+    getEntriesForShowMock.mockResolvedValue({ data: [], error: null });
+
+    renderPage(undefined, '/shows/show-1/show-day?tool=tasks-notes');
+
+    expect(await screen.findByText("Couldn't load the show schedule.")).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('show-desk-tool-panel', {}, { timeout: 5000 })
+    ).toHaveTextContent('Tasks and notes');
   });
 
   it('holds Show Desk while the initial schedule snapshot is loading', async () => {

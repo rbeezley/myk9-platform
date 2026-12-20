@@ -19,6 +19,11 @@ export interface ShowAttentionInput {
   cockpitItems: readonly SecretaryCockpitAttention[];
   /** The cockpit's own items could not be built (schedule or entries unread). */
   cockpitUnread: boolean;
+  /**
+   * The cockpit's items were built, but a source behind them (held entries, the waitlist, refund
+   * decisions) was not read, so known items stay listed and the count is a floor.
+   */
+  cockpitPartial?: boolean;
   /** Reportable plus urgent incidents; `null` = the incidents read did not succeed. */
   incidentReportableCount: number | null;
   /** Open ("todo") tasks for this show; `null` = the read did not succeed. */
@@ -48,7 +53,10 @@ export function buildShowAttention(input: ShowAttentionInput): ShowAttention {
   const incidents = input.incidentReportableCount ?? 0;
   const tasks = input.tasksOpenCount ?? 0;
   const incomplete =
-    input.cockpitUnread || input.incidentReportableCount === null || input.tasksOpenCount === null;
+    input.cockpitUnread ||
+    input.cockpitPartial === true ||
+    input.incidentReportableCount === null ||
+    input.tasksOpenCount === null;
 
   const extra: SecretaryCockpitAttention[] = [];
   if (incidents > 0) {

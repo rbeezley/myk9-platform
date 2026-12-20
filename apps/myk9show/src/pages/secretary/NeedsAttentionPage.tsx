@@ -25,9 +25,11 @@ function AttentionList({
   showId,
   title,
   items,
+  classNameById,
 }: {
   showId: string;
   title: string;
+  classNameById: ReadonlyMap<string, string>;
   items: readonly SecretaryCockpitAttention[];
 }) {
   if (items.length === 0) return null;
@@ -39,18 +41,27 @@ function AttentionList({
       <ul className="divide-y rounded-xl border bg-card">
         {items.map(item => {
           const href = itemHref(showId, item);
+          const className = item.classId ? classNameById.get(item.classId) : undefined;
+          const text = className ? `${className} · ${item.label}` : item.label;
+          // A reason that only repeats the row adds nothing to read.
+          const reason =
+            item.reason && item.reason !== item.label && item.reason !== text ? item.reason : null;
           return (
             <li
               key={item.id}
               className="flex min-h-11 items-center justify-between gap-3 px-4 py-2"
             >
-              <span className="text-sm">{item.label}</span>
+              <span className="text-sm">
+                {text}
+                {reason && <span className="block text-xs text-muted-foreground">{reason}</span>}
+              </span>
               {href && (
                 <Link
                   to={href}
                   className="min-h-11 shrink-0 content-center text-sm font-medium text-primary underline-offset-2 hover:underline"
                 >
                   {item.destinationName ? `Open ${item.destinationName}` : 'Open'}
+                  {className && <span className="sr-only"> for {className}</span>}
                 </Link>
               )}
             </li>
@@ -92,8 +103,18 @@ function NeedsAttentionBody({ show }: { show: Show }) {
           Nothing needs attention.
         </p>
       )}
-      <AttentionList showId={show.id} title="Blocking the show" items={blockers} />
-      <AttentionList showId={show.id} title="Other work" items={rest} />
+      <AttentionList
+        showId={show.id}
+        title="Blocking the show"
+        items={blockers}
+        classNameById={attention.classNameById}
+      />
+      <AttentionList
+        showId={show.id}
+        title="Other work"
+        items={rest}
+        classNameById={attention.classNameById}
+      />
     </div>
   );
 }

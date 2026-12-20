@@ -30,6 +30,11 @@ import { useShowDeskData } from './useShowDeskData';
 import { filterShowDeskTools } from './showDeskToolSwitches';
 import { buildShowDeskDoorTools } from './showDeskDoorTools';
 
+const ShowDeskToolPanel = lazy(() =>
+  import('@/features/show-map/ShowDeskToolsSheet').then(module => ({
+    default: module.ShowDeskToolPanel,
+  }))
+);
 const ShowDeskPanel = lazy(() => import('@/features/show-map/ShowDeskPanel'));
 
 /** The retired `?tool=people-at-show` link lands on Entry Forms' Check-in desk (MYK9-1690). */
@@ -274,23 +279,41 @@ function ShowWorkbenchShowDeskBody() {
     return <LoadingSkeleton variant="cards" count={2} />;
   }
 
+  // MYK9-3254: Needs Attention links an incident or task here with `?tool=`. These two tools read
+  // their own data, so they stay reachable while the schedule or entries could not be read.
+  const reachableTools = (
+    <Suspense fallback={null}>
+      <ShowDeskToolPanel
+        tools={allShowDeskTools.filter(
+          tool => tool.id === 'incident-log' || tool.id === 'tasks-notes'
+        )}
+      />
+    </Suspense>
+  );
+
   if (scheduleUnavailable) {
     return (
-      <ShowDeskScheduleUnavailable
-        hasConfirmedSnapshot={scheduleHasConfirmedSnapshot}
-        readFailed={scheduleReadFailed}
-        readPending={scheduleReadPending}
-        onRetry={() => void retrySchedule()}
-      />
+      <>
+        <ShowDeskScheduleUnavailable
+          hasConfirmedSnapshot={scheduleHasConfirmedSnapshot}
+          readFailed={scheduleReadFailed}
+          readPending={scheduleReadPending}
+          onRetry={() => void retrySchedule()}
+        />
+        {reachableTools}
+      </>
     );
   }
 
   if (entriesFailed) {
     return (
-      <ShowDeskEntriesFailed
-        pausedWhat="Entry counts and the Check-in desk are"
-        onRetry={() => void refetchShowEntries()}
-      />
+      <>
+        <ShowDeskEntriesFailed
+          pausedWhat="Entry counts and the Check-in desk are"
+          onRetry={() => void refetchShowEntries()}
+        />
+        {reachableTools}
+      </>
     );
   }
 

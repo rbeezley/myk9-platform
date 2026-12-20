@@ -19,6 +19,7 @@ import { getClosedShowEntryBlock, isShowClosedForEntries } from './closedShowEnt
 import { useShowDeskSnapshot } from './useShowDeskSnapshot';
 import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
 import { buildShowAttention } from './showAttention';
+import { waitingSourcesUnread } from './showDeskWaitingSignals';
 import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
 import { WaitlistSpotChoice } from './cockpit/WaitlistSpotChoice';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
@@ -68,12 +69,12 @@ export default function ShowDeskPanel({
   const {
     state,
     tree,
-    waiting,
     waitlistPending,
     trialLabelById,
     paperwork,
     snapshot,
     effectiveScopeNow,
+    waiting,
   } = useShowDeskSnapshot({
     show,
     trials,
@@ -90,10 +91,11 @@ export default function ShowDeskPanel({
         showId: show.id,
         cockpitItems: buildSecretaryCockpitModel(snapshot, {}).attention.all,
         cockpitUnread: attentionUnread ?? false,
+        cockpitPartial: waitingSourcesUnread(waiting),
         incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
         tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
       }),
-    [attentionExtras, attentionUnread, show.id, snapshot]
+    [attentionExtras, attentionUnread, show.id, snapshot, waiting]
   );
   usePublishShowAttentionLabel(show.id, canManageShow ? attention.countLabel : '');
   const { executor, navigateTo, runOrderAutoSort } = state;

@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 
 import { render } from '@/test/utils/testUtils';
-import type { ShowAttention } from '@/features/show-map/showAttention';
+import type { ShowAttentionView } from '@/features/show-map/useShowAttention';
 
 import NeedsAttentionPage from './NeedsAttentionPage';
 
@@ -16,7 +16,7 @@ vi.mock('@/features/show-map/useShowAttention', () => ({
   useShowAttention: () => state.attention,
 }));
 
-function attention(overrides: Partial<ShowAttention>): ShowAttention {
+function attention(overrides: Partial<ShowAttentionView>): ShowAttentionView {
   return {
     items: [],
     count: 0,
@@ -24,6 +24,7 @@ function attention(overrides: Partial<ShowAttention>): ShowAttention {
     countLabel: '0',
     urgentIncidents: 0,
     blockerCount: 0,
+    classNameById: new Map(),
     ...overrides,
   };
 }
@@ -91,5 +92,38 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     renderPage();
     expect(screen.queryByText('Nothing needs attention.')).not.toBeInTheDocument();
     expect(screen.getByText(/Some checks could not run/)).toBeInTheDocument();
+  });
+
+  it('names the class on each row and gives the reason when it adds something', () => {
+    state.attention = attention({
+      count: 2,
+      countLabel: '2',
+      classNameById: new Map([
+        ['c1', 'Interior Novice A'],
+        ['c2', 'Interior Novice B'],
+      ]),
+      items: [
+        {
+          id: 'sig-c1',
+          kind: 'blocker',
+          label: "Collect judge's initials",
+          reason: 'The judge has not initialed the scoresheet',
+          classId: 'c1',
+          destination: { kind: 'command', commandId: 'x' },
+        },
+        {
+          id: 'sig-c2',
+          kind: 'blocker',
+          label: "Collect judge's initials",
+          reason: "Collect judge's initials",
+          classId: 'c2',
+          destination: { kind: 'command', commandId: 'y' },
+        },
+      ],
+    });
+    renderPage();
+    expect(screen.getByText(/Interior Novice A · Collect judge's initials/)).toBeInTheDocument();
+    expect(screen.getByText(/Interior Novice B · Collect judge's initials/)).toBeInTheDocument();
+    expect(screen.getByText('The judge has not initialed the scoresheet')).toBeInTheDocument();
   });
 });

@@ -82,4 +82,13 @@ describe('buildShowAttention (MYK9-3254)', () => {
     expect(result.countLabel).toBe('0');
     expect(result.urgentIncidents).toBe(0);
   });
+
+  it('keeps known items but never reads clear when a waiting source was not read', () => {
+    const none = buildShowAttention({ ...base, cockpitItems: [], cockpitPartial: true });
+    expect(none.countLabel).toBe('?');
+    expect(none.incomplete).toBe(true);
+    const some = buildShowAttention({ ...base, cockpitPartial: true });
+    expect(some.countLabel).toBe('2+');
+    expect(some.items).toHaveLength(2);
+  });
 });

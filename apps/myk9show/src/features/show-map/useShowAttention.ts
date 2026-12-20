@@ -3,8 +3,10 @@ import { useMemo } from 'react';
 import { useShowDeskData } from '@/pages/secretary/useShowDeskData';
 import type { Show } from '@/types/show-types';
 
+import { buildCockpitClassLabelResolver } from './cockpit/secretaryCockpitClassLabel';
 import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
 import { buildShowAttention, type ShowAttention } from './showAttention';
+import { waitingSourcesUnread } from './showDeskWaitingSignals';
 import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
 import { useShowDeskSnapshot } from './useShowDeskSnapshot';
 
@@ -14,9 +16,14 @@ import { useShowDeskSnapshot } from './useShowDeskSnapshot';
  * count from its own snapshot, so there is one count. Always the whole show: no day, class or status filter applies here.
  * Call it only for a viewer who manages the show.
  */
-export function useShowAttention(show: Show): ShowAttention {
+/** The attention, plus each class's display name so a row can say which class it is about. */
+export interface ShowAttentionView extends ShowAttention {
+  classNameById: ReadonlyMap<string, string>;
+}
+
+export function useShowAttention(show: Show): ShowAttentionView {
   const data = useShowDeskData(show.id);
-  const { snapshot } = useShowDeskSnapshot({
+  const { snapshot, waiting } = useShowDeskSnapshot({
     show,
     trials: data.showMapTrials,
     classes: data.showClasses,
@@ -28,6 +35,7 @@ export function useShowAttention(show: Show): ShowAttention {
   // Items built from an unread schedule or entries would read as a calm zero.
   const cockpitUnread =
     !data.scheduleHasConfirmedSnapshot || data.showEntriesLoading || !data.entriesKnown;
+  const waitingPartial = waitingSourcesUnread(waiting);
   const cockpitItems = useMemo(
     () => buildSecretaryCockpitModel(snapshot, {}).attention.all,
     [snapshot]
@@ -39,12 +47,14 @@ export function useShowAttention(show: Show): ShowAttention {
         showId: show.id,
         cockpitItems,
         cockpitUnread,
+        cockpitPartial: waitingPartial,
         incidentReportableCount: data.incidentsKnown ? data.incidentSummary.reportableCount : null,
         tasksOpenCount: data.tasksOpenCount,
       }),
     [
       cockpitItems,
       cockpitUnread,
+      waitingPartial,
       data.incidentSummary.reportableCount,
       data.incidentsKnown,
       data.tasksOpenCount,
@@ -52,5 +62,9 @@ export function useShowAttention(show: Show): ShowAttention {
     ]
   );
   usePublishShowAttentionLabel(show.id, attention.countLabel);
-  return attention;
+  const classNameById = useMemo(() => {
+    const labelOf = buildCockpitClassLabelResolver(snapshot.classes);
+    return new Map(snapshot.classes.map(cls => [cls.id, labelOf(cls)]));
+  }, [snapshot.classes]);
+  return useMemo(() => ({ ...attention, classNameById }), [attention, classNameById]);
 }

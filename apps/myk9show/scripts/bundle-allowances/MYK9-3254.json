@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3254",
-  "kb": 15,
-  "reason": "The Needs Attention tab, its page and the shared attention hooks that now run in the show shell (so the tab count is on every tab). Step 3 removes the Show Desk strip count and header count; the allowance is lowered then if the build shrinks."
+  "kb": 18,
+  "reason": "The Needs Attention tab, its page, the shared attention model and the Show Desk read hooks it reuses. Part 2 removes the Show Desk strip and header count; the allowance is lowered then if the build shrinks."
 }

@@ -17,7 +17,7 @@ import {
 export type EntryStatusTone = 'warn' | 'info' | 'ok';
 
 export type EntryStatusAction =
-  | { kind: 'finish-steps'; count: number }
+  | { kind: 'finish-steps'; count: number; partial?: boolean }
   | { kind: 'edit-dates'; everyone?: true }
   | { kind: 'publish' }
   | { kind: 'late-entry' }
@@ -37,7 +37,8 @@ export interface EntryStatusCardModel {
 
 /** How the publish steps read: counted, still being read, or unreadable (offline or failed). */
 export type PublishStepsState =
-  | { state: 'ready'; count: number }
+  /** `partial`: a registry source did not read, so `count` is a floor ("N+"), never all clear. */
+  | { state: 'ready'; count: number; partial?: boolean }
   | { state: 'checking' }
   | { state: 'unavailable'; offline: boolean };
 
@@ -128,6 +129,8 @@ export function buildEntryStatusCard(input: EntryStatusCardInput): EntryStatusCa
         secondary: [DATES],
       };
     }
+    const partial = steps.partial === true;
+    const n = partial ? `${steps.count}+` : `${steps.count}`;
     if (phase === 'closed') {
       return {
         tone: 'warn',
@@ -142,14 +145,14 @@ export function buildEntryStatusCard(input: EntryStatusCardInput): EntryStatusCa
       // The scheduled opening has passed and the show is still a draft: nobody could enter.
       const why =
         steps.count > 0
-          ? `${steps.count === 1 ? 'One issue is' : `${steps.count} issues are`} preventing exhibitors from entering.`
+          ? `${steps.count === 1 && !partial ? 'One issue is' : `${n} issues are`} preventing exhibitors from entering.`
           : 'The show is not published, so exhibitors cannot enter.';
       return {
         tone: 'warn',
         pill: 'Action needed',
         headline: 'Entries did not open as scheduled',
         detail: `Entries were scheduled to open ${opens}. ${why}`,
-        primary: steps.count > 0 ? { kind: 'finish-steps', count: steps.count } : PUBLISH,
+        primary: steps.count > 0 ? { kind: 'finish-steps', count: steps.count, partial } : PUBLISH,
         secondary: [DATES, PREVIEW],
       };
     }
@@ -159,7 +162,18 @@ export function buildEntryStatusCard(input: EntryStatusCardInput): EntryStatusCa
         pill: 'Action needed',
         headline: opens,
         detail: `Closes ${closes}. Not published yet, so exhibitors cannot enter.`,
-        primary: { kind: 'finish-steps', count: steps.count },
+        primary: { kind: 'finish-steps', count: steps.count, partial },
+        secondary: [DATES],
+      };
+    }
+    if (partial) {
+      // Nothing found, but part of the check did not read: not "Ready to publish".
+      return {
+        tone: 'info',
+        pill: 'Unable to check',
+        headline: opens,
+        detail: 'Some publishing requirements could not be checked yet.',
+        primary: null,
         secondary: [DATES],
       };
     }

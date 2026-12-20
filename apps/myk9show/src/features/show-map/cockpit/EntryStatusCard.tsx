@@ -85,7 +85,11 @@ export function EntryStatusCard({
       case 'finish-steps':
         return (
           <Button key={action.kind} variant={variant} className={className} onClick={seeSteps}>
-            {action.count === 1 ? 'Finish 1 step' : `Finish ${action.count} steps`}
+            {action.partial
+              ? `Finish ${action.count}+ steps`
+              : action.count === 1
+                ? 'Finish 1 step'
+                : `Finish ${action.count} steps`}
           </Button>
         );
       case 'edit-dates':

@@ -7,7 +7,7 @@ import {
   requirementActionLabel,
   savedShowBlockerHref,
   splitRequirementMessage,
-  withoutBlockerDuplicates,
+  withoutServerOwnedFacts,
 } from '../publishAttention';
 import type { PublishBlocker } from '../publishBlockers';
 
@@ -80,7 +80,7 @@ describe('publish requirement links and words (MYK9-3285)', () => {
   });
 
   it('names the action, and says "Fix it" only when nothing shorter fits', () => {
-    expect(publishBlockerActionLabel(b('premium_not_published'))).toBe('Edit premium list');
+    expect(publishBlockerActionLabel(b('premium_not_published'))).toBe('Open premium settings');
     expect(publishBlockerActionLabel(b('something_new'))).toBe('Fix it');
     expect(requirementActionLabel('eventNumber')).toBe('Add event number');
     expect(requirementActionLabel('judges')).toBe('Assign judge');
@@ -104,24 +104,17 @@ describe('publish requirement links and words (MYK9-3285)', () => {
   });
 });
 
-describe('withoutBlockerDuplicates (MYK9-3285)', () => {
+describe('withoutServerOwnedFacts (MYK9-3285)', () => {
   const items = [
-    { id: 'entryWindow' as const, message: 'Entry dates are missing.' },
-    { id: 'eventNumber' as const, message: 'Event number is missing.' },
+    { id: 'entryWindow' as const, message: 'AKC requires when entries open and close.' },
+    { id: 'eventNumber' as const, message: 'AKC requires an event number.' },
   ];
 
-  it('drops the warn-only row the server already lists as required', () => {
-    const out = withoutBlockerDuplicates(items, {
-      state: 'ready',
-      blockers: [b('entry_dates_missing')],
-    });
-    expect(out.map(i => i.id)).toEqual(['eventNumber']);
+  it('leaves missing entry dates to the server check on a draft, whatever it has answered', () => {
+    expect(withoutServerOwnedFacts(items, true).map(item => item.id)).toEqual(['eventNumber']);
   });
 
-  it('keeps every row while the server has not answered, or names something else', () => {
-    expect(withoutBlockerDuplicates(items, { state: 'checking', blockers: [] })).toBe(items);
-    expect(
-      withoutBlockerDuplicates(items, { state: 'ready', blockers: [b('payouts_not_enabled')] })
-    ).toEqual(items);
+  it('keeps every row once the show is public', () => {
+    expect(withoutServerOwnedFacts(items, false)).toBe(items);
   });
 });

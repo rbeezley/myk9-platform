@@ -4,7 +4,6 @@ import { CLASS_STATUS } from '@myk9/core';
 
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useSecretaryShowEntriesQuery } from '@/hooks/queries/useEntriesDatabase';
-import { useShowJudges } from '@/hooks/queries/useShowJudges';
 import { useShowEntryMethod } from '@/features/registration/useShowEntryMethod';
 import { getTrialTimezone } from '@/features/registries';
 import { useResultSubmissions } from '@/hooks/mutations/useResultSubmission';
@@ -19,7 +18,7 @@ import { useSecretaryTasks } from '@/hooks/queries/useSecretaryTasks';
 import type { SecretaryTask } from '@/pages/secretary/SecretaryDashboardPage/types';
 import type { SyncableTrialClass } from '@/store/trial-store-types';
 import type { ShowWorkbenchClassSummary } from '@/features/show-workbench/showWorkbenchTypes';
-import { resolveOverviewJudgesWithRoster } from '@/components/shows/overview/overviewJudges';
+import { useShowJudgesForChecks } from '@/features/publishing/useShowJudgesForChecks';
 import { buildClassEntryBreakdowns } from '@/features/entry-operations/classEntryBreakdown';
 import { isValidUUID } from '@/utils/validation';
 
@@ -40,7 +39,6 @@ import { useShowDeskScheduleRead } from './useShowDeskScheduleRead';
 /** Stable identities so a missing read does not remint an array each render. */
 const EMPTY_INCIDENTS: Awaited<ReturnType<typeof listShowIncidentCloseout>> = [];
 const EMPTY_TASKS: SecretaryTask[] = [];
-const EMPTY_ROSTER: NonNullable<ReturnType<typeof useShowJudges>['data']> = [];
 
 /**
  * MYK9-3254: every read the secretary's show home is built from -- the show, its schedule,
@@ -75,8 +73,6 @@ export function useShowDeskData(showId: string | undefined) {
     isEnabled: Boolean(showId),
   });
   const { showMapEntries, putBackEntries } = useShowDeskEntryViews(showEntries);
-  const judgeRosterQuery = useShowJudges(showId);
-  const showJudgeRoster = judgeRosterQuery.data ?? EMPTY_ROSTER;
   const { data: resultSubmissions = [] } = useResultSubmissions(showId || '');
 
   const entryTallies = useMemo(() => tallyEntriesByClass(showEntries), [showEntries]);
@@ -132,10 +128,11 @@ export function useShowDeskData(showId: string | undefined) {
     [associatedTrials, resultSubmissions]
   );
 
-  const effectiveJudges = useMemo(
-    () =>
-      resolveOverviewJudgesWithRoster(currentShow?.assignedJudges, showJudgeRoster, showClasses),
-    [currentShow?.assignedJudges, showClasses, showJudgeRoster]
+  // MYK9-3285: one judges read for display and for publishing checks, shared with Entry Forms.
+  const { judges: effectiveJudges, forChecks: judgesForChecks } = useShowJudgesForChecks(
+    showId,
+    currentShow?.assignedJudges,
+    showClasses
   );
 
   const incidentEntryOptions = useMemo(() => {
@@ -199,12 +196,8 @@ export function useShowDeskData(showId: string | undefined) {
     (showTasksData !== undefined && !isQueryCurrent(tasksQuery, isOnline)) ||
     (entriesKnown && showEntriesIsError) ||
     (scheduleHasConfirmedSnapshot && scheduleReadFailed);
-  // MYK9-3285 (Codex round 3): a roster that is loading, failed or stale is not "no judges".
-  // Publishing checks read the judges only when this holds; otherwise judge facts stay unchecked.
-  const judgeRosterCurrent = isQueryCurrent(judgeRosterQuery, isOnline);
   return {
     readsStale,
-    judgeRosterCurrent,
     currentShow,
     isLoading,
     scheduleHasConfirmedSnapshot,
@@ -225,6 +218,7 @@ export function useShowDeskData(showId: string | undefined) {
     showClasses,
     showMapTrials,
     effectiveJudges,
+    judgesForChecks,
     incidentEntryOptions,
     incidentsKnown,
     incidentSummary,

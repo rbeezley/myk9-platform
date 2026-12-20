@@ -9,7 +9,7 @@ import type { ShowMapClassInput, ShowMapTrialInput } from '@/features/show-map/s
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Show } from '@/types/show-types';
 
-import { countPublishAttention, withoutBlockerDuplicates } from './publishAttention';
+import { countPublishAttention, withoutServerOwnedFacts } from './publishAttention';
 import { usePublishBlockers, type PublishBlockersState } from './usePublishBlockers';
 
 export interface PublishAttention {
@@ -21,6 +21,8 @@ export interface PublishAttention {
   /** The registry's premium facts still empty (warn only). */
   registryItems: readonly PremiumRequirementItem[];
   registry: RegistryId | null;
+  /** The registry check is still reading (not failed): callers may say "checking". */
+  registryChecking: boolean;
   /** Rows on the Needs Attention tab, both kinds. A floor when `unread`. */
   count: number;
   unread: boolean;
@@ -63,24 +65,35 @@ export function usePublishAttention({
   );
   const isDraft = enabled && show.status === 'draft';
   const required = usePublishBlockers(show.id, isDraft);
+  const registryChecking = enabled && (premium.loading === true || scheduleUnread);
   const registryUnread =
     enabled && (premium.loading === true || premium.incomplete === true || scheduleUnread);
   // One object per change of what it holds, so callers can memoize on it.
   return useMemo(() => {
     const registryItems =
-      enabled && !scheduleUnread ? withoutBlockerDuplicates(premium.items, required) : [];
+      enabled && !scheduleUnread ? withoutServerOwnedFacts(premium.items, isDraft) : [];
     const { count, unread } = countPublishAttention({
       isDraft,
       required,
       registryItemCount: registryItems.length,
       registryUnread,
     });
-    return { show, isDraft, required, registryItems, registry: premium.registry, count, unread };
+    return {
+      show,
+      isDraft,
+      required,
+      registryItems,
+      registry: premium.registry,
+      registryChecking,
+      count,
+      unread,
+    };
   }, [
     enabled,
     isDraft,
     premium.items,
     premium.registry,
+    registryChecking,
     registryUnread,
     required,
     scheduleUnread,

@@ -14,7 +14,12 @@ import { ReadyForShowDaySection } from '../ReadyForShowDaySection';
 // same wording and fix targets they had under the Show Desk checklist, now live on Needs Attention;
 // the checklist line links there. Both are driven here from the same reads.
 const harness = vi.hoisted(() => ({
-  officials: { data: undefined as unknown },
+  officials: { data: undefined as unknown, isSuccess: true, fetchStatus: 'idle' } as {
+    data: unknown;
+    isSuccess: boolean;
+    fetchStatus: string;
+    isRefetchError?: boolean;
+  },
   committee: ['A', 'B', 'C'] as string[] | null,
   blockers: { state: 'ready', blockers: [] } as unknown,
 }));
@@ -76,7 +81,8 @@ function renderSection(registryId: string) {
       registryId,
     }),
   ];
-  function Groups() {
+  // One publish read feeds the checklist and the Needs Attention groups, as on Show Desk.
+  function Harness() {
     const publish = usePublishAttention({
       show,
       trials,
@@ -84,23 +90,23 @@ function renderSection(registryId: string) {
       judges: fromAny<never, unknown>(judges),
       enabled: true,
     });
-    return <PublishAttentionGroups publish={publish} />;
+    return (
+      <>
+        <ReadyForShowDaySection
+          show={show}
+          trials={trials}
+          classes={classes}
+          publish={publish}
+          now={new Date('2026-10-15T16:00:00Z')}
+          entryBreakdownByClassId={new Map([['c1', { entered: 4, pending: 0 }]])}
+          paperwork={{ available: true, byClassId: new Map() }}
+          printTrackingInUse={false}
+        />
+        <PublishAttentionGroups publish={publish} />
+      </>
+    );
   }
-  return render(
-    <>
-      <ReadyForShowDaySection
-        show={show}
-        trials={trials}
-        classes={classes}
-        judges={fromAny<never, unknown>(judges)}
-        now={new Date('2026-10-15T16:00:00Z')}
-        entryBreakdownByClassId={new Map([['c1', { entered: 4, pending: 0 }]])}
-        paperwork={{ available: true, byClassId: new Map() }}
-        printTrackingInUse={false}
-      />
-      <Groups />
-    </>
-  );
+  return render(<Harness />);
 }
 
 beforeEach(() => {
@@ -110,6 +116,8 @@ beforeEach(() => {
       chairmen: [],
       stewards: [],
     },
+    isSuccess: true,
+    fetchStatus: 'idle',
   };
   harness.committee = ['A', 'B', 'C'];
   harness.blockers = { state: 'ready', blockers: [] };
@@ -169,6 +177,30 @@ describe('Publish requirements, from the checklist to Needs Attention (MYK9-2643
     const hrefs = Array.from(region.querySelectorAll('a')).map(a => a.getAttribute('href'));
     expect(hrefs[0]).toBe('/shows/show-1?edit=true&editTab=venue&editFocus=own-premium');
     expect(hrefs[1]).toEqual(expect.stringContaining('/shows/show-1'));
+  });
+
+  it.each(['ready', 'checking', 'offline'] as const)(
+    'lists missing entry dates only as required on a draft, never as "won\'t prevent publishing" (server %s)',
+    async state => {
+      harness.blockers =
+        state === 'ready'
+          ? {
+              state,
+              blockers: [{ key: 'entry_dates_missing', waitingOn: 'secretary', eta: null }],
+            }
+          : { state, blockers: [] };
+      renderSection('AKC');
+      const registry = await screen.findByRole('region', { name: /^AKC requirements \(\d+\)$/ });
+      expect(registry).not.toHaveTextContent(/when entries open and close/);
+    }
+  );
+
+  it('does not say everything is handled while a publishing check has not finished', async () => {
+    harness.officials = { ...harness.officials, isSuccess: false, isRefetchError: true };
+    renderSection('UKC');
+    expect(await screen.findByText('Ready for show day')).toBeInTheDocument();
+    expect(screen.queryByText('Everything is handled.')).toBeNull();
+    expect(screen.getByText(/Some publishing checks have not finished/)).toBeInTheDocument();
   });
 
   it('lists no requirement group for a club that publishes its own premium', async () => {

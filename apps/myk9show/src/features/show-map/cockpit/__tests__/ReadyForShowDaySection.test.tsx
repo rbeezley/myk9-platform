@@ -7,6 +7,8 @@ import { render } from '@/test/utils/testUtils';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import type { Show } from '@/types/show-types';
 
+import type { PublishAttention } from '@/features/publishing/usePublishAttention';
+
 import { ReadyForShowDaySection } from '../ReadyForShowDaySection';
 
 const publishInfo = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
@@ -16,17 +18,24 @@ vi.mock('@/features/premium/usePublishInfo', () => ({
   usePublishInfo: () => publishInfo.current,
 }));
 const premiumMissing = vi.hoisted(() => ({ count: 0 }));
-vi.mock('@/features/premium/usePremiumRequirements', () => ({
-  usePremiumRequirements: () => ({
-    items: Array.from({ length: premiumMissing.count }, (_, i) => ({
-      id: 'venue',
+// MYK9-3285: the checklist reads Show Desk's one publish model instead of its own copy.
+function publishWith(count: number, unread = false): PublishAttention {
+  return {
+    show,
+    isDraft: false,
+    required: { state: 'ready', blockers: [] },
+    registryItems: Array.from({ length: count }, (_, i) => ({
+      id: 'venue' as const,
       key: `venue:${i}`,
       message: 'x',
-      href: null,
+      href: '/shows/show-1?edit=true',
     })),
     registry: 'AKC',
-  }),
-}));
+    registryChecking: false,
+    count,
+    unread,
+  };
+}
 const settings = vi.hoisted(() => ({ selfCheckinEnabled: true as boolean | undefined }));
 vi.mock('@/hooks/queries/useShowSettingsDatabase', () => ({
   useShowSettings: () => ({ data: { selfCheckinEnabled: settings.selfCheckinEnabled } }),
@@ -78,6 +87,7 @@ function renderSection(
       entryBreakdownByClassId={new Map([['c1', { entered: 4, pending: 0 }]])}
       paperwork={paperwork}
       printTrackingInUse
+      publish={publishWith(premiumMissing.count)}
       {...overrides}
     />,
     options
@@ -105,6 +115,12 @@ describe('ReadyForShowDaySection', () => {
     renderSection('2026-10-19T16:00:00Z');
     expect(screen.getByText('Everything is handled.')).toBeInTheDocument();
     expect(screen.queryByText('Ready for show day')).not.toBeInTheDocument();
+  });
+
+  it('does not collapse to "Everything is handled" while a publishing check is unfinished (MYK9-3285)', () => {
+    renderSection('2026-10-19T16:00:00Z', { publish: publishWith(0, true) });
+    expect(screen.queryByText('Everything is handled.')).not.toBeInTheDocument();
+    expect(screen.getByText(/Some publishing checks have not finished/)).toBeInTheDocument();
   });
 
   it('fails the premium line, linking the premium card, while required facts are empty (MYK9-2053)', () => {

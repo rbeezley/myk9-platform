@@ -72,7 +72,7 @@ export function savedShowBlockerHref(
 
 const BLOCKER_ACTION: Partial<Record<string, string>> = {
   payouts_not_enabled: 'Open payouts',
-  premium_not_published: 'Edit premium list',
+  premium_not_published: 'Open premium settings',
   entry_dates_missing: 'Set entry dates',
   entry_dates_out_of_order: 'Fix entry dates',
   draw_window_too_short: 'Change entry dates',
@@ -123,22 +123,18 @@ export function splitRequirementMessage(message: string): { line: string; hint: 
 }
 
 /**
- * Registry facts a server blocker already states as required. When the server lists the blocker,
- * the registry's warn-only row for the same gap is dropped, so one gap never reads as both
- * "required" and "won't prevent you from publishing" (Codex round 3).
+ * Registry facts the server's publish check owns while the show is a draft. Publishing is refused
+ * without them (entry_dates_missing), so on a draft they are listed only under "Required to
+ * publish", whether or not that check has answered yet; the warn-only group never says they
+ * "won't prevent you from publishing" (Codex rounds 3 and 4).
  */
-const REGISTRY_FACTS_COVERED_BY_BLOCKER: Readonly<Record<string, readonly PremiumFactId[]>> = {
-  entry_dates_missing: ['entryWindow'],
-};
+const SERVER_OWNED_FACTS: ReadonlySet<PremiumFactId> = new Set<PremiumFactId>(['entryWindow']);
 
-export function withoutBlockerDuplicates<T extends { id: PremiumFactId }>(
+export function withoutServerOwnedFacts<T extends { id: PremiumFactId }>(
   registryItems: readonly T[],
-  required: PublishBlockersState
+  isDraft: boolean
 ): readonly T[] {
-  if (required.state !== 'ready' || required.blockers.length === 0) return registryItems;
-  const covered = new Set<PremiumFactId>(
-    required.blockers.flatMap(b => REGISTRY_FACTS_COVERED_BY_BLOCKER[b.key] ?? [])
-  );
-  if (covered.size === 0) return registryItems;
-  return registryItems.filter(item => !covered.has(item.id));
+  if (!isDraft) return registryItems;
+  const kept = registryItems.filter(item => !SERVER_OWNED_FACTS.has(item.id));
+  return kept.length === registryItems.length ? registryItems : kept;
 }

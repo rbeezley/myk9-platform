@@ -29,6 +29,17 @@ describe('buildEntryStatusCard', () => {
     });
   });
 
+  it('draft with a partial check: a floor of steps, and never "Ready to publish" (MYK9-3285)', () => {
+    expect(
+      build({ status: 'draft', steps: { state: 'ready', count: 2, partial: true } })
+    ).toMatchObject({
+      pill: 'Action needed',
+      primary: { kind: 'finish-steps', count: 2, partial: true },
+    });
+    const none = build({ status: 'draft', steps: { state: 'ready', count: 0, partial: true } });
+    expect(none).toMatchObject({ pill: 'Unable to check', primary: null });
+  });
+
   it('draft with steps: counts them and points at the publish list', () => {
     const card = build({ status: 'draft', steps: { state: 'ready', count: 2 } });
     expect(card).toMatchObject({

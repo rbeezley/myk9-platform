@@ -49,7 +49,7 @@ export function useShowAttention(show: Show): ShowAttentionView {
     show,
     trials: data.showMapTrials,
     classes: data.showClasses,
-    judges: data.judgeRosterCurrent ? data.effectiveJudges : undefined,
+    judges: data.judgesForChecks,
     enabled: true,
     scheduleUnread: !data.scheduleHasConfirmedSnapshot,
   });

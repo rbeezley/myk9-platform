@@ -23,6 +23,7 @@ function publish(overrides: Partial<PublishAttention>): PublishAttention {
     required: { state: 'ready', blockers: [] },
     registryItems: [],
     registry: 'AKC',
+    registryChecking: false,
     count: 0,
     unread: false,
     ...overrides,
@@ -58,7 +59,7 @@ describe('PublishAttentionGroups (MYK9-3285)', () => {
     expect(headings).toEqual(['Required to publish (1)', 'AKC requirements (1)']);
     expect(screen.getByText("These items won't prevent you from publishing.")).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: /^Edit premium list: Publish the premium/ })
+      screen.getByRole('link', { name: /^Open premium settings: Publish the premium/ })
     ).toHaveAttribute('href', expect.stringContaining('s1'));
     expect(screen.getByText('AKC requires a judge for link-one.')).toBeInTheDocument();
     expect(screen.getByText('Assign one to its classes in Select classes.')).toBeInTheDocument();

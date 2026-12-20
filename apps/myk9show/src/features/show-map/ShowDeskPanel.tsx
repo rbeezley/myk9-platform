@@ -207,7 +207,7 @@ export default function ShowDeskPanel({
       entryBreakdownByClassId={entryBreakdownByClassId}
       paperwork={{ byClassId: paperworkByClassId, available: paperworkAvailable }}
       printTrackingInUse={snapshot.printTrackingInUse}
-      judges={judges}
+      publish={publish}
     />
   );
   return (

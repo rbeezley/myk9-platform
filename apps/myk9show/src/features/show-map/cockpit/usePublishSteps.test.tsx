@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { Show } from '@/types/show-types';
 
-const premium = { items: [] as unknown[], registry: 'AKC', loading: false };
+const premium = {
+  items: [] as unknown[],
+  registry: 'AKC',
+  loading: false,
+  incomplete: false,
+};
 const blockers = { state: 'ready', blockers: [] as unknown[] } as {
   state: string;
   blockers: unknown[];
@@ -31,13 +36,20 @@ describe('usePublishSteps', () => {
   it('adds server blockers and premium items', () => {
     Object.assign(blockers, { state: 'ready', blockers: [{}] });
     Object.assign(premium, { items: [{}, {}], loading: false });
-    expect(run().result.current.steps).toEqual({ state: 'ready', count: 3 });
+    expect(run().result.current.steps).toEqual({ state: 'ready', count: 3, partial: false });
   });
 
   it('is still checking while the premium sources load, never a short count', () => {
     Object.assign(blockers, { state: 'ready', blockers: [] });
     Object.assign(premium, { items: [], loading: true });
     expect(run().result.current.steps).toEqual({ state: 'checking' });
+  });
+
+  it('makes the count a floor when a registry source did not read (MYK9-3285)', () => {
+    Object.assign(blockers, { state: 'ready', blockers: [] });
+    Object.assign(premium, { items: [{}], loading: false, incomplete: true });
+    expect(run().result.current.steps).toEqual({ state: 'ready', count: 1, partial: true });
+    Object.assign(premium, { incomplete: false });
   });
 
   it('maps offline and failed to unavailable, and a public show to nothing left', () => {

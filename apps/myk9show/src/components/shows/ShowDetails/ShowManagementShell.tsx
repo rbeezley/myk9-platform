@@ -1,3 +1,4 @@
+import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
 import React, { Suspense, lazy, useMemo, useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -312,7 +313,7 @@ function AuthorizedShowManagementShell({
                 canManageShow={canManageShow}
                 showPublishing={isShowDesk}
                 onOpenPublishing={openPublishing}
-                onSeeBlockers={() => navigate(canonicalShowHref, { replace: true })}
+                onSeeBlockers={() => navigate(getPublishRequirementsHref(show.id))}
               />
             }
           />

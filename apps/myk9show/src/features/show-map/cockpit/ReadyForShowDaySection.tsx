@@ -1,21 +1,16 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, CircleHelp } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
-
-import { PUBLISH_STEPS_ANCHOR } from './BeforeYouCanPublishSection';
+import { Link } from 'react-router-dom';
 
 import { getTrialTimezone } from '@/features/registries';
 import { isInOfflinePromptWindow } from '@/features/offline-readiness/offlinePromptWindow';
 import { useOfflineReadiness } from '@/features/offline-readiness/useOfflineReadiness';
 import { usePublishInfo } from '@/features/premium/usePublishInfo';
-import { usePremiumRequirements } from '@/features/premium/usePremiumRequirements';
-import { PremiumRequirementsNotice } from '@/features/premium/PremiumRequirementsNotice';
-import { ShowPublishBlockers } from '@/features/publishing/ShowPublishBlockers';
-import { resolveShowUses } from '@/features/show-workbench/showUses';
+import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
+import type { PublishAttention } from '@/features/publishing/usePublishAttention';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
 import type { ShowMapClassInput, ShowMapTrialInput } from '../showMapTypes';
 import { useShowWithLiveUses } from '@/features/show-workbench/useShowWithLiveUses';
-import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Show } from '@/types/show-types';
 
 import {
@@ -39,8 +34,11 @@ interface ReadyForShowDaySectionProps {
   };
   /** From the cockpit snapshot (MYK9-1620). */
   printTrackingInUse: boolean;
-  /** The show's judge roster, so judge requirements are listed here; absent leaves them unchecked. */
-  judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
+  /**
+   * MYK9-3285: what publishing still needs, read once by Show Desk (the same model Needs
+   * Attention and the tab count use), so this checklist never reads its own copy.
+   */
+  publish: PublishAttention;
 }
 
 const ICON_CLASS = 'mt-0.5 h-5 w-5 shrink-0';
@@ -98,21 +96,16 @@ function ReadyForShowDayContent({
   entryBreakdownByClassId,
   paperwork,
   printTrackingInUse,
-  judges,
+  publish,
   offlinePromptOpen,
 }: Omit<ReadyForShowDaySectionProps, 'now'> & { offlinePromptOpen: boolean }) {
   const show = useShowWithLiveUses(routeShow);
   const publishInfo = usePublishInfo(show.id, true);
-  // MYK9-2643: the registry's missing premium facts, counted for the line and listed under it
-  // with each Fix it (they used to sit in boxes on the Details tab).
-  const premiumRequirements = usePremiumRequirements(
-    show,
-    trials,
-    classes,
-    judges ?? null,
-    !resolveShowUses(show).publishesOwnPremium
-  );
-  const premiumMissingFacts = premiumRequirements.items.length;
+  // Link to Needs Attention only while something blocks publishing or the check has not answered,
+  // never to an empty section.
+  const publishStillBlocked =
+    publish.isDraft && (publish.required.state !== 'ready' || publish.required.blockers.length > 0);
+  const premiumMissingFacts = publish.registryItems.length;
   const { readiness } = useOfflineReadiness(show.id);
 
   const result = useMemo(() => {
@@ -160,15 +153,8 @@ function ReadyForShowDayContent({
     trials,
   ]);
 
-  // In the last week this list replaces the publish list, so the Entry Forms status card's
-  // "Finish steps" link (#before-you-can-publish) lands here instead (MYK9-3246).
-  const sectionRef = useRef<HTMLElement>(null);
-  const wantedByLink = useLocation().hash === `#${PUBLISH_STEPS_ANCHOR}`;
-  useEffect(() => {
-    if (wantedByLink) sectionRef.current?.scrollIntoView?.({ block: 'start' });
-  }, [wantedByLink]);
-
-  if (result.allClear) {
+  // A count built on an unfinished check is not "everything is handled".
+  if (result.allClear && !publish.unread) {
     return (
       <>
         <section
@@ -186,7 +172,6 @@ function ReadyForShowDayContent({
 
   return (
     <section
-      ref={sectionRef}
       aria-labelledby="ready-for-show-day-title"
       className="scroll-mt-20 space-y-3 rounded-xl border bg-card px-4 py-4"
     >
@@ -196,18 +181,30 @@ function ReadyForShowDayContent({
       <ul className="space-y-3">
         {result.lines.map(line => (
           <LineRow key={line.id} line={line}>
-            {line.id === 'premium' ? (
-              <PremiumRequirementsNotice
-                items={premiumRequirements.items}
-                registry={premiumRequirements.registry}
-                published={show.status !== 'draft'}
-              />
-            ) : line.id === 'visible' ? (
-              <ShowPublishBlockers showId={show.id} clubId={show.clubId} status={show.status} />
+            {(line.id === 'premium' && premiumMissingFacts > 0) ||
+            (line.id === 'visible' && publishStillBlocked) ? (
+              // MYK9-3285: the items themselves are listed once, on Needs Attention.
+              <Link
+                to={getPublishRequirementsHref(show.id)}
+                className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+              >
+                See them on Needs Attention
+              </Link>
             ) : null}
           </LineRow>
         ))}
       </ul>
+      {publish.unread ? (
+        <p className="text-sm text-muted-foreground">
+          Some publishing checks have not finished.{' '}
+          <Link
+            to={getPublishRequirementsHref(show.id)}
+            className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+          >
+            See Needs Attention
+          </Link>
+        </p>
+      ) : null}
       <ShowUsesSuggestionNote show={show} />
     </section>
   );

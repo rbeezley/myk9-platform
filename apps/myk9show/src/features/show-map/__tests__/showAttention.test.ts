@@ -27,6 +27,17 @@ describe('buildShowAttention (MYK9-3254)', () => {
     expect(result.urgentIncidents).toBe(2);
   });
 
+  it('counts the publish rows too, and makes the count a floor while that check is unread (MYK9-3285)', () => {
+    const known = buildShowAttention({ ...base, publishCount: 3 });
+    expect(known.count).toBe(5);
+    expect(known.countLabel).toBe('5');
+    // The publish rows are listed in their own groups, not among the items.
+    expect(known.items).toHaveLength(2);
+    const unread = buildShowAttention({ ...base, publishCount: 2, publishUnread: true });
+    expect(unread.countLabel).toBe('4+');
+    expect(unread.incomplete).toBe(true);
+  });
+
   it('lists incidents first, then blockers, then the rest', () => {
     const result = buildShowAttention({ ...base, incidentReportableCount: 1, tasksOpenCount: 1 });
     expect(result.items.map(entry => entry.id)).toEqual([

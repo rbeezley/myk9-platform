@@ -494,7 +494,6 @@ describe('getUserEntries account-scope read', () => {
     expect(viewQuery.is).not.toHaveBeenCalledWith('deleted_at', null);
     expect(mocks.mapReplicatedEntryToDbRow).not.toHaveBeenCalled();
     expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('entries');
-    expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('dogs');
     expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('enrollments');
     expect(mocks.logQuery).toHaveBeenCalledWith(
       'entries',
@@ -784,7 +783,6 @@ describe('getUserEntries account-scope read', () => {
     expect(mocks.supabaseFrom).toHaveBeenCalledWith('view_authenticated_entry_results');
     expect(mocks.supabaseFrom).toHaveBeenCalledWith('enrollments');
     expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('entries');
-    expect(mocks.supabaseFrom).not.toHaveBeenCalledWith('dogs');
     expect(mocks.logQuery).toHaveBeenCalledWith(
       'entries',
       'select_user_entries_partial',

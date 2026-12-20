@@ -95,9 +95,10 @@ vi.mock('@/services/replication/ReplicatedArmbandsTable', () => ({
 // account rather than to one show. The replica is the offline fallback, and
 // (because an empty view may not contradict a populated snapshot) the source
 // of record whenever the view comes back empty.
-const { mockViewRows, mockViewOrFilters } = vi.hoisted(() => ({
+const { mockViewRows, mockViewOrFilters, mockOwnedDogRows } = vi.hoisted(() => ({
   mockViewRows: { current: [] as Record<string, unknown>[] },
   mockViewOrFilters: { current: [] as string[] },
+  mockOwnedDogRows: { current: [] as { id: string }[] },
 }));
 
 // Mock supabase client (for fetchMissingArmbands and the
@@ -139,6 +140,18 @@ vi.mock('@/services/database/supabaseClient', () => ({
             // not use it because the view retains own tombstones.
             is: () => ({ eq }),
             eq,
+          }),
+        };
+      }
+      if (table === 'dogs') {
+        // MYK9-3261: the owned-dog lookup behind the My Entries prefilter.
+        return {
+          select: () => ({
+            eq: () => ({
+              limit: () => ({
+                abortSignal: () => Promise.resolve({ data: mockOwnedDogRows.current, error: null }),
+              }),
+            }),
           }),
         };
       }
@@ -283,6 +296,7 @@ describe('entryQueries (replication)', () => {
     vi.clearAllMocks();
     mockViewRows.current = [];
     mockViewOrFilters.current = [];
+    mockOwnedDogRows.current = [{ id: 'dog-owned-1' }];
   });
 
   // -----------------------------------------------------------------------
@@ -806,7 +820,7 @@ describe('entryQueries (replication)', () => {
         'added-after-last-sync',
       ]);
       // MYK9-3261: the read narrows to the caller's own entries before the view builds its rows.
-      expect(mockViewOrFilters.current[0]).toMatch(/^handler_id\.eq\.user-1/);
+      expect(mockViewOrFilters.current[0]).toBe('handler_id.eq.user-1,dog_id.in.(dog-owned-1)');
     });
 
     it('falls back to the replica when the view read fails', async () => {
@@ -893,7 +907,7 @@ describe('entryQueries (replication)', () => {
       setupListMocks([]);
       const restore = failDeviceRead(mockEntriesTable);
       const client = await import('@/services/database/supabaseClient');
-      vi.spyOn(client.supabase, 'from').mockImplementationOnce(() => {
+      const fromSpy = vi.spyOn(client.supabase, 'from').mockImplementation(() => {
         throw new TypeError('Failed to fetch');
       });
       try {
@@ -902,6 +916,7 @@ describe('entryQueries (replication)', () => {
         expect(result.error).not.toBeNull();
         expect(result.data).toEqual([]);
       } finally {
+        fromSpy.mockRestore();
         restore();
       }
     });

@@ -1,30 +1,43 @@
-import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
-import { selectOwnedDogIds } from '@/utils/dogOwnership';
+import { supabase } from '../supabaseClient';
 
 // MYK9-3261: `is_own_entry` is computed inside view_authenticated_entry_results, so filtering on it
 // alone makes Postgres build the view row for every entry the caller may see before keeping their
 // own. `handler_id` and `dog_id` are plain entries columns the planner pushes down, so this
 // pre-filter (the two arms is_own_entry is made of: handler is me, or I own the dog) keeps the
 // read proportional to the caller's own entries. `is_own_entry = true` stays on the query as the
-// exact check. Owned dogs come from the device copy (no extra request); a dog the device has not
-// synced yet is still caught through its entry's handler, which is the person who entered it.
+// exact check.
+//
+// The owned dogs are read from the server, not the device copy: a cold or stale device copy
+// would silently drop entries the caller owns through a dog someone else handles, and this read
+// is the online authoritative one (the device copy is its fallback, never its filter). The read
+// is one indexed lookup (dogs.owner_id) of ids only.
 const MAX_OWNED_DOGS_IN_FILTER = 150;
 
 /**
  * PostgREST `or` expression selecting the caller's own entries, or null when the narrowing
- * cannot be built safely (no person id, device copy unreadable, too many dogs for a URL). Null
- * means "read the way it always did": slower, never wrong.
+ * cannot be built safely (no person id, dog read failed, too many dogs for a URL). Null means
+ * "read the way it always did": slower, never wrong.
  */
-export async function buildOwnEntryPrefilter(personId: string): Promise<string | null> {
+export async function buildOwnEntryPrefilter(
+  personId: string,
+  signal: AbortSignal
+): Promise<string | null> {
   if (!personId) return null;
-  let ownedDogIds: string[];
+  let rows: { id: string }[] | null;
   try {
-    ownedDogIds = [...selectOwnedDogIds(await replicatedDogsTable.getAllDogs(), personId)];
+    const response = await supabase
+      .from('dogs')
+      .select('id')
+      .eq('owner_id', personId)
+      .limit(MAX_OWNED_DOGS_IN_FILTER + 1)
+      .abortSignal(signal);
+    if (response.error) return null;
+    rows = response.data;
   } catch {
     return null;
   }
-  if (ownedDogIds.length > MAX_OWNED_DOGS_IN_FILTER) return null;
+  if (!rows || rows.length > MAX_OWNED_DOGS_IN_FILTER) return null;
   const arms = [`handler_id.eq.${personId}`];
-  if (ownedDogIds.length > 0) arms.push(`dog_id.in.(${ownedDogIds.join(',')})`);
+  if (rows.length > 0) arms.push(`dog_id.in.(${rows.map(d => d.id).join(',')})`);
   return arms.join(',');
 }

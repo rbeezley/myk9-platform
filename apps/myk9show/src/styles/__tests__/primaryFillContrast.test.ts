@@ -132,7 +132,8 @@ describe('bg-primary label contrast', () => {
     // MYK9-3290: the Cards/Table toggle carried text-primary-foreground, but a
     // detail-page rule (`.dark span.text-sm.font-medium { color: white
     // !important }`) won the cascade on its label span and measured 3.12:1 on
-    // clay. Any dark rule that whitens bare spans must skip a primary fill.
+    // clay. Every dark rule that whitens a span must skip a primary fill, with
+    // no exemptions: a scoping class such as .max-w-7xl wraps whole pages.
     const offenders: string[] = [];
     for (const file of cssFiles(appSrc)) {
       const sheet = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -140,7 +141,6 @@ describe('bg-primary label contrast', () => {
         if (!/(?:^|;)\s*color:\s*(?:white|#fff(?:fff)?)\s*!important/i.test(m[2])) continue;
         for (const selector of splitSelectorList(m[1])) {
           if (!/\.dark\b/.test(selector) || !SPAN_TYPE.test(selector)) continue;
-          if (/\.max-w-7xl|text-foreground/.test(selector)) continue; // scoped to detail-page values
           if (!selector.includes(PRIMARY_FILL_GUARD)) {
             offenders.push(`${relative(appSrc, file)}: ${selector}`);
           }

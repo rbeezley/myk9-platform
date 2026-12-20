@@ -650,11 +650,15 @@
 /* Dark mode text color fixes - ONLY for field values, NOT labels */
 
 /* Target field values with text-foreground class specifically in detail pages */
-.dark .max-w-7xl span.text-foreground.text-sm.font-medium {
+.dark
+  .max-w-7xl
+  span.text-foreground.text-sm.font-medium:not([class~='bg-primary'], [class~='bg-primary'] *) {
   color: white !important;
 }
 
-.dark .max-w-7xl span.text-foreground.text-lg.font-semibold {
+.dark
+  .max-w-7xl
+  span.text-foreground.text-lg.font-semibold:not([class~='bg-primary'], [class~='bg-primary'] *) {
   color: white !important;
 }
 

@@ -70,6 +70,8 @@ export function ResultsPackets({
   );
   const judgeDayRows = (
     <ResultsJudgeProgress
+      // A new show starts with its own open and closed days.
+      key={showId}
       showId={showId}
       rows={rows}
       records={records}

@@ -179,22 +179,22 @@ describe('ResultsJudgeProgress', () => {
     expect(screen.queryByRole('button', { name: /Judge's record/ })).toBeNull();
   });
 
-  it('keeps a day open after its last initials are recorded, and a closed day closed (MYK9-3249)', async () => {
-    const user = userEvent.setup();
-    const monday = record({});
-    const tuesday = record({
+  const dayOf = (name: string) => screen.getByRole('heading', { name }).closest('details')!;
+  const tuesdayOf = (overrides: { done: boolean; finished: number }) =>
+    record({
       judgeKey: 'judge:p2',
       day: '2026-12-08',
       dayLabel: 'Tue, Dec 8',
-      done: false,
-      finished: 1,
+      ...overrides,
     });
+
+  it('keeps a day open after its last initials are recorded (MYK9-3249)', () => {
+    const monday = record({});
+    const tuesday = tuesdayOf({ done: false, finished: 1 });
     const p = props({ records: [monday, tuesday] });
     const { rerender } = render(<ResultsJudgeProgress {...p} />);
-    const dayOf = (name: string) => screen.getByRole('heading', { name }).closest('details')!;
     expect(dayOf('Mon, Dec 7')).toHaveAttribute('open');
 
-    // Recording the day's initials ends what is due; the day the secretary is looking at stays open.
     const initialled = record({ ready: true });
     rerender(
       <ResultsJudgeProgress
@@ -205,18 +205,54 @@ describe('ResultsJudgeProgress', () => {
     );
     expect(dayOf('Mon, Dec 7')).toHaveAttribute('open');
     expect(dayOf('Mon, Dec 7')).toHaveTextContent('Initials complete');
+  });
 
-    // A day the secretary closes stays closed when the tally changes again.
-    await user.click(screen.getByText('Mon, Dec 7'));
-    expect(dayOf('Mon, Dec 7')).not.toHaveAttribute('open');
+  it('keeps an in-progress day open once shown, after another day becomes due (MYK9-3249)', () => {
+    const monday = record({ done: false, finished: 1 });
+    const tuesday = tuesdayOf({ done: false, finished: 1 });
+    const p = props({ records: [monday, tuesday] });
+    const { rerender } = render(<ResultsJudgeProgress {...p} />);
+    // Nothing is due, so the first day still in progress opens and the next stays closed.
+    expect(dayOf('Mon, Dec 7')).toHaveAttribute('open');
+    expect(dayOf('Tue, Dec 8')).not.toHaveAttribute('open');
+
+    // Tuesday's classes finish: its initials are due now, and Monday is no longer the day to show.
+    const tuesdayDue = tuesdayOf({ done: true, finished: 2 });
     rerender(
       <ResultsJudgeProgress
         {...p}
-        records={[initialled, record({ ...tuesday, done: true, finished: 2 } as never)]}
-        rows={[...rowsFor(initialled), ...rowsFor(tuesday)]}
+        records={[monday, tuesdayDue]}
+        rows={[...rowsFor(monday), ...rowsFor(tuesdayDue)]}
       />
     );
-    expect(dayOf('Mon, Dec 7')).not.toHaveAttribute('open');
+    expect(dayOf('Tue, Dec 8')).toHaveAttribute('open');
+    expect(dayOf('Mon, Dec 7')).toHaveAttribute('open');
+  });
+
+  it('keeps a day the secretary closed closed when it would open on its own (MYK9-3249)', async () => {
+    const user = userEvent.setup();
+    const monday = record({ done: false, finished: 1 });
+    const tuesday = tuesdayOf({ done: false, finished: 1 });
+    const p = props({ records: [monday, tuesday] });
+    const { rerender } = render(<ResultsJudgeProgress {...p} />);
+    expect(dayOf('Tue, Dec 8')).not.toHaveAttribute('open');
+
+    await user.click(screen.getByText('Tue, Dec 8'));
+    expect(dayOf('Tue, Dec 8')).toHaveAttribute('open');
+    await user.click(screen.getByText('Tue, Dec 8'));
+    expect(dayOf('Tue, Dec 8')).not.toHaveAttribute('open');
+
+    // Tuesday's initials become due, which would open it by default; the secretary's choice wins.
+    const tuesdayDue = tuesdayOf({ done: true, finished: 2 });
+    rerender(
+      <ResultsJudgeProgress
+        {...p}
+        records={[monday, tuesdayDue]}
+        rows={[...rowsFor(monday), ...rowsFor(tuesdayDue)]}
+      />
+    );
+    expect(dayOf('Tue, Dec 8')).toHaveTextContent('1 due now');
+    expect(dayOf('Tue, Dec 8')).not.toHaveAttribute('open');
   });
 
   it('opens a finished day, so a delivery note under it is in view (MYK9-3249)', () => {

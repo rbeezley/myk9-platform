@@ -14,6 +14,7 @@ import { usePrintedSheetEntries } from './usePrintedSheetEntries';
 
 const mocks = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
+  registrationsComplete: true,
   readEntries: vi.fn(),
   loadRegistrations: vi.fn(),
   loadHandlers: vi.fn(),
@@ -47,7 +48,7 @@ vi.mock('@/services/database/dogs/reads', () => ({
     mocks.loadRegistrations();
     return {
       byDog: new Map([['dog-1', [{ organization: 'AKC', registration_number: 'AKC-1' }]]]),
-      registrationsReadComplete: true,
+      registrationsReadComplete: mocks.registrationsComplete,
       serverError: null,
       source: 'server',
     };
@@ -167,6 +168,37 @@ describe('usePrintedSheetEntries keeps people and dog data between changes (MYK9
       await waitFor(() => expect(mocks.loadRegistrations).toHaveBeenCalledTimes(2));
     } finally {
       act(() => onlineManager.setOnline(true));
+    }
+  });
+
+  it('asks again for an incomplete answer at the next re-read, and stops once it is complete', async () => {
+    resetLoaders();
+    mocks.rows = [entryRow];
+    mocks.registrationsComplete = false;
+    const entryListeners = captureListeners(replicatedEntriesTable);
+    try {
+      render(<Probe />);
+      await waitFor(() => expect(screen.getByText('settled 1')).toBeInTheDocument());
+      expect(mocks.loadRegistrations).toHaveBeenCalledTimes(1);
+
+      // The server recovers; the next score retries the failed read.
+      mocks.registrationsComplete = true;
+      act(() => entryListeners.forEach(listener => listener()));
+      await waitFor(() => expect(mocks.loadRegistrations).toHaveBeenCalledTimes(2), {
+        timeout: 3000,
+      });
+      await waitFor(() => expect(screen.getByText('settled 1')).toBeInTheDocument());
+
+      // Complete now: a further score does not ask again.
+      const reads = mocks.readEntries.mock.calls.length;
+      act(() => entryListeners.forEach(listener => listener()));
+      await waitFor(() => expect(mocks.readEntries.mock.calls.length).toBeGreaterThan(reads), {
+        timeout: 3000,
+      });
+      await waitFor(() => expect(screen.getByText('settled 1')).toBeInTheDocument());
+      expect(mocks.loadRegistrations).toHaveBeenCalledTimes(2);
+    } finally {
+      mocks.registrationsComplete = true;
     }
   });
 });

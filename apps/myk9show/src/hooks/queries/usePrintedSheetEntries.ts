@@ -15,7 +15,8 @@ import type { DbClass, DbTrial } from '@/types/database-mappings';
 import { getEntriesByShowFromReplication } from '@/services/database/entries';
 import { applyReportHydration } from './reportEntryHydration';
 import { usePrintedSheetHydration } from './usePrintedSheetHydration';
-import { useReplicaNotices } from './useReplicaNotices';
+import { useHandlerPeopleRevisionChange, useReplicaNotices } from './useReplicaNotices';
+import { getHandlerPeopleHydrationRevision } from '@/services/database/entries/handlerHydration';
 import { useShowClassRows } from './useShowClassRows';
 
 /** A burst of notices (one score writes several tables) becomes one refetch. */
@@ -83,20 +84,38 @@ export function usePrintedSheetEntries(showId: string) {
     setNoticePending
   );
 
+  useHandlerPeopleRevisionChange(() => {
+    if (enabled) void queryClient.invalidateQueries({ queryKey: entriesKey });
+  });
+
   // The rows: Reports' own show read (`readReportEntries` with scope 'all' after a replica
-  // notice), re-read on every notice. Their people and dog details are a separate query
-  // (MYK9-3266) that a score does not re-ask.
+  // notice), re-read on every notice, and replayed like it while handler people finish
+  // hydrating mid-read (the rows carry the handler identity). Their people and dog details are a
+  // separate query (MYK9-3266) that a score does not re-ask.
   const entriesQuery = useQuery({
     queryKey: entriesKey,
     queryFn: async () => {
-      const { data, error } = await getEntriesByShowFromReplication(showId);
-      if (error) throw error;
-      return (data ?? []) as ReportDbEntry[];
+      const readRows = async () => {
+        const { data, error } = await getEntriesByShowFromReplication(showId);
+        if (error) throw error;
+        return (data ?? []) as ReportDbEntry[];
+      };
+      let revision = getHandlerPeopleHydrationRevision();
+      let rows = await readRows();
+      while (getHandlerPeopleHydrationRevision() > revision) {
+        revision = getHandlerPeopleHydrationRevision();
+        rows = await readRows();
+      }
+      return rows;
     },
     enabled,
     ...READ_OPTIONS,
   });
-  const hydrationQuery = usePrintedSheetHydration(showId, entriesQuery.data);
+  const hydrationQuery = usePrintedSheetHydration(
+    showId,
+    entriesQuery.data,
+    entriesQuery.dataUpdatedAt
+  );
 
   const trialsQuery = useQuery({
     queryKey: queryKeys.showTrials(showId),

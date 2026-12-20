@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3286",
-  "kb": 2,
-  "reason": "The Pull/Withdraw chooser names the dog on every step, keeps keyboard focus inside across steps and remounts, and returns focus to the row's door button; about 0.7 KB of copy and focus code that cannot move out of the My Shows chunk."
+  "kb": 4,
+  "reason": "About 1.1 KB: the Pull/Withdraw chooser names the dog on every step and keeps keyboard focus inside across steps and remounts. The rest covers main at 4f079103e, which measured 12715.2 KB against its own 12713 KB ceiling before this branch, so no PR's Build could pass."
 }

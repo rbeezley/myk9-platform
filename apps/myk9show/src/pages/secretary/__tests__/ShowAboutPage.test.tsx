@@ -115,6 +115,36 @@ describe('ShowAboutPage (MYK9-1683)', () => {
     expect(screen.queryByText(/\/shows\/show-1$/)).toBeNull();
   });
 
+  it('keeps the page query on Edit show and opens the public preview from View as exhibitor', () => {
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about?focus=class-1' });
+    expect(screen.getByRole('link', { name: /^edit show$/i })).toHaveAttribute(
+      'href',
+      '/shows/show-1/about?focus=class-1&edit=true'
+    );
+    const preview = screen.getByRole('link', { name: /view as exhibitor/i }).getAttribute('href');
+    expect(preview).toContain('preview=public');
+    expect(decodeURIComponent(preview ?? '')).toContain(
+      'returnTo=/shows/show-1/about?focus=class-1'
+    );
+  });
+
+  it('opens a Share menu with working email and Facebook links', async () => {
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
+    fireEvent.click(screen.getByRole('button', { name: /^share/i }));
+    const email = await screen.findByRole('menuitem', { name: /share by email/i });
+    const href = email.getAttribute('href') ?? '';
+    expect(href.startsWith('mailto:?subject=Heartland%20Classic&body=')).toBe(true);
+    expect(decodeURIComponent(href)).toContain(
+      'Dog Show in Tulsa Expo Hall, Tulsa, OK · Heartland Club'
+    );
+    expect(decodeURIComponent(href)).toContain('/shows/show-1');
+    const facebook = screen.getByRole('menuitem', { name: /share on facebook/i });
+    expect(facebook.getAttribute('href')).toMatch(
+      /^https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?u=.*%2Fshows%2Fshow-1$/
+    );
+    expect(facebook).toHaveAttribute('target', '_blank');
+  });
+
   it('says a draft show is not published, whatever the premium says', () => {
     harness.outlet = {
       show: { ...show, status: 'draft' },

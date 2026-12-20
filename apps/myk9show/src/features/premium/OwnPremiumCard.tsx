@@ -52,6 +52,9 @@ export function OwnPremiumCard({ showId, canManageShow, entryCount }: OwnPremium
   const downloadFailed = documentKey !== null && downloadFailedFor === documentKey;
   // Unknown (a read failed) keeps Unpublish on offer: a live document must never look absent.
   const published = hasFile || Boolean(link) || announced || unreadable;
+  // The chip speaks only once BOTH reads answered: pending, paused offline with nothing cached or
+  // not yet allowed says neither "Published" nor "Not published" (MYK9-3253).
+  const settled = infoQuery.isSuccess && linkQuery.isSuccess;
 
   const run = async (action: () => Promise<void>, success: string) => {
     setBusy(true);
@@ -118,8 +121,8 @@ export function OwnPremiumCard({ showId, canManageShow, entryCount }: OwnPremium
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold">Premium list (your club's own)</h3>
-            {/* An unreadable state claims neither; the status line says it could not check. */}
-            {!unreadable && <PublishStateChip published={published} />}
+            {/* A failed or unanswered read claims neither; the status line says why. */}
+            {settled && <PublishStateChip published={published} />}
           </div>
           <p className="mt-0.5 break-words text-xs text-muted-foreground">{status}</p>
           {link && <p className="mt-0.5 break-all text-xs text-muted-foreground">{link}</p>}

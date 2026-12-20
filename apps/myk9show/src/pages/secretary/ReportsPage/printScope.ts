@@ -4,7 +4,7 @@ import type { ReportDefinition } from '@/lib/reports/types';
 import { formatTrialOptionLabel } from './trialOptionLabel';
 
 interface PrintScopeInput {
-  report: Pick<ReportDefinition, 'scopes' | 'supportsDogFilter'>;
+  report: Pick<ReportDefinition, 'scopes' | 'supportsDogFilter'> & { id?: string };
   showName: string | undefined;
   trialId: string;
   classId: string;
@@ -27,6 +27,15 @@ interface PrintScopeInput {
  * trial, class and dog picks the preview reads (owner: "preview and print scope must name the same
  * trial and classes"), so the line and the preview cannot disagree.
  */
+/**
+ * Reports that print ONE dog when no dog is picked, and what they print instead. The transfer
+ * form renders the first live entry of the class (AKCScentWorkTransferFormPreview), so "All dogs"
+ * would promise forms it never prints.
+ */
+const DOG_WHEN_NONE_PICKED: Readonly<Record<string, string>> = {
+  'akc-scent-work-transfer-form': 'First dog entered (pick a dog for another)',
+};
+
 export function describePrintScope(input: PrintScopeInput): string[] {
   const { report, trialId, classId, dogId } = input;
   const parts: string[] = [];
@@ -54,7 +63,8 @@ export function describePrintScope(input: PrintScopeInput): string[] {
     parts.push('Whole show');
   }
   if (report.supportsDogFilter) {
-    parts.push(dogId === 'all' ? 'All dogs' : (input.dogLabel ?? 'Chosen dog'));
+    const noneDog = (report.id && DOG_WHEN_NONE_PICKED[report.id]) || 'All dogs';
+    parts.push(dogId === 'all' ? noneDog : (input.dogLabel ?? 'Chosen dog'));
   }
   return parts;
 }

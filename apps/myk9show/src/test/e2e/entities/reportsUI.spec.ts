@@ -72,8 +72,13 @@ test.describe('Reports UI — secretary', () => {
     const card = getReportCard(page, 'Financial Report');
     await card.getByRole('button').first().click();
 
-    // The card reflects the financial-report selection.
-    await expect(card.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
+    // The selected report's own heading names it. Below 1024px the list hides once a report is
+    // open (MYK9-3251), so the card itself is not the thing to check.
+    await expect(
+      page
+        .getByRole('region', { name: 'Selected report' })
+        .getByRole('heading', { level: 2, name: 'Financial Report' })
+    ).toBeVisible();
 
     // Codex 4869 r2 (MYK9-2710): the Financial Report renders without entries, so every result
     // is inside the preview frame: the net total (the show holds money), the money notice (the

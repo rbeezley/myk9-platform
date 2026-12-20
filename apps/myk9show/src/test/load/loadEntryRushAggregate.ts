@@ -28,6 +28,8 @@ export interface RushStepResult {
   readonly evaluation: RushStepEvaluation;
   /** Database CPU, connections and slow queries from the platform sampler, when it ran. */
   readonly platform: string[];
+  /** MYK9-3244: whether the app was built with the class bundle on (absent on older runs). */
+  readonly classBundle?: boolean;
 }
 
 /** Refuses a set of artifacts that is not one complete run of one step. */
@@ -43,6 +45,9 @@ export function assertRushShardSet(artifacts: readonly RushShardArtifact[]): voi
     }
     if (artifact.shard.count !== first.shard.count) {
       throw new Error('Shard artifacts disagree on the shard count.');
+    }
+    if ((artifact.classBundle ?? false) !== (first.classBundle ?? false)) {
+      throw new Error('Shard artifacts mix class bundle on and off.');
     }
   }
   const seen = new Set<number>();
@@ -126,6 +131,7 @@ export function aggregateRushStep(
     plannedRampMs: first.rampMs,
     evaluation,
     platform: [...platform],
+    classBundle: first.classBundle ?? false,
   };
 }
 
@@ -142,6 +148,9 @@ export function highestPassingRushStep(results: readonly RushStepResult[]): Rush
   }
   if (new Set(results.map(result => result.computeTier)).size > 1) {
     throw new Error('Judge one compute tier at a time: the results span more than one tier.');
+  }
+  if (new Set(results.map(result => result.classBundle ?? false)).size > 1) {
+    throw new Error('Judge one app build at a time: the results mix class bundle on and off.');
   }
   let best: RushStep | null = null;
   for (const step of RUSH_STEPS) {
@@ -164,6 +173,7 @@ export function renderRushEvidence(result: RushStepResult): string {
     '',
     `Run ${result.runId}. ${result.sessionsEnded} of ${result.sessionsPlanned} exhibitor flows ended across ${result.shards} runners.`,
     `Planned ramp ${Math.round(result.plannedRampMs / 1000)} s; achieved ${result.achievedArrivalsPerMinute} arrivals per minute.`,
+    `App build: class bundle ${result.classBundle ? 'on' : 'off'}.`,
     '',
     '| Measure | Observed | Target |',
     '| --- | --- | --- |',

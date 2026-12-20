@@ -62,6 +62,10 @@ const ledgerOf = (exhibitorNumber: number) => ({
 describe('entry rush shard set', () => {
   it('accepts exactly one of every shard of one run and step', () => {
     expect(() => assertRushShardSet(twoShards())).not.toThrow();
+    // MYK9-3244: the build each shard drove is recorded there, and a mix is refused.
+    expect(() => assertRushShardSet([{ ...shard(0, 2), classBundle: true }, shard(1, 2)])).toThrow(
+      /class bundle/
+    );
   });
 
   it('refuses an empty, mixed, duplicate or incomplete set', () => {
@@ -92,6 +96,8 @@ describe('entry rush aggregation', () => {
     expect(result.sessionsPlanned).toBe(50);
     expect(achievedArrivalsPerMinute(twoShards())).toBeGreaterThan(0);
     expect(renderRushEvidence(result)).toContain('step 50 on Micro (PASS)');
+    const bundled = twoShards().map(artifact => ({ ...artifact, classBundle: true }));
+    expect(aggregateRushStep(bundled, report(bundled), 'Micro').classBundle).toBe(true);
   });
 
   it('fails on reconciliation violations and says so in the evidence', () => {
@@ -164,6 +170,13 @@ describe('highest passing step', () => {
     expect(() => highestPassingRushStep([result(50, true), result(100, true, 'Large')])).toThrow(
       /one compute tier/
     );
+  });
+
+  it('refuses results that mix class bundle builds, and states the build (MYK9-3244)', () => {
+    const on = { ...result(100, true), classBundle: true };
+    expect(() => highestPassingRushStep([result(50, true), on])).toThrow(/class bundle/);
+    expect(renderRushEvidence(on)).toContain('App build: class bundle on.');
+    expect(renderRushEvidence(result(50, true))).toContain('App build: class bundle off.');
   });
 
   it('stops at the first failing step, so a later pass does not count', () => {

@@ -89,6 +89,17 @@ describe('aggregation at a reduced session size', () => {
     expect(observation.apiErrorCounts).toBeUndefined();
   });
 
+  it('carries the workload the shards recorded and refuses a mix (MYK9-3244)', () => {
+    const on = allShards({ workloadVersion: 'g9-readers-2+class-bundle' });
+    expect(aggregateLoadShardArtifacts(on, scenario, undefined).workloadVersion).toBe(
+      'g9-readers-2+class-bundle'
+    );
+    on[3] = { ...on[3], workloadVersion: 'g9-readers-2' };
+    expect(() => aggregateLoadShardArtifacts(on, scenario, undefined)).toThrow(
+      /different reader workloads/
+    );
+  });
+
   it('covers every sequence exactly once and sums per-code API errors across shards', () => {
     const { observation } = aggregateLoadShardArtifacts(allShards(), scenario, undefined);
     expect(observation.concurrentSessions).toBe(SIZE);

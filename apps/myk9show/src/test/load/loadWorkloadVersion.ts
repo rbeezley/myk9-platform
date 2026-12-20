@@ -1,3 +1,5 @@
+import { features } from '@/config/features';
+
 /**
  * Which definition of the reader workload a run used, so a run on a changed harness cannot be
  * read as an app improvement or regression (MYK9-3208).
@@ -13,6 +15,20 @@
  * stress profile, never as a before and after of an app change.
  */
 export const LOAD_WORKLOAD_VERSION = 'g9-readers-2';
+
+/**
+ * MYK9-3244: the version a run records. A run with the class bundle on (the rehearsal's
+ * `class_bundle` input) is a different workload for readers and browsers alike, so it is marked.
+ */
+export const loadWorkloadVersion = (classBundle: boolean = loadClassBundleOn()): string =>
+  classBundle ? `${LOAD_WORKLOAD_VERSION}+class-bundle` : LOAD_WORKLOAD_VERSION;
+
+/**
+ * The one effective class bundle setting for readers and every report: the app's flag, or the
+ * `VITE_CLASS_BUNDLE` the rehearsal builds the browsers' app with (its `class_bundle` input).
+ */
+export const loadClassBundleOn = (): boolean =>
+  features.classBundle || process.env.VITE_CLASS_BUNDLE === 'true';
 
 /**
  * Where the measured window starts. Virtual readers (and browser sessions) finish their first

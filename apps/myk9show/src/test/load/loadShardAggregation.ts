@@ -14,6 +14,7 @@ import {
 } from './loadPlatformArtifact';
 import { DISTRIBUTED_G9_SHARD_COUNT, type LoadShard } from './loadShard';
 import { mergeRequestTraffic } from './loadRequestTraffic';
+import { loadWorkloadVersion } from './loadWorkloadVersion';
 import { calculatePeakActiveWorkflows } from './loadSessionLifecycle';
 
 const MAX_START_SKEW_MS = 5_000;
@@ -33,6 +34,8 @@ export interface LoadShardArtifact {
   scenarioId: LoadScenario['id'];
   /** Total sessions in the scenario this shard was cut from (the `sessions` input). */
   sessionSize?: number;
+  /** The reader workload the shard ran (MYK9-3244: `+class-bundle` when on); absent on older shards. */
+  workloadVersion?: string;
   observation: LoadObservation;
   samples: LoadMetricSamples;
 }
@@ -71,6 +74,7 @@ export function buildLoadShardArtifact(input: {
     target: input.target,
     scenarioId: input.scenario.id,
     sessionSize: scenarioSessionCount(input.scenario),
+    workloadVersion: loadWorkloadVersion(),
     observation: input.result.observation,
     samples: input.result.samples,
   };
@@ -136,8 +140,12 @@ export function aggregateLoadShardArtifacts(
   // valid shards is expensive and one-shot against shared staging, so a missing
   // sampler degrades to a recorded FAIL rather than destroying the whole run.
   platformArtifact: LoadPlatformArtifact | undefined
-): { target: LoadEvidenceTarget; observation: LoadObservation } {
+): { target: LoadEvidenceTarget; observation: LoadObservation; workloadVersion?: string } {
   validateArtifacts(artifacts, scenario);
+  const workloadVersions = new Set(artifacts.map(artifact => artifact.workloadVersion));
+  if (workloadVersions.size > 1) {
+    throw new Error(`Shards ran different reader workloads: ${[...workloadVersions].join(', ')}.`);
+  }
   if (platformArtifact) {
     assertPlatformArtifactMatchesRun(platformArtifact, {
       runId: artifacts[0].runId,
@@ -233,6 +241,7 @@ export function aggregateLoadShardArtifacts(
 
   return {
     target: artifacts[0].target,
+    workloadVersion: artifacts[0].workloadVersion,
     observation: {
       concurrentSessions: sum(observations, observation => observation.concurrentSessions),
       ringsideSessions: sum(observations, observation => observation.ringsideSessions),

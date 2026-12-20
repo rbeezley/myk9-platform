@@ -25,7 +25,12 @@ export const EVERYDAY_GROUPS: readonly EverydayGroupSpec[] = [
     nowPhase: 'before',
     reportIds: ['show-catalog', 'armband-labels', 'judges-schedule', 'show-flyer'],
   },
-  { id: 'during', label: 'During', nowPhase: 'during', reportIds: ['check-in-sheet', 'scoresheet'] },
+  {
+    id: 'during',
+    label: 'During',
+    nowPhase: 'during',
+    reportIds: ['check-in-sheet', 'scoresheet'],
+  },
   {
     id: 'results',
     label: 'Results',

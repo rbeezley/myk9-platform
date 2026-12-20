@@ -91,7 +91,7 @@ export function SelectedReportHeader({
       {scopeParts && scopeParts.length > 0 && (
         <p className="text-sm" data-testid="report-print-scope">
           <span className="font-semibold">
-            {report.pdfOnly ? 'Will download (matches the preview):' : 'Will print (matches the preview):'}
+            {report.pdfOnly ? 'Will download:' : 'Will print (matches the preview):'}
           </span>{' '}
           {scopeParts.join(' · ')}
         </p>

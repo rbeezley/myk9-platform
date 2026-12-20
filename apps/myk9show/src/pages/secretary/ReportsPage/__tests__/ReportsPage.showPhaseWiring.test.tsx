@@ -332,7 +332,9 @@ describe('ReportsPage shows the report phases as visible sections', () => {
       expect(controls).toHaveFocus();
       // The pane opens at its top (Change report and the title), not at the controls.
       expect(scrollSpy).toHaveBeenCalledTimes(1);
-      expect(scrollSpy.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Selected report' }));
+      expect(scrollSpy.mock.contexts[0]).toBe(
+        screen.getByRole('region', { name: 'Selected report' })
+      );
       expect(screen.getByTestId('report-picker').parentElement).toHaveClass('hidden');
       await user.click(screen.getByRole('button', { name: 'Change report' }));
       expect(screen.getByTestId('report-picker').parentElement).not.toHaveClass('hidden');

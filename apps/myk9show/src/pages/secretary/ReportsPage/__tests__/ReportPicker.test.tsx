@@ -190,10 +190,20 @@ describe('ReportPicker (MYK9-3251)', () => {
       expect(cardIds()).toHaveLength(reportRegistry.length);
     });
 
-    it('keeps a deep-linked out-of-scope report listed', () => {
-      renderPicker({ reportType: 'ukc-nosework-entry-form' });
-      expect(cardIds()).toContain('ukc-nosework-entry-form');
+    it('keeps a deep-linked out-of-scope report as its own row, and nowhere else', async () => {
+      renderPicker({
+        reportType: 'ukc-nosework-entry-form',
+        favoriteIds: new Set(['ukc-nosework-entry-form']),
+      });
+      const retained = screen.getByRole('region', { name: 'Opened from a link' });
+      expect(within(retained).getAllByTestId('report-card')).toHaveLength(1);
+      expect(cardIds().filter(id => id === 'ukc-nosework-entry-form')).toHaveLength(1);
       expect(cardIds()).not.toContain('asca-scent-detection-entry-form');
+      // Not counted, not a favorite here, not a search hit.
+      expect(moreButton()).toHaveAccessibleName('More reports & AKC forms (18)');
+      expect(screen.getByRole('button', { name: 'My favorites (0)' })).toBeInTheDocument();
+      await userEvent.type(search(), 'UKC Nosework');
+      expect(screen.queryAllByTestId('report-card')).toHaveLength(0);
     });
   });
 
@@ -202,6 +212,19 @@ describe('ReportPicker (MYK9-3251)', () => {
       renderPicker({ reportType: 'scoresheet', trials: [] });
       await userEvent.type(search(), 'run order');
       expect(cardIds()).toEqual(['check-in-sheet']);
+    });
+
+    it.each([
+      ['score sheets', 'scoresheet', true],
+      ['per class', 'check-in-sheet', false],
+      ['owe', 'financial-report', true],
+    ])('finds a report by "%s"', async (words, id, narrows) => {
+      renderPicker({ trials: [] });
+      await userEvent.type(search(), words);
+      expect(cardIds()).toContain(id);
+      // "per class" is a scope many reports share; the others must narrow the list.
+      if (narrows) expect(cardIds()).not.toContain('armband-labels');
+      expect(screen.queryByRole('status')).toBeNull();
     });
 
     it('finds a collapsed report without opening anything, and lists each match once', async () => {
@@ -304,6 +327,7 @@ describe('ReportPicker (MYK9-3251)', () => {
       });
       const chips = screen.getAllByTestId('report-card-status');
       expect(chips).toHaveLength(1);
+      expect(chips[0]).toHaveTextContent('3 of 8 printed');
       expect(within(card('check-in-sheet')).getByTestId('report-card-status')).toBe(chips[0]);
     });
 

@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3251",
-  "kb": 4,
+  "kb": 5,
   "reason": "Reports picker redesign: favorites store, the selected-report header with its print scope line, the Financial Report view switch and the phone list/report panes are new UI that cannot shrink further."
 }

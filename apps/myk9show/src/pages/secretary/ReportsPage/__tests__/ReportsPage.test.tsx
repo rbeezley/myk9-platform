@@ -270,6 +270,33 @@ describe('ReportsPage', () => {
       expect(screen.getByTestId('report-workspace')).toHaveClass('hidden');
     });
 
+    it('a launcher link to the Financial Report opens the report, not the trial view left open', () => {
+      function Jump() {
+        const navigate = useNavigate();
+        return (
+          <button type="button" onClick={() => navigate('?report=financial-report')}>
+            jump
+          </button>
+        );
+      }
+      render(
+        <>
+          <Jump />
+          <ReportsPage />
+        </>,
+        { initialRoute: '/shows/show-1/reports?financialsTrial=trial-1' }
+      );
+      expect(screen.getByTestId('report-workspace')).toHaveClass('hidden');
+
+      fireEvent.click(screen.getByRole('button', { name: 'jump' }));
+
+      expect(within(header()).getByRole('button', { name: 'Financial Report' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      expect(screen.getByTestId('report-workspace')).not.toHaveClass('hidden');
+    });
+
     it('keeps the view on its own trial pick: it neither reads nor moves the report scope', async () => {
       render(<ReportsPage />, {
         initialRoute: '/shows/show-1/reports?report=financial-report&trialId=trial-2',

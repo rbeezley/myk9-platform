@@ -136,12 +136,18 @@ export function ReportPicker({
   const [moreOverride, setMoreOverride] = useState<boolean | null>(null);
 
   const registryIds = getScopedRegistryIds(trials, trialId);
+  const registryKey = registryIds?.join(',');
+  // Only reports this show can use feed the groups, search, favorites and the count. A
+  // deep-linked report from another registry stays reachable as its own row, and nowhere else.
   const model = useMemo(
-    () => buildReportPickerModel(getReportsForRegistries(registryIds, reportType), showPhase),
-    // registryIds is a fresh array each render; its contents are the dependency.
+    () => buildReportPickerModel(getReportsForRegistries(registryIds), showPhase),
+    // registryIds is a fresh array each render; registryKey is its contents.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [registryIds?.join(','), reportType, showPhase]
+    [registryKey, showPhase]
   );
+  const retainedForeign = model.canonical.some(report => report.id === reportType)
+    ? undefined
+    : getReportsForRegistries(registryIds, reportType).find(report => report.id === reportType);
   const searching = search.trim() !== '';
   const matches = searching
     ? model.canonical.filter(report => reportMatchesSearch(report, search))
@@ -246,6 +252,17 @@ export function ReportPicker({
 
       {!searching && view === 'all' && (
         <div data-testid="report-phase-sections">
+          {retainedForeign && (
+            <section aria-labelledby="report-group-retained" data-testid="report-group">
+              <h2
+                id="report-group-retained"
+                className="mt-3 px-3 text-xs font-bold uppercase tracking-wide text-muted-foreground"
+              >
+                Opened from a link
+              </h2>
+              <ul className="mt-1">{row(retainedForeign)}</ul>
+            </section>
+          )}
           {model.everyday.map(g => group(g, 'h2'))}
           {model.moreCount > 0 && (
             <div className="mt-3 border-t pt-1">

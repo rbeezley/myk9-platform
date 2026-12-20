@@ -34,28 +34,29 @@ export function TrialFinancialsCard({ trialId, trials, onPickTrial }: TrialFinan
           Entries and fees: {formatTrialOptionLabel(picked)}
         </h3>
       )}
-        {!picked && (
-          <p className="text-sm text-muted-foreground">
-            Pick a trial to see its entries and fees. For the whole show, switch to Financial Report above.
-          </p>
-        )}
-        {/* Stays after a pick: another trial is one tap away, without leaving Reports. */}
-        <div className="flex flex-wrap gap-2">
-          {trials.map(trial => (
-            <Button
-              key={trial.id}
-              type="button"
-              size="sm"
-              variant={trial.id === picked?.id ? 'secondary' : 'outline'}
-              aria-pressed={trial.id === picked?.id}
-              className="min-h-11"
-              onClick={() => onPickTrial(trial.id)}
-            >
-              {formatTrialOptionLabel(trial)}
-            </Button>
-          ))}
-        </div>
-        {picked && <p className="text-sm text-muted-foreground">{TRIAL_MONEY_NOTE}</p>}
+      {!picked && (
+        <p className="text-sm text-muted-foreground">
+          Pick a trial to see its entries and fees. For the whole show, switch to Financial Report
+          above.
+        </p>
+      )}
+      {/* Stays after a pick: another trial is one tap away, without leaving Reports. */}
+      <div className="flex flex-wrap gap-2">
+        {trials.map(trial => (
+          <Button
+            key={trial.id}
+            type="button"
+            size="sm"
+            variant={trial.id === picked?.id ? 'secondary' : 'outline'}
+            aria-pressed={trial.id === picked?.id}
+            className="min-h-11"
+            onClick={() => onPickTrial(trial.id)}
+          >
+            {formatTrialOptionLabel(trial)}
+          </Button>
+        ))}
+      </div>
+      {picked && <p className="text-sm text-muted-foreground">{TRIAL_MONEY_NOTE}</p>}
       {picked && <FinancialSummary trialId={picked.id} />}
     </div>
   );

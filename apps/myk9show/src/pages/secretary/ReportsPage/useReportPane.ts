@@ -5,6 +5,8 @@ export interface ReportPane {
   showing: 'list' | 'report';
   openReport: () => void;
   backToList: () => void;
+  /** Laptop: bring the report's title and actions back into view when the page scrolled past them. */
+  revealReport: () => void;
 }
 
 /**
@@ -24,6 +26,10 @@ export function useReportPane(
     setShowing('report');
   }, []);
   const backToList = useCallback(() => setShowing('list'), []);
+  const revealReport = useCallback(() => {
+    const pane = reportPaneRef.current;
+    if (pane && pane.getBoundingClientRect().top < 0) pane.scrollIntoView?.({ block: 'start' });
+  }, [reportPaneRef]);
 
   useEffect(() => {
     // The report pane opens at its top, where Change report and the title are.
@@ -37,5 +43,5 @@ export function useReportPane(
     window.scrollTo({ top: y });
   }, [showing, reportPaneRef]);
 
-  return { showing, openReport, backToList };
+  return { showing, openReport, backToList, revealReport };
 }

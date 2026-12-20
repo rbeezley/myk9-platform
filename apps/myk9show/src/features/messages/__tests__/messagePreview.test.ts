@@ -20,34 +20,41 @@ const message = (extra: Partial<{ body: string; created_at: string }> = {}) => (
 });
 
 describe('messagePreviewText', () => {
-  it('drops a raw checkout address and closes the sentence', () => {
+  it('swaps a raw checkout address for a pointer to the message', () => {
     const text = messagePreviewText(OFFER, 400);
     expect(text).not.toMatch(/https?:|stripe|cs_test/);
-    expect(text.endsWith('Complete payment to claim it.')).toBe(true);
+    expect(text.endsWith('Complete payment to claim it (link in message)')).toBe(true);
   });
 
-  it('leaves a message without an address as written', () => {
-    expect(messagePreviewText('See you at ring 2.')).toBe('See you at ring 2.');
-    expect(messagePreviewText('Thanks')).toBe('Thanks');
+  it('leaves a message without an address exactly as written', () => {
+    for (const body of [
+      'See you at ring 2.',
+      'Thanks ;)',
+      'Call foo() now',
+      'Hi\nSee you Saturday',
+    ]) {
+      expect(messagePreviewText(body)).toBe(body);
+    }
   });
 
-  it('adds no period when only line breaks were folded', () => {
-    expect(messagePreviewText('Hi\nSee you Saturday')).toBe('Hi See you Saturday');
+  it('keeps the words around an address, whatever wraps it', () => {
+    expect(messagePreviewText('Premium (https://x.com/a) posted')).toBe(
+      'Premium (link in message) posted'
+    );
+    expect(messagePreviewText('See https://en.wikipedia.org/wiki/Foo_(bar) for info')).toBe(
+      'See (link in message) for info'
+    );
+    expect(messagePreviewText('Go to <https://x.com> or https://y.com')).toBe(
+      'Go to (link in message) or (link in message)'
+    );
+    expect(messagePreviewText('https://a.com https://b.com')).toBe('(link in message)');
   });
 
-  it('keeps the brackets and words around an address in mid-sentence', () => {
-    expect(messagePreviewText('Premium (https://x.com/a) posted')).toBe('Premium posted.');
-    expect(messagePreviewText('Visit https://x.com/a, then reply')).toBe('Visit, then reply.');
-  });
-
-  it('says a link was sent when the message is only a link', () => {
-    expect(messagePreviewText('https://checkout.stripe.com/c/pay/cs_test_1')).toBe('Sent a link.');
-  });
-
-  it('shortens a long preview at the limit with an ellipsis', () => {
+  it('shortens a long preview at the limit without splitting a character', () => {
     const text = messagePreviewText('word '.repeat(60), 20);
-    expect(text.length).toBeLessThanOrEqual(20);
+    expect(Array.from(text).length).toBeLessThanOrEqual(20);
     expect(text.endsWith('…')).toBe(true);
+    expect(messagePreviewText('ab\u{1F415}cd', 3)).toBe('ab…');
   });
 });
 
@@ -58,7 +65,7 @@ describe('messageToastPayload', () => {
       id: 'msg-m1',
       type: 'announcement',
       title: 'Laura Lee',
-      body: expect.stringContaining('Complete payment to claim it.'),
+      body: expect.stringContaining('Complete payment to claim it (link in message)'),
       priority: 'normal',
       timestamp: sentAt,
     });

@@ -46,20 +46,22 @@ function currentMonthKey(): string {
 }
 
 /**
- * Scroll the strip so a whole tile starts its left edge. When the strip cannot scroll as far as
- * the target (a wide screen near the end of the strip), it settles on the last tile that can
- * start the edge instead of stopping partway through one, which left stray letters of the
- * previous month beside All (MYK9-3299).
+ * Scroll the strip so `tile` is in view and a whole tile starts the left edge. When the strip
+ * cannot scroll as far as `tile` (a wide screen near the end of the strip), it settles on the
+ * last whole tile it can start on instead of stopping partway through one, which left stray
+ * letters of the previous month beside All (MYK9-3299). If snapping back would push `tile`
+ * past the right edge, `tile` wins and the strip scrolls to its end.
  */
-function startStripAt(strip: HTMLElement, target: number) {
+function startStripAt(strip: HTMLElement, tile: HTMLElement) {
   const maxScroll = strip.scrollWidth - strip.clientWidth;
-  const goal = maxScroll > 0 ? Math.min(target, maxScroll) : target;
+  const goal = maxScroll > 0 ? Math.min(tile.offsetLeft, maxScroll) : tile.offsetLeft;
   let left = 0;
-  for (const tile of Array.from(strip.children)) {
-    const tileLeft = (tile as HTMLElement).offsetLeft;
-    if (tileLeft <= goal + 0.5) left = Math.max(left, tileLeft);
+  for (const child of Array.from(strip.children)) {
+    const childLeft = (child as HTMLElement).offsetLeft;
+    if (childLeft <= goal + 0.5) left = Math.max(left, childLeft);
   }
-  strip.scrollLeft = left;
+  const tileRight = tile.offsetLeft + tile.offsetWidth;
+  strip.scrollLeft = tileRight > left + strip.clientWidth + 0.5 ? goal : left;
 }
 
 export function MonthScrubber({ shows, value, onChange, className }: MonthScrubberProps) {
@@ -82,7 +84,7 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
     if (!strip) return;
     if (value === ALL_MONTHS_KEY) {
       const current = currentRef.current;
-      if (current) startStripAt(strip, current.offsetLeft);
+      if (current) startStripAt(strip, current);
       return;
     }
     // A selected month already fully in view stays put. One out of view starts the strip, so
@@ -93,7 +95,7 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
     const left = selected.offsetLeft;
     const right = left + selected.offsetWidth;
     if (left < strip.scrollLeft || right > strip.scrollLeft + strip.clientWidth) {
-      startStripAt(strip, left);
+      startStripAt(strip, selected);
     }
   }, [value]);
 

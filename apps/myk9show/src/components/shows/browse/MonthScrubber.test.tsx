@@ -13,9 +13,13 @@ const MONTH_NAMES: Record<string, string> = {
 
 /**
  * jsdom has no layout. Give the named month tiles an offsetLeft (others sit at 0), every tile
- * a width of 80, and the strip the given visible width.
+ * a width of 80, and the strip the given visible and scrollable widths.
  */
-function mockTileLayout(initial: Record<string, number>, stripWidth: number) {
+function mockTileLayout(
+  initial: Record<string, number>,
+  stripWidth: number,
+  stripScrollWidth = 1600
+) {
   let positions = initial;
   const labelFor = (key: string) => `${MONTH_NAMES[key.slice(5)]} ${key.slice(0, 4)}`;
   const offsetLeft = vi
@@ -31,6 +35,11 @@ function mockTileLayout(initial: Record<string, number>, stripWidth: number) {
     .mockImplementation(function (this: HTMLElement) {
       return this.dataset.testid === 'month-scrubber' ? stripWidth : 0;
     });
+  const scrollWidth = vi
+    .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+    .mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === 'month-scrubber' ? stripScrollWidth : 0;
+    });
   return {
     set(next: Record<string, number>) {
       positions = next;
@@ -39,6 +48,7 @@ function mockTileLayout(initial: Record<string, number>, stripWidth: number) {
       offsetLeft.mockRestore();
       offsetWidth.mockRestore();
       clientWidth.mockRestore();
+      scrollWidth.mockRestore();
     },
   };
 }
@@ -172,19 +182,44 @@ describe('MonthScrubber', () => {
   // MYK9-3299 at 1280 px: the strip cannot scroll as far as the current month, so the old
   // scroll stopped partway through the previous month.
   it('starts on a whole tile when the strip cannot scroll as far as the current month', () => {
-    const layout = mockTileLayout({ '2026-06': 168, '2026-09': 252 }, 320);
-    const scrollWidth = vi
-      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
-      .mockImplementation(function (this: HTMLElement) {
-        return this.dataset.testid === 'month-scrubber' ? 545 : 0;
-      });
+    // Strip 545 wide, 320 visible: it can scroll at most 225, inside June (168 to 248).
+    const layout = mockTileLayout({ '2026-06': 168, '2026-09': 252 }, 320, 545);
 
     render(<MonthScrubber shows={[]} value="all" onChange={vi.fn()} />);
 
-    // Max scroll is 225, inside June (168 to 248): start on June, not 57 px into it.
+    // Start on June, not 57 px into it.
     expect(screen.getByTestId('month-scrubber').scrollLeft).toBe(168);
-    scrollWidth.mockRestore();
     layout.restore();
+  });
+
+  it('keeps a selected month at the end of the strip fully in view rather than snapping back', () => {
+    // September 2027 is the last tile (465 to 545). Snapping back to June would hide it.
+    const layout = mockTileLayout({ '2026-06': 168, '2027-09': 465 }, 320, 545);
+
+    render(<MonthScrubber shows={[]} value="2027-09" onChange={vi.fn()} />);
+
+    expect(screen.getByTestId('month-scrubber').scrollLeft).toBe(225);
+    layout.restore();
+  });
+
+  it('re-aligns when the strip or a tile resizes', () => {
+    const callbacks: Array<() => void> = [];
+    const original = global.ResizeObserver;
+    global.ResizeObserver = vi.fn().mockImplementation(function (callback: () => void) {
+      callbacks.push(callback);
+      return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+    });
+    const layout = mockTileLayout({ '2026-09': 300 }, 320);
+    render(<MonthScrubber shows={[]} value="all" onChange={vi.fn()} />);
+    const strip = screen.getByTestId('month-scrubber');
+    expect(callbacks.length).toBeGreaterThan(0);
+
+    layout.set({ '2026-09': 352 });
+    act(() => callbacks.at(-1)?.());
+
+    expect(strip.scrollLeft).toBe(352);
+    layout.restore();
+    global.ResizeObserver = original;
   });
 
   it('leaves the strip where the visitor swiped it when the layout changes later', () => {

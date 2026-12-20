@@ -263,20 +263,6 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
     expect(deliveredTypes()).toContain('results_posted');
   });
 
-  it('rereads the watched classes when the user adds a dog (MYK9-3267)', async () => {
-    currentStatus = 'SUBSCRIBED';
-    const { rerender } = renderHook(() => useNotificationMonitor(), { wrapper });
-    await flush();
-    expect(fromCalls('classes')).toBe(1);
-
-    mocks.dogs = [{ id: 'dog-1' }, { id: 'dog-2' }];
-    rerender();
-    await flush();
-
-    expect(fromCalls('classes')).toBe(2);
-    expect(deliveredTypes()).toEqual([]);
-  });
-
   describe('narrow reads on a live signal (MYK9-3205)', () => {
     let failReads = false;
     const inCalls = (table: string) => {
@@ -292,7 +278,15 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
       inCalls(table)
         .filter(([name]) => name === col)
         .map(([, values]) => values);
-    const showReads = () => inValues('view_authenticated_entry_results', 'show_id').length;
+    // Each look-up on the view, as the filter columns it used: a full read of a show filters by show
+    // only; a probe of named classes (MYK9-3267) filters by show and class.
+    const viewLookups = () =>
+      mocks.from.mock.results
+        .filter((_, i) => mocks.from.mock.calls[i][0] === 'view_authenticated_entry_results')
+        .map(r => ((r.value.inArgs ?? []) as Array<[string, unknown]>).map(([col]) => col))
+        .filter(cols => cols.includes('show_id'));
+    const showReads = () => viewLookups().filter(cols => !cols.includes('class_id')).length;
+    const probes = () => viewLookups().filter(cols => cols.includes('class_id')).length;
 
     beforeEach(() => {
       mocks.from.mockImplementation((table: keyof typeof mocks.tables) => {
@@ -363,6 +357,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
         await vi.advanceTimersByTimeAsync(400);
       });
       expect(showReads()).toBe(2);
+      expect(inValues('classes', 'id')).toHaveLength(2);
     });
 
     it('coalesces a burst of scoped signals into one read of the union', async () => {
@@ -421,26 +416,96 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
         changeListener?.({ table: 'entries', classIds: ['class-other'] });
         await vi.advanceTimersByTimeAsync(400);
       });
-      // One look-up inside that class finds no watched dog; no class or entry snapshot follows.
-      expect(showReads()).toBe(2);
+      // One look-up inside that class finds no watched dog; no show, class or entry read follows.
+      expect(probes()).toBe(1);
+      expect(showReads()).toBe(1);
       expect(fromCalls('classes')).toBe(1);
-      expect(inValues('view_authenticated_entry_results', 'class_id')).toHaveLength(2);
     });
 
-    it('reads the show when a class the monitor lacks now holds a watched dog (MYK9-3267)', async () => {
+    it('reads the show when a class the monitor lacks now holds a watched dog, without alerting (MYK9-3267)', async () => {
       renderHook(() => useNotificationMonitor(), { wrapper });
       await flush();
-      mocks.tables.classes = [...classesWithShow(), ...classesWithShow({ id: 'class-new' })];
+      const started = {
+        id: 'class-new',
+        status: 'In Progress',
+        results_released_at: '2026-06-19T16:00:00.000Z',
+      };
+      mocks.tables.classes = [...classesWithShow(), ...classesWithShow(started)];
       mocks.tables.view_authenticated_entry_results = [
         entry({ check_in_status: 'no-status' }),
-        entry({ id: 'e-new', class_id: 'class-new' }),
+        entry({ id: 'e-new', class_id: 'class-new', check_in_status: 'no-status' }),
       ];
       await act(async () => {
         changeListener?.({ table: 'entries', classIds: ['class-new'] });
         await vi.advanceTimersByTimeAsync(400);
       });
-      expect(showReads()).toBe(3);
+      expect(probes()).toBe(1);
+      expect(showReads()).toBe(2);
       expect(inValues('classes', 'id').at(-1)).toEqual(['class-1', 'class-new']);
+      // The class was already running and released when first seen: a baseline, not an alert.
+      expect(deliveredTypes()).toEqual([]);
+    });
+
+    it('asks once for a burst of signals about classes the monitor lacks (MYK9-3267)', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      await act(async () => {
+        changeListener?.({ table: 'entries', classIds: ['class-x'] });
+        changeListener?.({ table: 'entries', classIds: ['class-y'] });
+        changeListener?.({ table: 'entries', classIds: ['class-x'] });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(probes()).toBe(1);
+      const probed = inValues('view_authenticated_entry_results', 'class_id').at(-1);
+      expect(probed).toEqual(['class-x', 'class-y']);
+    });
+
+    it('does not look for watched dogs when a class row changes or the tab is away (MYK9-3267)', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      await act(async () => {
+        changeListener?.({ table: 'classes', classIds: ['class-x'] });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(probes()).toBe(0);
+
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'hidden',
+      });
+      try {
+        await act(async () => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          changeListener?.({ table: 'entries', classIds: ['class-x'] });
+          await vi.advanceTimersByTimeAsync(400);
+        });
+        expect(probes()).toBe(0);
+      } finally {
+        delete (document as { visibilityState?: unknown }).visibilityState;
+      }
+    });
+
+    it('reads the watched classes of an added dog as a silent baseline (MYK9-3267)', async () => {
+      const { rerender } = renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      expect(inValues('view_authenticated_entry_results', 'dog_id')).toEqual([['dog-1']]);
+
+      const running = { id: 'class-2', status: 'In Progress' };
+      mocks.tables.classes = [...classesWithShow(), ...classesWithShow(running)];
+      mocks.tables.view_authenticated_entry_results = [
+        entry({ check_in_status: 'no-status' }),
+        entry({ id: 'e2', class_id: 'class-2', dog_id: 'dog-2', check_in_status: 'no-status' }),
+      ];
+      mocks.dogs = [{ id: 'dog-1' }, { id: 'dog-2' }];
+      rerender();
+      await flush();
+
+      expect(inValues('view_authenticated_entry_results', 'dog_id').at(-1)).toEqual([
+        'dog-1',
+        'dog-2',
+      ]);
+      expect(inValues('classes', 'id').at(-1)).toEqual(['class-1', 'class-2']);
+      expect(showReads()).toBe(2);
       expect(deliveredTypes()).toEqual([]);
     });
 

@@ -64,7 +64,10 @@ export async function fetchWatchedClassIds(
 ): Promise<string[]> {
   const classIds = new Set<string>();
   const collect = (rows: unknown[] | null) => {
-    for (const row of rows ?? []) classIds.add((row as { class_id: string }).class_id);
+    for (const row of rows ?? []) {
+      const classId = (row as { class_id: string | null }).class_id;
+      if (classId) classIds.add(classId);
+    }
   };
   const reads: Array<PromiseLike<void>> = [];
   if (watch.ownedDogIds.size > 0) {

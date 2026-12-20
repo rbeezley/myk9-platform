@@ -54,6 +54,21 @@ describe('watched-class snapshot (MYK9-3267)', () => {
     ]);
   });
 
+  it('looks only inside the named classes, for owned dogs and favorited armbands alike', async () => {
+    db.answers.push(
+      { data: [], error: null },
+      { data: [{ class_id: 'c9' }, { class_id: null }], error: null }
+    );
+    const ids = await fetchWatchedClassIds(['s1'], watch(['d1'], { s1: ['27'] }), ['c9', 'c8']);
+    expect(ids).toEqual(['c9']);
+    expect(db.calls[0].filters).toContainEqual(['in', 'class_id', ['c9', 'c8']]);
+    expect(db.calls[1].filters).toEqual([
+      ['eq', 'show_id', 's1'],
+      ['in', 'armband', ['27']],
+      ['in', 'class_id', ['c9', 'c8']],
+    ]);
+  });
+
   it('reads nothing for a user who watches nothing', async () => {
     expect(await fetchNotificationSnapshot(['s1'], watch([]))).toEqual({
       entries: [],

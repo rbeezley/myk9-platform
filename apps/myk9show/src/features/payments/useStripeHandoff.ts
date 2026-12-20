@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/**
- * How long a page may still be here after sending the browser to Stripe before its button is
- * offered again. On success the page is gone long before this; a page still here has not left.
- */
-export const STRIPE_HANDOFF_STALL_MS = 20_000;
-
 /** idle: nothing pending. making: the link is being made. sent: the browser was sent to Stripe. */
 type HandoffPhase = 'idle' | 'making' | 'sent';
 
@@ -22,8 +16,8 @@ type HandoffPhase = 'idle' | 'making' | 'sent';
  *   again and `onReturn` reads the club's state afresh.
  * - The installed app can show Stripe over this page and close it again without a cache restore:
  *   the page was hidden or lost focus and then comes back. That counts as a return too.
- * - A page that is still here STRIPE_HANDOFF_STALL_MS after the browser was sent has not left,
- *   so the button is offered again rather than staying disabled for good.
+ * - No timer: the button comes back when the treasurer does, however long she spends on Stripe's
+ *   page (a timer here cut return detection short, Codex round 2 on PR 5545).
  */
 export function useStripeHandoff(onReturn: () => void) {
   const [phase, setPhase] = useState<HandoffPhase>('idle');
@@ -67,12 +61,6 @@ export function useStripeHandoff(onReturn: () => void) {
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [moveTo]);
-
-  useEffect(() => {
-    if (phase !== 'sent') return;
-    const timer = window.setTimeout(() => moveTo('idle'), STRIPE_HANDOFF_STALL_MS);
-    return () => window.clearTimeout(timer);
-  }, [phase, moveTo]);
 
   /**
    * Makes the Stripe link and sends the browser there. Resolves to the error's message when the

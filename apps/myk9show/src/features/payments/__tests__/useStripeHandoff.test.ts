@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { STRIPE_HANDOFF_STALL_MS, useStripeHandoff } from '../useStripeHandoff';
+import { useStripeHandoff } from '../useStripeHandoff';
+
+/** Longer than any wait the hand-off could plausibly use. */
+const LONG_WAIT_MS = 120_000;
 
 const restored = () =>
   window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
@@ -60,21 +63,7 @@ describe('useStripeHandoff (MYK9-3283)', () => {
     expect(onReturn).not.toHaveBeenCalled();
   });
 
-  it('a page still here after the stall limit offers the button again', async () => {
-    vi.useFakeTimers();
-    const { result } = renderHook(() => useStripeHandoff(vi.fn()));
-    await act(async () => {
-      await result.current.open(async () => 'https://connect.stripe.com/setup/x');
-    });
-    expect(result.current.isOpening).toBe(true);
-
-    act(() => vi.advanceTimersByTime(STRIPE_HANDOFF_STALL_MS - 1));
-    expect(result.current.isOpening).toBe(true);
-    act(() => vi.advanceTimersByTime(1));
-    expect(result.current.isOpening).toBe(false);
-  });
-
-  it('a link that takes longer than the stall limit keeps the one-press guard (Codex P2)', async () => {
+  it('a slow link keeps the one-press guard (Codex round 1)', async () => {
     vi.useFakeTimers();
     let resolve: (url: string) => void = () => {};
     const makeUrl = vi.fn(() => new Promise<string>(r => (resolve = r)));
@@ -84,7 +73,7 @@ describe('useStripeHandoff (MYK9-3283)', () => {
     act(() => {
       first = result.current.open(makeUrl);
     });
-    act(() => vi.advanceTimersByTime(STRIPE_HANDOFF_STALL_MS * 2));
+    act(() => vi.advanceTimersByTime(LONG_WAIT_MS));
     expect(result.current.isOpening).toBe(true);
     await act(async () => {
       await result.current.open(makeUrl);
@@ -133,6 +122,27 @@ describe('useStripeHandoff (MYK9-3283)', () => {
       window.dispatchEvent(new Event('focus'));
     });
 
+    expect(result.current.isOpening).toBe(false);
+    expect(onReturn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a long stay on Stripe in the installed app still counts as a return (Codex round 2)', async () => {
+    vi.useFakeTimers();
+    const onReturn = vi.fn();
+    const { result } = renderHook(() => useStripeHandoff(onReturn));
+    await act(async () => {
+      await result.current.open(async () => 'https://connect.stripe.com/setup/x');
+    });
+
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+    act(() => vi.advanceTimersByTime(LONG_WAIT_MS));
+    expect(result.current.isOpening).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
     expect(result.current.isOpening).toBe(false);
     expect(onReturn).toHaveBeenCalledTimes(1);
   });

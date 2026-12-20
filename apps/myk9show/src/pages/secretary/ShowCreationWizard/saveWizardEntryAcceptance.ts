@@ -50,10 +50,24 @@ export async function saveAndReportEntryAcceptance(
     });
   }
   if (choice.entryMethod === 'random_draw') {
+    // The draw period end rides with the entry method: the database checks the window against both.
+    const closeDate = choice.drawCloseDate ?? null;
     writes.push({
-      patch: { entry_method: 'random_draw' },
+      patch: {
+        entry_method: 'random_draw',
+        ...(closeDate
+          ? { draw_close_date: closeDate, draw_close_time: choice.drawCloseTime ?? null }
+          : {}),
+      },
       failure: "The show's entry method could not be saved.",
     });
+    // Information only (the premium states it): its own write, so a refused window cannot take it.
+    if (choice.drawHeldOn) {
+      writes.push({
+        patch: { draw_held_on: choice.drawHeldOn },
+        failure: 'The day the draw is held could not be saved.',
+      });
+    }
   }
   const failures: string[] = [];
   let anySaved = false;

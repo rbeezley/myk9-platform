@@ -7,6 +7,14 @@ export interface WizardEntryAcceptance {
   allowWaitlists: boolean;
   /** Most dogs the show's waitlist holds; null = no limit. */
   waitlistLimit: number | null;
+  /**
+   * Random draw only (MYK9-3270): when the draw period ends (shows.draw_close_date / draw_close_time)
+   * and the day the draw is held (shows.draw_held_on). The same values Edit show > Waitlist & draw
+   * edits. Optional so drafts saved before this existed still load; null/unset = not chosen.
+   */
+  drawCloseDate?: string | null | undefined;
+  drawCloseTime?: string | null | undefined;
+  drawHeldOn?: string | null | undefined;
 }
 
 /** What a show has when nothing is chosen: the database defaults, so an untouched step writes nothing. */
@@ -14,6 +22,9 @@ export const DEFAULT_ENTRY_ACCEPTANCE: WizardEntryAcceptance = {
   entryMethod: 'first_received',
   allowWaitlists: false,
   waitlistLimit: null,
+  drawCloseDate: null,
+  drawCloseTime: null,
+  drawHeldOn: null,
 };
 
 export const isDefaultEntryAcceptance = (value: WizardEntryAcceptance | undefined): boolean =>

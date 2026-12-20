@@ -3,11 +3,13 @@ import { CheckCircle } from 'lucide-react';
 import { ShowAccessCodesCard } from '@/components/secretary/ShowAccessCodesCard';
 import { Button } from '@/components/ui/button';
 import { ShowPublishBlockers } from '@/features/publishing/ShowPublishBlockers';
+import { WizardFinishSetupList } from './WizardFinishSetupList';
 import type { CreatedShow } from './show-creation-wizard-types';
 
 interface WizardSuccessOverlayProps {
   createdShow: CreatedShow;
-  onReviewShow: () => void;
+  /** Leaves the wizard: to `href`: the show page, or the row chosen in the finish-setup list. */
+  onReviewShow: (href: string) => void;
 }
 
 /**
@@ -39,6 +41,9 @@ export const WizardSuccessOverlay: React.FC<WizardSuccessOverlayProps> = ({
       <div className={`${COLUMN} empty:hidden`}>
         <ShowPublishBlockers showId={createdShow.id} clubId={createdShow.clubId} status="draft" />
       </div>
+      <div className={COLUMN}>
+        <WizardFinishSetupList showId={createdShow.id} onOpen={href => onReviewShow(href)} />
+      </div>
       <div className={`${COLUMN} space-y-2 text-center`}>
         <h2 className="text-xl font-semibold">Role-specific access codes</h2>
         <p className="text-sm text-muted-foreground">
@@ -60,7 +65,7 @@ export const WizardSuccessOverlay: React.FC<WizardSuccessOverlayProps> = ({
           canRegenerate
         />
       </div>
-      <Button size="lg" onClick={onReviewShow}>
+      <Button size="lg" onClick={() => onReviewShow(`/shows/${createdShow.id}`)}>
         Review &amp; Publish Show
       </Button>
     </div>

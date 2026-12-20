@@ -182,6 +182,17 @@ describe('ShowCreationWizardPage success overlay', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/shows/63165809-e025-25c6-6cf9-979f63165809');
   });
 
+  it('opens the chosen finish-setup row after clearing the wizard', async () => {
+    const { user } = render(<ShowCreationWizardPage />);
+
+    act(() => {
+      capturedOnCreated?.('show-9', 'Spring Trial', FIXTURE_PASSCODES);
+    });
+
+    await user.click(screen.getByRole('link', { name: /premium list/i }));
+    expect(mockNavigate).toHaveBeenCalledWith('/shows/show-9?edit=true&editTab=premium');
+  });
+
   it('keeps passcode management available when initial generation fails', () => {
     render(<ShowCreationWizardPage />);
 

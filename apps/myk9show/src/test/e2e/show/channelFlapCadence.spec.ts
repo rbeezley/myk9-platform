@@ -15,13 +15,20 @@ import { isIsolatedTarget } from '../helpers/isolatedFixtures';
  *
  * Everything is read from ONE ordered event log with millisecond timestamps from
  * the same clock: the show channel's join acknowledgements, the test's own drop
- * and restore markers, and every full pass (its `shows` delta read). A phase is
+ * and restore markers, and every full pass (its change probe, or its `shows` delta read). A phase is
  * "the events after marker X", and a rejoin is "a join logged after the restore",
  * so no assertion depends on two clock readings landing in different seconds.
  */
 
 const SHOW_ID = 'dededede-0000-0000-0000-000000000010';
+// A full (untargeted) pass shows up as ONE of two requests. Since MYK9-3017 each pass first sends
+// the `replication_changes_since` probe, and a quiet `shows` table skips its delta read, so on a
+// quiet isolated stack the probe is the only request a pass is certain to make. The shows delta
+// read still appears when something moved (and on a pass with no watermark yet, which has no probe).
+const PASS_PROBE = /\/rest\/v1\/rpc\/replication_changes_since/;
 const FULL_PASS = /\/rest\/v1\/shows\?select=\*&deleted_at=is\.null&updated_at=gt/;
+/** Requests within this window of the last logged pass belong to the same pass (probe, then reads). */
+const SAME_PASS_MS = 10 * 1_000;
 const SECOND = 1_000;
 
 type EventKind = 'join' | 'quiet' | 'drop' | 'restore' | 'pass';
@@ -67,7 +74,14 @@ test('sync cadence follows the show channel: slow, 60 s fallback on drop, one pa
     live.push(ws);
   });
   page.on('request', request => {
-    if (request.method() === 'GET' && FULL_PASS.test(request.url())) log('pass');
+    const url = request.url();
+    const isPass =
+      (request.method() === 'POST' && PASS_PROBE.test(url)) ||
+      (request.method() === 'GET' && FULL_PASS.test(url));
+    if (!isPass) return;
+    const lastPass = [...events].reverse().find(e => e.kind === 'pass');
+    if (lastPass && performance.now() - lastPass.at < SAME_PASS_MS) return;
+    log('pass');
   });
 
   await signInAsSecretary(page, `/shows/${SHOW_ID}`);

@@ -6,7 +6,6 @@ import { logger } from '@/services/LoggingService';
 import {
   type DbMessage,
   type DbThread,
-  type DbPerson,
   type MessageState,
   initialState,
 } from './messageStore.types';
@@ -64,18 +63,20 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
 
       const rows = rawMessages ?? [];
 
-      // Step 2: Batch-fetch sender names from people table using auth_user_id
-      const uniqueSenderIds = [...new Set(rows.map(r => r.sender_id))];
-      const { data: peopleData } = (await db('people')
-        .select('auth_user_id, first_name, last_name')
-        .in('auth_user_id', uniqueSenderIds)) as {
-        data: DbPerson[] | null;
-        error: Error | null;
-      };
-
+      // Step 2: Sender names come from an RPC scoped to threads the caller may read: an exhibitor
+      // cannot read the secretary's people row, so a direct people read left the name "Unknown".
+      // A failed lookup leaves names unset (a cached name survives the merge below).
       const peopleMap = new Map<string, string>();
-      for (const p of peopleData ?? []) {
-        peopleMap.set(p.auth_user_id, `${p.first_name} ${p.last_name}`.trim());
+      try {
+        const { data: nameRows } = await supabase.rpc('get_message_sender_names', {
+          p_thread_ids: [threadId],
+        });
+        for (const row of nameRows ?? []) {
+          if (row.sender_name) peopleMap.set(row.sender_id, row.sender_name);
+        }
+      } catch (err) {
+        // Names are display-only: a failed lookup must not drop the messages themselves.
+        logger.warn('Failed to fetch sender names:', 'messages', { data: err });
       }
 
       // Step 3: Map enriched messages into state

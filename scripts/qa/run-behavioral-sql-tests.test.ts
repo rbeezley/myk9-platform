@@ -81,6 +81,7 @@ const launchCriticalSqlTests = [
   'myk9_2204_show_officials_phone_test.sql',
   'show_announcements_scope_test.sql',
   'show_message_tenant_isolation_test.sql',
+  'message_sender_names_test.sql',
   'show_organization_immutability_test.sql',
   'entries_insert_show_scope_test.sql',
   'myk9_1886_show_club_admin_one_rule_test.sql',

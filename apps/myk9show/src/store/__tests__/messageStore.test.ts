@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useMessageStore } from '../messageStore';
+import { supabase } from '@/services/database/supabaseClient';
 
 const dbState = vi.hoisted(() => ({
   threads: [] as Array<{
@@ -80,6 +81,18 @@ vi.mock('@/services/database/supabaseClient', () => ({
       on: vi.fn().mockReturnThis(),
       subscribe: vi.fn().mockReturnValue({ status: 'SUBSCRIBED' }),
     })),
+    rpc: vi.fn((name: string, args: { p_thread_ids: string[] }) =>
+      Promise.resolve({
+        data:
+          name === 'get_message_sender_names' && args.p_thread_ids.length > 0
+            ? dbState.people.map(p => ({
+                sender_id: p.auth_user_id,
+                sender_name: `${p.first_name} ${p.last_name}`.trim(),
+              }))
+            : [],
+        error: null,
+      })
+    ),
     removeChannel: vi.fn(),
     functions: {
       invoke: vi.fn(),
@@ -316,6 +329,33 @@ describe('messageStore', () => {
 
       const ids = useMessageStore.getState().messagesByThread['thread-1'].map(m => m.id);
       expect(ids).toEqual(['temp-1']);
+    });
+  });
+
+  describe('fetchMessages sender names', () => {
+    it('names the sender from the RPC for the opened thread, not from a people read', async () => {
+      const row = {
+        id: 'msg-1',
+        show_id: 'show-1',
+        thread_id: 'thread-1',
+        sender_id: 'secretary-1',
+        body: 'Your entry is confirmed',
+        group_label: null,
+        read_at: null,
+        created_at: new Date().toISOString(),
+      };
+      dbState.messages = [row];
+      dbState.people = [{ auth_user_id: 'secretary-1', first_name: 'Laura', last_name: 'Lee' }];
+
+      await useMessageStore.getState().fetchMessages('thread-1');
+
+      expect(supabase.rpc).toHaveBeenCalledWith('get_message_sender_names', {
+        p_thread_ids: ['thread-1'],
+      });
+      expect(supabase.from).not.toHaveBeenCalledWith('people');
+      expect(useMessageStore.getState().messagesByThread['thread-1'][0].sender_name).toBe(
+        'Laura Lee'
+      );
     });
   });
 

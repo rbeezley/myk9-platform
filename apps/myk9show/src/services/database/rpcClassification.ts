@@ -61,6 +61,7 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'get_entries_for_export',
   'get_manager_judge_assignments',
   'get_message_class_entry_counts',
+  'get_message_sender_names',
   'get_my_checkout_order',
   'get_my_club_membership_request_status',
   'get_my_entry_queue_places',

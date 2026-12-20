@@ -148,4 +148,39 @@ describe('a dog with a waitlisted class and a class that still owes', () => {
     expect(row).toHaveTextContent('Container Novice A');
     expect(row).not.toHaveTextContent('Interior Novice A');
   });
+
+  it('gives no waitlist note to a paid dog moved up and then waitlisted', () => {
+    // The destination row is money-neutral; the fee stays on the moved origin.
+    renderShow([
+      makeRow({
+        id: 'e-moved',
+        dogId: 'dog-juni',
+        dogName: 'Juni',
+        entryStatus: EntryStatus.WAITLIST,
+        paymentStatus: PaymentStatus.PAID_ONLINE,
+        classes: [
+          makeClass({
+            id: 'c-origin',
+            trialDate: day('2026-11-14'),
+            entryStatus: EntryStatus.MOVED,
+            status: 'moved',
+            paymentStatus: PaymentStatus.PAID_ONLINE,
+            rawPaymentStatus: PaymentStatus.PAID_ONLINE,
+          }),
+          makeClass({
+            id: 'c-dest',
+            classId: 'class-2',
+            trialDate: day('2026-11-14'),
+            movedFromEntryId: 'c-origin',
+            fee: 0,
+            entryStatus: EntryStatus.WAITLIST,
+            paymentStatus: PaymentStatus.PENDING,
+            rawPaymentStatus: PaymentStatus.PENDING,
+          }),
+        ],
+      }),
+    ]);
+    expect(screen.getByText('Paid')).toBeInTheDocument();
+    expect(screen.queryByText(WAITLIST_NOTHING_DUE)).not.toBeInTheDocument();
+  });
 });

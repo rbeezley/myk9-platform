@@ -56,6 +56,48 @@ export function isUnpaidWaitlisted(cls: MoneyEvidenceClass): boolean {
 }
 
 /**
+ * Every class row of these orders, with its payment status read from its
+ * money root. A move-up's destination row carries `pending` and no fee; the
+ * money stays on the moved row it came from. Reading each row's status from
+ * that root, as `buildOrderBalance` does, keeps a paid dog that moved up paid.
+ */
+function resolveMoneyEvidenceClasses(orders: readonly MyEntry[]): EntryClass[] {
+  const links = orders.flatMap(order =>
+    order.classes.map(cls => ({
+      id: cls.id,
+      movedFromEntryId: cls.movedFromEntryId,
+      entryStatus: cls.entryStatus ?? null,
+      cls,
+    }))
+  );
+  return withResolvedMoneyRoots(
+    links,
+    (link, root) => ({
+      ...link,
+      cls: {
+        ...link.cls,
+        paymentStatus: root.cls.paymentStatus,
+        rawPaymentStatus: root.cls.rawPaymentStatus,
+      },
+    }),
+    root => !root.cls.deletedAt
+  ).map(link => link.cls);
+}
+
+/**
+ * Ids of the class rows that wait on the waitlist owing nothing, judged on the
+ * same resolved payment evidence as the show header, so a row never reads
+ * "nothing due" under a header that says "Paid" for the same money.
+ */
+export function unpaidWaitlistedIds(orders: readonly MyEntry[]): Set<string> {
+  return new Set(
+    resolveMoneyEvidenceClasses(orders)
+      .filter(isUnpaidWaitlisted)
+      .map(cls => cls.id)
+  );
+}
+
+/**
  * - `payment-needed`: an open waitlist offer, unpaid whatever the balances say (MYK9-2816).
  * - `paid`: every class has payment evidence or a waived fee, and at least one was paid.
  * - `paid-and-waitlisted`: the classes that hold a place are paid; others wait, owing nothing.
@@ -77,29 +119,7 @@ export type SettledMoneyWord =
  */
 export function deriveSettledMoneyWord(orders: MyEntry[]): SettledMoneyWord {
   if (hasOpenWaitlistOffer(orders)) return 'payment-needed';
-  // A move-up's destination row carries `pending` and no fee; the money stays
-  // on the moved row it came from. Read each row's status from that root, as
-  // `buildOrderBalance` does, so a paid dog that moved up still reads as paid.
-  const links = orders.flatMap(order =>
-    order.classes.map(cls => ({
-      id: cls.id,
-      movedFromEntryId: cls.movedFromEntryId,
-      entryStatus: cls.entryStatus ?? null,
-      cls,
-    }))
-  );
-  const classes = withResolvedMoneyRoots(
-    links,
-    (link, root) => ({
-      ...link,
-      cls: {
-        ...link.cls,
-        paymentStatus: root.cls.paymentStatus,
-        rawPaymentStatus: root.cls.rawPaymentStatus,
-      },
-    }),
-    root => !root.cls.deletedAt
-  ).map(link => link.cls);
+  const classes = resolveMoneyEvidenceClasses(orders);
   const live = classes.filter(cls => cls.deletedAt == null && isLiveByLifecycle(cls));
   const pool = live.length > 0 ? live : classes;
 

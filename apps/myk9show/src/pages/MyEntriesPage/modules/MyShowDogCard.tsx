@@ -29,7 +29,7 @@ import type { JudgeByClassId } from './useMyShowJudges';
 import { deriveDogChip } from './myShowDogState';
 import { dogCardAnchorId } from './dogCardAnchor';
 import { armbandLabel, PENDING_REVIEW_REASSURANCE } from './myShowsCopy';
-import { isUnpaidWaitlisted } from './settledMoneyWord';
+import { unpaidWaitlistedIds } from './settledMoneyWord';
 import { formatArmbandDisplay, UNASSIGNED_ARMBAND_DISPLAY } from '@/utils/armbandUtils';
 import type { RefundNote } from './showMoneyState';
 import { refundNoteText } from './refundNoteText';
@@ -94,11 +94,12 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
   onClassChanged,
   onResultRevealClick,
 }) => {
-  // Rows the waitlist note speaks for. Unconfirmed rows make no money claim (MYK9-629).
-  const waitingIds = new Set(
-    moneyUnknown || checkInContext.isPastShow || isShowCancelled
-      ? []
-      : dog.classes.filter(isUnpaidWaitlisted).map(cls => cls.id)
+  // Rows the waitlist note speaks for, read through each row's money root like
+  // the show header. Unconfirmed rows make no money claim (MYK9-629).
+  const showWaitlistNote = !moneyUnknown && !checkInContext.isPastShow && !isShowCancelled;
+  const waitingIds = React.useMemo(
+    () => (showWaitlistNote ? unpaidWaitlistedIds(allOrders) : new Set<string>()),
+    [showWaitlistNote, allOrders]
   );
   const chip = deriveDogChip(dog, {
     isPastShow: checkInContext.isPastShow,

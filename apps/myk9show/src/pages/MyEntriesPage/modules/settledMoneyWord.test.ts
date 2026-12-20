@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import { makeClass, makeRow, toOrders } from '@/test/fixtures/myShowsFixtures';
 import type { EntryClass } from './my-entries-types';
-import { deriveSettledMoneyWord, isUnpaidWaitlisted } from './settledMoneyWord';
+import {
+  deriveSettledMoneyWord,
+  isUnpaidWaitlisted,
+  unpaidWaitlistedIds,
+} from './settledMoneyWord';
 
 function waitingClass(overrides: Partial<EntryClass> = {}): EntryClass {
   return makeClass({
@@ -154,5 +158,30 @@ describe('isUnpaidWaitlisted', () => {
       false
     );
     expect(isUnpaidWaitlisted(waitingClass())).toBe(true);
+  });
+});
+
+describe('unpaidWaitlistedIds', () => {
+  it('reads a waitlisted move-up destination through its paid origin', () => {
+    const origin = makeClass({
+      id: 'c-origin',
+      entryStatus: EntryStatus.MOVED,
+      status: 'moved',
+      paymentStatus: PaymentStatus.PAID_ONLINE,
+      rawPaymentStatus: PaymentStatus.PAID_ONLINE,
+    });
+    const dest = waitingClass({ id: 'c-dest', movedFromEntryId: 'c-origin', fee: 0 });
+    const orders = toOrders([
+      makeRow({ entryStatus: EntryStatus.WAITLIST, classes: [origin, dest] }),
+    ]);
+    expect(unpaidWaitlistedIds(orders).has('c-dest')).toBe(false);
+    expect(deriveSettledMoneyWord(orders)).toBe('paid');
+  });
+
+  it('names an unpaid waitlisted row', () => {
+    const orders = toOrders([
+      makeRow({ entryStatus: EntryStatus.WAITLIST, classes: [waitingClass()] }),
+    ]);
+    expect([...unpaidWaitlistedIds(orders)]).toEqual(['c-wait']);
   });
 });

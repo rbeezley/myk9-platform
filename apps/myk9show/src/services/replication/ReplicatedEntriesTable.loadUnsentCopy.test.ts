@@ -94,9 +94,10 @@ describe('loading a saved copy through the real write path (MYK9-3169)', () => {
     expect(row?.checkInStatus).toBe('checked-in');
     expect(row?.resultStatus).toBe('qualified');
 
-    await vi.waitFor(() => expect(rpcFields.length).toBeGreaterThanOrEqual(2));
-    expect(rpcFields.some(f => f.check_in_status === 'checked-in')).toBe(true);
-    expect(rpcFields.some(f => f.result_status === 'qualified')).toBe(true);
+    await vi.waitFor(() => expect(rpcFields.length).toBeGreaterThanOrEqual(1));
+    const sentFields = Object.assign({}, ...rpcFields);
+    expect(sentFields.check_in_status).toBe('checked-in');
+    expect(sentFields.result_status).toBe('qualified');
     await vi.waitFor(async () => expect(await manager.getPendingCount()).toBe(0));
 
     const sent = rpcFields.length;

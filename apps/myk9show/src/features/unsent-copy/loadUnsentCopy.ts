@@ -11,12 +11,9 @@
 import {
   RINGSIDE_RPC_COLUMNS,
   RINGSIDE_RPC_FUNCTION,
-  toSnakeCase,
 } from '@/services/replication/ringsideEntryRpc';
 import {
   entryToSupabaseRow,
-  rowToEntry,
-  type EntryRow,
   type ReplicatedEntry,
 } from '@/services/replication/ReplicatedEntriesTable.mapper';
 import {
@@ -78,20 +75,49 @@ export interface EntryWriter {
   ): Promise<string | null>;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Entry keys that hold one column, besides its camelCase name (the mapper reads them in order). */
+const ALIASES: Record<string, string[]> = {
+  total_score: ['totalScore', 'total_score', 'totalPoints', 'total_points'],
+};
 
-/** The entry keys that must change for `current` to hold `fields`; empty when it already does. */
+const camel = (column: string) =>
+  column.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase());
+
+/** null, undefined and "" read as one value; timestamps compare as instants, not as text. */
+function normalise(value: unknown): unknown {
+  if (value === undefined || value === null || value === '') return null;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    const time = Date.parse(value);
+    return Number.isNaN(time) ? value : time;
+  }
+  return value;
+}
+
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(normalise(a)) === JSON.stringify(normalise(b));
+
+/**
+ * The entry keys that must change for `current` to hold `fields`; empty when it already does.
+ * Values are set under the keys the mapper reads, with an explicit null kept as null (a real
+ * clear), and checked against the row the write path will actually serialise: a column it
+ * would drop throws, so the change is reported as not loaded rather than sent as a no-op.
+ */
 export function entryUpdatesFor(
   current: ReplicatedEntry,
   fields: Record<string, unknown>
 ): Partial<ReplicatedEntry> {
-  const wanted = rowToEntry({ ...entryToSupabaseRow(current), ...fields } as unknown as EntryRow);
-  const columns = new Set(Object.keys(fields));
+  const stored = entryToSupabaseRow(current);
   const updates: Record<string, unknown> = {};
-  for (const key of Object.keys(wanted) as (keyof ReplicatedEntry)[]) {
-    if (columns.has(toSnakeCase(key)) && !same(wanted[key], current[key])) {
-      updates[key] = wanted[key];
-    }
+  for (const [column, value] of Object.entries(fields)) {
+    // A column the row does not carry yet is unknown, not null: write it so a clear is not lost.
+    if (column in stored && same(stored[column], value)) continue;
+    for (const key of ALIASES[column] ?? [camel(column), column]) updates[key] = value;
+  }
+  if (Object.keys(updates).length === 0) return {};
+  const after = entryToSupabaseRow({ ...current, ...updates } as ReplicatedEntry);
+  for (const column of Object.keys(fields)) {
+    if (!(column in after)) throw new Error(`Column ${column} cannot be loaded`);
   }
   return updates as Partial<ReplicatedEntry>;
 }
@@ -103,27 +129,38 @@ export interface LoadSummary {
   failed: number;
 }
 
-/** Replay the score and check-in changes of a copy, in the order they were made. */
+/**
+ * Replay the score and check-in changes of a copy. Changes to one entry are merged first (the
+ * later value of a column wins, as it did on the day) and the entry is written once, so a
+ * file that holds "checked in" then "completed" never writes the superseded value.
+ */
 export async function loadUnsentCopy(
   copy: UnsentWorkCopy,
   writer: EntryWriter
 ): Promise<LoadSummary> {
   const summary: LoadSummary = { loaded: 0, alreadyHere: 0, skipped: 0, failed: 0 };
+  const byEntry = new Map<string, { fields: Record<string, unknown>; changes: number }>();
   for (const change of copy.changes) {
-    const fields = replayableFields(change);
+    const fields = change && typeof change === 'object' ? replayableFields(change) : null;
     if (!fields) {
       summary.skipped += 1;
       continue;
     }
+    const net = byEntry.get(change.rowId) ?? { fields: {}, changes: 0 };
+    Object.assign(net.fields, fields);
+    net.changes += 1;
+    byEntry.set(change.rowId, net);
+  }
+  for (const [entryId, net] of byEntry) {
     try {
-      const queued = await writer.updateEntryWith(change.rowId, current => {
-        const updates = entryUpdatesFor(current, fields);
+      const queued = await writer.updateEntryWith(entryId, current => {
+        const updates = entryUpdatesFor(current, net.fields);
         return Object.keys(updates).length > 0 ? updates : null;
       });
-      if (queued) summary.loaded += 1;
-      else summary.alreadyHere += 1;
+      if (queued) summary.loaded += net.changes;
+      else summary.alreadyHere += net.changes;
     } catch {
-      summary.failed += 1;
+      summary.failed += net.changes;
     }
   }
   return summary;

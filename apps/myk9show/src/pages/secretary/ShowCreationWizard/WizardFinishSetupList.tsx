@@ -5,6 +5,7 @@ import {
   getShowWaitlistSettingsHref,
   type ShowEditTab,
 } from '@/components/shows/showEditRoutes';
+import { getAccessCodesHref } from '@/components/shows/about/ShowAboutAccessCodesLink';
 import { Badge } from '@/components/ui/badge';
 
 interface FinishSetupItem {
@@ -54,7 +55,7 @@ export const FINISH_SETUP_ITEMS: readonly FinishSetupItem[] = [
     label: 'Access codes',
     detail: 'Copy or regenerate the codes for judges and stewards.',
     blocksOpening: false,
-    href: id => `/shows/${id}`,
+    href: getAccessCodesHref,
   },
 ];
 

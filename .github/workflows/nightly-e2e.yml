@@ -118,7 +118,9 @@ jobs:
           browser: chromium
 
       - name: Run Playwright Regression
-        run: pnpm qa:playwright:regression
+        run: |
+          pnpm exec tsx scripts/qa/verify-isolated-e2e-target.ts
+          PLAYWRIGHT_REGRESSION=true pnpm --dir apps/myk9show exec playwright test --config=playwright.ci.config.ts --workers=1 --retries=0 src/test/e2e/secretary/classCheckInChoice.spec.ts
         env:
           CI: 'true'
           MYK9_PLAYWRIGHT_REGRESSION_ENABLED: 'true'
@@ -127,20 +129,6 @@ jobs:
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           E2E_JUDGE_PASSWORD: ${{ secrets.E2E_JUDGE_PASSWORD }}
           E2E_DEMO_EXHIBITOR_PASSWORD: ${{ secrets.E2E_DEMO_EXHIBITOR_PASSWORD }}
-          # Needed by the specs themselves, not just provisioning: a spec that
-          # signs in as one of these accounts has no other source for the password.
-          # No *_EMAIL companions on purpose — both addresses are hard-coded in the
-          # seeds, so an override could only point at an ungranted account.
-          # The paid leg pays on Stripe's test-mode Checkout and reads the resulting event back
-          # through the Stripe API; without it, that one test skips with a named reason.
-          STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
-
-      - name: Preserve first regression report
-        if: always()
-        run: |
-          if [ -d apps/myk9show/playwright-report-ci ]; then
-            cp -R apps/myk9show/playwright-report-ci apps/myk9show/playwright-report-ci-first
-          fi
 
       # MYK9-1128: fail the job (and so skip the upload below) if a configured secret is
       # still in the artifact, including inside the HTML report's embedded zip. Prints

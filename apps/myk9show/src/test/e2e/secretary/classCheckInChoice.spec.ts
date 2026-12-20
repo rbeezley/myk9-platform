@@ -101,6 +101,10 @@ for (const viewport of [
         `${new Date().toISOString()} ${response.status()} req=${response.request().postData()} res=${body.slice(0, 200)}`
       );
     });
+    let refreshes = 0;
+    page.on('request', request => {
+      if (request.url().includes('grant_type=refresh_token')) refreshes += 1;
+    });
     page.on('console', message => {
       const text = message.text();
       if (/mutation|occ|conflict|upload|dead|backoff/i.test(text)) diag.push(`console ${text.slice(0, 300)}`);
@@ -131,6 +135,7 @@ for (const viewport of [
     await expect(page.getByTestId('class-check-in-result')).toHaveCount(0, { timeout: 30_000 });
     await expect.poll(() => waitingCount(page), { timeout: 20_000 }).toBe(before);
     // Cleanup is only done when the server is back where it started, not just this device.
+    console.log(`DIAGCOUNT ${viewport.name} token refreshes: ${refreshes}`);
     try {
       await expect.poll(serverCheckedInCount, { timeout: 30_000 }).toBe(serverBefore);
     } catch (error) {

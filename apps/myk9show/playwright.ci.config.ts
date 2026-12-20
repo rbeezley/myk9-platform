@@ -90,6 +90,8 @@ const REGRESSION_SPECS = [
   '**/registration/fullClassCheckoutRefused.spec.ts',
   // MYK9-3092: "Apply to all trials" on the class step at desktop and phone width, with Undo.
   '**/registration/copyClassesAcrossTrials.spec.ts',
+  // MYK9-3171: the same two shortcuts on four trials that share classes (disposable fixture classes).
+  '**/registration/copyAcrossFourTrials.spec.ts',
   '**/show/channelFlapCadence.spec.ts',
   // Offline cold boot (MYK9-200 AC 1 / MYK9-203 AC 2). Secretary-authed, so it
   // is credential-eligible for PR smoke, but it depends on the Heartland seed

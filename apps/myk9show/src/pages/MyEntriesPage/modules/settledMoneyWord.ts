@@ -116,3 +116,25 @@ export function deriveSettledMoneyWord(orders: MyEntry[]): SettledMoneyWord {
   if (holding.every(cls => rowStatus(cls) === PaymentStatus.WAIVED)) return 'free';
   return 'nothing-due';
 }
+
+/**
+ * The words each money state prints, one short fact per entry. The show
+ * header renders each fact as its own span; the receipt chooser joins them.
+ * One list, so the two surfaces cannot drift apart.
+ */
+export function settledMoneyFacts(word: SettledMoneyWord): string[] {
+  switch (word) {
+    case 'payment-needed':
+      return ['Payment needed'];
+    case 'paid':
+      return ['Paid'];
+    case 'paid-and-waitlisted':
+      return ['Paid', 'Waitlist: nothing due now'];
+    case 'waitlisted':
+      return ['Waitlisted', 'Nothing due now'];
+    case 'free':
+      return ['Free entry'];
+    case 'nothing-due':
+      return ['Nothing due now'];
+  }
+}

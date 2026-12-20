@@ -28,7 +28,7 @@ import type { MyEntry } from './my-entries-types';
 import type { JudgeByClassId } from './useMyShowJudges';
 import { deriveDogChip } from './myShowDogState';
 import { dogCardAnchorId } from './dogCardAnchor';
-import { armbandLabel, PENDING_REVIEW_REASSURANCE, WAITLIST_NEXT_STEP } from './myShowsCopy';
+import { armbandLabel, PENDING_REVIEW_REASSURANCE, waitlistNoteText } from './myShowsCopy';
 import { isUnpaidWaitlisted } from './settledMoneyWord';
 import { formatArmbandDisplay, UNASSIGNED_ARMBAND_DISPLAY } from '@/utils/armbandUtils';
 import type { RefundNote } from './showMoneyState';
@@ -94,11 +94,11 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
   onClassChanged,
   onResultRevealClick,
 }) => {
-  const isWaitingUnpaid =
-    !moneyUnknown &&
-    !checkInContext.isPastShow &&
-    !isShowCancelled &&
-    dog.classes.some(isUnpaidWaitlisted);
+  // Unconfirmed rows make no money claim at all (MYK9-629).
+  const waitingClasses =
+    moneyUnknown || checkInContext.isPastShow || isShowCancelled
+      ? []
+      : dog.classes.filter(isUnpaidWaitlisted);
   const chip = deriveDogChip(dog, {
     isPastShow: checkInContext.isPastShow,
     isShowCancelled,
@@ -187,7 +187,11 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
 
       {isPendingReview && <p className="myk9-entries-dog-note">{PENDING_REVIEW_REASSURANCE}</p>}
 
-      {isWaitingUnpaid && <p className="myk9-entries-dog-note">{WAITLIST_NEXT_STEP}</p>}
+      {waitingClasses.length > 0 && (
+        <p className="myk9-entries-dog-note">
+          {waitlistNoteText(waitingClasses.map(cls => cls.name))}
+        </p>
+      )}
     </div>
   );
 };

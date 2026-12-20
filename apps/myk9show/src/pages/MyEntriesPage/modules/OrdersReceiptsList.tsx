@@ -32,7 +32,7 @@ import { formatShortCalendarDate } from '@/lib/format/dates';
 import { PaymentStatus } from '@/types/show-registration-types';
 import { getOrderOnlinePrompt, getOrderPayAtShowPrompt } from './myEntryOrderBalance';
 import type { ShowMoneyKind } from './showMoneyState';
-import { isUnpaidWaitlisted } from './settledMoneyWord';
+import { deriveSettledMoneyWord, settledMoneyFacts } from './settledMoneyWord';
 import type { EntryClass, MyEntry } from './my-entries-types';
 
 /** Statuses that mean the money for a row actually arrived (mirrors `myEntryOrderBalance`'s). */
@@ -117,15 +117,11 @@ function describeOrderMoney(order: MyEntry): string {
       : `${formatPaymentCents(dueCents, 'USD')} due`;
   }
   if (order.paymentStatus === PaymentStatus.REFUNDED) return 'Refunded';
-  // A waitlisted class owes nothing yet and paid nothing (MYK9-3287).
-  if (
-    paidCentsForOrder(order) === 0 &&
-    getOrderPayAtShowPrompt(order).kind !== 'pay-at-show' &&
-    order.classes.some(isUnpaidWaitlisted)
-  ) {
-    return 'Waitlisted · Nothing due now';
-  }
-  return 'Paid';
+  // Cash or check still owed at the show is not "Paid" (MYK9-3287 review).
+  if (getOrderPayAtShowPrompt(order).kind === 'pay-at-show') return 'Pay at show';
+  // The show header's words for this one order: "Paid" only with a paid row,
+  // so a waitlisted class that paid nothing reads as nothing due (MYK9-3287).
+  return settledMoneyFacts(deriveSettledMoneyWord([order])).join(' · ');
 }
 
 /** The refund note for an order that carries one, else null. */

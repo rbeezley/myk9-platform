@@ -40,12 +40,22 @@ export const ENTRIES_LOAD_ERROR =
 export const PENDING_REVIEW_REASSURANCE = 'The show secretary is reviewing this entry.';
 
 /**
- * Under a dog the secretary waitlisted, with nothing paid (MYK9-3287). The
- * entry keeps its place and awaits a decision (MYK9-2846), so this says what
- * happens next without promising acceptance or asking for money now.
+ * Under a dog with classes the secretary waitlisted and nothing paid
+ * (MYK9-3287). The entry keeps its place and awaits a decision (MYK9-2846).
+ * The note names the classes it speaks for, so it cannot read as covering a
+ * sibling class that does owe, and it promises neither acceptance nor a spot.
  */
-export const WAITLIST_NEXT_STEP =
-  'The show secretary put this entry on the waitlist. Nothing is due now. If it is accepted, you pay then.';
+export function waitlistNoteText(classNames: string[]): string {
+  const names = [...new Set(classNames.filter(Boolean))];
+  if (names.length === 0) {
+    return 'Waitlisted classes: nothing is due for them now. If the show secretary accepts one, you pay for it then.';
+  }
+  if (names.length === 1) {
+    return `${names[0]} is on the waitlist. Nothing is due for it now. If the show secretary accepts it, you pay then.`;
+  }
+  const list = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${list} are on the waitlist. Nothing is due for them now. If the show secretary accepts one, you pay for it then.`;
+}
 
 /** The dog card's armband line: the number, or what is still to come. */
 export function armbandLabel(armband: string | undefined): string {

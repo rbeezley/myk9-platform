@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3286",
+  "kb": 2,
+  "reason": "The Pull/Withdraw chooser names the dog on every step, keeps keyboard focus inside across steps and remounts, and returns focus to the row's door button; about 0.7 KB of copy and focus code that cannot move out of the My Shows chunk."
+}

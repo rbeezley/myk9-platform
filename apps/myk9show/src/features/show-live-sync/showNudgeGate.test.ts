@@ -4,6 +4,9 @@ import {
   scheduleShowNudge,
   setShowNudgeRandom,
   SHOW_NUDGE_MIN_GAP_MS,
+  SHOW_NUDGE_EXHIBITOR_MAX_JITTER_MS,
+  SHOW_NUDGE_MAX_JITTER_MS,
+  setShowNudgeSpread,
 } from './showNudgeGate';
 import type { ShowChangeTable } from './showChangeSignal';
 
@@ -74,6 +77,26 @@ describe('showNudgeGate', () => {
     expect(fire1).toHaveBeenCalledTimes(1);
     advance(SHOW_NUDGE_MIN_GAP_MS - 1_000);
     expect(fire1).toHaveBeenCalledTimes(2);
+  });
+
+  it('spreads exhibitor phones over a wider window than staff (MYK9-3265)', () => {
+    setShowNudgeRandom(() => 0.5);
+    setShowNudgeSpread('exhibitor');
+    const fire = vi.fn();
+    scheduleShowNudge('show-1', tablesOf('entries'), fire);
+    advance(SHOW_NUDGE_EXHIBITOR_MAX_JITTER_MS / 2 - 1);
+    expect(fire).not.toHaveBeenCalled();
+    advance(1);
+    expect(fire).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps staff on the tight spread', () => {
+    setShowNudgeRandom(() => 0.99);
+    setShowNudgeSpread('secretary');
+    const fire = vi.fn();
+    scheduleShowNudge('show-1', tablesOf('entries'), fire);
+    advance(SHOW_NUDGE_MAX_JITTER_MS);
+    expect(fire).toHaveBeenCalledTimes(1);
   });
 
   it('draws the device jitter once and shares it across shows', () => {

@@ -39,7 +39,7 @@ export function ShowPresenceProvider({
   // Phase 2 (docs/plan-show-presence-phase2.md): nudge the incremental
   // replication sync when this show's entries/classes change so in-show surfaces
   // refresh live. Independent kill switch; no-op when its flag is dark.
-  useShowLiveSync(showId);
+  useShowLiveSync(showId, viewerRole);
 
   // setEditing/clearEditing are stable (ref-backed useCallbacks), so threading
   // them through the memo does not churn the context value (Phase 3).

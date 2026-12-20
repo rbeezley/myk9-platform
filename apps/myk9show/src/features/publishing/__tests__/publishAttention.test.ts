@@ -7,6 +7,7 @@ import {
   requirementActionLabel,
   savedShowBlockerHref,
   splitRequirementMessage,
+  withoutBlockerDuplicates,
 } from '../publishAttention';
 import type { PublishBlocker } from '../publishBlockers';
 
@@ -100,5 +101,27 @@ describe('publish requirement links and words (MYK9-3285)', () => {
       line: 'One sentence only.',
       hint: null,
     });
+  });
+});
+
+describe('withoutBlockerDuplicates (MYK9-3285)', () => {
+  const items = [
+    { id: 'entryWindow' as const, message: 'Entry dates are missing.' },
+    { id: 'eventNumber' as const, message: 'Event number is missing.' },
+  ];
+
+  it('drops the warn-only row the server already lists as required', () => {
+    const out = withoutBlockerDuplicates(items, {
+      state: 'ready',
+      blockers: [b('entry_dates_missing')],
+    });
+    expect(out.map(i => i.id)).toEqual(['eventNumber']);
+  });
+
+  it('keeps every row while the server has not answered, or names something else', () => {
+    expect(withoutBlockerDuplicates(items, { state: 'checking', blockers: [] })).toBe(items);
+    expect(
+      withoutBlockerDuplicates(items, { state: 'ready', blockers: [b('payouts_not_enabled')] })
+    ).toEqual(items);
   });
 });

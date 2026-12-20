@@ -9,7 +9,7 @@ import type { ShowMapClassInput, ShowMapTrialInput } from '@/features/show-map/s
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Show } from '@/types/show-types';
 
-import { countPublishAttention } from './publishAttention';
+import { countPublishAttention, withoutBlockerDuplicates } from './publishAttention';
 import { usePublishBlockers, type PublishBlockersState } from './usePublishBlockers';
 
 export interface PublishAttention {
@@ -67,7 +67,8 @@ export function usePublishAttention({
     enabled && (premium.loading === true || premium.incomplete === true || scheduleUnread);
   // One object per change of what it holds, so callers can memoize on it.
   return useMemo(() => {
-    const registryItems = enabled && !scheduleUnread ? premium.items : [];
+    const registryItems =
+      enabled && !scheduleUnread ? withoutBlockerDuplicates(premium.items, required) : [];
     const { count, unread } = countPublishAttention({
       isDraft,
       required,

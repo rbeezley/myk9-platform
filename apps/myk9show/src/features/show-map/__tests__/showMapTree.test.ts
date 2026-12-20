@@ -501,7 +501,7 @@ describe('buildShowMapTree', () => {
 // Moved from showDeskStatus.test.ts when that helper left with Show Desk's setup note (MYK9-3285):
 // the tree still derives these, and other surfaces read them.
 describe('buildShowMapTree derived status (MYK9-3285)', () => {
-  const notStarted = { ...trial, status: 'Not Started' } as SyncableTrial;
+  const notStarted = { ...trial, status: 'Not Started' } as unknown as SyncableTrial;
 
   it('derives the trial node as active when a child class has started', () => {
     const tree = buildShowMapTree({

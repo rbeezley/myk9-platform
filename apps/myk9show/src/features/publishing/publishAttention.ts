@@ -121,3 +121,24 @@ export function splitRequirementMessage(message: string): { line: string; hint: 
   if (stop === -1) return { line: message, hint: null };
   return { line: message.slice(0, stop + 1), hint: message.slice(stop + 2).trim() || null };
 }
+
+/**
+ * Registry facts a server blocker already states as required. When the server lists the blocker,
+ * the registry's warn-only row for the same gap is dropped, so one gap never reads as both
+ * "required" and "won't prevent you from publishing" (Codex round 3).
+ */
+const REGISTRY_FACTS_COVERED_BY_BLOCKER: Readonly<Record<string, readonly PremiumFactId[]>> = {
+  entry_dates_missing: ['entryWindow'],
+};
+
+export function withoutBlockerDuplicates<T extends { id: PremiumFactId }>(
+  registryItems: readonly T[],
+  required: PublishBlockersState
+): readonly T[] {
+  if (required.state !== 'ready' || required.blockers.length === 0) return registryItems;
+  const covered = new Set<PremiumFactId>(
+    required.blockers.flatMap(b => REGISTRY_FACTS_COVERED_BY_BLOCKER[b.key] ?? [])
+  );
+  if (covered.size === 0) return registryItems;
+  return registryItems.filter(item => !covered.has(item.id));
+}

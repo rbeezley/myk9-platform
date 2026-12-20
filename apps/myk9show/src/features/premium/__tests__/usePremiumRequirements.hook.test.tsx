@@ -3,8 +3,16 @@ import { render, screen, waitFor } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
 import { usePremiumRequirements } from '../usePremiumRequirements';
 
+interface OfficialsQueryMock {
+  data: unknown;
+  isLoading: boolean;
+  isSuccess?: boolean;
+  isRefetchError?: boolean;
+  fetchStatus?: 'idle' | 'fetching' | 'paused';
+}
+
 const harness = vi.hoisted(() => ({
-  officials: { data: undefined as unknown, isLoading: false },
+  officials: { data: undefined, isLoading: false } as OfficialsQueryMock,
   committee: null as string[] | null,
   own: [] as Array<{ id: string }>,
   officerReads: 0,
@@ -162,7 +170,7 @@ describe('usePremiumRequirements (MYK9-2053)', () => {
     unmount();
 
     // The cached answer is still used for the list, but the list is no longer "all there is".
-    harness.officials = { ...(harness.officials as object), isRefetchError: true };
+    harness.officials = { ...harness.officials, isRefetchError: true };
     render(<Probe org="AKC" />);
     await waitFor(() => expect(Number(screen.getByTestId('count').textContent)).toBeGreaterThan(0));
     expect(screen.getByTestId('incomplete')).toHaveTextContent('true');

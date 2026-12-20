@@ -120,8 +120,16 @@ vi.mock('@/services/database/entries', () => ({
   getEntriesForShow: getEntriesForShowMock,
 }));
 
+const judgeRoster = vi.hoisted(() => ({
+  query: {} as {
+    data?: unknown[];
+    isSuccess?: boolean;
+    isRefetchError?: boolean;
+    fetchStatus?: string;
+  },
+}));
 vi.mock('@/hooks/queries/useShowJudges', () => ({
-  useShowJudges: () => ({ data: [] }),
+  useShowJudges: () => judgeRoster.query,
 }));
 
 vi.mock('@/hooks/mutations/useResultSubmission', () => ({
@@ -205,12 +213,15 @@ vi.mock('@/features/show-map/ShowDeskPanel', () => ({
     entries,
     classes,
     onRefreshEntries,
+    judges,
   }: {
     onRefreshEntries?: (storedIds?: string[]) => Promise<void>;
     entries: unknown[];
     classes: Array<{ entryCount: number; scoredCount: number }>;
+    judges?: unknown[];
   }) => (
     <div data-testid="show-desk-panel">
+      <span data-testid="panel-judges">{judges === undefined ? 'unchecked' : judges.length}</span>
       <button
         type="button"
         data-testid="panel-refresh-entries"
@@ -289,6 +300,12 @@ function renderPage(initialEntries?: unknown[], route = '/shows/show-1/show-day'
 
 describe('ShowWorkbenchShowDeskPage', () => {
   beforeEach(() => {
+    judgeRoster.query = {
+      data: [],
+      isSuccess: true,
+      isRefetchError: false,
+      fetchStatus: 'idle',
+    };
     usePageEditTargetStore.setState({ showTools: null, showToolsOwner: null });
     getEntriesForShowMock.mockReset();
     refreshOutcomes.length = 0;
@@ -509,6 +526,30 @@ describe('ShowWorkbenchShowDeskPage', () => {
       .getAllByRole('listitem')
       .find(item => item.textContent === 'show-day:email-delivery');
     expect(row).toHaveAttribute('data-href', '/secretary/messages?showId=show-1&view=email');
+  });
+
+  it('leaves judge checks unchecked while the judge roster read is failed, not "no judges" (MYK9-3285)', async () => {
+    trialStoreState.trials = [
+      {
+        id: 'trial-1',
+        showId: 'show-1',
+        trialDate: '2026-03-22',
+        trialNumber: '1',
+        name: 'Trial 1',
+      },
+    ];
+    trialStoreState.trialClasses = {
+      'trial-1': [{ id: 'class-1', element: 'Container', level: 'Novice', status: 'Scheduled' }],
+    };
+    getEntriesForShowMock.mockResolvedValue({ data: [], error: null });
+
+    const { unmount } = renderPage([]);
+    expect(await screen.findByTestId('panel-judges')).toHaveTextContent('0');
+    unmount();
+
+    judgeRoster.query = { data: [], isSuccess: true, isRefetchError: true, fetchStatus: 'idle' };
+    renderPage([]);
+    expect(await screen.findByTestId('panel-judges')).toHaveTextContent('unchecked');
   });
 
   it('keeps cached Show Desk counts visible when a background refresh fails', async () => {

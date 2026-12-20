@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { noteArmbandCatchUp } from '@/services/database/entries/armbandCatchUp';
 import { syncAtShowData } from '@/features/at-show/atShowDataAdapter';
 import {
   MAX_SHOWS_SAVED_OFFLINE,
@@ -70,6 +71,29 @@ describe('saveEnteredShowsOffline', () => {
     expect(
       Math.max(...(syncAtShowData as ReturnType<typeof vi.fn>).mock.invocationCallOrder)
     ).toBeLessThan(armbandsSync.mock.invocationCallOrder[0] as number);
+  });
+
+  it('reuses the armband catch-up the same read started instead of a second refresh (MYK9-3216)', async () => {
+    (syncAtShowData as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    noteArmbandCatchUp(Promise.resolve(true));
+    saveEnteredShowsOffline([row('a', '2026-12-10')], new Date('2026-12-08'));
+    await vi.waitFor(() => expect(syncAtShowData).toHaveBeenCalledTimes(1));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(armbandsSync).not.toHaveBeenCalled();
+  });
+
+  it('retries the armbands itself when the catch-up failed', async () => {
+    (syncAtShowData as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    noteArmbandCatchUp(Promise.resolve(false));
+    saveEnteredShowsOffline([row('a', '2026-12-10')], new Date('2026-12-08'));
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not reuse a catch-up from an earlier read', async () => {
+    (syncAtShowData as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    noteArmbandCatchUp(Promise.resolve(true), Date.now() - 60_000);
+    saveEnteredShowsOffline([row('a', '2026-12-10')], new Date('2026-12-08'));
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
   });
 
   it('still refreshes the armbands when a show fails, and never when no show qualifies', async () => {

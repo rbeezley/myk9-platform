@@ -18,6 +18,7 @@ import {
 import { supabase, createDatabaseError, logQuery, type DatabaseError } from '../supabaseClient';
 import { ATTENDED_SHOW_LOADED_EVENT } from '@/services/replication/pastShowLoader';
 import { replicatedArmbandsTable } from '@/services/replication/ReplicatedArmbandsTable';
+import { noteArmbandCatchUp } from './armbandCatchUp';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
@@ -345,13 +346,16 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
       ) &&
       isExhibitorOnlyAccount()
     ) {
-      void replicatedArmbandsTable
+      const catchUp = replicatedArmbandsTable
         .sync()
         .then(synced => {
           if (synced.success && typeof window !== 'undefined')
             window.dispatchEvent(new Event(ATTENDED_SHOW_LOADED_EVENT));
+          return synced.success;
         })
-        .catch(() => undefined);
+        .catch(() => false);
+      // MYK9-3216: the offline save that follows this read reuses this sync.
+      noteArmbandCatchUp(catchUp);
     }
     if (typeof replicatedEntriesTable.refreshReceiptReferencesForUser === 'function') {
       void replicatedEntriesTable.refreshReceiptReferencesForUser(userId).catch(error => {

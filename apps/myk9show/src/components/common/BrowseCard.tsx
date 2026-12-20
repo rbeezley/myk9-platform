@@ -69,7 +69,7 @@ export function BrowseCard({
             <Button
               variant="outline"
               size="sm"
-              className="text-xs transition-colors group-hover:border-primary/40 group-hover:text-primary"
+              className="min-h-11 text-xs transition-colors group-hover:border-primary/40 group-hover:text-primary"
               onClick={e => {
                 e.stopPropagation();
                 navigate(href);

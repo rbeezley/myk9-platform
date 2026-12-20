@@ -268,6 +268,11 @@
   [data-banner] .bn-hero-title {
     font-size: 48px !important;
   }
+  /* MYK9-3288: the 80px closing line ("See you ringside.") ran 58px past a 320px phone. */
+  [data-banner] .bn-final-title {
+    font-size: clamp(40px, 13vw, 80px) !important;
+    overflow-wrap: break-word;
+  }
   /* Four meta cells are too narrow for "To be announced" at phone width:
      fold to 2x2 so each cell has room to wrap on word boundaries. */
   [data-banner] .bn-meta-grid {

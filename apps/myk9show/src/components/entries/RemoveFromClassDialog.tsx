@@ -15,7 +15,7 @@
  * one dialog (choose → reason, for a withdrawal → confirm) so the exhibitor can
  * back out at any point without the card underneath changing.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -151,15 +151,12 @@ export function RemoveFromClassDialog({
             hand the second one the first one's half-made choice. That is a
             remount, not a reset-in-an-effect (LESSONS: no setState in an effect
             body). */}
-        {/* The key carries the RULEBOOK as well as the class. A reason is only
-            meaningful under the registry it was offered by, so when the lookup
-            lands (or fails) after the exhibitor has already picked one, the
-            selection is discarded with the answer it belonged to instead of
-            being carried into a rulebook that may not recognise it. */}
-        <RemoveFromClassBody
-          key={`${rest.classId ?? ''}|${registryResolutionKey(rest.registry)}`}
-          {...rest}
-        />
+        {/* The key is the class ONLY, not the rulebook (MYK9-3286). Keying on the
+            rulebook remounted the body when the registry lookup landed a moment after
+            opening, which removed the focused button and dropped keyboard focus to the
+            page underneath. A reason picked under one rulebook is still never carried
+            into another: the body tags the pick with the rulebook it was offered by. */}
+        <RemoveFromClassBody key={rest.classId ?? ''} {...rest} />
       </AlertDialogContent>
     </AlertDialog>
   );
@@ -206,7 +203,15 @@ function RemoveFromClassBody({
   const [step, setStep] = useState<Step>('choose');
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [kind, setKind] = useState<RemoveFromClassKind>('pull');
-  const [reason, setReason] = useState<WithdrawalReasonCode | null>(null);
+  // A reason is only meaningful under the registry it was offered by, so the pick is tagged with
+  // that rulebook and reads as "no reason" once the lookup's answer changes (lands, fails, or
+  // names another registry). Derived, not reset in an effect.
+  const rulebookKey = registryResolutionKey(registry);
+  const [picked, setPicked] = useState<{
+    rulebookKey: string;
+    code: WithdrawalReasonCode;
+  } | null>(null);
+  const reason = picked && picked.rulebookKey === rulebookKey ? picked.code : null;
 
   // Withdraw needs the rulebook; Pull never does. Its own eligibility refusal
   // still wins, because that one is about THIS entry rather than the show.
@@ -223,36 +228,43 @@ function RemoveFromClassBody({
   // Derived, not reset in an effect: if the answer changed under us the
   // exhibitor lands back on the reason list for the rulebook now in force,
   // rather than on a confirm step whose sentence has quietly lost its clause.
+  // A withdrawal with no rulebook to read reasons from goes back to the chooser, where
+  // Withdraw is closed until the rules are known; never a reason list with nothing in it.
   const effectiveStep: Step =
-    step === 'confirm' && kind === 'withdraw' && !selectedReason ? 'reason' : step;
+    kind === 'withdraw' && step !== 'choose' && !policy
+      ? 'choose'
+      : step === 'confirm' && kind === 'withdraw' && !selectedReason
+        ? 'reason'
+        : step;
 
-  // MYK9-3286: keep focus inside the dialog. Focus was lost to <body> two ways, and Tab then
-  // walked the page underneath: (1) this body is keyed on the rulebook, so it REMOUNTS when the
-  // show's registry lookup lands a moment after the dialog opens, removing the focused button;
-  // (2) moving between steps (Withdraw, Pull, a reason, Back) unmounts the button just pressed.
-  // After a mount or a step change where focus is no longer inside, put it on the dialog itself,
-  // so Tab and Shift+Tab stay in its trap. A no-op whenever focus is already inside.
-  useEffect(() => {
-    const popup = titleRef.current?.closest<HTMLElement>('[role="alertdialog"]');
-    if (!popup || popup.contains(document.activeElement)) return;
-    popup.focus({ preventScroll: true });
-  }, [effectiveStep]);
+  // MYK9-3286: moving between steps unmounts the button just pressed (Withdraw, Pull, a reason,
+  // Back), which dropped focus to <body> so Tab walked the page underneath. Each step button
+  // puts focus back on the dialog once the new step has rendered, if it left. Driven by the
+  // press itself, never by an effect, so nothing here can move focus while the dialog closes.
+  const goToStep = (next: Step) => {
+    setStep(next);
+    requestAnimationFrame(() => {
+      const popup = titleRef.current?.closest<HTMLElement>('[role="alertdialog"]');
+      if (!popup || !popup.isConnected || popup.contains(document.activeElement)) return;
+      popup.focus({ preventScroll: true });
+    });
+  };
 
   const chooseWithdraw = () => {
     setKind('withdraw');
-    setReason(null);
-    setStep('reason');
+    setPicked(null);
+    goToStep('reason');
   };
 
   const choosePull = () => {
     setKind('pull');
-    setReason(null);
-    setStep('confirm');
+    setPicked(null);
+    goToStep('confirm');
   };
 
   const pickReason = (code: WithdrawalReasonCode) => {
-    setReason(code);
-    setStep('confirm');
+    setPicked({ rulebookKey, code });
+    goToStep('confirm');
   };
 
   const confirm = () => {
@@ -418,7 +430,7 @@ function RemoveFromClassBody({
               // reasons" with no buttons, which is a dead end, under a title
               // asking why you are withdrawing when you are not.
               onClick={() =>
-                setStep(
+                goToStep(
                   effectiveStep === 'confirm' && kind === 'withdraw' && policy ? 'reason' : 'choose'
                 )
               }

@@ -1,10 +1,10 @@
 /**
  * MYK9-3286: keyboard focus stays inside the Pull/Withdraw chooser.
  *
- * The chooser's body is keyed on the show's rulebook, so it remounts when the registry lookup
- * lands a moment after the dialog opens. In the local app that removed the focused button, focus
- * fell to <body>, and Tab walked the page underneath. This pins the repair: after the remount,
- * focus is inside the dialog again.
+ * The chooser's body used to be keyed on the show's rulebook, so it remounted when the registry
+ * lookup landed a moment after the dialog opened. In the local app that removed the focused
+ * button, focus fell to <body>, and Tab walked the page underneath. Step changes did the same.
+ * These pin the repair: no remount when the rules land, and focus stays inside across steps.
  */
 import { describe, it, expect, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
@@ -29,7 +29,7 @@ function dialogFor(registry: ShowRegistryResolution) {
 }
 
 describe('RemoveFromClassDialog: focus (MYK9-3286)', () => {
-  it('keeps focus inside the dialog when the rulebook lands and the body remounts', async () => {
+  it('keeps the focused button (no remount) when the rulebook lands', async () => {
     const { rerender } = render(dialogFor({ status: 'resolving' }));
     const dialog = await screen.findByRole('alertdialog');
     const pull = within(dialog).getByRole('button', { name: /^pull$/i });
@@ -38,9 +38,28 @@ describe('RemoveFromClassDialog: focus (MYK9-3286)', () => {
 
     rerender(dialogFor({ status: 'resolved', registry: 'AKC' }));
 
-    // The old Pull button is gone with the old body; focus must not be left on <body>.
-    expect(pull.isConnected).toBe(false);
-    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    // The body used to be keyed on the rulebook, so this replaced Pull and dropped focus to
+    // <body>. Now the same button survives, still focused, and Withdraw opens up beside it.
+    expect(pull.isConnected).toBe(true);
+    expect(pull).toHaveFocus();
+    expect(within(dialog).getByRole('button', { name: /^withdraw$/i })).toBeEnabled();
+  });
+
+  it('discards a reason picked under one rulebook when the answer changes', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(dialogFor({ status: 'resolved', registry: 'AKC' }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    await user.click(dialog.getByRole('button', { name: /^withdraw$/i }));
+    await user.click(dialog.getByRole('button', { name: /dog in season/i }));
+    expect(dialog.getByRole('button', { name: /withdraw entry/i })).toBeInTheDocument();
+
+    rerender(dialogFor({ status: 'unavailable' }));
+
+    // No rulebook, no reason list: back on the chooser with Withdraw closed, never a confirm
+    // carrying a reason from a registry no longer known.
+    expect(dialog.queryByRole('button', { name: /withdraw entry/i })).not.toBeInTheDocument();
+    expect(dialog.getByRole('heading', { name: 'Pull or withdraw Willow?' })).toBeVisible();
+    expect(dialog.getByRole('button', { name: /^withdraw$/i })).toBeDisabled();
   });
 
   it('keeps focus inside the dialog when a step change removes the pressed button', async () => {

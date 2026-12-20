@@ -1,3 +1,5 @@
+import { matchRoutes } from 'react-router-dom';
+
 /**
  * Venue display routes: screens meant for spectators, such as the TV run-order
  * board at `/tv/:showId` on a wall monitor or projector.
@@ -8,14 +10,19 @@
  * vibrated notifications (MYK9-3303). Alerts still reach the owner's inbox
  * unread; they are only kept off the public screen.
  *
+ * Matched with React Router's own `matchRoutes` against the route's own
+ * pattern, so every URL the router renders as the board (any letter case,
+ * percent-encoded segments, a trailing slash) is a venue display here too. A
+ * hand-written regex drifted from the router twice (MYK9-3303 review).
+ *
  * INTENT: a venue screen shows the show, never the person who opened it.
  */
-// Case-insensitive, like React Router's own matching: `/TV/show-1` renders the
-// same board, so it must get the same treatment.
-const VENUE_DISPLAY_PATH_PATTERNS: readonly RegExp[] = [/^\/tv(\/|$)/i];
+export const VENUE_DISPLAY_ROUTE_PATHS = ['/tv/:showId'] as const;
+
+const VENUE_DISPLAY_ROUTES = VENUE_DISPLAY_ROUTE_PATHS.map(path => ({ path }));
 
 export function isVenueDisplayPath(pathname: string): boolean {
-  return VENUE_DISPLAY_PATH_PATTERNS.some(pattern => pattern.test(pathname));
+  return matchRoutes(VENUE_DISPLAY_ROUTES, pathname) !== null;
 }
 
 /** Reads the live location, for code that runs outside the router (delivery callbacks). */

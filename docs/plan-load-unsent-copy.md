@@ -37,3 +37,7 @@ Out: every other change kind (entry edits, late entries, class and handler chang
 ## Review
 
 Everyday PR tier with agy; Codex if it grows past a small diff.
+
+## Restructure after Codex round 3 (Richard chose "safe-only", 2026-12-20)
+
+An entry is restored only while it is exactly where the copy left it: no waiting local change, and the same server version the saved change was made against (a saved change with no version is refused). Otherwise it is left alone and listed by short entry id, with failed entries. The full saved column set goes on the RPC, so `is_scored` stays with a corrected score, and the saved columns already carry the ring-time and pull-source clears of the original write. Restoring an older copy over newer work is therefore impossible, and a copy never overwrites an edit that is still waiting to be sent.

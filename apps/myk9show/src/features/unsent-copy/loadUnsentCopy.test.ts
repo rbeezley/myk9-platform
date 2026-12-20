@@ -51,7 +51,7 @@ function writer() {
       const row = (held[id] ??= {});
       const differs = Object.entries(saved).some(([column, value]) => row[column] !== value);
       Object.assign(row, saved);
-      return differs ? 'mutation-id' : null;
+      return differs ? 'queued' : 'same';
     }
   );
   return { writeSavedRingsideColumns };
@@ -95,13 +95,17 @@ describe('loadUnsentCopy', () => {
       loaded: 2,
       alreadyHere: 0,
       skipped: 1,
+      newer: 0,
       failed: 0,
+      newerIds: [],
+      failedIds: [],
     });
     expect(w.writeSavedRingsideColumns).toHaveBeenCalledTimes(1);
-    expect(w.writeSavedRingsideColumns).toHaveBeenCalledWith('e1', {
-      check_in_status: 'completed',
-      is_scored: true,
-    });
+    expect(w.writeSavedRingsideColumns).toHaveBeenCalledWith(
+      'e1',
+      { check_in_status: 'completed', is_scored: true },
+      undefined
+    );
   });
 
   it('queues nothing the second time the same file is loaded', async () => {
@@ -112,7 +116,10 @@ describe('loadUnsentCopy', () => {
       loaded: 0,
       alreadyHere: 1,
       skipped: 0,
+      newer: 0,
       failed: 0,
+      newerIds: [],
+      failedIds: [],
     });
   });
 
@@ -122,14 +129,37 @@ describe('loadUnsentCopy', () => {
       loaded: 1,
       alreadyHere: 0,
       skipped: 1,
+      newer: 0,
       failed: 0,
+      newerIds: [],
+      failedIds: [],
     });
   });
 
   it('counts an entry that cannot be loaded as failed, not lost silently', async () => {
     const w = { writeSavedRingsideColumns: vi.fn().mockRejectedValue(new Error('not found')) };
     const copy = parsedCopy([change('1', { check_in_status: 'checked-in' })]);
-    expect((await loadUnsentCopy(copy, w)).failed).toBe(1);
+    const summary = await loadUnsentCopy(copy, w);
+    expect(summary).toMatchObject({ failed: 1, failedIds: ['e1'] });
+    expect(loadSummaryText(summary)).toContain('could not be loaded (entry e1)');
+  });
+
+  it('passes the first saved server version and lists entries that moved on', async () => {
+    const w = {
+      writeSavedRingsideColumns: vi.fn().mockResolvedValue('newer'),
+    };
+    const copy = parsedCopy([
+      change('1', { check_in_status: 'checked-in' }, { serverVersion: 3 }),
+      change('2', { check_in_status: 'completed' }, { serverVersion: 4 }),
+    ]);
+    const summary = await loadUnsentCopy(copy, w);
+    expect(w.writeSavedRingsideColumns).toHaveBeenCalledWith(
+      'e1',
+      { check_in_status: 'completed' },
+      3
+    );
+    expect(summary).toMatchObject({ loaded: 0, newer: 2, newerIds: ['e1'] });
+    expect(loadSummaryText(summary)).toContain('changed since the copy was saved (entry e1)');
   });
 });
 
@@ -151,7 +181,17 @@ describe('runLoadUnsentCopy', () => {
 
 describe('loadSummaryText', () => {
   it('says what happened in plain words', () => {
-    expect(loadSummaryText({ loaded: 2, alreadyHere: 1, skipped: 3, failed: 0 })).toBe(
+    expect(
+      loadSummaryText({
+        loaded: 2,
+        alreadyHere: 1,
+        skipped: 3,
+        newer: 0,
+        failed: 0,
+        newerIds: [],
+        failedIds: [],
+      })
+    ).toBe(
       'Loaded 2 changes. 1 was already here. 3 were not scores or check-ins and stay in the file.'
     );
   });

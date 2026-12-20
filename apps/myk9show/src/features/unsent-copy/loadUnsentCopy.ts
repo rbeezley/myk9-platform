@@ -5,8 +5,9 @@
  * ringside RPC and touch only its columns. Each one is written through the entries table's own
  * write path (`writeSavedRingsideColumns`), so the cached row, its base copy and the queue entry
  * are written together and conflicts, refusals and offline display behave as for a live edit.
- * Columns the row already holds are skipped, so loading a file twice, or after the changes
- * were sent, queues nothing. Everything else in the file is counted and left in it.
+ * Safe-only: an entry is restored only while it is still at the server version the copy was
+ * made against and has no waiting change; otherwise it is left alone and listed. A row that
+ * already holds the saved values queues nothing, so loading twice is harmless. Everything else in the file is counted and left in it.
  */
 import {
   RINGSIDE_RPC_COLUMNS,
@@ -67,15 +68,20 @@ export function replayableFields(change: PendingMutation): Record<string, unknow
 export interface EntryWriter {
   writeSavedRingsideColumns(
     entryId: string,
-    saved: Record<string, unknown>
-  ): Promise<string | null>;
+    saved: Record<string, unknown>,
+    savedVersion: number | undefined
+  ): Promise<'queued' | 'same' | 'newer'>;
 }
 
 export interface LoadSummary {
   loaded: number;
   alreadyHere: number;
   skipped: number;
+  /** Entries that moved on since the copy was saved; left as they are. */
+  newer: number;
   failed: number;
+  newerIds: string[];
+  failedIds: string[];
 }
 
 /**
@@ -87,32 +93,62 @@ export async function loadUnsentCopy(
   copy: UnsentWorkCopy,
   writer: EntryWriter
 ): Promise<LoadSummary> {
-  const summary: LoadSummary = { loaded: 0, alreadyHere: 0, skipped: 0, failed: 0 };
-  const byEntry = new Map<string, { fields: Record<string, unknown>; changes: number }>();
+  const summary: LoadSummary = {
+    loaded: 0,
+    alreadyHere: 0,
+    skipped: 0,
+    newer: 0,
+    failed: 0,
+    newerIds: [],
+    failedIds: [],
+  };
+  const byEntry = new Map<
+    string,
+    { fields: Record<string, unknown>; changes: number; savedVersion: number | undefined }
+  >();
   for (const change of copy.changes) {
     const fields = change && typeof change === 'object' ? replayableFields(change) : null;
     if (!fields) {
       summary.skipped += 1;
       continue;
     }
-    const net = byEntry.get(change.rowId) ?? { fields: {}, changes: 0 };
+    // The first saved change was made against the server version the copy must still match.
+    const net = byEntry.get(change.rowId) ?? {
+      fields: {},
+      changes: 0,
+      savedVersion: typeof change.serverVersion === 'number' ? change.serverVersion : undefined,
+    };
     Object.assign(net.fields, fields);
     net.changes += 1;
     byEntry.set(change.rowId, net);
   }
   for (const [entryId, net] of byEntry) {
     try {
-      const queued = await writer.writeSavedRingsideColumns(entryId, net.fields);
-      if (queued) summary.loaded += net.changes;
-      else summary.alreadyHere += net.changes;
+      const result = await writer.writeSavedRingsideColumns(entryId, net.fields, net.savedVersion);
+      if (result === 'queued') summary.loaded += net.changes;
+      else if (result === 'same') summary.alreadyHere += net.changes;
+      else {
+        summary.newer += net.changes;
+        summary.newerIds.push(entryId);
+      }
     } catch {
       summary.failed += net.changes;
+      summary.failedIds.push(entryId);
     }
   }
   return summary;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const SHOWN_IDS = 5;
+
+/** Short entry ids so support can find the rows; the rest is counted. */
+function idList(ids: string[]): string {
+  const shown = ids.slice(0, SHOWN_IDS).map(id => id.slice(0, 8));
+  const more = ids.length - shown.length;
+  return `entry ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+}
 
 /** One plain-words line for the secretary. */
 export function loadSummaryText(s: LoadSummary): string {
@@ -124,7 +160,14 @@ export function loadSummaryText(s: LoadSummary): string {
       `${s.skipped} ${s.skipped === 1 ? 'was' : 'were'} not scores or check-ins and stay in the file.`
     );
   }
-  if (s.failed > 0) parts.push(`${s.failed} could not be loaded.`);
+  if (s.newer > 0) {
+    parts.push(
+      `${s.newer} ${s.newer === 1 ? 'was' : 'were'} not loaded because the entry has changed since the copy was saved (${idList(s.newerIds)}).`
+    );
+  }
+  if (s.failed > 0) {
+    parts.push(`${s.failed} could not be loaded (${idList(s.failedIds)}).`);
+  }
   return parts.join(' ');
 }
 
@@ -138,7 +181,10 @@ export async function runLoadUnsentCopy(
     const parsed = parseUnsentCopy(await file.text(), accountId);
     if (!parsed.ok) return { tone: 'problem', text: parsed.reason };
     const summary = await loadUnsentCopy(parsed.copy, replicatedEntriesTable);
-    return { tone: summary.failed > 0 ? 'problem' : 'ok', text: loadSummaryText(summary) };
+    return {
+      tone: summary.failed + summary.newer > 0 ? 'problem' : 'ok',
+      text: loadSummaryText(summary),
+    };
   } catch {
     return { tone: 'problem', text: "Couldn't load that file. Try again." };
   }

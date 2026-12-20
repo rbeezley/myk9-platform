@@ -29,7 +29,7 @@ const seed = {
   checkInStatus: 'no-status',
 } as ReplicatedEntry;
 
-const saved = (id: string, fields: Record<string, unknown>) =>
+const saved = (id: string, fields: Record<string, unknown>, serverVersion = 1) =>
   ({
     id,
     authUserId: AUTH,
@@ -41,6 +41,7 @@ const saved = (id: string, fields: Record<string, unknown>) =>
     timestamp: 1,
     retries: 0,
     status: 'pending',
+    serverVersion,
   }) as PendingMutation;
 
 describe('loading a saved copy through the real write path (MYK9-3169)', () => {
@@ -97,7 +98,15 @@ describe('loading a saved copy through the real write path (MYK9-3169)', () => {
       saved('m1', { check_in_status: 'checked-in' }),
       saved('m2', { check_in_status: 'completed', is_scored: true, result_status: 'qualified' }),
     ]);
-    expect(first).toEqual({ loaded: 2, alreadyHere: 0, skipped: 0, failed: 0 });
+    expect(first).toEqual({
+      loaded: 2,
+      alreadyHere: 0,
+      skipped: 0,
+      newer: 0,
+      failed: 0,
+      newerIds: [],
+      failedIds: [],
+    });
     const row = await table.get(ID);
     expect(row?.checkInStatus).toBe('completed');
     expect(row?.resultStatus).toBe('qualified');
@@ -111,7 +120,15 @@ describe('loading a saved copy through the real write path (MYK9-3169)', () => {
       saved('m1', { check_in_status: 'checked-in' }),
       saved('m2', { check_in_status: 'completed', is_scored: true, result_status: 'qualified' }),
     ]);
-    expect(second).toEqual({ loaded: 0, alreadyHere: 2, skipped: 0, failed: 0 });
+    expect(second).toEqual({
+      loaded: 0,
+      alreadyHere: 2,
+      skipped: 0,
+      newer: 0,
+      failed: 0,
+      newerIds: [],
+      failedIds: [],
+    });
     expect(await manager.getPendingCount()).toBe(0);
     expect(rpcFields).toHaveLength(1);
   });
@@ -128,11 +145,14 @@ describe('loading a saved copy through the real write path (MYK9-3169)', () => {
       total_score: null,
       is_scored: false,
     };
-    expect(await load([saved('m1', clear)])).toEqual({
+    expect(await load([saved('m1', clear, 2)])).toEqual({
       loaded: 1,
       alreadyHere: 0,
       skipped: 0,
+      newer: 0,
       failed: 0,
+      newerIds: [],
+      failedIds: [],
     });
     await settle();
     expect(rpcFields).toEqual([clear]);
@@ -146,14 +166,17 @@ describe('loading a saved copy through the real write path (MYK9-3169)', () => {
       loaded: 0,
       alreadyHere: 1,
       skipped: 0,
+      newer: 0,
       failed: 0,
+      newerIds: [],
+      failedIds: [],
     });
     expect(rpcFields).toHaveLength(1);
   });
 
   it('updates total_score even when the row carries a stale points alias, and stays on the RPC', async () => {
     await table.batchSet([{ ...seed, totalScore: 100, totalPoints: 100 }], new Map([[ID, 2]]));
-    await load([saved('m1', { total_score: 95 })]);
+    await load([saved('m1', { total_score: 95 }, 2)]);
     await settle();
     expect(rpcFields).toEqual([{ total_score: 95 }]);
     const row = await table.get(ID);
@@ -165,7 +188,9 @@ describe('loading a saved copy through the real write path (MYK9-3169)', () => {
       [{ ...seed, scoringCompletedAt: '2026-12-20T15:30:00.120+00:00' }],
       new Map([[ID, 2]])
     );
-    const summary = await load([saved('m1', { scoring_completed_at: '2026-12-20T15:30:00.12Z' })]);
+    const summary = await load([
+      saved('m1', { scoring_completed_at: '2026-12-20T15:30:00.12Z' }, 2),
+    ]);
     expect(summary.alreadyHere).toBe(1);
     expect(rpcFields).toHaveLength(0);
   });
@@ -179,7 +204,9 @@ describe('loading a saved copy through the real write path (MYK9-3169)', () => {
           : /(status|reason|notes|signature)$/.test(column)
             ? 'x'
             : 7;
-      const summary = await load([saved(`c-${column}`, { [column]: value })]);
+      await settle();
+      const current = (await table.getReplicatedRow(ID))?.serverVersion;
+      const summary = await load([saved(`c-${column}`, { [column]: value }, current)]);
       // Either it is written (and reads back as saved) or it is refused: never a silent no-op.
       expect(summary.loaded + summary.failed + summary.alreadyHere).toBe(1);
       if (summary.loaded === 1) {
@@ -187,5 +214,43 @@ describe('loading a saved copy through the real write path (MYK9-3169)', () => {
         expect(row[column]).toBeDefined();
       }
     }
+  });
+
+  it('leaves an entry alone when the server has moved on since the copy, and lists it', async () => {
+    await table.batchSet(
+      [{ ...seed, checkInStatus: 'checked-in', totalScore: 80 }],
+      new Map([[ID, 4]])
+    );
+    const summary = await load([
+      saved('m1', { check_in_status: 'completed', is_scored: true, total_score: 90 }, 2),
+    ]);
+    expect(summary).toMatchObject({ loaded: 0, newer: 1, newerIds: [ID] });
+    expect(await manager.getPendingCount()).toBe(0);
+    expect((await table.get(ID))?.checkInStatus).toBe('checked-in');
+  });
+
+  it('leaves an entry alone while it holds a waiting change of its own', async () => {
+    await table.updateCheckInStatus(ID, 'checked-in');
+    const summary = await load([saved('m1', { check_in_status: 'completed' }, 1)]);
+    expect(summary).toMatchObject({ loaded: 0, newer: 1 });
+    expect((await table.get(ID))?.checkInStatus).toBe('checked-in');
+  });
+
+  it('keeps is_scored on the RPC when a corrected score changes only some columns', async () => {
+    await table.batchSet(
+      [{ ...seed, isScored: true, totalScore: 80, resultStatus: 'qualified' }],
+      new Map([[ID, 2]])
+    );
+    const fields = { is_scored: true, total_score: 90, result_status: 'qualified' };
+    await load([saved('m1', fields, 2)]);
+    await settle();
+    expect(rpcFields).toEqual([fields]);
+  });
+
+  it('refuses a saved change that has no server version to check against', async () => {
+    const change = saved('m1', { check_in_status: 'completed' });
+    delete change.serverVersion;
+    const summary = await load([change]);
+    expect(summary).toMatchObject({ loaded: 0, newer: 1 });
   });
 });

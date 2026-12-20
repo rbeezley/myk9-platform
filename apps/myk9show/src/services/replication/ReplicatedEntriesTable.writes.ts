@@ -160,27 +160,38 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
    * Write saved ringside columns (check-in, run order, scores, placements) back to an entry,
    * for loading a saved copy of unsent work (MYK9-3169).
    *
-   * The queued payload and RPC fields ARE the given columns, so no entry-key alias can change
-   * how the write is routed. A column the row already holds is left out, so loading the same
-   * copy twice queues nothing. The cached row gets each value under the keys the mapper
+   * Safe-only: the copy is restored only while the row is exactly where the copy left it.
+   * The row must have no waiting local change and must still hold the server version the
+   * saved change was made against (`savedVersion`), so an older file can never overwrite work
+   * done or sent since. The queued payload and RPC fields are ALL the saved columns, so
+   * `is_scored` and the rest of one save stay together on the RPC, and no entry-key alias can
+   * change how the write is routed. The cached row gets each value under the keys the mapper
    * reads, and the write is refused (throws) if the row would not then serialise to the saved
-   * values, rather than queueing something different from what was saved.
-   * @returns the mutation id, or null when the row already held every column.
+   * values. The saved columns already carry any ring-time or pull-source clears the original
+   * write made, so they are not recomputed.
+   * @returns 'same' when the row already holds every column, 'newer' when it moved on since the
+   * copy (nothing is written), otherwise 'queued'.
    */
   async writeSavedRingsideColumns(
     entryId: string,
-    saved: Record<string, unknown>
-  ): Promise<string | null> {
+    saved: Record<string, unknown>,
+    savedVersion: number | undefined
+  ): Promise<'queued' | 'same' | 'newer'> {
     const entry = await this.getOrHydrateEntryForWrite(entryId);
     const stored = entryToSupabaseRow(entry);
     const changed = Object.entries(saved).filter(
       ([col, value]) => !sameColumnValue(stored[col], value)
     );
-    if (changed.length === 0) return null;
+    if (changed.length === 0) return 'same';
 
-    const columns = Object.fromEntries(changed);
+    const replica = await this.getReplicatedRow(entryId);
+    if (savedVersion === undefined || replica?.serverVersion !== savedVersion || replica.isDirty) {
+      return 'newer';
+    }
+
+    const columns = saved;
     const patch: Record<string, unknown> = {};
-    for (const [column, value] of changed) {
+    for (const [column, value] of Object.entries(columns)) {
       for (const key of ENTRY_KEYS_FOR_COLUMN[column] ?? [snakeToCamel(column), column]) {
         patch[key] = value;
       }
@@ -195,7 +206,7 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
       _syncStatus: 'pending',
     };
     const row = entryToSupabaseRow(updated);
-    for (const [column, value] of changed) {
+    for (const [column, value] of Object.entries(columns)) {
       if (!(column in row) || !sameColumnValue(row[column], value)) {
         throw new Error(`Column ${column} cannot be loaded into an entry`);
       }
@@ -209,7 +220,7 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
     this.reportSetResult(entryId, result);
     this._lastMutationId = mutationId;
     logger.log(`[${this.getTableName()}] Loaded saved columns into entry ${entryId}`);
-    return mutationId;
+    return 'queued';
   }
 
   /**

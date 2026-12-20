@@ -263,6 +263,34 @@ describe('EntryFocusedRegistration', () => {
     });
   });
 
+  it("does not name one owner on Accept and Reject when a form holds several owners' dogs (MYK9-3247)", () => {
+    const mixed = groupEntriesByShowRegistration([
+      { ...entry('entry-1', 'Poppy', 'Alice Martin', 'dog-1'), ownerId: 'person-alice' },
+      {
+        ...entry('entry-2', 'Rex', 'Bob Jones', 'dog-2'),
+        ownerId: 'person-bob',
+        ownerName: 'Bob Jones',
+      },
+    ])[0]!;
+
+    render(
+      <EntryFocusedRegistration
+        registration={mixed}
+        onStatusChange={vi.fn()}
+        onCheckInStatusChange={vi.fn()}
+        onOpenArmbandDialog={vi.fn()}
+        onEntryRemoved={vi.fn()}
+        onBulkStatusChange={vi.fn()}
+        paymentLedger={{ record: vi.fn(), markPaidOnline: vi.fn(), todayInShowZone: '2026-09-17' }}
+      />
+    );
+
+    expect(screen.queryByText(/Alice Martin's form only/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: /^Accept these 2 entries on this form/ })
+    ).toBeVisible();
+  });
+
   describe('Add entry for the exhibitor (MYK9-1594)', () => {
     const props = () => ({
       onStatusChange: vi.fn(),

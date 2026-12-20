@@ -95,6 +95,12 @@ export function EntryFocusedRegistration({
   const secretaryOnlyReason = useTrialSecretaryOnlyReason();
   const closedShowAddReason = getClosedShowEntryBlock(useIsShowClosedForEntries(), 'add');
   const firstEntry = registration.entries[0];
+  // MYK9-3247: a form can hold several owners' dogs; name the form only when one owner covers all.
+  const singleOwnerName =
+    registration.entries.length > 0 &&
+    new Set(registration.entries.map(entry => entry.ownerId ?? entry.ownerName)).size === 1
+      ? registration.exhibitorName
+      : undefined;
   const exhibitorId = firstEntry?.ownerId ?? firstEntry?.handlerId ?? null;
   // Only a form with an enrollment row: new entries join that enrollment (one per person per
   // show). An online-checkout group (`pi:`/`entry:` key) has none, so the new entries would land
@@ -206,7 +212,7 @@ export function EntryFocusedRegistration({
             }
             checkInBusy={checkIn.busyIds.size > 0}
             checkInUnknown={checkIn.scheduleFailed}
-            formName={registration.exhibitorName}
+            formName={singleOwnerName}
             formEntryCount={registration.entryCount}
             payment={controls}
           />

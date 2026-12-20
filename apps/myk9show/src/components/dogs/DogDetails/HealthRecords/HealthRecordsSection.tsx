@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback, lazy, Suspense } from 'react';
 import { toast } from 'sonner';
 import { friendlyDbError } from '@/utils/friendlyDbError';
-import { HealthTimeline } from './HealthTimeline';
+import { HealthTimeline, type HealthEvent } from './HealthTimeline';
 import { HealthRecordsHeader, type HealthViewMode } from './HealthRecordsHeader';
 import { Button } from '@/components/ui/button';
 import { Heart, AlertTriangle } from 'lucide-react';
@@ -198,6 +198,7 @@ const HealthRecordsSection: React.FC<HealthRecordsSectionProps> = ({
 
   const requestDelete = useCallback(
     (type: HealthItemType, id: string, title: string) => {
+      if (readOnly) return;
       if (
         deleteVaccination.isPending ||
         deleteMedication.isPending ||
@@ -211,6 +212,7 @@ const HealthRecordsSection: React.FC<HealthRecordsSectionProps> = ({
       setPendingDelete({ type, id, title });
     },
     [
+      readOnly,
       deleteAllergy.isPending,
       deleteGeneticScreening.isPending,
       deleteMedication.isPending,
@@ -407,11 +409,15 @@ const HealthRecordsSection: React.FC<HealthRecordsSectionProps> = ({
           events={timelineEvents}
           onAddEvent={() => setAddDialogType('vaccination')}
           onImportRecords={handleImportRecords}
-          onDeleteEvent={event => {
-            if (event.recordId && event.recordType) {
-              requestDelete(event.recordType, event.recordId, event.title);
-            }
-          }}
+          {...(readOnly
+            ? {}
+            : {
+                onDeleteEvent: (event: HealthEvent) => {
+                  if (event.recordId && event.recordType) {
+                    requestDelete(event.recordType, event.recordId, event.title);
+                  }
+                },
+              })}
           vaccinationsOnly={vaccinationsOnly}
           readOnly={readOnly}
         />

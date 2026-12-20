@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, CircleHelp } from 'lucide-react';
 
@@ -5,6 +6,11 @@ import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { getShowHomeHref } from '@/features/show-map/cockpit/cockpitRoutes';
 import { namedWhenFolded } from '@/features/show-map/cockpit/attentionKinds';
 import type { SecretaryCockpitAttention } from '@/features/show-map/cockpit/secretaryCockpitTypes';
+import { WaitlistSpotChoice } from '@/features/show-map/cockpit/WaitlistSpotChoice';
+import {
+  getClosedShowEntryBlock,
+  isShowClosedForEntries,
+} from '@/features/show-map/closedShowEntryBlock';
 import { useShowAttention } from '@/features/show-map/useShowAttention';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import type { Show } from '@/types/show-types';
@@ -76,6 +82,11 @@ function NeedsAttentionBody({ show }: { show: Show }) {
   const attention = useShowAttention(show);
   const blockers = attention.items.filter(namedWhenFolded);
   const rest = attention.items.filter(item => !namedWhenFolded(item));
+  // Once a waitlist spot has been open the card stays, so a sent offer's confirmation (or its
+  // failure line) is still readable after the spot clears (MYK9-2968, moved here by MYK9-3254).
+  const [waitlistSeen, setWaitlistSeen] = useState(false);
+  if (attention.waitlistPending && !waitlistSeen) setWaitlistSeen(true);
+  const showWaitlistCard = attention.waitlistPending || waitlistSeen;
 
   return (
     <div className="space-y-4">
@@ -94,7 +105,7 @@ function NeedsAttentionBody({ show }: { show: Show }) {
           Some checks could not run, so there may be more than shown. Reconnect or try again.
         </p>
       )}
-      {attention.items.length === 0 && !attention.incomplete && (
+      {attention.items.length === 0 && !attention.incomplete && !showWaitlistCard && (
         <p
           role="status"
           className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm font-medium text-success"
@@ -102,6 +113,15 @@ function NeedsAttentionBody({ show }: { show: Show }) {
           <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
           Nothing needs attention.
         </p>
+      )}
+      {showWaitlistCard && (
+        <WaitlistSpotChoice
+          showId={show.id}
+          waitlist={attention.waitlist}
+          timeZone={attention.timeZone}
+          trialLabelById={attention.trialLabelById}
+          closedBlock={getClosedShowEntryBlock(isShowClosedForEntries(show.status), 'accept')}
+        />
       )}
       <AttentionList
         showId={show.id}

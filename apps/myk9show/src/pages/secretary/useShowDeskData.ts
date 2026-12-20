@@ -17,7 +17,6 @@ import { summarizeShowIncidents } from '@/features/show-workbench/showIncidents'
 import type { IncidentEntryOption } from '@/features/show-workbench/showIncidents';
 import { useSecretaryTasks } from '@/hooks/queries/useSecretaryTasks';
 import type { SecretaryTask } from '@/pages/secretary/SecretaryDashboardPage/types';
-import { computeShowDeskActionable } from '@/features/show-map/showDeskActionable';
 import type { SyncableTrialClass } from '@/store/trial-store-types';
 import type { ShowWorkbenchClassSummary } from '@/features/show-workbench/showWorkbenchTypes';
 import { resolveOverviewJudgesWithRoster } from '@/components/shows/overview/overviewJudges';
@@ -186,14 +185,6 @@ export function useShowDeskData(showId: string | undefined) {
         : showTasks.filter((task: SecretaryTask) => task.status === 'todo').length,
     [showTasks, showTasksData]
   );
-  const actionable = useMemo(
-    () =>
-      computeShowDeskActionable({
-        incidentReportableCount: incidentsKnown ? incidentSummary.reportableCount : null,
-        tasksOpenCount,
-      }),
-    [incidentsKnown, incidentSummary.reportableCount, tasksOpenCount]
-  );
   return {
     currentShow,
     isLoading,
@@ -220,6 +211,5 @@ export function useShowDeskData(showId: string | undefined) {
     incidentSummary,
     incidentAttentionLabel,
     tasksOpenCount,
-    actionable,
   };
 }

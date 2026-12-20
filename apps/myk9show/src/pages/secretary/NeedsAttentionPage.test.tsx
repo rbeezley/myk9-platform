@@ -12,6 +12,9 @@ const state = vi.hoisted(() => ({ attention: null as unknown, show: { id: 'show-
 vi.mock('@/hooks/useFastShowDetails', () => ({
   useFastShowDetails: () => ({ show: state.show, isLoading: false }),
 }));
+vi.mock('@/features/show-map/cockpit/WaitlistSpotChoice', () => ({
+  WaitlistSpotChoice: () => <div data-testid="waitlist-card" />,
+}));
 vi.mock('@/features/show-map/useShowAttention', () => ({
   useShowAttention: () => state.attention,
 }));
@@ -25,6 +28,10 @@ function attention(overrides: Partial<ShowAttentionView>): ShowAttentionView {
     urgentIncidents: 0,
     blockerCount: 0,
     classNameById: new Map(),
+    waitlist: null,
+    waitlistPending: false,
+    trialLabelById: new Map(),
+    timeZone: null,
     ...overrides,
   };
 }
@@ -125,5 +132,19 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     expect(screen.getByText(/Interior Novice A · Collect judge's initials/)).toBeInTheDocument();
     expect(screen.getByText(/Interior Novice B · Collect judge's initials/)).toBeInTheDocument();
     expect(screen.getByText('The judge has not initialed the scoresheet')).toBeInTheDocument();
+  });
+
+  it('answers the waitlist spot offer here, and keeps the card once a spot has been open', () => {
+    state.attention = attention({ waitlistPending: true });
+    const { rerender } = renderPage();
+    expect(screen.getByTestId('waitlist-card')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing needs attention.')).toBeNull();
+    state.attention = attention({ waitlistPending: false });
+    rerender(
+      <Routes>
+        <Route path="/shows/:id/attention" element={<NeedsAttentionPage />} />
+      </Routes>
+    );
+    expect(screen.getByTestId('waitlist-card')).toBeInTheDocument();
   });
 });

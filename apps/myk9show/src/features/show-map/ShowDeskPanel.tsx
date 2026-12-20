@@ -9,18 +9,16 @@ import { ShowMapMessageHandlerDialog } from './ShowMapMessageHandlerDialog';
 import { ShowMapMoveUpDialog } from './ShowMapMoveUpDialog';
 import { useMoveUpTargets } from './useMoveUpTargets';
 import { buildMoveUpClassLabeler, classIdsEnteredByDog } from './buildMoveUpTargets';
-import { getTrialTimezone } from '@/features/registries';
 import { showIsNationals } from '@/features/registries/akcNationals';
 import { RefusedScoresSection } from './refusedScores/RefusedScoresSection';
 import { computeShowDeskStatus } from './showDeskStatus';
 import { getRankedActions } from './showMapActions';
-import { getClosedShowEntryBlock, isShowClosedForEntries } from './closedShowEntryBlock';
 import { useShowDeskSnapshot } from './useShowDeskSnapshot';
 import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
 import { buildShowAttention } from './showAttention';
 import { waitingSourcesUnread } from './showDeskWaitingSignals';
 import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
-import { WaitlistSpotChoice } from './cockpit/WaitlistSpotChoice';
+import { ShowDeskAttentionLink } from './ShowDeskAttentionLink';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
 import type { BuildShowMapTreeInput } from './showMapTypes';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
@@ -63,16 +61,7 @@ export default function ShowDeskPanel({
   attentionExtras,
   attentionUnread,
 }: ShowDeskPanelProps) {
-  const {
-    state,
-    tree,
-    waitlistPending,
-    trialLabelById,
-    paperwork,
-    snapshot,
-    effectiveScopeNow,
-    waiting,
-  } = useShowDeskSnapshot({
+  const { state, tree, paperwork, snapshot, effectiveScopeNow, waiting } = useShowDeskSnapshot({
     show,
     trials,
     classes,
@@ -159,17 +148,7 @@ export default function ShowDeskPanel({
       showName={show.name}
       snapshot={snapshot}
       {...(canManageShow && {
-        // Inside Needs attention, not a banner of its own (MYK9-2968).
-        waitlist: (
-          <WaitlistSpotChoice
-            showId={show.id}
-            waitlist={waiting.waitlist}
-            timeZone={trials.length > 0 ? getTrialTimezone(trials[0]) : null}
-            trialLabelById={trialLabelById}
-            closedBlock={getClosedShowEntryBlock(isShowClosedForEntries(show.status), 'accept')}
-          />
-        ),
-        waitlistPending,
+        attentionLink: <ShowDeskAttentionLink showId={show.id} attention={attention} />,
       })}
       canManageShow={canManageShow}
       onCommand={runCommand}

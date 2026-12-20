@@ -9,7 +9,7 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
  * measured as the secretary meets it: the class opened and NOT scrolled. The owner, on a MacBook:
  * the headers stacked above the entries filled about three quarters of the window. From lg the
  * class header is always compact (the name, its status and the buttons on one line; the settings
- * are in Edit class, the class menu's first item: MYK9-2379, MYK9-2968), the breadcrumb row folds away, "Needs attention" is one folded line across the top (MYK9-2968), the class panel starts beside the
+ * are in Edit class, the class menu's first item: MYK9-2379, MYK9-2968), the breadcrumb row folds away, one "Open Needs Attention" line sits across the top (MYK9-2968, MYK9-3254), the class panel starts beside the
  * schedule heading, and a locked check-in is a lock icon, so every row is one line tall.
  *
  * The class's next step is one line above the entries (owner, 2026-12-12, MYK9-2968: the checklist

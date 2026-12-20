@@ -26,6 +26,7 @@ import {
   ShowDeskScheduleRefreshWarning,
   ShowDeskScheduleUnavailable,
 } from './ShowDeskScheduleReadState';
+import { computeShowDeskActionable } from '@/features/show-map/showDeskActionable';
 import { useShowDeskData } from './useShowDeskData';
 import { filterShowDeskTools } from './showDeskToolSwitches';
 import { buildShowDeskDoorTools } from './showDeskDoorTools';
@@ -80,7 +81,6 @@ function ShowWorkbenchShowDeskBody() {
     incidentSummary,
     entriesKnown,
     tasksOpenCount,
-    actionable,
   } = useShowDeskData(showId);
   const attentionExtras = useMemo(
     () => ({
@@ -264,9 +264,19 @@ function ShowWorkbenchShowDeskBody() {
   // The header Actions menu lists these tools and carries their attention badge while this
   // page is mounted, for the viewer who manages the show (the gate `useCurrentActions` uses)
   // and only while the desk body, which owns the panel, is on screen.
+  // MYK9-3254: the combined count moved to the Needs Attention tab. The header keeps only the
+  // loud signal, an incident that needs follow-up (and `?` when incidents could not be read).
+  const headerAttention = useMemo(
+    () =>
+      computeShowDeskActionable({
+        incidentReportableCount: incidentsKnown ? incidentSummary.reportableCount : null,
+        tasksOpenCount: 0,
+      }),
+    [incidentSummary.reportableCount, incidentsKnown]
+  );
   useShowDeskToolsRegistration(
     showDeskTools,
-    actionable,
+    headerAttention,
     manageScope.status === 'resolved' && manageScope.canManage && deskRenders,
     currentShow?.id
   );

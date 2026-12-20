@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 
+import { getTrialTimezone } from '@/features/registries';
+import type { WaitlistWaiting } from '@/features/waiting-for-you/waitlistWaiting';
 import { useShowDeskData } from '@/pages/secretary/useShowDeskData';
 import type { Show } from '@/types/show-types';
 
@@ -19,11 +21,16 @@ import { useShowDeskSnapshot } from './useShowDeskSnapshot';
 /** The attention, plus each class's display name so a row can say which class it is about. */
 export interface ShowAttentionView extends ShowAttention {
   classNameById: ReadonlyMap<string, string>;
+  /** The waitlist spot offer, answered on the Needs Attention page (it left Show Desk's strip). */
+  waitlist: WaitlistWaiting | null;
+  waitlistPending: boolean;
+  trialLabelById: ReadonlyMap<string, string>;
+  timeZone: string | null;
 }
 
 export function useShowAttention(show: Show): ShowAttentionView {
   const data = useShowDeskData(show.id);
-  const { snapshot, waiting, trialLabelById } = useShowDeskSnapshot({
+  const { snapshot, waiting, waitlistPending, trialLabelById } = useShowDeskSnapshot({
     show,
     trials: data.showMapTrials,
     classes: data.showClasses,
@@ -66,5 +73,16 @@ export function useShowAttention(show: Show): ShowAttentionView {
     const labelOf = buildCockpitClassLabelResolver(snapshot.classes);
     return attentionClassNames(snapshot.classes, labelOf, trialLabelById);
   }, [snapshot.classes, trialLabelById]);
-  return useMemo(() => ({ ...attention, classNameById }), [attention, classNameById]);
+  const timeZone = data.showMapTrials.length > 0 ? getTrialTimezone(data.showMapTrials[0]) : null;
+  return useMemo(
+    () => ({
+      ...attention,
+      classNameById,
+      waitlist: waiting.waitlist,
+      waitlistPending,
+      trialLabelById,
+      timeZone,
+    }),
+    [attention, classNameById, timeZone, trialLabelById, waiting.waitlist, waitlistPending]
+  );
 }

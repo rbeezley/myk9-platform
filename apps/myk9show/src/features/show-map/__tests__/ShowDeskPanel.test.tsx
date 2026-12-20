@@ -9,7 +9,6 @@ import type { SyncableTrial } from '@/store/trial-store-types';
 import type { Show } from '@/types/show-types';
 
 import ShowDeskPanel from '../ShowDeskPanel';
-import { writeAttentionOpenChoice } from '../cockpit/attentionOpenChoice';
 
 // The Requirements row reads the class replica; these tests do not exercise it.
 // The card hook also reads the printed-sheet rows (MYK9-2103); not under test here.
@@ -524,9 +523,7 @@ describe('ShowDeskPanel cockpit', () => {
     expect(screen.queryByRole('link', { name: /^enter results from scoresheet$/i })).toBeNull();
   });
 
-  it('deep-links actionable entry attention to its canonical owner page', () => {
-    // Needs attention starts folded (MYK9-2968); this reads the open strip.
-    writeAttentionOpenChoice(true);
+  it('says how many things need attention and opens the Needs Attention tab (MYK9-3254)', () => {
     render(
       <ShowDeskPanel
         show={show}
@@ -539,23 +536,21 @@ describe('ShowDeskPanel cockpit', () => {
         ]}
         canManageShow
         scopeNow={now}
+        attentionExtras={{ incidentReportableCount: 0, tasksOpenCount: 0 }}
       />,
       { initialRoute: '/shows/show-1/show-day?focus=class-1&filter=all' }
     );
 
-    const reviewLink = screen
-      .getAllByRole('link')
-      .find(link => link.getAttribute('href')?.includes('attention=pending'));
-    expect(reviewLink).toHaveAttribute('href', expect.stringContaining('/entries'));
-    expect(reviewLink).toHaveAttribute('href', expect.stringContaining('returnTo='));
-    expect(decodeURIComponent(reviewLink?.getAttribute('href') ?? '')).toContain(
-      'focus=class-1&anchor=class-1'
+    expect(screen.getByText(/things? needs? attention across the show/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Needs Attention' })).toHaveAttribute(
+      'href',
+      '/shows/show-1/attention'
     );
+    // The detail moved: no per-item pills on Show Desk any more.
+    expect(screen.queryByRole('button', { name: /^Needs attention ·/i })).toBeNull();
   });
 
-  it('opens Finish from the close-out attention pill (MYK9-1727, MYK9-2693)', () => {
-    // Needs attention starts folded (MYK9-2968); this reads the open strip.
-    writeAttentionOpenChoice(true);
+  it('counts close-out work in the same link (MYK9-1727, MYK9-3254)', () => {
     render(
       <ShowDeskPanel
         show={show}
@@ -572,15 +567,12 @@ describe('ShowDeskPanel cockpit', () => {
         entries={[{ id: 'entry-1', class_id: 'class-1', is_scored: true }]}
         canManageShow
         scopeNow={now}
+        attentionExtras={{ incidentReportableCount: 0, tasksOpenCount: 0 }}
       />,
       { initialRoute: '/shows/show-1/show-day' }
     );
 
-    const link = screen.getAllByRole('link', { name: /close out 1 result/i })[0];
-    expect(link).toHaveAccessibleName('Close out 1 result, opens Finish');
-    expect(link?.getAttribute('href')).toMatch(
-      /^\/shows\/show-1\/results\?returnTo=[^#]+#finish-the-show$/
-    );
+    expect(screen.getByText(/needs? attention across the show/i)).toBeInTheDocument();
   });
 
   it('hides staff entry attention when the viewer cannot manage the Show', () => {

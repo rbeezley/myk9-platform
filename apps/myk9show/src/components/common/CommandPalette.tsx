@@ -92,10 +92,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
 
   // Selects a row the way cmdk's own Up and Down do, so aria-activedescendant follows it, without
   // choosing it; then scrolls it into view (cmdk's select event leaves the scroll to the caller).
-  const moveSelection = useCallback((value: string) => {
+  // Returns false when no such row is on screen (filtered out, or in a folded group).
+  const moveSelection = useCallback((value: string): boolean => {
     const items = listRef.current?.querySelectorAll<HTMLElement>('[cmdk-item]') ?? [];
     const item = Array.from(items).find(element => element.getAttribute('data-value') === value);
-    if (!item) return;
+    if (!item) return false;
     movingOnly.current = true;
     try {
       item.dispatchEvent(new Event(CMDK_ITEM_SELECT));
@@ -103,6 +104,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
       movingOnly.current = false;
     }
     item.scrollIntoView({ block: 'nearest' });
+    return true;
   }, []);
 
   // My Tools (MYK9-3255): stars on the show's tools, the strip above the groups, one confirmation.

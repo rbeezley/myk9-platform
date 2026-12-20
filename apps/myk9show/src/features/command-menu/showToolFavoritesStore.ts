@@ -48,11 +48,23 @@ function writeDeviceFavorites(userId: string, favorites: DeviceFavorites): void 
   }
 }
 
+/**
+ * The newer of this device's saved copy and the list in memory. Another tab may have saved a newer
+ * list; storage that is full or blocked leaves only the copy in memory.
+ */
+function freshest(userId: string, inMemory: DeviceFavorites | null): DeviceFavorites {
+  const saved = readDeviceFavorites(userId);
+  return inMemory && inMemory.changedAt >= saved.changedAt ? inMemory : saved;
+}
+
 interface ShowToolFavoritesState {
   /** Whose list is loaded; null when no one is signed in. */
   userId: string | null;
   favorites: DeviceFavorites;
-  /** Loads the signed-in person's list from this device; another person's list is dropped. */
+  /**
+   * Loads the signed-in person's list from this device; another person's list is dropped. Called
+   * again for the same person, it picks up a newer list another tab saved.
+   */
   load: (userId: string | null) => void;
   /** Stars or unstars a tool; returns true when it was added. */
   toggle: (id: string) => boolean;
@@ -68,13 +80,21 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
   favorites: EMPTY_FAVORITES,
 
   load: userId => {
-    if (get().userId === userId) return;
+    const current = get();
+    if (current.userId === userId) {
+      if (!userId) return;
+      const latest = freshest(userId, current.favorites);
+      if (latest !== current.favorites) set({ favorites: latest });
+      return;
+    }
     set({ userId, favorites: userId ? readDeviceFavorites(userId) : EMPTY_FAVORITES });
   },
 
   toggle: id => {
-    const { userId, favorites } = get();
+    const { userId } = get();
     if (!userId) return false;
+    // Start from the newest list, so a star made in another tab is kept, not overwritten.
+    const favorites = freshest(userId, get().favorites);
     const added = !favorites.ids.includes(id);
     const next: DeviceFavorites = {
       ids: toggleId(favorites.ids, id),
@@ -93,7 +113,8 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
     if (!userId) return Promise.resolve();
     return enqueuePreferenceWrite(userId, async () => {
       const server = await userPreferencesService.loadPreferences(userId);
-      const before = readDeviceFavorites(userId);
+      const inMemory = () => (get().userId === userId ? get().favorites : null);
+      const before = freshest(userId, inMemory());
       const { device, push } = reconcileFavorites(
         before,
         parseRecord(server.data.showToolFavorites)
@@ -105,7 +126,7 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
       }
       syncedUsers.add(userId);
       // A star made while this ran is newer than anything settled here: it stays, still pending.
-      const latest = readDeviceFavorites(userId);
+      const latest = freshest(userId, inMemory());
       const saved = latest.changedAt > before.changedAt ? latest : { ...device, pending: false };
       writeDeviceFavorites(userId, saved);
       if (get().userId === userId) set({ favorites: saved });

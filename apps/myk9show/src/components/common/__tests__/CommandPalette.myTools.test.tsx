@@ -235,6 +235,62 @@ describe('My Tools in Show tools (MYK9-3255)', () => {
     );
   });
 
+  it('moves the highlight to the one before when the last of several is removed', async () => {
+    saveFavorites('ann', ['show-tool-incident-log', 'show-tool-check-in-desk']);
+    renderLauncher();
+    await waitFor(() =>
+      expect(screen.getByTestId('launcher-my-tools-show-tool-incident-log')).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+    );
+    fireEvent.keyDown(searchInput(), { key: 'ArrowDown' });
+    await waitFor(() =>
+      expect(screen.getByTestId('launcher-my-tools-show-tool-check-in-desk')).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+    );
+    fireEvent.click(screen.getByTestId('launcher-my-tools-show-tool-check-in-desk-star'));
+    await waitFor(() =>
+      expect(screen.getByTestId('launcher-my-tools-show-tool-incident-log')).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+    );
+  });
+
+  it('moves the highlight to the tool in its group when the only favorite is removed', async () => {
+    saveFavorites('ann', ['show-tool-access-codes']);
+    renderLauncher();
+    await waitFor(() =>
+      expect(screen.getByTestId('launcher-my-tools-show-tool-access-codes')).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+    );
+    // Pressed on the tool's usual row while its My Tools copy is highlighted.
+    fireEvent.click(star('show-tool-access-codes'));
+    expect(strip()).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId('launcher-action-show-tool-access-codes')).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+    );
+    expect(favoriteButton()).toHaveTextContent('Add “Access codes” to My Tools');
+  });
+
+  it('a tool starred again before closing joins My Tools on the next open', () => {
+    saveFavorites('ann', ['show-tool-check-in-desk', 'show-tool-access-codes']);
+    const { reopen } = renderLauncher();
+    fireEvent.click(star('show-tool-check-in-desk'));
+    fireEvent.click(star('show-tool-check-in-desk'));
+    expect(launcherRowLabels(strip() as HTMLElement)).toEqual(['Access codes']);
+    reopen();
+    expect(launcherRowLabels(strip() as HTMLElement)).toEqual(['Access codes', 'Check-in desk']);
+  });
+
   it('removing the last favorite restores the usual menu', () => {
     saveFavorites('ann', ['show-tool-check-in-desk']);
     renderLauncher();
@@ -278,6 +334,8 @@ describe('My Tools in Show tools (MYK9-3255)', () => {
     renderLauncher();
 
     expect(launcherRowLabels(strip() as HTMLElement)).toEqual(['Check-in desk']);
+    // The greyed row has no star, so it cannot be starred or unstarred here.
+    expect(screen.queryByTestId('launcher-action-show-tool-volunteers-star')).toBeNull();
     expect(readDeviceFavorites('ann').ids).toEqual([
       'show-tool-volunteers',
       'show-tool-check-in-desk',

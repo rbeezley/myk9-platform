@@ -27,10 +27,14 @@ const ROUTINE_GROUPS: ReadonlySet<string> = new Set(
 
 /**
  * Whether this action may be starred: a show tool from the routine groups. Close the show and any
- * destructive tool never may, whatever is added to the catalogue later.
+ * destructive tool never may, whatever is added to the catalogue later, and neither may a tool her
+ * role locks on this show: it never shows in My Tools here, so a star on it would only mislead (and
+ * could unstar a favorite she keeps for shows she runs).
  */
-export function isFavoriteEligible(action: Pick<AppAction, 'group' | 'destructive'>): boolean {
-  return ROUTINE_GROUPS.has(action.group) && !action.destructive;
+export function isFavoriteEligible(
+  action: Pick<AppAction, 'group' | 'destructive' | 'roleLocked'>
+): boolean {
+  return ROUTINE_GROUPS.has(action.group) && !action.destructive && !action.roleLocked;
 }
 
 /** The saved list: ids in the order she starred them, and when the list last changed (ms). */

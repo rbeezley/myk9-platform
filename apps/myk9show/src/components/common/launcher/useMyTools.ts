@@ -46,8 +46,8 @@ interface UseMyToolsArgs {
   typing: boolean;
   /** The highlighted row's cmdk value. */
   selected: string;
-  /** Moves the highlight without choosing the row. */
-  moveSelection: (value: string) => void;
+  /** Moves the highlight without choosing the row; false when that row is not on screen. */
+  moveSelection: (value: string) => boolean;
 }
 
 /**
@@ -82,7 +82,8 @@ export function useMyTools({
   const current = loadedFor === userId ? favorites : deviceCopy;
   const ids: readonly string[] = current?.ids ?? NONE;
 
-  useEffect(() => load(userId), [load, userId]);
+  // Again on each open, so a list another tab saved meanwhile is the one she sees and edits.
+  useEffect(() => load(userId), [load, userId, open]);
 
   // Ask the account only when the show's menu opens online: once a session, or with a change unsent.
   useEffect(() => {
@@ -116,17 +117,36 @@ export function useMyTools({
     []
   );
 
-  // Where the highlight goes after the next render, when the row it was on left the strip.
-  const nextSelection = useRef<string | null>(null);
+  // The strip and every row as last rendered, for placing the highlight after an unstar.
+  const stripRows = useRef<readonly LauncherRowData[]>([]);
+  const rowIds = useRef<readonly string[]>([]);
+
+  // Where the highlight goes when the row it was on left the strip: the first of these that is on
+  // screen, else the first row that is (a phone folds most groups). cmdk answers a lost row by
+  // selecting its first item in a render of its own, so the move waits for that to be done.
+  const nextSelection = useRef<readonly string[] | null>(null);
+  const moveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    const value = nextSelection.current;
-    if (value === null) return;
+    const candidates = nextSelection.current;
+    if (candidates === null) return;
     nextSelection.current = null;
-    moveSelection(value);
+    if (moveTimer.current) clearTimeout(moveTimer.current);
+    moveTimer.current = setTimeout(() => {
+      moveTimer.current = null;
+      for (const value of [...candidates, ...rowIds.current]) {
+        if (moveSelection(value)) return;
+      }
+    }, 0);
   });
+  useEffect(
+    () => () => {
+      if (moveTimer.current) clearTimeout(moveTimer.current);
+    },
+    []
+  );
 
   const toggleRow = useCallback(
-    (row: LauncherRowData, strip: readonly LauncherRowData[] = []) => {
+    (row: LauncherRowData) => {
       const id = row.favoriteId;
       if (!id) return;
       const added = toggle(id);
@@ -137,13 +157,17 @@ export function useMyTools({
         if (syncTimer.current) clearTimeout(syncTimer.current);
         syncTimer.current = setTimeout(() => void sync(), SYNC_DELAY_MS);
       }
-      // Unstarred from the strip while highlighted: the next favorite, else the one before, else
-      // the tool's own row in its group.
-      if (!added && row.id.startsWith(MY_TOOLS_VALUE_PREFIX) && selected === row.id) {
-        const open = strip.filter(other => other.select);
-        const at = open.findIndex(other => other.id === row.id);
-        const neighbour = open[at + 1] ?? open[at - 1];
-        nextSelection.current = neighbour && neighbour.id !== row.id ? neighbour.id : id;
+      if (added) return;
+      // A removal leaves the strip at once; a star made again before closing joins on next open.
+      setShown(prev => prev.filter(other => other !== id));
+      // Its strip copy was highlighted (whichever star was pressed): the next favorite, else the
+      // one before, else the tool's own row in its group.
+      const copyId = `${MY_TOOLS_VALUE_PREFIX}${id}`;
+      if (selected === copyId) {
+        const open = stripRows.current.filter(other => other.select);
+        const at = open.findIndex(other => other.id === copyId);
+        const neighbour = at >= 0 ? (open[at + 1] ?? open[at - 1]) : undefined;
+        nextSelection.current = neighbour ? [neighbour.id, id] : [id];
       }
     },
     [online, selected, sync, toggle]
@@ -166,10 +190,7 @@ export function useMyTools({
       id: `${MY_TOOLS_VALUE_PREFIX}${row.id}`,
       testId: `launcher-my-tools-${row.id}`,
     }));
-    const strip = copies.map(copy => ({
-      ...copy,
-      toggleFavorite: () => toggleRow(copy, copies),
-    }));
+    const strip = copies.map(copy => ({ ...copy, toggleFavorite: () => toggleRow(copy) }));
     return strip.length > 0
       ? [{ id: MY_TOOLS_GROUP_ID, heading: MY_TOOLS_HEADING, rows: strip }, ...catalogue]
       : catalogue;
@@ -185,6 +206,11 @@ export function useMyTools({
     () => visible.flatMap(group => group.rows).find(row => row.id === selected),
     [visible, selected]
   );
+
+  useEffect(() => {
+    stripRows.current = decoratedGroups.find(group => group.id === MY_TOOLS_GROUP_ID)?.rows ?? [];
+    rowIds.current = visible.flatMap(group => group.rows.map(row => row.id));
+  });
 
   const toggleSelected = useCallback(() => {
     if (selectedRow?.toggleFavorite) selectedRow.toggleFavorite();

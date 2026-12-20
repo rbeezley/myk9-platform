@@ -100,4 +100,68 @@ describe('My Tools favorites store (MYK9-3255)', () => {
     });
     expect(favoritesNeedSync(useShowToolFavoritesStore.getState())).toBe(true);
   });
+
+  it('keeps a star another tab saved when this tab stars next', () => {
+    useShowToolFavoritesStore.getState().load('ann');
+    // Another tab of the same person saves a newer list on this device.
+    localStorage.setItem(
+      'myk9-show-tool-favorites:ann',
+      JSON.stringify({
+        ids: ['show-tool-check-in-desk'],
+        changedAt: Date.now() + 1000,
+        pending: true,
+        starredOnce: true,
+      })
+    );
+    useShowToolFavoritesStore.getState().toggle('show-tool-access-codes');
+    expect(readDeviceFavorites('ann').ids).toEqual([
+      'show-tool-check-in-desk',
+      'show-tool-access-codes',
+    ]);
+  });
+
+  it("picks up another tab's newer list when the menu opens again", () => {
+    useShowToolFavoritesStore.getState().load('ann');
+    localStorage.setItem(
+      'myk9-show-tool-favorites:ann',
+      JSON.stringify({ ids: ['show-tool-volunteers'], changedAt: 5, pending: false })
+    );
+    useShowToolFavoritesStore.getState().load('ann');
+    expect(useShowToolFavoritesStore.getState().favorites.ids).toEqual(['show-tool-volunteers']);
+  });
+
+  it('keeps and sends a star when this device cannot save', async () => {
+    useShowToolFavoritesStore.getState().load('ann');
+    const setItem = vi.mocked(localStorage.setItem);
+    setItem.mockImplementationOnce(() => {
+      throw new Error('quota');
+    });
+    useShowToolFavoritesStore.getState().toggle('show-tool-access-codes');
+    expect(readDeviceFavorites('ann').ids).toEqual([]);
+    service.loadPreferences.mockResolvedValue(serverWith());
+    await useShowToolFavoritesStore.getState().sync();
+    expect(service.updatePreferences).toHaveBeenCalledWith('ann', {
+      data: { showToolFavorites: expect.objectContaining({ ids: ['show-tool-access-codes'] }) },
+    });
+    expect(useShowToolFavoritesStore.getState().favorites.ids).toEqual(['show-tool-access-codes']);
+  });
+
+  it('keeps a star made while a sync is under way, still pending', async () => {
+    useShowToolFavoritesStore.getState().load('ann');
+    useShowToolFavoritesStore.getState().toggle('show-tool-access-codes');
+    let release: (value: unknown) => void = () => {};
+    service.loadPreferences.mockResolvedValue(serverWith());
+    service.updatePreferences.mockReturnValue(new Promise(resolve => (release = resolve)));
+    const running = useShowToolFavoritesStore.getState().sync();
+    // Starred again while the first list is still on its way to the account.
+    await vi.waitFor(() => expect(service.updatePreferences).toHaveBeenCalled());
+    useShowToolFavoritesStore.getState().toggle('show-tool-volunteers');
+    release({});
+    await running;
+    expect(readDeviceFavorites('ann')).toMatchObject({
+      ids: ['show-tool-access-codes', 'show-tool-volunteers'],
+      pending: true,
+    });
+    expect(favoritesNeedSync(useShowToolFavoritesStore.getState())).toBe(true);
+  });
 });

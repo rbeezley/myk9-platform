@@ -28,6 +28,8 @@ describe('My Tools eligibility (MYK9-3255)', () => {
     expect(isFavoriteEligible({ group: 'tools-setup', destructive: true })).toBe(false);
     expect(isFavoriteEligible({ group: 'page' })).toBe(false);
     expect(isFavoriteEligible({ group: 'create' })).toBe(false);
+    // A tool her role locks on this show never shows in My Tools, so it gets no star.
+    expect(isFavoriteEligible({ group: 'tools-show-day', roleLocked: true })).toBe(false);
   });
 });
 

@@ -1012,6 +1012,7 @@ export function runCli(
     }));
     const evidence = parseGateComments(gateComments);
     const headLower = view.headRefOid.toLowerCase();
+    const addedFiles = fetchAddedFiles(run, repo, prNumber);
     const carried = findCarriedHead(run, {
       repo,
       headSha: headLower,
@@ -1020,6 +1021,7 @@ export function runCli(
       hasEvidenceForHead: evidence.some(e => headLower.startsWith(e.head.toLowerCase())),
       changedFiles,
       renamedFromFiles,
+      addedFiles,
       fileListUnusable,
     });
     result = evaluate({
@@ -1027,7 +1029,7 @@ export function runCli(
       headSha: view.headRefOid,
       changedFiles,
       labels,
-      addedFiles: fetchAddedFiles(run, repo, prNumber),
+      addedFiles,
       dependencyManifestsVerified: verifyDependencyManifests(run, repo, {
         changedFiles,
         labels,

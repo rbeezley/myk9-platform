@@ -87,6 +87,7 @@ const input = (over: Partial<Parameters<typeof findCarriedHead>[1]> = {}) => ({
   hasEvidenceForHead: false,
   changedFiles: ['apps/myk9show/src/features/x/Thing.tsx'],
   renamedFromFiles: [],
+  addedFiles: [],
   fileListUnusable: false,
   ...over,
 });
@@ -226,7 +227,8 @@ describe('findCarriedHead over test-only commits (MYK9-3308)', () => {
       files: { [`${REVIEWED}...${OWN}`]: files, [RANGE_REVIEWED_PR]: [APP] },
       ...over,
     });
-  const ownInput = (files: string[]) => input({ headSha: OWN, changedFiles: [APP, ...files] });
+  const ownInput = (files: string[], addedFiles: string[] = files) =>
+    input({ headSha: OWN, changedFiles: [APP, ...files], addedFiles });
 
   it('carries over a commit that only fixes an e2e spec, a clip and an allowance', () => {
     const files = [SPEC, CLIP, ALLOWANCE];
@@ -244,12 +246,15 @@ describe('findCarriedHead over test-only commits (MYK9-3308)', () => {
         [RANGE_REVIEWED_PR]: [APP],
       },
     });
-    expect(findCarriedHead(run, input({ changedFiles: [APP, SPEC] }))).toEqual({ from: REVIEWED });
+    expect(findCarriedHead(run, input({ changedFiles: [APP, SPEC], addedFiles: [SPEC] }))).toEqual({
+      from: REVIEWED,
+    });
   });
 
   it.each([
     ['app code', [SPEC, APP]],
     ['a CI guard test', ['apps/myk9show/src/test/ci/lessonGuards.test.ts']],
+    ['a package guard directory', ['packages/replication/src/security/rows.test.ts']],
     ['a source-reading contract test', ['apps/myk9show/src/test/dayOfUndoToast.source.test.ts']],
     ['a review-tooling test', ['scripts/qa/review-gate.test.ts']],
     ['a walkthrough SQL fixture', ['apps/myk9show/src/test/e2e/walkthrough/sql/showDay.sql']],
@@ -263,9 +268,20 @@ describe('findCarriedHead over test-only commits (MYK9-3308)', () => {
     ['adds an only', `+  test.only('saves', async () => {})`],
     ['marks a test as failing', `+  it.fails('saves', () => {})`],
     ['deletes a test case', `-  it('saves', () => {\n-    expect(1).toBe(1);\n-  });`],
+    ['deletes a multiline test case', `-  it(\n-    'saves',\n-    () => {}\n-  );`],
+    ['deletes a parameterized case', `-  it.each([1, 2])(\n-    'saves %i',\n-    () => {}\n-  );`],
+    ['skips through an option', `+  it('saves', { skip: true }, () => {})`],
+    ['narrows through an option', `+  test('saves', { only: true }, async () => {})`],
+    ['marks failing through an option', `+  it('saves', { fails: true }, () => {})`],
   ])('refuses a spec change that %s', (_label, patch) => {
     const { run } = ownCommit([SPEC], { patches: { [SPEC]: patch } });
     expect(findCarriedHead(run, ownInput([SPEC]))).toBeUndefined();
+  });
+
+  it('refuses an edit to a test the base already has, which may be a guard', () => {
+    const existing = 'apps/myk9show/src/routes/anonymousAccessBoundary.test.ts';
+    const { run } = ownCommit([existing]);
+    expect(findCarriedHead(run, ownInput([existing], []))).toBeUndefined();
   });
 
   it('refuses a deleted test file and a change GitHub sent without a patch', () => {
@@ -285,17 +301,26 @@ describe('findCarriedHead over test-only commits (MYK9-3308)', () => {
         [RANGE_REVIEWED_PR]: [APP],
       },
     });
-    expect(findCarriedHead(run, input({ changedFiles: [APP, SPEC] }))).toBeUndefined();
+    expect(
+      findCarriedHead(run, input({ changedFiles: [APP, SPEC], addedFiles: [SPEC] }))
+    ).toBeUndefined();
   });
 
   it('names carry-safe paths narrowly', () => {
-    expect(carrySafe('packages/replication/src/sync.test.ts')).toBe(true);
-    expect(carrySafe('apps/myk9show/src/test/pages/ShowDetailsPage.test.tsx')).toBe(true);
-    expect(carrySafe('apps/myk9show/src/test/security/rls.test.ts')).toBe(false);
-    expect(carrySafe('apps/myk9show/src/test/e2e-helpers/auth.ts')).toBe(false);
-    expect(carrySafe('apps/myk9show/src/test/e2e/walkthrough/localStackGuard.ts')).toBe(false);
-    expect(carrySafe('apps/myk9show/scripts/bundle-allowances/notes.json')).toBe(false);
-    expect(carrySafe('supabase/tests/entries.test.sql')).toBe(false);
+    const added = (f: string) => carrySafe(f, new Set([f]));
+    expect(added('packages/replication/src/sync.test.ts')).toBe(true);
+    expect(added('apps/myk9show/src/test/pages/ShowDetailsPage.test.tsx')).toBe(true);
+    expect(carrySafe('apps/myk9show/src/test/pages/ShowDetailsPage.test.tsx', new Set())).toBe(
+      false
+    );
+    expect(carrySafe(ALLOWANCE, new Set())).toBe(true);
+    expect(carrySafe(CLIP, new Set())).toBe(true);
+    expect(added('apps/myk9show/src/test/security/rls.test.ts')).toBe(false);
+    expect(added('apps/myk9show/src/test/dayOfUndoToast.source.test.ts')).toBe(false);
+    expect(added('apps/myk9show/src/test/e2e-helpers/auth.ts')).toBe(false);
+    expect(added('apps/myk9show/src/test/e2e/walkthrough/localStackGuard.ts')).toBe(false);
+    expect(added('apps/myk9show/scripts/bundle-allowances/notes.json')).toBe(false);
+    expect(added('supabase/tests/entries.test.sql')).toBe(false);
   });
 
   it('lets a renamed or reworded test through', () => {
@@ -303,6 +328,7 @@ describe('findCarriedHead over test-only commits (MYK9-3308)', () => {
       false
     );
     expect(patchDisablesTests(`+    await page.getByText(/entries/).waitFor();`)).toBe(false);
+    expect(patchDisablesTests(`-  it(\n-    'saves',\n+  it(\n+    'saves the form',`)).toBe(false);
   });
 });
 

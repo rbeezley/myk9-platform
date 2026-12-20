@@ -8,10 +8,9 @@ import { useCopyShowLink } from '@/features/premium/useCopyShowLink';
 import { getTrialTimezone } from '@/features/registries';
 import { buildShowDeskLateEntryPath } from '@/pages/RegistrationWizardPage.routes';
 import { useShowStatusChange } from '@/components/shows/useShowStatusChange';
-import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Show } from '@/types/show-types';
 import { cn } from '@/lib/utils';
-import type { ShowMapClassInput, ShowMapTrialInput } from '../showMapTypes';
+import type { ShowMapTrialInput } from '../showMapTypes';
 
 import {
   buildEntryStatusCard,
@@ -23,9 +22,7 @@ import { usePublishSteps } from './usePublishSteps';
 interface EntryStatusCardProps {
   show: Show;
   trials: ShowMapTrialInput[];
-  classes: ShowMapClassInput[];
   now: Date;
-  judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
   /** Where the publish steps are listed; Needs Attention when absent (MYK9-3285). */
   stepsHref?: string | undefined;
   /** Why "Add late entry" is unavailable (the Actions menu's reason); the button is disabled with it. */
@@ -49,16 +46,14 @@ const PILL: Record<EntryStatusTone, string> = {
 export function EntryStatusCard({
   show,
   trials,
-  classes,
   now,
-  judges,
   stepsHref,
   lateEntryReason,
   previewReturnTo,
 }: EntryStatusCardProps) {
   const navigate = useNavigate();
   const seeSteps = () => navigate(stepsHref ?? getPublishRequirementsHref(show.id));
-  const { steps, retry } = usePublishSteps(show, trials, classes, judges);
+  const { steps, retry } = usePublishSteps(show);
   const { copy, copied, url, blocked } = useCopyShowLink(show.id);
   const change = useShowStatusChange({
     showId: show.id,
@@ -85,11 +80,7 @@ export function EntryStatusCard({
       case 'finish-steps':
         return (
           <Button key={action.kind} variant={variant} className={className} onClick={seeSteps}>
-            {action.partial
-              ? `Finish ${action.count}+ steps`
-              : action.count === 1
-                ? 'Finish 1 step'
-                : `Finish ${action.count} steps`}
+            {action.count === 1 ? 'Finish 1 step' : `Finish ${action.count} steps`}
           </Button>
         );
       case 'edit-dates':

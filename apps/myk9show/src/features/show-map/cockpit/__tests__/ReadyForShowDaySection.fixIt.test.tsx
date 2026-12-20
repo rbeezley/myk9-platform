@@ -195,12 +195,25 @@ describe('Publish requirements, from the checklist to Needs Attention (MYK9-2643
     }
   );
 
-  it('does not say everything is handled while a publishing check has not finished', async () => {
-    harness.officials = { ...harness.officials, isSuccess: false, isRefetchError: true };
-    renderSection('UKC');
-    expect(await screen.findByText('Ready for show day')).toBeInTheDocument();
+  it('says a publishing check has not finished only when an AKC source failed, once reads settle', async () => {
+    // Control: every source read, so the checklist states its lines without the note.
+    const { unmount } = renderSection('AKC');
+    expect(
+      await screen.findByRole('region', { name: /^AKC requirements \(\d+\)$/ })
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText(/Some publishing checks have not finished/)).toBeNull()
+    );
+    unmount();
+
+    // The officials re-read failed: AKC requires the Trial Secretary, so the list is a floor.
+    harness.officials = { ...harness.officials, isSuccess: true, isRefetchError: true };
+    renderSection('AKC');
+    expect(
+      await screen.findByRole('region', { name: /^AKC requirements \(\d+\)$/ })
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/Some publishing checks have not finished/)).toBeInTheDocument();
     expect(screen.queryByText('Everything is handled.')).toBeNull();
-    expect(screen.getByText(/Some publishing checks have not finished/)).toBeInTheDocument();
   });
 
   it('lists no requirement group for a club that publishes its own premium', async () => {

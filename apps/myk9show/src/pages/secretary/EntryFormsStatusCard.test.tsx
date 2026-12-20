@@ -16,7 +16,6 @@ vi.mock('@/features/show-map/cockpit/EntryStatusCard', () => ({
 vi.mock('@/hooks/useFastShowDetails', () => ({
   useFastShowDetails: (id: string) => ({ show: id === 'show-1' ? { id: 'show-1' } : undefined }),
 }));
-vi.mock('@/hooks/queries/useShowJudges', () => ({ useShowJudges: () => ({ data: [] }) }));
 const schedule = vi.hoisted(() => ({ confirmed: true }));
 vi.mock('./useShowDeskScheduleRead', () => ({
   useShowDeskScheduleRead: () => ({
@@ -33,19 +32,15 @@ vi.mock('./useShowDeskScheduleRead', () => ({
 }));
 
 describe('EntryFormsStatusCard (MYK9-3246)', () => {
-  it("gives the card this show's trials in order, its classes, and the Show Desk steps link", () => {
+  it("gives the card this show's trials in order and the Needs Attention steps link", () => {
     render(<EntryFormsStatusCard showId="show-1" />);
 
     expect(screen.getByTestId('entry-status-card')).toBeInTheDocument();
     const props = card.props as {
       trials: { id: string }[];
-      classes: { id: string; name: string; trialId: string }[];
       stepsHref: string;
     };
     expect(props.trials.map(trial => trial.id)).toEqual(['t1', 't2']);
-    expect(props.classes).toEqual([
-      expect.objectContaining({ id: 'c1', name: 'Container Novice', trialId: 't1' }),
-    ]);
     expect(props.stepsHref).toBe('/shows/show-1/attention#publish-requirements');
   });
 

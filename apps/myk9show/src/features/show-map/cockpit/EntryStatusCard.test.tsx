@@ -40,7 +40,7 @@ const now = new Date('2027-01-01T18:00:00Z');
 describe('EntryStatusCard', () => {
   it('draft with steps: names the count, offers Edit entry dates, no open-now button', () => {
     state.steps = { state: 'ready', count: 2 };
-    render(<EntryStatusCard show={show} trials={[]} classes={[]} now={now} />);
+    render(<EntryStatusCard show={show} trials={[]} now={now} />);
     expect(screen.getByRole('heading', { name: 'Entry status' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Finish 2 steps' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit entry dates' })).toHaveAttribute(
@@ -62,7 +62,7 @@ describe('EntryStatusCard', () => {
     }
     render(
       <>
-        <EntryStatusCard show={show} trials={[]} classes={[]} now={now} />
+        <EntryStatusCard show={show} trials={[]} now={now} />
         <Where />
       </>,
       { initialRoute: '/shows/s1/entries' }
@@ -75,9 +75,7 @@ describe('EntryStatusCard', () => {
 
   it('published: copies the entry link and previews as exhibitor', () => {
     state.steps = { state: 'ready', count: 0 };
-    render(
-      <EntryStatusCard show={{ ...show, status: 'published' }} trials={[]} classes={[]} now={now} />
-    );
+    render(<EntryStatusCard show={{ ...show, status: 'published' }} trials={[]} now={now} />);
     fireEvent.click(screen.getByRole('button', { name: 'Copy entry link' }));
     expect(copy).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('link', { name: 'Preview as exhibitor' })).toHaveAttribute(
@@ -92,7 +90,7 @@ describe('EntryStatusCard', () => {
       <EntryStatusCard
         show={{ ...show, status: 'published' }}
         trials={[]}
-        classes={[]}
+
         now={now}
         previewReturnTo="/shows/s1/entries?tab=registrations"
       />
@@ -105,22 +103,20 @@ describe('EntryStatusCard', () => {
 
   it('failed check offers Try again and never says ready', () => {
     state.steps = { state: 'unavailable', offline: false };
-    render(<EntryStatusCard show={show} trials={[]} classes={[]} now={now} />);
+    render(<EntryStatusCard show={show} trials={[]} now={now} />);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Ready to publish')).not.toBeInTheDocument();
   });
 
   it('renders nothing for a cancelled show', () => {
-    render(
-      <EntryStatusCard show={{ ...show, status: 'cancelled' }} trials={[]} classes={[]} now={now} />
-    );
+    render(<EntryStatusCard show={{ ...show, status: 'cancelled' }} trials={[]} now={now} />);
     expect(screen.queryByTestId('entry-status-card')).not.toBeInTheDocument();
   });
 
   it('ready draft: the main action is Publish show to exhibitors (S9)', () => {
     state.steps = { state: 'ready', count: 0 };
-    render(<EntryStatusCard show={show} trials={[]} classes={[]} now={now} />);
+    render(<EntryStatusCard show={show} trials={[]} now={now} />);
     fireEvent.click(screen.getByRole('button', { name: 'Publish show to exhibitors' }));
     expect(handleTransition).toHaveBeenCalledWith('published');
   });
@@ -131,7 +127,7 @@ describe('EntryStatusCard', () => {
       <EntryStatusCard
         show={show}
         trials={[]}
-        classes={[]}
+
         now={new Date('2027-01-05T15:00:00Z')}
       />
     );
@@ -141,9 +137,7 @@ describe('EntryStatusCard', () => {
   it('shows a selectable public link when the clipboard is blocked (S10)', () => {
     state.steps = { state: 'ready', count: 0 };
     copyState.blocked = true;
-    render(
-      <EntryStatusCard show={{ ...show, status: 'published' }} trials={[]} classes={[]} now={now} />
-    );
+    render(<EntryStatusCard show={{ ...show, status: 'published' }} trials={[]} now={now} />);
     expect(screen.getByLabelText(/Copying was blocked/)).toHaveValue('https://x.test/shows/s1');
     copyState.blocked = false;
   });
@@ -154,7 +148,7 @@ describe('EntryStatusCard', () => {
       <EntryStatusCard
         show={{ ...show, status: 'published' }}
         trials={[]}
-        classes={[]}
+
         now={new Date('2027-02-05T18:00:00Z')}
       />
     );
@@ -171,7 +165,7 @@ describe('EntryStatusCard', () => {
       <EntryStatusCard
         show={{ ...show, status: 'published' }}
         trials={[]}
-        classes={[]}
+
         now={new Date('2027-02-05T18:00:00Z')}
         lateEntryReason="No classes with space"
       />

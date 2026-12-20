@@ -117,8 +117,3 @@ export function describeReportScope(
   const text = parts.join(' or ');
   return `${text[0]?.toUpperCase() ?? ''}${text.slice(1)}`;
 }
-
-/** What the secretary does with it: print it, or download the filled-in PDF. */
-export function describeReportAction(report: Pick<ReportDefinition, 'pdfOnly'>): string {
-  return report.pdfOnly ? 'Download PDF' : 'Print';
-}

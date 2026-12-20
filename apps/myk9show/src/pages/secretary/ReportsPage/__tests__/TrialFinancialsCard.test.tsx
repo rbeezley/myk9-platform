@@ -26,7 +26,9 @@ describe('TrialFinancialsCard', () => {
       'aria-pressed',
       'true'
     );
-    expect(screen.getByText('Trial financials: Trial 1 · 12/6/2026')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Entries and fees: Trial 1 · 12/6/2026' })
+    ).toBeInTheDocument();
   });
 
   // MYK9-2710: money is the entry form's, which can cover more than one trial.

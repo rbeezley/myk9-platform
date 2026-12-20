@@ -8,7 +8,7 @@ import { refreshShowEntriesForRead } from '@/services/database/entries/refreshSh
 import { getHandlerPeopleHydrationRevision } from '@/services/database/entries/handlerHydration';
 import type { ReportDbEntry } from '@/lib/reports/types';
 import { hydrateReportEntries, type HydratedReportEntries } from './reportEntryHydration';
-import type { ReportHydrationCache } from './reportHydrationCache';
+import { freshReads, type ReportHydrationCache } from './reportHydrationCache';
 
 export interface ReadReportEntriesScope {
   showId: string;
@@ -33,7 +33,10 @@ export async function readReportEntries(
   scope: ReadReportEntriesScope
 ): Promise<HydratedReportEntries> {
   const { showId, trialId, classId, replicaNoticed, hydrationCache } = scope;
-  const hydrate = (rows: ReportDbEntry[]) => hydrateReportEntries(rows, hydrationCache);
+  // Only a re-read a replica notice asked for may reuse the cached people and dog answers; a first
+  // read or an explicit retry asks the server and refreshes them (MYK9-3266).
+  const cache = hydrationCache && !replicaNoticed ? freshReads(hydrationCache) : hydrationCache;
+  const hydrate = (rows: ReportDbEntry[]) => hydrateReportEntries(rows, cache);
   const readEntries = async (): Promise<HydratedReportEntries> => {
     if (classId !== 'all') {
       const { data, error } = await getEntriesByClass(classId);

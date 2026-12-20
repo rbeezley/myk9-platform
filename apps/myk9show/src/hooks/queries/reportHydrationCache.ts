@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { onAccountBoundary } from '@/lib/accountBoundary';
 import { getHandlerPeopleHydrationRevision } from '@/services/database/entries/handlerHydration';
 
 /**
@@ -18,9 +18,13 @@ import { getHandlerPeopleHydrationRevision } from '@/services/database/entries/h
  *
  * Only a COMPLETE read is kept: an incomplete one is asked again every time, as before.
  *
- * Reports and Show Desk share one cache per show (both hooks pass `getReportHydrationCache`), so
- * the card's print fingerprint and the PDF still hydrate from the same answers (MYK9-2103).
- * The cache hangs off the QueryClient, not module scope, so each test's client starts empty.
+ * The answers live only while a reader holds the cache (`holdReportHydrationCache`): when the
+ * last Show Desk / Reports reader of a show unmounts, they are dropped, because nothing listens
+ * for dog changes after that. Readers mounted together share one cache per show, so the card's
+ * print fingerprint and the PDF hydrate from the same answers (MYK9-2103). A change of signed-in
+ * account drops every answer (owner addresses and junior flags belong to the account that read
+ * them). A first read or an explicit retry asks the server (`fresh`) and refreshes the answer;
+ * only re-reads started by a replica notice reuse it.
  */
 export const REPORT_HYDRATION_MAX_AGE_MS = 5 * 60 * 1000;
 
@@ -43,10 +47,13 @@ export interface ReportHydrationCache {
     slot: Slot,
     keys: readonly string[],
     fetch: () => Promise<T>,
-    isComplete: (value: T) => boolean
+    isComplete: (value: T) => boolean,
+    fresh?: boolean
   ): Promise<T>;
   /** Dogs or dog registrations changed: the catalog and registration answers are stale. */
   invalidateDogReads(): void;
+  /** Drop every answer, and any read in flight. */
+  clear(): void;
 }
 
 export function createReportHydrationCache(now: () => number = Date.now): ReportHydrationCache {
@@ -60,11 +67,13 @@ export function createReportHydrationCache(now: () => number = Date.now): Report
       slot: Slot,
       keys: readonly string[],
       fetch: () => Promise<T>,
-      isComplete: (value: T) => boolean
+      isComplete: (value: T) => boolean,
+      fresh = false
     ): Promise<T> {
       const peopleRevision = getHandlerPeopleHydrationRevision();
       const cached = reads.get(slot) as CachedRead<T> | undefined;
       if (
+        !fresh &&
         cached &&
         cached.peopleRevision === peopleRevision &&
         now() - cached.readAt < REPORT_HYDRATION_MAX_AGE_MS &&
@@ -91,27 +100,61 @@ export function createReportHydrationCache(now: () => number = Date.now): Report
       reads.delete('catalog');
       reads.delete('registrations');
     },
+    clear() {
+      generation += 1;
+      reads.clear();
+    },
   };
 }
 
-const cachesByClient = new WeakMap<QueryClient, Map<string, ReportHydrationCache>>();
+/** A view of `cache` whose reads always ask the server, and keep the fresh answer. */
+export function freshReads(cache: ReportHydrationCache): ReportHydrationCache {
+  return {
+    read: (slot, keys, fetch, isComplete) => cache.read(slot, keys, fetch, isComplete, true),
+    invalidateDogReads: () => cache.invalidateDogReads(),
+    clear: () => cache.clear(),
+  };
+}
 
-/** The one hydration cache for `showId` on this QueryClient. */
-export function getReportHydrationCache(
-  queryClient: QueryClient,
-  showId: string
-): ReportHydrationCache {
-  let byShow = cachesByClient.get(queryClient);
-  if (!byShow) {
-    byShow = new Map();
-    cachesByClient.set(queryClient, byShow);
+interface HeldCache {
+  cache: ReportHydrationCache;
+  holders: number;
+}
+
+const cachesByShow = new Map<string, HeldCache>();
+
+// A new account must never be served the last account's answers.
+onAccountBoundary(() => {
+  for (const held of cachesByShow.values()) held.cache.clear();
+});
+
+/** The one hydration cache for `showId`. Its answers last only while a reader holds it. */
+export function getReportHydrationCache(showId: string): ReportHydrationCache {
+  let held = cachesByShow.get(showId);
+  if (!held) {
+    held = { cache: createReportHydrationCache(), holders: 0 };
+    cachesByShow.set(showId, held);
   }
-  let cache = byShow.get(showId);
-  if (!cache) {
-    // One show at a time: a secretary moving to another show drops the last one's answers.
-    byShow.clear();
-    cache = createReportHydrationCache();
-    byShow.set(showId, cache);
-  }
-  return cache;
+  return held.cache;
+}
+
+/**
+ * Count a reader of `showId`'s cache until the returned release runs. The last release drops the
+ * answers: with no reader mounted, no one hears dog changes, so they cannot be trusted later.
+ */
+export function holdReportHydrationCache(showId: string): () => void {
+  getReportHydrationCache(showId);
+  const held = cachesByShow.get(showId)!;
+  held.holders += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    held.holders -= 1;
+    // After the current commit, so a reader that lets go and takes hold again in one commit
+    // (React StrictMode's effect replay) keeps the answer its first read is fetching.
+    queueMicrotask(() => {
+      if (held.holders === 0) held.cache.clear();
+    });
+  };
 }

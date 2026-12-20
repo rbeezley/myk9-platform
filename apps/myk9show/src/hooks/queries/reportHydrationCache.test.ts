@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { QueryClient } from '@tanstack/react-query';
 
 const revision = vi.hoisted(() => ({ value: 0 }));
 vi.mock('@/services/database/entries/handlerHydration', () => ({
   getHandlerPeopleHydrationRevision: () => revision.value,
 }));
 
+import { notifyAccountBoundary } from '@/lib/accountBoundary';
 import {
   REPORT_HYDRATION_MAX_AGE_MS,
   createReportHydrationCache,
+  freshReads,
   getReportHydrationCache,
+  holdReportHydrationCache,
 } from './reportHydrationCache';
 
 const complete = (value: { complete: boolean }) => value.complete;
@@ -110,12 +112,69 @@ describe('reportHydrationCache (MYK9-3266)', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it('gives one cache per show and client, and drops the last show on a switch', () => {
-    const client = new QueryClient();
-    const first = getReportHydrationCache(client, 'show-1');
-    expect(getReportHydrationCache(client, 'show-1')).toBe(first);
-    expect(getReportHydrationCache(new QueryClient(), 'show-1')).not.toBe(first);
-    getReportHydrationCache(client, 'show-2');
-    expect(getReportHydrationCache(client, 'show-1')).not.toBe(first);
+  it('a fresh read always asks the server and keeps its answer for the next re-read', async () => {
+    const { cache, fetch } = setup();
+    await cache.read('catalog', ['d1'], fetch, complete);
+    const fresh = await freshReads(cache).read('catalog', ['d1'], fetch, complete);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(await cache.read('catalog', ['d1'], fetch, complete)).toBe(fresh);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('clear drops every answer and any read in flight', async () => {
+    const { cache, fetch } = setup();
+    await cache.read('handlers', ['e1:h1'], fetch, complete);
+    let release: (value: { complete: boolean }) => void = () => undefined;
+    const pending = cache.read(
+      'catalog',
+      ['d1'],
+      () =>
+        new Promise<{ complete: boolean }>(resolve => {
+          release = resolve;
+        }),
+      complete
+    );
+    cache.clear();
+    release({ complete: true });
+    await pending;
+    await cache.read('handlers', ['e1:h1'], fetch, complete);
+    await cache.read('catalog', ['d1'], fetch, complete);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('the shared per-show cache (MYK9-3266)', () => {
+  const fetchOnce = () => vi.fn(async () => ({ complete: true }));
+
+  it('gives one cache per show', () => {
+    expect(getReportHydrationCache('show-a')).toBe(getReportHydrationCache('show-a'));
+    expect(getReportHydrationCache('show-b')).not.toBe(getReportHydrationCache('show-a'));
+  });
+
+  it('keeps answers while a reader holds it, and drops them when the last reader lets go', async () => {
+    const releaseA = holdReportHydrationCache('show-hold');
+    const releaseB = holdReportHydrationCache('show-hold');
+    const cache = getReportHydrationCache('show-hold');
+    const fetch = fetchOnce();
+    await cache.read('registrations', ['d1'], fetch, complete);
+    releaseA();
+    releaseA();
+    await cache.read('registrations', ['d1'], fetch, complete);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    releaseB();
+    await Promise.resolve();
+    await cache.read('registrations', ['d1'], fetch, complete);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops every answer when the signed-in account changes', async () => {
+    const release = holdReportHydrationCache('show-account');
+    const cache = getReportHydrationCache('show-account');
+    const fetch = fetchOnce();
+    await cache.read('handlers', ['e1:h1'], fetch, complete);
+    notifyAccountBoundary();
+    await cache.read('handlers', ['e1:h1'], fetch, complete);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    release();
   });
 });

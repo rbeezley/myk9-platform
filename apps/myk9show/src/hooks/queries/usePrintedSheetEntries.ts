@@ -15,6 +15,7 @@ import type { DbClass, DbTrial } from '@/types/database-mappings';
 import { readReportEntries } from './readReportEntries';
 import { useHandlerPeopleRevisionChange, useReplicaNotices } from './useReplicaNotices';
 import { useShowClassRows } from './useShowClassRows';
+import { useReportHydrationCache } from './useReportHydrationCache';
 
 /** A burst of notices (one score writes several tables) becomes one refetch. */
 const NOTICE_DEBOUNCE_MS = 500;
@@ -41,10 +42,12 @@ export interface PrintedSheetData {
  * writes several tables) while Show Desk is open becomes one re-read. Parity holds by
  * construction, not by cache keys. The read never runs the network refresh (Show Desk's own sync
  * keeps the replica current), and `networkMode: 'always'` lets a cold offline load read the
- * device copy.
+ * device copy. MYK9-3266: both pass the show's one hydration cache, so a re-read after a score
+ * reuses the people and dog answers instead of re-asking the server for the whole show.
  */
 export function usePrintedSheetEntries(showId: string) {
   const queryClient = useQueryClient();
+  const hydrationCache = useReportHydrationCache(showId);
   // Stable array, built on first render (not at import) so a test that mocks the replication
   // module without these tables fails only if it renders this hook.
   const noticeSources = useMemo(
@@ -85,7 +88,13 @@ export function usePrintedSheetEntries(showId: string) {
   const entriesQuery = useQuery({
     queryKey: entriesKey,
     queryFn: () =>
-      readReportEntries({ showId, trialId: 'all', classId: 'all', replicaNoticed: true }),
+      readReportEntries({
+        showId,
+        trialId: 'all',
+        classId: 'all',
+        replicaNoticed: true,
+        hydrationCache,
+      }),
     enabled,
     ...READ_OPTIONS,
   });

@@ -1,5 +1,6 @@
 import { loadCatalogDogProfiles } from '@/services/database/dogs/catalogProfiles';
 import type { ReportDbEntry } from '@/lib/reports/types';
+import type { ReportHydrationCache } from './reportHydrationCache';
 
 /**
  * MYK9-1009: attach each dog's date of birth and its owner's name and mailing
@@ -16,11 +17,18 @@ export type CatalogDogProfileRead = Awaited<ReturnType<typeof loadCatalogDogProf
 
 /** The network half: keyed on the entries' original dog ids, so it can start before any other hydration step. */
 export async function fetchCatalogDogProfiles(
-  entries: ReportDbEntry[]
+  entries: ReportDbEntry[],
+  cache?: ReportHydrationCache | undefined
 ): Promise<CatalogDogProfileRead | null> {
   const dogIds = entries.map(entry => entry.dog_id).filter((id): id is string => Boolean(id));
   if (dogIds.length === 0) return null;
-  return loadCatalogDogProfiles(dogIds);
+  if (!cache) return loadCatalogDogProfiles(dogIds);
+  return cache.read(
+    'catalog',
+    dogIds,
+    () => loadCatalogDogProfiles(dogIds),
+    read => read.readComplete
+  );
 }
 
 /** The pure half: merge a finished read into the entries. A null read means there were no dog ids. */

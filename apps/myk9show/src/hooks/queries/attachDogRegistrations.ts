@@ -1,5 +1,6 @@
 import { loadDogRegistrations } from '@/services/database/dogs/reads';
 import type { ReportDbEntry } from '@/lib/reports/types';
+import type { ReportHydrationCache } from './reportHydrationCache';
 
 /**
  * The one registration join for printed sheets: each entry's dog gets its registrations
@@ -11,13 +12,21 @@ export type DogRegistrationsRead = Awaited<ReturnType<typeof loadDogRegistration
 
 /** The network half: keyed on the entries' original dog ids, so it can start before any other hydration step. */
 export async function fetchDogRegistrations(
-  entries: ReportDbEntry[]
+  entries: ReportDbEntry[],
+  cache?: ReportHydrationCache | undefined
 ): Promise<DogRegistrationsRead | null> {
   const dogIds = [
     ...new Set(entries.map(entry => entry.dog_id).filter((id): id is string => Boolean(id))),
   ];
   if (dogIds.length === 0) return null;
-  return loadDogRegistrations(dogIds);
+  if (!cache) return loadDogRegistrations(dogIds);
+  // Only a complete server answer is kept: the device copy (offline) is never complete.
+  return cache.read(
+    'registrations',
+    dogIds,
+    () => loadDogRegistrations(dogIds),
+    read => read.registrationsReadComplete
+  );
 }
 
 /** The pure half: merge a finished read into the entries. A null read means there were no dog ids. */

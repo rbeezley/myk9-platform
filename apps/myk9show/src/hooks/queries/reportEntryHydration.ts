@@ -2,6 +2,7 @@ import type { ReportDbEntry } from '@/lib/reports/types';
 import { loadEntryHandlerJuniorFlags } from '@/services/database/users/juniorHandlerProfiles';
 import { applyDogRegistrations, fetchDogRegistrations } from './attachDogRegistrations';
 import { applyCatalogDogProfiles, fetchCatalogDogProfiles } from './reportCatalogHydration';
+import type { ReportHydrationCache } from './reportHydrationCache';
 
 export interface HydratedReportEntries {
   entries: ReportDbEntry[];
@@ -29,14 +30,21 @@ type HandlerJuniorRead = Awaited<ReturnType<typeof loadEntryHandlerJuniorFlags>>
 
 /** The network half: keyed on each entry's own id and handler id, so it needs nothing from the other lookups. */
 async function fetchHandlerJuniorProfiles(
-  entries: ReportDbEntry[]
+  entries: ReportDbEntry[],
+  cache?: ReportHydrationCache | undefined
 ): Promise<HandlerJuniorRead | null> {
   const refs = entries.flatMap(entry => {
     const handlerId = (entry as { handler_id?: string | null }).handler_id;
     return handlerId && entry.id ? [{ entryId: entry.id, handlerId }] : [];
   });
   if (refs.length === 0) return null;
-  return loadEntryHandlerJuniorFlags(refs);
+  if (!cache) return loadEntryHandlerJuniorFlags(refs);
+  return cache.read(
+    'handlers',
+    refs.map(ref => `${ref.entryId}:${ref.handlerId}`),
+    () => loadEntryHandlerJuniorFlags(refs),
+    read => read.readComplete
+  );
 }
 
 function applyHandlerJuniorProfiles(
@@ -86,14 +94,18 @@ export const hydrateHandlerJuniorProfilesForTest = async (
  * they start together and the wait is the slowest one, not the sum. The results are then applied
  * in the fixed order handler, catalog, registrations, whatever order they resolved in, so the
  * output is identical to the old sequential chain.
+ *
+ * MYK9-3266: with a `cache` (Reports and Show Desk pass the show's one cache), a re-read reuses
+ * the last complete answers instead of asking the server again; `reportHydrationCache` says when.
  */
 export async function hydrateReportEntries(
-  entries: ReportDbEntry[]
+  entries: ReportDbEntry[],
+  cache?: ReportHydrationCache | undefined
 ): Promise<HydratedReportEntries> {
   const [handlerRead, catalogRead, registrationsRead] = await Promise.all([
-    fetchHandlerJuniorProfiles(entries),
-    fetchCatalogDogProfiles(entries),
-    fetchDogRegistrations(entries),
+    fetchHandlerJuniorProfiles(entries, cache),
+    fetchCatalogDogProfiles(entries, cache),
+    fetchDogRegistrations(entries, cache),
   ]);
   const withHandlerProfiles = applyHandlerJuniorProfiles(entries, handlerRead);
   const { entries: withHandlers, readComplete: catalogProfilesReadComplete } =

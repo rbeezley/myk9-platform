@@ -91,6 +91,8 @@ export const WALK_READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   // 20261031014300_myk9_1521_changed_since_caller_access.sql (latest of three;
   // one overload with OUT params, live catalog STABLE)
   'entry_results_changed_since',
+  // 20261220071300_myk9_3264_entry_results_delta.sql (STABLE: the incremental results page)
+  'entry_results_delta',
   // 20260722120000_onboarding_notes_owner_isolation.sql
   'get_my_onboarding_requests',
   // 20260929133147_secretary_live_entry_count.sql

@@ -18,6 +18,7 @@ import { supabase } from './supabaseBackground';
 import { verifyEntriesScopeEmpty } from '@/services/database/entries/secretaryEmptyProof';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { planEntriesRead } from './entriesChangedSince';
+import { canReadEntriesDelta, readEntriesDeltaPage } from './entriesDeltaRead';
 import { type EntryRow, type ReplicatedEntry } from './ReplicatedEntriesTable.mapper';
 import {
   ENTRIES_REPLICATION_PAGE_SIZE,
@@ -211,7 +212,8 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
         let cursorId: string | null = null;
         let previousPageLength = 0;
 
-        for (;;) {
+        // The view's own page: the read every full sync makes, and the fallback for the delta.
+        const readViewPage = async (): Promise<EntryRow[]> => {
           let query = supabase.from('view_authenticated_entry_results_replication').select('*');
 
           if (cursorUpdatedAt && cursorId && typeof query.or === 'function') {
@@ -242,7 +244,29 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
             throw new Error(`Entries refresh failed: ${response.error.message}`);
           }
 
-          const pageRows = (response.data ?? []) as unknown as EntryRow[];
+          return (response.data ?? []) as unknown as EntryRow[];
+        };
+        // MYK9-3264: an incremental page comes from the delta function, which builds the view
+        // only for the entries that moved. 'use-view' (no such function, unusable answer) drops
+        // back to the view read for the rest of this pass, resuming at the same keyset.
+        let useDelta = canReadEntriesDelta(since, forceFullSync);
+
+        for (;;) {
+          let deltaRows: EntryRow[] | undefined;
+          if (useDelta) {
+            if (signal?.aborted) throw abortReason(signal);
+            const delta = await readEntriesDeltaPage({
+              showId: showScopeId,
+              since,
+              cursor:
+                cursorUpdatedAt && cursorId ? { updatedAt: cursorUpdatedAt, id: cursorId } : null,
+              limit: ENTRIES_REPLICATION_PAGE_SIZE,
+              ...(signal ? { signal } : {}),
+            });
+            if (delta.kind === 'rows') deltaRows = delta.rows as unknown as EntryRow[];
+            else useDelta = false;
+          }
+          const pageRows = deltaRows ?? (await readViewPage());
           const pageEnd = pageRows[pageRows.length - 1];
           // A page ending on the row the cursor already sits on means the server
           // ignored the cursor: stop rather than loop (and never keep the repeat).
@@ -265,10 +289,18 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
           // returns short pages with more rows behind them.
           const lastRow = pageRows[pageRows.length - 1];
           if (!lastRow?.updated_at || !lastRow.id) return completed(rows);
-          // A page shorter than a server limit already observed is the last (MYK9-3019).
-          if (pageEndsRead(previousPageLength, pageRows.length, ENTRIES_REPLICATION_PAGE_SIZE))
-            return completed(rows);
-          previousPageLength = pageRows.length;
+          if (deltaRows) {
+            // The delta function honours its own limit exactly, whatever PostgREST's row cap
+            // is: a short page is the last, and its length says nothing about the server's cap,
+            // so it never feeds the learned-limit rule below (MYK9-3264).
+            if (pageRows.length < ENTRIES_REPLICATION_PAGE_SIZE) return completed(rows);
+            previousPageLength = 0;
+          } else {
+            // A page shorter than a server limit already observed is the last (MYK9-3019).
+            if (pageEndsRead(previousPageLength, pageRows.length, ENTRIES_REPLICATION_PAGE_SIZE))
+              return completed(rows);
+            previousPageLength = pageRows.length;
+          }
           cursorUpdatedAt = String(lastRow.updated_at);
           cursorId = String(lastRow.id);
         }

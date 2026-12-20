@@ -42,12 +42,14 @@ describe('SHOW_TABS audience', () => {
   });
 
   it('the secretary sees Show Desk, Needs Attention, Entry Forms, Finish, Reports, Details', () => {
-    expect(
-      buildShowManagementTabDefs({
-        catalogEntryCount: 1,
-        managerEntryDataUnavailable: false,
-      }).map(tab => tab.label)
-    ).toEqual(['Show Desk', 'Needs Attention', 'Entry Forms', 'Finish', 'Reports', 'Details']);
+    expect(buildShowManagementTabDefs().map(tab => tab.label)).toEqual([
+      'Show Desk',
+      'Needs Attention',
+      'Entry Forms',
+      'Finish',
+      'Reports',
+      'Details',
+    ]);
   });
 
   it('a signed-out visitor is not offered My Entries', () => {

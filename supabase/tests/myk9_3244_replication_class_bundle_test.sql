@@ -299,7 +299,7 @@ DECLARE
     || 'judge_assignments,judge_signed_off_at,judge_signed_off_by,jump_heights,level,'
     || 'max_dogs_per_handler,max_entries,max_faults,name,num_areas,qualifying_threshold,'
     || 'reopened_after_closeout_at,results_released_at,results_released_by,'
-    || 'results_verified_at,results_verified_by,revised_expected_start,ring_phase,'
+    || 'results_verified_at,results_verified_by,revised_expected_start,ring,ring_phase,'
     || 'ring_phase_time,scored_count,scores_on_paper,section,start_time,status,'
     || 'status_before_close,status_source,time_limit_area2_seconds,time_limit_area3_seconds,'
     || 'time_limit_seconds,time_limit_set_at,timer_mode,total_entries_count,trial_id,'

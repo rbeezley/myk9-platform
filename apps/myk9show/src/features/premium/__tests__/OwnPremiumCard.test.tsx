@@ -6,9 +6,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 
+interface ReadMock {
+  data: unknown;
+  isError: boolean;
+  isSuccess?: boolean;
+  refetch: ReturnType<typeof vi.fn>;
+}
+
 const state = vi.hoisted(() => ({
-  info: { data: undefined as unknown, isError: false, refetch: vi.fn() },
-  link: { data: undefined as unknown, isError: false, refetch: vi.fn() },
+  info: { data: undefined, isError: false, refetch: vi.fn() } as ReadMock,
+  link: { data: undefined, isError: false, refetch: vi.fn() } as ReadMock,
   open: vi.fn(),
 }));
 
@@ -104,5 +111,51 @@ describe('OwnPremiumCard', () => {
     rerender(<OwnPremiumCard showId="show-1" canManageShow />);
 
     expect(screen.queryByText(/Couldn't prepare/)).toBeNull();
+  });
+
+  // MYK9-3253 (agy P2): the Details chip speaks only after BOTH reads answered.
+  it.each([
+    ['the publish read is pending', false, true],
+    ['the link read is pending', true, false],
+  ])('claims neither Published nor Not published while %s', (_label, infoOk, linkOk) => {
+    state.info = {
+      data: infoOk
+        ? { hasPublishedPremium: false, experienceIsPublished: false, publishedAt: null }
+        : undefined,
+      isError: false,
+      isSuccess: infoOk,
+      refetch: vi.fn(),
+    };
+    state.link = {
+      data: linkOk ? null : undefined,
+      isError: false,
+      isSuccess: linkOk,
+      refetch: vi.fn(),
+    };
+    render(<OwnPremiumCard showId="show-1" canManageShow />);
+    expect(screen.queryByText('Not published')).toBeNull();
+    expect(screen.queryByText('Published')).toBeNull();
+  });
+
+  it('says Published for a saved link and Not published for nothing, once both reads answered', () => {
+    state.info = {
+      data: { hasPublishedPremium: false, experienceIsPublished: false, publishedAt: null },
+      isError: false,
+      isSuccess: true,
+      refetch: vi.fn(),
+    };
+    state.link = {
+      data: 'https://club.example/premium.pdf',
+      isError: false,
+      isSuccess: true,
+      refetch: vi.fn(),
+    };
+    const { unmount } = render(<OwnPremiumCard showId="show-1" canManageShow />);
+    expect(screen.getByText('Published')).toBeTruthy();
+    unmount();
+
+    state.link = { data: null, isError: false, isSuccess: true, refetch: vi.fn() };
+    render(<OwnPremiumCard showId="show-1" canManageShow />);
+    expect(screen.getByText('Not published')).toBeTruthy();
   });
 });

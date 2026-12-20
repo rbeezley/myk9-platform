@@ -274,20 +274,21 @@ export function EntryManagementCockpit({
           the page states the pair rather than showing one and implying the
           other. Withheld under a scope or a search, where neither number would
           be true of the rows below -- see `useEntryManagementCockpit`. */}
+      {/* MYK9-3276: the totals and the waitlist line share one row where both fit, instead of two
+          stacked rows, so the entry list and its form start higher on a laptop. */}
       {!trialScopePending && cockpit.queueTotalsDescribeWholeShow && (
-        <p className="text-sm text-muted-foreground" data-testid="registration-totals">
-          {cockpit.queueTotals.entryCount}{' '}
-          {cockpit.queueTotals.entryCount === 1 ? 'entry' : 'entries'} from{' '}
-          {cockpit.queueTotals.registrationCount}{' '}
-          {cockpit.queueTotals.registrationCount === 1 ? 'entry form' : 'entry forms'}. The All view
-          includes Needs review.
-        </p>
-      )}
-
-      {/* A show-wide fact: shown only where the totals line is (nothing narrows the list), so it
-          can never read as the count for what is on screen. */}
-      {!trialScopePending && cockpit.queueTotalsDescribeWholeShow && (
-        <WaitlistCountLink showId={showId} count={waitlistCount} />
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <p className="text-sm text-muted-foreground" data-testid="registration-totals">
+            {cockpit.queueTotals.entryCount}{' '}
+            {cockpit.queueTotals.entryCount === 1 ? 'entry' : 'entries'} from{' '}
+            {cockpit.queueTotals.registrationCount}{' '}
+            {cockpit.queueTotals.registrationCount === 1 ? 'entry form' : 'entry forms'}. The All
+            view includes Needs review.
+          </p>
+          {/* A show-wide fact: shown only where the totals line is (nothing narrows the list), so
+              it can never read as the count for what is on screen. */}
+          <WaitlistCountLink showId={showId} count={waitlistCount} />
+        </div>
       )}
 
       {cockpit.state.search && (

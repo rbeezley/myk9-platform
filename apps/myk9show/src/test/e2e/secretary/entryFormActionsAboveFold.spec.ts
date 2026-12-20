@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signInAsSecretary } from '../uat/shared/auth';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
+import { keepBrowserStorage } from '../helpers/keptBrowserStorage';
 
 /**
  * MYK9-2970: the open entry form leads with its next step. Measured as the secretary meets it:
@@ -24,8 +25,12 @@ test.skip(
 test.setTimeout(120_000);
 
 async function openReviewForm(page: Page, viewport: { width: number; height: number }) {
+  await keepBrowserStorage(page);
   await page.setViewportSize(viewport);
   await signInAsSecretary(page, ENTRIES_PATH);
+  // Measured as the secretary meets the page: counts loaded. While they load, a notice sits above
+  // the tabs and pushes the form down by its own height.
+  await expect(page.getByText('Entry counts are loading.')).toBeHidden({ timeout: 30_000 });
   const review = page.getByRole('button', { name: /^Review for / }).first();
   await expect(review).toBeVisible({ timeout: 30_000 });
   await review.click();

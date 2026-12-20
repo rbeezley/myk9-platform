@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { cleanup, screen, within } from '@testing-library/react';
 
 import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
+import { buildFinishList } from '@/features/show-closeout/finishList';
 import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
 import { FAILED_FLAGS, NO_FLAGS, readFlags } from '@/features/show-closeout/flaggedPullsTestUtils';
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
@@ -130,18 +131,19 @@ describe('ResultsFinishRow', () => {
     );
   });
 
-  it('keeps the initials step, with the rows, while every judge is still judging', () => {
+  it('shows the judge-day column while every judge is still judging, with nothing promoted for it', () => {
     const rows = [row('a', 'in-ring'), row('b', 'not-started')];
 
     const without = renderList(rows, [trialFor('AKC')]);
     expect(without.queryByText('Judge initials at end of day')).not.toBeInTheDocument();
+    expect(without.queryByRole('button', { name: 'Judge day rows' })).not.toBeInTheDocument();
     cleanup();
 
     const list = renderList(rows, [trialFor('AKC')], [], true, judgeDaysFor(rows));
-    const step = list.getByText('Judge initials at end of day').closest('li')!;
-    expect(within(step).getByRole('button', { name: 'Judge day rows' })).toBeInTheDocument();
-    expect(within(step).queryByRole('link')).not.toBeInTheDocument();
-    expect(within(step).queryByLabelText('Done')).not.toBeInTheDocument();
+    // MYK9-3249: the column answers the initials step itself; its line is not listed again.
+    expect(list.getByRole('button', { name: 'Judge day rows' })).toBeInTheDocument();
+    expect(list.queryByText('Judge initials at end of day')).not.toBeInTheDocument();
+    expect(list.queryByRole('link', { name: /initials/ })).not.toBeInTheDocument();
   });
 
   it('counts judge-days over the classes that open the step, not classes or judges still judging', () => {
@@ -150,20 +152,21 @@ describe('ResultsFinishRow', () => {
       row('ready-2', 'needs-initials', { judgeDayKey: 'judge:ready|2026-12-04' }),
       row('judging', 'in-ring', { judgeDayKey: 'judge:busy|2026-12-04' }),
     ];
-    const list = renderList(rows, [trialFor('AKC')], [], true, judgeDaysFor(rows));
-    expect(list.getByRole('link', { name: '1 judge day needs initials' })).toBeInTheDocument();
-    cleanup();
+    const label = (classes: ResultsClassRow[], registryId: string) =>
+      buildFinishList('show-1', calculateResultsRowsLeft(classes, [trialFor(registryId)]), {
+        judgeDayKeys: new Map(classes.map(item => [item.id, item.judgeDayKey])),
+      }).find(item => item.isJudgeSignOff)?.label;
+    expect(label(rows, 'AKC')).toBe('1 judge day needs initials');
 
     const two = [
       row('x', 'needs-initials', { judgeDayKey: 'judge:a|d1' }),
       row('y', 'needs-initials', { judgeDayKey: 'judge:b|d1' }),
       row('z', 'needs-initials', { judgeDayKey: 'judge:a|d2' }),
     ];
-    const several = renderList(two, [trialFor('UKC')], [], true, judgeDaysFor(two));
-    expect(several.getByRole('link', { name: '3 judge days need signature' })).toBeInTheDocument();
+    expect(label(two, 'UKC')).toBe('3 judge days need signature');
   });
 
-  it('renders one judge-day block for a mixed-registry show, and both steps link to it', () => {
+  it('renders one judge-day block for a mixed-registry show, and the promoted step links to it', () => {
     const rows = [
       row('akc-1', 'needs-initials', { trialId: 'akc-trial', judgeDayKey: 'judge:a|d1' }),
       row('ukc-1', 'needs-initials', { trialId: 'ukc-trial', judgeDayKey: 'judge:b|d1' }),
@@ -175,22 +178,20 @@ describe('ResultsFinishRow', () => {
       true,
       judgeDaysFor(rows)
     );
+    // The first step is the promoted next step; the other registry's step is not listed again,
+    // since the one judge-day column holds every registry's days.
     const akc = list.getByRole('link', { name: '1 judge day needs initials' });
-    const ukc = list.getByRole('link', { name: '1 judge day needs signature' });
-
     expect(akc).toHaveAttribute('href', '/shows/show-1/results#judge-days');
-    expect(ukc).toHaveAttribute('href', '/shows/show-1/results#judge-days');
+    expect(akc.closest('[data-next-step]')).not.toBeNull();
+    expect(list.queryByRole('link', { name: '1 judge day needs signature' })).toBeNull();
     expect(list.getAllByRole('button', { name: 'Judge day rows' })).toHaveLength(1);
-    expect(akc.closest('li')).toContainElement(
-      list.getByRole('button', { name: 'Judge day rows' })
-    );
   });
 
   it('ticks a line with nothing left', () => {
     const list = renderList([row('a', 'done'), row('b', 'cancelled')], [trialFor('AKC')]);
 
     expect(list.getByText('Every class is posted')).toBeInTheDocument();
-    expect(list.getByText('No posted results waiting to print')).toBeInTheDocument();
+    expect(list.getByText(/^No posted results waiting to print/)).toBeInTheDocument();
     expect(list.getByText("Judge's initials collected")).toBeInTheDocument();
     expect(list.getAllByLabelText('Done')).toHaveLength(2);
     expect(list.queryByRole('link', { name: /to release/ })).not.toBeInTheDocument();
@@ -205,9 +206,12 @@ describe('ResultsFinishRow', () => {
     ]) {
       const list = renderList(rows, [trialFor('AKC')]);
 
-      expect(list.getByText('No posted results waiting to print')).toBeInTheDocument();
-      expect(list.queryByText(/printed/i)).not.toBeInTheDocument();
-      expect(list.getByText('No posted results waiting to print').closest('a')).toBeNull();
+      // MYK9-3249: the routine line is the quiet text under "Printing", and never a "printed" claim.
+      const note = list.getByText(
+        'No posted results waiting to print. myK9 cannot tell whether results were printed.'
+      );
+      expect(note.closest('li')).toHaveTextContent(/^Printing/);
+      expect(note.closest('a')).toBeNull();
       cleanup();
     }
   });
@@ -220,7 +224,7 @@ describe('ResultsFinishRow', () => {
       const list = renderList(rows, [trialFor('AKC')]);
 
       expect(list.getByText('Print status not known yet')).toBeInTheDocument();
-      expect(list.queryByText('No posted results waiting to print')).not.toBeInTheDocument();
+      expect(list.queryByText(/No posted results waiting to print/)).not.toBeInTheDocument();
       expect(list.queryByText(/printed/i)).not.toBeInTheDocument();
       cleanup();
     }
@@ -230,7 +234,7 @@ describe('ResultsFinishRow', () => {
     const list = renderList([row('a', 'released')], [trialFor('AKC')]);
 
     expect(list.getByRole('link', { name: '1 class with results to print' })).toBeInTheDocument();
-    expect(list.queryByText('No posted results waiting to print')).not.toBeInTheDocument();
+    expect(list.queryByText(/No posted results waiting to print/)).not.toBeInTheDocument();
   });
 
   it('marks each line by state: done, to do, and unavailable (MYK9-2961)', () => {
@@ -242,7 +246,8 @@ describe('ResultsFinishRow', () => {
 
     expect(stateIn([row('a', 'done')], 'Every class is posted')).toBe('done');
     cleanup();
-    expect(stateIn([row('a', 'ready-to-release')], /to post/)).toBe('open');
+    // The first open line is promoted above the list; the second keeps its open mark in the list.
+    expect(stateIn([row('a', 'ready-to-release'), row('b', 'released')], /to print/)).toBe('open');
     cleanup();
     expect(
       stateIn(
@@ -252,17 +257,38 @@ describe('ResultsFinishRow', () => {
     ).toBe('info');
   });
 
-  it('only the first open line is the next action', () => {
+  it('promotes only the first open line as the next step, and shows it once (MYK9-3249)', () => {
     const list = renderList(
       [row('a', 'ready-to-release'), row('b', 'released')],
       [trialFor('AKC')]
     );
-    const arrows = list
-      .getAllByRole('link')
-      .map(link => Array.from(link.querySelectorAll('svg')).at(-1)?.getAttribute('class') ?? '');
+    const promoted = list.getByRole('link', { name: '1 class to post' });
 
-    expect(arrows.filter(cls => cls.includes('text-primary'))).toHaveLength(1);
-    expect(arrows[0]).toContain('text-primary');
+    expect(promoted.closest('[data-next-step]')).toHaveAttribute('data-next-step', 'unreleased');
+    expect(promoted).toHaveTextContent('Post results');
+    expect(list.getAllByText('1 class to post')).toHaveLength(1);
+    // The other open lines stay in their group, each with its own action, not promoted.
+    const print = list.getByRole('link', { name: '1 class with results to print' });
+    expect(print.closest('[data-next-step]')).toBeNull();
+    expect(
+      within(list.getByRole('region', { name: 'Review before closing' })).getByRole('link', {
+        name: '1 class with results to print',
+      })
+    ).toBe(print);
+    expect(
+      within(list.getByRole('region', { name: 'Wrap up' })).getByRole('link', {
+        name: 'Close the show',
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('promotes Close the show once nothing else is open, without claiming the show can close', () => {
+    const list = renderList([row('a', 'done')], [trialFor('AKC')]);
+    const close = list.getByRole('link', { name: 'Close the show' });
+
+    expect(close.closest('[data-next-step]')).toHaveAttribute('data-next-step', 'close');
+    expect(close).toHaveAccessibleDescription(/Opens the close step and its checks/);
+    expect(list.queryByRole('region', { name: 'Wrap up' })).toBeInTheDocument();
   });
 
   it('a ticked line is plain text, not a link; an open line keeps its link', () => {
@@ -330,10 +356,16 @@ describe('ResultsFinishRow', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: 'After-show packet: Trial 2' }));
+    // MYK9-3249: one control; it opens a labelled choice of trial.
+    expect(screen.queryByRole('button', { name: 'After-show packet: Trial 1' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'After-show packet: choose trial' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'After-show packet: Trial 1' })
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'After-show packet: Trial 2' }));
 
     expect(onOpen).toHaveBeenCalledWith('trial-2');
-    expect(screen.getByRole('button', { name: 'After-show packet: Trial 1' })).toBeInTheDocument();
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it('calls the single trial\'s button plain "After-show packet"', () => {
@@ -484,13 +516,16 @@ describe('ResultsFinishRow', () => {
   it('off-desk flags with no link are still the next action, not Close the show (MYK9-2961)', () => {
     flags.current = readFlags([orphan('entry-e22222')]);
     const list = renderList([row('a', 'done')], [trialFor('AKC')]);
-    const open = list
-      .getAllByRole('listitem')
-      .filter(li => li.getAttribute('data-state') === 'open');
+    const next = list.getByText(/pull/i, { selector: '[data-next-step] span' });
 
-    expect(open[0]).toHaveTextContent(/pull/i);
-    expect(open[0]?.querySelector('span.font-medium')).not.toBeNull();
-    expect(list.getByText('Close the show').closest('span.font-medium')).toBeNull();
+    expect(next.closest('[data-next-step]')).toHaveAttribute('data-next-step', 'flagged-pulls');
+    // Its inline list sits inside the promoted card, and Close stays an ordinary line.
+    expect(
+      within(next.closest('[data-next-step]') as HTMLElement).getByRole('group', { name: GROUP })
+    ).toBeInTheDocument();
+    expect(
+      list.getByRole('link', { name: 'Close the show' }).closest('[data-next-step]')
+    ).toBeNull();
   });
 
   it('lists a flag whose class is not on this device under the neutral group', () => {

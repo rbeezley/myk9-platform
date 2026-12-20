@@ -145,6 +145,15 @@ export const features = {
   // false = always read the view, the pre-MYK9-3264 behaviour.
   replicationEntryResultsDelta: true,
 
+  // Roster registrations from the device copy (MYK9-3257). The online dog roster used to read every
+  // dog's registrations from the server on each refetch, including the refetches a sync pass
+  // triggers for rows the device had just downloaded. With this on, a roster read answers from the
+  // registrations replica when it finished a recent sync that matched the server's row count, and
+  // asks the server only for dogs the replica holds no registration for. Printed sheets, dog
+  // detail and reports stay server-first. KILL SWITCH: false = every roster read asks the server,
+  // the pre-MYK9-3257 behaviour.
+  rosterRegistrationsFromReplica: true,
+
   // One "what changed?" request per sync pass (MYK9-3017, docs/plan-one-request-sync.md). Before
   // an untargeted pass downloads, one `replication_changes_since` RPC asks, per table, whether a
   // row the caller can read moved after the table's watermark; a table whose last read has settled

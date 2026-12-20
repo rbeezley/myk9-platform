@@ -27,6 +27,7 @@ import { DOG_READ_PAGE_SIZE, readAllDogPages, readRosterServerFirst } from './ro
 import { ownerNameCacheKey, recallOwnerNames, rememberOwnerNames } from './ownerNameCache';
 import { attachRosterRelations, groupRegistrationsByDog } from './serverRosterRows';
 import { serverUnreachable } from '../registrations/serverUnreachable';
+import { readRosterRegistrations } from './rosterRegistrations';
 import { unsentWorkProvenByServer } from '../registrations/unsentWork';
 import {
   dogSearchFilter,
@@ -498,7 +499,12 @@ async function withServerRelations(
     : [];
   const [ownerMaps, registrations] = await Promise.all([
     owners ? loadOwnersMap(ownerIds, owners.cacheKey) : undefined,
-    dogs.length > 0 ? readServerRegistrations(dogs.map(d => String(d.id))) : undefined,
+    dogs.length > 0
+      ? readRosterRegistrations(
+          dogs.map(d => String(d.id)),
+          readServerRegistrations
+        )
+      : undefined,
   ]);
   if (ownerMaps?.answeredError)
     throw createDatabaseError(ownerMaps.answeredError, 'dog', operation);

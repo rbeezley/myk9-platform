@@ -9,7 +9,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import { isVenueDisplayPath } from '@/utils/venueDisplayRoutes';
 import { SidebarLayout } from '@/components/layout/SidebarLayout';
 import { RoleSidebar } from '@/components/layout/sidebar';
 import { useSidebarLayoutState } from '@/hooks/useSidebarLayoutState';
@@ -32,6 +33,7 @@ const DRAWER_WIDTH_PX = 240;
 
 export const UnifiedAppLayout: React.FC = () => {
   const { user, getUserRoles, firstName } = useAuthContext();
+  const { pathname } = useLocation();
   const roles = getUserRoles();
   const ensureClubsReady = useClubStore(s => s.ensureClubsReady);
   const validatedClubContext = useCurrentValidatedClubContext();
@@ -68,8 +70,9 @@ export const UnifiedAppLayout: React.FC = () => {
   const openMobileNav = useCallback(() => setMobileOpen(true), [setMobileOpen]);
   useRegisterAppShellMobileNav(openMobileNav, mobileOpen);
 
-  // Guest users see content without sidebar
-  if (!user) {
+  // Guest users see content without sidebar. So does a venue display (the
+  // /tv board): the sidebar names the signed-in person (MYK9-3303).
+  if (!user || isVenueDisplayPath(pathname)) {
     return <Outlet />;
   }
 

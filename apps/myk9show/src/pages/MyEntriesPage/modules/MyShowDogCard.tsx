@@ -55,6 +55,8 @@ export interface MyShowDogCardProps {
   classRefunds?: Record<string, RefundNote> | undefined;
   /** The dog's entry is still awaiting the secretary. */
   isPendingReview: boolean;
+  /** The rows were never confirmed, so the card makes no claim about money (MYK9-629). */
+  moneyUnknown?: boolean | undefined;
   seenResultReleaseKeys: Set<string>;
   onCheckInDay: (dog: MyShowDog, classes: MyShowClass[]) => void;
   onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
@@ -82,6 +84,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
   refundNote,
   classRefunds,
   isPendingReview,
+  moneyUnknown = false,
   seenResultReleaseKeys,
   onCheckInDay,
   onOpenCheckIn,
@@ -92,7 +95,10 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
   onResultRevealClick,
 }) => {
   const isWaitingUnpaid =
-    !checkInContext.isPastShow && !isShowCancelled && dog.classes.some(isUnpaidWaitlisted);
+    !moneyUnknown &&
+    !checkInContext.isPastShow &&
+    !isShowCancelled &&
+    dog.classes.some(isUnpaidWaitlisted);
   const chip = deriveDogChip(dog, {
     isPastShow: checkInContext.isPastShow,
     isShowCancelled,

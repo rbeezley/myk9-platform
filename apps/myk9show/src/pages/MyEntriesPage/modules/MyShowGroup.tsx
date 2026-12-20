@@ -237,11 +237,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
               </>
             )}
             {money.kind === 'settled' && <SettledMoneyMeta orders={group.orders} />}
-            {money.kind === 'pay-at-show' && (
-              <>
-                <span>Pay at show</span>
-              </>
-            )}
+            {money.kind === 'pay-at-show' && <span>Pay at show</span>}
             {editableOrders.length > 0 && group.entryCloseDate && (
               <>
                 <span>Entries close {formatShortCalendarDate(group.entryCloseDate)}</span>
@@ -445,6 +441,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 showId={group.showId}
                 refundNote={refunds[dog.dogId]}
                 classRefunds={classRefunds}
+                moneyUnknown={moneyUnknown}
                 isPendingReview={
                   !isPastShow &&
                   !isOpenOfferOnly(dog.classes) &&

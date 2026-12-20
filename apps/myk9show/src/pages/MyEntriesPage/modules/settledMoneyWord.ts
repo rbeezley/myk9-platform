@@ -11,6 +11,7 @@
  * @module MyEntriesPage/modules/settledMoneyWord
  */
 
+import { withResolvedMoneyRoots } from '@/features/financial/moneyRoot';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { EntryClass, MyEntry } from './my-entries-types';
 import { isLiveByLifecycle } from './myShowLifecycle';
@@ -69,10 +70,36 @@ export type SettledMoneyWord =
  * The money word for a show whose state is already `settled`. Classes the show
  * no longer runs (withdrawn, moved, declined) are left out, unless nothing
  * else is left, so a dog withdrawn after paying still reads as paid.
+ *
+ * A waitlisted entry here is the secretary's Waitlist decision
+ * (`entry_status = 'waitlisted'`, MYK9-2846): it keeps its place, is undecided,
+ * and owes nothing until it is accepted.
  */
 export function deriveSettledMoneyWord(orders: MyEntry[]): SettledMoneyWord {
   if (hasOpenWaitlistOffer(orders)) return 'payment-needed';
-  const classes = orders.flatMap(order => order.classes);
+  // A move-up's destination row carries `pending` and no fee; the money stays
+  // on the moved row it came from. Read each row's status from that root, as
+  // `buildOrderBalance` does, so a paid dog that moved up still reads as paid.
+  const links = orders.flatMap(order =>
+    order.classes.map(cls => ({
+      id: cls.id,
+      movedFromEntryId: cls.movedFromEntryId,
+      entryStatus: cls.entryStatus ?? null,
+      cls,
+    }))
+  );
+  const classes = withResolvedMoneyRoots(
+    links,
+    (link, root) => ({
+      ...link,
+      cls: {
+        ...link.cls,
+        paymentStatus: root.cls.paymentStatus,
+        rawPaymentStatus: root.cls.rawPaymentStatus,
+      },
+    }),
+    root => !root.cls.deletedAt
+  ).map(link => link.cls);
   const live = classes.filter(cls => cls.deletedAt == null && isLiveByLifecycle(cls));
   const pool = live.length > 0 ? live : classes;
 

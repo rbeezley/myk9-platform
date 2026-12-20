@@ -30,7 +30,7 @@ import type { EntryReceiptOrder } from '@/features/payments/entryReceiptOrder';
 import { formatPaymentCents, formatPaymentDate } from '@/features/payments/moneyPresentation';
 import { formatShortCalendarDate } from '@/lib/format/dates';
 import { PaymentStatus } from '@/types/show-registration-types';
-import { getOrderOnlinePrompt } from './myEntryOrderBalance';
+import { getOrderOnlinePrompt, getOrderPayAtShowPrompt } from './myEntryOrderBalance';
 import type { ShowMoneyKind } from './showMoneyState';
 import { isUnpaidWaitlisted } from './settledMoneyWord';
 import type { EntryClass, MyEntry } from './my-entries-types';
@@ -118,7 +118,11 @@ function describeOrderMoney(order: MyEntry): string {
   }
   if (order.paymentStatus === PaymentStatus.REFUNDED) return 'Refunded';
   // A waitlisted class owes nothing yet and paid nothing (MYK9-3287).
-  if (paidCentsForOrder(order) === 0 && order.classes.some(isUnpaidWaitlisted)) {
+  if (
+    paidCentsForOrder(order) === 0 &&
+    getOrderPayAtShowPrompt(order).kind !== 'pay-at-show' &&
+    order.classes.some(isUnpaidWaitlisted)
+  ) {
     return 'Waitlisted · Nothing due now';
   }
   return 'Paid';

@@ -109,6 +109,28 @@ describe('deriveSettledMoneyWord (MYK9-3287)', () => {
     ).toBe('paid');
   });
 
+  it('reads a move-up destination through the paid row it moved from', () => {
+    expect(
+      wordFor([
+        makeClass({
+          id: 'c-origin',
+          entryStatus: EntryStatus.MOVED,
+          status: 'moved',
+          paymentStatus: PaymentStatus.PAID_ONLINE,
+          rawPaymentStatus: PaymentStatus.PAID_ONLINE,
+        }),
+        makeClass({
+          id: 'c-dest',
+          classId: 'class-2',
+          movedFromEntryId: 'c-origin',
+          fee: 0,
+          paymentStatus: PaymentStatus.PENDING,
+          rawPaymentStatus: PaymentStatus.PENDING,
+        }),
+      ])
+    ).toBe('paid');
+  });
+
   it('keeps a paid dog that was later withdrawn reading as paid', () => {
     expect(
       wordFor([

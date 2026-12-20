@@ -9,6 +9,7 @@ import type { UserEntriesSource } from '@/services/database/entries';
 import { render } from '@/test/utils/testUtils';
 import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
 import { MyShowsList } from './MyShowsList';
+import { OrdersReceiptsList } from './OrdersReceiptsList';
 import { WAITLIST_NEXT_STEP } from './myShowsCopy';
 import type { EntryClass, MyEntry } from './my-entries-types';
 
@@ -108,5 +109,53 @@ describe('My Shows money words for a waitlisted, unpaid dog', () => {
     renderShow([waitingRow()], 'replica-offline');
     expect(screen.queryByText('Paid')).not.toBeInTheDocument();
     expect(screen.queryByText('Nothing due now')).not.toBeInTheDocument();
+    expect(screen.queryByText(WAITLIST_NEXT_STEP)).not.toBeInTheDocument();
+  });
+});
+
+describe('the receipt chooser for an order holding a waitlisted class', () => {
+  const order = (cashClass: boolean) =>
+    toOrders([
+      makeRow({
+        entryStatus: EntryStatus.WAITLIST,
+        paymentStatus: PaymentStatus.PENDING,
+        paymentMethod: cashClass ? 'cash' : 'online',
+        classes: [
+          makeClass({
+            id: 'c-wait',
+            entryStatus: EntryStatus.WAITLIST,
+            paymentStatus: PaymentStatus.PENDING,
+            rawPaymentStatus: PaymentStatus.PENDING,
+          }),
+          ...(cashClass
+            ? [
+                makeClass({
+                  id: 'c-cash',
+                  classId: 'class-2',
+                  paymentStatus: PaymentStatus.PENDING,
+                  rawPaymentStatus: PaymentStatus.PENDING,
+                  paymentMethod: 'cash',
+                }),
+              ]
+            : []),
+        ],
+      }),
+    ]);
+
+  function renderChooser(orders: MyEntry[]) {
+    return render(
+      <OrdersReceiptsList orders={orders} mode="receipt" moneyKind="settled" onSelect={vi.fn()} />
+    );
+  }
+
+  it('says nothing is due instead of Paid when nothing was paid', () => {
+    renderChooser(order(false));
+    expect(screen.getByText(/Waitlisted · Nothing due now/)).toBeInTheDocument();
+    expect(screen.queryByText(/Paid/)).not.toBeInTheDocument();
+  });
+
+  it('does not say nothing is due while a cash class is still owed at the show', () => {
+    renderChooser(order(true));
+    expect(screen.queryByText(/Nothing due now/)).not.toBeInTheDocument();
   });
 });

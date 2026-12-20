@@ -84,7 +84,10 @@ export function PageHeader({
               <span
                 key={item.href}
                 className={cn(
-                  'flex min-w-0 items-center gap-1.5',
+                  // An ancestor crumb's floor is its chevron, gap and 44px link (64px), so a long
+                  // current-page label cannot squeeze the link out over the next chevron.
+                  'flex items-center gap-1.5',
+                  isLast ? 'min-w-0' : 'min-w-16',
                   isMiddle && 'shrink-[3]',
                   i < foldCount && 'hidden sm:flex'
                 )}

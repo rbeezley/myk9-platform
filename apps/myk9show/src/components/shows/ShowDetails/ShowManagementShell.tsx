@@ -313,7 +313,6 @@ function AuthorizedShowManagementShell({
                 canManageShow={canManageShow}
                 showPublishing={isShowDesk}
                 onOpenPublishing={openPublishing}
-                // MYK9-3285: what blocks publishing is listed on Needs Attention.
                 onSeeBlockers={() => navigate(getPublishRequirementsHref(show.id))}
               />
             }

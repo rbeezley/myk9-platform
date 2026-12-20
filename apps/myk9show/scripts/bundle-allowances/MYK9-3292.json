@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3292",
+  "kb": 2,
+  "reason": "Cart lines name their trial (day plus trial identity), reusing the check-in roster resolver and the shared same-day collision disambiguator instead of duplicating them."
+}

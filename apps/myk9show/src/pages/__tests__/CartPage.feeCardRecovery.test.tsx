@@ -400,7 +400,7 @@ describe('MYK9-423 fee-card payment recovery', () => {
     const checkout = await screen.findByRole('button', { name: 'Pay $96.30 and confirm entries' });
     expect(checkout).toBeEnabled();
     expect(screen.queryByText('Nothing in your entry yet')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(3);
     for (const entry of entries) {
       const heading = screen.getByRole('heading', { name: entry.dog, level: 3 });
       const card = heading.closest<HTMLElement>('.bg-card');
@@ -441,7 +441,7 @@ describe('MYK9-423 fee-card payment recovery', () => {
     expect(
       requests.filter(request => request.table === 'entry_carts' && request.method === 'POST')
     ).toHaveLength(1);
-    await user.click(screen.getAllByRole('button', { name: 'Remove' })[1]);
+    await user.click(screen.getAllByRole('button', { name: /^Remove / })[1]);
     await waitFor(() => {
       expect(savedItems.map(item => item.entry_id).sort()).toEqual(['entry-53', 'entry-57']);
     });

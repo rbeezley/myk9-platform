@@ -174,6 +174,9 @@ function attestsNone(verdict: string): boolean {
  */
 const UI_FINDING = /^\s*([-*]\s*)*- (\*\*)?\[P[23]\](\*\*)?\[ui\]/;
 
+/** A bare severity tag anywhere on a line; `[pre-existing P1]` and `[unlikely P3]` are not bare. */
+const SEVERITY_TAG = /\[P[0-9]\]/;
+
 const VERDICT_SH = resolve(import.meta.dirname, 'review-verdict.sh');
 
 /**
@@ -240,7 +243,10 @@ export function uiOverrideRefusal(input: UiOverrideInput): string | undefined {
   const { lines, json } = (input.findingsOf ?? canonicalFindings)(latest.verdict);
   if (json > 0) return 'the latest review lists findings in JSON, which carry no [ui] tag';
   if (lines.length === 0) return 'the latest review lists no open findings to override';
-  if (lines.some(l => !UI_FINDING.test(l))) {
+  // Any other line carrying a bare severity tag (`* [P1]`, `1. [P2]`, prose) is a
+  // finding in a shape the grammar does not count: refuse rather than drop it.
+  const tagged = latest.verdict.split('\n').filter(l => SEVERITY_TAG.test(l));
+  if ([...lines, ...tagged].some(l => !UI_FINDING.test(l))) {
     return 'the latest review has a finding that is not a P2 or P3 tagged [ui] right after its severity';
   }
   return undefined;

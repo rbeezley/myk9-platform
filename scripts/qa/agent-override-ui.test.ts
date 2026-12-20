@@ -168,6 +168,8 @@ describe('uiOverrideRefusal (MYK9-3309)', () => {
     ['a location-first finding', '- `src/a.tsx:3` — [P1] **Saves twice** — x'],
     ['a nested finding', '  * - [P1] **Hidden** — x'],
     ['a bold-severity untagged finding', '- **[P2]** **Wraps** — x'],
+    ['a star-bullet finding', '* [P1][code] **Saves twice** — x'],
+    ['a numbered finding', '1. [P2][code] **Saves twice** — x'],
   ])('refuses when the latest review has %s', (_label, bullet) => {
     expect(
       uiOverrideRefusal(withLatest(['- [P2][ui] **Ok** — x', bullet, SENSITIVE_NONE]))

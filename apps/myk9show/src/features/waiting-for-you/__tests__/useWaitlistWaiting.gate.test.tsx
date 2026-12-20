@@ -45,7 +45,7 @@ describe('useWaitlistWaiting gate', () => {
         onWaitlist: 0,
         runOut: [],
         openSpots: [],
-        spotsUnknown: false,
+        incomplete: false,
       })
     );
   });

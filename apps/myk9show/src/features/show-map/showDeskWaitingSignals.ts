@@ -27,7 +27,7 @@ export function waitingSourcesUnread(waiting: ShowDeskWaitingInput): boolean {
   return (
     waiting.heldEntries === undefined ||
     waiting.waitlist === null ||
-    waiting.waitlist.spotsUnknown === true ||
+    waiting.waitlist.incomplete === true ||
     waiting.refundsToDecide === undefined
   );
 }

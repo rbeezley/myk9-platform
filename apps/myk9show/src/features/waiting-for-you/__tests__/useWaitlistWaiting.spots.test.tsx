@@ -122,7 +122,7 @@ describe('useWaitlistWaiting: spots to offer', () => {
       onWaitlist: 1,
       runOut: [],
       openSpots: [],
-      spotsUnknown: false,
+      incomplete: false,
     });
   });
 
@@ -204,7 +204,7 @@ describe('useWaitlistWaiting: spots to offer', () => {
       onWaitlist: 1,
       runOut: [],
       openSpots: [],
-      spotsUnknown: true,
+      incomplete: true,
     });
   });
 

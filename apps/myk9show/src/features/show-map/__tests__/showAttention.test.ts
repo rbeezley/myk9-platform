@@ -120,7 +120,7 @@ describe('attentionClassNames (MYK9-3254)', () => {
 
 describe('waitingSourcesUnread (MYK9-3254)', () => {
   const refunds = { count: 0, payoutDate: null };
-  const read = { count: 0, runOut: [], openSpots: [], spotsUnknown: false };
+  const read = { count: 0, runOut: [], openSpots: [], incomplete: false };
 
   it('is false when every source was read', () => {
     expect(waitingSourcesUnread({ heldEntries: 0, waitlist: read, refundsToDecide: refunds })).toBe(
@@ -132,7 +132,7 @@ describe('waitingSourcesUnread (MYK9-3254)', () => {
     expect(
       waitingSourcesUnread({
         heldEntries: 0,
-        waitlist: { ...read, spotsUnknown: true },
+        waitlist: { ...read, incomplete: true },
         refundsToDecide: refunds,
       })
     ).toBe(true);

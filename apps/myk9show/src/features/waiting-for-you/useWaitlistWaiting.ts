@@ -13,6 +13,14 @@ import { toSpotClass } from './spotClass';
 import { findOpenWaitlistSpots } from './waitlistSpots';
 import { summarizeWaitlistWaiting, type WaitlistWaiting } from './waitlistWaiting';
 
+/** A read is current only when it succeeded, is not a cached answer after a failed re-read, is not parked, and the device is online (the same rule `judgeDaysIfCurrent` applies). */
+function isCurrent(
+  query: { isSuccess: boolean; isRefetchError: boolean; fetchStatus: string },
+  isOnline: boolean
+): boolean {
+  return query.isSuccess && !query.isRefetchError && query.fetchStatus !== 'paused' && isOnline;
+}
+
 /** Under the Waitlist tab's own key, so its one `reload` also refreshes this read. */
 const waitingKey = (showId: string) => ['waitlist', showId, 'waiting'] as const;
 
@@ -58,10 +66,11 @@ export function useWaitlistWaiting(
     refetchOnMount: 'always',
   });
   const judgeDayRead = useJudgeDayCapacity(enabled ? showId! : undefined);
-  const { data: settings } = useQuery({
+  const settingsRead = useQuery({
     ...waitListSettingsQueryOptions(showId ?? ''),
     enabled,
   });
+  const settings = settingsRead.data;
   // Only an explicit "off" waits for a person; an unread or defaulted setting never shows a spot.
   const spotsWaitForAPerson = settings?.autoOffer === false;
 
@@ -80,7 +89,8 @@ export function useWaitlistWaiting(
   }, [manages, queryClient, showId]);
 
   // A cached answer is not used while offline, parked or failed (the page asks the same way).
-  const judgeDays = judgeDaysIfCurrent(judgeDayRead, useIsOnline());
+  const isOnline = useIsOnline();
+  const judgeDays = judgeDaysIfCurrent(judgeDayRead, isOnline);
   const spots = useMemo(
     () =>
       enabled && read.data
@@ -117,12 +127,13 @@ export function useWaitlistWaiting(
       classNameById: new Map(classes.map(cls => [cls.id, cls.name])),
       spots,
       spotsWaitForAPerson,
-      spotsSettingRead: settings !== undefined,
+      settingRead: isCurrent(settingsRead, isOnline),
+      readCurrent: isCurrent(read, isOnline),
       dogNameById: dogNames.data,
       onWaitlist: classes.reduce(
         (total, cls) => total + (cls.waitlist_count ?? 0) + (cls.offered_count ?? 0),
         0
       ),
     });
-  }, [enabled, read.data, settings, spots, spotsWaitForAPerson, dogNames.data]);
+  }, [enabled, isOnline, read, settings, settingsRead, spots, spotsWaitForAPerson, dogNames.data]);
 }

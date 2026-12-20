@@ -39,11 +39,11 @@ export interface WaitlistWaiting {
   runOut: RunOutInClass[];
   openSpots: OpenSpotInClass[];
   /**
-   * Whether `openSpots` being empty could be an unread answer: the show's offering setting is not
-   * read, or it waits for a person and the judge-day figures are not known (offline, failed).
-   * Unset where the caller does not ask.
+   * Whether an empty list could be an unread answer: a read or the offering setting is not current
+   * (not read, failed, parked, offline), or the show's offering waits for a person and the
+   * judge-day figures are not known. Unset where the caller does not ask.
    */
-  spotsUnknown?: boolean;
+  incomplete?: boolean;
 }
 
 /**
@@ -57,8 +57,10 @@ export function summarizeWaitlistWaiting(input: {
   spots?: WaitlistSpots | null;
   /** The show's automatic offering is off, so an open spot waits for a person. */
   spotsWaitForAPerson?: boolean;
-  /** The offering setting was read. Pass it to get `spotsUnknown` back. */
-  spotsSettingRead?: boolean;
+  /** The offering setting is current. Pass it (with `readCurrent`) to get `incomplete` back. */
+  settingRead?: boolean;
+  /** The waitlist read behind the rows is current, not a cached answer after a failed re-read. */
+  readCurrent?: boolean;
   dogNameById?: ReadonlyMap<string, string> | undefined;
   /** Waiting plus offered rows across the show's classes. */
   onWaitlist?: number;
@@ -94,9 +96,10 @@ export function summarizeWaitlistWaiting(input: {
     ...(input.onWaitlist !== undefined && { onWaitlist: input.onWaitlist }),
     runOut: [...byClass.values()],
     openSpots,
-    ...(input.spotsSettingRead !== undefined && {
-      spotsUnknown:
-        !input.spotsSettingRead ||
+    ...(input.settingRead !== undefined && {
+      incomplete:
+        !input.settingRead ||
+        input.readCurrent === false ||
         (input.spotsWaitForAPerson === true && (!spots || spots.unknown)),
     }),
   };

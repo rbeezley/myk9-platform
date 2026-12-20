@@ -659,21 +659,21 @@
 }
 
 /* Target field values by excluding label characteristics (tracking-wide + uppercase).
-   A span inside a primary fill (a selected toggle or a filled button) is a
-   label, not a field value: it must keep --primary-foreground, which is dark
+   A span that is, or sits inside, a primary fill (a selected toggle, a filled
+   button, a filled badge) is a label, not a field value: it must keep --primary-foreground, which is dark
    ink on the brighter dark-mode accents. White there measured 3.12:1 on clay
    (MYK9-3290). */
 .dark
   span.text-sm.font-medium:not([class*='muted-foreground']):not([class*='tracking-wide']):not(
     [class*='uppercase']
-  ):not([class~='bg-primary'] *) {
+  ):not([class~='bg-primary'], [class~='bg-primary'] *) {
   color: white !important;
 }
 
 .dark
   span.text-lg.font-semibold:not([class*='muted-foreground']):not([class*='tracking-wide']):not(
     [class*='uppercase']
-  ):not([class~='bg-primary'] *) {
+  ):not([class~='bg-primary'], [class~='bg-primary'] *) {
   color: white !important;
 }
 

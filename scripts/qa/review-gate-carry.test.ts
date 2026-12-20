@@ -205,7 +205,7 @@ describe('findCarriedHead', () => {
   });
 });
 
-describe('findCarriedHead over clip and allowance commits (MYK9-3308)', () => {
+describe('findCarriedHead over allowance commits (MYK9-3308)', () => {
   const OWN = sha('6');
   const SPEC = 'apps/myk9show/src/test/e2e/isolated/requestBudgets.spec.ts';
   const CLIP = 'apps/myk9show/src/test/e2e/walkthrough/clips/approveEntries.ts';
@@ -219,8 +219,8 @@ describe('findCarriedHead over clip and allowance commits (MYK9-3308)', () => {
     });
   const ownInput = (files: string[]) => input({ headSha: OWN, changedFiles: [APP, ...files] });
 
-  it('carries over a commit that only changes a walkthrough clip and an allowance', () => {
-    const files = [CLIP, ALLOWANCE];
+  it('carries over a commit that only adds a bundle allowance', () => {
+    const files = [ALLOWANCE];
     const { run } = ownCommit(files);
     expect(findCarriedHead(run, ownInput(files))).toEqual({ from: REVIEWED });
   });
@@ -241,7 +241,9 @@ describe('findCarriedHead over clip and allowance commits (MYK9-3308)', () => {
   });
 
   it.each([
-    ['app code', [CLIP, APP]],
+    ['app code', [ALLOWANCE, APP]],
+    ['a walkthrough clip', [CLIP]],
+    ['the clip index', ['apps/myk9show/src/test/e2e/walkthrough/clips/index.ts']],
     ['an e2e spec', [SPEC]],
     ['a unit test', ['apps/myk9show/src/test/pages/ShowDetailsPage.test.tsx']],
     ['a review-tooling test', ['scripts/qa/review-gate.test.ts']],
@@ -259,25 +261,24 @@ describe('findCarriedHead over clip and allowance commits (MYK9-3308)', () => {
     expect(findCarriedHead(empty.run, ownInput([]))).toBeUndefined();
   });
 
-  it('still refuses when the base brought in a change to a clip the PR touches', () => {
+  it('still refuses when the base brought in a change to an allowance the PR touches', () => {
     const { run } = fakeGraph({
       parents: { [MERGE]: [OWN, MAIN_OLD], [OWN]: [REVIEWED] },
       files: {
-        [`${REVIEWED}...${OWN}`]: [CLIP],
-        [`${OWN}...${MAIN_OLD}`]: [CLIP],
-        [RANGE_SINCE_REVIEW]: [CLIP],
+        [`${REVIEWED}...${OWN}`]: [ALLOWANCE],
+        [`${OWN}...${MAIN_OLD}`]: [ALLOWANCE],
+        [RANGE_SINCE_REVIEW]: [ALLOWANCE],
         [RANGE_REVIEWED_PR]: [APP],
       },
     });
-    expect(findCarriedHead(run, input({ changedFiles: [APP, CLIP] }))).toBeUndefined();
+    expect(findCarriedHead(run, input({ changedFiles: [APP, ALLOWANCE] }))).toBeUndefined();
   });
 
   it('names carry-safe paths narrowly', () => {
-    expect(carrySafe(CLIP)).toBe(true);
+    expect(carrySafe(CLIP)).toBe(false);
     expect(carrySafe(ALLOWANCE)).toBe(true);
     expect(carrySafe('apps/myk9show/scripts/bundle-allowances/notes.json')).toBe(false);
-    expect(carrySafe('apps/myk9show/src/test/e2e/walkthrough/clips/nested/x.ts')).toBe(false);
-    expect(carrySafe('apps/myk9show/src/test/e2e/walkthrough/clips/x.narration.ts')).toBe(false);
+    expect(carrySafe('apps/myk9show/scripts/bundle-allowances/MYK9-1.json.bak')).toBe(false);
     expect(carrySafe(SPEC)).toBe(false);
   });
 });

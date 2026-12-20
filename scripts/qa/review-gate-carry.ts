@@ -16,7 +16,7 @@
  *  2. Walking the FIRST-parent chain from the head, every commit is a merge
  *     with exactly two parents whose second parent is an ancestor of (or
  *     equal to) the base branch tip, or a carry-safe commit of the PR's own
- *     (see CLIP AND ALLOWANCE COMMITS). Any other commit of the PR's own, or a merge
+ *     (see ALLOWANCE COMMITS). Any other commit of the PR's own, or a merge
  *     of any other branch, ends the walk with no carry.
  *  3. The walk reaches a commit that has carryable evidence within MAX_STEPS.
  *     The NEAREST such commit decides, so a later withdrawal on it still wins.
@@ -32,11 +32,10 @@
  *     reaches the cap may be cut short and is refused, as is an unusable PR
  *     file list.
  *
- * CLIP AND ALLOWANCE COMMITS (MYK9-3308). A commit of the PR's own (one
+ * ALLOWANCE COMMITS (MYK9-3308). A commit of the PR's own (one
  * parent) may also sit on the walk when every file it touches is CARRY-SAFE:
- * a walkthrough clip script or a bundle allowance file (see carrySafe below),
- * not renamed and not deleted. Such a commit changes nothing the review judged
- * and nothing CI runs as a test. Rule 2 then reads "a base merge or a
+ * a bundle allowance file (see carrySafe below), not renamed and not deleted.
+ * Such a commit changes no code the review judged and no code CI runs. Rule 2 then reads "a base merge or a
  * carry-safe commit", and rule 4(b) relaxes to: the tree diff since the
  * reviewed commit may touch a protected file only when that file is
  * carry-safe, not renamed and still present. What the base brought in must
@@ -69,18 +68,15 @@ export interface CarryInput {
 
 /**
  * Files a commit of the PR's own may touch without voiding a clean review
- * (MYK9-3308). A fail-closed allowlist of two shapes, neither of which CI
- * runs as a test or the review judged as code:
- *  - a walkthrough clip script (records the guide videos; not a CI check);
- *  - a bundle allowance file (bounded and validated by check-bundle-budget.js).
- * Unit tests and e2e specs are deliberately NOT here. Two review rounds showed
- * that a diff reader cannot tell a harmless test fix from one that switches a
- * test off (option objects, shorthand properties, multiline and generic
- * declarations, helper calls that look like declarations), and an existing
- * test may be a guard anywhere in app source (review-tier.ts).
+ * (MYK9-3308): a bundle allowance file only. It is data, not code: nothing
+ * runs it, and check-bundle-budget.js bounds and validates every one.
+ * Tests, specs and walkthrough clips are deliberately NOT here. Three review
+ * rounds showed that executable test code cannot be judged harmless from the
+ * diff (a skip can hide in an option object, a shorthand property or a
+ * multiline declaration), an existing test may be a guard anywhere in app
+ * source (review-tier.ts), and the walkthrough clips run as a PR check.
  */
 const CARRY_SAFE: readonly RegExp[] = [
-  /^apps\/myk9show\/src\/test\/e2e\/walkthrough\/clips\/[A-Za-z0-9]+\.ts$/,
   /^apps\/myk9show\/scripts\/bundle-allowances\/MYK9-\d+\.json$/,
 ];
 
@@ -199,7 +195,7 @@ export function findCarriedHead(run: CarryGhRunner, input: CarryInput): CarryRes
         if (!brought) return undefined;
         incoming.push(...brought);
       } else {
-        // A commit of the PR's own: only clip or allowance changes (MYK9-3308).
+        // A commit of the PR's own: only bundle allowance changes (MYK9-3308).
         const own = changesInCompare(run, input.repo, first, cur);
         if (!own || own.length === 0 || !own.every(harmless)) return undefined;
       }

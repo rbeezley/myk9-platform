@@ -6,6 +6,10 @@ import {
   filterActivity,
   groupByDay,
   timeInZone,
+  dateTimeInZone,
+  matchesActivitySearch,
+  visibleActivity,
+  zoneLabel,
 } from './describe';
 import type { ShowActivityRow } from './types';
 
@@ -153,5 +157,38 @@ describe('describeActor and email wording', () => {
     expect(describeActor(row({ kind: 'score_change', detail: { tier: 'manager' } }))).toBe(
       'Not recorded'
     );
+  });
+});
+
+describe('activity search (MYK9-3253)', () => {
+  const accepted = row({
+    kind: 'status_change',
+    actorName: 'Pat Smith',
+    dogName: 'Willow',
+    className: 'Container Novice',
+    detail: { previous: 'pending', new: 'accepted' },
+  });
+  const email = row({ kind: 'email', detail: { email_type: 'confirmation' } });
+
+  it('matches every word against what the line shows, ignoring case', () => {
+    expect(matchesActivitySearch(accepted, 'willow novice')).toBe(true);
+    expect(matchesActivitySearch(accepted, 'PAT accepted')).toBe(true);
+    expect(matchesActivitySearch(accepted, 'willow interior')).toBe(false);
+    expect(matchesActivitySearch(accepted, '   ')).toBe(true);
+  });
+
+  it('finds "Not recorded" lines by that label, since that is what the Who cell shows', () => {
+    expect(matchesActivitySearch(email, 'not recorded')).toBe(true);
+  });
+
+  it('applies the kind filter, then the search', () => {
+    expect(visibleActivity([accepted, email], 'emails', '')).toEqual([email]);
+    expect(visibleActivity([accepted, email], 'all', 'willow')).toEqual([accepted]);
+  });
+
+  it('formats date and time in the show zone, with a short zone label', () => {
+    expect(dateTimeInZone('2026-12-07T01:30:00Z', 'America/Chicago')).toBe('Dec 6, 7:30 PM');
+    expect(zoneLabel('America/Chicago')).toBe('CT');
+    expect(zoneLabel('Not/A_Zone')).toBe('Not/A Zone');
   });
 });

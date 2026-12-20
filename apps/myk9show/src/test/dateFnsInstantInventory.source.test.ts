@@ -42,6 +42,10 @@ const DECLARED_INSTANT_CALL_SITES: Record<string, string[]> = {
   'features/admin-overview/easternDay.ts': ['now'],
   // `new Date()` — the current instant, to derive today's local key.
   'features/at-show/useRingsideEntryShows.ts': [''],
+  // Show activity `occurred_at` timestamptz values, rendered WITH a time in
+  // the show's zone through an Intl formatter (MYK9-3253).
+  'features/show-activity/ShowActivityTable.tsx': ['row.occurredAt'],
+  'features/show-activity/describe.ts': ['iso'],
   // A show-incident timestamptz, rendered WITH a time (`timeStyle: 'short'`).
   'features/show-workbench/IncidentLogCard.tsx': ['value'],
 };

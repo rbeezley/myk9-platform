@@ -51,6 +51,20 @@ describe('ShowActivityReport (MYK9-1948)', () => {
     expect(screen.queryByText(/Nothing has been recorded/)).not.toBeInTheDocument();
   });
 
+  it('lists only the lines matching the search, and says what was searched (MYK9-3253)', () => {
+    render(<ShowActivityReport {...baseProps} search="  novice " />);
+    expect(screen.getByText(/matching "novice"/)).toBeInTheDocument();
+    expect(screen.getByText('Container Novice A results released')).toBeInTheDocument();
+    expect(screen.queryByText('Results file sent to AKC')).not.toBeInTheDocument();
+  });
+
+  it('says nothing matched when the search finds no line', () => {
+    render(<ShowActivityReport {...baseProps} search="agility" />);
+    expect(
+      screen.getByText('No loaded activity matches this search or filter.')
+    ).toBeInTheDocument();
+  });
+
   it('keeps the show-level empty copy when there is no activity at all', () => {
     render(
       <ShowActivityReport

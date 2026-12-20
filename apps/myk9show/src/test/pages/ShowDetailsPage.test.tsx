@@ -1015,7 +1015,7 @@ describe('ShowDetailsPage', () => {
     renderPage();
 
     expect(
-      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
+      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/(\d+\+?|\?)$/, '').trim())
     ).toEqual(['Show Desk', 'Needs Attention', 'Entry Forms', 'Finish', 'Reports', 'Details']);
     expect(screen.queryByTestId('canonical-show-management-nav')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /show management section/i })).toBeNull();

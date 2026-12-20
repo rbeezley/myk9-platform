@@ -7,12 +7,12 @@ Scope: `supabase/migrations/20261220014700_myk9_3244_replication_class_bundle.sq
 
 ## Summary
 
-| Severity | Count |
-|----------|-------|
-| CRITICAL | 0 |
-| HIGH | 0 |
-| MEDIUM | 0 |
-| LOW | 1 |
+| Severity  | Count |
+| --------- | ----- |
+| CRITICAL  | 0     |
+| HIGH      | 0     |
+| MEDIUM    | 0     |
+| LOW       | 1     |
 | **Total** | **1** |
 
 Auto-fixable: 0 of 1 findings
@@ -40,15 +40,15 @@ Auto-fixable: 0 of 1 findings
 
 ## Categories Checked
 
-| Category | Files Examined | Findings | Skipped |
-|----------|---------------|----------|---------|
-| RLS Policy Integrity | 2 | 0 | — |
-| Edge Function Auth | 0 | 0 | No changes |
-| RBAC & Privilege Escalation | 2 | 1 (LOW) | — |
-| Client Auth Patterns | 0 | 0 | No changes |
-| Data Exposure | 3 | 0 | — |
-| Payment Security | 0 | 0 | No changes |
-| Input Validation | 2 | 0 | — |
+| Category                    | Files Examined | Findings | Skipped    |
+| --------------------------- | -------------- | -------- | ---------- |
+| RLS Policy Integrity        | 2              | 0        | —          |
+| Edge Function Auth          | 0              | 0        | No changes |
+| RBAC & Privilege Escalation | 2              | 1 (LOW)  | —          |
+| Client Auth Patterns        | 0              | 0        | No changes |
+| Data Exposure               | 3              | 0        | —          |
+| Payment Security            | 0              | 0        | No changes |
+| Input Validation            | 2              | 0        | —          |
 
 ## Previous Audit Comparison
 

@@ -136,6 +136,15 @@ export const features = {
   // behaviour.
   replicationEntriesChangedSince: true,
 
+  // Read only the entries that moved (MYK9-3264, finding 1 of the Dec 20 performance audit). An
+  // incremental entries read used to build the results view for every entry of the show and
+  // filter by updated_at afterwards, so a delta of one row cost a full read. With this on, the
+  // incremental page comes from `entry_results_delta`, which returns exactly the view's delta but
+  // builds it only for the entries a cheap id set says moved. A server without the function, or an
+  // unusable answer, reads the view as before; full syncs always read the view. KILL SWITCH:
+  // false = always read the view, the pre-MYK9-3264 behaviour.
+  replicationEntryResultsDelta: true,
+
   // One "what changed?" request per sync pass (MYK9-3017, docs/plan-one-request-sync.md). Before
   // an untargeted pass downloads, one `replication_changes_since` RPC asks, per table, whether a
   // row the caller can read moved after the table's watermark; a table whose last read has settled

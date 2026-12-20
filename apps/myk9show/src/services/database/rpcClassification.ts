@@ -38,6 +38,7 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'desk_form_due_cents',
   'entry_results_caller_has_no_show_access',
   'entry_results_changed_since',
+  'entry_results_delta',
   'financial_reconciliation_orders',
   'financial_reconciliation_payouts',
   'financial_reconciliation_summary',

@@ -6,12 +6,17 @@ import { logger } from '@/services/LoggingService';
 import {
   type DbMessage,
   type DbThread,
-  type DbPerson,
   type MessageState,
   initialState,
 } from './messageStore.types';
+import { resolveSenderNames } from './messageStore.names';
 import { createMessageSubscriptions } from './messageStore.subscription';
-import { applyShowMessages, readAllPages, readShowMessages } from './messageStore.fetch';
+import {
+  applyShowMessages,
+  fetchSenderNames,
+  readAllPages,
+  readShowMessages,
+} from './messageStore.fetch';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase.from.bind(supabase) as (table: string) => any;
@@ -40,6 +45,7 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
       };
       set(state => applyShowMessages(state, wanted, kept));
       get().recalculateUnread();
+      await resolveSenderNames(get, set);
       return true;
     } catch (err) {
       logger.error('Failed to fetch threads:', 'messages', { data: err });
@@ -64,19 +70,10 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
 
       const rows = rawMessages ?? [];
 
-      // Step 2: Batch-fetch sender names from people table using auth_user_id
-      const uniqueSenderIds = [...new Set(rows.map(r => r.sender_id))];
-      const { data: peopleData } = (await db('people')
-        .select('auth_user_id, first_name, last_name')
-        .in('auth_user_id', uniqueSenderIds)) as {
-        data: DbPerson[] | null;
-        error: Error | null;
-      };
-
-      const peopleMap = new Map<string, string>();
-      for (const p of peopleData ?? []) {
-        peopleMap.set(p.auth_user_id, `${p.first_name} ${p.last_name}`.trim());
-      }
+      // Step 2: Sender names come from an RPC scoped to threads the caller may read: an exhibitor
+      // cannot read the secretary's people row, so a direct people read left the name "Unknown".
+      // A failed lookup leaves names unset (a cached name survives the merge below).
+      const peopleMap = await fetchSenderNames([threadId]);
 
       // Step 3: Map enriched messages into state
       const enriched: Message[] = rows.map(row => {

@@ -297,6 +297,15 @@ type CountLiveWaitlistEntries = {
   Returns: number;
 };
 
+/**
+ * MYK9-3245 (`20261220043700`): display names of the senders in message threads the caller may
+ * read. Hand-declared until the migration is applied and `supabase gen types` picks it up.
+ */
+type GetMessageSenderNames = {
+  Args: { p_thread_ids: string[] };
+  Returns: Array<{ sender_id: string; sender_name: string | null }>;
+};
+
 /** MYK9-2080 (`20261117051700`): the caller's RLS-scoped count of one show's paperwork prints. */
 type CountPaperworkPrints = {
   Args: { p_show_id: string };
@@ -331,6 +340,7 @@ export type Database = Omit<GeneratedDatabase, 'public'> & {
       | 'get_show_entry_counts'
       | 'count_live_waitlist_entries'
       | 'count_paperwork_prints'
+      | 'get_message_sender_names'
       | keyof ClubMembershipRequestFunctions
       | keyof ShowEmailContentFunctions
       | keyof DeletePreviewFunctions
@@ -346,6 +356,7 @@ export type Database = Omit<GeneratedDatabase, 'public'> & {
       get_show_entry_counts: GetShowEntryCounts;
       count_live_waitlist_entries: CountLiveWaitlistEntries;
       count_paperwork_prints: CountPaperworkPrints;
+      get_message_sender_names: GetMessageSenderNames;
       get_show_class_availability: ShowClassAvailability;
       get_show_class_judge_day_availability: ShowClassJudgeDayAvailability;
     } & ClubMembershipRequestFunctions &

@@ -183,6 +183,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2204_show_officials_phone_test.sql"
   "$TEST_DIR/show_announcements_scope_test.sql"
   "$TEST_DIR/show_message_tenant_isolation_test.sql"
+  "$TEST_DIR/message_sender_names_test.sql"
   "$TEST_DIR/show_organization_immutability_test.sql"
   "$TEST_DIR/pull_refund_decision_rls_test.sql"
   "$TEST_DIR/rbac_access_lookup_authorization_test.sql"

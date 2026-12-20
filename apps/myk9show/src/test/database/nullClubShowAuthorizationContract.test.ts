@@ -70,6 +70,9 @@ const REVIEWED_CLUB_HELPER_CALL_SITES: readonly string[] = [
   'manageable_show_ids -> is_club_admin',
   'manageable_show_ids -> is_trial_secretary',
   'get_entries_for_export -> is_trial_secretary',
+  // MYK9-3245: guarded by `s.club_id IS NOT NULL AND` in the same branch.
+  'get_message_sender_names -> is_club_admin',
+  'get_message_sender_names -> is_trial_secretary',
   'get_show_officials -> is_club_admin',
   'can_manage_show_lifecycle_email -> is_club_admin',
   'can_manage_show_lifecycle_email -> is_trial_secretary',

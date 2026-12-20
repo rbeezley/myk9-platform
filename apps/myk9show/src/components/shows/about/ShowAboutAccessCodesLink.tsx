@@ -26,7 +26,7 @@ export function ShowAboutAccessCodesLink({
   return (
     <Link
       to={getAccessCodesHref(showId)}
-      className="flex min-h-11 items-center gap-3 rounded-lg border bg-card p-3 shadow-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-12 items-center gap-3 px-4 py-3 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className="min-w-0 flex-1">

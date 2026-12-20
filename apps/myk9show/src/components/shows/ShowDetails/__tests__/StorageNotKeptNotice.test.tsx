@@ -1,12 +1,17 @@
-import { act, render, screen } from '@/test/utils/testUtils';
+import { act, fireEvent, render, screen } from '@/test/utils/testUtils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageNotKeptNotice } from '../StorageNotKeptNotice';
 
-const storage = vi.hoisted(() => ({ request: vi.fn() }));
+const storage = vi.hoisted(() => ({ request: vi.fn(), own: { count: 3 } }));
 vi.mock('@/lib/persistentStorage', () => ({ requestPersistentStorage: storage.request }));
+vi.mock('@/hooks/useUnsentWork', () => ({ useUnsentWork: () => ({}) }));
+vi.mock('@/features/unsent-copy/useUnsentCopy', () => ({
+  useUnsentCopy: () => ({ accountId: 'acct-1' }),
+  useOwnUnsentCount: () => storage.own.count,
+}));
 
 function renderNotice(endDate: string | undefined) {
-  return render(<StorageNotKeptNotice endDate={endDate} />);
+  return render(<StorageNotKeptNotice endDate={endDate} showId="show-1" />);
 }
 
 async function flush() {
@@ -21,6 +26,8 @@ describe('StorageNotKeptNotice', () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     storage.request.mockReset();
+    storage.own.count = 3;
+    sessionStorage.clear();
   });
 
   it('warns before the show when the browser refused to keep storage', async () => {
@@ -33,6 +40,31 @@ describe('StorageNotKeptNotice', () => {
     expect(
       screen.getByRole('link', { name: 'save a copy of unsent work' }).getAttribute('href')
     ).toBe('/account?section=data');
+  });
+
+  it('shows plain text, not a link, when nothing is waiting to be sent', async () => {
+    storage.request.mockResolvedValue('not-persisted');
+    storage.own.count = 0;
+    renderNotice('2999-01-01');
+    expect(await screen.findByText(/may clear the show data/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'save a copy of unsent work' })).toBeNull();
+    expect(screen.getByText(/button will appear in the show header/)).toBeTruthy();
+  });
+
+  it('can be dismissed, and stays dismissed for that show this session', async () => {
+    storage.request.mockResolvedValue('not-persisted');
+    const first = renderNotice('2999-01-01');
+    await screen.findByText(/may clear the show data/);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(first.container.textContent).toBe('');
+    first.unmount();
+    const second = renderNotice('2999-01-01');
+    await flush();
+    expect(second.container.textContent).toBe('');
+    second.unmount();
+    // A different show was not dismissed, so its notice still shows.
+    render(<StorageNotKeptNotice endDate="2999-01-01" showId="show-2" />);
+    expect(await screen.findByText(/may clear the show data/)).toBeTruthy();
   });
 
   it('leaves out the install advice when the app is already installed', async () => {

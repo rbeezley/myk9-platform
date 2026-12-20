@@ -20,7 +20,7 @@ export const ShowStatusLine: React.FC<{
 }> = ({ show, canManageShow, showPublishing, onOpenPublishing, onSeeBlockers }) => (
   <span
     id={SHOW_STATUS_CONTROL_ANCHOR}
-    className="inline-flex max-w-full scroll-mt-20 items-center gap-x-1.5"
+    className="inline-flex max-w-full scroll-mt-20 flex-wrap items-center gap-x-1.5"
   >
     <ShowStatusPill
       plain

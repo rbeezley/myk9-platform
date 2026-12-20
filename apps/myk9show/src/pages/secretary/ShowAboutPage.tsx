@@ -1,46 +1,52 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Mail } from 'lucide-react';
 import { PremiumDownloadCard } from '@/features/premium/PremiumDownloadCard';
 import { OwnPremiumCard } from '@/features/premium/OwnPremiumCard';
-import { LandingPageCard } from '@/features/premium/LandingPageCard';
-import {
-  publishAnchorFromHash,
-  SETUP_PUBLISH_ANCHOR,
-} from '@/features/show-workbench/setupReadinessSignals';
+import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessSignals';
 import { resolveShowUses } from '@/features/show-workbench/showUses';
 import { useShowWithLiveUses } from '@/features/show-workbench/useShowWithLiveUses';
 import { getShowStyle } from '@/features/registries';
-import { AboutThisShowCard } from '@/components/shows/overview/AboutThisShowCard';
+import { ShowAboutEntries, ShowAboutWhere } from '@/components/shows/about/ShowAboutFacts';
 import {
-  ShowAboutEntries,
-  ShowAboutWhere,
   ShowAboutWithdrawal,
-} from '@/components/shows/about/ShowAboutFacts';
-import { ShowAboutAccessCodesLink } from '@/components/shows/about/ShowAboutAccessCodesLink';
-import { ShowActivitySection } from '@/features/show-activity/ShowActivitySection';
+  WITHDRAWAL_POLICY_ANCHOR,
+} from '@/components/shows/about/ShowAboutWithdrawal';
+import { ShowAboutPeople } from '@/components/shows/about/ShowAboutPeople';
+import { ShowAboutTools } from '@/components/shows/about/ShowAboutTools';
+import { ShowDetailsHeader } from '@/components/shows/about/ShowDetailsHeader';
+import { ShowPublishingSection } from '@/components/shows/about/ShowPublishingSection';
+import { DETAILS_PANEL, DETAILS_SECTION_HEADING } from '@/components/shows/about/detailsStyles';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { useShowManagementOutlet } from '@/components/shows/ShowDetails/showManagementOutlet';
 
+/** The anchors a link may land on here: the publish rows, and the withdrawal policy. */
+function detailsAnchorFromHash(hash: string): string | null {
+  if (hash === `#${WITHDRAWAL_POLICY_ANCHOR}`) return WITHDRAWAL_POLICY_ANCHOR;
+  return publishAnchorFromHash(hash);
+}
+
 /**
- * The Details tab (MYK9-1683, MYK9-1608 part B): the show's facts and the publishing cards on a
- * labelled tab, replacing the header chevron's panel. READ-ONLY by design: nothing here edits in
+ * The Details tab (MYK9-1683, MYK9-1608 part B; laid out by MYK9-3253): Edit show, View as
+ * exhibitor and Copy link at the top, then Publishing and sharing, At a glance (venue and people
+ * beside entries, fees and policy) and Tools & logs. READ-ONLY by design: nothing here edits in
  * place, and it is not a revival of the Setup tab MYK9-957 deleted. Changing a fact is "Edit show".
  * Manager-only: the route (`ShowManagementSectionRoute`) admits no one else.
  *
- * INTENT: the publish cards' ONE home is Details (owner decision, 2026-11-03; it was the Overview
- * tab, decision 2). They were an always-on row on every section, which put the same two cards in
- * front of a secretary who had navigated to Reports or Results to do something else. MYK9-1298
- * removed the header Actions menu's "Generate & publish premium" row on purpose: these cards are
- * the ONE publish verb, reached from the status-line nudge and the readiness line, which both
- * land here and scroll to the right card. The trade-off: off Details there is no publish shortcut.
+ * INTENT: the publish controls' ONE home is Details (owner decision, 2026-11-03; it was the
+ * Overview tab, decision 2). They were an always-on row on every section, which put the same two
+ * cards in front of a secretary who had navigated to Reports or Results to do something else.
+ * MYK9-1298 removed the header Actions menu's "Generate & publish premium" row on purpose: these
+ * rows are the ONE publish verb, reached from the status-line nudge and the readiness line, which
+ * both land here and scroll to the right row. The trade-off: off Details there is no publish
+ * shortcut.
  */
 export default function ShowAboutPage() {
   const { show, trials, canManageShow, judges, managerEntryCount } = useShowManagementOutlet();
   const { hash, key } = useLocation();
-  const anchor = publishAnchorFromHash(hash);
+  const anchor = detailsAnchorFromHash(hash);
   const liveShow = useShowWithLiveUses(show);
   const { publishesOwnPremium } = resolveShowUses(liveShow);
+  const showStyle = getShowStyle(show);
 
   // A router link to `#anchor` is a pushState, not fragment navigation, so the browser never
   // scrolls on its own. Keyed on the navigation (`key`) so a repeat click scrolls again.
@@ -50,70 +56,68 @@ export default function ShowAboutPage() {
   }, [anchor, key]);
 
   return (
-    <div className="space-y-3">
-      <div
-        id={SETUP_PUBLISH_ANCHOR}
-        // `scroll-mt-20` only: `target:` styles never fire on a router `<Link>` (MYK9-630 round 5).
-        className="grid scroll-mt-20 grid-cols-1 gap-3 rounded-md sm:grid-cols-2"
-      >
-        {canManageShow && show.status === 'draft' && (
-          // MYK9-2643: the "what is still needed" lists live in ONE place, Show Desk. Only a
-          // pointer stays here, and only while the show is still a draft.
-          <p className="sm:col-span-2 text-sm text-muted-foreground">
-            Anything still needed before you publish is listed on{' '}
-            <Link
-              to={`/shows/${show.id}`}
-              className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
-            >
-              Show Desk
-            </Link>
-            .
-          </p>
-        )}
-        {publishesOwnPremium ? (
-          <OwnPremiumCard
-            showId={show.id}
-            canManageShow={canManageShow}
-            entryCount={managerEntryCount}
-          />
-        ) : (
-          <PremiumDownloadCard
-            showId={show.id}
-            showStaleBadge={true}
-            canManageShow={canManageShow}
-            entryCount={managerEntryCount}
-            showStyle={getShowStyle(show)}
-          />
-        )}
-        <LandingPageCard showId={show.id} showStyle={getShowStyle(show)} />
-      </div>
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <ShowAboutWhere show={show} />
-        <ShowAboutWithdrawal showId={show.id} />
-      </div>
-      <ShowAboutEntries
+    <div className="space-y-6">
+      <ShowDetailsHeader showId={show.id} />
+      <ShowPublishingSection
         show={show}
-        canManageShow={canManageShow}
-        entryCount={managerEntryCount ?? null}
+        notice={
+          canManageShow &&
+          show.status === 'draft' && (
+            // MYK9-2643: the "what is still needed" lists live in ONE place, Show Desk. Only a
+            // pointer stays here, and only while the show is still a draft.
+            <p className="text-sm text-muted-foreground">
+              Anything still needed before you publish is listed on{' '}
+              <Link
+                to={`/shows/${show.id}`}
+                className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
+              >
+                Show Desk
+              </Link>
+              .
+            </p>
+          )
+        }
+        premiumRow={
+          publishesOwnPremium ? (
+            <OwnPremiumCard
+              showId={show.id}
+              canManageShow={canManageShow}
+              entryCount={managerEntryCount}
+            />
+          ) : (
+            <PremiumDownloadCard
+              showId={show.id}
+              showStaleBadge={true}
+              canManageShow={canManageShow}
+              entryCount={managerEntryCount}
+              showStyle={showStyle}
+            />
+          )
+        }
       />
-      <AboutThisShowCard show={show} judges={judges} />
-      {canManageShow && (
-        <ShowAboutAccessCodesLink showId={show.id} usesDeviceScoring={liveShow.usesDeviceScoring} />
-      )}
-      {canManageShow && (
-        <ShowActivitySection
-          showId={show.id}
-          showName={show.name}
-          timeZone={getEntryWindowTimezone(trials)}
-        />
-      )}
-      <Link
-        to={`/secretary/messages?showId=${show.id}&view=email`}
-        className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Mail className="h-4 w-4" aria-hidden="true" />
-        Email delivery
-      </Link>
+      <section aria-labelledby="details-glance-heading" className="space-y-2">
+        <h2 id="details-glance-heading" className={DETAILS_SECTION_HEADING}>
+          At a glance
+        </h2>
+        {/* Two independent columns: each keeps its natural height, and they stack when narrow. */}
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <div className={DETAILS_PANEL}>
+            <ShowAboutWhere show={show} />
+            <ShowAboutPeople showId={show.id} judges={judges ?? show.assignedJudges} />
+          </div>
+          <div className={DETAILS_PANEL}>
+            <ShowAboutEntries show={show} entryCount={managerEntryCount ?? null} />
+            <ShowAboutWithdrawal showId={show.id} />
+          </div>
+        </div>
+      </section>
+      <ShowAboutTools
+        showId={show.id}
+        showName={show.name}
+        timeZone={getEntryWindowTimezone(trials)}
+        canManageShow={canManageShow}
+        usesDeviceScoring={liveShow.usesDeviceScoring}
+      />
     </div>
   );
 }

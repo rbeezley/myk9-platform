@@ -42,6 +42,7 @@ import {
 } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import {
   hasPaymentMethodInForce,
+  isPaymentMethodSettling,
   useWizardJuniorDeclaration,
   wizardPaymentMode,
 } from './useWizardJuniorDeclaration';
@@ -741,6 +742,10 @@ export function useRegistrationWizardState() {
       .length,
     totalFees: liveTotalFees,
     hasPaymentMethod: hasPaymentMethodInForce(registrationData.paymentMethod, paymentResolution),
+    paymentMethodSettling: isPaymentMethodSettling(
+      registrationData.paymentMethod,
+      paymentResolution
+    ),
     needsAgreement: agreementRequired,
     agreementUnavailable,
     agreementLoadingNow,

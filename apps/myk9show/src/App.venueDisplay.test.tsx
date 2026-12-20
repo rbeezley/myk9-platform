@@ -69,22 +69,22 @@ vi.mock('./services/error/GlobalErrorHandler', () => ({
   GlobalErrorHandler: { getInstance: () => ({ initialize: vi.fn() }) },
 }));
 
-const PRIVATE_SHELL = [
-  'Private header',
-  'Private notification center',
-  'Private toast',
-  'Private toaster',
-];
+const UNMOUNTED_ON_BOARD = ['Private header', 'Private notification center'];
+// Toast hosts stay mounted (timers and page-change cleanup keep running) but hidden.
+const HIDDEN_ON_BOARD = ['Private toast', 'Private toaster'];
 
 describe('App shell on a venue display (MYK9-3303)', () => {
-  it.each(['/tv/show-1', '/TV/show-1'])(
-    'renders only the board on %s, none of the personal shell',
+  it.each(['/tv/show-1', '/TV/show-1', '/%74v/show-1'])(
+    'shows only the board on %s, none of the personal shell',
     path => {
       render(<App />, { queryClient, initialRoute: path });
 
-      expect(screen.getByText('Board content')).toBeInTheDocument();
-      for (const text of PRIVATE_SHELL) {
+      expect(screen.getByText('Board content')).toBeVisible();
+      for (const text of UNMOUNTED_ON_BOARD) {
         expect(screen.queryByText(text)).not.toBeInTheDocument();
+      }
+      for (const text of HIDDEN_ON_BOARD) {
+        expect(screen.getByText(text)).not.toBeVisible();
       }
     }
   );
@@ -92,9 +92,9 @@ describe('App shell on a venue display (MYK9-3303)', () => {
   it('keeps the personal shell on every other page', () => {
     render(<App />, { queryClient, initialRoute: '/my-shows' });
 
-    expect(screen.getByText('Board content')).toBeInTheDocument();
-    for (const text of PRIVATE_SHELL) {
-      expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText('Board content')).toBeVisible();
+    for (const text of [...UNMOUNTED_ON_BOARD, ...HIDDEN_ON_BOARD]) {
+      expect(screen.getByText(text)).toBeVisible();
     }
   });
 });

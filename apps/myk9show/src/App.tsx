@@ -242,6 +242,16 @@ function App() {
                       {/* Background score reporting renders nothing and keeps
                             running on every route. */}
                       <ScoreReporters />
+                      {/* Toast hosts stay mounted on every route, so their dismiss
+                            timers and page-change cleanup keep running. On a venue
+                            display they are hidden: a toast raised there expires
+                            unseen instead of replaying on the next personal page,
+                            and a notice that waits on a choice is still there
+                            afterwards (MYK9-3303). */}
+                      <div hidden={isVenueDisplay || undefined} data-testid="app-toast-hosts">
+                        <AppToaster />
+                        <ToastContainer />
+                      </div>
                       {isVenueDisplay ? (
                         // A venue display is a public screen: only the board, never
                         // the header, account, notifications or prompts of whoever
@@ -255,9 +265,7 @@ function App() {
                           <StaleSchemaBanner />
                           <RingsideReturnBar />
                           <NotificationCenter />
-                          <AppToaster />
                           <ScoresNotSentNotice />
-                          <ToastContainer />
                           <StepUpReauthHost />
                           <Outlet />
                           {/* After the page, not before: the notice sits in flow at the

@@ -53,15 +53,18 @@ async function personName(authUser: string): Promise<string> {
 
 async function removeThread(exhibitorId: string) {
   const admin = getIsolatedAdminClient();
-  const { data: threads } = await admin
+  const { data: threads, error } = await admin
     .from('show_message_threads')
     .select('id')
     .eq('show_id', SHOW_ID)
     .eq('participant_id', exhibitorId);
+  if (error) throw new Error(`Could not read the spec thread: ${error.message}`);
   const ids = (threads ?? []).map(t => t.id as string);
   if (ids.length === 0) return;
-  await admin.from('show_messages').delete().in('thread_id', ids);
-  await admin.from('show_message_threads').delete().in('id', ids);
+  const messages = await admin.from('show_messages').delete().in('thread_id', ids);
+  if (messages.error) throw new Error(`Could not delete messages: ${messages.error.message}`);
+  const removed = await admin.from('show_message_threads').delete().in('id', ids);
+  if (removed.error) throw new Error(`Could not delete the thread: ${removed.error.message}`);
 }
 
 /** Collects refused Supabase requests and the live Broadcast frames the page receives. */
@@ -85,6 +88,29 @@ function watch(page: Page) {
   return { refused, liveFrames };
 }
 
+/** Types a message and waits until the server has stored it, so nothing is still in flight afterwards. */
+async function sendAndWait(page: Page, text: string) {
+  const stored = page.waitForResponse(
+    response =>
+      response.request().method() === 'POST' &&
+      response.url().includes('/rest/v1/show_messages') &&
+      response.ok()
+  );
+  await page.getByPlaceholder('Type a message...').fill(text);
+  await page.getByRole('button', { name: 'Send' }).click();
+  await stored;
+}
+
+async function messageId(body: string): Promise<string> {
+  const { data, error } = await getIsolatedAdminClient()
+    .from('show_messages')
+    .select('id')
+    .eq('body', body)
+    .single();
+  if (error || !data) throw new Error(`Message not stored: ${error?.message}`);
+  return data.id as string;
+}
+
 async function openSecretaryThread(browser: Browser, exhibitorName: string) {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -99,6 +125,10 @@ async function openSecretaryThread(browser: Browser, exhibitorName: string) {
 test('exhibitor and secretary: first message, live reply, reconnect, names', async ({
   browser,
 }) => {
+  test.skip(
+    test.info().project.name !== 'chromium',
+    'one project: the spec owns one shared thread'
+  );
   test.setTimeout(240_000);
   const exhibitorId = await authUserId(TEST_USERS.DEMO_EXHIBITOR.email);
   const secretaryName = await personName(await authUserId(TEST_USERS.SECRETARY.email));
@@ -113,10 +143,10 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
     // 1. First message appears at once, nothing refused.
     await signInAsExhibitor(exhibitor, `/messages/${SHOW_ID}`);
     await exhibitor.getByRole('button', { name: 'Start message' }).click();
-    await exhibitor.getByPlaceholder('Type a message...').fill(FIRST);
-    await exhibitor.getByRole('button', { name: 'Send' }).click();
+    await sendAndWait(exhibitor, FIRST);
     await expect(exhibitor.getByText(FIRST)).toBeVisible();
     await expect(exhibitor.getByText(/No messages yet/)).toHaveCount(0);
+    await exhibitor.waitForLoadState('networkidle');
     expect(seen.refused, 'refused requests after the first message').toEqual([]);
 
     // Secretary opens the conversation from the Message Center.
@@ -133,13 +163,16 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
     await expect(secretary.page.getByText(FIRST).last()).toBeVisible();
 
     // 2. Live reply, no reload.
-    const framesBefore = seen.liveFrames.length;
-    await secretary.page.getByPlaceholder('Type a message...').fill(LIVE_REPLY);
-    await secretary.page.getByRole('button', { name: 'Send' }).click();
+    await sendAndWait(secretary.page, LIVE_REPLY);
     await expect(exhibitor.getByText(LIVE_REPLY)).toBeVisible({ timeout: 20_000 });
-    expect(seen.liveFrames.length, 'message_change frames received live').toBeGreaterThan(
-      framesBefore
-    );
+    // The INSERT broadcast for this very reply, not a read-receipt update sharing the event name.
+    const liveReplyId = await messageId(LIVE_REPLY);
+    await expect
+      .poll(() => seen.liveFrames.some(f => f.includes('"INSERT"') && f.includes(liveReplyId)), {
+        message: 'message_change INSERT frame for the live reply',
+        timeout: 10_000,
+      })
+      .toBe(true);
 
     // 4. The reply is named, not "Unknown".
     const liveBubble = exhibitor.locator('[data-own-message="false"]', { hasText: LIVE_REPLY });
@@ -149,11 +182,9 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
     // 3. Replies sent while the exhibitor is offline arrive after reconnecting, no reload.
     await exhibitorContext.setOffline(true);
     await exhibitor.evaluate(() => window.dispatchEvent(new Event('offline')));
-    await secretary.page.getByPlaceholder('Type a message...').fill(OFFLINE_REPLY);
-    await secretary.page.getByRole('button', { name: 'Send' }).click();
+    await sendAndWait(secretary.page, OFFLINE_REPLY);
     await expect(secretary.page.getByText(OFFLINE_REPLY)).toBeVisible();
-    await secretary.page.getByPlaceholder('Type a message...').fill(OFFLINE_REPLY_2);
-    await secretary.page.getByRole('button', { name: 'Send' }).click();
+    await sendAndWait(secretary.page, OFFLINE_REPLY_2);
     await expect(secretary.page.getByText(OFFLINE_REPLY_2)).toBeVisible();
     await expect(exhibitor.getByText(OFFLINE_REPLY)).toHaveCount(0);
 
@@ -172,9 +203,10 @@ test('exhibitor and secretary: first message, live reply, reconnect, names', asy
       await expect(bubble).toContainText(secretaryName);
       await expect(bubble).not.toContainText('Unknown');
     }
+    expect(seen.refused, 'refused requests over the whole run').toEqual([]);
   } finally {
+    await removeThread(exhibitorId);
     await secretaryContext?.close();
     await exhibitorContext.close();
-    await removeThread(exhibitorId);
   }
 });

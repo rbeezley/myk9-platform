@@ -1,17 +1,16 @@
 /**
  * MYK9-3266: a score (an entries notice) re-reads the show's entries but not the people and dog
- * data hydrated onto them; a dog change re-asks the dog reads only.
+ * data hydrated onto them; a dog change, a new entry, a remount or going offline asks again.
  */
 import { act, screen, waitFor } from '@testing-library/react';
 import { fromAny } from '@total-typescript/shoehorn';
 import { describe, expect, it, vi } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
 
 import { replicatedDogsTable, replicatedEntriesTable } from '@/services/replication';
-import { render } from '@/test/utils/testUtils';
+import { createTestQueryClient, render } from '@/test/utils/testUtils';
 import type { DbClass, DbTrial } from '@/types/database-mappings';
 import { usePrintedSheetEntries } from './usePrintedSheetEntries';
-import { readReportEntries } from './readReportEntries';
-import { getReportHydrationCache, holdReportHydrationCache } from './reportHydrationCache';
 
 const mocks = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
@@ -21,13 +20,6 @@ const mocks = vi.hoisted(() => ({
   loadCatalog: vi.fn(),
 }));
 
-// The test AuthProvider is signed out, and a signed-out first load raises the account boundary,
-// which (correctly) drops the answers of the read in flight. That is covered in
-// reportHydrationCache.test.ts; here it would only make the first read's answer vanish.
-vi.mock('@/hooks/useNotifyAccountBoundary', () => ({
-  useNotifyAccountBoundary: () => undefined,
-  default: () => undefined,
-}));
 vi.mock('@/services/replication/ReplicatedArmbandsTable', () => ({
   replicatedArmbandsTable: { getByShow: async () => [], subscribe: () => () => undefined },
 }));
@@ -37,9 +29,6 @@ vi.mock('@/services/database/entries', () => ({
     return { data: mocks.rows, error: null };
   },
   getEntriesByClass: async () => ({ data: [], error: null }),
-}));
-vi.mock('@/services/database/entries/refreshShowEntriesForRead', () => ({
-  refreshShowEntriesForRead: async () => undefined,
 }));
 vi.mock('@/services/database/trials', () => ({
   getTrialsByShow: async () => ({
@@ -114,7 +103,7 @@ function resetLoaders() {
 }
 
 describe('usePrintedSheetEntries keeps people and dog data between changes (MYK9-3266)', () => {
-  it('re-reads entries on a score without re-asking for people and dogs; a dog change re-asks dogs', async () => {
+  it('re-reads entries on a score without re-asking for people and dogs; a dog change or new entry asks again', async () => {
     resetLoaders();
     mocks.rows = [entryRow];
     const entryListeners = captureListeners(replicatedEntriesTable);
@@ -137,51 +126,47 @@ describe('usePrintedSheetEntries keeps people and dog data between changes (MYK9
     expect(mocks.loadCatalog).toHaveBeenCalledTimes(1);
     expect(mocks.loadRegistrations).toHaveBeenCalledTimes(1);
 
-    // A dog changed: the dog reads are asked again, the handler read is not.
+    // A dog changed: the people and dog reads are asked again.
     act(() => dogListeners.forEach(listener => listener()));
     await waitFor(() => expect(mocks.loadRegistrations).toHaveBeenCalledTimes(2), {
       timeout: 3000,
     });
     expect(mocks.loadCatalog).toHaveBeenCalledTimes(2);
-    expect(mocks.loadHandlers).toHaveBeenCalledTimes(1);
 
-    // A new entry: its handler is not covered, so the handler read is asked again.
+    await waitFor(() => expect(screen.getByText('settled 1')).toBeInTheDocument());
+    const handlerReads = mocks.loadHandlers.mock.calls.length;
+
+    // A new entry: the reads are asked again for the new set of entries.
     mocks.rows = [...mocks.rows, { ...mocks.rows[0], id: 'e2', handler_id: 'h2' }];
     act(() => entryListeners.forEach(listener => listener()));
-    await waitFor(() => expect(mocks.loadHandlers).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    await waitFor(() => expect(mocks.loadHandlers).toHaveBeenCalledTimes(handlerReads + 1), {
+      timeout: 3000,
+    });
     await waitFor(() => expect(screen.getByText('settled 2')).toBeInTheDocument());
-    expect(mocks.loadRegistrations).toHaveBeenCalledTimes(2);
   });
 
-  it('drops the answers when the last reader unmounts, so a remount asks again', async () => {
+  it('asks again on every mount, so a change made while Show Desk was closed is never reused', async () => {
     resetLoaders();
     mocks.rows = [entryRow];
-    const first = render(<Probe />);
+    const queryClient = createTestQueryClient();
+    const first = render(<Probe />, { queryClient });
     await waitFor(() => expect(screen.getByText('settled 1')).toBeInTheDocument());
     first.unmount();
-    // Some time passes away from the page (the drop runs after the commit that let go).
-    await act(async () => undefined);
-    render(<Probe />);
-    await waitFor(() => expect(screen.getByText('settled 1')).toBeInTheDocument());
-    expect(mocks.loadRegistrations).toHaveBeenCalledTimes(2);
+    render(<Probe />, { queryClient });
+    await waitFor(() => expect(mocks.loadRegistrations).toHaveBeenCalledTimes(2));
     expect(mocks.loadHandlers).toHaveBeenCalledTimes(2);
   });
-});
 
-describe('readReportEntries and the hydration cache (MYK9-3266)', () => {
-  it('reuses answers only for a re-read a replica notice asked for; a first read or retry asks again', async () => {
+  it('asks again when the device goes offline, so the device copy is what the card reads', async () => {
     resetLoaders();
     mocks.rows = [entryRow];
-    const release = holdReportHydrationCache('show-retry');
-    const hydrationCache = getReportHydrationCache('show-retry');
-    const scope = { showId: 'show-retry', trialId: 'all', classId: 'all', hydrationCache } as const;
-    await readReportEntries({ ...scope, replicaNoticed: false });
-    await readReportEntries({ ...scope, replicaNoticed: true });
-    expect(mocks.loadRegistrations).toHaveBeenCalledTimes(1);
-    await readReportEntries({ ...scope, replicaNoticed: false });
-    expect(mocks.loadRegistrations).toHaveBeenCalledTimes(2);
-    expect(mocks.loadCatalog).toHaveBeenCalledTimes(2);
-    expect(mocks.loadHandlers).toHaveBeenCalledTimes(2);
-    release();
+    render(<Probe />);
+    await waitFor(() => expect(screen.getByText('settled 1')).toBeInTheDocument());
+    act(() => onlineManager.setOnline(false));
+    try {
+      await waitFor(() => expect(mocks.loadRegistrations).toHaveBeenCalledTimes(2));
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
   });
 });

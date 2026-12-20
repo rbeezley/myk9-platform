@@ -61,13 +61,18 @@ function subscribeToHandlerPeopleRevision(onStoreChange: () => void): () => void
   return subscribeHandlerPeopleHydration(() => onStoreChange());
 }
 
-/** Calls `onChange` when handler people finish hydrating (not on mount). */
-export function useHandlerPeopleRevisionChange(onChange: () => void): void {
-  const revision = useSyncExternalStore(
+/** The handler-people hydration revision; it moves each time handler people finish hydrating. */
+export function useHandlerPeopleRevision(): number {
+  return useSyncExternalStore(
     subscribeToHandlerPeopleRevision,
     getHandlerPeopleHydrationRevision,
     getHandlerPeopleHydrationRevision
   );
+}
+
+/** Calls `onChange` when handler people finish hydrating (not on mount). */
+export function useHandlerPeopleRevisionChange(onChange: () => void): void {
+  const revision = useHandlerPeopleRevision();
   const previous = useRef(revision);
   const onChangeRef = useRef(onChange);
   useEffect(() => {

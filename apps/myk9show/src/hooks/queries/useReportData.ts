@@ -14,7 +14,6 @@ import {
 } from '@/services/replication';
 import { useHandlerPeopleRevisionChange, useReplicaNotices } from './useReplicaNotices';
 import { readReportEntries } from './readReportEntries';
-import { useReportHydrationCache } from './useReportHydrationCache';
 import { readinessOf, resolveReportReadiness, type ReportDataState } from './reportReadiness';
 
 export type { ReportDataState } from './reportReadiness';
@@ -50,7 +49,6 @@ export { hydrateHandlerJuniorProfilesForTest } from './reportEntryHydration';
 export function useReportData({ show, trialId, classId }: UseReportDataOptions) {
   const showId = show?.id ?? '';
   const queryClient = useQueryClient();
-  const hydrationCache = useReportHydrationCache(showId);
   const reportQueryKey = useMemo(
     () => queryKeys.reportData(showId, trialId, classId),
     [classId, showId, trialId]
@@ -152,7 +150,7 @@ export function useReportData({ show, trialId, classId }: UseReportDataOptions) 
     queryFn: () => {
       const replicaNoticed = replicaNoticedRef.current;
       replicaNoticedRef.current = false;
-      return readReportEntries({ showId, trialId, classId, replicaNoticed, hydrationCache });
+      return readReportEntries({ showId, trialId, classId, replicaNoticed });
     },
     enabled:
       selectedTrialIsInShow &&

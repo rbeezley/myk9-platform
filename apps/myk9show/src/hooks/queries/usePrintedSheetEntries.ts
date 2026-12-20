@@ -12,10 +12,11 @@ import {
 import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import type { ReportDbEntry } from '@/lib/reports/types';
 import type { DbClass, DbTrial } from '@/types/database-mappings';
-import { readReportEntries } from './readReportEntries';
-import { useHandlerPeopleRevisionChange, useReplicaNotices } from './useReplicaNotices';
+import { getEntriesByShowFromReplication } from '@/services/database/entries';
+import { applyReportHydration } from './reportEntryHydration';
+import { usePrintedSheetHydration } from './usePrintedSheetHydration';
+import { useReplicaNotices } from './useReplicaNotices';
 import { useShowClassRows } from './useShowClassRows';
-import { useReportHydrationCache } from './useReportHydrationCache';
 
 /** A burst of notices (one score writes several tables) becomes one refetch. */
 const NOTICE_DEBOUNCE_MS = 500;
@@ -35,19 +36,19 @@ export interface PrintedSheetData {
  * them, so the class card's "changed since printing" fingerprint and the PDF are built from one
  * set of rows (MYK9-2103).
  *
- * One query, and its function is Reports' own (`readReportEntries`: replica read, then
- * `hydrateReportEntries`, with the handler-people replay), invalidated by the same notices
- * (entries, dogs, trials, classes, armbands) and the same handler-people revision as
- * `useReportData`. The only difference is a debounce on replica notices, so a burst (one score
+ * The rows are Reports' own show read (the replica read `readReportEntries` makes after a
+ * notice) and they are hydrated by the same two halves `hydrateReportEntries` runs
+ * (`fetchReportHydration`, `applyReportHydration`), re-read on the same notices (entries, dogs,
+ * trials, classes, armbands) as `useReportData`. MYK9-3266: the network half is its own query
+ * (`usePrintedSheetHydration`), asked again only when people or dogs change or new entries
+ * appear, not on every score. The only difference is a debounce on replica notices, so a burst (one score
  * writes several tables) while Show Desk is open becomes one re-read. Parity holds by
  * construction, not by cache keys. The read never runs the network refresh (Show Desk's own sync
  * keeps the replica current), and `networkMode: 'always'` lets a cold offline load read the
- * device copy. MYK9-3266: both pass the show's one hydration cache, so a re-read after a score
- * reuses the people and dog answers instead of re-asking the server for the whole show.
+ * device copy.
  */
 export function usePrintedSheetEntries(showId: string) {
   const queryClient = useQueryClient();
-  const hydrationCache = useReportHydrationCache(showId);
   // Stable array, built on first render (not at import) so a test that mocks the replication
   // module without these tables fails only if it renders this hook.
   const noticeSources = useMemo(
@@ -81,23 +82,21 @@ export function usePrintedSheetEntries(showId: string) {
     NOTICE_DEBOUNCE_MS,
     setNoticePending
   );
-  useHandlerPeopleRevisionChange(() => {
-    if (enabled) void queryClient.invalidateQueries({ queryKey: entriesKey });
-  });
 
+  // The rows: Reports' own show read (`readReportEntries` with scope 'all' after a replica
+  // notice), re-read on every notice. Their people and dog details are a separate query
+  // (MYK9-3266) that a score does not re-ask.
   const entriesQuery = useQuery({
     queryKey: entriesKey,
-    queryFn: () =>
-      readReportEntries({
-        showId,
-        trialId: 'all',
-        classId: 'all',
-        replicaNoticed: true,
-        hydrationCache,
-      }),
+    queryFn: async () => {
+      const { data, error } = await getEntriesByShowFromReplication(showId);
+      if (error) throw error;
+      return (data ?? []) as ReportDbEntry[];
+    },
     enabled,
     ...READ_OPTIONS,
   });
+  const hydrationQuery = usePrintedSheetHydration(showId, entriesQuery.data);
 
   const trialsQuery = useQuery({
     queryKey: queryKeys.showTrials(showId),
@@ -120,22 +119,29 @@ export function usePrintedSheetEntries(showId: string) {
     enabled: trialsQuery.isSuccess,
   });
 
-  const read = entriesQuery.data;
+  const rows = entriesQuery.data;
+  const reads = hydrationQuery.data;
   const data = useMemo<PrintedSheetData | undefined>(() => {
-    if (!read || !trialsQuery.data || !classesQuery.data) return undefined;
+    if (!rows || !reads || !trialsQuery.data || !classesQuery.data) return undefined;
+    const read = applyReportHydration(rows, reads);
     return {
       entries: read.entries,
       trials: trialsQuery.data as unknown as DbTrial[],
       classes: classesQuery.data as unknown as DbClass[],
       registrationsReadComplete: read.registrationsReadComplete,
     };
-  }, [classesQuery.data, read, trialsQuery.data]);
+  }, [classesQuery.data, reads, rows, trialsQuery.data]);
 
   return {
     data,
-    isError: entriesQuery.isError || trialsQuery.isError || classesQuery.isError,
-    /** Any of the three reads is in flight. */
-    isFetching: entriesQuery.isFetching || trialsQuery.isFetching || classesQuery.isFetching,
+    isError:
+      entriesQuery.isError || hydrationQuery.isError || trialsQuery.isError || classesQuery.isError,
+    /** Any of the reads is in flight (a placeholder hydration answer counts as in flight). */
+    isFetching:
+      entriesQuery.isFetching ||
+      hydrationQuery.isFetching ||
+      trialsQuery.isFetching ||
+      classesQuery.isFetching,
     /**
      * A replica notice has arrived and its re-read has not started. A print must not be confirmed
      * against these rows in that window (MYK9-2103).

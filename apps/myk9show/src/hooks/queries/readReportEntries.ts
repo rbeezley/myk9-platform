@@ -8,7 +8,6 @@ import { refreshShowEntriesForRead } from '@/services/database/entries/refreshSh
 import { getHandlerPeopleHydrationRevision } from '@/services/database/entries/handlerHydration';
 import type { ReportDbEntry } from '@/lib/reports/types';
 import { hydrateReportEntries, type HydratedReportEntries } from './reportEntryHydration';
-import { freshReads, type ReportHydrationCache } from './reportHydrationCache';
 
 export interface ReadReportEntriesScope {
   showId: string;
@@ -19,8 +18,6 @@ export interface ReadReportEntriesScope {
    * the bounded network refresh would itself write rows and notify again, forever.
    */
   replicaNoticed: boolean;
-  /** MYK9-3266: the show's hydration cache, so a re-read does not re-ask for unchanged people and dogs. */
-  hydrationCache?: ReportHydrationCache | undefined;
 }
 
 /**
@@ -32,16 +29,12 @@ export interface ReadReportEntriesScope {
 export async function readReportEntries(
   scope: ReadReportEntriesScope
 ): Promise<HydratedReportEntries> {
-  const { showId, trialId, classId, replicaNoticed, hydrationCache } = scope;
-  // Only a re-read a replica notice asked for may reuse the cached people and dog answers; a first
-  // read or an explicit retry asks the server and refreshes them (MYK9-3266).
-  const cache = hydrationCache && !replicaNoticed ? freshReads(hydrationCache) : hydrationCache;
-  const hydrate = (rows: ReportDbEntry[]) => hydrateReportEntries(rows, cache);
+  const { showId, trialId, classId, replicaNoticed } = scope;
   const readEntries = async (): Promise<HydratedReportEntries> => {
     if (classId !== 'all') {
       const { data, error } = await getEntriesByClass(classId);
       if (error) throw error;
-      return hydrate((data ?? []) as ReportDbEntry[]);
+      return hydrateReportEntries((data ?? []) as ReportDbEntry[]);
     }
     // Staff reports use the same replication-backed scoped reads as class
     // reports. The exhibitor show read resolves release visibility online and
@@ -54,11 +47,11 @@ export async function readReportEntries(
     if (trialId === 'all') {
       const { data, error } = await getEntriesByShowFromReplication(showId);
       if (error) throw error;
-      return hydrate((data ?? []) as ReportDbEntry[]);
+      return hydrateReportEntries((data ?? []) as ReportDbEntry[]);
     }
     const { data, error } = await getEntriesByTrial(trialId);
     if (error) throw error;
-    return hydrate((data ?? []) as ReportDbEntry[]);
+    return hydrateReportEntries((data ?? []) as ReportDbEntry[]);
   };
 
   let revision = getHandlerPeopleHydrationRevision();

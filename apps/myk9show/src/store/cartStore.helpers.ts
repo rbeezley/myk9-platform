@@ -142,11 +142,11 @@ export function formatCartCurrency(cents: number): string {
 /**
  * The cart read with its show. `entry_close_time` and the trials (id, date, timezone) let the
  * cart gate resolve the show's closing moment in its entry-window zone, the first trial's
- * (MYK9-2688). The trial `name` labels each cart line with its trial (MYK9-3292).
+ * (MYK9-2688). The trial `name` and `trial_number` label each cart line with its trial (MYK9-3292).
  */
 /** A cart line with what the cart shows of its dog, class and handler. */
 export const CART_ITEM_SELECT =
   '*, dog:dogs(id, name, call_name, registrations:dog_registrations(id, created_at, breed)), class:classes(id, name, level, trial_id), handler:people(id, first_name, last_name)';
 
 export const CART_SHOW_SELECT =
-  '*, show:shows(id, name, start_date, entry_close_date, entry_close_time, trials(id, name, date, timezone))';
+  '*, show:shows(id, name, start_date, entry_close_date, entry_close_time, trials(id, name, trial_number, date, timezone))';

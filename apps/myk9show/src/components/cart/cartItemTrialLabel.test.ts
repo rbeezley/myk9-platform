@@ -1,32 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { cartTrialLabelsById, formatCartTrialLabel } from './cartItemTrialLabel';
+import { cartTrialLabelsById } from './cartItemTrialLabel';
 
-describe('formatCartTrialLabel (MYK9-3292)', () => {
-  it('joins the trial day and the secretary’s label', () => {
-    expect(formatCartTrialLabel({ name: 'Saturday T1', date: '2027-01-16' })).toBe(
-      'Sat Jan 16 · Saturday T1'
-    );
+describe('cartTrialLabelsById (MYK9-3292)', () => {
+  it('joins the trial day and the secretary\u2019s label', () => {
+    const labels = cartTrialLabelsById([{ id: 'a', name: 'Saturday T1', date: '2027-01-16' }]);
+    expect(labels.get('a')).toBe('Sat Jan 16 \u00b7 Saturday T1');
   });
 
   it('falls back to the day alone, or the name alone', () => {
-    expect(formatCartTrialLabel({ name: null, date: '2027-01-17' })).toBe('Sun Jan 17');
-    expect(formatCartTrialLabel({ name: '  ', date: '2027-01-17' })).toBe('Sun Jan 17');
-    expect(formatCartTrialLabel({ name: 'Trial 2', date: null })).toBe('Trial 2');
-  });
-
-  it('returns null when nothing identifies the trial', () => {
-    expect(formatCartTrialLabel({ name: null, date: null })).toBeNull();
-  });
-});
-
-describe('cartTrialLabelsById', () => {
-  it('maps every labelled trial by id and skips unlabelled ones', () => {
     const labels = cartTrialLabelsById([
-      { id: 'a', name: 'Saturday T1', date: '2027-01-16' },
-      { id: 'b', name: null, date: null },
+      { id: 'a', name: null, date: '2027-01-17' },
+      { id: 'b', name: '  ', date: '2027-01-17' },
+      { id: 'c', name: 'Trial 2', date: null },
+      { id: 'd', name: null, date: null },
     ]);
-    expect(labels.get('a')).toBe('Sat Jan 16 · Saturday T1');
-    expect(labels.has('b')).toBe(false);
+    expect(labels.get('a')).toBe('Sun Jan 17');
+    expect(labels.get('b')).toBe('Sun Jan 17');
+    expect(labels.get('c')).toBe('Trial 2');
+    expect(labels.has('d')).toBe(false);
+  });
+
+  it('adds the trial number when two same-day trials share a name', () => {
+    const labels = cartTrialLabelsById([
+      { id: 'a', name: 'Saturday', trial_number: '1', date: '2027-01-16' },
+      { id: 'b', name: 'Saturday', trial_number: '2', date: '2027-01-16' },
+    ]);
+    expect(labels.get('a')).toBe('Sat Jan 16 \u00b7 Saturday (1)');
+    expect(labels.get('b')).toBe('Sat Jan 16 \u00b7 Saturday (2)');
+  });
+
+  it('suffixes same-day trials whose name and number both collide', () => {
+    const labels = cartTrialLabelsById([
+      { id: 'a', name: 'Saturday', trial_number: null, date: '2027-01-16' },
+      { id: 'b', name: 'Saturday', trial_number: null, date: '2027-01-16' },
+      { id: 'c', name: 'Saturday', trial_number: null, date: '2027-01-17' },
+    ]);
+    expect(labels.get('a')).toBe('Sat Jan 16 \u00b7 Saturday #1');
+    expect(labels.get('b')).toBe('Sat Jan 16 \u00b7 Saturday #2');
+    expect(labels.get('c')).toBe('Sun Jan 17 \u00b7 Saturday');
   });
 
   it('accepts a show with no trials', () => {

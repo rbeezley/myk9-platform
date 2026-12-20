@@ -126,6 +126,29 @@ describe('CartPage trial identity (MYK9-3292)', () => {
     expect(removeItem).toHaveBeenCalledWith('willow-sun');
   });
 
+  it('tells two same-day trials with the same name apart by their numbers', () => {
+    (cartState.cart as { show: { trials: unknown[] } }).show.trials = [
+      { id: 'sat-1', name: 'Saturday', trial_number: '1', date: '2027-01-16', timezone: null },
+      { id: 'sat-2', name: 'Saturday', trial_number: '2', date: '2027-01-16', timezone: null },
+    ];
+    cartState.items = [
+      line('willow-t1', 'sat-1', 'Willow', 'Belgian Tervuren'),
+      line('willow-t2', 'sat-2', 'Willow', 'Belgian Tervuren'),
+    ];
+    render(<CartPage />);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Remove Willow, Interior Novice A, Sat Jan 16 · Saturday (1)',
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Remove Willow, Interior Novice A, Sat Jan 16 · Saturday (2)',
+      })
+    ).toBeInTheDocument();
+  });
+
   it('leaves every line’s fee unchanged', () => {
     render(<CartPage />);
 

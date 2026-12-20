@@ -99,11 +99,13 @@ export function PageHeader({
                     {item.label}
                   </span>
                 ) : (
+                  // -my-3/py-3 and min-w-11 give the crumb a 44px tap box without
+                  // changing the row's height (MYK9-3289), as the Home link does.
                   <Link
                     to={item.href}
                     onClick={item.onClick}
                     title={item.label}
-                    className="truncate transition-colors hover:text-foreground"
+                    className="-my-3 block min-w-11 truncate rounded-sm py-3 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {item.label}
                   </Link>

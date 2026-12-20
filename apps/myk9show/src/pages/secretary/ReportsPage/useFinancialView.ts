@@ -7,6 +7,16 @@ export function nonEmptyParam(params: URLSearchParams, key: string): string | un
 }
 
 /**
+ * The report a Reports address asks for. A Trial financials link (`financialsTrial`) with no
+ * `report` names the Financial Report: on first load and on every later navigation (Back too).
+ */
+export function requestedReportParam(params: URLSearchParams): string | null {
+  return (
+    params.get('report') ?? (nonEmptyParam(params, 'financialsTrial') ? 'financial-report' : null)
+  );
+}
+
+/**
  * The Financial Report's two views (MYK9-3251). The Trial entries and fees view has its own trial
  * pick (`financialsTrial`): it must not move the scope of the report, and `trialId` keeps meaning
  * the report's trial. Each link names its own view; a link without `financialsTrial` opens the

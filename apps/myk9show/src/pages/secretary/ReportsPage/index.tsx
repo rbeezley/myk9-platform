@@ -7,7 +7,7 @@ import { useFollowReportNavigation } from './useFollowReportNavigation';
 import { ReportControlsBar } from './ReportControlsBar';
 import { ReportPicker } from './ReportPicker';
 import { SelectedReportHeader } from './SelectedReportHeader';
-import { nonEmptyParam, useFinancialView } from './useFinancialView';
+import { nonEmptyParam, requestedReportParam, useFinancialView } from './useFinancialView';
 import { useReportFavorites } from './useReportFavorites';
 import { useReportPane } from './useReportPane';
 import { useReportPrintAction } from './useReportPrintAction';
@@ -77,12 +77,8 @@ export default function ReportsPage() {
   const [initialScope] = useState(() => resolveInitialReportScope(searchParams));
   // Resolve once on mount so subsequent ?report= changes don't fight the
   // user's manual dropdown selection.
-  // A Trial financials link (`financialsTrial`) with no report opens that view of the Financial Report.
   const [reportType, setReportType] = useState(() =>
-    resolveInitialReportId(
-      searchParams.get('report') ??
-        (nonEmptyParam(searchParams, 'financialsTrial') ? 'financial-report' : null)
-    )
+    resolveInitialReportId(requestedReportParam(searchParams))
   );
   const [trialId, setTrialId] = useState<string>(initialScope.trialId);
   const [classId, setClassId] = useState<string>(initialScope.classId);
@@ -94,10 +90,7 @@ export default function ReportsPage() {
   const favorites = useReportFavorites(user?.id);
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const reportPaneRef = useRef<HTMLElement>(null);
-  const pane = useReportPane(
-    Boolean(searchParams.get('report') || nonEmptyParam(searchParams, 'financialsTrial')),
-    reportPaneRef
-  );
+  const pane = useReportPane(Boolean(requestedReportParam(searchParams)), reportPaneRef);
   const [armbandDescriptor, setArmbandDescriptor] = useState<PaperworkDescriptor | null>(null);
   const effectiveScope = useMemo<ReportScope>(
     () => resolveReportScope({ showId: showId ?? '', trialId, classId }),
@@ -107,7 +100,7 @@ export default function ReportsPage() {
   const [sortOrder, setSortOrder] = useState(report?.defaultSort ?? 'run-order');
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const { controlsRef, focusControls } = useFocusReportControls({
-    focusOnMount: Boolean(getReportById(searchParams.get('report') ?? '')?.enabled),
+    focusOnMount: Boolean(getReportById(requestedReportParam(searchParams) ?? '')?.enabled),
   });
 
   useFollowReportNavigation({
@@ -336,9 +329,14 @@ export default function ReportsPage() {
       : downloadAction;
 
   // Armband labels pick their own day, range and dog inside the preview, so a trial and class
-  // line here would promise a scope the labels do not use.
+  // line here would promise a scope the labels do not use. A report with no Print or Download
+  // (foreign registry, no trials) promises nothing.
   const scopeParts =
-    report && !isTrialFeesView && reportType !== 'armband-labels'
+    report &&
+    !isTrialFeesView &&
+    reportType !== 'armband-labels' &&
+    !isForeignReport &&
+    !hasNoTrialsToPrint
       ? describePrintScope({
           report,
           showName: show?.name ?? currentShow?.name,

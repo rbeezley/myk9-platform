@@ -297,6 +297,39 @@ describe('ReportsPage', () => {
       expect(screen.getByTestId('report-workspace')).not.toHaveClass('hidden');
     });
 
+    it('Back from a launcher link returns to the Trial entries and fees view it left', async () => {
+      function Nav() {
+        const navigate = useNavigate();
+        return (
+          <>
+            <button type="button" onClick={() => navigate('?report=financial-report')}>
+              jump
+            </button>
+            <button type="button" onClick={() => navigate(-1)}>
+              back
+            </button>
+          </>
+        );
+      }
+      render(
+        <>
+          <Nav />
+          <ReportsPage />
+        </>,
+        { initialRoute: '/shows/show-1/reports?financialsTrial=trial-1' }
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'jump' }));
+      expect(screen.getByTestId('report-workspace')).not.toHaveClass('hidden');
+
+      fireEvent.click(screen.getByRole('button', { name: 'back' }));
+
+      await waitFor(() => expect(trialFeesView()).toHaveAttribute('aria-pressed', 'true'));
+      expect(screen.getByTestId('report-workspace')).toHaveClass('hidden');
+      expect(
+        within(screen.getByTestId('trial-financials-card')).getByTestId('financial-summary')
+      ).toHaveAttribute('data-trial-id', 'trial-1');
+    });
+
     it('keeps the view on its own trial pick: it neither reads nor moves the report scope', async () => {
       render(<ReportsPage />, {
         initialRoute: '/shows/show-1/reports?report=financial-report&trialId=trial-2',

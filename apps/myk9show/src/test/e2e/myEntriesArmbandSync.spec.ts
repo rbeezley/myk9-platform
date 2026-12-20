@@ -16,6 +16,8 @@ import { goOffline, reportOffline } from './helpers/offlineBackend';
  *    exhibitor's own assignments are saved".
  */
 const MAX_ARMBAND_GET_REQUESTS = 3;
+/** The show statuses the armband read policy lets an exhibitor see. */
+const PUBLIC_SHOW_STATUSES = new Set(['published', 'upcoming', 'in_progress', 'completed']);
 /** The request count must hold still this long before it is asserted on. */
 const QUIET_MS = 15_000;
 
@@ -119,19 +121,26 @@ test('My Entries keeps armband requests low and the own armbands survive a cold 
   // from the armband requests under test, so a show or dog the armband sync drops cannot hide.
   const expectedAssignments = new Map<string, { showId: string; dogId: string; armband: string }>();
 
+  // Counted on the request, so a GET aborted before its response headers still counts.
+  page.on('request', request => {
+    if (request.method() === 'GET' && /\/rest\/v1\/armbands(\?|$)/.test(request.url())) {
+      armbandGets += 1;
+    }
+  });
+
   page.on('response', async response => {
-    const request = response.request();
-    if (request.method() !== 'GET') return;
-    const url = response.url();
-    const isArmbands = /\/rest\/v1\/armbands(\?|$)/.test(url);
-    const isOwnEntries = /\/rest\/v1\/view_authenticated_entry_results(\?|$)/.test(url);
-    if (!isArmbands && !isOwnEntries) return;
-    if (isArmbands) armbandGets += 1;
+    if (response.request().method() !== 'GET') return;
+    if (!/\/rest\/v1\/view_authenticated_entry_results(\?|$)/.test(response.url())) return;
     try {
       const rows = (await response.json()) as Array<Record<string, unknown>>;
       for (const row of rows) {
+        // Only what the armband policy lets this account read: a live entry in a live, public show.
+        const show = row.show as { deleted_at?: unknown; status?: unknown } | null | undefined;
         if (
-          !isArmbands &&
+          row.deleted_at == null &&
+          show != null &&
+          show.deleted_at == null &&
+          PUBLIC_SHOW_STATUSES.has(String(show.status)) &&
           typeof row.dog_id === 'string' &&
           typeof row.show_id === 'string' &&
           row.armband != null &&

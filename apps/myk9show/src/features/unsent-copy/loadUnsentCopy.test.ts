@@ -157,7 +157,10 @@ describe('runLoadUnsentCopy', () => {
   });
 
   it('refuses a file that is not a copy without touching the entries', async () => {
-    const result = await runLoadUnsentCopy({ text: async () => 'not json' } as unknown as File, 'me');
+    const result = await runLoadUnsentCopy(
+      { text: async () => 'not json' } as unknown as File,
+      'me'
+    );
     expect(result.tone).toBe('problem');
     expect(result.text).toMatch(/not a saved copy/);
   });

@@ -91,9 +91,8 @@ describe('ResultsJudgeProgress', () => {
     });
     render(<ResultsJudgeProgress {...props({ records: [sunday, record({})] })} />);
 
-    expect(
-      screen.getByRole('heading', { name: '1 of 2 judge days initialled' })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Judge initials' })).toBeInTheDocument();
+    expect(screen.getByText('1 due now · 1 of 2 judge days initialled')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sun, Dec 6' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Mon, Dec 7' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Print every judge/ })).toBeNull();
@@ -125,15 +124,12 @@ describe('ResultsJudgeProgress', () => {
 
     const headings = screen.getAllByRole('heading', { level: 4 }).map(h => h.textContent);
     expect(headings).toEqual(['Mon, Dec 7', 'Tue, Dec 8', 'Date not set']);
-    const monday4 = screen.getByRole('heading', { name: 'Mon, Dec 7' }).parentElement!;
+    const dayOf = (name: string) => screen.getByRole('heading', { name }).closest('details')!;
+    const monday4 = dayOf('Mon, Dec 7');
     expect(monday4).toHaveTextContent('Loose x');
     expect(monday4).not.toHaveTextContent('Loose y');
-    expect(screen.getByRole('heading', { name: 'Tue, Dec 8' }).parentElement).not.toHaveTextContent(
-      'Loose'
-    );
-    expect(screen.getByRole('heading', { name: 'Date not set' }).parentElement).toHaveTextContent(
-      'Loose y'
-    );
+    expect(dayOf('Tue, Dec 8')).not.toHaveTextContent('Loose');
+    expect(dayOf('Date not set')).toHaveTextContent('Loose y');
   });
 
   it('splits initials due now from days still in progress', () => {
@@ -153,9 +149,15 @@ describe('ResultsJudgeProgress', () => {
     render(<ResultsJudgeProgress {...props({ records: [record({}), inProgress, initialled] })} />);
 
     expect(
-      screen.getByRole('heading', { name: '1 of 3 judge days initialled' })
+      screen.getByText('1 due now · 1 still in progress · 1 of 3 judge days initialled')
     ).toBeInTheDocument();
-    expect(screen.getByText('1 due now · 1 still in progress')).toBeInTheDocument();
+    // MYK9-3249: the day with initials due opens itself; later days wait for a tap.
+    const dayOf = (name: string) => screen.getByRole('heading', { name }).closest('details')!;
+    expect(dayOf('Mon, Dec 7')).toHaveAttribute('open');
+    expect(dayOf('Tue, Dec 8')).not.toHaveAttribute('open');
+    expect(dayOf('Tue, Dec 8')).toHaveTextContent('1 in progress');
+    expect(dayOf('Wed')).not.toHaveAttribute('open');
+    expect(dayOf('Wed')).toHaveTextContent('Initials complete');
   });
 
   it('offers what is finished so far while the judge is still judging', async () => {
@@ -163,13 +165,51 @@ describe('ResultsJudgeProgress', () => {
     const p = props({ records: [record({ done: false, finished: 1 })] });
     render(<ResultsJudgeProgress {...p} />);
 
-    expect(screen.getByText('1 of 2 classes done')).toBeInTheDocument();
+    expect(screen.getByText('1 of 2 classes done · Initials later')).toBeInTheDocument();
+    // With no initials due anywhere, the first day still being judged opens itself.
+    expect(screen.getByRole('heading', { name: 'Mon, Dec 7' }).closest('details')).toHaveAttribute(
+      'open'
+    );
     await user.click(
       screen.getByRole('button', { name: 'Print results so far: Pat Donovan, Mon, Dec 7' })
     );
     expect(p.onPrint).toHaveBeenCalledWith(expect.objectContaining({ key: 'judge:p1|2026-12-07' }));
     expect(screen.queryByRole('button', { name: /Record initials/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Judge's record/ })).toBeNull();
+  });
+
+  it('says when results become available instead of offering an empty print (MYK9-3249)', () => {
+    const item = record({ done: false, finished: 0 });
+    render(
+      <ResultsJudgeProgress
+        {...props({
+          records: [item],
+          rows: rowsFor(item, { runFinished: false, scoredCount: 0 }),
+        })}
+      />
+    );
+
+    expect(screen.getByText('0 of 2 classes done · Initials later')).toBeInTheDocument();
+    expect(
+      screen.getByText('Results to print appear once the first dog is scored.')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Print results so far/ })).toBeNull();
+  });
+
+  it('keeps the partial print once a dog is scored, before any class finishes', () => {
+    const item = record({ done: false, finished: 0 });
+    render(
+      <ResultsJudgeProgress
+        {...props({
+          records: [item],
+          rows: rowsFor(item, { runFinished: false, scoredCount: 1 }),
+        })}
+      />
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Print results so far: Pat Donovan, Mon, Dec 7' })
+    ).toBeInTheDocument();
   });
 
   it('asks for the print for initials once the day is done, with recording offered quietly', async () => {
@@ -237,6 +277,7 @@ describe('ResultsJudgeProgress', () => {
     render(<ResultsJudgeProgress {...p} />);
 
     expect(screen.getByText('All initialled')).toBeInTheDocument();
+    expect(screen.getByText('Initials complete')).toBeInTheDocument();
     await user.click(
       screen.getByRole('button', { name: "Judge's record: Pat Donovan, Mon, Dec 7" })
     );
@@ -254,7 +295,8 @@ describe('ResultsJudgeProgress', () => {
       <ResultsJudgeProgress {...props({ records: [record({ registryId: 'UKC', ready: true })] })} />
     );
 
-    expect(screen.getByRole('heading', { name: '1 of 1 judge day signed' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Judge signatures' })).toBeInTheDocument();
+    expect(screen.getByText('1 of 1 judge day signed')).toBeInTheDocument();
     expect(
       screen.getByText("UKC: give the judge a copy of the signed judge's book before they leave.")
     ).toBeInTheDocument();

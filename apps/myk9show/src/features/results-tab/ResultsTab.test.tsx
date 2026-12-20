@@ -225,7 +225,9 @@ describe('ResultsTab Finish page', () => {
     renderAt();
 
     const finish = within(screen.getByRole('region', { name: 'Finish the show' }));
-    expect(finish.getByText("Judge's initials collected")).toBeInTheDocument();
+    // MYK9-3249: the judge column says the initials are in; no separate checklist line repeats it.
+    expect(finish.getByText(/^1 of 1 judge day initialled$/)).toBeInTheDocument();
+    expect(finish.queryByText("Judge's initials collected")).not.toBeInTheDocument();
     expect(finish.getByText('Every class is posted')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Submit to AKC/ })).toHaveAttribute(
       'href',
@@ -260,7 +262,7 @@ describe('ResultsTab Finish page', () => {
 
     hook.value = { ...hook.value, rows: build('2026-10-10T21:00:00Z') };
     renderAt();
-    expect(screen.getByText("Judge's initials collected")).toBeInTheDocument();
+    expect(screen.getByText('1 of 1 judge day initialled')).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: '1 judge day needs initials' })
     ).not.toBeInTheDocument();
@@ -331,7 +333,7 @@ describe('ResultsTab Finish page', () => {
   });
 });
 
-const judgeDays = () => screen.getByRole('region', { name: /judge days? (initialled|signed)$/ });
+const judgeDays = () => screen.getByRole('region', { name: /^Judge (initials|signatures)$/ });
 
 describe('ResultsTab judge sign-off: classes not marked complete', () => {
   it('shows the class as "Mark complete first" with the link, and still records the others', () => {
@@ -414,7 +416,7 @@ describe('ResultsTab judge sign-off', () => {
     renderAt();
 
     const section = judgeDays();
-    expect(within(section).getByText('3 of 4 classes done')).toBeInTheDocument();
+    expect(within(section).getByText('3 of 4 classes done · Initials later')).toBeInTheDocument();
     expect(within(section).getByText(/1 of 4 classes initialled/)).toBeInTheDocument();
     expect(
       within(section).getByRole('button', { name: /^Print results so far: Pat Judge/ })
@@ -464,7 +466,11 @@ describe('ResultsTab judge sign-off', () => {
     renderAt();
 
     const section = judgeDays();
-    expect(within(section).getAllByText('Judge not set').length).toBeGreaterThan(0);
+    // MYK9-3249: one class with no judge is named once, with "Judge not set" and its status.
+    expect(within(section).getAllByText(/^Judge not set/).length).toBeGreaterThan(0);
+    expect(
+      within(section).getAllByRole('link', { name: /^Set judge: Containers \w+, Trial 1/ }).length
+    ).toBeGreaterThan(0);
     expect(
       within(section).getAllByRole('button', {
         name: /^(Already printed\? )?Record initials: Containers \w+, Trial 1, \w{3}, Oct 10$/,

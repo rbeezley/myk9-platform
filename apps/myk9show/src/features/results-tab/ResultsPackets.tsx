@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { buildJudgeRecords } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
@@ -38,6 +38,7 @@ export function ResultsPackets({
   paymentDue,
   entriesReadable,
   timeZone,
+  headerAction,
 }: {
   showId: string;
   trials: readonly SyncableTrial[];
@@ -48,6 +49,8 @@ export function ResultsPackets({
   paymentDue: PaymentDueRead;
   entriesReadable: boolean;
   timeZone: string;
+  /** Beside the "Finish the show" heading (Show Stats, MYK9-3249). */
+  headerAction?: ReactNode;
 }) {
   const { show } = useFastShowDetails(showId);
   const { pathname, search } = useLocation();
@@ -96,6 +99,7 @@ export function ResultsPackets({
         paymentDue={paymentDue}
         entriesReadable={entriesReadable}
         onOpenAfterShow={trialId => setPacket({ kind: 'after-show', trialId })}
+        headerAction={headerAction}
         judgeDays={
           records.length > 0 || unjudged.length > 0
             ? { dayKeyByClassId, rows: judgeDayRows }

@@ -122,3 +122,7 @@ No change to who sees what, the warm-pass probe, entries, people, or the server 
 ## Owner decision
 
 2026-12-19: Richard chose to build both workstreams in parallel. Workstream 1 is MYK9-3243; workstream 2 (spike first, then migration and client PRs) is MYK9-3244.
+
+## Spike result (2026-12-19)
+
+Local stack, request-budget spec, cold first minute with the flag off and on: secretary 137 to 129, exhibitor 171 to 158, judge 84 to 68. The unscoped trials and classes pass goes from 12 requests to 2 (counts, then rows plus lookups). Show and trial scopes stay as they are: a count cannot merge with its rows without an engine change. Most of the "class lookups" bucket above was the self check-in screen read, which moved to MYK9-3243. PostgREST embedding saved 1 request and was dropped. Micro failed again on 2026-12-19, and Richard chose to build the migration and client PRs, with merge, `db push` and flag-on on his go.

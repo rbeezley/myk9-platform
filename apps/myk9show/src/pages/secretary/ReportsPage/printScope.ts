@@ -29,11 +29,11 @@ interface PrintScopeInput {
  */
 /**
  * Reports that print ONE dog when no dog is picked, and what they print instead. The transfer
- * form renders the first live entry of the class (AKCScentWorkTransferFormPreview), so "All dogs"
+ * form renders the first live entry of each class it prints (AKCScentWorkTransferFormPreview), so "All dogs"
  * would promise forms it never prints.
  */
 const DOG_WHEN_NONE_PICKED: Readonly<Record<string, string>> = {
-  'akc-scent-work-transfer-form': 'First dog entered (pick a dog for another)',
+  'akc-scent-work-transfer-form': 'First eligible dog in each class',
 };
 
 export function describePrintScope(input: PrintScopeInput): string[] {

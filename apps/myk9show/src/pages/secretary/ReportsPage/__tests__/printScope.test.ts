@@ -45,10 +45,10 @@ describe('describePrintScope (MYK9-3251)', () => {
     ).toEqual(['Heartland Classic', 'Chosen trial', 'Chosen class', 'Chosen dog']);
   });
 
-  it('says the transfer form prints one dog when none is picked, not all dogs', () => {
+  it('says the transfer form prints one dog per class when none is picked, not all dogs', () => {
     const report = getReportById('akc-scent-work-transfer-form')!;
     const parts = describePrintScope({ ...base, report });
-    expect(parts).toContain('First dog entered (pick a dog for another)');
+    expect(parts).toContain('First eligible dog in each class');
     expect(parts).not.toContain('All dogs');
   });
 

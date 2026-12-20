@@ -140,4 +140,28 @@ describe('draw dates (MYK9-3270)', () => {
     render(<ReviewEntryAcceptance onEdit={vi.fn()} />);
     expect(screen.queryByTestId('review-draw-window-problem')).not.toBeInTheDocument();
   });
+
+  it('a half-typed date changes nothing stored and says so (it is not a clear)', () => {
+    useWizardStore.setState({
+      entryAcceptance: { ...drawn, drawCloseDate: '2027-03-01', drawCloseTime: '18:00' },
+    });
+    render(<EntryAcceptanceCard />);
+    const box = screen.getByLabelText('Draw period ends');
+    Object.defineProperty(box, 'validity', { value: { badInput: true }, configurable: true });
+    fireEvent.change(box, { target: { value: '' } });
+    expect(useWizardStore.getState().entryAcceptance).toMatchObject({
+      drawCloseDate: '2027-03-01',
+      drawCloseTime: '18:00',
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter the whole date and time');
+  });
+
+  it('a half-typed held day keeps the stored day', () => {
+    useWizardStore.setState({ entryAcceptance: { ...drawn, drawHeldOn: '2027-03-16' } });
+    render(<EntryAcceptanceCard />);
+    const box = screen.getByLabelText('Day the draw is held');
+    Object.defineProperty(box, 'validity', { value: { badInput: true }, configurable: true });
+    fireEvent.change(box, { target: { value: '' } });
+    expect(useWizardStore.getState().entryAcceptance?.drawHeldOn).toBe('2027-03-16');
+  });
 });

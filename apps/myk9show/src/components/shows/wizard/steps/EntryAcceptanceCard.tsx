@@ -34,11 +34,19 @@ export const EntryAcceptanceCard: React.FC = () => {
       entryAcceptance: { ...(state.entryAcceptance ?? DEFAULT_ENTRY_ACCEPTANCE), ...patch },
       isDirty: true,
     }));
+  // A half-typed date or time reads as empty with validity.badInput: not a wish to clear it, so it
+  // changes nothing stored (as DrawPeriodField does).
+  const [badClose, setBadClose] = useState(false);
+  const [badCloseTime, setBadCloseTime] = useState(false);
+  const [badHeld, setBadHeld] = useState(false);
   const drawn = stored.entryMethod === 'random_draw';
   const show = useWizardStore(state => state.show);
   const periodProblem = wizardDrawPeriodProblem(stored, show);
   const windowProblem = periodProblem ? null : wizardDrawWindowProblem(stored, show);
-  const drawProblem = periodProblem ?? windowProblem;
+  const drawProblem =
+    badClose || badCloseTime
+      ? 'Enter the whole date and time, or clear the field.'
+      : (periodProblem ?? windowProblem);
 
   return (
     <Card data-testid="entry-acceptance-card">
@@ -85,7 +93,10 @@ export const EntryAcceptanceCard: React.FC = () => {
                   aria-invalid={!!drawProblem}
                   value={stored.drawCloseDate ?? ''}
                   onChange={event => {
+                    setBadClose(event.target.validity.badInput);
+                    if (event.target.validity.badInput) return;
                     const next = event.target.value || null;
+                    if (!next) setBadCloseTime(false);
                     // Clearing the date clears the time with it; a date alone ends at the usual closing time.
                     change({
                       drawCloseDate: next,
@@ -104,9 +115,11 @@ export const EntryAcceptanceCard: React.FC = () => {
                   value={
                     stored.drawCloseDate ? (stored.drawCloseTime ?? DEFAULT_ENTRY_CLOSE_TIME) : ''
                   }
-                  onChange={event =>
-                    change({ drawCloseTime: event.target.value || DEFAULT_ENTRY_CLOSE_TIME })
-                  }
+                  onChange={event => {
+                    setBadCloseTime(event.target.validity.badInput);
+                    if (event.target.validity.badInput) return;
+                    change({ drawCloseTime: event.target.value || DEFAULT_ENTRY_CLOSE_TIME });
+                  }}
                 />
               </div>
               <p
@@ -128,11 +141,21 @@ export const EntryAcceptanceCard: React.FC = () => {
                 className="min-h-11 w-auto"
                 aria-describedby="wizard-draw-held-help"
                 value={stored.drawHeldOn ?? ''}
-                onChange={event => change({ drawHeldOn: event.target.value || null })}
+                aria-invalid={badHeld}
+                onChange={event => {
+                  setBadHeld(event.target.validity.badInput);
+                  if (event.target.validity.badInput) return;
+                  change({ drawHeldOn: event.target.value || null });
+                }}
               />
-              <p id="wizard-draw-held-help" className="text-sm text-muted-foreground">
-                The premium states it. Add the time and place in Edit show, on the Waitlist &amp;
-                draw tab.
+              <p
+                id="wizard-draw-held-help"
+                className={badHeld ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+                role={badHeld ? 'alert' : undefined}
+              >
+                {badHeld
+                  ? 'Enter the whole date, or clear the field.'
+                  : 'The premium states it. Add the time and place in Edit show, on the Waitlist & draw tab.'}
               </p>
             </div>
           </div>

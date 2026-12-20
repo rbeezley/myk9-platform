@@ -147,19 +147,21 @@ describe('class enrichment runs in parallel on one trials read (MYK9-1345)', () 
     await enrich(new ReplicatedClassesTable())(ROWS);
 
     expect(trialsCalls()).toHaveLength(1);
-    expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, TRIALS);
+    expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, TRIALS, undefined);
     expect(resolvers.hideCounts).toHaveBeenCalledWith(
       ROWS,
       expect.any(Function),
       TRIALS,
-      expect.any(Function)
+      expect.any(Function),
+      undefined
     );
-    expect(resolvers.timeLimits).toHaveBeenCalledWith(ROWS, TRIALS, true);
+    expect(resolvers.timeLimits).toHaveBeenCalledWith(ROWS, TRIALS, true, undefined);
     expect(resolvers.judges).toHaveBeenCalledWith(
       ROWS,
       expect.any(Function),
       TRIALS,
-      expect.any(Function)
+      expect.any(Function),
+      undefined
     );
   });
 
@@ -173,19 +175,21 @@ describe('class enrichment runs in parallel on one trials read (MYK9-1345)', () 
 
       await enrich(new ReplicatedClassesTable())(ROWS);
 
-      expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, undefined);
+      expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, undefined, undefined);
       expect(resolvers.hideCounts).toHaveBeenCalledWith(
         ROWS,
         expect.any(Function),
         undefined,
-        expect.any(Function)
+        expect.any(Function),
+        undefined
       );
-      expect(resolvers.timeLimits).toHaveBeenCalledWith(ROWS, undefined, true);
+      expect(resolvers.timeLimits).toHaveBeenCalledWith(ROWS, undefined, true, undefined);
       expect(resolvers.judges).toHaveBeenCalledWith(
         ROWS,
         expect.any(Function),
         undefined,
-        expect.any(Function)
+        expect.any(Function),
+        undefined
       );
     }
   );

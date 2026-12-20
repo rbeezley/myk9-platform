@@ -4,6 +4,7 @@ import { getTrialRegistry } from '@/features/registries';
 import { readNow, type ShareRead } from '@/services/database/_shared/shareInFlight';
 import { showIdBatches } from '@/services/database/_shared/judgeNamesByClass';
 import type { ClassTrialRow } from './resolveClassTrials';
+import type { ClassLookupRows } from './classLookupRows';
 
 interface HideCountClassRow {
   id: string;
@@ -56,7 +57,9 @@ export async function resolveHideCountsForClassRows(
   shareRead: ShareRead = readNow,
   preloadedTrials?: ReadonlyArray<ClassTrialRow>,
   /** Called for each lookup that failed and was skipped, so a caller can tell a partial answer. */
-  onPartialFailure?: () => void
+  onPartialFailure?: () => void,
+  /** MYK9-3244: the class bundle's rules and `get_shows_class_hide_counts` rows. */
+  lookups?: ClassLookupRows
 ): Promise<Map<string, number>> {
   const byClassId = new Map<string, number>();
 
@@ -87,14 +90,24 @@ export async function resolveHideCountsForClassRows(
   const registryIds = [...new Set(trials.map(trial => getTrialRegistry(trial).id))];
 
   if (registryIds.length > 0) {
-    const { data: ruleData, error: rulesError } = await supabase
-      .from('sport_class_rules')
-      .select(
-        'element, level, section, hide_count_fixed, hides_known, sport_templates!inner(organization)'
-      )
-      .in('sport_templates.organization', registryIds)
-      .eq('hides_known', true)
-      .not('hide_count_fixed', 'is', null);
+    const { data: ruleData, error: rulesError } = lookups
+      ? {
+          data: lookups.sport_class_rules.filter(
+            rule =>
+              (registryIds as string[]).includes(rule.sport_templates.organization) &&
+              rule.hides_known === true &&
+              rule.hide_count_fixed !== null
+          ),
+          error: null,
+        }
+      : await supabase
+          .from('sport_class_rules')
+          .select(
+            'element, level, section, hide_count_fixed, hides_known, sport_templates!inner(organization)'
+          )
+          .in('sport_templates.organization', registryIds)
+          .eq('hides_known', true)
+          .not('hide_count_fixed', 'is', null);
 
     if (rulesError) {
       onPartialFailure?.();
@@ -138,6 +151,13 @@ export async function resolveHideCountsForClassRows(
 
   // MYK9-1450: one get_shows_class_hide_counts round trip per batch of shows, not one per show.
   // It runs get_show_class_hide_counts per show, so each show keeps its own role checks.
+  if (lookups) {
+    for (const row of lookups.hide_counts) {
+      if (row.class_id && typeof row.num_hides === 'number')
+        byClassId.set(row.class_id, row.num_hides);
+    }
+    return byClassId;
+  }
   await Promise.all(
     showIdBatches(showIds).map(async batch => {
       const { data, error } = await shareRead(`hide-counts:${batch.join(',')}`, async () =>

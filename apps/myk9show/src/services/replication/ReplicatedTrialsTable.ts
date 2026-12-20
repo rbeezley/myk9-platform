@@ -18,6 +18,7 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
+import { bundledColdCount, bundledFullRows } from './classBundle';
 import { fetchKeysetPages } from './keysetPager';
 import {
   commitExclusion,
@@ -276,8 +277,11 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
       getPendingDeleteIds: ({ scope }) =>
         this.pendingDeletes.coveredIds(scope.value, past?.showIds),
       countsTowardRemoteCoverage: remote => !remote.deleted_at,
-      getRemoteRowCount: async ({ scope }) => {
+      getRemoteRowCount: async ({ scope, signal }) => {
         try {
+          // MYK9-3244: a cold unscoped pass counts together with the classes pass.
+          const bundled = await bundledColdCount('trials', this, { scope, signal }, past?.showIds);
+          if (bundled !== null) return bundled;
           let query = asBackgroundRead(
             supabase.from('trials').select('id', { count: 'exact', head: true })
           ).is('deleted_at', null);
@@ -307,19 +311,23 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
           return undefined;
         }
       },
-      fetchRemoteRows: async ({ scope, since, cache, signal }) => {
-        const rows = (await fetchKeysetPages({
-          background: true,
-          base: () => supabase.from('trials').select('*'),
-          since,
-          signal,
-          scope: query =>
-            excludeIds(
-              scope.value ? query.eq('show_id', scope.value) : query,
-              'show_id',
-              past?.showIds
-            ),
-        })) as unknown as TrialRow[];
+      fetchRemoteRows: async ({ scope, since, cache, signal, forceFullSync }) => {
+        // MYK9-3244: a cold unscoped full fetch reads together with the classes pass.
+        const fetch = { scope, since, forceFullSync, signal };
+        const bundled = await bundledFullRows('trials', fetch, past?.showIds);
+        const rows = (bundled?.rows ??
+          (await fetchKeysetPages({
+            background: true,
+            base: () => supabase.from('trials').select('*'),
+            since,
+            signal,
+            scope: query =>
+              excludeIds(
+                scope.value ? query.eq('show_id', scope.value) : query,
+                'show_id',
+                past?.showIds
+              ),
+          }))) as unknown as TrialRow[];
 
         // Tombstones are positive server evidence, including when the last active
         // trial was deleted. The atomic engine helper protects dirty rows AND

@@ -15,6 +15,8 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
+import { bundledColdCount, bundledFullRows } from './classBundle';
+import type { ClassLookupRows } from './classLookupRows';
 import { supabase } from '@/services/database/supabaseClient';
 import { fetchKeysetPages } from './keysetPager';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
@@ -137,13 +139,13 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     () => classReplicationSelect()
   );
   /** One set of lookups for every pass that reaches enrichment together. */
+  private readonly enrichmentDeps = {
+    shareRead: this.shareShowRead,
+    localTimeLimitRules: (ids: string[]) => this.cachedTimeLimitRules(ids),
+    tableName: this.getTableName(),
+  };
   private readonly coalescedEnrichment = createClassEnrichmentCoalescer(
-    rows =>
-      resolveClassEnrichment(rows, {
-        shareRead: this.shareShowRead,
-        localTimeLimitRules: ids => this.cachedTimeLimitRules(ids),
-        tableName: this.getTableName(),
-      }),
+    rows => resolveClassEnrichment(rows, this.enrichmentDeps),
     () => this.activeClassPasses > 1
   );
 
@@ -224,12 +226,15 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
    */
   private async enrichClassRows(
     rows: ClassRow[],
-    answered?: Set<string>
+    answered?: Set<string>,
+    lookups?: ClassLookupRows
   ): Promise<EnrichedClassRow[]> {
     const boundary = this.hideCountBoundaryGeneration;
     let enrichment: ClassEnrichment;
     try {
-      enrichment = await this.coalescedEnrichment(rows);
+      enrichment = lookups
+        ? await resolveClassEnrichment(rows, this.enrichmentDeps, lookups)
+        : await this.coalescedEnrichment(rows);
       // MYK9-2923: a boundary that ran or is running since this began means the answer was
       // read under the previous role. Drop its counts and leave the classes unanswered. The sync
       // then scrubs again as it ends (`crossedBoundary` in `sync`), which resets the watermarks,
@@ -352,6 +357,9 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         try {
           // A trial-scoped pass never carries the past-show exclusion (`getPastShowsFilter`).
           if (scope.value) return await this.classScopeReads.count(scope.value, signal);
+          // MYK9-3244: a cold unscoped pass counts together with the trials pass.
+          const both = await bundledColdCount('classes', this, { scope, signal }, past?.trialIds);
+          if (both !== null) return both;
           let query = asBackgroundRead(
             supabase.from('classes').select('id', { count: 'exact', head: true })
           );
@@ -392,20 +400,25 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         if (scope.value && forceFullSync && this.activeClassPasses <= 1) {
           prefetchClassTrials(scope.value, signal);
         }
-        const rows = scope.value
-          ? await this.classScopeReads.rows(scope.value, since, signal)
-          : ((await fetchKeysetPages({
-              background: true,
-              base: () => supabase.from('classes').select(classReplicationSelect()),
-              since,
-              signal,
-              scope: query => excludeIds(query, 'trial_id', past?.trialIds),
-            })) as unknown as ClassRow[]);
+        // MYK9-3244: a cold unscoped full fetch reads together with the trials pass.
+        const fetch = { scope, since, forceFullSync, signal };
+        const bundled = await bundledFullRows('classes', fetch, past?.trialIds);
+        const rows = bundled
+          ? (bundled.rows as ClassRow[])
+          : scope.value
+            ? await this.classScopeReads.rows(scope.value, since, signal)
+            : ((await fetchKeysetPages({
+                background: true,
+                base: () => supabase.from('classes').select(classReplicationSelect()),
+                since,
+                signal,
+                scope: query => excludeIds(query, 'trial_id', past?.trialIds),
+              })) as unknown as ClassRow[]);
         if (scope.value && forceFullSync && rows.length === 0) noteTrialHadNoClasses(scope.value);
-        return this.enrichClassRows(
-          [...rows, ...(await this.fetchOwedClassRows(rows, scope, past?.trialIds))],
-          answered
-        );
+        const owed = await this.fetchOwedClassRows(rows, scope, past?.trialIds);
+        // The bundle's lookups cover its own rows only, never owed rows riding along.
+        const lookups = owed.length === 0 ? bundled?.lookups : undefined;
+        return this.enrichClassRows([...rows, ...owed], answered, lookups);
       },
       getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),
       filterLocalRows: (rows, scope) =>

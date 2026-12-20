@@ -217,6 +217,7 @@ describe('draw dates (MYK9-3270)', () => {
     });
     fireEvent.blur(box);
     expect(useWizardStore.getState().entryAcceptance?.drawHeldOn ?? null).toBeNull();
-    expect(resets).toEqual([]);
+    // The box was half typed: the native segments are cleared by assigning the empty value.
+    expect(resets).toEqual(['']);
   });
 });

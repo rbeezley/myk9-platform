@@ -79,8 +79,9 @@ export const DraftNativeInput: React.FC<DraftNativeInputProps> = ({
         if (!box.validity.badInput && box.value === '' && stored !== emptyValue) onCommit(null);
         setIncomplete(false);
         setDraft(effective);
-        // React skips a state change that equals the draft, so the native segments are reset directly.
-        if (box.value !== effective) box.value = effective;
+        // React skips a state change that equals the draft, and a half-typed box reads '' like an empty one,
+        // so the native segments are reset directly (assigning '' clears them).
+        if (box.validity.badInput || box.value !== effective) box.value = effective;
       }}
     />
   );

@@ -61,6 +61,10 @@ describe('StorageNotKeptNotice', () => {
     const second = renderNotice('2999-01-01');
     await flush();
     expect(second.container.textContent).toBe('');
+    second.unmount();
+    // A different show was not dismissed, so its notice still shows.
+    render(<StorageNotKeptNotice endDate="2999-01-01" showId="show-2" />);
+    expect(await screen.findByText(/may clear the show data/)).toBeTruthy();
   });
 
   it('leaves out the install advice when the app is already installed', async () => {

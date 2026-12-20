@@ -86,34 +86,48 @@ async function routeFixtureShows(page: Page) {
   });
 }
 
-test('Find Shows has no horizontal scroll and every view button is on screen at 390px (MYK9-2726)', async ({
+test('Find Shows has no horizontal scroll and the view menu is on screen at 390px (MYK9-2726)', async ({
   page,
 }) => {
   test.setTimeout(200_000);
   await routeFixtureShows(page);
   await page.goto('/shows', { waitUntil: 'domcontentloaded', timeout: 200_000 });
-  // Positive control: the view toggle rendered, and so does the Export CSV button beside it.
-  const buttons = ['Cards view', 'Table view', 'Calendar view', 'Map view'].map(name =>
-    page.getByRole('button', { name: new RegExp(`^${name}`, 'i') })
-  );
-  for (const button of buttons) await expect(button).toBeVisible({ timeout: 60_000 });
-  // The guest-only Export CSV button sits in the same row and shows once the list has a show.
-  await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible({ timeout: 60_000 });
+  // On a phone the four view buttons are one "View as" menu (MYK9-2989), so the positive control
+  // is that menu's trigger, and its options are checked once it is open.
+  const viewMenu = page.getByTestId('view-menu');
+  await expect(viewMenu).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(1500);
 
-  for (const button of buttons) {
-    const box = await button.boundingBox();
-    expect(box, 'view button must render').not.toBeNull();
-    expect(box!.x, 'view button starts inside the viewport').toBeGreaterThanOrEqual(0);
-    expect(box!.x + box!.width, 'view button ends inside the viewport').toBeLessThanOrEqual(
-      PHONE.width
-    );
-  }
+  const box = await viewMenu.boundingBox();
+  expect(box, 'view menu must render').not.toBeNull();
+  expect(box!.x, 'view menu starts inside the viewport').toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width, 'view menu ends inside the viewport').toBeLessThanOrEqual(
+    PHONE.width
+  );
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
     'document scrollWidth must fit the 390px viewport'
   ).toBeLessThanOrEqual(PHONE.width);
   await expectNoHorizontalOverflow(page, 'Find Shows');
+
+  await viewMenu.click();
+  for (const name of ['Cards', 'Table', 'Calendar', 'Map']) {
+    const item = page.getByRole('menuitemradio', { name });
+    await expect(item).toBeVisible();
+    const itemBox = await item.boundingBox();
+    expect(itemBox, `${name} option must render`).not.toBeNull();
+    expect(itemBox!.x, `${name} option starts inside the viewport`).toBeGreaterThanOrEqual(0);
+    expect(
+      itemBox!.x + itemBox!.width,
+      `${name} option ends inside the viewport`
+    ).toBeLessThanOrEqual(PHONE.width);
+  }
+
+  // The guest-only Export CSV button joins the result line in the table view on a phone.
+  await page.getByRole('menuitemradio', { name: 'Table' }).click();
+  await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(1500);
+  await expectNoHorizontalOverflow(page, 'Find Shows (table view)');
 });
 
 async function pickPublishedShowId(): Promise<string> {

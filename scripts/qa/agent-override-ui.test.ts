@@ -26,18 +26,41 @@ const findings = (
     `${reviewer} findings for ${head.slice(0, 9)} (not gate evidence):\n${finished ? 'Coverage: complete from 1234567aa' : ''}\n\n${lines.join('\n')}\n`,
     at
   );
-const gateLine = (head: string, verdict: string, at: string) =>
+const gateLine = (head: string, verdict: string, at: string, details = '', coverage = false) =>
   comment(
-    `Review gate: codex reviewed 1234567aa..${head.slice(0, 9)} — ${verdict}\nlog sha256: 00\n`,
+    `Review gate: codex reviewed 1234567aa..${head.slice(0, 9)} — ${verdict}\n${coverage ? 'Coverage: complete from 1234567aa' : 'log sha256: 00'}\n\n<details><summary>codex verdict</summary>\n\n\`\`\`text\n${details}\n\`\`\`\n</details>`,
     at
   );
+/** What a wrapper really posts for a findings round: the findings comment, then its withdrawal. */
+const round = (
+  head: string,
+  lines: string[],
+  at: string,
+  opts: { reviewer?: string; finished?: boolean } = {}
+) => [
+  findings(head, lines, at, opts),
+  {
+    ...gateLine(head, `${lines.length} findings, not addressed`, at, lines.join('\n')),
+    body: gateLine(
+      head,
+      `${lines.length} findings, not addressed`,
+      at,
+      lines.join('\n')
+    ).body.replace(
+      'Review gate: codex',
+      `Review gate: ${(opts.reviewer ?? 'Codex').toLowerCase()}`
+    ),
+    createdAt: at.replace(':00Z', ':05Z'),
+    updatedAt: at.replace(':00Z', ':05Z'),
+  },
+];
 const earlier = [
-  findings(sha('1'), ['- [P2][code] **Old** — x', SENSITIVE_NONE], '2026-12-20T01:00:00Z'),
-  findings(sha('2'), ['- [P2][ui] **Older** — x', SENSITIVE_NONE], '2026-12-20T02:00:00Z', {
+  ...round(sha('1'), ['- [P2][code] **Old** — x', SENSITIVE_NONE], '2026-12-20T01:00:00Z'),
+  ...round(sha('2'), ['- [P2][ui] **Older** — x', SENSITIVE_NONE], '2026-12-20T02:00:00Z', {
     reviewer: 'Agy',
   }),
 ];
-const latestUi = findings(
+const latestUi = round(
   HEAD,
   ['- [P2][ui] **Button wraps** — at 375px', '- [P3][ui] **Copy** — says "form"', SENSITIVE_NONE],
   '2026-12-20T03:00:00Z'
@@ -46,11 +69,11 @@ const input = (over: Partial<Parameters<typeof uiOverrideRefusal>[0]> = {}) => (
   headSha: HEAD,
   reason: REASON,
   files: UI_FILES,
-  comments: [...earlier, latestUi],
+  comments: [...earlier, ...latestUi],
   ...over,
 });
 const withLatest = (lines: string[]) =>
-  input({ comments: [...earlier, findings(HEAD, lines, '2026-12-20T03:00:00Z')] });
+  input({ comments: [...earlier, ...round(HEAD, lines, '2026-12-20T03:00:00Z')] });
 
 describe('uiOverrideRefusal (MYK9-3309)', () => {
   it('allows a convergence stop when round 3 tagged every open finding [ui]', () => {
@@ -60,40 +83,80 @@ describe('uiOverrideRefusal (MYK9-3309)', () => {
   });
 
   it('refuses before the third finished round', () => {
-    expect(uiOverrideRefusal(input({ comments: [earlier[0]!, latestUi] }))).toMatch(/only 2/);
+    const two = [...earlier.slice(0, 2), ...latestUi];
+    expect(uiOverrideRefusal(input({ comments: two }))).toMatch(/only 2/);
   });
 
   it('counts rounds by distinct reviewed heads, not by comments', () => {
-    const again = findings(sha('1'), ['- [P2][ui] x', SENSITIVE_NONE], '2026-12-20T01:30:00Z');
-    expect(uiOverrideRefusal(input({ comments: [earlier[0]!, again, latestUi] }))).toMatch(
-      /only 2/
-    );
+    const again = round(sha('1'), ['- [P2][ui] x', SENSITIVE_NONE], '2026-12-20T01:30:00Z');
+    expect(
+      uiOverrideRefusal(input({ comments: [...earlier.slice(0, 2), ...again, ...latestUi] }))
+    ).toMatch(/only 2/);
   });
 
   it('does not count a review that did not finish, even with findings', () => {
-    const aborted = findings(sha('2'), ['- [P2][ui] x', SENSITIVE_NONE], '2026-12-20T02:00:00Z', {
-      finished: false,
-    });
-    expect(uiOverrideRefusal(input({ comments: [earlier[0]!, aborted, latestUi] }))).toMatch(
-      /only 2/
-    );
-    const abortedLatest = findings(HEAD, ['- [P2][ui] x', SENSITIVE_NONE], '2026-12-20T03:00:00Z', {
+    const aborted = round(sha('2'), ['- [P2][ui] x', SENSITIVE_NONE], '2026-12-20T02:00:00Z', {
       finished: false,
     });
     expect(
-      uiOverrideRefusal(
-        input({
-          comments: [...earlier, latestUi, { ...abortedLatest, updatedAt: '2026-12-20T04:00:00Z' }],
-        })
-      )
+      uiOverrideRefusal(input({ comments: [...earlier.slice(0, 2), ...aborted, ...latestUi] }))
+    ).toMatch(/only 2/);
+    const abortedLatest = round(HEAD, ['- [P2][ui] x', SENSITIVE_NONE], '2026-12-20T04:00:00Z', {
+      finished: false,
+    });
+    expect(
+      uiOverrideRefusal(input({ comments: [...earlier, ...latestUi, ...abortedLatest] }))
     ).toMatch(/not a finished findings round/);
   });
 
-  it('refuses when a newer gate line for this head follows the findings', () => {
-    const withdrawal = gateLine(HEAD, '1 findings, not addressed', '2026-12-20T03:30:00Z');
-    expect(uiOverrideRefusal(input({ comments: [...earlier, latestUi, withdrawal] }))).toMatch(
+  it('refuses when a gate line that is not the paired withdrawal follows the findings', () => {
+    const lone = gateLine(HEAD, '1 findings, not addressed', '2026-12-20T03:30:00Z');
+    expect(uiOverrideRefusal(input({ comments: [...earlier, ...latestUi, lone] }))).toMatch(
       /not a finished findings round/
     );
+    const clean = gateLine(
+      HEAD,
+      'no findings',
+      '2026-12-20T03:30:00Z',
+      `ok\n${SENSITIVE_NONE}`,
+      true
+    );
+    expect(uiOverrideRefusal(input({ comments: [...earlier, ...latestUi, clean] }))).toMatch(
+      /not a finished findings round/
+    );
+  });
+
+  it('keeps a sensitive area an earlier round reported, even when later rounds say none', () => {
+    const money = round(
+      sha('1'),
+      ['- [P2][code] **Fee rounding** — x', 'Sensitive: fees'],
+      '2026-12-20T01:00:00Z'
+    );
+    expect(
+      uiOverrideRefusal(input({ comments: [...money, ...earlier.slice(2), ...latestUi] }))
+    ).toMatch(/not every finished review/);
+  });
+
+  it('counts a finished clean round, and needs its Sensitive line too', () => {
+    const cleanNone = gateLine(
+      sha('3'),
+      'no findings',
+      '2026-12-20T02:30:00Z',
+      `No actionable defects found.\n\n${SENSITIVE_NONE}`,
+      true
+    );
+    const two = [...earlier.slice(0, 2), cleanNone, ...latestUi];
+    expect(uiOverrideRefusal(input({ comments: two }))).toBeUndefined();
+    const cleanBare = gateLine(
+      sha('3'),
+      'no findings',
+      '2026-12-20T02:30:00Z',
+      'No actionable defects found.',
+      true
+    );
+    expect(
+      uiOverrideRefusal(input({ comments: [...earlier.slice(0, 2), cleanBare, ...latestUi] }))
+    ).toMatch(/not every finished review/);
   });
 
   it.each([
@@ -141,13 +204,13 @@ describe('uiOverrideRefusal (MYK9-3309)', () => {
   });
 
   it('refuses when the latest review is of another head, lists nothing, or is untrusted', () => {
-    const other = findings(sha('b'), ['- [P2][ui] x', SENSITIVE_NONE], '2026-12-20T04:00:00Z');
-    expect(uiOverrideRefusal(input({ comments: [...earlier, latestUi, other] }))).toMatch(
+    const other = round(sha('b'), ['- [P2][ui] x', SENSITIVE_NONE], '2026-12-20T04:00:00Z');
+    expect(uiOverrideRefusal(input({ comments: [...earlier, ...latestUi, ...other] }))).toMatch(
       /not of this head/
     );
     expect(uiOverrideRefusal(withLatest([SENSITIVE_NONE]))).toMatch(/no open findings/);
-    const stranger = { ...latestUi, authorAssociation: 'NONE' };
-    expect(uiOverrideRefusal(input({ comments: [...earlier, stranger] }))).toMatch(/only 2/);
+    const stranger = latestUi.map(c => ({ ...c, authorAssociation: 'NONE' }));
+    expect(uiOverrideRefusal(input({ comments: [...earlier, ...stranger] }))).toMatch(/only 2/);
   });
 
   it.each([

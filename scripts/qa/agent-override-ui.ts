@@ -68,27 +68,103 @@ export function uiRouteExcludedFiles(files: readonly string[]): string[] {
 export const MIN_ROUNDS = 3;
 
 /**
- * A FINISHED findings round: the `Codex|Agy findings for <head> (not gate
- * evidence):` comment the wrapper posts, whose second line is the coverage claim
- * the wrapper writes ONLY when the review finished (codex-review.sh and
- * agy-review.sh, review_finished). An aborted review that still reported
- * findings posts the same first line with an empty second line, so it never
- * counts. Gate lines (`Review gate: codex ...`) are not read here: the wrappers
- * also post them as withdrawals of a review that did not finish.
+ * One Codex/agy record on the PR, read from the comments the review wrappers post
+ * (MYK9-3309 restructure after Codex round 2: one parser, one chain, rules on top).
+ *
+ * - `findings`: the `Codex|Agy findings for <head> (not gate evidence):` comment.
+ *   Its line 2 is `Coverage: complete from <sha>` ONLY when the review finished
+ *   (review_finished in codex-review.sh / agy-review.sh); an aborted review that
+ *   still reported findings leaves it empty.
+ * - `gate`: a `Review gate: codex|agy reviewed <a>..<head> — <verdict>` line. Its
+ *   line 2 carries the same coverage claim only for a finished CLEAN round; a
+ *   withdrawal (`N findings, not addressed`) never carries one. Every findings
+ *   comment is followed by such a withdrawal, which belongs to it.
  */
-const FINISHED_ROUND =
-  /^(Codex|Agy) findings for ([0-9a-f]{7,40}) \(not gate evidence\):\nCoverage: complete from [0-9a-f]{7,40}\n/;
-/** Any Codex/agy round record, finished or not, so a newer unfinished one is not skipped. */
-const ANY_ROUND =
-  /^(?:(?:Codex|Agy) findings for ([0-9a-f]{7,40}) |Review gate: (?:codex|agy) reviewed [0-9a-f]{7,40}\.\.([0-9a-f]{7,40}) )/;
+interface RoundRecord {
+  kind: 'findings' | 'gate';
+  reviewer: string;
+  head: string;
+  finished: boolean;
+  withdrawal: boolean;
+  /** The reviewer's verdict text (for a gate line, its <details> block). */
+  verdict: string;
+}
+
+const FINDINGS_HEAD = /^(Codex|Agy) findings for ([0-9a-f]{7,40}) \(not gate evidence\):$/;
+const GATE_HEAD = /^Review gate: (codex|agy) reviewed [0-9a-f]{7,40}\.\.([0-9a-f]{7,40}) — (.*)$/;
+const COVERAGE = /^Coverage: complete from [0-9a-f]{7,40}$/;
+const WITHDRAWAL = /^\d+ findings?, not addressed$/;
+const DETAILS_VERDICT = /```text\n([\s\S]*?)\n```/;
+
+function roundRecord(body: string): RoundRecord | undefined {
+  const lines = body.replace(/\r\n/g, '\n').split('\n');
+  const finished = COVERAGE.test(lines[1] ?? '');
+  const f = FINDINGS_HEAD.exec(lines[0] ?? '');
+  if (f) {
+    const verdict = lines.slice(2).join('\n');
+    return {
+      kind: 'findings',
+      reviewer: f[1]!.toLowerCase(),
+      head: f[2]!,
+      finished,
+      withdrawal: false,
+      verdict,
+    };
+  }
+  const g = GATE_HEAD.exec(lines[0] ?? '');
+  if (g) {
+    const verdict = DETAILS_VERDICT.exec(body.replace(/\r\n/g, '\n'))?.[1] ?? '';
+    return {
+      kind: 'gate',
+      reviewer: g[1]!,
+      head: g[2]!,
+      finished,
+      withdrawal: WITHDRAWAL.test(g[3]!.trim()),
+      verdict,
+    };
+  }
+  return undefined;
+}
+
+const sameSha = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
+
+/**
+ * The PR's Codex/agy records, oldest first, from trusted comments only, with each
+ * wrapper's paired withdrawal (same reviewer and head, right after its findings
+ * comment) folded into that findings comment.
+ */
+export function roundChain(comments: readonly GateComment[]): RoundRecord[] {
+  const records = comments
+    .filter(commentTrusted)
+    .slice()
+    .sort((x, y) => (x.updatedAt ?? x.createdAt).localeCompare(y.updatedAt ?? y.createdAt))
+    .map(c => roundRecord(c.body))
+    .filter((r): r is RoundRecord => r !== undefined);
+  return records.filter((r, i) => {
+    const prev = records[i - 1];
+    const paired =
+      r.kind === 'gate' &&
+      r.withdrawal &&
+      prev?.kind === 'findings' &&
+      prev.reviewer === r.reviewer &&
+      sameSha(prev.head, r.head);
+    return !paired;
+  });
+}
 
 /**
  * The reviewer's scope attestation (review contract in codex-review.sh): a line
- * `Sensitive: none` says the diff touches no money, sign-in or authorization,
- * ringside, scoring or check-in, migration or offline show-day data code.
+ * `Sensitive: none` says the code the round read touches no money, sign-in or
+ * authorization, ringside, scoring or check-in, migration or offline show-day data.
+ * Later rounds read only a fix range, so EVERY finished round must attest it: a
+ * money change round 1 flagged keeps the PR off the route for good.
  */
 const SENSITIVE_LINE = /^\s*(?:\*\*)?Sensitive:/i;
 const SENSITIVE_NONE = /^\s*(?:\*\*)?Sensitive:(?:\*\*)?\s*none\.?\s*$/i;
+function attestsNone(verdict: string): boolean {
+  const lines = verdict.split('\n').filter(l => SENSITIVE_LINE.test(l));
+  return lines.length > 0 && lines.every(l => SENSITIVE_NONE.test(l));
+}
 
 /**
  * The ONLY finding shape the route accepts: tag-first, P2 or P3, then `[ui]`,
@@ -134,8 +210,6 @@ export interface UiOverrideInput {
   findingsOf?: (body: string) => { lines: string[]; json: number };
 }
 
-const sameSha = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
-
 /** A refusal message, or undefined when an agent may post the UI-only override. */
 export function uiOverrideRefusal(input: UiOverrideInput): string | undefined {
   const head = input.headSha.toLowerCase();
@@ -147,33 +221,23 @@ export function uiOverrideRefusal(input: UiOverrideInput): string | undefined {
   if (input.files.length === 0 || excluded.length > 0) {
     return `the PR touches files outside everyday app source and docs, or money, sign-in, security, ringside or offline-data files (${excluded.slice(0, 5).join(', ') || 'no file list'})`;
   }
-  const trusted = input.comments
-    .filter(commentTrusted)
-    .map(c => ({ ...c, body: c.body.replace(/\r\n/g, '\n') }))
-    .sort((a, b) => (a.updatedAt ?? a.createdAt).localeCompare(b.updatedAt ?? b.createdAt));
-  const finishedHeads = new Set<string>();
-  for (const c of trusted) {
-    const m = FINISHED_ROUND.exec(c.body);
-    if (m) finishedHeads.add(m[2]!.slice(0, 7));
+  const chain = roundChain(input.comments);
+  const finished = chain.filter(r => r.finished);
+  const heads = new Set(finished.map(r => r.head.slice(0, 7)));
+  if (heads.size < MIN_ROUNDS) {
+    return `only ${heads.size} finished Codex/agy round(s) on this PR; the UI-only route needs ${MIN_ROUNDS}`;
   }
-  if (finishedHeads.size < MIN_ROUNDS) {
-    return `only ${finishedHeads.size} finished Codex/agy findings round(s) on this PR; the UI-only route needs ${MIN_ROUNDS}`;
-  }
-  const latest = trusted.filter(c => ANY_ROUND.test(c.body)).at(-1);
-  const latestMatch = latest ? FINISHED_ROUND.exec(latest.body) : null;
-  if (!latest || !latestMatch) {
+  const latest = chain.at(-1)!;
+  if (latest.kind !== 'findings' || !latest.finished) {
     return 'the latest Codex/agy record is not a finished findings round';
   }
-  if (!sameSha(head, latestMatch[2]!)) {
+  if (!sameSha(head, latest.head)) {
     return 'the latest Codex/agy review is not of this head; review the head first';
   }
-  // A newer gate line for this head (clean or withdrawal) would have been `latest`.
-  const verdict = latest.body.split('\n').slice(2).join('\n');
-  const attestations = verdict.split('\n').filter(l => SENSITIVE_LINE.test(l));
-  if (attestations.length === 0 || attestations.some(l => !SENSITIVE_NONE.test(l))) {
-    return 'the latest review does not say "Sensitive: none" for this diff';
+  if (!finished.every(r => attestsNone(r.verdict))) {
+    return 'not every finished review on this PR says "Sensitive: none"';
   }
-  const { lines, json } = (input.findingsOf ?? canonicalFindings)(verdict);
+  const { lines, json } = (input.findingsOf ?? canonicalFindings)(latest.verdict);
   if (json > 0) return 'the latest review lists findings in JSON, which carry no [ui] tag';
   if (lines.length === 0) return 'the latest review lists no open findings to override';
   if (lines.some(l => !UI_FINDING.test(l))) {

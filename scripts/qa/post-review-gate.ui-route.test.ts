@@ -18,14 +18,25 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-/** A finished round's findings comment, as codex-review.sh posts it. */
-const review = (head: string, finding: string, at: string) => ({
-  body: `Codex findings for ${head} (not gate evidence):\nCoverage: complete from 0a2020c7a\n\n${finding}\nSensitive: none\n`,
-  created_at: at,
-  updated_at: at,
-  author_association: 'OWNER',
-  user: { login: 'rbeezley' },
-});
+/** A finished round as codex-review.sh posts it: the findings comment, then its withdrawal. */
+const review = (head: string, finding: string, at: string) => {
+  const meta = { author_association: 'OWNER', user: { login: 'rbeezley' } };
+  const later = at.replace(':00Z', ':05Z');
+  return [
+    {
+      ...meta,
+      body: `Codex findings for ${head} (not gate evidence):\nCoverage: complete from 0a2020c7a\n\n${finding}\nSensitive: none\n`,
+      created_at: at,
+      updated_at: at,
+    },
+    {
+      ...meta,
+      body: `Review gate: codex reviewed 0a2020c7a..${head} — 1 findings, not addressed\nlog sha256: 00\n`,
+      created_at: later,
+      updated_at: later,
+    },
+  ];
+};
 
 function stub(latestFinding: string): { bin: string; calls: string; dir: string } {
   const dir = mkdtempSync(join(tmpdir(), 'gh-ui-stub-'));
@@ -36,9 +47,9 @@ function stub(latestFinding: string): { bin: string; calls: string; dir: string 
     comments,
     JSON.stringify([
       [
-        review('111111111', '- [P2][code] **Old** — x', '2026-12-20T01:00:00Z'),
-        review('222222222', '- [P2][ui] **Older** — x', '2026-12-20T02:00:00Z'),
-        review(HEAD, latestFinding, '2026-12-20T03:00:00Z'),
+        ...review('111111111', '- [P2][code] **Old** — x', '2026-12-20T01:00:00Z'),
+        ...review('222222222', '- [P2][ui] **Older** — x', '2026-12-20T02:00:00Z'),
+        ...review(HEAD, latestFinding, '2026-12-20T03:00:00Z'),
       ],
     ])
   );

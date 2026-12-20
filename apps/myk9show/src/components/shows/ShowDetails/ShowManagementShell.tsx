@@ -317,7 +317,9 @@ function AuthorizedShowManagementShell({
           />
         </>
 
-        {canManageShow && <StorageNotKeptNotice endDate={show.endDate} />}
+        {canManageShow && (
+          <StorageNotKeptNotice key={show.id} endDate={show.endDate} showId={show.id} />
+        )}
 
         {entryDataUnavailable && (
           <EntryDataUnavailableNotice

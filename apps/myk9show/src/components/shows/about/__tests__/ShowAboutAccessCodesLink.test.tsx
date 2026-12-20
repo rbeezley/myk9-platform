@@ -4,10 +4,18 @@ import { useLocation } from 'react-router-dom';
 import { render } from '@/test/utils/testUtils';
 import { ShowAboutAccessCodesLink, getAccessCodesHref } from '../ShowAboutAccessCodesLink';
 
+const cardProps = vi.hoisted(() => ({ last: null as Record<string, unknown> | null }));
 vi.mock('@/components/secretary/ShowAccessCodesCard', () => ({
-  ShowAccessCodesCard: (props: { showId: string; inPanel?: boolean }) => (
-    <div data-testid="codes-card" data-show={props.showId} data-in-panel={String(props.inPanel)} />
-  ),
+  ShowAccessCodesCard: (props: { showId: string; inPanel?: boolean }) => {
+    cardProps.last = { ...props };
+    return (
+      <div
+        data-testid="codes-card"
+        data-show={props.showId}
+        data-in-panel={String(props.inPanel)}
+      />
+    );
+  },
 }));
 
 function LocationProbe() {
@@ -18,7 +26,12 @@ function LocationProbe() {
 function renderRow(route: string) {
   return render(
     <>
-      <ShowAboutAccessCodesLink showId="show-1" showName="Heartland" usesDeviceScoring />
+      <ShowAboutAccessCodesLink
+        showId="show-1"
+        showName="Heartland"
+        showDate="2027-02-03"
+        usesDeviceScoring
+      />
       <LocationProbe />
     </>,
     { initialRoute: route }
@@ -38,6 +51,15 @@ describe('ShowAboutAccessCodesLink (MYK9-3253)', () => {
     const card = await screen.findByTestId('codes-card');
     expect(card).toHaveAttribute('data-show', 'show-1');
     expect(card).toHaveAttribute('data-in-panel', 'true');
+    // The panel loads the codes and may regenerate them, for this show.
+    expect(cardProps.last).toMatchObject({
+      showId: 'show-1',
+      showName: 'Heartland',
+      showDate: '2027-02-03',
+      canLoadCodes: true,
+      canRegenerate: true,
+      inPanel: true,
+    });
     // One panel title: the sheet's.
     expect(screen.getByRole('heading', { name: 'Access codes' })).toBeInTheDocument();
   });

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { useEffectiveWithdrawalPolicy } from '@/features/payments/useEffectiveWithdrawalPolicy';
@@ -8,6 +8,7 @@ import {
   type WithdrawalPolicyTextSource,
 } from '@/features/payments/withdrawalPolicyText';
 import { DETAILS_LINK, DETAILS_SUBHEADING } from './detailsStyles';
+import { useDetailsAnchorNavigation } from './useDetailsAnchorNavigation';
 
 /** A link to `#details-withdrawal-policy` opens the policy in full (MYK9-3253). */
 export const WITHDRAWAL_POLICY_ANCHOR = 'details-withdrawal-policy';
@@ -26,7 +27,7 @@ const POLICY_SOURCE_NOTE: Record<WithdrawalPolicyTextSource, string> = {
  */
 export function ShowAboutWithdrawal({ showId }: { showId: string }) {
   const policy = useEffectiveWithdrawalPolicy(showId);
-  const { hash, key } = useLocation();
+  const { hash, navigationKey: key } = useDetailsAnchorNavigation();
   const linked = hash === `#${WITHDRAWAL_POLICY_ANCHOR}`;
   // The reader's own toggle holds for this navigation only, so a new link to the policy (a new
   // `key`) opens it again after "Show less".

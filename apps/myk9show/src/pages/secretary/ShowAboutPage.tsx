@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { PremiumDownloadCard } from '@/features/premium/PremiumDownloadCard';
 import { OwnPremiumCard } from '@/features/premium/OwnPremiumCard';
 import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessSignals';
@@ -13,6 +13,7 @@ import {
 } from '@/components/shows/about/ShowAboutWithdrawal';
 import { ShowAboutPeople } from '@/components/shows/about/ShowAboutPeople';
 import { ShowAboutTools } from '@/components/shows/about/ShowAboutTools';
+import { useDetailsAnchorNavigation } from '@/components/shows/about/useDetailsAnchorNavigation';
 import { ShowDetailsHeader } from '@/components/shows/about/ShowDetailsHeader';
 import { ShowPublishingSection } from '@/components/shows/about/ShowPublishingSection';
 import { DETAILS_PANEL, DETAILS_SECTION_HEADING } from '@/components/shows/about/detailsStyles';
@@ -42,18 +43,19 @@ function detailsAnchorFromHash(hash: string): string | null {
  */
 export default function ShowAboutPage() {
   const { show, trials, canManageShow, judges, managerEntryCount } = useShowManagementOutlet();
-  const { hash, key } = useLocation();
+  const { hash, navigationKey } = useDetailsAnchorNavigation();
   const anchor = detailsAnchorFromHash(hash);
   const liveShow = useShowWithLiveUses(show);
   const { publishesOwnPremium } = resolveShowUses(liveShow);
   const showStyle = getShowStyle(show);
 
   // A router link to `#anchor` is a pushState, not fragment navigation, so the browser never
-  // scrolls on its own. Keyed on the navigation (`key`) so a repeat click scrolls again.
+  // scrolls on its own. Keyed on the navigation so a repeat click scrolls again; opening or
+  // closing a tool over Details is not such a navigation (useDetailsAnchorNavigation).
   useEffect(() => {
     if (!anchor) return;
     document.getElementById(anchor)?.scrollIntoView({ block: 'start' });
-  }, [anchor, key]);
+  }, [anchor, navigationKey]);
 
   return (
     <div className="space-y-6">

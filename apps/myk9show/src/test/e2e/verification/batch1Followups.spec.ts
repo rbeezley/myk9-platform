@@ -50,7 +50,9 @@ test('Overview check-in chip names the Check-in desk and opens it filtered, sear
   const chip = row.getByRole('link', { name: /^Open Check-in desk/ });
   await expect(chip).toBeVisible({ timeout: 60_000 });
   const visibleText = ((await row.innerText()).match(/Check in \d+ entr(y|ies)/) ?? [''])[0];
-  const accessibleName = (await chip.innerText()).trim();
+  // The link's name is its aria-label: the destination, then the item it belongs to.
+  const accessibleName = (await chip.getAttribute('aria-label')) ?? '';
+  expect(accessibleName).toMatch(/^Open Check-in desk: Check in \d+ entr(y|ies)/);
   expect(visibleText).toMatch(/^Check in \d+ entr(y|ies)$/);
   await screenshot(page, info, 'check-in-chip');
 

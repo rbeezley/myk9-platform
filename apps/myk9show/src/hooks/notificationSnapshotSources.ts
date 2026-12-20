@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import type { NotificationWatchSet } from '@/hooks/notificationWatchSet';
 
 // MYK9-1306: the snapshot is read over PostgREST only. The local replica is not
 // read because nothing tells the monitor that a show's replica is whole and fresh
@@ -9,16 +10,6 @@ import { supabase } from '@/lib/supabase';
 
 const CLASS_SNAPSHOT_COLUMNS = `id, name, status, is_scoring_finalized, results_released_at, scores_on_paper,
          trial:trials!inner(show_id, date, timezone, show:shows(uses_device_scoring))`;
-
-/** Every class of the shows, with the id of each class's trial's show. */
-export async function fetchClassRows(showIds: string[]): Promise<unknown[]> {
-  const { data, error } = await supabase
-    .from('classes')
-    .select(CLASS_SNAPSHOT_COLUMNS)
-    .in('trial.show_id', showIds);
-  if (error) throw error;
-  return data ?? [];
-}
 
 /** MYK9-3205: just these classes, for a live signal that names them. */
 export async function fetchClassRowsById(classIds: string[]): Promise<unknown[]> {
@@ -60,13 +51,60 @@ export async function fetchEntryRowsByClass(classIds: string[]): Promise<unknown
   return data ?? [];
 }
 
+/**
+ * MYK9-3267: the classes holding a watched entry (a dog the user owns, or a favorited armband) in
+ * these shows. The monitor alerts only on classes with a watched dog, so it reads only those, not
+ * every class of the show.
+ */
+export async function fetchWatchedClassIds(
+  showIds: string[],
+  watch: NotificationWatchSet
+): Promise<string[]> {
+  const classIds = new Set<string>();
+  const collect = (rows: unknown[] | null) => {
+    for (const row of rows ?? []) classIds.add((row as { class_id: string }).class_id);
+  };
+  const reads: Array<PromiseLike<void>> = [];
+  if (watch.ownedDogIds.size > 0) {
+    reads.push(
+      supabase
+        .from('view_authenticated_entry_results')
+        .select('class_id')
+        .in('show_id', showIds)
+        .in('dog_id', [...watch.ownedDogIds])
+        .then(({ data, error }) => {
+          if (error) throw error;
+          collect(data);
+        })
+    );
+  }
+  for (const showId of showIds) {
+    const armbands = watch.favoriteArmbandsByShow.get(showId);
+    if (!armbands || armbands.size === 0) continue;
+    reads.push(
+      supabase
+        .from('view_authenticated_entry_results')
+        .select('class_id')
+        .eq('show_id', showId)
+        .in('armband', [...armbands])
+        .then(({ data, error }) => {
+          if (error) throw error;
+          collect(data);
+        })
+    );
+  }
+  await Promise.all(reads);
+  return [...classIds];
+}
+
+/** The snapshot of the classes the user watches in these shows: their rows and every entry in them. */
 export async function fetchNotificationSnapshot(
-  showIds: string[]
+  showIds: string[],
+  watch: NotificationWatchSet
 ): Promise<{ entries: unknown[]; classes: unknown[] }> {
-  const classes = await fetchClassRows(showIds);
-  if (classes.length === 0) return { entries: [], classes };
-  const classIds = classes.map(row => (row as { id: string }).id);
-  return { entries: await fetchEntryRowsByClass(classIds), classes };
+  const classIds = await fetchWatchedClassIds(showIds, watch);
+  if (classIds.length === 0) return { entries: [], classes: [] };
+  return fetchClassSnapshot(classIds);
 }
 
 /** MYK9-3205: the snapshot of only the named classes (their rows and every entry in them). */

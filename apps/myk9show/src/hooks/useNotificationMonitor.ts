@@ -172,6 +172,15 @@ export function useNotificationMonitor(): void {
     preferences.enabled && userWithRoles && hasWatched ? showIds : EMPTY_SHOW_IDS
   );
 
+  // MYK9-3267: the snapshot holds only classes with a watched dog, so a full read follows a change
+  // of the watch set (effect below). A class first seen then is a silent baseline.
+  const watchKey = useMemo(() => {
+    const favorites = [...favoriteArmbandsByShow]
+      .map(([showId, armbands]) => `${showId}:${[...armbands].sort().join('|')}`)
+      .sort();
+    return `${dogIdsKey};${favorites.join(';')}`;
+  }, [dogIdsKey, favoriteArmbandsByShow]);
+
   const queryClient = useQueryClient();
   const queryClientRef = useRef(queryClient);
   const snapshotQuery = useQuery({
@@ -179,7 +188,7 @@ export function useNotificationMonitor(): void {
     queryFn: async (): Promise<NotificationSnapshot> => {
       const startedAt = Date.now();
       if (showIds.length === 0) return { entries: [], classes: [], startedAt };
-      return { ...(await fetchNotificationSnapshot(showIds)), startedAt };
+      return { ...(await fetchNotificationSnapshot(showIds, watchSet)), startedAt };
     },
     enabled: queryEnabled,
     staleTime: 30_000,
@@ -485,7 +494,7 @@ export function useNotificationMonitor(): void {
       const showReads = new Map<string, Read>();
       const classReads: Array<{ showId: string; ids: Set<string>; fresh: Read }> = [];
       const readShow = async (showId: string) => {
-        showReads.set(showId, await fetchNotificationSnapshot([showId]));
+        showReads.set(showId, await fetchNotificationSnapshot([showId], watchSetRef.current));
       };
       await Promise.all([
         ...[...shows].map(readShow),
@@ -588,8 +597,16 @@ export function useNotificationMonitor(): void {
         // Legacy or unscoped: nothing says what changed, so read everything.
         fullPending = true;
       } else {
+        // MYK9-3267: the snapshot holds only watched classes; a change to any other class
+        // cannot alert, so it costs no read. Before a base exists the first read is full anyway.
+        const base = latestSnapshotRef.current;
+        const known = base ? new Set(base.classes.map(row => (row as { id: string }).id)) : null;
+        const named = known
+          ? signal.classIds.filter(classId => known.has(classId))
+          : signal.classIds;
+        if (named.length === 0) return;
         const ids = classesPending.get(showId) ?? new Set<string>();
-        for (const classId of signal.classIds) ids.add(classId);
+        for (const classId of named) ids.add(classId);
         classesPending.set(showId, ids);
       }
       nudge();
@@ -624,6 +641,13 @@ export function useNotificationMonitor(): void {
     } else if (!wasQueryEnabledRef.current) refreshNowRef.current?.();
     wasQueryEnabledRef.current = queryEnabled;
   }, [queryEnabled]);
+
+  const lastWatchKeyRef = useRef(watchKey);
+  useEffect(() => {
+    if (lastWatchKeyRef.current === watchKey) return;
+    lastWatchKeyRef.current = watchKey;
+    if (queryEnabled) refreshNowRef.current?.();
+  }, [watchKey, queryEnabled]);
 
   // Catch up when a channel returns to SUBSCRIBED: the interval was off, and
   // signals sent during the gap are lost. Skipped before the first baseline,

@@ -100,6 +100,7 @@ export default function ReportsPage() {
   const [sortOrder, setSortOrder] = useState(report?.defaultSort ?? 'run-order');
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const { controlsRef, focusControls } = useFocusReportControls({
+    fallbackRef: reportPaneRef,
     focusOnMount: Boolean(getReportById(requestedReportParam(searchParams) ?? '')?.enabled),
   });
 
@@ -330,13 +331,15 @@ export default function ReportsPage() {
 
   // Armband labels pick their own day, range and dog inside the preview, so a trial and class
   // line here would promise a scope the labels do not use. A report with no Print or Download
-  // (foreign registry, no trials) promises nothing.
+  // (foreign registry, no trials, a form still waiting on a pick) promises nothing.
   const scopeParts =
     report &&
     !isTrialFeesView &&
     reportType !== 'armband-labels' &&
     !isForeignReport &&
-    !hasNoTrialsToPrint
+    !hasNoTrialsToPrint &&
+    // A download-only form waiting on a pick says so on its button; "All trials" would be wrong.
+    !(report.pdfOnly && officialPdfAction?.disabled)
       ? describePrintScope({
           report,
           showName: show?.name ?? currentShow?.name,
@@ -391,8 +394,12 @@ export default function ReportsPage() {
 
         <section
           ref={reportPaneRef}
+          tabIndex={-1}
           aria-label="Selected report"
-          className={cn('min-w-0 scroll-mt-4', pane.showing === 'list' && 'hidden lg:block')}
+          className={cn(
+            'min-w-0 scroll-mt-4 focus:outline-none',
+            pane.showing === 'list' && 'hidden lg:block'
+          )}
         >
           <SelectedReportHeader
             report={report}

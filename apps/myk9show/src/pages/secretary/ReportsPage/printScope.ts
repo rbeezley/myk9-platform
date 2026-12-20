@@ -36,20 +36,25 @@ export function describePrintScope(input: PrintScopeInput): string[] {
     parts.push(input.judgeDayLabel);
   } else if (hasTrial) {
     const trial = input.trials.find(t => t.id === trialId);
-    parts.push(trialId !== 'all' && trial ? formatTrialOptionLabel(trial) : 'All trials');
+    // A pick that names an id the options do not hold yet (offline, still loading) is not "All".
+    parts.push(
+      trialId === 'all' ? 'All trials' : trial ? formatTrialOptionLabel(trial) : 'Chosen trial'
+    );
     if (report.scopes.includes('class')) {
       const cls = input.classes.find(c => c.id === classId);
       parts.push(
-        classId !== 'all' && cls
-          ? formatClassLabel(cls.element, cls.level, cls.name, cls.section) || 'Class'
-          : 'All classes'
+        classId === 'all'
+          ? 'All classes'
+          : cls
+            ? formatClassLabel(cls.element, cls.level, cls.name, cls.section) || 'Class'
+            : 'Chosen class'
       );
     }
   } else {
     parts.push('Whole show');
   }
   if (report.supportsDogFilter) {
-    parts.push(dogId !== 'all' && input.dogLabel ? input.dogLabel : 'All dogs');
+    parts.push(dogId === 'all' ? 'All dogs' : (input.dogLabel ?? 'Chosen dog'));
   }
   return parts;
 }

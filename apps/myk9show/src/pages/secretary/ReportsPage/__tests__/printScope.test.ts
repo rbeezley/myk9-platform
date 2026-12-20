@@ -30,6 +30,21 @@ describe('describePrintScope (MYK9-3251)', () => {
     expect(scoped[2]).toMatch(/Container/);
   });
 
+  it('never calls a pick the options do not hold yet "All" (offline, still loading)', () => {
+    const report = { scopes: ['trial' as const, 'class' as const], supportsDogFilter: true };
+    expect(
+      describePrintScope({
+        ...base,
+        report,
+        trialId: 'trial-9',
+        classId: 'class-9',
+        dogId: 'dog-9',
+        trials: [],
+        classes: [],
+      })
+    ).toEqual(['Heartland Classic', 'Chosen trial', 'Chosen class', 'Chosen dog']);
+  });
+
   it('says whole show for a show-only report', () => {
     const report = { scopes: ['show' as const], supportsDogFilter: false };
     expect(describePrintScope({ ...base, report })).toEqual(['Heartland Classic', 'Whole show']);

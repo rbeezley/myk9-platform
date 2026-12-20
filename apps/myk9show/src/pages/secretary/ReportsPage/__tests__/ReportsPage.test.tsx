@@ -268,6 +268,8 @@ describe('ReportsPage', () => {
       );
       // The view shows entries and fees only: the report preview, Print and Download are hidden.
       expect(screen.getByTestId('report-workspace')).toHaveClass('hidden');
+      // Focus lands on the visible report region, not the hidden controls.
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Selected report' }));
     });
 
     it('a launcher link to the Financial Report opens the report, not the trial view left open', () => {

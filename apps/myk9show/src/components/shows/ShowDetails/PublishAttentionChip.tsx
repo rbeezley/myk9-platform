@@ -46,7 +46,10 @@ export const PublishAttentionChip: React.FC<PublishAttentionChipProps> = ({
   if (!target) return null;
   return (
     <>
-      <span aria-hidden="true">·</span>
+      {/* Hidden on a phone, where the nudge wraps under the status button and a dot would hang. */}
+      <span aria-hidden="true" className="max-sm:hidden">
+        ·
+      </span>
       <button
         type="button"
         onClick={() => onOpen(target.anchor)}

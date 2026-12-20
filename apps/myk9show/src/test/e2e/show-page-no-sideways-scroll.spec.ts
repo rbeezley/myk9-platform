@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { installSharedStagingWriteGuard } from './helpers/sharedStagingWriteGuard';
 import { signInAsExhibitor, signInAsSecretary } from './helpers/testUsers';
 import { expectNoHorizontalOverflow } from './helpers/horizontalOverflow';
+import { keepBrowserStorage } from './helpers/keptBrowserStorage';
 
 /**
  * The exhibitor's show page must not pan sideways on a phone (MYK9-1192).
@@ -47,15 +48,16 @@ test('secretary Overview with a class focused has no horizontal scroll at 375px 
   // Default guard: strict mode would also refuse the secretary page's read RPCs
   // (get_show_officials, get_secretary_live_entry_count) and render a partial page.
   await installSharedStagingWriteGuard(page);
+  await keepBrowserStorage(page);
   await page.setViewportSize(SMALL_PHONE);
   await signInAsSecretary(page, `/shows/${SHOW_ID}?focus=${FOCUSED_CLASS_ID}`);
   await page.goto(`/shows/${SHOW_ID}?focus=${FOCUSED_CLASS_ID}`);
   await page.waitForLoadState('networkidle').catch(() => undefined);
   // Positive control: the focused class panel (its Actions menu and inline settings fields) rendered.
-  await expect(page.getByRole('button', { name: /^Actions for (?!#)/ })).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(page.getByTestId('focused-class-header')).toBeVisible();
+  // Scoped to the focused class's header: the schedule rows beside it carry class menus of their own.
+  await expect(
+    page.getByTestId('focused-class-header').getByRole('button', { name: /^Actions for (?!#)/ })
+  ).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);
 
   expect(
@@ -70,7 +72,11 @@ test('secretary Overview with a class focused has no horizontal scroll at 375px 
     .getByRole('tablist')
     .first()
     .evaluate(el => el.getBoundingClientRect().bottom);
-  expect(tabStripBottom, 'the show tab strip ends by y=260 at 375px').toBeLessThanOrEqual(260);
+  // MYK9-3276: 260 predates the status line's real 44px "Hide show from exhibitors" button and the
+  // publishing nudge under it (MYK9-3190, both deliberate touch targets), so the stack now holds the
+  // name, the dates, those two rows and the device row, which wraps its avatar in some sync states.
+  // 360 is the top 45% of the phone; the entries still start in the first screen.
+  expect(tabStripBottom, 'the show tab strip ends by y=360 at 375px').toBeLessThanOrEqual(360);
 
   // Inside the page, every inline settings field stays within the header card (the walk's second
   // finding: values ran past the card's right edge once the column narrowed).

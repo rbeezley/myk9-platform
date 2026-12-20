@@ -134,7 +134,7 @@ for (const viewport of [
     // Measured on show day, as the secretary meets it (MYK9-2775): the browser's date is the
     // seeded show's start date. The publish list left Show Desk for Needs Attention (MYK9-3285).
     await openClassOnShowDay(page, viewport);
-    await expect(page.getByTestId('before-you-can-publish')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: /^Required to publish/ })).toHaveCount(0);
     await expect(page.locator('[data-cockpit-layout]')).toHaveAttribute(
       'data-cockpit-layout',
       'split'

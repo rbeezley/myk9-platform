@@ -12,7 +12,10 @@ import {
 import { fieldGuideSpacing } from '../../tokens';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { FieldGuideFee } from '../types';
-import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
+import type {
+  LandingEntryMomentLabels,
+  LandingEntryWindow,
+} from '@/features/_shared/landing/entryWindowLabels';
 
 interface ParticularsSectionProps {
   licenseLanguage: string;
@@ -64,7 +67,7 @@ export function ParticularsSection({
       label: 'OPEN — CLOSE',
       value:
         entryOpenDate || entryCloseDate
-          ? `${entryWindow?.open?.iso ?? fmt(entryOpenDate) ?? '—'} → ${entryWindow?.close?.iso ?? fmt(entryCloseDate) ?? '—'}`
+          ? `${zonedIso(entryWindow?.open) ?? fmt(entryOpenDate) ?? '—'} → ${zonedIso(entryWindow?.close) ?? fmt(entryCloseDate) ?? '—'}`
           : null,
     },
     { label: 'CONFIRMATION', value: fmt(confirmationDate) },
@@ -101,4 +104,10 @@ export function ParticularsSection({
       <ServiceFeeLineInline />
     </section>
   );
+}
+
+/** "2026-12-05 08:00 CST": the moment as typed, naming the show's zone (MYK9-3288). */
+function zonedIso(moment: LandingEntryMomentLabels | null | undefined): string | null {
+  if (!moment) return null;
+  return moment.zone ? `${moment.iso} ${moment.zone}` : moment.iso;
 }

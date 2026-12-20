@@ -56,6 +56,7 @@ export function JudgesSection({ judges, trialsCount }: JudgesSectionProps) {
           return (
             <article
               key={j.id}
+              className="po-judge"
               style={{
                 padding: isOdd ? '48px 0 48px 40px' : '48px 40px 48px 0',
                 borderRight: isOdd ? 'none' : `1px solid ${posterColors.hair}`,
@@ -77,6 +78,7 @@ export function JudgesSection({ judges, trialsCount }: JudgesSectionProps) {
                 </div>
               )}
               <h3
+                className="po-judge-name"
                 style={{
                   fontFamily: POSTER_DISPLAY_FAMILY,
                   fontWeight: 400,

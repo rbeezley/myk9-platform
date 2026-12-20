@@ -31,6 +31,7 @@ import {
   type LauncherEntriesStatus,
 } from './useLauncherEntryRows';
 import type { LauncherGroupData, LauncherRowData } from './launcherTypes';
+import { isFavoriteEligible } from '@/features/command-menu/showToolFavorites';
 
 const ICON_CLASS = 'h-5 w-5';
 
@@ -116,6 +117,8 @@ export interface LauncherRows {
   results: LauncherGroupData[];
   /** Whether this show's entries could be searched; 'loading' and 'error' are not "no match". */
   entriesStatus: LauncherEntriesStatus;
+  /** The viewer manages the open show, so its menu is the show's tools: My Tools applies. */
+  isShowToolsMenu: boolean;
   /** The show the page's rows act on, when the viewer manages it. */
   showName: string | undefined;
   showDates: string | undefined;
@@ -134,7 +137,7 @@ export function useLauncherRows(
 ): LauncherRows {
   const navigate = useNavigate();
   const { userWithRoles, hasPermission } = useAuthContext();
-  const { groups: actionGroups, route, showName, showDates } = useCurrentActions();
+  const { groups: actionGroups, route, showName, showDates, isShowToolsMenu } = useCurrentActions();
   const postShowId = route?.kind === 'show' ? route.showId : undefined;
   const context = useCommandMenuContext();
 
@@ -178,6 +181,9 @@ export function useLauncherRows(
           ...optional('badge', action.badge),
           ...optional('badgeTone', action.badgeTone),
           ...optional('destructive', action.destructive),
+          // A show tool she may star into My Tools (MYK9-3255), on the show's own menu only.
+          ...(isShowToolsMenu && isFavoriteEligible(action) ? { favoriteId: action.id } : {}),
+          ...optional('roleLocked', action.roleLocked),
           ...(disabledReason
             ? {}
             : {
@@ -192,7 +198,7 @@ export function useLauncherRows(
     return actionGroups
       .map(group => ({ id: group.id, heading: group.heading, rows: group.actions.flatMap(toRow) }))
       .filter(group => group.rows.length > 0);
-  }, [actionGroups, choose, navigate]);
+  }, [actionGroups, choose, navigate, isShowToolsMenu]);
 
   const places = useMemo<LauncherRowData[]>(() => {
     return [
@@ -292,5 +298,5 @@ export function useLauncherRows(
     ).map(({ id, group, rows }) => ({ id, heading: group.heading, rows }));
   }, [actionGroup, contextual, entryRows, groups, places, recordRows, search]);
 
-  return { groups, results, entriesStatus, showName, showDates };
+  return { groups, results, entriesStatus, showName, showDates, isShowToolsMenu };
 }

@@ -116,4 +116,70 @@ describe('bg-primary label contrast', () => {
     }
     expect(offenders, 'use text-primary-foreground on a bg-primary control').toEqual([]);
   });
+
+  it('the selector helpers find what the guard must judge', () => {
+    expect(splitSelectorList('.dark span.a, .dark .b:not([x], [y] *) span, .dark .c')).toEqual([
+      '.dark span.a',
+      '.dark .b:not([x], [y] *) span',
+      '.dark .c',
+    ]);
+    expect(SPAN_TYPE.test('.dark span')).toBe(true);
+    expect(SPAN_TYPE.test('.dark span[data-x]')).toBe(true);
+    expect(SPAN_TYPE.test('.dark .spanner')).toBe(false);
+  });
+
+  it('no global dark-mode rule repaints a primary-fill label white', () => {
+    // MYK9-3290: the Cards/Table toggle carried text-primary-foreground, but a
+    // detail-page rule (`.dark span.text-sm.font-medium { color: white
+    // !important }`) won the cascade on its label span and measured 3.12:1 on
+    // clay. Every dark rule that whitens a span must skip a primary fill, with
+    // no exemptions: a scoping class such as .max-w-7xl wraps whole pages.
+    const offenders: string[] = [];
+    for (const file of cssFiles(appSrc)) {
+      const sheet = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const m of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (!/(?:^|;)\s*color:\s*(?:white|#fff(?:fff)?)\s*!important/i.test(m[2])) continue;
+        for (const selector of splitSelectorList(m[1])) {
+          if (!/\.dark\b/.test(selector) || !SPAN_TYPE.test(selector)) continue;
+          if (!selector.includes(PRIMARY_FILL_GUARD)) {
+            offenders.push(`${relative(appSrc, file)}: ${selector}`);
+          }
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });
+
+/** Every .css file under the app's src/. */
+function cssFiles(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    if (entry === 'node_modules' || entry === 'dist') continue;
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) cssFiles(full, out);
+    else if (full.endsWith('.css')) out.push(full);
+  }
+  return out;
+}
+
+/** A `span` type selector anywhere in a compound or complex selector. */
+const SPAN_TYPE = /(?:^|[\s>+~(,])span(?![\w-])/;
+/** Skips a span that is a primary fill and a span inside one. */
+const PRIMARY_FILL_GUARD = ":not([class~='bg-primary'], [class~='bg-primary'] *)";
+
+/** Splits a selector list at its top-level commas (not those inside :not()). */
+function splitSelectorList(list: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of list) {
+    if (ch === '(' || ch === '[') depth++;
+    if (ch === ')' || ch === ']') depth--;
+    if (ch === ',' && depth === 0) {
+      out.push(current);
+      current = '';
+    } else current += ch;
+  }
+  out.push(current);
+  return out.map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+}

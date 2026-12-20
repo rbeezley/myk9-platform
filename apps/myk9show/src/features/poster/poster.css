@@ -191,7 +191,17 @@
   }
   [data-poster] .po-judges,
   [data-poster] .po-cards {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  /* MYK9-3288: stacked judges lose the column gutter and rule, and the 56px name scales down;
+     a 320px phone measured 376px wide with "PAT DONOVAN." beside a 40px right gutter. */
+  [data-poster] .po-judge {
+    padding: 36px 0 !important;
+    border-right: none !important;
+  }
+  [data-poster] .po-judge-name {
+    font-size: clamp(36px, 12vw, 56px) !important;
+    overflow-wrap: break-word;
   }
   [data-poster] .po-fees {
     grid-template-columns: 1fr 1fr !important;

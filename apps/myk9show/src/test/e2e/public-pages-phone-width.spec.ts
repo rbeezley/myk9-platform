@@ -15,6 +15,7 @@ import { fulfillRows } from './helpers/postgrestRoute';
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? '';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? '';
 const PHONE = { width: 390, height: 844 } as const;
+const SMALL_PHONE = { width: 320, height: 568 } as const;
 
 const STYLES = [
   'monogram',
@@ -307,37 +308,97 @@ for (const title of ["Hunter's Ridge Trial", 'Supercalifragilisticexpialidocious
   });
 }
 
-for (const style of STYLES) {
-  test(`public show page in ${style} style fits 390px with readable Entry details (MYK9-2726)`, async ({
-    page,
-  }) => {
-    test.setTimeout(150_000);
-    test.skip(
-      !SUPABASE_URL || !SUPABASE_ANON_KEY,
-      'Needs VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (apps/myk9show/.env).'
-    );
-    await openShowAsStyle(page, await pickPublishedShowId(), style);
-    // Positive control: this style's own root rendered, and its Entry details section has values.
-    await expect(page.locator(STYLE_PAGE[style].root).first()).toBeAttached({ timeout: 200_000 });
-    await expect
-      .poll(async () => (await clippedEntryDetailValues(page, style)).count, { timeout: 200_000 })
-      .toBeGreaterThan(0);
-    // Some styles slide their sections in; measure once the page has settled, not mid-animation.
-    await expect
-      .poll(
-        () =>
-          page.evaluate(
-            () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-          ),
-        { timeout: 15_000 }
-      )
-      .toBeLessThanOrEqual(1)
-      .catch(() => undefined);
+/**
+ * MYK9-3288: the particulars rows that print the opening moment as "Dec 5, 2026 at 8:00 AM". The
+ * time must name the show's zone and stay on one line, so a narrow phone never splits "11:59 PM".
+ */
+const ZONED_OPEN_ROW: Partial<Record<ShowStyle, string>> = {
+  monogram: '.mg-particulars__row',
+  banner: 'tr',
+  poster: 'tr',
+  magazine: '.mz-particulars__row',
+  heritage: 'dl > div',
+};
 
-    const { clipped } = await clippedEntryDetailValues(page, style);
-    expect(clipped, 'every Entry details value is fully readable').toEqual([]);
-    if (style === 'poster') await expectPosterClosingHeadingFits(page);
-    if (style === 'monogram') await expectHeroTitleFits(page, '');
-    await expectNoHorizontalOverflow(page, `${style} show page`);
+async function expectEntryTimesNameZone(page: Page, style: ShowStyle) {
+  const rowSelector = ZONED_OPEN_ROW[style];
+  if (!rowSelector) return;
+  const rows = await page.evaluate(
+    ({ spec, rowSelector }) => {
+      const root = document.querySelector(spec.root);
+      const section = !root
+        ? null
+        : spec.heading
+          ? ([...root.querySelectorAll('h1, h2, h3')]
+              .find(h => (h.textContent ?? '').includes(spec.heading!))
+              ?.closest('section') ?? null)
+          : document.querySelector(spec.section);
+      return [...(section?.querySelectorAll<HTMLElement>(rowSelector) ?? [])]
+        .filter(row => /^\s*(entries open|opens)/i.test(row.firstElementChild?.textContent ?? ''))
+        .map(row => {
+          const clock = [...row.querySelectorAll<HTMLElement>('span')].find(span =>
+            /^\d{1,2}:\d{2} [AP]M/.test(span.textContent ?? '')
+          );
+          return {
+            text: (row.textContent ?? '').replace(/\s+/g, ' ').trim(),
+            clockLines: clock
+              ? new Set([...clock.getClientRects()].map(r => Math.round(r.top))).size
+              : 0,
+          };
+        });
+    },
+    { spec: STYLE_PAGE[style], rowSelector }
+  );
+  expect(rows.length, `${style}: the opening row renders`).toBe(1);
+  expect(rows[0].text, `${style}: the opening time names its zone`).toMatch(
+    /\d{1,2}:\d{2} [AP]M [A-Z][A-Za-z0-9+:-]{1,8}$/
+  );
+  expect(rows[0].clockLines, `${style}: the opening time stays on one line`).toBe(1);
+}
+
+// MYK9-3288 adds 320px: Monogram's fixed 200px label column measured 381px wide there.
+for (const viewport of [PHONE, SMALL_PHONE]) {
+  test.describe(`at ${viewport.width}px`, () => {
+    test.use({ viewport });
+
+    for (const style of STYLES) {
+      test(`public show page in ${style} style fits ${viewport.width}px with readable Entry details (MYK9-2726, MYK9-3288)`, async ({
+        page,
+      }) => {
+        test.setTimeout(150_000);
+        test.skip(
+          !SUPABASE_URL || !SUPABASE_ANON_KEY,
+          'Needs VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (apps/myk9show/.env).'
+        );
+        await openShowAsStyle(page, await pickPublishedShowId(), style);
+        // Positive control: this style's own root rendered, and its Entry details section has values.
+        await expect(page.locator(STYLE_PAGE[style].root).first()).toBeAttached({
+          timeout: 200_000,
+        });
+        await expect
+          .poll(async () => (await clippedEntryDetailValues(page, style)).count, {
+            timeout: 200_000,
+          })
+          .toBeGreaterThan(0);
+        // Some styles slide their sections in; measure once the page has settled, not mid-animation.
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+              ),
+            { timeout: 15_000 }
+          )
+          .toBeLessThanOrEqual(1)
+          .catch(() => undefined);
+
+        const { clipped } = await clippedEntryDetailValues(page, style);
+        expect(clipped, 'every Entry details value is fully readable').toEqual([]);
+        await expectEntryTimesNameZone(page, style);
+        if (style === 'poster') await expectPosterClosingHeadingFits(page);
+        if (style === 'monogram') await expectHeroTitleFits(page, '');
+        await expectNoHorizontalOverflow(page, `${style} show page`);
+      });
+    }
   });
 }

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3293",
+  "kb": 4,
+  "reason": "The message preview rule (links shown as \"(link in message)\") and the 10-minute toast age check, shared by the message store and the toast, add about 1 KB of app code; the build measured 3 KB over."
+}

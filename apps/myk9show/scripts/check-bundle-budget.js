@@ -145,7 +145,9 @@ export const BUDGETS = {
   // raised 2 KB, the same step as the entries above.
   // MYK9-3254 + MYK9-3267 together: both land in the same chunk, so the combined ceiling is one more
   // 2 KB step so neither PR trips the other's check.
-  routerChunkKb: 1280,
+  // MYK9-3293: the message preview rule (links shown as "(link in message)") and the toast age check
+  // live in the shell's message store; it measured 1280.3 against 1280, so raised 2 KB, the same step.
+  routerChunkKb: 1282,
   // Everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3)
   // with the site-admin pages cached on first use. MYK9-3064: main measured 12543.5, 0.5 KB under,
   // so any new screen tripped it. The club waiver screens and their library load on first use

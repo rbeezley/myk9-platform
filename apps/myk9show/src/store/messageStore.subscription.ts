@@ -11,7 +11,7 @@ import {
 import { supabase } from '@/services/database/supabaseClient';
 import { logger } from '@/services/LoggingService';
 import { useToastStore } from '@/store/toastStore';
-import { SHOW_BATCH, fetchSenderNames, knownSenderNames } from './messageStore.fetch';
+import { SHOW_BATCH, liveSenderNames } from './messageStore.fetch';
 import type { DbMessage, MessageState } from './messageStore.types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows not yet in generated types
@@ -124,16 +124,8 @@ export function createMessageSubscriptions(
       }
       if (!isCurrent()) return true;
       const touched = new Set(rows.map(row => row.thread_id));
-      // A live reply carries no sender name. Reuse names already resolved on this device and ask
-      // the server once only for senders not seen yet (the secretary's first reply).
-      const names = knownSenderNames(get().messagesByThread);
-      const { currentUserId } = get();
-      const unnamed = rows.filter(r => r.sender_id !== currentUserId && !names.has(r.sender_id));
-      if (unnamed.length > 0) {
-        const fetched = await fetchSenderNames([...new Set(unnamed.map(r => r.thread_id))]);
-        for (const [id, name] of fetched) names.set(id, name);
-        if (!isCurrent()) return true;
-      }
+      const names = await liveSenderNames(rows, get().messagesByThread, get().currentUserId);
+      if (!isCurrent()) return true;
       set(state => {
         const messagesByThread = { ...state.messagesByThread };
         for (const threadId of touched) {

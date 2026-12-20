@@ -68,6 +68,24 @@ export function knownSenderNames(
   return names;
 }
 
+/**
+ * Names for freshly read live messages. A live reply carries no sender name: reuse names already
+ * resolved on this device and ask the server once only for senders not seen yet.
+ */
+export async function liveSenderNames(
+  rows: readonly DbMessage[],
+  messagesByThread: Readonly<Record<string, readonly Message[]>>,
+  currentUserId: string | null
+): Promise<Map<string, string>> {
+  const names = knownSenderNames(messagesByThread);
+  const unnamed = rows.filter(r => r.sender_id !== currentUserId && !names.has(r.sender_id));
+  if (unnamed.length > 0) {
+    const fetched = await fetchSenderNames([...new Set(unnamed.map(r => r.thread_id))]);
+    for (const [id, name] of fetched) names.set(id, name);
+  }
+  return names;
+}
+
 export interface ShowMessageReads {
   threads: DbThread[];
   people: Map<string, string>;

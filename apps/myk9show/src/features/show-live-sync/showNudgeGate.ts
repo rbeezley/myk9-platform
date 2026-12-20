@@ -17,6 +17,8 @@ import type { ShowChangeTable } from './showChangeSignal';
 
 export const SHOW_NUDGE_MIN_GAP_MS = 5_000;
 export const SHOW_NUDGE_MAX_JITTER_MS = 3_000;
+/** Exhibitor phones are the big crowd and nobody waits on them, so they spread over more (MYK9-3265). */
+export const SHOW_NUDGE_EXHIBITOR_MAX_JITTER_MS = 10_000;
 
 /**
  * The classes a coalesced classes change named (MYK9-3204), so a fire syncs only their trials.
@@ -38,11 +40,22 @@ interface ShowGateState {
 
 const shows = new Map<string, ShowGateState>();
 let random: () => number = Math.random;
-let deviceJitterMs: number | null = null;
+/** This device's place in the spread, a fraction drawn once per module load. */
+let deviceJitterUnit: number | null = null;
+let maxJitterMs = SHOW_NUDGE_MAX_JITTER_MS;
 
 function jitter(): number {
-  deviceJitterMs ??= Math.floor(random() * SHOW_NUDGE_MAX_JITTER_MS);
-  return deviceJitterMs;
+  deviceJitterUnit ??= random();
+  return Math.floor(deviceJitterUnit * maxJitterMs);
+}
+
+/**
+ * Widen the spread for exhibitor phones (MYK9-3265); staff keep the tight default so a secretary or
+ * judge sees a score land fast. The device keeps the same place in the spread, only its width changes.
+ */
+export function setShowNudgeSpread(role: string | undefined): void {
+  maxJitterMs =
+    role === 'exhibitor' ? SHOW_NUDGE_EXHIBITOR_MAX_JITTER_MS : SHOW_NUDGE_MAX_JITTER_MS;
 }
 
 /** Test seam: inject the RNG that draws the device jitter. */
@@ -54,7 +67,8 @@ export function setShowNudgeRandom(next: () => number): void {
 export function resetShowNudgeGate(): void {
   for (const state of shows.values()) if (state.timer) clearTimeout(state.timer);
   shows.clear();
-  deviceJitterMs = null;
+  deviceJitterUnit = null;
+  maxJitterMs = SHOW_NUDGE_MAX_JITTER_MS;
   random = Math.random;
 }
 

@@ -29,7 +29,7 @@ import {
   type ShowChangeSignal,
   type ShowChangeTable,
 } from './showChangeSignal';
-import { scheduleShowNudge, type ShowNudgeScope } from './showNudgeGate';
+import { scheduleShowNudge, setShowNudgeSpread, type ShowNudgeScope } from './showNudgeGate';
 
 const NUDGE_DEBOUNCE_MS = 400;
 
@@ -69,8 +69,11 @@ export function showLiveSyncEnabled(): boolean {
   return features.showLiveSync || import.meta.env?.VITE_SHOW_LIVE_SYNC === 'true';
 }
 
-export function useShowLiveSync(showId: string | undefined): void {
+export function useShowLiveSync(showId: string | undefined, role?: string): void {
   const enabled = showLiveSyncEnabled();
+
+  // MYK9-3265: exhibitor phones spread their score-driven reads wider than staff.
+  useEffect(() => setShowNudgeSpread(role), [role]);
 
   useEffect(() => {
     if (!enabled || !showId) return undefined;

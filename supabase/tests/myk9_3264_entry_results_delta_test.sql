@@ -590,7 +590,7 @@ SELECT pg_temp.backdate();
 UPDATE public.classes SET name = 'Container Novice (again)' WHERE id = '00000000-0000-0000-0000-000000136040';
 DO $$
 BEGIN
-  IF cardinality(pg_temp.ids_for('2001-01-01')) <> 3 THEN
+  IF cardinality(pg_temp.ids_for('2001-01-01')) IS DISTINCT FROM 3 THEN
     RAISE EXCEPTION 'FAIL 8 an edited class must give its three entries, got %', pg_temp.ids_for('2001-01-01');
   END IF;
 END;
@@ -610,20 +610,25 @@ $$;
 DO $$
 DECLARE
   n_calls bigint;
+  before_calls bigint;
 BEGIN
   IF has_function_privilege('authenticated', 'private.entry_results_delta_ids(uuid, timestamptz)', 'EXECUTE')
      OR has_function_privilege('anon', 'private.entry_results_delta_ids(uuid, timestamptz)', 'EXECUTE') THEN
     RAISE EXCEPTION 'FAIL 8 a client role can EXECUTE private.entry_results_delta_ids';
   END IF;
   SET LOCAL track_functions = 'all';
+  -- A delta, not the transaction total: the earlier cases already called the helper.
+  SELECT COALESCE(sum(f.calls), 0) INTO before_calls
+  FROM pg_stat_xact_user_functions f
+  WHERE f.funcid = 'private.entry_results_delta_ids(uuid, timestamptz)'::regprocedure;
   PERFORM pg_temp.act_as('00000000-0000-0000-0000-000000136114');
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM public.entry_results_delta('00000000-0000-0000-0000-000000136020', '2001-01-01');
   EXECUTE 'RESET ROLE';
-  SELECT COALESCE(sum(f.calls), 0) INTO n_calls
+  SELECT COALESCE(sum(f.calls), 0) - before_calls INTO n_calls
   FROM pg_stat_xact_user_functions f
   WHERE f.funcid = 'private.entry_results_delta_ids(uuid, timestamptz)'::regprocedure;
-  IF n_calls <> 1 THEN
+  IF n_calls IS DISTINCT FROM 1 THEN
     RAISE EXCEPTION 'FAIL 8 entry_results_delta must read through the id set exactly once, calls=%', n_calls;
   END IF;
   RAISE NOTICE 'PASS 8 the id set is exactly the moved entries (NULL when show-wide) and the page read goes through it';

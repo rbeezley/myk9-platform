@@ -330,16 +330,17 @@ export default function ReportsPage() {
       : downloadAction;
 
   // Armband labels pick their own day, range and dog inside the preview, so a trial and class
-  // line here would promise a scope the labels do not use. A report with no Print or Download
-  // (foreign registry, no trials, a form still waiting on a pick) promises nothing.
+  // line here would promise a scope the labels do not use. A report with no Print (foreign
+  // registry, no trials) promises nothing. Download-only forms get no line at all: each form's
+  // own config decides what its PDF holds, so a line built from the page picks cannot match it
+  // (Codex rounds 3-4); the Download button's own label and hint speak for it.
   const scopeParts =
     report &&
     !isTrialFeesView &&
     reportType !== 'armband-labels' &&
     !isForeignReport &&
     !hasNoTrialsToPrint &&
-    // A download-only form waiting on a pick says so on its button; "All trials" would be wrong.
-    !(report.pdfOnly && officialPdfAction?.disabled)
+    !report.pdfOnly
       ? describePrintScope({
           report,
           showName: show?.name ?? currentShow?.name,

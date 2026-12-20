@@ -31,7 +31,7 @@ describe('SelectedReportHeader (MYK9-3251)', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('promises the preview for a printed report, and only the download for a PDF-only form', () => {
+  it('promises the preview for a printed report, and no scope for a download-only form', () => {
     const { unmount } = render(
       <SelectedReportHeader
         {...props}
@@ -50,9 +50,7 @@ describe('SelectedReportHeader (MYK9-3251)', () => {
         scopeParts={['Show', 'All trials']}
       />
     );
-    expect(screen.getByTestId('report-print-scope')).toHaveTextContent(
-      'Will download: Show · All trials'
-    );
-    expect(screen.getByTestId('report-print-scope')).not.toHaveTextContent('preview');
+    // The form's own config decides what its PDF holds; a line from the page picks could not match.
+    expect(screen.queryByTestId('report-print-scope')).not.toBeInTheDocument();
   });
 });

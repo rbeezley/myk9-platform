@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
 import { signInAsSecretary } from '../helpers/testUsers';
+import { keepBrowserStorage } from '../helpers/keptBrowserStorage';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
 
 /**
@@ -55,6 +56,7 @@ async function showDayClock(): Promise<Date> {
  */
 async function openClassOnShowDay(page: Page, viewport: { width: number; height: number }) {
   await installSharedStagingWriteGuard(page);
+  await keepBrowserStorage(page);
   await page.setViewportSize(viewport);
   await signInAsSecretary(page, '/', { reuseSession: false });
   // setSystemTime, not setFixedTime: the clock moves on, so the app's own timers still run.
@@ -82,6 +84,7 @@ async function openClass(
   className = CLASS_NAME
 ) {
   await installSharedStagingWriteGuard(page);
+  await keepBrowserStorage(page);
   await page.setViewportSize(viewport);
   await signInAsSecretary(page, '/');
   await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}?focus=${classId}`);
@@ -176,7 +179,9 @@ test('1280x800: on show day the publish list opens and closes in place (MYK9-277
 }) => {
   await openClassOnShowDay(page, { width: 1280, height: 800 });
   const list = page.getByTestId('before-you-can-publish');
-  const summary = list.getByText('Before you publish: items to fix');
+  // The seeded show is published, so the line reads "Items to fix"; a draft says "Before you
+  // publish: items to fix" (BeforeYouCanPublishSection).
+  const summary = list.getByText(/items to fix$/i);
   await expect(list).toHaveAttribute('data-collapsed', 'true');
   await expect(list.getByText(/still needs:/)).toBeHidden();
   await summary.click();

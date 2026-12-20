@@ -26,7 +26,11 @@ vi.mock('@/services/replication', () => ({
   replicatedClassesTable: { getClassById },
 }));
 
-import { useAtShowRealtimeRefresh } from './useAtShowRealtimeRefresh';
+import { PROVIDER_FALLBACK_MS, useAtShowRealtimeRefresh } from './useAtShowRealtimeRefresh';
+import {
+  SHOW_NUDGE_EXHIBITOR_MAX_JITTER_MS,
+  SHOW_NUDGE_MIN_GAP_MS,
+} from '@/features/show-live-sync/showNudgeGate';
 
 const SHOW = 'show-1';
 const CLASS = 'class-1';
@@ -291,7 +295,7 @@ describe('useAtShowRealtimeRefresh', () => {
       passDone([{ name: 'classes', scope: 'trial-1' }]);
       await flush();
       expect(refresh).not.toHaveBeenCalled();
-      await flush(15_000);
+      await flush(PROVIDER_FALLBACK_MS);
       expect(synchronize).toHaveBeenCalledOnce();
     });
 
@@ -307,7 +311,7 @@ describe('useAtShowRealtimeRefresh', () => {
       passDone([{ name: 'classes', scope: 'trial-1' }]);
       await flush();
       expect(refresh).toHaveBeenCalledOnce();
-      await flush(15_000);
+      await flush(PROVIDER_FALLBACK_MS);
       expect(synchronize).not.toHaveBeenCalled();
     });
 
@@ -322,7 +326,7 @@ describe('useAtShowRealtimeRefresh', () => {
       passDone([{ name: 'entries', scope: SHOW }]);
       await flush();
       expect(synchronize).not.toHaveBeenCalled();
-      await flush(15_000);
+      await flush(PROVIDER_FALLBACK_MS);
       expect(synchronize).toHaveBeenCalledOnce();
       expect(synchronize).toHaveBeenCalledWith(SHOW, [{ table: 'classes', classIds: [CLASS] }]);
     });
@@ -337,15 +341,26 @@ describe('useAtShowRealtimeRefresh', () => {
       expect(synchronize).toHaveBeenCalledOnce();
     });
 
+    it('waits out the widest nudge-gate hold before downloading directly (MYK9-3265)', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      const synchronize = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
+      act(() => emitChange());
+      await flush(SHOW_NUDGE_MIN_GAP_MS + SHOW_NUDGE_EXHIBITOR_MAX_JITTER_MS);
+      expect(synchronize).not.toHaveBeenCalled();
+      await flush(PROVIDER_FALLBACK_MS);
+      expect(synchronize).toHaveBeenCalledOnce();
+    });
+
     it('downloads directly when no pass finishes, and again for a later missed signal', async () => {
       const refresh = vi.fn(() => Promise.resolve());
       const synchronize = vi.fn(() => Promise.resolve());
       renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
       act(() => emitChange());
-      await flush(15_000);
+      await flush(PROVIDER_FALLBACK_MS);
       expect(synchronize).toHaveBeenCalledTimes(1);
       act(() => emitChange());
-      await flush(15_000);
+      await flush(PROVIDER_FALLBACK_MS);
       expect(synchronize).toHaveBeenCalledTimes(2);
       expect(refresh).toHaveBeenCalledWith(false);
     });
@@ -382,7 +397,7 @@ describe('useAtShowRealtimeRefresh', () => {
       renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
       act(() => emitChange());
       document.dispatchEvent(new Event('visibilitychange'));
-      await flush(15_000);
+      await flush(PROVIDER_FALLBACK_MS);
       expect(refresh).toHaveBeenCalledWith(true);
       expect(synchronize).not.toHaveBeenCalled();
     });

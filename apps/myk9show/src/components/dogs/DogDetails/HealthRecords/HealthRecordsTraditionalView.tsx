@@ -30,6 +30,8 @@ interface TraditionalViewProps {
   now: Date;
   thirtyDaysFromNow: Date;
   readOnly?: boolean;
+  /** Owners keep Delete on a Premium downgrade; only non-owners lose it. */
+  canDelete?: boolean;
   onAddItem: (type: HealthItemType) => void;
   onEditVaccination: (record: VaccinationRecord) => void;
   onEditMedication: (record: MedicationRecord) => void;
@@ -49,6 +51,7 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
   now,
   thirtyDaysFromNow,
   readOnly = false,
+  canDelete = true,
   onAddItem,
   onEditVaccination,
   onEditMedication,
@@ -118,14 +121,16 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                     Edit
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => onDeleteItem('vet_visit', visit.id, visit.reason)}
-                  aria-label={`Delete ${visit.reason}`}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
+                {canDelete && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => onDeleteItem('vet_visit', visit.id, visit.reason)}
+                    aria-label={`Delete ${visit.reason}`}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                )}
               </div>
             </div>
           ))}
@@ -186,14 +191,16 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                       Edit
                     </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => onDeleteItem('vaccination', vacc.id, vacc.vaccine_name)}
-                    aria-label={`Delete ${vacc.vaccine_name}`}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {canDelete && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => onDeleteItem('vaccination', vacc.id, vacc.vaccine_name)}
+                      aria-label={`Delete ${vacc.vaccine_name}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               </div>
             );
@@ -243,14 +250,16 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                     Edit
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => onDeleteItem('medication', med.id, med.medication_name)}
-                  aria-label={`Delete ${med.medication_name}`}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
+                {canDelete && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => onDeleteItem('medication', med.id, med.medication_name)}
+                    aria-label={`Delete ${med.medication_name}`}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                )}
               </div>
             </div>
           ))}
@@ -306,14 +315,16 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                     Edit
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => onDeleteItem('allergy', allergy.id, allergy.allergen)}
-                  aria-label={`Delete ${allergy.allergen}`}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
+                {canDelete && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => onDeleteItem('allergy', allergy.id, allergy.allergen)}
+                    aria-label={`Delete ${allergy.allergen}`}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                )}
               </div>
             </div>
           ))}
@@ -360,16 +371,18 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                     {ofa.certification_number}
                   </span>
                 )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() =>
-                    onDeleteItem('ofa_screening', ofa.id, `${ofa.test_type} screening`)
-                  }
-                  aria-label={`Delete ${ofa.test_type} screening`}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
+                {canDelete && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() =>
+                      onDeleteItem('ofa_screening', ofa.id, `${ofa.test_type} screening`)
+                    }
+                    aria-label={`Delete ${ofa.test_type} screening`}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                )}
               </div>
             </div>
           ))}
@@ -405,16 +418,18 @@ export const HealthRecordsTraditionalView: React.FC<TraditionalViewProps> = ({
                   <p className="text-sm text-muted-foreground">{formatHealthDate(gen.test_date)}</p>
                 </div>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() =>
-                  onDeleteItem('genetic_screening', gen.id, `${gen.provider} genetic test`)
-                }
-                aria-label={`Delete ${gen.provider} genetic test`}
-              >
-                <Trash2 className="h-4 w-4 text-destructive" />
-              </Button>
+              {canDelete && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() =>
+                    onDeleteItem('genetic_screening', gen.id, `${gen.provider} genetic test`)
+                  }
+                  aria-label={`Delete ${gen.provider} genetic test`}
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              )}
               {gen.results.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {gen.results.map((marker, idx) => (

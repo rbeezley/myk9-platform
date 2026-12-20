@@ -6,8 +6,6 @@ import {
   type JudgeNameParts,
 } from '@/services/database/_shared/judgeNamesByClass';
 import type { ClassTrialRow } from './resolveClassTrials';
-import type { ClassLookupRows } from './classLookupRows';
-import { confirmedJudgeByClass } from '@/services/database/_shared/judgeNamesByClass';
 
 interface JudgeNameClassRow {
   id: string;
@@ -41,9 +39,7 @@ export async function resolveJudgeNamesForClassRows(
   shareRead: ShareRead = readNow,
   preloadedTrials?: ReadonlyArray<ClassTrialRow>,
   /** Called when a lookup failed and was skipped, so a caller can tell a partial answer. */
-  onPartialFailure?: () => void,
-  /** MYK9-3244 spike: the class bundle's `get_shows_judges` rows. */
-  lookups?: ClassLookupRows
+  onPartialFailure?: () => void
 ): Promise<Map<string, JudgeNameParts | null>> {
   const byClassId = new Map<string, JudgeNameParts | null>();
 
@@ -77,14 +73,8 @@ export async function resolveJudgeNamesForClassRows(
   // batch failed is absent, so its classes stay ABSENT from the result and every reader keeps
   // whatever it already had.
   const showIds = [...new Set(showIdByTrialId.values())].sort();
-  const partsByShowId = lookups
-    ? new Map(
-        lookups.show_ids.map(showId => [
-          showId,
-          confirmedJudgeByClass(lookups.judges.filter(row => row.show_id === showId)),
-        ])
-      )
-    : showIds.length === 0
+  const partsByShowId =
+    showIds.length === 0
       ? new Map<string, Map<string, JudgeNameParts>>()
       : await shareRead(`judges:${showIds.join(',')}`, () =>
           fetchShowsJudgeNameParts(showIds, { background: true })

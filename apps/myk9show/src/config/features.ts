@@ -116,11 +116,6 @@ export const features = {
   // as before. (MYK9-2933: on; the loader and its offline notice shipped in MYK9-2913.)
   replicationSkipPastShows: true,
 
-  // MYK9-3244 SPIKE: the cold unscoped trials and classes passes read through one
-  // `replication_class_bundle` call (counts, then rows plus class lookups). Off until measured;
-  // the spike build turns it on with VITE_CLASS_BUNDLE=true. Off: per-table reads, as before.
-  classBundle: import.meta.env.VITE_CLASS_BUNDLE === 'true',
-
   // An exhibitor-only device keeps armbands for the shows the person
   // entered or opened, not every published show (MYK9-3018). Staff accounts and devices whose
   // roles are not known yet are never filtered. Off: every visible show downloads, as before.

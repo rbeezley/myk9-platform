@@ -13,7 +13,6 @@ import { supabase } from '@/services/database/supabaseClient';
 import { logger } from '@/utils/logger';
 import { getTrialRegistry } from '@/features/registries';
 import type { ClassTrialRow } from './resolveClassTrials';
-import type { ClassLookupRows } from './classLookupRows';
 
 /**
  * A resolved rule. `forElement`/`forLevel` record which class configuration it was
@@ -114,9 +113,7 @@ export async function resolveTimeLimitRulesForClassRows(
   rows: RuleClassRow[],
   preloadedTrials?: ReadonlyArray<ClassTrialRow>,
   /** A sync pass nobody waits on; a judge's Set Max Time lookup stays a screen read. */
-  background = false,
-  /** MYK9-3244 spike: the class bundle's rules rows. */
-  lookups?: ClassLookupRows
+  background = false
 ): Promise<Map<string, TimeLimitRule> | null> {
   const tag = <Q>(query: Q): Q => (background ? asBackgroundRead(query) : query);
   const withTrial = rows.filter(row => !!row.trial_id);
@@ -144,14 +141,7 @@ export async function resolveTimeLimitRulesForClassRows(
     ...new Set(withTrial.map(row => getTrialRegistry(trialById.get(row.trial_id as string)).id)),
   ];
 
-  const { data: rules, error: rulesError } = lookups
-    ? {
-        data: lookups.sport_class_rules.filter(rule =>
-          (registries as string[]).includes(rule.sport_templates.organization)
-        ),
-        error: null,
-      }
-    : await tag(
+  const { data: rules, error: rulesError } = await tag(
     supabase
       .from('sport_class_rules')
       .select(

@@ -14,7 +14,7 @@ type ShowJudgeRows = NonNullable<
 >;
 
 /** The columns `get_shows_judges` also returns; it carries no city or state. */
-export type ShowJudgeNameRows = Array<Omit<ShowJudgeRows[number], 'city' | 'state'>>;
+type ShowJudgeNameRows = Array<Omit<ShowJudgeRows[number], 'city' | 'state'>>;
 
 async function callGetShowJudges(showId: string): Promise<ShowJudgeRows | null> {
   try {
@@ -143,7 +143,7 @@ export async function fetchShowsJudgeNameParts(
   return byShow;
 }
 
-export function confirmedJudgeByClass(data: ShowJudgeNameRows): Map<string, JudgeNameParts> {
+function confirmedJudgeByClass(data: ShowJudgeNameRows): Map<string, JudgeNameParts> {
   const byClass = new Map<string, JudgeNameParts>();
   // `judge_assignments_one_confirmed_judge_per_class` allows one confirmed row per class, so each
   // class gets that row's id AND name together.

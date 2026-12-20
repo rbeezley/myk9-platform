@@ -18,8 +18,6 @@ import {
   type SyncResult,
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
-import { features } from '@/config/features';
-import { bundledUnscopedCount, bundledUnscopedRows } from './classBundle';
 import { fetchKeysetPages } from './keysetPager';
 import {
   commitExclusion,
@@ -278,17 +276,8 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
       getPendingDeleteIds: ({ scope }) =>
         this.pendingDeletes.coveredIds(scope.value, past?.showIds),
       countsTowardRemoteCoverage: remote => !remote.deleted_at,
-      getRemoteRowCount: async ({ scope, signal }) => {
+      getRemoteRowCount: async ({ scope }) => {
         try {
-          // MYK9-3244 spike: a cold unscoped pass counts together with the classes pass.
-          if (
-            features.classBundle &&
-            !scope.value &&
-            !(await this.getSyncMetadata(''))?.lastFullSyncAt
-          ) {
-            const bundled = await bundledUnscopedCount('trials', past?.showIds, signal);
-            if (bundled !== null) return bundled;
-          }
           let query = asBackgroundRead(
             supabase.from('trials').select('id', { count: 'exact', head: true })
           ).is('deleted_at', null);
@@ -318,13 +307,8 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
           return undefined;
         }
       },
-      fetchRemoteRows: async ({ scope, since, cache, signal, forceFullSync }) => {
-        // MYK9-3244 spike: a cold unscoped full fetch reads together with the classes pass.
-        const bundled =
-          features.classBundle && !scope.value && forceFullSync && since <= 0
-            ? await bundledUnscopedRows('trials', past?.showIds, signal)
-            : null;
-        const rows = (bundled?.rows ?? await fetchKeysetPages({
+      fetchRemoteRows: async ({ scope, since, cache, signal }) => {
+        const rows = (await fetchKeysetPages({
           background: true,
           base: () => supabase.from('trials').select('*'),
           since,

@@ -9,7 +9,6 @@
 import { resolveCheckinCascade, type VisibilityPreset } from '@myk9/secretary';
 import { supabase } from './supabaseBackground';
 import type { ClassTrialRow } from './resolveClassTrials';
-import type { ClassLookupRows } from './classLookupRows';
 
 export interface ResolvedClassVisibility {
   selfCheckinEnabled: boolean;
@@ -33,9 +32,7 @@ type ClassScopeRow = { id: string | number; trial_id?: string | null };
  */
 export async function resolveVisibilityForClassRows(
   rows: ClassScopeRow[],
-  preloadedTrials?: ReadonlyArray<ClassTrialRow>,
-  /** MYK9-3244 spike: the class bundle's sources, read for these rows. */
-  lookups?: ClassLookupRows
+  preloadedTrials?: ReadonlyArray<ClassTrialRow>
 ): Promise<Map<string, ResolvedClassVisibility>> {
   const result = new Map<string, ResolvedClassVisibility>();
   const scopedRows = [
@@ -52,13 +49,7 @@ export async function resolveVisibilityForClassRows(
           supabase.from('trials').select('id, show_id').in('id', trialIds)
         );
     const showIds = [...new Set(trials.flatMap(trial => (trial.show_id ? [trial.show_id] : [])))];
-    const [shows, trialOverrides, classOverrides] = lookups
-      ? [
-          lookups.show_visibility_settings.filter(row => showIds.includes(row.show_id)),
-          lookups.trial_visibility_overrides.filter(row => trialIds.includes(row.trial_id)),
-          lookups.class_visibility_overrides.filter(row => classIds.includes(row.class_id)),
-        ]
-      : await Promise.all([
+    const [shows, trialOverrides, classOverrides] = await Promise.all([
       readBatch('show_visibility_settings', showIds, () =>
         supabase
           .from('show_visibility_settings')

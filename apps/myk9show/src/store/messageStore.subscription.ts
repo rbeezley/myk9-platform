@@ -148,7 +148,7 @@ export function createMessageSubscriptions(
         };
       });
       get().recalculateUnread();
-      await resolveSenderNames(get, set);
+      await resolveSenderNames(get, set, touched);
       if (!isCurrent()) return true;
       notifyNew(before, touched);
       return true;

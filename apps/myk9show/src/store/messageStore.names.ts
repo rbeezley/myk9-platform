@@ -9,18 +9,20 @@ const NAME_THREADS = 200;
  * The one place sender names are filled in after messages merge into the store (a batched read, a
  * reconnect recovery, a live reply). The exhibitor cannot read the secretary's people row, so
  * messages arrive unnamed: reuse names already resolved on this device, and ask the server only
- * for senders in the user's OWN threads not seen yet (staff name a thread when they open it).
+ * for senders in the user's OWN threads not seen yet, plus `liveThreadIds` (threads a live signal
+ * just changed, in which staff also meet new senders). Bulk hydration stays limited to own threads.
  * Display-only: a failed lookup leaves the names unset.
  */
 export async function resolveSenderNames(
   get: StoreApi<MessageState>['getState'],
-  set: StoreApi<MessageState>['setState']
+  set: StoreApi<MessageState>['setState'],
+  liveThreadIds: ReadonlySet<string> = new Set()
 ): Promise<void> {
   const { messagesByThread, threads, currentUserId } = get();
   if (currentUserId === null) return;
   const names = knownSenderNames(messagesByThread);
   const needLookup = threads
-    .filter(t => t.participant_id === currentUserId)
+    .filter(t => t.participant_id === currentUserId || liveThreadIds.has(t.id))
     .map(t => t.id)
     .filter(id =>
       (messagesByThread[id] ?? []).some(

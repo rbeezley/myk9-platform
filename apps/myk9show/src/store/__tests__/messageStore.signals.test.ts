@@ -217,6 +217,19 @@ describe('message live signals', () => {
     ).toEqual(['Laura Lee']);
   });
 
+  it('names a live reply from a new sender in a thread the staff user does not own', async () => {
+    const sub = await joined();
+    db.names = [{ sender_id: 'participant-1', sender_name: 'Pat Exhibitor' }];
+    db.messages = [message('s1')];
+
+    sub.listener(signal('s1'));
+    await settle();
+
+    expect(useMessageStore.getState().messagesByThread['thread-1']?.[0]?.sender_name).toBe(
+      'Pat Exhibitor'
+    );
+  });
+
   it('keeps resolved sender names when a reconnect re-reads the show', async () => {
     useMessageStore.getState().setCurrentUserId('participant-1');
     const sub = await joined();

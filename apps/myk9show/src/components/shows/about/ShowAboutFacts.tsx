@@ -105,3 +105,6 @@ export function ShowAboutEntries({ show, entryCount }: { show: Show; entryCount:
     </section>
   );
 }
+
+// The withdrawal policy lives in its own file (MYK9-3253); its consumers keep this import.
+export { ShowAboutWithdrawal } from './ShowAboutWithdrawal';

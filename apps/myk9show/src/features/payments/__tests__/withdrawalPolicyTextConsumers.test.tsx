@@ -12,7 +12,7 @@ import { RemoveFromClassDialog } from '@/components/entries/RemoveFromClassDialo
 import { RefundEntryDialog } from '@/components/entries/management/RefundEntryDialog';
 import { RequestPaymentDialog } from '@/components/entries/management/RequestPaymentDialog';
 import { CartSummary } from '@/components/cart/CartSummary';
-import { ShowAboutWithdrawal } from '@/components/shows/about/ShowAboutWithdrawal';
+import { ShowAboutWithdrawal } from '@/components/shows/about/ShowAboutFacts';
 import { useCartStore } from '@/store/cartStore';
 import type { CartWithDetails } from '@/store/cartStore.types';
 

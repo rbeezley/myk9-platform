@@ -18,9 +18,8 @@
  *   E2E_CLUB_ADMIN_PASSWORD — a club-admin-only actor. Its email is fixed, not
  * overridable; the seeds hard-code it.
  *
- * Nightly (nightly-e2e.yml) supplies it to the isolated stack: the repository secret when it
- * exists, otherwise a throwaway password minted for that run (MYK9-3039), so specs that sign in as
- * CLUB_ADMIN run there instead of skipping. Pull-request smoke does not run them. Assertions about
+ * Nightly (nightly-e2e.yml) mints a throwaway password for the isolated stack on every run
+ * (MYK9-3039), so specs that sign in as CLUB_ADMIN run there instead of skipping. Pull-request smoke does not run them. Assertions about
  * club SCOPING that need no browser belong in supabase/tests/club_secretary_grant_test.sql, which
  * builds its own actor inside
  * a rolled-back transaction and runs on every CI push.

@@ -34,10 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     if: vars.MYK9SHOW_REGRESSION_CI_ENABLED == 'true'
-    env:
-      # Club-admin-only fixture (MYK9-137, MYK9-3039). Job-level so every step below gets it:
-      # provisioning (prepare, reset), the specs that sign in as it, and the artifact secret scan.
-      E2E_CLUB_ADMIN_PASSWORD: ${{ secrets.E2E_CLUB_ADMIN_PASSWORD }}
 
     steps:
       - uses: actions/checkout@v7
@@ -57,15 +53,14 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # The isolated stack is thrown away every run, so the club-admin account needs no stored
-      # secret: when the repository secret is unset, mint a one-run password so the responsive
-      # Members suite signs in instead of skipping (MYK9-3039).
-      - name: Mint throwaway club-admin password when the secret is unset
+      # secret: mint a one-run password after the install (so no install script ever sees it) and
+      # before prepare, so the account is created with it and the responsive Members suite signs
+      # in instead of skipping (MYK9-3039).
+      - name: Mint throwaway club-admin password
         run: |
-          if [ -z "$E2E_CLUB_ADMIN_PASSWORD" ]; then
-            pw="Tmp-$(openssl rand -hex 16)!"
-            echo "::add-mask::$pw"
-            echo "E2E_CLUB_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"
-          fi
+          pw="Tmp-$(openssl rand -hex 16)!"
+          echo "::add-mask::$pw"
+          echo "E2E_CLUB_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"
 
       - name: Reserve Supabase host ports
         run: bash scripts/ci/reserve-supabase-ports.sh

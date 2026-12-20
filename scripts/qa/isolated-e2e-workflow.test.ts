@@ -47,10 +47,19 @@ describe('isolated Playwright regression workflow', () => {
     expect(regressionScript).not.toContain('test:e2e:regression --');
   });
 
-  it('gives the club-admin account a password every run, minted when the secret is unset', () => {
-    expect(workflow).toContain('E2E_CLUB_ADMIN_PASSWORD: ${{ secrets.E2E_CLUB_ADMIN_PASSWORD }}');
-    expect(workflow.match(/E2E_CLUB_ADMIN_PASSWORD: \$\{\{ secrets/g)).toHaveLength(1);
-    expect(workflow).toContain('echo "E2E_CLUB_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"');
+  it('mints a masked one-run club-admin password after install and before prepare', () => {
+    const mint = workflow.indexOf('- name: Mint throwaway club-admin password');
+    const install = workflow.indexOf('- name: Install dependencies');
+    const prepare = workflow.indexOf('- name: Prepare isolated Supabase target');
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(mint).toBeGreaterThan(install);
+    expect(prepare).toBeGreaterThan(mint);
+    const step = workflow.slice(mint, workflow.indexOf('\n      - ', mint + 1));
+    expect(step).toContain('echo "::add-mask::$pw"');
+    expect(step).toContain('echo "E2E_CLUB_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"');
+    // A stored secret (or any step-level value) would overwrite the minted password.
+    expect(workflow).not.toContain('E2E_CLUB_ADMIN_PASSWORD: ');
+    expect(workflow).not.toContain('secrets.E2E_CLUB_ADMIN_PASSWORD');
   });
 
   it('hands the Stripe test key to staging and both regression passes, never to GITHUB_ENV', () => {

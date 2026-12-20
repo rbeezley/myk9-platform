@@ -73,8 +73,8 @@ const REGRESSION_SPECS = [
   // MYK9-3218: /clubs cards at 375px, View Club overlaps nothing and names are not cut short.
   '**/clubs-cards-phone-layout.spec.ts',
   // MYK9-3039: club-admin Members roster contained at 375, 390, 768, 820 and 1440px (Actions never
-  // scrolls out of view). Signs in as the club-admin account; the workflow supplies a throwaway
-  // password when the secret is unset, so it never skips here.
+  // scrolls out of view). Signs in as the club-admin account; the workflow mints a throwaway
+  // password every run, so it never skips here.
   '**/club-admin/clubAdminResponsiveMembers.spec.ts',
   // MYK9-1498: walks promoted from the 2026-10-29 evidence sweep. Each writes real
   // rows (disposable entries, a disposable steward, planted cart lines) and skips

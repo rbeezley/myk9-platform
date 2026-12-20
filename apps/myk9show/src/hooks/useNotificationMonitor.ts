@@ -4,7 +4,11 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useNotificationDelivery } from '@/hooks/useNotificationDelivery';
 import { useShowChannelsLive } from '@/hooks/useShowChannelsLive';
-import { fetchClassSnapshot, fetchNotificationSnapshot } from '@/hooks/notificationSnapshotSources';
+import {
+  fetchClassSnapshot,
+  fetchNotificationSnapshot,
+  fetchWatchedClassIds,
+} from '@/hooks/notificationSnapshotSources';
 import { mergeClassSnapshot, mergeShowSnapshot } from '@/hooks/notificationSnapshotMerge';
 import { useShowDayData } from '@/hooks/queries/useShowDayData';
 import { useShowStore } from '@/store/showStore';
@@ -172,6 +176,15 @@ export function useNotificationMonitor(): void {
     preferences.enabled && userWithRoles && hasWatched ? showIds : EMPTY_SHOW_IDS
   );
 
+  // MYK9-3267: the snapshot holds only classes with a watched dog, so a full read follows a change
+  // of the watch set (effect below). A class first seen then is a silent baseline.
+  const watchKey = useMemo(() => {
+    const favorites = [...favoriteArmbandsByShow]
+      .map(([showId, armbands]) => `${showId}:${[...armbands].sort().join('|')}`)
+      .sort();
+    return `${dogIdsKey};${favorites.join(';')}`;
+  }, [dogIdsKey, favoriteArmbandsByShow]);
+
   const queryClient = useQueryClient();
   const queryClientRef = useRef(queryClient);
   const snapshotQuery = useQuery({
@@ -179,7 +192,7 @@ export function useNotificationMonitor(): void {
     queryFn: async (): Promise<NotificationSnapshot> => {
       const startedAt = Date.now();
       if (showIds.length === 0) return { entries: [], classes: [], startedAt };
-      return { ...(await fetchNotificationSnapshot(showIds)), startedAt };
+      return { ...(await fetchNotificationSnapshot(showIds, watchSet)), startedAt };
     },
     enabled: queryEnabled,
     staleTime: 30_000,
@@ -475,6 +488,9 @@ export function useNotificationMonitor(): void {
     let fullPending = false;
     const showsPending = new Set<string>();
     const classesPending = new Map<string, Set<string>>();
+    // Classes the monitor does not hold, named by an entries signal: whether one now holds a watched
+    // dog is asked once per debounced read, not once per signal (MYK9-3267).
+    const unknownPending = new Map<string, Set<string>>();
 
     const readNarrow = async (
       base: NotificationSnapshot,
@@ -485,7 +501,7 @@ export function useNotificationMonitor(): void {
       const showReads = new Map<string, Read>();
       const classReads: Array<{ showId: string; ids: Set<string>; fresh: Read }> = [];
       const readShow = async (showId: string) => {
-        showReads.set(showId, await fetchNotificationSnapshot([showId]));
+        showReads.set(showId, await fetchNotificationSnapshot([showId], watchSetRef.current));
       };
       await Promise.all([
         ...[...shows].map(readShow),
@@ -533,10 +549,22 @@ export function useNotificationMonitor(): void {
         latestSnapshotUserRef.current !== userIdRef.current;
       const shows = new Set(showsPending);
       const classes = new Map(classesPending);
+      const unknown = new Map(unknownPending);
       fullPending = false;
       showsPending.clear();
       classesPending.clear();
+      unknownPending.clear();
       try {
+        // A full read covers whatever was unknown. Otherwise a class that now holds a watched dog
+        // (a late entry, a move-up, an armband assigned) has its whole show read, and the class is
+        // a silent baseline.
+        if (!full) {
+          for (const [showId, ids] of unknown) {
+            if (shows.has(showId)) continue;
+            const watched = await fetchWatchedClassIds([showId], watchSetRef.current, [...ids]);
+            if (watched.length > 0) shows.add(showId);
+          }
+        }
         if (full) {
           const result = await refetchSnapshot();
           // A failed refetch resolves with the cache's older data: it must not rewind the
@@ -588,9 +616,29 @@ export function useNotificationMonitor(): void {
         // Legacy or unscoped: nothing says what changed, so read everything.
         fullPending = true;
       } else {
-        const ids = classesPending.get(showId) ?? new Set<string>();
-        for (const classId of signal.classIds) ids.add(classId);
-        classesPending.set(showId, ids);
+        // MYK9-3267: the snapshot holds only watched classes. A class it lacks can matter only when an
+        // entry arrives in it (a class row change adds no entry), and that is asked at the next
+        // debounced read.
+        const base = latestSnapshotRef.current;
+        const known = base ? new Set(base.classes.map(row => (row as { id: string }).id)) : null;
+        const named = known
+          ? signal.classIds.filter(classId => known.has(classId))
+          : signal.classIds;
+        const unknownIds =
+          known && signal.table === 'entries'
+            ? signal.classIds.filter(classId => !known.has(classId))
+            : [];
+        if (unknownIds.length > 0) {
+          const ids = unknownPending.get(showId) ?? new Set<string>();
+          for (const classId of unknownIds) ids.add(classId);
+          unknownPending.set(showId, ids);
+        }
+        if (named.length === 0 && unknownIds.length === 0) return;
+        if (named.length > 0) {
+          const ids = classesPending.get(showId) ?? new Set<string>();
+          for (const classId of named) ids.add(classId);
+          classesPending.set(showId, ids);
+        }
       }
       nudge();
     };
@@ -602,6 +650,10 @@ export function useNotificationMonitor(): void {
       fullPending = true;
       void refresh();
     };
+    if (watchChangedUnreadRef.current) {
+      watchChangedUnreadRef.current = false;
+      refreshNowRef.current();
+    }
     return () => {
       disposed = true;
       // The base of a narrow read belongs to these shows and this user; the next read is full.
@@ -624,6 +676,27 @@ export function useNotificationMonitor(): void {
     } else if (!wasQueryEnabledRef.current) refreshNowRef.current?.();
     wasQueryEnabledRef.current = queryEnabled;
   }, [queryEnabled]);
+
+  const lastWatchKeyRef = useRef(watchKey);
+  const watchChangedUnreadRef = useRef(false);
+  const wasEnabledForWatchRef = useRef(queryEnabled);
+  useEffect(() => {
+    const wasEnabled = wasEnabledForWatchRef.current;
+    wasEnabledForWatchRef.current = queryEnabled;
+    if (lastWatchKeyRef.current === watchKey) return;
+    lastWatchKeyRef.current = watchKey;
+    // Another show-set's cached snapshot was read under the old watch set and must not come back.
+    const currentShows = JSON.stringify(showIds);
+    queryClient.removeQueries({
+      queryKey: ['notification-monitor', 'entries'],
+      predicate: query => JSON.stringify(query.queryKey[2]) !== currentShows,
+    });
+    // Just becoming enabled is the effect above's read; the monitor's subscription may not exist
+    // yet, and the read is then made when it does.
+    if (!queryEnabled || !wasEnabled) return;
+    if (refreshNowRef.current) refreshNowRef.current();
+    else watchChangedUnreadRef.current = true;
+  }, [watchKey, queryEnabled, queryClient, showIds]);
 
   // Catch up when a channel returns to SUBSCRIBED: the interval was off, and
   // signals sent during the gap are lost. Skipped before the first baseline,

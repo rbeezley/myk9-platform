@@ -199,7 +199,9 @@ test('secretary: startup, returning, idle, open show, messages, reconnect', asyn
     'secretary-steady-idle-60s': dashboard,
     'secretary-open-show': {
       path: new RegExp(`/shows/${SHOW_ID}(?:\\?|$)`),
-      text: /Entry Forms\s*[1-9]/,
+      // The Entry Forms tab no longer carries a count (MYK9-3247); the show map's summary line
+      // ("N trials · M classes · K entries") needs the synced entries.
+      text: /[1-9]\d* entries/,
     },
     'secretary-messages': {
       path: new RegExp(`/secretary/messages.*${SHOW_ID}`),

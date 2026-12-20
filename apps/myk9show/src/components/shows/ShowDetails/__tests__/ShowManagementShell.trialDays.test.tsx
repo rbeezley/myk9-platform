@@ -141,10 +141,7 @@ function props(): ShowManagementShellProps {
     canonicalShowHref: '/shows/show-1',
     activeManagementSection: undefined,
     tabs,
-    sectionTabs: buildShowManagementTabDefs({
-      catalogEntryCount: 0,
-      managerEntryDataUnavailable: false,
-    }),
+    sectionTabs: buildShowManagementTabDefs(),
   };
 }
 

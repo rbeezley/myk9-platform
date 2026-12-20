@@ -14,9 +14,10 @@
  *  1. The head has NO evidence of its own. Evidence for the exact head always
  *     decides alone, so a withdrawal or a fresh review is never outvoted.
  *  2. Walking the FIRST-parent chain from the head, every commit is a merge
- *     with exactly two parents, and its second parent is an ancestor of (or
- *     equal to) the base branch tip. A commit of the PR's own, or a merge of
- *     any other branch, ends the walk with no carry.
+ *     with exactly two parents whose second parent is an ancestor of (or
+ *     equal to) the base branch tip, or a carry-safe commit of the PR's own
+ *     (see ALLOWANCE COMMITS). Any other commit of the PR's own, or a merge
+ *     of any other branch, ends the walk with no carry.
  *  3. The walk reaches a commit that has carryable evidence within MAX_STEPS.
  *     The NEAREST such commit decides, so a later withdrawal on it still wins.
  *  4. PROTECTED files = what the PR changed at the reviewed commit, what it
@@ -30,6 +31,15 @@
  *     most COMPARE_FILE_CAP (300) files whatever the paging, so a list that
  *     reaches the cap may be cut short and is refused, as is an unusable PR
  *     file list.
+ *
+ * ALLOWANCE COMMITS (MYK9-3308). A commit of the PR's own (one
+ * parent) may also sit on the walk when every file it touches is CARRY-SAFE:
+ * a bundle allowance file (see carrySafe below), not renamed and not deleted.
+ * Such a commit changes no code the review judged and no code CI runs. Rule 2 then reads "a base merge or a
+ * carry-safe commit", and rule 4(b) relaxes to: the tree diff since the
+ * reviewed commit may touch a protected file only when that file is
+ * carry-safe, not renamed and still present. What the base brought in must
+ * still miss every protected file.
  *
  * Owner overrides are never carried (withdrawals of them are: see
  * review-gate.ts). Any error from GitHub means no carry (fail closed).
@@ -54,6 +64,30 @@ export interface CarryInput {
   changedFiles: readonly string[];
   renamedFromFiles: readonly string[];
   fileListUnusable: boolean;
+}
+
+/**
+ * Files a commit of the PR's own may touch without voiding a clean review
+ * (MYK9-3308): a bundle allowance file only. It is data, not code: nothing
+ * runs it, and check-bundle-budget.js bounds and validates every one.
+ * Tests, specs and walkthrough clips are deliberately NOT here. Three review
+ * rounds showed that executable test code cannot be judged harmless from the
+ * diff (a skip can hide in an option object, a shorthand property or a
+ * multiline declaration), an existing test may be a guard anywhere in app
+ * source (review-tier.ts), and the walkthrough clips run as a PR check.
+ */
+const CARRY_SAFE: readonly RegExp[] = [
+  /^apps\/myk9show\/scripts\/bundle-allowances\/MYK9-\d+\.json$/,
+];
+
+export function carrySafe(file: string): boolean {
+  return CARRY_SAFE.some(p => p.test(file));
+}
+
+interface FileChange {
+  filename: string;
+  previous: string;
+  status: string;
 }
 
 export interface CarryResult {
@@ -103,6 +137,41 @@ function filesInCompare(
   return records.flatMap(line => line.split('\t').filter(Boolean));
 }
 
+/** Every changed file in `from...to` with its status; undefined when the list may be cut short. */
+function changesInCompare(
+  run: CarryGhRunner,
+  repo: string,
+  from: string,
+  to: string
+): FileChange[] | undefined {
+  const records = run([
+    'api',
+    '--paginate',
+    '--jq',
+    '(.files // [])[] | {filename, previous_filename, status} | @json',
+    `repos/${repo}/compare/${encodeURIComponent(from)}...${encodeURIComponent(to)}?per_page=100`,
+  ])
+    .split('\n')
+    .filter(line => line.trim() !== '');
+  if (records.length >= COMPARE_FILE_CAP) return undefined;
+  return records.map(line => {
+    const r = JSON.parse(line) as Record<string, unknown>;
+    if (typeof r.filename !== 'string' || typeof r.status !== 'string') {
+      throw new Error('compare file record without a name or status');
+    }
+    return {
+      filename: r.filename,
+      previous: typeof r.previous_filename === 'string' ? r.previous_filename : '',
+      status: r.status,
+    };
+  });
+}
+
+/** A change a carried review may ride: a carry-safe file, not renamed, still present. */
+function harmless(c: FileChange): boolean {
+  return carrySafe(c.filename) && c.previous === '' && c.status !== 'removed';
+}
+
 function isAheadOf(run: CarryGhRunner, repo: string, from: string, to: string): boolean {
   return (
     run(['api', `repos/${repo}/compare/${from}...${to}`, '--jq', '.status']).trim() === 'ahead'
@@ -119,15 +188,21 @@ export function findCarriedHead(run: CarryGhRunner, input: CarryInput): CarryRes
     let cur = input.headSha.toLowerCase();
     for (let step = 0; step < MAX_CARRY_STEPS; step += 1) {
       const [first, second, ...rest] = parents(run, input.repo, cur);
-      if (!first || !second || rest.length > 0) return undefined;
-      if (!isAncestorOfBase(run, input.repo, second, input.baseRefName)) return undefined;
-      const brought = filesInCompare(run, input.repo, first, second);
-      if (!brought) return undefined;
-      incoming.push(...brought);
+      if (!first || rest.length > 0) return undefined;
+      if (second) {
+        if (!isAncestorOfBase(run, input.repo, second, input.baseRefName)) return undefined;
+        const brought = filesInCompare(run, input.repo, first, second);
+        if (!brought) return undefined;
+        incoming.push(...brought);
+      } else {
+        // A commit of the PR's own: only bundle allowance changes (MYK9-3308).
+        const own = changesInCompare(run, input.repo, first, cur);
+        if (!own || own.length === 0 || !own.every(harmless)) return undefined;
+      }
       cur = first;
       if (!matchesReviewed(cur, input.reviewedHeads)) continue;
       if (!isAheadOf(run, input.repo, cur, input.headSha)) return undefined;
-      const sinceReview = filesInCompare(run, input.repo, cur, input.headSha);
+      const sinceReview = changesInCompare(run, input.repo, cur, input.headSha);
       const reviewedPr = filesInCompare(run, input.repo, input.baseRefName, cur);
       if (!sinceReview || !reviewedPr) return undefined;
       const protectedFiles = new Set([
@@ -135,7 +210,10 @@ export function findCarriedHead(run: CarryGhRunner, input: CarryInput): CarryRes
         ...input.renamedFromFiles,
         ...reviewedPr,
       ]);
-      const touched = [...incoming, ...sinceReview].some(file => protectedFiles.has(file));
+      if (incoming.some(file => protectedFiles.has(file))) return undefined;
+      const touched = sinceReview.some(
+        c => (protectedFiles.has(c.filename) || protectedFiles.has(c.previous)) && !harmless(c)
+      );
       return touched ? undefined : { from: cur };
     }
   } catch {

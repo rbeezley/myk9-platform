@@ -263,7 +263,7 @@ export function SecretaryCockpit({
 
   return (
     <div className="space-y-2" data-testid="secretary-cockpit">
-      {/* One line across the top that opens the Needs Attention tab (MYK9-1727, MYK9-3254). */}
+      {/* An incident needing follow-up stays loud here; the rest is on Needs Attention (MYK9-3285). */}
       {attentionLink}
 
       {isEveryClassComplete(snapshot.classes) && <CockpitResultsHandoff showId={snapshot.showId} />}

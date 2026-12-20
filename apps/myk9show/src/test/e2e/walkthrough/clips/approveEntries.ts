@@ -35,8 +35,12 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
     return { startPath: `/shows/${SHOW_ID}` };
   },
   async ready(page) {
-    // The tab's count appears once the forms have synced; a click before that is lost.
-    await page.getByRole('tab', { name: /Entry Forms\s*\d+/ }).waitFor({ timeout: 60000 });
+    // The tab has no count (MYK9-3247); the show map's "N entries" line appears once the forms
+    // have synced, and a click before that is lost.
+    await page
+      .getByText(/[1-9]\d* entries/)
+      .first()
+      .waitFor({ timeout: 60000 });
   },
   async run(c) {
     const p = c.page;
@@ -48,7 +52,7 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
     await c.caption('open');
     await c.click(form, 2500);
     await c.caption('accept');
-    await c.click(p.getByRole('button', { name: 'Accept', exact: true }), 3000);
+    await c.click(p.getByRole('button', { name: /^Accept (this entry|these \d+)/ }), 3000);
     await expect
       .poll(() =>
         c.db.scalar(
@@ -57,7 +61,7 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
       )
       .toBe('3');
     await c.caption('payment');
-    await c.click(p.getByRole('button', { name: /^Cash/ }), 1800);
+    await c.click(p.getByRole('button', { name: 'Record cash payment' }), 1800);
     await c.click(p.getByRole('button', { name: 'Confirm', exact: true }), 3000);
     // The cash went into the form's ledger, and the entries read paid.
     await expect

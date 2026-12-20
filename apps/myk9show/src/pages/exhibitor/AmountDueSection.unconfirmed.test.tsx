@@ -44,7 +44,7 @@ describe('AmountDueSection — an unconfirmed balance', () => {
       <AmountDueSection summary={UNKNOWN_ENTRY_BALANCE_SUMMARY} isLoading={false} isError={false} />
     );
 
-    expect(screen.queryByText('Current entries are paid up.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing is due right now.')).not.toBeInTheDocument();
     expect(screen.queryByText('$0.00')).not.toBeInTheDocument();
     expect(screen.getByText(/haven't been able to confirm your balance/i)).toBeInTheDocument();
   });
@@ -52,7 +52,7 @@ describe('AmountDueSection — an unconfirmed balance', () => {
   it('still claims "paid up" for a CONFIRMED zero balance', () => {
     render(<AmountDueSection summary={summary()} isLoading={false} isError={false} />);
 
-    expect(screen.getByText('Current entries are paid up.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing is due right now.')).toBeInTheDocument();
     expect(screen.getByText('$0.00')).toBeInTheDocument();
   });
 

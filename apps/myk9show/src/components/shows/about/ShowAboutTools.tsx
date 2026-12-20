@@ -6,19 +6,21 @@ import { DETAILS_PANEL, DETAILS_SECTION_HEADING } from './detailsStyles';
 
 /**
  * Tools & logs (MYK9-3253): Access codes, Show activity and Email delivery as rows of one list.
- * Each keeps its home and its rules: the codes stay on Show Desk's shared panel and are hidden
+ * Each keeps its rules: the codes open Show Desk's shared panel over Details and are hidden
  * when judges do not score on devices, activity is manager-only and reads only once opened, and
  * Email delivery is scoped to this show.
  */
 export function ShowAboutTools({
   showId,
   showName,
+  showDate,
   timeZone,
   canManageShow,
   usesDeviceScoring,
 }: {
   showId: string;
   showName: string;
+  showDate: string | undefined;
   timeZone: string;
   canManageShow: boolean;
   usesDeviceScoring: boolean | undefined;
@@ -30,7 +32,12 @@ export function ShowAboutTools({
       </h2>
       <div className={DETAILS_PANEL}>
         {canManageShow && (
-          <ShowAboutAccessCodesLink showId={showId} usesDeviceScoring={usesDeviceScoring} />
+          <ShowAboutAccessCodesLink
+            showId={showId}
+            showName={showName}
+            showDate={showDate}
+            usesDeviceScoring={usesDeviceScoring}
+          />
         )}
         {canManageShow && (
           <ShowActivitySection

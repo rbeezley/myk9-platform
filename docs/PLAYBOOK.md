@@ -154,6 +154,18 @@ unavailable — <why>"` and `DEFERRED_REVIEW=<ISSUE-ID>` for the Codex re-review
   exists to prevent. A convergence stop still owes the `Deferred re-review:` issue
   AND the restructure proposal.
 
+  From an agent shell, a convergence stop posts only on the narrow everyday scope
+  (`scripts/qa/agent-override-scope.ts`) or on the UI-only route
+  (`scripts/qa/agent-override-ui.ts`, MYK9-3309): after three or more FINISHED
+  Codex/agy findings rounds on distinct heads, the latest round is of this head,
+  every finding in it is a P2 or P3 tagged `[ui]` by the reviewer, and every
+  finished round on the PR wrote `Sensitive: none` for the code it read, on a PR whose files are app source, public
+  assets or docs outside `docs/agents/`, and outside the hard guardrails
+  (review-tier guardrail folders, ringside and check-in desk, offline data, guard
+  test suites). File names are not matched: the reviewer's `Sensitive:` line rules
+  out money, sign-in, security and the rest. Anything else needs the owner's typed
+  words.
+
   Then run:
 
   ```bash
@@ -202,7 +214,14 @@ that follows this playbook can regress.
   own floor still applies. An `owner` override is never carried, but an owner
   withdrawal is, so it keeps blocking; a later withdrawal on the reviewed commit
   still wins; any GitHub error means no carry. Any push that is not such a merge
-  needs a fresh review as before.
+  needs a fresh review as before, except the allowance commits below.
+- **A review also survives bundle allowance commits (MYK9-3308).** A commit
+  of the PR's own may sit on that chain when every file it touches is a bundle
+  allowance file (`apps/myk9show/scripts/bundle-allowances/MYK9-<n>.json`), not
+  renamed and not deleted; the tree diff since the reviewed commit may touch a
+  PR file only under the same rule. Tests, specs and walkthrough clips do not
+  carry: three Codex rounds showed executable test code cannot be judged
+  harmless from its diff. The status line says `carried from <sha>`.
 - **Deferred re-review reconciliation (MYK9-533).** The `owner` override's
   `Deferred re-review: <ISSUE-ID>` line is validated by shape only at merge
   time (`[A-Z][A-Z0-9]*-\d+`), never checked to resolve — `MYK9-999999` parses

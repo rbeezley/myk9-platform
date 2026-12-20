@@ -156,7 +156,7 @@ export function AmountDueSection({
             <h2 className="text-sm font-medium text-muted-foreground">Amount due</h2>
             <p className="text-2xl font-semibold tabular-nums text-success">$0.00</p>
           </div>
-          <p className="text-right text-sm text-muted-foreground">Current entries are paid up.</p>
+          <p className="text-right text-sm text-muted-foreground">Nothing is due right now.</p>
         </CardContent>
       </Card>
     );

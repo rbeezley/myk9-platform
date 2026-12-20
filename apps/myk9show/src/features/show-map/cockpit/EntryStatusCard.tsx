@@ -1,3 +1,4 @@
+import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
@@ -7,10 +8,9 @@ import { useCopyShowLink } from '@/features/premium/useCopyShowLink';
 import { getTrialTimezone } from '@/features/registries';
 import { buildShowDeskLateEntryPath } from '@/pages/RegistrationWizardPage.routes';
 import { useShowStatusChange } from '@/components/shows/useShowStatusChange';
-import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Show } from '@/types/show-types';
 import { cn } from '@/lib/utils';
-import type { ShowMapClassInput, ShowMapTrialInput } from '../showMapTypes';
+import type { ShowMapTrialInput } from '../showMapTypes';
 
 import {
   buildEntryStatusCard,
@@ -22,10 +22,8 @@ import { usePublishSteps } from './usePublishSteps';
 interface EntryStatusCardProps {
   show: Show;
   trials: ShowMapTrialInput[];
-  classes: ShowMapClassInput[];
   now: Date;
-  judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
-  /** Where the publish steps are listed, when this card is not on the page that lists them. */
+  /** Where the publish steps are listed; Needs Attention when absent (MYK9-3285). */
   stepsHref?: string | undefined;
   /** Why "Add late entry" is unavailable (the Actions menu's reason); the button is disabled with it. */
   lateEntryReason?: string | undefined;
@@ -39,18 +37,6 @@ const PILL: Record<EntryStatusTone, string> = {
   ok: 'bg-success/15 text-success',
 };
 
-/** Opens the existing "Before you publish" list (or, in the last week, the show-day checklist). */
-function showPublishSteps() {
-  const list = document.querySelector<HTMLDetailsElement>('[data-testid="before-you-can-publish"]');
-  if (list) {
-    list.open = true;
-    list.scrollIntoView({ block: 'center' });
-    list.querySelector('summary')?.focus();
-    return;
-  }
-  document.getElementById('ready-for-show-day-title')?.scrollIntoView({ block: 'start' });
-}
-
 /**
  * MYK9-3058: Show Desk's one answer to "Am I ready to open entries, and what will exhibitors see?"
  * It carries no rules of its own: the steps are counted by the publish list and linked to it, the
@@ -60,16 +46,14 @@ function showPublishSteps() {
 export function EntryStatusCard({
   show,
   trials,
-  classes,
   now,
-  judges,
   stepsHref,
   lateEntryReason,
   previewReturnTo,
 }: EntryStatusCardProps) {
   const navigate = useNavigate();
-  const seeSteps = stepsHref ? () => navigate(stepsHref) : showPublishSteps;
-  const { steps, retry } = usePublishSteps(show, trials, classes, judges);
+  const seeSteps = () => navigate(stepsHref ?? getPublishRequirementsHref(show.id));
+  const { steps, retry } = usePublishSteps(show);
   const { copy, copied, url, blocked } = useCopyShowLink(show.id);
   const change = useShowStatusChange({
     showId: show.id,

@@ -98,6 +98,7 @@ describe('EntryFormChecklist next step', () => {
             title: '1 entry needs review',
             detail: '',
             entryIds: ['e1'],
+            entries: [{ id: 'e1', dogName: 'Ranger', where: '' }],
           },
           {
             kind: 'armband',
@@ -112,7 +113,7 @@ describe('EntryFormChecklist next step', () => {
       true
     );
 
-    const accept = list.getByRole('button', { name: 'Accept' });
+    const accept = list.getByRole('button', { name: /^Accept this entry/ });
     expect(accept).toBeDisabled();
     expect(isFilled(accept)).toBe(false);
     expect(isFilled(list.getByRole('button', { name: 'Assign armband to Bean' }))).toBe(true);

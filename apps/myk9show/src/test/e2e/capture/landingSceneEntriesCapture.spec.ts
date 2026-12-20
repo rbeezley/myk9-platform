@@ -407,7 +407,7 @@ test('captures the Entries open scene on the exhibitor’s phone and the secreta
     });
     const panel = desk.getByRole('region', { name: /^Entry form for / });
     const checklist = panel.getByRole('region', { name: 'To finish this form' });
-    const accept = checklist.getByRole('button', { name: 'Accept', exact: true });
+    const accept = checklist.getByRole('button', { name: /^Accept (this entry|these \d+)/ });
     await stage('the form panel', desk, async () => {
       await expect(checklist).toBeVisible({ timeout: 30_000 });
       await expect(accept).toBeVisible();

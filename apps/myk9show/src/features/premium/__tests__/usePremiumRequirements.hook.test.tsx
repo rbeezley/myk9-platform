@@ -3,8 +3,16 @@ import { render, screen, waitFor } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
 import { usePremiumRequirements } from '../usePremiumRequirements';
 
+interface OfficialsQueryMock {
+  data: unknown;
+  isLoading: boolean;
+  isSuccess?: boolean;
+  isRefetchError?: boolean;
+  fetchStatus?: 'idle' | 'fetching' | 'paused';
+}
+
 const harness = vi.hoisted(() => ({
-  officials: { data: undefined as unknown, isLoading: false },
+  officials: { data: undefined, isLoading: false } as OfficialsQueryMock,
   committee: null as string[] | null,
   own: [] as Array<{ id: string }>,
   officerReads: 0,
@@ -42,9 +50,16 @@ const show = (organization: string) =>
   }) as unknown as Show;
 
 function Probe({ org }: { org: string }) {
-  const { items, registry, loading } = usePremiumRequirements(show(org), [], [], [], true);
+  const { items, registry, loading, incomplete } = usePremiumRequirements(
+    show(org),
+    [],
+    [],
+    [],
+    true
+  );
   return (
     <div>
+      <span data-testid="incomplete">{String(incomplete === true)}</span>
       <span data-testid="loading">{String(loading === true)}</span>
       <span data-testid="registry">{registry ?? 'none'}</span>
       <span data-testid="count">{items.length}</span>
@@ -62,6 +77,9 @@ beforeEach(() => {
   harness.officials = {
     data: { secretaries: [], chairmen: [], stewards: [] },
     isLoading: false,
+    isSuccess: true,
+    isRefetchError: false,
+    fetchStatus: 'idle',
   };
   harness.committee = ['A', 'B', 'C', 'D', 'E'];
   harness.own = [];
@@ -143,5 +161,18 @@ describe('usePremiumRequirements (MYK9-2053)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('committee-href')).toHaveTextContent('/clubs/club-1?tab=members')
     );
+  });
+
+  it('is complete when every source read, and a floor when the officials re-read failed (MYK9-3285)', async () => {
+    const { unmount } = render(<Probe org="AKC" />);
+    await waitFor(() => expect(harness.officerReads).toBe(1));
+    await waitFor(() => expect(screen.getByTestId('incomplete')).toHaveTextContent('false'));
+    unmount();
+
+    // The cached answer is still used for the list, but the list is no longer "all there is".
+    harness.officials = { ...harness.officials, isRefetchError: true };
+    render(<Probe org="AKC" />);
+    await waitFor(() => expect(Number(screen.getByTestId('count').textContent)).toBeGreaterThan(0));
+    expect(screen.getByTestId('incomplete')).toHaveTextContent('true');
   });
 });

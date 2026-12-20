@@ -267,10 +267,7 @@ function shellProps(overrides: Partial<ShowManagementShellProps>): ShowManagemen
     canonicalShowHref: '/shows/show-1',
     activeManagementSection: undefined,
     tabs: makeTabs(),
-    sectionTabs: buildShowManagementTabDefs({
-      catalogEntryCount: 517,
-      managerEntryDataUnavailable: false,
-    }),
+    sectionTabs: buildShowManagementTabDefs(),
     ...overrides,
   };
 }
@@ -541,9 +538,11 @@ describe('ShowManagementShell', () => {
     );
   });
 
-  it('badges Entries with the show entry count the page already read', () => {
+  it('carries no count on Entry Forms: it counted entries while the list shows forms (MYK9-3247)', () => {
     renderShell();
-    expect(screen.getByRole('tab', { name: /^Entry Forms/ }).textContent).toContain('517');
+    const tab = screen.getByRole('tab', { name: /^Entry Forms/ });
+    expect(tab.textContent).not.toContain('517');
+    expect(tab.textContent?.replace(/\D/g, '')).toBe('');
   });
 
   it('keeps Entry Forms available without a separate armband search', () => {

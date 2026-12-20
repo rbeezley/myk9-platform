@@ -497,14 +497,7 @@ const ShowDetailsPage: React.FC = () => {
   // The secretary's tabs. Built here because every badge reads data this
   // page already loaded -- the Entries badge in particular counts the SAME
   // `secretaryEntries` read the Entries tab renders from (MYK9-630 AC3).
-  const sectionTabDefs: PrimaryTabDef[] = useMemo(
-    () =>
-      buildShowManagementTabDefs({
-        catalogEntryCount,
-        managerEntryDataUnavailable,
-      }),
-    [catalogEntryCount, managerEntryDataUnavailable]
-  );
+  const sectionTabDefs: PrimaryTabDef[] = useMemo(() => buildShowManagementTabDefs(), []);
 
   // Loading state
   if (fastLoading) {

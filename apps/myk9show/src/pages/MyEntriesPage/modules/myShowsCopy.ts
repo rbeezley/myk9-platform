@@ -39,6 +39,14 @@ export const ENTRIES_LOAD_ERROR =
  */
 export const PENDING_REVIEW_REASSURANCE = 'The show secretary is reviewing this entry.';
 
+/**
+ * On a class row the secretary waitlisted, with nothing paid (MYK9-3287). The
+ * entry keeps its place and awaits a decision (MYK9-2846). It sits on the row
+ * it speaks for, so it can never read as covering a sibling class that owes,
+ * and it promises neither acceptance nor a spot.
+ */
+export const WAITLIST_NOTHING_DUE = 'Nothing due unless it is accepted';
+
 /** The dog card's armband line: the number, or what is still to come. */
 export function armbandLabel(armband: string | undefined): string {
   const display = formatArmbandDisplay(armband);

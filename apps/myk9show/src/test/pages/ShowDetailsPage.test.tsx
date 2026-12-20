@@ -527,7 +527,7 @@ describe('ShowDetailsPage', () => {
     seedOwnedEntry();
     renderPage();
     expect(
-      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
+      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/(\d+\+?|\?)$/, '').trim())
     ).toEqual(['My Entries', 'Results', 'Details']);
     expect(screen.queryByRole('tab', { name: /Overview/ })).toBeNull();
     expect(screen.queryByRole('tab', { name: /Trials/ })).toBeNull();
@@ -1015,7 +1015,7 @@ describe('ShowDetailsPage', () => {
     renderPage();
 
     expect(
-      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
+      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/(\d+\+?|\?)$/, '').trim())
     ).toEqual(['Show Desk', 'Needs Attention', 'Entry Forms', 'Finish', 'Reports', 'Details']);
     expect(screen.queryByTestId('canonical-show-management-nav')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /show management section/i })).toBeNull();
@@ -1699,7 +1699,7 @@ describe('ShowDetailsPage', () => {
       expect(screen.queryByTestId('canonical-entries-child')).toBeNull();
     });
 
-    it("badges Entries from the page's own read, with no second entries query (AC3)", () => {
+    it('gives Entry Forms no count and makes no second entries query (AC3, MYK9-3247)', () => {
       mockShowEntries = [
         { id: 'e1', show_id: 'show-1', class_id: 'class-a' },
         { id: 'e2', show_id: 'show-1', class_id: 'class-a' },
@@ -1708,9 +1708,9 @@ describe('ShowDetailsPage', () => {
 
       renderPage();
 
-      expect(screen.getByRole('tab', { name: /^Entry Forms/ }).textContent).toContain('3');
-      // The stub tab's private `getEntriesByShow` read is deleted, so the badge
-      // and the body can no longer disagree (517 beside "No Entries Yet").
+      expect(screen.getByRole('tab', { name: /^Entry Forms/ }).textContent).toBe('Entry Forms');
+      // The stub tab's private `getEntriesByShow` read is deleted, so no count can
+      // disagree with the body (517 beside "No Entries Yet").
       expect(getEntriesByShowMock).not.toHaveBeenCalled();
     });
   });

@@ -1,3 +1,4 @@
+import { OWNER_NAME_NOT_ON_DEVICE } from '@/hooks/entryDisplayNames';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TrialSecretaryAccessProvider } from '@/features/actions/TrialSecretaryAccessContext';
 import { screen, within } from '@testing-library/react';
@@ -263,6 +264,79 @@ describe('EntryFocusedRegistration', () => {
     });
   });
 
+  it("does not name one owner on Accept and Reject when a form holds several owners' dogs (MYK9-3247)", () => {
+    const mixed = groupEntriesByShowRegistration([
+      { ...entry('entry-1', 'Poppy', 'Alice Martin', 'dog-1'), ownerId: 'person-alice' },
+      {
+        ...entry('entry-2', 'Rex', 'Bob Jones', 'dog-2'),
+        ownerId: 'person-bob',
+        ownerName: 'Bob Jones',
+      },
+    ])[0]!;
+
+    render(
+      <EntryFocusedRegistration
+        registration={mixed}
+        onStatusChange={vi.fn()}
+        onCheckInStatusChange={vi.fn()}
+        onOpenArmbandDialog={vi.fn()}
+        onEntryRemoved={vi.fn()}
+        onBulkStatusChange={vi.fn()}
+        paymentLedger={{ record: vi.fn(), markPaidOnline: vi.fn(), todayInShowZone: '2026-09-17' }}
+      />
+    );
+
+    expect(screen.queryByText(/Alice Martin's form only/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: /^Accept these 2 entries on this form/ })
+    ).toBeVisible();
+  });
+
+  it('does not name an owner on Accept and Reject when no owner is recorded (MYK9-3247)', () => {
+    const unowned = groupEntriesByShowRegistration([
+      entry('entry-1', 'Poppy', 'Alice Martin', 'dog-1'),
+    ])[0]!;
+
+    render(
+      <EntryFocusedRegistration
+        registration={unowned}
+        onStatusChange={vi.fn()}
+        onCheckInStatusChange={vi.fn()}
+        onOpenArmbandDialog={vi.fn()}
+        onEntryRemoved={vi.fn()}
+        onBulkStatusChange={vi.fn()}
+        paymentLedger={{ record: vi.fn(), markPaidOnline: vi.fn(), todayInShowZone: '2026-09-17' }}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /^Accept this entry on this form/ })).toBeVisible();
+  });
+
+  it('does not print the offline placeholder as an owner name on Accept and Reject (MYK9-3247)', () => {
+    const offline = groupEntriesByShowRegistration([
+      {
+        ...entry('entry-1', 'Poppy', 'Alice Martin', 'dog-1'),
+        ownerId: 'person-alice',
+        ownerName: OWNER_NAME_NOT_ON_DEVICE,
+      },
+    ])[0]!;
+
+    render(
+      <EntryFocusedRegistration
+        registration={offline}
+        onStatusChange={vi.fn()}
+        onCheckInStatusChange={vi.fn()}
+        onOpenArmbandDialog={vi.fn()}
+        onEntryRemoved={vi.fn()}
+        onBulkStatusChange={vi.fn()}
+        paymentLedger={{ record: vi.fn(), markPaidOnline: vi.fn(), todayInShowZone: '2026-09-17' }}
+      />
+    );
+
+    expect(screen.queryByText(/Owner name not on this device's form only/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Accept this entry on this form/ })).toBeVisible();
+  });
+
   describe('Add entry for the exhibitor (MYK9-1594)', () => {
     const props = () => ({
       onStatusChange: vi.fn(),
@@ -395,9 +469,9 @@ describe('EntryFocusedRegistration', () => {
       expect(within(list).getByText('Bean has no armband')).toBeInTheDocument();
       expect(within(list).getByText('Bean needs a registration number')).toBeInTheDocument();
 
-      await user.click(within(list).getByRole('button', { name: 'Accept' }));
+      await user.click(within(list).getByRole('button', { name: /^Accept this entry/ }));
       expect(props.onBulkStatusChange).toHaveBeenCalledWith(['entry-1'], EntryStatus.ACCEPTED);
-      await user.click(within(list).getByRole('button', { name: 'Reject' }));
+      await user.click(within(list).getByRole('button', { name: /^Reject this entry/ }));
       expect(props.onBulkStatusChange).toHaveBeenCalledWith(['entry-1'], EntryStatus.REJECTED);
 
       await user.click(within(list).getByRole('button', { name: /assign armband to Bean/i }));

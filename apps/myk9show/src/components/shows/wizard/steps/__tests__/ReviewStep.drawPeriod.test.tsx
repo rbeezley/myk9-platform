@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
-import { useWizardStore } from '@/store/wizardStore';
+import { useWizardStore, type WizardState } from '@/store/wizardStore';
 import { createWizardTrialView } from '@/utils/wizardTrialNames';
 import { ReviewStep } from '../ReviewStep';
 
@@ -24,7 +24,7 @@ const trialView = createWizardTrialView(
 );
 const drawn = { entryMethod: 'random_draw', allowWaitlists: false, waitlistLimit: null } as const;
 
-function seed(entryAcceptance: Parameters<typeof useWizardStore.setState>[0]) {
+function seed(entryAcceptance: Pick<WizardState, 'entryAcceptance'>) {
   useWizardStore.setState(state => ({
     editBaselineJudgeIds: null,
     show: {
@@ -38,7 +38,7 @@ function seed(entryAcceptance: Parameters<typeof useWizardStore.setState>[0]) {
       entryOpenTime: '08:00',
       entryCloseDate: '2027-03-15',
       entryCloseTime: '23:59',
-      officials: { chairman: ['p-1'], secretary: ['p-2'] },
+      officials: { chairman: ['p-1'], secretary: ['p-2'], steward: [] },
     },
     trials: [
       {
@@ -51,7 +51,7 @@ function seed(entryAcceptance: Parameters<typeof useWizardStore.setState>[0]) {
         classes: [{ templateId: 'x', customizations: {} }],
       },
     ] as never,
-    ...(entryAcceptance as object),
+    ...entryAcceptance,
   }));
 }
 

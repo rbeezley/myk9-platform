@@ -19,6 +19,10 @@ import {
 } from '@/store/wizardStore.entryAcceptance';
 
 /**
+ * The three draw date inputs are uncontrolled on purpose: the browser owns a half-typed date or time
+ * while the secretary edits it, and only a complete value or an intentional clear reaches the store
+ * (a controlled input snaps back to the old value and cuts into keyboard entry, Codex PR 5510 r2).
+ *
  * "How entries are accepted" on the Limits step (MYK9-3185): first received or random draw, whether
  * full classes take a waitlist, and how many dogs it holds. The same three settings Edit show >
  * Waitlist & draw edits later; the rest of that card (offers, mail-in hold) keeps its defaults until
@@ -91,7 +95,7 @@ export const EntryAcceptanceCard: React.FC = () => {
                   className="min-h-11 w-auto"
                   aria-describedby="wizard-draw-close-help"
                   aria-invalid={!!drawProblem}
-                  value={stored.drawCloseDate ?? ''}
+                  defaultValue={stored.drawCloseDate ?? ''}
                   onChange={event => {
                     setBadClose(event.target.validity.badInput);
                     if (event.target.validity.badInput) return;
@@ -107,12 +111,13 @@ export const EntryAcceptanceCard: React.FC = () => {
                   }}
                 />
                 <Input
+                  key={stored.drawCloseDate ? 'time-on' : 'time-off'}
                   id="wizard-draw-close-time"
                   type="time"
                   className="min-h-11 w-auto"
                   aria-label="Draw period ending time"
                   disabled={!stored.drawCloseDate}
-                  value={
+                  defaultValue={
                     stored.drawCloseDate ? (stored.drawCloseTime ?? DEFAULT_ENTRY_CLOSE_TIME) : ''
                   }
                   onChange={event => {
@@ -140,7 +145,7 @@ export const EntryAcceptanceCard: React.FC = () => {
                 type="date"
                 className="min-h-11 w-auto"
                 aria-describedby="wizard-draw-held-help"
-                value={stored.drawHeldOn ?? ''}
+                defaultValue={stored.drawHeldOn ?? ''}
                 aria-invalid={badHeld}
                 onChange={event => {
                   setBadHeld(event.target.validity.badInput);

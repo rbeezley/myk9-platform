@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildShowMapTree } from '../showMapTree';
 import type { Show } from '@/types/show-types';
 import type { SyncableTrial } from '@/store/trial-store-types';
-import type { ShowMapClassInput } from '../showMapTypes';
+import { SHOW_MAP_WRAP_UP_STATUS, type ShowMapClassInput } from '../showMapTypes';
 
 const show = {
   id: 'show-1',
@@ -495,5 +495,46 @@ describe('buildShowMapTree', () => {
       label: 'Submitted to registry',
       kind: 'complete',
     });
+  });
+});
+
+// Moved from showDeskStatus.test.ts when that helper left with Show Desk's setup note (MYK9-3285):
+// the tree still derives these, and other surfaces read them.
+describe('buildShowMapTree derived status (MYK9-3285)', () => {
+  const notStarted = { ...trial, status: 'Not Started' } as SyncableTrial;
+
+  it('derives the trial node as active when a child class has started', () => {
+    const tree = buildShowMapTree({
+      show,
+      trials: [notStarted],
+      classes: [{ id: 'c1', trialId: 'trial-1', name: 'Interior Novice A', status: 'In Progress' }],
+      entries: [],
+    });
+    expect(tree.nodesById['trial:trial-1']?.status).toMatchObject({
+      value: 'in-progress',
+      label: 'In progress',
+      kind: 'active',
+    });
+  });
+
+  it('gives a finished class a wrap-up status and a not-started class none', () => {
+    const wrapUpOf = (status: string) =>
+      buildShowMapTree({
+        show,
+        trials: [notStarted],
+        classes: [{ id: 'c1', trialId: 'trial-1', name: 'Interior Novice A', status }],
+        entries: [
+          {
+            id: 'e1',
+            class_id: 'c1',
+            dog: { call_name: 'Bella' },
+            entry_status: 'accepted',
+            is_scored: false,
+          },
+        ],
+      }).nodesById['class:c1']?.wrapUpStatus?.value;
+    expect(wrapUpOf('Completed')).toBeTruthy();
+    expect(wrapUpOf('Completed')).not.toBe(SHOW_MAP_WRAP_UP_STATUS.SUBMITTED_TO_REGISTRY);
+    expect(wrapUpOf('Not Started')).toBeFalsy();
   });
 });

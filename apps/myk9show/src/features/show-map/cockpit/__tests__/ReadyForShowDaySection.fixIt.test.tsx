@@ -186,4 +186,21 @@ describe('Publish requirements, from the checklist to Needs Attention (MYK9-2643
     render(<Groups />);
     await waitFor(() => expect(screen.queryByRole('region', { name: /requirements/ })).toBeNull());
   });
+
+  it('links the visibility line to Needs Attention only while something blocks publishing', async () => {
+    harness.blockers = { state: 'ready', blockers: [] };
+    const { unmount } = renderSection('UKC');
+    expect(await screen.findByText('Ready for show day')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'See them on Needs Attention' })).toBeNull();
+    unmount();
+
+    harness.blockers = {
+      state: 'ready',
+      blockers: [{ key: 'entry_dates_missing', waitingOn: 'secretary', eta: null }],
+    };
+    renderSection('UKC');
+    expect(
+      await screen.findByRole('link', { name: 'See them on Needs Attention' })
+    ).toHaveAttribute('href', '/shows/show-1/attention#publish-requirements');
+  });
 });

@@ -25,6 +25,7 @@ import { selectPremiumTemplate } from './selectPremiumTemplate';
 import { buildShowTermFacts } from './premiumAscaFacts';
 import {
   missingPremiumFacts,
+  requiredFactUnread,
   type PremiumRequirementFacts,
   type PremiumRequirementItem,
 } from './premiumRequirements';
@@ -199,6 +200,8 @@ export interface PremiumRequirements {
   registry: RegistryId | null;
   /** True while a source is still being read (items is [] then, which is not "nothing missing"). */
   loading?: boolean;
+  /** A source behind a required fact failed, so its facts are left out: the list is a floor. */
+  incomplete?: boolean;
 }
 
 /** The template with its vet and hotels replaced by the show's venue profile where it has them. */
@@ -350,5 +353,6 @@ export function usePremiumRequirements(
       unavailable
     ),
     registry,
+    incomplete: requiredFactUnread(registry, unavailable),
   };
 }

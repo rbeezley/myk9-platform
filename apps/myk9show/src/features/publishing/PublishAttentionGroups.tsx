@@ -203,13 +203,15 @@ function RegistryGroup({ publish }: { publish: PublishAttention }) {
 export function PublishAttentionGroups({ publish }: { publish: PublishAttention }) {
   const ref = useRef<HTMLDivElement>(null);
   const wantedByLink = useLocation().hash === `#${PUBLISH_REQUIREMENTS_ANCHOR}`;
-  useEffect(() => {
-    if (wantedByLink) ref.current?.scrollIntoView?.({ block: 'start' });
-  }, [wantedByLink]);
-
   const requiredShows =
     publish.isDraft && (publish.required.state !== 'ready' || publish.required.blockers.length > 0);
-  if (!requiredShows && publish.registryItems.length === 0) return null;
+  const shows = requiredShows || publish.registryItems.length > 0;
+  // The lists may arrive after the page: scroll once they are there, not only on the first paint.
+  useEffect(() => {
+    if (wantedByLink && shows) ref.current?.scrollIntoView?.({ block: 'start' });
+  }, [wantedByLink, shows]);
+
+  if (!shows) return null;
   return (
     <div
       ref={ref}

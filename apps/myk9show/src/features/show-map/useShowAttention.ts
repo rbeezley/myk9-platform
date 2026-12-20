@@ -51,6 +51,7 @@ export function useShowAttention(show: Show): ShowAttentionView {
     classes: data.showClasses,
     judges: data.effectiveJudges,
     enabled: true,
+    scheduleUnread: !data.scheduleHasConfirmedSnapshot,
   });
 
   // Items built from an unread schedule or entries would read as a calm zero.

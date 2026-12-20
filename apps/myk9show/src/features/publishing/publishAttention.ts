@@ -23,8 +23,11 @@ export interface PublishAttentionCountInput {
   isDraft: boolean;
   required: PublishBlockersState;
   registryItemCount: number;
-  /** The registry check is still reading its sources (its empty list is not "nothing missing"). */
-  registryLoading: boolean;
+  /**
+   * The registry check is still reading, a source behind a required fact failed, or the schedule
+   * it reads is unconfirmed: its list is not "nothing missing".
+   */
+  registryUnread: boolean;
 }
 
 /**
@@ -39,7 +42,7 @@ export function countPublishAttention(input: PublishAttentionCountInput): {
   const required = input.isDraft ? input.required.blockers.length : 0;
   return {
     count: required + input.registryItemCount,
-    unread: !requiredRead || input.registryLoading,
+    unread: !requiredRead || input.registryUnread,
   };
 }
 
@@ -102,6 +105,18 @@ const REQUIREMENT_ACTION: Partial<Record<PremiumFactId, string>> = {
   officers: 'Add officers',
   committee: 'Add committee',
 };
+
+/**
+ * Requirements judged from the trials and classes. Until the schedule read is confirmed they are
+ * held back (a cold replica would say "Select classes" for a show that has them); the rest stay.
+ */
+export const SCHEDULE_FACTS: ReadonlySet<PremiumFactId> = new Set<PremiumFactId>([
+  'classes',
+  'judges',
+  'judgeAffiliation',
+  'eventNumber',
+  'recordingFee',
+]);
 
 /** The words on a registry requirement's button; "Fix it" when no short name fits. */
 export function requirementActionLabel(id: PremiumFactId): string {

@@ -9,7 +9,7 @@ import type { ShowMapClassInput, ShowMapTrialInput } from '@/features/show-map/s
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Show } from '@/types/show-types';
 
-import { countPublishAttention } from './publishAttention';
+import { countPublishAttention, SCHEDULE_FACTS } from './publishAttention';
 import { usePublishBlockers, type PublishBlockersState } from './usePublishBlockers';
 
 export interface PublishAttention {
@@ -37,6 +37,7 @@ export function usePublishAttention({
   classes,
   judges,
   enabled,
+  scheduleUnread = false,
 }: {
   show: Show;
   trials: ShowMapTrialInput[];
@@ -45,6 +46,8 @@ export function usePublishAttention({
   judges: ReadonlyArray<ShowJudgeAssignment> | undefined;
   /** Manager-only: nothing is read for anyone else. */
   enabled: boolean;
+  /** The schedule (trials, classes) is not a confirmed read yet: hold back what it decides. */
+  scheduleUnread?: boolean | undefined;
 }): PublishAttention {
   const show = useShowWithLiveUses(routeShow);
   const premium = usePremiumRequirements(
@@ -56,16 +59,30 @@ export function usePublishAttention({
   );
   const isDraft = enabled && show.status === 'draft';
   const required = usePublishBlockers(show.id, isDraft);
-  const registryLoading = enabled && premium.loading === true;
+  const registryUnread =
+    enabled && (premium.loading === true || premium.incomplete === true || scheduleUnread);
   // One object per change of what it holds, so callers can memoize on it.
   return useMemo(() => {
-    const registryItems = enabled ? premium.items : [];
+    const registryItems = !enabled
+      ? []
+      : scheduleUnread
+        ? premium.items.filter(item => !SCHEDULE_FACTS.has(item.id))
+        : premium.items;
     const { count, unread } = countPublishAttention({
       isDraft,
       required,
       registryItemCount: registryItems.length,
-      registryLoading,
+      registryUnread,
     });
     return { show, isDraft, required, registryItems, registry: premium.registry, count, unread };
-  }, [enabled, isDraft, premium.items, premium.registry, registryLoading, required, show]);
+  }, [
+    enabled,
+    isDraft,
+    premium.items,
+    premium.registry,
+    registryUnread,
+    required,
+    scheduleUnread,
+    show,
+  ]);
 }

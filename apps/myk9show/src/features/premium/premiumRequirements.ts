@@ -385,6 +385,19 @@ export function missingPremiumFacts(
   return items;
 }
 
+/**
+ * MYK9-3285: true when a fact this registry requires and this module checks could not be read,
+ * so an empty list is not "nothing missing".
+ */
+export function requiredFactUnread(
+  registry: RegistryId,
+  unavailable: ReadonlySet<PremiumFactId>
+): boolean {
+  return PREMIUM_FACT_CATALOG.some(
+    def => unavailable.has(def.id) && Boolean(CHECKS[def.id]) && isRequired(def, registry)
+  );
+}
+
 /** Ids the catalog requires for some registry that this module neither checks nor supplies. */
 export function uncheckedRequiredFactIds(): PremiumFactId[] {
   return PREMIUM_FACT_CATALOG.filter(

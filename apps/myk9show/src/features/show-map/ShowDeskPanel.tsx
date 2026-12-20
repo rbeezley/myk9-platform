@@ -72,7 +72,14 @@ export default function ShowDeskPanel({
     putBackEntries,
   });
   // MYK9-3285: the publish rows left this page for Needs Attention, but they still count.
-  const publish = usePublishAttention({ show, trials, classes, judges, enabled: canManageShow });
+  const publish = usePublishAttention({
+    show,
+    trials,
+    classes,
+    judges,
+    enabled: canManageShow,
+    scheduleUnread: attentionUnread === true,
+  });
   // MYK9-3254: the Needs Attention tab count, from this page's own snapshot (no second build).
   const attention = useMemo(
     () =>

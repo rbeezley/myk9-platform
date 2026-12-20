@@ -19,7 +19,7 @@ describe('countPublishAttention (MYK9-3285)', () => {
         isDraft: true,
         required: { state: 'ready', blockers: [b('premium_not_published')] },
         registryItemCount: 2,
-        registryLoading: false,
+        registryUnread: false,
       })
     ).toEqual({ count: 3, unread: false });
   });
@@ -31,7 +31,7 @@ describe('countPublishAttention (MYK9-3285)', () => {
           isDraft: true,
           required: { state, blockers: [] },
           registryItemCount: 2,
-          registryLoading: false,
+          registryUnread: false,
         })
       ).toEqual({ count: 2, unread: true });
     }
@@ -40,18 +40,18 @@ describe('countPublishAttention (MYK9-3285)', () => {
         isDraft: true,
         required: { state: 'failed', blockers: [], retry: () => undefined },
         registryItemCount: 0,
-        registryLoading: false,
+        registryUnread: false,
       })
     ).toEqual({ count: 0, unread: true });
   });
 
-  it('counts only the registry rows once the show is public, and a loading registry is unread', () => {
+  it('counts only the registry rows once the show is public, and an unread registry check is a floor', () => {
     expect(
       countPublishAttention({
         isDraft: false,
         required: { state: 'ready', blockers: [] },
         registryItemCount: 1,
-        registryLoading: false,
+        registryUnread: false,
       })
     ).toEqual({ count: 1, unread: false });
     expect(
@@ -59,7 +59,7 @@ describe('countPublishAttention (MYK9-3285)', () => {
         isDraft: false,
         required: { state: 'ready', blockers: [] },
         registryItemCount: 0,
-        registryLoading: true,
+        registryUnread: true,
       })
     ).toEqual({ count: 0, unread: true });
   });

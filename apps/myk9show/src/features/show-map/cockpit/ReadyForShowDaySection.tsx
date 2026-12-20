@@ -8,6 +8,7 @@ import { useOfflineReadiness } from '@/features/offline-readiness/useOfflineRead
 import { usePublishInfo } from '@/features/premium/usePublishInfo';
 import { usePremiumRequirements } from '@/features/premium/usePremiumRequirements';
 import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
+import { usePublishBlockers } from '@/features/publishing/usePublishBlockers';
 import { resolveShowUses } from '@/features/show-workbench/showUses';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
 import type { ShowMapClassInput, ShowMapTrialInput } from '../showMapTypes';
@@ -100,6 +101,12 @@ function ReadyForShowDayContent({
 }: Omit<ReadyForShowDaySectionProps, 'now'> & { offlinePromptOpen: boolean }) {
   const show = useShowWithLiveUses(routeShow);
   const publishInfo = usePublishInfo(show.id, true);
+  // The same read Needs Attention lists (one query key): link there only while something blocks
+  // publishing or the check has not answered, never to an empty section.
+  const publishBlockers = usePublishBlockers(show.id, show.status === 'draft');
+  const publishStillBlocked =
+    show.status === 'draft' &&
+    (publishBlockers.state !== 'ready' || publishBlockers.blockers.length > 0);
   // MYK9-2643: the registry's missing premium facts, counted for the line and listed under it
   // with each Fix it (they used to sit in boxes on the Details tab).
   const premiumRequirements = usePremiumRequirements(
@@ -185,7 +192,7 @@ function ReadyForShowDayContent({
         {result.lines.map(line => (
           <LineRow key={line.id} line={line}>
             {(line.id === 'premium' && premiumRequirements.items.length > 0) ||
-            (line.id === 'visible' && show.status === 'draft') ? (
+            (line.id === 'visible' && publishStillBlocked) ? (
               // MYK9-3285: the items themselves are listed once, on Needs Attention.
               <Link
                 to={getPublishRequirementsHref(show.id)}

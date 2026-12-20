@@ -121,4 +121,15 @@ describe('PublishAttentionGroups (MYK9-3285)', () => {
     expect(screen.queryByText(/prevent you from publishing/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Required to publish/)).not.toBeInTheDocument();
   });
+
+  it('scrolls to the lists when a link asked for them, even when they arrive after the page', () => {
+    const scrollIntoView = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    const { rerender } = render(<PublishAttentionGroups publish={publish({})} />, {
+      initialRoute: '/shows/s1/attention#publish-requirements',
+    });
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    rerender(<PublishAttentionGroups publish={publish({ registryItems: [judge] })} />);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
 });

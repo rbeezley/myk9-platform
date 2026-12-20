@@ -50,7 +50,7 @@ import { takeArmbandCatchUp } from './armbandCatchUp';
 describe('getUserEntries armband catch-up hand-off (MYK9-3216)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    takeArmbandCatchUp();
+    takeArmbandCatchUp('account-1', ['show-new']);
     mocks.rows = [{ id: 'e1', show_id: 'show-new', created_at: '2026-12-01T00:00:00Z' }];
     Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true });
   });
@@ -62,7 +62,7 @@ describe('getUserEntries armband catch-up hand-off (MYK9-3216)', () => {
     await getUserEntries('user-1');
 
     expect(mocks.armbandsSync).toHaveBeenCalledTimes(1);
-    await expect(takeArmbandCatchUp()).resolves.toBe(true);
+    await expect(takeArmbandCatchUp('account-1', ['show-new'])).resolves.toBe(true);
   });
 
   it('hands on false when the catch-up sync fails, so the save retries', async () => {
@@ -71,7 +71,7 @@ describe('getUserEntries armband catch-up hand-off (MYK9-3216)', () => {
 
     await getUserEntries('user-1');
 
-    await expect(takeArmbandCatchUp()).resolves.toBe(false);
+    await expect(takeArmbandCatchUp('account-1', ['show-new'])).resolves.toBe(false);
   });
 
   it('starts no catch-up when no show is new', async () => {
@@ -80,6 +80,6 @@ describe('getUserEntries armband catch-up hand-off (MYK9-3216)', () => {
     await getUserEntries('user-1');
 
     expect(mocks.armbandsSync).not.toHaveBeenCalled();
-    expect(takeArmbandCatchUp()).toBeNull();
+    expect(takeArmbandCatchUp('account-1', ['show-new'])).toBeNull();
   });
 });

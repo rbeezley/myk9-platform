@@ -339,13 +339,8 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
     logQuery('entries', 'select_user_entries', Date.now() - startTime);
     // MYK9-3018: the account's own entries name the shows an exhibitor device keeps armbands for.
     // A newly named show backfills its armbands now, not at the next background pass.
-    if (
-      rememberOpenedShows(
-        result.data.map(row => String(row.show_id ?? '')),
-        attendanceAccountId
-      ) &&
-      isExhibitorOnlyAccount()
-    ) {
+    const namedShowIds = result.data.map(row => String(row.show_id ?? ''));
+    if (rememberOpenedShows(namedShowIds, attendanceAccountId) && isExhibitorOnlyAccount()) {
       const catchUp = replicatedArmbandsTable
         .sync()
         .then(synced => {
@@ -355,7 +350,7 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
         })
         .catch(() => false);
       // MYK9-3216: the offline save that follows this read reuses this sync.
-      noteArmbandCatchUp(catchUp);
+      noteArmbandCatchUp(catchUp, attendanceAccountId, namedShowIds);
     }
     if (typeof replicatedEntriesTable.refreshReceiptReferencesForUser === 'function') {
       void replicatedEntriesTable.refreshReceiptReferencesForUser(userId).catch(error => {

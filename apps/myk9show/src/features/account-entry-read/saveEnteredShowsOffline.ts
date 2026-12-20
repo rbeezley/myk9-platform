@@ -17,6 +17,7 @@
 import { syncAtShowData } from '@/features/at-show/atShowDataAdapter';
 import { replicatedArmbandsTable } from '@/services/replication';
 import { logger } from '@/services/LoggingService';
+import { getSyncAccountId } from '@/services/replication/attendedShowsFilter';
 import { takeArmbandCatchUp } from '@/services/database/entries/armbandCatchUp';
 
 /** A cap, so an account with many shows cannot start an unbounded sync burst. */
@@ -58,13 +59,14 @@ export function saveEnteredShowsOffline(
 ): void {
   const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const showIds = pickShowsToSaveOffline(rows, cutoff);
+  // MYK9-3216: a read that named new shows already started an armband sync; take it now, before the
+  // shows save, so the batch reuses it instead of running a second refresh behind it. Taken even
+  // when nothing qualifies, so an unused handle never lingers for a later save.
+  const catchUp = takeArmbandCatchUp(getSyncAccountId(), showIds);
   if (showIds.length === 0) return;
   // One show at a time, and the account-wide armbands once for the whole batch (MYK9-3206): each
   // show's own sync leaves them out, so six shows cost one armband refresh, not six. Every show is
   // remembered as attended before it runs, so the one refresh covers all of them.
-  // MYK9-3216: a read that named new shows already started an armband sync; take it now, before the
-  // shows save, so the batch reuses it instead of running a second refresh behind it.
-  const catchUp = takeArmbandCatchUp();
   void (async () => {
     for (const showId of showIds) {
       try {

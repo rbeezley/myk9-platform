@@ -18,15 +18,12 @@ const OWNED_DOGS_LOOKUP_TIMEOUT_MS = 5000;
 
 /**
  * PostgREST `or` expression selecting the caller's own entries, or null when the narrowing
- * cannot be built safely (no person id, dog read failed, too many dogs for a URL). Null means
- * "read the way it always did": slower, never wrong.
+ * cannot be built safely (lookup failed or timed out, no person row, too many dogs for a URL).
+ * Null means "read the way it always did": slower, never wrong. The person id comes from the
+ * same server call as the dog ids, never from the cached identity, which can lag a person merge.
  */
-export async function buildOwnEntryPrefilter(
-  personId: string,
-  signal: AbortSignal
-): Promise<string | null> {
-  if (!personId) return null;
-  let rows: string[] | null;
+export async function buildOwnEntryPrefilter(signal: AbortSignal): Promise<string | null> {
+  let rows: { person_id: string; dog_id: string | null }[] | null;
   try {
     const response = await supabase
       .rpc('get_my_owned_dog_ids')
@@ -37,8 +34,10 @@ export async function buildOwnEntryPrefilter(
   } catch {
     return null;
   }
-  if (!rows || rows.length > MAX_OWNED_DOGS_IN_FILTER) return null;
+  const personId = rows?.[0]?.person_id;
+  if (!rows || !personId || rows.length > MAX_OWNED_DOGS_IN_FILTER) return null;
+  const dogIds = rows.flatMap(row => (row.dog_id ? [row.dog_id] : []));
   const arms = [`handler_id.eq.${personId}`];
-  if (rows.length > 0) arms.push(`dog_id.in.(${rows.join(',')})`);
+  if (dogIds.length > 0) arms.push(`dog_id.in.(${dogIds.join(',')})`);
   return arms.join(',');
 }

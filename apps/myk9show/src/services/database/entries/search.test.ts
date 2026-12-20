@@ -130,6 +130,7 @@ function mockSupabaseTables(options: {
   viewEntriesError?: Error | null;
   enrollmentRows?: Array<Record<string, unknown>>;
   ownedDogRows?: string[] | null;
+  ownedPersonId?: string;
 }) {
   const viewQuery = makeViewEntriesQuery(
     options.viewEntryRows ?? [],
@@ -140,13 +141,19 @@ function mockSupabaseTables(options: {
 
   // MYK9-3261: the owned-dog function behind the My Entries prefilter. null = the lookup fails.
   const ownedDogRows = options.ownedDogRows === undefined ? ['dog-9'] : options.ownedDogRows;
+  const ownedPersonId = options.ownedPersonId ?? 'user-1';
   const dogsQuery = {
     limit: vi.fn(() => dogsQuery),
     abortSignal: vi.fn(() =>
       Promise.resolve(
         ownedDogRows === null
           ? { data: null, error: new Error('owned dogs read failed') }
-          : { data: ownedDogRows, error: null }
+          : {
+              data: ownedDogRows.length
+                ? ownedDogRows.map(dog_id => ({ person_id: ownedPersonId, dog_id }))
+                : [{ person_id: ownedPersonId, dog_id: null }],
+              error: null,
+            }
       )
     ),
   };
@@ -163,6 +170,13 @@ function mockSupabaseTables(options: {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // MYK9-3261: a persistent rpc implementation from one test must not leak into the next (shuffle).
+  mocks.supabaseRpc.mockReset();
+  mocks.supabaseRpc.mockReturnValue({
+    limit: () => ({
+      abortSignal: () => Promise.resolve({ data: null, error: new Error('no owned-dog mock') }),
+    }),
+  });
   mocks.mapReplicatedEntryToDbRow.mockImplementation(
     (entry: Record<string, unknown>, options: Record<string, unknown>) => ({
       id: entry.id,

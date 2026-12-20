@@ -108,7 +108,11 @@ vi.mock('@/services/database/supabaseClient', () => ({
     // MYK9-3261: the owned-dog function behind the My Entries prefilter.
     rpc: () => ({
       limit: () => ({
-        abortSignal: () => Promise.resolve({ data: mockOwnedDogRows.current, error: null }),
+        abortSignal: () =>
+          Promise.resolve({
+            data: mockOwnedDogRows.current.map(dog_id => ({ person_id: 'user-1', dog_id })),
+            error: null,
+          }),
       }),
     }),
     from: (table: string) => {

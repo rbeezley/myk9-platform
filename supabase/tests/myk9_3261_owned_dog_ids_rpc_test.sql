@@ -62,8 +62,13 @@ SELECT set_config(
 DO $$
 DECLARE
   v_ids uuid[];
+  v_person uuid[];
 BEGIN
-  SELECT array_agg(id ORDER BY id) INTO v_ids FROM public.get_my_owned_dog_ids() AS id;
+  SELECT array_agg(DISTINCT g.person_id) INTO v_person FROM public.get_my_owned_dog_ids() AS g;
+  IF v_person IS DISTINCT FROM ARRAY['00000000-0000-0000-0000-000000326111'::uuid] THEN
+    RAISE EXCEPTION 'FAIL owner rows carried person ids %, expected the caller''s own person id', v_person;
+  END IF;
+  SELECT array_agg(g.dog_id ORDER BY g.dog_id) INTO v_ids FROM public.get_my_owned_dog_ids() AS g;
   IF v_ids IS DISTINCT FROM ARRAY[
     '00000000-0000-0000-0000-000000326301'::uuid,
     '00000000-0000-0000-0000-000000326302'::uuid
@@ -85,12 +90,50 @@ DO $$
 DECLARE
   v_ids uuid[];
 BEGIN
-  SELECT array_agg(id ORDER BY id) INTO v_ids FROM public.get_my_owned_dog_ids() AS id;
+  SELECT array_agg(g.dog_id ORDER BY g.dog_id) INTO v_ids FROM public.get_my_owned_dog_ids() AS g;
   IF v_ids IS DISTINCT FROM ARRAY['00000000-0000-0000-0000-000000326303'::uuid,
                                    '00000000-0000-0000-0000-000000326304'::uuid] THEN
     RAISE EXCEPTION 'FAIL other person got %', v_ids;
   END IF;
   RAISE NOTICE 'PASS another caller gets only their own dogs';
+END;
+$$;
+
+-- A caller who owns no dog still learns their person id (one row, NULL dog_id).
+RESET ROLE;
+INSERT INTO public.people (id, first_name, last_name, email)
+VALUES ('00000000-0000-0000-0000-000000326113', 'MYK9-3261', 'Dogless', 'myk9-3261-dogless@example.test');
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  is_super_admin, is_sso_user, is_anonymous
+)
+VALUES (
+  '00000000-0000-0000-0000-000000326203',
+  '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'myk9-3261-dogless@example.test', '', now(),
+  now(), now(), '{}', '{}', false, false, false
+);
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000326203', true);
+SELECT set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000326203","role":"authenticated"}',
+  true
+);
+
+DO $$
+DECLARE
+  v_rows integer;
+  v_person uuid;
+  v_dog uuid;
+BEGIN
+  SELECT count(*), min(g.person_id), min(g.dog_id) INTO v_rows, v_person, v_dog
+  FROM public.get_my_owned_dog_ids() AS g;
+  IF v_rows <> 1 OR v_person IS DISTINCT FROM '00000000-0000-0000-0000-000000326113'::uuid OR v_dog IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL dogless caller got % rows, person %, dog %', v_rows, v_person, v_dog;
+  END IF;
+  RAISE NOTICE 'PASS a caller with no dogs gets their person id and a NULL dog';
 END;
 $$;
 

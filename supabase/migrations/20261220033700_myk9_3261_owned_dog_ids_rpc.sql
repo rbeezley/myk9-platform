@@ -10,25 +10,30 @@
 
 begin;
 
+-- One row per owned dog, carrying the caller's person id beside it, so the client builds the
+-- handler arm from the same server-resolved identity as the dog arm (a cached person id can lag
+-- a person merge). A caller who owns no dog gets one row with a NULL dog_id; a caller with no
+-- people row gets no rows.
 CREATE OR REPLACE FUNCTION public.get_my_owned_dog_ids()
-RETURNS SETOF uuid
+RETURNS TABLE (person_id uuid, dog_id uuid)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT d.id
-  FROM public.dogs AS d
-  WHERE d.owner_id = (
+  WITH me AS (
     SELECT p.id
     FROM public.people AS p
     WHERE p.auth_user_id = auth.uid()
     LIMIT 1
-  );
+  )
+  SELECT me.id AS person_id, d.id AS dog_id
+  FROM me
+  LEFT JOIN public.dogs AS d ON d.owner_id = me.id;
 $$;
 
 COMMENT ON FUNCTION public.get_my_owned_dog_ids() IS
-  'MYK9-3261: ids of every dog the caller owns, soft-deleted included (the same set is_own_entry matches). Used to narrow the My Entries read.';
+  'MYK9-3261: the caller''s person id and the ids of every dog they own, soft-deleted included (the same set is_own_entry matches). Used to narrow the My Entries read.';
 
 REVOKE ALL ON FUNCTION public.get_my_owned_dog_ids() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_my_owned_dog_ids() FROM anon;

@@ -1,4 +1,4 @@
-import type { BrowserContext } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 /**
  * Derived from the CONFIGURED Supabase URL, not hard-coded to `*.supabase.co`.
@@ -53,4 +53,46 @@ export async function reportOffline(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
     Object.defineProperty(window.navigator, 'onLine', { get: () => false, configurable: true });
   });
+}
+
+/**
+ * The readiness badge reads "Offline copy: saved on this device". On failure, name the signals the
+ * not-ready badge reports as missing (MYK9-766: it once flipped back to not
+ * ready with no clue why). With `primeWhenNotReady`, a not-ready badge is
+ * clicked to prime the device, re-decided on every poll.
+ */
+export async function expectOfflineReady(page: Page, timeout: number, primeWhenNotReady?: Locator) {
+  // Reads that never wait: an auto-waiting read of an absent badge would hold
+  // a poll iteration for the whole action timeout, missing a ready badge that
+  // appears meanwhile and losing the diagnosis.
+  const ready = page
+    .getByRole('status')
+    .filter({ hasText: /offline ready|offline copy: saved/i })
+    .first();
+  const notReady = page.locator('[data-offline-missing]');
+  await expect
+    .poll(
+      async () => {
+        if (await ready.isVisible()) return 'ready';
+        const missing = await notReady.evaluateAll(els =>
+          els.length === 0 ? null : (els[0]!.getAttribute('data-offline-missing') ?? '')
+        );
+        if (missing === null) {
+          return 'no badge (readiness unknown: not computed yet, or a storage probe failed)';
+        }
+        const state = `not ready; missing: ${missing || '(none listed)'}`;
+        // The badge is disabled while a prime runs, so this never stacks primes.
+        if (
+          primeWhenNotReady &&
+          (await primeWhenNotReady.isVisible()) &&
+          (await primeWhenNotReady.isEnabled({ timeout: 1_000 }).catch(() => false))
+        ) {
+          await primeWhenNotReady.click({ timeout: 5_000 }).catch(() => {});
+          return `${state}; prime clicked`;
+        }
+        return state;
+      },
+      { timeout }
+    )
+    .toBe('ready');
 }

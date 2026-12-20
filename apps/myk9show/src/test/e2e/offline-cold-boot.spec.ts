@@ -1,6 +1,11 @@
-import { test, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { signInAsSecretary, signInAsExhibitor } from './helpers/testUsers';
-import { goOffline, reportOffline, supabaseRouteGlob } from './helpers/offlineBackend';
+import {
+  expectOfflineReady,
+  goOffline,
+  reportOffline,
+  supabaseRouteGlob,
+} from './helpers/offlineBackend';
 
 /**
  * MYK9-200 AC 1 + MYK9-203 AC 2 — the verification neither issue could close
@@ -475,48 +480,6 @@ test.describe('offline cold boot', () => {
     await expect(page).toHaveURL(/\/exhibitor\/entries/);
   });
 });
-
-/**
- * The readiness badge reads "Offline copy: saved on this device". On failure, name the signals the
- * not-ready badge reports as missing (MYK9-766: it once flipped back to not
- * ready with no clue why). With `primeWhenNotReady`, a not-ready badge is
- * clicked to prime the device, re-decided on every poll.
- */
-async function expectOfflineReady(page: Page, timeout: number, primeWhenNotReady?: Locator) {
-  // Reads that never wait: an auto-waiting read of an absent badge would hold
-  // a poll iteration for the whole action timeout, missing a ready badge that
-  // appears meanwhile and losing the diagnosis.
-  const ready = page
-    .getByRole('status')
-    .filter({ hasText: /offline ready|offline copy: saved/i })
-    .first();
-  const notReady = page.locator('[data-offline-missing]');
-  await expect
-    .poll(
-      async () => {
-        if (await ready.isVisible()) return 'ready';
-        const missing = await notReady.evaluateAll(els =>
-          els.length === 0 ? null : (els[0]!.getAttribute('data-offline-missing') ?? '')
-        );
-        if (missing === null) {
-          return 'no badge (readiness unknown: not computed yet, or a storage probe failed)';
-        }
-        const state = `not ready; missing: ${missing || '(none listed)'}`;
-        // The badge is disabled while a prime runs, so this never stacks primes.
-        if (
-          primeWhenNotReady &&
-          (await primeWhenNotReady.isVisible()) &&
-          (await primeWhenNotReady.isEnabled({ timeout: 1_000 }).catch(() => false))
-        ) {
-          await primeWhenNotReady.click({ timeout: 5_000 }).catch(() => {});
-          return `${state}; prime clicked`;
-        }
-        return state;
-      },
-      { timeout }
-    )
-    .toBe('ready');
-}
 
 /**
  * Sign in online, wait for the at-show page to settle, then strip the replica to a

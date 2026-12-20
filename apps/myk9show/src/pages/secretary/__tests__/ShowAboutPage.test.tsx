@@ -216,10 +216,10 @@ describe('ShowAboutPage (MYK9-1683)', () => {
     expect(within(tools).getByRole('link', { name: /email delivery/i })).toBeInTheDocument();
   });
 
-  it('links managers to the Access codes panel on Show Desk, the Actions menu href', () => {
+  it('opens the Access codes panel over Details, not on Show Desk (MYK9-3253)', () => {
     render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
     const link = screen.getByRole('link', { name: /access codes/i });
-    expect(link).toHaveAttribute('href', '/shows/show-1?tool=access-codes');
+    expect(link).toHaveAttribute('href', '/shows/show-1/about?tool=access-codes');
     expect(link).toHaveTextContent('Codes for judges and ringside phones');
     expect(screen.queryByRole('button', { name: /regenerate/i })).toBeNull();
   });

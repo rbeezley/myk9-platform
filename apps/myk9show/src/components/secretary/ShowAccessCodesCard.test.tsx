@@ -114,6 +114,17 @@ describe('ShowAccessCodesCard', () => {
     expect(screen.getByText('eh2p9')).toBeInTheDocument();
   });
 
+  it('hides its own title inside a tool panel (the panel has one), and shows it elsewhere (MYK9-3253)', () => {
+    const codes = { admin: 'aq8m2', judge: 'j7xk0', steward: 's4nf3', exhibitor: 'eh2p9' };
+    const { unmount } = renderWithProviders(
+      <ShowAccessCodesCard showId={TEST_SHOW_ID} passcodes={codes} />
+    );
+    expect(screen.getByText('Show Access Codes')).not.toHaveClass('sr-only');
+    unmount();
+    renderWithProviders(<ShowAccessCodesCard showId={TEST_SHOW_ID} passcodes={codes} inPanel />);
+    expect(screen.getByText('Show Access Codes')).toHaveClass('sr-only');
+  });
+
   it('copies admin code to clipboard', async () => {
     const { user } = renderWithProviders(
       <ShowAccessCodesCard

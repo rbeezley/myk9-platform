@@ -527,7 +527,7 @@ describe('ShowDetailsPage', () => {
     seedOwnedEntry();
     renderPage();
     expect(
-      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
+      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/(\d+\+?|\?)$/, '').trim())
     ).toEqual(['My Entries', 'Results', 'Details']);
     expect(screen.queryByRole('tab', { name: /Overview/ })).toBeNull();
     expect(screen.queryByRole('tab', { name: /Trials/ })).toBeNull();
@@ -1015,7 +1015,7 @@ describe('ShowDetailsPage', () => {
     renderPage();
 
     expect(
-      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
+      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/(\d+\+?|\?)$/, '').trim())
     ).toEqual(['Show Desk', 'Needs Attention', 'Entry Forms', 'Finish', 'Reports', 'Details']);
     expect(screen.queryByTestId('canonical-show-management-nav')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /show management section/i })).toBeNull();

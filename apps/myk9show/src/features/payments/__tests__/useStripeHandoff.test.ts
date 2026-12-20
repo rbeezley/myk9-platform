@@ -74,6 +74,97 @@ describe('useStripeHandoff (MYK9-3283)', () => {
     expect(result.current.isOpening).toBe(false);
   });
 
+  it('a link that takes longer than the stall limit keeps the one-press guard (Codex P2)', async () => {
+    vi.useFakeTimers();
+    let resolve: (url: string) => void = () => {};
+    const makeUrl = vi.fn(() => new Promise<string>(r => (resolve = r)));
+    const { result } = renderHook(() => useStripeHandoff(vi.fn()));
+
+    let first: Promise<string | null> = Promise.resolve(null);
+    act(() => {
+      first = result.current.open(makeUrl);
+    });
+    act(() => vi.advanceTimersByTime(STRIPE_HANDOFF_STALL_MS * 2));
+    expect(result.current.isOpening).toBe(true);
+    await act(async () => {
+      await result.current.open(makeUrl);
+    });
+    expect(makeUrl).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolve('https://connect.stripe.com/setup/x');
+      await first;
+    });
+    expect(window.location.assign).toHaveBeenCalledTimes(1);
+  });
+
+  it('the installed app closing Stripe over the page (hidden, then shown) is a return', async () => {
+    const onReturn = vi.fn();
+    const { result } = renderHook(() => useStripeHandoff(onReturn));
+    await act(async () => {
+      await result.current.open(async () => 'https://connect.stripe.com/setup/x');
+    });
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    visibility.mockReturnValue('hidden');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(result.current.isOpening).toBe(true);
+    visibility.mockReturnValue('visible');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    visibility.mockRestore();
+
+    expect(result.current.isOpening).toBe(false);
+    expect(onReturn).toHaveBeenCalledTimes(1);
+  });
+
+  it('losing focus to Stripe and getting it back is a return', async () => {
+    const onReturn = vi.fn();
+    const { result } = renderHook(() => useStripeHandoff(onReturn));
+    await act(async () => {
+      await result.current.open(async () => 'https://connect.stripe.com/setup/x');
+    });
+
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    });
+
+    expect(result.current.isOpening).toBe(false);
+    expect(onReturn).toHaveBeenCalledTimes(1);
+  });
+
+  it('focus with no leave first, or before the browser was sent, changes nothing', async () => {
+    const onReturn = vi.fn();
+    let resolve: (url: string) => void = () => {};
+    const { result } = renderHook(() => useStripeHandoff(onReturn));
+
+    let first: Promise<string | null> = Promise.resolve(null);
+    act(() => {
+      first = result.current.open(() => new Promise<string>(r => (resolve = r)));
+    });
+    // A password prompt while the link is made can take focus: not a return.
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(result.current.isOpening).toBe(true);
+
+    await act(async () => {
+      resolve('https://connect.stripe.com/setup/x');
+      await first;
+    });
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+
+    expect(result.current.isOpening).toBe(true);
+    expect(onReturn).not.toHaveBeenCalled();
+  });
+
   it('a second press while the link is being made does nothing', async () => {
     let resolve: (url: string) => void = () => {};
     const makeUrl = vi.fn(() => new Promise<string>(r => (resolve = r)));

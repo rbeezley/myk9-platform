@@ -124,14 +124,14 @@ SELECT set_config(
 
 DO $$
 DECLARE
-  v_rows integer;
   v_person uuid;
   v_dog uuid;
 BEGIN
-  SELECT count(*), min(g.person_id), min(g.dog_id) INTO v_rows, v_person, v_dog
+  -- STRICT: exactly one row. (PostgreSQL has no min(uuid), so no aggregate here.)
+  SELECT g.person_id, g.dog_id INTO STRICT v_person, v_dog
   FROM public.get_my_owned_dog_ids() AS g;
-  IF v_rows <> 1 OR v_person IS DISTINCT FROM '00000000-0000-0000-0000-000000326113'::uuid OR v_dog IS NOT NULL THEN
-    RAISE EXCEPTION 'FAIL dogless caller got % rows, person %, dog %', v_rows, v_person, v_dog;
+  IF v_person IS DISTINCT FROM '00000000-0000-0000-0000-000000326113'::uuid OR v_dog IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL dogless caller got person %, dog %', v_person, v_dog;
   END IF;
   RAISE NOTICE 'PASS a caller with no dogs gets their person id and a NULL dog';
 END;

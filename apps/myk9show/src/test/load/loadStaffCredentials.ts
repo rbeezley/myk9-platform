@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { assertFixtureSignInAllowed } from '../productionFixtureGuard';
+import type { LoadSessionAssignment } from './loadAssignments';
 import { LOAD_SHOWS } from './loadFixture';
 
 /**
@@ -161,4 +162,13 @@ export async function authenticateAndResolveScope(
     accessToken: data.session.access_token,
     scope: { showIndex: credential.showIndex, email: credential.email, manageableShowIds },
   };
+}
+
+/** The shows a shard's staff browsers act on, so it signs in one secretary per show and no more. */
+export function secretaryShowsNeeded(sessions: readonly LoadSessionAssignment[]): number[] {
+  return [
+    ...new Set(
+      sessions.filter(session => session.role === 'secretary').map(s => s.target.showIndex)
+    ),
+  ].sort((a, b) => a - b);
 }

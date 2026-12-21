@@ -97,21 +97,24 @@ const KIND_ORDER: Readonly<Record<LauncherRowKind, number>> = {
   data: 2,
 };
 
-/** A row's match: tier 0 the label holds the query, 1 an alias is the query, 2 a loose match. */
+/**
+ * A row's match: tier 0 the label holds the query, 1 an alias is the query, 2 the query's letters
+ * are scattered through the label, 3 they are scattered through an alias.
+ */
 export interface LauncherMatch {
   /**
    * The label starts with the query ("s" and "Select classes", "self ch" and "Self check-in").
    * Ranks above every loose match, whatever its kind (MYK9-2764).
    */
   prefix: boolean;
-  tier: 0 | 1 | 2;
+  tier: 0 | 1 | 2 | 3;
   /** Ranks within a tier; higher first. For tier 0 it comes from the label alone. */
   score: number;
 }
 
 /**
  * How a row matches the query, null: no match. Three fixed tiers, never blended: a label that holds
- * the query as written; then an alias that is the query exactly; then a loose match, where cmdk's
+ * the query as written; then an alias that is the query exactly; then loose matches, the label's before an alias's, where cmdk's
  * own matching lets the query's letters match in order with text between them ("entry payment"
  * finds "Open Entry Forms, payment due"). So a literal title always outranks an alias, and an
  * alias outranks a scatter of letters. Records keep the stricter label rule (3: the
@@ -133,7 +136,7 @@ export function launcherMatch(row: SearchableRow, query: string): LauncherMatch 
     const labelScore = defaultFilter(row.label, term);
     if (labelScore > 0) return { prefix, tier: 2, score: labelScore };
     const aliasScore = defaultFilter(row.label, term, [...row.keywords]);
-    return aliasScore > 0 ? { prefix: false, tier: 2, score: aliasScore } : null;
+    return aliasScore > 0 ? { prefix: false, tier: 3, score: aliasScore } : null;
   }
   if (prefix) return { prefix, tier: 0, score: 3 };
   if (label.includes(term)) return { prefix, tier: 0, score: 2 };

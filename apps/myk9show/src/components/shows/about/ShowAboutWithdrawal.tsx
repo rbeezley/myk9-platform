@@ -50,7 +50,9 @@ export function ShowAboutWithdrawal({ showId }: { showId: string }) {
         <>
           <p
             id={textId}
-            className={cn('whitespace-pre-line text-sm', !open && 'line-clamp-2')}
+            // Closed, line breaks collapse so the two clamped lines are words, not a blank line and a
+            // lone ellipsis; open, the club's own paragraphs show as written.
+            className={cn('text-sm', open ? 'whitespace-pre-line' : 'line-clamp-2')}
             data-testid="withdrawal-policy-text"
           >
             {policy.data.text}

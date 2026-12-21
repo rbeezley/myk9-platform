@@ -109,7 +109,7 @@ const MyEntriesPage: React.FC = () => {
     isLoading: waitlistLoading,
   } = waitlist;
   // One set of wait-list actions for Needs your attention and the places (MYK9-3294).
-  const { actions: waitlistActions, onFocusCapture: onWaitlistFocusCapture } = useWaitlistActions(
+  const waitlistActions = useWaitlistActions(
     waitlist,
     focusedWaitlistOfferId,
     searchParams,
@@ -231,13 +231,11 @@ const MyEntriesPage: React.FC = () => {
 
   // Reuse the position card in both filter placements; do not invent an entry card.
   const waitlistSection = waitlistSurface.showPositions ? (
-    <div onFocusCapture={onWaitlistFocusCapture}>
-      <WaitListSection
-        entries={waitlistEntries}
-        isLoading={waitlistLoading}
-        actions={waitlistActions}
-      />
-    </div>
+    <WaitListSection
+      entries={waitlistEntries}
+      isLoading={waitlistLoading}
+      actions={waitlistActions}
+    />
   ) : null;
 
   // INTENT: the dialogs below are siblings of the page body, never children of
@@ -304,15 +302,13 @@ const MyEntriesPage: React.FC = () => {
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />
             {/* All orders, never the filtered list, so a filter cannot hide money owed. */}
-            <div onFocusCapture={onWaitlistFocusCapture}>
-              <NeedsAttentionSection
-                orders={entries}
-                now={listNow}
-                source={entriesSource}
-                waitlistEntries={waitlistEntries}
-                waitlistActions={waitlistActions}
-              />
-            </div>
+            <NeedsAttentionSection
+              orders={entries}
+              now={listNow}
+              source={entriesSource}
+              waitlistEntries={waitlistEntries}
+              waitlistActions={waitlistActions}
+            />
 
             {/* First-run zero-state: a brand-new exhibitor with no entries would
               otherwise see all-zero stat cards, and an

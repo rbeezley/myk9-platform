@@ -201,7 +201,7 @@ async function renderMappedOffer(joinedVia: 'mail_in' | 'online', at: string) {
   const entries = result.current.entries;
   // The page's wiring (MYK9-3294): one set of actions for Needs your attention and the places.
   function Harness({ list }: { list: WaitListEntry[] }) {
-    const { actions } = useWaitlistActions(
+    const actions = useWaitlistActions(
       {
         entries: list,
         withdraw: fake,

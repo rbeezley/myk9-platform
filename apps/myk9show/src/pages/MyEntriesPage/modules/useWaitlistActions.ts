@@ -32,31 +32,25 @@ export interface WaitlistActions {
   paymentErrorOfferId: string | null;
   declineError: string | null;
   declineErrorOfferId: string | null;
-  focusedOfferId: string | null;
 }
 
 export function useWaitlistActions(
   waitlist: WaitlistQuery,
-  focusedOfferId: string | null,
+  linkedOfferId: string | null,
   searchParams: URLSearchParams,
   setSearchParams: SetURLSearchParams
-): { actions: WaitlistActions; onFocusCapture: (event: React.FocusEvent) => void } {
+): WaitlistActions {
   const { entries, withdraw, startPayment, decline, refetchWaitlistOffers } = waitlist;
   const [now, setNow] = React.useState(() => new Date());
-  const [handledId, setHandledId] = React.useState<string | null>(null);
-  const scrolledRef = React.useRef<string | null>(null);
-  // The offer a Decline is waiting on: its outcome lands on the PLACE the person acted on. `inUrl`
-  // turns true once the link names it, so a later link naming another offer supersedes it.
-  const outcomeRef = React.useRef<{ id: string; inUrl: boolean } | null>(null);
-  // The offer an action of the person's wrote into the link: not an arriving link, so it gets no
-  // arriving-link highlight (focus, where the outcome lands, shows its own ring).
-  const [actionOfferId, setActionOfferId] = React.useState<string | null>(null);
-
-  // Once the link moves to another offer, the action's link is history: an arrival there later is
-  // an arriving link again and gets its highlight.
-  React.useEffect(() => {
-    if (actionOfferId && focusedOfferId && focusedOfferId !== actionOfferId) setActionOfferId(null);
-  }, [actionOfferId, focusedOfferId]);
+  // The link value last seen, so a CHANGE of `?waitlistOffer=` is what counts as a link arriving.
+  const seenLinkRef = React.useRef<string | null | undefined>(undefined);
+  // The link value an action of the person's wrote: when it shows up, it is not an arrival.
+  const actionLinkRef = React.useRef<string | null>(null);
+  // An arrived link still waiting for its target to mount (the page body can render after the
+  // wait-list read settles, behind a skeleton).
+  const arrivalRef = React.useRef<string | null>(null);
+  // The offer a Decline is waiting on: its outcome lands on the PLACE the person acted on.
+  const outcomeRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -72,80 +66,84 @@ export function useWaitlistActions(
     return () => window.clearTimeout(retry);
   }, [entries, now, refetchWaitlistOffers]);
 
-  // Two landings, kept apart (MYK9-3294):
-  // - A link that ARRIVES with `?waitlistOffer=` lands once on where the offer is handled: its
-  //   Needs your attention item while open, otherwise the place that explains it.
-  // - A Decline the person made lands on that place, and only once the place shows the outcome
-  //   (declined, or the decline error). The wait-list read reloads in between (skeleton, then the
-  //   declined row pulled to the top), so landing earlier would point at a row about to move.
-  // Runs after every render, not only when the list changes: targets mount with the page body,
-  // which can render after the wait-list read has already settled.
+  // Two landings, kept apart (MYK9-3294). Each is one-shot; neither leaves any highlight state
+  // behind, because focus itself (with its ring) is the only indicator.
+  // - A link ARRIVING (the `?waitlistOffer=` value changes, and not to the value an action just
+  //   wrote) lands on where the offer is handled: its Needs your attention item while open,
+  //   otherwise the place that explains it.
+  // - A Decline lands on the place the person acted on, once that place shows the outcome
+  //   (declined, or the decline error). The read reloads in between (skeleton, then the declined
+  //   row pulled to the top), so landing earlier would point at a row about to move.
+  // A newer arrival replaces a pending Decline landing. Runs after every render: targets mount
+  // with the page body, which can render after the wait-list read has already settled.
   React.useEffect(() => {
-    const pending = outcomeRef.current;
-    if (pending && focusedOfferId === pending.id) pending.inUrl = true;
-    else if (pending?.inUrl) outcomeRef.current = null;
-    const outcomeId = outcomeRef.current?.id ?? null;
+    if (linkedOfferId !== seenLinkRef.current) {
+      seenLinkRef.current = linkedOfferId;
+      if (linkedOfferId && linkedOfferId === actionLinkRef.current) {
+        actionLinkRef.current = null;
+      } else if (linkedOfferId) {
+        arrivalRef.current = linkedOfferId;
+        outcomeRef.current = null;
+      }
+    }
+
+    const outcomeId = outcomeRef.current;
     if (outcomeId) {
       const entry = entries.find((item: WaitListEntry) => item.id === outcomeId);
       const state = entry ? getOfferDisplayState(entry, now) : null;
       const failed = decline.isError && decline.variables === outcomeId;
       const settled = failed || (state !== null && state !== 'offered' && state !== 'checking');
       const place = settled ? document.querySelector<HTMLElement>(placeSelector(outcomeId)) : null;
-      if (!place) return;
-      outcomeRef.current = null;
-      scrolledRef.current = outcomeId;
-      place.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      place.focus({ preventScroll: true });
+      if (place) {
+        outcomeRef.current = null;
+        land(place);
+      }
       return;
     }
-    if (!focusedOfferId || handledId === focusedOfferId || scrolledRef.current === focusedOfferId)
-      return;
-    const target = document.getElementById(waitlistOfferTargetId(focusedOfferId));
+
+    const arrivalId = arrivalRef.current;
+    if (!arrivalId) return;
+    const target = document.getElementById(waitlistOfferTargetId(arrivalId));
     if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    target.focus({ preventScroll: true });
-    scrolledRef.current = focusedOfferId;
+    arrivalRef.current = null;
+    land(target);
   });
 
-  const onFocusCapture = (event: React.FocusEvent) => {
-    if (focusedOfferId && event.target.id === waitlistOfferTargetId(focusedOfferId))
-      setHandledId(focusedOfferId);
-  };
-
   // An action writes the offer into the URL so its outcome stays on the page (the read then keeps a
-  // terminal offer); that is not a link arriving, so the arriving-link landing never runs for it.
+  // terminal offer); that is not a link arriving.
   const keepOfferInUrl = (id: string) => {
-    scrolledRef.current = id;
-    setActionOfferId(id);
+    actionLinkRef.current = id;
+    arrivalRef.current = null;
     const next = new URLSearchParams(searchParams);
     next.set('waitlistOffer', id);
     setSearchParams(next, { replace: true });
   };
 
   return {
-    onFocusCapture,
-    actions: {
-      now,
-      onWithdraw: id => withdraw.mutate(id),
-      isWithdrawing: withdraw.isPending,
-      onStartPayment: (entryId, waitlistEntryId) => {
-        keepOfferInUrl(waitlistEntryId);
-        startPayment.mutate({ entryId, waitlistEntryId });
-      },
-      onDecline: id => {
-        outcomeRef.current = { id, inUrl: false };
-        keepOfferInUrl(id);
-        decline.mutate(id);
-      },
-      payingEntryId: startPayment.isPending ? (startPayment.variables?.entryId ?? null) : null,
-      decliningOfferId: decline.isPending ? (decline.variables ?? null) : null,
-      paymentError: startPayment.error?.message ?? null,
-      paymentErrorOfferId: startPayment.isError
-        ? (startPayment.variables?.waitlistEntryId ?? null)
-        : null,
-      declineError: decline.error?.message ?? null,
-      declineErrorOfferId: decline.isError ? (decline.variables ?? null) : null,
-      focusedOfferId: focusedOfferId === actionOfferId ? null : focusedOfferId,
+    now,
+    onWithdraw: id => withdraw.mutate(id),
+    isWithdrawing: withdraw.isPending,
+    onStartPayment: (entryId, waitlistEntryId) => {
+      keepOfferInUrl(waitlistEntryId);
+      startPayment.mutate({ entryId, waitlistEntryId });
     },
+    onDecline: id => {
+      keepOfferInUrl(id);
+      outcomeRef.current = id;
+      decline.mutate(id);
+    },
+    payingEntryId: startPayment.isPending ? (startPayment.variables?.entryId ?? null) : null,
+    decliningOfferId: decline.isPending ? (decline.variables ?? null) : null,
+    paymentError: startPayment.error?.message ?? null,
+    paymentErrorOfferId: startPayment.isError
+      ? (startPayment.variables?.waitlistEntryId ?? null)
+      : null,
+    declineError: decline.error?.message ?? null,
+    declineErrorOfferId: decline.isError ? (decline.variables ?? null) : null,
   };
+}
+
+function land(target: HTMLElement) {
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  target.focus({ preventScroll: true });
 }

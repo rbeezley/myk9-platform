@@ -47,7 +47,6 @@ export function AttentionOfferItem({
       ? 'Try payment again'
       : 'Review price and pay';
   const day = trialDayLabel(entry);
-  const focused = actions.focusedOfferId === entry.id;
   return (
     <li
       id={waitlistOfferTargetId(entry.id)}
@@ -57,8 +56,7 @@ export function AttentionOfferItem({
       className={cn(
         'flex flex-wrap items-center justify-between gap-3 rounded-lg border outline-none',
         'focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background',
-        first ? 'border-success/40 bg-success/10 p-4' : 'border-border bg-card px-4 py-3',
-        focused && 'ring-2 ring-ring ring-offset-2 ring-offset-background'
+        first ? 'border-success/40 bg-success/10 p-4' : 'border-border bg-card px-4 py-3'
       )}
     >
       <div className="min-w-0">

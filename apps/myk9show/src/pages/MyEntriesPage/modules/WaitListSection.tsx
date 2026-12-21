@@ -57,7 +57,7 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
   isLoading,
   actions,
 }) => {
-  const { now, decliningOfferId, declineError, declineErrorOfferId, focusedOfferId } = actions;
+  const { now, decliningOfferId, declineError, declineErrorOfferId } = actions;
   // Declining or leaving gives the place away at once and cannot be undone, so
   // the tap only opens a question. `confirmTarget` outlives `confirmOpen` so the
   // copy stays put while the dialog fades out.
@@ -109,7 +109,6 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
               // An open or checking offer is listed in Needs your attention, which takes the
               // `?waitlistOffer=` landing id; the place here keeps it only for other states.
               const listedAbove = displayState === 'offered' || displayState === 'checking';
-              const isFocused = !listedAbove && entry.id === focusedOfferId;
               const hasDeclineError = declineErrorOfferId === entry.id && !!declineError;
 
               return (
@@ -120,11 +119,7 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
                   role="region"
                   aria-label={`Waitlist offer for ${entry.dogName}`}
                   tabIndex={-1}
-                  className={`rounded-lg border bg-background px-4 py-3 outline-none transition-colors focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background ${
-                    isFocused
-                      ? 'border-primary ring-2 ring-ring ring-offset-2 ring-offset-background'
-                      : 'border-border'
-                  }`}
+                  className="rounded-lg border border-border bg-background px-4 py-3 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex min-w-0 items-start gap-3">

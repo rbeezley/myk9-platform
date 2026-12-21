@@ -202,6 +202,39 @@ describe('ShowAboutPage (MYK9-1683)', () => {
     );
   });
 
+  it('previews a multi-paragraph policy as clamped words and shows its paragraphs once opened (MYK9-3253)', () => {
+    harness.policy = {
+      data: {
+        policy: null,
+        text: 'First paragraph of the policy.\n\nSecond paragraph of the policy.',
+        textSource: 'club',
+        registryId: 'AKC',
+      },
+      isLoading: false,
+      isError: false,
+    };
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
+    const text = screen.getByTestId('withdrawal-policy-text');
+    expect(text).toHaveClass('line-clamp-2');
+    expect(text).not.toHaveClass('whitespace-pre-line');
+    fireEvent.click(screen.getByRole('button', { name: 'Read full policy' }));
+    expect(text).toHaveClass('whitespace-pre-line');
+    expect(text).not.toHaveClass('line-clamp-2');
+  });
+
+  it('lets the header buttons wrap their labels instead of overflowing (MYK9-3253)', () => {
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
+    const buttons = [
+      screen.getByRole('link', { name: /^edit show$/i }),
+      screen.getByRole('link', { name: /view as exhibitor/i }),
+      screen.getByRole('button', { name: /copy link/i }),
+    ];
+    for (const button of buttons) {
+      expect(button).toHaveClass('whitespace-normal', 'min-w-0', 'text-center');
+      expect(button).not.toHaveClass('whitespace-nowrap');
+    }
+  });
+
   it('opens the full policy when a link lands on it', async () => {
     render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about#details-withdrawal-policy' });
     expect(screen.getByTestId('withdrawal-policy-text')).not.toHaveClass('line-clamp-2');

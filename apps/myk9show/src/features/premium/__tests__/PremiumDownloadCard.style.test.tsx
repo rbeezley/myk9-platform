@@ -47,4 +47,12 @@ describe('PremiumDownloadCard style line (MYK9-2910)', () => {
     render(<PremiumDownloadCard showId="s1" canManageShow />);
     expect(screen.queryByText(/^Draft style:/)).not.toBeInTheDocument();
   });
+
+  it('lets the generate button wrap its label (MYK9-3253)', () => {
+    controlMock.mockReturnValue(control(false));
+    render(<PremiumDownloadCard showId="s1" canManageShow />);
+    const button = screen.getByRole('button', { name: /generate & publish premium/i });
+    expect(button).toHaveClass('whitespace-normal');
+    expect(button).not.toHaveClass('whitespace-nowrap');
+  });
 });

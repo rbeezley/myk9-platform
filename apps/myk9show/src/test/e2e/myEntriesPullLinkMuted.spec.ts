@@ -33,17 +33,21 @@ for (const viewport of VIEWPORTS) {
     ).toBeVisible({ timeout: 15_000 });
     await expect(trigger).toHaveText('Options');
 
-    const box = await trigger.boundingBox();
+    // The seeded exhibitor's page is long, so layout can still be settling: scroll first.
+    await trigger.scrollIntoViewIfNeeded({ timeout: 30_000 });
+    const box = await trigger.boundingBox({ timeout: 30_000 });
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     const border = await trigger.evaluate(el => getComputedStyle(el).borderTopWidth);
     expect(parseFloat(border)).toBeGreaterThan(0);
 
-    await trigger.click();
+    await trigger.click({ timeout: 30_000 });
     const items = page.getByRole('menuitem');
     await expect(items.first()).toBeVisible();
+    // Poll: the menu opens with a short zoom, so a first read can be a fraction short.
     for (const item of await items.all()) {
-      const itemBox = await item.boundingBox();
-      expect(itemBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expect
+        .poll(async () => (await item.boundingBox())?.height ?? 0)
+        .toBeGreaterThanOrEqual(44);
     }
     await page.keyboard.press('Escape');
   });

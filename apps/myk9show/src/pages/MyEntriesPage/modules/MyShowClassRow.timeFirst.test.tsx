@@ -82,7 +82,7 @@ describe('MyShowClassRow time-first layout', () => {
     expect(await screen.findByText('Time not posted')).toBeInTheDocument();
   });
 
-  it('puts the running order with the status, and the secondary verbs in their own labelled line', async () => {
+  it('puts the running order with the status, and the secondary verbs in their own labelled menu', async () => {
     renderRows([
       makeClass({ id: 'a', classId: 'class-1', trialDate: day('2026-10-25'), runOrder: 5 }),
     ]);
@@ -90,7 +90,7 @@ describe('MyShowClassRow time-first layout', () => {
     expect(order).toHaveTextContent('Running order 5');
     expect(order.closest('.myk9-entries-class-status')).not.toBeNull();
     const row = order.closest('.myk9-entries-class-row') as HTMLElement;
-    const tools = row.querySelector('.myk9-entries-class-tools') as HTMLElement;
+    const tools = row.querySelector('.myk9-entries-class-options') as HTMLElement;
     const options = within(tools).getByRole('button', { name: /^Options for / });
     expect(options).toHaveTextContent('Options');
     const user = userEvent.setup();

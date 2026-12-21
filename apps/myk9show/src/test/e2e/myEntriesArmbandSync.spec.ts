@@ -1,6 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
 import { goOffline, reportOffline } from './helpers/offlineBackend';
+import { SHOW_NOT_PUBLISHED_LABEL } from '../../lib/showNotPublished';
+import {
+  CLASS_DETAILS_UNAVAILABLE_LABEL,
+  CLASS_NOT_PUBLISHED_LABEL,
+} from '../../pages/MyEntriesPage/modules/myShowsCopy';
 
 /**
  * MYK9-3219 (verifier gap of MYK9-3206). The unit tests mock the table adapters, so they cannot see
@@ -14,12 +19,75 @@ import { goOffline, reportOffline } from './helpers/offlineBackend';
  *    and survive a cold offline reload with the backend unreachable. The expected ids come from the
  *    network responses captured online, so "some armband row exists" can never stand in for "the
  *    exhibitor's own assignments are saved".
+ * 3. The published show and class names visible online are still visible after the cold offline
+ *    reload, rather than falling back to "Show not published yet", "Class not published yet" or
+ *    "Class details unavailable" (MYK9-3280: production rendered the fallbacks while the dogs,
+ *    entries and armbands all survived).
  */
 const MAX_ARMBAND_GET_REQUESTS = 3;
 /** The show statuses the armband read policy lets an exhibitor see. */
 const PUBLIC_SHOW_STATUSES = new Set(['published', 'upcoming', 'in_progress', 'completed']);
 /** The request count must hold still this long before it is asserted on. */
 const QUIET_MS = 15_000;
+/** What My Entries renders in place of a show or class name whose row is missing. */
+const FALLBACK_NAMES = new Set([
+  SHOW_NOT_PUBLISHED_LABEL,
+  CLASS_NOT_PUBLISHED_LABEL,
+  CLASS_DETAILS_UNAVAILABLE_LABEL,
+]);
+
+/** How many times each real show title and class name is on the page. */
+interface VisibleNames {
+  shows: Record<string, number>;
+  classes: Record<string, number>;
+}
+
+/**
+ * Past shows fold away by default, and whether they start open depends on the first groups the
+ * list mounts with, which can differ between the online load and the offline reload. Open them
+ * before every read so both reads cover the same sections.
+ */
+async function openPastShows(page: Page): Promise<void> {
+  const trigger = page.getByRole('button', { name: /^Past shows \(\d+\)/ });
+  if ((await trigger.count()) === 0) return;
+  if ((await trigger.first().getAttribute('aria-expanded')) !== 'true') {
+    await trigger.first().click();
+  }
+}
+
+/** The show titles and class names My Entries shows, counted, without the missing-row fallbacks. */
+async function visibleNames(page: Page): Promise<VisibleNames> {
+  await openPastShows(page);
+  const read = async (selector: string) => {
+    const counts: Record<string, number> = {};
+    for (const raw of await page.locator(selector).allInnerTexts()) {
+      const name = raw.trim();
+      if (name === '' || FALLBACK_NAMES.has(name)) continue;
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    return counts;
+  };
+  return {
+    shows: await read('.myk9-entries-show-title'),
+    classes: await read('.myk9-entries-class-name'),
+  };
+}
+
+/**
+ * The online names the page now shows fewer times. Counted, not deduped: two dogs in one class
+ * render the class name twice, and one of them falling back must not hide behind the other.
+ */
+function missingNames(
+  online: VisibleNames,
+  now: VisibleNames
+): { shows: string[]; classes: string[] } {
+  const lost = (before: Record<string, number>, after: Record<string, number>) =>
+    Object.entries(before)
+      .filter(([name, count]) => (after[name] ?? 0) < count)
+      .map(([name, count]) => `${name} (${after[name] ?? 0} of ${count})`)
+      .sort();
+  return { shows: lost(online.shows, now.shows), classes: lost(online.classes, now.classes) };
+}
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -208,11 +276,30 @@ test('My Entries keeps armband requests low and the own armbands survive a cold 
     );
   expect(missing(await savedArmbands(page))).toEqual([]);
 
+  // MYK9-3280: the names the exhibitor read online, taken once the offline save has finished.
+  const onlineNames = await visibleNames(page);
+  expect(
+    Object.keys(onlineNames.shows).length,
+    "the demo exhibitor's entries should name at least one published show"
+  ).toBeGreaterThan(0);
+  expect(
+    Object.keys(onlineNames.classes).length,
+    "the demo exhibitor's entries should name at least one published class"
+  ).toBeGreaterThan(0);
+
   const interceptedCount = await goOffline(context);
   await reportOffline(context);
   await page.reload({ waitUntil: 'domcontentloaded' });
 
   await expect(countStatus).toBeVisible({ timeout: 30_000 });
   expect(missing(await savedArmbands(page))).toEqual([]);
+  // Polled: the device copy fills the show and class rows in after the count renders.
+  await expect
+    .poll(async () => missingNames(onlineNames, await visibleNames(page)), {
+      message: 'published show and class names seen online should survive the offline reload',
+      timeout: 30_000,
+      intervals: [1_000],
+    })
+    .toEqual({ shows: [], classes: [] });
   expect(interceptedCount()).toBeGreaterThan(0);
 });

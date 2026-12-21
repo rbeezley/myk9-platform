@@ -212,12 +212,14 @@ BEGIN
         RAISE EXCEPTION 'FAIL user % message %: old policy % but new policy %', identity.sub, w.id, old_v, new_v;
       END IF;
     END LOOP;
+
+    -- Draft A must be visible to the passcode judge, or the ringside arm was never exercised.
+    IF identity.app_metadata ->> 'kind' = 'ringside_passcode'
+       AND NOT EXISTS (SELECT 1 FROM public.trials WHERE id = '00000000-0000-0000-0000-000000337022') THEN
+      RAISE EXCEPTION 'FAIL the passcode judge cannot see the draft trial';
+    END IF;
   END LOOP;
 
-  -- Draft A must be visible to the passcode judge, or the ringside arm was never exercised.
-  IF NOT EXISTS (SELECT 1 FROM public.trials WHERE id = '00000000-0000-0000-0000-000000337022') THEN
-    RAISE EXCEPTION 'FAIL the passcode judge cannot see the draft trial';
-  END IF;
   IF trial_hits < 10 OR message_hits < 4 THEN
     RAISE EXCEPTION 'FAIL fixture is vacuous: % trial and % message pairs visible', trial_hits, message_hits;
   END IF;
@@ -252,8 +254,9 @@ BEGIN
   INTO found, looped
   FROM jsonb_path_query(plan_json::jsonb, 'strict $.**') AS node
   WHERE jsonb_typeof(node) = 'object'
+    AND node ->> 'Node Type' = 'ProjectSet'
     AND (node -> 'Output')::text LIKE '%trials_visible_show_ids()%';
-  IF found = 0 OR looped > 0 THEN
+  IF found <> 1 OR looped > 0 THEN
     RAISE EXCEPTION 'FAIL trials_visible_show_ids() must run exactly once per statement: %', plan_json;
   END IF;
   RAISE NOTICE 'PASS trials_select reads one uncorrelated set';

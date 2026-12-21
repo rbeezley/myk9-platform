@@ -79,7 +79,9 @@ export function useShowDeskData(showId: string | undefined) {
     isEnabled: Boolean(showId),
   });
   const { showMapEntries, putBackEntries } = useShowDeskEntryViews(showEntries);
-  const { data: resultSubmissions = [] } = useResultSubmissions(showId || '');
+  const submissionsQuery = useResultSubmissions(showId || '');
+  const resultSubmissionsData = submissionsQuery.data;
+  const resultSubmissions = useMemo(() => resultSubmissionsData ?? [], [resultSubmissionsData]);
 
   const entryTallies = useMemo(() => tallyEntriesByClass(showEntries), [showEntries]);
   // Rows and trial pills show entered + pending (MYK9-943), only once read.
@@ -201,7 +203,11 @@ export function useShowDeskData(showId: string | undefined) {
     (incidentsKnown && !isQueryCurrent(incidentsQuery, isOnline)) ||
     (showTasksData !== undefined && !isQueryCurrent(tasksQuery, isOnline)) ||
     (entriesKnown && showEntriesIsError) ||
-    (scheduleHasConfirmedSnapshot && scheduleReadFailed);
+    (scheduleHasConfirmedSnapshot && scheduleReadFailed) ||
+    // Sent results decide which classes still need closing out; an unread history is a floor.
+    (Boolean(showId) &&
+      !submissionsQuery.isFetching &&
+      !isQueryCurrent(submissionsQuery, isOnline));
   // MYK9-3254: every read the count is built from settles through one rule; any pending read
   // holds the tab's count.
   const { pending: readsPending } = combineAttentionReads([
@@ -225,6 +231,12 @@ export function useShowDeskData(showId: string | undefined) {
       hasData: showTasksData !== undefined,
       isFetching: tasksQuery.isFetching,
       isError: tasksQuery.isError,
+    }),
+    classifyAttentionRead({
+      hasData: resultSubmissionsData !== undefined,
+      isFetching: submissionsQuery.isFetching,
+      isError: submissionsQuery.isError,
+      enabled: Boolean(showId),
     }),
     classifyAttentionRead({
       hasData: !judgesLoading,

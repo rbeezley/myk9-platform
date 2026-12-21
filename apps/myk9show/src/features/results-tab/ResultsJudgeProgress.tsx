@@ -119,7 +119,12 @@ export function ResultsJudgeProgress({
   const linkedRecord = linkedDayKey
     ? records.find(record => groups.get(record.key)?.key === linkedDayKey)
     : undefined;
-  const linkedDay = linkedRecord ? linkedRecord.day || 'no-date' : null;
+  // A judge assigned by id whose name is not on this device has no record: its classes sit in an
+  // unjudged group under the same day key, and the link lands there instead.
+  const linkedUnjudged =
+    linkedDayKey && !linkedRecord ? unjudged.find(group => group.key === linkedDayKey) : undefined;
+  const linkedTarget = linkedRecord ?? linkedUnjudged;
+  const linkedDay = linkedTarget ? linkedTarget.day || 'no-date' : null;
   // A link to one judge's day opens that day (React's adjust-state-while-rendering pattern).
   const linkToken = linkedDay ? `${key}:${linkedDay}` : null;
   const [seenLink, setSeenLink] = useState<string | null>(null);
@@ -130,7 +135,7 @@ export function ResultsJudgeProgress({
   // Once per navigation: the records are rebuilt by every score or initials, which must not drag
   // the page back to the linked row. The effect depends on the navigation and whether the target
   // exists yet, never on the record object itself.
-  const linkedFound = linkedRecord !== undefined;
+  const linkedFound = linkedTarget !== undefined;
   const scrolledFor = useRef<string | null>(null);
   useEffect(() => {
     if (!linkedFound || !linkedDayKey) return;

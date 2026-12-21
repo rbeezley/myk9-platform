@@ -38,7 +38,6 @@ export function withJudgeDaySignatureItems(
 
   const classById = new Map(context.classes.map(cls => [cls.id, cls]));
   const trialById = new Map(context.trials.map(trial => [trial.id, trial]));
-  const wording = judgeSignOffWording(context.registryId);
   const written = new Set<string>();
   const result: SecretaryCockpitAttention[] = [];
   for (const item of items) {
@@ -53,6 +52,9 @@ export function withJudgeDaySignatureItems(
     const first = members[0]!;
     const cls = first.classId ? classById.get(first.classId) : undefined;
     const trial = cls ? trialById.get(cls.trialId) : undefined;
+    // A mixed-registry show asks each judge for what their own registry requires (initials for
+    // AKC, a signature elsewhere), as the per-class items did.
+    const wording = judgeSignOffWording(cls?.registryId ?? context.registryId);
     const detail = [cls?.judgeName?.trim(), trial ? formatJudgeDayDate(trial.date) : '']
       .filter(Boolean)
       .join(', ');

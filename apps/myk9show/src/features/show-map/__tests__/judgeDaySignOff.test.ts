@@ -212,6 +212,19 @@ describe("judge's end-of-day sign-off (MYK9-1030)", () => {
     ]);
   });
 
+  it("asks each judge's day for its own registry's sign-off on a mixed-registry show", () => {
+    const trials = [trial('trial-1', SATURDAY, 'AKC'), trial('trial-2', SATURDAY, 'UKC')];
+    const sam = { judgeId: 'judge-sam', judgeName: 'Sam Lee' };
+    const classes = [cls('c1', 'trial-1', 'Completed'), cls('c2', 'trial-2', 'Completed', sam)];
+    const { model } = attentionFor({ trials, classes });
+    expect(model.attention.all.map(item => item.label).sort()).toEqual(
+      [
+        "Collect judge's initials: Jane Smith, Sat, Oct 10",
+        'Collect judge signature: Sam Lee, Sat, Oct 10',
+      ].sort()
+    );
+  });
+
   it('reads the registry done wording once signed, with nothing left to do on Overview', () => {
     const signed = { judgeSignedOffAt: '2026-10-10T21:00:00Z' };
     const tree = build({

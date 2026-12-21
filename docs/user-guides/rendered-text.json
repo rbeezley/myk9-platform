@@ -5139,6 +5139,29 @@
       ]
     },
     {
+      "role": "exhibitor",
+      "screen": "exhibitor: dog page Actions",
+      "lines": [
+        "?",
+        "↑↓←→",
+        "↵",
+        "Acorn",
+        "Add dog",
+        "All shortcuts",
+        "Change photo",
+        "Change status",
+        "Close",
+        "Create new",
+        "Edit dog",
+        "esc",
+        "Navigate",
+        "Search and actions",
+        "Search dogs, people, shows, clubs, or type a command...",
+        "Select",
+        "Suggestions"
+      ]
+    },
+    {
       "screen": "exhibitor: register, Add dog",
       "role": "exhibitor",
       "lines": [

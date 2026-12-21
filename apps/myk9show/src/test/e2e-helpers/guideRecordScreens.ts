@@ -52,6 +52,7 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
   ...CLOSEOUT_SCREEN_NAMES.map(secretary),
   ...WAITLIST_SCREEN_NAMES.map(screen => ({ role: 'exhibitor', screen })),
   ...EXHIBITOR_PAGES.map(p => ({ role: 'exhibitor', screen: `exhibitor: ${p.path}` })),
+  { role: 'exhibitor', screen: 'exhibitor: dog page Actions' },
   { role: 'exhibitor', screen: 'exhibitor: show register' },
   ...[...SIGNED_OUT_SCREEN_NAMES, ...WIZARD_SCREEN_NAMES, ...ENTRY_ACTION_SCREEN_NAMES].map(
     screen => ({

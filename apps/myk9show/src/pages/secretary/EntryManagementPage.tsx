@@ -366,7 +366,7 @@ const EntryManagementPage: React.FC = () => {
 
   return (
     <ClosedShowEntryProvider isShowClosed={isShowClosed}>
-      <div className="manager-content-container container mx-auto space-y-4 p-4 sm:p-6 lg:pt-0">
+      <div className="manager-content-container w-full space-y-4 pt-4 lg:pt-0">
         <ShowDeskReturnLink showId={selectedShowId || urlShowId} />
         <div className="sr-only">
           <h1>Entry Forms</h1>

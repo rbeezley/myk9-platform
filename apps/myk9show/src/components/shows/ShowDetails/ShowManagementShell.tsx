@@ -45,7 +45,7 @@ import {
 import { useScrollToEditFocus } from './useScrollToEditFocus';
 import { useShowStore, type ShowInput } from '@/store/showStore';
 import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
-import { MANAGER_SHOW_TABS, type ShowTabId } from '@/routes/showManagementSections';
+import { MANAGER_SHOW_TABS, foldsCrumb, type ShowTabId } from '@/routes/showManagementSections';
 import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessSignals';
 import type { Show } from '@/types/show-types';
 import type { GeneratedPremium } from '@/types/premium-types';
@@ -262,7 +262,7 @@ function AuthorizedShowManagementShell({
 
   const headerControls = <ShowHeaderControls show={show} />;
   const isShowDesk = !activeManagementSection;
-  const hideBreadcrumb = isShowDesk && classSelectedOnLaptop;
+  const hideBreadcrumb = foldsCrumb(activeManagementSection, classSelectedOnLaptop);
   // Every `#setup-publish*` link (readiness signals, the status-line nudge) means the publish
   // cards, and those live on Details (MYK9-1683). Replace, like a tab click, so Back leaves the show.
   const publishAnchor = publishAnchorFromHash(hash);

@@ -18,6 +18,7 @@ import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { getEntryRegistrationRowId } from './showRegistrationProjection';
 import { EntryFocusedRegistration } from './EntryFocusedRegistration';
 import { cockpitGridClass } from './cockpitGridClass';
+import { useListScrollReturn } from './useListScrollReturn';
 import { WaitlistCountLink } from './WaitlistCountLink';
 import { EntryManagementBulkBar } from './EntryManagementBulkBar';
 import { useDecisionEmailedStatusChange } from './useDecisionEmailedStatusChange';
@@ -251,6 +252,7 @@ export function EntryManagementCockpit({
   const selectedEntries = cockpit.selection.selectedItems.flatMap(group => group.entries);
   const showQueue = !responsive.compact || !responsive.detailOpen;
   const showDetail = !responsive.compact || responsive.detailOpen;
+  const listWasRestored = useListScrollReturn(showQueue);
 
   // "Back to list" on a narrow screen returns focus to the row it came from, once the URL has
   // dropped the form and the list has re-rendered. A focus set in the next frame instead sometimes
@@ -262,7 +264,8 @@ export function EntryManagementCockpit({
     const targetId = returnFocusToRow.current;
     if (!targetId || !showQueue || cockpit.state.registrationKey !== null) return;
     returnFocusToRow.current = null;
-    document.getElementById(targetId)?.focus();
+    // A restored scroll spot (useListScrollReturn) must not move; without one, show the row.
+    document.getElementById(targetId)?.focus({ preventScroll: listWasRestored() });
   });
 
   return (

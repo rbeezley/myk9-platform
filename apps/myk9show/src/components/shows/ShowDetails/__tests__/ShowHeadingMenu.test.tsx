@@ -148,6 +148,20 @@ describe('ShowHeadingMenu (MYK9-3284)', () => {
     expect(openPublishedPremium).toHaveBeenCalledWith('s1');
   });
 
+  it("opens the club's own premium link in a new tab, with no false failure", async () => {
+    const tab = { opener: {} as unknown };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as Window);
+    const { user } = await openMenu({
+      publishesOwnPremium: true,
+      ownPremiumLink: 'https://club.example/premium.pdf',
+    });
+    await user.click(screen.getByRole('menuitem', { name: 'Download premium (PDF)' }));
+    expect(open).toHaveBeenCalledWith('https://club.example/premium.pdf', '_blank');
+    expect(tab.opener).toBeNull();
+    expect(screen.queryByText(/could not be opened/)).not.toBeInTheDocument();
+    open.mockRestore();
+  });
+
   it('hides Close the show before the show has started or once it is closed', async () => {
     const { unmount } = await openMenu({ status: 'completed' });
     expect(screen.queryByRole('menuitem', { name: 'Close the show' })).not.toBeInTheDocument();

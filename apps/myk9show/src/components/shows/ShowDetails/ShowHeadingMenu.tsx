@@ -69,7 +69,11 @@ export function ShowHeadingMenu({ show, onEditShow }: { show: Show; onEditShow: 
     });
   const openPremium = async () => {
     if (ownLink) {
-      if (!window.open(ownLink, '_blank', 'noopener,noreferrer')) toast.error(PREMIUM_OPEN_FAILED);
+      // No `noopener` feature: with it, window.open returns null even when the tab opens, and a
+      // blocked pop-up could not be told apart. The opener is cut by hand instead.
+      const tab = window.open(ownLink, '_blank');
+      if (tab) tab.opener = null;
+      else toast.error(PREMIUM_OPEN_FAILED);
       return;
     }
     if (!(await openPublishedPremium(show.id))) toast.error(PREMIUM_OPEN_FAILED);

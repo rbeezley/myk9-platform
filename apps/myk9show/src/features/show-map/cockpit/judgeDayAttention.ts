@@ -3,6 +3,7 @@ import { getJudgeDayHref } from '@/features/results-tab/resultsTabRoutes';
 import { formatJudgeDayDate } from '../judgeDay';
 import { judgeSignOffWording } from '../judgeSignOff';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
+import { buildCockpitClassLabelResolver } from './secretaryCockpitClassLabel';
 import type {
   SecretaryCockpitAttention,
   SecretaryCockpitClass,
@@ -37,6 +38,7 @@ export function withJudgeDaySignatureItems(
   if (days.size === 0) return [...items];
 
   const classById = new Map(context.classes.map(cls => [cls.id, cls]));
+  const labelOf = buildCockpitClassLabelResolver(context.classes);
   const trialById = new Map(context.trials.map(trial => [trial.id, trial]));
   const written = new Set<string>();
   const result: SecretaryCockpitAttention[] = [];
@@ -55,10 +57,11 @@ export function withJudgeDaySignatureItems(
     // A mixed-registry show asks each judge for what their own registry requires (initials for
     // AKC, a signature elsewhere), as the per-class items did.
     const wording = judgeSignOffWording(cls?.registryId ?? context.registryId);
-    const detail = [cls?.judgeName?.trim(), trial ? formatJudgeDayDate(trial.date) : '']
+    const classIds = members.flatMap(member => (member.classId ? [member.classId] : []));
+    const memberClasses = classIds.flatMap(classId => classById.get(classId) ?? []);
+    const detail = [judgeOfDay(memberClasses, labelOf), trial ? formatJudgeDayDate(trial.date) : '']
       .filter(Boolean)
       .join(', ');
-    const classIds = members.flatMap(member => (member.classId ? [member.classId] : []));
     const count = classIds.length;
     const id = `${JUDGE_SIGNATURE_ITEM_PREFIX}day:${key}`;
     const row: SecretaryCockpitAttention = { ...first };
@@ -75,6 +78,24 @@ export function withJudgeDaySignatureItems(
     });
   }
   return result;
+}
+
+/**
+ * Who the day's row is about. Any class of the day may carry the judge's name (names replicate
+ * apart from assignments); with none, the day's first class names it, so two unnamed judges on one
+ * date never share a label or an accessible link name.
+ */
+function judgeOfDay(
+  classes: readonly SecretaryCockpitClass[],
+  labelOf: (cls: SecretaryCockpitClass) => string
+): string {
+  const named = classes.find(cls => cls.judgeName?.trim())?.judgeName?.trim();
+  if (named) return named;
+  const first = classes[0];
+  if (!first) return '';
+  return classes.length === 1
+    ? `judge of ${labelOf(first)}`
+    : `judge of ${labelOf(first)} and ${classes.length - 1} more`;
 }
 
 /**

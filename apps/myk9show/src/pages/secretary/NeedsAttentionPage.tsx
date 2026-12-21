@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckCircle2, CircleHelp } from 'lucide-react';
+import { CheckCircle2, CircleHelp, Loader2 } from 'lucide-react';
 
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { getShowHomeHref } from '@/features/show-map/cockpit/cockpitRoutes';
@@ -95,7 +95,20 @@ function NeedsAttentionBody({ show }: { show: Show }) {
     <div className="space-y-4">
       {/* The tab label carries the count; the heading does not repeat it (owner, MYK9-3285). */}
       <h1 className="text-lg font-semibold">Needs Attention</h1>
-      {attention.incomplete && (
+      {attention.pending && (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+        >
+          <Loader2
+            className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          Still checking. More may appear here in a moment.
+        </p>
+      )}
+      {/* A read still on its way has not failed, so the reconnect advice waits until it settles. */}
+      {attention.incomplete && !attention.pending && (
         <p
           role="status"
           className="flex items-center gap-2 rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"

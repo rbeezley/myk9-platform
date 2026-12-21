@@ -212,6 +212,36 @@ describe("judge's end-of-day sign-off (MYK9-1030)", () => {
     expect(new Set(items.map(item => item.id)).size).toBe(5);
   });
 
+  it('tells two unnamed judges on one date apart by a class each judged', () => {
+    const trials = [trial('trial-1', SATURDAY)];
+    const classes = [
+      cls('c1', 'trial-1', 'Completed', { judgeId: 'judge-jane' }),
+      cls('c2', 'trial-1', 'Completed', { judgeId: 'judge-jane' }),
+      cls('c3', 'trial-1', 'Completed', { judgeId: 'judge-sam' }),
+    ];
+    const labels = attentionFor({ trials, classes })
+      .model.attention.all.map(item => item.label)
+      .sort();
+    expect(labels).toEqual(
+      [
+        "Collect judge's initials: judge of Class c1 and 1 more, Sat, Oct 10",
+        "Collect judge's initials: judge of Class c3, Sat, Oct 10",
+      ].sort()
+    );
+  });
+
+  it('names the judge from any class of the day that carries the name', () => {
+    const trials = [trial('trial-1', SATURDAY)];
+    const classes = [
+      cls('c1', 'trial-1', 'Completed', { judgeId: 'judge-jane' }),
+      cls('c2', 'trial-1', 'Completed', { judgeId: 'judge-jane', judgeName: 'Jane Smith' }),
+    ];
+    const { model } = attentionFor({ trials, classes });
+    expect(model.attention.all.map(item => item.label)).toEqual([
+      "Collect judge's initials: Jane Smith, Sat, Oct 10",
+    ]);
+  });
+
   it('says signature, not initials, for a UKC show', () => {
     const trials = [trial('trial-1', SATURDAY, 'UKC')];
     const classes = [cls('c1', 'trial-1', 'Completed'), cls('c2', 'trial-1', 'Completed')];

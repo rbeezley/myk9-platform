@@ -119,6 +119,14 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     state.attention = attention({ pending: true });
     renderPage();
     expect(screen.queryByText('Nothing needs attention.')).not.toBeInTheDocument();
+    expect(screen.getByText(/Still checking/)).toBeInTheDocument();
+  });
+
+  it('keeps the reconnect advice back until a pending check has settled', () => {
+    state.attention = attention({ pending: true, incomplete: true, countLabel: '?' });
+    renderPage();
+    expect(screen.getByText(/Still checking/)).toBeInTheDocument();
+    expect(screen.queryByText(/Some checks could not run/)).not.toBeInTheDocument();
   });
 
   it('never claims "nothing" when a check could not run', () => {

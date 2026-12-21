@@ -84,7 +84,11 @@ export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
     await c.click(p.getByRole('button', { name: /Review & Publish Show/ }), 4000);
     // The publish checklist lives on the Needs Attention tab (MYK9-3285), not on Show Desk.
     await c.click(p.getByRole('tab', { name: /^Needs Attention/ }), 1500);
-    await expect(p.getByRole('heading', { name: /^Required to publish/ })).toBeVisible();
+    // Only the finished check names a blocker count; the checking and not-checked headings
+    // carry none, so a slow or failed publish check cannot pass this clip.
+    await expect(p.getByRole('heading', { name: /^Required to publish \(\d+\)$/ })).toBeVisible({
+      timeout: 15_000,
+    });
     await c.caption('publish');
     await c.pause(6000);
   },

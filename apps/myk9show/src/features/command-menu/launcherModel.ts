@@ -97,24 +97,27 @@ const KIND_ORDER: Readonly<Record<LauncherRowKind, number>> = {
   data: 2,
 };
 
-/** A row's match: tier 0 when its visible label matches, tier 1 when only an alias or keyword does. */
+/**
+ * A row's match: tier 0 the label holds the query, 1 an alias is the query, 2 the query's letters
+ * are scattered through the label, 3 they are scattered through an alias.
+ */
 export interface LauncherMatch {
   /**
    * The label starts with the query ("s" and "Select classes", "self ch" and "Self check-in").
    * Ranks above every loose match, whatever its kind (MYK9-2764).
    */
   prefix: boolean;
-  tier: 0 | 1;
+  tier: 0 | 1 | 2 | 3;
   /** Ranks within a tier; higher first. For tier 0 it comes from the label alone. */
   score: number;
 }
 
 /**
- * How a row matches the query, null: no match. Two fixed tiers, never blended: rows whose visible
- * label matches come first, ranked on the label alone; rows matching only through an alias or a
- * second line come after them, so an alias can never outrank a label. Commands and places use
- * cmdk's own matching, so the query's letters match in order with text between them ("entry
- * payment" finds "Open Entry Forms, payment due"). Records keep the stricter label rule (3: the
+ * How a row matches the query, null: no match. Three fixed tiers, never blended: a label that holds
+ * the query as written; then an alias that is the query exactly; then loose matches, the label's before an alias's, where cmdk's
+ * own matching lets the query's letters match in order with text between them ("entry payment"
+ * finds "Open Entry Forms, payment due"). So a literal title always outranks an alias, and an
+ * alias outranks a scatter of letters. Records keep the stricter label rule (3: the
  * label starts with the query; 2: the label holds it), so a short query does not list every dog
  * whose name holds its letters.
  */
@@ -124,10 +127,16 @@ export function launcherMatch(row: SearchableRow, query: string): LauncherMatch 
   const label = row.label.toLowerCase();
   const prefix = label.startsWith(term);
   if (row.kind !== 'data') {
+    // The label as written, then an alias the query names exactly, then letters in order (MYK9-3316):
+    // "cap" finds Entry limits through its alias before it finds Financial report through c-a-p.
+    if (label.includes(term)) return { prefix, tier: 0, score: defaultFilter(row.label, term) };
+    if (row.keywords.some(word => word.trim().toLowerCase() === term)) {
+      return { prefix: false, tier: 1, score: 1 };
+    }
     const labelScore = defaultFilter(row.label, term);
-    if (labelScore > 0) return { prefix, tier: 0, score: labelScore };
+    if (labelScore > 0) return { prefix, tier: 2, score: labelScore };
     const aliasScore = defaultFilter(row.label, term, [...row.keywords]);
-    return aliasScore > 0 ? { prefix: false, tier: 1, score: aliasScore } : null;
+    return aliasScore > 0 ? { prefix: false, tier: 3, score: aliasScore } : null;
   }
   if (prefix) return { prefix, tier: 0, score: 3 };
   if (label.includes(term)) return { prefix, tier: 0, score: 2 };

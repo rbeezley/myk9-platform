@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Command } from 'cmdk';
 import { ChevronDown } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -19,13 +19,38 @@ const GRID_COLUMNS = ['', 'sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3'] 
 export function LauncherGroup({
   group,
   testIdPrefix = 'header-action-group',
+  show,
 }: {
   group: LauncherGroupData;
   testIdPrefix?: string;
+  /**
+   * The open show, named above this group's heading: a typed result's first group of the show's own
+   * rows (MYK9-3316). It is part of the heading, so scrolling to the group keeps it in view.
+   */
+  show?: { name: string; dates?: string | undefined } | undefined;
 }) {
   return (
     <Command.Group
-      heading={group.heading}
+      heading={
+        show ? (
+          <>
+            <span
+              className="mb-1 flex items-baseline gap-2 border-b border-border pb-1 text-sm font-semibold text-foreground"
+              data-testid="launcher-result-show-name"
+            >
+              <span className="min-w-0 truncate" title={show.name}>
+                {show.name}
+              </span>
+              {show.dates && (
+                <span className="shrink-0 font-normal text-muted-foreground">{show.dates}</span>
+              )}
+            </span>
+            <span className="block">{group.heading}</span>
+          </>
+        ) : (
+          group.heading
+        )
+      }
       className={LAUNCHER_HEADING_CLASS}
       data-testid={`${testIdPrefix}-${group.id}`}
     >
@@ -40,6 +65,37 @@ export function LauncherGroup({
 const PHONE_QUERY = '(max-width: 639px)';
 /** More groups than this fold on a phone; a trial page's two or three stay open. */
 const FOLD_FROM_GROUPS = 4;
+
+/** The custom property the sheet's scroll area reads for the height the pinned close block covers (named literally in the Tailwind classes that read it). */
+const CLOSE_HEIGHT_VAR = '--launcher-close-h';
+
+/**
+ * Keeps the phone's pinned close block from hiding the row the arrow keys select. The block is
+ * sticky at the bottom of the scrolling list, so the browser's scroll-into-view (cmdk's, ours)
+ * counts that strip as free space. Publishing its real height on the scroll area lets the list's
+ * scroll padding reserve it. Removed again when the block goes.
+ */
+function useReserveCloseHeight(present: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const block = ref.current;
+    const scroller = block?.closest<HTMLElement>('[cmdk-list]');
+    if (!present || !block || !scroller) return;
+    // The block pins above the list's bottom padding, so the covered strip is both.
+    const publish = () => {
+      const gap = parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
+      scroller.style.setProperty(CLOSE_HEIGHT_VAR, `${block.offsetHeight + gap}px`);
+    };
+    publish();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+    observer?.observe(block);
+    return () => {
+      observer?.disconnect();
+      scroller.style.removeProperty(CLOSE_HEIGHT_VAR);
+    };
+  }, [present]);
+  return ref;
+}
 
 /**
  * One group on a phone sheet: its heading is a 44px button that folds the rows. A folded group
@@ -161,6 +217,7 @@ export function LauncherBrowse({
 }) {
   const { columns, create, close, pinned } = layout;
   const isPhone = useMediaQuery(PHONE_QUERY);
+  const closeRef = useReserveCloseHeight(close !== null);
   const flat = columns.flat();
   const folds = isPhone && flat.length >= FOLD_FROM_GROUPS;
   // The first group starts open; the rest wait to be asked for. Only the viewer's own choices are
@@ -208,10 +265,13 @@ export function LauncherBrowse({
       {close && (
         // Its own block, never a row among the routine tools; on a phone it stays in reach.
         <Command.Group
+          ref={closeRef}
           heading={close.heading}
           className={cn(
             LAUNCHER_HEADING_CLASS,
-            'mt-2 border-t border-border pt-1 max-sm:sticky max-sm:bottom-0 max-sm:bg-background'
+            'mt-2 border-t border-border pt-1 max-sm:sticky max-sm:bottom-0 max-sm:bg-background',
+            // It sits inside the strip the list reserves, so selecting it must not scroll for it.
+            'max-sm:[&_[cmdk-item]]:scroll-mb-[calc(-1*var(--launcher-close-h,0px))]'
           )}
           data-testid={`header-action-group-${close.id}`}
         >

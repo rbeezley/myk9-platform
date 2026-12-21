@@ -35,6 +35,11 @@ export interface SlideOverPanelProps {
    */
   onExited?: () => void;
   /**
+   * Where focus goes on close when nothing on the page opened the panel (focus was on
+   * <body>), e.g. a panel opened on arrival (MYK9-3326). Without it focus is dropped.
+   */
+  returnFocusFallbackRef?: React.RefObject<HTMLElement | null> | undefined;
+  /**
    * Render into <body> instead of inline (MYK9-1666). Only for a panel whose host sits
    * inside a stacking context (a `sticky z-10` header) that would trap the panel's z-50
    * under root-level sticky chrome. Off by default: a portaled panel also sits above
@@ -110,6 +115,7 @@ export const SlideOverPanel: React.FC<SlideOverPanelProps> = ({
   footer,
   preventClose = false,
   onExited,
+  returnFocusFallbackRef,
   portal = false,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -183,7 +189,9 @@ export const SlideOverPanel: React.FC<SlideOverPanelProps> = ({
   useEffect(() => {
     if (open) {
       exitPendingRef.current = true;
-      returnFocusRef.current = document.activeElement as HTMLElement | null;
+      const opener = document.activeElement as HTMLElement | null;
+      returnFocusRef.current =
+        !opener || opener === document.body ? (returnFocusFallbackRef?.current ?? opener) : opener;
       // Some callers remount the panel subtree on open/close (AddDogPanel keys
       // on `open`), destroying this instance before the closed branch below
       // ever runs.
@@ -202,7 +210,7 @@ export const SlideOverPanel: React.FC<SlideOverPanelProps> = ({
     // opener as its own return target rather than <body>.
     const exited = setTimeout(() => onExitedRef.current?.(), 0);
     return () => clearTimeout(exited);
-  }, [open, isAnimating, returnFocus]);
+  }, [open, isAnimating, returnFocus, returnFocusFallbackRef]);
 
   // Handle focus management and cleanup animations
   useEffect(() => {

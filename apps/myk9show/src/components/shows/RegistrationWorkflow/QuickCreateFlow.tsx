@@ -34,6 +34,8 @@ interface QuickCreateFlowProps {
   createdFromShowId?: string | undefined;
   /** The show's registry id, forwarded to Add Dog to seed the registration organization (MYK9-832). */
   defaultRegistryId?: string | null | undefined;
+  /** Focus on close when the panel opened on arrival, with no opener to return to (MYK9-3326). */
+  returnFocusFallbackRef?: React.RefObject<HTMLElement | null> | undefined;
 }
 
 /**
@@ -55,6 +57,7 @@ export const QuickCreateFlow: React.FC<QuickCreateFlowProps> = ({
   showStartDate,
   createdFromShowId,
   defaultRegistryId,
+  returnFocusFallbackRef,
 }) => {
   const createdInSession = useCreatedInSession();
   const [flowState, setFlowState] = useState<QuickCreateFlowState>(INITIAL_QUICK_CREATE_FLOW_STATE);
@@ -205,6 +208,7 @@ export const QuickCreateFlow: React.FC<QuickCreateFlowProps> = ({
     <SlideOverPanel
       open={open}
       onClose={handlePanelClose}
+      returnFocusFallbackRef={returnFocusFallbackRef}
       title={quickCreateTitle(view, dogSubMode)}
       subtitle={quickCreateStepLabel(flowState.step)}
       size="xl"

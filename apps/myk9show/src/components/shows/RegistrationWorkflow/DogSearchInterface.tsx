@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, type Ref } from 'react';
 import { Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,8 @@ interface DogSearchInterfaceProps {
   /** Whether any Filter-menu value is ticked, so an empty list can say why. */
   onFiltersAppliedChange?: (applied: boolean) => void;
   placeholder?: string;
+  /** The search box, for a caller that hands focus back to it (MYK9-3326). */
+  inputRef?: Ref<HTMLInputElement> | undefined;
   showQuickFilters?: boolean;
   showAdvancedFilters?: boolean;
   className?: string;
@@ -34,6 +36,7 @@ export const DogSearchInterface: React.FC<DogSearchInterfaceProps> = ({
   onSearchQueryChange,
   onFiltersAppliedChange,
   placeholder = 'Search by call name, breed, owner, or registration number...',
+  inputRef,
   showQuickFilters = true,
   showAdvancedFilters = true,
   className = '',
@@ -75,6 +78,7 @@ export const DogSearchInterface: React.FC<DogSearchInterfaceProps> = ({
       <div className="relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
         <Input
+          ref={inputRef}
           placeholder={placeholder}
           value={searchQuery}
           onChange={e => updateSearchQuery(e.target.value)}

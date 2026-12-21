@@ -246,13 +246,17 @@ test.describe('Secretary Entry Walk', () => {
       timeout: 10000,
     });
 
-    // MYK9-1742: the next paper form starts here, with nothing carried over.
+    // MYK9-1742: the next paper form starts here, with nothing carried over. MYK9-3326: it
+    // opens on the new-person form; closing that panel returns to the dog search.
     await expect(page.getByRole('button', { name: 'Return to Entry Forms' })).toBeVisible();
     await page.getByRole('button', { name: 'Add another entry' }).click();
-    await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
-      timeout: 15000,
-    });
+    await expect(page.getByLabel(/First Name/i)).toBeVisible({ timeout: 15000 });
     await expect(page).toHaveURL(new RegExp(`/secretary/register/${TEST_SHOW_ID}$`));
+    await page.keyboard.press('Escape');
+    if (await page.getByLabel(/First Name/i).isVisible()) await page.keyboard.press('Escape');
+    await expect(page.getByLabel(/First Name/i)).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible();
+    await expect(searchInput).toBeFocused();
     await expect(searchInput).toHaveValue('');
     expect(errors).toHaveLength(0);
   });

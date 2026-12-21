@@ -152,6 +152,7 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
 
   const canCreateNew = workflowConfig?.features?.createNew && canCreateExhibitor;
   const [showQuickCreateFlow, setShowQuickCreateFlow] = useOpenQuickCreateOnArrival(!!canCreateNew);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const exhibitorRoster = useExhibitorRoster(useEntryExhibitorId(), dogs);
 
   // Server-side dog search for roles that can view all dogs (secretary, admin).
@@ -375,6 +376,7 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
         createdFromShowId={createdFromShowId}
         defaultRegistryId={showRegistryId}
         offlineFirst={offlineFirst}
+        returnFocusFallbackRef={searchInputRef}
       />
       <AddDogPanel
         showStartDate={showStartDate}
@@ -437,6 +439,7 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
                   showQuickFilters={true}
                   showAdvancedFilters={true}
                   placeholder={`Search all dogs by name, owner, breed, or ${registrationNumberLabel}...`}
+                  inputRef={searchInputRef}
                 />
               </div>
             )}

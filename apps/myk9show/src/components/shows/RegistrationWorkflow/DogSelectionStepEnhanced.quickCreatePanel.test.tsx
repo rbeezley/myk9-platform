@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { render } from '@/test/utils/testUtils';
 import { UserRole } from '@/types/auth-types';
@@ -86,6 +86,22 @@ describe('DogSelectionStepEnhanced Exhibitor & Dog(s)', { timeout: JOURNEY_TIMEO
     expect(await screen.findByLabelText(/First Name/i)).toBeInTheDocument();
     expect(dialogs()).toHaveLength(1);
     expect(screen.getByTestId('search')).toHaveTextContent(/^\?source=show-desk$/);
+  });
+
+  // No button opened the panel, so closing it hands focus to the dog search, where an
+  // existing person or dog is found (MYK9-3326, WCAG 2.4.3).
+  it('puts focus in the dog search when the arrival panel is closed', async () => {
+    const { user } = render(
+      <DogSelectionStepEnhanced selectedDogs={[]} onSelectionChange={vi.fn()} />,
+      { initialRoute: '/shows/s1/register?start=new-exhibitor' }
+    );
+    await screen.findByLabelText(/First Name/i);
+
+    await user.keyboard('{Escape}');
+    if (panel()) await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(panel()).toBeNull());
+    await waitFor(() => expect(screen.getByPlaceholderText(/Search all dogs/)).toHaveFocus());
   });
 
   it('stays on the dog search without the start parameter', async () => {

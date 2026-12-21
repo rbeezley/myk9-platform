@@ -442,6 +442,33 @@ describe('ShowDeskPanel cockpit', () => {
     expect(document.body.textContent).not.toMatch(/their normal pages/);
   });
 
+  // MYK9-3254: the schedule leads the show-day checklist, even when publish steps are waiting.
+  // (Refused scores deliberately render above it, MYK9-2017.)
+  it('puts the schedule region before the Ready for show day region (MYK9-3254)', () => {
+    publishState.count = 2;
+    render(
+      <ShowDeskPanel
+        show={show}
+        trials={[{ ...trial, status: 'Scheduled' } as SyncableTrial]}
+        classes={[
+          { id: 'class-1', trialId: 'trial-1', name: 'Container Novice', status: 'Scheduled' },
+        ]}
+        entries={[]}
+        canManageShow
+        scopeNow={new Date('2026-06-10T15:00:00.000Z')}
+        attentionExtras={{ incidentReportableCount: 0, tasksOpenCount: 0 }}
+      />,
+      { initialRoute: '/shows/show-1/show-day' }
+    );
+    publishState.count = 0;
+
+    const panel = screen.getByRole('region', { name: /^(Show|Today's) schedule$/ });
+    const readiness = screen.getByRole('region', { name: 'Ready for show day' });
+    expect(
+      Boolean(panel.compareDocumentPosition(readiness) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+  });
+
   it('keeps the class Actions menu available even when it is not an attention item', async () => {
     const { user } = render(
       <ShowDeskPanel

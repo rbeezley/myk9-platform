@@ -75,6 +75,9 @@ vi.mock('@/pages/ClassDetailsPage', () => ({
 vi.mock('@/pages/secretary/EntryManagementPage', () => ({
   default: () => <div data-testid="section-entries" />,
 }));
+vi.mock('@/pages/secretary/NeedsAttentionPage', () => ({
+  default: () => <div data-testid="section-attention" />,
+}));
 vi.mock('@/pages/secretary/ReportsPage', () => ({
   default: () => <div data-testid="section-reports" />,
 }));
@@ -126,7 +129,7 @@ describe('a signed-out visitor', () => {
 });
 
 describe('a signed-in exhibitor with no manage scope', () => {
-  it.each(['about', 'entries', 'reports', 'results'])(
+  it.each(['about', 'attention', 'entries', 'reports', 'results'])(
     'is bounced from /shows/:id/%s to the show front page',
     async section => {
       renderAt(`/shows/show-1/${section}`);
@@ -138,13 +141,28 @@ describe('a signed-in exhibitor with no manage scope', () => {
 });
 
 describe('the secretary of the club', () => {
-  it.each(['about', 'entries', 'reports', 'results'])(
+  it.each(['about', 'attention', 'entries', 'reports', 'results'])(
     'is admitted to /shows/:id/%s',
     async section => {
       mockAuth.hasRole = (role: string) => role === 'secretary';
       mockAuth.userWithRoles = { scopes: SECRETARY_SCOPES };
       renderAt(`/shows/show-1/${section}`);
       expect(await screen.findByTestId(`section-${section}`)).toBeInTheDocument();
+    }
+  );
+});
+
+describe('a secretary with no scope for this club', () => {
+  it.each(['attention', 'reports', 'results'])(
+    'is bounced from /shows/:id/%s to the show front page',
+    async section => {
+      mockAuth.hasRole = (role: string) => role === 'secretary';
+      mockAuth.userWithRoles = {
+        scopes: [{ scopeType: ScopeType.CLUB, scopeId: 'club-b', roleId: UserRole.SECRETARY }],
+      };
+      renderAt(`/shows/show-1/${section}`);
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/shows/show-1'));
+      expect(screen.queryByTestId(`section-${section}`)).not.toBeInTheDocument();
     }
   );
 });

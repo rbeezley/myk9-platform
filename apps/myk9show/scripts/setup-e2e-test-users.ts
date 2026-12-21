@@ -29,6 +29,7 @@ import {
   planAccountProvisioning,
   planRoleReconciliation,
   resolveEffectiveSetupMode,
+  assertKnownArgs,
   selectSetupUsers,
   resolveScopedClubId,
   type ScopedRoleGrant,
@@ -206,7 +207,16 @@ const CANONICAL_TEST_USERS: TestUser[] = [
   })),
 ];
 
-const provisioningPlan = planAccountProvisioning(CANONICAL_TEST_USERS, process.env);
+// The scope is applied BEFORE the password plan: a scoped run must neither skip its own accounts
+// quietly when their password is unset nor refuse to run over canonical passwords it will not touch.
+assertKnownArgs(process.argv.slice(2));
+const scopedAccounts = selectSetupUsers(
+  CANONICAL_TEST_USERS,
+  process.argv.slice(2),
+  LOAD_EXHIBITOR_EMAILS
+);
+
+const provisioningPlan = planAccountProvisioning(scopedAccounts, process.env);
 
 if (provisioningPlan.missingRequired.length > 0) {
   for (const user of provisioningPlan.missingRequired) {
@@ -570,9 +580,8 @@ async function main(): Promise<void> {
   }
 
   const results: TestUserResult[] = [];
-  const targetUsers = selectSetupUsers(TEST_USERS, process.argv.slice(2), LOAD_EXHIBITOR_EMAILS);
-  console.log(`Accounts in this run: ${targetUsers.length} of ${TEST_USERS.length}`);
-  for (const user of targetUsers) {
+  console.log(`Accounts in this run: ${TEST_USERS.length} of ${CANONICAL_TEST_USERS.length}`);
+  for (const user of TEST_USERS) {
     results.push(await createTestUser(user));
   }
 

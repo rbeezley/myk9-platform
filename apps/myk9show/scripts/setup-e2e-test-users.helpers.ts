@@ -149,14 +149,30 @@ export const ONLY_LOAD_EXHIBITORS_FLAG = '--only-load-exhibitors';
 
 /**
  * The accounts a run touches. With the flag, only the listed load exhibitors, so creating them
- * never reconciles (or deactivates) role grants on the canonical accounts.
+ * never reconciles (or deactivates) role grants on the canonical accounts. Their passwords become
+ * required.
  */
-export function selectSetupUsers<T extends { email: string }>(
+export function selectSetupUsers<T extends { email: string; optional?: boolean }>(
   users: readonly T[],
   args: readonly string[],
   loadExhibitorEmails: readonly string[]
 ): T[] {
   if (!args.includes(ONLY_LOAD_EXHIBITORS_FLAG)) return [...users];
   const wanted = new Set(loadExhibitorEmails);
-  return users.filter(user => wanted.has(user.email));
+  // Required, not optional: a scoped run exists to create exactly these accounts, so an unset
+  // password must refuse the run, never skip every account and report success.
+  return users.filter(user => wanted.has(user.email)).map(user => ({ ...user, optional: false }));
+}
+
+const KNOWN_FLAGS: readonly string[] = ['--dry-run', '--apply', ONLY_LOAD_EXHIBITORS_FLAG];
+
+/**
+ * Refuses a flag this script does not know. The scoping flag narrows what an apply touches, so a
+ * typo in it ("--only-load-exhibitor") must stop the run, not silently widen it to every account.
+ */
+export function assertKnownArgs(args: readonly string[]): void {
+  const unknown = args.filter(arg => arg.startsWith('-') && !KNOWN_FLAGS.includes(arg));
+  if (unknown.length > 0) {
+    throw new Error(`Unknown option ${unknown.join(', ')}. Known: ${KNOWN_FLAGS.join(', ')}`);
+  }
 }

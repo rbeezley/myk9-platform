@@ -186,7 +186,7 @@ export function EntryFocusedRegistration({
               ? formatConfirmationNumberLabel(registration.confirmationNumber)
               : 'No confirmation number',
             registration.exhibitorEmail || 'No email',
-            `${registration.entryCount} ${registration.entryCount === 1 ? 'entry' : 'entries'}, ${registration.dogCount} ${registration.dogCount === 1 ? 'dog' : 'dogs'}`,
+            `${registration.entryCount}\u00a0${registration.entryCount === 1 ? 'entry' : 'entries'}, ${registration.dogCount}\u00a0${registration.dogCount === 1 ? 'dog' : 'dogs'}`,
           ].join(' · ')}
         </p>
       </header>

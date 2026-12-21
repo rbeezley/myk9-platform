@@ -70,3 +70,43 @@ for (const size of SIZES) {
     await expectNoHorizontalOverflow(page, 'secretary show tabs');
   });
 }
+
+/**
+ * Entry Forms at 390px showed its search placeholder cut to "Search entry for" (MYK9-3247): the
+ * field's content box (width less the icon and clear-button padding) was narrower than the text.
+ * The width of the placeholder text is measured with a canvas using the input's own font.
+ */
+test('Entry Forms search placeholder fits its field at 390px (MYK9-3247)', async ({ page }) => {
+  await installSharedStagingWriteGuard(page);
+  await keepBrowserStorage(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAsSecretary(page, `/shows/${SHOW_ID}`);
+  await page.goto(`/shows/${SHOW_ID}`);
+  await expect(page.getByRole('tab').first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await page.waitForTimeout(1500);
+  await page.getByRole('tab', { name: /Entry Forms/ }).click({ timeout: 30_000 });
+  const search = page.getByPlaceholder('Search entry forms');
+  await expect(search).toBeVisible({ timeout: 60_000 });
+
+  const fit = await search.evaluate(input => {
+    const field = input as HTMLInputElement;
+    const style = getComputedStyle(field);
+    const canvas = document.createElement('canvas').getContext('2d');
+    if (!canvas) throw new Error('no canvas context');
+    canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const content =
+      field.getBoundingClientRect().width -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight);
+    return {
+      placeholder: field.placeholder,
+      text: canvas.measureText(field.placeholder).width,
+      content,
+    };
+  });
+  expect(
+    fit.text,
+    `"${fit.placeholder}" needs ${fit.text}px of ${fit.content}px`
+  ).toBeLessThanOrEqual(fit.content);
+});

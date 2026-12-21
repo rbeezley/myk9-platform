@@ -281,7 +281,7 @@ describe('PrimaryTabs fit on a phone (MYK9-2969)', () => {
     );
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map(tab => tab.textContent)).toEqual(['Classes5', 'Entries12', 'Settings']);
-    for (const tab of tabs) expect(tab).toHaveClass('relative', 'max-sm:flex-auto');
+    for (const tab of tabs) expect(tab).toHaveClass('relative', 'max-sm:flex-[1_0_2.75rem]');
     for (const svg of container.querySelectorAll('[role="tab"] svg')) {
       expect(svg.parentElement).toHaveClass('max-sm:hidden');
     }

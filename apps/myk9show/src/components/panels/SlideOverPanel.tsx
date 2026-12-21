@@ -161,19 +161,32 @@ export const SlideOverPanel: React.FC<SlideOverPanelProps> = ({
   // on the floor. The target is only cleared once it has been focused, so an
   // attempt made while the panel is still closing (focus is still on a live
   // control inside it) costs nothing and the later attempt still fires.
+  // MYK9-3326: a panel opened with no opener on the page (focus on <body>, e.g. opened on
+  // arrival) returns focus to the caller's fallback instead. Read when the panel closes, not
+  // when it opens: the fallback may mount, or remount, while the panel is up. Armed only by
+  // an open, so mounting a closed panel never moves focus.
+  const fallbackRef = useRef(returnFocusFallbackRef);
+  useEffect(() => {
+    fallbackRef.current = returnFocusFallbackRef;
+  });
+  const fallbackArmedRef = useRef(false);
+
   const returnFocus = useCallback(() => {
-    const target = returnFocusRef.current;
-    if (!target || target === document.body) return;
+    const opener = returnFocusRef.current;
+    const usesFallback = !opener || opener === document.body;
+    if (usesFallback && !(fallbackArmedRef.current && fallbackRef.current)) return;
 
     // A tick, so focus has settled after the panel's DOM was removed.
     setTimeout(() => {
-      if (returnFocusRef.current !== target) return;
-      if (!target.isConnected) return;
+      if (returnFocusRef.current !== opener) return;
+      const target = usesFallback ? fallbackRef.current?.current : opener;
+      if (!target?.isConnected) return;
       const active = document.activeElement;
       // Focus on a live element belongs to whatever the close handed it to —
       // another dialog, or the page a navigating close landed on.
       if (active && active !== document.body && active.isConnected) return;
       returnFocusRef.current = null;
+      fallbackArmedRef.current = false;
       target.focus();
     }, 0);
   }, []);
@@ -189,9 +202,8 @@ export const SlideOverPanel: React.FC<SlideOverPanelProps> = ({
   useEffect(() => {
     if (open) {
       exitPendingRef.current = true;
-      const opener = document.activeElement as HTMLElement | null;
-      returnFocusRef.current =
-        !opener || opener === document.body ? (returnFocusFallbackRef?.current ?? opener) : opener;
+      returnFocusRef.current = document.activeElement as HTMLElement | null;
+      fallbackArmedRef.current = true;
       // Some callers remount the panel subtree on open/close (AddDogPanel keys
       // on `open`), destroying this instance before the closed branch below
       // ever runs.
@@ -210,7 +222,7 @@ export const SlideOverPanel: React.FC<SlideOverPanelProps> = ({
     // opener as its own return target rather than <body>.
     const exited = setTimeout(() => onExitedRef.current?.(), 0);
     return () => clearTimeout(exited);
-  }, [open, isAnimating, returnFocus, returnFocusFallbackRef]);
+  }, [open, isAnimating, returnFocus]);
 
   // Handle focus management and cleanup animations
   useEffect(() => {

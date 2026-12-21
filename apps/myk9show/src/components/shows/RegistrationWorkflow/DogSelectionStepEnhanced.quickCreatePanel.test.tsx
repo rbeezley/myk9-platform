@@ -11,10 +11,11 @@ import { DogSelectionStepEnhanced } from './DogSelectionStepEnhanced';
 // MYK9-1081: the wizard's Create New → "Exhibitor & Dog(s)" opens ONE slide-out with the
 // Person form inside it. QuickCreateFlow is deliberately NOT mocked here, unlike
 // the other DogSelectionStepEnhanced render files, so this pins the real chain.
+const dogStore = vi.hoisted(() => ({ isLoading: false }));
 vi.mock('@/hooks/useDogStoreCompat', () => {
   // One stable array: a fresh `dogs` every render loops the step's effects.
   const dogs: unknown[] = [];
-  return { useDogStoreCompat: () => ({ dogs, isLoading: false }) };
+  return { useDogStoreCompat: () => ({ dogs, isLoading: dogStore.isLoading }) };
 });
 vi.mock('@/hooks/useRegistrationPermissions', () => ({
   useRegistrationPermissions: () => ({
@@ -38,6 +39,7 @@ vi.mock('@/services/database/users', async importOriginal => ({
 vi.mock('@/services/database/dogs', () => ({ SEARCH_ALL_DOGS_LIMIT: 25, searchAllDogs: vi.fn() }));
 
 beforeEach(() => {
+  dogStore.isLoading = false;
   resetQuickCreateMocks();
   useUserStore.setState({ people: [], users: [] });
 });
@@ -97,6 +99,26 @@ describe('DogSelectionStepEnhanced Exhibitor & Dog(s)', { timeout: JOURNEY_TIMEO
     );
     await screen.findByLabelText(/First Name/i);
 
+    await user.keyboard('{Escape}');
+    if (panel()) await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(panel()).toBeNull());
+    await waitFor(() => expect(screen.getByPlaceholderText(/Search all dogs/)).toHaveFocus());
+  });
+
+  // Review round 2: the search box is not on screen while the dogs load, so the panel
+  // reads its fallback when it closes, not when it opens.
+  it('finds the dog search for focus even when it mounted after the panel opened', async () => {
+    dogStore.isLoading = true;
+    const step = <DogSelectionStepEnhanced selectedDogs={[]} onSelectionChange={vi.fn()} />;
+    const { user, rerender } = render(step, {
+      initialRoute: '/shows/s1/register?start=new-exhibitor',
+    });
+    await screen.findByLabelText(/First Name/i);
+    expect(screen.queryByPlaceholderText(/Search all dogs/)).not.toBeInTheDocument();
+
+    dogStore.isLoading = false;
+    rerender(<DogSelectionStepEnhanced selectedDogs={[]} onSelectionChange={vi.fn()} />);
     await user.keyboard('{Escape}');
     if (panel()) await user.keyboard('{Escape}');
 

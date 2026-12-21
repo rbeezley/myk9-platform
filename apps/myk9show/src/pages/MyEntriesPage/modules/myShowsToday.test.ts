@@ -265,6 +265,7 @@ describe('buildTodayPanel (MYK9-3294)', () => {
       'check-in-available',
     ]);
     expect(model.later[0]?.dogKey).toBe(hazel?.key);
+    expect([...model.dayCheckInKeys]).toEqual([`${model.shows[0]?.showId}:hazel`]);
   });
 
   it('offers no check-in where self check-in is closed for the class', () => {

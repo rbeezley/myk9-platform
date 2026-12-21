@@ -83,6 +83,7 @@ function model(overrides: Partial<TodayPanelModel>): TodayPanelModel {
     later: [],
     untimed: [],
     dayLabel: 'Sat, Oct 24',
+    dayCheckInKeys: new Set(),
     ...overrides,
   };
 }

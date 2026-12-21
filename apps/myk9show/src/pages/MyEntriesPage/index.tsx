@@ -427,6 +427,7 @@ const MyEntriesPage: React.FC = () => {
                       selectedStatus={selectedStatus}
                       selfCheckinByClassId={selfCheckinByClassId}
                       seenResultReleaseKeys={reveal.seenResultReleaseKeys}
+                      dayCheckInInPanel={todayPanel.dayCheckInKeys}
                       onCheckInDay={dialogs.checkInClassesForDay}
                       onOpenCheckIn={dialogs.openCheckIn}
                       onOpenEdit={dialogs.openEdit}

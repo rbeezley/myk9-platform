@@ -73,6 +73,11 @@ export interface MyShowsListProps {
   selectedStatus?: EntryStatusFilter | undefined;
   selfCheckinByClassId?: Record<string, boolean> | undefined;
   seenResultReleaseKeys: Set<string>;
+  /**
+   * `showId:dogId` of each dog whose day check-in the Today panel already offers. Those cards
+   * leave the day button to the panel, so one dog never shows two (MYK9-3294).
+   */
+  dayCheckInInPanel?: ReadonlySet<string> | undefined;
   onCheckInDay: (dog: MyShowDog, classes: MyShowClass[]) => void;
   onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
   onOpenEdit: (orders: MyEntry[]) => void;
@@ -99,6 +104,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   selectedStatus = 'any',
   selfCheckinByClassId,
   seenResultReleaseKeys,
+  dayCheckInInPanel,
   onCheckInDay,
   onOpenCheckIn,
   onOpenEdit,
@@ -198,6 +204,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
         paperClassIds={paperClassIds}
         seenResultReleaseKeys={seenResultReleaseKeys}
         resultsPromptClassId={resultsPromptClassId}
+        dayCheckInInPanel={dayCheckInInPanel}
         onCheckInDay={onCheckInDay}
         onOpenCheckIn={onOpenCheckIn}
         onOpenEdit={onOpenEdit}

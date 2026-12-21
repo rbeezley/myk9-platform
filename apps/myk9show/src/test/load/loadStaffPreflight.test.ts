@@ -65,6 +65,7 @@ async function runPreflight(
       VITE_SUPABASE_ANON_KEY: 'local-test-key',
     };
     for (const show of LOAD_SHOWS) env[staffPasswordEnvForShow(show.index)] = 'local-password';
+    env.E2E_LOAD_EXHIBITOR_PASSWORD = 'local-password';
     try {
       const output = await exec(
         process.execPath,

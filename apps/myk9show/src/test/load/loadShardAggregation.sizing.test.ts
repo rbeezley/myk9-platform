@@ -90,11 +90,11 @@ describe('aggregation at a reduced session size', () => {
   });
 
   it('carries the workload the shards recorded and refuses a mix (MYK9-3244)', () => {
-    const on = allShards({ workloadVersion: 'g9-readers-2+class-bundle' });
+    const on = allShards({ workloadVersion: 'g9-readers-3+class-bundle' });
     expect(aggregateLoadShardArtifacts(on, scenario, undefined).workloadVersion).toBe(
-      'g9-readers-2+class-bundle'
+      'g9-readers-3+class-bundle'
     );
-    on[3] = { ...on[3], workloadVersion: 'g9-readers-2' };
+    on[3] = { ...on[3], workloadVersion: 'g9-readers-3' };
     expect(() => aggregateLoadShardArtifacts(on, scenario, undefined)).toThrow(
       /different reader workloads/
     );

@@ -11,10 +11,13 @@ import { features } from '@/config/features';
  * - `g9-readers-2` (MYK9-3208): four table downloads at a time (the app's limit), exhibitor
  *   armband reads limited to the attended show, one browser reader of each kind per shard.
  *
+ * - `g9-readers-3` (MYK9-3335): each exhibitor browser and reader acts as its own load account,
+ *   owning two or three dogs, instead of one account owning every dog and all 1,260 entries.
+ *
  * Runs on different versions are different workloads: compare them only through the original
  * stress profile, never as a before and after of an app change.
  */
-export const LOAD_WORKLOAD_VERSION = 'g9-readers-2';
+export const LOAD_WORKLOAD_VERSION = 'g9-readers-3';
 
 /**
  * MYK9-3244: the version a run records. A run with the class bundle on (the rehearsal's
@@ -44,6 +47,6 @@ export const LOAD_WORKLOAD_PHASE =
  */
 export const LOAD_WORKLOAD_KNOWN_GAPS: readonly string[] = [
   'virtual readers join no realtime channels, so event-driven refreshes are absent',
-  'virtual readers of one role share one identity per show, so per-person row scope is not varied',
+  'virtual staff readers of one show share one identity, so their per-person row scope is not varied',
   'virtual readers never paint; only the browser sample covers client rendering',
 ];

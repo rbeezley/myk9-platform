@@ -21,6 +21,10 @@ import {
   type DemoAccountAddress,
 } from './demoAccountNames';
 import {
+  LOAD_EXHIBITOR_EMAILS,
+  LOAD_EXHIBITOR_PASSWORD_ENV,
+} from '../src/test/load/loadExhibitors';
+import {
   planAccountProvisioning,
   planRoleReconciliation,
   resolveEffectiveSetupMode,
@@ -184,6 +188,20 @@ const CANONICAL_TEST_USERS: TestUser[] = [
     roles: ['exhibitor'],
     optional: true,
   },
+  // MYK9-3335 per-exhibitor load accounts: each owns two or three load dogs, so a load
+  // exhibitor looks like a real one instead of one account owning all 1,260 entries.
+  // supabase/seed-load-fixture.sql hands each dog to its account when the account exists.
+  // optional for the same reason as the load secretaries: one shared password env, set only
+  // where the rehearsal is run.
+  ...LOAD_EXHIBITOR_EMAILS.map((email, index): TestUser => ({
+    email,
+    passwordEnv: LOAD_EXHIBITOR_PASSWORD_ENV,
+    firstName: 'Fixture',
+    lastName: `Exhibitor ${String(index + 1).padStart(2, '0')}`,
+    address: DEMO_ACCOUNT_ADDRESSES['exhibitor@myk9t.com']!,
+    roles: ['exhibitor'],
+    optional: true,
+  })),
 ];
 
 const provisioningPlan = planAccountProvisioning(CANONICAL_TEST_USERS, process.env);
@@ -197,9 +215,19 @@ if (provisioningPlan.missingRequired.length > 0) {
   process.exit(1);
 }
 
+// One line per unset password, not per account: the load exhibitors share one password env.
+const skippedByPasswordEnv = new Map<string, string[]>();
 for (const user of provisioningPlan.skipped) {
+  skippedByPasswordEnv.set(user.passwordEnv, [
+    ...(skippedByPasswordEnv.get(user.passwordEnv) ?? []),
+    user.email,
+  ]);
+}
+for (const [passwordEnv, emails] of skippedByPasswordEnv) {
+  const [first] = emails;
   console.warn(
-    `Skipping ${user.email}: ${user.passwordEnv} is not set. ` +
+    `Skipping ${first}${emails.length > 1 ? ` and ${emails.length - 1} more` : ''}: ` +
+      `${passwordEnv} is not set. ` +
       'Club-scope tests that sign in as this account cannot run until it is.'
   );
 }

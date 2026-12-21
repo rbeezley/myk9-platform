@@ -1,0 +1,191 @@
+/**
+ * My Shows' one Today panel (MYK9-3294 phase 4). It replaces the stacked "Next class today"
+ * cards and the show card's "Where to be today" strip: the next run first, the rest of the day
+ * after it, classes with no posted time in their own group, and one "Open Ringside" per show.
+ *
+ * Only posted facts are shown. A time, ring, armband or running order the secretary has not
+ * posted is left out, never guessed, and two shows on one day are named without a travel time
+ * the app cannot know.
+ *
+ * @module MyEntriesPage/modules/TodayPanel
+ */
+
+import { ChevronRight } from 'lucide-react';
+import { useMemo } from 'react';
+import { Button } from '@/components/ui/button';
+import { usePreFavoriteAccountTodayEntries } from '@/features/show-today/accountTodayEntries';
+import { formatClassTime } from '@/features/show-today/showTodayBanner.helpers';
+import { useOpenShowDay } from '@/features/show-today/useOpenShowDay';
+import { formatArmbandDisplay, UNASSIGNED_ARMBAND_DISPLAY } from '@/utils/armbandUtils';
+import { formatRingLabel } from '@/utils/ringLabel';
+import { joinNames, travelNote, type TodayPanelModel, type TodayRun } from './myShowsToday';
+import { useMyShowJudges, type JudgeByClassId } from './useMyShowJudges';
+
+/** The posted facts for a run, in reading order. Anything not posted is left out. */
+function runFacts(run: TodayRun, judgeByClassId: JudgeByClassId): string[] {
+  const facts: string[] = [];
+  const ring = formatRingLabel(run.ring ?? null);
+  if (ring) facts.push(ring);
+  const armband = formatArmbandDisplay(run.armband);
+  if (armband !== UNASSIGNED_ARMBAND_DISPLAY) facts.push(`Armband ${armband}`);
+  if (run.runOrder) facts.push(`Running order ${run.runOrder}`);
+  const judge = run.classId ? judgeByClassId[run.classId] : undefined;
+  if (judge) facts.push(`Judge ${judge}`);
+  return facts;
+}
+
+function NextUp({
+  run,
+  multi,
+  judgeByClassId,
+}: {
+  run: TodayRun;
+  multi: boolean;
+  judgeByClassId: JudgeByClassId;
+}) {
+  const facts = runFacts(run, judgeByClassId);
+  return (
+    <div aria-label="Next up" role="group" className="rounded-md bg-background px-3 py-3">
+      <p className="text-sm font-semibold text-success">Next up</p>
+      {multi && <p className="break-words font-semibold text-foreground">{run.showName}</p>}
+      <p className="break-words text-lg font-bold leading-snug text-foreground">
+        {run.dogName} · {run.className}
+      </p>
+      <p className="mt-1 font-bold text-foreground">
+        Class starts {formatClassTime(run.startTime)}
+      </p>
+      {facts.length > 0 && (
+        <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-foreground">
+          {facts.map(fact => (
+            <li key={fact} className="break-words">
+              {fact}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function RunRow({
+  run,
+  multi,
+  judgeByClassId,
+}: {
+  run: TodayRun;
+  multi: boolean;
+  judgeByClassId: JudgeByClassId;
+}) {
+  const facts = runFacts(run, judgeByClassId);
+  if (multi) facts.push(run.showName);
+  return (
+    <li className="flex gap-3 border-t border-success/30 py-2 first:border-t-0">
+      <span className="w-20 shrink-0 font-semibold text-foreground">
+        {run.startTime ? (
+          <>
+            <span className="sr-only">Class starts </span>
+            {formatClassTime(run.startTime)}
+          </>
+        ) : (
+          <span className="text-muted-foreground">No time yet</span>
+        )}
+      </span>
+      <span className="min-w-0">
+        <span className="block break-words text-foreground">
+          <span className="font-semibold">{run.dogName}</span> · {run.className}
+        </span>
+        {facts.length > 0 && (
+          <span className="block break-words text-sm text-muted-foreground">
+            {facts.join(' · ')}
+          </span>
+        )}
+      </span>
+    </li>
+  );
+}
+
+export function TodayPanel({ model }: { model: TodayPanelModel }) {
+  const preFavoriteShow = usePreFavoriteAccountTodayEntries();
+  const openShow = useOpenShowDay(preFavoriteShow);
+  const judgeTargets = useMemo(() => {
+    const byShow = new Map<string, string[]>();
+    for (const run of [...(model.next ? [model.next] : []), ...model.later, ...model.untimed]) {
+      if (!run.classId) continue;
+      byShow.set(run.showId, [...(byShow.get(run.showId) ?? []), run.classId]);
+    }
+    return [...byShow].map(([showId, classIds]) => ({ showId, classIds }));
+  }, [model]);
+  const judgeByClassId = useMyShowJudges(judgeTargets);
+
+  if (model.shows.length === 0) return null;
+  const multi = model.shows.length > 1;
+  const single = multi ? undefined : model.shows[0];
+  const subtitle = [model.dayLabel, single?.showName].filter(Boolean).join(' · ');
+  const finished = model.shows.filter(show => show.finishedDogNames.length > 0);
+
+  return (
+    <section
+      aria-labelledby="my-shows-today-heading"
+      className="space-y-3 rounded-lg border border-success/40 bg-success/10 px-4 py-3"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="my-shows-today-heading" className="text-xl font-semibold text-foreground">
+          Today
+        </h2>
+        {subtitle && <p className="break-words text-sm text-foreground">{subtitle}</p>}
+      </div>
+
+      {model.next && <NextUp run={model.next} multi={multi} judgeByClassId={judgeByClassId} />}
+
+      {multi && <p className="break-words text-sm text-foreground">{travelNote(model.shows)}</p>}
+
+      {model.later.length > 0 && (
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">Later today</h3>
+          <ul>
+            {model.later.map(run => (
+              <RunRow key={run.key} run={run} multi={multi} judgeByClassId={judgeByClassId} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {model.untimed.length > 0 && (
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">Time not posted yet</h3>
+          <p className="text-sm text-foreground">
+            Ringside shows these classes' times and running order once the secretary posts them.
+          </p>
+          <ul>
+            {model.untimed.map(run => (
+              <RunRow key={run.key} run={run} multi={multi} judgeByClassId={judgeByClassId} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {finished.map(show => (
+        <p key={show.showId} className="break-words text-sm text-foreground">
+          {joinNames(show.finishedDogNames)} {show.finishedDogNames.length === 1 ? 'has' : 'have'}{' '}
+          finished today's classes
+          {multi ? ` at ${show.showName}` : ''}.
+        </p>
+      ))}
+
+      <div className="flex flex-wrap gap-2 pt-1">
+        {model.shows.map((show, index) => (
+          <Button
+            key={show.showId}
+            type="button"
+            variant={index === 0 ? 'default' : 'outline'}
+            onClick={() => void openShow(show.showId)}
+            className="min-h-11 max-w-full whitespace-normal text-left"
+          >
+            {multi ? `Open Ringside for ${show.showName}` : 'Open Ringside'}
+            <ChevronRight size={16} aria-hidden="true" />
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}

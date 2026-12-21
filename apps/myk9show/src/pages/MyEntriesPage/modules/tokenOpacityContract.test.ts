@@ -38,7 +38,6 @@ const PAGE_FILES = [
     .map(f => `pages/MyEntriesPage/modules/${f}`),
   'components/exhibitor/FirstRunZeroState.tsx',
   'features/show-today/ShowTodayBanner.tsx',
-  'features/show-today/ShowTodayCard.tsx',
 ];
 
 const OPACITY_CLASS =

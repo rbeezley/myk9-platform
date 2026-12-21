@@ -1,7 +1,7 @@
 /**
- * MYK9-1046: on a show's day My Shows offers one way into the at-show page,
- * which answers "where do I go next?" for every dog. Off show day nothing is
- * added. "Today" is the trial's calendar day in the trial's zone.
+ * MYK9-1046 / MYK9-3294: on a show's day the page's Today panel is the one way
+ * into Ringside, so the show card adds no link. The card still says when a
+ * class's day is unknown. "Today" is the trial's calendar day in its own zone.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
@@ -38,43 +38,24 @@ const row = (trialDate: string, trialTimezone = 'America/Chicago') =>
     classes: [makeClass({ trialDate: day(trialDate), trialTimezone })],
   });
 
-describe('My Shows — "Where to be today" (MYK9-1046)', () => {
-  it('links to the at-show page on a day one of the dogs runs', () => {
+describe('My Shows — a show day on the show card (MYK9-1046, MYK9-3294)', () => {
+  // The page's Today panel is the one way into Ringside; the card adds no link of its own.
+  it('adds no Ringside link to the card on a day one of the dogs runs', () => {
     renderRows([row('2026-10-24')]);
-    const link = screen.getByRole('link', { name: /where to be today/i });
-    expect(link).toHaveAttribute('href', '/at-show/show-heartland');
-    expect(link.className).toContain('min-h-[44px]');
-  });
-
-  it('adds nothing on a different day of the same show', () => {
-    renderRows([row('2026-10-25')]);
     expect(screen.queryByRole('link', { name: /where to be today/i })).not.toBeInTheDocument();
-  });
-
-  it("reckons the day in the trial's zone, not the browser's", () => {
-    // 04:30Z on the 25th is still the evening of the 24th in Chicago.
-    const lateChicago = new Date('2026-10-25T04:30:00Z');
-    renderRows([row('2026-10-24')], lateChicago);
-    expect(screen.getByRole('link', { name: /where to be today/i })).toBeInTheDocument();
-  });
-
-  it('ignores a class the exhibitor has left', () => {
-    const left = row('2026-10-24');
-    renderRows([{ ...left, classes: [makeClass({ status: 'withdrawn' })] }]);
-    expect(screen.queryByRole('link', { name: /where to be today/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/waiting on a trial date/i)).not.toBeInTheDocument();
   });
 
   // MYK9-1557: an undated class is "unknown", never silently "not today".
-  it('says the day is unknown, and offers no link, while a class has no trial date yet', () => {
+  it('says the day is unknown while a class has no trial date yet', () => {
     const undated = row('2026-10-24');
     renderRows([{ ...undated, classes: [makeClass({ trialDate: undefined })] }]);
-    expect(screen.queryByRole('link', { name: /where to be today/i })).not.toBeInTheDocument();
     expect(screen.getByText(/waiting on a trial date/i)).toBeInTheDocument();
     expect(screen.getByText(/trial date not loaded yet/i)).toBeInTheDocument();
     expect(screen.queryByText(/couldn't reach the server/i)).not.toBeInTheDocument();
   });
 
-  it('swaps the unknown note for the link once the trial arrives', () => {
+  it('drops the unknown note once the trial arrives', () => {
     const undated = row('2026-10-24');
     const { rerender } = renderRows([
       { ...undated, classes: [makeClass({ trialDate: undefined })] },
@@ -94,35 +75,27 @@ describe('My Shows — "Where to be today" (MYK9-1046)', () => {
       />
     );
     expect(screen.queryByText(/waiting on a trial date/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /where to be today/i })).toBeInTheDocument();
   });
 });
 
-describe('My Shows — "Where to be today" on missing values (MYK9-1557, MYK9-1655)', () => {
+describe('My Shows — show day on missing values (MYK9-1557, MYK9-1655)', () => {
   const base = row('2026-10-24');
 
   it('says the day is unknown for a class with no trial date, never "nothing today"', () => {
     renderRows([{ ...base, classes: [makeUndatedClass()] }]);
-    expect(screen.queryByRole('link', { name: /where to be today/i })).not.toBeInTheDocument();
     expect(screen.getByText(/waiting on a trial date/i)).toBeInTheDocument();
   });
 
-  it('keeps the link when an undated class sits beside a class that runs today', () => {
+  it('says nothing about an unknown day when an undated class sits beside one that runs today', () => {
     renderRows([{ ...base, classes: [makeUndatedClass(), makeClass({ id: 'c-dated' })] }]);
-    expect(screen.getByRole('link', { name: /where to be today/i })).toBeInTheDocument();
     expect(screen.queryByText(/waiting on a trial date/i)).not.toBeInTheDocument();
   });
 
-  it('reckons a trial with no timezone in Eastern, so Friday 11pm Eastern is not yet the day', () => {
-    // 03:00Z on the 24th: Saturday in UTC, still Friday night in Eastern.
+  it('does not call a zoneless class today before Eastern reaches the trial day', () => {
+    // 03:00Z on the 24th: Saturday in UTC, still Friday night in Eastern. The zoneless
+    // class has a known date, so the card says nothing about an unknown day either.
     const fridayNightEastern = new Date('2026-10-24T03:00:00Z');
     renderRows([{ ...base, classes: [makeZonelessClass()] }], fridayNightEastern);
-    expect(screen.queryByRole('link', { name: /where to be today/i })).not.toBeInTheDocument();
-  });
-
-  it('shows the link for a trial with no timezone once Eastern reaches the trial day', () => {
-    const saturdayEastern = new Date('2026-10-24T14:00:00Z');
-    renderRows([{ ...base, classes: [makeZonelessClass()] }], saturdayEastern);
-    expect(screen.getByRole('link', { name: /where to be today/i })).toBeInTheDocument();
+    expect(screen.queryByText(/waiting on a trial date/i)).not.toBeInTheDocument();
   });
 });

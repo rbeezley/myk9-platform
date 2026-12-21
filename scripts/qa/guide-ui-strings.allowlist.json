@@ -156,7 +156,9 @@
     "pulled at the show",
     "someone else",
     "Want judges to score on their phones",
-    "keep working offline"
+    "keep working offline",
+    "Rings",
+    "Today on My Shows"
   ],
   "unreachable": {
     "docs/user-guides/club-admin-guide.md": [
@@ -471,10 +473,6 @@
         "why": "unreachable"
       },
       {
-        "text": "Ring assignments",
-        "why": "unreachable"
-      },
-      {
         "text": "Your dogs today",
         "why": "unreachable"
       },
@@ -577,6 +575,18 @@
       {
         "text": "Move to a different class",
         "why": "not-yet-walked"
+      },
+      {
+        "text": "Open Ringside",
+        "why": "unreachable"
+      },
+      {
+        "text": "Later today",
+        "why": "unreachable"
+      },
+      {
+        "text": "Time not posted yet",
+        "why": "unreachable"
       }
     ],
     "docs/user-guides/judge-steward-quickstart.md": [

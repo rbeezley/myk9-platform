@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
-import type { EntryClass } from './my-entries-types';
+import type { EntryClass, MyEntry } from './my-entries-types';
 import { EntryStatus } from '@/types/show-registration-types';
 import { groupEntriesByShow } from './groupEntriesByShow';
-import { buildShowTodayCardItems } from './myShowsToday';
+import { buildTodayPanel } from './myShowsToday';
 
-function dogRow(dogId: string, dogName: string, classes: EntryClass[]) {
-  return makeRow({ id: `e-${dogId}`, registrationId: `r-${dogId}`, dogId, dogName, classes });
+function dogRow(
+  dogId: string,
+  dogName: string,
+  classes: EntryClass[],
+  extra: Partial<MyEntry> = {}
+) {
+  return makeRow({
+    id: `e-${dogId}`,
+    registrationId: `r-${dogId}`,
+    dogId,
+    dogName,
+    classes,
+    ...extra,
+  });
 }
 
 function cls(
@@ -18,96 +30,142 @@ function cls(
   return makeClass({ id, classId: id, name, startTime, trialDate: day('2026-10-24'), ...extra });
 }
 
-function build(rows: ReturnType<typeof dogRow>[]) {
-  return buildShowTodayCardItems(groupEntriesByShow(toOrders(rows)), NOW);
+function build(rows: MyEntry[], now: Date = NOW) {
+  return buildTodayPanel(groupEntriesByShow(toOrders(rows)), now);
 }
 
-describe('buildShowTodayCardItems (MYK9-2988)', () => {
-  it('names each dog with its next class and time, soonest dog first', () => {
-    const [show] = build([
+const summary = (runs: Array<{ dogName: string; className: string }>) =>
+  runs.map(run => `${run.dogName}: ${run.className}`);
+
+describe('buildTodayPanel (MYK9-3294)', () => {
+  it('puts the soonest timed class next and the rest of the day after it, across dogs', () => {
+    const model = build([
       dogRow('bear', 'Bear', [cls('b1', 'Interior 1', '10:40 AM')]),
       dogRow('hazel', 'Hazel', [
         cls('h1', 'Container 1', '9:15 AM'),
         cls('h2', 'Interior 2', '1:30 PM'),
       ]),
     ]);
-    expect(show?.showName).toBe('Heartland Scent Work Classic');
-    expect(show?.dogs.map(d => [d.dogName, d.nextClassName, d.nextClassTime])).toEqual([
-      ['Hazel', 'Container 1', '9:15 AM'],
-      ['Bear', 'Interior 1', '10:40 AM'],
-    ]);
+    expect(model.shows.map(show => show.showName)).toEqual(['Heartland Scent Work Classic']);
+    expect(model.next && summary([model.next])).toEqual(['Hazel: Container 1']);
+    expect(summary(model.later)).toEqual(['Bear: Interior 1', 'Hazel: Interior 2']);
+    expect(model.untimed).toEqual([]);
+    expect(model.dayLabel).toBe('Sat, Oct 24');
   });
 
-  it("carries the next class's posted ring, and null when none is posted (MYK9-3294)", () => {
-    const [show] = build([
-      dogRow('hazel', 'Hazel', [
-        cls('h1', 'Container 1', '9:15 AM', { ring: 'Ring 2' }),
-        cls('h2', 'Interior 2', '1:30 PM', { ring: 'Gym' }),
-      ]),
-      dogRow('bear', 'Bear', [cls('b1', 'Interior 1', '10:40 AM')]),
+  it('carries only posted facts: ring, armband, running order', () => {
+    const model = build([
+      dogRow(
+        'hazel',
+        'Hazel',
+        [cls('h1', 'Container 1', '9:15 AM', { ring: 'Ring 2', runOrder: 7 })],
+        { armband: '214' }
+      ),
+      dogRow('bear', 'Bear', [cls('b1', 'Interior 1', '10:40 AM', { runOrder: 0 })]),
     ]);
-    expect(show?.dogs.map(d => [d.dogName, d.nextClassRing])).toEqual([
-      ['Hazel', 'Ring 2'],
-      ['Bear', null],
-    ]);
+    expect(model.next).toMatchObject({ ring: 'Ring 2', armband: '214', runOrder: 7 });
+    expect(model.later[0]).toMatchObject({
+      ring: undefined,
+      armband: undefined,
+      runOrder: undefined,
+    });
   });
 
-  it('keeps a missing time null and sorts it after timed dogs', () => {
-    const [show] = build([
+  it('never gives a class with no posted time a place in the day', () => {
+    const model = build([
       dogRow('willow', 'Willow', [cls('w1', 'Exterior 1', undefined)]),
       dogRow('bear', 'Bear', [cls('b1', 'Interior 1', '10:40 AM')]),
     ]);
-    expect(show?.dogs.map(d => [d.dogName, d.nextClassTime])).toEqual([
-      ['Bear', '10:40 AM'],
-      ['Willow', null],
-    ]);
+    expect(model.next && summary([model.next])).toEqual(['Bear: Interior 1']);
+    expect(model.later).toEqual([]);
+    expect(summary(model.untimed)).toEqual(['Willow: Exterior 1']);
   });
 
-  it('ignores classes on other days and shows with nothing today', () => {
-    expect(
-      build([
-        dogRow('hazel', 'Hazel', [
-          makeClass({ id: 'x', classId: 'x', trialDate: day('2026-10-25'), startTime: '9:00 AM' }),
-        ]),
-      ])
-    ).toEqual([]);
+  it('has no next run when no class left today has a posted time', () => {
+    const model = build([dogRow('willow', 'Willow', [cls('w1', 'Exterior 1', undefined)])]);
+    expect(model.shows).toHaveLength(1);
+    expect(model.next).toBeNull();
+    expect(summary(model.untimed)).toEqual(['Willow: Exterior 1']);
   });
 
-  it('a dog with a scored class today moves on to its next class, and is "all done" when none is left', () => {
+  it('names a dog that has finished for the day instead of listing a run for it', () => {
     const scored = { isScored: true, resultStatus: 'qualified' as const };
-    const [show] = build([
+    const model = build([
       dogRow('hazel', 'Hazel', [
         cls('h1', 'Container 1', '9:15 AM', scored),
         cls('h2', 'Interior 2', '1:30 PM'),
       ]),
       dogRow('bear', 'Bear', [cls('b1', 'Interior 1', '10:40 AM', scored)]),
     ]);
-    expect(show?.dogs.map(d => [d.dogName, d.nextClassName, d.allDone])).toEqual([
-      ['Hazel', 'Interior 2', false],
-      ['Bear', null, true],
-    ]);
+    expect(model.next && summary([model.next])).toEqual(['Hazel: Interior 2']);
+    expect(model.later).toEqual([]);
+    expect(model.shows[0]?.finishedDogNames).toEqual(['Bear']);
   });
 
-  it('leaves out a pending entry and a class pulled at the gate, so a later valid class leads', () => {
-    const [show] = build([
+  it('leaves out a pending entry and a class pulled at the gate', () => {
+    const model = build([
       dogRow('hazel', 'Hazel', [
         cls('h1', 'Container 1', '9:15 AM', { entryStatus: EntryStatus.PENDING }),
         cls('h2', 'Interior 2', '11:00 AM', { checkInStatus: 'pulled' }),
         cls('h3', 'Exterior 3', '1:30 PM'),
       ]),
-      dogRow('bear', 'Bear', [cls('b1', 'Interior 1', '10:40 AM', { checkInStatus: 'pulled' })]),
     ]);
-    expect(show?.dogs.map(d => [d.dogName, d.nextClassName, d.allDone])).toEqual([
-      ['Hazel', 'Exterior 3', false],
-    ]);
+    expect(model.next && summary([model.next])).toEqual(['Hazel: Exterior 3']);
+    expect(model.later).toEqual([]);
   });
 
-  it("reckons today in the trial's zone: a device already past that day's date still sees the card", () => {
+  it('is empty on a day with nothing entered', () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [
+        cls('x', 'Interior 1', '9:00 AM', { trialDate: day('2026-10-25') }),
+      ]),
+    ]);
+    expect(model.shows).toEqual([]);
+    expect(model.next).toBeNull();
+  });
+
+  it("reckons today in the trial's zone: a device already past that day still sees the panel", () => {
     // 04:30 UTC on 25 Oct is 23:30 on 24 Oct in Chicago: still the trial day there.
     const lateInChicago = new Date('2026-10-25T04:30:00Z');
-    const groups = groupEntriesByShow(
-      toOrders([dogRow('hazel', 'Hazel', [cls('h1', 'Container 1', '9:15 AM')])])
+    const model = build(
+      [dogRow('hazel', 'Hazel', [cls('h1', 'Container 1', '9:15 AM')])],
+      lateInChicago
     );
-    expect(buildShowTodayCardItems(groups, lateInChicago)).toHaveLength(1);
+    expect(model.shows).toHaveLength(1);
+  });
+
+  describe('two shows today', () => {
+    const redbud = {
+      showId: 'show-redbud',
+      showName: 'Redbud Ridge Winter Trial',
+      location: { venue: 'Fairgrounds', city: 'Lawrence', state: 'KS' },
+    };
+
+    it('interleaves runs by time when both shows share a zone, and leads with the next run’s show', () => {
+      const model = build([
+        dogRow('willow', 'Willow', [cls('w1', 'Container 1', '1:00 PM')]),
+        dogRow('juni', 'Juni', [cls('j1', 'Buried 1', '11:15 AM')], redbud),
+      ]);
+      expect(model.next && summary([model.next])).toEqual(['Juni: Buried 1']);
+      expect(summary(model.later)).toEqual(['Willow: Container 1']);
+      expect(model.shows.map(show => [show.showName, show.place])).toEqual([
+        ['Redbud Ridge Winter Trial', 'Lawrence, KS'],
+        ['Heartland Scent Work Classic', 'Tulsa, Oklahoma'],
+      ]);
+    });
+
+    it('keeps each show’s block when the shows are in different zones', () => {
+      const model = build([
+        dogRow('willow', 'Willow', [cls('w1', 'Container 1', '1:00 PM')]),
+        dogRow(
+          'juni',
+          'Juni',
+          [cls('j1', 'Buried 1', '11:15 AM', { trialTimezone: 'America/Denver' })],
+          redbud
+        ),
+      ]);
+      expect(model.next && summary([model.next])).toEqual(['Willow: Container 1']);
+      expect(summary(model.later)).toEqual(['Juni: Buried 1']);
+    });
   });
 });

@@ -442,6 +442,41 @@ describe('ShowDeskPanel cockpit', () => {
     expect(document.body.textContent).not.toMatch(/their normal pages/);
   });
 
+  // MYK9-3254: the shell puts the tab strip above this panel, so the first thing a secretary reads
+  // under the tabs is the schedule, even when publish steps are waiting.
+  it('puts the schedule region before every other section under the tabs (MYK9-3254)', () => {
+    publishState.count = 2;
+    render(
+      <ShowDeskPanel
+        show={show}
+        trials={[{ ...trial, status: 'Scheduled' } as SyncableTrial]}
+        classes={[
+          { id: 'class-1', trialId: 'trial-1', name: 'Container Novice', status: 'Scheduled' },
+        ]}
+        entries={[]}
+        canManageShow
+        scopeNow={new Date('2026-06-10T15:00:00.000Z')}
+        attentionExtras={{ incidentReportableCount: 0, tasksOpenCount: 0 }}
+      />,
+      { initialRoute: '/shows/show-1/show-day' }
+    );
+    publishState.count = 0;
+
+    const panel = screen.getByRole('region', { name: /^(Show|Today's) schedule$/ });
+    const before = (candidate: Element) =>
+      Boolean(candidate.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const sectionsAbove = Array.from(document.querySelectorAll('section, [role="region"]')).filter(
+      candidate => candidate !== panel && !candidate.contains(panel) && before(candidate)
+    );
+    expect(
+      sectionsAbove.map(
+        candidate => candidate.getAttribute('aria-label') ?? candidate.textContent?.slice(0, 40)
+      )
+    ).toEqual([]);
+    // The checklist exists in this state, so the assertion above is about order, not absence.
+    expect(screen.getByRole('region', { name: 'Ready for show day' })).toBeInTheDocument();
+  });
+
   it('keeps the class Actions menu available even when it is not an attention item', async () => {
     const { user } = render(
       <ShowDeskPanel

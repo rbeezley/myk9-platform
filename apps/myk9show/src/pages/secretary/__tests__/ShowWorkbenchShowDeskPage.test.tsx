@@ -843,6 +843,18 @@ describe('ShowWorkbenchShowDeskPage', () => {
       expect(screen.queryByTestId('header-actions-badge')).toBeNull();
     });
 
+    it('stays bare with several open tasks and no incident (MYK9-3254)', async () => {
+      deskSignals.tasks = [
+        { id: 't1', status: 'todo' },
+        { id: 't2', status: 'todo' },
+        { id: 't3', status: 'todo' },
+      ];
+      await openMenu();
+      await waitFor(() => expect(rowBadges()).toEqual(['3 open', null]));
+      // Incidents only: tasks and every other attention source are counted on the Needs Attention tab.
+      expect(screen.queryByTestId('header-actions-badge')).toBeNull();
+    });
+
     it('keeps the trigger count equal to the incident row badge, urgent, whatever tasks are open', async () => {
       deskSignals.incidents = [incident('i1', 'reportable'), incident('i2', 'reportable')];
       deskSignals.tasks = [

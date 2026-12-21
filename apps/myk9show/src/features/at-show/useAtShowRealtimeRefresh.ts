@@ -14,7 +14,7 @@ import {
 } from '@/providers/scopedSyncComplete';
 import { features } from '@/config/features';
 import { replicatedArmbandsTable, replicatedClassesTable } from '@/services/replication';
-import { syncAtShowChangeSignals } from './atShowDataAdapter';
+import { removeReconciledClasses, syncAtShowChangeSignals } from './atShowDataAdapter';
 import { lacksAnArmband } from './lacksAnArmband';
 
 const DEBOUNCE_MS = 1500;
@@ -93,10 +93,8 @@ export function useAtShowRealtimeRefresh(
       inFlight = true;
       try {
         if (forceFullSync) {
-          // A forced refresh downloads, but removes no row: a reconcile signal still has to run.
-          const reconciles = signals.filter(signal => signal.id);
-          if (reconciles.length > 0)
-            await synchronizeRef.current(showId, reconciles).catch(() => undefined);
+          // A forced refresh downloads, but removes no row: a reconcile signal still has to.
+          await removeReconciledClasses(signals).catch(() => undefined);
           await refreshRef.current(true);
         } else {
           try {

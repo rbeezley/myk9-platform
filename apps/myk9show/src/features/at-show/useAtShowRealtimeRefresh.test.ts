@@ -22,10 +22,11 @@ vi.mock('@/features/show-live-sync/useShowLiveSync', () => ({ showLiveSyncEnable
 const armbandSync = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const getClassById = vi.hoisted(() => vi.fn());
 const getEntriesByShow = vi.hoisted(() => vi.fn());
+const deleteRowsIfClean = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock('@/services/replication', () => ({
   replicatedArmbandsTable: { sync: armbandSync, getByShow: () => Promise.resolve([]) },
   replicatedEntriesTable: { getEntriesByShow },
-  replicatedClassesTable: { getClassById },
+  replicatedClassesTable: { getClassById, deleteRowsIfClean },
 }));
 
 import { PROVIDER_FALLBACK_MS, useAtShowRealtimeRefresh } from './useAtShowRealtimeRefresh';
@@ -471,8 +472,10 @@ describe('useAtShowRealtimeRefresh', () => {
         visibility.mockReturnValue('visible');
         document.dispatchEvent(new Event('visibilitychange'));
         await flush();
-        expect(synchronize).toHaveBeenCalledWith(SHOW, [{ table: 'classes', id: CLASS }]);
+        expect(deleteRowsIfClean).toHaveBeenCalledWith([CLASS]);
         expect(refresh).toHaveBeenCalledWith(true);
+        // The forced refresh is the one download.
+        expect(synchronize).not.toHaveBeenCalled();
       } finally {
         visibility.mockRestore();
       }

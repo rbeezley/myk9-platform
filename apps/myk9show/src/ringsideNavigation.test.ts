@@ -114,6 +114,17 @@ describe('OFFLINE_SHELL_ALLOWLIST', () => {
     return OFFLINE_SHELL_ALLOWLIST.some(re => re.test(url.pathname + url.search));
   };
 
+  it.each(['/tv/show-1', '/tv/show-1/', '/TV/show-1', '/tv/show-1?trial=t-1'])(
+    'covers venue TV board path %s',
+    path => {
+      expect(covered(path)).toBe(true);
+    }
+  );
+
+  it.each(['/tv', '/tvshows', '/tv/show-1/extra'])('leaves %s off the board entry', path => {
+    expect(covered(path)).toBe(false);
+  });
+
   it.each([
     '/app',
     '/app?source=pwa',

@@ -108,8 +108,10 @@ describe('ReceiptEntryDialog — the orders list stage (task 4.1)', () => {
     );
     expect(screen.queryByText(/HSC-100/)).not.toBeInTheDocument();
     // Money in words, no chip: exhibitor-money-on-exception.
-    expect(within(rows[1]).getByText('$50.00')).toBeInTheDocument();
+    // MYK9-3307: the row states money in words only; the order total it used
+    // to print could count classes nobody owes or paid.
     expect(within(rows[1]).getByText('Paid')).toBeInTheDocument();
+    expect(within(rows[1]).queryByText('$50.00')).not.toBeInTheDocument();
     // Ranger's order carries a partial refund, noted beneath its own row.
     expect(
       within(rows[2]).getByText('Partial refund of $15.00 on Oct 8, 2026')

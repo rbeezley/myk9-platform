@@ -293,3 +293,25 @@
     transform: none;
   }
 }
+
+/* One status line per show (MYK9-3294): money and review facts, then short notes. The facts are
+   inline text joined by " · " tied to the fact before it (ShowStatusLine), so a wrapped line never
+   starts with a dot. */
+.myk9-entries-show-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 0 4px;
+}
+
+.myk9-entries-show-status-facts {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--foreground);
+}
+
+.myk9-entries-show-status-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}

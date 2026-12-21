@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Routes, Route, useNavigate } from 'react-router-dom';
-import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { render, screen, waitFor, within } from '@/test/utils/testUtils';
 import { ShowManagementShell, type ShowManagementShellProps } from '../ShowManagementShell';
 import { buildShowManagementTabDefs } from '@/pages/ShowDetailsPage.tabDefs';
 import type { ShowPageTabsProps } from '../showPageTabsProps';
@@ -176,7 +176,8 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     useTrialStore.setState({ trials: ROWS.map(syncable) });
   });
 
-  it("closes Edit Show and opens that trial's Edit Trial when its button is pressed", async () => {
+  // MYK9-3281: it opens on Scheduling, where the trial's day is, with that day already showing.
+  it("closes Edit Show and opens that trial's Edit Trial on Scheduling when its button is pressed", async () => {
     const { user } = renderShell();
 
     expect(
@@ -188,8 +189,10 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     await user.click(screen.getByRole('button', { name: /^Sunday Trial 2 .*Change day$/ }));
 
     await waitFor(() => expect(screen.getByText('Edit Trial')).toBeInTheDocument());
-    expect(screen.getByDisplayValue('Sunday Trial 2')).toBeInTheDocument();
-    expect(screen.queryByDisplayValue('Saturday Trial 1')).not.toBeInTheDocument();
+    expect(screen.getByText('Editing details for Sunday Trial 2')).toBeInTheDocument();
+    const panel = screen.getByRole('dialog');
+    expect(within(panel).getByRole('tab', { selected: true })).toHaveTextContent(/scheduling/i);
+    expect(within(panel).getByText(/Dec(ember)? 13(th)?, 2026/)).toBeInTheDocument();
     // The Edit Show sheet is gone: its dates text and buttons no longer render.
     expect(screen.queryByTestId('show-dates-text')).not.toBeInTheDocument();
     expect(screen.queryAllByRole('button', { name: /Change day$/ })).toHaveLength(0);

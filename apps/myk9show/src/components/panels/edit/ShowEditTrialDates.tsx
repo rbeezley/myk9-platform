@@ -12,8 +12,9 @@ interface ShowEditTrialDatesProps {
   endDate: string;
   showId: string | undefined;
   /**
-   * Opens the chosen trial's Edit Trial panel on the show page (closing this sheet). Without it
-   * (a host with no trial dialogs, such as a club's show list) the day buttons are not offered.
+   * Opens the chosen trial's Edit Trial on Scheduling, where its day is (closing this sheet,
+   * MYK9-3281). Without it (a host with no trial dialogs, such as a club's show list) the day
+   * buttons are not offered.
    */
   onEditTrial?: ((trialId: string) => void) | undefined;
 }

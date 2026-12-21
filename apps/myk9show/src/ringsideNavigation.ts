@@ -27,6 +27,10 @@ export const OFFLINE_SHELL_ALLOWLIST: RegExp[] = [
   /^\/scoring\/classes\/[^/?]+\/entries(?:\/[^/?]+)?\/?(?:\?|$)/,
   // MYK9-3134: secretary late entry.
   /^\/secretary\/register\/[^/?]+\/?(?:\?|$)/,
+  // MYK9-3306: the venue TV board. Moving onto it in-app is a full page load
+  // (useVenueDisplayDocumentBoundary), which must not land on the browser's
+  // error page on flaky venue wifi. The router matches it in any letter case.
+  /^\/tv\/[^/?]+\/?(?:\?|$)/i,
 ];
 
 const APP_SHELL_MARKER = 'name="myk9-supabase-origin"';

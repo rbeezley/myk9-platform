@@ -172,7 +172,9 @@ Each show on **My Shows** has its own **Actions** menu (on a phone, the **…** 
 
 When your entry is accepted, you get a confirmation email, if the show sends emails.
 
-**Unpaid entries:** A show you still owe for says so, with the amount due and its own **Pay** button. Tap **Pay** to finish paying. The service fee is shown before you pay.
+Under each show's name, one status line says where things stand: Paid, with how many classes are accepted and how many are pending review, or Waiting on payment, with the amount due. Paid and accepted are separate: a paid entry can still be pending review. While you can still change your entries, the card also gives the last day you can change them.
+
+**Unpaid entries:** A show you still owe for says so on its card, with the amount due. To pay, use **Needs your attention** at the top of My Shows: each show you owe for is listed there, soonest show first, with its own **Finish paying** button. The service fee is shown before you pay.
 
 ---
 

@@ -10,6 +10,7 @@ import { EntryDataUnavailableNotice } from './EntryDataUnavailableNotice';
 import { StorageNotKeptNotice } from './StorageNotKeptNotice';
 import { ShowHeader } from './ShowHeader';
 import { ShowHeaderControls } from './ShowHeaderControls';
+import { ShowHeadingMenu } from './ShowHeadingMenu';
 import { ShowStatusLine } from './ShowStatusLine';
 import { SHOW_TAB_STRIP_CLASS } from './showStickyLayout';
 import { ShowEditPanel } from '@/components/panels/edit/ShowEditPanel';
@@ -45,7 +46,7 @@ import {
 import { useScrollToEditFocus } from './useScrollToEditFocus';
 import { useShowStore, type ShowInput } from '@/store/showStore';
 import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
-import { MANAGER_SHOW_TABS, type ShowTabId } from '@/routes/showManagementSections';
+import { MANAGER_SHOW_TABS, foldsCrumb, type ShowTabId } from '@/routes/showManagementSections';
 import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessSignals';
 import type { Show } from '@/types/show-types';
 import type { GeneratedPremium } from '@/types/premium-types';
@@ -230,7 +231,7 @@ function AuthorizedShowManagementShell({
   useScrollToEditFocus(showEditPanel ? editFocus : null, editPanelTab, () => setEditFocus(null));
 
   // Show Edit's "Change day" buttons open the trial's own Edit Trial here, on this page (MYK9-2375).
-  const { trialDialogs, editTrial } = useTrialRowActions(show.id || '', canManageShow);
+  const { trialDialogs, changeTrialDay } = useTrialRowActions(show.id || '', canManageShow);
 
   // Hidden for a viewer `soft_delete_show` would refuse (a show-scoped secretary, say).
   const { userWithRoles } = useAuthContext();
@@ -239,8 +240,7 @@ function AuthorizedShowManagementShell({
     showId: show.id,
   });
   const entryDataUnavailable = entryDataState !== 'ready';
-  // Any other child route (a legacy redirect rendering its one frame) lights Show Desk, the
-  // show home it lands on.
+  // Any other child route (a legacy redirect's one frame) lights Show Desk, the show home.
   const activeTabId: ShowTabId =
     MANAGER_SHOW_TABS.find(tab => tab.path === activeManagementSection)?.id ?? 'overview';
   const location = useLocation();
@@ -260,9 +260,8 @@ function AuthorizedShowManagementShell({
   // The shared dialog has already purged the show and refreshed its lists.
   const handleShowDeleted = () => navigate('/shows');
 
-  const headerControls = <ShowHeaderControls show={show} />;
   const isShowDesk = !activeManagementSection;
-  const hideBreadcrumb = isShowDesk && classSelectedOnLaptop;
+  const hideBreadcrumb = foldsCrumb(activeManagementSection, classSelectedOnLaptop);
   // Every `#setup-publish*` link (readiness signals, the status-line nudge) means the publish
   // cards, and those live on Details (MYK9-1683). Replace, like a tab click, so Back leaves the show.
   const publishAnchor = publishAnchorFromHash(hash);
@@ -301,7 +300,8 @@ function AuthorizedShowManagementShell({
             endDate={show.endDate}
             parent={showHeroParent(show, { viewer: heroViewer })}
             entryCount={detailsEntryCount}
-            controls={headerControls}
+            controls={<ShowHeaderControls show={show} />}
+            menu={isShowDesk && <ShowHeadingMenu show={show} onEditShow={openEditPanel} />}
             // Inside a show the chevron climbs one level, to Show Desk (MYK9-3056); Show Desk's own
             // way up is the Shows list.
             backHref={isShowDesk ? '/shows' : canonicalShowHref}
@@ -367,7 +367,7 @@ function AuthorizedShowManagementShell({
         open={showEditPanel}
         initialTab={editPanelOpenedByLink ? editPanelTab : DEFAULT_SHOW_EDIT_TAB}
         onClose={() => setShowEditPanel(false)}
-        onEditTrial={canManageShow ? editTrial : undefined}
+        onEditTrial={canManageShow ? changeTrialDay : undefined}
         showId={show.id || ''}
         showName={show.name || ''}
         initialShowData={show || {}}

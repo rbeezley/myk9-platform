@@ -1,4 +1,7 @@
 import { matchRoutes } from 'react-router-dom';
+import { VENUE_DISPLAY_ROUTE_PATHS } from './venueDisplayRoutePaths';
+
+export { VENUE_DISPLAY_ROUTE_PATHS };
 
 /**
  * Venue display routes: screens meant for spectators, such as the TV run-order
@@ -16,9 +19,10 @@ import { matchRoutes } from 'react-router-dom';
  * hand-written regex drifted from the router twice (MYK9-3303 review).
  *
  * INTENT: a venue screen shows the show, never the person who opened it.
+ *
+ * The service worker keeps push notifications off these screens too, with its
+ * own React-free matcher (`swVenueDisplay.ts`, MYK9-3306).
  */
-export const VENUE_DISPLAY_ROUTE_PATHS = ['/tv/:showId'] as const;
-
 const VENUE_DISPLAY_ROUTES = VENUE_DISPLAY_ROUTE_PATHS.map(path => ({ path }));
 
 export function isVenueDisplayPath(pathname: string): boolean {

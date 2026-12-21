@@ -159,3 +159,28 @@ describe('routeNotificationClick', () => {
     expect(events).toEqual([`open:${ORIGIN}/at-show/show-1`, 'focus:opened']);
   });
 });
+
+describe('routeNotificationClick on a venue display', () => {
+  it('never navigates the TV board window to a personal page', async () => {
+    const events: string[] = [];
+    const board = {
+      url: `${ORIGIN}/TV/show-1`,
+      navigate: async (url: string) => {
+        events.push(`navigate-board:${url}`);
+        return null;
+      },
+      focus: async () => {
+        events.push('focus:board');
+        return board;
+      },
+    };
+    const target = `${ORIGIN}/messages/m-1`;
+
+    await routeNotificationClick([board], target, async url => {
+      events.push(`open:${url}`);
+      return null;
+    });
+
+    expect(events).toEqual([`open:${target}`]);
+  });
+});

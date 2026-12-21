@@ -6,7 +6,7 @@ import { useShowStore } from '@/store/showStore';
 import { offerEntryCloseAfterTrialMove } from './entryCloseOffer';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
-import { TrialEditPanel } from '@/components/panels/edit/TrialEditPanel';
+import { TrialEditPanel, type TrialEditTab } from '@/components/panels/edit/TrialEditPanel';
 import { ClassEditPanel } from '@/components/panels/edit/ClassEditPanel';
 import { DeleteObjectDialog, classDeleteDetail, trialDeleteDetail } from '@/features/delete';
 import { useClassEditActions } from '@/hooks/useClassEditActions';
@@ -59,6 +59,8 @@ export interface TrialManagementDialogsProps {
    * initializes from the right trial instead of opening against a late-arriving one.
    */
   initialAction?: 'edit' | 'delete';
+  /** The tab Edit Trial opens on (Show Edit's "Change day" passes Scheduling, MYK9-3281). */
+  initialEditTab?: TrialEditTab | undefined;
   /** Called when the trial edit panel or delete dialog closes (saved, cancelled or deleted). */
   onActionFinished?: () => void;
 }
@@ -73,7 +75,7 @@ export const TrialManagementDialogs = forwardRef<
   TrialManagementDialogsHandle,
   TrialManagementDialogsProps
 >(function TrialManagementDialogs(
-  { currentTrial, parentShow, onTrialDeleted, initialAction, onActionFinished },
+  { currentTrial, parentShow, onTrialDeleted, initialAction, initialEditTab, onActionFinished },
   ref
 ) {
   const { showId } = useParams<{ showId?: string }>();
@@ -152,6 +154,7 @@ export const TrialManagementDialogs = forwardRef<
             : ''
         }
         initialTrialData={currentTrial || {}}
+        initialTab={initialEditTab}
         {...(showOrganization ? { organization: showOrganization } : {})}
         // Delete trial sits in the panel's footer (CRUD standard Phase 3). This host is
         // staff-only, and the server's trial gate is can_manage_show, the same rule.

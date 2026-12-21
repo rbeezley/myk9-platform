@@ -20,6 +20,7 @@ import {
   toOrders,
 } from '@/test/fixtures/myShowsFixtures';
 import { parseShowDate } from './myEntriesStats.helpers';
+import { balanceDueWhereToPay } from './needsAttention';
 import { MyShowsList, type MyShowsListProps } from './MyShowsList';
 import type { MyEntry } from './my-entries-types';
 import type { PaidStripPayment } from './paidStripSeen';
@@ -93,19 +94,22 @@ describe('balance due', () => {
     }),
   ];
 
-  it('renders exactly one warm strip naming the dog, the amount, and the cart link', () => {
+  it('states one status line naming the dog and the amount, with no pay button', () => {
     renderRows(rows);
 
-    expect(screen.getByText("Scout's entry is waiting on payment")).toBeInTheDocument();
+    const status = within(screen.getByTestId('show-balance-due'));
+    expect(status.getByText('Waiting on payment')).toBeInTheDocument();
+    expect(status.getByText('$45.00 in entry fees due')).toBeInTheDocument();
     expect(
-      screen.getByText('$45.00 in entry fees due. Plus an online service fee, shown at payment.')
+      status.getByText(
+        "Scout's entry is waiting on payment. Finish paying is under Needs your attention, at the top of this page."
+      )
     ).toBeInTheDocument();
 
-    // MYK9-631: the strip keeps its own button — a status banner does not
-    // hand its verb to the menu — but it is titled with the amount now, so it
-    // cannot read as a duplicate of the page header's "Finish Payment".
-    const finish = screen.getByRole('link', { name: 'Finish paying' });
-    expect(finish).toHaveAttribute('href', '/cart?showId=show-flint&entryIds=c-scout-1');
+    // Owner decision 2026-12-20 (MYK9-3294): the one Finish paying button lives in Needs your
+    // attention (NeedsAttentionSection.test.tsx); the card keeps the balance as text.
+    expect(screen.queryByRole('link', { name: /Finish paying/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /pay/i })).not.toBeInTheDocument();
   });
 
   it('drops the money word from the meta line while a balance is owed', () => {
@@ -113,6 +117,45 @@ describe('balance due', () => {
 
     expect(screen.queryByText('Paid')).not.toBeInTheDocument();
     expect(screen.queryByText('Pay at show')).not.toBeInTheDocument();
+  });
+
+  // Codex, PR 5549: Needs your attention quotes the balance from every order of the show, so the
+  // card must quote the same figure when a filter shows only one of the show's unpaid orders.
+  it('quotes the whole show balance when a filter shows only one unpaid order', () => {
+    const second = futureShowRow({
+      id: 'e-maple',
+      dogId: 'dog-maple',
+      dogName: 'Maple',
+      totalFee: 45,
+      paymentStatus: PaymentStatus.PENDING,
+      paymentMethod: 'online',
+      classes: [
+        makeClass({
+          id: 'c-maple-1',
+          fee: 45,
+          trialDate: day('2026-11-14'),
+          paymentStatus: PaymentStatus.PENDING,
+          paymentMethod: 'online',
+        }),
+      ],
+    });
+    renderRows(rows, { allOrders: toOrders([...rows, second]) });
+
+    expect(screen.getByTestId('show-balance-due')).toHaveTextContent('$90.00 in entry fees due');
+    expect(screen.queryByText(/\$45\.00 in entry fees due/)).not.toBeInTheDocument();
+  });
+});
+
+describe('balanceDueWhereToPay', () => {
+  it('points at Finish paying only when the attention item has a cart link', () => {
+    expect(balanceDueWhereToPay('/cart?showId=s', 's')).toBe(
+      'Finish paying is under Needs your attention, at the top of this page.'
+    );
+  });
+
+  it('names the same fallback the attention item shows when there is no cart link', () => {
+    expect(balanceDueWhereToPay(null, 's')).toBe('Contact the show secretary to pay.');
+    expect(balanceDueWhereToPay(null, '')).toBe('Payment options are still loading.');
   });
 });
 
@@ -164,6 +207,30 @@ describe('pending review', () => {
 
     expect(screen.getByText('The show secretary is reviewing this entry.')).toBeInTheDocument();
     expect(screen.getByText('Pending review')).toBeInTheDocument();
+  });
+
+  // MYK9-3294: "Paid" never stands in for "accepted"; the status line counts both.
+  it('says Paid and how many classes are accepted or pending review, apart', () => {
+    renderRows([
+      futureShowRow({
+        id: 'e-mixed',
+        dogId: 'dog-willow',
+        dogName: 'Willow',
+        classes: [
+          makeClass({ id: 'c-acc', trialDate: day('2026-11-14') }),
+          makeClass({
+            id: 'c-pend',
+            trialDate: day('2026-11-14'),
+            entryStatus: EntryStatus.PENDING,
+          }),
+        ],
+      }),
+    ]);
+
+    const status = within(screen.getByTestId('show-status'));
+    expect(status.getByText('Paid')).toBeInTheDocument();
+    expect(status.getByText('1 accepted')).toBeInTheDocument();
+    expect(status.getByText('1 pending review')).toBeInTheDocument();
   });
 });
 
@@ -341,10 +408,10 @@ describe('entries-close deadline', () => {
     });
   }
 
-  it('states the deadline in the meta line while editing is still possible', async () => {
+  it('states the deadline once, as the change window, while editing is still possible', async () => {
     renderRows([editableRow(day('2026-11-01'))]);
 
-    expect(screen.getByText('Entries close Nov 1, 2026')).toBeInTheDocument();
+    expect(screen.getByText('Change entries through Nov 1, 2026')).toBeInTheDocument();
     const menu = await flintMenu();
     expect(
       menu.getByRole('menuitem', { name: 'Change handler or jump height' })
@@ -354,9 +421,9 @@ describe('entries-close deadline', () => {
   it('drops the deadline — and the edit control — once the close date has passed', async () => {
     renderRows([editableRow(day('2026-01-01'))]);
 
-    // A trailing space keeps this off "Entries closed", the post-deadline
-    // state MYK9-502 added; what must be gone is the stated DATE.
-    expect(screen.queryByText(/Entries close /)).not.toBeInTheDocument();
+    // What must be gone is the stated DATE ("Entries closed" is the post-deadline state
+    // MYK9-502 added).
+    expect(screen.queryByText(/Change entries through/)).not.toBeInTheDocument();
     const menu = await flintMenu();
     expect(
       menu.queryByRole('menuitem', { name: 'Change handler or jump height' })
@@ -366,6 +433,7 @@ describe('entries-close deadline', () => {
   it('says nothing about a deadline the show never set', () => {
     renderRows([editableRow(undefined)]);
 
+    expect(screen.queryByText(/Change entries through/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Entries close/)).not.toBeInTheDocument();
   });
 
@@ -389,7 +457,7 @@ describe('entries-close deadline', () => {
         // Exactly what useMyEntriesData builds from the DB column.
         renderRows([editableRow(parseShowDate('2027-01-02T00:00:00+00:00'))]);
 
-        expect(screen.getByText('Entries close Jan 2, 2027')).toBeInTheDocument();
+        expect(screen.getByText('Change entries through Jan 2, 2027')).toBeInTheDocument();
       }
     );
   });

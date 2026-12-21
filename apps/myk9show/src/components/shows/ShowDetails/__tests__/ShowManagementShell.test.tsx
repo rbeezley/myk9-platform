@@ -485,6 +485,18 @@ describe('ShowManagementShell', () => {
     expect(trail.getByRole('link', { name: 'Shows' })).toHaveAttribute('href', '/shows');
   });
 
+  it('folds the breadcrumb on Entry Forms but keeps it on the other tabs (MYK9-3247)', () => {
+    const breadcrumbs = [
+      { label: 'Shows', href: '/shows' },
+      { label: 'Test Show', href: '/shows/show-1' },
+    ];
+    const entries = renderShell({ breadcrumbs, activeManagementSection: 'entries' });
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    entries.unmount();
+    renderShell({ breadcrumbs, activeManagementSection: 'reports' });
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
+  });
+
   describe('with a class selected on a laptop (MYK9-1989)', () => {
     const original = window.matchMedia;
     const breadcrumbs = [

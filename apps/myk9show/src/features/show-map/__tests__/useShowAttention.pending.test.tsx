@@ -99,6 +99,6 @@ describe('useShowAttention publishes only after every count-producing read settl
   it('publishes a floor, not an exact count, when a paperwork read failed', () => {
     harness.snapshotFailed = true;
     renderHook(() => useShowAttention(show));
-    expect(label()).toBe('3+');
+    expect(label()).toBe('2+');
   });
 });

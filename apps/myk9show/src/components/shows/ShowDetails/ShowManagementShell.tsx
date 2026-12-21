@@ -58,7 +58,6 @@ import { applyEditorCopyToPremium } from '@/features/premium/premiumEditorCopy';
 import { showHeroParent } from './showHeroParent';
 import { showPublishBlockersQueryKey } from '@/features/publishing/usePublishBlockers';
 import { carriedClassSearch } from './showTabClass';
-import { useClassSelectedOnLaptop } from './useClassSelectedOnLaptop';
 import type { HeroViewer } from '@/components/common/heroParentLink';
 
 const ShowHomeCockpit = lazy(() =>
@@ -245,7 +244,6 @@ function AuthorizedShowManagementShell({
     MANAGER_SHOW_TABS.find(tab => tab.path === activeManagementSection)?.id ?? 'overview';
   const location = useLocation();
   const { hash, search } = location;
-  const classSelectedOnLaptop = useClassSelectedOnLaptop();
   const goToTab = (id: string) => {
     const tab = MANAGER_SHOW_TABS.find(item => item.id === id);
     if (!tab) return;
@@ -261,7 +259,7 @@ function AuthorizedShowManagementShell({
   const handleShowDeleted = () => navigate('/shows');
 
   const isShowDesk = !activeManagementSection;
-  const hideBreadcrumb = foldsCrumb(activeManagementSection, classSelectedOnLaptop);
+  const hideBreadcrumb = foldsCrumb(activeManagementSection);
   // Every `#setup-publish*` link (readiness signals, the status-line nudge) means the publish
   // cards, and those live on Details (MYK9-1683). Replace, like a tab click, so Back leaves the show.
   const publishAnchor = publishAnchorFromHash(hash);
@@ -282,8 +280,8 @@ function AuthorizedShowManagementShell({
     <>
       <PageShell>
         <>
-          {/* Folded with a class selected on a laptop (MYK9-1989): the Shows button and the nav
-              rail's Home cover it, and the class's entries need the row's height. */}
+          {/* Folded on every workbench tab (MYK9-3247): the Shows button and the rail's Home
+              cover it, and the tab strip keeps one height across tabs. */}
           {!hideBreadcrumb && (
             <PageHeader
               breadcrumbs={breadcrumbs}

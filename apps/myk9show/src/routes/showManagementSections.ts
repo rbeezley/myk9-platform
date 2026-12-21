@@ -202,10 +202,10 @@ export const SHOW_SHELL_CHILD_SEGMENTS: readonly string[] = [
 ];
 
 /**
- * Whether the show page folds its breadcrumb row. Show Desk folds it with a class open on a
- * laptop (MYK9-1989); Entry Forms always does, because the header's Shows button and the rail's
- * Home already cover it (MYK9-3247).
+ * Whether the show page folds its breadcrumb row. Every workbench tab folds it, so the tab strip
+ * sits at the same height on each tab (owner, 2026-12-21, MYK9-3247): the header's Shows button and
+ * the rail's Home already lead back. Pages below a tab (a class, a trial) keep their trail.
  */
-export function foldsCrumb(section: string | undefined, classSelectedOnLaptop: boolean): boolean {
-  return section === 'entries' || (section === undefined && classSelectedOnLaptop);
+export function foldsCrumb(section: string | undefined): boolean {
+  return section === undefined || SHOW_MANAGEMENT_SECTIONS.some(tab => tab.path === section);
 }

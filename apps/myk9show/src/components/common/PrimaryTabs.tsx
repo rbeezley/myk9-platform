@@ -61,6 +61,15 @@ const FIT_COUNTED_TAB = 'max-sm:pt-5';
 // awaits an owner decision. The literal `309px` appears in both classes: Tailwind needs it spelled out.
 const FIT_NARROW_TAB = 'max-[309px]:min-w-0 max-[309px]:flex-auto';
 const FIT_NARROW_LABEL = 'max-[309px]:[overflow-wrap:anywhere]';
+// 310 to 359 px: six whole-word labels fill the strip exactly, so the longest neighbours touched
+// ("ReportsDetails"). One step smaller text leaves room between words (owner, 2026-12-21). In em,
+// so enlarged text still scales it.
+const FIT_SNUG_LABEL = 'max-[359px]:text-[0.93em]';
+// ...and in that range each tab is its own width (44px at least) with the spare room between
+// tabs, not inside the short ones, so the long labels get a gap too.
+const FIT_SNUG_TAB =
+  'max-[359px]:min-[310px]:flex-none max-[359px]:min-[310px]:w-min max-[359px]:min-[310px]:min-w-11';
+const FIT_SNUG_LIST = 'max-[359px]:justify-between';
 
 function hasCornerCount(tab: PrimaryTabDef): boolean {
   return tab.count !== undefined || (tab.badge != null && tab.badge > 0);
@@ -109,7 +118,10 @@ export function PrimaryTabs({
             'flex w-full max-w-full border-b border-border bg-transparent p-0 gap-0',
             // Fit mode only changes the strip below `lg`; from `lg` it is the scrolling strip.
             fit
-              ? 'items-stretch lg:items-center lg:overflow-x-auto lg:hide-scrollbar lg:scroll-shadow-x'
+              ? cn(
+                  'items-stretch lg:items-center lg:overflow-x-auto lg:hide-scrollbar lg:scroll-shadow-x',
+                  FIT_SNUG_LIST
+                )
               : 'overflow-x-auto hide-scrollbar scroll-shadow-x'
           )}
         >
@@ -129,6 +141,7 @@ export function PrimaryTabs({
                       ),
                   fit && hasCornerCount(tab) && FIT_COUNTED_TAB,
                   fit && FIT_NARROW_TAB,
+                  fit && FIT_SNUG_TAB,
                   'text-muted-foreground border-b-2 border-transparent rounded-none bg-transparent',
                   'aria-selected:text-primary aria-selected:border-primary',
                   'hover:text-foreground transition-colors',
@@ -156,7 +169,8 @@ export function PrimaryTabs({
                     fit
                       ? cn(
                           'order-last w-full whitespace-normal [overflow-wrap:normal] [word-break:normal] hyphens-none text-center leading-tight lg:order-none lg:w-auto lg:truncate lg:whitespace-nowrap lg:leading-[inherit]',
-                          FIT_NARROW_LABEL
+                          FIT_NARROW_LABEL,
+                          FIT_SNUG_LABEL
                         )
                       : 'truncate'
                   }

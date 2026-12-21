@@ -363,7 +363,8 @@ describe('ShowManagementShell', () => {
   });
 
   it('carries no visible page-level action button: Edit show lives in the Actions menu (MYK9-928)', () => {
-    renderShell();
+    // The page header renders only below a tab (MYK9-3247 folds it on every tab).
+    renderShell({ activeManagementSection: 'classes' });
     const header = screen.getByTestId('page-header-actions');
     expect(within(header).queryByRole('button', { name: /edit/i })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit show' })).toBeNull();
@@ -471,8 +472,9 @@ describe('ShowManagementShell', () => {
     expect(screen.getByTestId('probe-url')).toHaveTextContent(/^\/shows$/);
   });
 
-  it('names the host club in the header and renders the breadcrumb trail up to Shows', () => {
+  it('names the host club in the header and renders the breadcrumb trail on a page below a tab', () => {
     renderShell({
+      activeManagementSection: 'classes',
       breadcrumbs: [
         { label: 'Shows', href: '/shows' },
         { label: 'Test Show', href: '/shows/show-1' },
@@ -485,59 +487,25 @@ describe('ShowManagementShell', () => {
     expect(trail.getByRole('link', { name: 'Shows' })).toHaveAttribute('href', '/shows');
   });
 
-  it('folds the breadcrumb on Entry Forms but keeps it on the other tabs (MYK9-3247)', () => {
-    const breadcrumbs = [
-      { label: 'Shows', href: '/shows' },
-      { label: 'Test Show', href: '/shows/show-1' },
-    ];
-    const entries = renderShell({ breadcrumbs, activeManagementSection: 'entries' });
-    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
-    entries.unmount();
-    renderShell({ breadcrumbs, activeManagementSection: 'reports' });
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
-  });
-
-  describe('with a class selected on a laptop (MYK9-1989)', () => {
-    const original = window.matchMedia;
-    const breadcrumbs = [
-      { label: 'Shows', href: '/shows' },
-      { label: 'Test Show', href: '/shows/show-1' },
-    ];
-    const setWide = (wide: boolean) => {
-      window.matchMedia = ((query: string) => ({
-        matches: wide && query === '(min-width: 1024px)',
-        media: query,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-        addListener: () => undefined,
-        removeListener: () => undefined,
-        dispatchEvent: () => false,
-        onchange: null,
-      })) as typeof window.matchMedia;
-    };
-    afterEach(() => {
-      window.matchMedia = original;
-    });
-
-    it('drops the breadcrumb row with a class selected on a laptop', () => {
-      setWide(true);
-      renderShell({ breadcrumbs }, '/shows/show-1?focus=class-1');
+  // MYK9-3247 (owner, 2026-12-21): one tab-strip height on every tab.
+  it.each([undefined, 'attention', 'entries', 'results', 'reports', 'about'])(
+    'folds the breadcrumb on the workbench tab %s',
+    section => {
+      renderShell({
+        breadcrumbs: [
+          { label: 'Shows', href: '/shows' },
+          { label: 'Test Show', href: '/shows/show-1' },
+        ],
+        activeManagementSection: section,
+      });
       expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    });
-
-    it.each([
-      { name: 'no class is selected', wide: true, route: '/shows/show-1' },
-      { name: 'the window is narrower than lg', wide: false, route: '/shows/show-1?focus=class-1' },
-    ])('keeps the breadcrumb when $name', ({ wide, route }) => {
-      setWide(wide);
-      renderShell({ breadcrumbs }, route);
-      expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
-    });
-  });
+    }
+  );
 
   it('lets the show header own the page h1 so the page header renders no second title', () => {
-    renderShell();
+    // The page header renders only below a tab (MYK9-3247 folds it on every tab).
+    renderShell({ activeManagementSection: 'classes' });
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByTestId('page-header-actions')).toHaveAttribute('data-omit-title', 'true');
   });

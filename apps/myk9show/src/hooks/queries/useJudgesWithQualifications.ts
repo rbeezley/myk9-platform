@@ -36,6 +36,7 @@ export const useJudgesWithQualifications = (
     // Show judge warning links to a judge record in another tab, and the
     // qualification added there must show when the secretary returns.
     refetchOnWindowFocus: refresh === 'always' ? 'always' : true,
+    ...(refresh === 'when-stale' && { refetchOnReconnect: true }),
     enabled,
   });
 };

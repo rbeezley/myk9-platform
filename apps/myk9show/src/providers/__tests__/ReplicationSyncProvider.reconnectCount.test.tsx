@@ -136,10 +136,10 @@ vi.mock(import('@myk9/replication'), async importOriginal => {
 
 import { ReplicationSyncProvider } from './../ReplicationSyncProvider';
 
-function tree(isOnline: boolean) {
+function tree(isOnline: boolean, autoSync = false) {
   return (
     <NetworkStatusTestProvider value={{ isOnline, quality: null }}>
-      <ReplicationSyncProvider autoSync={false} syncOnReconnect>
+      <ReplicationSyncProvider autoSync={autoSync} syncOnReconnect>
         <div />
       </ReplicationSyncProvider>
     </NetworkStatusTestProvider>
@@ -175,11 +175,11 @@ describe('ReplicationSyncProvider: reconnect marks the remote count due', () => 
   });
 
   // MYK9-3340: the download spreads across devices; queued scores do not wait for it.
-  async function reconnectAuthenticated(pending: number) {
+  async function reconnectAuthenticated(pending: number, autoSync = false) {
     vi.spyOn(Math, 'random').mockReturnValue(0.999);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrap = (online: boolean) => (
-      <QueryClientProvider client={queryClient}>{tree(online)}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>{tree(online, autoSync)}</QueryClientProvider>
     );
     const view = render(wrap(true));
     await act(async () => {
@@ -202,6 +202,12 @@ describe('ReplicationSyncProvider: reconnect marks the remote count due', () => 
 
   it('does not sync at once when nothing is queued', async () => {
     await reconnectAuthenticated(0);
+    expect(uploadPendingMutations).not.toHaveBeenCalled();
+  });
+
+  // Production runs with autoSync on: its startup pass must not fire again on a reconnect.
+  it('does not sync at once with automatic sync on', async () => {
+    await reconnectAuthenticated(0, true);
     expect(uploadPendingMutations).not.toHaveBeenCalled();
   });
 });

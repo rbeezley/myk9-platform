@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createAppQueryClient } from '@/lib/queryClient';
+import { refetchOnReconnectPolicy } from '@/lib/reconnectRefetch';
 import { useJudgesWithQualifications, type JudgeListRefresh } from './useJudgesWithQualifications';
 
 const mocks = vi.hoisted(() => ({
@@ -40,10 +41,10 @@ describe('useJudgesWithQualifications refresh mode (MYK9-1323)', () => {
     const options = observerOptions();
     await waitFor(() => expect(options).toBeDefined());
     expect(options?.refetchOnWindowFocus).toBe('always');
-    expect(options?.refetchOnReconnect).toBe(true);
+    expect(options?.refetchOnReconnect).toBe(refetchOnReconnectPolicy);
   });
 
-  it("'when-stale' refetches on focus only once stale", async () => {
+  it("'when-stale' refetches on focus and on reconnect only once stale", async () => {
     const options = observerOptions('when-stale');
     await waitFor(() => expect(options).toBeDefined());
     expect(options?.refetchOnWindowFocus).toBe(true);

@@ -418,6 +418,8 @@ describe('Wait-list offers: pay and decline in Needs your attention (MYK9-3294)'
     expect(after).toHaveTextContent('We could not decline this spot. Please try again.');
     expect(after).toHaveClass('focus:ring-2');
     expect(attentionOffer('scout')).not.toHaveFocus();
+    // The link the action wrote is not an arriving link: no lasting highlight on the item.
+    expect(attentionOffer('scout')).not.toHaveClass('ring-2');
   });
 
   it('lets a later link land when it supersedes a Decline still waiting on its outcome', () => {

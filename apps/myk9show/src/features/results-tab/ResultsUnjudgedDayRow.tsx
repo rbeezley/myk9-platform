@@ -50,6 +50,7 @@ export function ResultsUnjudgedDayRow({
       ? 'Still running'
       : wording.needsStatusLabel;
   const firstClass = group.classes[0];
+  const showsRecordInitials = !signed && group.recordClassIds.length > 0;
   return (
     <li className="space-y-1 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -62,7 +63,7 @@ export function ResultsUnjudgedDayRow({
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-2">
-          {!signed && group.recordClassIds.length > 0 && (
+          {showsRecordInitials && (
             <Button
               type="button"
               variant="outline"
@@ -97,7 +98,11 @@ export function ResultsUnjudgedDayRow({
             </Button>
           )}
           {firstClass && (
-            <Button asChild variant="outline" className="min-h-11">
+            <Button
+              asChild
+              variant={showsRecordInitials ? 'ghost' : 'outline'}
+              className="min-h-11"
+            >
               <Link
                 to={getOverviewFocusHref(showId, firstClass.id)}
                 aria-label={`Set judge: ${where}`}

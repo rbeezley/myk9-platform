@@ -47,6 +47,11 @@ interface PrimaryTabsProps {
    * card (MYK9-3145: Health Records' six tabs overflowed by 32px at 1280x800). Off by default.
    */
   dense?: boolean;
+  /**
+   * With `fit`, for a strip whose whole-word labels fill a 310-359px phone exactly (the six show
+   * tabs): one step smaller labels and the spare room between tabs (MYK9-3310). Off by default.
+   */
+  snug?: boolean;
 }
 
 /** Fit mode below `sm`: a count rides the tab's top corner so the label keeps its one line. */
@@ -61,6 +66,16 @@ const FIT_COUNTED_TAB = 'max-sm:pt-5';
 // awaits an owner decision. The literal `309px` appears in both classes: Tailwind needs it spelled out.
 const FIT_NARROW_TAB = 'max-[309px]:min-w-0 max-[309px]:flex-auto';
 const FIT_NARROW_LABEL = 'max-[309px]:[overflow-wrap:anywhere]';
+// `snug`, 310 to 359 px: six whole-word labels fill the strip exactly, so the longest neighbours touched
+// ("ReportsDetails"). One step smaller text leaves room between words (owner, 2026-12-21). In em,
+// so enlarged text still scales it.
+const FIT_SNUG_LABEL = 'max-[359px]:min-[310px]:text-[0.93em]';
+// ...and in that range each tab is its own width (44px at least) with the spare room around the
+// tabs, not inside the short ones, so the long labels get a gap too and the end labels keep a
+// margin from the screen edge (the strip runs full-bleed below 360px).
+const FIT_SNUG_TAB =
+  'max-[359px]:min-[310px]:flex-none max-[359px]:min-[310px]:w-min max-[359px]:min-[310px]:min-w-11';
+const FIT_SNUG_LIST = 'max-[359px]:min-[310px]:justify-around';
 
 function hasCornerCount(tab: PrimaryTabDef): boolean {
   return tab.count !== undefined || (tab.badge != null && tab.badge > 0);
@@ -78,6 +93,7 @@ export function PrimaryTabs({
   ariaLabel,
   fit = false,
   dense = false,
+  snug = false,
 }: PrimaryTabsProps) {
   const prevResetKey = useRef(resetKey);
 
@@ -109,7 +125,10 @@ export function PrimaryTabs({
             'flex w-full max-w-full border-b border-border bg-transparent p-0 gap-0',
             // Fit mode only changes the strip below `lg`; from `lg` it is the scrolling strip.
             fit
-              ? 'items-stretch lg:items-center lg:overflow-x-auto lg:hide-scrollbar lg:scroll-shadow-x'
+              ? cn(
+                  'items-stretch lg:items-center lg:overflow-x-auto lg:hide-scrollbar lg:scroll-shadow-x',
+                  snug && FIT_SNUG_LIST
+                )
               : 'overflow-x-auto hide-scrollbar scroll-shadow-x'
           )}
         >
@@ -129,6 +148,7 @@ export function PrimaryTabs({
                       ),
                   fit && hasCornerCount(tab) && FIT_COUNTED_TAB,
                   fit && FIT_NARROW_TAB,
+                  fit && snug && FIT_SNUG_TAB,
                   'text-muted-foreground border-b-2 border-transparent rounded-none bg-transparent',
                   'aria-selected:text-primary aria-selected:border-primary',
                   'hover:text-foreground transition-colors',
@@ -156,7 +176,8 @@ export function PrimaryTabs({
                     fit
                       ? cn(
                           'order-last w-full whitespace-normal [overflow-wrap:normal] [word-break:normal] hyphens-none text-center leading-tight lg:order-none lg:w-auto lg:truncate lg:whitespace-nowrap lg:leading-[inherit]',
-                          FIT_NARROW_LABEL
+                          FIT_NARROW_LABEL,
+                          snug && FIT_SNUG_LABEL
                         )
                       : 'truncate'
                   }

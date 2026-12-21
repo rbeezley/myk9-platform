@@ -59,6 +59,42 @@ describe('PrimaryTabs fit', () => {
     }
   });
 
+  // MYK9-3310 follow-up (owner, 2026-12-21): at 310-359px the six show labels filled the strip
+  // and "Reports" met "Details"; `snug` shrinks the labels a step and puts the room between tabs.
+  // Only the strip that asks for it: Club Details' fit strip keeps its equal columns.
+  it('applies the snug 310-359px rules only when asked, and never below 310px', () => {
+    const { rerender } = render(
+      <PrimaryTabs tabs={tabsWithoutIcons} value="overview" onValueChange={vi.fn()} fit snug>
+        <TabsContent value="overview">content</TabsContent>
+      </PrimaryTabs>
+    );
+    // Every snug rule carries min-[310px], so the below-310 fallback is untouched.
+    expect(screen.getByRole('tablist')).toHaveClass('max-[359px]:min-[310px]:justify-around');
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab).toHaveClass(
+        'max-[359px]:min-[310px]:flex-none',
+        'max-[359px]:min-[310px]:w-min',
+        'max-[359px]:min-[310px]:min-w-11'
+      );
+      expect(within(tab).getByText(/^(Overview|Details)$/)).toHaveClass(
+        'max-[359px]:min-[310px]:text-[0.93em]'
+      );
+    }
+
+    rerender(
+      <PrimaryTabs tabs={tabsWithoutIcons} value="overview" onValueChange={vi.fn()} fit>
+        <TabsContent value="overview">content</TabsContent>
+      </PrimaryTabs>
+    );
+    expect(screen.getByRole('tablist')).not.toHaveClass('max-[359px]:min-[310px]:justify-around');
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab).not.toHaveClass('max-[359px]:min-[310px]:flex-none');
+      expect(within(tab).getByText(/^(Overview|Details)$/)).not.toHaveClass(
+        'max-[359px]:min-[310px]:text-[0.93em]'
+      );
+    }
+  });
+
   it('keeps the sideways-scrolling strip when fit is off', () => {
     render(
       <PrimaryTabs tabs={tabsWithIcons} value="classes" onValueChange={vi.fn()}>

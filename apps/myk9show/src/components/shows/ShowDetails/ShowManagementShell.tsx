@@ -1,9 +1,8 @@
 import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
-import React, { Suspense, lazy, useMemo, useState, useEffect } from 'react';
+import { Suspense, lazy, useMemo, useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { PageShell } from '@/components/common/PageShell';
-import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { EntryDataUnavailableNotice } from './EntryDataUnavailableNotice';
@@ -46,7 +45,7 @@ import {
 import { useScrollToEditFocus } from './useScrollToEditFocus';
 import { useShowStore, type ShowInput } from '@/store/showStore';
 import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
-import { MANAGER_SHOW_TABS, foldsCrumb, type ShowTabId } from '@/routes/showManagementSections';
+import { MANAGER_SHOW_TABS, type ShowTabId } from '@/routes/showManagementSections';
 import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessSignals';
 import type { Show } from '@/types/show-types';
 import type { GeneratedPremium } from '@/types/premium-types';
@@ -58,7 +57,6 @@ import { applyEditorCopyToPremium } from '@/features/premium/premiumEditorCopy';
 import { showHeroParent } from './showHeroParent';
 import { showPublishBlockersQueryKey } from '@/features/publishing/usePublishBlockers';
 import { carriedClassSearch } from './showTabClass';
-import { useClassSelectedOnLaptop } from './useClassSelectedOnLaptop';
 import type { HeroViewer } from '@/components/common/heroParentLink';
 
 const ShowHomeCockpit = lazy(() =>
@@ -71,7 +69,6 @@ export interface ShowManagementShellProps {
   show: Show;
   /** From the fast-loader; gates the delete dialog (null on a list-fallback load). */
   showId: string | null;
-  breadcrumbs: React.ComponentProps<typeof PageHeader>['breadcrumbs'];
   catalogEntryCount: number;
   canonicalShowHref: string;
   activeManagementSection: string | undefined;
@@ -142,7 +139,6 @@ export function ShowManagementShell(props: ShowManagementShellProps) {
 function AuthorizedShowManagementShell({
   show,
   showId,
-  breadcrumbs,
   catalogEntryCount,
   canonicalShowHref,
   activeManagementSection,
@@ -245,7 +241,6 @@ function AuthorizedShowManagementShell({
     MANAGER_SHOW_TABS.find(tab => tab.path === activeManagementSection)?.id ?? 'overview';
   const location = useLocation();
   const { hash, search } = location;
-  const classSelectedOnLaptop = useClassSelectedOnLaptop();
   const goToTab = (id: string) => {
     const tab = MANAGER_SHOW_TABS.find(item => item.id === id);
     if (!tab) return;
@@ -261,7 +256,6 @@ function AuthorizedShowManagementShell({
   const handleShowDeleted = () => navigate('/shows');
 
   const isShowDesk = !activeManagementSection;
-  const hideBreadcrumb = foldsCrumb(activeManagementSection, classSelectedOnLaptop);
   // Every `#setup-publish*` link (readiness signals, the status-line nudge) means the publish
   // cards, and those live on Details (MYK9-1683). Replace, like a tab click, so Back leaves the show.
   const publishAnchor = publishAnchorFromHash(hash);
@@ -282,17 +276,9 @@ function AuthorizedShowManagementShell({
     <>
       <PageShell>
         <>
-          {/* Folded with a class selected on a laptop (MYK9-1989): the Shows button and the nav
-              rail's Home cover it, and the class's entries need the row's height. */}
-          {!hideBreadcrumb && (
-            <PageHeader
-              breadcrumbs={breadcrumbs}
-              title={show.name || 'Show Details'}
-              omitTitle
-              className="max-sm:hidden"
-            />
-          )}
-
+          {/* No breadcrumb row on the workbench (MYK9-3247, owner 2026-12-21): the tab strip keeps
+              one height on every tab, and the header's back chevron (up to md) and the rail's
+              Home (from md) lead out of the show. */}
           <ShowHeader
             name={show.name || 'Untitled Show'}
             organization={show.organization}
@@ -343,6 +329,7 @@ function AuthorizedShowManagementShell({
             className="mt-2 max-sm:!mt-0 lg:!mt-2"
             stripClassName={SHOW_TAB_STRIP_CLASS}
             fit
+            snug
           >
             <TabsContent value={activeTabId}>
               {activeManagementSection ? (

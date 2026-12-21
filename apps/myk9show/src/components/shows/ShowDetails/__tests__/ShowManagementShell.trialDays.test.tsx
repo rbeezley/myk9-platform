@@ -136,7 +136,6 @@ function props(): ShowManagementShellProps {
   return {
     show,
     showId: 'show-1',
-    breadcrumbs: [],
     catalogEntryCount: 0,
     canonicalShowHref: '/shows/show-1',
     activeManagementSection: undefined,

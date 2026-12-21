@@ -1,5 +1,5 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ShowManagementShell, type ShowManagementShellProps } from '../ShowManagementShell';
@@ -262,7 +262,6 @@ function shellProps(overrides: Partial<ShowManagementShellProps>): ShowManagemen
   return {
     show: makeShow(),
     showId: 'show-1',
-    breadcrumbs: [],
     catalogEntryCount: 0,
     canonicalShowHref: '/shows/show-1',
     activeManagementSection: undefined,
@@ -364,8 +363,6 @@ describe('ShowManagementShell', () => {
 
   it('carries no visible page-level action button: Edit show lives in the Actions menu (MYK9-928)', () => {
     renderShell();
-    const header = screen.getByTestId('page-header-actions');
-    expect(within(header).queryByRole('button', { name: /edit/i })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit show' })).toBeNull();
     expect(screen.queryByTestId('edit-panel-open')).toBeNull();
   });
@@ -471,75 +468,31 @@ describe('ShowManagementShell', () => {
     expect(screen.getByTestId('probe-url')).toHaveTextContent(/^\/shows$/);
   });
 
-  it('names the host club in the header and renders the breadcrumb trail up to Shows', () => {
-    renderShell({
-      breadcrumbs: [
-        { label: 'Shows', href: '/shows' },
-        { label: 'Test Show', href: '/shows/show-1' },
-      ],
-    });
+  it('names the host club in the header, read and not linked', () => {
+    renderShell();
     // Read, not linked: a link needs a 44px target (docs/INTENT.md), which one line cannot hold.
     expect(screen.getByText('Bergen KC')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Bergen KC' })).toBeNull();
-    const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
-    expect(trail.getByRole('link', { name: 'Shows' })).toHaveAttribute('href', '/shows');
   });
 
-  it('folds the breadcrumb on Entry Forms but keeps it on the other tabs (MYK9-3247)', () => {
-    const breadcrumbs = [
-      { label: 'Shows', href: '/shows' },
-      { label: 'Test Show', href: '/shows/show-1' },
-    ];
-    const entries = renderShell({ breadcrumbs, activeManagementSection: 'entries' });
-    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
-    entries.unmount();
-    renderShell({ breadcrumbs, activeManagementSection: 'reports' });
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
-  });
-
-  describe('with a class selected on a laptop (MYK9-1989)', () => {
-    const original = window.matchMedia;
-    const breadcrumbs = [
-      { label: 'Shows', href: '/shows' },
-      { label: 'Test Show', href: '/shows/show-1' },
-    ];
-    const setWide = (wide: boolean) => {
-      window.matchMedia = ((query: string) => ({
-        matches: wide && query === '(min-width: 1024px)',
-        media: query,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-        addListener: () => undefined,
-        removeListener: () => undefined,
-        dispatchEvent: () => false,
-        onchange: null,
-      })) as typeof window.matchMedia;
-    };
-    afterEach(() => {
-      window.matchMedia = original;
-    });
-
-    it('drops the breadcrumb row with a class selected on a laptop', () => {
-      setWide(true);
-      renderShell({ breadcrumbs }, '/shows/show-1?focus=class-1');
+  // MYK9-3247 (owner, 2026-12-21): no breadcrumb row on the workbench, so the tab strip keeps one
+  // height on every tab; the show header owns the only h1.
+  it.each([undefined, 'attention', 'entries', 'results', 'reports', 'about', 'classes'])(
+    'renders no breadcrumb row and one h1 on section %s',
+    section => {
+      renderShell({ activeManagementSection: section });
       expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+      expect(screen.queryByTestId('page-header-actions')).toBeNull();
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    });
+    }
+  );
 
-    it.each([
-      { name: 'no class is selected', wide: true, route: '/shows/show-1' },
-      { name: 'the window is narrower than lg', wide: false, route: '/shows/show-1?focus=class-1' },
-    ])('keeps the breadcrumb when $name', ({ wide, route }) => {
-      setWide(wide);
-      renderShell({ breadcrumbs }, route);
-      expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
-    });
-  });
-
-  it('lets the show header own the page h1 so the page header renders no second title', () => {
+  it('leads out of the show from the header chevron below md', () => {
     renderShell();
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByTestId('page-header-actions')).toHaveAttribute('data-omit-title', 'true');
+    const back = screen.getByRole('link', { name: /back/i });
+    expect(back).toHaveAttribute('href', '/shows');
+    expect(back.className).toContain('md:hidden');
+    expect(back.className).not.toMatch(/(^|\s)sm:hidden/);
   });
 
   it('lights Show Desk on the retired Class Management URL, which redirects into the home', () => {

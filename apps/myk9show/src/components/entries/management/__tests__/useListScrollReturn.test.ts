@@ -16,7 +16,7 @@ describe('useListScrollReturn', () => {
   });
 
   it('puts the page back where the list was when it returns after a form', () => {
-    const { rerender } = renderHook(({ shown }) => useListScrollReturn(shown), {
+    const { result, rerender } = renderHook(({ shown }) => useListScrollReturn(shown), {
       initialProps: { shown: true },
     });
     (window as unknown as { scrollY: number }).scrollY = 640;
@@ -30,6 +30,17 @@ describe('useListScrollReturn', () => {
 
     rerender({ shown: true });
     expect(scrollTo).toHaveBeenCalledWith({ top: 640, left: 0, behavior: 'instant' });
+    expect(result.current()).toBe(true);
+    expect(result.current()).toBe(false);
+  });
+
+  it('saves nothing, restores nothing and reports it when the list was never scrolled (deep link)', () => {
+    const { result, rerender } = renderHook(({ shown }) => useListScrollReturn(shown), {
+      initialProps: { shown: false },
+    });
+    rerender({ shown: true });
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(result.current()).toBe(false);
   });
 
   it('does nothing when the list never left', () => {

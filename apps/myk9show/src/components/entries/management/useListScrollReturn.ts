@@ -7,8 +7,9 @@ import { useLayoutEffect, useRef } from 'react';
  * and let the row's focus pull the page elsewhere. Layout effects, so the listener is gone before
  * the swap clamps the scroll position and overwrites the saved spot.
  */
-export function useListScrollReturn(listShown: boolean): void {
-  const savedTop = useRef(0);
+export function useListScrollReturn(listShown: boolean): () => boolean {
+  const savedTop = useRef<number | null>(null);
+  const restored = useRef(false);
   const wasShown = useRef(listShown);
 
   useLayoutEffect(() => {
@@ -21,9 +22,18 @@ export function useListScrollReturn(listShown: boolean): void {
   }, [listShown]);
 
   useLayoutEffect(() => {
-    if (listShown && !wasShown.current) {
+    if (listShown && !wasShown.current && savedTop.current !== null) {
       window.scrollTo({ top: savedTop.current, left: 0, behavior: 'instant' });
+      restored.current = true;
     }
     wasShown.current = listShown;
   }, [listShown]);
+
+  // True once, after a return that put the page back; false when no spot was saved (a deep link),
+  // so the caller lets its focus bring the row into view.
+  return () => {
+    const wasRestored = restored.current;
+    restored.current = false;
+    return wasRestored;
+  };
 }

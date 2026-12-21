@@ -95,13 +95,15 @@ function noteSaved(accountId: string, showId: string, rows: string, at: number):
 }
 
 /**
- * The shows the confirmed read could name: the view's `show` embed is null for a show this account
- * cannot read (a draft), whose row no device copy can ever hold.
+ * The shows whose row the device can hold: the view's `show` embed is null for a show this account
+ * cannot read (a draft), and a soft-deleted show (which a site admin can still read) never enters
+ * the shows replica. Asking for either would fail on every read and re-save the show each time.
  */
 export function readableShowIds(rows: ReadonlyArray<Record<string, unknown>>): Set<string> {
   const ids = new Set<string>();
   for (const row of rows) {
-    if (typeof row.show_id === 'string' && row.show && typeof row.show === 'object') {
+    const show = row.show as { deleted_at?: unknown } | null | undefined;
+    if (typeof row.show_id === 'string' && show && typeof show === 'object' && !show.deleted_at) {
       ids.add(row.show_id);
     }
   }
@@ -223,14 +225,11 @@ export function saveEnteredShowsOffline(
     for (const showId of showIds) {
       try {
         const outcome = await syncAtShowData(showId, { skipArmbands: true });
-        const hasShowRow = readable.has(showId) ? await ensureShowRow(showId) : true;
-        // Only a show that fully arrived counts as saved; a failed or short save is retried next read.
-        if (
-          accountId &&
-          outcome?.success === true &&
-          hasShowRow &&
-          getSyncAccountId() === accountId
-        ) {
+        // Only a show that fully arrived counts as saved; a failed or short save is retried next read,
+        // so a failed sync spends no request on the show row either.
+        const arrived = outcome?.success === true;
+        const hasShowRow = arrived && readable.has(showId) ? await ensureShowRow(showId) : true;
+        if (accountId && arrived && hasShowRow && getSyncAccountId() === accountId) {
           noteSaved(accountId, showId, fingerprints.get(showId) ?? '', Date.now());
         }
       } catch (error) {

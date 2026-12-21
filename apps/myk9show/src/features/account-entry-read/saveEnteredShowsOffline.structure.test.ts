@@ -12,8 +12,9 @@ import {
  * counts as saved only when all of them are on the device, and the save pulls the show row the
  * at-show sync does not carry.
  */
-const { armbandsSync, structure, showRows, pullShowById } = vi.hoisted(() => ({
+const { armbandsSync, structure, showRows, pullShowById, entriesSynced } = vi.hoisted(() => ({
   armbandsSync: vi.fn(),
+  entriesSynced: { value: true },
   structure: { show: true, trials: true, classes: true },
   showRows: new Set<string>(),
   pullShowById: vi.fn(),
@@ -37,13 +38,17 @@ vi.mock('@/features/offline-readiness/showStructureScopes', () => ({
 vi.mock('@/services/replication/attendedShowsFilter', () => ({ getSyncAccountId: () => 'acct-1' }));
 vi.mock('@/services/LoggingService', () => ({ logger: { warn: vi.fn() } }));
 vi.mock('@/services/replication/entriesShowSyncState', () => ({
-  hasShowEntriesSynced: async () => true,
+  hasShowEntriesSynced: async () => entriesSynced.value,
 }));
 
 const sync = syncAtShowData as ReturnType<typeof vi.fn>;
 const showDay = new Date('2026-12-08');
 const readable = (showId: string) => ({ show_id: showId, show: { end_date: '2026-12-10' } });
 const unreadable = (showId: string) => ({ show_id: showId, show: null });
+const deleted = (showId: string) => ({
+  show_id: showId,
+  show: { end_date: '2026-12-10', deleted_at: '2026-12-01T00:00:00Z' },
+});
 const settle = () => new Promise(resolve => setTimeout(resolve, 10));
 
 beforeEach(() => {
@@ -53,6 +58,7 @@ beforeEach(() => {
   structure.show = true;
   structure.trials = true;
   structure.classes = true;
+  entriesSynced.value = true;
   showRows.clear();
   showRows.add('a');
   sync.mockResolvedValue({ success: true });
@@ -123,6 +129,33 @@ describe('saveEnteredShowsOffline keeps the whole show (MYK9-3206)', () => {
     expect(sync).not.toHaveBeenCalled();
   });
 
+  it('saves a freshly saved show again when its entries are no longer on the device', async () => {
+    await saveOnce();
+    entriesSynced.value = false;
+    saveEnteredShowsOffline([readable('a')], showDay);
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledWith('a', { skipArmbands: true }));
+  });
+
+  it('never asks for a soft-deleted show a site admin can still read, nor re-saves it every read', async () => {
+    structure.show = false;
+    saveEnteredShowsOffline([deleted('gone')], showDay);
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+    expect(pullShowById).not.toHaveBeenCalled();
+    sync.mockClear();
+
+    saveEnteredShowsOffline([deleted('gone')], showDay);
+    await settle();
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it('spends no show request after a failed sync', async () => {
+    showRows.clear();
+    sync.mockResolvedValue({ success: false });
+    saveEnteredShowsOffline([readable('a')], showDay);
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+    expect(pullShowById).not.toHaveBeenCalled();
+  });
+
   it('still skips a whole, freshly saved show', async () => {
     await saveOnce();
     saveEnteredShowsOffline([readable('a')], showDay);
@@ -135,7 +168,12 @@ describe('saveEnteredShowsOffline keeps the whole show (MYK9-3206)', () => {
 describe('readableShowIds', () => {
   it('names only the shows the confirmed read embedded', () => {
     expect([
-      ...readableShowIds([readable('a'), unreadable('b'), { show_id: null, show: {} }]),
+      ...readableShowIds([
+        readable('a'),
+        unreadable('b'),
+        deleted('c'),
+        { show_id: null, show: {} },
+      ]),
     ]).toEqual(['a']);
   });
 });

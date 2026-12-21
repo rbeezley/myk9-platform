@@ -48,7 +48,7 @@ export function UnpublishPremiumButton({
         type="button"
         size="touch"
         variant="outline"
-        className="shrink-0 whitespace-nowrap"
+        className="h-auto max-w-full whitespace-normal text-center"
         disabled={disabled || busy}
         onClick={() => setOpen(true)}
       >

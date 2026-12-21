@@ -3,6 +3,7 @@ import { Copy } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useWizardStore } from '@/store/wizardStore';
 import { useShowStore } from '@/store/showStore';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { cloneKeepsVenue } from './cloneFromShow';
 
 /**
@@ -15,6 +16,8 @@ export const ReviewCloneCopy: React.FC = () => {
     state.editBaselineJudgeIds === null ? (state.cloneSourceShowId ?? null) : null
   );
   const show = useWizardStore(state => state.show);
+  // Offline the new show is not on the server yet, so the save copies none of these.
+  const online = useIsOnline();
   const source = useShowStore(state =>
     state.shows.find(candidate => candidate.id === sourceShowId)
   );
@@ -44,7 +47,11 @@ export const ReviewCloneCopy: React.FC = () => {
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
         {pinned && <p>Venue map pin: copied with the venue.</p>}
-        <p>When you save, these settings are also copied:</p>
+        <p>
+          {online
+            ? 'When you save, these settings are also copied:'
+            : 'You are offline, so saving now will not copy these settings. Save online to copy them, or set them afterwards:'}
+        </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
             {wifiDropped

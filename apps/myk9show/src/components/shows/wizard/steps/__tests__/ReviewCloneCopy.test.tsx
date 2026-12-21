@@ -1,13 +1,19 @@
 /**
  * MYK9-3271: Review says what a cloned new show took from its source and what is copied on save.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { useWizardStore } from '@/store/wizardStore';
 import { useShowStore } from '@/store/showStore';
 import type { Show } from '@/types/show-types';
 import { ReviewCloneCopy } from '../ReviewCloneCopy';
+
+const network = vi.hoisted(() => ({ online: true }));
+vi.mock('@/hooks/useNetworkStatus', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/hooks/useNetworkStatus')>()),
+  useIsOnline: () => network.online,
+}));
 
 const source = {
   id: 'source-show',
@@ -40,6 +46,7 @@ function draft(overrides: {
 }
 
 beforeEach(() => {
+  network.online = true;
   useShowStore.setState({ shows: [source] });
 });
 
@@ -67,6 +74,17 @@ describe('ReviewCloneCopy', () => {
       )
     ).toBeInTheDocument();
     expect(screen.queryByText('Venue map pin: copied with the venue.')).not.toBeInTheDocument();
+  });
+
+  it('says nothing is copied when saving offline', () => {
+    network.online = false;
+    draft({});
+    render(<ReviewCloneCopy />);
+    expect(
+      screen.getByText(
+        'You are offline, so saving now will not copy these settings. Save online to copy them, or set them afterwards:'
+      )
+    ).toBeInTheDocument();
   });
 
   it("says another club's show keeps its own withdrawal policy", () => {

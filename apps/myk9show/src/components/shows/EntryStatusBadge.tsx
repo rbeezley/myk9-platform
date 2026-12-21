@@ -24,6 +24,7 @@ interface EntryStatusBadgeProps {
 const statusIcons: Record<EntryStatus, React.ReactNode> = {
   accepting: <CheckCircle2 className="h-3 w-3" />,
   closing_soon: <AlertCircle className="h-3 w-3" />,
+  cancelled: <XCircle className="h-3 w-3" />,
   closed: <XCircle className="h-3 w-3" />,
   submitted: <CheckCircle2 className="h-3 w-3" />,
   not_yet_open: <CalendarClock className="h-3 w-3" />,

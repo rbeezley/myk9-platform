@@ -16,6 +16,7 @@ import {
 } from '@/features/_shared/entryWindowMoment';
 
 export type EntryStatus =
+  | 'cancelled' // The show was cancelled: no entries, whatever the window says
   | 'window_unknown' // No entry window set (or today cannot be resolved): says nothing about when entries open
   | 'not_yet_open' // Before entry open date
   | 'accepting' // Currently accepting entries
@@ -60,6 +61,15 @@ export function getEntryStatus(
   // before the public / exhibitor / management branch in `ShowDetailsPage` --
   // so one such show rendered the lazy-route error boundary's "Failed to load
   // component" over the whole page. Found while pinning MYK9-634.
+  // A cancelled show takes no entries; say so before any window wording ("Entries Closed").
+  if (show.status === 'cancelled') {
+    return {
+      status: 'cancelled',
+      label: 'Cancelled',
+      description: 'This show was cancelled',
+      canEnter: false,
+    };
+  }
   const entryWindowKnown = Boolean(show.entryOpenDate && show.entryCloseDate);
   const openDate = entryWindowKnown ? toLocalDate(show.entryOpenDate) : null;
   const closeDate = entryWindowKnown ? toLocalDate(show.entryCloseDate) : null;
@@ -193,7 +203,7 @@ export function getEntryStatus(
  * added by the landing caller, not by status.
  */
 export type EntryPendingReason =
-  | Extract<EntryStatus, 'not_yet_open' | 'window_unknown'>
+  | Extract<EntryStatus, 'not_yet_open' | 'window_unknown' | 'cancelled'>
   | 'online_setting_unknown'
   | 'card_entries_checking'
   | 'card_entries_paused';
@@ -208,6 +218,7 @@ export function entryPendingReasonFor(status: EntryStatus): EntryPendingReason |
   switch (status) {
     case 'not_yet_open':
     case 'window_unknown':
+    case 'cancelled':
       return status;
     case 'accepting':
     case 'closing_soon':
@@ -252,6 +263,11 @@ export function getEntryStatusBadgeStyle(status: EntryStatus): {
       return {
         className: 'bg-muted/50 text-muted-foreground border-muted/20 border',
         variant: 'secondary',
+      };
+    case 'cancelled':
+      return {
+        className: 'bg-destructive/10 text-destructive border-destructive/20 border',
+        variant: 'destructive',
       };
     case 'submitted':
       return {

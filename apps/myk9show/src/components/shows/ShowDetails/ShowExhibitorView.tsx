@@ -33,6 +33,7 @@ const ENTRY_STATUS_HERO_VARIANT: Record<
 > = {
   accepting: 'success',
   closing_soon: 'warning',
+  cancelled: 'destructive',
   closed: 'destructive',
   submitted: 'default',
   not_yet_open: 'default',

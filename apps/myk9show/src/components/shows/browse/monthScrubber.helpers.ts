@@ -64,6 +64,7 @@ function dotFor(show: Show): MonthDot {
       return 'open';
     case 'not_yet_open':
     case 'closed':
+    case 'cancelled':
     case 'setup_incomplete':
     case 'window_unknown':
       return 'muted';

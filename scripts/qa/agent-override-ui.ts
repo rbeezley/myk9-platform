@@ -125,7 +125,7 @@ function roundRecord(body: string): RoundRecord | undefined {
   return undefined;
 }
 
-const sameSha = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
+export const sameSha = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
 
 /**
  * The PR's Codex/agy records, oldest first, from trusted comments only, with each
@@ -160,7 +160,7 @@ export function roundChain(comments: readonly GateComment[]): RoundRecord[] {
  */
 const SENSITIVE_LINE = /^\s*(?:\*\*)?Sensitive:/i;
 const SENSITIVE_NONE = /^\s*(?:\*\*)?Sensitive:(?:\*\*)?\s*none\.?\s*$/i;
-function attestsNone(verdict: string): boolean {
+export function attestsNone(verdict: string): boolean {
   const lines = verdict.split('\n').filter(l => SENSITIVE_LINE.test(l));
   return lines.length > 0 && lines.every(l => SENSITIVE_NONE.test(l));
 }
@@ -251,7 +251,7 @@ export function uiOverrideRefusal(input: UiOverrideInput): string | undefined {
   return undefined;
 }
 
-function fetchComments(pr: string): GateComment[] {
+export function fetchComments(pr: string): GateComment[] {
   const out = execFileSync(
     process.env.GH_BIN ?? 'gh',
     ['api', '--paginate', '--slurp', `repos/{owner}/{repo}/issues/${pr}/comments?per_page=100`],

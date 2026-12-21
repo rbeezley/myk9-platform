@@ -229,43 +229,67 @@ begin
 end;
 $$;
 
-create temp table fx_own (id uuid, is_own boolean);
+create temp table fx_own (person_id uuid, id uuid, is_own boolean);
 grant insert on fx_own to authenticated;
 do $$
+declare
+  c record;
 begin
-  -- the secretary sees every entry of the show, owned or not
-  perform set_config('request.jwt.claims',
-    '{"sub":"00000000-0000-0000-0000-0000333600a2","role":"authenticated"}', true);
-  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000333600a2', true);
-  perform set_config('role', 'authenticated', true);
-  insert into fx_own
-  select v.id, v.is_own_entry from public.view_authenticated_entry_results v
-   where v.show_id = '00000000-0000-0000-0000-000033360010';
-  -- and the exhibitor, who owns dogs 1-3 and handles some others
-  perform set_config('request.jwt.claims',
-    '{"sub":"00000000-0000-0000-0000-0000333600a7","role":"authenticated"}', true);
-  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000333600a7', true);
-  insert into fx_own
-  select v.id, v.is_own_entry from public.view_authenticated_entry_results v
-   where v.show_id = '00000000-0000-0000-0000-000033360010';
-  reset role;
+  -- the secretary sees every entry of the show and owns none; the exhibitor owns dogs 1-3 and
+  -- handles some others
+  for c in select * from (values
+    ('00000000-0000-0000-0000-0000333600a2', '00000000-0000-0000-0000-0000333600b2'::uuid),
+    ('00000000-0000-0000-0000-0000333600a7', '00000000-0000-0000-0000-0000333600b7'::uuid)
+  ) as v(sub, person_id) loop
+    perform set_config('request.jwt.claims',
+      jsonb_build_object('sub', c.sub, 'role', 'authenticated')::text, true);
+    perform set_config('request.jwt.claim.sub', c.sub, true);
+    perform set_config('role', 'authenticated', true);
+    insert into fx_own
+    select c.person_id, v.id, v.is_own_entry from public.view_authenticated_entry_results v
+     where v.show_id = '00000000-0000-0000-0000-000033360010';
+    reset role;
+  end loop;
 end;
 $$;
 
 do $$
 declare
+  bad text;
   seen text;
 begin
-  -- in insert order: the secretary (person ...b2, owns and handles nothing), then the exhibitor
-  select string_agg(format('%s=%s', coalesce(is_own::text, 'null'), n), ' ' order by is_own, n)
+  -- the expression the view had before, row by row, for each caller
+  with callers(person_id) as (
+    values ('00000000-0000-0000-0000-0000333600b2'::uuid),
+           ('00000000-0000-0000-0000-0000333600b7'::uuid)
+  ),
+  expected as (
+    select k.person_id, e.id,
+           (k.person_id = e.handler_id
+            or exists (select 1 from public.dogs o
+                        where o.id = e.dog_id and o.owner_id = k.person_id)) as is_own
+      from callers k
+      cross join public.entries e
+     where e.show_id = '00000000-0000-0000-0000-000033360010'
+  )
+  select string_agg(format('caller %s entry %s: expected %s, view %s (%s)', x.person_id, x.id,
+           coalesce(x.is_own::text, 'null'), coalesce(f.is_own::text, 'null'),
+           case when f.id is null then 'row missing' else 'row returned' end), E'\n')
+    into bad
+    from expected x
+    left join fx_own f on f.person_id = x.person_id and f.id = x.id
+   where f.id is null or f.is_own is distinct from x.is_own;
+  if bad is not null then
+    raise exception E'FAIL is_own_entry differs from the old expression:\n%', bad;
+  end if;
+  -- all three answers must appear, or the comparison proves little
+  select string_agg(format('%s=%s', coalesce(is_own::text, 'null'), n), ' ' order by is_own)
     into seen
     from (select is_own, count(*) as n from fx_own group by is_own) t;
-  -- secretary: 3 rows with no handler are NULL, 6 false. exhibitor: owns dogs 1-3 and
-  -- handles 2, 4 and the no-dog one: 5 true, rows 5 and 7 NULL, rows 6 and 8 false.
-  if seen <> 'false=8 true=5 null=5' then
-    raise exception 'FAIL is_own_entry values changed: %', seen;
+  if seen is distinct from 'false=8 true=5 null=5' then
+    raise exception 'FAIL unexpected is_own_entry spread: %', seen;
   end if;
-  raise notice 'PASS is_own_entry keeps true, false and NULL as before';
+  raise notice 'PASS is_own_entry per caller and entry matches the old expression (%)', seen;
 end;
 $$;
 

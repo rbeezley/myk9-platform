@@ -16,7 +16,7 @@ function cssRules(css: string): { selector: string; body: string }[] {
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\s+/g, ' ')
     .replace(/\( /g, '(')
-    .replace(/,? \)/g, ')');
+    .replace(/ \)/g, ')');
   return [...flat.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => ({
     selector: selector.trim(),
     body: body.trim(),

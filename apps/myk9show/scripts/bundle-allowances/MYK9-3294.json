@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3294",
+  "kb": 8,
+  "reason": "My Shows Today panel check-in (per-class, per-dog and all-dogs buttons with retry of only the failed classes) runs on the precached My Shows route; the build measured 3.5 KB over, and the margin covers other open PRs' allowances shifting the base."
+}

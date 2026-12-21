@@ -11,14 +11,27 @@
  */
 
 import { ChevronRight } from 'lucide-react';
-import { useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { usePreFavoriteAccountTodayEntries } from '@/features/show-today/accountTodayEntries';
 import { formatClassTime } from '@/features/show-today/showTodayBanner.helpers';
 import { useOpenShowDay } from '@/features/show-today/useOpenShowDay';
 import { formatArmbandDisplay, UNASSIGNED_ARMBAND_DISPLAY } from '@/utils/armbandUtils';
 import { formatRingLabel } from '@/utils/ringLabel';
-import { joinNames, travelNote, type TodayPanelModel, type TodayRun } from './myShowsToday';
+import {
+  joinNames,
+  travelNote,
+  type TodayPanelModel,
+  type TodayRun,
+  type TodayShow,
+} from './myShowsToday';
+import { classRowStatusText } from './classRowStatusText';
+import { DayCheckInActions, RunCheckInControl } from './TodayCheckInControls';
+import {
+  useTodayCheckIn,
+  type TodayCheckInHandler,
+  type TodayCheckInState,
+} from './useTodayCheckIn';
 import { useMyShowJudges, type JudgeByClassId } from './useMyShowJudges';
 
 /** The posted facts for a run, in reading order. Anything not posted is left out. */
@@ -38,10 +51,12 @@ function NextUp({
   run,
   multi,
   judgeByClassId,
+  children,
 }: {
   run: TodayRun;
   multi: boolean;
   judgeByClassId: JudgeByClassId;
+  children: React.ReactNode;
 }) {
   const facts = runFacts(run, judgeByClassId);
   return (
@@ -63,6 +78,7 @@ function NextUp({
           ))}
         </ul>
       )}
+      {children}
     </div>
   );
 }
@@ -71,15 +87,19 @@ function RunRow({
   run,
   multi,
   judgeByClassId,
+  show,
+  checkIn,
 }: {
   run: TodayRun;
   multi: boolean;
   judgeByClassId: JudgeByClassId;
+  show: TodayShow | undefined;
+  checkIn: TodayCheckInState;
 }) {
   const facts = runFacts(run, judgeByClassId);
   if (multi) facts.push(run.showName);
   return (
-    <li className="flex gap-3 border-t border-success/30 py-2 first:border-t-0">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-success/30 py-2 first:border-t-0">
       <span className="w-20 shrink-0 font-semibold text-foreground">
         {run.startTime ? (
           <>
@@ -90,7 +110,7 @@ function RunRow({
           <span className="text-muted-foreground">No time yet</span>
         )}
       </span>
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <span className="block break-words text-foreground">
           <span className="font-semibold">{run.dogName}</span> · {run.className}
         </span>
@@ -100,11 +120,23 @@ function RunRow({
           </span>
         )}
       </span>
+      <RunCheckInControl
+        run={run}
+        dog={show?.dogs.find(dog => dog.key === run.dogKey)}
+        state={checkIn}
+      />
     </li>
   );
 }
 
-export function TodayPanel({ model }: { model: TodayPanelModel }) {
+export function TodayPanel({
+  model,
+  onCheckIn,
+}: {
+  model: TodayPanelModel;
+  onCheckIn: TodayCheckInHandler;
+}) {
+  const checkIn = useTodayCheckIn(onCheckIn);
   const preFavoriteShow = usePreFavoriteAccountTodayEntries();
   const openShow = useOpenShowDay(preFavoriteShow);
   const judgeTargets = useMemo(() => {
@@ -122,6 +154,14 @@ export function TodayPanel({ model }: { model: TodayPanelModel }) {
   const single = multi ? undefined : model.shows[0];
   const subtitle = [model.dayLabel, single?.showName].filter(Boolean).join(' · ');
   const finished = model.shows.filter(show => show.finishedDogNames.length > 0);
+  const showOf = (run: TodayRun) => model.shows.find(show => show.showId === run.showId);
+  const rowProps = (run: TodayRun) => ({
+    run,
+    multi,
+    judgeByClassId,
+    show: showOf(run),
+    checkIn,
+  });
 
   return (
     <section
@@ -135,7 +175,26 @@ export function TodayPanel({ model }: { model: TodayPanelModel }) {
         {subtitle && <p className="break-words text-sm text-foreground">{subtitle}</p>}
       </div>
 
-      {model.next && <NextUp run={model.next} multi={multi} judgeByClassId={judgeByClassId} />}
+      {model.next && (
+        <NextUp run={model.next} multi={multi} judgeByClassId={judgeByClassId}>
+          {(model.next.rowKind === 'check-in-available' ||
+            classRowStatusText(model.next.rowKind)) && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-foreground">
+              {model.next.rowKind !== 'check-in-available' && <span>This class:</span>}
+              <RunCheckInControl
+                run={model.next}
+                dog={showOf(model.next)?.dogs.find(dog => dog.key === model.next?.dogKey)}
+                state={checkIn}
+                label="Check in for this class"
+              />
+            </div>
+          )}
+        </NextUp>
+      )}
+
+      {model.shows.map(show => (
+        <DayCheckInActions key={show.showId} show={show} multi={multi} state={checkIn} />
+      ))}
 
       {multi && <p className="break-words text-sm text-foreground">{travelNote(model.shows)}</p>}
 
@@ -144,7 +203,7 @@ export function TodayPanel({ model }: { model: TodayPanelModel }) {
           <h3 className="text-sm font-semibold text-foreground">Later today</h3>
           <ul>
             {model.later.map(run => (
-              <RunRow key={run.key} run={run} multi={multi} judgeByClassId={judgeByClassId} />
+              <RunRow key={run.key} {...rowProps(run)} />
             ))}
           </ul>
         </div>
@@ -158,7 +217,7 @@ export function TodayPanel({ model }: { model: TodayPanelModel }) {
           </p>
           <ul>
             {model.untimed.map(run => (
-              <RunRow key={run.key} run={run} multi={multi} judgeByClassId={judgeByClassId} />
+              <RunRow key={run.key} {...rowProps(run)} />
             ))}
           </ul>
         </div>
@@ -173,11 +232,11 @@ export function TodayPanel({ model }: { model: TodayPanelModel }) {
       ))}
 
       <div className="flex flex-wrap gap-2 pt-1">
-        {model.shows.map((show, index) => (
+        {model.shows.map(show => (
           <Button
             key={show.showId}
             type="button"
-            variant={index === 0 ? 'default' : 'outline'}
+            variant="outline"
             onClick={() => void openShow(show.showId)}
             className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-left"
           >

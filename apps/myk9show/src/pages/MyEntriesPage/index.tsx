@@ -172,8 +172,8 @@ const MyEntriesPage: React.FC = () => {
   const closeNow = useEntryCloseNow(entries, true);
   const listNow = closeNow.getTime() > todayNow.getTime() ? closeNow : todayNow;
   const todayPanel = useMemo(
-    () => buildTodayPanel(groupEntriesByShow(entries), todayNow),
-    [entries, todayNow]
+    () => buildTodayPanel(groupEntriesByShow(entries), todayNow, selfCheckinByClassId),
+    [entries, todayNow, selfCheckinByClassId]
   );
   const showDayActive = todayPanel.shows.length > 0;
 
@@ -280,7 +280,7 @@ const MyEntriesPage: React.FC = () => {
             {/* MYK9-2988 / MYK9-3294: a compact header, not a card, and no greeting. The button
               wraps under the heading on a narrow phone instead of crowding it (it touched the
               last letter of "My Shows" at 320px). On a show day "Find a show" drops to an
-              outline button, so the Today panel below carries the one filled action. */}
+              outline button, so the Today panel's check-in below is the one filled action. */}
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
               <h1 className="min-w-0 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 My Shows
@@ -295,10 +295,10 @@ const MyEntriesPage: React.FC = () => {
               </Button>
             </div>
 
-            {/* The Today panel: the next run first, then the rest of the day, with the one filled
-              "Open Ringside" action. Renders nothing when no show is today. This is the surface an
-              entered exhibitor lands on, since HomeRedirect keeps them off Home. */}
-            <TodayPanel model={todayPanel} />
+            {/* The Today panel: the next run first with its day check-in, then the rest of the day,
+              and one "Open Ringside" per show. Renders nothing when no show is today. This is the
+              surface an entered exhibitor lands on, since HomeRedirect keeps them off Home. */}
+            <TodayPanel model={todayPanel} onCheckIn={dialogs.checkInClassesForDay} />
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />
             {/* All orders, never the filtered list, so a filter cannot hide money owed. */}

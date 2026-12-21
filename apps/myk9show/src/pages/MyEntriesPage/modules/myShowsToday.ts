@@ -11,13 +11,45 @@
  */
 
 import { parseStoredClockTime } from '@myk9/core/clock-time';
+import { formatTrialIdentity } from '@/components/entries/management/checkInDesk/peopleRoster';
 import { zonedTimeToUtcDate } from '@/features/lifecycle-emails/schedule';
-import { isShowPastInTrialZones, trialDayState } from './dayCheckIn';
-import type { MyShowClass, MyShowGroup } from './groupEntriesByShow';
+import { formatClassTime } from '@/features/show-today/showTodayBanner.helpers';
+import { buildDayCheckInContext, isShowPastInTrialZones, trialDayState } from './dayCheckIn';
+import type { MyShowClass, MyShowDog, MyShowGroup } from './groupEntriesByShow';
 import { isExpectedClass, isOutstandingClass } from './myShowLifecycle';
+import { deriveClassRowState, type ClassRowKind } from './myShowDogState';
 import { isExhibitorInEntry } from './statusFilterPredicate';
+import { todayCheckIn } from './todayCheckIn';
 
 /** One class a dog still has to run today. */
+
+/** What can tell two same-named classes of one dog apart, in the order a person reads them. */
+const CLASS_DISCRIMINATORS: ReadonlyArray<(cls: MyShowClass) => string | null> = [
+  cls => formatTrialIdentity(cls.trialName, cls.trialNumber),
+  // formatTrialIdentity drops a number the name already contains ("Saturday 12/12" holds "1").
+  cls => (cls.trialNumber?.trim() ? `#${cls.trialNumber.trim()}` : null),
+  cls => (cls.startTime ? `at ${formatClassTime(cls.startTime)}` : null),
+];
+
+/**
+ * A class's name, made unique among the dog's classes so a check-in or retry always says which
+ * one it means (two trials of one show run the same class). Each discriminator is added only
+ * while another same-named class still matches on everything shown so far: the trial identity
+ * first, then the raw trial number, then the posted start time.
+ */
+export function todayClassLabel(cls: MyShowClass, dog: MyShowDog): string {
+  let twins = dog.classes.filter(other => other.id !== cls.id && other.name === cls.name);
+  const parts = [cls.name];
+  for (const discriminate of CLASS_DISCRIMINATORS) {
+    if (twins.length === 0) break;
+    const value = discriminate(cls);
+    if (!twins.some(other => discriminate(other) !== value)) continue;
+    if (value) parts.push(value);
+    twins = twins.filter(other => discriminate(other) === value);
+  }
+  return parts.join(' · ');
+}
+
 export interface TodayRun {
   /** The entry row id: unique across the page. */
   key: string;
@@ -35,6 +67,28 @@ export interface TodayRun {
   ring: string | undefined;
   /** The secretary's published running order; undefined until posted. */
   runOrder: number | undefined;
+  /** The dog's key in its show's `dogs`, for its day check-in. */
+  dogKey: string;
+  /** The class row itself: the one-class check-in writes it. */
+  cls: MyShowClass;
+  /** The same row state My Shows' class row shows (check in, checked in, at the gate...). */
+  rowKind: ClassRowKind;
+}
+
+/**
+ * One dog's day check-in at one show, from the same `todayCheckIn` the dog card reads, so the
+ * panel and the card can never offer different classes.
+ */
+export interface TodayDog {
+  key: string;
+  dogName: string;
+  dog: MyShowDog;
+  /** Classes the day check-in would write now; empty when none is open. */
+  targets: MyShowClass[];
+  /** "Check in Willow for all 2 classes today". */
+  label: string;
+  /** "Checked in for 1 of 2 today", once any class is checked in. */
+  confirmation: string | null;
 }
 
 /** One show running today, with the dogs that have finished there. */
@@ -45,6 +99,8 @@ export interface TodayShow {
   place: string | undefined;
   /** Dogs entered today whose classes are all done. */
   finishedDogNames: string[];
+  /** Dogs with classes still to run today, in the show's dog order. */
+  dogs: TodayDog[];
 }
 
 export interface TodayPanelModel {
@@ -129,7 +185,11 @@ function todaysClasses(classes: readonly MyShowClass[], now: Date): MyShowClass[
   );
 }
 
-export function buildTodayPanel(groups: readonly MyShowGroup[], now: Date): TodayPanelModel {
+export function buildTodayPanel(
+  groups: readonly MyShowGroup[],
+  now: Date,
+  selfCheckinByClassId?: Record<string, boolean> | undefined
+): TodayPanelModel {
   const shows: TodayShow[] = [];
   const timed: Array<{ run: TodayRun; at: number; showIndex: number }> = [];
   const untimed: TodayRun[] = [];
@@ -144,7 +204,10 @@ export function buildTodayPanel(groups: readonly MyShowGroup[], now: Date): Toda
       showName: group.showName,
       place: placeOf(group),
       finishedDogNames: [],
+      dogs: [],
     };
+    // The one check-in context My Shows builds for a show, so every gate agrees with the card.
+    const ctx = buildDayCheckInContext(group, now, selfCheckinByClassId);
     const showIndex = shows.length;
     let entered = false;
     for (const dog of group.dogs) {
@@ -157,6 +220,16 @@ export function buildTodayPanel(groups: readonly MyShowGroup[], now: Date): Toda
         show.finishedDogNames.push(dog.dogName);
         continue;
       }
+      // The page passes every order, never a filtered list, so the write scope is the whole day.
+      const day = todayCheckIn(dog, ctx, group.orders);
+      show.dogs.push({
+        key: dog.id,
+        dogName: dog.dogName,
+        dog,
+        targets: day.targets,
+        label: day.label,
+        confirmation: day.confirmation,
+      });
       for (const cls of outstanding) {
         const run: TodayRun = {
           key: cls.id,
@@ -164,11 +237,14 @@ export function buildTodayPanel(groups: readonly MyShowGroup[], now: Date): Toda
           showName: group.showName,
           dogName: dog.dogName,
           armband: dog.armband,
-          className: cls.name,
+          className: todayClassLabel(cls, dog),
           classId: cls.classId,
           startTime: cls.startTime,
           ring: cls.ring,
           runOrder: cls.runOrder != null && cls.runOrder > 0 ? cls.runOrder : undefined,
+          dogKey: dog.id,
+          cls,
+          rowKind: deriveClassRowState(cls, ctx).kind,
         };
         const at = startInstant(cls);
         if (at === null) untimed.push(run);

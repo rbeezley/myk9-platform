@@ -587,6 +587,14 @@
       {
         "text": "Time not posted yet",
         "why": "unreachable"
+      },
+      {
+        "text": "Check in all dogs at",
+        "why": "unreachable"
+      },
+      {
+        "text": "Try again",
+        "why": "unreachable"
       }
     ],
     "docs/user-guides/judge-steward-quickstart.md": [

@@ -58,9 +58,10 @@ export interface UseMyEntriesDialogsResult {
   openCheckIn: (entry: MyEntry, classEntry: EntryClass) => void;
   /**
    * The dog card's day-gated batch check-in: one `updateEntryCheckIn` per
-   * target class, sequentially, stopping at the first failure.
+   * target class, sequentially, stopping at the first failure. Resolves true when every class
+   * went through, so the Today panel can say how far a half-finished batch got.
    */
-  checkInClassesForDay: (dog: MyShowDog, classes: MyShowClass[]) => Promise<void>;
+  checkInClassesForDay: (dog: MyShowDog, classes: MyShowClass[]) => Promise<boolean>;
   /**
    * Edit one order. A show with several editable orders passes them all and
    * the dialog opens on a picker first (design D9); an array of one behaves
@@ -223,8 +224,10 @@ export function useMyEntriesDialogs({
         for (const cls of classes) {
           await updateEntryCheckIn(cls.orderId, cls.id, 'checked-in');
         }
+        return true;
       } catch {
         toast.error(`We could not check ${dog.dogName} in. Please try again.`);
+        return false;
       }
     },
     [updateEntryCheckIn]

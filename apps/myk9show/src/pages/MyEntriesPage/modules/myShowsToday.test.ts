@@ -163,6 +163,72 @@ describe('buildTodayPanel (MYK9-3294)', () => {
     expect(model.shows[0]?.finishedDogNames).toEqual([]);
   });
 
+  it('names the trial when one dog runs a same-named class in two trials', () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container Novice A', '9:15 AM', {
+          trialName: 'Saturday Trial 1',
+          trialNumber: 'Saturday Trial 1',
+        }),
+        cls('h2', 'Container Novice A', '1:30 PM', {
+          trialName: 'Saturday Trial 2',
+          trialNumber: 'Saturday Trial 2',
+        }),
+        cls('h3', 'Interior Novice A', '3:00 PM', {
+          trialName: 'Saturday Trial 2',
+          trialNumber: 'Saturday Trial 2',
+        }),
+      ]),
+    ]);
+    expect(summary([model.next!, ...model.later])).toEqual([
+      'Hazel: Container Novice A · Saturday Trial 1',
+      'Hazel: Container Novice A · Saturday Trial 2',
+      'Hazel: Interior Novice A',
+    ]);
+  });
+
+  it('tells same-named trials apart by number, then by posted time', () => {
+    const numbered = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container Novice A', '9:15 AM', { trialName: 'Saturday', trialNumber: '1' }),
+        cls('h2', 'Container Novice A', '1:30 PM', { trialName: 'Saturday', trialNumber: '2' }),
+      ]),
+    ]);
+    expect(summary([numbered.next!, ...numbered.later])).toEqual([
+      'Hazel: Container Novice A · Saturday (1)',
+      'Hazel: Container Novice A · Saturday (2)',
+    ]);
+    const duplicate = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container Novice A', '9:15 AM', { trialName: 'Saturday', trialNumber: '1' }),
+        cls('h2', 'Container Novice A', '1:30 PM', { trialName: 'Saturday', trialNumber: '1' }),
+      ]),
+    ]);
+    expect(summary([duplicate.next!, ...duplicate.later])).toEqual([
+      'Hazel: Container Novice A · at 9:15 AM',
+      'Hazel: Container Novice A · at 1:30 PM',
+    ]);
+  });
+
+  it('falls back to the raw trial number when the name already contains it', () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container Novice A', undefined, {
+          trialName: 'Saturday 12/12',
+          trialNumber: '1',
+        }),
+        cls('h2', 'Container Novice A', undefined, {
+          trialName: 'Saturday 12/12',
+          trialNumber: '2',
+        }),
+      ]),
+    ]);
+    expect(summary(model.untimed)).toEqual([
+      'Hazel: Container Novice A · #1',
+      'Hazel: Container Novice A · #2',
+    ]);
+  });
+
   it('is empty on a day with nothing entered', () => {
     const model = build([
       dogRow('hazel', 'Hazel', [
@@ -181,6 +247,36 @@ describe('buildTodayPanel (MYK9-3294)', () => {
       lateInChicago
     );
     expect(model.shows).toHaveLength(1);
+  });
+
+  it("carries each dog's day check-in from the same rules as its card", () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container 1', '9:15 AM', { checkInStatus: 'checked-in' }),
+        cls('h2', 'Interior 2', '1:30 PM'),
+      ]),
+    ]);
+    const [hazel] = model.shows[0]?.dogs ?? [];
+    expect(hazel?.targets.map(c => c.id)).toEqual(['h2']);
+    expect(hazel?.label).toBe('Check in Hazel for 1 class today');
+    expect(hazel?.confirmation).toBe('Checked in for 1 of 2 today');
+    expect([model.next?.rowKind, model.later[0]?.rowKind]).toEqual([
+      'checked-in',
+      'check-in-available',
+    ]);
+    expect(model.later[0]?.dogKey).toBe(hazel?.key);
+  });
+
+  it('offers no check-in where self check-in is closed for the class', () => {
+    const model = buildTodayPanel(
+      groupEntriesByShow(
+        toOrders([dogRow('hazel', 'Hazel', [cls('h1', 'Container 1', '9:15 AM')])])
+      ),
+      NOW,
+      { h1: false }
+    );
+    expect(model.shows[0]?.dogs[0]?.targets).toEqual([]);
+    expect(model.next?.rowKind).not.toBe('check-in-available');
   });
 
   describe('a trial with no timezone (MYK9-1557, MYK9-1655)', () => {

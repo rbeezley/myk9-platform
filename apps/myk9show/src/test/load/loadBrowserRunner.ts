@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { signIn } from '../e2e/helpers/testUsers';
 import { assertApplicationTarget } from './loadAppTarget';
+import { runClassMaxTimeEdit } from './loadClassEdit';
 import {
   buildSessionAssignments,
   type LoadSessionAssignment,
@@ -619,10 +620,12 @@ async function runPrimaryWorkflow(
       await runCheckIn(page, target, metrics);
       return emptySessionResult();
 
-    // The one class-row lock holder that never goes through the entries trigger.
+    // The one class-row lock holder that never goes through the entries trigger: a real
+    // status change through Class Options, put back afterwards (MYK9-3343).
     case 'secretary-class-edit':
       await timedGoto(page, `/at-show/${target.showId}/class/${target.classId}`, metrics);
       await page.getByTestId('dog-card').first().waitFor();
+      await runClassMaxTimeEdit(page);
       return emptySessionResult();
 
     case 'exhibitor-read':

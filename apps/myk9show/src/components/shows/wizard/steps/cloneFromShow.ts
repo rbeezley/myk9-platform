@@ -130,6 +130,9 @@ export function buildCloneSnapshot(args: {
       organization: show.organization as 'AKC' | 'UKC' | 'Other',
       location: show.location || '',
       clubId: show.clubId || '',
+      // MYK9-3271: the venue pin follows the venue. Editing the Location clears it again
+      // (invalidateVenuePinIfLocationChanged), so a pin never outlives the address it marks.
+      ...clonePin(show),
       preEntryFee: parseFloat(show.preEntryFee) || 0,
       dayOfShowFee: parseFloat(show.dayOfShowFee || '0') || 0,
       ...seedJuniorHandlerFee(show.juniorHandlerFee),
@@ -153,6 +156,105 @@ export function buildCloneSnapshot(args: {
     },
     judgeDetails: Object.fromEntries(judges.map(({ judgeId, details }) => [judgeId, details])),
     trials,
+  };
+}
+
+function clonePin(show: Show): { latitude: number | null; longitude: number | null } {
+  const placed =
+    Boolean(show.location?.trim()) &&
+    typeof show.latitude === 'number' &&
+    Number.isFinite(show.latitude) &&
+    typeof show.longitude === 'number' &&
+    Number.isFinite(show.longitude);
+  return placed
+    ? { latitude: show.latitude as number, longitude: show.longitude as number }
+    : { latitude: null, longitude: null };
+}
+
+/**
+ * MYK9-3271: the Venue & policies settings a clone copies once the new show exists. They are
+ * online-only `shows` and `show_visibility_settings` columns that the create RPC does not take,
+ * so they are read from the source show and written after the create, beside the club waivers
+ * (copyCloneWaiverPicks). Dates are never copied: the withdrawal cutoff and the early-discount
+ * end belong to one show's calendar.
+ */
+export const CLONE_SETTINGS_SOURCE_COLUMNS =
+  'club_id, location, venue_wifi_network, venue_wifi_password, withdrawal_retention_type, withdrawal_retention_value, withdrawal_policy_notes, withdrawal_policy_text, accepts_day_of_entries, allow_class_changes_after_close, allow_same_day_move_ups, uses_device_scoring, uses_paper_packet, uses_volunteers, publishes_own_premium';
+
+export interface CloneSettingsSource {
+  club_id: string;
+  location: string | null;
+  venue_wifi_network: string | null;
+  venue_wifi_password: string | null;
+  withdrawal_retention_type: string | null;
+  withdrawal_retention_value: number | null;
+  withdrawal_policy_notes: string | null;
+  withdrawal_policy_text: string | null;
+  accepts_day_of_entries: boolean;
+  allow_class_changes_after_close: boolean;
+  allow_same_day_move_ups: boolean;
+  uses_device_scoring: boolean;
+  uses_paper_packet: boolean;
+  uses_volunteers: boolean;
+  publishes_own_premium: boolean;
+}
+
+export interface CloneVisibilitySource {
+  self_checkin_enabled: boolean;
+  results_private: boolean;
+}
+
+export interface CloneSettingsCopy {
+  /** One `shows` update: everything but day-of entries. */
+  showUpdate: Omit<CloneSettingsSource, 'club_id' | 'location' | 'accepts_day_of_entries'>;
+  /** Written on its own: the database refuses it while the new show's close does not fit. */
+  acceptsDayOfEntries: boolean;
+  /** The source's self check-in and results privacy, or null when it never set them. */
+  visibility: CloneVisibilitySource | null;
+  /** False when the new show moved club or venue, so the source's Wi-Fi is not its Wi-Fi. */
+  wifiCopied: boolean;
+}
+
+const venueKey = (location: string | null | undefined) =>
+  (location ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Whether the source's Wi-Fi belongs to the new show: same club, same venue. The password is
+ * readable by everyone who can read the source show, so this is about correctness, not secrecy:
+ * a show moved to another venue never prints the old venue's network on its armbands.
+ */
+export function cloneKeepsVenue(
+  source: Pick<CloneSettingsSource, 'club_id' | 'location'>,
+  target: { clubId: string; location: string }
+): boolean {
+  const key = venueKey(source.location);
+  return key !== '' && source.club_id === target.clubId && key === venueKey(target.location);
+}
+
+export function buildCloneSettingsCopy(
+  source: CloneSettingsSource,
+  visibility: CloneVisibilitySource | null,
+  target: { clubId: string; location: string }
+): CloneSettingsCopy {
+  const wifiCopied = cloneKeepsVenue(source, target);
+  return {
+    showUpdate: {
+      venue_wifi_network: wifiCopied ? source.venue_wifi_network : null,
+      venue_wifi_password: wifiCopied ? source.venue_wifi_password : null,
+      withdrawal_retention_type: source.withdrawal_retention_type,
+      withdrawal_retention_value: source.withdrawal_retention_value,
+      withdrawal_policy_notes: source.withdrawal_policy_notes,
+      withdrawal_policy_text: source.withdrawal_policy_text,
+      allow_class_changes_after_close: source.allow_class_changes_after_close,
+      allow_same_day_move_ups: source.allow_same_day_move_ups,
+      uses_device_scoring: source.uses_device_scoring,
+      uses_paper_packet: source.uses_paper_packet,
+      uses_volunteers: source.uses_volunteers,
+      publishes_own_premium: source.publishes_own_premium,
+    },
+    acceptsDayOfEntries: source.accepts_day_of_entries,
+    visibility,
+    wifiCopied: wifiCopied && Boolean(source.venue_wifi_network || source.venue_wifi_password),
   };
 }
 

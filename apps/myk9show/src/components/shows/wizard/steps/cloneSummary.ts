@@ -84,8 +84,9 @@ export const CLONE_SHOW_FIELD_RULES: Record<ShowKey, FieldRule> = {
   entryCloseDate: { kind: 'cleared', label: 'Entry period dates' },
   entryOpenTime: { kind: 'cleared', label: 'Entry period dates' },
   entryCloseTime: { kind: 'cleared', label: 'Entry period dates' },
-  latitude: { kind: 'cleared', label: 'Venue map location' },
-  longitude: { kind: 'cleared', label: 'Venue map location' },
+  // MYK9-3271: the pin follows the venue (cleared again if the Location is edited).
+  latitude: { kind: 'carried', label: 'Venue map location' },
+  longitude: { kind: 'carried', label: 'Venue map location' },
   officials: { kind: 'cleared', label: 'Officials' },
   style: { kind: 'cleared', label: 'Premium style' },
 };
@@ -135,6 +136,16 @@ function confirmItems(source: CloneSummarySource, live: CloneSummaryLiveDraft): 
   return items;
 }
 
+/**
+ * MYK9-3271: what is copied once the new show exists (copyCloneShowSettings), not part of the
+ * draft. Always listed: the copy reads the source show at save time, online.
+ */
+export const CLONE_SAVED_SETTINGS_TEXT =
+  'Venue & policies, copied when you save: Wi-Fi (same venue only), withdrawal policy, day-of entries, class changes, the "This show uses" switches and club waivers';
+
+/** Dates on Venue & policies that a clone never copies: they belong to one show's calendar. */
+export const CLONE_SAVED_SETTINGS_CLEARED_TEXT = 'Withdrawal cutoff and early discount dates';
+
 function carriedItems(source: CloneSummarySource): CloneSummaryItem[] {
   const labels = new Set<string>();
   const trialCount = source.trials.length;
@@ -148,6 +159,7 @@ function carriedItems(source: CloneSummarySource): CloneSummaryItem[] {
     const value = source.show[key];
     if (hasValue(value)) labels.add(rule.label);
   }
+  labels.add(CLONE_SAVED_SETTINGS_TEXT);
   return [...labels].map(item);
 }
 
@@ -172,6 +184,7 @@ function clearedItems(source: CloneSummarySource, live: CloneSummaryLiveDraft): 
       if (rule.kind === 'cleared') labels.add(rule.label);
     }
   }
+  labels.add(CLONE_SAVED_SETTINGS_CLEARED_TEXT);
   const filled = filledLabels(live);
   return [...labels].filter(label => !filled.has(label)).map(item);
 }

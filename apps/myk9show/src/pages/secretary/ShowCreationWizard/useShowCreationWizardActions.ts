@@ -16,7 +16,7 @@ import type { SelfNavigationRef } from '@/components/navigation/UnsavedChangesRo
 import { useQueryClient } from '@tanstack/react-query';
 import type { ShowPasscodes } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
-import { copyCloneWaiverPicks, warnCloneWaiversNeedConnection } from './copyCloneWaiverPicks';
+import { copyCloneShowSettings, warnCloneSettingsNeedConnection } from './copyCloneShowSettings';
 import { notifications } from '@/lib/notifications';
 import { useWizardStore } from '@/store/wizardStore';
 import { useShowStore } from '@/store/showStore';
@@ -313,8 +313,8 @@ export function useShowCreationWizardActions({
           // MYK9-3043: judge-day entry limits need the judge's assignment rows the RPC just wrote.
           await saveAndReportJudgeDayLimits(realShowId, trials, notifications);
           await saveAndReportEntryAcceptance(realShowId, notifications, { queryClient, syncTable });
-          // MYK9-3064: a cloned show requires the same club waivers as its source.
-          await copyCloneWaiverPicks(realShowId, notifications);
+          // MYK9-3064 / MYK9-3271: a cloned show takes its source's waivers and venue settings.
+          await copyCloneShowSettings(realShowId, notifications);
 
           // A draft save INSERTS a real show, so the wizard releases it whether
           // completion continues through the overlay or directly to show detail.
@@ -432,7 +432,7 @@ export function useShowCreationWizardActions({
         // Offline, the judges' assignment rows are not on the server yet.
         warnJudgeDayLimitsNeedConnection(trials, notifications);
         warnEntryAcceptanceNeedsConnection(notifications);
-        warnCloneWaiversNeedConnection(notifications, editMode);
+        warnCloneSettingsNeedConnection(notifications, editMode);
 
         // Grant official roles scoped to the show. Throws
         // OfficialsNotAssignedError on failure (a PARTIAL success -- the show
@@ -516,7 +516,7 @@ export function useShowCreationWizardActions({
             queryClient,
             syncTable,
           });
-          await copyCloneWaiverPicks(error.showId, notifications);
+          await copyCloneShowSettings(error.showId, notifications);
           completePartialShowSave(error, {
             warn: notifications.warning,
             resetWizard,

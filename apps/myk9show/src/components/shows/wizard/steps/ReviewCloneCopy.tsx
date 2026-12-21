@@ -1,0 +1,65 @@
+import React from 'react';
+import { Copy } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useWizardStore } from '@/store/wizardStore';
+import { useShowStore } from '@/store/showStore';
+import { cloneKeepsVenue } from './cloneFromShow';
+
+/**
+ * Review's "Copied from" card (MYK9-3271): a cloned new show says what it took from the show the
+ * secretary chose, and what is copied once she saves (copyCloneShowSettings). Hidden for a show
+ * that was not cloned and for every edit of an existing show.
+ */
+export const ReviewCloneCopy: React.FC = () => {
+  const sourceShowId = useWizardStore(state =>
+    state.editBaselineJudgeIds === null ? (state.cloneSourceShowId ?? null) : null
+  );
+  const show = useWizardStore(state => state.show);
+  const source = useShowStore(state =>
+    state.shows.find(candidate => candidate.id === sourceShowId)
+  );
+  if (!sourceShowId) return null;
+
+  // The list copy can lag the replica; without the source the Wi-Fi rule is only stated.
+  const wifiDropped =
+    source !== undefined &&
+    !cloneKeepsVenue(
+      { club_id: source.clubId ?? '', location: source.location ?? null },
+      { clubId: show.clubId, location: show.location }
+    );
+  // Only a pin the clone brought, not one she placed by hand afterwards.
+  const pinned =
+    show.latitude !== null &&
+    show.latitude === source?.latitude &&
+    show.longitude === source?.longitude;
+
+  return (
+    <Card data-testid="review-clone-copy">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Copy className="h-5 w-5 shrink-0" />
+          Copied from {source?.name || 'the show you cloned'}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {pinned && <p>Venue map pin: copied with the venue.</p>}
+        <p>When you save, these settings are also copied:</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            {wifiDropped
+              ? 'Venue Wi-Fi: not copied, because this show is at a different venue or club.'
+              : 'Venue Wi-Fi, when the venue is the same'}
+          </li>
+          <li>Withdrawal policy (not its cutoff date)</li>
+          <li>Day-of entries (not the early discount date)</li>
+          <li>Class change switches</li>
+          <li>The &quot;This show uses&quot; switches</li>
+          <li>Club waivers</li>
+        </ul>
+        <p className="text-muted-foreground">
+          Change any of them afterwards in Edit show, Venue &amp; policies.
+        </p>
+      </CardContent>
+    </Card>
+  );
+};

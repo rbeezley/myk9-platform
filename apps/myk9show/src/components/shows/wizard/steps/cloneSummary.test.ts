@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Show, ShowTrial } from '@/types/show-types';
 import { buildCloneSnapshot } from './cloneFromShow';
 import {
+  CLONE_SAVED_SETTINGS_CLEARED_TEXT,
+  CLONE_SAVED_SETTINGS_TEXT,
   CLONE_SNAPSHOT_FIELD_KINDS,
   CLONE_SHOW_FIELD_RULES,
   CLONE_TRIAL_FIELD_RULES,
@@ -142,6 +144,22 @@ describe('summarizeClone trials, carried and cleared', () => {
     const carried = texts(summarize(snapshotOf({}, [trial('t1', 1)])).carried);
     expect(carried).toContain('1 trial');
     expect(carried).toContain('1 class');
+  });
+});
+
+describe('summarizeClone venue and policies (MYK9-3271)', () => {
+  it('lists the venue pin as carried only when the source had one', () => {
+    expect(texts(summarize(snapshotOf({ latitude: 36.1, longitude: -95.9 })).carried)).toContain(
+      'Venue map location'
+    );
+    expect(texts(summarize(snapshotOf()).carried)).not.toContain('Venue map location');
+    expect(texts(summarize(snapshotOf()).cleared)).not.toContain('Venue map location');
+  });
+
+  it('says which settings are copied on save, and which dates are not', () => {
+    const summary = summarize(snapshotOf());
+    expect(texts(summary.carried)).toContain(CLONE_SAVED_SETTINGS_TEXT);
+    expect(texts(summary.cleared)).toContain(CLONE_SAVED_SETTINGS_CLEARED_TEXT);
   });
 });
 

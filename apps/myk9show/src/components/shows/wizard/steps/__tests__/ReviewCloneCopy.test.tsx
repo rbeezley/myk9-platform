@@ -1,0 +1,76 @@
+/**
+ * MYK9-3271: Review says what a cloned new show took from its source and what is copied on save.
+ */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { screen } from '@testing-library/react';
+import { render } from '@/test/utils/testUtils';
+import { useWizardStore } from '@/store/wizardStore';
+import { useShowStore } from '@/store/showStore';
+import type { Show } from '@/types/show-types';
+import { ReviewCloneCopy } from '../ReviewCloneCopy';
+
+const source = {
+  id: 'source-show',
+  name: 'Heartland Spring 2026',
+  clubId: 'club-1',
+  location: 'Heartland Park',
+  latitude: 36.1,
+  longitude: -95.9,
+} as unknown as Show;
+
+function draft(overrides: {
+  cloneSourceShowId?: string | null;
+  location?: string;
+  latitude?: number | null;
+  editBaselineJudgeIds?: string[] | null;
+}) {
+  const { cloneSourceShowId = 'source-show', editBaselineJudgeIds = null, ...show } = overrides;
+  useWizardStore.setState({
+    cloneSourceShowId,
+    editBaselineJudgeIds,
+    show: {
+      ...useWizardStore.getState().show,
+      clubId: 'club-1',
+      location: 'Heartland Park',
+      latitude: 36.1,
+      longitude: -95.9,
+      ...show,
+    },
+  });
+}
+
+beforeEach(() => {
+  useShowStore.setState({ shows: [source] });
+});
+
+describe('ReviewCloneCopy', () => {
+  it('names the source, the copied pin and what is copied on save', () => {
+    draft({});
+    render(<ReviewCloneCopy />);
+    expect(screen.getByText('Copied from Heartland Spring 2026')).toBeInTheDocument();
+    expect(screen.getByText('Venue map pin: copied with the venue.')).toBeInTheDocument();
+    expect(screen.getByText('Venue Wi-Fi, when the venue is the same')).toBeInTheDocument();
+    expect(screen.getByText('Withdrawal policy (not its cutoff date)')).toBeInTheDocument();
+    expect(screen.getByText('Club waivers')).toBeInTheDocument();
+  });
+
+  it('says the Wi-Fi stays behind when the venue changed', () => {
+    draft({ location: 'Tulsa Fairgrounds', latitude: null });
+    render(<ReviewCloneCopy />);
+    expect(
+      screen.getByText(
+        'Venue Wi-Fi: not copied, because this show is at a different venue or club.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Venue map pin: copied with the venue.')).not.toBeInTheDocument();
+  });
+
+  it('shows nothing for a show that was not cloned, or for an edit', () => {
+    draft({ cloneSourceShowId: null });
+    const { container, rerender } = render(<ReviewCloneCopy />);
+    expect(container).toBeEmptyDOMElement();
+    draft({ editBaselineJudgeIds: [] });
+    rerender(<ReviewCloneCopy />);
+    expect(screen.queryByTestId('review-clone-copy')).not.toBeInTheDocument();
+  });
+});

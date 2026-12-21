@@ -173,11 +173,6 @@ describe('persisted-score evidence', () => {
     expect(JSON.stringify(result)).not.toContain('truncated');
   });
 
-  it('refuses a set larger than one read can return, rather than read it short', async () => {
-    const ids = Array.from({ length: 1_001 }, (_, index) => `entry-${index}`);
-    await expect(countPersistedScores(ids, fakeClock())).rejects.toThrow('at most 1000');
-  });
-
   it('does not convert a successful response without rows into a count', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
     const result = await countPersistedScores(['entry-1'], { ...fakeClock(), retryDelaysMs: [] });

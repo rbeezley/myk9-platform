@@ -56,13 +56,13 @@ export interface PersistenceObservation {
  * window; that does not change the platform verdict.
  *
  * Reading ids rather than a HEAD count is bounded by PostgREST max_rows (1000): a
- * shard writes at most ~164 scores today (20 rings x 8 dogs + corrections), and a
- * larger set is refused below rather than read short and reported as missing.
+ * shard writes at most ~164 scores today (20 rings x 8 dogs + corrections). Long
+ * before 1000 ids the `in` list outgrows the URL limit and the read fails as an
+ * unretried 4xx, which records the shard as incomplete, never as a short read.
  */
 export const PERSISTENCE_READ_TIMEOUT_MS = 15_000;
 export const PERSISTENCE_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000, 30_000];
 export const MISSING_ENTRY_ID_LIMIT = 50;
-export const MAX_VERIFIED_IDS_PER_READ = 1_000;
 
 export interface PersistenceReadOptions {
   retryDelaysMs?: readonly number[];
@@ -88,11 +88,6 @@ export async function countPersistedScores(
         attempts: [],
       },
     };
-  }
-  if (expectedIds.length > MAX_VERIFIED_IDS_PER_READ) {
-    throw new Error(
-      `Persisted-score verification reads at most ${MAX_VERIFIED_IDS_PER_READ} entries per shard.`
-    );
   }
   const url = process.env.VITE_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;

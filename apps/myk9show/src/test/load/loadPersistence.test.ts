@@ -85,8 +85,8 @@ describe('persisted-score evidence', () => {
   it('re-reads after a transport failure and keeps every attempt (Dec 19 Micro run)', async () => {
     const request = vi
       .fn()
-      .mockRejectedValueOnce(abortError())
-      .mockResolvedValueOnce(new Response(null, { status: 504 }))
+      .mockRejectedValueOnce(new TypeError('fetch failed secret-transport-detail'))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(rows(['entry-1']));
     vi.stubGlobal('fetch', request);
     const clock = fakeClock();
@@ -121,7 +121,8 @@ describe('persisted-score evidence', () => {
   });
 
   it('stays incomplete after every bounded attempt fails, without inventing a count', async () => {
-    const request = vi.fn().mockRejectedValue(abortError());
+    // A real Node transport error; the SDK's own retry is off, so each attempt is one fetch.
+    const request = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
     vi.stubGlobal('fetch', request);
     const clock = fakeClock();
 
@@ -153,6 +154,28 @@ describe('persisted-score evidence', () => {
     expect(result.failures).toEqual([{ kind: 'http', status: 400, entryCount: 1 }]);
     expect(result.verification.status).toBe('incomplete');
     expect(JSON.stringify(result)).not.toContain('secret-value');
+  });
+
+  it('re-reads a 2xx whose body would not parse', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response('<html>truncated', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      )
+      .mockResolvedValueOnce(rows(['entry-1']));
+    vi.stubGlobal('fetch', request);
+    const result = await countPersistedScores(['entry-1'], fakeClock());
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(result.verification.status).toBe('verified');
+    expect(JSON.stringify(result)).not.toContain('truncated');
+  });
+
+  it('refuses a set larger than one read can return, rather than read it short', async () => {
+    const ids = Array.from({ length: 1_001 }, (_, index) => `entry-${index}`);
+    await expect(countPersistedScores(ids, fakeClock())).rejects.toThrow('at most 1000');
   });
 
   it('does not convert a successful response without rows into a count', async () => {

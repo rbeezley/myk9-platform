@@ -31,3 +31,16 @@ describe('at-show Class timing projection', () => {
     });
   });
 });
+
+describe('at-show Class ring projection (MYK9-3294)', () => {
+  const base = { id: 'class-1', name: 'Container Novice' } satisfies ReplicatedClass;
+
+  it('carries the posted ring, trimmed', () => {
+    expect(toClassEntry({ ...base, ring: ' Ring 2 ' }, [], new Set()).ring).toBe('Ring 2');
+  });
+
+  it('leaves the ring out until it is posted', () => {
+    expect(toClassEntry({ ...base, ring: null }, [], new Set())).not.toHaveProperty('ring');
+    expect(toClassEntry(base, [], new Set())).not.toHaveProperty('ring');
+  });
+});

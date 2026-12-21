@@ -1,7 +1,7 @@
 /**
  * One dog-in-one-class row of "Your dogs today" (MYK9-1046).
  */
-import { AlertTriangle, CheckCircle2, ChevronRight, Clock3, Info } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, Clock3, Info, MapPin } from 'lucide-react';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -108,6 +108,12 @@ export function MyEntryRow({
         </div>
         {detail.trialLabel && (
           <div className="mt-0.5 text-sm text-muted-foreground">{detail.trialLabel}</div>
+        )}
+        {!compact && detail.ringLabel && (
+          <div className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            <MapPin className="h-3.5 w-3.5" aria-hidden />
+            {detail.ringLabel}
+          </div>
         )}
         {!compact && detail.expectedStartLabel && (
           <div className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted-foreground">

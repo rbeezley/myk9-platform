@@ -173,9 +173,10 @@ export function useShowClassPaperwork(input: {
     }),
     classifyAttentionRead({
       hasData: prints.data !== undefined,
-      isFetching: prints.isFetching,
+      // Local rows read before the first server sync settles may be an empty history.
+      isFetching: prints.isFetching || prints.syncPending,
       isError: prints.isError || prints.syncFailed,
-      dataUsable: !prints.isError && !prints.syncFailed,
+      dataUsable: !prints.isError && !prints.syncFailed && !prints.syncPending,
     }),
     classifyAttentionRead({
       hasData: printedData !== undefined,

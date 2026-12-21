@@ -18,6 +18,12 @@ export function useShowPaperworkPrints(showId: string) {
    * between "nothing is printed" and "I could not find out" (MYK9-228).
    */
   const [syncFailed, setSyncFailed] = useState(false);
+  /**
+   * The show whose first server sync has settled (succeeded or failed). Until then the IndexedDB
+   * rows may be an empty history from before the sync, so a count built on them is not known yet
+   * (MYK9-3254, Codex round 4). Later realtime resyncs do not reopen it.
+   */
+  const [settledShowId, setSettledShowId] = useState<string | null>(null);
   const queryKey = ['show-desk', 'paperwork-prints', showId] as const;
 
   const invalidate = useCallback(
@@ -35,7 +41,8 @@ export function useShowPaperworkPrints(showId: string) {
           setSyncFailed(!result?.success);
           invalidate();
         })
-        .catch(() => setSyncFailed(true)),
+        .catch(() => setSyncFailed(true))
+        .finally(() => setSettledShowId(showId)),
     [invalidate, showId]
   );
 
@@ -63,7 +70,7 @@ export function useShowPaperworkPrints(showId: string) {
     networkMode: 'always',
   });
 
-  // Existing callers keep reading `data`/`isError` unchanged; `syncFailed` is
-  // additive.
-  return { ...query, syncFailed, resync };
+  // Existing callers keep reading `data`/`isError` unchanged; `syncFailed` and
+  // `syncPending` are additive.
+  return { ...query, syncFailed, syncPending: settledShowId !== showId, resync };
 }

@@ -5,7 +5,7 @@ import { SET_UP_SHOW_LINES, type SetUpShowKey } from './setUpShow.narration';
 
 const SHOW_NAME = 'Prairie Winds Scent Work Trial';
 
-/** Clip 1: the Add Show wizard, seven steps, ending at the publish checklist. */
+/** Clip 1: the Add Show wizard, seven steps, ending at the Needs Attention tab's publish checklist. */
 export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
   name: 'clip1-set-up-show',
   lines: SET_UP_SHOW_LINES,
@@ -82,7 +82,9 @@ export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
     await c.caption('created');
     await c.pause(2500);
     await c.click(p.getByRole('button', { name: /Review & Publish Show/ }), 4000);
-    await expect(p.getByText(/Before you publish/i).first()).toBeVisible();
+    // The publish checklist lives on the Needs Attention tab (MYK9-3285), not on Show Desk.
+    await c.click(p.getByRole('tab', { name: /^Needs Attention/ }), 1500);
+    await expect(p.getByRole('heading', { name: /^Required to publish/ })).toBeVisible();
     await c.caption('publish');
     await c.pause(6000);
   },

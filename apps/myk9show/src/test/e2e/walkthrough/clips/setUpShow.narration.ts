@@ -51,7 +51,7 @@ export const SET_UP_SHOW_LINES = {
   },
   publish: {
     step: 'Before entries can open',
-    text: 'The Show Desk lists what you still need before you can publish and open entries.',
+    text: 'Needs Attention lists what is required before you can publish and open entries.',
   },
 } satisfies ClipLines<string>;
 

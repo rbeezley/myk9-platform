@@ -44,6 +44,8 @@ interface TrialEditPanelProps {
   organization?: string;
   /** "Delete trial" in the footer. Omit for a viewer who cannot delete. */
   onDelete?: EditPanelDeleteOption | undefined;
+  /** The tab to open on; Show Edit's "Change day" opens Scheduling (MYK9-3281). */
+  initialTab?: TrialEditTab | undefined;
 }
 
 // Form data interface extending Trial for edit panel needs
@@ -191,7 +193,8 @@ const formDataToTrial = (formData: TrialEditFormData, timeZone: string): Partial
 });
 
 // Tab type
-type TabId = 'basic' | 'scheduling' | 'advanced';
+export type TrialEditTab = 'basic' | 'scheduling' | 'advanced';
+type TabId = TrialEditTab;
 
 // Fields that belong to each tab (for touch-on-leave validation)
 const TAB_FIELDS: Record<TabId, (keyof TrialEditFormData)[]> = {
@@ -588,6 +591,7 @@ export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
   enableAutoSave = false,
   onDelete,
   organization,
+  initialTab = 'basic',
 }) => {
   const eventNumberRules = useMemo(() => trialEventNumberRules(organization), [organization]);
   const schema = useMemo(
@@ -595,7 +599,7 @@ export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
     [eventNumberRules.required]
   );
   const { activeTab, setActiveTab, handleValidationFail } = usePanelValidationNavigation<TabId>(
-    'basic',
+    initialTab,
     locateTrialField,
     open
   );

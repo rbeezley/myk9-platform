@@ -5,6 +5,7 @@ import type { GeneratorShardObservation } from './loadGeneratorSampler';
 import type { LoadWorkloadKind } from './loadScenario';
 import type { LoadSessionLifecycleObservation } from './loadSessionLifecycle';
 import type { PersistenceFailure, PersistenceVerification } from './loadPersistence';
+import { WriteSeries, type WriteSeriesSamples } from './loadWriteSeries';
 import { cancelReason, RequestTrafficTally, type DeviceTracker } from './loadRequestTraffic';
 import {
   ABORTED_ERROR_CODE,
@@ -18,7 +19,7 @@ interface RequestAttempt {
   succeeded: boolean;
 }
 
-export interface LoadMetricSamples {
+export interface LoadMetricSamples extends Partial<WriteSeriesSamples> {
   apiDurationsMs: readonly number[];
   scoringDurationsMs: readonly number[];
   pageDurationsMs: readonly number[];
@@ -85,6 +86,8 @@ export class LoadMetrics {
   private readonly responseTasks = new Set<Promise<void>>();
   private readonly apiErrors = new ApiErrorTally();
   private readonly traffic = new RequestTrafficTally();
+  /** Method-aware series beside the historical counters (MYK9-3329). Browser requests only. */
+  private readonly writeSeries = new WriteSeries();
   private readonly deviceByPage = new WeakMap<Page, DeviceTracker>();
 
   /** The page's workflow began: its first-minute request budget is counted from now. */
@@ -101,8 +104,14 @@ export class LoadMetrics {
     // Failed responses whose body is read for the error code (and, for scoring,
     // the serialization marker). Keyed by request so loadingFinished can find it.
     const failedResponses = new Map<string, { status: number; scoring: boolean }>();
+    const seriesMeta = new Map<string, { method: string; url: string; responded: boolean }>();
 
     session.on('Network.requestWillBeSent', (event: CdpRequestWillBeSent) => {
+      seriesMeta.set(event.requestId, {
+        method: event.request.method ?? 'GET',
+        url: event.request.url,
+        responded: false,
+      });
       device.start(event.requestId, event.request.url, event.request.method ?? 'GET', Date.now());
       requests.set(event.requestId, {
         url: event.request.url,
@@ -117,8 +126,18 @@ export class LoadMetrics {
         startedAtSeconds: event.timestamp,
       };
       requests.delete(event.requestId);
+      const meta = seriesMeta.get(event.requestId);
+      if (meta) meta.responded = true;
       const durationMs = Math.max(0, (event.timestamp - request.startedAtSeconds) * 1_000);
       const succeeded = event.response.status >= 200 && event.response.status < 300;
+      this.writeSeries.response({
+        requestId: event.requestId,
+        method: meta?.method ?? 'GET',
+        url: request.url,
+        status: event.response.status,
+        durationMs,
+        ...(request.postData !== undefined && { postData: request.postData }),
+      });
       const isApi = request.url.includes('/rest/v1/');
       const isScoring = request.url.includes('/rpc/ringside_update_entry');
 
@@ -143,6 +162,16 @@ export class LoadMetrics {
     });
     session.on('Network.loadingFailed', (event: CdpLoadingEvent) => {
       device.cancel(event.requestId, cancelReason(event), Date.now());
+      const meta = seriesMeta.get(event.requestId);
+      seriesMeta.delete(event.requestId);
+      if (meta) {
+        this.writeSeries.failed({
+          requestId: event.requestId,
+          method: meta.method,
+          url: meta.url,
+          hadResponse: meta.responded,
+        });
+      }
       // A failed-status response can still end in loadingFailed (body never
       // delivered). It was already counted at responseReceived; keep its known
       // status with no code rather than losing it from the tally.
@@ -160,6 +189,8 @@ export class LoadMetrics {
       this.apiErrors.record(0, event.canceled ? ABORTED_ERROR_CODE : undefined);
     });
     session.on('Network.loadingFinished', (event: CdpLoadingEvent) => {
+      seriesMeta.delete(event.requestId);
+      this.writeSeries.finished(event.requestId);
       const failed = failedResponses.get(event.requestId);
       if (!failed) return;
       failedResponses.delete(event.requestId);
@@ -215,6 +246,7 @@ export class LoadMetrics {
       apiDurationsMs: [...this.apiDurations],
       scoringDurationsMs: [...this.scoringDurations],
       pageDurationsMs: [...this.pageDurations],
+      ...this.writeSeries.samples(),
     };
   }
 
@@ -309,6 +341,7 @@ export class LoadMetrics {
           ? 0
           : ((availabilityDenominator - failures) / availabilityDenominator) * 100,
       scoringWriteAttempts: this.scoringAttempts.length,
+      writeSeries: this.writeSeries.observation(),
       serializationFailures: this.serializationFailures,
       retryAttempts,
       retrySuccesses,

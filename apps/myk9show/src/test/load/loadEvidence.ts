@@ -1,3 +1,4 @@
+import { describeWriteSeries } from './loadWriteSeries';
 import {
   LOAD_WORKLOAD_KNOWN_GAPS,
   LOAD_WORKLOAD_PHASE,
@@ -199,7 +200,8 @@ ${noVerdict}${notComparable}- Generated: ${evidence.generatedAt}
 - Prepared/open ringside sessions: ${evidence.observation.ringsideSessions}
 - Sessions configured/prepared/started/completed/failed/peak-active: ${lifecycle.configuredSessions} / ${lifecycle.preparedSessions} / ${lifecycle.startedWorkflows} / ${lifecycle.completedWorkflows} / ${lifecycle.failedWorkflows} / ${lifecycle.peakActiveWorkflows}
 - Ringside configured/prepared/started/completed/failed/peak-active: ${lifecycle.configuredRingsideSessions} / ${lifecycle.preparedRingsideSessions} / ${lifecycle.startedRingsideWorkflows} / ${lifecycle.completedRingsideWorkflows} / ${lifecycle.failedRingsideWorkflows} / ${lifecycle.peakActiveRingsideWorkflows}
-- Scoring/API p95: ${evidence.observation.scoringWriteP95Ms} / ${evidence.observation.apiP95Ms} ms
+- Scoring/API p95: ${evidence.observation.scoringWriteP95Ms} / ${evidence.observation.apiP95Ms} ms (every response on the endpoint, preflights and 304s included; the contract metric)
+- Method-aware series (browser requests, no preflights or 304s; informational, no threshold reads it): ${describeWriteSeries(evidence.observation.writeSeries)}
 - Page p95 (informational, not gating; interpret with generator evidence): ${evidence.observation.pageP95Ms} ms
 - Requests/failures/workflow failures: ${evidence.observation.requestCount} / ${evidence.observation.failedRequestCount} / ${evidence.observation.workflowFailures}
 - Requests by generator (browser/API virtual user): ${evidence.observation.browserRequestCount ?? evidence.observation.requestCount} / ${evidence.observation.virtualUserRequestCount ?? 0} — an API virtual user issues the same requests but never paints, so it cannot catch a client-side rendering regression

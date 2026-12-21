@@ -1,3 +1,4 @@
+import type { WriteSeriesObservation } from './loadWriteSeries';
 import {
   scenarioRingsideSessionCount,
   scenarioSessionCount,
@@ -161,6 +162,11 @@ export interface LoadObservation {
   throughputRps: number;
   availabilityPercent: number;
   scoringWriteAttempts: number;
+  /**
+   * Method-aware series (MYK9-3329): real save time without preflights or 304s. Evidence only; no
+   * threshold reads it. Absent on older artifacts and when any shard lacks it.
+   */
+  writeSeries?: WriteSeriesObservation;
   serializationFailures: number;
   retryAttempts: number;
   retrySuccesses: number;

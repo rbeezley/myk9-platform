@@ -1,3 +1,4 @@
+import { describeWriteSeries } from './loadWriteSeries';
 import { describeWorkloadVersion, type LoadRunEvidence } from './loadEvidence';
 import { describeCadenceMix } from './loadVirtualUserCadenceMix';
 import { formatApiErrorCounts } from './loadErrorCodes';
@@ -50,6 +51,7 @@ export function renderLoadStepSummary(evidence: LoadRunEvidence): string {
     `| Error rate | ${observation.errorRate} |`,
     `| Throughput | ${observation.throughputRps} req/s |`,
     `| API p95 / scoring p95 | ${observation.apiP95Ms} / ${observation.scoringWriteP95Ms} ms |`,
+    `| Method-aware series (no preflights or 304s) | ${describeWriteSeries(observation.writeSeries)} |`,
     `| Supabase CPU mean / p95 / peak | ${resources ? `${resources.cpuMeanPercent} / ${resources.cpuP95Percent} / ${resources.cpuPeakPercent}%` : 'missing'} |`,
     `| Supabase IO mean / p95 / peak | ${resources ? `${resources.ioMeanPercent} / ${resources.ioP95Percent} / ${resources.ioPeakPercent}%` : 'missing'} |`,
     `| Peak connections / cap | ${platform?.peakConnections ?? 'missing'} / ${platform?.connectionCap ?? 'missing'} |`,

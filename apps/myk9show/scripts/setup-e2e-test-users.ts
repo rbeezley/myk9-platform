@@ -7,6 +7,7 @@
  * Usage:
  *   pnpm exec tsx scripts/setup-e2e-test-users.ts --dry-run
  *   pnpm exec tsx scripts/setup-e2e-test-users.ts --apply
+ *   pnpm exec tsx scripts/setup-e2e-test-users.ts --apply --only-load-exhibitors   (the 95 load accounts only)
  *
  * WARNING: --apply reconciles each canonical user's role grants and deactivates
  * stale grants. Run --dry-run first and review the role plan before mutating
@@ -28,6 +29,8 @@ import {
   planAccountProvisioning,
   planRoleReconciliation,
   resolveEffectiveSetupMode,
+  assertKnownArgs,
+  selectSetupUsers,
   resolveScopedClubId,
   type ScopedRoleGrant,
 } from './setup-e2e-test-users.helpers';
@@ -204,7 +207,16 @@ const CANONICAL_TEST_USERS: TestUser[] = [
   })),
 ];
 
-const provisioningPlan = planAccountProvisioning(CANONICAL_TEST_USERS, process.env);
+// The scope is applied BEFORE the password plan: a scoped run must neither skip its own accounts
+// quietly when their password is unset nor refuse to run over canonical passwords it will not touch.
+assertKnownArgs(process.argv.slice(2));
+const scopedAccounts = selectSetupUsers(
+  CANONICAL_TEST_USERS,
+  process.argv.slice(2),
+  LOAD_EXHIBITOR_EMAILS
+);
+
+const provisioningPlan = planAccountProvisioning(scopedAccounts, process.env);
 
 if (provisioningPlan.missingRequired.length > 0) {
   for (const user of provisioningPlan.missingRequired) {
@@ -568,6 +580,7 @@ async function main(): Promise<void> {
   }
 
   const results: TestUserResult[] = [];
+  console.log(`Accounts in this run: ${TEST_USERS.length} of ${CANONICAL_TEST_USERS.length}`);
   for (const user of TEST_USERS) {
     results.push(await createTestUser(user));
   }

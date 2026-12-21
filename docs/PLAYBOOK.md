@@ -166,6 +166,13 @@ unavailable — <why>"` and `DEFERRED_REVIEW=<ISSUE-ID>` for the Codex re-review
   out money, sign-in, security and the rest. Anything else needs the owner's typed
   words.
 
+  Third route (`scripts/qa/agent-override-followup.ts`, MYK9-3347): after two or more
+  finished rounds, when every open finding of the latest round is a P2 or P3 tagged
+  `[ui]`, `[test]` or `[edge]` by the reviewer, every finished round wrote
+  `Sensitive: none`, the files are the same everyday set, and the reason names the
+  filed follow-ups (`convergence stop — follow-ups: MYK9-1, MYK9-2`: at least one
+  distinct issue per finding, `DEFERRED_REVIEW` one of them).
+
   Then run:
 
   ```bash

@@ -27,6 +27,7 @@ export const ReviewCloneCopy: React.FC = () => {
       { club_id: source.clubId ?? '', location: source.location ?? null },
       { clubId: show.clubId, location: show.location }
     );
+  const sameClub = source === undefined || source.clubId === show.clubId;
   // Only a pin the clone brought, not one she placed by hand afterwards.
   const pinned =
     show.latitude !== null &&
@@ -50,12 +51,19 @@ export const ReviewCloneCopy: React.FC = () => {
               ? 'Venue Wi-Fi: not copied, because this show is at a different venue or club.'
               : 'Venue Wi-Fi, when the venue is the same'}
           </li>
-          <li>Withdrawal policy (not its cutoff date)</li>
+          <li>
+            {sameClub
+              ? "Withdrawal policy (not its cutoff date; check its wording for last year's dates)"
+              : 'Withdrawal policy: not copied, because this show is for another club.'}
+          </li>
           <li>
             Day-of entries, if this show's entry close allows them (not the early discount date)
           </li>
           <li>Class change switches</li>
-          <li>The &quot;This show uses&quot; switches</li>
+          <li>
+            The &quot;This show uses&quot; switches, except &quot;We publish our own premium
+            list&quot;
+          </li>
           <li>The club waivers it requires</li>
         </ul>
         <p className="text-muted-foreground">

@@ -179,7 +179,7 @@ function clonePin(show: Show): { latitude: number | null; longitude: number | nu
  * end belong to one show's calendar.
  */
 export const CLONE_SETTINGS_SOURCE_COLUMNS =
-  'club_id, location, venue_wifi_network, venue_wifi_password, withdrawal_retention_type, withdrawal_retention_value, withdrawal_policy_notes, withdrawal_policy_text, accepts_day_of_entries, allow_class_changes_after_close, allow_same_day_move_ups, uses_device_scoring, uses_paper_packet, uses_volunteers, publishes_own_premium';
+  'club_id, location, venue_wifi_network, venue_wifi_password, withdrawal_retention_type, withdrawal_retention_value, withdrawal_policy_notes, withdrawal_policy_text, accepts_day_of_entries, allow_class_changes_after_close, allow_same_day_move_ups, uses_device_scoring, uses_paper_packet, uses_volunteers';
 
 export interface CloneSettingsSource {
   club_id: string;
@@ -196,7 +196,6 @@ export interface CloneSettingsSource {
   uses_device_scoring: boolean;
   uses_paper_packet: boolean;
   uses_volunteers: boolean;
-  publishes_own_premium: boolean;
 }
 
 export interface CloneVisibilitySource {
@@ -205,8 +204,14 @@ export interface CloneVisibilitySource {
 }
 
 export interface CloneSettingsCopy {
-  /** One `shows` update: everything but day-of entries. */
-  showUpdate: Omit<CloneSettingsSource, 'club_id' | 'location' | 'accepts_day_of_entries'>;
+  /**
+   * One `shows` update: everything but day-of entries and "We publish our own premium list".
+   * That switch is not copied: the club's own premium file or link is per show, and the switch
+   * on with nothing uploaded would let the show publish with no premium and silence the nudge.
+   * The withdrawal policy columns are left out when the new show is another club's (its
+   * defaults then apply).
+   */
+  showUpdate: Partial<Omit<CloneSettingsSource, 'club_id' | 'location' | 'accepts_day_of_entries'>>;
   /** Written on its own: the database refuses it while the new show's close does not fit. */
   acceptsDayOfEntries: boolean;
   /** The source's self check-in and results privacy, or null when it never set them. */
@@ -235,20 +240,24 @@ export function buildCloneSettingsCopy(
   target: { clubId: string; location: string }
 ): CloneSettingsCopy {
   const wifiCopied = cloneKeepsVenue(source, target);
+  const sameClub = source.club_id === target.clubId;
   return {
     showUpdate: {
       venue_wifi_network: wifiCopied ? source.venue_wifi_network : null,
       venue_wifi_password: wifiCopied ? source.venue_wifi_password : null,
-      withdrawal_retention_type: source.withdrawal_retention_type,
-      withdrawal_retention_value: source.withdrawal_retention_value,
-      withdrawal_policy_notes: source.withdrawal_policy_notes,
-      withdrawal_policy_text: source.withdrawal_policy_text,
+      ...(sameClub
+        ? {
+            withdrawal_retention_type: source.withdrawal_retention_type,
+            withdrawal_retention_value: source.withdrawal_retention_value,
+            withdrawal_policy_notes: source.withdrawal_policy_notes,
+            withdrawal_policy_text: source.withdrawal_policy_text,
+          }
+        : {}),
       allow_class_changes_after_close: source.allow_class_changes_after_close,
       allow_same_day_move_ups: source.allow_same_day_move_ups,
       uses_device_scoring: source.uses_device_scoring,
       uses_paper_packet: source.uses_paper_packet,
       uses_volunteers: source.uses_volunteers,
-      publishes_own_premium: source.publishes_own_premium,
     },
     acceptsDayOfEntries: source.accepts_day_of_entries,
     visibility,

@@ -141,6 +141,7 @@ function refreshCopiedShow(showId: string, refresh: CloneSettingsRefresh): void 
   void refresh.syncTable('shows').catch(() => undefined);
   const { queryClient } = refresh;
   void queryClient.invalidateQueries({ queryKey: showQueryKeys.detail(showId) });
+  void queryClient.invalidateQueries({ queryKey: showQueryKeys.lists() });
   void queryClient.invalidateQueries({ queryKey: settingsQueryKeys.show(showId) });
   void queryClient.invalidateQueries({ queryKey: dayOfEntrySettingsKey(showId) });
   void queryClient.invalidateQueries({ queryKey: classChangeSettingsKey(showId) });

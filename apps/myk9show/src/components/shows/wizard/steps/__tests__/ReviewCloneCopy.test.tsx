@@ -50,7 +50,11 @@ describe('ReviewCloneCopy', () => {
     expect(screen.getByText('Copied from Heartland Spring 2026')).toBeInTheDocument();
     expect(screen.getByText('Venue map pin: copied with the venue.')).toBeInTheDocument();
     expect(screen.getByText('Venue Wi-Fi, when the venue is the same')).toBeInTheDocument();
-    expect(screen.getByText('Withdrawal policy (not its cutoff date)')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Withdrawal policy (not its cutoff date; check its wording for last year's dates)"
+      )
+    ).toBeInTheDocument();
     expect(screen.getByText('The club waivers it requires')).toBeInTheDocument();
   });
 
@@ -63,6 +67,15 @@ describe('ReviewCloneCopy', () => {
       )
     ).toBeInTheDocument();
     expect(screen.queryByText('Venue map pin: copied with the venue.')).not.toBeInTheDocument();
+  });
+
+  it("says another club's show keeps its own withdrawal policy", () => {
+    draft({});
+    useWizardStore.setState({ show: { ...useWizardStore.getState().show, clubId: 'club-2' } });
+    render(<ReviewCloneCopy />);
+    expect(
+      screen.getByText('Withdrawal policy: not copied, because this show is for another club.')
+    ).toBeInTheDocument();
   });
 
   it('shows nothing for a show that was not cloned, or for an edit', () => {

@@ -17,6 +17,8 @@ const db = vi.hoisted(() => ({
   visibilityRow: null as Record<string, unknown> | null,
   dayOfError: null as unknown,
   upsertError: null as unknown,
+  /** An UPDATE row security filters out: no error from PostgREST, and no row back. */
+  updateFiltered: false,
 }));
 
 const rpc = vi.hoisted(() => vi.fn());
@@ -28,6 +30,9 @@ vi.mock('@/lib/supabase', () => {
       if (state.op === 'update') {
         db.writes.push({ table, op: 'update', payload: state.payload!, showId: state.id });
         const dayOf = 'accepts_day_of_entries' in state.payload!;
+        if (db.updateFiltered) {
+          return { data: null, error: { code: 'PGRST116', message: 'no row' } };
+        }
         return {
           data: dayOf && db.dayOfError ? null : { id: state.id },
           error: dayOf ? db.dayOfError : null,
@@ -80,7 +85,6 @@ const SOURCE = {
   uses_device_scoring: true,
   uses_paper_packet: true,
   uses_volunteers: false,
-  publishes_own_premium: false,
 };
 
 function clonedDraft(sourceShowId: string | null, location = 'Heartland Park') {
@@ -106,6 +110,7 @@ describe('copyCloneShowSettings (MYK9-3271)', () => {
     db.visibilityRow = null;
     db.dayOfError = null;
     db.upsertError = null;
+    db.updateFiltered = false;
     refresh.syncTable.mockClear();
     refresh.queryClient.invalidateQueries.mockClear();
     rpc.mockReset();
@@ -136,7 +141,6 @@ describe('copyCloneShowSettings (MYK9-3271)', () => {
           uses_device_scoring: true,
           uses_paper_packet: true,
           uses_volunteers: false,
-          publishes_own_premium: false,
         },
       },
       {
@@ -213,6 +217,15 @@ describe('copyCloneShowSettings (MYK9-3271)', () => {
       'The show was saved, but its venue and policy settings could not be copied from the show you cloned. Set them in Edit show, Venue & policies.'
     );
     expect(rpc).toHaveBeenCalledWith('get_club_waiver_library', { p_show_id: 'source-show' });
+  });
+
+  it('treats an update that saved no row as a failed copy', async () => {
+    clonedDraft('source-show');
+    db.updateFiltered = true;
+    await copyCloneShowSettings('new-show', { warning }, deps);
+    expect(warning).toHaveBeenCalledWith(
+      'The show was saved, but its venue and policy settings could not be copied from the show you cloned. Set them in Edit show, Venue & policies.'
+    );
   });
 
   it('does nothing for a show that was not cloned', async () => {

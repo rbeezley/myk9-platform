@@ -38,7 +38,6 @@ const source = (overrides: Partial<CloneSettingsSource> = {}): CloneSettingsSour
   uses_device_scoring: true,
   uses_paper_packet: false,
   uses_volunteers: false,
-  publishes_own_premium: true,
   ...overrides,
 });
 
@@ -92,7 +91,6 @@ describe('buildCloneSettingsCopy (MYK9-3271)', () => {
       uses_device_scoring: true,
       uses_paper_packet: false,
       uses_volunteers: false,
-      publishes_own_premium: true,
     });
     expect(copy.acceptsDayOfEntries).toBe(true);
     expect(copy.visibility).toEqual({ self_checkin_enabled: false, results_private: true });
@@ -102,6 +100,13 @@ describe('buildCloneSettingsCopy (MYK9-3271)', () => {
     const copy = buildCloneSettingsCopy(source(), null, sameVenue);
     expect(Object.keys(copy.showUpdate).some(key => /date|ends_on/.test(key))).toBe(false);
     expect(copy.visibility).toBeNull();
+  });
+
+  it("leaves another club's show on its own club's withdrawal policy, and never copies the own-premium switch", () => {
+    const copy = buildCloneSettingsCopy(source(), null, { ...sameVenue, clubId: 'club-2' });
+    expect(Object.keys(copy.showUpdate).some(key => key.startsWith('withdrawal_'))).toBe(false);
+    expect(copy.showUpdate.venue_wifi_network).toBeNull();
+    expect('publishes_own_premium' in copy.showUpdate).toBe(false);
   });
 
   it('leaves the Wi-Fi blank when the new show moved venue', () => {

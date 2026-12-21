@@ -149,7 +149,7 @@ function confirmItems(source: CloneSummarySource, live: CloneSummaryLiveDraft): 
  * draft. Always listed: the copy reads the source show at save time, online.
  */
 export const CLONE_SAVED_SETTINGS_TEXT =
-  'Venue & policies, copied when you save: Wi-Fi (same venue and club only), withdrawal policy, day-of entries, class changes, the "This show uses" switches and club waivers';
+  'Venue & policies, copied when you save: Wi-Fi (same venue and club only), withdrawal policy (same club only), day-of entries, class changes, the "This show uses" switches and club waivers';
 
 /** Dates on Venue & policies that a clone never copies: they belong to one show's calendar. */
 export const CLONE_SAVED_SETTINGS_CLEARED_TEXT = 'Withdrawal cutoff and early discount dates';

@@ -10,10 +10,8 @@ import { useShowDeskData } from '@/pages/secretary/useShowDeskData';
 import type { Show } from '@/types/show-types';
 
 import { buildCockpitClassLabelResolver } from './cockpit/secretaryCockpitClassLabel';
-import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
-import { attentionClassNames, buildShowAttention, type ShowAttention } from './showAttention';
-import { waitingSourcesUnread } from './showDeskWaitingSignals';
-import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
+import { attentionClassNames, type ShowAttention } from './showAttention';
+import { useCombinedAttention } from './useCombinedAttention';
 import { useShowDeskSnapshot } from './useShowDeskSnapshot';
 
 /**
@@ -55,41 +53,20 @@ export function useShowAttention(show: Show): ShowAttentionView {
   });
 
   // Items built from an unread schedule or entries would read as a calm zero.
-  const cockpitUnread =
-    !data.scheduleHasConfirmedSnapshot || data.showEntriesLoading || !data.entriesKnown;
-  const waitingPartial = waitingSourcesUnread(waiting) || data.readsStale;
-  const cockpitItems = useMemo(
-    () => buildSecretaryCockpitModel(snapshot, {}).attention.all,
-    [snapshot]
-  );
-
-  const attention = useMemo(
-    () =>
-      buildShowAttention({
-        showId: show.id,
-        cockpitItems,
-        cockpitUnread,
-        cockpitPartial: waitingPartial,
-        independentItems: snapshot.administrativeAttention,
-        incidentReportableCount: data.incidentsKnown ? data.incidentSummary.reportableCount : null,
-        tasksOpenCount: data.tasksOpenCount,
-        publishCount: publish.count,
-        publishUnread: publish.unread,
-      }),
-    [
-      publish.count,
-      publish.unread,
-      cockpitItems,
-      cockpitUnread,
-      waitingPartial,
-      snapshot.administrativeAttention,
-      data.incidentSummary.reportableCount,
-      data.incidentsKnown,
-      data.tasksOpenCount,
-      show.id,
-    ]
-  );
-  usePublishShowAttentionLabel(show.id, attention.countLabel);
+  const attention = useCombinedAttention({
+    show,
+    snapshot,
+    waiting,
+    publish,
+    reads: {
+      cockpitUnread:
+        !data.scheduleHasConfirmedSnapshot || data.showEntriesLoading || !data.entriesKnown,
+      stale: data.readsStale,
+      incidentReportableCount: data.incidentsKnown ? data.incidentSummary.reportableCount : null,
+      tasksOpenCount: data.tasksOpenCount,
+      pending: data.readsPending,
+    },
+  });
   const classNameById = useMemo(() => {
     const labelOf = buildCockpitClassLabelResolver(snapshot.classes);
     return attentionClassNames(snapshot.classes, labelOf, trialLabelById);

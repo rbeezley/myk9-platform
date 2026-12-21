@@ -196,8 +196,16 @@ export function useShowDeskData(showId: string | undefined) {
     (showTasksData !== undefined && !isQueryCurrent(tasksQuery, isOnline)) ||
     (entriesKnown && showEntriesIsError) ||
     (scheduleHasConfirmedSnapshot && scheduleReadFailed);
+  // A read that is on its way (not failed, and not paused offline) has not answered yet.
+  const readsPending =
+    isLoading ||
+    scheduleReadPending ||
+    showEntriesLoading ||
+    incidentsQuery.isLoading ||
+    tasksQuery.isLoading;
   return {
     readsStale,
+    readsPending,
     currentShow,
     isLoading,
     scheduleHasConfirmedSnapshot,

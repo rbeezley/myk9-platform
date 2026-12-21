@@ -28,13 +28,20 @@ export function selectTrialRegistryId(
 
 /** Cheap standards-based probe: throws for any string that is not a resolvable IANA zone. */
 export function isValidIanaTimeZone(timeZone: string): boolean {
+  const known = zoneValidity.get(timeZone);
+  if (known !== undefined) return known;
+  let valid = true;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone });
-    return true;
   } catch {
-    return false;
+    valid = false;
   }
+  zoneValidity.set(timeZone, valid);
+  return valid;
 }
+
+/** Remembered answers: this is asked once per row on a large show, and constructing a formatter is slow. */
+const zoneValidity = new Map<string, boolean>();
 
 /**
  * The zone a trial's days are counted in. A missing, empty or invalid value reads as New York,

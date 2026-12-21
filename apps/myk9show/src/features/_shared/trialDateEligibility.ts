@@ -11,15 +11,8 @@
  * already excluded future trials. Both now call this one function.
  */
 export function formatDateInTimezone(timezone: string | null | undefined, date: Date): string {
-  const options: Intl.DateTimeFormatOptions = {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    ...(timezone ? { timeZone: timezone } : {}),
-  };
-
   try {
-    const parts = new Intl.DateTimeFormat('en-US', options).formatToParts(date);
+    const parts = dateFormatterFor(timezone).formatToParts(date);
     const year = parts.find(part => part.type === 'year')?.value;
     const month = parts.find(part => part.type === 'month')?.value;
     const day = parts.find(part => part.type === 'day')?.value;
@@ -29,6 +22,26 @@ export function formatDateInTimezone(timezone: string | null | undefined, date: 
   }
 
   return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Building an Intl.DateTimeFormat is the expensive part and a show asks this once per entry
+ * (MYK9-3254: about 0.7 s on 517 entries), so one formatter per zone is kept.
+ */
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormatterFor(timezone: string | null | undefined): Intl.DateTimeFormat {
+  const key = timezone ?? '';
+  const cached = dateFormatters.get(key);
+  if (cached) return cached;
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    ...(timezone ? { timeZone: timezone } : {}),
+  });
+  dateFormatters.set(key, formatter);
+  return formatter;
 }
 
 /**

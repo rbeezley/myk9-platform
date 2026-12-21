@@ -82,6 +82,7 @@ function ShowWorkbenchShowDeskBody() {
     entriesKnown,
     tasksOpenCount,
     readsStale,
+    readsPending,
     judgesForChecks,
   } = useShowDeskData(showId);
   const attentionExtras = useMemo(
@@ -343,6 +344,7 @@ function ShowWorkbenchShowDeskBody() {
           judges={judgesForChecks}
           attentionExtras={attentionExtras}
           attentionStale={readsStale}
+          attentionPending={readsPending}
           attentionUnread={!scheduleHasConfirmedSnapshot || showEntriesLoading || !entriesKnown}
           scheduleUnread={!scheduleHasConfirmedSnapshot}
         />

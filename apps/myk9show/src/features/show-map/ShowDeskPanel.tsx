@@ -11,10 +11,7 @@ import { showIsNationals } from '@/features/registries/akcNationals';
 import { RefusedScoresSection } from './refusedScores/RefusedScoresSection';
 import { getRankedActions } from './showMapActions';
 import { useShowDeskSnapshot } from './useShowDeskSnapshot';
-import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
-import { buildShowAttention } from './showAttention';
-import { waitingSourcesUnread } from './showDeskWaitingSignals';
-import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
+import { useCombinedAttention } from './useCombinedAttention';
 import { ShowDeskIncidentLine } from './ShowDeskIncidentLine';
 import { usePublishAttention } from '@/features/publishing/usePublishAttention';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
@@ -41,6 +38,8 @@ interface ShowDeskPanelProps extends BuildShowMapTreeInput {
   attentionUnread?: boolean;
   /** A read behind the count failed its last refresh: keep its rows, show a floor. */
   attentionStale?: boolean;
+  /** A read behind the count is still on its way, so the tab keeps its last count. */
+  attentionPending?: boolean;
   /**
    * The schedule is not a confirmed read: the registry requirements wait for it. The same signal
    * Needs Attention uses (`scheduleHasConfirmedSnapshot`), so both tabs count alike (MYK9-3285).
@@ -66,6 +65,7 @@ export default function ShowDeskPanel({
   attentionExtras,
   attentionUnread,
   attentionStale,
+  attentionPending,
   scheduleUnread,
 }: ShowDeskPanelProps) {
   const { state, tree, paperwork, snapshot, effectiveScopeNow, waiting } = useShowDeskSnapshot({
@@ -87,31 +87,20 @@ export default function ShowDeskPanel({
     scheduleUnread: scheduleUnread === true,
   });
   // MYK9-3254: the Needs Attention tab count, from this page's own snapshot (no second build).
-  const attention = useMemo(
-    () =>
-      buildShowAttention({
-        showId: show.id,
-        cockpitItems: buildSecretaryCockpitModel(snapshot, {}).attention.all,
-        cockpitUnread: attentionUnread ?? false,
-        cockpitPartial: waitingSourcesUnread(waiting) || attentionStale === true,
-        independentItems: snapshot.administrativeAttention,
-        incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
-        tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
-        publishCount: publish.count,
-        publishUnread: publish.unread,
-      }),
-    [
-      attentionExtras,
-      attentionStale,
-      attentionUnread,
-      publish.count,
-      publish.unread,
-      show.id,
-      snapshot,
-      waiting,
-    ]
-  );
-  usePublishShowAttentionLabel(show.id, canManageShow ? attention.countLabel : '');
+  const attention = useCombinedAttention({
+    show,
+    snapshot,
+    waiting,
+    publish,
+    reads: {
+      cockpitUnread: attentionUnread ?? false,
+      stale: attentionStale === true,
+      incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
+      tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
+      // Only a viewer who manages the show publishes the count.
+      pending: !canManageShow || attentionPending === true,
+    },
+  });
   const { executor, navigateTo, runOrderAutoSort } = state;
   const {
     executeAction,

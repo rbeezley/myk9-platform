@@ -13,6 +13,11 @@ export interface PrimaryTabDef {
   count?: number | string;
   /** Alert-style numeric badge (amber circle) — for unread/attention counts. */
   badge?: number;
+  /**
+   * The tab's accessible name when its visible text (label plus count) reads badly aloud. It must
+   * start with the visible label (WCAG 2.5.3, Label in Name).
+   */
+  ariaLabel?: string;
   /** Shows a small lock icon after the label — for premium-gated tabs. */
   locked?: boolean;
 }
@@ -113,6 +118,7 @@ export function PrimaryTabs({
               <TabsTrigger
                 key={tab.id}
                 value={tab.id}
+                {...(tab.ariaLabel !== undefined ? { 'aria-label': tab.ariaLabel } : {})}
                 className={cn(
                   'inline-flex min-h-[48px] items-center justify-center gap-1.5 text-xs font-medium',
                   fit

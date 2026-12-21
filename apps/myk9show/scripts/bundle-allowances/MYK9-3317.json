@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3317",
+  "kb": 8,
+  "reason": "Reports decide 'nothing to print' from each report's own row rule (reportEntryPredicates.ts), explain why Print or Download is off (EmptyReportNotice), and return focus to the report list; 3.6 KB over on CI plus margin for main's drift."
+}

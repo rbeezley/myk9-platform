@@ -315,10 +315,27 @@ describe('ReportPicker (MYK9-3251)', () => {
       renderPicker();
       const row = card('check-in-sheet');
       expect(within(row).getAllByRole('button')[0]).toHaveAccessibleName(
-        'Run order (check-in sheet) Selected'
+        'Run order (check-in sheet)'
       );
       expect(row).not.toHaveTextContent(REPORT_WHY['check-in-sheet']!);
       expect(within(row).queryByRole('link')).not.toBeInTheDocument();
+    });
+
+    it('marks the open report as the current item, with a check, and no other row', () => {
+      renderPicker();
+      const open = within(card('check-in-sheet')).getAllByRole('button')[0]!;
+      expect(open).toHaveAttribute('aria-current', 'true');
+      expect(open).not.toHaveAttribute('aria-pressed');
+      expect(open.querySelector('svg.lucide-check')).not.toBeNull();
+      expect(screen.queryByText('Selected')).not.toBeInTheDocument();
+
+      const others = cardIds().filter(id => id !== 'check-in-sheet');
+      expect(others.length).toBeGreaterThan(0);
+      for (const id of others) {
+        const button = within(card(id)).getAllByRole('button')[0]!;
+        expect(button).not.toHaveAttribute('aria-current');
+        expect(button.querySelector('svg.lucide-check')).toBeNull();
+      }
     });
 
     it('shows a status chip only for reports that have one', () => {

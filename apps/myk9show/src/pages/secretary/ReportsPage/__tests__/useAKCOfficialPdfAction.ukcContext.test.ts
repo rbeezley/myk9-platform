@@ -4,7 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { createTestQueryClient } from '@/test/utils/testUtils';
 import { useAKCOfficialPdfAction } from '../useAKCOfficialPdfAction';
-import type { ReportProps } from '@/lib/reports/types';
+import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 
 function createWrapper() {
   const queryClient = createTestQueryClient();
@@ -15,7 +15,7 @@ function createWrapper() {
 const ukcTrialReportProps: ReportProps = {
   showId: 'show-1',
   showName: 'Demo Show',
-  entries: [],
+  entries: [{ id: 'e1', entryStatus: 'confirmed' } as ReportEntry],
   sortOrder: '',
   trial: {
     date: '2026-06-12',

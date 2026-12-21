@@ -57,12 +57,26 @@ describe('ReportControlsBar', () => {
     expect(print).toHaveAttribute('aria-describedby', FOREIGN_REPORT_NOTICE_ID);
   });
 
-  it('uses phone-width controls with desktop fixed widths restored at sm', () => {
+  it('points a disabled Print at the notice it was given (MYK9-3317)', () => {
+    render(
+      <ReportControlsBar {...defaultProps} printDisabled printNoticeId="empty-report-notice" />
+    );
+    const print = screen.getByRole('button', { name: /print/i });
+    expect(print).toBeDisabled();
+    expect(print).toHaveAttribute('aria-describedby', 'empty-report-notice');
+  });
+
+  it('uses phone-width controls, and at sm sizes each to its choice instead of a fixed box (MYK9-3317)', () => {
     render(<ReportControlsBar {...defaultProps} />);
 
+    // The fit itself (no clipped text at 320 to 1920 wide) is measured in a real browser; jsdom
+    // has no layout, so this only guards the classes that let a trigger grow and wrap.
     const trialTrigger = screen.getByRole('combobox', { name: /^trial$/i });
     expect(trialTrigger.className).toContain('w-full');
-    expect(trialTrigger.className).toContain('sm:w-[160px]');
+    expect(trialTrigger.className).toContain('sm:w-auto');
+    expect(trialTrigger.className).toContain('sm:min-w-[160px]');
+    expect(trialTrigger.className).not.toContain('sm:w-[160px]');
+    expect(trialTrigger.className).toContain('whitespace-normal');
     expect(screen.getByRole('button', { name: /print/i }).className).toContain('w-full');
   });
 

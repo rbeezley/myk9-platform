@@ -309,11 +309,11 @@ describe('ReportsPage shows the report phases as visible sections', () => {
     renderPage();
     const select = (id: string) => within(card(id)).getAllByRole('button')[0] as HTMLElement;
 
-    expect(select('check-in-sheet')).toHaveAttribute('aria-pressed', 'true');
+    expect(select('check-in-sheet')).toHaveAttribute('aria-current', 'true');
     await user.click(select('results-sheet'));
 
-    expect(select('results-sheet')).toHaveAttribute('aria-pressed', 'true');
-    expect(select('check-in-sheet')).toHaveAttribute('aria-pressed', 'false');
+    expect(select('results-sheet')).toHaveAttribute('aria-current', 'true');
+    expect(select('check-in-sheet')).not.toHaveAttribute('aria-current');
   });
 
   describe('moving to the controls', () => {

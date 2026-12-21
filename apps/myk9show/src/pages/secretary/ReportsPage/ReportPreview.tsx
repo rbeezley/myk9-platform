@@ -22,7 +22,9 @@ import { REPORT_EMPTY_ATTR, releasePdfFrame, writeMarkupIntoFrame } from './repo
 import { isReportForeignToScope, type TrialReportOption } from './reportScopedRegistries';
 import { ForeignReportNotice } from './ForeignReportNotice';
 import { NoTrialsNotice } from './NoTrialsNotice';
-import { buildPages, selectionHasEntries } from './reportPreviewPages';
+import { buildPages } from './reportPreviewPages';
+import { reportNothingToPrintReason } from './reportEmptyState';
+import { EmptyReportNotice } from './EmptyReportNotice';
 import type { ReportDataState } from '@/hooks/queries/useReportData';
 import { resolveClassJudgeName } from '@/utils/classJudgeDisplay';
 import { officialFormJudgeBlock } from './reportJudgeGate';
@@ -414,34 +416,19 @@ export function ReportPreview({
     return <NoTrialsNotice reportName={report?.name ?? 'report'} />;
   }
 
-  // class-mode pages only — show-mode and trial-mode don't use buildPages
-  const pages =
-    renderingMode === 'class' ? buildPages(trialId, classId, trials, classes, entries) : [];
-
-  const hasEntries = selectionHasEntries({
-    renderingMode,
+  // `rendersWithoutEntries` reports are about the trial's classes, not its entries, so the
+  // generic empty state would suppress the very explanation they exist to give.
+  const nothingToPrint = reportNothingToPrintReason({
     report,
+    dataReady: !isLoading,
     trialId,
     classId,
     trials,
     classes,
     entries,
-    pages,
+    dogId,
   });
-
-  // `rendersWithoutEntries` reports are about the trial's classes, not its entries, so
-  // the generic empty state would suppress the very explanation they exist to give.
-  if (!isLoading && !hasEntries && !report?.rendersWithoutEntries) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="flex items-center justify-center p-8 text-muted-foreground"
-      >
-        No entries found for this selection
-      </div>
-    );
-  }
+  if (nothingToPrint) return <EmptyReportNotice reason={nothingToPrint} />;
 
   if (report?.buildPdf && pdfResult?.error) {
     return (

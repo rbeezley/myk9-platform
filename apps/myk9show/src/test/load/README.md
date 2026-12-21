@@ -433,7 +433,7 @@ off; the switch exists only to measure it. As in the app, the counts call and th
 independently, and bundled classes are re-enriched with the reader's own reads when an invalidation
 lands during the rows call. Warm readers and browsers never meet the bundle, so in the standard
 rehearsal it moves only the pre-barrier download. Every report (rehearsal, entry rush, idle probe)
-records the effective setting (`loadClassBundleOn`): `g9-readers-4+class-bundle` when on. Compare
+records the effective setting (`loadClassBundleOn`): `g9-readers-5+class-bundle` when on. Compare
 runs only at the same setting.
 
 ## Known coverage caveats

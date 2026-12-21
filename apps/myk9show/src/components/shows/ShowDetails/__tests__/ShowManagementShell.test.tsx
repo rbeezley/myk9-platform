@@ -390,7 +390,7 @@ describe('ShowManagementShell', () => {
   it('renders exactly six tabs, in the decided order', () => {
     renderShell();
     expect(
-      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
+      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/(\d+\+?|\?)$/, '').trim())
     ).toEqual(['Show Desk', 'Needs Attention', 'Entry Forms', 'Finish', 'Reports', 'Details']);
   });
 

@@ -53,6 +53,20 @@ describe('show attention tab label', () => {
     expect(tab.result.current).toBe('5');
   });
 
+  it('shows "?" until a count is published for the show, never a bare label that reads as zero', () => {
+    const tabs = [
+      { id: 'show-desk', label: 'Show Desk' },
+      { id: 'attention', label: 'Needs Attention' },
+    ] as unknown as Parameters<typeof useTabsWithAttentionCount>[1];
+    const strip = renderHook(() => useTabsWithAttentionCount('show-1', tabs));
+    expect(strip.result.current.map(tab => tab.count)).toEqual([undefined, '?']);
+    expect(strip.result.current[1]?.ariaLabel).toBe('Needs Attention, task count unavailable');
+    renderHook(() => usePublishShowAttentionLabel('show-1', null));
+    expect(strip.result.current[1]?.count).toBe('?');
+    act(() => useShowAttentionLabelStore.getState().publish('show-1', '6'));
+    expect(strip.result.current[1]?.count).toBe('6');
+  });
+
   it('never carries one show count to another, and drops it when the show pages unmount', () => {
     const tabs = [{ id: 'attention', label: 'Needs Attention' }] as unknown as Parameters<
       typeof useTabsWithAttentionCount
@@ -63,7 +77,7 @@ describe('show attention tab label', () => {
     });
     expect(strip.result.current[0]?.count).toBe('4');
     strip.rerender({ id: 'show-2' });
-    expect(strip.result.current[0]?.count).toBeUndefined();
+    expect(strip.result.current[0]?.count).toBe('?');
     act(() => useShowAttentionLabelStore.getState().publish('show-2', '2'));
     strip.unmount();
     expect(useShowAttentionLabelStore.getState().label).toBeNull();

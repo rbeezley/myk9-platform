@@ -91,8 +91,8 @@ describe('shouldRenderOwnEntry', () => {
 // MYK9-2811: a wait-list offer creates a `pending-payment` entry row with no
 // registration. The hook still lists it (the wait-list card may be missing:
 // offline, a failed wait-list read, a co-owner), but marks it and keeps it out
-// of every other order, so the page can leave it to the card when the card is
-// there (`hideOffersShownOnWaitlistCards`).
+// of every other order; My Shows lists it as a class row in its show card
+// (`waitlistOfferContext`, MYK9-3294).
 describe('useMyEntriesData — an open wait-list offer', () => {
   beforeEach(() => {
     vi.clearAllMocks();

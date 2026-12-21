@@ -43,8 +43,8 @@ export interface EntryClass {
   unresolved?: boolean | undefined;
   /**
    * The unpaid entry row an open wait-list offer created (`pending-payment`).
-   * My Shows leaves it to the wait-list card when that card is on the page
-   * (`hideOffersShownOnWaitlistCards`, MYK9-2811).
+   * My Shows lists it as a class row in its show card, with Decline in its
+   * Options menu (`waitlistOfferContext`, MYK9-3294).
    */
   isOpenWaitlistOffer?: boolean | undefined;
   name: string;

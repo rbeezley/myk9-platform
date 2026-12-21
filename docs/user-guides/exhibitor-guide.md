@@ -141,7 +141,7 @@ If a class is full and the show allows a waitlist, you can join it at no cost. Y
 
 A full class reads **Full: join waitlist** on the class step. If the full class is the only one you picked, the payment step says joining a waitlist is free and the button is **Join waitlist**. If you picked it alongside classes that have room, you pay for those classes as usual, and the full class is added to the waitlist with them. Your dog's place then shows on **My Shows** under **My Waitlist Positions**.
 
-When a spot opens for your dog, its card reads **Spot offered** with a **Claim by** time, and the offer is listed under **Needs your attention** at the top of **My Shows**. Choose **Review price and pay** there to see the total, then pay by card to take the spot. Choose **Decline** to give it up: myK9Show asks **Give up this spot?**, because the spot goes to the next dog and you can't get it back. **Keep my spot** closes the question and changes nothing.
+When a spot opens for your dog, its card reads **Spot offered** with a **Claim by** time, and the offer is listed under **Needs your attention** at the top of **My Shows**. Choose **Review price and pay** there to see the total, then pay by card to take the spot. To give it up, find the class in its show card, open **Options**, and choose **Decline this spot**: myK9Show asks **Give up this spot?**, because the spot goes to the next dog and you can't get it back. **Keep my spot** closes the question and changes nothing.
 
 To leave a waitlist, open **My Shows**, find the dog under **My Waitlist Positions**, tap **Leave waitlist**, then confirm it in the dialog.
 

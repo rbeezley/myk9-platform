@@ -56,7 +56,8 @@ import {
 } from './modules';
 import type { MyEntriesPresentation } from './modules/entriesIdentityState';
 import { useMyEntriesPresentation } from './modules/useMyEntriesPresentation';
-import { hideOffersShownOnWaitlistCards } from './modules/ownEntryVisibility';
+import { WaitlistOfferRowsProvider } from './modules/WaitlistOfferRowsProvider';
+import { placesOutsideShowCards } from './modules/waitlistOfferContext';
 import {
   countDistinctShows,
   useEntryFilterStripVisible,
@@ -115,10 +116,12 @@ const MyEntriesPage: React.FC = () => {
     searchParams,
     setSearchParams
   );
-  // MYK9-2811: an offer whose wait-list card is on the page is not listed twice.
-  const entries = useMemo(
-    () => hideOffersShownOnWaitlistCards(allEntries, waitlistEntries),
-    [allEntries, waitlistEntries]
+  // MYK9-3294: an open offer is listed once, as a class row in its show card (Decline in its
+  // Options menu); the Wait list section keeps only the places no card carries.
+  const entries = allEntries;
+  const sectionPlaces = useMemo(
+    () => placesOutsideShowCards(waitlistEntries, allEntries, waitlistActions.now),
+    [waitlistEntries, allEntries, waitlistActions.now]
   );
 
   const {
@@ -230,13 +233,14 @@ const MyEntriesPage: React.FC = () => {
   const reveal = useResultReveal(entries);
 
   // Reuse the position card in both filter placements; do not invent an entry card.
-  const waitlistSection = waitlistSurface.showPositions ? (
-    <WaitListSection
-      entries={waitlistEntries}
-      isLoading={waitlistLoading}
-      actions={waitlistActions}
-    />
-  ) : null;
+  const waitlistSection =
+    waitlistSurface.showPositions && (waitlistLoading || sectionPlaces.length > 0) ? (
+      <WaitListSection
+        entries={sectionPlaces}
+        isLoading={waitlistLoading}
+        actions={waitlistActions}
+      />
+    ) : null;
 
   // INTENT: the dialogs below are siblings of the page body, never children of
   // it. `isInitialEntriesSyncing` flips on replication sync ticks the exhibitor
@@ -404,39 +408,41 @@ const MyEntriesPage: React.FC = () => {
                     </p>
                     {/* One column at every width (modules/, MYK9-482 D10, MYK9-1447): today's show, then
                       upcoming shows with their entries inline, then a collapsed Past shows section. */}
-                    <MyShowsList
-                      emptyState={
-                        filteredEntries.length === 0 &&
-                        waitlistSurface.allowEmptyState &&
-                        !holdsBackUnfilteredEmptyState(
-                          drawRequests,
-                          selectedTab,
-                          selectedStatus
-                        ) ? (
-                          <EntriesEmptyState
-                            selectedTab={selectedTab}
-                            selectedStatus={selectedStatus}
-                            onSwitchTab={setSelectedTab}
-                          />
-                        ) : null
-                      }
-                      filteredEntries={filteredEntries}
-                      allOrders={entries}
-                      now={listNow}
-                      source={entriesSource}
-                      selectedStatus={selectedStatus}
-                      selfCheckinByClassId={selfCheckinByClassId}
-                      seenResultReleaseKeys={reveal.seenResultReleaseKeys}
-                      onCheckInDay={dialogs.checkInClassesForDay}
-                      onOpenCheckIn={dialogs.openCheckIn}
-                      onOpenEdit={dialogs.openEdit}
-                      onLeaveClass={dialogs.openLeaveClass}
-                      onClassChanged={refreshEntries}
-                      onOpenReceipts={(group, moneyKind) =>
-                        dialogs.openReceipt(group.orders, moneyKind)
-                      }
-                      onResultRevealClick={reveal.openResultReveal}
-                    />
+                    <WaitlistOfferRowsProvider entries={waitlistEntries} actions={waitlistActions}>
+                      <MyShowsList
+                        emptyState={
+                          filteredEntries.length === 0 &&
+                          waitlistSurface.allowEmptyState &&
+                          !holdsBackUnfilteredEmptyState(
+                            drawRequests,
+                            selectedTab,
+                            selectedStatus
+                          ) ? (
+                            <EntriesEmptyState
+                              selectedTab={selectedTab}
+                              selectedStatus={selectedStatus}
+                              onSwitchTab={setSelectedTab}
+                            />
+                          ) : null
+                        }
+                        filteredEntries={filteredEntries}
+                        allOrders={entries}
+                        now={listNow}
+                        source={entriesSource}
+                        selectedStatus={selectedStatus}
+                        selfCheckinByClassId={selfCheckinByClassId}
+                        seenResultReleaseKeys={reveal.seenResultReleaseKeys}
+                        onCheckInDay={dialogs.checkInClassesForDay}
+                        onOpenCheckIn={dialogs.openCheckIn}
+                        onOpenEdit={dialogs.openEdit}
+                        onLeaveClass={dialogs.openLeaveClass}
+                        onClassChanged={refreshEntries}
+                        onOpenReceipts={(group, moneyKind) =>
+                          dialogs.openReceipt(group.orders, moneyKind)
+                        }
+                        onResultRevealClick={reveal.openResultReveal}
+                      />
+                    </WaitlistOfferRowsProvider>
                     {selectedStatus === 'waitlist' && waitlistSection}
                   </div>
                 </div>

@@ -1,7 +1,8 @@
 /**
  * The secondary controls of a My Shows class row: one labelled "Options" menu per class
  * (MYK9-3294, plan phase 2) holding Change check-in, the one "Change or leave this class" door
- * (MYK9-3180) and Requirements (MYK9-2137). Every item opens a dialog or sheet that already
+ * (MYK9-3180), Requirements (MYK9-2137) and, for an offered wait-list spot, Decline this spot
+ * (`RowOfferDecline`). Every item opens a dialog or sheet that already
  * existed; the menu only collapses three links per row into one control. The row's own Check in
  * action and the class change waiting line stay on the row. The menu has its own grid cell
  * (`.myk9-entries-class-options`) so it sits at the row's end instead of adding a line.
@@ -24,6 +25,9 @@ import { classDoorButtonId } from './dogCardAnchor';
 import type { ClassRowKind } from './myShowDogState';
 import type { MyShowClass } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
+import { RowOfferDeclineDialog, RowOfferDeclineError } from './RowOfferDecline';
+import { useRowOffer } from './waitlistOfferContext';
+import { getOfferDisplayState } from './waitlistOfferState';
 
 /** States that carry a "change" link into the existing check-in dialog. */
 const CHANGEABLE: ReadonlySet<ClassRowKind> = new Set<ClassRowKind>([
@@ -82,6 +86,12 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
   const [doorOpen, setDoorOpen] = React.useState(false);
   const [changeOpen, setChangeOpen] = React.useState(false);
   const [waiting, setWaiting] = React.useState(false);
+  const [declineOpen, setDeclineOpen] = React.useState(false);
+  // An offered wait-list spot is this row: Decline lives in its menu, payment in Needs your attention.
+  const rowOffer = useRowOffer(cls.id);
+  const canDecline =
+    rowOffer !== null && getOfferDisplayState(rowOffer.offer, rowOffer.actions.now) === 'offered';
+  const isDeclining = rowOffer !== null && rowOffer.actions.decliningOfferId === rowOffer.offer.id;
   const hasDoor = canChange || canLeave;
   const canChangeCheckIn = CHANGEABLE.has(kind) && dogOrder !== undefined;
   const hasRequirements = Boolean(cls.classId) && !cls.unresolved;
@@ -103,10 +113,11 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
           onSheetOpenChange={setChangeOpen}
           onWaitingChange={setWaiting}
         />
+        {rowOffer && <RowOfferDeclineError offer={rowOffer.offer} actions={rowOffer.actions} />}
       </span>
       {/* Its own grid cell: at the right of the row on a wide screen, beside the date on a phone. */}
       <span className="myk9-entries-class-options">
-        {(canChangeCheckIn || hasDoor || hasRequirements) && (
+        {(canChangeCheckIn || hasDoor || hasRequirements || canDecline) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild nativeButton>
               {/* Keeps the door's id: the leave dialog returns focus here (dogCardAnchor). */}
@@ -153,6 +164,16 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
                   Requirements
                 </DropdownMenuItem>
               )}
+              {canDecline && (
+                <DropdownMenuItem
+                  onClick={() => setDeclineOpen(true)}
+                  disabled={isDeclining}
+                  aria-label={`Decline this spot: ${rowName}`}
+                  className="min-h-[44px] cursor-pointer"
+                >
+                  {isDeclining ? 'Declining…' : 'Decline this spot'}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -166,6 +187,14 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
             onMoveClass={canChange && !waiting ? () => setChangeOpen(true) : undefined}
             onChangeHandler={onChangeHandler}
             onTakeOut={canLeave ? () => onLeaveClass(cls, classWhen) : undefined}
+          />
+        )}
+        {rowOffer && (
+          <RowOfferDeclineDialog
+            offer={rowOffer.offer}
+            actions={rowOffer.actions}
+            open={declineOpen}
+            onOpenChange={setDeclineOpen}
           />
         )}
       </span>

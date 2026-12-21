@@ -1734,7 +1734,7 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
             joinedVia: 'online',
             offeredAt: '2026-09-02T12:00:00.000Z',
             offerExpiresAt: '2999-01-01T12:00:00.000Z',
-            promotedEntryId: 'entry-1',
+            promotedEntryId: 'entry-offer-not-listed',
           },
         ],
         activePositionCount: 1,

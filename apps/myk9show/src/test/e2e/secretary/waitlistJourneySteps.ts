@@ -27,6 +27,14 @@ export function offerCard(page: Page, dogName: string) {
   return page.getByRole('region', { name: `Waitlist offer for ${dogName}` });
 }
 
+/** MYK9-3294: an offered spot is a class row in its show card; Decline is in its Options menu. */
+export async function declineFromRowOptions(page: Page, dogName: string): Promise<void> {
+  await page.getByRole('button', { name: new RegExp(`^Options for ${dogName}, `) }).click();
+  await page
+    .getByRole('menuitem', { name: new RegExp(`^Decline this spot: ${dogName}, `) })
+    .click();
+}
+
 /** MYK9-3294: an open offer's one "Review price and pay" button is in Needs your attention. */
 export function offerPayButton(page: Page, dogName: string) {
   return page

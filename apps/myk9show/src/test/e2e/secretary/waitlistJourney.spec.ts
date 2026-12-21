@@ -25,6 +25,7 @@ import {
   joinFullClassAsWillow,
   offerCard,
   offerPayButton,
+  declineFromRowOptions,
   offerSpotAsSecretary,
   signedInPage,
 } from './waitlistJourneySteps';
@@ -123,16 +124,22 @@ test.describe('Wait list: join -> offer -> decline -> expire -> mail-in head', (
 
     await test.step('the exhibitor sees the offer and its deadline, then declines', async () => {
       await expectOnMyShows(exhibitor, 'Willow', 'Spot offered');
-      const card = offerCard(exhibitor, 'Willow');
-      await expect(card).toContainText(/Claim by /);
+      // MYK9-3294: the offer is listed in Needs your attention (with its deadline and the one
+      // payment button) and is a class row in its show card, whose Options menu holds Decline.
+      await expect(
+        exhibitor.getByRole('listitem', { name: 'Waitlist offer for Willow' })
+      ).toContainText(/Claim by /);
       await expect(offerPayButton(exhibitor, 'Willow')).toBeVisible();
-      await card.getByRole('button', { name: 'Decline' }).click();
+      await declineFromRowOptions(exhibitor, 'Willow');
       // Declining asks before it gives up the place (MYK9-1839).
       await exhibitor
         .getByRole('alertdialog', { name: 'Give up this spot?' })
         .getByRole('button', { name: 'Give up spot' })
         .click();
-      await expect(card).toContainText('You declined this spot.', { timeout: 20_000 });
+      // The declined place is explained in the Wait list section, where the outcome lands.
+      await expect(offerCard(exhibitor, 'Willow')).toContainText('You declined this spot.', {
+        timeout: 20_000,
+      });
 
       const willow = await rowFor(admin, DOGS.willow);
       expect(willow.status).toBe('declined');

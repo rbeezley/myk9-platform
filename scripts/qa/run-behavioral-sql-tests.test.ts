@@ -391,6 +391,7 @@ const launchCriticalSqlTests = [
   'myk9_2899_submit_entries_merged_handler_test.sql',
   'myk9_3017_replication_changes_since_test.sql',
   'myk9_3244_replication_class_bundle_test.sql',
+  'myk9_3341_entry_trigger_guards_test.sql',
   'schema_security_invariants_test.sql',
 ];
 

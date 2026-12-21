@@ -19,12 +19,15 @@ import { replicatedArmbandsTable } from '@/services/replication';
 import { logger } from '@/services/LoggingService';
 import { getSyncAccountId } from '@/services/replication/attendedShowsFilter';
 import { takeArmbandCatchUp } from '@/services/database/entries/armbandCatchUp';
+import { hasShowEntriesSynced } from '@/services/replication/entriesShowSyncState';
 
 /**
  * How long a show saved here counts as saved (MYK9-3275). My Entries saves on every confirmed read,
- * so a reload re-saved every show seconds after the last save, and after the startup sync had just
- * refreshed the same tables: about 15 requests a show. Once saved, the startup sync keeps the show
- * current, so a recent save is skipped; past this age the show is saved again as a safety net.
+ * so every reload re-saved every show seconds after the last save: about 15 requests a show. A
+ * show saved this recently, whose entries are still on the device, is skipped. The page itself
+ * reads the server online; this copy is only the offline fallback, so it may be up to this old.
+ * The mark lives in storage but the entries in IndexedDB, so the skip also asks the replica
+ * (`hasShowEntriesSynced`): a cleared cache or a replica reset saves the show again at once.
  */
 export const SAVED_SHOW_FRESH_MS = 10 * 60 * 1000;
 const SAVED_KEY = 'myk9:enteredShowsSaved:';
@@ -62,14 +65,24 @@ function noteSaved(accountId: string, showId: string, at: number): void {
   }
 }
 
-/** The picked shows this account has not saved within `SAVED_SHOW_FRESH_MS`. */
-function showsNotSavedRecently(accountId: string | null, showIds: string[], at: number): string[] {
+/**
+ * The picked shows to save now: every one not saved by this account within `SAVED_SHOW_FRESH_MS`,
+ * and every one whose entries the device no longer holds (cleared cache, replica reset).
+ */
+async function showsToSaveNow(
+  accountId: string | null,
+  showIds: string[],
+  at: number
+): Promise<string[]> {
   if (!accountId) return showIds;
   const saved = readSaved(accountId);
-  return showIds.filter(id => {
+  const due: string[] = [];
+  for (const id of showIds) {
     const when = saved[id];
-    return !(typeof when === 'number' && when <= at && at - when < SAVED_SHOW_FRESH_MS);
-  });
+    const fresh = typeof when === 'number' && when <= at && at - when < SAVED_SHOW_FRESH_MS;
+    if (!fresh || !(await hasShowEntriesSynced(id).catch(() => false))) due.push(id);
+  }
+  return due;
 }
 
 /** Forget every saved-show mark (tests). */
@@ -121,12 +134,13 @@ export function saveEnteredShowsOffline(
   // shows save, so the batch reuses it instead of running a second refresh behind it. Taken even
   // when nothing qualifies, so an unused handle never lingers for a later save.
   const catchUp = takeArmbandCatchUp(accountId, picked);
-  const showIds = showsNotSavedRecently(accountId, picked, Date.now());
-  if (showIds.length === 0) return;
+  if (picked.length === 0) return;
   // One show at a time, and the account-wide armbands once for the whole batch (MYK9-3206): each
   // show's own sync leaves them out, so six shows cost one armband refresh, not six. Every show is
   // remembered as attended before it runs, so the one refresh covers all of them.
   void (async () => {
+    const showIds = await showsToSaveNow(accountId, picked, Date.now());
+    if (showIds.length === 0) return;
     for (const showId of showIds) {
       try {
         const outcome = await syncAtShowData(showId, { skipArmbands: true });

@@ -53,7 +53,8 @@ export function ResultsUnjudgedDayRow({
   const showsRecordInitials = !signed && group.recordClassIds.length > 0;
   const showsUndo = Boolean(single?.signedOffAt);
   const showsMarkComplete = Boolean(single?.needsCompletion && !single.signedOffAt);
-  const hasOtherOutlineAction = showsRecordInitials || showsUndo || showsMarkComplete;
+  // Undo is a rare reversal, so it stays quiet; setting the judge is still the open work.
+  const hasOtherOutlineAction = showsRecordInitials || showsMarkComplete;
   return (
     <li className="space-y-1 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -81,7 +82,7 @@ export function ResultsUnjudgedDayRow({
           {single && showsUndo && (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               className="min-h-11"
               disabled={pending}
               aria-label={`${wording.undoActionLabel}: ${where}`}

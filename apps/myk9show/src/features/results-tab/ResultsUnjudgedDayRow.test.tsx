@@ -89,7 +89,7 @@ describe('ResultsUnjudgedDayRow', () => {
     expect(setJudge).toHaveClass('min-h-11');
   });
 
-  it('drops Set judge to ghost when Undo is the outline action', () => {
+  it('keeps Set judge as the outline action after sign-off, with Undo quiet', () => {
     renderRow(
       makeGroup({
         recordClassIds: [],
@@ -99,8 +99,8 @@ describe('ResultsUnjudgedDayRow', () => {
 
     const undo = screen.getByRole('button', { name: /Undo/ });
     const setJudge = screen.getByRole('link', { name: /Set judge/ });
-    expect(outlined()).toEqual([undo]);
-    expect(setJudge).not.toHaveClass('border-border');
-    expect(setJudge).toHaveClass('min-h-11');
+    expect(outlined()).toEqual([setJudge]);
+    expect(undo).not.toHaveClass('border-border');
+    expect(undo).toHaveClass('min-h-11');
   });
 });

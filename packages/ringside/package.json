@@ -36,8 +36,7 @@
     "@myk9/core": "workspace:*",
     "@myk9/scoring-ui": "workspace:^",
     "@myk9/ui": "workspace:*",
-    "canvas-confetti": "^1.9.4",
-    "zustand": "^5.1.0"
+    "canvas-confetti": "^1.9.4"
   },
   "devDependencies": {
     "@dnd-kit/core": "^6.3.1",

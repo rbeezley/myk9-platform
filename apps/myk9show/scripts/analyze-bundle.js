@@ -140,7 +140,6 @@ class BundleAnalyzer {
       'react-big-calendar',
       'recharts',
       '@tiptap/react',
-      'react-to-print',
       'moment',
       'lodash',
       'framer-motion',

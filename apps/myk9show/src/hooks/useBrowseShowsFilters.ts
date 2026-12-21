@@ -244,7 +244,7 @@ export function useBrowseShowsFilters({
           case 'closing_soon':
             return status.status === 'closing_soon';
           case 'closed':
-            return status.status === 'closed';
+            return status.status === 'closed' || status.status === 'cancelled';
           default:
             return true;
         }

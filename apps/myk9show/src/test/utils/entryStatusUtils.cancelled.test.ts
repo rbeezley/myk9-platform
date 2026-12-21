@@ -1,6 +1,11 @@
 /** A cancelled show reads "Cancelled" on every entry-status surface, not "Entries Closed". */
 import { describe, expect, it } from 'vitest';
-import { getEntryStatus } from '@/utils/entryStatusUtils';
+import {
+  entryPendingReasonFor,
+  getEntryStatus,
+  isEntryWindowNotOpen,
+} from '@/utils/entryStatusUtils';
+import { pendingEntryCopy } from '@/features/_shared/landing/pendingEntryCopy';
 import type { Show } from '@/types/show-types';
 
 const show = (status: string): Show =>
@@ -39,5 +44,15 @@ describe('getEntryStatus for a cancelled show', () => {
       now: new Date('2026-12-21T18:00:00Z'),
     });
     expect(info.label).toBe('Entries Closed');
+  });
+});
+
+describe('a cancelled show on the public landing', () => {
+  it('withholds Enter with a pending reason and says cancelled', () => {
+    expect(entryPendingReasonFor('cancelled')).toBe('cancelled');
+    expect(isEntryWindowNotOpen('cancelled')).toBe(true);
+    expect(
+      pendingEntryCopy({ entryPendingReason: 'cancelled', timezone: 'America/Chicago' }).sentence
+    ).toBe('This show was cancelled.');
   });
 });

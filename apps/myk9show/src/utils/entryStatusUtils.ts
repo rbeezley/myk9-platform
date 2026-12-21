@@ -203,7 +203,7 @@ export function getEntryStatus(
  * added by the landing caller, not by status.
  */
 export type EntryPendingReason =
-  | Extract<EntryStatus, 'not_yet_open' | 'window_unknown'>
+  | Extract<EntryStatus, 'not_yet_open' | 'window_unknown' | 'cancelled'>
   | 'online_setting_unknown'
   | 'card_entries_checking'
   | 'card_entries_paused';
@@ -218,11 +218,11 @@ export function entryPendingReasonFor(status: EntryStatus): EntryPendingReason |
   switch (status) {
     case 'not_yet_open':
     case 'window_unknown':
+    case 'cancelled':
       return status;
     case 'accepting':
     case 'closing_soon':
     case 'closed':
-    case 'cancelled':
     case 'submitted':
     case 'setup_incomplete':
       return undefined;

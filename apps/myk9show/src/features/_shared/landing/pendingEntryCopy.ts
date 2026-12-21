@@ -18,7 +18,7 @@ import { formatShowDate, getCalendarDayParts } from './calendarDate';
  * - anything else: a neutral "not open yet", never an invented reason.
  */
 export interface PendingEntryCopy {
-  kind: 'not-open' | 'no-classes' | 'card-paused' | 'checking';
+  kind: 'not-open' | 'cancelled' | 'no-classes' | 'card-paused' | 'checking';
   /** Short nav / strip label. */
   nav: string;
   /** One full sentence for hero blocks. */
@@ -60,6 +60,16 @@ export const NOT_OPEN_NO_DATE: PendingEntryCopy = {
   headlineLead: 'Entries are',
   headlineAccent: 'not open yet',
   sub: 'Online entry is not available yet.',
+};
+
+/** A cancelled show takes no entries, whatever its window says. */
+export const CANCELLED_COPY: PendingEntryCopy = {
+  kind: 'cancelled',
+  nav: 'Cancelled',
+  sentence: 'This show was cancelled.',
+  headlineLead: 'This show was',
+  headlineAccent: 'cancelled',
+  sub: 'Online entry is not available.',
 };
 
 /** MYK9-2192: a card-only show whose card entries are paused. Neutral: no reason is given. */
@@ -113,6 +123,7 @@ export function pendingEntryCopy({
   timezone,
   now = new Date(),
 }: PendingEntryCopyInput): PendingEntryCopy {
+  if (entryPendingReason === 'cancelled') return CANCELLED_COPY;
   if (entryPendingReason === 'card_entries_paused') return CARD_PAUSED_COPY;
   if (entryPendingReason === 'card_entries_checking') return CHECKING_COPY;
   if (entryPendingReason) {

@@ -8,7 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { getReportById } from '@/lib/reports/reportRegistry';
-import { formatClassLabel } from '@/lib/utils';
+import { cn, formatClassLabel } from '@/lib/utils';
 import { AlertTriangle, Download } from 'lucide-react';
 import { FOREIGN_REPORT_NOTICE_ID, type TrialReportOption } from './reportScopedRegistries';
 import type { JudgeDayControl } from './useJudgeDayReportScope';
@@ -39,6 +39,14 @@ function formatDogOptionLabel(dog: {
   const armband = dog.armband != null ? ` · #${dog.armband}` : '';
   return `${dog.callName}${registered}${armband}`;
 }
+
+/**
+ * MYK9-3317: a trigger is as wide as its choice needs, never a fixed box that cut the year off
+ * "Trial 2 · 4/13/2027" or "Include Estimated Time". The minimum keeps a short pick from looking
+ * cramped; a choice wider than the row wraps to a second line instead of being clipped.
+ */
+const REPORT_TRIGGER =
+  'h-auto min-h-11 w-full whitespace-normal text-left sm:w-auto [&>span]:line-clamp-none [&>span:last-child]:shrink-0 [&>span:last-child]:self-center';
 
 export interface OfficialPdfAction {
   disabled: boolean;
@@ -80,6 +88,8 @@ interface ReportControlsBarProps {
   onPrint: () => void;
   /** The report is for a registry outside this scope: nothing may be printed. */
   printDisabled?: boolean;
+  /** The notice that says why Print is off. The foreign-report notice unless told otherwise. */
+  printNoticeId?: string | undefined;
   officialPdfAction?: OfficialPdfAction | undefined;
   judgeDay?: JudgeDayControl | undefined;
 }
@@ -100,6 +110,7 @@ export function ReportControlsBar({
   onSortChange,
   onPrint,
   printDisabled = false,
+  printNoticeId = FOREIGN_REPORT_NOTICE_ID,
   officialPdfAction,
   judgeDay,
 }: ReportControlsBarProps) {
@@ -151,12 +162,12 @@ export function ReportControlsBar({
     <div className="flex flex-col items-stretch gap-3 border-b px-4 py-3 sm:flex-row sm:flex-wrap sm:items-end">
       {/* Trial dropdown — hidden if report doesn't have trial/class scope */}
       {(hasTrialScope || hasClassScope) && (
-        <div className="flex min-w-0 flex-col gap-1 sm:w-auto">
+        <div className="flex min-w-0 flex-col gap-1 sm:w-auto sm:max-w-full">
           <label htmlFor="trial-select" className="text-xs font-medium text-muted-foreground">
             Trial
           </label>
           <Select value={trialId} onValueChange={onTrialChange}>
-            <SelectTrigger id="trial-select" className="h-11 w-full sm:w-[160px]">
+            <SelectTrigger id="trial-select" className={cn(REPORT_TRIGGER, 'sm:min-w-[160px]')}>
               <SelectValue placeholder="All Trials">{selectedTrialLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -173,12 +184,12 @@ export function ReportControlsBar({
 
       {/* Class dropdown — hidden if report doesn't have class scope */}
       {hasClassScope && (
-        <div className="flex min-w-0 flex-col gap-1 sm:w-auto">
+        <div className="flex min-w-0 flex-col gap-1 sm:w-auto sm:max-w-full">
           <label htmlFor="class-select" className="text-xs font-medium text-muted-foreground">
             Class
           </label>
           <Select value={classId} onValueChange={onClassChange} disabled={trialId === 'all'}>
-            <SelectTrigger id="class-select" className="h-11 w-full sm:w-[200px]">
+            <SelectTrigger id="class-select" className={cn(REPORT_TRIGGER, 'sm:min-w-[200px]')}>
               <SelectValue placeholder="All Classes">{selectedClassLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -196,12 +207,12 @@ export function ReportControlsBar({
       {/* Judge's day — the Result Catalog for one judge on one date, across trials. h-11: the
           secretary taps this at the ring, so it takes the 44px touch target. */}
       {judgeDay && (
-        <div className="flex min-w-0 flex-col gap-1 sm:w-auto">
+        <div className="flex min-w-0 flex-col gap-1 sm:w-auto sm:max-w-full">
           <label htmlFor="judge-day-select" className="text-xs font-medium text-muted-foreground">
             Judge's day
           </label>
           <Select value={judgeDay.value} onValueChange={judgeDay.onChange}>
-            <SelectTrigger id="judge-day-select" className="h-11 w-full sm:w-[280px]">
+            <SelectTrigger id="judge-day-select" className={cn(REPORT_TRIGGER, 'sm:min-w-[280px]')}>
               <SelectValue placeholder="All judges">{judgeDay.selectedLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -222,12 +233,12 @@ export function ReportControlsBar({
 
       {/* Dog dropdown — hidden if report doesn't support dog filter */}
       {hasDogFilter && (
-        <div className="flex min-w-0 flex-col gap-1 sm:w-auto">
+        <div className="flex min-w-0 flex-col gap-1 sm:w-auto sm:max-w-full">
           <label htmlFor="dog-select" className="text-xs font-medium text-muted-foreground">
             Dog
           </label>
           <Select value={dogId} onValueChange={onDogChange}>
-            <SelectTrigger id="dog-select" className="h-11 w-full sm:w-[240px]">
+            <SelectTrigger id="dog-select" className={cn(REPORT_TRIGGER, 'sm:min-w-[240px]')}>
               <SelectValue placeholder="All Dogs">{selectedDogLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -250,12 +261,12 @@ export function ReportControlsBar({
 
       {/* Sort dropdown — hidden if report has no sortOptions */}
       {hasSortOptions && selectedReport && (
-        <div className="flex min-w-0 flex-col gap-1 sm:w-auto">
+        <div className="flex min-w-0 flex-col gap-1 sm:w-auto sm:max-w-full">
           <label htmlFor="sort-select" className="text-xs font-medium text-muted-foreground">
             Sort
           </label>
           <Select value={sortOrder} onValueChange={onSortChange}>
-            <SelectTrigger id="sort-select" className="h-11 w-full sm:w-[160px]">
+            <SelectTrigger id="sort-select" className={cn(REPORT_TRIGGER, 'sm:min-w-[160px]')}>
               <SelectValue placeholder="Sort by">{selectedSortLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -282,7 +293,7 @@ export function ReportControlsBar({
           <Button
             onClick={onPrint}
             disabled={printDisabled}
-            aria-describedby={printDisabled ? FOREIGN_REPORT_NOTICE_ID : undefined}
+            aria-describedby={printDisabled ? printNoticeId : undefined}
             className="w-full sm:w-auto"
           >
             Print

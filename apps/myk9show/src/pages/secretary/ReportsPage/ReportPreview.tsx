@@ -22,7 +22,8 @@ import { REPORT_EMPTY_ATTR, releasePdfFrame, writeMarkupIntoFrame } from './repo
 import { isReportForeignToScope, type TrialReportOption } from './reportScopedRegistries';
 import { ForeignReportNotice } from './ForeignReportNotice';
 import { NoTrialsNotice } from './NoTrialsNotice';
-import { buildPages, selectionHasEntries } from './reportPreviewPages';
+import { buildPages } from './reportPreviewPages';
+import { EMPTY_REPORT_NOTICE_ID, reportHasNothingToPrint } from './reportEmptyState';
 import type { ReportDataState } from '@/hooks/queries/useReportData';
 import { resolveClassJudgeName } from '@/utils/classJudgeDisplay';
 import { officialFormJudgeBlock } from './reportJudgeGate';
@@ -414,31 +415,30 @@ export function ReportPreview({
     return <NoTrialsNotice reportName={report?.name ?? 'report'} />;
   }
 
-  // class-mode pages only — show-mode and trial-mode don't use buildPages
-  const pages =
-    renderingMode === 'class' ? buildPages(trialId, classId, trials, classes, entries) : [];
-
-  const hasEntries = selectionHasEntries({
-    renderingMode,
-    report,
-    trialId,
-    classId,
-    trials,
-    classes,
-    entries,
-    pages,
-  });
-
-  // `rendersWithoutEntries` reports are about the trial's classes, not its entries, so
-  // the generic empty state would suppress the very explanation they exist to give.
-  if (!isLoading && !hasEntries && !report?.rendersWithoutEntries) {
+  // `rendersWithoutEntries` reports are about the trial's classes, not its entries, so the
+  // generic empty state would suppress the very explanation they exist to give.
+  if (
+    reportHasNothingToPrint({
+      report,
+      dataReady: !isLoading,
+      trialId,
+      classId,
+      trials,
+      classes,
+      entries,
+    })
+  ) {
     return (
       <div
+        id={EMPTY_REPORT_NOTICE_ID}
         role="status"
         aria-live="polite"
-        className="flex items-center justify-center p-8 text-muted-foreground"
+        className="flex flex-col items-center justify-center gap-1 p-8 text-center text-muted-foreground"
       >
-        No entries found for this selection
+        <p>No entries found for this selection</p>
+        <p className="max-w-prose text-sm">
+          Nothing can be printed from this report yet. It fills in once dogs are entered.
+        </p>
       </div>
     );
   }

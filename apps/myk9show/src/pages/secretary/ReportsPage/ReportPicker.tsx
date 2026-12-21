@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, Star } from 'lucide-react';
+import { Check, ChevronDown, Star } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { getReportsForRegistries } from '@/lib/reports/reportRegistry';
@@ -68,22 +68,27 @@ function ReportRow({
     >
       <button
         type="button"
-        aria-pressed={selected}
+        // The open report, announced as the current item. Not a toggle, so no aria-pressed.
+        aria-current={selected ? 'true' : undefined}
+        data-report-open
         disabled={!report.enabled}
         onClick={() => onSelect(report.id)}
-        className="min-h-11 min-w-0 flex-1 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        className="flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
       >
-        <span className={cn('block', selected && 'font-semibold')}>
-          {name}
-          {!report.enabled ? ' (Coming Soon)' : ''}
-          {selected && (
-            <>
-              {' '}
-              <span className="ml-1 text-xs font-normal text-muted-foreground">Selected</span>
-            </>
-          )}
+        {/* Every row keeps this slot, so names line up whether or not a row is open. */}
+        <span
+          className="mt-0.5 flex h-5 w-4 shrink-0 items-center justify-center"
+          aria-hidden="true"
+        >
+          {selected && <Check className="h-4 w-4 text-primary" />}
         </span>
-        {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
+        <span className="min-w-0 flex-1">
+          <span className={cn('block', selected && 'font-semibold')}>
+            {name}
+            {!report.enabled ? ' (Coming Soon)' : ''}
+          </span>
+          {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
+        </span>
       </button>
       {/* Beside the row's button, not inside it, so the row is named by its report alone. */}
       {chip && (

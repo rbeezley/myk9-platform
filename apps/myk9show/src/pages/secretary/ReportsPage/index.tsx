@@ -14,7 +14,9 @@ import { useReportPrintAction } from './useReportPrintAction';
 import { describePrintScope } from './printScope';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
+import { EMPTY_REPORT_NOTICE_ID, reportHasNothingToPrint } from './reportEmptyState';
 import { useReportPrintStatus } from './useReportPrintStatus';
+import { useReportPaperworkDescriptor } from './useReportPaperworkDescriptor';
 import { useFocusReportControls } from './useFocusReportControls';
 import { resolveShowTimePhase } from '@/lib/reports/reportPhaseOrder';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
@@ -23,15 +25,13 @@ import { useOfficialReportDownload } from './useOfficialReportDownload';
 import { ShowDeskReturnLink } from '@/features/show-map/cockpit/ShowDeskReturnLink';
 import type { ReportScope } from '@/lib/reports/types';
 import { resolveReportScope } from '@/lib/reports/reportScope';
-import { buildReportPaperworkDescriptor } from '@/features/show-map/cockpit/buildReportPaperworkDescriptor';
-import { isEmptyDescriptor } from '@/features/show-map/cockpit/printedSheetDescriptor';
 import type { PaperworkDescriptor } from '@/features/show-map/cockpit/paperworkPrintState';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useReportDogOptions } from './useReportDogOptions';
 import { useReportScopeOptions } from './useReportScopeOptions';
 import { useJudgeDayReportScope } from './useJudgeDayReportScope';
 import type { ReportDbEntry } from '@/lib/reports/types';
-import type { DbClass, DbTrial } from '@/types/database-mappings';
+import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
 import { useHostedReportData } from './useHostedReportData';
 import { resolvePrintReadiness } from './reportReadinessCopy';
 import { ReportPrintStatus } from './ReportPrintStatus';
@@ -90,7 +90,11 @@ export default function ReportsPage() {
   const favorites = useReportFavorites(user?.id);
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const reportPaneRef = useRef<HTMLElement>(null);
-  const pane = useReportPane(Boolean(requestedReportParam(searchParams)), reportPaneRef);
+  const reportListRef = useRef<HTMLDivElement>(null);
+  const pane = useReportPane(Boolean(requestedReportParam(searchParams)), reportPaneRef, {
+    ref: reportListRef,
+    reportId: reportType,
+  });
   const [armbandDescriptor, setArmbandDescriptor] = useState<PaperworkDescriptor | null>(null);
   const effectiveScope = useMemo<ReportScope>(
     () => resolveReportScope({ showId: showId ?? '', trialId, classId }),
@@ -230,35 +234,15 @@ export default function ReportsPage() {
     []
   );
 
-  const paperworkDescriptor = useMemo(() => {
-    if (reportType === 'armband-labels') return armbandDescriptor;
-    const descriptor = buildReportPaperworkDescriptor({
-      reportId: reportType,
-      scope: effectiveScope,
-      classes: (classes ?? []) as unknown as Parameters<
-        typeof buildReportPaperworkDescriptor
-      >[0]['classes'],
-      entries: (entries ?? []) as unknown as Parameters<
-        typeof buildReportPaperworkDescriptor
-      >[0]['entries'],
-      assignedJudges: show?.assignedJudges,
-      printedSheets: {
-        trials: (trials ?? []) as unknown as DbTrial[],
-        classes: (classes ?? []) as unknown as DbClass[],
-        entries: (entries ?? []) as unknown as ReportDbEntry[],
-      },
-    });
-    // A sheet that prints nothing is never recorded, and has no status of its own.
-    return descriptor && isEmptyDescriptor(descriptor) ? null : descriptor;
-  }, [
-    armbandDescriptor,
+  const paperworkDescriptor = useReportPaperworkDescriptor({
     reportType,
-    effectiveScope,
+    scope: effectiveScope,
+    armbandDescriptor,
+    trials,
     classes,
     entries,
-    trials,
-    show?.assignedJudges,
-  ]);
+    assignedJudges: show?.assignedJudges,
+  });
   const { printStatusUnavailable, printStatusChecking, printStatusKnown, printState, printChips } =
     useReportPrintStatus({
       showId: showId ?? '',
@@ -323,6 +307,21 @@ export default function ReportsPage() {
     report != null &&
     getReportRenderingMode(report) === 'trial' &&
     (trials ?? []).length === 0;
+  // A report whose output is its entries, with none in this selection: the preview says so.
+  const hasNothingToPrint =
+    !judgeBlock &&
+    // A linked judge day that is not in the show keeps its own refusal on Print (MYK9-1036).
+    !judgeDay.notFoundMessage &&
+    printReadiness.state === 'ready' &&
+    reportHasNothingToPrint({
+      report,
+      dataReady: true,
+      trialId,
+      classId,
+      trials: trials as DbTrial[] | null | undefined,
+      classes: previewClasses as DbClass[] | null | undefined,
+      entries: previewEntries as DbEntry[] | null | undefined,
+    });
   const officialPdfAction = isForeignReport
     ? undefined
     : downloadAction && judgeBlock
@@ -331,7 +330,7 @@ export default function ReportsPage() {
 
   // Armband labels pick their own day, range and dog inside the preview, so a trial and class
   // line here would promise a scope the labels do not use. A report with no Print (foreign
-  // registry, no trials) promises nothing. Download-only forms get no line at all: each form's
+  // registry, no trials, nothing entered) promises nothing. Download-only forms get no line at all: each form's
   // own config decides what its PDF holds, so a line built from the page picks cannot match it
   // (Codex rounds 3-4); the Download button's own label and hint speak for it.
   const scopeParts =
@@ -340,6 +339,7 @@ export default function ReportsPage() {
     reportType !== 'armband-labels' &&
     !isForeignReport &&
     !hasNoTrialsToPrint &&
+    !hasNothingToPrint &&
     !report.pdfOnly
       ? describePrintScope({
           report,
@@ -370,7 +370,7 @@ export default function ReportsPage() {
       {/* MYK9-3251: list left (about a third), selected report, actions and preview right. On a
           phone one pane shows at a time; the list stays mounted so its search and spot survive. */}
       <div className="lg:grid lg:grid-cols-[minmax(300px,1fr)_2fr] lg:items-start lg:gap-6">
-        <div className={cn(pane.showing === 'report' && 'hidden lg:block')}>
+        <div ref={reportListRef} className={cn(pane.showing === 'report' && 'hidden lg:block')}>
           <ReportPicker
             reportType={reportType}
             trialId={trialId}
@@ -449,7 +449,8 @@ export default function ReportsPage() {
                 onDogChange={setDogId}
                 onSortChange={setSortOrder}
                 onPrint={handlePrint}
-                printDisabled={isForeignReport || hasNoTrialsToPrint}
+                printDisabled={isForeignReport || hasNoTrialsToPrint || hasNothingToPrint}
+                printNoticeId={hasNothingToPrint ? EMPTY_REPORT_NOTICE_ID : undefined}
                 officialPdfAction={officialPdfAction}
                 judgeDay={
                   judgeDay.control && { ...judgeDay.control, onChange: handleJudgeDayChange }

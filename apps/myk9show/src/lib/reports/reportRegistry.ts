@@ -112,6 +112,8 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: '',
     component: ShowFlyerReport,
     enabled: true,
+    // MYK9-3317: A flyer is made before anyone enters.
+    rendersWithoutEntries: true,
   },
 
   {
@@ -387,6 +389,8 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: 'trial-date',
     component: JudgesSchedule,
     enabled: true,
+    // MYK9-3317: The schedule lists classes and judges, with 0 entries before entries open.
+    rendersWithoutEntries: true,
   },
   {
     id: 'trial-secretary-report',
@@ -446,6 +450,8 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: '',
     component: ShowEntryCounts,
     enabled: true,
+    // MYK9-3317: A zero count is the answer, so it prints as zeros.
+    rendersWithoutEntries: true,
   },
   {
     id: 'trial-entry-counts',
@@ -456,6 +462,8 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: '',
     component: TrialEntryCounts,
     enabled: true,
+    // MYK9-3317: A zero count is the answer, so it prints as zeros.
+    rendersWithoutEntries: true,
   },
   {
     id: 'breed-entry-counts',
@@ -466,6 +474,8 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: '',
     component: BreedEntryCounts,
     enabled: true,
+    // MYK9-3317: A zero count is the answer, so it prints as zeros.
+    rendersWithoutEntries: true,
   },
   {
     id: 'judge-entry-counts',
@@ -479,6 +489,8 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: 'standard',
     component: JudgeEntryCounts,
     enabled: true,
+    // MYK9-3317: A zero count is the answer, so it prints as zeros.
+    rendersWithoutEntries: true,
   },
   {
     id: 'ribbon-counts',
@@ -491,6 +503,8 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: '',
     component: RibbonCountsReport,
     enabled: true,
+    // MYK9-3317: Each class prints with zero ribbons, a count sheet to fill in.
+    rendersWithoutEntries: true,
   },
   {
     id: 'waitlist-report',
@@ -515,6 +529,8 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: '',
     component: StewardReport,
     enabled: true,
+    // MYK9-3317: A blank steward assignment form is useful before anyone has entered.
+    rendersWithoutEntries: true,
   },
   {
     id: 'result-labels',
@@ -562,6 +578,8 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: '',
     component: JudgeSupplyChecklistReport,
     enabled: true,
+    // MYK9-3317: Built from the supplies set up for the show, not from entries.
+    rendersWithoutEntries: true,
   },
   {
     id: 'hospitality-plan',

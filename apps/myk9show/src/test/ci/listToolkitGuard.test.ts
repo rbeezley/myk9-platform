@@ -120,9 +120,9 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
   },
   'pages/PricingPage.tsx': { count: 2, reason: 'billing period toggle' },
   'pages/secretary/ReportsPage/ReportPicker.tsx': {
-    count: 3,
+    count: 2,
     reason:
-      'selected report row, per-report favorite star, and the owner-approved All reports / My favorites switch (MYK9-3251)',
+      'per-report favorite star and the owner-approved All reports / My favorites switch (MYK9-3251); the open report row uses aria-current, not aria-pressed (MYK9-3317)',
   },
   'pages/secretary/ReportsPage/SelectedReportHeader.tsx': {
     count: 1,

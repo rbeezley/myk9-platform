@@ -3,6 +3,7 @@
  * "after entries close" switch, driven through the real list and class row so the
  * wiring in `MyShowClassRow` is what is under test.
  */
+import { chooseClassOption, doorButtonName, optionsButtonName } from './classDoor.testHelpers';
 import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -51,11 +52,14 @@ function renderAt(now: Date, allowClassChangesAfterClose: boolean | undefined) {
   );
 }
 
-const DOOR = { name: /^Change or leave this class: Juni, Interior Advanced/ };
 const MOVE = { name: /^Move to a different class/ };
 
 async function moveOffered(): Promise<boolean> {
-  await userEvent.setup().click(screen.getByRole('button', DOOR));
+  await chooseClassOption(
+    userEvent.setup(),
+    screen.getByRole('button', { name: optionsButtonName('Juni', 'Interior Advanced') }),
+    doorButtonName('Juni', 'Interior Advanced')
+  );
   return screen.queryByRole('button', MOVE) !== null;
 }
 

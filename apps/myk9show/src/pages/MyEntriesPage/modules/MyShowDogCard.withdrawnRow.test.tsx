@@ -7,8 +7,10 @@
  * as TWO raw rows, because production emits one row per class per dog, and
  * that is the only way the dog-level fold is exercised honestly.
  */
+import { findClassOption } from './classDoor.testHelpers';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { getEntryStatusKindForDisplay } from '@/services/entryDisplay/entryDisplaySelectors';
 import { mapEntryStatus } from '@/services/entryDisplay/entryStatusUiAdapter';
 import { mapClassEntryStatus } from '@/utils/entryManagementUtils';
@@ -157,7 +159,7 @@ describe('MyShowDogCard — a withdrawn class beside a live one (MYK9-582)', () 
   // (`complete` / `text-muted-foreground`), so a capitalisation difference was
   // the only thing telling them apart, and nothing announces that. They now
   // carry different words — and only the day-of row offers "change".
-  it('tells a lifecycle withdrawal apart from a day-of pull on the same card', () => {
+  it('tells a lifecycle withdrawal apart from a day-of pull on the same card', async () => {
     renderRows([
       withdrawnRow(),
       mapleRow('maple-pulled', 'Buried Novice', 'confirmed', {
@@ -169,14 +171,24 @@ describe('MyShowDogCard — a withdrawn class beside a live one (MYK9-582)', () 
     const dayOf = rowFor('Buried Novice');
     expect(dayOf).toHaveTextContent('pulled');
     expect(dayOf).not.toHaveTextContent('withdrawn');
+    const user = userEvent.setup();
     expect(
-      within(dayOf).getByRole('button', { name: /Change check-in for Maple/ })
+      await findClassOption(
+        user,
+        within(dayOf).getByRole('button', { name: /^Options for / }),
+        /Change check-in for Maple/
+      )
     ).toBeInTheDocument();
-    expect(
-      within(rowFor('Container Novice')).queryByRole('button', {
-        name: /Change check-in for Maple/,
-      })
-    ).toBeNull();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    const withdrawnOptions = within(rowFor('Container Novice')).queryByRole('button', {
+      name: /^Options for /,
+    });
+    if (withdrawnOptions) {
+      await user.click(withdrawnOptions);
+      await screen.findByRole('menu');
+    }
+    expect(screen.queryByRole('menuitem', { name: /Change check-in for Maple/ })).toBeNull();
   });
 
   it('reads a move-up source row as moved, not withdrawn', () => {

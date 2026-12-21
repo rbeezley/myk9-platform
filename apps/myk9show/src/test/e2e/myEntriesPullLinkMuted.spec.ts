@@ -2,24 +2,22 @@ import { expect, test } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
 
 /**
- * MYK9-3180 (was MYK9-1913): on My Shows the one "Change or leave this class" door is a brand
- * link like "Check in", never a muted look-alike of the status text, and at least 44px tall. The
- * old "Pull or withdraw…" muted link is now a choice inside the door's sheet. jsdom has no
- * stylesheet, so this reads the computed style in a real browser.
+ * MYK9-3294 (was MYK9-3180, MYK9-1913): on My Shows each class row keeps its secondary actions
+ * (Change check-in, Change or leave this class, Requirements) in one labelled "Options" menu. The
+ * trigger is a 44px button with a visible border, and its items read as plain words. jsdom has no
+ * stylesheet, so this reads geometry and computed style in a real browser.
  *
- * Exhibitor-authed and read-only: it opens My Shows and never taps a control.
+ * Exhibitor-authed and read-only: it opens a menu and closes it, and never picks an item.
  */
 const VIEWPORTS = [
   { name: 'phone 390px', width: 390, height: 844 },
   { name: 'desktop 1440px', width: 1440, height: 900 },
 ] as const;
 
-const DOOR_BUTTON = 'button[aria-label^="Change or leave this class"]';
+const OPTIONS_BUTTON = 'button[aria-label^="Options for "]';
 
 for (const viewport of VIEWPORTS) {
-  test(`${viewport.name}: the change-or-leave door is a brand link, 44px tall`, async ({
-    page,
-  }) => {
+  test(`${viewport.name}: the class Options menu is a 44px bordered button`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await signInAsExhibitor(page, '/exhibitor/entries');
@@ -28,37 +26,36 @@ for (const viewport of VIEWPORTS) {
       timeout: 15_000,
     });
 
-    const link = page.locator(DOOR_BUTTON).first();
+    const trigger = page.locator(OPTIONS_BUTTON).first();
     await expect(
-      link,
-      'seeded exhibitor needs a class row with the door, or this spec proves nothing'
+      trigger,
+      'seeded exhibitor needs a class row with an Options menu, or this spec proves nothing'
     ).toBeVisible({ timeout: 15_000 });
+    await expect(trigger).toHaveText('Options');
 
-    const linkColor = await link.evaluate(el => getComputedStyle(el).color);
-    const { brand, body } = await page.evaluate(() => {
-      const probe = document.createElement('span');
-      probe.className = 'text-primary';
-      document.body.appendChild(probe);
-      const brandColor = getComputedStyle(probe).color;
-      probe.remove();
-      return { brand: brandColor, body: getComputedStyle(document.body).color };
-    });
-    // A probe that only inherited the body colour proves nothing about the brand token.
-    expect(brand, 'text-primary probe must resolve to the brand colour').not.toBe(body);
-    expect(linkColor).toBe(brand);
-
-    const box = await link.boundingBox();
+    const box = await trigger.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const border = await trigger.evaluate(el => getComputedStyle(el).borderTopWidth);
+    expect(parseFloat(border)).toBeGreaterThan(0);
+
+    await trigger.click();
+    const items = page.getByRole('menuitem');
+    await expect(items.first()).toBeVisible();
+    for (const item of await items.all()) {
+      const itemBox = await item.boundingBox();
+      expect(itemBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    await page.keyboard.press('Escape');
   });
 }
 
 /**
  * MYK9-2314: at 390px a class row's "Running order N" stays on one line, no
- * actions line starts or ends on a "·" separator, and the Requirements link
+ * actions line starts or ends on a "·" separator, and the Requirements item
  * reads with a capital R. Geometry is read in a real browser; the jsdom tests
- * only see class names. Read-only: never taps a control.
+ * only see class names. Read-only: opens Options menus but never picks an item.
  */
-test('phone 390px: class row running order is one line, no dangling separator, Requirements link', async ({
+test('phone 390px: class row running order is one line, no dangling separator, Requirements item', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -69,14 +66,24 @@ test('phone 390px: class row running order is one line, no dangling separator, R
     timeout: 15_000,
   });
 
-  const requirements = page.locator('button[aria-label^="Requirements for"]');
-  await expect(
-    requirements.first(),
-    'seeded exhibitor needs a resolved class row with a Requirements link'
-  ).toBeVisible({ timeout: 15_000 });
-  for (const text of await requirements.allTextContents()) {
-    expect(text.trim()).toBe('Requirements');
+  // MYK9-3294: Requirements lives in each row's Options menu; open menus until one holds it.
+  const menus = page.locator(OPTIONS_BUTTON);
+  await expect(menus.first(), 'seeded exhibitor needs a class row with Options').toBeVisible({
+    timeout: 15_000,
+  });
+  let requirementsText: string | null = null;
+  const menuCount = await menus.count();
+  for (let i = 0; i < menuCount && requirementsText === null; i++) {
+    await menus.nth(i).click();
+    const item = page.locator('[role="menuitem"][aria-label^="Requirements for"]');
+    if ((await item.count()) > 0) requirementsText = (await item.first().textContent()) ?? '';
+    await page.keyboard.press('Escape');
   }
+  expect(
+    requirementsText,
+    'seeded exhibitor needs a resolved class row with a Requirements item'
+  ).not.toBeNull();
+  expect(requirementsText?.trim()).toBe('Requirements');
 
   const states = await page.locator('.myk9-entries-class-state').allTextContents();
   expect(states.length).toBeGreaterThan(0);

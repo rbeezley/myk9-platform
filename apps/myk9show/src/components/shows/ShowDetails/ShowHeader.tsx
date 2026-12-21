@@ -104,7 +104,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             <Link
               to={backHref}
               aria-label={backLabel}
-              className="-ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+              className="-ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
             >
               <ChevronLeft className="h-5 w-5" aria-hidden />
             </Link>
@@ -134,7 +134,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
                 {parent.label}
               </Link>
             ) : (
-              <span className={backHref ? 'max-sm:hidden' : undefined}>{parent.label}</span>
+              <span className={backHref ? 'max-md:hidden' : undefined}>{parent.label}</span>
             ))}
           {facts.map(fact => (
             <span key={fact}>{fact}</span>

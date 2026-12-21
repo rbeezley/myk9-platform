@@ -262,7 +262,6 @@ function shellProps(overrides: Partial<ShowManagementShellProps>): ShowManagemen
   return {
     show: makeShow(),
     showId: 'show-1',
-    breadcrumbs: [],
     catalogEntryCount: 0,
     canonicalShowHref: '/shows/show-1',
     activeManagementSection: undefined,
@@ -363,10 +362,7 @@ describe('ShowManagementShell', () => {
   });
 
   it('carries no visible page-level action button: Edit show lives in the Actions menu (MYK9-928)', () => {
-    // The page header renders only below a tab (MYK9-3247 folds it on every tab).
-    renderShell({ activeManagementSection: 'classes' });
-    const header = screen.getByTestId('page-header-actions');
-    expect(within(header).queryByRole('button', { name: /edit/i })).toBeNull();
+    renderShell();
     expect(screen.queryByRole('button', { name: 'Edit show' })).toBeNull();
     expect(screen.queryByTestId('edit-panel-open')).toBeNull();
   });
@@ -472,42 +468,31 @@ describe('ShowManagementShell', () => {
     expect(screen.getByTestId('probe-url')).toHaveTextContent(/^\/shows$/);
   });
 
-  it('names the host club in the header and renders the breadcrumb trail on a page below a tab', () => {
-    renderShell({
-      activeManagementSection: 'classes',
-      breadcrumbs: [
-        { label: 'Shows', href: '/shows' },
-        { label: 'Test Show', href: '/shows/show-1' },
-      ],
-    });
+  it('names the host club in the header, read and not linked', () => {
+    renderShell();
     // Read, not linked: a link needs a 44px target (docs/INTENT.md), which one line cannot hold.
     expect(screen.getByText('Bergen KC')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Bergen KC' })).toBeNull();
-    const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
-    expect(trail.getByRole('link', { name: 'Shows' })).toHaveAttribute('href', '/shows');
   });
 
-  // MYK9-3247 (owner, 2026-12-21): one tab-strip height on every tab.
-  it.each([undefined, 'attention', 'entries', 'results', 'reports', 'about'])(
-    'folds the breadcrumb on the workbench tab %s',
+  // MYK9-3247 (owner, 2026-12-21): no breadcrumb row on the workbench, so the tab strip keeps one
+  // height on every tab; the show header owns the only h1.
+  it.each([undefined, 'attention', 'entries', 'results', 'reports', 'about', 'classes'])(
+    'renders no breadcrumb row and one h1 on section %s',
     section => {
-      renderShell({
-        breadcrumbs: [
-          { label: 'Shows', href: '/shows' },
-          { label: 'Test Show', href: '/shows/show-1' },
-        ],
-        activeManagementSection: section,
-      });
+      renderShell({ activeManagementSection: section });
       expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+      expect(screen.queryByTestId('page-header-actions')).toBeNull();
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     }
   );
 
-  it('lets the show header own the page h1 so the page header renders no second title', () => {
-    // The page header renders only below a tab (MYK9-3247 folds it on every tab).
-    renderShell({ activeManagementSection: 'classes' });
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByTestId('page-header-actions')).toHaveAttribute('data-omit-title', 'true');
+  it('leads out of the show from the header chevron below md', () => {
+    renderShell();
+    const back = screen.getByRole('link', { name: /back/i });
+    expect(back).toHaveAttribute('href', '/shows');
+    expect(back.className).toContain('md:hidden');
+    expect(back.className).not.toMatch(/(^|\s)sm:hidden/);
   });
 
   it('lights Show Desk on the retired Class Management URL, which redirects into the home', () => {

@@ -200,12 +200,3 @@ export const SHOW_MANAGEMENT_CHILD_ROUTE_PATHS: readonly string[] = [
 export const SHOW_SHELL_CHILD_SEGMENTS: readonly string[] = [
   ...new Set(SHOW_MANAGEMENT_CHILD_ROUTE_PATHS.map(path => path.split('/')[0]!)),
 ];
-
-/**
- * Whether the show page folds its breadcrumb row. Every workbench tab folds it, so the tab strip
- * sits at the same height on each tab (owner, 2026-12-21, MYK9-3247): the header's Shows button and
- * the rail's Home already lead back. Pages below a tab (a class, a trial) keep their trail.
- */
-export function foldsCrumb(section: string | undefined): boolean {
-  return section === undefined || SHOW_MANAGEMENT_SECTIONS.some(tab => tab.path === section);
-}

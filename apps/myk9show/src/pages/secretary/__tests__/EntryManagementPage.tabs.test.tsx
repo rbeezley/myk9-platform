@@ -101,7 +101,7 @@ describe('EntryManagementPage tab consolidation', () => {
 
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Show:/ })).toBeNull();
-    expect(screen.getByRole('textbox', { name: /Search exhibitor, dog/ })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^Search entry forms/ })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Filter/ }));
     for (const label of ['Needs review', 'Missing info', 'Payment due']) {

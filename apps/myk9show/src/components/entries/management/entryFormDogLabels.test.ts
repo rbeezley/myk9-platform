@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entryFormDogLabels } from './entryFormDogLabels';
+import { entryFormDogLabels, summarizeDogLabels } from './entryFormDogLabels';
 
 describe('entryFormDogLabels (MYK9-1733)', () => {
   it('adds each dog its armband, and names a dog in several classes once', () => {
@@ -28,5 +28,18 @@ describe('entryFormDogLabels (MYK9-1733)', () => {
         { dogId: 'd2', dogName: 'Max', armbandNumber: '4' },
       ])
     ).toEqual(['Max #3', 'Max #4']);
+  });
+});
+
+describe('summarizeDogLabels (MYK9-3247)', () => {
+  it('names the first dog and counts the rest', () => {
+    expect(summarizeDogLabels(['Willow #100', 'Ranger #101', 'Juni', 'Maple', 'Poppy'])).toBe(
+      'Willow #100 + 4 more'
+    );
+  });
+
+  it('is just the name for one dog, and empty for none', () => {
+    expect(summarizeDogLabels(['Maple #105'])).toBe('Maple #105');
+    expect(summarizeDogLabels([])).toBe('');
   });
 });

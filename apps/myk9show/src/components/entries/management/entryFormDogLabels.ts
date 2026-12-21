@@ -18,3 +18,13 @@ export function entryFormDogLabels(
   }
   return [...byDog.values()].map(({ name, armband }) => (armband ? `${name} #${armband}` : name));
 }
+
+/**
+ * The list card's short form (MYK9-3247): the first dog, then how many more, "Willow #100 + 4 more".
+ * The whole list stays available beside it (title and screen-reader text), so no dog is hidden.
+ */
+export function summarizeDogLabels(labels: readonly string[]): string {
+  const [first, ...rest] = labels;
+  if (first === undefined) return '';
+  return rest.length === 0 ? first : `${first} + ${rest.length} more`;
+}

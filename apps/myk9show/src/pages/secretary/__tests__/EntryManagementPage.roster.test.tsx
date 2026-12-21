@@ -103,9 +103,7 @@ describe('EntryManagementPage legacy roster links', () => {
       initialRoute: '/secretary/entries?tab=entries&trial=t1&roster=1&class=c1',
     });
 
-    expect(
-      screen.getByPlaceholderText('Search exhibitor, dog, handler, armband, confirmation, class…')
-    ).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search entry forms')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Filter, 2 applied' })).toBeInTheDocument();
     expect(await screen.findByText('Trial: Trial 1')).toBeInTheDocument();
     expect(await screen.findByText('Class: Novice A')).toBeInTheDocument();

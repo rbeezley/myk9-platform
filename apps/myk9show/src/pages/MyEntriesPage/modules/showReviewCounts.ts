@@ -40,6 +40,16 @@ const ACCEPTED_KINDS: ReadonlySet<EntryStatusKind> = new Set<EntryStatusKind>([
   'completed',
 ]);
 
+/** An expected class the secretary has accepted, so its dog had a place to run. */
+export function isAcceptedExpectedClass(cls: MyEntry['classes'][number]): boolean {
+  return (
+    isExpectedClass(cls) &&
+    !isWaitlistPlace(cls) &&
+    !isAwaitingSecretaryDecision(cls.entryStatus, cls.entryStatusKind) &&
+    ACCEPTED_KINDS.has(cls.entryStatusKind)
+  );
+}
+
 export function countShowReview(orders: readonly MyEntry[]): ShowReviewCounts {
   let accepted = 0;
   let pendingReview = 0;

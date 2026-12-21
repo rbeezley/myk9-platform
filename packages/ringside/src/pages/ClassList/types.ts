@@ -56,6 +56,8 @@ export interface ClassEntry {
   time_limit_area3_seconds?: number;
   area_count?: number;
   start_time?: string;
+  /** `classes.ring` as the secretary posted it ("Ring 2", "Gym"); absent until posted (MYK9-3294). */
+  ring?: string;
   briefing_time?: string;
   break_until?: string;
   planned_start_time?: string;

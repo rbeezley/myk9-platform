@@ -197,7 +197,7 @@ On show day, My Shows has an **Open Ringside** button. Tap it, then **See all cl
 
 Once the secretary has set the order and the trial day has arrived, your dog shows its place in line: **Next up**, **2nd up**, **3rd up** and so on, with how many dogs are ahead of you. The dog in the ring is not counted, so **Next up** means you go after the dog running now. When it is running or has finished, it shows **In ring** or **Done**. Without an internet connection the app cannot count the line, so your dog shows **Waiting** until you are back online; watch the ring and the Message Center for your turn. The app does not estimate a wait time. Before the secretary sets an order, the row reads **Order not set yet**.
 
-**Rings:** once the secretary posts the ring for a class, My Shows shows it on show day. Until then, the secretary tells you where each class runs.
+**Rings:** once the secretary posts the ring for a class, My Shows shows it on show day, and Ringside shows it on the class card and on your dog's row in **Your dogs today**. Until then, the secretary tells you where each class runs.
 
 **Don't see a place?** The run order hasn't been set yet, or the show is still days away. Watch for an announcement in the Message Center.
 
@@ -240,6 +240,8 @@ Once you check in, the class row reads **checked in** and the dog's card shows *
 After the class is scored and the secretary posts results, the class row on My Shows shows it. For a qualifying result, the row first shows a **New result** button. Tap it to reveal the result. After that, the row reads the result, such as Qualified, 0:38.50, 1st of 3, and a **Result card** button opens the card again. A result that did not qualify shows on the row straight away, with no button. A result reads **preliminary** until the judge initials it.
 
 ![E-16: My Shows — a class row reading Qualified, 0:38.50, 1st of 3, preliminary, with the Result card button](../screenshots/E-16.png)
+
+For a week after a show ends, a **Results** section near the top of My Shows lists each of your dogs' classes at that show. Each class shows its result with an **Official** or **Preliminary** tag, or **Not posted yet**. A result you have not opened keeps its **New result** button there too. Your dog's record link opens its page, and **All results for this show in Ringside** opens the show's classes in Ringside.
 
 Each scored class shows:
 

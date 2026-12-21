@@ -24,6 +24,8 @@ import { buildTodayPanel } from './modules/myShowsToday';
 import { TodayPanel } from './modules/TodayPanel';
 import { FinishSetupLine } from './modules/FinishSetupLine';
 import { NeedsAttentionSection } from './modules/NeedsAttentionSection';
+import { RecentResultsSection } from './modules/RecentResultsSection';
+import { buildRecentResults } from './modules/recentResults';
 import { useWaitlistActions } from './modules/useWaitlistActions';
 import { FirstRunZeroState } from '@/components/exhibitor/FirstRunZeroState';
 import { areReplicationTablesPendingFirstSync } from '@/utils/replicationSyncEmptyState';
@@ -171,9 +173,10 @@ const MyEntriesPage: React.FC = () => {
   // rollover clock, so the card and the list's check-in rows never disagree about today.
   const closeNow = useEntryCloseNow(entries, true);
   const listNow = closeNow.getTime() > todayNow.getTime() ? closeNow : todayNow;
+  const showGroups = useMemo(() => groupEntriesByShow(entries), [entries]);
   const todayPanel = useMemo(
-    () => buildTodayPanel(groupEntriesByShow(entries), todayNow, selfCheckinByClassId),
-    [entries, todayNow, selfCheckinByClassId]
+    () => buildTodayPanel(showGroups, todayNow, selfCheckinByClassId),
+    [showGroups, todayNow, selfCheckinByClassId]
   );
   const showDayActive = todayPanel.shows.length > 0;
 
@@ -228,6 +231,11 @@ const MyEntriesPage: React.FC = () => {
   // `useResultReveal` also owns the `?resultEntryId=` deep link.
   const dialogs = useMyEntriesDialogs({ updateEntryCheckIn, refreshEntries });
   const reveal = useResultReveal(entries);
+  // The show that just ended, with each dog's results, below anything still owed.
+  const recentResults = useMemo(
+    () => buildRecentResults(showGroups, todayNow, reveal.seenResultReleaseKeys, true),
+    [showGroups, todayNow, reveal.seenResultReleaseKeys]
+  );
 
   // Reuse the position card in both filter placements; do not invent an entry card.
   const waitlistSection = waitlistSurface.showPositions ? (
@@ -308,6 +316,10 @@ const MyEntriesPage: React.FC = () => {
               source={entriesSource}
               waitlistEntries={waitlistEntries}
               waitlistActions={waitlistActions}
+            />
+            <RecentResultsSection
+              model={recentResults}
+              onResultRevealClick={reveal.openResultReveal}
             />
 
             {/* First-run zero-state: a brand-new exhibitor with no entries would

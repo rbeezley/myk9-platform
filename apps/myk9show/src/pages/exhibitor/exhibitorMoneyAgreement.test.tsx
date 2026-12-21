@@ -24,6 +24,7 @@ import type { MyPayment } from '@/features/payments/useMyPayments';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useMyEntriesData } from '@/pages/MyEntriesPage/modules/useMyEntriesData';
 import { MyShowsList } from '@/pages/MyEntriesPage/modules/MyShowsList';
+import { NeedsAttentionSection } from '@/pages/MyEntriesPage/modules/NeedsAttentionSection';
 import { getUserEntries } from '@/services/database/entries';
 import ExhibitorPaymentsPage from './ExhibitorPaymentsPage';
 
@@ -185,16 +186,19 @@ async function loadMyPaymentsBalance() {
 
 function renderMyShowsList(entries: Awaited<ReturnType<typeof loadMyShows>>['entries']) {
   return render(
-    <MyShowsList
-      filteredEntries={entries}
-      source="confirmed"
-      seenResultReleaseKeys={new Set<string>()}
-      onCheckInDay={vi.fn()}
-      onOpenCheckIn={vi.fn()}
-      onOpenEdit={vi.fn()}
-      onOpenReceipts={vi.fn()}
-      onLeaveClass={vi.fn()}
-    />
+    <>
+      <NeedsAttentionSection orders={entries} now={new Date()} source="confirmed" />
+      <MyShowsList
+        filteredEntries={entries}
+        source="confirmed"
+        seenResultReleaseKeys={new Set<string>()}
+        onCheckInDay={vi.fn()}
+        onOpenCheckIn={vi.fn()}
+        onOpenEdit={vi.fn()}
+        onOpenReceipts={vi.fn()}
+        onLeaveClass={vi.fn()}
+      />
+    </>
   );
 }
 
@@ -226,8 +230,9 @@ describe('My Shows and My Payments agree (MYK9-1275)', () => {
 
     // Both rendered figures, side by side.
     const { unmount } = renderMyShowsList(myShows.entries);
-    expect(screen.getByText(/\$90\.00 in entry fees due/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Finish paying' })).toBeInTheDocument();
+    // The card and Needs your attention state the same figure; only the latter has the button.
+    expect(screen.getAllByText(/\$90\.00 in entry fees due/)).toHaveLength(2);
+    expect(screen.getByRole('link', { name: /^Finish paying for / })).toBeInTheDocument();
     expect(screen.queryByText(/due of/)).not.toBeInTheDocument();
     unmount();
 

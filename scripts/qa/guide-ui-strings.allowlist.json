@@ -565,6 +565,10 @@
       {
         "text": "Not Checked In",
         "why": "other-role"
+      },
+      {
+        "text": "Needs your attention",
+        "why": "not-yet-walked"
       }
     ],
     "docs/user-guides/judge-steward-quickstart.md": [

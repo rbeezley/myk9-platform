@@ -172,7 +172,7 @@ Each show on **My Shows** has its own **Actions** menu (on a phone, the **…** 
 
 When your entry is accepted, you get a confirmation email, if the show sends emails.
 
-**Unpaid entries:** A show you still owe for says so, with the amount due and its own **Pay** button. Tap **Pay** to finish paying. The service fee is shown before you pay.
+**Unpaid entries:** A show you still owe for says so on its card, with the amount due. To pay, use **Needs your attention** at the top of My Shows: each show you owe for is listed there, soonest show first, with its own **Finish paying** button. The service fee is shown before you pay.
 
 ---
 

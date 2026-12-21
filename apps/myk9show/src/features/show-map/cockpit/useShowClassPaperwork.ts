@@ -158,7 +158,14 @@ export function useShowClassPaperwork(input: {
     },
   ];
 
+  // A read still on its way (not failed, not paused offline): a count built now would be partial.
+  const loading =
+    classFacts.isLoading ||
+    prints.isLoading ||
+    (printedData === undefined && printedSheetEntries.isFetching && !printedSheetEntries.isError);
+
   return {
+    loading,
     byClassId,
     /**
      * The same paperwork with print links that carry no `returnTo`: stable across navigation, for

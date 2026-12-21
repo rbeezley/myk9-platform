@@ -127,10 +127,18 @@ export function ResultsJudgeProgress({
     setSeenLink(linkToken);
     if (linkedDay) setChosen(current => ({ ...current, [linkedDay]: true }));
   }
+  // Once per navigation: the records are rebuilt by every score or initials, which must not drag
+  // the page back to the linked row. The effect depends on the navigation and whether the target
+  // exists yet, never on the record object itself.
+  const linkedFound = linkedRecord !== undefined;
+  const scrolledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!linkedRecord || !linkedDayKey) return;
+    if (!linkedFound || !linkedDayKey) return;
+    const navigation = `${key}:${linkedDayKey}`;
+    if (scrolledFor.current === navigation) return;
+    scrolledFor.current = navigation;
     document.getElementById(judgeDayAnchorId(linkedDayKey))?.scrollIntoView?.({ block: 'start' });
-  }, [linkedRecord, linkedDayKey, key]);
+  }, [linkedFound, linkedDayKey, key]);
   const dayKeys = days.map(day => day.day || 'no-date');
   const dayTallies = days.map(day => tallyJudgeDays(day.records, day.unjudged));
   const tally = tallyJudgeDays(records, unjudged);

@@ -45,6 +45,8 @@ interface ShowDeskPanelProps extends BuildShowMapTreeInput {
    * Needs Attention uses (`scheduleHasConfirmedSnapshot`), so both tabs count alike (MYK9-3285).
    */
   scheduleUnread?: boolean;
+  /** The schedule is unconfirmed and no read is on its way, so the count may publish a floor. */
+  scheduleFailed?: boolean;
 }
 
 // INTENT: This is the secretary's live operations cockpit. It projects the
@@ -67,16 +69,18 @@ export default function ShowDeskPanel({
   attentionStale,
   attentionPending,
   scheduleUnread,
+  scheduleFailed,
 }: ShowDeskPanelProps) {
-  const { state, tree, paperwork, snapshot, effectiveScopeNow, waiting } = useShowDeskSnapshot({
-    show,
-    trials,
-    classes,
-    entries,
-    canManageShow,
-    scopeNow,
-    putBackEntries,
-  });
+  const { state, tree, paperwork, snapshot, effectiveScopeNow, waiting, readsPending } =
+    useShowDeskSnapshot({
+      show,
+      trials,
+      classes,
+      entries,
+      canManageShow,
+      scopeNow,
+      putBackEntries,
+    });
   // MYK9-3285: the publish rows left this page for Needs Attention, but they still count.
   const publish = usePublishAttention({
     show,
@@ -85,6 +89,7 @@ export default function ShowDeskPanel({
     judges,
     enabled: canManageShow,
     scheduleUnread: scheduleUnread === true,
+    scheduleFailed: scheduleFailed === true,
   });
   // MYK9-3254: the Needs Attention tab count, from this page's own snapshot (no second build).
   const attention = useCombinedAttention({
@@ -98,7 +103,7 @@ export default function ShowDeskPanel({
       incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
       tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
       // Only a viewer who manages the show publishes the count.
-      pending: !canManageShow || attentionPending === true,
+      pending: !canManageShow || attentionPending === true || readsPending,
     },
   });
   const { executor, navigateTo, runOrderAutoSort } = state;

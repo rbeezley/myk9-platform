@@ -347,6 +347,7 @@ function ShowWorkbenchShowDeskBody() {
           attentionPending={readsPending}
           attentionUnread={!scheduleHasConfirmedSnapshot || showEntriesLoading || !entriesKnown}
           scheduleUnread={!scheduleHasConfirmedSnapshot}
+          scheduleFailed={!scheduleHasConfirmedSnapshot && !scheduleReadPending}
         />
       </Suspense>
     );

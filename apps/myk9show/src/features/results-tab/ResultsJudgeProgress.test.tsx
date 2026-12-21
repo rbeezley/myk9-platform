@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
+import { useNavigate } from 'react-router-dom';
 
 import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
@@ -205,6 +206,49 @@ describe('ResultsJudgeProgress', () => {
     expect(row).not.toBeNull();
     expect(dayOf('Tue, Dec 8')).toContainElement(row);
     expect(scrollIntoView.mock.instances).toContain(row);
+  });
+
+  it('scrolls to the linked judge once per navigation, not on every rebuilt record (MYK9-3254)', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const href = getJudgeDayHref('show-1', 'judge:p2|2026-12-08').replace(
+      '/shows/show-1/results',
+      '/results'
+    );
+    function FollowLink() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate(href)}>
+          Follow the link again
+        </button>
+      );
+    }
+    const build = (finished: number) => {
+      const monday = record({});
+      const tuesday = tuesdayOf({ done: false, finished });
+      return { records: [monday, tuesday], rows: [...rowsFor(monday), ...rowsFor(tuesday)] };
+    };
+    const { rerender } = render(
+      <>
+        <ResultsJudgeProgress {...props(build(1))} />
+        <FollowLink />
+      </>,
+      { initialRoute: href }
+    );
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+    // Scores or initials arrive: every record is a new object for the same target.
+    rerender(
+      <>
+        <ResultsJudgeProgress {...props(build(2))} />
+        <FollowLink />
+      </>
+    );
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+    // Following the link again is a new navigation, so it scrolls again.
+    await userEvent.click(screen.getByRole('button', { name: 'Follow the link again' }));
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
   });
 
   it('keeps a day open after its last initials are recorded (MYK9-3249)', () => {

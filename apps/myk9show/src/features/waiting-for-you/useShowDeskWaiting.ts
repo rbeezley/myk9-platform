@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useRegistrationNeededEntries } from '@/hooks/useRegistrationNeededEntries';
 import { computeSettleDate } from '@/features/payments/payoutLedger';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
-import { useWaitlistWaiting } from './useWaitlistWaiting';
+import { useWaitlistWaitingState } from './useWaitlistWaiting';
 import { findEntryRefundsToDecide } from './refundsToDecide';
 import type { ShowDeskWaitingInput } from '@/features/show-map/showDeskWaitingSignals';
 
@@ -28,13 +28,14 @@ export function useShowDeskWaiting(input: {
   const list = useMemo(() => (entries ? [...entries.values()] : []), [entries]);
   // The roster waits for the show's entries (MYK9-2975): the pills need them first anyway.
   const held = useRegistrationNeededEntries(showId, list, { rosterEnabled: entries !== undefined });
-  const waitlist = useWaitlistWaiting(showId, enabled);
+  const { waiting: waitlist, loading: waitlistLoading } = useWaitlistWaitingState(showId, enabled);
   // The Pulls menu count is this same call over the same entries (MYK9-2099).
   const refunds = useMemo(() => findEntryRefundsToDecide(list), [list]);
   // Saved decisions not read: the count could include a refund already denied, so no pill claims
   // it (MYK9-2099). The Pulls list says the decisions did not load.
   const refundsKnown = entries !== undefined && refunds.decisionsUnknown === 0;
   return {
+    loading: waitlistLoading || (entries !== undefined && held.isPending),
     heldEntries: entries ? held.count : undefined,
     waitlist,
     refundsToDecide: refundsKnown

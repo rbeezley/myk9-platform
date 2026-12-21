@@ -64,6 +64,28 @@ describe('useCombinedAttention', () => {
     expect(useShowAttentionLabelStore.getState().label).toBeNull();
   });
 
+  it('publishes "?" when the schedule read failed for good, not nothing and not 0 (MYK9-3254)', () => {
+    mount(
+      {
+        ...knownReads,
+        cockpitUnread: true,
+        incidentReportableCount: null,
+        tasksOpenCount: null,
+      },
+      { ...publish, unread: true, registryChecking: false } as PublishAttention
+    );
+    expect(useShowAttentionLabelStore.getState().label).toBe('?');
+  });
+
+  it('publishes a floor, not nothing, when the schedule read failed but something is known', () => {
+    mount({ ...knownReads, cockpitUnread: true }, {
+      ...publish,
+      unread: true,
+      registryChecking: false,
+    } as PublishAttention);
+    expect(useShowAttentionLabelStore.getState().label).toBe('2+');
+  });
+
   it('publishes "?" when nothing reliable is known and no read is still coming', () => {
     mount({
       ...knownReads,

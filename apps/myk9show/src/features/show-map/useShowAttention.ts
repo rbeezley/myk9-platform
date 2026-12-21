@@ -34,7 +34,7 @@ export interface ShowAttentionView extends ShowAttention {
 
 export function useShowAttention(show: Show): ShowAttentionView {
   const data = useShowDeskData(show.id);
-  const { snapshot, waiting, waitlistPending, trialLabelById } = useShowDeskSnapshot({
+  const { snapshot, waiting, waitlistPending, trialLabelById, readsPending } = useShowDeskSnapshot({
     show,
     trials: data.showMapTrials,
     classes: data.showClasses,
@@ -50,6 +50,7 @@ export function useShowAttention(show: Show): ShowAttentionView {
     judges: data.judgesForChecks,
     enabled: true,
     scheduleUnread: !data.scheduleHasConfirmedSnapshot,
+    scheduleFailed: !data.scheduleHasConfirmedSnapshot && !data.scheduleReadPending,
   });
 
   // Items built from an unread schedule or entries would read as a calm zero.
@@ -64,7 +65,7 @@ export function useShowAttention(show: Show): ShowAttentionView {
       stale: data.readsStale,
       incidentReportableCount: data.incidentsKnown ? data.incidentSummary.reportableCount : null,
       tasksOpenCount: data.tasksOpenCount,
-      pending: data.readsPending,
+      pending: data.readsPending || readsPending,
     },
   });
   const classNameById = useMemo(() => {

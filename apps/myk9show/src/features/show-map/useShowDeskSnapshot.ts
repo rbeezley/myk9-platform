@@ -144,9 +144,12 @@ export function useShowDeskSnapshot({
       trials,
     ]
   );
+  // The waiting and paperwork reads feed the count, so it waits for them (MYK9-3254).
+  const readsPending = canManageShow && (waiting.loading === true || paperwork.loading);
   return {
     state,
     tree,
+    readsPending,
     waiting,
     waitlistPending,
     pendingSignals,

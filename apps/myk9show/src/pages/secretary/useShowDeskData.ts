@@ -129,11 +129,11 @@ export function useShowDeskData(showId: string | undefined) {
   );
 
   // MYK9-3285: one judges read for display and for publishing checks, shared with Entry Forms.
-  const { judges: effectiveJudges, forChecks: judgesForChecks } = useShowJudgesForChecks(
-    showId,
-    currentShow?.assignedJudges,
-    showClasses
-  );
+  const {
+    judges: effectiveJudges,
+    forChecks: judgesForChecks,
+    loading: judgesLoading,
+  } = useShowJudgesForChecks(showId, currentShow?.assignedJudges, showClasses);
 
   const incidentEntryOptions = useMemo(() => {
     const classById = new Map(showClasses.map(cls => [cls.id, cls]));
@@ -202,7 +202,8 @@ export function useShowDeskData(showId: string | undefined) {
     scheduleReadPending ||
     showEntriesLoading ||
     incidentsQuery.isLoading ||
-    tasksQuery.isLoading;
+    tasksQuery.isLoading ||
+    judgesLoading;
   return {
     readsStale,
     readsPending,

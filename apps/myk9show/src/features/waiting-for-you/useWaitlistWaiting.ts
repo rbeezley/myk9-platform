@@ -48,6 +48,18 @@ export function useWaitlistWaiting(
   /** Only a viewer who manages the show reads it. */
   manages = true
 ): WaitlistWaiting | null {
+  return useWaitlistWaitingState(showId, manages).waiting;
+}
+
+/**
+ * `useWaitlistWaiting` plus whether a read behind it is still on its way (not failed, not paused
+ * offline), so a caller that counts can wait for it instead of publishing a half-read count.
+ */
+export function useWaitlistWaitingState(
+  showId: string | null | undefined,
+  /** Only a viewer who manages the show reads it. */
+  manages = true
+): { waiting: WaitlistWaiting | null; loading: boolean } {
   const queryClient = useQueryClient();
   const enabled = Boolean(showId) && manages;
   const read = useQuery({
@@ -112,7 +124,7 @@ export function useWaitlistWaiting(
     networkMode: 'always',
   });
 
-  return useMemo(() => {
+  const waiting = useMemo(() => {
     if (!enabled || !read.data) return null;
     const { classes, waitlist } = read.data;
     return summarizeWaitlistWaiting({
@@ -129,4 +141,6 @@ export function useWaitlistWaiting(
       ),
     });
   }, [enabled, isOnline, read, settings, settingsRead, spots, spotsWaitForAPerson, dogNames.data]);
+  const loading = enabled && (read.isLoading || settingsRead.isLoading || judgeDayRead.isLoading);
+  return { waiting, loading };
 }

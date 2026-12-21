@@ -4,7 +4,7 @@ import type { LoadObservation, PlatformObservation, WorkflowFailureDetail } from
 import type { GeneratorShardObservation } from './loadGeneratorSampler';
 import type { LoadWorkloadKind } from './loadScenario';
 import type { LoadSessionLifecycleObservation } from './loadSessionLifecycle';
-import type { PersistenceFailure } from './loadPersistence';
+import type { PersistenceFailure, PersistenceVerification } from './loadPersistence';
 import { cancelReason, RequestTrafficTally, type DeviceTracker } from './loadRequestTraffic';
 import {
   ABORTED_ERROR_CODE,
@@ -258,6 +258,7 @@ export class LoadMetrics {
     expectedPersistedScores: number;
     persistedScores: number | null;
     persistenceFailures?: readonly PersistenceFailure[];
+    persistenceVerification?: PersistenceVerification;
     platform?: PlatformObservation;
   }): LoadObservation {
     const requestTraffic = this.traffic.observation();
@@ -319,6 +320,9 @@ export class LoadMetrics {
       expectedPersistedScores: input.expectedPersistedScores,
       persistedScores: input.persistedScores,
       persistenceFailures: input.persistenceFailures,
+      ...(input.persistenceVerification
+        ? { persistenceVerifications: [input.persistenceVerification] }
+        : {}),
       platform: input.platform,
     };
   }

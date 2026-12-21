@@ -387,6 +387,7 @@ export async function runBrowserLoad(
       expectedPersistedScores: scoredEntryIds.size,
       persistedScores: persistence.count,
       persistenceFailures: persistence.failures,
+      persistenceVerification: persistence.verification,
       platform,
     });
     return {

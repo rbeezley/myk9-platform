@@ -166,15 +166,47 @@ describe('buildTodayPanel (MYK9-3294)', () => {
   it('names the trial when one dog runs a same-named class in two trials', () => {
     const model = build([
       dogRow('hazel', 'Hazel', [
-        cls('h1', 'Container Novice A', '9:15 AM', { trialName: 'Saturday Trial 1' }),
-        cls('h2', 'Container Novice A', '1:30 PM', { trialName: 'Saturday Trial 2' }),
-        cls('h3', 'Interior Novice A', '3:00 PM', { trialName: 'Saturday Trial 2' }),
+        cls('h1', 'Container Novice A', '9:15 AM', {
+          trialName: 'Saturday Trial 1',
+          trialNumber: 'Saturday Trial 1',
+        }),
+        cls('h2', 'Container Novice A', '1:30 PM', {
+          trialName: 'Saturday Trial 2',
+          trialNumber: 'Saturday Trial 2',
+        }),
+        cls('h3', 'Interior Novice A', '3:00 PM', {
+          trialName: 'Saturday Trial 2',
+          trialNumber: 'Saturday Trial 2',
+        }),
       ]),
     ]);
     expect(summary([model.next!, ...model.later])).toEqual([
       'Hazel: Container Novice A · Saturday Trial 1',
       'Hazel: Container Novice A · Saturday Trial 2',
       'Hazel: Interior Novice A',
+    ]);
+  });
+
+  it('tells same-named trials apart by number, then by posted time', () => {
+    const numbered = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container Novice A', '9:15 AM', { trialName: 'Saturday', trialNumber: '1' }),
+        cls('h2', 'Container Novice A', '1:30 PM', { trialName: 'Saturday', trialNumber: '2' }),
+      ]),
+    ]);
+    expect(summary([numbered.next!, ...numbered.later])).toEqual([
+      'Hazel: Container Novice A · Saturday (1)',
+      'Hazel: Container Novice A · Saturday (2)',
+    ]);
+    const duplicate = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container Novice A', '9:15 AM', { trialName: 'Saturday', trialNumber: '1' }),
+        cls('h2', 'Container Novice A', '1:30 PM', { trialName: 'Saturday', trialNumber: '1' }),
+      ]),
+    ]);
+    expect(summary([duplicate.next!, ...duplicate.later])).toEqual([
+      'Hazel: Container Novice A · Saturday (1) · at 9:15 AM',
+      'Hazel: Container Novice A · Saturday (1) · at 1:30 PM',
     ]);
   });
 

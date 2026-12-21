@@ -10,9 +10,10 @@
  * @module MyEntriesPage/modules/myShowsToday
  */
 
-import { formatTrialLabel } from '@myk9/core';
 import { parseStoredClockTime } from '@myk9/core/clock-time';
+import { formatTrialIdentity } from '@/components/entries/management/checkInDesk/peopleRoster';
 import { zonedTimeToUtcDate } from '@/features/lifecycle-emails/schedule';
+import { formatClassTime } from '@/features/show-today/showTodayBanner.helpers';
 import { buildDayCheckInContext, isShowPastInTrialZones, trialDayState } from './dayCheckIn';
 import type { MyShowClass, MyShowDog, MyShowGroup } from './groupEntriesByShow';
 import { isExpectedClass, isOutstandingClass } from './myShowLifecycle';
@@ -23,18 +24,21 @@ import { todayCheckIn } from './todayCheckIn';
 /** One class a dog still has to run today. */
 
 /**
- * A class's name, with its trial when the same dog has another class of that name (two trials
- * of one show run the same class), so a check-in or retry always says which one it means.
+ * A class's name, with its trial when the same dog has another class of that name today (two
+ * trials of one show run the same class), so a check-in or retry always says which one it means.
+ * The trial identity combines name and number ("Saturday (2)"); if even that matches, the posted
+ * start time tells them apart.
  */
 export function todayClassLabel(cls: MyShowClass, dog: MyShowDog): string {
-  const trial = formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber });
-  const collides = dog.classes.some(
-    other =>
-      other.id !== cls.id &&
-      other.name === cls.name &&
-      formatTrialLabel({ name: other.trialName, trialNumber: other.trialNumber }) !== trial
+  const twins = dog.classes.filter(other => other.id !== cls.id && other.name === cls.name);
+  if (twins.length === 0) return cls.name;
+  const identity = formatTrialIdentity(cls.trialName, cls.trialNumber);
+  const parts = [cls.name, identity];
+  const stillSame = twins.some(
+    other => formatTrialIdentity(other.trialName, other.trialNumber) === identity
   );
-  return collides ? `${cls.name} · ${trial}` : cls.name;
+  if (stillSame && cls.startTime) parts.push(`at ${formatClassTime(cls.startTime)}`);
+  return parts.filter(Boolean).join(' · ');
 }
 
 export interface TodayRun {

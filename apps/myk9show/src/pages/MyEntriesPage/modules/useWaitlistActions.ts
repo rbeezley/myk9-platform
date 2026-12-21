@@ -84,6 +84,7 @@ export function useWaitlistActions(
       } else if (linkedOfferId) {
         arrivalRef.current = linkedOfferId;
         outcomeRef.current = null;
+        actionLinkRef.current = null;
       }
     }
 
@@ -112,7 +113,8 @@ export function useWaitlistActions(
   // An action writes the offer into the URL so its outcome stays on the page (the read then keeps a
   // terminal offer); that is not a link arriving.
   const keepOfferInUrl = (id: string) => {
-    actionLinkRef.current = id;
+    // Only a write that CHANGES the link is expected to show up; an offer already linked stays put.
+    actionLinkRef.current = id === linkedOfferId ? null : id;
     arrivalRef.current = null;
     const next = new URLSearchParams(searchParams);
     next.set('waitlistOffer', id);

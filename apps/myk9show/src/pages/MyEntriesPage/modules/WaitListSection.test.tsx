@@ -446,6 +446,26 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     expect(attentionOffer('scout')).toHaveClass('focus:ring-2');
   });
 
+  it('lands again on an already-linked offer after acting on it, leaving and coming back', () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    const rally: WaitListEntry = { ...ACTIVE_OFFER, id: 'offer-2', dogName: 'Rally' };
+    const { props, rerender } = renderSection({
+      entries: [ACTIVE_OFFER, rally],
+      focusedOfferId: 'offer-1',
+    });
+    // Paying for the offer the link already names leaves the link unchanged.
+    fireEvent.click(screen.getByRole('button', { name: /Review price and pay for Scout/ }));
+    rerender(<Harness {...props} focusedOfferId="offer-2" />);
+    rerender(<Harness {...props} focusedOfferId="offer-1" />);
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(3);
+    expect(attentionOffer('scout')).toHaveFocus();
+  });
+
   it('does not treat the link a payment wrote as an arriving link, after another link', () => {
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {

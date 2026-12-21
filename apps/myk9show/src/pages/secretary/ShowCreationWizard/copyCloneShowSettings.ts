@@ -115,6 +115,13 @@ async function copySettings(
   try {
     const source = await readSource(sourceShowId);
     copy = buildCloneSettingsCopy(source.show, source.visibility, target);
+  } catch (error) {
+    warnCopyFailed(error, notifications);
+    return;
+  }
+  // Each write fails on its own and says what it missed, so one refusal never silently costs
+  // another (results privacy above all).
+  try {
     // An UPDATE the shows policy filters out returns no error and no row: ask for the row back.
     const { error } = await supabase
       .from('shows')
@@ -123,18 +130,20 @@ async function copySettings(
       .select('id')
       .single();
     if (error) throw error;
+    if (copy.acceptsDayOfEntries) await copyDayOfEntries(target.showId, notifications);
   } catch (error) {
-    logger.warn('Copying venue and policy settings to a cloned show failed', 'wizard', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    notifications.warning(
-      `The show was saved, but its venue and policy settings could not be copied from the show you cloned. ${EDIT_HINT}`
-    );
-    return;
+    warnCopyFailed(error, notifications);
   }
-  // Each later write fails on its own and says what it missed; the shows columns are saved.
   if (copy.visibility) await copyVisibility(target.showId, copy.visibility, notifications);
-  if (copy.acceptsDayOfEntries) await copyDayOfEntries(target.showId, notifications);
+}
+
+function warnCopyFailed(error: unknown, notifications: Warn): void {
+  logger.warn('Copying venue and policy settings to a cloned show failed', 'wizard', {
+    error: error instanceof Error ? error.message : String(error),
+  });
+  notifications.warning(
+    `The show was saved, but its venue and policy settings could not be copied from the show you cloned. ${EDIT_HINT}`
+  );
 }
 
 function refreshCopiedShow(showId: string, refresh: CloneSettingsRefresh): void {

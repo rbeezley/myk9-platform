@@ -144,16 +144,6 @@ function confirmItems(source: CloneSummarySource, live: CloneSummaryLiveDraft): 
   return items;
 }
 
-/**
- * MYK9-3271: what is copied once the new show exists (copyCloneShowSettings), not part of the
- * draft. Always listed: the copy reads the source show at save time, online.
- */
-export const CLONE_SAVED_SETTINGS_TEXT =
-  'Venue & policies, copied when you save: Wi-Fi (same venue and club only), withdrawal policy (same club only), day-of entries, class changes, the "This show uses" switches and club waivers';
-
-/** Dates on Venue & policies that a clone never copies: they belong to one show's calendar. */
-export const CLONE_SAVED_SETTINGS_CLEARED_TEXT = 'Withdrawal cutoff and early discount dates';
-
 function carriedItems(source: CloneSummarySource, live: CloneSummaryLiveDraft): CloneSummaryItem[] {
   const labels = new Set<string>();
   const trialCount = source.trials.length;
@@ -167,9 +157,12 @@ function carriedItems(source: CloneSummarySource, live: CloneSummaryLiveDraft): 
     const value = source.show[key];
     if (hasValue(value)) labels.add(rule.label);
   }
-  // Editing the Location clears the pin it carried (invalidateVenuePinIfLocationChanged).
-  if (live.show.latitude == null || live.show.longitude == null) labels.delete(PIN_LABEL);
-  labels.add(CLONE_SAVED_SETTINGS_TEXT);
+  // Editing the Location clears the pin it carried (invalidateVenuePinIfLocationChanged); a pin
+  // placed by hand afterwards is hers, not the clone's. What the save copies later is said once,
+  // on Review (ReviewCloneCopy), not here.
+  const pinKept =
+    live.show.latitude === source.show.latitude && live.show.longitude === source.show.longitude;
+  if (!pinKept) labels.delete(PIN_LABEL);
   return [...labels].map(item);
 }
 
@@ -194,7 +187,6 @@ function clearedItems(source: CloneSummarySource, live: CloneSummaryLiveDraft): 
       if (rule.kind === 'cleared') labels.add(rule.label);
     }
   }
-  labels.add(CLONE_SAVED_SETTINGS_CLEARED_TEXT);
   const filled = filledLabels(live);
   return [...labels].filter(label => !filled.has(label)).map(item);
 }

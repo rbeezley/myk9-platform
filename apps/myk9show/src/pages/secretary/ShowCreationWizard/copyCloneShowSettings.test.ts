@@ -173,7 +173,7 @@ describe('copyCloneShowSettings (MYK9-3271)', () => {
     expect(warning).toHaveBeenCalledWith(
       "Self check-in and results privacy could not be copied from the show you cloned, so this show's results are not private yet. Set them in Edit show, Venue & policies."
     );
-    expect(db.writes.at(-1)?.payload).toEqual({ accepts_day_of_entries: true });
+    expect(db.writes.map(write => write.payload)).toContainEqual({ accepts_day_of_entries: true });
   });
 
   it('does not copy the Wi-Fi to a show saved at another venue', async () => {
@@ -226,6 +226,17 @@ describe('copyCloneShowSettings (MYK9-3271)', () => {
     expect(warning).toHaveBeenCalledWith(
       'The show was saved, but its venue and policy settings could not be copied from the show you cloned. Set them in Edit show, Venue & policies.'
     );
+  });
+
+  it('still copies results privacy when the shows update is refused', async () => {
+    clonedDraft('source-show');
+    db.updateFiltered = true;
+    db.visibilityRow = { self_checkin_enabled: true, results_private: true };
+    await copyCloneShowSettings('new-show', { warning }, deps);
+    expect(db.writes.at(-1)).toMatchObject({
+      table: 'show_visibility_settings',
+      payload: { results_private: true },
+    });
   });
 
   it('does nothing for a show that was not cloned', async () => {

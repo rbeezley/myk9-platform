@@ -67,6 +67,7 @@ export const ReviewCloneCopy: React.FC = () => {
             Day-of entries, if this show's entry close allows them (not the early discount date)
           </li>
           <li>Class change switches</li>
+          <li>Self check-in and results privacy</li>
           <li>
             The &quot;This show uses&quot; switches, except &quot;We publish our own premium
             list&quot;

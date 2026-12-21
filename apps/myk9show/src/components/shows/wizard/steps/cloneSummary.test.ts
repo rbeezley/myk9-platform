@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Show, ShowTrial } from '@/types/show-types';
 import { buildCloneSnapshot } from './cloneFromShow';
 import {
-  CLONE_SAVED_SETTINGS_CLEARED_TEXT,
-  CLONE_SAVED_SETTINGS_TEXT,
   CLONE_SNAPSHOT_FIELD_KINDS,
   CLONE_SHOW_FIELD_RULES,
   CLONE_TRIAL_FIELD_RULES,
@@ -165,10 +163,11 @@ describe('summarizeClone venue and policies (MYK9-3271)', () => {
     expect(texts(summarize(snapshot, moved).carried)).not.toContain('Venue map location');
   });
 
-  it('says which settings are copied on save, and which dates are not', () => {
-    const summary = summarize(snapshotOf());
-    expect(texts(summary.carried)).toContain(CLONE_SAVED_SETTINGS_TEXT);
-    expect(texts(summary.cleared)).toContain(CLONE_SAVED_SETTINGS_CLEARED_TEXT);
+  it('stops listing the pin once she placed a different one by hand', () => {
+    const snapshot = snapshotOf({ latitude: 36.1, longitude: -95.9 });
+    const live = liveOf(snapshot);
+    const moved = { ...live, show: { ...live.show, latitude: 36.2, longitude: -95.8 } };
+    expect(texts(summarize(snapshot, moved).carried)).not.toContain('Venue map location');
   });
 });
 

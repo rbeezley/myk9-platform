@@ -52,6 +52,12 @@ export function useWaitlistActions(
   // arriving-link highlight (focus, where the outcome lands, shows its own ring).
   const [actionOfferId, setActionOfferId] = React.useState<string | null>(null);
 
+  // Once the link moves to another offer, the action's link is history: an arrival there later is
+  // an arriving link again and gets its highlight.
+  React.useEffect(() => {
+    if (actionOfferId && focusedOfferId && focusedOfferId !== actionOfferId) setActionOfferId(null);
+  }, [actionOfferId, focusedOfferId]);
+
   React.useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(timer);

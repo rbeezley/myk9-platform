@@ -425,6 +425,27 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     expect(attentionOffer('rally')).toHaveFocus();
   });
 
+  it('highlights the original offer again when a link returns to it after another offer', () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    });
+    const rally: WaitListEntry = { ...ACTIVE_OFFER, id: 'offer-2', dogName: 'Rally' };
+    const { props, rerender } = renderSection({
+      entries: [ACTIVE_OFFER, rally],
+      startPayment: paymentFailed('The network is unavailable.'),
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Try payment again for Scout/ }));
+    rerender(<Harness {...props} focusedOfferId="offer-1" />);
+    expect(attentionOffer('scout')).not.toHaveClass('ring-2');
+    rerender(<Harness {...props} focusedOfferId="offer-2" />);
+    rerender(<Harness {...props} focusedOfferId="offer-1" />);
+
+    expect(attentionOffer('scout')).toHaveClass('ring-2');
+    expect(attentionOffer('scout')).toHaveClass('focus:ring-2');
+  });
+
   it('does not re-scroll the deep-linked offer after a waitlist refetch', () => {
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {

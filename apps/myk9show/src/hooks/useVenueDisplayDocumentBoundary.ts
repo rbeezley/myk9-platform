@@ -60,6 +60,9 @@ export function useVenueDisplayDocumentBoundary(pathname: string): void {
       writeGuard(null);
       return;
     }
+    // Offline, the board's address is not one the service worker can load, so
+    // a reload would land on the browser's error page; keep the running app.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const { href } = window.location;
     // One reload per address: if the browser still reports the old load
     // address afterwards, stay put rather than reload forever.

@@ -12,6 +12,7 @@ import {
   getEntryAttention,
   type AttentionCounts,
 } from '@/features/show-map/attention';
+import { useEntryCloseAttention } from './useEntryCloseAttention';
 import { AttentionNeededStrip } from './AttentionNeededStrip';
 import { FirstShowCard } from './FirstShowCard';
 import { useFirstShowClub } from './firstShowClub';
@@ -52,6 +53,8 @@ export function SecretaryDashboardPage() {
   const { shows, isLoading: showsLoading } = useMissionControlData();
 
   const { today, upcoming, draft, past, attentionNeeded: showAttentionItems } = useMyShows(shows);
+
+  const entryCloseItems = useEntryCloseAttention(upcoming);
 
   const { data: pendingEntries = [], isError: pendingEntriesError } = usePendingEntries();
 
@@ -103,6 +106,7 @@ export function SecretaryDashboardPage() {
       return rows;
     }),
     ...showAttentionItems,
+    ...entryCloseItems,
   ];
 
   const allTrials = useTrialStore(s => s.trials);

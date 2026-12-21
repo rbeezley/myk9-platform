@@ -4,6 +4,7 @@ import { ShowPhaseCard } from '../ShowPhaseCard';
 import { render, screen } from '@/test/utils/testUtils';
 import { showFactory } from '@/test/utils/factories';
 import { useTrialStore } from '@/store/trialStore';
+import { ReplicationSyncTestProvider } from '@/test/utils/ReplicationSyncTestProvider';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import type { Show } from '@/types/show-types';
 
@@ -108,6 +109,13 @@ describe('Upcoming card entry chip follows the Entry Forms window', () => {
     expect(screen.getByText('Opens in 4 hours')).toBeInTheDocument();
   });
 
+  it('shows Entries open for the upcoming status when the window is open', () => {
+    vi.setSystemTime(new Date('2026-12-24T18:00:00Z'));
+    renderCard(makeShow({ status: 'upcoming' }));
+    expect(screen.getByText('Entries open')).toBeInTheDocument();
+    expect(screen.queryByText('Entries closed')).not.toBeInTheDocument();
+  });
+
   it('prefers the zone already stamped on the show', () => {
     vi.setSystemTime(new Date('2026-12-23T14:00:00Z'));
     renderCard(makeShow({ entryWindowTimeZone: 'America/Chicago' }));
@@ -127,6 +135,40 @@ describe('Upcoming card entry chip follows the Entry Forms window', () => {
     renderCard(makeShow());
     expect(screen.queryByText(/entries/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Manage Winter Trials' })).toBeInTheDocument();
+  });
+});
+
+describe('Upcoming card for a published show with no trials once the trials sync finished', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    useTrialStore.setState({ trials: [], trialsReadStatus: 'ready' });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    useTrialStore.setState({ trials: [], trialsReadStatus: 'idle' });
+  });
+
+  it('reads the window in the fallback zone: a known zone, never a false Entries open', () => {
+    vi.setSystemTime(new Date('2026-12-21T18:00:00Z'));
+    render(
+      <ReplicationSyncTestProvider
+        value={{
+          syncTable: vi.fn(),
+          triggerSync: vi.fn(),
+          status: {
+            isSyncing: false,
+            lastSyncAt: null,
+            error: null,
+            tablesStatus: { trials: 'success' },
+          },
+        }}
+      >
+        <ShowPhaseCard show={makeShow()} phase="upcoming" />
+      </ReplicationSyncTestProvider>
+    );
+    expect(screen.getByText('Opens in 2 days')).toBeInTheDocument();
+    expect(screen.queryByText('Entries open')).not.toBeInTheDocument();
   });
 });
 

@@ -23,7 +23,8 @@ export const EXHIBITOR_PAGES: readonly WalkedPage[] = [
     expects: /^Performance analytics and statistics are coming soon/i,
   },
   { path: '/shows', expects: /^Accepting Entries$/i },
-  { path: '/dogs', expects: /^Dogs$/i },
+  // Desktop widths open the first dog beside the list (master-detail), so /dogs lands on /dogs/<id>.
+  { path: '/dogs', pathPattern: /^\/dogs(\/[^/]+)?$/, expects: /^Dogs$/i },
   { path: '/clubs', expects: /^Clubs list$/i },
   { path: '/cart', expects: /^Nothing in your entry yet$/i },
 ];

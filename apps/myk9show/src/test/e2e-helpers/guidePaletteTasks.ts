@@ -32,7 +32,11 @@ export const PALETTE_TASKS: readonly PaletteTask[] = [
   { task: 'Judge supplies', expects: /Set what each judge is handed/i },
   { task: 'Tasks and notes', expects: /Keep show-specific reminders together/i },
   { task: 'Incident log', expects: /Record incidents while details are fresh/i },
-  { task: 'Add show', expects: /^Step 1: Show Details$/i },
+  {
+    task: 'Add show',
+    // The wizard's step region is labelled with its rail title; Show Details became Basics (MYK9-3047).
+    expects: /^Step 1: Basics$/i,
+  },
   { task: 'Add dog', expects: /^No registration number yet$/i },
   { task: 'Add person', expects: /^Add a person profile$/i },
   { task: 'Add club', expects: /^Brand color$/i },

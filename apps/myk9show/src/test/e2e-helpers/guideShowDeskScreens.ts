@@ -29,6 +29,30 @@ const classMenu = (page: Page) =>
     .click();
 const menuItem = (page: Page, name: string) => page.getByRole('menuitem', { name }).click();
 
+/**
+ * Opens the first dog row's menu and picks `name`. The desk can re-render as its class data lands
+ * and close a menu opened a moment before, so the menu is reopened (up to three tries) until the
+ * item shows.
+ */
+async function dogRowMenuItem(page: Page, name: string) {
+  const item = page.getByRole('menuitem', { name });
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page
+      .getByRole('button', { name: /^Actions for #/ })
+      .first()
+      .click();
+    if (
+      await item.waitFor({ timeout: 5_000 }).then(
+        () => true,
+        () => false
+      )
+    )
+      break;
+    await page.keyboard.press('Escape');
+  }
+  await item.click();
+}
+
 export const SHOW_DESK_SCREENS: readonly ShowDeskScreen[] = [
   {
     screen: 'show desk: trial menu',
@@ -52,24 +76,24 @@ export const SHOW_DESK_SCREENS: readonly ShowDeskScreen[] = [
     scope: OVERLAY,
   },
   {
+    // Edit class is an item in the focused class's Actions menu (MYK9-1796).
     screen: 'show desk: Edit class panel',
-    open: page =>
-      page
-        .getByRole('button', { name: /^Edit class Interior Advanced/ })
-        .first()
-        .click(),
+    open: async page => {
+      await classMenu(page);
+      await menuItem(page, 'Edit class');
+    },
     shows: /^Show day$/,
     scope: '[role="dialog"]',
   },
   {
     screen: 'show desk: Edit class, expected start',
     open: async page => {
+      await classMenu(page);
+      await menuItem(page, 'Edit class');
+      // The button names the current time, or "not set" when the class has none.
       await page
-        .getByRole('button', { name: /^Edit class Interior Advanced/ })
-        .first()
-        .click();
-      await page
-        .getByRole('button', { name: /Expected start: not set/ })
+        .getByRole('dialog')
+        .getByRole('button', { name: /^Expected start: .*Change expected start$/ })
         .first()
         .click();
     },
@@ -116,25 +140,13 @@ export const SHOW_DESK_SCREENS: readonly ShowDeskScreen[] = [
 
   {
     screen: 'show desk: dog row, Change class',
-    open: async page => {
-      await page
-        .getByRole('button', { name: /^Actions for #/ })
-        .first()
-        .click();
-      await menuItem(page, 'Change class');
-    },
+    open: page => dogRowMenuItem(page, 'Change class'),
     shows: /^Select class$/,
     scope: '[role="dialog"]',
   },
   {
     screen: 'show desk: dog row, Change handler',
-    open: async page => {
-      await page
-        .getByRole('button', { name: /^Actions for #/ })
-        .first()
-        .click();
-      await menuItem(page, 'Change handler');
-    },
+    open: page => dogRowMenuItem(page, 'Change handler'),
     shows: /^Save Changes$/,
     scope: '[role="dialog"]',
   },

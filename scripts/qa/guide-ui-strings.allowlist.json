@@ -511,19 +511,11 @@
         "why": "unreachable"
       },
       {
-        "text": "Edit dog",
-        "why": "not-yet-walked"
-      },
-      {
         "text": "Save Changes",
         "why": "other-role"
       },
       {
         "text": "Competition history",
-        "why": "not-yet-walked"
-      },
-      {
-        "text": "Career",
         "why": "not-yet-walked"
       },
       {
@@ -1135,10 +1127,6 @@
         "why": "unreachable"
       },
       {
-        "text": "Show tools",
-        "why": "not-yet-walked"
-      },
-      {
         "text": "Entries and payments",
         "why": "not-yet-walked"
       },
@@ -1184,6 +1172,10 @@
       },
       {
         "text": "Timing",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "More options",
         "why": "not-yet-walked"
       }
     ]

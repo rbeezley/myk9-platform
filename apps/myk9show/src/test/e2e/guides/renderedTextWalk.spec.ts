@@ -193,6 +193,18 @@ test('records the text the exhibitor screens render', async ({ page }) => {
       missed.push(`${exhibitorPage.path} (did not open)`);
     }
   }
+  // The dog page's actions sit in the top bar's Actions menu; the guide quotes its Edit dog.
+  await page.goto('/dogs');
+  await page.waitForURL(/\/dogs\/[^/]+$/);
+  await settle(page);
+  await page
+    .getByRole('button', { name: /actions and search/i })
+    .first()
+    .click();
+  await page.getByRole('dialog').first().waitFor();
+  const dogActions = await capture('exhibitor: dog page Actions', '[role="dialog"]');
+  if (!dogActions.some(line => /^Edit dog$/.test(line))) missed.push('dog page Actions');
+  await page.keyboard.press('Escape');
   await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}/register`);
   const registerLines = await capture('exhibitor: show register');
   if (!registerLines.some(line => /step 1 of 4/i.test(line))) missed.push('show register');

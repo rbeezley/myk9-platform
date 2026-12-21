@@ -706,6 +706,18 @@ BEGIN
 END;
 $$;
 
+-- A client-written stamp is discarded (no pushing the watermark ahead).
+UPDATE public.classes SET results_inputs_updated_at = now() + interval '1 year'
+WHERE id = '00000000-0000-0000-0000-000000136040';
+DO $$
+BEGIN
+  IF (SELECT results_inputs_updated_at FROM public.classes
+      WHERE id = '00000000-0000-0000-0000-000000136040') IS DISTINCT FROM '2002-02-02'::timestamptz THEN
+    RAISE EXCEPTION 'FAIL 9 a client-written results stamp must be discarded';
+  END IF;
+END;
+$$;
+
 -- Who may see scores is an input of the view: a judge assignment revoked or granted moves the
 -- class's entries (the touch writes the stamp), and the exact ids are the class's three entries.
 SELECT pg_temp.backdate();

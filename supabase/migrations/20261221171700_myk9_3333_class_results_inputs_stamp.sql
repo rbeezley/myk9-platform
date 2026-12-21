@@ -40,8 +40,9 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 BEGIN
-  -- An explicit write of the stamp (the judge-assignment touch below) is kept as written.
-  IF NEW.results_inputs_updated_at IS DISTINCT FROM OLD.results_inputs_updated_at THEN
+  -- An explicit write of now() (the judge-assignment touch below) is kept. Any other value a
+  -- client could write through the API is discarded, so no one can push the watermark ahead.
+  IF NEW.results_inputs_updated_at IS NOT DISTINCT FROM now() THEN
     RETURN NEW;
   END IF;
   IF NEW.name IS DISTINCT FROM OLD.name

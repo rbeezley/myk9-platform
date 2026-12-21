@@ -399,12 +399,16 @@ describe('useMyEntryQueuePlaces refresh cadence', () => {
       );
       renderHook(() => useMyEntryQueuePlaces(['e1'], 'show-1'), { wrapper });
       await settle();
+      notify(base);
+      await advance();
+      // Seeded after the baseline refresh, so only the unrelated change below can stale it.
       client.setQueryData(['my-entry-queue-places', 'auth-user-1', 'e9'], {
         places: new Map(),
         classProgress: new Map(),
       });
-      notify(base);
-      await advance();
+      const staleState = () =>
+        client.getQueryState(['my-entry-queue-places', 'auth-user-1', 'e9'])?.isInvalidated;
+      expect(staleState()).toBe(false);
       notify([row('e1', 'c1'), row('x1', 'c2', { status: 'scored' })]);
       await advance();
       expect(rpc).toHaveBeenCalledTimes(2);

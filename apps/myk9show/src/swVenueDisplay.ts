@@ -170,7 +170,7 @@ export async function presentPush(
     presentation = 'show';
   }
 
-  if (presentation !== 'show') await closeNoticesExceptHeld(presenter.getNotifications);
+  if (presentation !== 'show') await closeNoticesExceptHeld(() => presenter.getNotifications());
   if (presentation === 'hold') return;
   if (presentation === 'neutral') {
     await presenter.showNotification(VENUE_DISPLAY_HELD_TITLE, venueDisplayHeldNoticeOptions());

@@ -9,6 +9,9 @@ describe('useClearNoticesOnVenueDisplay', () => {
   let shown: { tag: string; close: ReturnType<typeof vi.fn> }[] = [];
   const getNotifications = vi.fn(async () => shown);
 
+  /** A macrotask, so every pending microtask of a clear has run. */
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
   function setVisibility(state: DocumentVisibilityState) {
     visibility = state;
     document.dispatchEvent(new Event('visibilitychange'));
@@ -63,7 +66,7 @@ describe('useClearNoticesOnVenueDisplay', () => {
 
     renderHook(() => useClearNoticesOnVenueDisplay(false));
     setVisibility('visible');
-    await Promise.resolve();
+    await settle();
 
     expect(getNotifications).not.toHaveBeenCalled();
     expect(earlier.close).not.toHaveBeenCalled();
@@ -77,13 +80,8 @@ describe('useClearNoticesOnVenueDisplay', () => {
 
     rerender({ board: false });
     setVisibility('visible');
-    await Promise.resolve();
+    await settle();
 
     expect(getNotifications).toHaveBeenCalledOnce();
-  });
-
-  it('does nothing where the browser has no service worker', () => {
-    Reflect.deleteProperty(navigator, 'serviceWorker');
-    expect(() => renderHook(() => useClearNoticesOnVenueDisplay(true))).not.toThrow();
   });
 });

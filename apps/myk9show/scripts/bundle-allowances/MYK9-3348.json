@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3348",
+  "kb": 2,
+  "reason": "A cancelled-show status with its badge, landing copy and filter case adds about 1.5 KB of app text and branches that cannot shrink."
+}

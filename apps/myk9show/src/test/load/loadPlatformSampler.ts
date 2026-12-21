@@ -186,7 +186,7 @@ export async function startLoadPlatformSampler(
     connectionAttempts += 1;
     if (connectionSample) {
       // A skipped scheduled observation is missing peak evidence, not a success.
-      connectionMisses.miss('busy');
+      connectionMisses.miss('busy', Date.now());
       return;
     }
     const task = connectionProbe
@@ -202,7 +202,7 @@ export async function startLoadPlatformSampler(
         }
       })
       .catch((error: unknown) =>
-        connectionMisses.miss(error instanceof PsqlSessionError ? error.kind : 'error')
+        connectionMisses.miss(error instanceof PsqlSessionError ? error.kind : 'error', Date.now())
       )
       .finally(() => {
         connectionSample = undefined;
@@ -369,8 +369,6 @@ export async function startLoadPlatformSampler(
           sampleResources(false);
         }
         await Promise.all(pendingSamples);
-        // Probes end here; the final statement reads below are not probe time.
-        const samplingEndedAt = Date.now();
         connectionProbe.close();
 
         let finalSnapshotAtMs = Date.now();
@@ -410,7 +408,7 @@ export async function startLoadPlatformSampler(
         const connectionSampling = {
           attempts: connectionAttempts,
           succeeded: connectionSuccesses,
-          ...connectionMisses.summary(samplingEndedAt),
+          ...connectionMisses.summary(),
         };
         return {
           ...summarizeObservedPeaks({

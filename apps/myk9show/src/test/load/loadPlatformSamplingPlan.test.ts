@@ -27,14 +27,14 @@ describe('connection probe misses (MYK9-3258)', () => {
     const tracker = connectionMissTracker();
     tracker.start(0);
     tracker.success(2_000);
-    tracker.miss('busy');
-    tracker.miss('busy');
-    tracker.miss('timeout');
+    tracker.miss('busy', 4_000);
+    tracker.miss('busy', 6_000);
+    tracker.miss('timeout', 17_000);
     tracker.success(19_000);
-    tracker.miss('error');
+    tracker.miss('error', 21_000);
     tracker.success(21_000);
 
-    expect(tracker.summary(23_000)).toEqual({
+    expect(tracker.summary()).toEqual({
       failures: [
         { kind: 'busy', count: 2 },
         { kind: 'timeout', count: 1 },
@@ -44,14 +44,26 @@ describe('connection probe misses (MYK9-3258)', () => {
     });
   });
 
-  it('counts a silent tail up to stop as a gap', () => {
+  it('ends a missed tail at the last probe outcome, not at a later stop', () => {
     const tracker = connectionMissTracker();
     tracker.start(0);
     tracker.success(2_000);
-    expect(tracker.summary(40_000)).toEqual({ failures: [], longestGapMs: 38_000 });
+    tracker.miss('timeout', 40_000);
+    // Whatever stop() does after this (slow statement or Metrics API reads) is not probe time.
+    expect(tracker.summary()).toEqual({
+      failures: [{ kind: 'timeout', count: 1 }],
+      longestGapMs: 38_000,
+    });
+  });
+
+  it('reports no gap after the last answered probe when nothing came after it', () => {
+    const tracker = connectionMissTracker();
+    tracker.start(0);
+    tracker.success(2_000);
+    expect(tracker.summary()).toEqual({ failures: [], longestGapMs: 2_000 });
   });
 
   it('has no gap to report before sampling started', () => {
-    expect(connectionMissTracker().summary(10)).toEqual({ failures: [] });
+    expect(connectionMissTracker().summary()).toEqual({ failures: [] });
   });
 });

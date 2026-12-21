@@ -34,10 +34,17 @@ export interface ConnectionMissSummary {
   longestGapMs?: number;
 }
 
+/**
+ * The stretch ends at the last probe outcome the tracker saw, never at a time
+ * the caller passes: stop() goes on to slow reads (statement snapshot, the
+ * stop-time Metrics API read) that are not probe time, and twice a passed-in
+ * end time counted them as a probe outage.
+ */
 export function connectionMissTracker() {
   const counts = new Map<ConnectionSamplingFailure['kind'], number>();
   let startedAt: number | undefined;
   let lastSuccessAt: number | undefined;
+  let lastOutcomeAt: number | undefined;
   let longestGapMs = 0;
   return {
     start(atMs: number) {
@@ -47,13 +54,17 @@ export function connectionMissTracker() {
       const since = lastSuccessAt ?? startedAt;
       if (since !== undefined) longestGapMs = Math.max(longestGapMs, atMs - since);
       lastSuccessAt = atMs;
+      lastOutcomeAt = atMs;
     },
-    miss(kind: ConnectionSamplingFailure['kind']) {
+    miss(kind: ConnectionSamplingFailure['kind'], atMs: number) {
       counts.set(kind, (counts.get(kind) ?? 0) + 1);
+      lastOutcomeAt = Math.max(lastOutcomeAt ?? atMs, atMs);
     },
-    summary(atMs: number): ConnectionMissSummary {
+    summary(): ConnectionMissSummary {
       const since = lastSuccessAt ?? startedAt;
-      const gap = since === undefined ? undefined : Math.max(longestGapMs, atMs - since);
+      const end = lastOutcomeAt ?? since;
+      const gap =
+        since === undefined || end === undefined ? undefined : Math.max(longestGapMs, end - since);
       return {
         failures: (['busy', 'timeout', 'error'] as const)
           .filter(kind => (counts.get(kind) ?? 0) > 0)

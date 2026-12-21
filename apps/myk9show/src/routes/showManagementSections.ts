@@ -200,3 +200,12 @@ export const SHOW_MANAGEMENT_CHILD_ROUTE_PATHS: readonly string[] = [
 export const SHOW_SHELL_CHILD_SEGMENTS: readonly string[] = [
   ...new Set(SHOW_MANAGEMENT_CHILD_ROUTE_PATHS.map(path => path.split('/')[0]!)),
 ];
+
+/**
+ * Whether the show page folds its breadcrumb row. Show Desk folds it with a class open on a
+ * laptop (MYK9-1989); Entry Forms always does, because the header's Shows button and the rail's
+ * Home already cover it (MYK9-3247).
+ */
+export function foldsCrumb(section: string | undefined, classSelectedOnLaptop: boolean): boolean {
+  return section === 'entries' || (section === undefined && classSelectedOnLaptop);
+}

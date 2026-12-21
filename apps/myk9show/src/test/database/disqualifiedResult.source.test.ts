@@ -79,8 +79,11 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
     const fn = definitions.get('refresh_class_scoring_state')!;
     // Redefined by MYK9-1230 (manual classes are placed), then MYK9-2770, which reads the one SQL
     // statement of "accounted for" (private.entry_is_accounted, whose set names disqualified).
-    expect(fn.file).toBe('20261205222700_myk9_2770_withdrawn_result_settles.sql');
-    expect(fn.body).toContain('AND private.entry_is_accounted(is_scored, result_status)');
+    // MYK9-3341 writes that helper's body inline here, so it is not called once per row.
+    expect(fn.file).toBe('20261221215700_myk9_3341_cheaper_score_saves.sql');
+    expect(fn.body).toMatch(
+      /lower\(btrim\(coalesce\(result_status, ''\)\)\)\s+IN \('absent', 'excused', 'disqualified', 'withdrawn'\)/
+    );
     expect(accountedHelper()).toContain("IN ('absent', 'excused', 'disqualified', 'withdrawn')");
   });
 

@@ -394,6 +394,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2899_submit_entries_merged_handler_test.sql"
   "$TEST_DIR/myk9_3017_replication_changes_since_test.sql"
   "$TEST_DIR/myk9_3244_replication_class_bundle_test.sql"
+  "$TEST_DIR/myk9_3341_entry_trigger_guards_test.sql"
   "$TEST_DIR/schema_security_invariants_test.sql"
 )
 

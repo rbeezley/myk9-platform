@@ -192,10 +192,9 @@ export async function runBrowserLoad(
     // Each exhibitor session acts as its own load account (MYK9-3335), so a shard signs in only
     // the accounts its sessions use: browsers get a stored browser state, readers an API token.
     const exhibitorPassword = resolveLoadExhibitorPassword(process.env);
-    const exhibitorAccounts = assignExhibitorAccounts([
-      ...generation.browser,
-      ...generation.virtualUser,
-    ]);
+    // From the whole scenario, not this shard's slice: a slice would restart every shard at the
+    // first account and leave most accounts idle.
+    const exhibitorAccounts = assignExhibitorAccounts(allAssignments);
     const accountsFor = (sessions: readonly LoadSessionAssignment[]) => [
       ...new Set(sessions.flatMap(session => exhibitorAccounts.get(session.sequence) ?? [])),
     ];

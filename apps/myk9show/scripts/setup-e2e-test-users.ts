@@ -372,6 +372,42 @@ async function reconcileRoles(
   }
 }
 
+/**
+ * The account's auth user, searching every page. listUsers returns 50 users by default, and this
+ * script now provisions over a hundred, so an unpaged lookup misses accounts on a re-run and then
+ * tries to create them again.
+ */
+async function findAuthUserByEmail(email: string): Promise<User | undefined> {
+  const perPage = 200;
+  for (let page = 1; page <= 50; page += 1) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage });
+    if (error) throw new Error(`Auth user lookup failed: ${error.message}`);
+    const match = data.users.find(candidate => candidate.email?.toLowerCase() === email);
+    if (match) return match;
+    if (data.users.length < perPage) return undefined;
+  }
+  return undefined;
+}
+
+/**
+ * A load exhibitor must not be sent to /onboarding, or every browser session for it waits on a
+ * page that never renders (MYK9-3335). Mirrors scripts/entry-rush-fixture.ts.
+ */
+async function completeOnboarding(authUserId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from('exhibitor_profiles')
+    .update({ onboarding_completed_at: new Date().toISOString() })
+    .eq('auth_user_id', authUserId)
+    .is('onboarding_completed_at', null)
+    .select('id');
+  if (error) throw new Error(`Exhibitor onboarding update failed: ${error.message}`);
+  console.log(
+    data && data.length > 0
+      ? '  Exhibitor onboarding completed'
+      : '  Exhibitor onboarding already complete'
+  );
+}
+
 async function createTestUser(user: TestUser): Promise<TestUserResult> {
   const { email, passwordEnv, firstName, lastName, address, roles } = user;
   const password = process.env[passwordEnv];
@@ -391,10 +427,7 @@ async function createTestUser(user: TestUser): Promise<TestUserResult> {
   console.log(`\nProcessing: ${email}`);
 
   try {
-    const { data: existingUsers } = await supabase.auth.admin.listUsers();
-    const existingUser = (existingUsers?.users as User[] | undefined)?.find(
-      candidate => candidate.email === email
-    );
+    const existingUser = await findAuthUserByEmail(email);
     let userId: string;
 
     if (existingUser) {
@@ -485,6 +518,7 @@ async function createTestUser(user: TestUser): Promise<TestUserResult> {
       throw new Error('No people profile ID - cannot reconcile RBAC roles');
     } else {
       await reconcileRoles(peopleId, userId, roles);
+      if (!isPreview && LOAD_EXHIBITOR_EMAILS.includes(email)) await completeOnboarding(userId);
     }
 
     return { success: true, email, userId };

@@ -87,6 +87,24 @@ describe('load exhibitor accounts (MYK9-3335)', () => {
     }
   });
 
+  it('keeps readers evenly spread when each shard takes its own slice of the scenario', () => {
+    const assignments = buildSessionAssignments(G9_NORMAL_SCENARIO);
+    const accounts = assignExhibitorAccounts(assignments);
+    const readers = assignments.filter(
+      a => a.kind === 'exhibitor-read' || a.kind === 'run-order-read'
+    );
+    const perAccount = new Map<number, number>();
+    for (const reader of readers) {
+      const ordinal = accounts.get(reader.sequence)!;
+      perAccount.set(ordinal, (perAccount.get(ordinal) ?? 0) + 1);
+    }
+    // Shards must not re-derive this from their slice: that restarts each at the first account.
+    expect(Math.max(...perAccount.values())).toBeLessThanOrEqual(
+      Math.ceil(readers.length / perAccount.size) + 3
+    );
+    expect(perAccount.size).toBeGreaterThan(40);
+  });
+
   it('is deterministic for a shard that holds only some of the sessions', () => {
     const assignments: LoadSessionAssignment[] = buildSessionAssignments(G9_NORMAL_SCENARIO);
     const first = assignExhibitorAccounts(assignments);
@@ -119,6 +137,11 @@ describe('describeLoadExhibitorOwnership', () => {
     const problems = describeLoadExhibitorOwnership(oneAccount, people).join(' | ');
     expect(problems).toContain('252 load dogs are not owned by their own load exhibitor');
     expect(problems).toContain('owns 252 load dogs');
+  });
+
+  it('flags an unseeded database', () => {
+    const problems = describeLoadExhibitorOwnership([], people).join(' | ');
+    expect(problems).toContain('found 0 load dogs, expected 252');
   });
 
   it('flags accounts that are not provisioned', () => {

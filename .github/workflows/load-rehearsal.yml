@@ -385,7 +385,9 @@ jobs:
       - name: Verify load exhibitor ownership after reseed
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          E2E_LOAD_EXHIBITOR_PASSWORD: ${{ secrets.E2E_LOAD_EXHIBITOR_PASSWORD }}
         run: pnpm --filter @myk9/show exec tsx scripts/load-exhibitor-preflight.ts
 
       # Read at the last moment before load. The cleanup job reads it again; a

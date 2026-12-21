@@ -119,7 +119,12 @@ export async function signInLoadExhibitor(
   });
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error || !data.session) {
-    throw new Error(`Could not sign in ${email}: ${error?.message ?? 'no session'}`);
+    // The status stays in the message: the setup retry treats a 5xx as transient by reading it.
+    const status =
+      error && 'status' in error && typeof error.status === 'number' ? error.status : undefined;
+    throw new Error(
+      `Could not sign in ${email}: ${error?.message ?? 'no session'}${status ? ` (HTTP ${status})` : ''}`
+    );
   }
   return data.session.access_token;
 }
@@ -145,6 +150,12 @@ export function describeLoadExhibitorOwnership(
     problems.push(
       `${missing.length} of ${LOAD_EXHIBITOR_COUNT} load exhibitor accounts are not provisioned ` +
         `(first: ${missing[0]})`
+    );
+  }
+  const expectedDogs = LOAD_SHOWS.reduce((total, show) => total + show.dogCount, 0);
+  if (dogs.length !== expectedDogs) {
+    problems.push(
+      `found ${dogs.length} load dogs, expected ${expectedDogs}; reseed the load fixture`
     );
   }
   const dogsPerOwner = new Map<string, number>();

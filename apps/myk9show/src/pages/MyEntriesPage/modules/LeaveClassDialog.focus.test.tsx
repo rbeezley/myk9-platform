@@ -12,7 +12,7 @@
  * and the real `LeaveClassDialog`, wired the way the page wires them, with one
  * dog in two shows. Only the network edges are mocked.
  */
-import { chooseDoorOption, optionsButtonName } from './classDoor.testHelpers';
+import { chooseDoorOption, expectNoDoorOption, optionsButtonName } from './classDoor.testHelpers';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useState } from 'react';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -178,6 +178,8 @@ describe('Leaving a class keeps focus in THAT show (MYK9-658)', () => {
     expect(
       screen.getByRole('region', { name: 'Heartland Scent Work Classic' })
     ).not.toContainElement(active);
+    // The refreshed row reads pulled: no Options menu in this show still offers to leave the class.
+    await expectNoDoorOption(fall);
   });
 
   it('control — "Keep my entry" returns focus to the still-mounted control', async () => {

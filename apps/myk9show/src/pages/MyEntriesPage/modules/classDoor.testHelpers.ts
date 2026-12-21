@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 
@@ -42,12 +42,12 @@ export async function chooseDoorOption(
 }
 
 /**
- * Asserts no row offers "Change or leave this class": a row with no Options
+ * Asserts no row (in `container`, default the whole page) offers "Change or leave this class": a row with no Options
  * menu at all passes, and a row whose menu holds other items is opened and read.
  */
-export async function expectNoDoorOption(): Promise<void> {
+export async function expectNoDoorOption(container: HTMLElement = document.body): Promise<void> {
   const user = userEvent.setup();
-  for (const options of screen.queryAllByRole('button', { name: /^Options for / })) {
+  for (const options of within(container).queryAllByRole('button', { name: /^Options for / })) {
     await user.click(options);
     await screen.findByRole('menu');
     expect(screen.queryByRole('menuitem', { name: /^Change or leave this class/ })).toBeNull();

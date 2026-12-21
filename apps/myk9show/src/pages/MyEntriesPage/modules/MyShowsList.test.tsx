@@ -231,6 +231,20 @@ describe('MyShowsList — the self-check-in cascade and settled classes (task 3.
     ).toBeVisible();
   });
 
+  it("leaves the day button to the Today panel when the panel offers that dog's check-in", () => {
+    const orders = toOrders(twoClassesTodayRows());
+    renderList({
+      filteredEntries: orders,
+      dayCheckInInPanel: new Set([`${orders[0].showId}:dog-pilot`]),
+    });
+    expect(
+      screen.queryByRole('button', { name: 'Check in Pilot for all 2 classes today' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Check in Pilot for Buried Novice A' })
+    ).toBeVisible();
+  });
+
   it('puts today first and keeps the confirmation after reloading saved rows', async () => {
     const rows = twoClassesTodayRows();
     const classes = rows[0].classes;

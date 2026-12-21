@@ -58,6 +58,8 @@ export interface MyShowDogCardProps {
   /** The rows were never confirmed, so the card makes no claim about money (MYK9-629). */
   moneyUnknown?: boolean | undefined;
   seenResultReleaseKeys: Set<string>;
+  /** See MyShowsList: dogs whose day check-in the Today panel offers. */
+  dayCheckInInPanel?: ReadonlySet<string> | undefined;
   onCheckInDay: (dog: MyShowDog, classes: MyShowClass[]) => void;
   onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
   /** Orders the exhibitor may still edit; the door offers "Change who handles" for these. */
@@ -86,6 +88,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
   isPendingReview,
   moneyUnknown = false,
   seenResultReleaseKeys,
+  dayCheckInInPanel,
   onCheckInDay,
   onOpenCheckIn,
   editableOrderIds,
@@ -142,7 +145,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
               {confirmation}
             </span>
           )}
-          {targets.length > 0 && (
+          {targets.length > 0 && !dayCheckInInPanel?.has(`${showId}:${dog.dogId}`) && (
             // The dog name and count must wrap even at phone widths (MYK9-809).
             <Button
               type="button"

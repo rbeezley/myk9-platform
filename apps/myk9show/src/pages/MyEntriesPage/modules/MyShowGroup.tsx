@@ -86,6 +86,8 @@ export interface MyShowGroupProps {
   seenResultReleaseKeys: Set<string>;
   /** The one class (MYK9-1944) whose show block asks the results-public question (MYK9-2386). */
   resultsPromptClassId?: string | null | undefined;
+  /** See MyShowsList: dogs whose day check-in the Today panel offers. */
+  dayCheckInInPanel?: ReadonlySet<string> | undefined;
   onCheckInDay: (dog: MyShowDog, classes: MyShowClass[]) => void;
   onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
   /** One editable order opens directly; several open the picker (design D9). */
@@ -111,6 +113,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
   paperClassIds,
   seenResultReleaseKeys,
   resultsPromptClassId,
+  dayCheckInInPanel,
   onCheckInDay,
   onOpenCheckIn,
   onOpenEdit,
@@ -402,6 +405,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                   (dog.entryStatusKind ?? 'pending') === 'pending'
                 }
                 seenResultReleaseKeys={seenResultReleaseKeys}
+                dayCheckInInPanel={dayCheckInInPanel}
                 onCheckInDay={onCheckInDay}
                 onOpenCheckIn={onOpenCheckIn}
                 editableOrderIds={editableOrderIds}

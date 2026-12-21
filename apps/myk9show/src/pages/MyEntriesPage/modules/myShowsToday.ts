@@ -114,6 +114,11 @@ export interface TodayPanelModel {
   untimed: TodayRun[];
   /** Today's date as the trial calendar reads it ("Sat, Jan 16"), when known. */
   dayLabel: string | undefined;
+  /**
+   * `showId:dogId` of every dog the panel carries a day check-in for. The dog card leaves its day
+   * button to the panel for these, so one dog never offers the same check-in twice.
+   */
+  dayCheckInKeys: ReadonlySet<string>;
 }
 
 const EMPTY: TodayPanelModel = {
@@ -122,6 +127,7 @@ const EMPTY: TodayPanelModel = {
   later: [],
   untimed: [],
   dayLabel: undefined,
+  dayCheckInKeys: new Set(),
 };
 
 /** Trials carry a resolved zone; the migration default covers legacy rows (as dayCheckIn). */
@@ -272,7 +278,10 @@ export function buildTodayPanel(
         ...shows.filter(s => s.showId !== next.showId),
       ]
     : shows;
-  return { shows: ordered, next, later: runs.slice(1), untimed, dayLabel };
+  const dayCheckInKeys = new Set(
+    ordered.flatMap(show => show.dogs.map(dog => `${show.showId}:${dog.dog.dogId}`))
+  );
+  return { shows: ordered, next, later: runs.slice(1), untimed, dayLabel, dayCheckInKeys };
 }
 
 const COUNT_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five'];

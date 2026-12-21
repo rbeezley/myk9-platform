@@ -179,7 +179,7 @@ export function TodayPanel({ model }: { model: TodayPanelModel }) {
             type="button"
             variant={index === 0 ? 'default' : 'outline'}
             onClick={() => void openShow(show.showId)}
-            className="min-h-11 max-w-full whitespace-normal text-left"
+            className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-left"
           >
             {multi ? `Open Ringside for ${show.showName}` : 'Open Ringside'}
             <ChevronRight size={16} aria-hidden="true" />

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
-import { makeUndatedClass, makeZonelessClass } from '@/test/fixtures/missingValuesFixtures';
+import { makeUndatedClass } from '@/test/fixtures/missingValuesFixtures';
 import { MyShowsList } from './MyShowsList';
 import type { MyEntry } from './my-entries-types';
 
@@ -88,14 +88,6 @@ describe('My Shows — show day on missing values (MYK9-1557, MYK9-1655)', () =>
 
   it('says nothing about an unknown day when an undated class sits beside one that runs today', () => {
     renderRows([{ ...base, classes: [makeUndatedClass(), makeClass({ id: 'c-dated' })] }]);
-    expect(screen.queryByText(/waiting on a trial date/i)).not.toBeInTheDocument();
-  });
-
-  it('does not call a zoneless class today before Eastern reaches the trial day', () => {
-    // 03:00Z on the 24th: Saturday in UTC, still Friday night in Eastern. The zoneless
-    // class has a known date, so the card says nothing about an unknown day either.
-    const fridayNightEastern = new Date('2026-10-24T03:00:00Z');
-    renderRows([{ ...base, classes: [makeZonelessClass()] }], fridayNightEastern);
     expect(screen.queryByText(/waiting on a trial date/i)).not.toBeInTheDocument();
   });
 });

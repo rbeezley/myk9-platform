@@ -49,6 +49,11 @@ describe('buildTodayPanel (MYK9-3294)', () => {
     expect(model.shows.map(show => show.showName)).toEqual(['Heartland Scent Work Classic']);
     expect(model.next && summary([model.next])).toEqual(['Hazel: Container 1']);
     expect(summary(model.later)).toEqual(['Bear: Interior 1', 'Hazel: Interior 2']);
+    expect([model.next, ...model.later].map(run => run?.startTime)).toEqual([
+      '9:15 AM',
+      '10:40 AM',
+      '1:30 PM',
+    ]);
     expect(model.untimed).toEqual([]);
     expect(model.dayLabel).toBe('Sat, Oct 24');
   });
@@ -69,6 +74,46 @@ describe('buildTodayPanel (MYK9-3294)', () => {
       armband: undefined,
       runOrder: undefined,
     });
+  });
+
+  it('lets the posted running order decide between two dogs in one class, whatever their armbands', () => {
+    const model = build([
+      dogRow(
+        'ace',
+        'Ace',
+        [cls('a1', 'Interior 1', '9:00 AM', { classId: 'int-1', runOrder: 9 })],
+        {
+          armband: '100',
+        }
+      ),
+      dogRow(
+        'zed',
+        'Zed',
+        [cls('z1', 'Interior 1', '9:00 AM', { classId: 'int-1', runOrder: 3 })],
+        {
+          armband: '200',
+        }
+      ),
+    ]);
+    expect(model.next && summary([model.next])).toEqual(['Zed: Interior 1']);
+    expect(summary(model.later)).toEqual(['Ace: Interior 1']);
+  });
+
+  it('puts a dog with no posted running order after one with an order in the same class', () => {
+    const model = build([
+      dogRow('ace', 'Ace', [cls('a1', 'Interior 1', '9:00 AM', { classId: 'int-1' })], {
+        armband: '100',
+      }),
+      dogRow(
+        'zed',
+        'Zed',
+        [cls('z1', 'Interior 1', '9:00 AM', { classId: 'int-1', runOrder: 4 })],
+        {
+          armband: '200',
+        }
+      ),
+    ]);
+    expect(model.next && summary([model.next])).toEqual(['Zed: Interior 1']);
   });
 
   it('never gives a class with no posted time a place in the day', () => {
@@ -134,6 +179,27 @@ describe('buildTodayPanel (MYK9-3294)', () => {
     expect(model.shows).toHaveLength(1);
   });
 
+  describe('a trial with no timezone (MYK9-1557, MYK9-1655)', () => {
+    const zoneless = (now: Date) =>
+      build(
+        [
+          dogRow('hazel', 'Hazel', [
+            cls('h1', 'Container 1', '9:15 AM', { trialTimezone: undefined }),
+          ]),
+        ],
+        now
+      );
+
+    it('reckons the day in Eastern, so Friday 11 PM Eastern is not yet the trial day', () => {
+      // 03:00Z on the 24th: Saturday in UTC, still Friday night in Eastern.
+      expect(zoneless(new Date('2026-10-24T03:00:00Z')).shows).toEqual([]);
+    });
+
+    it('shows the day once Eastern reaches it', () => {
+      expect(zoneless(new Date('2026-10-24T14:00:00Z')).shows).toHaveLength(1);
+    });
+  });
+
   describe('two shows today', () => {
     const redbud = {
       showId: 'show-redbud',
@@ -154,9 +220,13 @@ describe('buildTodayPanel (MYK9-3294)', () => {
       ]);
     });
 
-    it('keeps each show’s block when the shows are in different zones', () => {
+    it('orders runs in two zones by their real start, not their clock readings', () => {
+      // 11:15 AM Mountain is 12:15 PM Central: before Willow's 1:00 PM Central, after 12:00 PM.
       const model = build([
-        dogRow('willow', 'Willow', [cls('w1', 'Container 1', '1:00 PM')]),
+        dogRow('willow', 'Willow', [
+          cls('w1', 'Container 1', '1:00 PM'),
+          cls('w2', 'Interior 1', '12:00 PM'),
+        ]),
         dogRow(
           'juni',
           'Juni',
@@ -164,8 +234,8 @@ describe('buildTodayPanel (MYK9-3294)', () => {
           redbud
         ),
       ]);
-      expect(model.next && summary([model.next])).toEqual(['Willow: Container 1']);
-      expect(summary(model.later)).toEqual(['Juni: Buried 1']);
+      expect(model.next && summary([model.next])).toEqual(['Willow: Interior 1']);
+      expect(summary(model.later)).toEqual(['Juni: Buried 1', 'Willow: Container 1']);
     });
   });
 });

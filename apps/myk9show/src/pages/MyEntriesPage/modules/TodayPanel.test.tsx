@@ -101,6 +101,20 @@ describe('TodayPanel (MYK9-3294)', () => {
     }
     expect(screen.getByRole('heading', { name: 'Later today' })).toBeInTheDocument();
     expect(screen.getByText('Interior Novice A', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('1:00 PM')).toBeInTheDocument();
+  });
+
+  it('shows a named ring on a later run, as posted', () => {
+    vi.mocked(useMyShowJudges).mockReturnValue({});
+    renderPanel(
+      model({
+        next: run({}),
+        later: [
+          run({ key: 'e2', dogName: 'Ranger', startTime: '1:00 PM', ring: 'Gym', armband: '215' }),
+        ],
+      })
+    );
+    expect(screen.getByText('Gym · Armband 215')).toBeInTheDocument();
   });
 
   it('leaves out every fact that is not posted', () => {

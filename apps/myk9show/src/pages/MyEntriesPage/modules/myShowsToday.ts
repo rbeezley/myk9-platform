@@ -11,6 +11,7 @@
  */
 
 import { parseStoredClockTime } from '@myk9/core/clock-time';
+import { zonedTimeToUtcDate } from '@/features/lifecycle-emails/schedule';
 import { isShowPastInTrialZones, trialDayState } from './dayCheckIn';
 import type { MyShowClass, MyShowGroup } from './groupEntriesByShow';
 import { isExpectedClass, isOutstandingClass } from './myShowLifecycle';
@@ -67,8 +68,30 @@ const EMPTY: TodayPanelModel = {
   dayLabel: undefined,
 };
 
-function minutes(time: string | undefined): number | null {
-  return time ? parseStoredClockTime(time) : null;
+/** Trials carry a resolved zone; the migration default covers legacy rows (as dayCheckIn). */
+const DEFAULT_TIMEZONE = 'America/New_York';
+
+/**
+ * The real instant a class starts: its posted wall-clock time on the trial's calendar day, in
+ * the trial's own zone. Null when no time is posted. Comparing instants, never bare clock times,
+ * keeps 11:15 AM Mountain after 11:00 AM Central on a two-zone day.
+ */
+function startInstant(cls: MyShowClass): number | null {
+  const at = cls.startTime ? parseStoredClockTime(cls.startTime) : null;
+  const date = cls.trialDate;
+  if (at === null || !date || Number.isNaN(date.getTime())) return null;
+  return zonedTimeToUtcDate(
+    {
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+      hour: Math.floor(at / 60),
+      minute: at % 60,
+      second: 0,
+      millisecond: 0,
+    },
+    cls.trialTimezone || DEFAULT_TIMEZONE
+  ).getTime();
 }
 
 /**
@@ -108,12 +131,7 @@ function todaysClasses(classes: readonly MyShowClass[], now: Date): MyShowClass[
 
 export function buildTodayPanel(groups: readonly MyShowGroup[], now: Date): TodayPanelModel {
   const shows: TodayShow[] = [];
-  const timed: Array<{
-    run: TodayRun;
-    minutes: number;
-    zone: string | undefined;
-    showIndex: number;
-  }> = [];
+  const timed: Array<{ run: TodayRun; at: number; showIndex: number }> = [];
   const untimed: TodayRun[] = [];
   let dayLabel: string | undefined;
   for (const group of groups) {
@@ -152,23 +170,22 @@ export function buildTodayPanel(groups: readonly MyShowGroup[], now: Date): Toda
           ring: cls.ring,
           runOrder: cls.runOrder != null && cls.runOrder > 0 ? cls.runOrder : undefined,
         };
-        const at = minutes(cls.startTime);
+        const at = startInstant(cls);
         if (at === null) untimed.push(run);
-        else timed.push({ run, minutes: at, zone: cls.trialTimezone, showIndex });
+        else timed.push({ run, at, showIndex });
       }
     }
     if (entered) shows.push(show);
   }
   if (shows.length === 0) return EMPTY;
 
-  // Posted times are wall-clock times in each trial's own zone. They interleave only when every
-  // timed run shares one zone; otherwise each show keeps its own block rather than being put in
-  // an order the clocks do not support.
-  const oneZone = new Set(timed.map(run => run.zone)).size <= 1;
-  timed.sort((a, b) =>
-    oneZone || a.showIndex === b.showIndex
-      ? a.minutes - b.minutes || a.showIndex - b.showIndex
-      : a.showIndex - b.showIndex
+  // Soonest start first. Two dogs in one class share its start time, so the secretary's posted
+  // running order decides between them; a dog with no posted order goes after one with an order.
+  timed.sort(
+    (a, b) =>
+      a.at - b.at ||
+      (a.run.runOrder ?? Number.MAX_SAFE_INTEGER) - (b.run.runOrder ?? Number.MAX_SAFE_INTEGER) ||
+      a.showIndex - b.showIndex
   );
   const runs = timed.map(item => item.run);
   const next = runs[0] ?? null;

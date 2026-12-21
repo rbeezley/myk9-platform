@@ -1,37 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import {
-  SIMPLE_CLASS_STATUSES,
-  alternateClassStatus,
-  parseSimpleClassStatus,
-} from './loadClassEdit';
+import { CLASS_EDIT_STATUSES } from './loadClassEdit';
 
-describe('alternateClassStatus', () => {
-  it('always moves to a different status than the current one', () => {
-    for (const status of SIMPLE_CLASS_STATUSES) {
-      expect(alternateClassStatus(status)).not.toBe(status);
+describe('CLASS_EDIT_STATUSES', () => {
+  it('makes two different single-click changes and ends on In Progress', () => {
+    expect(CLASS_EDIT_STATUSES).toEqual(['Setup', 'In Progress']);
+  });
+
+  it('never uses a status that opens a follow-up time dialog', () => {
+    for (const status of CLASS_EDIT_STATUSES) {
+      expect(['Briefing', 'Break', 'Start Time']).not.toContain(status);
     }
-  });
-
-  it('moves the fixture default (No Status) to In Progress', () => {
-    expect(alternateClassStatus('No Status')).toBe('In Progress');
-  });
-
-  it('moves In Progress to Setup, not back to itself', () => {
-    expect(alternateClassStatus('In Progress')).toBe('Setup');
-  });
-});
-
-describe('parseSimpleClassStatus', () => {
-  it('reads the label from the tile text the dialog renders', () => {
-    expect(parseSimpleClassStatus('In Progress\nCurrent\nDogs are being judged')).toBe(
-      'In Progress'
-    );
-    expect(parseSimpleClassStatus('No Status\nCurrent\nClear the class status')).toBe('No Status');
-  });
-
-  it('refuses a status whose change needs a follow-up time dialog', () => {
-    expect(() => parseSimpleClassStatus('Briefing\nCurrent\nJudge is briefing handlers')).toThrow(
-      /needs a time dialog/
-    );
   });
 });

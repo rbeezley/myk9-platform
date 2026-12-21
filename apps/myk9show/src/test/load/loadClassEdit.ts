@@ -1,36 +1,25 @@
 import type { Page } from '@playwright/test';
 
 /**
- * The secretary's class edit: change a class's status through Class Options, then put it
- * back (MYK9-3343). Every step is the real menu a secretary uses, so the write goes through
- * `ringside_update_class` exactly as a show-day edit does and contends with the scorers on
- * the same class row.
+ * The secretary's class edit: two real status changes through Class Options (MYK9-3343). Every
+ * step is the menu a secretary uses, so the writes go through `ringside_update_class` and
+ * contend with the scorers on the same class row.
  *
  * Status, not Max Time. The load fixture's scored class is Container Advanced, whose AKC
  * time is fixed by the rulebook, so Set Max Time offers nothing to change there (verified
- * on the isolated stack: the dialog is read-only for it). Status is single-click on every
- * class and reversible, and the first change is checked before the second is made.
+ * on the isolated stack: the dialog is read-only for it).
+ *
+ * What the edit does NOT assert: the status the dialog shows afterwards. A class's status is
+ * derived on the server as dogs are scored (`refresh_class_scoring_state`), so while the
+ * scorers work the same class the displayed value legitimately moves on its own, and neither
+ * reading the original nor expecting the chosen value to stick is reliable (agy review of
+ * PR 5603). The edit ends on In Progress, the state scoring derives anyway, so it leaves
+ * nothing to put back. It proves each write by its menu round trip: the tile is clicked and
+ * Class Options comes back.
  */
 
-/** The single-click statuses: no follow-up time dialog, so the edit is one click each way. */
-export const SIMPLE_CLASS_STATUSES = ['No Status', 'Setup', 'In Progress'] as const;
-export type SimpleClassStatus = (typeof SIMPLE_CLASS_STATUSES)[number];
-
-/** The status to move to first. Never the current one, so the first click is a real change. */
-export function alternateClassStatus(current: SimpleClassStatus): SimpleClassStatus {
-  return current === 'In Progress' ? 'Setup' : 'In Progress';
-}
-
-export function parseSimpleClassStatus(tileText: string): SimpleClassStatus {
-  const label = tileText.trim().split('\n')[0]?.trim() ?? '';
-  const match = SIMPLE_CLASS_STATUSES.find(status => status === label);
-  if (!match) {
-    throw new Error(
-      `Class status "${label}" needs a time dialog; the load class edit only restores ${SIMPLE_CLASS_STATUSES.join(', ')}.`
-    );
-  }
-  return match;
-}
+/** The two single-click statuses used, in order. Neither opens a follow-up time dialog. */
+export const CLASS_EDIT_STATUSES = ['Setup', 'In Progress'] as const;
 
 async function openStatusDialog(page: Page): Promise<void> {
   await page
@@ -47,14 +36,8 @@ async function openStatusDialog(page: Page): Promise<void> {
     .click();
 }
 
-async function currentStatus(page: Page): Promise<SimpleClassStatus> {
-  const current = page.getByRole('dialog').locator('button[aria-current="true"]').first();
-  await current.waitFor({ state: 'visible', timeout: 20_000 });
-  return parseSimpleClassStatus(await current.innerText());
-}
-
 /** Picking a status returns to the Class Options menu; wait for its Status tile. */
-async function chooseStatus(page: Page, status: SimpleClassStatus): Promise<void> {
+async function chooseStatus(page: Page, status: string): Promise<void> {
   await page
     .getByRole('dialog')
     .getByRole('button', { name: new RegExp(`^${status}`) })
@@ -70,27 +53,14 @@ async function chooseStatus(page: Page, status: SimpleClassStatus): Promise<void
     .getByRole('dialog')
     .getByRole('button', { name: /^Status/ })
     .click();
-  // The tile marks the new status once the local write lands; give it a moment, not a guess.
-  const deadline = Date.now() + 20_000;
-  let now = await currentStatus(page);
-  while (now !== status && Date.now() < deadline) {
-    await page.waitForTimeout(250);
-    now = await currentStatus(page);
-  }
-  if (now !== status) {
-    throw new Error(`Class status did not change to "${status}"; the dialog shows "${now}".`);
-  }
 }
 
-/**
- * Opens the class page's status dialog, moves the status once, and restores it. Throws if
- * either change does not show; the caller's session runner records that as a failure.
- */
+/** Opens the status dialog and makes the two changes, then closes the menus. */
 export async function runClassStatusEdit(page: Page): Promise<void> {
   await openStatusDialog(page);
-  const original = await currentStatus(page);
-  await chooseStatus(page, alternateClassStatus(original));
-  await chooseStatus(page, original);
+  for (const status of CLASS_EDIT_STATUSES) {
+    await chooseStatus(page, status);
+  }
   // Close whatever is stacked (Class Options, and the ringside menu under it) so the next
   // visit starts from the page itself.
   for (let attempt = 0; attempt < 4 && (await page.getByRole('dialog').count()) > 0; attempt++) {

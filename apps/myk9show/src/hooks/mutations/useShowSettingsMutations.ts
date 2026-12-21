@@ -10,7 +10,7 @@ import { markUnreachableIfTransportFailure, timeoutSignal } from '@/lib/serverRe
 import type { TablesInsert } from '@/types/supabase';
 import type { VisibilityPreset, VisibilityTiming } from '@myk9/secretary';
 import { settingsQueryKeys, type ShowSettings } from '../queries/useShowSettingsDatabase';
-import { selfCheckinKeys } from '../queries/useSelfCheckinEnabled';
+import { selfCheckinKeys } from '../queries/selfCheckinRefresh';
 
 interface SettingsRequestResult {
   error: unknown;

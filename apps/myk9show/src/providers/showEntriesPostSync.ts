@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
-import { refreshSelfCheckinAfterClassSync } from '@/hooks/queries/useSelfCheckinEnabled';
+import { refreshSelfCheckinAfterClassSync } from '@/hooks/queries/selfCheckinRefresh';
 import { getPostSyncInvalidationKeys } from './replicationSyncStatus';
 
 /**

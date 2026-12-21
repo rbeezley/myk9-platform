@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
+import { useLocation } from 'react-router-dom';
 import { render } from '@/test/utils/testUtils';
 import { UserRole } from '@/types/auth-types';
 import { useUserStore } from '@/store/userStore';
@@ -69,5 +70,30 @@ describe('DogSelectionStepEnhanced Exhibitor & Dog(s)', { timeout: JOURNEY_TIMEO
 
     expect(await screen.findByLabelText(/First Name/i)).toHaveValue('');
     expect(screen.getByLabelText(/Last Name/i)).toHaveValue('');
+  });
+
+  // MYK9-3326: "Add another entry" on the staff receipt lands here with start=new-exhibitor.
+  it('opens on the Person form when arriving from Add another entry, once', async () => {
+    const LocationProbe = () => <output data-testid="search">{useLocation().search}</output>;
+    render(
+      <>
+        <DogSelectionStepEnhanced selectedDogs={[]} onSelectionChange={vi.fn()} />
+        <LocationProbe />
+      </>,
+      { initialRoute: '/shows/s1/register?source=show-desk&start=new-exhibitor' }
+    );
+
+    expect(await screen.findByLabelText(/First Name/i)).toBeInTheDocument();
+    expect(dialogs()).toHaveLength(1);
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\?source=show-desk$/);
+  });
+
+  it('stays on the dog search without the start parameter', async () => {
+    render(<DogSelectionStepEnhanced selectedDogs={[]} onSelectionChange={vi.fn()} />, {
+      initialRoute: '/shows/s1/register?source=show-desk',
+    });
+
+    expect(await screen.findByPlaceholderText(/Search all dogs/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/First Name/i)).not.toBeInTheDocument();
   });
 });

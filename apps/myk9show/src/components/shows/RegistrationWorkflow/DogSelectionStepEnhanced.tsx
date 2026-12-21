@@ -34,6 +34,7 @@ import { useExhibitorRoster } from './useExhibitorRoster';
 import { DogSearchInterface } from './DogSearchInterface';
 import { AddDogPanel } from '@/components/panels/edit';
 import { QuickCreateFlow } from './QuickCreateFlow';
+import { useOpenQuickCreateOnArrival } from './useOpenQuickCreateOnArrival';
 import { useCreatedInSession } from './CreatedInSessionContext';
 import { VariableSizeList as List, type VariableSizeList } from 'react-window';
 import { logger } from '@/services/LoggingService';
@@ -122,7 +123,6 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
     query: '',
     dogs: [],
   });
-  const [showQuickCreateFlow, setShowQuickCreateFlow] = useState(false);
   const [showDogDialog, setShowDogDialog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filtersApplied, setFiltersApplied] = useState(false);
@@ -151,6 +151,7 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
   const accessibleDogs = useMemo(() => filterAccessibleDogs(dogs), [dogs]);
 
   const canCreateNew = workflowConfig?.features?.createNew && canCreateExhibitor;
+  const [showQuickCreateFlow, setShowQuickCreateFlow] = useOpenQuickCreateOnArrival(!!canCreateNew);
   const exhibitorRoster = useExhibitorRoster(useEntryExhibitorId(), dogs);
 
   // Server-side dog search for roles that can view all dogs (secretary, admin).

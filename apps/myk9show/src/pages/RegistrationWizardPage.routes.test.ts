@@ -120,12 +120,18 @@ describe('add entry for an exhibitor from their entry form', () => {
 
 describe('add another entry from the staff receipt (MYK9-1742)', () => {
   it('drops the last person and dog handoffs', () => {
-    expect(buildAddAnotherEntrySearch('?exhibitor=p1&returnForm=r1&dogId=d1')).toBe('');
+    expect(buildAddAnotherEntrySearch('?exhibitor=p1&returnForm=r1&dogId=d1')).toBe(
+      'start=new-exhibitor'
+    );
   });
 
   it('keeps the show-desk late-entry mode', () => {
     expect(
       buildAddAnotherEntrySearch('source=show-desk&entryMode=late&exhibitor=p1&returnForm=r1')
-    ).toBe('source=show-desk&entryMode=late');
+    ).toBe('source=show-desk&entryMode=late&start=new-exhibitor');
+  });
+
+  it('opens the next form on a new person, once (MYK9-3326)', () => {
+    expect(buildAddAnotherEntrySearch('start=new-exhibitor')).toBe('start=new-exhibitor');
   });
 });

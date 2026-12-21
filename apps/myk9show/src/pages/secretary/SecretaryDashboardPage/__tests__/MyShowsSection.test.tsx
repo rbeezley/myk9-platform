@@ -155,3 +155,10 @@ describe('MyShowsSectionSkeleton', () => {
     expect(lines[0]).toHaveTextContent('5 entries');
   });
 });
+
+describe('MyShowsSection header touch target (MYK9-3320)', () => {
+  it('is at least 44px tall (min-h-11) so Past shows is not a 26px strip', () => {
+    renderSection({ title: 'Past shows' });
+    expect(screen.getByRole('button', { name: /Past shows/ })).toHaveClass('min-h-11');
+  });
+});

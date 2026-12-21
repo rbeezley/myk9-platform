@@ -68,7 +68,8 @@ describe('PrimaryTabs fit', () => {
         <TabsContent value="overview">content</TabsContent>
       </PrimaryTabs>
     );
-    expect(screen.getByRole('tablist')).toHaveClass('max-[359px]:justify-between');
+    // Every snug rule carries min-[310px], so the below-310 fallback is untouched.
+    expect(screen.getByRole('tablist')).toHaveClass('max-[359px]:min-[310px]:justify-around');
     for (const tab of screen.getAllByRole('tab')) {
       expect(tab).toHaveClass(
         'max-[359px]:min-[310px]:flex-none',
@@ -76,7 +77,7 @@ describe('PrimaryTabs fit', () => {
         'max-[359px]:min-[310px]:min-w-11'
       );
       expect(within(tab).getByText(/^(Overview|Details)$/)).toHaveClass(
-        'max-[359px]:text-[0.93em]'
+        'max-[359px]:min-[310px]:text-[0.93em]'
       );
     }
 
@@ -85,11 +86,11 @@ describe('PrimaryTabs fit', () => {
         <TabsContent value="overview">content</TabsContent>
       </PrimaryTabs>
     );
-    expect(screen.getByRole('tablist')).not.toHaveClass('max-[359px]:justify-between');
+    expect(screen.getByRole('tablist')).not.toHaveClass('max-[359px]:min-[310px]:justify-around');
     for (const tab of screen.getAllByRole('tab')) {
       expect(tab).not.toHaveClass('max-[359px]:min-[310px]:flex-none');
       expect(within(tab).getByText(/^(Overview|Details)$/)).not.toHaveClass(
-        'max-[359px]:text-[0.93em]'
+        'max-[359px]:min-[310px]:text-[0.93em]'
       );
     }
   });

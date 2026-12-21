@@ -69,12 +69,13 @@ const FIT_NARROW_LABEL = 'max-[309px]:[overflow-wrap:anywhere]';
 // `snug`, 310 to 359 px: six whole-word labels fill the strip exactly, so the longest neighbours touched
 // ("ReportsDetails"). One step smaller text leaves room between words (owner, 2026-12-21). In em,
 // so enlarged text still scales it.
-const FIT_SNUG_LABEL = 'max-[359px]:text-[0.93em]';
-// ...and in that range each tab is its own width (44px at least) with the spare room between
-// tabs, not inside the short ones, so the long labels get a gap too.
+const FIT_SNUG_LABEL = 'max-[359px]:min-[310px]:text-[0.93em]';
+// ...and in that range each tab is its own width (44px at least) with the spare room around the
+// tabs, not inside the short ones, so the long labels get a gap too and the end labels keep a
+// margin from the screen edge (the strip runs full-bleed below 360px).
 const FIT_SNUG_TAB =
   'max-[359px]:min-[310px]:flex-none max-[359px]:min-[310px]:w-min max-[359px]:min-[310px]:min-w-11';
-const FIT_SNUG_LIST = 'max-[359px]:justify-between';
+const FIT_SNUG_LIST = 'max-[359px]:min-[310px]:justify-around';
 
 function hasCornerCount(tab: PrimaryTabDef): boolean {
   return tab.count !== undefined || (tab.badge != null && tab.badge > 0);

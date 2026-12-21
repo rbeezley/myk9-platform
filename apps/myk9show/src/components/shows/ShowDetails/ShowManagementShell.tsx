@@ -330,6 +330,7 @@ function AuthorizedShowManagementShell({
             stripClassName={SHOW_TAB_STRIP_CLASS}
             fit
             snug
+            wrapRows
           >
             <TabsContent value={activeTabId}>
               {activeManagementSection ? (

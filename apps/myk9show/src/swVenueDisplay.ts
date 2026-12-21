@@ -132,8 +132,9 @@ export interface PushPresenter {
 
 /**
  * Notices shown before the board went up can still sit on screen (macOS and
- * Windows keep them) and be read or clicked by anyone at the TV. Clear them
- * once a board is visible; they are only popups, as above.
+ * Windows keep them) and be read or clicked by anyone at the TV. The next push
+ * that arrives while a board is visible clears them; they are only popups, as
+ * above. Clearing them the moment a board opens is MYK9-3313.
  */
 async function clearShownNotices(presenter: PushPresenter): Promise<void> {
   try {

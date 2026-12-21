@@ -24,7 +24,11 @@ export const SHOW_NUDGE_EXHIBITOR_MAX_JITTER_MS = 10_000;
  * The classes a coalesced classes change named (MYK9-3204), so a fire syncs only their trials.
  * `null` means a classes change could not be named (legacy or unscoped), and every trial is synced.
  */
-export type ShowNudgeScope = { classIds: ReadonlySet<string> | null };
+export type ShowNudgeScope = {
+  classIds: ReadonlySet<string> | null;
+  /** MYK9-3338: when the newest signal this fire answers arrived (`performance.now()`). */
+  signalledAt: number;
+};
 
 export type ShowNudgeFire = (tables: ReadonlySet<ShowChangeTable>, scope: ShowNudgeScope) => void;
 
@@ -35,6 +39,7 @@ interface ShowGateState {
   pendingClassIds: Set<string>;
   /** A classes change since the last fire that named no class. */
   pendingUnscopedClasses: boolean;
+  signalledAt: number;
   fire: ShowNudgeFire | null;
 }
 
@@ -92,7 +97,8 @@ export function scheduleShowNudge(
   showId: string,
   tables: ReadonlySet<ShowChangeTable>,
   fire: ShowNudgeFire,
-  classIds?: readonly string[]
+  classIds?: readonly string[],
+  receivedAt: number = performance.now()
 ): void {
   let state = shows.get(showId);
   if (!state) {
@@ -102,6 +108,7 @@ export function scheduleShowNudge(
       pending: new Set(),
       pendingClassIds: new Set(),
       pendingUnscopedClasses: false,
+      signalledAt: receivedAt,
       fire: null,
     };
     shows.set(showId, state);
@@ -113,6 +120,7 @@ export function scheduleShowNudge(
     else gate.pendingUnscopedClasses = true;
   }
   gate.fire = fire;
+  gate.signalledAt = Math.max(gate.signalledAt, receivedAt);
 
   if (!gate.timer) {
     const sinceLast = gate.lastFireAt === null ? Infinity : performance.now() - gate.lastFireAt;
@@ -124,6 +132,7 @@ export function scheduleShowNudge(
       const run = gate.fire;
       const scope: ShowNudgeScope = {
         classIds: gate.pendingUnscopedClasses ? null : gate.pendingClassIds,
+        signalledAt: gate.signalledAt,
       };
       gate.pending = new Set();
       gate.pendingClassIds = new Set();

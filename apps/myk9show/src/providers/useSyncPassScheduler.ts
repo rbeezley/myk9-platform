@@ -4,10 +4,15 @@ import { createSyncPassScheduler } from './syncPassScheduler';
 import type { UploadSyncTarget } from './ringsideUploadSyncTargets';
 import { getMountedShowTargets } from './showScopeTargets';
 import { nextPollDelayMs, onCadenceChange } from './syncCadence';
+import { queueTarget } from './scopedReadLedger';
 
 /**
  * Wires the triggers that start an UNTARGETED full sync pass: the background
  * poll, the tab becoming visible, and `replication:sync-requested`.
+ *
+ * A scoped request (a change broadcast) that arrives while the tab is hidden is
+ * held, not run (MYK9-3338): everything held goes out as one pass when the tab is
+ * visible again.
  *
  * Poll and visibility go through one scheduler that spaces them >= 15s apart and
  * never polls a hidden tab (a pass owed to a hidden tab is made up by the
@@ -69,8 +74,14 @@ export function useSyncPassScheduler(
         })
       : null;
     if (autoSync) armPoll(nextPollDelayMs());
+    const heldWhileHidden = new Map<string, UploadSyncTarget>();
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') scheduler.requestUntargeted();
+      if (document.visibilityState !== 'visible') return;
+      scheduler.requestUntargeted();
+      if (heldWhileHidden.size === 0) return;
+      const held = [...heldWhileHidden.values()];
+      heldWhileHidden.clear();
+      void triggerSyncRef.current?.(held);
     };
     const handleSyncRequest = (event: Event) => {
       // INTENT: a realtime re-SUBSCRIBED (detail.deferred) may have missed
@@ -84,10 +95,14 @@ export function useSyncPassScheduler(
         return;
       }
       // A realtime change nudge names the tables that changed (MYK9-1304): a
-      // scoped pass, which never touches this scheduler's clock or `canRun`.
+      // scoped pass, which never touches this scheduler's clock. A hidden tab holds it.
       const targets = (event as CustomEvent<{ targets?: UploadSyncTarget[] } | undefined>).detail
         ?.targets;
       logger.info('Sync requested via event', 'replication');
+      if (targets?.length && document.visibilityState === 'hidden') {
+        for (const target of targets) queueTarget(heldWhileHidden, target);
+        return;
+      }
       if (targets?.length) void triggerSyncRef.current?.(targets);
       else void triggerSyncRef.current?.();
     };

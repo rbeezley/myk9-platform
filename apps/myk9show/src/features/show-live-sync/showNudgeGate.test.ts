@@ -42,7 +42,10 @@ describe('showNudgeGate', () => {
     advance(1_499);
     expect(fire).not.toHaveBeenCalled();
     advance(1);
-    expect(fire).toHaveBeenCalledWith(tablesOf('entries'), { classIds: new Set() });
+    expect(fire).toHaveBeenCalledWith(tablesOf('entries'), {
+      classIds: new Set(),
+      signalledAt: expect.any(Number),
+    });
   });
 
   it('coalesces nudges inside the gap into one trailing fire with the table union', () => {
@@ -60,6 +63,7 @@ describe('showNudgeGate', () => {
     expect(fire).toHaveBeenCalledTimes(2);
     expect(fire).toHaveBeenLastCalledWith(tablesOf('entries', 'classes', 'paperwork_prints'), {
       classIds: null,
+      signalledAt: expect.any(Number),
     });
   });
 
@@ -198,7 +202,10 @@ describe('showNudgeGate', () => {
     scheduleShowNudge('show-1', tablesOf('classes'), fire, ['c2']);
     vi.advanceTimersByTime(10_000);
     expect(fire).toHaveBeenCalledTimes(1);
-    expect(fire).toHaveBeenCalledWith(tablesOf('classes'), { classIds: new Set(['c1', 'c2']) });
+    expect(fire).toHaveBeenCalledWith(tablesOf('classes'), {
+      classIds: new Set(['c1', 'c2']),
+      signalledAt: expect.any(Number),
+    });
   });
 
   it('widens to every class when any coalesced classes change named none', () => {
@@ -206,7 +213,10 @@ describe('showNudgeGate', () => {
     scheduleShowNudge('show-1', tablesOf('classes'), fire, ['c1']);
     scheduleShowNudge('show-1', tablesOf('classes'), fire);
     vi.advanceTimersByTime(10_000);
-    expect(fire).toHaveBeenCalledWith(tablesOf('classes'), { classIds: null });
+    expect(fire).toHaveBeenCalledWith(tablesOf('classes'), {
+      classIds: null,
+      signalledAt: expect.any(Number),
+    });
   });
 
   it('does not carry the classes of one fire into the next', () => {
@@ -215,6 +225,19 @@ describe('showNudgeGate', () => {
     vi.advanceTimersByTime(10_000);
     scheduleShowNudge('show-1', tablesOf('classes'), fire, ['c2']);
     vi.advanceTimersByTime(10_000);
-    expect(fire).toHaveBeenLastCalledWith(tablesOf('classes'), { classIds: new Set(['c2']) });
+    expect(fire).toHaveBeenLastCalledWith(tablesOf('classes'), {
+      classIds: new Set(['c2']),
+      signalledAt: expect.any(Number),
+    });
+  });
+
+  // MYK9-3338: a read that started after the newest signal answers the whole fire.
+  it('stamps a fire with the newest signal it answers', () => {
+    const fire = vi.fn();
+    scheduleShowNudge('show-1', tablesOf('entries'), fire, undefined, 40);
+    scheduleShowNudge('show-1', tablesOf('entries'), fire, undefined, 90);
+    scheduleShowNudge('show-1', tablesOf('entries'), fire, undefined, 10);
+    advance(SHOW_NUDGE_MAX_JITTER_MS);
+    expect(fire.mock.calls[0]?.[1]).toMatchObject({ signalledAt: 90 });
   });
 });

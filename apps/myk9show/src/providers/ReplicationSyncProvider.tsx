@@ -78,6 +78,8 @@ import {
 } from './replicationSyncFormatters';
 import { markOnline } from './syncCadence';
 import { useSyncPassScheduler } from './useSyncPassScheduler';
+import { createPostUploadPass } from './postUploadPass';
+import { noteScopedRead, queueTarget, unreadTargets } from './scopedReadLedger';
 import { useDiscardRevertCacheSync } from './useDiscardRevertCacheSync';
 import { useRegistrationsReplicaCacheSync } from './useRegistrationsReplicaCacheSync';
 import {
@@ -460,15 +462,18 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       if (syncInFlightRef.current) {
         // A download started before this upload may miss its derived state.
         // Coalesce scopes, then run once more AFTER the in-flight pass finishes.
-        for (const target of targets ?? [])
-          pendingUploadTargets.current.set(`${target.name}:${target.scopeId}`, target);
+        for (const target of targets ?? []) queueTarget(pendingUploadTargets.current, target);
         if (!targets && scopedSyncInFlight.current) pendingFullSync.current = true;
         logger.debug('Sync already in progress', 'replication');
         return;
       }
 
-      const selectedTables = targets
-        ? targets.map(target => ({
+      // MYK9-3338: a read that started after the change already holds it.
+      const dueTargets = targets && unreadTargets(targets);
+      if (dueTargets?.length === 0) return;
+
+      const selectedTables = dueTargets
+        ? dueTargets.map(target => ({
             ...REPLICATED_TABLES.find(table => table.name === target.name)!,
             scope: target.scopeId,
           }))
@@ -537,7 +542,13 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
                 // Bounded by the pass signal whatever a table does after its download.
                 const probe = changeProbe.get(name);
                 const options = probe ? { signal, changeProbe: probe } : { signal };
+                // A sync that joins a read already running started earlier than we can know.
+                const joined =
+                  name === 'entries' && !!replicatedEntriesTable.whenShowSyncSettles?.(scope);
+                const startedAt = performance.now();
                 const result = await abortableWait(table.sync(scope, options), signal);
+                if (scope && !joined && result.success && !signal.aborted)
+                  noteScopedRead(name, scope, startedAt);
                 // MYK9-2906: a full pass publishes each table the moment its own download lands,
                 // so a cold device's screens stop waiting on the slowest unrelated table.
                 if (!targets && result.success && !signal.aborted) publishTableSynced(name);
@@ -866,6 +877,12 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
 
   // Invalidate React Query caches when auto-upload completes
   useEffect(() => {
+    const postUploadPass = createPostUploadPass(targets => {
+      // A backgrounded device holds it with the broadcasts' passes (useSyncPassScheduler).
+      if (document.visibilityState !== 'hidden') return triggerSyncRef.current?.(targets);
+      window.dispatchEvent(new CustomEvent('replication:sync-requested', { detail: { targets } }));
+      return undefined;
+    });
     const handleUploadComplete = (event: Event) => {
       const detail = (event as CustomEvent<UploadCompleteEventDetail>).detail;
       const { tables } = detail;
@@ -883,11 +900,12 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         }
       }
       for (const table of tables) invalidateSyncedTable(queryClient, table);
+      const uploadedAt = performance.now();
       void getRingsideUploadSyncTargets(detail, {
         getEntry: id => replicatedEntriesTable.get(id),
         getClass: id => replicatedClassesTable.get(id),
       }).then(targets => {
-        if (targets) void triggerSyncRef.current?.(targets);
+        if (targets) postUploadPass.schedule(targets, uploadedAt);
         else if (shouldRequestPostUploadSync(tables, REPLICATED_TABLE_NAME_SET, false)) {
           void triggerSyncRef.current?.();
         }
@@ -901,7 +919,10 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       );
     };
     window.addEventListener('replication:upload-complete', handleUploadComplete);
-    return () => window.removeEventListener('replication:upload-complete', handleUploadComplete);
+    return () => {
+      window.removeEventListener('replication:upload-complete', handleUploadComplete);
+      postUploadPass.dispose();
+    };
   }, [queryClient]);
 
   // Surface mutation sync failures so silent RLS rejections, timeouts, and

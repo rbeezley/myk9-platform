@@ -64,9 +64,10 @@ const REVIEWED_CLUB_HELPER_CALL_SITES: readonly string[] = [
   'can_manage_show -> is_trial_secretary',
   'can_manage_trial -> is_club_admin',
   'can_manage_trial -> is_trial_secretary',
-  // SAFE: s is shows, NOT NULL club_id (MYK9-1008); MYK9-2916 moved these calls out of classes_select.
-  'classes_visible_trial_ids -> is_club_admin',
-  'classes_visible_trial_ids -> is_trial_secretary',
+  // SAFE: s is shows, NOT NULL club_id (MYK9-1008); MYK9-3337 moved these calls out of trials_select
+  // (and classes_visible_trial_ids, which now reads this set).
+  'trials_visible_show_ids -> is_club_admin',
+  'trials_visible_show_ids -> is_trial_secretary',
   'manageable_show_ids -> is_club_admin',
   'manageable_show_ids -> is_trial_secretary',
   'get_entries_for_export -> is_trial_secretary',
@@ -90,6 +91,9 @@ const REVIEWED_CLUB_HELPER_CALL_SITES: readonly string[] = [
   'get_show_judges -> is_club_admin',
   // MYK9-3030: the set-based get_shows_judges restates get_show_judges' gate over shows.club_id.
   'get_shows_judges -> is_club_admin',
+  // MYK9-3336: reads s.club_id from shows (NOT NULL), and each call also carries the guard.
+  'get_shows_class_hide_counts -> is_club_admin',
+  'get_shows_class_hide_counts -> is_trial_secretary',
   // MYK9-2045: reads s.club_id from shows (NOT NULL since MYK9-1008), as get_show_judges does.
   'get_show_club_officers -> is_club_admin',
   // MYK9-2064: reads s.club_id from shows (NOT NULL since MYK9-1008), as get_show_club_officers does.
@@ -296,8 +300,6 @@ const REVIEWED_CLUB_HELPER_POLICY_SITES: readonly string[] = [
   'trial_visibility_insert -> is_trial_secretary',
   'trial_visibility_update -> is_club_admin',
   'trial_visibility_update -> is_trial_secretary',
-  'trials_select -> is_club_admin',
-  'trials_select -> is_trial_secretary',
 ];
 
 /**

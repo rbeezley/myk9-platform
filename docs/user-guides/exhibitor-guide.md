@@ -221,7 +221,7 @@ In Ringside, **Your dogs today** shows your own dogs. You may land on it, or tap
 
 On the day of the trial, on My Shows, a class that is open for check-in shows a **Check in** link on its row, and the dog's card shows a **Check in for** button with the day's name. The **Check in** link checks in that one class. The **Check in for** button checks in each of the dog's classes that day that is open for check-in. If check-in is not open for a class, its row reads **check in with the secretary**. Before the day, it reads **Check in on the day**.
 
-The **Today** panel at the top of My Shows has the same check-in. Your next dog has a button to check it in for all of its open classes today, each open class has its own **Check in** button, and when more than one dog has classes open, a **Check in all dogs at** button checks them in one after another. If only some classes go through, the panel says how many are checked in and offers **Try again** for the rest.
+The **Today** panel at the top of My Shows has the same check-in. Each dog with classes open has a button to check it in for all of them today, each open class (your next run included) has its own **Check in** button, and when more than one dog at a show has classes open, a **Check in all dogs at** button checks them in one after another. If only some classes go through, the panel says how many are checked in and offers **Try again**, which retries only the classes that did not go through.
 
 ![E-14: Entry card — a class row with the Check in link and the Check in for button](../screenshots/E-14.png)
 

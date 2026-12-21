@@ -25,7 +25,8 @@ import {
   type TodayRun,
   type TodayShow,
 } from './myShowsToday';
-import { DayCheckInActions, RunCheckInControl } from './TodayCheckIn';
+import { classRowStatusText } from './classRowStatusText';
+import { DayCheckInActions, RunCheckInControl } from './TodayCheckInControls';
 import {
   useTodayCheckIn,
   type TodayCheckInHandler,
@@ -154,11 +155,6 @@ export function TodayPanel({
   const subtitle = [model.dayLabel, single?.showName].filter(Boolean).join(' · ');
   const finished = model.shows.filter(show => show.finishedDogNames.length > 0);
   const showOf = (run: TodayRun) => model.shows.find(show => show.showId === run.showId);
-  // The day check-in sits with the next run; with no timed run left, with the first untimed one.
-  const lead = model.next ?? model.untimed[0];
-  const leadActions = lead ? (
-    <DayCheckInActions show={showOf(lead)} dogKey={lead.dogKey} state={checkIn} />
-  ) : null;
   const rowProps = (run: TodayRun) => ({
     run,
     multi,
@@ -181,15 +177,24 @@ export function TodayPanel({
 
       {model.next && (
         <NextUp run={model.next} multi={multi} judgeByClassId={judgeByClassId}>
-          {model.next.rowKind !== 'check-in-available' && (
-            <p className="mt-2 text-sm text-foreground">
-              This class: <RunCheckInControl run={model.next} dog={undefined} state={checkIn} />
-            </p>
+          {(model.next.rowKind === 'check-in-available' ||
+            classRowStatusText(model.next.rowKind)) && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-foreground">
+              {model.next.rowKind !== 'check-in-available' && <span>This class:</span>}
+              <RunCheckInControl
+                run={model.next}
+                dog={showOf(model.next)?.dogs.find(dog => dog.key === model.next?.dogKey)}
+                state={checkIn}
+                label="Check in for this class"
+              />
+            </div>
           )}
-          {leadActions}
         </NextUp>
       )}
-      {!model.next && leadActions}
+
+      {model.shows.map(show => (
+        <DayCheckInActions key={show.showId} show={show} multi={multi} state={checkIn} />
+      ))}
 
       {multi && <p className="break-words text-sm text-foreground">{travelNote(model.shows)}</p>}
 

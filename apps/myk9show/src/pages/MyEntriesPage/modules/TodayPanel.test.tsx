@@ -301,5 +301,107 @@ describe('TodayPanel (MYK9-3294)', () => {
       );
       await waitFor(() => expect(order).toEqual(['Willow', 'Ranger']));
     });
+
+    it('checks in just the next run from Next up', async () => {
+      const willow = todayDog('Willow', [container, interior]);
+      renderPanel(
+        model({
+          shows: [{ ...heartland, dogs: [willow] }],
+          next: run({ rowKind: 'check-in-available', cls: container }),
+        })
+      );
+      const next = screen.getByRole('group', { name: 'Next up' });
+      fireEvent.click(
+        within(next).getByRole('button', { name: 'Check in Willow for Container Novice A' })
+      );
+      await waitFor(() => expect(onCheckIn).toHaveBeenCalledWith(willow.dog, [container]));
+      expect(onCheckIn).toHaveBeenCalledTimes(1);
+    });
+
+    it('retries only the class that failed, never other open classes', async () => {
+      onCheckIn.mockResolvedValueOnce(false);
+      const willow = todayDog('Willow', [container, interior]);
+      renderPanel(
+        model({
+          shows: [{ ...heartland, dogs: [willow] }],
+          next: run({ rowKind: 'check-in-available', cls: container }),
+          later: [
+            run({
+              key: 'e2',
+              className: 'Interior Novice A',
+              startTime: '1:00 PM',
+              rowKind: 'check-in-available',
+              cls: interior,
+            }),
+          ],
+        })
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Check in Willow for Interior Novice A' })
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Try again for Willow' }));
+      await waitFor(() => expect(onCheckIn).toHaveBeenCalledTimes(2));
+      expect(onCheckIn).toHaveBeenLastCalledWith(willow.dog, [interior]);
+    });
+
+    it('gives every dog and every show its own check-in and failure line', async () => {
+      onCheckIn.mockImplementation(async dog => dog.dogName !== 'Ranger');
+      const willow = todayDog('Willow', [container]);
+      const ranger = todayDog('Ranger', [interior]);
+      const scout = todayDog('Scout', [classRow('c3', 'Buried Novice A')]);
+      renderPanel(
+        model({
+          shows: [
+            { ...heartland, dogs: [willow, ranger] },
+            { ...redbud, dogs: [scout] },
+          ],
+          next: run({ rowKind: 'check-in-available', cls: container }),
+        })
+      );
+      expect(
+        screen.getByRole('button', { name: 'Check in Scout for 1 class today' })
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Check in Ranger for 1 class today' }));
+      expect(
+        await screen.findByText('Ranger: no classes checked in yet. The rest did not go through.')
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Try again for Ranger' })).toBeInTheDocument();
+    });
+
+    it('holds every dog in a batch until the batch ends', async () => {
+      let release: (ok: boolean) => void = () => undefined;
+      onCheckIn.mockImplementationOnce(() => new Promise<boolean>(resolve => (release = resolve)));
+      const willow = todayDog('Willow', [container]);
+      const ranger = todayDog('Ranger', [interior]);
+      renderPanel(
+        model({
+          shows: [{ ...heartland, dogs: [willow, ranger] }],
+          next: run({ rowKind: 'check-in-available', cls: container }),
+          later: [
+            run({
+              key: 'e2',
+              dogName: 'Ranger',
+              dogKey: 'dog-Ranger',
+              className: 'Interior Novice A',
+              startTime: '1:00 PM',
+              rowKind: 'check-in-available',
+              cls: interior,
+            }),
+          ],
+        })
+      );
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Check in all dogs at Heartland Classic (Willow and Ranger)',
+        })
+      );
+      await waitFor(() => expect(onCheckIn).toHaveBeenCalledTimes(1));
+      expect(
+        screen.getByRole('button', { name: 'Check in Ranger for Interior Novice A' })
+      ).toBeDisabled();
+      release(true);
+      await waitFor(() => expect(onCheckIn).toHaveBeenCalledTimes(2));
+      expect(onCheckIn).toHaveBeenLastCalledWith(ranger.dog, [interior]);
+    });
   });
 });

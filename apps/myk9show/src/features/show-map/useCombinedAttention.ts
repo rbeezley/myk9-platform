@@ -22,6 +22,20 @@ export interface AttentionReads {
   tasksOpenCount: number | null;
   /** A read is still on its way (not failed, not paused offline). */
   pending: boolean;
+  /**
+   * The sent-results history is unread, so a class or trial already sent would read as still to
+   * close out. Those items are left out (the count is a floor through `stale`), never invented.
+   */
+  resultsHistoryUnread?: boolean;
+}
+
+/** Closeout items that exist only because nothing says the results were already sent. */
+function dependsOnSentResults(item: { id: string }): boolean {
+  return (
+    item.id === 'results-pending-closeout' ||
+    item.id.startsWith('review-results:') ||
+    item.id.startsWith('submit-final-results:')
+  );
 }
 
 /**
@@ -43,11 +57,12 @@ export function useCombinedAttention({
   waiting: ShowDeskWaitingInput;
   publish: PublishAttention;
   reads: AttentionReads;
-}): ShowAttention {
-  const cockpitItems = useMemo(
-    () => buildSecretaryCockpitModel(snapshot, {}).attention.all,
-    [snapshot]
-  );
+}): ShowAttention & { pending: boolean } {
+  const resultsHistoryUnread = reads.resultsHistoryUnread === true;
+  const cockpitItems = useMemo(() => {
+    const all = buildSecretaryCockpitModel(snapshot, {}).attention.all;
+    return resultsHistoryUnread ? all.filter(item => !dependsOnSentResults(item)) : all;
+  }, [resultsHistoryUnread, snapshot]);
   const partial = waitingSourcesUnread(waiting) || reads.stale;
   const attention = useMemo(
     () =>
@@ -81,5 +96,6 @@ export function useCombinedAttention({
     publish.required.state === 'checking' ? 'pending' : 'ready',
   ]);
   usePublishShowAttentionLabel(show.id, !pending ? attention.countLabel : null);
-  return attention;
+  // A page that lists the items must not call a provisional list an all-clear either.
+  return useMemo(() => ({ ...attention, pending }), [attention, pending]);
 }

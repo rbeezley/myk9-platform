@@ -244,8 +244,11 @@ export function useShowDeskData(showId: string | undefined) {
       isError: false,
     }),
   ]);
+  // Unread sent-results history: classes already sent would read as still to close out.
+  const resultsHistoryUnread = Boolean(showId) && resultSubmissionsData === undefined;
   return {
     readsStale,
+    resultsHistoryUnread,
     readsPending,
     currentShow,
     isLoading,

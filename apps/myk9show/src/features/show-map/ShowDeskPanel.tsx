@@ -33,7 +33,11 @@ interface ShowDeskPanelProps extends BuildShowMapTreeInput {
   /** The show's judge roster, for the Ready for show day premium requirements (MYK9-2643). */
   judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
   /** MYK9-3254: incident and task counts (null = unread) so this page can publish the tab count. */
-  attentionExtras?: { incidentReportableCount: number | null; tasksOpenCount: number | null };
+  attentionExtras?: {
+    incidentReportableCount: number | null;
+    tasksOpenCount: number | null;
+    resultsHistoryUnread?: boolean;
+  };
   /** True while the schedule or entries are not read yet, so the count is not a calm zero. */
   attentionUnread?: boolean;
   /** A read behind the count failed its last refresh: keep its rows, show a floor. */
@@ -112,6 +116,7 @@ export default function ShowDeskPanel({
       stale: attentionStale === true || readsFailed,
       incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
       tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
+      resultsHistoryUnread: attentionExtras?.resultsHistoryUnread === true,
       // Only a viewer who manages the show publishes the count.
       pending: !canManageShow || attentionPending === true || readsPending,
     },

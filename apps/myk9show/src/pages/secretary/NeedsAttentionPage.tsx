@@ -104,15 +104,18 @@ function NeedsAttentionBody({ show }: { show: Show }) {
           Some checks could not run, so there may be more than shown. Reconnect or try again.
         </p>
       )}
-      {attention.count === 0 && !attention.incomplete && !waitlistCardShows && (
-        <p
-          role="status"
-          className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm font-medium text-success"
-        >
-          <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-          Nothing needs attention.
-        </p>
-      )}
+      {attention.count === 0 &&
+        !attention.incomplete &&
+        !attention.pending &&
+        !waitlistCardShows && (
+          <p
+            role="status"
+            className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm font-medium text-success"
+          >
+            <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+            Nothing needs attention.
+          </p>
+        )}
       <PublishAttentionGroups publish={attention.publish} />
       <WaitlistSpotChoice
         showId={show.id}

@@ -55,8 +55,10 @@ vi.mock('@/hooks/mutations/useResultSubmission', () => ({
 }));
 
 function reads() {
-  const { readsPending, readsStale } = renderHook(() => useShowDeskData('show-1')).result.current;
-  return { readsPending, readsStale };
+  const { readsPending, readsStale, resultsHistoryUnread } = renderHook(() =>
+    useShowDeskData('show-1')
+  ).result.current;
+  return { readsPending, readsStale, resultsHistoryUnread };
 }
 
 describe('useShowDeskData result submissions (MYK9-3254)', () => {
@@ -66,7 +68,11 @@ describe('useShowDeskData result submissions (MYK9-3254)', () => {
   });
 
   it('is settled and current once the history answered', () => {
-    expect(reads()).toEqual({ readsPending: false, readsStale: false });
+    expect(reads()).toEqual({
+      readsPending: false,
+      readsStale: false,
+      resultsHistoryUnread: false,
+    });
   });
 
   it('holds the count while the history is on its way', () => {
@@ -90,7 +96,11 @@ describe('useShowDeskData result submissions (MYK9-3254)', () => {
       isRefetchError: false,
       fetchStatus: 'idle',
     };
-    expect(reads()).toEqual({ readsPending: false, readsStale: true });
+    expect(reads()).toEqual({
+      readsPending: false,
+      readsStale: true,
+      resultsHistoryUnread: true,
+    });
   });
 
   it('makes the count a floor when the history never ran offline', () => {
@@ -103,6 +113,10 @@ describe('useShowDeskData result submissions (MYK9-3254)', () => {
       isRefetchError: false,
       fetchStatus: 'paused',
     };
-    expect(reads()).toEqual({ readsPending: false, readsStale: true });
+    expect(reads()).toEqual({
+      readsPending: false,
+      readsStale: true,
+      resultsHistoryUnread: true,
+    });
   });
 });

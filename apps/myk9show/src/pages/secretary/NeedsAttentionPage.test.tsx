@@ -35,6 +35,7 @@ function attention(overrides: Partial<ShowAttentionView>): ShowAttentionView {
     items: [],
     count: 0,
     incomplete: false,
+    pending: false,
     countLabel: '0',
     urgentIncidents: 0,
     blockerCount: 0,
@@ -112,6 +113,12 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     state.attention = attention({});
     renderPage();
     expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument();
+  });
+
+  it('waits to say "nothing" while a check is still on its way (MYK9-3254)', () => {
+    state.attention = attention({ pending: true });
+    renderPage();
+    expect(screen.queryByText('Nothing needs attention.')).not.toBeInTheDocument();
   });
 
   it('never claims "nothing" when a check could not run', () => {

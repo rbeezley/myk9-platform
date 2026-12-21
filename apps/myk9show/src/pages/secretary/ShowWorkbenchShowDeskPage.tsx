@@ -84,14 +84,16 @@ function ShowWorkbenchShowDeskBody() {
     tasksOpenCount,
     readsStale,
     readsPending,
+    resultsHistoryUnread,
     judgesForChecks,
   } = useShowDeskData(showId);
   const attentionExtras = useMemo(
     () => ({
       incidentReportableCount: incidentsKnown ? incidentSummary.reportableCount : null,
       tasksOpenCount,
+      resultsHistoryUnread,
     }),
-    [incidentSummary.reportableCount, incidentsKnown, tasksOpenCount]
+    [incidentSummary.reportableCount, incidentsKnown, resultsHistoryUnread, tasksOpenCount]
   );
   // "May this viewer OPERATE this show?" — strictly narrower than "may they
   // manage it". Volunteers routes into a `ProtectedRoute(SECRETARY |

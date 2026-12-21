@@ -1,6 +1,6 @@
 import { formatTrialLabel, parseStoredClockTime } from '@myk9/core';
 import type { RegistryId } from '@/features/registries';
-import { buildAttentionCountByClass } from './secretaryCockpitAttention';
+import { attentionConcernsClass, buildAttentionCountByClass } from './secretaryCockpitAttention';
 import { withJudgeDaySignatureItems, withoutCoveredSignatureItem } from './judgeDayAttention';
 import { nextTrialPaperworkNote } from './trialReprintNote';
 import {
@@ -467,7 +467,7 @@ export function buildSecretaryCockpitModel(
           focused,
           labelOf(focused),
           snapshot.timeZone,
-          allAttention.filter(item => item.classId === focused.id).length,
+          allAttention.filter(item => attentionConcernsClass(item, focused.id)).length,
           snapshot
         )
       : null,

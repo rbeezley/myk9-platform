@@ -173,6 +173,15 @@ describe("judge's end-of-day sign-off (MYK9-1030)", () => {
     expect(model.daySchedule.map(row => row.attentionCount)).toEqual([1, 1]);
   });
 
+  it("keeps a focused class's judge-day reminder when the class is opened", () => {
+    const trials = [trial('trial-1', SATURDAY)];
+    const classes = [cls('c1', 'trial-1', 'Completed'), cls('c2', 'trial-1', 'Completed')];
+    const { snapshot } = attentionFor({ trials, classes });
+    const focused = buildSecretaryCockpitModel(snapshot, { focusedClassId: 'c2' }).focusedClass;
+    expect(focused?.id).toBe('c2');
+    expect(focused?.attentionCount).toBe(1);
+  });
+
   it('keeps separate dates, separate judges and a class with no judge as their own rows', () => {
     const trials = [trial('trial-1', SATURDAY), trial('trial-2', SUNDAY)];
     const jane = { judgeId: 'judge-jane', judgeName: 'Jane Smith' };

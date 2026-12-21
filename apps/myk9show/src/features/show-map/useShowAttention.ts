@@ -22,6 +22,8 @@ import { useShowDeskSnapshot } from './useShowDeskSnapshot';
  */
 /** The attention, plus each class's display name so a row can say which class it is about. */
 export interface ShowAttentionView extends ShowAttention {
+  /** A read behind the list is still on its way, so an empty list is not yet an all-clear. */
+  pending: boolean;
   classNameById: ReadonlyMap<string, string>;
   /** The waitlist spot offer, answered on the Needs Attention page (it left Show Desk's strip). */
   waitlist: WaitlistWaiting | null;
@@ -67,6 +69,7 @@ export function useShowAttention(show: Show): ShowAttentionView {
       incidentReportableCount: data.incidentsKnown ? data.incidentSummary.reportableCount : null,
       tasksOpenCount: data.tasksOpenCount,
       pending: data.readsPending || readsPending,
+      resultsHistoryUnread: data.resultsHistoryUnread,
     },
   });
   const classNameById = useMemo(() => {

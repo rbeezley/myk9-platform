@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, waitFor } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
 import { getAddTrialsHref } from '@/pages/secretary/ShowCreationWizard/addTrialsHref';
 import { getShowPreviewHref } from '@/components/shows/showPreviewRoutes';
@@ -19,7 +19,9 @@ const change = {
 const handleTransition = vi.fn();
 const refreshBlockers = vi.fn();
 const openPublishedPremium = vi.fn();
+const toastError = vi.fn();
 
+vi.mock('sonner', () => ({ toast: { error: (...args: unknown[]) => toastError(...args) } }));
 vi.mock('@/hooks/useShowManageScope', () => ({ useShowManageScope: () => scope }));
 vi.mock('@/components/shows/useShowStatusChange', async importOriginal => ({
   ...(await importOriginal<typeof import('@/components/shows/useShowStatusChange')>()),
@@ -62,6 +64,11 @@ async function openMenu(props: Partial<Show> = {}, onEditShow = vi.fn()) {
   return view;
 }
 
+const ownLinkShow: Partial<Show> = {
+  publishesOwnPremium: true,
+  ownPremiumLink: 'https://club.example/premium.pdf',
+};
+
 const itemNames = () => screen.getAllByRole('menuitem').map(item => item.textContent?.trim());
 
 describe('ShowHeadingMenu (MYK9-3284)', () => {
@@ -73,6 +80,8 @@ describe('ShowHeadingMenu (MYK9-3284)', () => {
     change.blockers = { state: 'ready', blockers: [] };
     handleTransition.mockReset();
     openPublishedPremium.mockReset();
+    toastError.mockReset();
+    vi.restoreAllMocks();
   });
 
   it('shows no menu to a viewer who cannot manage the show', () => {
@@ -151,15 +160,30 @@ describe('ShowHeadingMenu (MYK9-3284)', () => {
   it("opens the club's own premium link in a new tab, with no false failure", async () => {
     const tab = { opener: {} as unknown };
     const open = vi.spyOn(window, 'open').mockReturnValue(tab as Window);
-    const { user } = await openMenu({
-      publishesOwnPremium: true,
-      ownPremiumLink: 'https://club.example/premium.pdf',
-    });
+    const { user } = await openMenu(ownLinkShow);
     await user.click(screen.getByRole('menuitem', { name: 'Download premium (PDF)' }));
     expect(open).toHaveBeenCalledWith('https://club.example/premium.pdf', '_blank');
     expect(tab.opener).toBeNull();
-    expect(screen.queryByText(/could not be opened/)).not.toBeInTheDocument();
-    open.mockRestore();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('says so when the pop-up for the own premium link is blocked', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    const { user } = await openMenu(ownLinkShow);
+    await user.click(screen.getByRole('menuitem', { name: 'Download premium (PDF)' }));
+    expect(toastError).toHaveBeenCalledWith(
+      'The premium could not be opened. Allow pop-ups for this site, or try again.'
+    );
+  });
+
+  it('says so when the published premium cannot be opened', async () => {
+    openPublishedPremium.mockResolvedValue(false);
+    const { user } = await openMenu({
+      publishedPremiumPath: 's1/v1.pdf',
+      publishedPremiumAt: '2026-01-01T00:00:00Z',
+    });
+    await user.click(screen.getByRole('menuitem', { name: 'Download premium (PDF)' }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
   });
 
   it('hides Close the show before the show has started or once it is closed', async () => {

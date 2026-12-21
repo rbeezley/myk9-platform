@@ -231,7 +231,7 @@ function AuthorizedShowManagementShell({
   useScrollToEditFocus(showEditPanel ? editFocus : null, editPanelTab, () => setEditFocus(null));
 
   // Show Edit's "Change day" buttons open the trial's own Edit Trial here, on this page (MYK9-2375).
-  const { trialDialogs, editTrial } = useTrialRowActions(show.id || '', canManageShow);
+  const { trialDialogs, changeTrialDay } = useTrialRowActions(show.id || '', canManageShow);
 
   // Hidden for a viewer `soft_delete_show` would refuse (a show-scoped secretary, say).
   const { userWithRoles } = useAuthContext();
@@ -367,7 +367,7 @@ function AuthorizedShowManagementShell({
         open={showEditPanel}
         initialTab={editPanelOpenedByLink ? editPanelTab : DEFAULT_SHOW_EDIT_TAB}
         onClose={() => setShowEditPanel(false)}
-        onEditTrial={canManageShow ? editTrial : undefined}
+        onEditTrial={canManageShow ? changeTrialDay : undefined}
         showId={show.id || ''}
         showName={show.name || ''}
         initialShowData={show || {}}

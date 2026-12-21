@@ -8,6 +8,7 @@ import { useShowStore } from '@/store/showStore';
 import { useTrialStore } from '@/store/trialStore';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import { TrialManagementDialogs } from '@/components/trials/TrialDetail/TrialManagementDialogs';
+import type { TrialEditTab } from '@/components/panels/edit/TrialEditPanel';
 import { getAddClassesHref } from '@/pages/secretary/ShowCreationWizard/addClassesHref';
 import { SetupRowActionsMenu } from './SetupRowActionsMenu';
 
@@ -43,6 +44,8 @@ export function useTrialRowActions(showId: string, enabled: boolean) {
   const [pendingTrialAction, setPendingTrialAction] = useState<{
     trial: SyncableTrial;
     action: 'edit' | 'delete';
+    /** The Edit Trial tab to open on; absent means Basic Info. */
+    editTab?: TrialEditTab;
     /** The request that started this action; a stale completion must not clear a newer one. */
     requestId: number;
   } | null>(null);
@@ -60,7 +63,7 @@ export function useTrialRowActions(showId: string, enabled: boolean) {
   // a saved rename changes the label.
   const returnFocusTrialId = useRef<string | null>(null);
   const openTrialAction = useCallback(
-    async (trialId: string, action: 'edit' | 'delete') => {
+    async (trialId: string, action: 'edit' | 'delete', editTab?: TrialEditTab) => {
       const request = ++latestActionRequest.current;
       setHydratingTrialId(trialId);
       try {
@@ -76,7 +79,7 @@ export function useTrialRowActions(showId: string, enabled: boolean) {
           toast.error("We couldn't load this trial. Please refresh and try again.");
           return;
         }
-        setPendingTrialAction({ trial, action, requestId: request });
+        setPendingTrialAction({ trial, action, requestId: request, ...(editTab && { editTab }) });
       } catch {
         // Any unexpected failure reads the same as "not found": say so, never fail silently.
         if (request === latestActionRequest.current) {
@@ -201,20 +204,24 @@ export function useTrialRowActions(showId: string, enabled: boolean) {
         currentTrial={pendingTrialAction.trial}
         parentShow={parentShow}
         initialAction={pendingTrialAction.action}
+        initialEditTab={pendingTrialAction.editTab}
         onActionFinished={() => finishTrialAction(pendingTrialAction.requestId)}
         onTrialDeleted={() => finishTrialAction(pendingTrialAction.requestId)}
       />
     ) : null;
 
-  /** Opens the trial's Edit Trial directly (Show Edit's day buttons, MYK9-2375). */
-  const editTrial = useCallback(
-    (trialId: string) => void openTrialAction(trialId, 'edit'),
+  /**
+   * Opens the trial's Edit Trial directly on Scheduling, where its day is (Show Edit's
+   * "Change day" buttons, MYK9-2375, MYK9-3281).
+   */
+  const changeTrialDay = useCallback(
+    (trialId: string) => void openTrialAction(trialId, 'edit', 'scheduling'),
     [openTrialAction]
   );
 
   return {
     trialRowMenu,
     trialDialogs,
-    editTrial,
+    changeTrialDay,
   };
 }

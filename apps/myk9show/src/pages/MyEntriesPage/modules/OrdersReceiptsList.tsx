@@ -30,37 +30,9 @@ import type { EntryReceiptOrder } from '@/features/payments/entryReceiptOrder';
 import { formatPaymentCents, formatPaymentDate } from '@/features/payments/moneyPresentation';
 import { formatShortCalendarDate } from '@/lib/format/dates';
 import { PaymentStatus } from '@/types/show-registration-types';
-import { getOrderOnlinePrompt } from './myEntryOrderBalance';
+import { describeOrderReceiptMoney } from './orderReceiptMoney';
 import type { ShowMoneyKind } from './showMoneyState';
-import type { EntryClass, MyEntry } from './my-entries-types';
-
-/** Statuses that mean the money for a row actually arrived (mirrors `myEntryOrderBalance`'s). */
-const PAID_STATUSES: PaymentStatus[] = [
-  PaymentStatus.PAID_ONLINE,
-  PaymentStatus.PAID_BY_CHECK,
-  PaymentStatus.PAID_BY_CASH,
-];
-
-/**
- * This class row's ground-truth payment status — see `EntryClass.rawPaymentStatus`.
- * Never folded against a sibling's balance (MYK9-495), so a genuinely paid row
- * stays paid even when another row on the same order still owes.
- */
-function isPaidClass(cls: EntryClass): boolean {
-  const status = cls.rawPaymentStatus ?? cls.paymentStatus;
-  return status != null && PAID_STATUSES.includes(status);
-}
-
-/**
- * What has actually cleared on this order, summed from the ROWS whose own
- * payment status says so — never `order.totalFee - dueCents`. A class can be
- * excluded from `dueCents` for reasons that have nothing to do with payment
- * (withdrawn, moved, rejected), and that subtraction silently relabeled such a
- * row's fee as paid (Codex review on MYK9-804, PR #2578).
- */
-function paidCentsForOrder(order: MyEntry): number {
-  return order.classes.filter(isPaidClass).reduce((sum, cls) => sum + Math.round(cls.fee * 100), 0);
-}
+import type { MyEntry } from './my-entries-types';
 
 /**
  * The amount a Stripe order charged, for the per-payment chooser below.
@@ -83,40 +55,6 @@ export type OrdersPickerMode = 'receipt' | 'edit';
 /** Every dog the order covers, in card order. */
 function orderDogNames(order: MyEntry): string[] {
   return order.dogs.length > 0 ? order.dogs.map(dog => dog.dogName) : [order.dogName];
-}
-
-/**
- * What this order's money did, in words.
- *
- * The amount owed is read from the same balance the cart quotes — never
- * re-summed from class fees, which is how My Shows and My Payments start
- * stating two different numbers (exhibitor-money-clarity).
- *
- * A mixed order — one class already paid, a sibling still due — used to read
- * as a bare "$X due", the order's whole total, with no word for the part
- * that already cleared (MYK9-804 findability walk, 2026-09-27). Receipts is
- * the one place a payment stays confirmable once the show's own "paid"
- * banner has retired (past show, dismissed, or past its 14-day window —
- * `derivePaidStrip`), so silently folding a paid class into "due" here left
- * no reachable surface stating it was ever paid at all. The paid portion is
- * `paidCentsForOrder`, summed from the rows that actually cleared — never
- * `order.totalFee - dueCents`, which mislabels a withdrawn/moved class
- * excluded from `dueCents` for reasons unrelated to payment as "paid"
- * (Codex review on MYK9-804, PR #2578, discriminator-branches).
- */
-function describeOrderMoney(order: MyEntry): string {
-  const dueCents =
-    getOrderOnlinePrompt(order).kind === 'finish-online'
-      ? (order.balance?.onlineDueCents ?? Math.round(order.totalFee * 100))
-      : 0;
-  if (dueCents > 0) {
-    const paidCents = paidCentsForOrder(order);
-    return paidCents > 0
-      ? `${formatPaymentCents(paidCents, 'USD')} paid · ${formatPaymentCents(dueCents, 'USD')} due`
-      : `${formatPaymentCents(dueCents, 'USD')} due`;
-  }
-  if (order.paymentStatus === PaymentStatus.REFUNDED) return 'Refunded';
-  return 'Paid';
 }
 
 /** The refund note for an order that carries one, else null. */
@@ -173,17 +111,24 @@ export const OrdersReceiptsList: React.FC<OrdersReceiptsListProps> = ({
       // window) rather than leaving a stranded separator.
       const rowLabel = [dogs, classNames, `entered ${submitted}`].filter(Boolean).join(' · ');
       const statesMoney = mode === 'receipt' && moneyKind !== 'unknown';
-      const money = statesMoney ? describeOrderMoney(order) : null;
-      const amount = statesMoney
-        ? formatPaymentCents(Math.round(order.totalFee * 100), 'USD')
-        : null;
+      // MYK9-3307: money in words only. No figure: the order total counted
+      // classes nobody owes or paid, and the receipt this row opens states
+      // the amounts in full.
+      const money = statesMoney ? describeOrderReceiptMoney(order) : null;
       const refund = statesMoney ? describeOrderRefund(order) : null;
       return (
         <li key={order.id}>
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 w-full justify-between gap-3 text-left"
+            // The money words sit on their own line under the label: beside it,
+            // "$25.00 paid · $30.00 to pay at the show" squeezed the label to
+            // an ellipsis on a phone and could overflow the button.
+            className={
+              money
+                ? 'h-auto min-h-11 w-full flex-col items-start gap-0.5 py-2 text-left whitespace-normal'
+                : 'min-h-11 w-full justify-between gap-3 text-left'
+            }
             // AC4 covers the screen-reader name too: the fragment was read
             // aloud AHEAD of the dog.
             aria-label={
@@ -199,15 +144,10 @@ export const OrdersReceiptsList: React.FC<OrdersReceiptsListProps> = ({
                 placed the same day for the same dog differ. The full string is
                 in the accessible name; `title` puts it within reach of a
                 sighted mouse user too. */}
-            <span className="min-w-0 truncate" title={rowLabel}>
+            <span className="w-full min-w-0 truncate" title={rowLabel}>
               {rowLabel}
             </span>
-            {money && amount && (
-              <span className="shrink-0 text-right">
-                <span className="block font-medium">{amount}</span>
-                <span className="block text-xs font-normal text-muted-foreground">{money}</span>
-              </span>
-            )}
+            {money && <span className="text-sm font-normal text-muted-foreground">{money}</span>}
           </Button>
           {refund && <p className="px-3 pt-1 text-sm text-muted-foreground">{refund}</p>}
         </li>

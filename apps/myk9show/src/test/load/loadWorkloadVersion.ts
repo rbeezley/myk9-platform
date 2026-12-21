@@ -15,7 +15,7 @@ import { features } from '@/config/features';
  *   owning two or three dogs, instead of one account owning every dog and all 1,260 entries.
  * - `g9-readers-4` (MYK9-3343): each staff browser acts as its own show's secretary, not show 0's.
  * - `g9-readers-5` (MYK9-3343): the secretary class edit really edits: it changes the class's status
- *   through Class Options (two writes), instead of only opening the class page.
+ *   a judge-set class's max time through Class Options, instead of only opening the class page.
  *
  * Runs on different versions are different workloads: compare them only through the original
  * stress profile, never as a before and after of an app change.

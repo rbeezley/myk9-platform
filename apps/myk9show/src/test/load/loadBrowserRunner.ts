@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { signIn } from '../e2e/helpers/testUsers';
 import { assertApplicationTarget } from './loadAppTarget';
-import { runClassStatusEdit } from './loadClassEdit';
+import { runClassMaxTimeEdit } from './loadClassEdit';
 import {
   buildSessionAssignments,
   type LoadSessionAssignment,
@@ -625,7 +625,7 @@ async function runPrimaryWorkflow(
     case 'secretary-class-edit':
       await timedGoto(page, `/at-show/${target.showId}/class/${target.classId}`, metrics);
       await page.getByTestId('dog-card').first().waitFor();
-      await runClassStatusEdit(page);
+      await runClassMaxTimeEdit(page);
       return emptySessionResult();
 
     case 'exhibitor-read':

@@ -4,6 +4,7 @@ import {
   LOAD_TOTAL_RING_COUNT,
   type LoadRingAssignment,
 } from './loadFixture';
+import { classEditRingIndex } from './loadClassEdit';
 import type { LoadRole, LoadScenario, LoadWorkloadKind } from './loadScenario';
 
 /**
@@ -121,10 +122,16 @@ function targetFor(
       return target(ring, Math.max(1, dogs - lap));
     }
 
-    // One secretary per show, editing a class while it is being scored. The only
-    // lock holder that never reaches the class row through the entries trigger.
-    case 'secretary-class-edit':
-      return target(firstRingOfShow(scoredShows[index % scoredShows.length]), 1);
+    // One secretary per show, setting the max time of a judge-set class (MYK9-3343). The only
+    // lock holder that never reaches the class row through the entries trigger. Not the first
+    // ring: that class's time is fixed by the rulebook, and editing its status races scoring.
+    case 'secretary-class-edit': {
+      const showIndex = scoredShows[index % scoredShows.length];
+      return target(
+        loadRingAssignment(firstRingOrdinal(showIndex) + classEditRingIndex(showIndex)),
+        1
+      );
+    }
 
     case 'run-order-read':
       return target(loadRingAssignment(index % LOAD_TOTAL_RING_COUNT), 1);

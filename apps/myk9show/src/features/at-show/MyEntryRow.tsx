@@ -109,7 +109,7 @@ export function MyEntryRow({
         {detail.trialLabel && (
           <div className="mt-0.5 text-sm text-muted-foreground">{detail.trialLabel}</div>
         )}
-        {!compact && detail.ringLabel && (
+        {!compact && !detail.isCancelled && detail.ringLabel && (
           <div className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted-foreground">
             <MapPin className="h-3.5 w-3.5" aria-hidden />
             {detail.ringLabel}

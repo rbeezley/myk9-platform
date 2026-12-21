@@ -9,7 +9,7 @@ import type { ReplicatedEntry } from '@/services/replication';
 import { MyEntryRow } from './MyEntryRow';
 import { buildMyAtShowEntryDetails, toAtShowClassSummary } from './myAtShowEntryDetails.helpers';
 
-function classRow(ring?: string): ClassEntry {
+function classRow(ring?: string, cancelled = false): ClassEntry {
   return {
     id: 'class-1',
     element: 'Container',
@@ -24,11 +24,12 @@ function classRow(ring?: string): ClassEntry {
     is_favorite: false,
     dogs: [],
     ...(ring ? { ring } : {}),
+    ...(cancelled ? { is_cancelled: true } : {}),
   } as ClassEntry;
 }
 
-function renderRow(ring?: string) {
-  const summary = toAtShowClassSummary(classRow(ring), 'America/Chicago', 'allowed');
+function renderRow(ring?: string, cancelled = false) {
+  const summary = toAtShowClassSummary(classRow(ring, cancelled), 'America/Chicago', 'allowed');
   const entry: ReplicatedEntry = { id: 'e1', classId: 'class-1', dogCallName: 'Ranger' };
   const [detail] = buildMyAtShowEntryDetails(
     [entry],
@@ -69,5 +70,11 @@ describe('MyEntryRow ring (MYK9-3294)', () => {
   it('says nothing about a ring until one is posted', () => {
     expect(renderRow().ringLabel).toBeNull();
     expect(screen.queryByText(/^Ring /)).not.toBeInTheDocument();
+  });
+
+  it('drops the ring once the class is cancelled', () => {
+    renderRow('3', true);
+    expect(screen.getByText('Cancelled')).toBeInTheDocument();
+    expect(screen.queryByText('Ring 3')).not.toBeInTheDocument();
   });
 });

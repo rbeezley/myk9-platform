@@ -15,6 +15,7 @@ import {
   notifyChunkUnavailable,
 } from './swOnDemandChunks';
 import { OFFLINE_SHELL_ALLOWLIST, loadRingsideNavigation } from './ringsideNavigation';
+import { VENUE_DISPLAY_HELD_TAG, presentPush } from './swVenueDisplay';
 
 type ChunkCachePlugin = NonNullable<
   NonNullable<ConstructorParameters<typeof CacheFirst>[0]>['plugins']
@@ -96,7 +97,16 @@ self.addEventListener('push', (event: PushEvent) => {
       data: payload,
     };
 
-    event.waitUntil(self.registration.showNotification(title, options));
+    // A visible venue display (the TV board) never shows the push: it waits in
+    // the owner's inbox instead (MYK9-3306).
+    event.waitUntil(
+      presentPush(title, options, {
+        matchWindowClients: () =>
+          self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+        showNotification: (t, o) => self.registration.showNotification(t, o),
+        userAgent: self.navigator.userAgent,
+      })
+    );
   } catch {
     // Non-JSON push data — ignore
   }
@@ -105,6 +115,10 @@ self.addEventListener('push', (event: PushEvent) => {
 // Handle notification click — focus existing window and navigate, or open new window
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
   event.notification.close();
+
+  // The neutral notice shown over a venue display only closes: following it
+  // would open a personal page on the public screen (MYK9-3306).
+  if (event.notification.tag === VENUE_DISPLAY_HELD_TAG) return;
 
   const targetUrl = getNotificationActionUrl(event.notification.data, self.location.origin);
 

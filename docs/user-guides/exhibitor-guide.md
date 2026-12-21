@@ -131,7 +131,7 @@ _Step 4 — Receipt:_
 9. After payment, you're returned to myK9Show with **Entry Submitted Successfully!** and your confirmation number.
 10. Your entry starts as **Pending review** — it moves to **Accepted** once the secretary reviews it.
 
-**Entered the wrong class?** On **My Shows**, open the class row's **Options** menu and choose **Change or leave this class**. If it offers **Move to a different class**, use that first: it asks the secretary to move the entry, so you keep your entry and do not enter again. If it does not, leaving a class and entering another are separate steps: choose **Pull or withdraw** (Section 9), then the show's **Actions → Add entry** to pick the right class. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
+**Entered the wrong class?** On **My Shows**, open the class row's **Options** menu and choose **Change or leave this class**. It lists what you can do for that class. Use **Move to a different class** when it is offered: it asks the secretary to move the entry, so you keep your entry and do not enter again. If you already asked, the row says the change is waiting for the secretary, and **Take back request** cancels it. If you are unsure, use **Message the show secretary** under **Actions** before you pull or withdraw (Section 9), because leaving a class does not by itself refund the fee. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
 
 ### Waitlists are free
 

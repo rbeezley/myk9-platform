@@ -392,6 +392,27 @@ describe('useMyEntryQueuePlaces refresh cadence', () => {
       expect(rpc).toHaveBeenCalledTimes(2);
     });
 
+    it('marks other cached entry sets stale on an unrelated change, without asking', async () => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      );
+      renderHook(() => useMyEntryQueuePlaces(['e1'], 'show-1'), { wrapper });
+      await settle();
+      client.setQueryData(['my-entry-queue-places', 'auth-user-1', 'e9'], {
+        places: new Map(),
+        classProgress: new Map(),
+      });
+      notify(base);
+      await advance();
+      notify([row('e1', 'c1'), row('x1', 'c2', { status: 'scored' })]);
+      await advance();
+      expect(rpc).toHaveBeenCalledTimes(2);
+      expect(
+        client.getQueryState(['my-entry-queue-places', 'auth-user-1', 'e9'])?.isInvalidated
+      ).toBe(true);
+    });
+
     it('asks again when another dog changes in the same class', async () => {
       await baselineMounted();
       notify([row('e1', 'c1'), row('y1', 'c1'), row('x1', 'c2')]);

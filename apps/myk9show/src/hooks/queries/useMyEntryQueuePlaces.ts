@@ -283,7 +283,18 @@ function useQueuePlacesReplicaInvalidation(
         const signature = queuePlacesScopeSignature(latestRows, idsRef.current);
         const unchanged = signature !== null && signature === baselineRef.current;
         baselineRef.current = signature;
-        if (unchanged) return;
+        if (unchanged) {
+          // Other entry sets cached for this account (a class the phone looked at earlier) may
+          // hold a place this change moved: mark them stale without refetching anything, so
+          // coming back to them re-counts instead of showing a place that is out of date.
+          const currentKey = idsRef.current.join(',');
+          void queryClient.invalidateQueries({
+            queryKey: [QUEUE_PLACES_KEY, userId],
+            refetchType: 'none',
+            predicate: query => query.queryKey[2] !== currentKey,
+          });
+          return;
+        }
         void queryClient.invalidateQueries({ queryKey: [QUEUE_PLACES_KEY, userId] });
       }, QUEUE_PLACES_REPLICA_COALESCE_MS);
     };

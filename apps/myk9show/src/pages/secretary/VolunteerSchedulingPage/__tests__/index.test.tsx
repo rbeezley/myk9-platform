@@ -37,10 +37,26 @@ vi.mock('@/hooks/queries/volunteerQueries', () => ({
   useUnassignFromGeneralDuty: () => mutation,
 }));
 
+const showState = vi.hoisted(() => ({
+  selectedShowId: 'show-1',
+  shows: [] as { id: string; name: string; startDate: string; endDate: string }[],
+}));
 vi.mock('@/store/showStore', () => ({
   useShowStore: (selector: (s: unknown) => unknown) =>
-    selector({ selectedShowId: 'show-1', selectShow: vi.fn() }),
+    selector({ ...showState, selectShow: vi.fn() }),
 }));
+const SHOW_A = {
+  id: 'show-1',
+  name: 'Alpha Specialty',
+  startDate: '2026-08-01',
+  endDate: '2026-08-03',
+};
+const SHOW_B = {
+  id: 'show-2',
+  name: 'Alpha Specialty Two',
+  startDate: '2026-09-05',
+  endDate: '2026-09-05',
+};
 vi.mock('@/components/volunteers/VolunteerPool', () => ({ VolunteerPool: () => null }));
 vi.mock('@/components/volunteers/VolunteerDialog', () => ({ VolunteerDialog: () => null }));
 vi.mock('@/components/volunteers/GeneralDutyCard', () => ({
@@ -48,6 +64,8 @@ vi.mock('@/components/volunteers/GeneralDutyCard', () => ({
 }));
 
 beforeEach(() => {
+  showState.selectedShowId = 'show-1';
+  showState.shows = [SHOW_A, SHOW_B];
   queries.volunteers = loaded([]);
   queries.generalAssignments = loaded([]);
 });
@@ -70,6 +88,34 @@ describe('VolunteerSchedulingPage (MYK9-2330)', () => {
       'href',
       '/shows/show-1'
     );
+  });
+});
+
+describe('VolunteerSchedulingPage show identity (MYK9-3322)', () => {
+  it('names the selected show and its dates under the heading', () => {
+    render(<VolunteerSchedulingPage />);
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Volunteer Scheduling');
+    expect(screen.getByText('Alpha Specialty')).toBeInTheDocument();
+    expect(screen.getByText(/Aug 1.3, 2026/)).toBeInTheDocument();
+  });
+
+  it('names the route show, never the show selected in the rail', () => {
+    render(<VolunteerSchedulingPage />, { initialRoute: '/secretary/volunteers?showId=show-2' });
+
+    expect(screen.getByText('Alpha Specialty Two')).toBeInTheDocument();
+    expect(screen.queryByText('Alpha Specialty')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Show Desk' })).toHaveAttribute(
+      'href',
+      '/shows/show-2'
+    );
+  });
+
+  it('names no show when the route show is unavailable', () => {
+    render(<VolunteerSchedulingPage />, { initialRoute: '/secretary/volunteers?showId=gone' });
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Volunteer Scheduling');
+    expect(screen.queryByText(/Alpha Specialty/)).not.toBeInTheDocument();
   });
 });
 

@@ -213,9 +213,10 @@ describe('SecretaryMessagesPage — all-shows mode', () => {
     expect(screen.queryByRole('button', { name: /^Show:/ })).not.toBeInTheDocument();
   });
 
-  it('frames the page as sent messages', () => {
+  it('titles the page Messages, for the Inbox and the email view alike', () => {
     renderAtUrl('/secretary/messages');
-    expect(screen.getByRole('heading', { name: /sent messages/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Messages' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /sent messages/i })).not.toBeInTheDocument();
   });
 
   it('does not expose compose because Message Center owns communication creation', () => {

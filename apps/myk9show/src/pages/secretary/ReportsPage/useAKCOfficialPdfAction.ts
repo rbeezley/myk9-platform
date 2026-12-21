@@ -102,9 +102,9 @@ const NEEDS_CLASS = 'Pick a trial and a class above to enable this.';
 const NEEDS_DOG_AND_CLASS = 'Pick a trial, a class, and a dog above to enable this.';
 /** MYK9-3317: a form filled from entries has nothing to fill when the selection has none. */
 const NEEDS_ENTRIES = 'This form fills in from entries, and nobody has entered this selection yet.';
-/** Entries exist, but every one is a half of a move-up the form does not count. */
+/** Entries exist, but none is a dog this form lists (withdrawn, moved or held). */
 const ALL_MOVED_ENTRIES =
-  'Every entry in this selection was moved to another class, so there is nothing to fill in.';
+  'None of the dogs in this selection go on this form (for example withdrawn, moved or held), so there is nothing to fill in.';
 
 export function useAKCOfficialPdfAction({
   reportType,

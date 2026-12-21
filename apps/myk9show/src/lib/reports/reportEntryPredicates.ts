@@ -10,7 +10,7 @@
  */
 import { entriesAtClosing } from '@/features/organization-forms/akcTrialSecretaryReportPolicy';
 import { isListedOnReport, isLiveEntry } from './akcReportAccounting';
-import { isEntryListedOnCheckIn, notRunningStatusLabel } from './runSheetEntries';
+import { isEntryListedOnCheckIn } from './runSheetEntries';
 import type { ReportEntry } from './types';
 
 export type ReportRowPredicate = (entry: ReportEntry) => boolean;
@@ -19,15 +19,17 @@ export type ReportRowPredicate = (entry: ReportEntry) => boolean;
 const listedOnCheckIn: ReportRowPredicate = entry =>
   !entry.awaitingRegistrationNumber && isEntryListedOnCheckIn(entry);
 
-/** The score sheet lists only the dogs that will run. */
-const runsOnScoreSheet: ReportRowPredicate = entry =>
-  listedOnCheckIn(entry) && notRunningStatusLabel(entry) === null;
+/**
+ * The score sheet prints a page for any class that lists a dog on check-in, even when none of
+ * them runs (the renderer says so on that page), so it gates on the same rows as check-in.
+ */
+const hasScoreSheetPage: ReportRowPredicate = listedOnCheckIn;
 
 const live: ReportRowPredicate = entry => isLiveEntry(entry);
 
 export const REPORT_ROW_PREDICATES: Readonly<Record<string, ReportRowPredicate>> = {
   'check-in-sheet': listedOnCheckIn,
-  scoresheet: runsOnScoreSheet,
+  scoresheet: hasScoreSheetPage,
   // `listedReportEntries`: keeps withdrawn and absent dogs, drops the moved-from half.
   'results-sheet': isListedOnReport,
   // The result catalog's `catalogRows` is `listedReportEntries` too: it prints withdrawals.

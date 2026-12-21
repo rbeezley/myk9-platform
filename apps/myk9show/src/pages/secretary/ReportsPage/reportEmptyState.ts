@@ -40,6 +40,10 @@ function entriesPassing(entries: DbEntry[], predicate: ReportRowPredicate): DbEn
   return entries.filter((_, index) => predicate(mapped[index]!));
 }
 
+function narrowToDog(entries: DbEntry[], dogId: string): DbEntry[] {
+  return entries.filter(entry => entry.dog_id === dogId);
+}
+
 /**
  * Null when the report has something to print (or is still loading). Otherwise why not: `no-entries`
  * when the selection holds no entry at all, `all-set-aside` when it holds some but every one is a
@@ -54,8 +58,11 @@ export function reportNothingToPrintReason(input: {
   trials: DbTrial[] | null | undefined;
   classes: DbClass[] | null | undefined;
   entries: DbEntry[] | null | undefined;
+  /** The Dog filter's pick ('all' or absent = every dog); only a report with a Dog filter honors it. */
+  dogId?: string;
 }): NothingToPrintReason | null {
-  const { report, dataReady, trialId, classId, trials, classes, entries } = input;
+  const { report, dataReady, trialId, classId, trials, classes, dogId } = input;
+  const allEntries = input.entries;
   if (!dataReady) return null;
   if (
     report &&
@@ -66,6 +73,11 @@ export function reportNothingToPrintReason(input: {
   const renderingMode = report ? getReportRenderingMode(report) : 'class';
   // A per-trial report on a show with no trials has its own notice (NoTrialsNotice).
   if (renderingMode === 'trial' && (trials ?? []).length === 0) return null;
+  // A specific dog on a report with a Dog filter: judge only that dog's rows.
+  const entries =
+    report?.supportsDogFilter && dogId && dogId !== 'all' && allEntries
+      ? narrowToDog(allEntries, dogId)
+      : allEntries;
   const hasEntriesIn = (rows: DbEntry[] | null | undefined): boolean =>
     selectionHasEntries({
       renderingMode,

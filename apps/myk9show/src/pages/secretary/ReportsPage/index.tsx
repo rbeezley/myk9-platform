@@ -320,6 +320,7 @@ export default function ReportsPage() {
       trials: trials as DbTrial[] | null | undefined,
       classes: previewClasses as DbClass[] | null | undefined,
       entries: previewEntries as DbEntry[] | null | undefined,
+      dogId,
     });
   // Print is off exactly when a notice explains why; this is the id of the one the preview shows.
   const noticeId = printDisabledNoticeId(isForeignReport, hasNoTrialsToPrint, hasNothingToPrint);

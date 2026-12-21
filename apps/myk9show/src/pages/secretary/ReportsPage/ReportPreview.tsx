@@ -426,6 +426,7 @@ export function ReportPreview({
     trials,
     classes,
     entries,
+    dogId,
   });
   if (nothingToPrint) return <EmptyReportNotice reason={nothingToPrint} />;
 

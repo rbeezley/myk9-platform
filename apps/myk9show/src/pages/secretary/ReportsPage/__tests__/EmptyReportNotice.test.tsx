@@ -12,7 +12,7 @@ describe('EmptyReportNotice (MYK9-3317)', () => {
     render(<EmptyReportNotice reason="all-set-aside" />);
     const notice = screen.getByRole('status');
     expect(notice).toHaveTextContent(
-      'Every dog in this selection is withdrawn or pulled, so there is nothing to print.'
+      'None of the dogs in this selection go on this report (for example withdrawn, moved or held), so there is nothing to print.'
     );
     expect(notice).not.toHaveTextContent('fills in once dogs are entered');
   });

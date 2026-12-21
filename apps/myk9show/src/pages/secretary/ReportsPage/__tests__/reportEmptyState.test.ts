@@ -115,7 +115,6 @@ describe('reportHasNothingToPrint (MYK9-3317)', () => {
 
   // The score sheet, the catalog, the counts and the entry forms list live dogs only.
   it.each([
-    'scoresheet',
     'show-catalog',
     'show-entry-counts',
     'trial-entry-counts',
@@ -126,6 +125,32 @@ describe('reportHasNothingToPrint (MYK9-3317)', () => {
     for (const [label, fields] of ROW_STATES.filter(([l]) => l !== 'absent')) {
       expect(check(id, { entries: rowOf(fields) }), `${id} ${label}`).toBe(true);
     }
+  });
+
+  // The score sheet prints a page for a class that lists dogs but runs none.
+  it('keeps the score sheet printable when the dogs are only paid, waitlisted or withdrawn', () => {
+    for (const fields of [
+      { entry_status: 'paid' },
+      { entry_status: 'waitlisted' },
+      { entry_status: 'submitted' },
+      { entry_status: 'withdrawn' },
+      { check_in_status: 'pulled' },
+    ]) {
+      expect(check('scoresheet', { entries: rowOf(fields) }), JSON.stringify(fields)).toBe(false);
+    }
+    expect(check('scoresheet', { entries: rowOf({ entry_status: 'moved' }) })).toBe(true);
+  });
+
+  it('judges only the chosen dog on a report with a Dog filter', () => {
+    const two = [
+      { id: 'e1', class_id: 'c1', dog_id: 'd1', entry_status: 'confirmed' },
+      { id: 'e2', class_id: 'c1', dog_id: 'd2', entry_status: 'withdrawn' },
+    ] as unknown as DbEntry[];
+    const id = 'akc-scent-work-transfer-form';
+    expect(getReportById(id)?.supportsDogFilter).toBe(true);
+    expect(check(id, { entries: two, dogId: 'all' })).toBe(false);
+    expect(check(id, { entries: two, dogId: 'd1' })).toBe(false);
+    expect(check(id, { entries: two, dogId: 'd2' })).toBe(true);
   });
 
   it('counts an all-withdrawn trial as entries for the AKC Trial Secretary Report', () => {

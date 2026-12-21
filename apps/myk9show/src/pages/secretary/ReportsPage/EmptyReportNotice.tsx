@@ -1,5 +1,9 @@
 import { EMPTY_REPORT_NOTICE_ID, type NothingToPrintReason } from './reportEmptyState';
 
+/** One neutral sentence: which dogs a report leaves off differs by report, and by dog status. */
+export const ALL_SET_ASIDE_COPY =
+  'None of the dogs in this selection go on this report (for example withdrawn, moved or held), so there is nothing to print.';
+
 /** The preview's notice when a report has nothing to print; the disabled Print button points at it. */
 export function EmptyReportNotice({ reason }: { reason: NothingToPrintReason }) {
   const allSetAside = reason === 'all-set-aside';
@@ -15,7 +19,7 @@ export function EmptyReportNotice({ reason }: { reason: NothingToPrintReason }) 
       </p>
       <p className="max-w-prose text-sm">
         {allSetAside
-          ? 'Every dog in this selection is withdrawn or pulled, so there is nothing to print.'
+          ? ALL_SET_ASIDE_COPY
           : 'Nothing can be printed from this report yet. It fills in once dogs are entered.'}
       </p>
     </div>

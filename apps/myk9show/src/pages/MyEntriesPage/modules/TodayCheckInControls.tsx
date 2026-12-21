@@ -15,7 +15,13 @@
 import { ClipboardCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { classRowStatusText } from './classRowStatusText';
-import { joinNames, type TodayDog, type TodayRun, type TodayShow } from './myShowsToday';
+import {
+  joinNames,
+  todayClassLabel,
+  type TodayDog,
+  type TodayRun,
+  type TodayShow,
+} from './myShowsToday';
 import { retryClasses, type TodayCheckInState } from './useTodayCheckIn';
 
 /** The class's own control: Check in when it is open, else the row's state word. */
@@ -64,7 +70,7 @@ function DogCheckIn({ dog, state }: { dog: TodayDog; state: TodayCheckInState })
   const busy = state.busy.size > 0;
   const retry = retryClasses(dog, state);
   const didFail = retry.length > 0;
-  const retryNames = joinNames(retry.map(cls => cls.name));
+  const retryNames = joinNames(retry.map(cls => todayClassLabel(cls, dog.dog)));
   if (!didFail && dog.targets.length === 0 && !dog.confirmation) return null;
   return (
     <div className="space-y-2">

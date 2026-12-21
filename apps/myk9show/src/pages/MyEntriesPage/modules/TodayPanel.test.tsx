@@ -35,7 +35,7 @@ function todayDog(
   return {
     key: `dog-${name}`,
     dogName: name,
-    dog: { id: `dog-${name}`, dogName: name } as MyShowDog,
+    dog: { id: `dog-${name}`, dogName: name, classes: targets } as MyShowDog,
     targets,
     label: `Check in ${name} for ${count} ${count === 1 ? 'class' : 'classes'} today`,
     confirmation,

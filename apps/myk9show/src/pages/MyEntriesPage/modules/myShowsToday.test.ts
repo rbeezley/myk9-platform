@@ -163,6 +163,21 @@ describe('buildTodayPanel (MYK9-3294)', () => {
     expect(model.shows[0]?.finishedDogNames).toEqual([]);
   });
 
+  it('names the trial when one dog runs a same-named class in two trials', () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container Novice A', '9:15 AM', { trialName: 'Saturday Trial 1' }),
+        cls('h2', 'Container Novice A', '1:30 PM', { trialName: 'Saturday Trial 2' }),
+        cls('h3', 'Interior Novice A', '3:00 PM', { trialName: 'Saturday Trial 2' }),
+      ]),
+    ]);
+    expect(summary([model.next!, ...model.later])).toEqual([
+      'Hazel: Container Novice A · Saturday Trial 1',
+      'Hazel: Container Novice A · Saturday Trial 2',
+      'Hazel: Interior Novice A',
+    ]);
+  });
+
   it('is empty on a day with nothing entered', () => {
     const model = build([
       dogRow('hazel', 'Hazel', [

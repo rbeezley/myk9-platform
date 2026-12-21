@@ -10,6 +10,7 @@
  * @module MyEntriesPage/modules/myShowsToday
  */
 
+import { formatTrialLabel } from '@myk9/core';
 import { parseStoredClockTime } from '@myk9/core/clock-time';
 import { zonedTimeToUtcDate } from '@/features/lifecycle-emails/schedule';
 import { buildDayCheckInContext, isShowPastInTrialZones, trialDayState } from './dayCheckIn';
@@ -20,6 +21,22 @@ import { isExhibitorInEntry } from './statusFilterPredicate';
 import { todayCheckIn } from './todayCheckIn';
 
 /** One class a dog still has to run today. */
+
+/**
+ * A class's name, with its trial when the same dog has another class of that name (two trials
+ * of one show run the same class), so a check-in or retry always says which one it means.
+ */
+export function todayClassLabel(cls: MyShowClass, dog: MyShowDog): string {
+  const trial = formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber });
+  const collides = dog.classes.some(
+    other =>
+      other.id !== cls.id &&
+      other.name === cls.name &&
+      formatTrialLabel({ name: other.trialName, trialNumber: other.trialNumber }) !== trial
+  );
+  return collides ? `${cls.name} · ${trial}` : cls.name;
+}
+
 export interface TodayRun {
   /** The entry row id: unique across the page. */
   key: string;
@@ -207,7 +224,7 @@ export function buildTodayPanel(
           showName: group.showName,
           dogName: dog.dogName,
           armband: dog.armband,
-          className: cls.name,
+          className: todayClassLabel(cls, dog),
           classId: cls.classId,
           startTime: cls.startTime,
           ring: cls.ring,

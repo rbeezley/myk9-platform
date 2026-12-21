@@ -75,7 +75,7 @@ function ReportRow({
         data-report-open
         disabled={!report.enabled}
         onClick={() => onSelect(report.id)}
-        className="flex min-h-11 min-w-0 flex-1 basis-40 items-start gap-2 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        className="flex min-h-11 min-w-0 flex-1 basis-24 items-start gap-2 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
       >
         {/* Every row keeps this slot, so names line up whether or not a row is open. */}
         <span

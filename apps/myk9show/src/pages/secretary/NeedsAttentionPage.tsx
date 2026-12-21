@@ -59,7 +59,7 @@ function AttentionList({
               key={item.id}
               className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 px-4 py-2"
             >
-              <span className="min-w-0 basis-48 text-sm">
+              <span className="min-w-0 flex-1 basis-48 text-sm">
                 {text}
                 {reason && <span className="block text-xs text-muted-foreground">{reason}</span>}
               </span>

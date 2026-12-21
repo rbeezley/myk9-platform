@@ -573,6 +573,10 @@
       {
         "text": "Change check-in",
         "why": "not-yet-walked"
+      },
+      {
+        "text": "Move to a different class",
+        "why": "not-yet-walked"
       }
     ],
     "docs/user-guides/judge-steward-quickstart.md": [

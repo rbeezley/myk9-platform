@@ -3,9 +3,11 @@ import { startLoadPlatformSampler } from './loadPlatformSampler';
 
 // MYK9-3013: how the sampler reports and survives a failed startup baseline.
 const psql = vi.hoisted(() => vi.fn());
-vi.mock('node:child_process', () => {
+vi.mock('node:child_process', async () => {
+  const { fakePsqlSessionSpawn } = await import('./loadPlatformPsqlSession.fake');
   const execFile = Object.assign(vi.fn(), { [Symbol.for('nodejs.util.promisify.custom')]: psql });
-  return { execFile, default: { execFile } };
+  const spawn = fakePsqlSessionSpawn(psql);
+  return { execFile, spawn, default: { execFile, spawn } };
 });
 
 function counters(value: number) {

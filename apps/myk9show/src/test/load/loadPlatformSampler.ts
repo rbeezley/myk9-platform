@@ -11,11 +11,11 @@ import {
   databaseCounterDeltas,
   parseConnectionActivity,
   parseDatabaseCounters,
-  type ConnectionActivity,
   type DatabaseCounters,
 } from './loadPlatformDatabase';
 import { summarizeObservedPeaks } from './loadPlatformPeaks';
 import {
+  cpuCountersUnchanged,
   parsePressureCounters,
   pressureInterval,
   summarizePressureSeries,
@@ -32,6 +32,13 @@ import {
   TOP_STATEMENTS_IN_EVIDENCE,
 } from './loadStatementCost';
 import { METRICS_ATTEMPT_TIMEOUT_MS } from './loadPlatformWindow';
+import { openPsqlSession, PsqlSessionError } from './loadPlatformPsqlSession';
+import {
+  connectionMissTracker,
+  RESOURCE_INTERVAL_MS,
+  resourceRereadFits,
+  STALE_REREAD_DELAY_MS,
+} from './loadPlatformSamplingPlan';
 import {
   parseScheduledWriteSnapshot,
   scheduledWriteDeltas,
@@ -157,6 +164,9 @@ export async function startLoadPlatformSampler(
   // A rescued blip would otherwise leave no trace, hiding that the Metrics API
   // is degrading and that the retry widened that sample's window past nominal.
   let resourceRetries = 0;
+  // Stale answers read again later in their slot (MYK9-3258), kept apart from
+  // transport retries so the artifact still shows how often counters were stale.
+  let staleRereads = 0;
   let peakCpuPercent = Number.NaN;
   let peakIoPercent = Number.NaN;
   let previousResources = initialResources;
@@ -166,22 +176,34 @@ export async function startLoadPlatformSampler(
   let resourceSample: Promise<void> | undefined;
   const pendingSamples = new Set<Promise<void>>();
 
+  // One held connection for the 2 s probe, not a new psql per probe (MYK9-3258).
+  const connectionProbe = openPsqlSession(command, {
+    timeoutMs: PSQL_ATTEMPT_TIMEOUT_MS,
+    statementTimeoutMs: 10_000,
+  });
+  const connectionMisses = connectionMissTracker();
   const sampleConnections = () => {
     connectionAttempts += 1;
     if (connectionSample) {
       // A skipped scheduled observation is missing peak evidence, not a success.
+      connectionMisses.miss('busy', Date.now());
       return;
     }
-    const task = readConnectionActivity(command)
+    const task = connectionProbe
+      .query(CONNECTION_ACTIVITY_SQL)
+      .then(parseConnectionActivity)
       .then(activity => {
         connectionSuccesses += 1;
+        connectionMisses.success(Date.now());
         peakConnections = Math.max(peakConnections, activity.connections);
         if (activity.active !== undefined) {
           peakActiveStatements = Math.max(peakActiveStatements ?? 0, activity.active);
           peakWaitingStatements = Math.max(peakWaitingStatements ?? 0, activity.waiting ?? 0);
         }
       })
-      .catch(() => undefined)
+      .catch((error: unknown) =>
+        connectionMisses.miss(error instanceof PsqlSessionError ? error.kind : 'error', Date.now())
+      )
       .finally(() => {
         connectionSample = undefined;
         pendingSamples.delete(task);
@@ -190,8 +212,10 @@ export async function startLoadPlatformSampler(
     pendingSamples.add(task);
   };
 
-  const sampleResources = () => {
+  // `rereadStale` is off for the stop-time read: stop must not wait on a re-read.
+  const sampleResources = (rereadStale = true) => {
     resourceAttempts += 1;
+    const slotStartedAt = Date.now();
     // Symmetric with sampleConnections. Two attempts at 15s each against a 60s
     // interval cannot overlap today, but that is arithmetic rather than a
     // guarantee, and the consequence would be silent: the block below is a
@@ -204,6 +228,19 @@ export async function startLoadPlatformSampler(
     const task = readResourceCountersWithRetry(env, () => {
       resourceRetries += 1;
     })
+      .then(first =>
+        // The Metrics API can hand back counters it already served: in the Dec 19
+        // Micro run a slow read finished 48 s after the last one and nothing had
+        // moved. Read once more, later in the same slot, before calling it lost.
+        rereadStale &&
+        !openingGap &&
+        cpuCountersUnchanged(previousResources, first) &&
+        resourceRereadFits(slotStartedAt, Date.now())
+          ? rereadAfterStale(env, first, () => {
+              staleRereads += 1;
+            })
+          : first
+      )
       .then(counters => {
         const sampledAt = Date.now();
         if (openingGap) {
@@ -278,6 +315,7 @@ export async function startLoadPlatformSampler(
   let openingGap: ResourceSamplingFailure | undefined;
   const beginSampling = () => {
     begun = true;
+    connectionMisses.start(Date.now());
     if (baselineAtBarrier) {
       const barrierAtMs = options.loadStartAtMs ?? Date.now();
       // Re-base the resource diff on the barrier itself. The pre-barrier read can
@@ -307,7 +345,7 @@ export async function startLoadPlatformSampler(
     }
     sampleConnections();
     connectionInterval = setInterval(sampleConnections, 2_000);
-    resourceInterval = setInterval(sampleResources, 60_000);
+    resourceInterval = setInterval(() => sampleResources(), RESOURCE_INTERVAL_MS);
   };
   // Until the barrier nothing is counted, so no pre-start attempt or peak exists
   // to leak into the verdict.
@@ -328,9 +366,10 @@ export async function startLoadPlatformSampler(
         // not read as complete coverage.
         if (begun || !baselineAtBarrier) {
           sampleConnections();
-          sampleResources();
+          sampleResources(false);
         }
         await Promise.all(pendingSamples);
+        connectionProbe.close();
 
         let finalSnapshotAtMs = Date.now();
         const [finalSnapshot, finalScheduledWrites, finalDatabaseCounters] = await Promise.all([
@@ -363,11 +402,13 @@ export async function startLoadPlatformSampler(
           attempts: resourceAttempts,
           succeeded: resourceSuccesses,
           retried: resourceRetries,
+          ...(staleRereads > 0 ? { staleRereads } : {}),
           failures: resourceFailures,
         };
         const connectionSampling = {
           attempts: connectionAttempts,
           succeeded: connectionSuccesses,
+          ...connectionMisses.summary(),
         };
         return {
           ...summarizeObservedPeaks({
@@ -564,6 +605,17 @@ async function readResourceCountersWithRetry(
     onRetry();
     return await readResourceCounters(env);
   }
+}
+
+/** One later read after a stale answer; if it fails, the stale answer stands. */
+async function rereadAfterStale(
+  env: NodeJS.ProcessEnv,
+  stale: ResourceCounters,
+  onReread: () => void
+): Promise<ResourceCounters> {
+  await new Promise(resolve => setTimeout(resolve, STALE_REREAD_DELAY_MS));
+  onReread();
+  return readResourceCounters(env).catch(() => stale);
 }
 
 function isRetryableHttpStatus(status: number | undefined): boolean {
@@ -805,10 +857,6 @@ async function readStatementSnapshot(
     snapshot.set(queryId, parsed);
   }
   return snapshot;
-}
-
-async function readConnectionActivity(command: DatabaseCommand): Promise<ConnectionActivity> {
-  return parseConnectionActivity(await runPsql(command, CONNECTION_ACTIVITY_SQL));
 }
 
 /** Best effort: a failed read leaves the counters out of the report and never costs the run. */

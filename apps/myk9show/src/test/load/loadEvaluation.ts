@@ -13,6 +13,7 @@ import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
 import type { PersistenceFailure, PersistenceVerification } from './loadPersistence';
 import type { VirtualUserCadenceMix } from './loadVirtualUserCadenceMix';
 import type { ApiErrorCount } from './loadErrorCodes';
+import type { ConnectionSamplingFailure } from './loadPlatformSamplingPlan';
 import { noVerdictReasons, verdictOf, type LoadVerdict } from './loadVerdict';
 import { contractMetricFailures, g9ContractMismatches } from './loadG9Contract';
 import { simultaneousStartReason } from './loadStartDistribution';
@@ -82,6 +83,8 @@ export interface PlatformObservation {
     succeeded: number;
     /** Rescued transient blips. A trace that the Metrics API was degrading. */
     retried?: number;
+    /** Stale Metrics API answers read once more later in their slot (MYK9-3258). */
+    staleRereads?: number;
     failures: readonly ResourceSamplingFailure[];
   };
   /**
@@ -92,6 +95,9 @@ export interface PlatformObservation {
   connectionSampling?: {
     attempts: number;
     succeeded: number;
+    /** Why probes were missed, by kind (MYK9-3258). Absent in older artifacts. */
+    failures?: readonly ConnectionSamplingFailure[];
+    longestGapMs?: number;
   };
   /**
    * Share of resource / connection samples that landed, as first-class fields so

@@ -1,6 +1,7 @@
 import type { VisibilityPreset, VisibilitySettings, VisibilityTiming } from '@myk9/secretary';
 import { PRESET_CONFIGS } from '@myk9/secretary';
 import { supabase } from '../supabaseClient';
+import { readShowSettingsRow } from './showSettingsRows';
 import { invalidateClassEnrichment } from '@/services/replication/classEnrichmentCache';
 import type { Database } from '@/types/supabase';
 
@@ -52,7 +53,8 @@ export const visibilityKeys = {
 
 export async function getVisibilitySettings(showId: string): Promise<VisibilityData> {
   const [showResult, trialsResult] = await Promise.all([
-    supabase.from('show_visibility_settings').select('*').eq('show_id', showId).maybeSingle(),
+    // MYK9-3252: shares the request with useShowSettings when both mount together.
+    readShowSettingsRow(showId),
     supabase.from('trials').select('id').eq('show_id', showId),
   ]);
 

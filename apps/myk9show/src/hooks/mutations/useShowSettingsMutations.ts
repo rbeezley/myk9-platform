@@ -10,6 +10,7 @@ import { markUnreachableIfTransportFailure, timeoutSignal } from '@/lib/serverRe
 import type { TablesInsert } from '@/types/supabase';
 import type { VisibilityPreset, VisibilityTiming } from '@myk9/secretary';
 import { settingsQueryKeys, type ShowSettings } from '../queries/useShowSettingsDatabase';
+import { selfCheckinKeys } from '../queries/selfCheckinRefresh';
 
 interface SettingsRequestResult {
   error: unknown;
@@ -269,6 +270,10 @@ export function useUpdateShowCheckin() {
         queryClient.setQueryData(settingsQueryKeys.show(variables.showId), context.previous);
       }
     },
+    onSuccess: () => {
+      // MYK9-3252: the class answers no longer ride the class download's invalidation.
+      queryClient.invalidateQueries({ queryKey: selfCheckinKeys.all });
+    },
     onSettled: (_, __, variables) => {
       queryClient.invalidateQueries({ queryKey: settingsQueryKeys.show(variables.showId) });
     },
@@ -331,6 +336,7 @@ export function useUpdateTrialOverride() {
       await runSettingsWrite(supabase.from('trial_visibility_overrides').upsert(payload));
     },
     onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: selfCheckinKeys.all });
       queryClient.invalidateQueries({ queryKey: settingsQueryKeys.trials(variables.showId) });
       queryClient.invalidateQueries({
         queryKey: settingsQueryKeys.trialOverride(variables.trialId),
@@ -364,6 +370,7 @@ export function useUpdateClassOverride() {
       await runSettingsWrite(supabase.from('class_visibility_overrides').upsert(payload));
     },
     onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: selfCheckinKeys.all });
       queryClient.invalidateQueries({
         queryKey: settingsQueryKeys.classOverride(variables.classId),
       });
@@ -414,6 +421,7 @@ export function useBulkUpdateClassOverrides() {
       await runSettingsWrite(supabase.from('class_visibility_overrides').upsert(rows));
     },
     onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: selfCheckinKeys.all });
       queryClient.invalidateQueries({
         queryKey: settingsQueryKeys.classOverrides(variables.showId),
       });
@@ -460,6 +468,7 @@ export function useResetOverride() {
       await runSettingsWrite(supabase.from('class_visibility_overrides').upsert(payload));
     },
     onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: selfCheckinKeys.all });
       queryClient.invalidateQueries({ queryKey: settingsQueryKeys.trials(variables.showId) });
       queryClient.invalidateQueries({
         queryKey: settingsQueryKeys.trialOverride(variables.entityId),

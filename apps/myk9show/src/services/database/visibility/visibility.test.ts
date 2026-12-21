@@ -72,8 +72,9 @@ describe('visibility database module', () => {
       updated_by: null,
     };
 
+    // MYK9-3252: the show row comes from the shared batch read (`.in('show_id', …)`).
     const showQuery = chain({
-      maybeSingle: vi.fn().mockResolvedValue({ data: showDefaults, error: null }),
+      in: vi.fn().mockResolvedValue({ data: [showDefaults], error: null, status: 200 }),
     });
     const trialsQuery = chain({
       eq: vi.fn().mockResolvedValue({ data: [{ id: 'trial-1' }], error: null }),
@@ -85,11 +86,13 @@ describe('visibility database module', () => {
       in: vi.fn().mockResolvedValue({ data: [classOverride], error: null }),
     });
 
-    mockFrom
-      .mockReturnValueOnce(showQuery)
-      .mockReturnValueOnce(trialsQuery)
-      .mockReturnValueOnce(trialOverridesQuery)
-      .mockReturnValueOnce(classOverridesQuery);
+    const byTable: Record<string, unknown> = {
+      show_visibility_settings: showQuery,
+      trials: trialsQuery,
+      trial_visibility_overrides: trialOverridesQuery,
+      class_visibility_overrides: classOverridesQuery,
+    };
+    mockFrom.mockImplementation((table: string) => byTable[table]);
 
     const result = await getVisibilitySettings('show-1');
 
@@ -98,8 +101,7 @@ describe('visibility database module', () => {
       trialOverrides: [trialOverride],
       classOverrides: [classOverride],
     });
-    expect(mockFrom).toHaveBeenNthCalledWith(1, 'show_visibility_settings');
-    expect(mockFrom).toHaveBeenNthCalledWith(2, 'trials');
+    expect(showQuery.in).toHaveBeenCalledWith('show_id', ['show-1']);
     expect(trialOverridesQuery.in).toHaveBeenCalledWith('trial_id', ['trial-1']);
     expect(classOverridesQuery.in).toHaveBeenCalledWith('classes.trial_id', ['trial-1']);
   });

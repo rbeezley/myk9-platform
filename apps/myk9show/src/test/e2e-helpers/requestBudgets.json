@@ -1,10 +1,10 @@
 {
   "secretary-cold-first-minute": {
-    "maxApi": 163,
+    "maxApi": 158,
     "targetApi": 60
   },
   "secretary-returning-reload": {
-    "maxApi": 158
+    "maxApi": 155
   },
   "secretary-steady-idle-60s": {
     "maxApi": 44
@@ -36,7 +36,7 @@
     "maxApi": 163
   },
   "exhibitor-run-schedule": {
-    "maxApi": 104
+    "maxApi": 102
   },
   "exhibitor-show-messages": {
     "maxApi": 79

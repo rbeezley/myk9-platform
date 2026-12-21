@@ -10,6 +10,7 @@ import { useQuery, useQueries } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
 import { cacheStrategies } from '@/lib/queryClient';
 import { markUnreachableIfTransportFailure } from '@/lib/serverReachability';
+import { readShowSettingsRow } from '@/services/database/visibility/showSettingsRows';
 import type { Tables } from '@/types/supabase';
 import {
   resolvePreset,
@@ -115,11 +116,8 @@ function throwIfReadFailed(result: { error?: unknown; status?: number | null }):
 }
 
 async function fetchShowSettings(showId: string): Promise<ShowSettings> {
-  const result = await supabase
-    .from('show_visibility_settings')
-    .select('*')
-    .eq('show_id', showId)
-    .maybeSingle();
+  // MYK9-3252: shows read in the same tick (My Shows, every row) share one request.
+  const result = await readShowSettingsRow(showId);
   throwIfReadFailed(result);
   const { data } = result;
 

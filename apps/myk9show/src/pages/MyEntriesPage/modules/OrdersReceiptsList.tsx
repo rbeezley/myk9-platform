@@ -121,7 +121,14 @@ export const OrdersReceiptsList: React.FC<OrdersReceiptsListProps> = ({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 w-full justify-between gap-3 text-left"
+            // The money words sit on their own line under the label: beside it,
+            // "$25.00 paid · $30.00 to pay at the show" squeezed the label to
+            // an ellipsis on a phone and could overflow the button.
+            className={
+              money
+                ? 'h-auto min-h-11 w-full flex-col items-start gap-0.5 py-2 text-left whitespace-normal'
+                : 'min-h-11 w-full justify-between gap-3 text-left'
+            }
             // AC4 covers the screen-reader name too: the fragment was read
             // aloud AHEAD of the dog.
             aria-label={
@@ -137,14 +144,10 @@ export const OrdersReceiptsList: React.FC<OrdersReceiptsListProps> = ({
                 placed the same day for the same dog differ. The full string is
                 in the accessible name; `title` puts it within reach of a
                 sighted mouse user too. */}
-            <span className="min-w-0 truncate" title={rowLabel}>
+            <span className="w-full min-w-0 truncate" title={rowLabel}>
               {rowLabel}
             </span>
-            {money && (
-              <span className="shrink-0 text-right text-sm font-normal text-muted-foreground">
-                {money}
-              </span>
-            )}
+            {money && <span className="text-sm font-normal text-muted-foreground">{money}</span>}
           </Button>
           {refund && <p className="px-3 pt-1 text-sm text-muted-foreground">{refund}</p>}
         </li>

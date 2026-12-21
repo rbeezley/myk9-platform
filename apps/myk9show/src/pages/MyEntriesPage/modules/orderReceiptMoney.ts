@@ -16,7 +16,7 @@
  *
  *  - While anything is owed, the words quote it from the order balance, the
  *    same one the cart and the show header read, beside what was paid.
- *  - A refunded order says "Refunded".
+ *  - A refunded order says "Refunded", unless a class still waits or is offered.
  *  - Otherwise the words are the show header's (`deriveSettledMoneyWord`), so
  *    "Paid" needs a row whose own status shows the money arrived.
  *
@@ -92,7 +92,14 @@ export function describeOrderReceiptMoney(order: MyEntry): string {
 
   const word = deriveSettledMoneyWord([order]);
   // Checked before the paid word: a cancelled show's refund folds each row's
-  // shown status to refunded while its own status still says paid.
-  if (order.paymentStatus === PaymentStatus.REFUNDED && word !== 'waitlisted') return 'Refunded';
+  // shown status to refunded while its own status still says paid. Only for
+  // the plain paid or nothing-due words, so a waitlisted class or an open
+  // offer on the same order still gets said.
+  if (
+    order.paymentStatus === PaymentStatus.REFUNDED &&
+    (word === 'paid' || word === 'nothing-due')
+  ) {
+    return 'Refunded';
+  }
   return settledMoneyFacts(word).join(' · ');
 }

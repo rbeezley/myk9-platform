@@ -12,7 +12,7 @@ export const SHOW_HEADER_CLASS =
 
 /** The tab strip: pinned under the measured header. */
 export const SHOW_TAB_STRIP_CLASS =
-  'bg-background lg:sticky lg:top-[calc(var(--app-top-inset,3rem)+var(--show-header-h,4.25rem))] lg:z-20';
+  'bg-background max-[359px]:-mx-4 lg:sticky lg:top-[calc(var(--app-top-inset,3rem)+var(--show-header-h,4.25rem))] lg:z-20';
 
 /** The custom property the header publishes (its height in px). */
 export const SHOW_HEADER_HEIGHT_VAR = '--show-header-h';

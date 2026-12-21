@@ -33,7 +33,7 @@
     "targetApi": 60
   },
   "exhibitor-returning-reload": {
-    "maxApi": 163
+    "maxApi": 145
   },
   "exhibitor-run-schedule": {
     "maxApi": 102

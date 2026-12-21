@@ -8,6 +8,8 @@
   not yet deployed). Each ceiling is the highest measured run plus 25%: runs of the same walk differ by about 10%.
 - `targetApi` is the owner's goal (under 60 in the first minute). The ceilings are not the goal: when a change
   lowers a count, lower the ceiling in the same PR. Never raise one without saying why in the PR.
+- `exhibitor-returning-reload` lowered 163 -> 145 (MYK9-3275): My Entries no longer re-saves every entered show on a
+  reload it saved in the last 10 minutes. CI measured 116 (was 177), so 116 plus 25%.
 - Measure: `REQUEST_BUDGET_REPORT=1` writes `request-budgets.json` (with suggested budgets) and does not fail.
 
 - A `*-first-minute` window starts when sign-in starts and closes exactly 60 s later; the screen check runs after it closes, so

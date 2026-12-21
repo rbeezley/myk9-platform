@@ -86,6 +86,10 @@ BEGIN
 END;
 $$;
 
+-- Same grants as before (20261210161300), restated for the re-created function.
+REVOKE ALL ON FUNCTION public.classes_visible_trial_ids() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.classes_visible_trial_ids() TO authenticated, service_role;
+
 ALTER POLICY messages_insert ON public.show_messages
   WITH CHECK (
     sender_id = (SELECT auth.uid())

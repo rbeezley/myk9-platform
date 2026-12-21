@@ -10,7 +10,7 @@ import type {
 import {
   resetShowNudgeGate,
   setShowNudgeRandom,
-  showNudgeJitterMs,
+  scheduleShowNudge,
 } from '@/features/show-live-sync/showNudgeGate';
 import { useNotificationMonitor } from '../useNotificationMonitor';
 import { classRow, entry } from './notificationMonitorFixtures';
@@ -207,10 +207,15 @@ describe('useNotificationMonitor request spread (MYK9-3334)', () => {
     expect(viewLookups()).toHaveLength(before + 1);
   });
 
-  it("does not change the gate's shared width", async () => {
+  it('does not change the width the gate gives its own callers', async () => {
     await mountAndSignal(0.5, 'class-other');
-    // A staff caller of the gate itself still gets the tight width.
-    expect(showNudgeJitterMs('judge')).toBe(1_500);
+    // A staff caller of the gate itself (the default width) still fires at 3 s * 0.5.
+    const fire = vi.fn();
+    scheduleShowNudge('show-gate', new Set(['entries']), fire);
+    await advance(1_499);
+    expect(fire).not.toHaveBeenCalled();
+    await advance(1);
+    expect(fire).toHaveBeenCalledTimes(1);
   });
 
   it('staff keep the tight 3 s spread', async () => {

@@ -132,7 +132,7 @@ export function useNotificationMonitor(): void {
   // The monitor runs on every route, not only under the show presence provider, so it works out its
   // own spread from the account's highest role and never writes the gate's shared width (MYK9-3334).
   const spreadRoleRef = useRef<string | undefined>(undefined);
-  spreadRoleRef.current = userWithRoles ? getPrimaryRole(getUserRoles?.() ?? []) : undefined;
+  const spreadRole = userWithRoles ? getPrimaryRole(getUserRoles?.() ?? []) : undefined;
   const preferences = useNotificationStore(state => state.preferences);
   const { deliver } = useNotificationDelivery();
   const { activeShows } = useShowDayData();
@@ -250,6 +250,7 @@ export function useNotificationMonitor(): void {
     preferencesRef.current = preferences;
     userDogIdsRef.current = userDogIds;
     watchSetRef.current = watchSet;
+    spreadRoleRef.current = spreadRole;
   });
 
   // NOTE: this monitor no longer sends push. It used to, gated on

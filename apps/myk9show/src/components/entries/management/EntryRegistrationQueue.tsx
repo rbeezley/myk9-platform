@@ -386,8 +386,11 @@ export function EntryRegistrationQueue({
                         )}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {group.entryCount} {group.entryCount === 1 ? 'Entry' : 'Entries'} ·{' '}
-                        {group.classCount} {group.classCount === 1 ? 'Class' : 'Classes'}
+                        {group.entryCount}
+                        {'\u00a0'}
+                        {group.entryCount === 1 ? 'Entry' : 'Entries'} · {group.classCount}
+                        {'\u00a0'}
+                        {group.classCount === 1 ? 'Class' : 'Classes'}
                       </p>
                     </div>
 

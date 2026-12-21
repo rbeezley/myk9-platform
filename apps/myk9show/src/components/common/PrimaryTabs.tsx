@@ -55,6 +55,12 @@ const FIT_CORNER_BADGE =
 
 /** A tab that carries a corner count leaves the count's own band free above the label (MYK9-3104). */
 const FIT_COUNTED_TAB = 'max-sm:pt-5';
+// MYK9-3310: six whole-word tabs need 309px (measured with the six show tabs); below that the
+// strip falls back to shrinking tabs that may break a word, so a 260px phone at 150% zoom never
+// scrolls sideways. A pattern for very narrow screens and enlarged text (a scroll strip, a menu)
+// awaits an owner decision. The literal `309px` appears in both classes: Tailwind needs it spelled out.
+const FIT_NARROW_TAB = 'max-[309px]:min-w-0 max-[309px]:flex-auto';
+const FIT_NARROW_LABEL = 'max-[309px]:[overflow-wrap:anywhere]';
 
 function hasCornerCount(tab: PrimaryTabDef): boolean {
   return tab.count !== undefined || (tab.badge != null && tab.badge > 0);
@@ -116,12 +122,13 @@ export function PrimaryTabs({
                 className={cn(
                   'inline-flex min-h-[48px] items-center justify-center gap-1.5 text-xs font-medium',
                   fit
-                    ? 'relative min-w-0 flex-1 max-sm:flex-auto flex-wrap content-center gap-x-0 gap-y-0 px-0.5 py-1.5 lg:min-w-max lg:flex-none lg:flex-nowrap lg:gap-1.5 lg:px-4 lg:py-2 lg:text-sm'
+                    ? 'relative min-w-min flex-1 max-sm:flex-[1_0_2.75rem] flex-wrap content-center gap-x-0 gap-y-0 px-0.5 max-[359px]:px-0 py-1.5 lg:min-w-max lg:flex-none lg:flex-nowrap lg:gap-1.5 lg:px-4 lg:py-2 lg:text-sm'
                     : cn(
                         'min-w-[92px] flex-none px-2 py-2 sm:min-w-max sm:text-sm',
                         dense ? 'sm:px-2.5' : 'sm:px-4'
                       ),
                   fit && hasCornerCount(tab) && FIT_COUNTED_TAB,
+                  fit && FIT_NARROW_TAB,
                   'text-muted-foreground border-b-2 border-transparent rounded-none bg-transparent',
                   'aria-selected:text-primary aria-selected:border-primary',
                   'hover:text-foreground transition-colors',
@@ -147,7 +154,10 @@ export function PrimaryTabs({
                 <span
                   className={
                     fit
-                      ? 'order-last w-full whitespace-normal [overflow-wrap:anywhere] text-center leading-tight lg:order-none lg:w-auto lg:truncate lg:whitespace-nowrap lg:leading-[inherit] lg:[overflow-wrap:normal]'
+                      ? cn(
+                          'order-last w-full whitespace-normal [overflow-wrap:normal] [word-break:normal] hyphens-none text-center leading-tight lg:order-none lg:w-auto lg:truncate lg:whitespace-nowrap lg:leading-[inherit]',
+                          FIT_NARROW_LABEL
+                        )
                       : 'truncate'
                   }
                 >

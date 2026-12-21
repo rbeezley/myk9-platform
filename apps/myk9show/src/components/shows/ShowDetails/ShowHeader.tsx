@@ -77,7 +77,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   const dates = startDate ? formatDateRange(startDate, endDate ?? startDate) : '';
   const facts = [
     dates,
-    entryCount === null ? '' : `${entryCount} ${entryCount === 1 ? 'entry' : 'entries'}`,
+    entryCount === null ? '' : `${entryCount}\u00a0${entryCount === 1 ? 'entry' : 'entries'}`,
   ].filter(Boolean);
 
   return (

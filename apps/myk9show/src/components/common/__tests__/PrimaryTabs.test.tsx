@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { List, Settings, Users } from 'lucide-react';
 import { StatusIcon } from '@/components/status';
@@ -40,6 +40,23 @@ describe('PrimaryTabs fit', () => {
     // Below lg every tab stretches to the strip's height, so the active underline lines up.
     expect(list).toHaveClass('items-stretch', 'lg:items-center');
     for (const tab of tabs) expect(tab).toHaveClass('flex-1', 'lg:flex-none', 'lg:min-w-max');
+  });
+
+  it('wraps a fit label only between words and never narrower than its longest word (MYK9-3310)', () => {
+    render(
+      <PrimaryTabs tabs={tabsWithoutIcons} value="overview" onValueChange={vi.fn()} fit>
+        <TabsContent value="overview">content</TabsContent>
+      </PrimaryTabs>
+    );
+
+    for (const tab of screen.getAllByRole('tab')) {
+      // The tab keeps at least its longest word, so a narrow phone cannot split "Finish" in two.
+      expect(tab).toHaveClass('min-w-min');
+      expect(tab).not.toHaveClass('min-w-0');
+      const label = within(tab).getByText(/^(Overview|Details)$/);
+      expect(label).toHaveClass('whitespace-normal', '[overflow-wrap:normal]', 'hyphens-none');
+      expect(label).not.toHaveClass('[overflow-wrap:anywhere]');
+    }
   });
 
   it('keeps the sideways-scrolling strip when fit is off', () => {
@@ -264,7 +281,7 @@ describe('PrimaryTabs fit on a phone (MYK9-2969)', () => {
     );
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map(tab => tab.textContent)).toEqual(['Classes5', 'Entries12', 'Settings']);
-    for (const tab of tabs) expect(tab).toHaveClass('relative', 'max-sm:flex-auto');
+    for (const tab of tabs) expect(tab).toHaveClass('relative', 'max-sm:flex-[1_0_2.75rem]');
     for (const svg of container.querySelectorAll('[role="tab"] svg')) {
       expect(svg.parentElement).toHaveClass('max-sm:hidden');
     }

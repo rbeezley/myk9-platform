@@ -317,6 +317,19 @@ describe('ResultsJudgeProgress', () => {
     );
   });
 
+  it('leaves the solid primary button to the promoted next step, never a judge-day row (MYK9-3249)', () => {
+    const { unmount } = render(<ResultsJudgeProgress {...props()} />);
+    for (const button of screen.getAllByRole('button')) {
+      expect(button.className).not.toMatch(/(^|\s)bg-primary(\s|$)/);
+    }
+    unmount();
+
+    render(<ResultsJudgeProgress {...props({ printed: new Set(['judge:p1|2026-12-07']) })} />);
+    const record = screen.getByRole('button', { name: /^Record initials/ });
+    expect(record.className).not.toMatch(/(^|\s)bg-primary(\s|$)/);
+    expect(record.className).toMatch(/border/);
+  });
+
   it('moves only the printed day on to recording the initials', async () => {
     const user = userEvent.setup();
     const sunday = record({ day: '2026-12-06', dayLabel: 'Sun, Dec 6' });

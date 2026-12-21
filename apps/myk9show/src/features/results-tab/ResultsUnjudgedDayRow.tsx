@@ -65,6 +65,7 @@ export function ResultsUnjudgedDayRow({
           {!signed && group.recordClassIds.length > 0 && (
             <Button
               type="button"
+              variant="outline"
               className="min-h-11"
               disabled={pending}
               aria-label={wording.recordActionLabel(undefined, where)}

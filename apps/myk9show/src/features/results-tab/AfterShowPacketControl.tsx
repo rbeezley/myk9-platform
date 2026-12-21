@@ -11,6 +11,10 @@ import type { SyncableTrial } from '@/store/trial-store-types';
 
 import { trialLabelOf } from './buildResultsClassRows';
 
+// The chooser's label may wrap at 320 px (it measured 349 px on one line), so it never pushes the
+// page sideways; it keeps the 44 px floor and the chevron stays visible beside the last line.
+const CHOOSER_CLASS = 'h-auto min-h-11 max-w-full gap-2 whitespace-normal py-2 text-left';
+
 /**
  * The after-show packet on Finish (MYK9-3249): one control. One trial keeps the direct button; with
  * several, the button opens a labelled choice of trial, and each choice opens the existing packet
@@ -41,9 +45,9 @@ export function AfterShowPacketControl({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild nativeButton>
-        <Button type="button" variant="outline" className="min-h-11 gap-2">
+        <Button type="button" variant="outline" className={CHOOSER_CLASS}>
           <Printer className="h-4 w-4" aria-hidden="true" />
-          After-show packet: choose trial
+          <span className="min-w-0">After-show packet: choose trial</span>
           <ChevronDown className="h-4 w-4" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>

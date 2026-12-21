@@ -114,4 +114,80 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
       )
     ).toEqual({ words: 'Free entry', amountCents: null });
   });
+
+  // Adversarial review round 1: a desk-paid row on a registration that still
+  // owes is shown as pending on purpose, so the balance already counts it as
+  // owed. Counting it as paid too printed $70 on a $45 order.
+  it('never counts a fee as both paid and owed', () => {
+    const money = moneyFor([
+      cashOwedClass({
+        id: 'c-desk',
+        classId: 'class-desk',
+        rawPaymentStatus: PaymentStatus.PAID_BY_CHECK,
+        paymentMethod: 'check',
+        fee: 25,
+      }),
+      cashOwedClass(),
+    ]);
+    expect(money).toEqual({ words: '$45.00 to pay at the show', amountCents: 4500 });
+  });
+
+  it('names a partly refunded row as paid, so the words add up to the figure', () => {
+    expect(
+      moneyFor([
+        makeClass({
+          id: 'c-part',
+          paymentStatus: PaymentStatus.PARTIAL_REFUND,
+          rawPaymentStatus: PaymentStatus.PARTIAL_REFUND,
+          fee: 25,
+        }),
+        makeClass({
+          id: 'c-due',
+          classId: 'class-due',
+          paymentStatus: PaymentStatus.PENDING,
+          rawPaymentStatus: PaymentStatus.PENDING,
+          paymentMethod: 'online',
+          fee: 20,
+        }),
+      ])
+    ).toEqual({ words: '$25.00 paid · $20.00 due', amountCents: 4500 });
+  });
+
+  it('leaves refunded and deleted rows out of the figure', () => {
+    expect(
+      moneyFor(
+        [
+          makeClass({ id: 'c-paid', rawPaymentStatus: PaymentStatus.PAID_ONLINE, fee: 20 }),
+          makeClass({
+            id: 'c-refunded',
+            classId: 'class-refunded',
+            status: 'withdrawn',
+            paymentStatus: PaymentStatus.REFUNDED,
+            rawPaymentStatus: PaymentStatus.REFUNDED,
+            fee: 25,
+          }),
+          makeClass({
+            id: 'c-deleted',
+            classId: 'class-deleted',
+            rawPaymentStatus: PaymentStatus.PAID_ONLINE,
+            deletedAt: '2026-09-03T00:00:00Z',
+            fee: 30,
+          }),
+        ],
+        PaymentStatus.PAID_ONLINE
+      ).amountCents
+    ).toBe(2000);
+  });
+
+  it('keeps Paid and the total for a paid order whose class rows have not arrived yet', () => {
+    const [order] = toOrders([
+      makeRow({ paymentStatus: PaymentStatus.PAID_ONLINE, totalFee: 40, classes: [] }),
+    ]);
+    expect(
+      describeOrderReceiptMoney({ ...order, totalFee: 40, classes: [], balance: undefined })
+    ).toEqual({
+      words: 'Paid',
+      amountCents: 4000,
+    });
+  });
 });

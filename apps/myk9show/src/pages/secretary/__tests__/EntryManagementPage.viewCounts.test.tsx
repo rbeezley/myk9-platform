@@ -159,7 +159,8 @@ describe('EntryManagementPage view-tab counts (MYK9-810)', () => {
     expect(tools.find(tool => tool.id === 'entry-list-move-ups')?.attentionLabel).toBe(
       '5 requests'
     );
-    expect(usePageEditTargetStore.getState().showTools?.attention.count).toBe(5);
+    // MYK9-3254: the row badge stays in the menu; the Show tools button itself carries no count.
+    expect(usePageEditTargetStore.getState().showTools?.attention.count).toBe(0);
   });
 });
 

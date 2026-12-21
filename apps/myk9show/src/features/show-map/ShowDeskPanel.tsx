@@ -11,10 +11,7 @@ import { showIsNationals } from '@/features/registries/akcNationals';
 import { RefusedScoresSection } from './refusedScores/RefusedScoresSection';
 import { getRankedActions } from './showMapActions';
 import { useShowDeskSnapshot } from './useShowDeskSnapshot';
-import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
-import { buildShowAttention } from './showAttention';
-import { waitingSourcesUnread } from './showDeskWaitingSignals';
-import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
+import { useCombinedAttention } from './useCombinedAttention';
 import { ShowDeskIncidentLine } from './ShowDeskIncidentLine';
 import { usePublishAttention } from '@/features/publishing/usePublishAttention';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
@@ -36,16 +33,24 @@ interface ShowDeskPanelProps extends BuildShowMapTreeInput {
   /** The show's judge roster, for the Ready for show day premium requirements (MYK9-2643). */
   judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
   /** MYK9-3254: incident and task counts (null = unread) so this page can publish the tab count. */
-  attentionExtras?: { incidentReportableCount: number | null; tasksOpenCount: number | null };
+  attentionExtras?: {
+    incidentReportableCount: number | null;
+    tasksOpenCount: number | null;
+    resultsHistoryUnread?: boolean;
+  };
   /** True while the schedule or entries are not read yet, so the count is not a calm zero. */
   attentionUnread?: boolean;
   /** A read behind the count failed its last refresh: keep its rows, show a floor. */
   attentionStale?: boolean;
+  /** A read behind the count is still on its way, so the tab keeps its last count. */
+  attentionPending?: boolean;
   /**
    * The schedule is not a confirmed read: the registry requirements wait for it. The same signal
    * Needs Attention uses (`scheduleHasConfirmedSnapshot`), so both tabs count alike (MYK9-3285).
    */
   scheduleUnread?: boolean;
+  /** The schedule is unconfirmed and no read is on its way, so the count may publish a floor. */
+  scheduleFailed?: boolean;
 }
 
 // INTENT: This is the secretary's live operations cockpit. It projects the
@@ -66,9 +71,20 @@ export default function ShowDeskPanel({
   attentionExtras,
   attentionUnread,
   attentionStale,
+  attentionPending,
   scheduleUnread,
+  scheduleFailed,
 }: ShowDeskPanelProps) {
-  const { state, tree, paperwork, snapshot, effectiveScopeNow, waiting } = useShowDeskSnapshot({
+  const {
+    state,
+    tree,
+    paperwork,
+    snapshot,
+    effectiveScopeNow,
+    waiting,
+    readsPending,
+    readsFailed,
+  } = useShowDeskSnapshot({
     show,
     trials,
     classes,
@@ -85,33 +101,26 @@ export default function ShowDeskPanel({
     judges,
     enabled: canManageShow,
     scheduleUnread: scheduleUnread === true,
+    scheduleFailed: scheduleFailed === true,
   });
-  // MYK9-3254: the Needs Attention tab count, from this page's own snapshot (no second build).
-  const attention = useMemo(
-    () =>
-      buildShowAttention({
-        showId: show.id,
-        cockpitItems: buildSecretaryCockpitModel(snapshot, {}).attention.all,
-        cockpitUnread: attentionUnread ?? false,
-        cockpitPartial: waitingSourcesUnread(waiting) || attentionStale === true,
-        independentItems: snapshot.administrativeAttention,
-        incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
-        tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
-        publishCount: publish.count,
-        publishUnread: publish.unread,
-      }),
-    [
-      attentionExtras,
-      attentionStale,
-      attentionUnread,
-      publish.count,
-      publish.unread,
-      show.id,
-      snapshot,
-      waiting,
-    ]
-  );
-  usePublishShowAttentionLabel(show.id, canManageShow ? attention.countLabel : '');
+  // MYK9-3254: this page's attention (its incident line), and the tab count published from the same
+  // snapshot (no second build). While the desk body does not render, the page mounts the
+  // AttentionCountPublisher instead; exactly one of the two is mounted.
+  const attention = useCombinedAttention({
+    show,
+    snapshot,
+    waiting,
+    publish,
+    reads: {
+      cockpitUnread: attentionUnread ?? false,
+      stale: attentionStale === true || readsFailed,
+      incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
+      tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
+      resultsHistoryUnread: attentionExtras?.resultsHistoryUnread === true,
+      // Only a viewer who manages the show publishes the count.
+      pending: !canManageShow || attentionPending === true || readsPending,
+    },
+  });
   const { executor, navigateTo, runOrderAutoSort } = state;
   const {
     executeAction,

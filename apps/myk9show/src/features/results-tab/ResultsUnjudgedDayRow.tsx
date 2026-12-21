@@ -6,7 +6,7 @@ import { judgeSignOffWording } from '@/features/show-map/judgeSignOff';
 
 import { ResultsJudgeSignOff } from './ResultsJudgeSignOff';
 import { markedCatalogHref, type JudgeSignOffGroup } from './judgeSignOffGroup';
-import { getOverviewFocusHref } from './resultsTabRoutes';
+import { getOverviewFocusHref, judgeDayAnchorId } from './resultsTabRoutes';
 
 /**
  * A finished class with no judge set still owes its sign-off, but has no judge review packet or
@@ -56,7 +56,9 @@ export function ResultsUnjudgedDayRow({
   // Undo is a rare reversal, so it stays quiet; setting the judge is still the open work.
   const hasOtherOutlineAction = showsRecordInitials || showsMarkComplete;
   return (
-    <li className="space-y-1 px-3 py-2 text-sm">
+    // A Needs Attention link to this judge's day (an assigned judge whose name is not on this
+    // device lands here too) scrolls to this row.
+    <li id={judgeDayAnchorId(group.key)} className="space-y-1 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0">
           <span className="block font-medium">

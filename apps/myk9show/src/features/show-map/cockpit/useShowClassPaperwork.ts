@@ -30,6 +30,7 @@ import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useShowClassRows } from '@/hooks/queries/useShowClassRows';
 import { usePrintedSheetEntries } from '@/hooks/queries/usePrintedSheetEntries';
 import type { DbClass, DbEntry } from '@/types/database-mappings';
+import { classifyAttentionRead, combineAttentionReads } from '../attentionReadState';
 import { buildClassPaperworkMap } from './buildClassPaperworkMap';
 import { linkPaperworkMap } from './paperworkReturnTo';
 import type { SecretaryCockpitPaperwork } from './secretaryCockpitTypes';
@@ -158,7 +159,37 @@ export function useShowClassPaperwork(input: {
     },
   ];
 
+  // MYK9-3254: the count's one settlement rule. Cached class rows being re-read (a revisit refetches
+  // on mount) are unavailable until settled, so that refresh is pending, not "unknown".
+  // A read that failed its last refresh and holds rows is not usable here either: `available` is
+  // false for it, so its verdicts read unknown and the count must be a floor, never exact.
+  const { pending: loading, failed } = combineAttentionReads([
+    classifyAttentionRead({
+      hasData: classFacts.data !== undefined,
+      isFetching: classFacts.isFetching,
+      isError: classFacts.isError,
+      dataUsable: classesAvailable,
+      enabled: trialIds.length > 0,
+    }),
+    classifyAttentionRead({
+      hasData: prints.data !== undefined,
+      // Local rows read before the first server sync settles may be an empty history.
+      isFetching: prints.isFetching || prints.syncPending,
+      isError: prints.isError || prints.syncFailed,
+      dataUsable: !prints.isError && !prints.syncFailed && !prints.syncPending,
+    }),
+    classifyAttentionRead({
+      hasData: printedData !== undefined,
+      isFetching: printedSheetEntries.isFetching,
+      isError: printedSheetEntries.isError,
+      dataUsable: !printedSheetEntries.isError,
+    }),
+  ]);
+
   return {
+    loading,
+    /** A paperwork read failed with no usable answer: the attention count is a floor (MYK9-3254). */
+    failed,
     byClassId,
     /**
      * The same paperwork with print links that carry no `returnTo`: stable across navigation, for

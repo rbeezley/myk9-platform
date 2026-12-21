@@ -22,7 +22,7 @@ vi.mock('@/features/show-workbench/useShowWithLiveUses', () => ({
 const show = { id: 's1', status: 'draft', clubId: 'c1' } as Show;
 const item = (id: string) => ({ id, key: id, message: `${id} is missing.`, href: null });
 
-function run(scheduleUnread = false) {
+function run(scheduleUnread = false, scheduleFailed = false) {
   return renderHook(() =>
     usePublishAttention({
       show,
@@ -31,6 +31,7 @@ function run(scheduleUnread = false) {
       judges: [],
       enabled: true,
       scheduleUnread,
+      scheduleFailed,
     })
   ).result.current;
 }
@@ -55,6 +56,11 @@ describe('usePublishAttention (MYK9-3285)', () => {
     const result = run(true);
     expect(result.registryItems).toEqual([]);
     expect(result).toMatchObject({ count: 0, unread: true });
+  });
+
+  it('says checking while the schedule is on its way, and stops once its read failed (MYK9-3254)', () => {
+    expect(run(true, false)).toMatchObject({ registryChecking: true, unread: true });
+    expect(run(true, true)).toMatchObject({ registryChecking: false, unread: true, count: 0 });
   });
 
   it('never reads as a calm exact count when a required source could not be read', () => {

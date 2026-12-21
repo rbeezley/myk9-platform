@@ -10,7 +10,7 @@ import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 
 import { ResultsJudgeDayRow } from './ResultsJudgeDayRow';
 import { ResultsUnjudgedDayRow } from './ResultsUnjudgedDayRow';
-import { JUDGE_DAYS_ANCHOR } from './resultsTabRoutes';
+import { JUDGE_DAYS_ANCHOR, judgeDayAnchorId, judgeDayKeyFromHash } from './resultsTabRoutes';
 import { hasAnyScore, tallyJudgeDays } from './judgeDayTally';
 
 interface DaySection {
@@ -75,6 +75,8 @@ export function ResultsJudgeProgress({
     [givenUnjudged, rows, showId]
   );
   const hasRecords = records.length > 0 || unjudged.length > 0;
+  // A link to one judge's day (Needs Attention) names it in the hash; that day opens and scrolls.
+  const linkedDayKey = judgeDayKeyFromHash(hash);
   useEffect(() => {
     if (hasRecords && hash === `#${JUDGE_DAYS_ANCHOR}`)
       ref.current?.scrollIntoView?.({ block: 'start' });
@@ -114,6 +116,34 @@ export function ResultsJudgeProgress({
   // itself stays open, so recording the last initials of a day never snaps it shut (MYK9-3249).
   const [chosen, setChosen] = useState<Readonly<Record<string, boolean>>>({});
   const [everOpen, setEverOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const linkedRecord = linkedDayKey
+    ? records.find(record => groups.get(record.key)?.key === linkedDayKey)
+    : undefined;
+  // A judge assigned by id whose name is not on this device has no record: its classes sit in an
+  // unjudged group under the same day key, and the link lands there instead.
+  const linkedUnjudged =
+    linkedDayKey && !linkedRecord ? unjudged.find(group => group.key === linkedDayKey) : undefined;
+  const linkedTarget = linkedRecord ?? linkedUnjudged;
+  const linkedDay = linkedTarget ? linkedTarget.day || 'no-date' : null;
+  // A link to one judge's day opens that day (React's adjust-state-while-rendering pattern).
+  const linkToken = linkedDay ? `${key}:${linkedDay}` : null;
+  const [seenLink, setSeenLink] = useState<string | null>(null);
+  if (linkToken !== seenLink) {
+    setSeenLink(linkToken);
+    if (linkedDay) setChosen(current => ({ ...current, [linkedDay]: true }));
+  }
+  // Once per navigation: the records are rebuilt by every score or initials, which must not drag
+  // the page back to the linked row. The effect depends on the navigation and whether the target
+  // exists yet, never on the record object itself.
+  const linkedFound = linkedTarget !== undefined;
+  const scrolledFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linkedFound || !linkedDayKey) return;
+    const navigation = `${key}:${linkedDayKey}`;
+    if (scrolledFor.current === navigation) return;
+    scrolledFor.current = navigation;
+    document.getElementById(judgeDayAnchorId(linkedDayKey))?.scrollIntoView?.({ block: 'start' });
+  }, [linkedFound, linkedDayKey, key]);
   const dayKeys = days.map(day => day.day || 'no-date');
   const dayTallies = days.map(day => tallyJudgeDays(day.records, day.unjudged));
   const tally = tallyJudgeDays(records, unjudged);

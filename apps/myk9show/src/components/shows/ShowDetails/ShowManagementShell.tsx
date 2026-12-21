@@ -49,7 +49,7 @@ import { MANAGER_SHOW_TABS, type ShowTabId } from '@/routes/showManagementSectio
 import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessSignals';
 import type { Show } from '@/types/show-types';
 import type { GeneratedPremium } from '@/types/premium-types';
-import { useTabsWithAttentionCount } from '@/features/show-map/showAttentionLabelStore';
+import { ShellCountPublisher, useTabsWithAttentionCount } from '@/features/show-map/tabCount';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { premiumOrganizationMismatch } from './showFormPremiumSync';
 import { fetchPremiumFacts } from '@/features/premium/fetchPremium';
@@ -350,7 +350,7 @@ function AuthorizedShowManagementShell({
         )}
       </PageShell>
 
-      {/* Dialogs */}
+      <ShellCountPublisher show={show} section={activeManagementSection} />
       {trialDialogs}
       <ShowEditPanel
         open={showEditPanel}

@@ -121,34 +121,161 @@ describe("judge's end-of-day sign-off (MYK9-1030)", () => {
     expect(collect?.href).toBe('/shows/show-1/results#judge-days');
   });
 
-  it("counts each class's initials once in the Needs attention strip (MYK9-1727)", () => {
-    const trials = [trial('trial-1', SATURDAY)];
-    const classes = [cls('c1', 'trial-1', 'Completed'), cls('c2', 'trial-1', 'Completed')];
-    const tree = build({ trials, classes });
+  // MYK9-3254 (owner, 2026-12-21): one row per assigned judge and trial date, counted once.
+  function attentionFor(input: {
+    trials: SyncableTrial[];
+    classes: ShowMapClassInput[];
+    registryId?: string;
+  }) {
+    const tree = build(input);
     const pendingSignals = computeShowDeskPendingSignals({ showId: 'show-1', tree, entries: [] });
-    expect(pendingSignals.map(signal => signal.id)).toContain('classes-needing-signature');
-
     const snapshot = buildSecretaryCockpitSnapshot({
       showId: 'show-1',
-      trials,
-      classes,
+      trials: input.trials,
+      classes: input.classes,
       tree,
       pendingSignals,
       returnTo: '/shows/show-1',
-      now: new Date('2026-10-10T22:00:00Z'),
+      now: new Date('2026-10-11T22:00:00Z'),
     });
+    return { snapshot, pendingSignals, model: buildSecretaryCockpitModel(snapshot, {}) };
+  }
 
-    // The per-class items stay; the show-level duplicate of them goes from the strip (the model
-    // decides, against the classes in the day scope).
-    const attention = buildSecretaryCockpitModel(snapshot, {}).attention.all;
+  it("counts a judge's day once in the Needs attention strip, however many classes it holds", () => {
+    const trials = [trial('trial-1', SATURDAY)];
+    const classes = [cls('c1', 'trial-1', 'Completed'), cls('c2', 'trial-1', 'Completed')];
+    const { snapshot, pendingSignals, model } = attentionFor({ trials, classes });
+    expect(pendingSignals.map(signal => signal.id)).toContain('classes-needing-signature');
+
+    const attention = model.attention.all;
     expect(attention.map(item => item.id)).not.toContain('classes-needing-signature');
-    // A folded strip still names every class's reminder, so none is hidden (MYK9-2968).
-    expect(attention.filter(namedWhenFolded).map(item => item.id)).toEqual([
+    expect(attention).toHaveLength(1);
+    expect(attention[0]).toMatchObject({
+      label: "Collect judge's initials: Jane Smith, Sat, Oct 10",
+      reason: '2 completed classes judged that day',
+      classIds: ['c1', 'c2'],
+      destinationName: 'Finish',
+    });
+    expect(attention[0]?.classId).toBeUndefined();
+    // Never "Blocking the show": initials are show day work (owner, 2026-12-19).
+    expect(attention.filter(namedWhenFolded)).toEqual([]);
+    // It opens Finish at that judge's day, not at the top of the list.
+    expect(attention[0]?.destination).toEqual({
+      kind: 'href',
+      href: `/shows/show-1/results#${encodeURIComponent('judge-day-judge:judge-jane|2026-10-10')}`,
+    });
+    // Finish keeps per-class detail: each class still carries its own item.
+    expect(snapshot.classes.flatMap(item => item.attention.map(entry => entry.id))).toEqual([
       'collect-judge-signature:class:c1',
       'collect-judge-signature:class:c2',
     ]);
-    expect(snapshot.classes.flatMap(item => item.attention.map(attention => attention.id))).toEqual(
-      ['collect-judge-signature:class:c1', 'collect-judge-signature:class:c2']
+    // Each class still reads as needing attention on the schedule.
+    expect(model.daySchedule.map(row => row.attentionCount)).toEqual([1, 1]);
+  });
+
+  it("keeps a focused class's judge-day reminder when the class is opened", () => {
+    const trials = [trial('trial-1', SATURDAY)];
+    const classes = [cls('c1', 'trial-1', 'Completed'), cls('c2', 'trial-1', 'Completed')];
+    const { snapshot } = attentionFor({ trials, classes });
+    const focused = buildSecretaryCockpitModel(snapshot, { focusedClassId: 'c2' }).focusedClass;
+    expect(focused?.id).toBe('c2');
+    expect(focused?.attentionCount).toBe(1);
+  });
+
+  it('keeps separate dates, separate judges and a class with no judge as their own rows', () => {
+    const trials = [trial('trial-1', SATURDAY), trial('trial-2', SUNDAY)];
+    const jane = { judgeId: 'judge-jane', judgeName: 'Jane Smith' };
+    const sam = { judgeId: 'judge-sam', judgeName: 'Sam Lee' };
+    const classes = [
+      cls('c1', 'trial-1', 'Completed', jane),
+      cls('c2', 'trial-1', 'Completed', jane),
+      cls('c3', 'trial-2', 'Completed', jane),
+      cls('c4', 'trial-1', 'Completed', sam),
+      cls('c5', 'trial-1', 'Completed', {}),
+      cls('c6', 'trial-1', 'Completed', {}),
+    ];
+    const { model } = attentionFor({ trials, classes });
+    const items = model.attention.all;
+    expect(items).toHaveLength(5);
+    expect(items.map(item => item.label).sort()).toEqual(
+      [
+        "Collect judge's initials",
+        "Collect judge's initials",
+        "Collect judge's initials: Jane Smith, Sat, Oct 10",
+        "Collect judge's initials: Jane Smith, Sun, Oct 11",
+        "Collect judge's initials: Sam Lee, Sat, Oct 10",
+      ].sort()
+    );
+    // The two classes with no judge stay their own rows, each opening the judge-days list.
+    const unassigned = items.filter(item => item.classId !== undefined);
+    expect(unassigned.map(item => item.classId).sort()).toEqual(['c5', 'c6']);
+    expect(new Set(items.map(item => item.id)).size).toBe(5);
+  });
+
+  it('tells two unnamed judges on one date apart by a class each judged', () => {
+    const trials = [trial('trial-1', SATURDAY)];
+    const classes = [
+      cls('c1', 'trial-1', 'Completed', { judgeId: 'judge-jane' }),
+      cls('c2', 'trial-1', 'Completed', { judgeId: 'judge-jane' }),
+      cls('c3', 'trial-1', 'Completed', { judgeId: 'judge-sam' }),
+    ];
+    const labels = attentionFor({ trials, classes })
+      .model.attention.all.map(item => item.label)
+      .sort();
+    expect(labels).toEqual(
+      [
+        "Collect judge's initials: judge of Class c1 and 1 more, Sat, Oct 10",
+        "Collect judge's initials: judge of Class c3, Sat, Oct 10",
+      ].sort()
+    );
+  });
+
+  it('tells unnamed judges of the same class in two trials that day apart by trial', () => {
+    const trials = [trial('trial-1', SATURDAY), trial('trial-2', SATURDAY)];
+    const classes = [
+      cls('c1', 'trial-1', 'Completed', { judgeId: 'judge-jane', judgeName: 'TBD' }),
+      cls('c2', 'trial-2', 'Completed', { judgeId: 'judge-sam' }),
+    ].map(item => ({ ...item, name: 'Container Novice' }));
+    const labels = attentionFor({ trials, classes }).model.attention.all.map(item => item.label);
+    expect(labels).toHaveLength(2);
+    expect(new Set(labels).size).toBe(2);
+    for (const label of labels) {
+      expect(label).toMatch(/judge of .+ · Container Novice, Sat, Oct 10$/);
+      expect(label).not.toContain('TBD');
+    }
+  });
+
+  it('names the judge from any class of the day that carries the name', () => {
+    const trials = [trial('trial-1', SATURDAY)];
+    const classes = [
+      cls('c1', 'trial-1', 'Completed', { judgeId: 'judge-jane' }),
+      cls('c2', 'trial-1', 'Completed', { judgeId: 'judge-jane', judgeName: 'Jane Smith' }),
+    ];
+    const { model } = attentionFor({ trials, classes });
+    expect(model.attention.all.map(item => item.label)).toEqual([
+      "Collect judge's initials: Jane Smith, Sat, Oct 10",
+    ]);
+  });
+
+  it('says signature, not initials, for a UKC show', () => {
+    const trials = [trial('trial-1', SATURDAY, 'UKC')];
+    const classes = [cls('c1', 'trial-1', 'Completed'), cls('c2', 'trial-1', 'Completed')];
+    const { model } = attentionFor({ trials, classes });
+    expect(model.attention.all.map(item => item.label)).toEqual([
+      'Collect judge signature: Jane Smith, Sat, Oct 10',
+    ]);
+  });
+
+  it("asks each judge's day for its own registry's sign-off on a mixed-registry show", () => {
+    const trials = [trial('trial-1', SATURDAY, 'AKC'), trial('trial-2', SATURDAY, 'UKC')];
+    const sam = { judgeId: 'judge-sam', judgeName: 'Sam Lee' };
+    const classes = [cls('c1', 'trial-1', 'Completed'), cls('c2', 'trial-2', 'Completed', sam)];
+    const { model } = attentionFor({ trials, classes });
+    expect(model.attention.all.map(item => item.label).sort()).toEqual(
+      [
+        "Collect judge's initials: Jane Smith, Sat, Oct 10",
+        'Collect judge signature: Sam Lee, Sat, Oct 10',
+      ].sort()
     );
   });
 

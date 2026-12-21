@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   show: null as unknown,
   online: true,
   printed: { settled: true, hasData: true, registrationsComplete: true },
+  prints: { syncPending: false, syncFailed: false },
 }));
 
 vi.mock('@/lib/networkUtils', () => ({ useOnlineStatus: () => mocks.online }));
@@ -103,7 +104,8 @@ vi.mock('./useShowPaperworkPrints', () => ({
     data: records,
     isLoading: false,
     isError: false,
-    syncFailed: false,
+    syncFailed: mocks.prints.syncFailed,
+    syncPending: mocks.prints.syncPending,
     refetch: vi.fn(),
     resync: vi.fn(),
   }),
@@ -128,6 +130,27 @@ describe('useShowClassPaperwork judge loading (MYK9-2116)', () => {
     mocks.show = null;
     mocks.online = true;
     mocks.printed = { settled: true, hasData: true, registrationsComplete: true };
+    mocks.prints = { syncPending: false, syncFailed: false };
+  });
+
+  // MYK9-3254 (Codex round 4): local print history read before the first server sync settles
+  // may be empty, so the count waits ("?") instead of publishing an exact number from it.
+  it('counts the print history as loading until its first server sync settles', () => {
+    const read = () =>
+      renderHook(() =>
+        useShowClassPaperwork({
+          showId: 'show-1',
+          trials: [{ id: 'trial-1', trialDate: '2026-12-07' }],
+          entries,
+          returnTo: '/x',
+        })
+      ).result.current;
+    mocks.prints = { syncPending: true, syncFailed: false };
+    expect(read()).toMatchObject({ loading: true, failed: false });
+    mocks.prints = { syncPending: false, syncFailed: true };
+    expect(read()).toMatchObject({ loading: false, failed: true });
+    mocks.prints = { syncPending: false, syncFailed: false };
+    expect(read()).toMatchObject({ loading: false, failed: false });
   });
 
   it('hashes the unresolved judge with none loaded, and matches the printed fingerprint once it loads', () => {

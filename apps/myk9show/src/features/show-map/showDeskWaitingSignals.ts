@@ -12,6 +12,8 @@ import type { ShowDeskPendingSignal, ShowDeskPendingSignalScope } from './showDe
  * leaves the pill out rather than showing a zero.
  */
 export interface ShowDeskWaitingInput {
+  /** A read behind these is still on its way (not failed, not offline): a count waits for it. */
+  loading?: boolean | undefined;
   heldEntries: number | undefined;
   waitlist: WaitlistWaiting | null;
   /**

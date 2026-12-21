@@ -7,8 +7,9 @@ import type { CockpitAttentionKind, SecretaryCockpitAttention } from './secretar
  * only, so an item's kind decides whether a secretary can miss it. Both tables are exhaustive:
  * a new action or signal does not compile until someone decides what it is.
  *
- * Red blocks the show (a judge's initials, a class change before its trial), amber is work under
- * way, and waiting entries, payments, check-ins, results and admin are grey.
+ * Red blocks the show (a class change before its trial, a class that cannot start), amber is work
+ * under way, and waiting entries, payments, check-ins, a judge's initials (owner, 2026-12-19: show
+ * day work, never a blocker), results and admin are grey.
  */
 export const ACTION_ATTENTION_KIND: Readonly<Record<ShowMapActionId, CockpitAttentionKind>> = {
   'review-entry': 'blocker',
@@ -22,9 +23,9 @@ export const ACTION_ATTENTION_KIND: Readonly<Record<ShowMapActionId, CockpitAtte
   'mark-checked-in': 'blocker',
   'move-up-entry': 'blocker',
   'message-handler': 'blocker',
-  // The class's own item stands in for the show-level "N classes need judge's initials" blocker
-  // (secretaryCockpitModel), so it must be as visible as what it replaces.
-  'collect-judge-signature': 'blocker',
+  // The judge's day item stands in for the show-level "N classes need judge's initials" signal
+  // (secretaryCockpitModel), so the two share a kind.
+  'collect-judge-signature': 'closeout',
   'review-results': 'closeout',
   'submit-final-results': 'closeout',
 };
@@ -34,7 +35,7 @@ const SIGNAL_ATTENTION_KIND: Readonly<Record<ShowDeskPendingSignalId, CockpitAtt
   'entries-waiting-review': 'preparation',
   'entries-waiting-checkin': 'preparation',
   'entries-payment-due': 'preparation',
-  'classes-needing-signature': 'blocker',
+  'classes-needing-signature': 'closeout',
   'results-pending-closeout': 'blocker',
   'entries-held': 'blocker',
   'waitlist-waiting': 'blocker',

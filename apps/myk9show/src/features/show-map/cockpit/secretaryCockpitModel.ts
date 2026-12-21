@@ -1,6 +1,7 @@
 import { formatTrialLabel, parseStoredClockTime } from '@myk9/core';
 import type { RegistryId } from '@/features/registries';
-import { buildAttentionCountByClass } from './secretaryCockpitAttention';
+import { attentionConcernsClass, buildAttentionCountByClass } from './secretaryCockpitAttention';
+import { withJudgeDaySignatureItems, withoutCoveredSignatureItem } from './judgeDayAttention';
 import { nextTrialPaperworkNote } from './trialReprintNote';
 import {
   filterFactsOf,
@@ -37,7 +38,6 @@ import {
 import { buildScheduleCardStatus } from './scheduleCardStatus';
 import { openAttention, PREPARE_ATTENTION_ID_PREFIX } from './attentionKinds';
 import { orderCockpitTrials } from './trialStanding';
-import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 
 const PREPARATION_WINDOW_MINUTES = 30;
 const PRE_CLASS_PAPERWORK = new Set(['check-in-sheet', 'scoresheet', 'armband-labels']);
@@ -211,33 +211,6 @@ function preparationAttention(
     }));
 }
 
-/**
- * The show-level "N classes need judge's initials" item counts the same classes that each carry a
- * "Collect judge's initials" item, so the strip would count one problem twice (MYK9-1727). It is
- * dropped only when every class it counts (on any day) has its own item among THESE candidates,
- * so a day filter that hides some of those classes keeps the show-level item.
- */
-function withoutCoveredSignatureItem(
-  candidates: readonly SecretaryCockpitAttention[],
-  allClasses: readonly SecretaryCockpitClass[]
-): readonly SecretaryCockpitAttention[] {
-  const showLevel = candidates.find(item => item.id === 'classes-needing-signature');
-  if (!showLevel) return candidates;
-  // Only an item as visible as the show-level one may stand in for it: a folded strip names
-  // blockers, so a grey class item would hide the reminder (MYK9-2968).
-  const listed = new Set(
-    candidates
-      .filter(
-        item => item.id.startsWith('collect-judge-signature:') && item.kind === showLevel.kind
-      )
-      .map(item => item.classId)
-  );
-  const covered = allClasses
-    .filter(cls => cls.wrapUpStatus === SHOW_MAP_WRAP_UP_STATUS.NEEDS_JUDGE_SIGNATURE)
-    .every(cls => listed.has(cls.id));
-  return covered ? candidates.filter(item => item.id !== 'classes-needing-signature') : candidates;
-}
-
 function buildAttention(
   snapshot: SecretaryCockpitSnapshot,
   scopeTrials: readonly SecretaryCockpitTrial[]
@@ -273,7 +246,16 @@ function buildAttention(
   ].filter(validAttention);
 
   const deduped = new Map<string, SecretaryCockpitAttention>();
-  for (const item of withoutCoveredSignatureItem(candidates, snapshot.classes)) {
+  const oneRowPerJudgeDay = withJudgeDaySignatureItems(
+    withoutCoveredSignatureItem(candidates, snapshot.classes),
+    {
+      showId: snapshot.showId,
+      registryId: snapshot.registryId,
+      classes: snapshot.classes,
+      trials: snapshot.trials,
+    }
+  );
+  for (const item of oneRowPerJudgeDay) {
     const key = item.dedupeKey ?? item.id;
     if (!deduped.has(key)) deduped.set(key, item);
   }
@@ -485,7 +467,7 @@ export function buildSecretaryCockpitModel(
           focused,
           labelOf(focused),
           snapshot.timeZone,
-          allAttention.filter(item => item.classId === focused.id).length,
+          allAttention.filter(item => attentionConcernsClass(item, focused.id)).length,
           snapshot
         )
       : null,

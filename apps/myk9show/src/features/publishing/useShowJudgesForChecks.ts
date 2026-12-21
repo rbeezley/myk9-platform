@@ -18,7 +18,12 @@ export function useShowJudgesForChecks(
   showId: string | undefined,
   assignedJudges: readonly ShowJudgeAssignment[] | null | undefined,
   classes: readonly { id: string; judgeName?: string | null; judgeId?: string | null | undefined }[]
-): { judges: ShowJudgeAssignment[]; forChecks: ShowJudgeAssignment[] | undefined } {
+): {
+  judges: ShowJudgeAssignment[];
+  forChecks: ShowJudgeAssignment[] | undefined;
+  /** The roster read is on its way (not failed, not offline). */
+  loading: boolean;
+} {
   const rosterQuery = useShowJudges(showId);
   const isOnline = useIsOnline();
   const current = isQueryCurrent(rosterQuery, isOnline);
@@ -27,5 +32,5 @@ export function useShowJudgesForChecks(
     () => resolveOverviewJudgesWithRoster(assignedJudges, roster, classes),
     [assignedJudges, classes, roster]
   );
-  return { judges, forChecks: current ? judges : undefined };
+  return { judges, forChecks: current ? judges : undefined, loading: rosterQuery.isLoading };
 }

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
+import { useNavigate } from 'react-router-dom';
 
 import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
@@ -15,6 +16,7 @@ vi.mock('@/features/show-map/cockpit/trialPacket/emailJudgeRecord', async import
 }));
 
 import { ResultsJudgeProgress } from './ResultsJudgeProgress';
+import { getJudgeDayHref } from './resultsTabRoutes';
 
 function record(overrides: Partial<JudgeRecord> & { done?: boolean; finished?: number }) {
   const { done = true, finished = 2, ...rest } = overrides;
@@ -187,6 +189,88 @@ describe('ResultsJudgeProgress', () => {
       dayLabel: 'Tue, Dec 8',
       ...overrides,
     });
+
+  it("opens at the judge's day a Needs Attention link names, and scrolls to that row (MYK9-3254)", () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const monday = record({});
+    const tuesday = tuesdayOf({ done: false, finished: 1 });
+    const href = getJudgeDayHref('show-1', 'judge:p2|2026-12-08');
+    render(<ResultsJudgeProgress {...props({ records: [monday, tuesday] })} />, {
+      initialRoute: href.replace('/shows/show-1/results', '/results'),
+    });
+
+    // Tuesday is still being judged, so it would wait closed; the link opens it.
+    expect(dayOf('Tue, Dec 8')).toHaveAttribute('open');
+    const row = document.getElementById('judge-day-judge:p2|2026-12-08');
+    expect(row).not.toBeNull();
+    expect(dayOf('Tue, Dec 8')).toContainElement(row);
+    expect(scrollIntoView.mock.instances).toContain(row);
+  });
+
+  it('lands a link on an assigned judge whose name is not on this device (MYK9-3254)', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const monday = record({});
+    // Judge p3 is assigned by id, but no name resolved: no judge record, an unjudged group.
+    const nameless = rowsFor(record({ judgeKey: 'judge:p3', day: '2026-12-08' }), {
+      judgeId: 'p3',
+      judgeName: '',
+    });
+    const p = props({ records: [monday] });
+    const href = getJudgeDayHref('show-1', 'judge:p3|2026-12-08');
+    render(<ResultsJudgeProgress {...p} rows={[...p.rows, ...nameless]} />, {
+      initialRoute: href.replace('/shows/show-1/results', '/results'),
+    });
+
+    const row = document.getElementById('judge-day-judge:p3|2026-12-08');
+    expect(row).not.toBeNull();
+    expect(row!.closest('details')).toHaveAttribute('open');
+    expect(scrollIntoView.mock.instances).toContain(row);
+  });
+
+  it('scrolls to the linked judge once per navigation, not on every rebuilt record (MYK9-3254)', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const href = getJudgeDayHref('show-1', 'judge:p2|2026-12-08').replace(
+      '/shows/show-1/results',
+      '/results'
+    );
+    function FollowLink() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate(href)}>
+          Follow the link again
+        </button>
+      );
+    }
+    const build = (finished: number) => {
+      const monday = record({});
+      const tuesday = tuesdayOf({ done: false, finished });
+      return { records: [monday, tuesday], rows: [...rowsFor(monday), ...rowsFor(tuesday)] };
+    };
+    const { rerender } = render(
+      <>
+        <ResultsJudgeProgress {...props(build(1))} />
+        <FollowLink />
+      </>,
+      { initialRoute: href }
+    );
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+    // Scores or initials arrive: every record is a new object for the same target.
+    rerender(
+      <>
+        <ResultsJudgeProgress {...props(build(2))} />
+        <FollowLink />
+      </>
+    );
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+    // Following the link again is a new navigation, so it scrolls again.
+    await userEvent.click(screen.getByRole('button', { name: 'Follow the link again' }));
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
+  });
 
   it('keeps a day open after its last initials are recorded (MYK9-3249)', () => {
     const monday = record({});

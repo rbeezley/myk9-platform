@@ -10,7 +10,6 @@ import type { ShowToolItem } from '@/features/actions/showToolActions';
 import { buildShowDeskLateEntryPath } from '@/pages/RegistrationWizardPage.routes';
 import {
   buildEntryListTools,
-  sumEntryListCounts,
   type EntryListCounts,
 } from '@/components/entries/management/entryManagementViews';
 import { useWaitlistWaiting } from '@/features/waiting-for-you/useWaitlistWaiting';
@@ -80,8 +79,8 @@ export function useLateEntryReason({
 }
 
 /**
- * What Entry Forms hands the header Actions menu (MYK9-1594): the four entry lists (badged when
- * one has something waiting, which also lights the Actions button), Add late entry
+ * What Entry Forms hands the header Actions menu (MYK9-1594): the four entry lists (each badged
+ * in the menu when it has something waiting; the Actions button itself carries no count), Add late entry
  * (the Check-in desk is one of the lists), and Export CSV. These were the toolbar's Show: select, More popover and Add Entry; the
  * header menu is the one menu, and the show page's own `useShowDeskToolsRegistration` replaces
  * this registration when the viewer leaves for it.
@@ -123,11 +122,9 @@ export function useEntryManagementHeaderActions({
 
   useShowDeskToolsRegistration(
     tools,
-    {
-      count: sumEntryListCounts({ pulls, moveUps, registrationNeeded, waitlist }),
-      tone: 'routine',
-      incomplete: false,
-    },
+    // MYK9-3254: no count on the Show tools button here. The Needs Attention tab is the one
+    // count; each list keeps its own row badge inside the menu.
+    { count: 0, tone: 'routine', incomplete: false },
     canManage,
     showId
   );

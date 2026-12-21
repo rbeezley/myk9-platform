@@ -28,6 +28,7 @@ export function useRegistrationNeededEntries(
   const {
     dogs,
     isReady: dogsReady,
+    isLoading: dogsLoading,
     rosterError,
     refetch: refetchDogs,
   } = useDogStoreCompat({ enabled: rosterEnabled });
@@ -54,5 +55,8 @@ export function useRegistrationNeededEntries(
     void refetchDogs();
   };
 
-  return { rows, isReady, isError, retry, count: isReady ? rows.length : undefined };
+  // A prerequisite still on its way (not failed, not paused offline): a count waits for it.
+  const isPending = trialsQuery.isLoading || (!dogsReady && dogsLoading);
+
+  return { rows, isReady, isError, isPending, retry, count: isReady ? rows.length : undefined };
 }

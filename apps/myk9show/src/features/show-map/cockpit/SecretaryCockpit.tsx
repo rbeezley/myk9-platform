@@ -35,6 +35,7 @@ import { getCockpitAnchorElementId, selectClassesAnchor } from './cockpitRoutes'
 import { useScheduleClassSelection } from './useScheduleClassSelection';
 import { ScheduleBulkBar } from './ScheduleBulkBar';
 import { carryHonouredAnchor, isAnchorHonoured, markAnchorHonoured } from './cockpitAnchorHonoured';
+import { attentionConcernsClass } from './secretaryCockpitAttention';
 import type {
   SecretaryCockpitRunOrderControls,
   SecretaryCockpitSnapshot,
@@ -142,7 +143,9 @@ export function SecretaryCockpit({
   const trial = sourceClass
     ? (snapshot.trials.find(item => item.id === sourceClass.trialId) ?? null)
     : null;
-  const focusedAttention = model.attention.all.filter(item => item.classId === focusedId);
+  const focusedAttention = focusedId
+    ? model.attention.all.filter(item => attentionConcernsClass(item, focusedId))
+    : [];
   const { shows: panelShows, listed: focusedClassIsVisible } = focusedPanelShows(
     model,
     state.pickedClassId

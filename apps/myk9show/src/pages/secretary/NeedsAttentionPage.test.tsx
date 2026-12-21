@@ -35,6 +35,7 @@ function attention(overrides: Partial<ShowAttentionView>): ShowAttentionView {
     items: [],
     count: 0,
     incomplete: false,
+    pending: false,
     countLabel: '0',
     urgentIncidents: 0,
     blockerCount: 0,
@@ -100,10 +101,9 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Needs Attention$/);
     const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
     expect(headings).toEqual(['Blocking the show', 'Other work']);
-    expect(screen.getByRole('link', { name: /^Open: .*Exterior Masters/ })).toHaveAttribute(
-      'href',
-      '/shows/show-1?focus=c1'
-    );
+    expect(
+      screen.getByRole('link', { name: /^Open Show Desk: .*Exterior Masters/ })
+    ).toHaveAttribute('href', '/shows/show-1?focus=c1');
     expect(
       screen.getByRole('link', { name: /^Open Entry Forms: .*4 entries waiting for review/ })
     ).toHaveAttribute('href', '/shows/show-1/entries?tab=registrations');
@@ -113,6 +113,20 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     state.attention = attention({});
     renderPage();
     expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument();
+  });
+
+  it('waits to say "nothing" while a check is still on its way (MYK9-3254)', () => {
+    state.attention = attention({ pending: true });
+    renderPage();
+    expect(screen.queryByText('Nothing needs attention.')).not.toBeInTheDocument();
+    expect(screen.getByText(/Still checking/)).toBeInTheDocument();
+  });
+
+  it('keeps the reconnect advice back until a pending check has settled', () => {
+    state.attention = attention({ pending: true, incomplete: true, countLabel: '?' });
+    renderPage();
+    expect(screen.getByText(/Still checking/)).toBeInTheDocument();
+    expect(screen.queryByText(/Some checks could not run/)).not.toBeInTheDocument();
   });
 
   it('never claims "nothing" when a check could not run', () => {

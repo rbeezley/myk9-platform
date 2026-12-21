@@ -19,7 +19,7 @@ const counts = { pulls: 0, moveUps: 0, registrationNeeded: 0 };
 const lateEntry = () =>
   usePageEditTargetStore.getState().showTools?.tools.find(tool => tool.id === 'late-entry');
 
-function mount(secretaryOnlyReason?: string) {
+function mount(secretaryOnlyReason?: string, listCounts = counts) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -29,7 +29,7 @@ function mount(secretaryOnlyReason?: string) {
       useEntryManagementHeaderActions({
         showId: 'show-1',
         canManage: true,
-        counts,
+        counts: listCounts,
         secretaryOnlyReason,
         entriesVersion,
         exportEnabled: false,
@@ -99,5 +99,14 @@ describe('Add late entry row capacity gate', () => {
 
     expect(lateEntry()?.disabledReason).toBe(TRIAL_SECRETARY_ONLY_REASON);
     expect(getClassesWithCapacityMock).not.toHaveBeenCalled();
+  });
+
+  it('puts no count on the Show tools button, and keeps each list badge inside the menu', () => {
+    getClassesWithCapacityMock.mockResolvedValue({ data: [], error: null });
+    mount(undefined, { pulls: 2, moveUps: 3, registrationNeeded: 1 });
+
+    const registered = usePageEditTargetStore.getState().showTools;
+    expect(registered?.attention).toEqual({ count: 0, tone: 'routine', incomplete: false });
+    expect(registered?.tools.some(tool => tool.attentionLabel !== undefined)).toBe(true);
   });
 });

@@ -40,6 +40,7 @@ export function usePublishAttention({
   judges,
   enabled,
   scheduleUnread = false,
+  scheduleFailed = false,
 }: {
   show: Show;
   trials: ShowMapTrialInput[];
@@ -54,6 +55,11 @@ export function usePublishAttention({
    * (awards, vet, hotels) applies, so no part of it is trusted until the schedule is.
    */
   scheduleUnread?: boolean | undefined;
+  /**
+   * The schedule read failed (or is paused offline) rather than being on its way: the registry
+   * list stays unread, but it is no longer "checking", so the count publishes a floor or "?".
+   */
+  scheduleFailed?: boolean | undefined;
 }): PublishAttention {
   const show = useShowWithLiveUses(routeShow);
   const premium = usePremiumRequirements(
@@ -65,7 +71,8 @@ export function usePublishAttention({
   );
   const isDraft = enabled && show.status === 'draft';
   const required = usePublishBlockers(show.id, isDraft);
-  const registryChecking = enabled && (premium.loading === true || scheduleUnread);
+  const registryChecking =
+    enabled && (premium.loading === true || (scheduleUnread && !scheduleFailed));
   const registryUnread =
     enabled && (premium.loading === true || premium.incomplete === true || scheduleUnread);
   // One object per change of what it holds, so callers can memoize on it.

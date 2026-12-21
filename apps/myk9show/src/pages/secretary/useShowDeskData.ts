@@ -25,6 +25,11 @@ import { isValidUUID } from '@/utils/validation';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { isQueryCurrent } from '@/lib/queryIsCurrent';
 
+import {
+  classifyAttentionRead,
+  combineAttentionReads,
+} from '@/features/show-map/attentionReadState';
+
 import { associateShowTrials } from './associateShowTrials';
 import {
   EMPTY_ENTRIES,
@@ -61,6 +66,7 @@ export function useShowDeskData(showId: string | undefined) {
   const {
     data: showEntriesData,
     isLoading: showEntriesLoading,
+    isFetching: showEntriesFetching,
     isError: showEntriesIsError,
     refetch: refetchShowEntries,
   } = useSecretaryShowEntriesQuery(showId ?? '', Boolean(showId));
@@ -73,7 +79,9 @@ export function useShowDeskData(showId: string | undefined) {
     isEnabled: Boolean(showId),
   });
   const { showMapEntries, putBackEntries } = useShowDeskEntryViews(showEntries);
-  const { data: resultSubmissions = [] } = useResultSubmissions(showId || '');
+  const submissionsQuery = useResultSubmissions(showId || '');
+  const resultSubmissionsData = submissionsQuery.data;
+  const resultSubmissions = useMemo(() => resultSubmissionsData ?? [], [resultSubmissionsData]);
 
   const entryTallies = useMemo(() => tallyEntriesByClass(showEntries), [showEntries]);
   // Rows and trial pills show entered + pending (MYK9-943), only once read.
@@ -129,11 +137,11 @@ export function useShowDeskData(showId: string | undefined) {
   );
 
   // MYK9-3285: one judges read for display and for publishing checks, shared with Entry Forms.
-  const { judges: effectiveJudges, forChecks: judgesForChecks } = useShowJudgesForChecks(
-    showId,
-    currentShow?.assignedJudges,
-    showClasses
-  );
+  const {
+    judges: effectiveJudges,
+    forChecks: judgesForChecks,
+    loading: judgesLoading,
+  } = useShowJudgesForChecks(showId, currentShow?.assignedJudges, showClasses);
 
   const incidentEntryOptions = useMemo(() => {
     const classById = new Map(showClasses.map(cls => [cls.id, cls]));
@@ -195,9 +203,53 @@ export function useShowDeskData(showId: string | undefined) {
     (incidentsKnown && !isQueryCurrent(incidentsQuery, isOnline)) ||
     (showTasksData !== undefined && !isQueryCurrent(tasksQuery, isOnline)) ||
     (entriesKnown && showEntriesIsError) ||
-    (scheduleHasConfirmedSnapshot && scheduleReadFailed);
+    (scheduleHasConfirmedSnapshot && scheduleReadFailed) ||
+    // Sent results decide which classes still need closing out; an unread history is a floor.
+    (Boolean(showId) &&
+      !submissionsQuery.isFetching &&
+      !isQueryCurrent(submissionsQuery, isOnline));
+  // MYK9-3254: every read the count is built from settles through one rule; any pending read
+  // holds the tab's count.
+  const { pending: readsPending } = combineAttentionReads([
+    classifyAttentionRead({ hasData: !isLoading, isFetching: isLoading, isError: false }),
+    classifyAttentionRead({
+      hasData: scheduleHasConfirmedSnapshot,
+      isFetching: scheduleReadPending,
+      isError: scheduleReadFailed,
+    }),
+    classifyAttentionRead({
+      hasData: showEntriesData !== undefined,
+      isFetching: showEntriesFetching,
+      isError: showEntriesIsError,
+    }),
+    classifyAttentionRead({
+      hasData: incidentsKnown,
+      isFetching: incidentsQuery.isFetching,
+      isError: incidentsQuery.isError,
+    }),
+    classifyAttentionRead({
+      hasData: showTasksData !== undefined,
+      isFetching: tasksQuery.isFetching,
+      isError: tasksQuery.isError,
+    }),
+    classifyAttentionRead({
+      hasData: resultSubmissionsData !== undefined,
+      isFetching: submissionsQuery.isFetching,
+      isError: submissionsQuery.isError,
+      enabled: Boolean(showId),
+    }),
+    classifyAttentionRead({
+      hasData: !judgesLoading,
+      isFetching: judgesLoading,
+      isError: false,
+    }),
+  ]);
+  // Unread sent-results history: classes already sent would read as still to close out.
+  const resultsHistoryUnread = Boolean(showId) && resultSubmissionsData === undefined;
   return {
     readsStale,
+    resultsHistoryUnread,
+    readsPending,
     currentShow,
     isLoading,
     scheduleHasConfirmedSnapshot,

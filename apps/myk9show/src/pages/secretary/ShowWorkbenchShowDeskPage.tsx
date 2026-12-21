@@ -30,6 +30,7 @@ import { computeShowDeskActionable } from '@/features/show-map/showDeskActionabl
 import { useShowDeskData } from './useShowDeskData';
 import { filterShowDeskTools } from './showDeskToolSwitches';
 import { buildShowDeskDoorTools } from './showDeskDoorTools';
+import { AttentionCountPublisher } from '@/features/show-map/AttentionCountPublisher';
 
 const ShowDeskToolPanel = lazy(() =>
   import('@/features/show-map/ShowDeskToolsSheet').then(module => ({
@@ -82,14 +83,17 @@ function ShowWorkbenchShowDeskBody() {
     entriesKnown,
     tasksOpenCount,
     readsStale,
+    readsPending,
+    resultsHistoryUnread,
     judgesForChecks,
   } = useShowDeskData(showId);
   const attentionExtras = useMemo(
     () => ({
       incidentReportableCount: incidentsKnown ? incidentSummary.reportableCount : null,
       tasksOpenCount,
+      resultsHistoryUnread,
     }),
-    [incidentSummary.reportableCount, incidentsKnown, tasksOpenCount]
+    [incidentSummary.reportableCount, incidentsKnown, resultsHistoryUnread, tasksOpenCount]
   );
   // "May this viewer OPERATE this show?" — strictly narrower than "may they
   // manage it". Volunteers routes into a `ProtectedRoute(SECRETARY |
@@ -343,8 +347,10 @@ function ShowWorkbenchShowDeskBody() {
           judges={judgesForChecks}
           attentionExtras={attentionExtras}
           attentionStale={readsStale}
+          attentionPending={readsPending}
           attentionUnread={!scheduleHasConfirmedSnapshot || showEntriesLoading || !entriesKnown}
           scheduleUnread={!scheduleHasConfirmedSnapshot}
+          scheduleFailed={!scheduleHasConfirmedSnapshot && !scheduleReadPending}
         />
       </Suspense>
     );
@@ -356,6 +362,10 @@ function ShowWorkbenchShowDeskBody() {
     // one secretary-only action without four layers of prop threading.
     <TrialSecretaryAccessProvider reason={secretaryOnlyReason}>
       {renderBody()}
+      {/* The tab count has exactly one publisher at a time: the panel publishes from its own snapshot
+          once the desk renders; until then (or when the schedule or entries could not be read) this
+          does, so a failed read still shows "?" or "N+". The shell skips Show Desk. */}
+      {!deskRenders && currentShow && <AttentionCountPublisher show={currentShow} />}
       <Suspense fallback={null}>
         <ShowDeskToolPanel tools={toolPanelTools} />
       </Suspense>

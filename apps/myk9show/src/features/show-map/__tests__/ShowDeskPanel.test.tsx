@@ -564,7 +564,7 @@ describe('ShowDeskPanel cockpit', () => {
     expect(screen.getByRole('link', { name: 'Open Incident log' })).toBeInTheDocument();
   });
 
-  it('counts close-out work and the publish rows in the tab count (MYK9-1727, MYK9-3285)', () => {
+  it('counts close-out work and the publish rows in the tab count (MYK9-1727, MYK9-3285)', async () => {
     publishState.count = 0;
     const props = {
       show,
@@ -586,6 +586,8 @@ describe('ShowDeskPanel cockpit', () => {
     const { rerender } = render(<ShowDeskPanel {...props} />, {
       initialRoute: '/shows/show-1/show-day',
     });
+    // Nothing is published until the waitlist, roster and paperwork reads settle (MYK9-3254).
+    await waitFor(() => expect(useShowAttentionLabelStore.getState().label).not.toBeNull());
     // A floor ("1+") when a waiting source is unread in this harness; the number is what counts.
     const before = /^(\d+)(\+?)$/.exec(useShowAttentionLabelStore.getState().label ?? '');
     const closeOut = Number(before?.[1]);

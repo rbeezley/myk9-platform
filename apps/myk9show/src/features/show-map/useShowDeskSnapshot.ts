@@ -144,9 +144,15 @@ export function useShowDeskSnapshot({
       trials,
     ]
   );
+  // The waiting and paperwork reads feed the count, so it waits for them (MYK9-3254).
+  const readsPending = canManageShow && (waiting.loading === true || paperwork.loading);
+  // A failed paperwork read makes the count a floor ("N+" or "?"), never an exact number.
+  const readsFailed = canManageShow && paperwork.failed;
   return {
     state,
     tree,
+    readsPending,
+    readsFailed,
     waiting,
     waitlistPending,
     pendingSignals,

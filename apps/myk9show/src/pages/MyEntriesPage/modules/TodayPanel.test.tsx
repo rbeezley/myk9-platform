@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor, within } from '@/test/utils/testUtils';
 import { usePreFavoriteAccountTodayEntries } from '@/features/show-today/accountTodayEntries';
-import { travelNote, type TodayPanelModel, type TodayRun, type TodayShow } from './myShowsToday';
+import {
+  travelNote,
+  type TodayDog,
+  type TodayPanelModel,
+  type TodayRun,
+  type TodayShow,
+} from './myShowsToday';
+import type { MyShowClass, MyShowDog } from './groupEntriesByShow';
 import { TodayPanel } from './TodayPanel';
 import { useMyShowJudges } from './useMyShowJudges';
 
@@ -13,18 +20,41 @@ vi.mock('./useMyShowJudges', async importOriginal => ({
 }));
 
 const preFavoriteShow = vi.fn<() => Promise<boolean>>();
+const onCheckIn = vi.fn<(dog: MyShowDog, classes: MyShowClass[]) => Promise<boolean>>();
+
+function classRow(id: string, name: string): MyShowClass {
+  return { id, name } as MyShowClass;
+}
+
+function todayDog(
+  name: string,
+  targets: MyShowClass[],
+  confirmation: string | null = null
+): TodayDog {
+  const count = targets.length;
+  return {
+    key: `dog-${name}`,
+    dogName: name,
+    dog: { id: `dog-${name}`, dogName: name } as MyShowDog,
+    targets,
+    label: `Check in ${name} for ${count} ${count === 1 ? 'class' : 'classes'} today`,
+    confirmation,
+  };
+}
 
 const heartland: TodayShow = {
   showId: 'show-1',
   showName: 'Heartland Classic',
   place: 'Topeka, KS',
   finishedDogNames: [],
+  dogs: [],
 };
 const redbud: TodayShow = {
   showId: 'show-2',
   showName: 'Redbud Ridge',
   place: 'Lawrence, KS',
   finishedDogNames: [],
+  dogs: [],
 };
 
 function run(overrides: Partial<TodayRun>): TodayRun {
@@ -39,6 +69,9 @@ function run(overrides: Partial<TodayRun>): TodayRun {
     startTime: '9:00 AM',
     ring: undefined,
     runOrder: undefined,
+    dogKey: 'dog-Willow',
+    cls: classRow('e1', 'Container Novice A'),
+    rowKind: 'opens-later',
     ...overrides,
   };
 }
@@ -57,7 +90,7 @@ function model(overrides: Partial<TodayPanelModel>): TodayPanelModel {
 function renderPanel(value: TodayPanelModel) {
   return render(
     <Routes>
-      <Route path="/" element={<TodayPanel model={value} />} />
+      <Route path="/" element={<TodayPanel model={value} onCheckIn={onCheckIn} />} />
       <Route path="/at-show/:showId" element={<div>AT SHOW</div>} />
     </Routes>,
     { initialRoute: '/' }
@@ -68,6 +101,7 @@ describe('TodayPanel (MYK9-3294)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     preFavoriteShow.mockResolvedValue(true);
+    onCheckIn.mockResolvedValue(true);
     vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
     vi.mocked(useMyShowJudges).mockReturnValue({ 'class-1': 'Pat Donovan' });
   });
@@ -166,5 +200,106 @@ describe('TodayPanel (MYK9-3294)', () => {
     expect(travelNote([redbud, heartland])).toBe(
       "Two shows today: Redbud Ridge in Lawrence, KS and Heartland Classic in Topeka, KS. Check each show's class times before you travel between them."
     );
+  });
+
+  describe('check-in (part 2)', () => {
+    const container = classRow('c1', 'Container Novice A');
+    const interior = classRow('c2', 'Interior Novice A');
+
+    it("offers the next dog's day check-in and writes exactly its open classes", async () => {
+      const willow = todayDog('Willow', [container, interior]);
+      renderPanel(
+        model({
+          shows: [{ ...heartland, dogs: [willow] }],
+          next: run({ rowKind: 'check-in-available', cls: container }),
+          later: [
+            run({
+              key: 'e2',
+              className: 'Interior Novice A',
+              startTime: '1:00 PM',
+              rowKind: 'check-in-available',
+              cls: interior,
+            }),
+          ],
+        })
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Check in Willow for 2 classes today' }));
+      await waitFor(() =>
+        expect(onCheckIn).toHaveBeenCalledWith(willow.dog, [container, interior])
+      );
+    });
+
+    it('checks in one class from its own row', async () => {
+      const willow = todayDog('Willow', [container, interior]);
+      renderPanel(
+        model({
+          shows: [{ ...heartland, dogs: [willow] }],
+          next: run({ rowKind: 'check-in-available', cls: container }),
+          later: [
+            run({
+              key: 'e2',
+              className: 'Interior Novice A',
+              startTime: '1:00 PM',
+              rowKind: 'check-in-available',
+              cls: interior,
+            }),
+          ],
+        })
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Check in Willow for Interior Novice A' })
+      );
+      await waitFor(() => expect(onCheckIn).toHaveBeenCalledWith(willow.dog, [interior]));
+    });
+
+    it('says how far a half-finished check-in got and offers to try again', async () => {
+      onCheckIn.mockResolvedValue(false);
+      const willow = todayDog('Willow', [interior], 'Checked in for 1 of 2 today');
+      renderPanel(
+        model({
+          shows: [{ ...heartland, dogs: [willow] }],
+          next: run({ rowKind: 'checked-in' }),
+        })
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Check in Willow for 1 class today' }));
+      expect(
+        await screen.findByText('Willow: Checked in for 1 of 2 today. The rest did not go through.')
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Try again for Willow' })).toBeInTheDocument();
+    });
+
+    it('shows a class that is already checked in as a state, with no button', () => {
+      renderPanel(
+        model({
+          shows: [{ ...heartland, dogs: [todayDog('Willow', [])] }],
+          next: run({ rowKind: 'checked-in' }),
+        })
+      );
+      const next = screen.getByRole('group', { name: 'Next up' });
+      expect(within(next).getByText('Checked in')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Check in/ })).not.toBeInTheDocument();
+    });
+
+    it('checks in every dog at the show, one dog after another', async () => {
+      const willow = todayDog('Willow', [container]);
+      const ranger = todayDog('Ranger', [interior]);
+      const order: string[] = [];
+      onCheckIn.mockImplementation(async dog => {
+        order.push(dog.dogName);
+        return true;
+      });
+      renderPanel(
+        model({
+          shows: [{ ...heartland, dogs: [willow, ranger] }],
+          next: run({ rowKind: 'check-in-available', cls: container }),
+        })
+      );
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Check in all dogs at Heartland Classic (Willow and Ranger)',
+        })
+      );
+      await waitFor(() => expect(order).toEqual(['Willow', 'Ranger']));
+    });
   });
 });

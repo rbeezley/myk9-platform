@@ -183,6 +183,36 @@ describe('buildTodayPanel (MYK9-3294)', () => {
     expect(model.shows).toHaveLength(1);
   });
 
+  it("carries each dog's day check-in from the same rules as its card", () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container 1', '9:15 AM', { checkInStatus: 'checked-in' }),
+        cls('h2', 'Interior 2', '1:30 PM'),
+      ]),
+    ]);
+    const [hazel] = model.shows[0]?.dogs ?? [];
+    expect(hazel?.targets.map(c => c.id)).toEqual(['h2']);
+    expect(hazel?.label).toBe('Check in Hazel for 1 class today');
+    expect(hazel?.confirmation).toBe('Checked in for 1 of 2 today');
+    expect([model.next?.rowKind, model.later[0]?.rowKind]).toEqual([
+      'checked-in',
+      'check-in-available',
+    ]);
+    expect(model.later[0]?.dogKey).toBe(hazel?.key);
+  });
+
+  it('offers no check-in where self check-in is closed for the class', () => {
+    const model = buildTodayPanel(
+      groupEntriesByShow(
+        toOrders([dogRow('hazel', 'Hazel', [cls('h1', 'Container 1', '9:15 AM')])])
+      ),
+      NOW,
+      { h1: false }
+    );
+    expect(model.shows[0]?.dogs[0]?.targets).toEqual([]);
+    expect(model.next?.rowKind).not.toBe('check-in-available');
+  });
+
   describe('a trial with no timezone (MYK9-1557, MYK9-1655)', () => {
     const zoneless = (now: Date) =>
       build(

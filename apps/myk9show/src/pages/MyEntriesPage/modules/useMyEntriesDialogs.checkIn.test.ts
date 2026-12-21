@@ -88,7 +88,11 @@ describe('checkInClassesForDay — one write per class, sequentially', () => {
     const updateEntryCheckIn = vi.fn(() => Promise.resolve());
     const { result } = setup(updateEntryCheckIn);
 
-    await act(() => result.current.checkInClassesForDay(scout, [scout.classes[0]]));
+    let ok: boolean | undefined;
+    await act(async () => {
+      ok = await result.current.checkInClassesForDay(scout, [scout.classes[0]]);
+    });
+    expect(ok).toBe(true);
 
     expect(updateEntryCheckIn).toHaveBeenCalledTimes(1);
     expect(updateEntryCheckIn).toHaveBeenCalledWith(
@@ -111,8 +115,13 @@ describe('checkInClassesForDay — one write per class, sequentially', () => {
     );
     const { result } = setup(updateEntryCheckIn);
 
-    await act(() => result.current.checkInClassesForDay(scout, three));
+    let ok: boolean | undefined;
+    await act(async () => {
+      ok = await result.current.checkInClassesForDay(scout, three);
+    });
 
+    // The Today panel reads this to say the batch only partly went through.
+    expect(ok).toBe(false);
     // Two attempts: the one that succeeded and the one that threw. The third
     // is never reached — a `Promise.all` would have issued it anyway.
     expect(updateEntryCheckIn).toHaveBeenCalledTimes(2);

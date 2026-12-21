@@ -330,6 +330,16 @@ describe('ResultsJudgeProgress', () => {
     expect(record.className).toMatch(/border/);
   });
 
+  it('keeps one emphasized action in the record step: Print again is quieter than Record initials', () => {
+    render(<ResultsJudgeProgress {...props({ printed: new Set(['judge:p1|2026-12-07']) })} />);
+    const record = screen.getByRole('button', { name: /^Record initials/ });
+    const again = screen.getByRole('button', { name: /^Print again/ });
+    expect(record.className).toMatch(/(^|\s)border-border(\s|$)/);
+    expect(again.className).not.toMatch(/(^|\s)border-border(\s|$)/);
+    expect(again.className).toMatch(/min-h-11/);
+    expect(again.className).not.toMatch(/(^|\s)bg-primary(\s|$)/);
+  });
+
   it('moves only the printed day on to recording the initials', async () => {
     const user = userEvent.setup();
     const sunday = record({ day: '2026-12-06', dayLabel: 'Sun, Dec 6' });

@@ -69,7 +69,7 @@ export function ResultsJudgeDayRow({
   const recordButton = (quiet: boolean) => (
     <Button
       type="button"
-      variant={quiet ? 'ghost' : 'outline'}
+      variant="outline"
       className="min-h-11"
       disabled={pending || recordIds.length === 0}
       aria-label={`${quiet ? ALREADY_PRINTED : ''}${wording.recordActionLabel(record.judgeName, record.dayLabel)}`}
@@ -79,10 +79,10 @@ export function ResultsJudgeDayRow({
       {wording.recordActionLabel(undefined, '')}
     </Button>
   );
-  const printButton = (label: string) => (
+  const printButton = (label: string, variant: 'outline' | 'ghost' = 'outline') => (
     <Button
       type="button"
-      variant="outline"
+      variant={variant}
       className="min-h-11"
       aria-label={`${label}: ${who}`}
       onClick={() => onPrint(record)}
@@ -121,7 +121,7 @@ export function ResultsJudgeDayRow({
           {step === 'record' && (
             <>
               {recordButton(false)}
-              {printButton('Print again')}
+              {printButton('Print again', 'ghost')}
             </>
           )}
           {step === 'initialled' && (

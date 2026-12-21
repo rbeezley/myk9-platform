@@ -242,6 +242,38 @@ describe('saveEnteredShowsOffline skips a show saved moments ago (MYK9-3275)', (
     expect(sync).toHaveBeenCalledWith('new', { skipArmbands: true });
   });
 
+  it('saves a saved show again when the server rows for it changed (new, edited or gone entry)', async () => {
+    const entry = (id: string, updatedAt: string, status = 'confirmed') => ({
+      ...row('a', '2026-12-10'),
+      id,
+      updated_at: updatedAt,
+      entry_status: status,
+      class_id: 'c1',
+    });
+    const reads = [
+      [entry('e1', 't1')],
+      [entry('e1', 't1'), entry('e2', 't1')],
+      [entry('e1', 't2'), entry('e2', 't1')],
+      [entry('e1', 't2', 'withdrawn'), entry('e2', 't1')],
+      [entry('e2', 't1')],
+    ];
+    sync.mockResolvedValue({ success: true });
+    for (const [n, rows] of reads.entries()) {
+      sync.mockClear();
+      saveEnteredShowsOffline(rows, showDay);
+      await vi.waitFor(() =>
+        expect(sync, `read ${n}`).toHaveBeenCalledWith('a', { skipArmbands: true })
+      );
+      await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(n + 1));
+    }
+
+    // The same rows again, in another order: nothing changed, so no save.
+    sync.mockClear();
+    saveEnteredShowsOffline([entry('e2', 't1')], showDay);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(sync).not.toHaveBeenCalled();
+  });
+
   it('saves again a show whose save failed, fell short or threw', async () => {
     sync
       .mockResolvedValueOnce({ success: false })

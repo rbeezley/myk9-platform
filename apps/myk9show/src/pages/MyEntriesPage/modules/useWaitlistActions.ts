@@ -45,8 +45,12 @@ export function useWaitlistActions(
   const [now, setNow] = React.useState(() => new Date());
   const [handledId, setHandledId] = React.useState<string | null>(null);
   const scrolledRef = React.useRef<string | null>(null);
-  // The offer a Decline is waiting on: its outcome lands on the PLACE the person acted on.
-  const outcomeRef = React.useRef<string | null>(null);
+  // The offer a Decline is waiting on: its outcome lands on the PLACE the person acted on. `inUrl`
+  // turns true once the link names it, so a later link naming another offer supersedes it.
+  const outcomeRef = React.useRef<{ id: string; inUrl: boolean } | null>(null);
+  // The offer an action of the person's wrote into the link: not an arriving link, so it gets no
+  // arriving-link highlight (focus, where the outcome lands, shows its own ring).
+  const [actionOfferId, setActionOfferId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -71,7 +75,10 @@ export function useWaitlistActions(
   // Runs after every render, not only when the list changes: targets mount with the page body,
   // which can render after the wait-list read has already settled.
   React.useEffect(() => {
-    const outcomeId = outcomeRef.current;
+    const pending = outcomeRef.current;
+    if (pending && focusedOfferId === pending.id) pending.inUrl = true;
+    else if (pending?.inUrl) outcomeRef.current = null;
+    const outcomeId = outcomeRef.current?.id ?? null;
     if (outcomeId) {
       const entry = entries.find((item: WaitListEntry) => item.id === outcomeId);
       const state = entry ? getOfferDisplayState(entry, now) : null;
@@ -103,6 +110,7 @@ export function useWaitlistActions(
   // terminal offer); that is not a link arriving, so the arriving-link landing never runs for it.
   const keepOfferInUrl = (id: string) => {
     scrolledRef.current = id;
+    setActionOfferId(id);
     const next = new URLSearchParams(searchParams);
     next.set('waitlistOffer', id);
     setSearchParams(next, { replace: true });
@@ -119,7 +127,7 @@ export function useWaitlistActions(
         startPayment.mutate({ entryId, waitlistEntryId });
       },
       onDecline: id => {
-        outcomeRef.current = id;
+        outcomeRef.current = { id, inUrl: false };
         keepOfferInUrl(id);
         decline.mutate(id);
       },
@@ -131,7 +139,7 @@ export function useWaitlistActions(
         : null,
       declineError: decline.error?.message ?? null,
       declineErrorOfferId: decline.isError ? (decline.variables ?? null) : null,
-      focusedOfferId,
+      focusedOfferId: focusedOfferId === actionOfferId ? null : focusedOfferId,
     },
   };
 }

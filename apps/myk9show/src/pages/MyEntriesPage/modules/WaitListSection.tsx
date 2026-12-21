@@ -120,7 +120,7 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
                   role="region"
                   aria-label={`Waitlist offer for ${entry.dogName}`}
                   tabIndex={-1}
-                  className={`rounded-lg border bg-background px-4 py-3 outline-none transition-colors ${
+                  className={`rounded-lg border bg-background px-4 py-3 outline-none transition-colors focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background ${
                     isFocused
                       ? 'border-primary ring-2 ring-ring ring-offset-2 ring-offset-background'
                       : 'border-border'

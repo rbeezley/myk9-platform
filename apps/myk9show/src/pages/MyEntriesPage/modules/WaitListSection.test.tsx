@@ -399,7 +399,30 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     const after = screen.getByRole('region', { name: /waitlist offer for scout/i });
     expect(after).toHaveFocus();
     expect(after).toHaveTextContent('We could not decline this spot. Please try again.');
+    expect(after).toHaveClass('focus:ring-2');
     expect(attentionOffer('scout')).not.toHaveFocus();
+    // The link the action wrote is not an arriving link: no highlight on the payment item.
+    expect(attentionOffer('scout')).not.toHaveClass('ring-2');
+  });
+
+  it('lets a later link land when it supersedes a Decline still waiting on its outcome', () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    const rally: WaitListEntry = { ...ACTIVE_OFFER, id: 'offer-2', dogName: 'Rally' };
+    const { props, rerender } = renderSection({ entries: [ACTIVE_OFFER, rally] });
+
+    const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
+    fireEvent.click(within(place).getByRole('button', { name: 'Decline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Give up spot' }));
+    rerender(<Harness {...props} focusedOfferId="offer-1" />);
+    // The outcome never shows (the person moved on); a link to Rally's offer arrives.
+    rerender(<Harness {...props} focusedOfferId="offer-2" />);
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(attentionOffer('rally')).toHaveFocus();
   });
 
   it('does not re-scroll the deep-linked offer after a waitlist refetch', () => {

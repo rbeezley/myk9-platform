@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Maximize, Minimize } from 'lucide-react';
+import { useClearNoticesOnVenueDisplay } from '@/hooks/useClearNoticesOnVenueDisplay';
 import { useTVData } from './useTVData';
 import { useTVResults } from './useTVResults';
 import { useTVRealtime } from './useTVRealtime';
@@ -30,6 +31,7 @@ export default function TVDisplay() {
   const { showId } = useParams<{ showId: string }>();
   const [searchParams] = useSearchParams();
   const trialId = searchParams.get('trial') ?? undefined;
+  useClearNoticesOnVenueDisplay();
 
   const { show, classes, isLoading, error: dataError } = useTVData(showId ?? '', trialId);
   const { completedClasses, error: resultsError } = useTVResults(showId ?? '', trialId);

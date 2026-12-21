@@ -1,4 +1,11 @@
 import { VENUE_DISPLAY_ROUTE_PATHS } from './utils/venueDisplayRoutePaths';
+import {
+  VENUE_DISPLAY_HELD_TAG,
+  closeNoticesExceptHeld,
+  type ShownNotification,
+} from './utils/venueDisplayNotices';
+
+export { VENUE_DISPLAY_HELD_TAG, closeNoticesExceptHeld, type ShownNotification };
 
 /**
  * Keeps server-sent push notifications off a venue display, such as the TV
@@ -91,9 +98,6 @@ export function browserAllowsQuietPush(userAgent: string): boolean {
   return /\b(Chrome|Chromium)\//.test(userAgent);
 }
 
-/** Tag of the neutral notice. Clicking it only closes it: the board stays put. */
-export const VENUE_DISPLAY_HELD_TAG = 'myk9-venue-display-held';
-
 export const VENUE_DISPLAY_HELD_TITLE = 'myK9Show';
 
 export function venueDisplayHeldNoticeOptions(): NotificationOptions {
@@ -117,38 +121,11 @@ export function choosePushPresentation(
   return browserAllowsQuietPush(userAgent) ? 'hold' : 'neutral';
 }
 
-/** The parts of a shown `Notification` this module reads. */
-export interface ShownNotification {
-  readonly tag: string;
-  close: () => void;
-}
-
 export interface PushPresenter {
   matchWindowClients: () => Promise<readonly PushWindowClient[]>;
   showNotification: (title: string, options: NotificationOptions) => Promise<void>;
   getNotifications: () => Promise<readonly ShownNotification[]>;
   userAgent: string;
-}
-
-/**
- * Notices shown before the board went up can still sit on screen (macOS and
- * Windows keep them) and be read or clicked by anyone at the TV. The board
- * closes them when it opens or comes back into view
- * (`useClearNoticesOnVenueDisplay`, MYK9-3313), and the next push that arrives
- * while a board is visible clears them again. They are only popups, as above:
- * the inbox still has what they were about. The neutral notice stays, since it
- * carries no private text.
- */
-export async function closeNoticesExceptHeld(
-  getNotifications: () => Promise<readonly ShownNotification[]>
-): Promise<void> {
-  try {
-    for (const notice of await getNotifications()) {
-      if (notice.tag !== VENUE_DISPLAY_HELD_TAG) notice.close();
-    }
-  } catch {
-    /* clearing is best effort; nothing on the board depends on it */
-  }
 }
 
 /**

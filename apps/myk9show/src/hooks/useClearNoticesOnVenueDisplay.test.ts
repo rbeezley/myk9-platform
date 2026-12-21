@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@/test/utils/testUtils';
-import { VENUE_DISPLAY_HELD_TAG } from '@/swVenueDisplay';
+import { VENUE_DISPLAY_HELD_TAG } from '@/utils/venueDisplayNotices';
 import { useClearNoticesOnVenueDisplay } from './useClearNoticesOnVenueDisplay';
 
 describe('useClearNoticesOnVenueDisplay', () => {
@@ -42,7 +42,7 @@ describe('useClearNoticesOnVenueDisplay', () => {
     const held = { tag: VENUE_DISPLAY_HELD_TAG, close: vi.fn() };
     shown = [earlier, held];
 
-    renderHook(() => useClearNoticesOnVenueDisplay(true));
+    renderHook(() => useClearNoticesOnVenueDisplay());
 
     await waitFor(() => expect(earlier.close).toHaveBeenCalledOnce());
     expect(held.close).not.toHaveBeenCalled();
@@ -50,7 +50,7 @@ describe('useClearNoticesOnVenueDisplay', () => {
 
   it('closes notices again when the board comes back into view', async () => {
     visibility = 'hidden';
-    renderHook(() => useClearNoticesOnVenueDisplay(true));
+    renderHook(() => useClearNoticesOnVenueDisplay());
     expect(getNotifications).not.toHaveBeenCalled();
 
     const arrivedWhileHidden = { tag: 'message', close: vi.fn() };
@@ -60,25 +60,11 @@ describe('useClearNoticesOnVenueDisplay', () => {
     await waitFor(() => expect(arrivedWhileHidden.close).toHaveBeenCalledOnce());
   });
 
-  it('leaves notices alone on personal pages', async () => {
-    const earlier = { tag: 'waitlist_offer', close: vi.fn() };
-    shown = [earlier];
-
-    renderHook(() => useClearNoticesOnVenueDisplay(false));
-    setVisibility('visible');
-    await settle();
-
-    expect(getNotifications).not.toHaveBeenCalled();
-    expect(earlier.close).not.toHaveBeenCalled();
-  });
-
   it('stops listening once the board closes', async () => {
-    const { rerender } = renderHook(({ board }) => useClearNoticesOnVenueDisplay(board), {
-      initialProps: { board: true },
-    });
+    const { unmount } = renderHook(() => useClearNoticesOnVenueDisplay());
     await waitFor(() => expect(getNotifications).toHaveBeenCalledOnce());
 
-    rerender({ board: false });
+    unmount();
     setVisibility('visible');
     await settle();
 

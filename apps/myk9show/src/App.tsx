@@ -5,7 +5,6 @@ import {
 import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { isVenueDisplayPath } from '@/utils/venueDisplayRoutes';
-import { useClearNoticesOnVenueDisplay } from '@/hooks/useClearNoticesOnVenueDisplay';
 import { useVenueDisplayDocumentBoundary } from '@/hooks/useVenueDisplayDocumentBoundary';
 import { AppErrorFallback as ErrorFallback } from './components/common/AppErrorFallback';
 
@@ -193,7 +192,6 @@ function App() {
   const { pathname } = useLocation();
   const isVenueDisplay = isVenueDisplayPath(pathname);
   useVenueDisplayDocumentBoundary(pathname);
-  useClearNoticesOnVenueDisplay(isVenueDisplay);
 
   // Initialize global error handler - deferred to not block initial render
   React.useEffect(() => {

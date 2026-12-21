@@ -83,9 +83,6 @@ function UserDataInitializer() {
   // bulk fetch so a plain-exhibitor session never loads it. Re-runs if roles
   // resolve after `user` (RBAC loads async).
   const shouldLoad = shouldLoadPeopleDirectory(userWithRoles?.roles);
-  // MYK9-3339: the saved copy is only reused under the roles it was read with, so a role change
-  // runs the preload again.
-  const roleKey = [...(userWithRoles?.roles ?? [])].sort().join(',');
   // Roles are only truly resolved when RBAC finished AND userWithRoles is set —
   // `!rbacLoading` alone is true during the initial auth window (see helper).
   const rolesResolved = areRolesResolved({ rbacLoading, hasUserWithRoles: !!userWithRoles });
@@ -97,13 +94,16 @@ function UserDataInitializer() {
     let unsubscribe: (() => void) | undefined;
 
     const run = async () => {
+      const { useUserStore } = await import('./store/userStore');
+      if (cancelled) return;
+
       if (shouldLoad) {
         try {
           // This app-wide preload supports names and owner pickers on every
-          // management route.
-          const { preloadPeopleDirectory } =
-            await import('@/services/database/users/peopleDirectoryPreload');
-          if (!cancelled) await preloadPeopleDirectory(user.id, roleKey.split(','));
+          // management route. Role labels are loaded by the role-aware surfaces
+          // themselves; skipping them here keeps code-before-migration previews
+          // from requesting an RPC that has not been deployed yet.
+          await useUserStore.getState().loadUsers({ includeRoleLabels: false });
         } catch (error) {
           logger.error('Failed to load user data after auth:', 'app', {}, error as Error);
         }
@@ -115,9 +115,6 @@ function UserDataInitializer() {
       // directory a prior management session persisted in this browser
       // (myk9show-user-storage, async IndexedDB) purged — now and on rehydration.
       if (!rolesResolved) return;
-
-      const { useUserStore } = await import('./store/userStore');
-      if (cancelled) return;
 
       const stop = keepPeopleDirectoryPurged(
         {
@@ -137,7 +134,7 @@ function UserDataInitializer() {
       cancelled = true;
       unsubscribe?.();
     };
-  }, [user, shouldLoad, rolesResolved, roleKey]);
+  }, [user, shouldLoad, rolesResolved]);
 
   return null;
 }

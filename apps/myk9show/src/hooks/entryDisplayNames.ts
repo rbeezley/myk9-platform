@@ -48,8 +48,8 @@ export function entryOwnerName(
   if (!ownerId) return personName(entry.dog?.owner) || entry.handler || 'Unknown';
   const joined = personName(entry.dog?.owner);
   if (joined) return joined;
-  // The saved people directory (management devices only) is downloaded again at management app
-  // start once it is a few minutes old, so it outranks the names-only device copy (MYK9-2265).
+  // The saved people directory (management devices only) is reloaded on every online
+  // management boot, so it outranks the names-only device copy (MYK9-2265).
   const saved = savedOwnerName(ownerId, useUserStore.getState().users);
   if (saved) return saved;
   const remembered = recallOwnerNames([ownerId], ownerNameCacheKey()).get(ownerId);

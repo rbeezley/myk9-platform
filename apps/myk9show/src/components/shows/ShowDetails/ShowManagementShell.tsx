@@ -320,7 +320,8 @@ function AuthorizedShowManagementShell({
             (MYK9-630 phase 2). The five standalone page links that used to sit
             above the tab strip are gone: every tab below IS one of those
             pages. Anything else that navigates from here is an inline link
-            inside the body, or a verb in the header Actions menu. */}
+            inside the body, or a verb in the header Actions menu. On a phone with enlarged text
+            that one strip wraps into rows of tabs (owner, 2026-12-21). */}
         {show?.id && (
           <PrimaryTabs
             tabs={tabsWithAttention}
@@ -330,6 +331,7 @@ function AuthorizedShowManagementShell({
             stripClassName={SHOW_TAB_STRIP_CLASS}
             fit
             snug
+            wrapRows
           >
             <TabsContent value={activeTabId}>
               {activeManagementSection ? (

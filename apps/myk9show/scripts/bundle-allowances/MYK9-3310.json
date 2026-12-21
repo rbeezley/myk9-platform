@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3310",
+  "kb": 8,
+  "reason": "Show workbench phone tabs wrap into three or two columns when enlarged text no longer fits one row (owner, 2026-12-21): a small layout hook and the measuring copy in PrimaryTabs; CI measured 4.3 KB over on the final head (the count room added code); 8 KB leaves room for main drift."
+}

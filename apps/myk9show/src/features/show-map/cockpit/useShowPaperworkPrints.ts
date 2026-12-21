@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { replicatedPaperworkPrintsTable } from '@/services/replication';
@@ -19,35 +19,45 @@ export function useShowPaperworkPrints(showId: string) {
    */
   const [syncFailed, setSyncFailed] = useState(false);
   /**
-   * The show whose first server sync has settled (succeeded or failed). Until then the IndexedDB
-   * rows may be an empty history from before the sync, so a count built on them is not known yet
-   * (MYK9-3254, Codex round 4). Later realtime resyncs do not reopen it.
+   * The show whose first refresh has fully settled: the server sync finished (either way) AND the
+   * IndexedDB re-read after it has landed. Until then the rows in hand may be an empty history from
+   * before the sync, so a count built on them is not known yet (MYK9-3254, Codex rounds 4 and 5).
+   * Later realtime resyncs do not reopen it.
    */
   const [settledShowId, setSettledShowId] = useState<string | null>(null);
+  // The show this hook serves now: a slower sync for a show left behind must not settle this one.
+  const currentShowId = useRef(showId);
   const queryKey = ['show-desk', 'paperwork-prints', showId] as const;
 
+  // Resolves once the active IndexedDB read has refetched (React Query waits for active refetches).
   const invalidate = useCallback(
     () =>
-      void queryClient.invalidateQueries({
+      queryClient.invalidateQueries({
         queryKey: ['show-desk', 'paperwork-prints', showId],
       }),
     [queryClient, showId]
   );
-  const resync = useCallback(
-    () =>
-      void replicatedPaperworkPrintsTable
-        .sync(showId)
-        .then(result => {
-          setSyncFailed(!result?.success);
-          invalidate();
-        })
-        .catch(() => setSyncFailed(true))
-        .finally(() => setSettledShowId(showId)),
-    [invalidate, showId]
-  );
+  const resync = useCallback(() => {
+    const forShow = showId;
+    const isCurrent = () => currentShowId.current === forShow;
+    void replicatedPaperworkPrintsTable
+      .sync(forShow)
+      .then(result => {
+        if (!isCurrent()) return undefined;
+        setSyncFailed(!result?.success);
+        return invalidate();
+      })
+      .catch(() => {
+        if (isCurrent()) setSyncFailed(true);
+      })
+      .finally(() => {
+        if (isCurrent()) setSettledShowId(forShow);
+      });
+  }, [invalidate, showId]);
 
   useEffect(() => {
-    const unsubscribeLocal = replicatedPaperworkPrintsTable.subscribe(invalidate);
+    currentShowId.current = showId;
+    const unsubscribeLocal = replicatedPaperworkPrintsTable.subscribe(() => void invalidate());
     const unsubscribeRealtime = subscribeToShowChanges(showId, signal => {
       if (signal.table === 'paperwork_prints') resync();
     });

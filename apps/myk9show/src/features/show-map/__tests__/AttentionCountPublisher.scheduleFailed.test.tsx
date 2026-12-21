@@ -10,7 +10,7 @@ import { useShowAttentionLabelStore } from '../showAttentionLabelStore';
 
 // Show Desk's schedule read failed: the desk body (ShowDeskPanel) is never mounted. Only the
 // shell's publisher runs, with the real useShowAttention and useCombinedAttention.
-const harness = vi.hoisted(() => ({ incidents: true }));
+const harness = vi.hoisted(() => ({ incidents: null as number | null }));
 
 vi.mock('../cockpit/secretaryCockpitModel', () => ({
   buildSecretaryCockpitModel: () => ({ attention: { all: [] } }),
@@ -28,8 +28,8 @@ vi.mock('@/pages/secretary/useShowDeskData', () => ({
     entriesKnown: false,
     readsStale: false,
     readsPending: false,
-    incidentsKnown: harness.incidents,
-    incidentSummary: { reportableCount: 0 },
+    incidentsKnown: harness.incidents !== null,
+    incidentSummary: { reportableCount: harness.incidents ?? 0 },
     tasksOpenCount: null,
   }),
 }));
@@ -71,7 +71,7 @@ describe('AttentionCountPublisher with a failed schedule read (MYK9-3254)', () =
   });
 
   it('publishes "?" with no page body mounted, never nothing and never 0', () => {
-    harness.incidents = false;
+    harness.incidents = null;
     render(<AttentionCountPublisher show={show} />);
     act(() => {
       vi.advanceTimersByTime(ATTENTION_COUNT_DEFER_MS + 1);
@@ -79,12 +79,12 @@ describe('AttentionCountPublisher with a failed schedule read (MYK9-3254)', () =
     expect(useShowAttentionLabelStore.getState()).toMatchObject({ showId: 'show-1', label: '?' });
   });
 
-  it('publishes a floor when something else is known', () => {
-    harness.incidents = true;
+  it('publishes a floor when an incident read still answered', () => {
+    harness.incidents = 2;
     render(<AttentionCountPublisher show={show} />);
     act(() => {
       vi.advanceTimersByTime(ATTENTION_COUNT_DEFER_MS + 1);
     });
-    expect(useShowAttentionLabelStore.getState().label).toMatch(/^\?$|^\d+\+$/);
+    expect(useShowAttentionLabelStore.getState().label).toBe('1+');
   });
 });

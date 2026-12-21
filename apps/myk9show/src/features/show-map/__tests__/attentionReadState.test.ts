@@ -14,10 +14,18 @@ describe('classifyAttentionRead (MYK9-3254)', () => {
     ['no data, fetching', { ...base, isFetching: true }, 'pending'],
     ['no data, failed', { ...base, isError: true }, 'failed'],
     ['no data, paused offline (not fetching, no error)', base, 'failed'],
-    ['no data, retry in flight after an error', { ...base, isError: true, isFetching: true }, 'pending'],
+    [
+      'no data, retry in flight after an error',
+      { ...base, isError: true, isFetching: true },
+      'pending',
+    ],
     ['data, idle', { ...base, hasData: true }, 'ready'],
     ['data, background refetch in flight', { ...base, hasData: true, isFetching: true }, 'ready'],
-    ['data, failed refresh (rows kept; a floor is reported elsewhere)', { ...base, hasData: true, isError: true }, 'ready'],
+    [
+      'data, failed refresh (rows kept; a floor is reported elsewhere)',
+      { ...base, hasData: true, isError: true },
+      'ready',
+    ],
     [
       'cached data the hook calls unavailable, refetch in flight',
       { ...base, hasData: true, isFetching: true, dataUsable: false },

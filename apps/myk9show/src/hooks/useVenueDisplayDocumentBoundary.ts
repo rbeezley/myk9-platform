@@ -7,12 +7,15 @@ import { isVenueDisplayPath } from '@/utils/venueDisplayRoutes';
  *
  * The service worker keeps push notifications off a visible board by reading
  * each window's URL, and a window's URL there is the address its document was
- * LOADED at: it does not follow in-app navigation (Safari and Firefox, and
- * Chromium since it matched the spec). A board reached by an in-app link, the
+ * LOADED at under the Service Worker spec (`Client.url` is the creation URL),
+ * and browsers that follow it do not update it for in-app navigation. A board
+ * reached by an in-app link, the
  * only way in from an installed app with no address bar, would otherwise look
  * to the worker like the page it started on, and a private push would pop up
  * over it. Reloading at the board's address makes the two agree, and leaving
- * the board the same way lets pushes show normally again.
+ * the board the same way lets pushes show normally again. The board's address
+ * is on the service worker's offline shell list, so the reload lands even on
+ * flaky venue wifi.
  */
 
 const RELOAD_GUARD_KEY = 'myk9:venue-display-reload';
@@ -60,9 +63,6 @@ export function useVenueDisplayDocumentBoundary(pathname: string): void {
       writeGuard(null);
       return;
     }
-    // Offline, the board's address is not one the service worker can load, so
-    // a reload would land on the browser's error page; keep the running app.
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const { href } = window.location;
     // One reload per address: if the browser still reports the old load
     // address afterwards, stay put rather than reload forever.

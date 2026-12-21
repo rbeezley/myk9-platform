@@ -9,6 +9,7 @@ import {
   isVenueDisplayUrlPath,
   presentPush,
   type PushWindowClient,
+  type ShownNotification,
 } from './swVenueDisplay';
 
 const ORIGIN = 'https://myk9show.com';
@@ -113,13 +114,34 @@ describe('presentPush', () => {
     tag: 'waitlist_offer',
   };
 
-  function presenter(clients: readonly PushWindowClient[], userAgent = CHROME_UA) {
+  function presenter(
+    clients: readonly PushWindowClient[],
+    userAgent = CHROME_UA,
+    shown: readonly ShownNotification[] = []
+  ) {
     return {
       matchWindowClients: vi.fn(async () => clients),
       showNotification: vi.fn(async () => undefined),
+      getNotifications: vi.fn(async () => shown),
       userAgent,
     };
   }
+
+  it('clears notices already on screen once a board is visible, keeping the neutral one', async () => {
+    const earlier = { tag: 'waitlist_offer', close: vi.fn() };
+    const held = { tag: VENUE_DISPLAY_HELD_TAG, close: vi.fn() };
+    const p = presenter([client('/tv/show-1', 'visible')], CHROME_UA, [earlier, held]);
+    await presentPush('Wait list offer', OPTIONS, p);
+    expect(earlier.close).toHaveBeenCalledOnce();
+    expect(held.close).not.toHaveBeenCalled();
+  });
+
+  it('leaves earlier notices alone when no board is visible', async () => {
+    const earlier = { tag: 'waitlist_offer', close: vi.fn() };
+    const p = presenter([client('/my-entries', 'visible')], CHROME_UA, [earlier]);
+    await presentPush('Wait list offer', OPTIONS, p);
+    expect(earlier.close).not.toHaveBeenCalled();
+  });
 
   it('shows the push as sent when no visible window is on the board', async () => {
     const p = presenter([client('/tv/show-1', 'hidden'), client('/my-entries', 'visible')]);

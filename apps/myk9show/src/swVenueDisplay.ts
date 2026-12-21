@@ -117,10 +117,32 @@ export function choosePushPresentation(
   return browserAllowsQuietPush(userAgent) ? 'hold' : 'neutral';
 }
 
+/** The parts of a shown `Notification` this module reads. */
+export interface ShownNotification {
+  readonly tag: string;
+  close: () => void;
+}
+
 export interface PushPresenter {
   matchWindowClients: () => Promise<readonly PushWindowClient[]>;
   showNotification: (title: string, options: NotificationOptions) => Promise<void>;
+  getNotifications: () => Promise<readonly ShownNotification[]>;
   userAgent: string;
+}
+
+/**
+ * Notices shown before the board went up can still sit on screen (macOS and
+ * Windows keep them) and be read or clicked by anyone at the TV. Clear them
+ * once a board is visible; they are only popups, as above.
+ */
+async function clearShownNotices(presenter: PushPresenter): Promise<void> {
+  try {
+    for (const notice of await presenter.getNotifications()) {
+      if (notice.tag !== VENUE_DISPLAY_HELD_TAG) notice.close();
+    }
+  } catch {
+    /* clearing is best effort; the new push is still kept off the board */
+  }
 }
 
 /**
@@ -142,6 +164,7 @@ export async function presentPush(
     presentation = 'show';
   }
 
+  if (presentation !== 'show') await clearShownNotices(presenter);
   if (presentation === 'hold') return;
   if (presentation === 'neutral') {
     await presenter.showNotification(VENUE_DISPLAY_HELD_TITLE, venueDisplayHeldNoticeOptions());

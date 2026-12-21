@@ -104,6 +104,7 @@ self.addEventListener('push', (event: PushEvent) => {
         matchWindowClients: () =>
           self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
         showNotification: (t, o) => self.registration.showNotification(t, o),
+        getNotifications: () => self.registration.getNotifications(),
         userAgent: self.navigator.userAgent,
       })
     );

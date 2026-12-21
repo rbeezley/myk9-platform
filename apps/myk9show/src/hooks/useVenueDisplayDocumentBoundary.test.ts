@@ -75,14 +75,6 @@ describe('useVenueDisplayDocumentBoundary', () => {
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the running app when offline, where the board address cannot load', () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    loadDocumentAt('/admin/help');
-    setCurrentHref('/tv/show-1');
-    renderHook(() => useVenueDisplayDocumentBoundary('/tv/show-1'));
-    expect(replace).not.toHaveBeenCalled();
-  });
-
   it('clears the loop guard once the document and route agree', () => {
     window.sessionStorage.setItem('myk9:venue-display-reload', 'https://myk9show.com/tv/show-1');
     loadDocumentAt('/shows');

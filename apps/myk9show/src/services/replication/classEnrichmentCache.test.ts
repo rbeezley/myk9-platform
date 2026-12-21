@@ -423,6 +423,17 @@ describe('class enrichment cache (MYK9-1360)', () => {
       expect(trialsReads()).toBe(1);
     });
 
+    it('keeps the startup lookups for the My Entries offline save half a minute later (MYK9-3275)', async () => {
+      const rows = [row('c1', 'trial-1')];
+      await resolve(rows);
+      clock += 30_000;
+
+      invalidateStaleClassEnrichment();
+      await resolve(rows);
+
+      for (const mock of Object.values(resolvers)) expect(mock).toHaveBeenCalledTimes(1);
+    });
+
     it('drops everything once an entry is older than the reuse window', async () => {
       const rows = [row('c1', 'trial-1')];
       await resolve(rows);

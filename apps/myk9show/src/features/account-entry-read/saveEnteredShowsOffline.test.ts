@@ -3,17 +3,24 @@ import { noteArmbandCatchUp, takeArmbandCatchUp } from '@/services/database/entr
 import { syncAtShowData } from '@/features/at-show/atShowDataAdapter';
 import {
   MAX_SHOWS_SAVED_OFFLINE,
+  SAVED_SHOW_FRESH_MS,
   pickShowsToSaveOffline,
+  resetSavedShowsForTests,
   saveEnteredShowsOffline,
 } from './saveEnteredShowsOffline';
 
-const { armbandsSync } = vi.hoisted(() => ({ armbandsSync: vi.fn() }));
+const { armbandsSync, account } = vi.hoisted(() => ({
+  armbandsSync: vi.fn(),
+  account: { id: 'acct-1' as string | null },
+}));
 
 vi.mock('@/features/at-show/atShowDataAdapter', () => ({ syncAtShowData: vi.fn() }));
 vi.mock('@/services/replication', () => ({
   replicatedArmbandsTable: { sync: armbandsSync },
 }));
-vi.mock('@/services/replication/attendedShowsFilter', () => ({ getSyncAccountId: () => 'acct-1' }));
+vi.mock('@/services/replication/attendedShowsFilter', () => ({
+  getSyncAccountId: () => account.id,
+}));
 vi.mock('@/services/LoggingService', () => ({ logger: { warn: vi.fn() } }));
 
 const row = (showId: unknown, endDate?: string | null) => ({
@@ -161,5 +168,124 @@ describe('saveEnteredShowsOffline ordering', () => {
     await vi.waitFor(() =>
       expect(syncAtShowData).toHaveBeenCalledWith('b', { skipArmbands: true })
     );
+  });
+});
+
+describe('saveEnteredShowsOffline skips a show saved moments ago (MYK9-3275)', () => {
+  const sync = syncAtShowData as ReturnType<typeof vi.fn>;
+  const showDay = new Date('2026-12-08');
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useRealTimers();
+    account.id = 'acct-1';
+    resetSavedShowsForTests();
+    localStorage.clear();
+    armbandsSync.mockResolvedValue({ success: true });
+  });
+
+  it('does not save a show again on the next read once it fully arrived', async () => {
+    sync.mockResolvedValue({ success: true });
+    saveEnteredShowsOffline([row('a', '2026-12-10'), row('b', '2026-12-11')], showDay);
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+    sync.mockClear();
+    armbandsSync.mockClear();
+
+    saveEnteredShowsOffline([row('a', '2026-12-10'), row('b', '2026-12-11')], showDay);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(sync).not.toHaveBeenCalled();
+    expect(armbandsSync).not.toHaveBeenCalled();
+  });
+
+  it('remembers the save across a reload (storage), not only in memory', async () => {
+    sync.mockResolvedValue({ success: true });
+    saveEnteredShowsOffline([row('a', '2026-12-10')], showDay);
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+    resetSavedShowsForTests();
+    sync.mockClear();
+
+    saveEnteredShowsOffline([row('a', '2026-12-10')], showDay);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it('saves only the shows that were not saved, e.g. a newly entered one', async () => {
+    sync.mockResolvedValue({ success: true });
+    saveEnteredShowsOffline([row('a', '2026-12-10')], showDay);
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+    sync.mockClear();
+
+    saveEnteredShowsOffline([row('a', '2026-12-10'), row('new', '2026-12-12')], showDay);
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+    expect(sync).toHaveBeenCalledWith('new', { skipArmbands: true });
+  });
+
+  it('saves again a show whose save failed, fell short or threw', async () => {
+    sync
+      .mockResolvedValueOnce({ success: false })
+      .mockResolvedValueOnce({ success: false, shortOnly: true })
+      .mockRejectedValueOnce(new Error('offline'));
+    saveEnteredShowsOffline(
+      [row('a', '2026-12-10'), row('b', '2026-12-11'), row('c', '2026-12-12')],
+      showDay
+    );
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+    sync.mockClear();
+    sync.mockResolvedValue({ success: true });
+
+    saveEnteredShowsOffline(
+      [row('a', '2026-12-10'), row('b', '2026-12-11'), row('c', '2026-12-12')],
+      showDay
+    );
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(3));
+  });
+
+  it('saves the show again once the mark is older than the fresh window', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-08T12:00:00Z'));
+    sync.mockResolvedValue({ success: true });
+    saveEnteredShowsOffline([row('a', '2026-12-10')], showDay);
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+    sync.mockClear();
+
+    vi.setSystemTime(new Date(Date.now() + SAVED_SHOW_FRESH_MS));
+    saveEnteredShowsOffline([row('a', '2026-12-10')], showDay);
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledWith('a', { skipArmbands: true }));
+    vi.useRealTimers();
+  });
+
+  it('never skips for another account, and records nothing when the account is unknown', async () => {
+    sync.mockResolvedValue({ success: true });
+    saveEnteredShowsOffline([row('a', '2026-12-10')], showDay);
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+    sync.mockClear();
+
+    account.id = 'acct-2';
+    saveEnteredShowsOffline([row('a', '2026-12-10')], showDay);
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+
+    account.id = null;
+    sync.mockClear();
+    saveEnteredShowsOffline([row('b', '2026-12-11')], showDay);
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+    sync.mockClear();
+    saveEnteredShowsOffline([row('b', '2026-12-11')], showDay);
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not mark a show saved when the account changed while it saved', async () => {
+    let finish: (value: unknown) => void = () => {};
+    sync.mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+    saveEnteredShowsOffline([row('a', '2026-12-10')], showDay);
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+    account.id = 'acct-2';
+    finish({ success: true });
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+
+    account.id = 'acct-1';
+    sync.mockClear();
+    sync.mockResolvedValue({ success: true });
+    saveEnteredShowsOffline([row('a', '2026-12-10')], showDay);
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
   });
 });

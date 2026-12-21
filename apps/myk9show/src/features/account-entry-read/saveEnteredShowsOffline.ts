@@ -20,6 +20,63 @@ import { logger } from '@/services/LoggingService';
 import { getSyncAccountId } from '@/services/replication/attendedShowsFilter';
 import { takeArmbandCatchUp } from '@/services/database/entries/armbandCatchUp';
 
+/**
+ * How long a show saved here counts as saved (MYK9-3275). My Entries saves on every confirmed read,
+ * so a reload re-saved every show seconds after the last save, and after the startup sync had just
+ * refreshed the same tables: about 15 requests a show. Once saved, the startup sync keeps the show
+ * current, so a recent save is skipped; past this age the show is saved again as a safety net.
+ */
+export const SAVED_SHOW_FRESH_MS = 10 * 60 * 1000;
+const SAVED_KEY = 'myk9:enteredShowsSaved:';
+
+type SavedAt = Record<string, number>;
+/** Kept in memory too, so a browser that blocks or fills its storage still skips within the session. */
+const savedInMemory = new Map<string, SavedAt>();
+
+function readSaved(accountId: string): SavedAt {
+  const kept = savedInMemory.get(accountId) ?? {};
+  try {
+    const raw = globalThis.localStorage?.getItem(SAVED_KEY + accountId);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return { ...(parsed as SavedAt), ...kept };
+    }
+  } catch {
+    // Unreadable storage: the in-memory record still answers.
+  }
+  return kept;
+}
+
+function noteSaved(accountId: string, showId: string, at: number): void {
+  // Drop stale marks so the record never grows past the shows that still count.
+  const saved: SavedAt = {};
+  for (const [id, when] of Object.entries(readSaved(accountId))) {
+    if (typeof when === 'number' && at - when < SAVED_SHOW_FRESH_MS) saved[id] = when;
+  }
+  saved[showId] = at;
+  savedInMemory.set(accountId, saved);
+  try {
+    globalThis.localStorage?.setItem(SAVED_KEY + accountId, JSON.stringify(saved));
+  } catch {
+    // Storage full or blocked: the in-memory record still skips within this session.
+  }
+}
+
+/** The picked shows this account has not saved within `SAVED_SHOW_FRESH_MS`. */
+function showsNotSavedRecently(accountId: string | null, showIds: string[], at: number): string[] {
+  if (!accountId) return showIds;
+  const saved = readSaved(accountId);
+  return showIds.filter(id => {
+    const when = saved[id];
+    return !(typeof when === 'number' && when <= at && at - when < SAVED_SHOW_FRESH_MS);
+  });
+}
+
+/** Forget every saved-show mark (tests). */
+export function resetSavedShowsForTests(): void {
+  savedInMemory.clear();
+}
+
 /** A cap, so an account with many shows cannot start an unbounded sync burst. */
 export const MAX_SHOWS_SAVED_OFFLINE = 6;
 
@@ -58,11 +115,13 @@ export function saveEnteredShowsOffline(
   now: Date = new Date()
 ): void {
   const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const showIds = pickShowsToSaveOffline(rows, cutoff);
+  const accountId = getSyncAccountId();
+  const picked = pickShowsToSaveOffline(rows, cutoff);
   // MYK9-3216: a read that named new shows already started an armband sync; take it now, before the
   // shows save, so the batch reuses it instead of running a second refresh behind it. Taken even
   // when nothing qualifies, so an unused handle never lingers for a later save.
-  const catchUp = takeArmbandCatchUp(getSyncAccountId(), showIds);
+  const catchUp = takeArmbandCatchUp(accountId, picked);
+  const showIds = showsNotSavedRecently(accountId, picked, Date.now());
   if (showIds.length === 0) return;
   // One show at a time, and the account-wide armbands once for the whole batch (MYK9-3206): each
   // show's own sync leaves them out, so six shows cost one armband refresh, not six. Every show is
@@ -70,7 +129,11 @@ export function saveEnteredShowsOffline(
   void (async () => {
     for (const showId of showIds) {
       try {
-        await syncAtShowData(showId, { skipArmbands: true });
+        const outcome = await syncAtShowData(showId, { skipArmbands: true });
+        // Only a show that fully arrived counts as saved; a failed or short save is retried next read.
+        if (accountId && outcome?.success === true && getSyncAccountId() === accountId) {
+          noteSaved(accountId, showId, Date.now());
+        }
       } catch (error) {
         logger.warn('Could not save an entered show for offline use', 'database', {
           showId,

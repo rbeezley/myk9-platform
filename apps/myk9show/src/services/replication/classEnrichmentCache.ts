@@ -143,15 +143,21 @@ export function invalidateClassEnrichment(showId?: string): void {
   }
 }
 
-/** How recent an entry must be for a forced full sync to reuse it (MYK9-3234). */
-export const FULL_SYNC_REUSE_MS = 15_000;
+/**
+ * How recent an entry must be for a forced full sync to reuse it (MYK9-3234). MYK9-3275: one
+ * minute, not 15 s, because a cold start's passes are not all within seconds: My Entries saves
+ * each entered show (one full pass per trial) 10-30 s after the startup pass looked the same
+ * classes up, and at 15 s every show looked them all up again (about 8 requests a show). A minute
+ * is still far inside the 5-minute TTL an incremental pass already trusts.
+ */
+export const FULL_SYNC_REUSE_MS = 60_000;
 
 /**
  * A forced full sync re-derives its enrichment, but a cold device runs one forced pass per trial
- * within a second or two: each would wipe what the pass before it just looked up, and bump the
+ * within seconds of each other: each would wipe what the pass before it just looked up, and bump the
  * generation so a lookup still in flight is not remembered either. Drop everything only when some
  * entry is older than `maxAgeMs`; entries all newer than that were resolved moments ago and are
- * as current as a new lookup would be.
+ * as current as a new lookup would be. A refresh the person asks for always looks everything up.
  */
 export function invalidateStaleClassEnrichment(maxAgeMs: number = FULL_SYNC_REUSE_MS): void {
   const at = nowMs();

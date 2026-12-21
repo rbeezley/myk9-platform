@@ -7,12 +7,7 @@ import type {
   ShowChangeStatus,
   ShowChangeStatusListener,
 } from '@/features/show-live-sync/showChangeSignal';
-import { subscribeToShowChanges } from '@/features/show-live-sync/showChangeSignal';
-import {
-  resetShowNudgeGate,
-  setShowNudgeRandom,
-  setShowNudgeSpread,
-} from '@/features/show-live-sync/showNudgeGate';
+import { resetShowNudgeGate, setShowNudgeRandom } from '@/features/show-live-sync/showNudgeGate';
 import { useNotificationMonitor } from '../useNotificationMonitor';
 import { classRow, entry } from './notificationMonitorFixtures';
 
@@ -25,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   dogs: [{ id: 'dog-1' }] as Array<{ id: string }>,
   online: true,
+  roles: ['exhibitor'] as string[],
   tables: {
     classes: [] as unknown[],
     view_authenticated_entry_results: [] as unknown[],
@@ -40,7 +36,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 let changeListener: ShowChangeListener | undefined;
-let statusListener: ShowChangeStatusListener | undefined;
 let currentStatus: ShowChangeStatus | undefined;
 
 vi.mock('@/features/show-live-sync/showChangeSignal', () => ({
@@ -48,7 +43,6 @@ vi.mock('@/features/show-live-sync/showChangeSignal', () => ({
     (_showId: string, listener: ShowChangeListener, status?: ShowChangeStatusListener) => {
       // The monitor registers the real listener; the channel hook a no-op with a status listener.
       if (status) {
-        statusListener = status;
         if (currentStatus) status(currentStatus);
       } else {
         changeListener = listener;
@@ -79,7 +73,10 @@ vi.mock('@/store/showStore', () => ({
     selector({ selectedShowId: null }),
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ userWithRoles: { databaseUserId: 'user-1', id: 'auth-user-1' } }),
+  useAuthContext: () => ({
+    userWithRoles: { databaseUserId: 'user-1', id: 'auth-user-1' },
+    getUserRoles: () => mocks.roles,
+  }),
 }));
 vi.mock('@/hooks/queries/useDogsDatabase', () => ({
   useDogsByOwnerQuery: () => ({ data: mocks.dogs }),
@@ -126,7 +123,6 @@ describe('useNotificationMonitor request spread (MYK9-3334)', () => {
     resetShowNudgeGate();
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     changeListener = undefined;
-    statusListener = undefined;
     currentStatus = 'SUBSCRIBED';
     mocks.dogs = [{ id: 'dog-1' }];
     mocks.online = true;
@@ -162,9 +158,10 @@ describe('useNotificationMonitor request spread (MYK9-3334)', () => {
     vi.useRealTimers();
   });
 
-  async function mountAndSignal(unit: number, signalClass: string) {
+  /** Mount, send one signal, and return the lookups made so far. */
+  async function mountAndSignal(unit: number, signalClass: string, roles = ['exhibitor']) {
+    mocks.roles = roles;
     setShowNudgeRandom(() => unit);
-    setShowNudgeSpread('exhibitor');
     renderHook(() => useNotificationMonitor(), { wrapper });
     await flush();
     const before = viewLookups().length;
@@ -174,39 +171,50 @@ describe('useNotificationMonitor request spread (MYK9-3334)', () => {
     return before;
   }
 
-  it("makes no read for an unwatched class at t+400 ms, only at this device's own time", async () => {
-    const before = await mountAndSignal(0.5, 'class-other');
-    await advance(400);
+  // The wait is 400 ms plus floor(unit * width): 10 s wide for an exhibitor, 3 s for staff.
+  it.each([
+    [0.1, 1_400],
+    [0.5, 5_400],
+    [0.9, 9_400],
+  ])(
+    "an unwatched class is probed only at this exhibitor device's time (unit %s)",
+    async (unit, at) => {
+      const before = await mountAndSignal(unit, 'class-other');
+      await advance(at - 1);
+      expect(viewLookups()).toHaveLength(before);
+      await advance(1);
+      expect(viewLookups()).toHaveLength(before + 1);
+    }
+  );
+
+  it("a watched class is read at this device's time, not at t+400 ms", async () => {
+    const before = await mountAndSignal(0.5, 'class-1');
+    await advance(5_399);
     expect(viewLookups()).toHaveLength(before);
-    // 0.5 of the 10 s exhibitor spread, plus the 400 ms wait.
-    await advance(5_000);
+    await advance(1);
+    expect(viewLookups().length).toBeGreaterThan(before);
+  });
+
+  it('staff keep the tight 3 s spread', async () => {
+    const before = await mountAndSignal(0.5, 'class-other', ['secretary']);
+    await advance(1_899);
+    expect(viewLookups()).toHaveLength(before);
+    await advance(1);
     expect(viewLookups()).toHaveLength(before + 1);
   });
 
-  it('spreads two devices: the one drawn later reads later', async () => {
-    const early = await mountAndSignal(0.1, 'class-1');
-    await advance(1_500);
-    expect(viewLookups().length).toBeGreaterThan(early);
-  });
-
-  it('holds a watched-class read for the spread too', async () => {
-    const before = await mountAndSignal(0.9, 'class-1');
-    await advance(400);
-    expect(viewLookups()).toHaveLength(before);
-    await advance(9_100);
-    expect(viewLookups().length).toBeGreaterThan(before);
-  });
-
-  it('is not pushed back by later signals: a steady run of scores still reads on time', async () => {
-    const before = await mountAndSignal(0.5, 'class-1');
+  it('one wait covers a burst: later signals do not push the read back', async () => {
+    const before = await mountAndSignal(0.5, 'class-other');
     for (let i = 0; i < 8; i += 1) {
       await advance(500);
       await act(async () => {
-        changeListener?.({ table: 'entries', classIds: ['class-1'] });
+        changeListener?.({ table: 'entries', classIds: ['class-other'] });
       });
     }
-    // 4 s of signals, each inside the wait; the read still lands by 5.4 s after the first.
-    await advance(1_500);
-    expect(viewLookups().length).toBeGreaterThan(before);
+    // The last signal came at 4 s; the read is still due 5.4 s after the first, once, for all.
+    await advance(1_399);
+    expect(viewLookups()).toHaveLength(before);
+    await advance(1);
+    expect(viewLookups()).toHaveLength(before + 1);
   });
 });

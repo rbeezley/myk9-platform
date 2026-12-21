@@ -13,7 +13,8 @@ import { mergeClassSnapshot, mergeShowSnapshot } from '@/hooks/notificationSnaps
 import { useShowDayData } from '@/hooks/queries/useShowDayData';
 import { useShowStore } from '@/store/showStore';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
-import { showNudgeJitterMs } from '@/features/show-live-sync/showNudgeGate';
+import { getPrimaryRole } from '@/context/authContextHelpers';
+import { setShowNudgeSpread, showNudgeJitterMs } from '@/features/show-live-sync/showNudgeGate';
 import {
   subscribeToShowChanges,
   type ShowChangeSignal,
@@ -127,7 +128,14 @@ function buildResultsActionUrl(
 }
 
 export function useNotificationMonitor(): void {
-  const { userWithRoles } = useAuthContext();
+  const { userWithRoles, getUserRoles } = useAuthContext();
+  // The monitor runs on every route, not only under the show presence provider that sets the
+  // spread, so an exhibitor on Home or My Shows still gets the wide one (MYK9-3334).
+  const hasAccount = Boolean(userWithRoles);
+  useEffect(() => {
+    const roles = hasAccount ? getUserRoles?.() : undefined;
+    if (roles) setShowNudgeSpread(getPrimaryRole(roles));
+  }, [hasAccount, getUserRoles]);
   const preferences = useNotificationStore(state => state.preferences);
   const { deliver } = useNotificationDelivery();
   const { activeShows } = useShowDayData();

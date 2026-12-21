@@ -7,6 +7,7 @@
  * Usage:
  *   pnpm exec tsx scripts/setup-e2e-test-users.ts --dry-run
  *   pnpm exec tsx scripts/setup-e2e-test-users.ts --apply
+ *   pnpm exec tsx scripts/setup-e2e-test-users.ts --apply --only-load-exhibitors   (the 95 load accounts only)
  *
  * WARNING: --apply reconciles each canonical user's role grants and deactivates
  * stale grants. Run --dry-run first and review the role plan before mutating
@@ -28,6 +29,7 @@ import {
   planAccountProvisioning,
   planRoleReconciliation,
   resolveEffectiveSetupMode,
+  selectSetupUsers,
   resolveScopedClubId,
   type ScopedRoleGrant,
 } from './setup-e2e-test-users.helpers';
@@ -568,7 +570,9 @@ async function main(): Promise<void> {
   }
 
   const results: TestUserResult[] = [];
-  for (const user of TEST_USERS) {
+  const targetUsers = selectSetupUsers(TEST_USERS, process.argv.slice(2), LOAD_EXHIBITOR_EMAILS);
+  console.log(`Accounts in this run: ${targetUsers.length} of ${TEST_USERS.length}`);
+  for (const user of targetUsers) {
     results.push(await createTestUser(user));
   }
 

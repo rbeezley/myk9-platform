@@ -143,3 +143,20 @@ export function planRoleReconciliation(
     insert: desired.filter(grant => !existingByKey.has(grantKey(grant))),
   };
 }
+
+/** `--only-load-exhibitors` limits a run to the 95 load exhibitor accounts (MYK9-3343). */
+export const ONLY_LOAD_EXHIBITORS_FLAG = '--only-load-exhibitors';
+
+/**
+ * The accounts a run touches. With the flag, only the listed load exhibitors, so creating them
+ * never reconciles (or deactivates) role grants on the canonical accounts.
+ */
+export function selectSetupUsers<T extends { email: string }>(
+  users: readonly T[],
+  args: readonly string[],
+  loadExhibitorEmails: readonly string[]
+): T[] {
+  if (!args.includes(ONLY_LOAD_EXHIBITORS_FLAG)) return [...users];
+  const wanted = new Set(loadExhibitorEmails);
+  return users.filter(user => wanted.has(user.email));
+}

@@ -5,6 +5,7 @@ import {
   planAccountProvisioning,
   planRoleReconciliation,
   resolveEffectiveSetupMode,
+  selectSetupUsers,
   resolveScopedClubId,
   resolveSetupMode,
 } from './setup-e2e-test-users.helpers';
@@ -147,5 +148,19 @@ describe('resolveSetupMode', () => {
     expect(resolveEffectiveSetupMode(['--dry-run'], true)).toBe('preview');
     expect(resolveEffectiveSetupMode([], true)).toBe('apply');
     expect(() => resolveEffectiveSetupMode(['--dry-run', '--apply'], true)).toThrow(/exactly one/i);
+  });
+});
+
+describe('selectSetupUsers', () => {
+  const users = [{ email: 'a@x' }, { email: 'load-1@x' }, { email: 'load-2@x' }];
+
+  it('keeps every account without the flag', () => {
+    expect(selectSetupUsers(users, ['--apply'], ['load-1@x', 'load-2@x'])).toEqual(users);
+  });
+
+  it('keeps only the load exhibitors with the flag, so no canonical account is touched', () => {
+    expect(
+      selectSetupUsers(users, ['--apply', '--only-load-exhibitors'], ['load-1@x', 'load-2@x'])
+    ).toEqual([{ email: 'load-1@x' }, { email: 'load-2@x' }]);
   });
 });

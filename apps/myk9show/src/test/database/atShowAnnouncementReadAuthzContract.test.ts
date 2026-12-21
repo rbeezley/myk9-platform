@@ -45,11 +45,17 @@ describe('show_announcements read authz — anon ringside-passcode contract', ()
       '(SELECT public.ringside_claim_generation_current()) IS TRUE'
     );
     expect(ringsideReadMigration).toContain(
-      "(SELECT auth.jwt() -> 'app_metadata' ->> 'kind') = 'ringside_passcode'"
+      "((SELECT auth.jwt()) -> 'app_metadata' ->> 'kind') = 'ringside_passcode'"
     );
     expect(ringsideReadMigration).toContain(
-      "nullif((SELECT auth.jwt() -> 'app_metadata' ->> 'show_id'), '') = show_announcements.show_id::text"
+      "nullif(((SELECT auth.jwt()) -> 'app_metadata' ->> 'show_id'), '') = show_announcements.show_id::text"
     );
+  });
+
+  it('reads the claim in the form the RLS initplan advisor accepts (MYK9-3226)', () => {
+    // The advisor only recognises auth.jwt() sitting directly in its own SELECT;
+    // (SELECT auth.jwt() -> ...) runs once per statement too but keeps the warning.
+    expect(ringsideReadMigration).not.toMatch(/SELECT auth\.jwt\(\)\s*->/);
   });
 
   it('intentionally admits every validated show-participant passcode role', () => {

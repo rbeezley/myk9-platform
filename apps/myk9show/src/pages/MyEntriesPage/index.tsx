@@ -25,6 +25,7 @@ import { TodayPanel } from './modules/TodayPanel';
 import { FinishSetupLine } from './modules/FinishSetupLine';
 import { NeedsAttentionSection } from './modules/NeedsAttentionSection';
 import { RecentResultsSection } from './modules/RecentResultsSection';
+import { NoUpcomingEntriesSection } from './modules/NoUpcomingEntriesSection';
 import { buildRecentResults } from './modules/recentResults';
 import { useWaitlistActions } from './modules/useWaitlistActions';
 import { FirstRunZeroState } from '@/components/exhibitor/FirstRunZeroState';
@@ -321,6 +322,14 @@ const MyEntriesPage: React.FC = () => {
               model={recentResults}
               onResultRevealClick={reveal.openResultReveal}
             />
+            {/* No filter narrowing the page, no wait-list place or draw request: a show to look at. */}
+            {entriesPresentation === 'known-rows' &&
+              selectedTab === 'all' &&
+              selectedStatus === 'any' &&
+              !waitlistSurface.hasPositions &&
+              !drawRequests.mayHaveRequests && (
+                <NoUpcomingEntriesSection groups={showGroups} now={listNow} />
+              )}
 
             {/* First-run zero-state: a brand-new exhibitor with no entries would
               otherwise see all-zero stat cards, and an

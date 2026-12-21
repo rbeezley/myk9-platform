@@ -12,7 +12,7 @@ const src = (path: string) => readFileSync(join(__dirname, '..', path), 'utf8');
 
 describe('show workbench text zoom (MYK9-3342)', () => {
   it('loads the wrap rule globally', () => {
-    expect(src('index.css')).toContain("@import './styles/show-workbench.css';");
+    expect(src('index.css')).toMatch(/^@import '\.\/styles\/show-workbench\.css';$/m);
   });
 
   it('wraps no-wrap buttons and links, never tabs or select boxes, and never past their row', () => {

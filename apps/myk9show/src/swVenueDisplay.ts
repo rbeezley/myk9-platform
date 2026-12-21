@@ -132,17 +132,22 @@ export interface PushPresenter {
 
 /**
  * Notices shown before the board went up can still sit on screen (macOS and
- * Windows keep them) and be read or clicked by anyone at the TV. The next push
- * that arrives while a board is visible clears them; they are only popups, as
- * above. Clearing them the moment a board opens is MYK9-3313.
+ * Windows keep them) and be read or clicked by anyone at the TV. The board
+ * closes them when it opens or comes back into view
+ * (`useClearNoticesOnVenueDisplay`, MYK9-3313), and the next push that arrives
+ * while a board is visible clears them again. They are only popups, as above:
+ * the inbox still has what they were about. The neutral notice stays, since it
+ * carries no private text.
  */
-async function clearShownNotices(presenter: PushPresenter): Promise<void> {
+export async function closeNoticesExceptHeld(
+  getNotifications: () => Promise<readonly ShownNotification[]>
+): Promise<void> {
   try {
-    for (const notice of await presenter.getNotifications()) {
+    for (const notice of await getNotifications()) {
       if (notice.tag !== VENUE_DISPLAY_HELD_TAG) notice.close();
     }
   } catch {
-    /* clearing is best effort; the new push is still kept off the board */
+    /* clearing is best effort; nothing on the board depends on it */
   }
 }
 
@@ -165,7 +170,7 @@ export async function presentPush(
     presentation = 'show';
   }
 
-  if (presentation !== 'show') await clearShownNotices(presenter);
+  if (presentation !== 'show') await closeNoticesExceptHeld(presenter.getNotifications);
   if (presentation === 'hold') return;
   if (presentation === 'neutral') {
     await presenter.showNotification(VENUE_DISPLAY_HELD_TITLE, venueDisplayHeldNoticeOptions());

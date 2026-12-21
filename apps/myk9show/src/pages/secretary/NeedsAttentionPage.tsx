@@ -16,6 +16,8 @@ import { PublishAttentionGroups } from '@/features/publishing/PublishAttentionGr
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import type { Show } from '@/types/show-types';
 
+import { attentionDestinationName } from './attentionDestination';
+
 /** Where an item opens. Class commands run on Show Desk, so they link to that class there. */
 function itemHref(showId: string, item: SecretaryCockpitAttention): string | null {
   if (item.destination?.kind === 'href') return item.destination.href;
@@ -53,7 +55,8 @@ function AttentionList({
           // A reason that only repeats the row adds nothing to read.
           const reason =
             item.reason && item.reason !== item.label && item.reason !== text ? item.reason : null;
-          const openLabel = item.destinationName ? `Open ${item.destinationName}` : 'Open';
+          const destinationName = attentionDestinationName(item);
+          const openLabel = destinationName ? `Open ${destinationName}` : 'Open';
           return (
             <li
               key={item.id}
@@ -68,7 +71,7 @@ function AttentionList({
                   to={href}
                   // The visible words lead the name, then the item, so two "Open" links differ.
                   aria-label={`${openLabel}: ${text}`}
-                  className="min-h-11 shrink-0 content-center text-sm font-medium text-primary underline-offset-2 hover:underline"
+                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center text-sm font-medium text-primary underline-offset-2 hover:underline"
                 >
                   {openLabel}
                 </Link>

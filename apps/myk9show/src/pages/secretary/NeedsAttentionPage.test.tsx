@@ -100,10 +100,9 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Needs Attention$/);
     const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
     expect(headings).toEqual(['Blocking the show', 'Other work']);
-    expect(screen.getByRole('link', { name: /^Open: .*Exterior Masters/ })).toHaveAttribute(
-      'href',
-      '/shows/show-1?focus=c1'
-    );
+    expect(
+      screen.getByRole('link', { name: /^Open Show Desk: .*Exterior Masters/ })
+    ).toHaveAttribute('href', '/shows/show-1?focus=c1');
     expect(
       screen.getByRole('link', { name: /^Open Entry Forms: .*4 entries waiting for review/ })
     ).toHaveAttribute('href', '/shows/show-1/entries?tab=registrations');

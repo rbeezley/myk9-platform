@@ -17,7 +17,7 @@ import { useShowStore } from '@/store/showStore';
  * Mount once inside AuthProvider tree (App.tsx, not main.tsx — needs useAuthContext).
  */
 export function useAnnouncementSubscription() {
-  const { userWithRoles } = useAuthContext();
+  const { user, userWithRoles } = useAuthContext();
   const subscribe = useAnnouncementStore(s => s.subscribe);
   const unsubscribe = useAnnouncementStore(s => s.unsubscribe);
   const ringsideShowId = useAnnouncementStore(s => s.ringsideShowId);
@@ -56,6 +56,19 @@ export function useAnnouncementSubscription() {
   // not tear the live channels down and re-read (offline that leaves them dead).
   const canSubscribe = Boolean(userWithRoles || ringsideShowId);
 
+  // Strings, not the user object: a new object for the same account and roles must not re-read.
+  const userId = user?.id ?? userWithRoles?.id ?? null;
+  const access = userWithRoles
+    ? [
+        ...(userWithRoles.roles ?? []),
+        ...(userWithRoles.scopes ?? []).map(
+          scope => `${scope.roleId}:${scope.scopeType}:${scope.scopeId}`
+        ),
+      ]
+        .sort()
+        .join(',')
+    : null;
+
   useEffect(() => {
     // A passcode session has no roles but the gate admitted it to this show.
     if (!canSubscribe) {
@@ -63,10 +76,8 @@ export function useAnnouncementSubscription() {
       return;
     }
 
-    subscribe(showIds);
+    subscribe(showIds, { userId, access });
+  }, [canSubscribe, userId, access, showIds, subscribe, unsubscribe]);
 
-    return () => {
-      unsubscribe();
-    };
-  }, [userWithRoles, canSubscribe, subscriptionKey, showIds, subscribe, unsubscribe]);
+  useEffect(() => () => unsubscribe(), [unsubscribe]);
 }

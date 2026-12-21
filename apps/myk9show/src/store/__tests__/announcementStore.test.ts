@@ -1,10 +1,18 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  BATCH_WINDOW_MS,
+  JOIN_WAIT_MS,
+  REJOIN_JITTER_MS,
+  RETRY_BASE_MS,
+  type AnnouncementPrincipal,
+} from '../announcementSync';
+import { subscribeToLiveSignal } from '@/features/show-live-sync/liveSignalChannel';
 import { useAnnouncementStore } from '../announcementStore';
 import type { ShowAnnouncement } from '@/types/announcement-types';
 
 // Mock query functions
 vi.mock('@/services/database/announcements', () => ({
-  getAnnouncementsByShow: vi.fn(),
+  getAnnouncementsByShows: vi.fn(),
   createAnnouncement: vi.fn(),
   updateAnnouncement: vi.fn(),
   deleteAnnouncement: vi.fn(),
@@ -49,7 +57,7 @@ vi.mock('@/store/toastStore', () => ({
   },
 }));
 
-const { getAnnouncementsByShow, createAnnouncement: createQuery } =
+const { getAnnouncementsByShows, createAnnouncement: createQuery } =
   await import('@/services/database/announcements');
 
 function makeAnnouncement(overrides: Partial<ShowAnnouncement> = {}): ShowAnnouncement {
@@ -71,48 +79,139 @@ function makeAnnouncement(overrides: Partial<ShowAnnouncement> = {}): ShowAnnoun
   };
 }
 
+const ME: AnnouncementPrincipal = { userId: 'user-1', access: 'exhibitor' };
+const store = () => useAnnouncementStore.getState();
+const sub = (index = 0) => live.subs[index]!;
+const subscribe = (showIds: string[], principal = ME) => store().subscribe(showIds, principal);
+const settle = (ms = BATCH_WINDOW_MS) => vi.advanceTimersByTimeAsync(ms);
+/** Subscribes, lets every new topic join, and waits for the read. */
+async function subscribeAndJoin(showIds: string[]) {
+  const before = live.subs.length;
+  subscribe(showIds);
+  for (const added of live.subs.slice(before)) added.onStatus?.('SUBSCRIBED');
+  await settle();
+}
+
 describe('announcementStore', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    store().unsubscribe();
     vi.clearAllMocks();
+    vi.mocked(getAnnouncementsByShows).mockReset();
+    vi.mocked(getAnnouncementsByShows).mockResolvedValue([]);
     live.subs.length = 0;
-    // Reset store state
-    useAnnouncementStore.setState({
-      announcements: [],
-      unreadCount: 0,
-      isLoading: false,
-      error: null,
-      currentShowIds: [],
-      channels: [],
-    });
+    useAnnouncementStore.setState({ announcements: [], unreadCount: 0, error: null });
+  });
+
+  afterEach(() => {
+    store().unsubscribe();
+    vi.useRealTimers();
   });
 
   describe('subscribe', () => {
-    it('fetches announcements and listens on each show announcement topic', async () => {
-      const ann = makeAnnouncement();
-      vi.mocked(getAnnouncementsByShow).mockResolvedValue([ann]);
+    it('reads four shows in one request once their topics have joined', async () => {
+      const shows = ['s1', 's2', 's3', 's4'];
+      vi.mocked(getAnnouncementsByShows).mockResolvedValue(
+        shows.map(show_id => makeAnnouncement({ id: show_id, show_id }))
+      );
 
-      await useAnnouncementStore.getState().subscribe(['show-1']);
+      await subscribeAndJoin(shows);
+      await settle(60_000);
 
-      const state = useAnnouncementStore.getState();
-      expect(state.announcements).toHaveLength(1);
-      expect(state.unreadCount).toBe(1);
-      expect(state.currentShowIds).toEqual(['show-1']);
-      expect(live.subs.map(sub => [sub.topic, sub.event])).toEqual([
-        ['show:show-1:announcements', 'announcement_change'],
-      ]);
+      expect(getAnnouncementsByShows).toHaveBeenCalledTimes(1);
+      expect(getAnnouncementsByShows).toHaveBeenCalledWith(shows);
+      expect(store().announcements).toHaveLength(4);
+      expect(store().unreadCount).toBe(4);
+      expect(live.subs.map(s => [s.topic, s.event])).toEqual(
+        shows.map(id => [`show:${id}:announcements`, 'announcement_change'])
+      );
+      expect(live.addToast).not.toHaveBeenCalled();
     });
 
-    it('re-reads the show and toasts a new urgent announcement on a signal', async () => {
-      vi.mocked(getAnnouncementsByShow).mockResolvedValueOnce([makeAnnouncement()]);
-      await useAnnouncementStore.getState().subscribe(['show-1']);
+    it('waits for every new topic before reading', async () => {
+      subscribe(['s1', 's2']);
+      sub(0).onStatus?.('SUBSCRIBED');
+      await settle();
+      expect(getAnnouncementsByShows).not.toHaveBeenCalled();
 
-      const urgent = makeAnnouncement({ id: 'ann-2', priority: 'urgent', title: 'Ring change' });
-      vi.mocked(getAnnouncementsByShow).mockResolvedValueOnce([urgent, makeAnnouncement()]);
-      live.subs[0]?.listener({ id: 'ann-2', op: 'INSERT' });
-      await vi.waitFor(() => expect(useAnnouncementStore.getState().announcements).toHaveLength(2));
+      sub(1).onStatus?.('SUBSCRIBED');
+      await settle();
+      expect(getAnnouncementsByShows).toHaveBeenCalledTimes(1);
+    });
 
-      expect(getAnnouncementsByShow).toHaveBeenLastCalledWith('show-1');
-      expect(useAnnouncementStore.getState().unreadCount).toBe(2);
+    it('reads anyway when a join is slow, and again once it lands', async () => {
+      subscribe(['s1', 's2']);
+      sub(0).onStatus?.('SUBSCRIBED');
+      await settle(JOIN_WAIT_MS + BATCH_WINDOW_MS);
+      expect(getAnnouncementsByShows).toHaveBeenCalledWith(['s1', 's2']);
+
+      sub(1).onStatus?.('SUBSCRIBED');
+      await settle();
+      expect(getAnnouncementsByShows).toHaveBeenLastCalledWith(['s2']);
+      expect(getAnnouncementsByShows).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads at once when the topics are already joined', async () => {
+      // A channel kept through the leave grace period reports its status as it is subscribed to.
+      vi.mocked(subscribeToLiveSignal).mockImplementationOnce((_t, _e, _l, onStatus) => {
+        onStatus?.('SUBSCRIBED');
+        return () => undefined;
+      });
+      subscribe(['s1']);
+      await settle();
+
+      expect(getAnnouncementsByShows).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps an unchanged show and reads only the added one', async () => {
+      vi.mocked(getAnnouncementsByShows).mockResolvedValueOnce([
+        makeAnnouncement({ id: 'a', show_id: 's1' }),
+      ]);
+      await subscribeAndJoin(['s1']);
+      vi.mocked(getAnnouncementsByShows).mockClear();
+
+      await subscribeAndJoin(['s1', 's2']);
+
+      expect(getAnnouncementsByShows).toHaveBeenCalledTimes(1);
+      expect(getAnnouncementsByShows).toHaveBeenCalledWith(['s2']);
+      expect(sub(0).stop).not.toHaveBeenCalled();
+      expect(store().announcements.map(a => a.id)).toEqual(['a']);
+    });
+
+    it('drops a removed show without reading the others again', async () => {
+      vi.mocked(getAnnouncementsByShows).mockResolvedValueOnce([
+        makeAnnouncement({ id: 'a', show_id: 's1' }),
+        makeAnnouncement({ id: 'b', show_id: 's2' }),
+      ]);
+      await subscribeAndJoin(['s1', 's2']);
+      vi.mocked(getAnnouncementsByShows).mockClear();
+
+      subscribe(['s2']);
+      await settle();
+
+      expect(sub(0).stop).toHaveBeenCalledTimes(1);
+      expect(store().announcements.map(a => a.id)).toEqual(['b']);
+      expect(store().unreadCount).toBe(1);
+      expect(getAnnouncementsByShows).not.toHaveBeenCalled();
+    });
+
+    it('re-reads only the signalled show and toasts a new urgent announcement', async () => {
+      const first = makeAnnouncement({ id: 'ann-1', show_id: 's1' });
+      vi.mocked(getAnnouncementsByShows).mockResolvedValueOnce([first]);
+      await subscribeAndJoin(['s1', 's2']);
+
+      const urgent = makeAnnouncement({
+        id: 'ann-2',
+        show_id: 's1',
+        priority: 'urgent',
+        title: 'Ring change',
+      });
+      vi.mocked(getAnnouncementsByShows).mockResolvedValueOnce([urgent, first]);
+      sub(0).listener({ id: 'ann-2', op: 'INSERT' });
+      await settle();
+
+      expect(getAnnouncementsByShows).toHaveBeenLastCalledWith(['s1']);
+      expect(store().unreadCount).toBe(2);
       expect(live.addToast).toHaveBeenCalledTimes(1);
       expect(live.addToast).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'ann-ann-2', title: 'Ring change' })
@@ -120,140 +219,121 @@ describe('announcementStore', () => {
     });
 
     it('drops a deleted announcement and keeps local read state on a signal', async () => {
-      vi.mocked(getAnnouncementsByShow).mockResolvedValueOnce([
+      vi.mocked(getAnnouncementsByShows).mockResolvedValueOnce([
         makeAnnouncement({ id: 'a', is_read: true }),
         makeAnnouncement({ id: 'b' }),
       ]);
-      await useAnnouncementStore.getState().subscribe(['show-1']);
+      await subscribeAndJoin(['show-1']);
 
       // The server has not recorded the read yet; the device already knows it.
-      vi.mocked(getAnnouncementsByShow).mockResolvedValueOnce([
-        makeAnnouncement({ id: 'a', is_read: false }),
-      ]);
-      live.subs[0]?.listener({ id: 'b', op: 'DELETE' });
-      await vi.waitFor(() => expect(useAnnouncementStore.getState().announcements).toHaveLength(1));
+      vi.mocked(getAnnouncementsByShows).mockResolvedValueOnce([makeAnnouncement({ id: 'a' })]);
+      sub().listener({ id: 'b', op: 'DELETE' });
+      await settle();
 
-      const [only] = useAnnouncementStore.getState().announcements;
-      expect(only?.id).toBe('a');
-      expect(only?.is_read).toBe(true);
-      expect(useAnnouncementStore.getState().unreadCount).toBe(0);
+      expect(store().announcements.map(a => [a.id, a.is_read])).toEqual([['a', true]]);
+      expect(store().unreadCount).toBe(0);
     });
 
-    it('re-reads on every join, so a signal missed before the join is caught up', async () => {
-      vi.mocked(getAnnouncementsByShow).mockResolvedValue([makeAnnouncement()]);
-      await useAnnouncementStore.getState().subscribe(['show-1']);
-      vi.mocked(getAnnouncementsByShow).mockClear();
+    it('catches up once for all shows after a reconnect, after a per-device delay', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      await subscribeAndJoin(['s1', 's2']);
+      vi.mocked(getAnnouncementsByShows).mockClear();
 
-      live.subs[0]?.onStatus?.('SUBSCRIBED');
-      await vi.waitFor(() => expect(getAnnouncementsByShow).toHaveBeenCalledTimes(1));
+      for (const s of live.subs) s.onStatus?.('CHANNEL_ERROR');
+      for (const s of live.subs) s.onStatus?.('SUBSCRIBED');
+      await settle(REJOIN_JITTER_MS / 2 - 1);
+      expect(getAnnouncementsByShows).not.toHaveBeenCalled();
 
-      live.subs[0]?.onStatus?.('CLOSED');
-      expect(getAnnouncementsByShow).toHaveBeenCalledTimes(1);
-      live.subs[0]?.onStatus?.('SUBSCRIBED');
-      await vi.waitFor(() => expect(getAnnouncementsByShow).toHaveBeenCalledTimes(2));
+      await settle(1 + BATCH_WINDOW_MS);
+      expect(getAnnouncementsByShows).toHaveBeenCalledTimes(1);
+      expect(getAnnouncementsByShows).toHaveBeenCalledWith(['s1', 's2']);
+      vi.mocked(Math.random).mockRestore();
+    });
+
+    it('retries a failed first read without any navigation', async () => {
+      vi.mocked(getAnnouncementsByShows)
+        .mockRejectedValueOnce(new Error('Network error'))
+        .mockResolvedValue([makeAnnouncement()]);
+      await subscribeAndJoin(['show-1']);
+      expect(store().error).toBe('Network error');
+
+      await settle(RETRY_BASE_MS * 1.2 + BATCH_WINDOW_MS);
+
+      expect(store().announcements).toHaveLength(1);
+      expect(store().error).toBeNull();
     });
 
     it('applies only the newest re-read when responses arrive out of order', async () => {
-      vi.mocked(getAnnouncementsByShow).mockResolvedValueOnce([makeAnnouncement({ id: 'a' })]);
-      await useAnnouncementStore.getState().subscribe(['show-1']);
+      vi.mocked(getAnnouncementsByShows).mockResolvedValueOnce([makeAnnouncement({ id: 'a' })]);
+      await subscribeAndJoin(['show-1']);
 
       let releaseOld: (rows: ShowAnnouncement[]) => void = () => undefined;
-      vi.mocked(getAnnouncementsByShow)
+      vi.mocked(getAnnouncementsByShows)
         .mockImplementationOnce(() => new Promise(resolve => (releaseOld = resolve)))
         .mockResolvedValueOnce([makeAnnouncement({ id: 'a' }), makeAnnouncement({ id: 'b' })]);
-      live.subs[0]?.listener({ id: 'a', op: 'UPDATE' });
-      live.subs[0]?.listener({ id: 'b', op: 'INSERT' });
-      await vi.waitFor(() => expect(useAnnouncementStore.getState().announcements).toHaveLength(2));
-
+      sub().listener({ id: 'a', op: 'UPDATE' });
+      await settle();
+      sub().listener({ id: 'b', op: 'INSERT' });
+      await settle();
       releaseOld([makeAnnouncement({ id: 'a' })]);
-      await Promise.resolve();
-      await Promise.resolve();
+      await settle();
 
-      expect(useAnnouncementStore.getState().announcements).toHaveLength(2);
+      expect(store().announcements).toHaveLength(2);
     });
 
-    it('stops loading when the show is left before the first read finishes', async () => {
+    it('lets nothing from the previous account through', async () => {
       let release: (rows: ShowAnnouncement[]) => void = () => undefined;
-      vi.mocked(getAnnouncementsByShow).mockImplementationOnce(
-        () => new Promise(resolve => (release = resolve))
-      );
+      vi.mocked(getAnnouncementsByShows)
+        .mockResolvedValueOnce([makeAnnouncement({ id: 'mine' })])
+        .mockImplementationOnce(() => new Promise(resolve => (release = resolve)));
+      await subscribeAndJoin(['show-1']);
+      sub().listener({ id: 'mine', op: 'UPDATE' });
+      await settle();
 
-      const pending = useAnnouncementStore.getState().subscribe(['show-1']);
-      expect(useAnnouncementStore.getState().isLoading).toBe(true);
-      useAnnouncementStore.getState().unsubscribe();
-      release([makeAnnouncement()]);
-      await pending;
+      subscribe(['show-1'], { userId: 'user-2', access: 'exhibitor' });
+      expect(store().announcements).toEqual([]);
+      expect(sub(0).stop).toHaveBeenCalled();
+      release([makeAnnouncement({ id: 'mine' })]);
+      await settle(0);
 
-      expect(useAnnouncementStore.getState().isLoading).toBe(false);
-      expect(live.subs).toEqual([]);
+      expect(store().announcements).toEqual([]);
     });
 
-    it('does not let a superseded failed read overwrite newer state', async () => {
-      let fail: (error: Error) => void = () => undefined;
-      vi.mocked(getAnnouncementsByShow)
-        .mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)))
-        .mockResolvedValueOnce([makeAnnouncement({ id: 'b', show_id: 'show-2' })]);
+    it('re-reads when the roles change, not when they only finish loading', async () => {
+      subscribe(['show-1'], { userId: 'user-1', access: null });
+      sub().onStatus?.('SUBSCRIBED');
+      await settle();
+      vi.mocked(getAnnouncementsByShows).mockClear();
 
-      const first = useAnnouncementStore.getState().subscribe(['show-1']);
-      await useAnnouncementStore.getState().subscribe(['show-2']);
-      fail(new Error('late failure'));
-      await first;
+      subscribe(['show-1']);
+      await settle();
+      expect(getAnnouncementsByShows).not.toHaveBeenCalled();
 
-      expect(useAnnouncementStore.getState().error).toBeNull();
+      subscribe(['show-1'], { userId: 'user-1', access: 'secretary' });
+      await settle();
+      expect(getAnnouncementsByShows).toHaveBeenCalledWith(['show-1']);
     });
 
-    it('registers nothing for a subscribe that was superseded while its read was in flight', async () => {
-      let releaseFirst: (rows: ShowAnnouncement[]) => void = () => undefined;
-      vi.mocked(getAnnouncementsByShow)
-        .mockImplementationOnce(() => new Promise(resolve => (releaseFirst = resolve)))
-        .mockResolvedValueOnce([makeAnnouncement({ id: 'b', show_id: 'show-2' })]);
+    it('reads nothing for a show left before its read went out', async () => {
+      subscribe(['show-1']);
+      store().unsubscribe();
+      await settle(JOIN_WAIT_MS + BATCH_WINDOW_MS);
+      sub().listener({ id: 'ann-1', op: 'UPDATE' });
+      await settle();
 
-      const first = useAnnouncementStore.getState().subscribe(['show-1']);
-      await useAnnouncementStore.getState().subscribe(['show-2']);
-      releaseFirst([makeAnnouncement()]);
-      await first;
-
-      expect(live.subs.map(sub => sub.topic)).toEqual(['show:show-2:announcements']);
-      expect(useAnnouncementStore.getState().announcements.map(a => a.id)).toEqual(['b']);
+      expect(getAnnouncementsByShows).not.toHaveBeenCalled();
+      expect(store().isLoading).toBe(false);
     });
 
-    it('ignores a signal for a show it is no longer subscribed to', async () => {
-      vi.mocked(getAnnouncementsByShow).mockResolvedValue([makeAnnouncement()]);
-      await useAnnouncementStore.getState().subscribe(['show-1']);
-      useAnnouncementStore.getState().unsubscribe();
-      vi.mocked(getAnnouncementsByShow).mockClear();
+    it('clears state when subscribing to no shows', async () => {
+      vi.mocked(getAnnouncementsByShows).mockResolvedValueOnce([makeAnnouncement()]);
+      await subscribeAndJoin(['show-1']);
 
-      live.subs[0]?.listener({ id: 'ann-1', op: 'UPDATE' });
+      subscribe([]);
 
-      expect(getAnnouncementsByShow).not.toHaveBeenCalled();
-    });
-
-    it('skips if already subscribed to same shows', async () => {
-      useAnnouncementStore.setState({ currentShowIds: ['show-1'] });
-      await useAnnouncementStore.getState().subscribe(['show-1']);
-      expect(getAnnouncementsByShow).not.toHaveBeenCalled();
-    });
-
-    it('clears state when subscribing to empty shows', async () => {
-      useAnnouncementStore.setState({
-        announcements: [makeAnnouncement()],
-        unreadCount: 1,
-        currentShowIds: ['show-1'],
-      });
-
-      await useAnnouncementStore.getState().subscribe([]);
-
-      const state = useAnnouncementStore.getState();
-      expect(state.announcements).toEqual([]);
-      expect(state.unreadCount).toBe(0);
-    });
-
-    it('sets error on fetch failure', async () => {
-      vi.mocked(getAnnouncementsByShow).mockRejectedValue(new Error('Network error'));
-
-      await useAnnouncementStore.getState().subscribe(['show-1']);
-
-      expect(useAnnouncementStore.getState().error).toBe('Network error');
+      expect(store().announcements).toEqual([]);
+      expect(store().unreadCount).toBe(0);
+      expect(store().currentShowIds).toEqual([]);
     });
   });
 
@@ -376,15 +456,15 @@ describe('announcementStore', () => {
   });
 
   describe('unsubscribe', () => {
-    it('stops every signal subscription and clears show IDs', async () => {
-      vi.mocked(getAnnouncementsByShow).mockResolvedValue([makeAnnouncement()]);
-      await useAnnouncementStore.getState().subscribe(['show-1']);
+    it('stops every signal subscription and forgets what was read', async () => {
+      vi.mocked(getAnnouncementsByShows).mockResolvedValueOnce([makeAnnouncement()]);
+      await subscribeAndJoin(['show-1']);
 
-      useAnnouncementStore.getState().unsubscribe();
+      store().unsubscribe();
 
-      expect(live.subs[0]?.stop).toHaveBeenCalledTimes(1);
-      expect(useAnnouncementStore.getState().currentShowIds).toEqual([]);
-      expect(useAnnouncementStore.getState().channels).toEqual([]);
+      expect(sub().stop).toHaveBeenCalledTimes(1);
+      expect(store().currentShowIds).toEqual([]);
+      expect(store().announcements).toEqual([]);
     });
   });
 });

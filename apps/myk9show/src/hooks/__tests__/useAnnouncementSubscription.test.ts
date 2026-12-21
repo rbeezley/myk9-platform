@@ -22,13 +22,16 @@ const {
   mockUnsubscribe: vi.fn(),
   mockUseShowDayData: vi.fn(() => ({ activeShows: [] as { showId: string }[] })),
   mockUseAccountTodayEntries: vi.fn(() => ({ data: [] as { showId: string }[] })),
-  mockAuth: { userWithRoles: null as { databaseUserId: string } | null },
+  mockAuth: {
+    user: null as { id: string } | null,
+    userWithRoles: null as { databaseUserId: string; roles?: string[] } | null,
+  },
   mockShowState: { selectedShowId: null as string | null },
   mockRingside: { showId: null as string | null },
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ userWithRoles: mockAuth.userWithRoles }),
+  useAuthContext: () => ({ user: mockAuth.user, userWithRoles: mockAuth.userWithRoles }),
 }));
 vi.mock('@/hooks/queries/useShowDayData', () => ({ useShowDayData: mockUseShowDayData }));
 vi.mock('@/features/show-today/accountTodayEntries', () => ({
@@ -48,7 +51,8 @@ vi.mock('@/store/announcementStore', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockAuth.userWithRoles = { databaseUserId: 'user-1' };
+  mockAuth.user = { id: 'auth-1' };
+  mockAuth.userWithRoles = { databaseUserId: 'user-1', roles: ['exhibitor'] };
   mockUseShowDayData.mockReturnValue({ activeShows: [] });
   mockUseAccountTodayEntries.mockReturnValue({ data: [] });
   mockShowState.selectedShowId = null;
@@ -65,7 +69,7 @@ describe('useAnnouncementSubscription', () => {
 
     renderHook(() => useAnnouncementSubscription());
 
-    expect(mockSubscribe).toHaveBeenCalledWith(['show-replica']);
+    expect(mockSubscribe).toHaveBeenCalledWith(['show-replica'], expect.anything());
   });
 
   // The cold-replica case MYK9-802 reports: the offline replica has not
@@ -78,7 +82,7 @@ describe('useAnnouncementSubscription', () => {
 
     renderHook(() => useAnnouncementSubscription());
 
-    expect(mockSubscribe).toHaveBeenCalledWith(['show-rpc']);
+    expect(mockSubscribe).toHaveBeenCalledWith(['show-rpc'], expect.anything());
   });
 
   it('unions both sources without duplicates when they agree on a show', () => {
@@ -102,7 +106,7 @@ describe('useAnnouncementSubscription', () => {
     mockUseAccountTodayEntries.mockReturnValue({ data: [{ showId: 'show-b' }] });
     rerender();
 
-    expect(mockSubscribe).toHaveBeenLastCalledWith(['show-a', 'show-b']);
+    expect(mockSubscribe).toHaveBeenLastCalledWith(['show-a', 'show-b'], expect.anything());
   });
 
   it('keeps the selected official show when the account-today RPC updates', () => {
@@ -113,7 +117,7 @@ describe('useAnnouncementSubscription', () => {
     mockUseAccountTodayEntries.mockReturnValue({ data: [{ showId: 'show-d' }] });
     rerender();
 
-    expect(mockSubscribe).toHaveBeenLastCalledWith(['show-c', 'show-d']);
+    expect(mockSubscribe).toHaveBeenLastCalledWith(['show-c', 'show-d'], expect.anything());
   });
 
   it('does not resubscribe when the sorted union is unchanged', () => {
@@ -146,8 +150,8 @@ describe('useAnnouncementSubscription', () => {
 
     renderHook(() => useAnnouncementSubscription());
 
-    expect(mockSubscribe).toHaveBeenCalledWith(['show-ringside']);
-    expect(mockSubscribe).not.toHaveBeenCalledWith([]);
+    expect(mockSubscribe).toHaveBeenCalledWith(['show-ringside'], expect.anything());
+    expect(mockSubscribe).not.toHaveBeenCalledWith([], expect.anything());
   });
 
   it('unions the ringside show with the exhibitor shows', () => {
@@ -156,7 +160,7 @@ describe('useAnnouncementSubscription', () => {
 
     renderHook(() => useAnnouncementSubscription());
 
-    expect(mockSubscribe).toHaveBeenLastCalledWith(['show-b', 'show-ringside']);
+    expect(mockSubscribe).toHaveBeenLastCalledWith(['show-b', 'show-ringside'], expect.anything());
   });
 
   it('keeps the ringside show for a passcode session that has no roles', () => {
@@ -165,7 +169,7 @@ describe('useAnnouncementSubscription', () => {
 
     renderHook(() => useAnnouncementSubscription());
 
-    expect(mockSubscribe).toHaveBeenCalledWith(['show-ringside']);
+    expect(mockSubscribe).toHaveBeenCalledWith(['show-ringside'], expect.anything());
   });
 
   it('subscribes to no show when the gate admitted none, whoever the route is on', () => {
@@ -188,5 +192,35 @@ describe('useAnnouncementSubscription', () => {
 
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
     expect(mockUnsubscribe).not.toHaveBeenCalled();
+  });
+
+  // MYK9-3339: auth hands out new objects for the same account.
+  it('does not subscribe again when only the identity of the user object changes', () => {
+    mockUseAccountTodayEntries.mockReturnValue({ data: [{ showId: 'show-1' }] });
+
+    const { rerender } = renderHook(() => useAnnouncementSubscription());
+    mockAuth.userWithRoles = { databaseUserId: 'user-1', roles: ['exhibitor'] };
+    rerender();
+
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the new account to the store when the account changes', () => {
+    const { rerender } = renderHook(() => useAnnouncementSubscription());
+    mockAuth.user = { id: 'auth-2' };
+    rerender();
+
+    expect(mockSubscribe).toHaveBeenLastCalledWith([], {
+      userId: 'auth-2',
+      access: 'exhibitor',
+    });
+  });
+
+  it('unsubscribes on unmount', () => {
+    const { unmount } = renderHook(() => useAnnouncementSubscription());
+    mockUnsubscribe.mockClear();
+    unmount();
+
+    expect(mockUnsubscribe).toHaveBeenCalled();
   });
 });

@@ -29,35 +29,36 @@ describe('show workbench text zoom (MYK9-3342)', () => {
   });
 
   it('wraps no-wrap buttons and links, never tabs or select boxes, and never past their row', () => {
-    const rules = cssRules(src('styles/show-workbench.css'));
-    const SKIP = ":not([role='tab'], [role='combobox']";
-    // Every rule stays inside the workbench and leaves tabs and select boxes alone.
-    for (const { selector } of rules) {
-      // One selector per rule: a second, unscoped selector in a list would reach the whole app.
-      expect(selector.replace(/\([^()]*(\([^()]*\)[^()]*)*\)/g, '()')).not.toContain(',');
-      expect(selector.startsWith('.show-workbench :is(a, button).whitespace-nowrap')).toBe(true);
-      expect(selector).toContain(SKIP);
-    }
-    const find = (declaration: string) => rules.find(rule => rule.body.includes(declaration));
-    expect(find('white-space: normal;')?.body).toContain('max-width: 100%;');
-    expect(find('white-space: normal;')?.body).toContain('overflow-wrap: break-word;');
-    // At standard text a label stays on one line beside its neighbours; a min-w-* floor wins.
-    expect(find('min-width: fit-content;')?.selector).toContain("[class*='min-w-']");
-    // A fixed-height button grows for a second line, but its own size floor never overrides a
-    // min-h-* utility: that is the 44px touch floor (INTENT.md section 3).
-    expect(rules.find(rule => /(^|[\s;])height: auto;/.test(rule.body))?.selector).toContain(
-      ':is(.h-8, .h-9, .h-10, .h-11)'
-    );
-    for (const [size, rem] of [
-      ['h-8', '2rem'],
-      ['h-9', '2.25rem'],
-      ['h-10', '2.5rem'],
-      ['h-11', '2.75rem'],
-    ]) {
-      const floor = rules.find(rule => rule.selector.includes(`.whitespace-nowrap.${size}:not(`));
-      expect(floor?.selector).toContain("[class*='min-h-']");
-      expect(floor?.body).toBe(`min-height: ${rem};`);
-    }
+    // Pinned whole: any change to a selector or declaration is a deliberate edit of this list.
+    const scope = '.show-workbench :is(a, button).whitespace-nowrap';
+    const skip = "[role='tab'], [role='combobox']";
+    expect(cssRules(src('styles/show-workbench.css'))).toEqual([
+      // Wrap instead of passing the row edge.
+      {
+        selector: `${scope}:not(${skip})`,
+        body: 'max-width: 100%; white-space: normal; overflow-wrap: break-word;',
+      },
+      // At standard text a label stays on one line beside its neighbours; a min-w-* floor wins.
+      {
+        selector: `${scope}:not(${skip}, [class*='min-w-'])`,
+        body: 'min-width: fit-content;',
+      },
+      // A fixed-height button grows for a second line, keeping its own height as a floor unless a
+      // min-h-* utility (the 44px touch floor, INTENT.md section 3) sets it.
+      {
+        selector: `${scope}:is(.h-8, .h-9, .h-10, .h-11):not(${skip})`,
+        body: 'height: auto;',
+      },
+      ...[
+        ['h-8', '2rem'],
+        ['h-9', '2.25rem'],
+        ['h-10', '2.5rem'],
+        ['h-11', '2.75rem'],
+      ].map(([size, rem]) => ({
+        selector: `${scope}.${size}:not(${skip}, [class*='min-h-'])`,
+        body: `min-height: ${rem};`,
+      })),
+    ]);
   });
 
   it('scopes it to the workbench tabs and their pages', () => {

@@ -9,4 +9,11 @@ describe('mapReplicatedClassToEntryRow start time (MYK9-1193)', () => {
     );
     expect(row.start_time).toBe('9:00 AM');
   });
+
+  it('carries the posted ring offline too, as the PostgREST embed does (MYK9-3294)', () => {
+    const row = mapReplicatedClassToEntryRow(
+      fromPartial({ id: 'c1', name: 'Container Novice', ring: 'Ring 2' })
+    );
+    expect(row.ring).toBe('Ring 2');
+  });
 });

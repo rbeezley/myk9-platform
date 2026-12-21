@@ -65,6 +65,18 @@ describe('ShowTodayCard (MYK9-2988)', () => {
     expect(screen.queryByText('Time not posted')).not.toBeInTheDocument();
   });
 
+  it('shows the posted ring for the next class, and nothing when none is posted (MYK9-3294)', () => {
+    setDogs([
+      { ...line('Hazel', 'Container Novice', '9:15 AM'), nextClassRing: '2' },
+      { ...line('Bear', 'Interior Novice', '10:40 AM'), nextClassRing: 'Gym' },
+      line('Willow', 'Exterior Novice', '11:00 AM'),
+    ]);
+    renderCard();
+    expect(screen.getByText('Ring 2')).toBeInTheDocument();
+    expect(screen.getByText('Gym')).toBeInTheDocument();
+    expect(screen.queryByText(/Ring/)).toHaveTextContent('Ring 2');
+  });
+
   it('says a finished dog is done for the day, with no time', () => {
     setDogs([line('Hazel', null, null, true)]);
     renderCard();

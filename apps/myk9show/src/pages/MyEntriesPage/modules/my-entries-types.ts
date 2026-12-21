@@ -54,6 +54,8 @@ export interface EntryClass {
   trialDate?: Date | undefined;
   /** classes.start_time as stored ('9:00 AM' or 'HH:MM'); orders same-day rows (MYK9-1193). */
   startTime?: string | undefined;
+  /** classes.ring: where the class runs ("Ring 2", "Gym"), once the secretary posts it (MYK9-3294). */
+  ring?: string | undefined;
   /** trials.name — the display label (MYK9-704). */
   trialName?: string | undefined;
   /** Trial number assigned by the show secretary/registry. */

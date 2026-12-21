@@ -4,6 +4,7 @@ import { usePreFavoriteAccountTodayEntries } from './accountTodayEntries';
 import { useOpenShowDay } from './useOpenShowDay';
 import { formatClassTime } from './showTodayBanner.helpers';
 import { pluralize } from '@/utils/pluralize';
+import { formatRingLabel } from '@/utils/ringLabel';
 
 // MYK9-2988: My Shows' own show-day card. The Home banner (ShowTodayBanner) is untouched; this
 // one answers "which dog, which class, what time" on the first phone screen. Same tinted
@@ -16,6 +17,8 @@ export interface ShowTodayDogLine {
   nextClassName: string | null;
   /** Null when the class has no posted time. */
   nextClassTime: string | null;
+  /** Where the next class runs, once posted (MYK9-3294); null until then. Never guessed. */
+  nextClassRing?: string | null | undefined;
   allDone: boolean;
 }
 
@@ -29,6 +32,7 @@ export interface ShowTodayCardItem {
 export const SHOW_TODAY_VISIBLE_DOGS = 3;
 
 function DogLine({ line }: { line: ShowTodayDogLine }) {
+  const ringLabel = formatRingLabel(line.nextClassRing ?? null);
   return (
     <li className="flex min-h-11 items-center justify-between gap-3 border-t border-success/40 py-1.5 first:border-t-0">
       <div className="min-w-0">
@@ -36,6 +40,9 @@ function DogLine({ line }: { line: ShowTodayDogLine }) {
         <p className="break-words text-sm text-foreground">
           {line.allDone ? 'All classes done today' : (line.nextClassName ?? 'Class pending')}
         </p>
+        {!line.allDone && ringLabel && (
+          <p className="break-words text-sm font-semibold text-foreground">{ringLabel}</p>
+        )}
       </div>
       {!line.allDone && line.nextClassTime && (
         <p className="shrink-0 text-right font-bold text-foreground">

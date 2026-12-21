@@ -9,6 +9,12 @@ describe('USER_ENTRIES_SELECT', () => {
     expect(classEmbed.split(',').map(field => field.trim())).toContain('start_time');
   });
 
+  // The posted ring (MYK9-3294) for today's next class on My Shows.
+  it('reads ring inside the class embed', () => {
+    const classEmbed = USER_ENTRIES_SELECT.match(/class:class_id \(([^()]*)/)?.[1] ?? '';
+    expect(classEmbed.split(',').map(field => field.trim())).toContain('ring');
+  });
+
   // The results-public note decides who else can block from these ids (MYK9-2311).
   it('reads the dog owner and co-owner ids and the entry handler id', () => {
     const dogEmbed = USER_ENTRIES_SELECT.match(/dog:dog_id \(([^()]*)/)?.[1] ?? '';

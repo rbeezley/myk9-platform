@@ -1,73 +1,32 @@
 /**
  * Waitlist queue section for the My Shows page. Extracted from `index.tsx`
- * (task 4.7) to keep the page shell under the 500-line ratchet.
+ * (task 4.7) to keep the page shell under the 500-line ratchet. MYK9-3294: an offered spot's
+ * "Review price and pay" lives in Needs your attention (one payment button per page); the place
+ * here keeps Decline and says where to pay. The clock, the deep-link focus and the checking
+ * refetch live in `useWaitlistActions`, shared with that section.
  *
  * @module MyEntriesPage/modules/WaitListSection
  */
 
 import React from 'react';
 import { Users } from 'lucide-react';
-import { WAITLIST_CARD_PAUSED_MESSAGE } from '@/features/payments/cardPausedCopy';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { formatOfferDeadline } from '@/lib/format/offerDeadline';
-import { formatEntryDate } from '@/lib/format/dates';
 import type { WaitListEntry } from '@/types/waitlist-types';
+import type { WaitlistActions } from './useWaitlistActions';
+import {
+  describeOfferTiming,
+  getOfferDisplayState,
+  isOfferPayableOnline,
+  trialDayLabel,
+  waitlistOfferTargetId,
+} from './waitlistOfferState';
 
 interface WaitListSectionProps {
   entries: WaitListEntry[];
   isLoading: boolean;
-  onWithdraw: (id: string) => void;
-  isWithdrawing: boolean;
-  onStartPayment: (entryId: string, waitlistEntryId: string) => void;
-  onDecline: (id: string) => void;
-  payingEntryId: string | null;
-  decliningOfferId: string | null;
-  paymentError: string | null;
-  paymentErrorOfferId: string | null;
-  declineError: string | null;
-  declineErrorOfferId: string | null;
-  focusedOfferId: string | null;
-  autoFocusHandled?: boolean;
-  onOfferDeadlineElapsed: () => void;
-}
-
-type OfferDisplayState =
-  'waiting' | 'offered' | 'checking' | 'expired' | 'declined' | 'withdrawn' | 'reconciled';
-
-function getOfferDisplayState(entry: WaitListEntry, now: Date): OfferDisplayState {
-  if (entry.status === 'declined') return 'declined';
-  if (entry.status === 'withdrawn') return 'withdrawn';
-  if (entry.status === 'accepted') return 'reconciled';
-  if (entry.status === 'expired') return 'expired';
-  if (entry.status !== 'offered') return 'waiting';
-  // Mail-in offers keep their stored timestamp but the expiry job never closes them.
-  if (entry.joinedVia === 'mail_in') return 'offered';
-
-  const offerDeadline = entry.offerExpiresAt ? Date.parse(entry.offerExpiresAt) : Number.NaN;
-  if (Number.isFinite(offerDeadline) && offerDeadline <= now.getTime()) return 'checking';
-
-  return 'offered';
-}
-
-/**
- * Mail-in offers have no automatic deadline. Online deadlines use the trial's
- * zone, matching the offer message and email ("claim it by <day, time>"). No
- * countdown: a ticking figure turns a calm offer into pressure. Invalid or
- * missing zones fall back to New York, like the server-side copy.
- */
-function describeOfferTiming(entry: WaitListEntry): string {
-  if (entry.joinedVia === 'mail_in') {
-    return 'The club is holding this spot while awaiting your payment. Pay the club directly or contact the show secretary.';
-  }
-  const when = formatOfferDeadline(entry.offerExpiresAt, entry.trialTimezone);
-  return when ? `Claim by ${when}` : 'Claim it before the offer ends.';
-}
-
-/** "Sat, Dec 19, 2026": the trial day the offered class runs on, or '' when it is not known. */
-function trialDayLabel(entry: WaitListEntry): string {
-  return formatEntryDate(entry.trialDate);
+  actions: WaitlistActions;
 }
 
 type ConfirmKind = 'decline' | 'withdraw';
@@ -96,21 +55,9 @@ function describeConfirm(kind: ConfirmKind, entry: WaitListEntry | null) {
 export const WaitListSection: React.FC<WaitListSectionProps> = ({
   entries,
   isLoading,
-  onWithdraw,
-  isWithdrawing,
-  onStartPayment,
-  onDecline,
-  payingEntryId,
-  decliningOfferId,
-  paymentError,
-  paymentErrorOfferId,
-  declineError,
-  declineErrorOfferId,
-  focusedOfferId,
-  autoFocusHandled = false,
-  onOfferDeadlineElapsed,
+  actions,
 }) => {
-  const [now, setNow] = React.useState(() => new Date());
+  const { now, decliningOfferId, declineError, declineErrorOfferId, focusedOfferId } = actions;
   // Declining or leaving gives the place away at once and cannot be undone, so
   // the tap only opens a question. `confirmTarget` outlives `confirmOpen` so the
   // copy stays put while the dialog fades out.
@@ -122,31 +69,6 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
   };
   const confirmEntry = entries.find(entry => entry.id === confirmTarget?.id) ?? null;
   const confirmCopy = confirmTarget ? describeConfirm(confirmTarget.kind, confirmEntry) : null;
-  const focusedOfferIdScrolledRef = React.useRef<string | null>(null);
-
-  React.useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  React.useEffect(() => {
-    if (autoFocusHandled || !focusedOfferId || focusedOfferIdScrolledRef.current === focusedOfferId)
-      return;
-    const target = document.getElementById(`waitlist-offer-${focusedOfferId}`);
-    if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    target.focus({ preventScroll: true });
-    focusedOfferIdScrolledRef.current = focusedOfferId;
-  }, [entries, focusedOfferId, autoFocusHandled]);
-
-  React.useEffect(() => {
-    if (!entries.some(entry => getOfferDisplayState(entry, now) === 'checking')) return;
-
-    onOfferDeadlineElapsed();
-    const retry = window.setTimeout(onOfferDeadlineElapsed, 30_000);
-    return () => window.clearTimeout(retry);
-  }, [entries, now, onOfferDeadlineElapsed]);
-
   // No container/width wrapper of its own: the section now sits INSIDE the page
   // stack (it used to hang off the bottom of the page below the container), so
   // owning its own gutters here would double the page's padding and nest a
@@ -182,25 +104,18 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
           <div className="space-y-3">
             {entries.map(entry => {
               const displayState = getOfferDisplayState(entry, now);
-              const isFocused = entry.id === focusedOfferId;
-              const isOfferActionable =
-                displayState === 'offered' &&
-                entry.joinedVia !== 'mail_in' &&
-                entry.promotedEntryId;
-              const isPayingOffer = payingEntryId === entry.promotedEntryId;
+              const payable = isOfferPayableOnline(entry, now);
               const isDecliningOffer = decliningOfferId === entry.id;
-              const hasPaymentError =
-                entry.joinedVia !== 'mail_in' && paymentErrorOfferId === entry.id && !!paymentError;
-              // MYK9-2166: retrying cannot fix a club whose payouts are off, so a paused offer
-              // gets the paused sentence and keeps the plain button label.
-              const cardPausedOffer =
-                hasPaymentError && paymentError === WAITLIST_CARD_PAUSED_MESSAGE;
+              // An open or checking offer is listed in Needs your attention, which takes the
+              // `?waitlistOffer=` landing id; the place here keeps it only for other states.
+              const listedAbove = displayState === 'offered' || displayState === 'checking';
+              const isFocused = !listedAbove && entry.id === focusedOfferId;
               const hasDeclineError = declineErrorOfferId === entry.id && !!declineError;
 
               return (
                 <section
                   key={entry.id}
-                  id={`waitlist-offer-${entry.id}`}
+                  id={listedAbove ? undefined : waitlistOfferTargetId(entry.id)}
                   role="region"
                   aria-label={`Waitlist offer for ${entry.dogName}`}
                   tabIndex={-1}
@@ -235,9 +150,10 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
                             {describeOfferTiming(entry)}
                           </p>
                         )}
-                        {Boolean(isOfferActionable) && (
+                        {payable && (
                           <p className="mt-1 text-sm text-muted-foreground">
-                            You will see the total, with any online fees, before you pay.
+                            Review price and pay is under Needs your attention, at the top of this
+                            page.
                           </p>
                         )}
                         {displayState === 'checking' && (
@@ -278,31 +194,20 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
                           Checking offer
                         </Badge>
                       )}
-                      {isOfferActionable ? (
-                        <>
-                          <button
-                            onClick={() => onStartPayment(entry.promotedEntryId!, entry.id)}
-                            disabled={isPayingOffer || isDecliningOffer}
-                            className="inline-flex min-h-[44px] items-center justify-center rounded bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
-                          >
-                            {isPayingOffer
-                              ? 'Starting payment…'
-                              : hasPaymentError && !cardPausedOffer
-                                ? 'Try payment again'
-                                : 'Review price and pay'}
-                          </button>
-                          <button
-                            onClick={() => askToConfirm('decline', entry.id)}
-                            disabled={isPayingOffer || isDecliningOffer}
-                            className="inline-flex min-h-[44px] items-center justify-center rounded px-3 text-sm text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
-                          >
-                            {isDecliningOffer ? 'Declining…' : 'Decline'}
-                          </button>
-                        </>
+                      {payable ? (
+                        <button
+                          onClick={() => askToConfirm('decline', entry.id)}
+                          disabled={
+                            isDecliningOffer || actions.payingEntryId === entry.promotedEntryId
+                          }
+                          className="inline-flex min-h-[44px] items-center justify-center rounded px-3 text-sm text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
+                        >
+                          {isDecliningOffer ? 'Declining…' : 'Decline'}
+                        </button>
                       ) : displayState === 'waiting' ? (
                         <button
                           onClick={() => askToConfirm('withdraw', entry.id)}
-                          disabled={isWithdrawing}
+                          disabled={actions.isWithdrawing}
                           className="inline-flex min-h-[44px] items-center rounded px-2 text-xs text-muted-foreground transition-colors duration-150 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
                         >
                           Leave waitlist
@@ -310,13 +215,6 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
                       ) : null}
                     </div>
                   </div>
-                  {displayState === 'offered' && hasPaymentError && (
-                    <p className="mt-3 text-sm text-muted-foreground" role="status">
-                      {cardPausedOffer
-                        ? WAITLIST_CARD_PAUSED_MESSAGE
-                        : 'Your spot is still held. Please try payment again.'}
-                    </p>
-                  )}
                   {displayState === 'offered' && hasDeclineError && (
                     <p className="mt-3 text-sm text-muted-foreground" role="status">
                       We could not decline this spot. Please try again.
@@ -338,8 +236,8 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
         destructive
         onConfirm={() => {
           if (confirmTarget && confirmEntry) {
-            if (confirmTarget.kind === 'decline') onDecline(confirmEntry.id);
-            else onWithdraw(confirmEntry.id);
+            if (confirmTarget.kind === 'decline') actions.onDecline(confirmEntry.id);
+            else actions.onWithdraw(confirmEntry.id);
           }
           setConfirmOpen(false);
         }}

@@ -27,6 +27,13 @@ export function offerCard(page: Page, dogName: string) {
   return page.getByRole('region', { name: `Waitlist offer for ${dogName}` });
 }
 
+/** MYK9-3294: an open offer's one "Review price and pay" button is in Needs your attention. */
+export function offerPayButton(page: Page, dogName: string) {
+  return page
+    .getByTestId('needs-attention')
+    .getByRole('button', { name: new RegExp(`^Review price and pay for ${dogName}, `) });
+}
+
 /**
  * My Shows reads the wait list on load; reload until the server's change shows. The list holds
  * only waiting and offered rows, so a closed offer is opened the way its notification links to it

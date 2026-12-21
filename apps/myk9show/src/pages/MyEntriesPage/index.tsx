@@ -4,7 +4,7 @@
  * @module pages/MyEntriesPage
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { BrowseTabs } from '@/components/layout/BrowseTabs';
@@ -24,6 +24,7 @@ import { groupEntriesByShow } from './modules/groupEntriesByShow';
 import { buildShowTodayCardItems } from './modules/myShowsToday';
 import { FinishSetupLine } from './modules/FinishSetupLine';
 import { NeedsAttentionSection } from './modules/NeedsAttentionSection';
+import { useWaitlistActions } from './modules/useWaitlistActions';
 import { FirstRunZeroState } from '@/components/exhibitor/FirstRunZeroState';
 import { areReplicationTablesPendingFirstSync } from '@/utils/replicationSyncEmptyState';
 import { useCheckInMutation } from '@/hooks/mutations/useCheckInMutation';
@@ -101,16 +102,19 @@ const MyEntriesPage: React.FC = () => {
   // (MYK9-417). `waitlistSurface` reconciles them.
   const { profile: exhibitorProfile } = useExhibitorProfile();
   const focusedWaitlistOfferId = searchParams.get('waitlistOffer');
-  const [focusedOfferHandledId, setFocusedOfferHandledId] = React.useState<string | null>(null);
+  const waitlist = useMyWaitlistEntries(exhibitorProfile?.id, focusedWaitlistOfferId);
   const {
     entries: waitlistEntries,
     activePositionCount: activeWaitlistPositionCount,
     isLoading: waitlistLoading,
-    withdraw,
-    startPayment,
-    decline,
-    refetchWaitlistOffers,
-  } = useMyWaitlistEntries(exhibitorProfile?.id, focusedWaitlistOfferId);
+  } = waitlist;
+  // One set of wait-list actions for Needs your attention and the places (MYK9-3294).
+  const { actions: waitlistActions, onFocusCapture: onWaitlistFocusCapture } = useWaitlistActions(
+    waitlist,
+    focusedWaitlistOfferId,
+    searchParams,
+    setSearchParams
+  );
   // MYK9-2811: an offer whose wait-list card is on the page is not listed twice.
   const entries = useMemo(
     () => hideOffersShownOnWaitlistCards(allEntries, waitlistEntries),
@@ -225,45 +229,13 @@ const MyEntriesPage: React.FC = () => {
   const dialogs = useMyEntriesDialogs({ updateEntryCheckIn, refreshEntries });
   const reveal = useResultReveal(entries);
 
-  const handleWaitlistOfferDeadlineElapsed = useCallback(() => {
-    void refetchWaitlistOffers();
-  }, [refetchWaitlistOffers]);
   // Reuse the position card in both filter placements; do not invent an entry card.
   const waitlistSection = waitlistSurface.showPositions ? (
-    <div
-      onFocusCapture={event => {
-        if (event.target.id === `waitlist-offer-${focusedWaitlistOfferId}`)
-          setFocusedOfferHandledId(focusedWaitlistOfferId);
-      }}
-    >
+    <div onFocusCapture={onWaitlistFocusCapture}>
       <WaitListSection
         entries={waitlistEntries}
         isLoading={waitlistLoading}
-        onWithdraw={id => withdraw.mutate(id)}
-        isWithdrawing={withdraw.isPending}
-        onStartPayment={(entryId, waitlistEntryId) => {
-          const next = new URLSearchParams(searchParams);
-          next.set('waitlistOffer', waitlistEntryId);
-          setSearchParams(next, { replace: true });
-          startPayment.mutate({ entryId, waitlistEntryId });
-        }}
-        onDecline={id => {
-          const next = new URLSearchParams(searchParams);
-          next.set('waitlistOffer', id);
-          setSearchParams(next, { replace: true });
-          decline.mutate(id);
-        }}
-        payingEntryId={startPayment.isPending ? (startPayment.variables?.entryId ?? null) : null}
-        decliningOfferId={decline.isPending ? (decline.variables ?? null) : null}
-        paymentError={startPayment.error?.message ?? null}
-        paymentErrorOfferId={
-          startPayment.isError ? (startPayment.variables?.waitlistEntryId ?? null) : null
-        }
-        declineError={decline.error?.message ?? null}
-        declineErrorOfferId={decline.isError ? (decline.variables ?? null) : null}
-        focusedOfferId={focusedWaitlistOfferId}
-        autoFocusHandled={focusedOfferHandledId === focusedWaitlistOfferId}
-        onOfferDeadlineElapsed={handleWaitlistOfferDeadlineElapsed}
+        actions={waitlistActions}
       />
     </div>
   ) : null;
@@ -332,7 +304,15 @@ const MyEntriesPage: React.FC = () => {
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />
             {/* All orders, never the filtered list, so a filter cannot hide money owed. */}
-            <NeedsAttentionSection orders={entries} now={listNow} source={entriesSource} />
+            <div onFocusCapture={onWaitlistFocusCapture}>
+              <NeedsAttentionSection
+                orders={entries}
+                now={listNow}
+                source={entriesSource}
+                waitlistEntries={waitlistEntries}
+                waitlistActions={waitlistActions}
+              />
+            </div>
 
             {/* First-run zero-state: a brand-new exhibitor with no entries would
               otherwise see all-zero stat cards, and an

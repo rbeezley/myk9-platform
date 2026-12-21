@@ -15,7 +15,8 @@
  */
 
 import { syncAtShowData } from '@/features/at-show/atShowDataAdapter';
-import { replicatedArmbandsTable } from '@/services/replication';
+import { gatherShowStructureScopes } from '@/features/offline-readiness/showStructureScopes';
+import { replicatedArmbandsTable, replicatedShowsTable } from '@/services/replication';
 import { logger } from '@/services/LoggingService';
 import { getSyncAccountId } from '@/services/replication/attendedShowsFilter';
 import { takeArmbandCatchUp } from '@/services/database/entries/armbandCatchUp';
@@ -94,14 +95,51 @@ function noteSaved(accountId: string, showId: string, rows: string, at: number):
 }
 
 /**
+ * The shows whose row the device can hold: the view's `show` embed is null for a show this account
+ * cannot read (a draft), and a soft-deleted show (which a site admin can still read) never enters
+ * the shows replica. Asking for either would fail on every read and re-save the show each time.
+ */
+export function readableShowIds(rows: ReadonlyArray<Record<string, unknown>>): Set<string> {
+  const ids = new Set<string>();
+  for (const row of rows) {
+    const show = row.show as { deleted_at?: unknown } | null | undefined;
+    if (typeof row.show_id === 'string' && show && typeof show === 'object' && !show.deleted_at) {
+      ids.add(row.show_id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Everything the offline My Entries read joins for this show is on the device: its entries, its
+ * trials and every trial's classes, and (for a show the account can read) the show row itself.
+ * The entries alone were not enough (MYK9-3206): a cold offline reload then listed the entries
+ * under "Show not published yet" and "Class not published yet". A failed device read answers no.
+ */
+async function isShowWholeOnDevice(showId: string, needsShowRow: boolean): Promise<boolean> {
+  try {
+    if (!(await hasShowEntriesSynced(showId))) return false;
+    const structure = await gatherShowStructureScopes(showId);
+    return (
+      (structure.show.hydrated || !needsShowRow) &&
+      structure.trials.hydrated &&
+      structure.classes.hydrated
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The picked shows to save now: every one not saved by this account within `SAVED_SHOW_FRESH_MS`,
- * every one whose server rows changed since, and every one whose entries the device no longer
- * holds (cleared cache, replica reset).
+ * every one whose server rows changed since, and every one the device no longer holds whole
+ * (cleared cache, replica reset, a show row or class that never arrived).
  */
 async function showsToSaveNow(
   accountId: string | null,
   showIds: string[],
   fingerprints: ReadonlyMap<string, string>,
+  readable: ReadonlySet<string>,
   at: number
 ): Promise<string[]> {
   if (!accountId) return showIds;
@@ -110,9 +148,20 @@ async function showsToSaveNow(
   for (const id of showIds) {
     const mark = saved[id];
     const same = isFresh(mark, at) && mark.rows === fingerprints.get(id);
-    if (!same || !(await hasShowEntriesSynced(id).catch(() => false))) due.push(id);
+    if (!same || !(await isShowWholeOnDevice(id, readable.has(id)))) due.push(id);
   }
   return due;
+}
+
+/**
+ * The at-show sync saves a show's trials, classes and entries but not the show row: that comes
+ * from the background pass, which may not have run or kept it. Pull it by id when the device lacks
+ * it, so the offline read can name the show (MYK9-3206). One request, and only when it is missing.
+ * Resolves whether the row is on the device afterwards.
+ */
+async function ensureShowRow(showId: string): Promise<boolean> {
+  if (await replicatedShowsTable.getShowById(showId)) return true;
+  return (await replicatedShowsTable.pullShowById(showId)) !== null;
 }
 
 /** Forget every saved-show mark (tests). */
@@ -170,13 +219,17 @@ export function saveEnteredShowsOffline(
   // remembered as attended before it runs, so the one refresh covers all of them.
   void (async () => {
     const fingerprints = showRowFingerprints(rows);
-    const showIds = await showsToSaveNow(accountId, picked, fingerprints, Date.now());
+    const readable = readableShowIds(rows);
+    const showIds = await showsToSaveNow(accountId, picked, fingerprints, readable, Date.now());
     if (showIds.length === 0) return;
     for (const showId of showIds) {
       try {
         const outcome = await syncAtShowData(showId, { skipArmbands: true });
-        // Only a show that fully arrived counts as saved; a failed or short save is retried next read.
-        if (accountId && outcome?.success === true && getSyncAccountId() === accountId) {
+        // Only a show that fully arrived counts as saved; a failed or short save is retried next read,
+        // so a failed sync spends no request on the show row either.
+        const arrived = outcome?.success === true;
+        const hasShowRow = arrived && readable.has(showId) ? await ensureShowRow(showId) : true;
+        if (accountId && arrived && hasShowRow && getSyncAccountId() === accountId) {
           noteSaved(accountId, showId, fingerprints.get(showId) ?? '', Date.now());
         }
       } catch (error) {

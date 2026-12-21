@@ -18,6 +18,15 @@ const { armbandsSync, account, entriesSynced } = vi.hoisted(() => ({
 vi.mock('@/features/at-show/atShowDataAdapter', () => ({ syncAtShowData: vi.fn() }));
 vi.mock('@/services/replication', () => ({
   replicatedArmbandsTable: { sync: armbandsSync },
+  // The show row is on the device; saveEnteredShowsOffline.structure.test.ts covers when it is not.
+  replicatedShowsTable: { getShowById: async (id: string) => ({ id }), pullShowById: vi.fn() },
+}));
+vi.mock('@/features/offline-readiness/showStructureScopes', () => ({
+  gatherShowStructureScopes: async () => ({
+    show: { hydrated: true },
+    trials: { hydrated: true },
+    classes: { hydrated: true },
+  }),
 }));
 vi.mock('@/services/replication/attendedShowsFilter', () => ({
   getSyncAccountId: () => account.id,

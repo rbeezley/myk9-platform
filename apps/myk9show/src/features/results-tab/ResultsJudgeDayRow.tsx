@@ -69,7 +69,7 @@ export function ResultsJudgeDayRow({
   const recordButton = (quiet: boolean) => (
     <Button
       type="button"
-      variant="outline"
+      variant={quiet ? 'ghost' : 'outline'}
       className="min-h-11"
       disabled={pending || recordIds.length === 0}
       aria-label={`${quiet ? ALREADY_PRINTED : ''}${wording.recordActionLabel(record.judgeName, record.dayLabel)}`}
@@ -135,7 +135,7 @@ export function ResultsJudgeDayRow({
               >
                 Judge&apos;s record
               </Button>
-              {printButton('Print again')}
+              {printButton('Print again', 'ghost')}
             </>
           )}
         </span>

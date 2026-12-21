@@ -84,6 +84,7 @@ export function toClassEntry(
       : {}),
     ...(cls.ringPhase === 'break' && cls.ringPhaseTime ? { break_until: cls.ringPhaseTime } : {}),
     is_favorite: favoriteClassIds.has(cls.id),
+    ...(cls.ring?.trim() ? { ring: cls.ring.trim() } : {}),
     ...(cls.startTime ? { planned_start_time: cls.startTime } : {}),
     ...(cls.revisedExpectedStart
       ? {

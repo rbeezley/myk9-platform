@@ -133,3 +133,20 @@ describe('card controls', () => {
     expect(onOpenOptions).toHaveBeenCalledWith(entry, more);
   });
 });
+
+describe('posted ring (MYK9-3294)', () => {
+  it('shows the ring the secretary posted', () => {
+    renderRow(classEntry({ ring: 'Gym' }));
+    expect(screen.getByText('Gym')).toBeInTheDocument();
+  });
+
+  it('reads a bare number as a ring number', () => {
+    renderRow(classEntry({ ring: '2' }));
+    expect(screen.getByText('Ring 2')).toBeInTheDocument();
+  });
+
+  it('shows no ring line until one is posted', () => {
+    renderRow(classEntry());
+    expect(screen.queryByText(/^Ring /)).not.toBeInTheDocument();
+  });
+});

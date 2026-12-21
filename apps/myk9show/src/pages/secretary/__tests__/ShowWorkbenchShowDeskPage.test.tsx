@@ -500,7 +500,7 @@ describe('ShowWorkbenchShowDeskPage', () => {
     expect(row).toHaveAttribute('data-href', '/secretary/messages?showId=show-1&compose=1');
   });
 
-  it('offers Sent messages as the plain history door, and Entry fees and Entry limits as deep links (MYK9-3054)', async () => {
+  it('offers Messages as the plain history door, and Entry fees and Entry limits as deep links (MYK9-3054)', async () => {
     getEntriesForShowMock.mockResolvedValue({ data: [], error: null });
     renderPage();
 

@@ -174,7 +174,7 @@ The toolbar is **Search** and **Filter**. Search finds an exhibitor, dog, handle
 
 - **Entries and payments**: **Add entry**, **Add late entry**, **Entry forms**, **Unpaid entries**, **Waitlist**, **Class changes**, **Pulls** and **Registration number needed**. Each list opens on its own, with **Back to entry forms** to return. A count shows beside a list with something waiting, for example "3 entries", and the same count shows on **Show tools**.
 - **Show day**: **Check-in desk**, **Self check-in**, **Access codes** and **Post results**.
-- **Messages**: **Send a message**, **Sent messages** and **Email delivery status**.
+- **Messages**: **Send a message**, **Messages** and **Email delivery status**.
 - **Show setup**: **Edit show details**, **Add trial**, **Add classes**, **Select classes**, **Judges**, **Entry fees** and **Entry limits (judge limits)**.
 - **Printing and reports** and **Logistics**: the report rows and the show logistics tools (card 16).
 - **End of show**: **Close the show**, kept apart from the rest.
@@ -532,7 +532,7 @@ Neither one refunds the exhibitor by itself. An entry paid online for a dog that
 
 **Show tools → Self check-in** lets exhibitors check themselves in, by show, trial or class.
 
-**Show tools → Send a message** opens the composer with this show's exhibitors already chosen, to write to all of them. **Show tools → Sent messages** lists what was sent and the replies.
+**Show tools → Send a message** opens the composer with this show's exhibitors already chosen, to write to all of them. **Show tools → Messages** lists what was sent and the replies.
 
 **Show tools → Email delivery status** opens this show's delivery list: the receipts and other emails sent to its exhibitors, each with its delivery status. Look here when an exhibitor says a receipt never came. The same list is linked at the bottom of **Details**.
 

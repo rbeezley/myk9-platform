@@ -1,7 +1,11 @@
+import { formatTrialLabel } from '@myk9/core';
+
 import { getJudgeDayHref } from '@/features/results-tab/resultsTabRoutes';
+import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 
 import { formatJudgeDayDate } from '../judgeDay';
 import { judgeSignOffWording } from '../judgeSignOff';
+import { attentionClassNames } from '../showAttention';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 import { buildCockpitClassLabelResolver } from './secretaryCockpitClassLabel';
 import type {
@@ -38,7 +42,18 @@ export function withJudgeDaySignatureItems(
   if (days.size === 0) return [...items];
 
   const classById = new Map(context.classes.map(cls => [cls.id, cls]));
-  const labelOf = buildCockpitClassLabelResolver(context.classes);
+  // Class names unique across the whole show (a repeated name carries its trial), so a judge with
+  // no name is told apart by a class they judged, in the same words the list uses for classes.
+  const classNameById = attentionClassNames(
+    context.classes,
+    buildCockpitClassLabelResolver(context.classes),
+    new Map(
+      context.trials.map(trial => [
+        trial.id,
+        formatTrialLabel({ name: trial.name, trialNumber: trial.number }),
+      ])
+    )
+  );
   const trialById = new Map(context.trials.map(trial => [trial.id, trial]));
   const written = new Set<string>();
   const result: SecretaryCockpitAttention[] = [];
@@ -59,7 +74,10 @@ export function withJudgeDaySignatureItems(
     const wording = judgeSignOffWording(cls?.registryId ?? context.registryId);
     const classIds = members.flatMap(member => (member.classId ? [member.classId] : []));
     const memberClasses = classIds.flatMap(classId => classById.get(classId) ?? []);
-    const detail = [judgeOfDay(memberClasses, labelOf), trial ? formatJudgeDayDate(trial.date) : '']
+    const detail = [
+      judgeOfDay(memberClasses, classNameById),
+      trial ? formatJudgeDayDate(trial.date) : '',
+    ]
       .filter(Boolean)
       .join(', ');
     const count = classIds.length;
@@ -81,21 +99,22 @@ export function withJudgeDaySignatureItems(
 }
 
 /**
- * Who the day's row is about. Any class of the day may carry the judge's name (names replicate
- * apart from assignments); with none, the day's first class names it, so two unnamed judges on one
- * date never share a label or an accessible link name.
+ * Who the day's row is about: the judge's name from any class of the day (names replicate apart
+ * from assignments; "TBD" is no name). With none, the day's first class names it, and class names
+ * are unique across the show, so two unnamed judges on one date never share a label or link name.
  */
 function judgeOfDay(
   classes: readonly SecretaryCockpitClass[],
-  labelOf: (cls: SecretaryCockpitClass) => string
+  classNameById: ReadonlyMap<string, string>
 ): string {
-  const named = classes.find(cls => cls.judgeName?.trim())?.judgeName?.trim();
+  const named = classes.find(cls => !isUnsetJudgeName(cls.judgeName))?.judgeName?.trim();
   if (named) return named;
   const first = classes[0];
   if (!first) return '';
+  const name = classNameById.get(first.id) ?? first.name;
   return classes.length === 1
-    ? `judge of ${labelOf(first)}`
-    : `judge of ${labelOf(first)} and ${classes.length - 1} more`;
+    ? `judge of ${name}`
+    : `judge of ${name} and ${classes.length - 1} more`;
 }
 
 /**

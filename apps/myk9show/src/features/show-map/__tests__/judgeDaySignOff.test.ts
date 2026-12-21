@@ -230,6 +230,21 @@ describe("judge's end-of-day sign-off (MYK9-1030)", () => {
     );
   });
 
+  it('tells unnamed judges of the same class in two trials that day apart by trial', () => {
+    const trials = [trial('trial-1', SATURDAY), trial('trial-2', SATURDAY)];
+    const classes = [
+      cls('c1', 'trial-1', 'Completed', { judgeId: 'judge-jane', judgeName: 'TBD' }),
+      cls('c2', 'trial-2', 'Completed', { judgeId: 'judge-sam' }),
+    ].map(item => ({ ...item, name: 'Container Novice' }));
+    const labels = attentionFor({ trials, classes }).model.attention.all.map(item => item.label);
+    expect(labels).toHaveLength(2);
+    expect(new Set(labels).size).toBe(2);
+    for (const label of labels) {
+      expect(label).toMatch(/judge of .+ · Container Novice, Sat, Oct 10$/);
+      expect(label).not.toContain('TBD');
+    }
+  });
+
   it('names the judge from any class of the day that carries the name', () => {
     const trials = [trial('trial-1', SATURDAY)];
     const classes = [

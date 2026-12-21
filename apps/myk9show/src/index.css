@@ -14,6 +14,7 @@
 @import './styles/legal.css';
 @import './styles/landing.css';
 @import './styles/manager-responsive.css';
+@import './styles/show-workbench.css';
 
 @tailwind base;
 @tailwind components;

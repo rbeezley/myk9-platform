@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
 
-import { AttentionCountPublisher, ATTENTION_COUNT_DEFER_MS } from '../AttentionCountPublisher';
+import {
+  AttentionCountPublisher,
+  ShellCountPublisher,
+  ATTENTION_COUNT_DEFER_MS,
+} from '../AttentionCountPublisher';
 
 const useShowAttentionMock = vi.hoisted(() => vi.fn());
 vi.mock('../useShowAttention', () => ({ useShowAttention: useShowAttentionMock }));
@@ -45,5 +49,37 @@ describe('AttentionCountPublisher', () => {
       vi.advanceTimersByTime(ATTENTION_COUNT_DEFER_MS + 1);
     });
     expect(useShowAttentionMock).toHaveBeenCalledWith({ id: 'show-2' });
+  });
+});
+
+describe('ShellCountPublisher', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useShowAttentionMock.mockReset();
+    vi.stubGlobal('requestIdleCallback', undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([undefined, 'attention'])(
+    'mounts nothing on %s, which publish from their own body',
+    section => {
+      render(<ShellCountPublisher show={show} section={section} />);
+      act(() => {
+        vi.advanceTimersByTime(ATTENTION_COUNT_DEFER_MS + 1);
+      });
+      expect(useShowAttentionMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it('publishes on every other tab', () => {
+    render(<ShellCountPublisher show={show} section="entries" />);
+    act(() => {
+      vi.advanceTimersByTime(ATTENTION_COUNT_DEFER_MS + 1);
+    });
+    expect(useShowAttentionMock).toHaveBeenCalledWith(show);
   });
 });

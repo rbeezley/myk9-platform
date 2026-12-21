@@ -52,3 +52,15 @@ function DeferredPublisher({ show }: { show: Show }) {
 export function AttentionCountPublisher({ show }: { show: Show }) {
   return <DeferredPublisher key={show.id} show={show} />;
 }
+
+/** The shell's mount: Show Desk (`undefined`) and Needs Attention publish from their own bodies. */
+export function ShellCountPublisher({
+  show,
+  section,
+}: {
+  show: Show;
+  section: string | undefined;
+}) {
+  if (section === undefined || section === 'attention') return null;
+  return <AttentionCountPublisher show={show} />;
+}

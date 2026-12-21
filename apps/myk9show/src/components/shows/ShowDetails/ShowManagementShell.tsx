@@ -50,7 +50,7 @@ import { MANAGER_SHOW_TABS, foldsCrumb, type ShowTabId } from '@/routes/showMana
 import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessSignals';
 import type { Show } from '@/types/show-types';
 import type { GeneratedPremium } from '@/types/premium-types';
-import { AttentionCountPublisher, useTabsWithAttentionCount } from '@/features/show-map/tabCount';
+import { ShellCountPublisher, useTabsWithAttentionCount } from '@/features/show-map/tabCount';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { premiumOrganizationMismatch } from './showFormPremiumSync';
 import { fetchPremiumFacts } from '@/features/premium/fetchPremium';
@@ -361,11 +361,7 @@ function AuthorizedShowManagementShell({
         )}
       </PageShell>
 
-      {/* One publisher per page (see AttentionCountPublisher): Show Desk and Needs Attention publish
-          from their own bodies, every other tab from here. */}
-      {activeManagementSection !== undefined && activeManagementSection !== 'attention' && (
-        <AttentionCountPublisher show={show} />
-      )}
+      <ShellCountPublisher show={show} section={activeManagementSection} />
       {trialDialogs}
       <ShowEditPanel
         open={showEditPanel}

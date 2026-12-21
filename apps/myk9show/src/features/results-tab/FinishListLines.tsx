@@ -131,12 +131,13 @@ export function FinishListGroup({
               <Link
                 to={item.href}
                 className={cn(
-                  'flex min-h-11 items-center gap-2 rounded-md py-1 text-sm hover:bg-muted/50',
+                  // Wraps the verb under the words when enlarged text leaves no room (MYK9-3342).
+                  'flex min-h-11 flex-wrap items-center gap-x-2 rounded-md py-1 text-sm hover:bg-muted/50',
                   item.state !== 'open' && 'text-muted-foreground'
                 )}
               >
                 <StateMark state={item.state} />
-                <span className="flex-1">
+                <span className="min-w-0 flex-1 basis-40">
                   <LineText item={item} />
                 </span>
                 {/* The line's label names the link; the verb beside it is a visual cue only. */}

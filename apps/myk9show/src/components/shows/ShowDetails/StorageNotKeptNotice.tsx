@@ -61,8 +61,8 @@ export function StorageNotKeptNotice({
       role="status"
       className="mt-4 rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="font-medium text-foreground">
+      <div className="flex flex-wrap items-start justify-between gap-x-3">
+        <div className="min-w-0 flex-1 basis-48 font-medium text-foreground">
           This browser may clear the show data saved on this laptop.
         </div>
         <button

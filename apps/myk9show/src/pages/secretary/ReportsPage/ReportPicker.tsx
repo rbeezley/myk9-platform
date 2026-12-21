@@ -62,7 +62,9 @@ function ReportRow({
       data-testid="report-card"
       data-report-id={report.id}
       className={cn(
-        'flex items-center gap-1 rounded-md pl-3',
+        // With enlarged text the status and star drop under the name rather than push it off
+        // the screen (MYK9-3342).
+        'flex flex-wrap items-center gap-1 rounded-md pl-3',
         selected && 'bg-primary/10 shadow-[inset_3px_0_0_var(--primary)]'
       )}
     >
@@ -73,7 +75,7 @@ function ReportRow({
         data-report-open
         disabled={!report.enabled}
         onClick={() => onSelect(report.id)}
-        className="flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        className="flex min-h-11 min-w-0 flex-1 basis-40 items-start gap-2 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
       >
         {/* Every row keeps this slot, so names line up whether or not a row is open. */}
         <span
@@ -177,7 +179,7 @@ export function ReportPicker({
     const headingId = `report-group-${g.id}`;
     return (
       <section key={g.id} aria-labelledby={headingId} data-testid="report-group">
-        <div className="mt-3 flex items-center gap-2 px-3">
+        <div className="mt-3 flex flex-wrap items-center gap-2 px-3">
           <Heading
             id={headingId}
             className="text-xs font-bold uppercase tracking-wide text-muted-foreground"
@@ -209,7 +211,7 @@ export function ReportPicker({
         className="min-h-11 w-full rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       {!searching && (
-        <div className="mt-2 flex gap-2" role="group" aria-label="Which reports to list">
+        <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Which reports to list">
           {(['all', 'favorites'] as const).map(option => (
             <button
               key={option}

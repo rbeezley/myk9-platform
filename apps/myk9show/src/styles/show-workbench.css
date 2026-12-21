@@ -1,0 +1,33 @@
+/*
+ * MYK9-3342: with enlarged phone text (125-200%) a one-line button or link label can be wider than
+ * the screen, and the whole show workbench then scrolls sideways. Inside the workbench a
+ * no-wrap button or link may wrap onto a second line instead, and never grows past its row.
+ * It wraps only when it would not fit, so at standard text nothing changes. Tabs keep their own
+ * rules (PrimaryTabs), and a fixed-height button grows to hold its second line but never shrinks
+ * below its size.
+ */
+.show-workbench :is(a, button).whitespace-nowrap:not([role='tab']) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.show-workbench :is(a, button).whitespace-nowrap.h-8:not([role='tab']) {
+  height: auto;
+  min-height: 2rem;
+}
+
+.show-workbench :is(a, button).whitespace-nowrap.h-9:not([role='tab']) {
+  height: auto;
+  min-height: 2.25rem;
+}
+
+.show-workbench :is(a, button).whitespace-nowrap.h-10:not([role='tab']) {
+  height: auto;
+  min-height: 2.5rem;
+}
+
+.show-workbench :is(a, button).whitespace-nowrap.h-11:not([role='tab']) {
+  height: auto;
+  min-height: 2.75rem;
+}

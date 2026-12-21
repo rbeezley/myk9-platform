@@ -241,6 +241,8 @@ After the class is scored and the secretary posts results, the class row on My S
 
 ![E-16: My Shows — a class row reading Qualified, 0:38.50, 1st of 3, preliminary, with the Result card button](../screenshots/E-16.png)
 
+For a week after a show ends, a **Results** section near the top of My Shows lists each of your dogs' classes at that show. Each class shows its result with an **Official** or **Preliminary** tag, or **Not posted yet**. A result you have not opened keeps its **New result** button there too. Your dog's record link opens its page, and **All results for this show in Ringside** opens the show's classes in Ringside.
+
 Each scored class shows:
 
 - **Q** (qualified) or **NQ** (did not qualify)

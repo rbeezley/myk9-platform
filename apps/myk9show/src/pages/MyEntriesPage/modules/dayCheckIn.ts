@@ -174,7 +174,7 @@ export interface DayCheckInContext {
 }
 
 /** The show's last day: its end date, else its start date. Undefined when undated. */
-function showLastDayOf(group: MyShowGroup): Date | undefined {
+export function showLastDayOf(group: MyShowGroup): Date | undefined {
   const order = group.orders[0];
   const lastDay = order?.showEndDate ?? order?.showDate;
   return hasUsableDate(lastDay) ? lastDay : undefined;
@@ -193,13 +193,18 @@ function showLastDayOf(group: MyShowGroup): Date | undefined {
  * its Upcoming filter and the check-in gate all read this one rule.
  */
 export function isShowPastInTrialZones(group: MyShowGroup, now: Date): boolean {
+  return isLastDayPastInZones(showLastDayOf(group), showTrialZones(group), now);
+}
+
+/** The zones of the show's trials that have replicated with a usable date. */
+export function showTrialZones(group: MyShowGroup): string[] {
   const zones: string[] = [];
   for (const dog of group.dogs) {
     for (const cls of dog.classes) {
       if (cls.trialTimezone && hasUsableDate(cls.trialDate)) zones.push(cls.trialTimezone);
     }
   }
-  return isLastDayPastInZones(showLastDayOf(group), zones, now);
+  return zones;
 }
 
 /**

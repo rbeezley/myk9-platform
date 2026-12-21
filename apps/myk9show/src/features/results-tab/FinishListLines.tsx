@@ -137,7 +137,7 @@ export function FinishListGroup({
                 )}
               >
                 <StateMark state={item.state} />
-                <span className="min-w-0 flex-1 basis-40">
+                <span className="min-w-0 flex-1 basis-24">
                   <LineText item={item} />
                 </span>
                 {/* The line's label names the link; the verb beside it is a visual cue only. */}

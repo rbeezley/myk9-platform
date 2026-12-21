@@ -24,6 +24,9 @@ describe('show workbench text zoom (MYK9-3342)', () => {
     expect(css).toMatch(/:not\(\[role='tab'\]\) \{[^}]*min-width: fit-content;/);
     // A fixed-height button grows for a second line, but its own size floor never overrides a
     // min-h-* utility: that is the 44px touch floor (INTENT.md section 3).
+    expect(css).toMatch(
+      /:is\(\.h-8, \.h-9, \.h-10, \.h-11\):not\(\[role='tab'\]\) \{[^}]*height: auto;/
+    );
     for (const size of ['h-8', 'h-9', 'h-10', 'h-11']) {
       expect(css).toContain(`.whitespace-nowrap.${size}:not([role='tab'], [class*='min-h-'])`);
     }

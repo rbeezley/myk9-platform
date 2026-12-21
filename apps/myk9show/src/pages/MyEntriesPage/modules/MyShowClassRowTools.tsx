@@ -27,7 +27,7 @@ import type { MyShowClass } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
 import { RowOfferDeclineDialog, RowOfferDeclineError } from './RowOfferDecline';
 import { useRowOffer } from './waitlistOfferContext';
-import { getOfferDisplayState } from './waitlistOfferState';
+import { isOfferPayableOnline } from './waitlistOfferState';
 
 /** States that carry a "change" link into the existing check-in dialog. */
 const CHANGEABLE: ReadonlySet<ClassRowKind> = new Set<ClassRowKind>([
@@ -89,9 +89,13 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
   const [declineOpen, setDeclineOpen] = React.useState(false);
   // An offered wait-list spot is this row: Decline lives in its menu, payment in Needs your attention.
   const rowOffer = useRowOffer(cls.id);
+  // Same guards the Wait list place had: only an open ONLINE offer (a mail-in spot is held by the
+  // club, not by the online deadline), and never while its payment is starting.
   const canDecline =
-    rowOffer !== null && getOfferDisplayState(rowOffer.offer, rowOffer.actions.now) === 'offered';
+    rowOffer !== null && isOfferPayableOnline(rowOffer.offer, rowOffer.actions.now);
   const isDeclining = rowOffer !== null && rowOffer.actions.decliningOfferId === rowOffer.offer.id;
+  const isPaying =
+    rowOffer !== null && rowOffer.actions.payingEntryId === rowOffer.offer.promotedEntryId;
   const hasDoor = canChange || canLeave;
   const canChangeCheckIn = CHANGEABLE.has(kind) && dogOrder !== undefined;
   const hasRequirements = Boolean(cls.classId) && !cls.unresolved;
@@ -167,7 +171,7 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
               {canDecline && (
                 <DropdownMenuItem
                   onClick={() => setDeclineOpen(true)}
-                  disabled={isDeclining}
+                  disabled={isDeclining || isPaying}
                   aria-label={`Decline this spot: ${rowName}`}
                   className="min-h-[44px] cursor-pointer"
                 >

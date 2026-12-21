@@ -23,6 +23,12 @@ import type { MyShowGroup } from './groupEntriesByShow';
 export interface StatusFilterRow {
   entryStatus: EntryStatus;
   paymentStatus: PaymentStatus;
+  /**
+   * An open wait-list offer's unpaid row (`pending-payment`). It is a wait-list thing, not an entry
+   * awaiting review: it belongs under Waitlist only, so the Waitlist filter keeps the class row that
+   * carries the offer's Decline (MYK9-3294), and it is never counted under Pending.
+   */
+  isOpenWaitlistOffer?: boolean | undefined;
 }
 
 /**
@@ -42,6 +48,7 @@ export function isExhibitorInEntry(e: { entryStatus: EntryStatus }): boolean {
 
 /** Does one row (an order, or a single class row) belong under this filter? */
 export function matchesEntryStatusFilter(row: StatusFilterRow, status: EntryStatusFilter): boolean {
+  if (row.isOpenWaitlistOffer) return status === 'any' || status === 'waitlist';
   switch (status) {
     case 'pending':
       return isPendingEntry(row);
@@ -61,6 +68,7 @@ function dogMatchesStatusFilter(
     classes: {
       entryStatus?: EntryStatus | undefined;
       paymentStatus?: PaymentStatus | undefined;
+      isOpenWaitlistOffer?: boolean | undefined;
     }[];
   },
   orderPaymentStatus: PaymentStatus,
@@ -71,6 +79,7 @@ function dogMatchesStatusFilter(
       {
         entryStatus: cls.entryStatus ?? dog.entryStatus,
         paymentStatus: cls.paymentStatus ?? orderPaymentStatus,
+        isOpenWaitlistOffer: cls.isOpenWaitlistOffer,
       },
       selectedStatus
     )
@@ -90,7 +99,11 @@ export function orderMatchesStatusFilter(
   selectedStatus: EntryStatusFilter
 ): boolean {
   if (selectedStatus === 'any') return true;
-  if (order.dogs.length === 0) return matchesEntryStatusFilter(order, selectedStatus);
+  if (order.dogs.length === 0)
+    return matchesEntryStatusFilter(
+      { ...order, isOpenWaitlistOffer: order.classes.some(cls => cls.isOpenWaitlistOffer) },
+      selectedStatus
+    );
   return order.dogs.some(dog => dogMatchesStatusFilter(dog, order.paymentStatus, selectedStatus));
 }
 
@@ -115,6 +128,7 @@ export function narrowDogsToStatus(
               cls.paymentStatus ??
               ordersById.get(cls.orderId)?.paymentStatus ??
               PaymentStatus.PENDING,
+            isOpenWaitlistOffer: cls.isOpenWaitlistOffer,
           },
           selectedStatus
         )

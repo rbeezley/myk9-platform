@@ -137,9 +137,12 @@ describe('an open wait-list offer carried by its show card', () => {
     declineErrorOfferId: null,
     ...overrides,
   });
-  const renderCarried = (waitlistActions: WaitlistActions) =>
+  const renderCarried = (waitlistActions: WaitlistActions, carried: WaitListEntry = offer) =>
     renderOffer(PaymentStatus.PENDING, [], children => (
-      <WaitlistOfferRowsProvider entries={[offer]} actions={waitlistActions}>
+      <WaitlistOfferRowsProvider
+        offersByEntryId={new Map([['c-offer', carried]])}
+        actions={waitlistActions}
+      >
         {children}
       </WaitlistOfferRowsProvider>
     ));
@@ -157,6 +160,24 @@ describe('an open wait-list offer carried by its show card', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Give up spot' }));
     expect(waitlistActions.onDecline).toHaveBeenCalledWith('place-offer');
     expect(screen.queryByRole('button', { name: /Review price and pay/ })).not.toBeInTheDocument();
+  });
+
+  it('offers no Decline for a mail-in offer, which the club holds', async () => {
+    renderCarried(actions(), { ...offer, joinedVia: 'mail_in' });
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: optionsButtonName('Willow') }));
+    expect(screen.queryByRole('menuitem', { name: /^Decline this spot/ })).not.toBeInTheDocument();
+  });
+
+  it('cannot decline while the payment for this spot is starting', async () => {
+    renderCarried(actions({ payingEntryId: 'c-offer' }));
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: optionsButtonName('Willow') }));
+    expect(
+      await screen.findByRole('menuitem', { name: /^Decline this spot: Willow/ })
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('says on the row when declining failed, where the landing can find it', () => {

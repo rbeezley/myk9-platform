@@ -7,21 +7,18 @@
 import React from 'react';
 import type { WaitListEntry } from '@/types/waitlist-types';
 import type { WaitlistActions } from './useWaitlistActions';
-import { offersByPromotedEntry, WaitlistOfferRowsContext } from './waitlistOfferContext';
+import { WaitlistOfferRowsContext } from './waitlistOfferContext';
 
 export function WaitlistOfferRowsProvider({
-  entries,
+  offersByEntryId,
   actions,
   children,
 }: {
-  entries: readonly WaitListEntry[];
+  /** `carriedOffers`: the same map the Wait list section and the Waitlist chip read. */
+  offersByEntryId: ReadonlyMap<string, WaitListEntry>;
   actions: WaitlistActions;
   children: React.ReactNode;
 }) {
-  const offersByEntryId = React.useMemo(
-    () => offersByPromotedEntry(entries, actions.now),
-    [entries, actions.now]
-  );
   const value = React.useMemo(() => ({ offersByEntryId, actions }), [offersByEntryId, actions]);
   return (
     <WaitlistOfferRowsContext.Provider value={value}>{children}</WaitlistOfferRowsContext.Provider>

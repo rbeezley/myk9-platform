@@ -101,7 +101,8 @@ describe('useShowSettings', () => {
       updated_at: '2026-01-01T00:00:00Z',
     };
 
-    mockFrom.mockReturnValue(chainableQuery({ data: dbRow, error: null }));
+    // MYK9-3252: rows are read in one `.in('show_id', …)` batch, so the answer is a list.
+    mockFrom.mockReturnValue(chainableQuery({ data: [dbRow], error: null }));
 
     const { Wrapper } = makeWrapper();
     const { result } = renderHook(() => useShowSettings('show-1'), { wrapper: Wrapper });

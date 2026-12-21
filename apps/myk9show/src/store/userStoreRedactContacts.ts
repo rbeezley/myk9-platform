@@ -1,6 +1,7 @@
 import type { PersistStorage } from 'zustand/middleware';
 import type { User } from '@/types/user-types';
 import { logger } from '@/services/LoggingService';
+import type { SavedUserStore } from './userStorePersist';
 import { stripPeopleContacts } from './userStoreContactRedaction';
 
 type DirectoryPersist = {
@@ -8,7 +9,7 @@ type DirectoryPersist = {
   getOptions: () => {
     name?: string | undefined;
     version?: number | undefined;
-    storage?: PersistStorage<unknown> | undefined;
+    storage?: PersistStorage<SavedUserStore> | undefined;
   };
 };
 
@@ -36,8 +37,7 @@ export async function redactDirectoryContacts(
   if (!persistApi.hasHydrated()) {
     try {
       const stored = await options.storage?.getItem(storageName);
-      const storedState = stored?.state as
-        { users?: User[]; directoryIncomplete?: boolean } | undefined;
+      const storedState = stored?.state as Partial<SavedUserStore> | undefined;
       const storedUsers = storedState?.users;
       if (!storedUsers) return false;
       source = storedUsers;
@@ -52,7 +52,8 @@ export async function redactDirectoryContacts(
   try {
     await options.storage?.setItem(storageName, {
       // The incomplete flag outlives the strip: names are still a short copy (MYK9-2253).
-      state: { users, directoryIncomplete },
+      // No stamp: only a download restores the contact details (MYK9-3339).
+      state: { users, directoryIncomplete, directoryStamp: null },
       version: options.version ?? 0,
     });
     return true;

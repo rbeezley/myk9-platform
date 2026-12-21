@@ -3,10 +3,12 @@ import { withTimeout } from '@myk9/core';
 import { supabase } from '@/lib/supabase';
 import { PUBLISH_BLOCKERS_DEADLINE_MS } from '@/features/publishing/usePublishBlockers';
 import { ScopeType, UserRole, type RoleScope } from '@/types/auth-types';
+import { readPublishedClubs, rememberPublishedClub } from './publishedClubs';
 
 // Not under the ['clubs'] prefix (MYK9-3243): the clubs replication invalidates that prefix on every
-// download pass, and this online-only read would be sent again each time. The card only needs a fresh
-// answer per visit (staleTime 0 plus refetch on mount).
+// download pass, and this online-only read would be sent again each time. A club that has not
+// published needs a fresh answer per visit (staleTime 0 plus refetch on mount); one that has is
+// remembered on the device and not asked again (MYK9-3339).
 export const clubFirstShowStateQueryKey = (clubId: string) => ['first-show-state', clubId] as const;
 
 interface FirstShowAnswer {
@@ -55,7 +57,8 @@ export function useFirstShowClub(
   scopes: readonly Pick<RoleScope, 'scopeType' | 'scopeId' | 'roleId'>[] | undefined,
   preferClubId?: string | null
 ): { clubId: string; draftShowId: string | null } | null {
-  const clubIds = firstShowCandidateClubIds(scopes, preferClubId);
+  const published = readPublishedClubs();
+  const clubIds = firstShowCandidateClubIds(scopes, preferClubId).filter(id => !published.has(id));
   const queries = useQueries({
     queries: clubIds.map(clubId => ({
       queryKey: clubFirstShowStateQueryKey(clubId),
@@ -66,7 +69,9 @@ export function useFirstShowClub(
           'club_first_show_state'
         );
         if (error) throw error;
-        return parseFirstShowAnswer(data);
+        const answer = parseFirstShowAnswer(data);
+        if (answer.publishedEver) rememberPublishedClub(clubId);
+        return answer;
       },
       networkMode: 'always' as const,
       retry: false,

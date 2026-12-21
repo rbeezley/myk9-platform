@@ -94,16 +94,13 @@ function UserDataInitializer() {
     let unsubscribe: (() => void) | undefined;
 
     const run = async () => {
-      const { useUserStore } = await import('./store/userStore');
-      if (cancelled) return;
-
       if (shouldLoad) {
         try {
           // This app-wide preload supports names and owner pickers on every
-          // management route. Role labels are loaded by the role-aware surfaces
-          // themselves; skipping them here keeps code-before-migration previews
-          // from requesting an RPC that has not been deployed yet.
-          await useUserStore.getState().loadUsers({ includeRoleLabels: false });
+          // management route.
+          const { preloadPeopleDirectory } =
+            await import('@/services/database/users/peopleDirectoryPreload');
+          if (!cancelled) await preloadPeopleDirectory(user.id);
         } catch (error) {
           logger.error('Failed to load user data after auth:', 'app', {}, error as Error);
         }
@@ -115,6 +112,9 @@ function UserDataInitializer() {
       // directory a prior management session persisted in this browser
       // (myk9show-user-storage, async IndexedDB) purged — now and on rehydration.
       if (!rolesResolved) return;
+
+      const { useUserStore } = await import('./store/userStore');
+      if (cancelled) return;
 
       const stop = keepPeopleDirectoryPurged(
         {

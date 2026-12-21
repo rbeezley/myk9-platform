@@ -36,6 +36,7 @@ function answers(byClub: Record<string, unknown>) {
 
 beforeEach(() => {
   harness.rpc.mockReset();
+  localStorage.clear();
 });
 
 describe('useFirstShowClub (MYK9-2199)', () => {
@@ -125,5 +126,24 @@ describe('useFirstShowClub (MYK9-2199)', () => {
     });
     expect(result.current).toBeNull();
     await waitFor(() => expect(result.current?.draftShowId).toBe('show-8'));
+  });
+
+  it('does not ask again about a club that has published (MYK9-3339)', async () => {
+    answers({
+      'club-1': { published_ever: true, draft_show_id: null },
+      'club-2': { published_ever: false, draft_show_id: null },
+    });
+    const first = renderHook(() => useFirstShowClub([scope('club-1'), scope('club-2')]), {
+      wrapper,
+    });
+    await waitFor(() => expect(first.result.current?.clubId).toBe('club-2'));
+    first.unmount();
+    harness.rpc.mockClear();
+
+    const second = renderHook(() => useFirstShowClub([scope('club-1'), scope('club-2')]), {
+      wrapper,
+    });
+    await waitFor(() => expect(second.result.current?.clubId).toBe('club-2'));
+    expect(harness.rpc.mock.calls.map(call => call[1].p_club_id)).toEqual(['club-2']);
   });
 });

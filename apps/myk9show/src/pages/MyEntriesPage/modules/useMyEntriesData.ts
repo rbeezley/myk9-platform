@@ -255,6 +255,7 @@ export function useMyEntriesData({
       name: string;
       class_number?: string;
       start_time?: string | null;
+      ring?: string | null;
       /** Server-kept count of dogs scored in the class: the "of N" of a placement (MYK9-2138). */
       scored_count?: number | null;
       judge_signed_off_at?: string | null;
@@ -325,6 +326,7 @@ export function useMyEntriesData({
         fee: (entry.entry_fee as number) || 0,
         trialDate,
         startTime: classData?.start_time || undefined,
+        ring: classData?.ring?.trim() || undefined,
         trialName,
         trialNumber,
         trialTimezone,

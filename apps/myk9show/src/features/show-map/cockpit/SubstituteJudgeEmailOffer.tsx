@@ -110,7 +110,7 @@ export function SubstituteJudgeEmailOffer({
   const who = judgeName?.trim() ? judgeName : 'the new judge';
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <Button
           type="button"
           size="sm"

@@ -27,6 +27,13 @@ export function offerCard(page: Page, dogName: string) {
   return page.getByRole('region', { name: `Waitlist offer for ${dogName}` });
 }
 
+/** MYK9-3294: an open offer's Decline sits beside Review price and pay in Needs your attention. */
+export function offerDeclineButton(page: Page, dogName: string) {
+  return page
+    .getByTestId('needs-attention')
+    .getByRole('button', { name: new RegExp(`^Decline the spot for ${dogName}, `) });
+}
+
 /** MYK9-3294: an open offer's one "Review price and pay" button is in Needs your attention. */
 export function offerPayButton(page: Page, dogName: string) {
   return page

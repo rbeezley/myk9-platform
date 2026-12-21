@@ -4,6 +4,7 @@ import {
   LOAD_TOTAL_RING_COUNT,
   type LoadRingAssignment,
 } from './loadFixture';
+import { classEditRingIndex } from './loadClassEdit';
 import type { LoadRole, LoadScenario, LoadWorkloadKind } from './loadScenario';
 
 /**
@@ -91,7 +92,8 @@ function targetFor(
   kind: LoadWorkloadKind,
   index: number,
   scoredRings: number,
-  scoredShows: readonly number[]
+  scoredShows: readonly number[],
+  classEditShows: readonly number[]
 ): LoadSessionTarget {
   switch (kind) {
     // One session per ring, each on a distinct class. Starts at dog 1.
@@ -121,10 +123,16 @@ function targetFor(
       return target(ring, Math.max(1, dogs - lap));
     }
 
-    // One secretary per show, editing a class while it is being scored. The only
-    // lock holder that never reaches the class row through the entries trigger.
-    case 'secretary-class-edit':
-      return target(firstRingOfShow(scoredShows[index % scoredShows.length]), 1);
+    // One secretary per show, setting the max time of a judge-set class (MYK9-3343). The only
+    // lock holder that never reaches the class row through the entries trigger. Not the first
+    // ring: that class's time is fixed by the rulebook, and editing its status races scoring.
+    case 'secretary-class-edit': {
+      const showIndex = classEditShows[index % classEditShows.length];
+      return target(
+        loadRingAssignment(firstRingOrdinal(showIndex) + classEditRingIndex(showIndex)),
+        1
+      );
+    }
 
     case 'run-order-read':
       return target(loadRingAssignment(index % LOAD_TOTAL_RING_COUNT), 1);
@@ -156,6 +164,12 @@ export function buildSessionAssignments(
   const scoredShows = LOAD_SHOWS.filter(show => firstRingOrdinal(show.index) < scoredRings).map(
     show => show.index
   );
+  // The edited class must be one a scorer works, like every other contending writer. Only when no
+  // show's edit ring is scored (a one-ring smoke run) does the edit fall back to a scored show.
+  const scoredClassEditShows = scoredShows.filter(
+    showIndex => firstRingOrdinal(showIndex) + classEditRingIndex(showIndex) < scoredRings
+  );
+  const classEditShows = scoredClassEditShows.length > 0 ? scoredClassEditShows : scoredShows;
   for (const workload of scenario.workloads) {
     const sessions = smoke ? 1 : workload.sessions;
     for (let index = 0; index < sessions; index += 1) {
@@ -164,7 +178,7 @@ export function buildSessionAssignments(
         role: workload.role,
         index,
         sequence: assignments.length,
-        target: targetFor(workload.kind, index, scoredRings, scoredShows),
+        target: targetFor(workload.kind, index, scoredRings, scoredShows, classEditShows),
       });
     }
   }

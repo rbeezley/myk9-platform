@@ -13,11 +13,14 @@ import { features } from '@/config/features';
  *
  * - `g9-readers-3` (MYK9-3335): each exhibitor browser and reader acts as its own load account,
  *   owning two or three dogs, instead of one account owning every dog and all 1,260 entries.
+ * - `g9-readers-4` (MYK9-3343): each staff browser acts as its own show's secretary, not show 0's.
+ * - `g9-readers-5` (MYK9-3343): the secretary class edit really edits: it changes the class's status
+ *   a judge-set class's max time through Class Options, instead of only opening the class page.
  *
  * Runs on different versions are different workloads: compare them only through the original
  * stress profile, never as a before and after of an app change.
  */
-export const LOAD_WORKLOAD_VERSION = 'g9-readers-3';
+export const LOAD_WORKLOAD_VERSION = 'g9-readers-5';
 
 /**
  * MYK9-3244: the version a run records. A run with the class bundle on (the rehearsal's

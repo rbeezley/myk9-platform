@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { buildSessionAssignments } from './loadAssignments';
 import { LOAD_SHOWS } from './loadFixture';
+import { G9_NORMAL_SCENARIO } from './loadScenario';
 import {
   assertScopedToOwnShow,
   assertStaffCredentialsComplete,
   resolveStaffCredentials,
+  secretaryShowsNeeded,
   staffEmailForShow,
   staffPasswordEnvForShow,
 } from './loadStaffCredentials';
@@ -138,5 +141,33 @@ describe('scope verification against the database', () => {
     }
     expect(message).toContain('load-secretary-1@myk9t.com');
     expect(message).toContain('load-secretary-2@myk9t.com');
+  });
+});
+
+describe('secretary browser sign-ins per shard (MYK9-3343)', () => {
+  const assignments = buildSessionAssignments(G9_NORMAL_SCENARIO);
+
+  it('signs a secretary in for every show that has staff sessions', () => {
+    expect(secretaryShowsNeeded(assignments)).toEqual(LOAD_SHOWS.map(show => show.index));
+  });
+
+  it('signs in only the shows a shard acts on, and no exhibitor', () => {
+    const showOneOnly = assignments.filter(
+      session => session.target.showIndex === 1 && session.role === 'secretary'
+    );
+    expect(secretaryShowsNeeded(showOneOnly)).toEqual([1]);
+    expect(
+      secretaryShowsNeeded(assignments.filter(session => session.role === 'exhibitor'))
+    ).toEqual([]);
+  });
+
+  it('every staff session finds the credential of its own show', () => {
+    const resolved = resolveStaffCredentials(fullEnv());
+    for (const session of assignments.filter(candidate => candidate.role === 'secretary')) {
+      const credential = resolved.credentials.find(
+        candidate => candidate.showIndex === session.target.showIndex
+      );
+      expect(credential?.email).toBe(staffEmailForShow(session.target.showIndex));
+    }
   });
 });

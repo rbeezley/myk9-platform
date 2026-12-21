@@ -327,7 +327,7 @@ function AuthorizedShowManagementShell({
             tabs={tabsWithAttention}
             value={activeTabId}
             onValueChange={goToTab}
-            className="mt-2 max-sm:!mt-0 lg:!mt-2"
+            className="show-workbench mt-2 max-sm:!mt-0 lg:!mt-2"
             stripClassName={SHOW_TAB_STRIP_CLASS}
             fit
             snug

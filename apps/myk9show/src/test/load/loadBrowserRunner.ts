@@ -1,19 +1,14 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { signIn, signInAsSecretary } from '../e2e/helpers/testUsers';
+import { signIn } from '../e2e/helpers/testUsers';
 import { assertApplicationTarget } from './loadAppTarget';
+import { runClassMaxTimeEdit } from './loadClassEdit';
 import {
   buildSessionAssignments,
   type LoadSessionAssignment,
   type LoadSessionTarget,
 } from './loadAssignments';
 import type { LoadObservation } from './loadEvaluation';
-import {
-  loadEntryFixture,
-  loadEntryFixtureFor,
-  LOAD_SHOWS,
-  LOAD_SHOW_ENTRY_COUNT,
-  LOAD_SHOW_ID,
-} from './loadFixture';
+import { loadEntryFixtureFor, LOAD_SHOWS } from './loadFixture';
 import {
   assertLoadExhibitorsProvisioned,
   assignExhibitorAccounts,
@@ -30,6 +25,7 @@ import {
   assertStaffCredentialsComplete,
   authenticateAndResolveScope,
   resolveStaffCredentials,
+  secretaryShowsNeeded,
 } from './loadStaffCredentials';
 import { startLoadGeneratorSampler, type LoadGeneratorSampler } from './loadGeneratorSampler';
 import { FailurePageStateCollector } from './loadFailurePageState';
@@ -187,9 +183,24 @@ export async function runBrowserLoad(
     // Scope comes from the database, never the fixture: manageable_show_ids()
     // resolves through four arms and one of them is club-scoped.
     assertScopedToOwnShow(staffAuth.map(entry => entry.scope));
-    const secretaryState = await step('secretary browser sign-in', () =>
-      createAuthState(browser, target.baseUrl, { role: 'secretary' })
-    );
+    // Each staff browser acts as its own show's secretary (MYK9-3343), so it sees and may manage
+    // that show only. One shared secretary state put every staff session on show 0's account.
+    const secretaryStates = new Map<number, Awaited<ReturnType<typeof createAuthState>>>();
+    for (const showIndex of secretaryShowsNeeded(generation.browser)) {
+      const credential = staff.credentials.find(candidate => candidate.showIndex === showIndex);
+      if (!credential) throw new Error(`No staff credential for load show ${showIndex}.`);
+      secretaryStates.set(
+        showIndex,
+        await step(`secretary browser sign-in ${showIndex}`, () =>
+          createAuthState(browser, target.baseUrl, {
+            role: 'secretary',
+            email: credential.email,
+            password: credential.password,
+            showIndex,
+          })
+        )
+      );
+    }
     // Each exhibitor session acts as its own load account (MYK9-3335), so a shard signs in only
     // the accounts its sessions use: browsers get a stored browser state, readers an API token.
     const exhibitorPassword = resolveLoadExhibitorPassword(process.env);
@@ -236,7 +247,7 @@ export async function runBrowserLoad(
         const storageState =
           assignment.role === 'exhibitor'
             ? exhibitorStates.get(exhibitorAccounts.get(assignment.sequence) ?? 0)
-            : secretaryState;
+            : secretaryStates.get(assignment.target.showIndex);
         // The production bundle registers the PWA (main.tsx gates on !DEV), so each
         // fresh context would Workbox-precache the whole 41 MB manifest inside the
         // measurement window. Real devices pay that once and arrive warm; 100 cold
@@ -532,7 +543,12 @@ function pageRoute(page: Page): string {
 }
 
 type AuthStateAccount =
-  | { readonly role: 'secretary' }
+  | {
+      readonly role: 'secretary';
+      readonly email: string;
+      readonly password: string;
+      readonly showIndex: number;
+    }
   | {
       readonly role: 'exhibitor';
       readonly email: string;
@@ -545,11 +561,8 @@ async function createAuthState(browser: Browser, baseURL: string, account: AuthS
   const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
   const page = await context.newPage();
   try {
-    const warmFixture = loadEntryFixture(1);
-    const warmPath = `/at-show/${LOAD_SHOW_ID}/class/${warmFixture.classId}`;
     const signInOptions = LOAD_HARNESS_SIGN_IN_OPTIONS;
-    if (account.role === 'secretary') await signInAsSecretary(page, '/shows', signInOptions);
-    else await signIn(page, account.email, account.password, '/shows', signInOptions);
+    await signIn(page, account.email, account.password, '/shows', signInOptions);
     await page.waitForFunction(
       ({ key, value }) => localStorage.getItem(key) === value,
       { key: ENTRY_RESULT_REPLICA_VERSION_KEY, value: ENTRY_RESULT_REPLICA_VERSION },
@@ -565,8 +578,15 @@ async function createAuthState(browser: Browser, baseURL: string, account: AuthS
       await waitForReplicatedEntrySync(page, account.showId, account.ownEntryCount, true);
       return await context.storageState({ indexedDB: true });
     }
-    await page.goto(warmPath, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-    await waitForReplicatedEntrySync(page, LOAD_SHOW_ID, LOAD_SHOW_ENTRY_COUNT);
+    // A secretary is warmed on the show it manages: show 0's 517 entries, or 252 on a mid show.
+    const warmShow = LOAD_SHOWS[account.showIndex];
+    if (!warmShow) throw new Error(`Unknown load show ${account.showIndex}.`);
+    const warmFixture = loadEntryFixtureFor(account.showIndex, 1);
+    await page.goto(`/at-show/${warmShow.showId}/class/${warmFixture.classId}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 45_000,
+    });
+    await waitForReplicatedEntrySync(page, warmShow.showId, warmShow.showEntryCount);
     await waitForReplicatedEntry(page, warmFixture.entryId, warmFixture.classId);
     return await context.storageState({ indexedDB: true });
   } finally {
@@ -600,10 +620,12 @@ async function runPrimaryWorkflow(
       await runCheckIn(page, target, metrics);
       return emptySessionResult();
 
-    // The one class-row lock holder that never goes through the entries trigger.
+    // The one class-row lock holder that never goes through the entries trigger: a real
+    // status change through Class Options, put back afterwards (MYK9-3343).
     case 'secretary-class-edit':
       await timedGoto(page, `/at-show/${target.showId}/class/${target.classId}`, metrics);
       await page.getByTestId('dog-card').first().waitFor();
+      await runClassMaxTimeEdit(page);
       return emptySessionResult();
 
     case 'exhibitor-read':

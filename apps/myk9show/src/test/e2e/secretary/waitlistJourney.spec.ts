@@ -25,6 +25,7 @@ import {
   joinFullClassAsWillow,
   offerCard,
   offerPayButton,
+  offerDeclineButton,
   offerSpotAsSecretary,
   signedInPage,
 } from './waitlistJourneySteps';
@@ -126,7 +127,7 @@ test.describe('Wait list: join -> offer -> decline -> expire -> mail-in head', (
       const card = offerCard(exhibitor, 'Willow');
       await expect(card).toContainText(/Claim by /);
       await expect(offerPayButton(exhibitor, 'Willow')).toBeVisible();
-      await card.getByRole('button', { name: 'Decline' }).click();
+      await offerDeclineButton(exhibitor, 'Willow').click();
       // Declining asks before it gives up the place (MYK9-1839).
       await exhibitor
         .getByRole('alertdialog', { name: 'Give up this spot?' })

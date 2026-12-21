@@ -209,7 +209,7 @@ Check your dog in so the secretary and stewards know you're at the show.
 
 **Show day banner:**
 
-On show day, a green banner reading **Show day is here** appears near the top of My Shows. It only shows on the actual day of your show.
+On show day, a green banner reading **Show day is here** appears near the top of My Shows. It only shows on the actual day of your show. For each dog it names the next class and its start time, and the ring once the secretary has posted it.
 
 ![E-13: My Shows — green "Show Day Is Here" banner at top with first-class time, entry count, and "Go to show day"](../screenshots/E-13.png)
 

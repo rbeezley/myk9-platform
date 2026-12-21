@@ -41,17 +41,22 @@ import {
 
 type ClassRowWithoutResultsVerified = Omit<
   DbClassWithRelations,
-  'results_verified_at' | 'results_verified_by' | 'results_verified_fingerprint'
+  | 'results_verified_at'
+  | 'results_verified_by'
+  | 'results_verified_fingerprint'
+  | 'results_inputs_updated_at'
 >;
 
 /**
  * The mutation select does not carry the MYK9-1045 results_verified_* columns yet, so
- * they map to null. A row that does carry them keeps its values.
+ * they map to null. A row that does carry them keeps its values. The same goes for the
+ * server-stamped MYK9-3333 results_inputs_updated_at, which no client reads.
  */
 const toDbClassWithRelations = (row: ClassRowWithoutResultsVerified): DbClassWithRelations => ({
   results_verified_at: null,
   results_verified_by: null,
   results_verified_fingerprint: null,
+  results_inputs_updated_at: null,
   ...row,
 });
 

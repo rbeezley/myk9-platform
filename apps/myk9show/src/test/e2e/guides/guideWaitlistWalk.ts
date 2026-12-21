@@ -11,7 +11,7 @@ import {
 } from '../secretary/waitlistJourneyFixture';
 import {
   expectOnMyShows,
-  offerCard,
+  offerDeclineButton,
   offerSpotAsSecretary,
   signedInPage,
 } from '../secretary/waitlistJourneySteps';
@@ -87,7 +87,7 @@ export async function walkWaitlistScreens(
 
   await expectOnMyShows(exhibitor, 'Willow', /Spot offered/);
   await seen('exhibitor entries: waitlist offer', '[aria-label="Waitlist offer for Willow"]');
-  await offerCard(exhibitor, 'Willow').getByRole('button', { name: 'Decline' }).click();
+  await offerDeclineButton(exhibitor, 'Willow').click();
   await exhibitor.locator(POPUP).first().waitFor();
   await seen('exhibitor entries: Give up this spot?', POPUP);
   await exhibitor.getByRole('button', { name: 'Keep my spot' }).click();

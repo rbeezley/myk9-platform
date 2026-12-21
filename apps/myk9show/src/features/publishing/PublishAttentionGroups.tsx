@@ -22,7 +22,7 @@ import type { PublishAttention } from './usePublishAttention';
 import { useClubAdminEmail } from './useClubAdminEmail';
 
 const ACTION_CLASS =
-  'inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-foreground/40 bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'inline-flex min-h-11 max-w-full shrink-0 items-center justify-center rounded-md border border-foreground/40 bg-background px-4 text-center text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const LIST_CLASS = 'divide-y rounded-xl border bg-card';
 const ROW_CLASS = 'flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2';
 

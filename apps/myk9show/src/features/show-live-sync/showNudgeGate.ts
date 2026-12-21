@@ -50,6 +50,18 @@ function jitter(): number {
 }
 
 /**
+ * This device's spread delay in ms for a given role (MYK9-3334), for readers that hear the show
+ * channel directly and must not all fire at one instant. It reads the role it is handed and never
+ * the shared width `setShowNudgeSpread` sets, so two callers cannot overwrite each other.
+ */
+export function showNudgeJitterMs(role: string | undefined): number {
+  deviceJitterUnit ??= random();
+  const width =
+    role === 'exhibitor' ? SHOW_NUDGE_EXHIBITOR_MAX_JITTER_MS : SHOW_NUDGE_MAX_JITTER_MS;
+  return Math.floor(deviceJitterUnit * width);
+}
+
+/**
  * Widen the spread for exhibitor phones (MYK9-3265); staff keep the tight default so a secretary or
  * judge sees a score land fast. The device keeps the same place in the spread, only its width changes.
  */

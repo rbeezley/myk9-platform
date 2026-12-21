@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildSessionAssignments, scoringClassIds } from './loadAssignments';
+import { classEditRingIndex } from './loadClassEdit';
 import { LOAD_SHOWS, LOAD_TOTAL_RING_COUNT, loadEntryFixtureFor } from './loadFixture';
 import { G9_NORMAL_SCENARIO, scenarioSessionCount } from './loadScenario';
 
@@ -67,10 +68,15 @@ describe('multi-actor contention is actually produced', () => {
     }
   });
 
-  it('puts secretary class edits on classes that are being scored', () => {
+  it("puts secretary class edits on each show's judge-set class, never the fixed-time first ring", () => {
     const scored = new Set(scoringClassIds(assignments));
+    expect(classesFor('secretary-class-edit').length).toBeGreaterThan(0);
     for (const classId of classesFor('secretary-class-edit')) {
       expect(scored.has(classId)).toBe(true);
+      const show = LOAD_SHOWS.find(candidate => candidate.classIds.includes(classId));
+      expect(show).toBeDefined();
+      expect(show?.classIds.indexOf(classId)).toBe(classEditRingIndex(show?.index ?? -1));
+      expect(show?.classIds[0]).not.toBe(classId);
     }
   });
 

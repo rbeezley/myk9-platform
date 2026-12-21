@@ -66,7 +66,7 @@ interface HarnessProps {
 
 /**
  * The page's wiring in miniature (MYK9-3294): one set of wait-list actions feeds Needs your
- * attention, which holds Review price and pay, and the wait-list places, which keep Decline.
+ * attention, which holds Review price and pay and Decline, and the wait-list places.
  */
 function Harness({
   entries,
@@ -121,7 +121,10 @@ function paymentFailed(message: string, waitlistEntryId = 'offer-1'): FakeMutati
 const attentionOffer = (dog: string) =>
   screen.getByRole('listitem', { name: new RegExp(`waitlist offer for ${dog}`, 'i') });
 
-describe('Wait-list offers: pay in Needs your attention, decline on the place (MYK9-3294)', () => {
+const declineButton = (dog: string) =>
+  within(attentionOffer(dog)).getByRole('button', { name: /^Decline the spot for / });
+
+describe('Wait-list offers: pay and decline in Needs your attention (MYK9-3294)', () => {
   // MYK9-3179 (C4): dog, class, show and trial day read in full, and the item says the
   // price comes before the payment.
   it('names the dog, class, show and trial day, and says the total comes before paying', () => {
@@ -132,7 +135,7 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     expect(within(item).getByText(/Spot offered: Scout/)).not.toHaveClass('truncate');
     const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
     expect(within(place).getByText('Scout')).not.toHaveClass('truncate');
-    // The place owns Decline, so it must identify the offer in full on its own.
+    // The place still identifies the offer in full on its own.
     expect(within(place).getByText('Novice Agility')).toBeInTheDocument();
     expect(within(place).getByText(/Fall Trial/)).toHaveTextContent(
       'Fall Trial · Sat, Jul 18, 2026'
@@ -148,7 +151,7 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     expect(within(place).getByText(/Fall Trial/)).toHaveTextContent(/^Fall Trial$/);
   });
 
-  it('puts the one payment button in Needs your attention and keeps Decline on the place', () => {
+  it('puts the one payment button and Decline in Needs your attention, none on the place', () => {
     renderSection();
 
     const pay = screen.getAllByRole('button', { name: /Review price and pay/ });
@@ -157,9 +160,13 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     expect(pay[0]).toHaveClass('min-h-[44px]');
     const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
     expect(within(place).getByText('Spot offered')).toBeInTheDocument();
-    expect(within(place).getByRole('button', { name: 'Decline' })).toHaveClass('min-h-[44px]');
+    expect(within(place).queryByRole('button')).not.toBeInTheDocument();
+    expect(declineButton('scout')).toHaveClass('min-h-[44px]');
+    expect(declineButton('scout')).toHaveAccessibleName(
+      'Decline the spot for Scout, Novice Agility'
+    );
     expect(place).toHaveTextContent(
-      'Review price and pay is under Needs your attention, at the top of this page.'
+      'Review price and pay, or decline, under Needs your attention at the top of this page.'
     );
   });
 
@@ -268,6 +275,18 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
       'The club is holding this spot while awaiting your payment.'
     );
     expect(screen.queryByRole('button', { name: /Review price and pay/ })).not.toBeInTheDocument();
+    // The club holds a mail-in spot; giving it up goes through the secretary.
+    expect(screen.queryByRole('button', { name: /^Decline/ })).not.toBeInTheDocument();
+  });
+
+  it('cannot decline while the payment for that spot is starting', () => {
+    renderSection({
+      startPayment: mutation({
+        isPending: true,
+        variables: { entryId: 'entry-1', waitlistEntryId: 'offer-1' },
+      }),
+    });
+    expect(declineButton('scout')).toBeDisabled();
   });
 
   it('revalidates rather than guessing when a device clock reaches an offered deadline', () => {
@@ -349,8 +368,7 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     const decline = mutation();
     const { props, rerender } = renderSection({ decline, entries: [other, ACTIVE_OFFER] });
 
-    const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
-    fireEvent.click(within(place).getByRole('button', { name: 'Decline' }));
+    fireEvent.click(declineButton('scout'));
     fireEvent.click(screen.getByRole('button', { name: 'Give up spot' }));
     expect(decline.mutate).toHaveBeenCalledWith('offer-1');
 
@@ -374,15 +392,14 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     expect(after).toHaveTextContent('You declined this spot.');
   });
 
-  it('lands a failed Decline on its place, where the error shows', () => {
+  it('lands a failed Decline on the line in Needs your attention that says so', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       value: vi.fn(),
     });
     const { props, rerender } = renderSection();
 
-    const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
-    fireEvent.click(within(place).getByRole('button', { name: 'Decline' }));
+    fireEvent.click(declineButton('scout'));
     fireEvent.click(screen.getByRole('button', { name: 'Give up spot' }));
     rerender(
       <Harness
@@ -396,12 +413,12 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
       />
     );
 
-    const after = screen.getByRole('region', { name: /waitlist offer for scout/i });
+    const after = within(attentionOffer('scout')).getByRole('status');
     expect(after).toHaveFocus();
     expect(after).toHaveTextContent('We could not decline this spot. Please try again.');
     expect(after).toHaveClass('focus:ring-2');
     expect(attentionOffer('scout')).not.toHaveFocus();
-    // The link the action wrote is not an arriving link: no highlight on the payment item.
+    // The link the action wrote is not an arriving link: no lasting highlight on the item.
     expect(attentionOffer('scout')).not.toHaveClass('ring-2');
   });
 
@@ -414,8 +431,7 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     const rally: WaitListEntry = { ...ACTIVE_OFFER, id: 'offer-2', dogName: 'Rally' };
     const { props, rerender } = renderSection({ entries: [ACTIVE_OFFER, rally] });
 
-    const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
-    fireEvent.click(within(place).getByRole('button', { name: 'Decline' }));
+    fireEvent.click(declineButton('scout'));
     fireEvent.click(screen.getByRole('button', { name: 'Give up spot' }));
     rerender(<Harness {...props} focusedOfferId="offer-1" />);
     // The outcome never shows (the person moved on); a link to Rally's offer arrives.

@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3254",
-  "kb": 26,
-  "reason": "The Needs Attention tab, its page, the shared attention model and the Show Desk read hooks it reuses. Part 2 removes the Show Desk strip and header count; the allowance is lowered then if the build shrinks."
+  "kb": 34,
+  "reason": "The Needs Attention tab, its page, the shared attention model and the Show Desk read hooks it reuses. Part 2 removes the Show Desk strip and header count; the allowance is lowered then if the build shrinks. Raised to 34 KB for the count-reliability follow-up (one settlement rule for every read that feeds the count, a fallback publisher on Show Desk); CI measured 1 KB over plus margin for main's drift."
 }

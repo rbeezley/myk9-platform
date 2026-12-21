@@ -17,6 +17,9 @@ import { getOfferDisplayState, waitlistOfferTargetId } from './waitlistOfferStat
 
 type WaitlistQuery = ReturnType<typeof useMyWaitlistEntries>;
 
+/** Every wait-list place carries `data-waitlist-place={id}`, whatever else it is. */
+const placeSelector = (id: string) => `[data-waitlist-place="${CSS.escape(id)}"]`;
+
 export interface WaitlistActions {
   now: Date;
   onWithdraw: (id: string) => void;
@@ -42,6 +45,8 @@ export function useWaitlistActions(
   const [now, setNow] = React.useState(() => new Date());
   const [handledId, setHandledId] = React.useState<string | null>(null);
   const scrolledRef = React.useRef<string | null>(null);
+  // The offer a Decline is waiting on: its outcome lands on the PLACE the person acted on.
+  const outcomeRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -57,10 +62,29 @@ export function useWaitlistActions(
     return () => window.clearTimeout(retry);
   }, [entries, now, refetchWaitlistOffers]);
 
-  // Scroll to and focus the offer a link named, once; a focus the person moved stays theirs. Runs
-  // after every page render, not only when the list changes: the target mounts with the page body,
-  // which can render after the wait-list read has already settled (loading skeleton first).
+  // Two landings, kept apart (MYK9-3294):
+  // - A link that ARRIVES with `?waitlistOffer=` lands once on where the offer is handled: its
+  //   Needs your attention item while open, otherwise the place that explains it.
+  // - A Decline the person made lands on that place, and only once the place shows the outcome
+  //   (declined, or the decline error). The wait-list read reloads in between (skeleton, then the
+  //   declined row pulled to the top), so landing earlier would point at a row about to move.
+  // Runs after every render, not only when the list changes: targets mount with the page body,
+  // which can render after the wait-list read has already settled.
   React.useEffect(() => {
+    const outcomeId = outcomeRef.current;
+    if (outcomeId) {
+      const entry = entries.find((item: WaitListEntry) => item.id === outcomeId);
+      const state = entry ? getOfferDisplayState(entry, now) : null;
+      const failed = decline.isError && decline.variables === outcomeId;
+      const settled = failed || (state !== null && state !== 'offered' && state !== 'checking');
+      const place = settled ? document.querySelector<HTMLElement>(placeSelector(outcomeId)) : null;
+      if (!place) return;
+      outcomeRef.current = null;
+      scrolledRef.current = outcomeId;
+      place.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      place.focus({ preventScroll: true });
+      return;
+    }
     if (!focusedOfferId || handledId === focusedOfferId || scrolledRef.current === focusedOfferId)
       return;
     const target = document.getElementById(waitlistOfferTargetId(focusedOfferId));
@@ -75,8 +99,8 @@ export function useWaitlistActions(
       setHandledId(focusedOfferId);
   };
 
-  // An action writes the offer into the URL so its outcome survives a reload; that is not a link
-  // arriving, so it must not scroll the person away from the place they acted on.
+  // An action writes the offer into the URL so its outcome stays on the page (the read then keeps a
+  // terminal offer); that is not a link arriving, so the arriving-link landing never runs for it.
   const keepOfferInUrl = (id: string) => {
     scrolledRef.current = id;
     const next = new URLSearchParams(searchParams);
@@ -95,6 +119,7 @@ export function useWaitlistActions(
         startPayment.mutate({ entryId, waitlistEntryId });
       },
       onDecline: id => {
+        outcomeRef.current = id;
         keepOfferInUrl(id);
         decline.mutate(id);
       },

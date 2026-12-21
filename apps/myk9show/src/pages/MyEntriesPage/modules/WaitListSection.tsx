@@ -116,6 +116,7 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
                 <section
                   key={entry.id}
                   id={listedAbove ? undefined : waitlistOfferTargetId(entry.id)}
+                  data-waitlist-place={entry.id}
                   role="region"
                   aria-label={`Waitlist offer for ${entry.dogName}`}
                   tabIndex={-1}

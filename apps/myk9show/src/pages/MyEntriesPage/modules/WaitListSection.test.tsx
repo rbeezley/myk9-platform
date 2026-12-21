@@ -61,6 +61,7 @@ interface HarnessProps {
   decline?: FakeMutation;
   withdraw?: FakeMutation;
   refetchWaitlistOffers?: () => Promise<void>;
+  isLoading?: boolean;
 }
 
 /**
@@ -74,6 +75,7 @@ function Harness({
   decline = mutation(),
   withdraw = mutation(),
   refetchWaitlistOffers = vi.fn(async () => {}),
+  isLoading = false,
 }: HarnessProps) {
   const waitlist = { entries, startPayment, decline, withdraw, refetchWaitlistOffers };
   const { actions, onFocusCapture } = useWaitlistActions(
@@ -91,7 +93,7 @@ function Harness({
         waitlistEntries={entries}
         waitlistActions={actions}
       />
-      <WaitListSection entries={entries} isLoading={false} actions={actions} />
+      <WaitListSection entries={entries} isLoading={isLoading} actions={actions} />
     </div>
   );
 }
@@ -130,6 +132,11 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     expect(within(item).getByText(/Spot offered: Scout/)).not.toHaveClass('truncate');
     const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
     expect(within(place).getByText('Scout')).not.toHaveClass('truncate');
+    // The place owns Decline, so it must identify the offer in full on its own.
+    expect(within(place).getByText('Novice Agility')).toBeInTheDocument();
+    expect(within(place).getByText(/Fall Trial/)).toHaveTextContent(
+      'Fall Trial · Sat, Jul 18, 2026'
+    );
     expect(item).toHaveTextContent('Fall Trial · Sat, Jul 18, 2026');
     expect(item).toHaveTextContent('You will see the total, with any online fees, before you pay.');
   });
@@ -137,6 +144,8 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
   it('leaves the day out when the trial day is not known', () => {
     renderSection();
     expect(within(attentionOffer('scout')).getByText(/^Fall Trial$/)).toBeInTheDocument();
+    const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
+    expect(within(place).getByText(/Fall Trial/)).toHaveTextContent(/^Fall Trial$/);
   });
 
   it('puts the one payment button in Needs your attention and keeps Decline on the place', () => {
@@ -323,23 +332,73 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     expect(screen.getByRole('region', { name: /waitlist offer for scout/i })).toHaveFocus();
   });
 
-  it('keeps the person on the place after Decline writes the offer into the link', () => {
+  it('lands a Decline on its place once the reloaded list shows the outcome', () => {
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       value: scrollIntoView,
     });
+    const other: WaitListEntry = {
+      ...ACTIVE_OFFER,
+      id: 'place-2',
+      dogName: 'Rally',
+      status: 'waiting',
+      offerExpiresAt: null,
+      promotedEntryId: null,
+    };
     const decline = mutation();
-    const { props, rerender } = renderSection({ decline });
+    const { props, rerender } = renderSection({ decline, entries: [other, ACTIVE_OFFER] });
 
     const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
     fireEvent.click(within(place).getByRole('button', { name: 'Decline' }));
     fireEvent.click(screen.getByRole('button', { name: 'Give up spot' }));
     expect(decline.mutate).toHaveBeenCalledWith('offer-1');
-    // The page re-renders with ?waitlistOffer=offer-1 that the action itself wrote.
-    rerender(<Harness {...props} focusedOfferId="offer-1" />);
 
+    // The action writes ?waitlistOffer=offer-1: no jump to the payment item at the top.
+    rerender(<Harness {...props} focusedOfferId="offer-1" />);
     expect(scrollIntoView).not.toHaveBeenCalled();
+    // The read reloads (skeleton), then pulls the declined row to the top.
+    rerender(<Harness {...props} focusedOfferId="offer-1" isLoading />);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    rerender(
+      <Harness
+        {...props}
+        focusedOfferId="offer-1"
+        entries={[{ ...ACTIVE_OFFER, status: 'declined' }, other]}
+      />
+    );
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    const after = screen.getByRole('region', { name: /waitlist offer for scout/i });
+    expect(after).toHaveFocus();
+    expect(after).toHaveTextContent('You declined this spot.');
+  });
+
+  it('lands a failed Decline on its place, where the error shows', () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    });
+    const { props, rerender } = renderSection();
+
+    const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
+    fireEvent.click(within(place).getByRole('button', { name: 'Decline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Give up spot' }));
+    rerender(
+      <Harness
+        {...props}
+        focusedOfferId="offer-1"
+        decline={mutation({
+          isError: true,
+          error: new Error('We could not decline this offer. Please try again.'),
+          variables: 'offer-1',
+        })}
+      />
+    );
+
+    const after = screen.getByRole('region', { name: /waitlist offer for scout/i });
+    expect(after).toHaveFocus();
+    expect(after).toHaveTextContent('We could not decline this spot. Please try again.');
     expect(attentionOffer('scout')).not.toHaveFocus();
   });
 

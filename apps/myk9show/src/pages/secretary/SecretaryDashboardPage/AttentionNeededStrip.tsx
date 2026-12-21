@@ -149,7 +149,7 @@ export function AttentionNeededStrip({
                         {item.text}
                       </p>
                       {item.showName && (
-                        <p className="text-xs text-muted-foreground truncate">{item.showName}</p>
+                        <p className="text-xs text-muted-foreground break-words">{item.showName}</p>
                       )}
                     </div>
                     {item.actionLabel && (

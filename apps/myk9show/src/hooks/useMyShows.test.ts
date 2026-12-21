@@ -229,7 +229,7 @@ describe('useMyShows', () => {
     expect(result.current.attentionNeeded[0].showId).toBe('dr');
   });
 
-  it('generates an urgent attention item when entry close date is within 7 days', () => {
+  it('leaves entry-close items to the dashboard strip, which knows the show zone (MYK9-3315)', () => {
     const show = makeShow({
       id: 'closing',
       startDate: FUTURE_30,
@@ -237,10 +237,7 @@ describe('useMyShows', () => {
       entryCloseDate: FUTURE_7,
     });
     const { result } = renderHook(() => useMyShows([show]));
-    const item = result.current.attentionNeeded.find(i => i.showId === 'closing');
-    expect(item).toBeDefined();
-    expect(item?.kind).toBe('urgent');
-    expect(item?.text).toMatch(/entries close in \d+ day/i);
+    expect(result.current.attentionNeeded).toHaveLength(0);
   });
 
   it('tiers a live show today, a draft later, and names the action (MYK9-2971)', () => {
@@ -250,61 +247,6 @@ describe('useMyShows', () => {
     const find = (id: string) => result.current.attentionNeeded.find(i => i.showId === id);
     expect(find('live')).toMatchObject({ tier: 'today', actionLabel: 'Open Show Desk' });
     expect(find('dr')).toMatchObject({ tier: 'later', actionLabel: 'Finish setup' });
-  });
-
-  it('counts the 7/8 day boundary in calendar days, whatever the time of day', () => {
-    const at = (days: number) =>
-      makeShow({
-        id: `d${days}`,
-        startDate: FUTURE_30,
-        status: 'published',
-        entryCloseDate: toDateOnly(addDays(new Date(), days)),
-      });
-    const { result } = renderHook(() => useMyShows([at(7), at(8)]));
-    const tier = (id: string) => result.current.attentionNeeded.find(i => i.showId === id)?.tier;
-    expect(tier('d7')).toBe('soon');
-    expect(tier('d8')).toBe('later');
-  });
-
-  it('generates an info attention item when entry close date is within 8–14 days', () => {
-    const FUTURE_10 = toDateOnly(addDays(new Date(), 10));
-    const show = makeShow({
-      id: 'soon',
-      startDate: FUTURE_30,
-      status: 'published',
-      entryCloseDate: FUTURE_10,
-    });
-    const { result } = renderHook(() => useMyShows([show]));
-    const item = result.current.attentionNeeded.find(i => i.showId === 'soon');
-    expect(item).toBeDefined();
-    expect(item?.kind).toBe('info');
-  });
-
-  it('generates an urgent attention item when entry close date is today (0 days)', () => {
-    const show = makeShow({
-      id: 'closing-today',
-      startDate: FUTURE_30,
-      status: 'published',
-      entryCloseDate: TODAY,
-    });
-    const { result } = renderHook(() => useMyShows([show]));
-    const item = result.current.attentionNeeded.find(i => i.showId === 'closing-today');
-    expect(item).toBeDefined();
-    expect(item?.kind).toBe('urgent');
-    expect(item?.text).toMatch(/entries close in 0 days/i);
-  });
-
-  it('omits attention item when entry close date is > 14 days away', () => {
-    const FUTURE_20 = toDateOnly(addDays(new Date(), 20));
-    const show = makeShow({
-      id: 'fine',
-      startDate: FUTURE_30,
-      status: 'published',
-      entryCloseDate: FUTURE_20,
-    });
-    const { result } = renderHook(() => useMyShows([show]));
-    const item = result.current.attentionNeeded.find(i => i.showId === 'fine');
-    expect(item).toBeUndefined();
   });
 
   it('sorts urgent attention items before info items', () => {
@@ -334,18 +276,5 @@ describe('useMyShows', () => {
     const show = makeShow({ id: 'show-draft-today', startDate: TODAY, status: 'draft' });
     const { result } = renderHook(() => useMyShows([show]));
     expect(result.current.attentionNeeded[0].href).toBe('/shows/show-draft-today');
-  });
-
-  it('closing-soon attention href opens show settings at the entry dates (MYK9-2837)', () => {
-    const show = makeShow({
-      id: 'show-upcoming',
-      startDate: FUTURE_30,
-      status: 'published',
-      entryCloseDate: FUTURE_7,
-    });
-    const { result } = renderHook(() => useMyShows([show]));
-    expect(result.current.attentionNeeded[0].href).toBe(
-      '/shows/show-upcoming?edit=true&editFocus=entry-dates'
-    );
   });
 });

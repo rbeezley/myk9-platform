@@ -16,8 +16,8 @@ import { useShowDeskSnapshot } from './useShowDeskSnapshot';
 
 /**
  * MYK9-3254: what is outstanding on this show, from the SAME reads and snapshot Show Desk builds
- * its strip from. The Needs attention page reads it for its list; the shell's AttentionCountPublisher calls it
- * with `publishLabel` to publish the tab count, so there is one count and one publisher. Always the whole show: no day, class or status filter applies here.
+ * its strip from. The Needs attention page reads it for its list; the AttentionCountPublisher calls it to
+ * publish the tab count, the same count the pages show. Always the whole show: no day, class or status filter applies here.
  * Call it only for a viewer who manages the show.
  */
 /** The attention, plus each class's display name so a row can say which class it is about. */
@@ -32,10 +32,7 @@ export interface ShowAttentionView extends ShowAttention {
   publish: PublishAttention;
 }
 
-export function useShowAttention(
-  show: Show,
-  { publishLabel }: { publishLabel: boolean }
-): ShowAttentionView {
+export function useShowAttention(show: Show): ShowAttentionView {
   const data = useShowDeskData(show.id);
   const { snapshot, waiting, waitlistPending, trialLabelById, readsPending } = useShowDeskSnapshot({
     show,
@@ -62,7 +59,6 @@ export function useShowAttention(
     snapshot,
     waiting,
     publish,
-    publishLabel,
     reads: {
       cockpitUnread:
         !data.scheduleHasConfirmedSnapshot || data.showEntriesLoading || !data.entriesKnown,

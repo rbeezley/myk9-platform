@@ -25,7 +25,7 @@ export interface AttentionReads {
 }
 
 /**
- * MYK9-3254: the ONE place the tab count is assembled (and, for the shell's publisher, published).
+ * MYK9-3254: the ONE place the tab count is assembled and published.
  * Show Desk, Needs Attention and the publisher all call it with the same snapshot and reads, so
  * the three cannot count differently. Nothing is published while a read is still on its way, so a
  * half-loaded floor ("1+") never flashes on the tab, and the tab keeps the last count for this
@@ -37,19 +37,12 @@ export function useCombinedAttention({
   waiting,
   publish,
   reads,
-  publishLabel,
 }: {
   show: Show;
   snapshot: SecretaryCockpitSnapshot;
   waiting: ShowDeskWaitingInput;
   publish: PublishAttention;
   reads: AttentionReads;
-  /**
-   * Whether this caller publishes the tab count. Exactly one place does per page: the shell's
-   * `AttentionCountPublisher`, which stands apart from the page body, so a body that does not mount
-   * (a failed schedule, an unavailable desk) cannot leave the tab without a count.
-   */
-  publishLabel: boolean;
 }): ShowAttention {
   const cockpitItems = useMemo(
     () => buildSecretaryCockpitModel(snapshot, {}).attention.all,
@@ -87,6 +80,6 @@ export function useCombinedAttention({
     publish.registryChecking ? 'pending' : 'ready',
     publish.required.state === 'checking' ? 'pending' : 'ready',
   ]);
-  usePublishShowAttentionLabel(show.id, publishLabel && !pending ? attention.countLabel : null);
+  usePublishShowAttentionLabel(show.id, !pending ? attention.countLabel : null);
   return attention;
 }

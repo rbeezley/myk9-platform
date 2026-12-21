@@ -30,6 +30,7 @@ import { computeShowDeskActionable } from '@/features/show-map/showDeskActionabl
 import { useShowDeskData } from './useShowDeskData';
 import { filterShowDeskTools } from './showDeskToolSwitches';
 import { buildShowDeskDoorTools } from './showDeskDoorTools';
+import { AttentionCountPublisher } from '@/features/show-map/AttentionCountPublisher';
 
 const ShowDeskToolPanel = lazy(() =>
   import('@/features/show-map/ShowDeskToolsSheet').then(module => ({
@@ -359,6 +360,10 @@ function ShowWorkbenchShowDeskBody() {
     // one secretary-only action without four layers of prop threading.
     <TrialSecretaryAccessProvider reason={secretaryOnlyReason}>
       {renderBody()}
+      {/* The tab count has exactly one publisher at a time: the panel publishes from its own snapshot
+          once the desk renders; until then (or when the schedule or entries could not be read) this
+          does, so a failed read still shows "?" or "N+". The shell skips Show Desk. */}
+      {!deskRenders && currentShow && <AttentionCountPublisher show={currentShow} />}
       <Suspense fallback={null}>
         <ShowDeskToolPanel tools={toolPanelTools} />
       </Suspense>

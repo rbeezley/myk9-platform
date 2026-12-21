@@ -30,7 +30,7 @@ describe('AttentionCountPublisher', () => {
     act(() => {
       vi.advanceTimersByTime(ATTENTION_COUNT_DEFER_MS + 1);
     });
-    expect(useShowAttentionMock).toHaveBeenCalledWith(show, { publishLabel: true });
+    expect(useShowAttentionMock).toHaveBeenCalledWith(show);
   });
 
   it('starts over for another show', () => {
@@ -44,6 +44,6 @@ describe('AttentionCountPublisher', () => {
     act(() => {
       vi.advanceTimersByTime(ATTENTION_COUNT_DEFER_MS + 1);
     });
-    expect(useShowAttentionMock).toHaveBeenCalledWith({ id: 'show-2' }, { publishLabel: true });
+    expect(useShowAttentionMock).toHaveBeenCalledWith({ id: 'show-2' });
   });
 });

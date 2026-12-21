@@ -208,6 +208,9 @@ vi.mock('@/features/show-map/ShowDeskToolsSheet', () => ({
     );
   },
 }));
+vi.mock('@/features/show-map/AttentionCountPublisher', () => ({
+  AttentionCountPublisher: () => <div data-testid="attention-count-publisher" />,
+}));
 vi.mock('@/features/show-map/ShowDeskPanel', () => ({
   default: ({
     entries,
@@ -694,6 +697,25 @@ describe('ShowWorkbenchShowDeskPage', () => {
     expect(
       await screen.findByTestId('show-desk-tool-panel', {}, { timeout: 5000 })
     ).toHaveTextContent('Tasks and notes');
+  });
+
+  it('has exactly one tab-count publisher: the panel when the desk renders, the standalone one when it does not (MYK9-3254)', async () => {
+    getEntriesForShowMock.mockResolvedValue({ data: [], error: null });
+    const rendered = renderPage();
+    expect(await screen.findByTestId('show-desk-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('attention-count-publisher')).not.toBeInTheDocument();
+    rendered.unmount();
+
+    trialStoreState.trialsReadStatus = 'error';
+    trialStoreState.trialsReadError = 'Trial read failed';
+    trialStoreState.trialsHasConfirmedSnapshot = false;
+    trialStoreState.trialClassesReadStatus = 'error';
+    trialStoreState.trialClassesReadError = 'Class read failed';
+    trialStoreState.trialClassesHasConfirmedSnapshot = false;
+    renderPage();
+    expect(await screen.findByText("Couldn't load the show schedule.")).toBeInTheDocument();
+    expect(screen.queryByTestId('show-desk-panel')).not.toBeInTheDocument();
+    expect(screen.getByTestId('attention-count-publisher')).toBeInTheDocument();
   });
 
   it('holds Show Desk while the initial schedule snapshot is loading', async () => {

@@ -74,7 +74,7 @@ describe('useShowAttention publishes only after every count-producing read settl
 
   it('keeps the previous count while the waitlist, roster or paperwork reads are on their way', () => {
     harness.snapshotPending = true;
-    const { rerender } = renderHook(() => useShowAttention(show, { publishLabel: true }));
+    const { rerender } = renderHook(() => useShowAttention(show));
     expect(label()).toBe('9');
 
     harness.snapshotPending = false;
@@ -84,7 +84,7 @@ describe('useShowAttention publishes only after every count-producing read settl
 
   it('keeps the previous count while the judge roster read is on its way', () => {
     harness.dataPending = true;
-    const { rerender } = renderHook(() => useShowAttention(show, { publishLabel: true }));
+    const { rerender } = renderHook(() => useShowAttention(show));
     expect(label()).toBe('9');
 
     harness.dataPending = false;

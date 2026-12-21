@@ -91,14 +91,14 @@ export default function ShowDeskPanel({
     scheduleUnread: scheduleUnread === true,
     scheduleFailed: scheduleFailed === true,
   });
-  // MYK9-3254: this page's own view of the attention (its incident line). The tab count is published
-  // by the shell's publisher, never here, so a desk that does not render still has a count.
+  // MYK9-3254: this page's attention (its incident line), and the tab count published from the same
+  // snapshot (no second build). While the desk body does not render, the page mounts the
+  // AttentionCountPublisher instead; exactly one of the two is mounted.
   const attention = useCombinedAttention({
     show,
     snapshot,
     waiting,
     publish,
-    publishLabel: false,
     reads: {
       cockpitUnread: attentionUnread ?? false,
       stale: attentionStale === true,

@@ -361,7 +361,11 @@ function AuthorizedShowManagementShell({
         )}
       </PageShell>
 
-      <AttentionCountPublisher show={show} />
+      {/* One publisher per page (see AttentionCountPublisher): Show Desk and Needs Attention publish
+          from their own bodies, every other tab from here. */}
+      {activeManagementSection !== undefined && activeManagementSection !== 'attention' && (
+        <AttentionCountPublisher show={show} />
+      )}
       {trialDialogs}
       <ShowEditPanel
         open={showEditPanel}

@@ -205,8 +205,27 @@ describe('buildTodayPanel (MYK9-3294)', () => {
       ]),
     ]);
     expect(summary([duplicate.next!, ...duplicate.later])).toEqual([
-      'Hazel: Container Novice A · Saturday (1) · at 9:15 AM',
-      'Hazel: Container Novice A · Saturday (1) · at 1:30 PM',
+      'Hazel: Container Novice A · at 9:15 AM',
+      'Hazel: Container Novice A · at 1:30 PM',
+    ]);
+  });
+
+  it('falls back to the raw trial number when the name already contains it', () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container Novice A', undefined, {
+          trialName: 'Saturday 12/12',
+          trialNumber: '1',
+        }),
+        cls('h2', 'Container Novice A', undefined, {
+          trialName: 'Saturday 12/12',
+          trialNumber: '2',
+        }),
+      ]),
+    ]);
+    expect(summary(model.untimed)).toEqual([
+      'Hazel: Container Novice A · #1',
+      'Hazel: Container Novice A · #2',
     ]);
   });
 

@@ -23,22 +23,31 @@ import { todayCheckIn } from './todayCheckIn';
 
 /** One class a dog still has to run today. */
 
+/** What can tell two same-named classes of one dog apart, in the order a person reads them. */
+const CLASS_DISCRIMINATORS: ReadonlyArray<(cls: MyShowClass) => string | null> = [
+  cls => formatTrialIdentity(cls.trialName, cls.trialNumber),
+  // formatTrialIdentity drops a number the name already contains ("Saturday 12/12" holds "1").
+  cls => (cls.trialNumber?.trim() ? `#${cls.trialNumber.trim()}` : null),
+  cls => (cls.startTime ? `at ${formatClassTime(cls.startTime)}` : null),
+];
+
 /**
- * A class's name, with its trial when the same dog has another class of that name today (two
- * trials of one show run the same class), so a check-in or retry always says which one it means.
- * The trial identity combines name and number ("Saturday (2)"); if even that matches, the posted
- * start time tells them apart.
+ * A class's name, made unique among the dog's classes so a check-in or retry always says which
+ * one it means (two trials of one show run the same class). Each discriminator is added only
+ * while another same-named class still matches on everything shown so far: the trial identity
+ * first, then the raw trial number, then the posted start time.
  */
 export function todayClassLabel(cls: MyShowClass, dog: MyShowDog): string {
-  const twins = dog.classes.filter(other => other.id !== cls.id && other.name === cls.name);
-  if (twins.length === 0) return cls.name;
-  const identity = formatTrialIdentity(cls.trialName, cls.trialNumber);
-  const parts = [cls.name, identity];
-  const stillSame = twins.some(
-    other => formatTrialIdentity(other.trialName, other.trialNumber) === identity
-  );
-  if (stillSame && cls.startTime) parts.push(`at ${formatClassTime(cls.startTime)}`);
-  return parts.filter(Boolean).join(' · ');
+  let twins = dog.classes.filter(other => other.id !== cls.id && other.name === cls.name);
+  const parts = [cls.name];
+  for (const discriminate of CLASS_DISCRIMINATORS) {
+    if (twins.length === 0) break;
+    const value = discriminate(cls);
+    if (!twins.some(other => discriminate(other) !== value)) continue;
+    if (value) parts.push(value);
+    twins = twins.filter(other => discriminate(other) === value);
+  }
+  return parts.join(' · ');
 }
 
 export interface TodayRun {

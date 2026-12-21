@@ -54,4 +54,16 @@ describe('countShowReview', () => {
   it('counts a checked-in class as accepted, not as waiting on the secretary', () => {
     expect(count(rowFrom('ci', 'checked-in'))).toEqual({ accepted: 1, pendingReview: 0 });
   });
+
+  // Codex, PR 5560: scored classes stay accepted, so the total holds as a multi-day show runs.
+  it('keeps completed and in-ring classes in the accepted count beside upcoming ones', () => {
+    expect(
+      count(
+        rowFrom('done', 'completed'),
+        rowFrom('scored', 'confirmed', 'completed'),
+        rowFrom('ring', 'confirmed', 'in-ring'),
+        rowFrom('next', 'accepted')
+      )
+    ).toEqual({ accepted: 4, pendingReview: 0 });
+  });
 });

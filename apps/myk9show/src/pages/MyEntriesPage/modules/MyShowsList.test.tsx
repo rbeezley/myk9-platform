@@ -15,6 +15,7 @@ import { heartlandRows, makeClass, makeRow, NOW, toOrders } from '@/test/fixture
 import { applyEntryScope } from './entryScopeFilter';
 import { buildScopeMessage } from './entryScopeMessage';
 import { MyShowsList, useMyShowGroups, type MyShowsListProps } from './MyShowsList';
+import { chooseClassOption, findClassOption, optionsButtonName } from './classDoor.testHelpers';
 
 function renderList(overrides: Partial<MyShowsListProps> = {}) {
   const props: MyShowsListProps = {
@@ -179,8 +180,10 @@ describe('MyShowsList — check-in controls', () => {
     const onOpenCheckIn = vi.fn();
     renderList({ onOpenCheckIn });
 
-    await user.click(
-      screen.getByRole('button', { name: /^Change check-in for .*, Interior Advanced$/ })
+    await chooseClassOption(
+      user,
+      screen.getByRole('button', { name: optionsButtonName('Willow', 'Interior Advanced') }),
+      /^Change check-in for Willow, Interior Advanced$/
     );
 
     expect(onOpenCheckIn).toHaveBeenCalledTimes(1);
@@ -228,7 +231,7 @@ describe('MyShowsList — the self-check-in cascade and settled classes (task 3.
     ).toBeVisible();
   });
 
-  it('puts today first and keeps the confirmation after reloading saved rows', () => {
+  it('puts today first and keeps the confirmation after reloading saved rows', async () => {
     const rows = twoClassesTodayRows();
     const classes = rows[0].classes;
     classes[0].trialDate = new Date(2026, 9, 23);
@@ -241,7 +244,12 @@ describe('MyShowsList — the self-check-in cascade and settled classes (task 3.
         .compareDocumentPosition(screen.getByText('Interior Novice A')) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    expect(screen.getByText('Change check-in')).toBeVisible();
+    const item = await findClassOption(
+      userEvent.setup(),
+      screen.getByRole('button', { name: optionsButtonName('Pilot', 'Buried Novice A') }),
+      /^Change check-in for Pilot, Buried Novice A$/
+    );
+    expect(item).toHaveTextContent('Change check-in');
   });
 
   it('puts a dog running today first and retries only the outstanding class', async () => {

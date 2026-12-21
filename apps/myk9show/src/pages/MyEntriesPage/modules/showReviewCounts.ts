@@ -14,6 +14,7 @@ import { EntryStatus } from '@/types/show-registration-types';
 import type { EntryClass, MyEntry } from './my-entries-types';
 import { isExpectedClass } from './myShowLifecycle';
 import { isAwaitingSecretaryDecision } from './paidStripSeen';
+import type { EntryStatusKind } from '@/services/entryDisplay/entryDisplaySelectors';
 
 export interface ShowReviewCounts {
   accepted: number;
@@ -29,6 +30,16 @@ function isWaitlistPlace(cls: EntryClass): boolean {
   );
 }
 
+/**
+ * Kinds the secretary has accepted, including day-of progress: a class stays accepted once its dog
+ * is in the ring or scored, so the count never falls as a multi-day show runs (Codex, PR 5560).
+ */
+const ACCEPTED_KINDS: ReadonlySet<EntryStatusKind> = new Set<EntryStatusKind>([
+  'accepted',
+  'in_ring',
+  'completed',
+]);
+
 export function countShowReview(orders: readonly MyEntry[]): ShowReviewCounts {
   let accepted = 0;
   let pendingReview = 0;
@@ -41,7 +52,7 @@ export function countShowReview(orders: readonly MyEntry[]): ShowReviewCounts {
       // rows still wait on the secretary.
       if (isAwaitingSecretaryDecision(cls.entryStatus, cls.entryStatusKind)) {
         pendingReview += 1;
-      } else if (cls.entryStatusKind === 'accepted' || cls.entryStatusKind === 'in_ring') {
+      } else if (ACCEPTED_KINDS.has(cls.entryStatusKind)) {
         accepted += 1;
       }
     }

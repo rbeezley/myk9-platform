@@ -131,7 +131,7 @@ _Step 4 — Receipt:_
 9. After payment, you're returned to myK9Show with **Entry Submitted Successfully!** and your confirmation number.
 10. Your entry starts as **Pending review** — it moves to **Accepted** once the secretary reviews it.
 
-**Entered the wrong class?** Leaving a class and entering another are separate steps. On **My Shows**, use **Pull or withdraw…** on the class row (Section 9), then the show's **Actions → Add entry** to pick the right class. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
+**Entered the wrong class?** On **My Shows**, open the class row's **Options** menu and choose **Change or leave this class**. It lists what you can do for that class. Use **Move to a different class** when it is offered: it asks the secretary to move the entry, so you keep your entry and do not enter again. If you already asked, the row says the change is waiting for the secretary, and **Take back request** cancels it. If you are unsure, use **Message the show secretary** under **Actions** before you pull or withdraw (Section 9), because leaving a class does not by itself refund the fee. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
 
 ### Waitlists are free
 
@@ -223,7 +223,7 @@ On the day of the trial, on My Shows, a class that is open for check-in shows a 
 
 ![E-14: Entry card — a class row with the Check in link and the Check in for button](../screenshots/E-14.png)
 
-Once you check in, the class row reads **checked in** and the dog's card shows **Checked in**. Use **change** on the row to tell the secretary you are **at the gate**, have a **conflict**, or that the dog is **pulled** from that class. That last choice only tells the secretary. It does not withdraw the entry or change the fee.
+Once you check in, the class row reads **checked in** and the dog's card shows **Checked in**. Use **Change check-in** in the row's **Options** menu to tell the secretary you are **at the gate**, have a **conflict**, or that the dog is **pulled** from that class. That last choice only tells the secretary. It does not withdraw the entry or change the fee.
 
 ![E-15: Entry card — Checked in badge and a class row reading checked in](../screenshots/E-15.png)
 
@@ -268,7 +268,7 @@ The reasons a show accepts depend on its registry: AKC and UKC accept both; ASCA
 
 To leave a class:
 
-1. On **My Shows**, find the class on your dog's card and tap **Pull or withdraw…**.
+1. On **My Shows**, find the class on your dog's card, tap **Options**, then **Change or leave this class**, then **Pull or withdraw**.
 2. Choose **Withdraw** (and pick the reason) or **Pull**.
 3. Confirm with **Withdraw entry** or **Pull entry**. **Keep my entry** closes without changing anything.
 

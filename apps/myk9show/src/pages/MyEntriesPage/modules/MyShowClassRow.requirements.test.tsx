@@ -3,6 +3,7 @@
  * class card opens, with the time limit and when it was set. It reads the class from this
  * device's replica, so it works before show day when Ringside is closed to exhibitors.
  */
+import { chooseClassOption, findClassOption, optionsButtonName } from './classDoor.testHelpers';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -67,8 +68,10 @@ beforeEach(() => {
 describe('My Shows class row Requirements link (MYK9-2137)', () => {
   it('opens the read-only Requirements view with the time limit and when it was set', async () => {
     renderRow([makeClass()]);
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Requirements for Container Novice A' })
+    await chooseClassOption(
+      userEvent.setup(),
+      screen.getByRole('button', { name: optionsButtonName() }),
+      'Requirements for Container Novice A'
     );
 
     const dialog = await screen.findByRole('dialog');
@@ -82,22 +85,30 @@ describe('My Shows class row Requirements link (MYK9-2137)', () => {
     expect(within(dialog).queryByText(/entr(y|ies)/)).not.toBeInTheDocument();
   });
 
-  it('offers no link on a row whose class has not replicated yet', () => {
+  it('offers no Requirements item on a row whose class has not replicated yet', async () => {
     renderRow([makeClass({ unresolved: true })]);
-    expect(screen.queryByRole('button', { name: /^Requirements for/ })).not.toBeInTheDocument();
+    const options = screen.queryByRole('button', { name: optionsButtonName() });
+    if (options) {
+      await userEvent.setup().click(options);
+      await screen.findByRole('menu');
+    }
+    expect(screen.queryByRole('menuitem', { name: /^Requirements for/ })).not.toBeInTheDocument();
   });
 
-  it('reads "Requirements", capitalized like the other row verbs', () => {
+  it('reads "Requirements", capitalized like the other row verbs', async () => {
     renderRow([makeClass()]);
-    expect(
-      screen.getByRole('button', { name: 'Requirements for Container Novice A' })
-    ).toHaveTextContent(/^Requirements$/);
+    const item = await findClassOption(
+      userEvent.setup(),
+      screen.getByRole('button', { name: optionsButtonName() }),
+      'Requirements for Container Novice A'
+    );
+    expect(item).toHaveTextContent(/^Requirements$/);
   });
 
   it('puts no separator glyph in the actions line, so no wrapped line starts or ends on one', () => {
     renderRow([makeClass({ trialDate: day('2026-10-24') })]);
-    const link = screen.getByRole('button', { name: 'Requirements for Container Novice A' });
-    const state = link.closest('.myk9-entries-class-state') as HTMLElement;
+    const options = screen.getByRole('button', { name: optionsButtonName() });
+    const state = options.closest('.myk9-entries-class-state') as HTMLElement;
     expect(state).not.toBeNull();
     expect(state.textContent).not.toContain('·');
   });

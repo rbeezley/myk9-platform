@@ -2,8 +2,10 @@
  * MYK9-2988: a class row leads with day and time, groups the running order with the check-in
  * state, and keeps change, requirements and withdraw as a separate, labelled secondary line.
  */
+import { findClassOption } from './classDoor.testHelpers';
 import { describe, it, expect, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
 import { MyShowsList } from './MyShowsList';
@@ -80,7 +82,7 @@ describe('MyShowClassRow time-first layout', () => {
     expect(await screen.findByText('Time not posted')).toBeInTheDocument();
   });
 
-  it('puts the running order with the status, and the secondary verbs in their own labelled line', async () => {
+  it('puts the running order with the status, and the secondary verbs in their own labelled menu', async () => {
     renderRows([
       makeClass({ id: 'a', classId: 'class-1', trialDate: day('2026-10-25'), runOrder: 5 }),
     ]);
@@ -88,12 +90,15 @@ describe('MyShowClassRow time-first layout', () => {
     expect(order).toHaveTextContent('Running order 5');
     expect(order.closest('.myk9-entries-class-status')).not.toBeNull();
     const row = order.closest('.myk9-entries-class-row') as HTMLElement;
-    const tools = row.querySelector('.myk9-entries-class-tools') as HTMLElement;
-    expect(within(tools).getByRole('button', { name: /Requirements for/ })).toHaveTextContent(
+    const tools = row.querySelector('.myk9-entries-class-options') as HTMLElement;
+    const options = within(tools).getByRole('button', { name: /^Options for / });
+    expect(options).toHaveTextContent('Options');
+    const user = userEvent.setup();
+    expect(await findClassOption(user, options, /Requirements for/)).toHaveTextContent(
       'Requirements'
     );
     expect(
-      within(tools).getByRole('button', { name: /^Change or leave this class:/ })
+      screen.getByRole('menuitem', { name: /^Change or leave this class:/ })
     ).toHaveTextContent('Change or leave this class');
     expect(within(tools).queryByTestId('class-row-running-order')).toBeNull();
   });

@@ -89,8 +89,9 @@ export async function walkWizardScreens(
  * and Pull or withdraw. Each opens a dialog that is read and closed; nothing is changed.
  */
 const POPUP = '[role="dialog"], [role="alertdialog"]';
-// MYK9-3180: Change class and Pull or withdraw are choices inside the one "Change or leave this
-// class" door, so each opens the door first.
+// MYK9-3294: each class row keeps its secondary actions in one "Options" menu. MYK9-3180: Change
+// class and Pull or withdraw are choices inside its "Change or leave this class" door.
+const OPTIONS = /^Options for /;
 const DOOR = /^Change or leave this class: /;
 const ENTRY_ACTIONS = [
   ['Change class', DOOR, /^Move to a different class/],
@@ -108,31 +109,37 @@ export async function walkEntryActionScreens(
   capture: Capture
 ): Promise<string[]> {
   const missed: string[] = [];
-  for (const [name, button, choice] of ENTRY_ACTIONS) {
+  for (const [name, item, choice] of ENTRY_ACTIONS) {
     await page.goto('/exhibitor/entries');
     await waitForScreenText(page);
-    if (choice) {
-      // Leave-only rows (checked in, request pending) have no Move choice: open each door until
-      // one offers it.
-      const doors = page.getByRole('button', { name: button });
-      const count = await doors.count();
-      let opened = false;
-      for (let i = 0; i < count && !opened; i += 1) {
-        await doors.nth(i).click();
-        const option = page.getByRole('button', { name: choice });
-        if ((await option.count()) > 0) {
-          await option.click();
-          opened = true;
-        } else {
-          await page.keyboard.press('Escape');
-        }
-      }
-      if (!opened) {
-        missed.push(`exhibitor entries: ${name} (no row offers it)`);
+    // Not every row offers every item (leave-only rows have no Move choice; unresolved rows no
+    // Requirements): open each row's Options until one leads to it.
+    const menus = page.getByRole('button', { name: OPTIONS });
+    const count = await menus.count();
+    let opened = false;
+    for (let i = 0; i < count && !opened; i += 1) {
+      await menus.nth(i).click();
+      const menuItem = page.getByRole('menuitem', { name: item });
+      if ((await menuItem.count()) === 0) {
+        await page.keyboard.press('Escape');
         continue;
       }
-    } else {
-      await page.getByRole('button', { name: button }).first().click();
+      await menuItem.first().click();
+      if (!choice) {
+        opened = true;
+        continue;
+      }
+      const option = page.getByRole('button', { name: choice });
+      if ((await option.count()) > 0) {
+        await option.click();
+        opened = true;
+      } else {
+        await page.keyboard.press('Escape');
+      }
+    }
+    if (!opened) {
+      missed.push(`exhibitor entries: ${name} (no row offers it)`);
+      continue;
     }
     await page.locator(POPUP).first().waitFor();
     const lines = await capture(`exhibitor entries: ${name}`, POPUP);

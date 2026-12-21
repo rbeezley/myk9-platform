@@ -124,8 +124,17 @@ class Meter {
         });
       }
     });
+    if (process.env.REQUEST_BUDGET_CPU) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.REQUEST_BUDGET_CPU) });
+    const t0 = performance.now();
+    const starts = new Map<string, { t: number; u: string }>();
+    cdp.on('Network.loadingFinished', event => {
+      const st = starts.get(event.requestId);
+      if (st && !st.u.startsWith('OPTIONS')) console.info(`DONE ${((performance.now() - t0) / 1000).toFixed(1)} took=${Math.round(performance.now() - st.t)}ms ${st.u}`);
+    });
     cdp.on('Network.requestWillBeSent', event => {
+      if ((process.env.REQUEST_BUDGET_TRACE ?? '1') && event.request.method !== 'OPTIONS') console.info(`TRACE ${((performance.now() - t0) / 1000).toFixed(1)} ${meter.phase} ${event.request.method} ${event.request.url.replace(/^https?:\/\/[^/]+/, '').slice(0, 220)}`);
       sent.set(event.requestId, { phase: meter.phase, method: event.request.method });
+      if ((process.env.REQUEST_BUDGET_TRACE ?? '1')) starts.set(event.requestId, { t: performance.now(), u: event.request.method + ' ' + event.request.url.replace(/^https?:\/\/[^/]+/, '').slice(0, 90) });
       meter.events.push({
         method: event.request.method,
         url: event.request.url,

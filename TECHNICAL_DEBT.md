@@ -1188,6 +1188,8 @@ Low because monitoring works and doesn't cause issues.
 
 **Resolution (Sprint 29, 2026-02-06):** Deleted ~8,500 lines of dead performance monitoring code. Removed: `integrator/` directory (5 files), `mobile/` directory (6 files), 9 individual dead files, `PerformanceMonitoringDashboard.tsx`, associated hook and import references. Kept: `RealUserMonitoring.ts`, `PerformanceBudgets.ts` (actively used). Typecheck clean after deletion.
 
+**Update (MYK9-3302, 2026-12-21):** `PerformanceBudgets.ts` had no importers by December 2026 and was not in the built or live production bundle, so it was deleted. `RealUserMonitoring.ts` (with its `PERFORMANCE_BUDGETS` in `RealUserMonitoring.constants.ts`) is kept.
+
 **Status:** ✅ Resolved
 
 ---

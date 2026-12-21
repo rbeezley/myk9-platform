@@ -62,7 +62,6 @@ const CODE_SPLIT_CANDIDATES = [
   'react-big-calendar',
   'recharts',
   '@tiptap/react',
-  'react-to-print',
   'jspdf',
   'xlsx',
 ];

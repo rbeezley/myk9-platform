@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3294",
-  "kb": 8,
-  "reason": "My Shows Today panel check-in (per-class, per-dog and all-dogs buttons with retry of only the failed classes) runs on the precached My Shows route; the build measured 3.5 KB over, and the margin covers other open PRs' allowances shifting the base."
+  "kb": 12,
+  "reason": "My Shows redesign on the precached My Shows route: Today panel check-in (per-class, per-dog and all-dogs buttons with retry of only the failed classes), the Results section after a show, and the followed-clubs shows list when nothing is upcoming. Builds measured 3.5 KB and then 1.7 KB over; the margin covers other open PRs' allowances shifting the base."
 }

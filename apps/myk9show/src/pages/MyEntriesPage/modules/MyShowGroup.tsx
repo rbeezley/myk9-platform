@@ -136,7 +136,9 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
     (a, b) => Number(hasRunToday(b, now)) - Number(hasRunToday(a, now))
   );
   const resultsPrompt = findResultsPromptTarget(group, resultsPromptClassId);
-  const money = deriveShowMoneyState(group.orders, now, source);
+  // The show's FULL order set, never the filtered rows: Needs your attention quotes the balance
+  // from every order of the show, so the card must quote the same figure under any filter.
+  const money = deriveShowMoneyState(allOrders, now, source);
   const moneyUnknown = money.kind === 'unknown';
 
   const refunds = refundNotesByDog(group.orders, source);
@@ -323,8 +325,8 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
               {money.dueDogNames.length > 1 ? 'entries are' : 'entry is'} waiting on payment
             </p>
             <p className="myk9-entries-strip-body">
-              {formatPaymentCents(money.amountCents, 'USD')} in entry fees due. Finish paying is
-              under Needs your attention, at the top of this page.
+              {formatPaymentCents(money.amountCents, 'USD')} in entry fees due.{' '}
+              {balanceDueWhereToPay(money.paymentHref, group.showId)}
             </p>
           </div>
         </div>
@@ -476,3 +478,17 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
     </section>
   );
 };
+
+/**
+ * Where the card's balance strip sends the exhibitor. It mirrors the Needs your attention item for
+ * the same show: a cart link there means a Finish paying button; without one, the item shows the
+ * same fallback named here, so the card never points at a button that is not on the page.
+ */
+export function balanceDueWhereToPay(
+  paymentHref: string | null,
+  showId: string | undefined
+): string {
+  if (paymentHref) return 'Finish paying is under Needs your attention, at the top of this page.';
+  if (showId) return 'Contact the show secretary to pay.';
+  return 'Payment options are still loading.';
+}

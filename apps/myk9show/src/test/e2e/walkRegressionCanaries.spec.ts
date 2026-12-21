@@ -238,7 +238,10 @@ test('an owed entry is never reported as paid on My Shows or My Payments (MYK9-4
     `${owed.length} own entries are pending with a fee, so a show card must offer Pay`
   ).toBeVisible({ timeout: 30000 });
   // The amount must sit in the same item as the link, not anywhere on the page.
-  const strip = page.getByTestId('attention-payment').filter({ has: payLink }).first();
+  const strip = page
+    .getByTestId('attention-payment')
+    .filter({ has: page.getByRole('link', { name: /^Finish paying/ }) })
+    .first();
   await expect(
     strip.getByText(/\$[\d,]+\.\d{2} in entry fees due/),
     'Needs your attention states the amount owed beside its Finish paying link'

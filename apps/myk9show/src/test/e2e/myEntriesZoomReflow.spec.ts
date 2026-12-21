@@ -171,7 +171,10 @@ function registerZoomReflowChecks(
         const payLink = page
           .getByTestId('needs-attention')
           .getByRole('link', { name: /^Finish paying/ });
-        const strip = page.getByTestId('attention-payment').filter({ has: payLink }).first();
+        const strip = page
+          .getByTestId('attention-payment')
+          .filter({ has: page.getByRole('link', { name: /^Finish paying/ }) })
+          .first();
         const moneyChecks = [
           ['Finish paying link', strip.getByRole('link', { name: /^Finish paying/ })],
           ['amount owed', strip.getByText(/\$[\d,]+\.\d{2} in entry fees due/)],

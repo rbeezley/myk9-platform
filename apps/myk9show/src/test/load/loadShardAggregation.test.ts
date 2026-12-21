@@ -288,6 +288,50 @@ describe('distributed load aggregation', () => {
     );
   });
 
+  it('keeps each shard verification and tells an unfinished check from a real gap', () => {
+    const artifacts = Array.from({ length: DISTRIBUTED_G9_SHARD_COUNT }, (_, index) =>
+      shardArtifact(index)
+    );
+    artifacts[0].observation.persistedScores = null;
+    artifacts[0].observation.persistenceVerifications = [
+      {
+        status: 'incomplete',
+        expected: 8,
+        observed: null,
+        missingEntryIds: [],
+        attempts: [{ startedAfterMs: 0, durationMs: 15_000, outcome: 'timeout', status: 0 }],
+      },
+    ];
+    artifacts[2].observation.persistenceVerifications = [
+      {
+        status: 'mismatch',
+        expected: 8,
+        observed: 7,
+        missingEntryIds: ['entry-27'],
+        attempts: [{ startedAfterMs: 0, durationMs: 90, outcome: 'ok', status: 200 }],
+      },
+    ];
+    const result = aggregateLoadShardArtifacts(
+      JSON.parse(JSON.stringify(artifacts)),
+      G9_NORMAL_SCENARIO,
+      platformArtifact()
+    );
+
+    expect(result.observation.persistenceVerifications?.map(v => [v.shardIndex, v.status])).toEqual(
+      [
+        [0, 'incomplete'],
+        [2, 'mismatch'],
+      ]
+    );
+    const failures = evaluateLoadResult(G9_NORMAL_SCENARIO, result.observation).failures;
+    expect(failures).toContain(
+      'Persisted-score verification was incomplete on shard 0: persistence is unknown, not confirmed lost.'
+    );
+    expect(failures).toContain(
+      'Persisted scores were missing on the server: 1 expected score(s) not found on shard 2.'
+    );
+  });
+
   it('combines every manifest without summing temporally disjoint shard peaks', () => {
     const result = aggregateLoadShardArtifacts(
       Array.from({ length: DISTRIBUTED_G9_SHARD_COUNT }, (_, index) => shardArtifact(index)),

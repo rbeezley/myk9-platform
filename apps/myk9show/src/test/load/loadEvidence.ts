@@ -22,6 +22,7 @@ import { renderStartDistribution } from './loadStartDistribution';
 import { renderDatabaseActivity } from './loadPlatformDatabase';
 import { renderPressureEvidence } from './loadPlatformPressure';
 import { renderResourceEvidence } from './loadPlatformResources';
+import { describePersistenceVerifications } from './loadPersistenceReport';
 import { renderDatabaseCost } from './loadStatementCost';
 
 /** The version a record carries, or an honest gap for one written before versions existed. */
@@ -212,7 +213,7 @@ ${noVerdict}${notComparable}- Generated: ${evidence.generatedAt}
 - Writes parked as refused on devices: ${evidence.observation.parkedReplicationWrites}
 - Replication queue telemetry failures: ${evidence.observation.queueTelemetryFailures}
 - Persisted scores expected/observed: ${evidence.observation.expectedPersistedScores} / ${evidence.observation.persistedScores}
-- Platform CPU/IO peak: ${platform?.peakCpuPercent ?? 'missing'} / ${platform?.peakIoPercent ?? 'missing'}%
+${describePersistenceVerifications(evidence.observation.persistenceVerifications)}- Platform CPU/IO peak: ${platform?.peakCpuPercent ?? 'missing'} / ${platform?.peakIoPercent ?? 'missing'}%
 - Observed CPU/IO peak (lower bound; reported even when sampling was incomplete): ${platform?.observedPeakCpuPercent ?? 'missing'} / ${platform?.observedPeakIoPercent ?? 'missing'}%
 - Observed connections peak (lower bound): ${platform?.observedPeakConnections ?? 'missing'}
 - Database connections peak/cap: ${platform?.peakConnections ?? 'missing'} / ${platform?.connectionCap ?? 'missing'}

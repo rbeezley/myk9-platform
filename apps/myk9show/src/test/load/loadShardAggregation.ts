@@ -305,6 +305,12 @@ export function aggregateLoadShardArtifacts(
           shardIndex: artifact.shard.index,
         }))
       ),
+      persistenceVerifications: artifacts.flatMap(artifact =>
+        (artifact.observation.persistenceVerifications ?? []).map(verification => ({
+          ...verification,
+          shardIndex: artifact.shard.index,
+        }))
+      ),
       platform,
     },
   };

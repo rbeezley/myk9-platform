@@ -60,6 +60,7 @@ export function buildShowTodayCardItems(
         dogName: dog.dogName,
         nextClassName: next?.name ?? null,
         nextClassTime: next?.startTime ?? null,
+        nextClassRing: next?.ring ?? null,
         allDone: !next,
         sort: minutes(next?.startTime),
       });
@@ -76,6 +77,7 @@ export function buildShowTodayCardItems(
         dogName: dog.dogName,
         nextClassName: dog.nextClassName,
         nextClassTime: dog.nextClassTime,
+        nextClassRing: dog.nextClassRing,
         allDone: dog.allDone,
       })),
     });

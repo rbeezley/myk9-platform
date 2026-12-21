@@ -195,6 +195,8 @@ export const mapReplicatedClassToEntryRow = (cls: ReplicatedClass): Record<strin
     description: 'description',
     trial_id: 'trialId',
     start_time: 'startTime',
+    // MYK9-3294: where the class runs, once the secretary posts it.
+    ring: 'ring',
     // MYK9-2709: the own result reads preliminary until the judge initials, offline too.
     judge_signed_off_at: 'judgeSignedOffAt',
   }),

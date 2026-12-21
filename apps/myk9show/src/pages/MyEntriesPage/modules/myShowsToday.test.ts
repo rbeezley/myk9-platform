@@ -38,6 +38,20 @@ describe('buildShowTodayCardItems (MYK9-2988)', () => {
     ]);
   });
 
+  it("carries the next class's posted ring, and null when none is posted (MYK9-3294)", () => {
+    const [show] = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container 1', '9:15 AM', { ring: 'Ring 2' }),
+        cls('h2', 'Interior 2', '1:30 PM', { ring: 'Gym' }),
+      ]),
+      dogRow('bear', 'Bear', [cls('b1', 'Interior 1', '10:40 AM')]),
+    ]);
+    expect(show?.dogs.map(d => [d.dogName, d.nextClassRing])).toEqual([
+      ['Hazel', 'Ring 2'],
+      ['Bear', null],
+    ]);
+  });
+
   it('keeps a missing time null and sorts it after timed dogs', () => {
     const [show] = build([
       dogRow('willow', 'Willow', [cls('w1', 'Exterior 1', undefined)]),

@@ -15,7 +15,11 @@ const SIZES = [
   { width: 390, height: 844 },
   { width: 375, height: 667 },
   { width: 320, height: 667 },
+  // Below 310px six whole-word tabs cannot fit; the strip falls back to shrinking tabs that may
+  // break a word, and must never scroll sideways (150% phone zoom, MYK9-643).
+  { width: 260, height: 563 },
 ] as const;
+const WHOLE_WORDS_FROM = 310;
 const LABELS = ['Show Desk', 'Needs Attention', 'Entry Forms', 'Finish', 'Reports', 'Details'];
 
 for (const size of SIZES) {
@@ -62,8 +66,10 @@ for (const size of SIZES) {
     // Positive control: all six destinations rendered, so the word check measured real labels.
     expect(tabs.map(t => t.name)).toEqual(LABELS);
     for (const tab of tabs) {
-      expect(tab.split, `"${tab.name}" must not break mid-word`).toEqual([]);
-      expect(tab.width, `"${tab.name}" tab width`).toBeGreaterThanOrEqual(44);
+      if (size.width >= WHOLE_WORDS_FROM) {
+        expect(tab.split, `"${tab.name}" must not break mid-word`).toEqual([]);
+        expect(tab.width, `"${tab.name}" tab width`).toBeGreaterThanOrEqual(44);
+      }
       expect(tab.height, `"${tab.name}" tab height`).toBeGreaterThanOrEqual(44);
       expect(tab.right, `"${tab.name}" stays on screen`).toBeLessThanOrEqual(size.width);
     }

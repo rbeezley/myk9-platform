@@ -246,7 +246,7 @@ test('captures the Entries open scene on the exhibitor’s phone and the secreta
     // count of entries is how the capture knows the new one has arrived. (A row's text runs its
     // elements together, so the count is matched after anything but a digit, not at a word edge.)
     const entryCount = async (row: Locator) =>
-      Number(/(\d+) Entr(?:y|ies)/.exec(await row.innerText())?.[1]);
+      Number(/(\d+)\s+Entr(?:y|ies)/.exec(await row.innerText())?.[1]);
     const entriesBefore = await entryCount(rows.filter({ hasText: 'Riley Parker' }).first());
     expect(entriesBefore, 'the exhibitor’s form is in the list').toBeGreaterThan(0);
     console.log('entries on the form before ::', entriesBefore);

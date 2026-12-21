@@ -153,6 +153,27 @@ describe('reportHasNothingToPrint (MYK9-3317)', () => {
     expect(check(id, { entries: two, dogId: 'd2' })).toBe(true);
   });
 
+  it('says the dog has no entry when the Dog filter names a dog outside the selection', () => {
+    const two = [
+      { id: 'e1', class_id: 'c1', dog_id: 'd1', entry_status: 'confirmed' },
+      { id: 'e2', class_id: 'c1', dog_id: 'd2', entry_status: 'withdrawn' },
+    ] as unknown as DbEntry[];
+    const reason = (dogId: string) =>
+      reportNothingToPrintReason({
+        report: getReportById('akc-scent-work-transfer-form'),
+        dataReady: true,
+        trialId: 'all',
+        classId: 'all',
+        trials,
+        classes,
+        entries: two,
+        dogId,
+      });
+    expect(reason('no-such-dog')).toBe('dog-not-in-selection');
+    expect(reason('d2')).toBe('all-set-aside');
+    expect(reason('d1')).toBeNull();
+  });
+
   it('counts an all-withdrawn trial as entries for the AKC Trial Secretary Report', () => {
     expect(check('trial-secretary-report', { entries: rowOf({ entry_status: 'withdrawn' }) })).toBe(
       false

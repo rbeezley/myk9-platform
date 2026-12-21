@@ -104,7 +104,7 @@ const NEEDS_DOG_AND_CLASS = 'Pick a trial, a class, and a dog above to enable th
 const NEEDS_ENTRIES = 'This form fills in from entries, and nobody has entered this selection yet.';
 /** Entries exist, but none is a dog this form lists (withdrawn, moved or held). */
 const ALL_MOVED_ENTRIES =
-  'None of the dogs in this selection go on this form (for example withdrawn, moved or held), so there is nothing to fill in.';
+  'None of the dogs in this selection go on this form, so there is nothing to fill in.';
 
 export function useAKCOfficialPdfAction({
   reportType,

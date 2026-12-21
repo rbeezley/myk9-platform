@@ -98,7 +98,7 @@ describe('official PDF download on a trial with no entries (MYK9-3317)', () => {
       const result = action(reportType, propsFor(registry, [entry({ entryStatus: 'moved' })]));
       expect(result?.disabled).toBe(true);
       expect(result?.disabledReason).toBe(
-        'None of the dogs in this selection go on this form (for example withdrawn, moved or held), so there is nothing to fill in.'
+        'None of the dogs in this selection go on this form, so there is nothing to fill in.'
       );
     }
   );

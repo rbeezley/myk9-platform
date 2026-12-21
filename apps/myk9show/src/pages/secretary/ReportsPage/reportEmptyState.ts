@@ -24,8 +24,11 @@ export const EMPTY_REPORT_NOTICE_ID = 'empty-report-notice';
 /** Reports with their own panel that never reaches the preview's empty check. */
 const OWN_PANEL_REPORT_IDS: ReadonlySet<string> = new Set(['armband-labels', 'result-labels']);
 
-/** Why a report has nothing to print: no dog entered, or every dog is one the report leaves off. */
-export type NothingToPrintReason = 'no-entries' | 'all-set-aside';
+/**
+ * Why a report has nothing to print: no dog entered, every dog is one the report leaves off, or
+ * the Dog filter's dog has no entry in the selection at all.
+ */
+export type NothingToPrintReason = 'no-entries' | 'all-set-aside' | 'dog-not-in-selection';
 
 /** The entries that satisfy `predicate`, mapped once per entries array (the page calls this each render). */
 const mappedRows = new WeakMap<object, ReportEntry[]>();
@@ -47,7 +50,8 @@ function narrowToDog(entries: DbEntry[], dogId: string): DbEntry[] {
 /**
  * Null when the report has something to print (or is still loading). Otherwise why not: `no-entries`
  * when the selection holds no entry at all, `all-set-aside` when it holds some but every one is a
- * row this report leaves off (withdrawn, pulled, moved), judged by the report's own row predicate.
+ * row this report leaves off (withdrawn, pulled, moved), judged by the report's own row predicate,
+ * `dog-not-in-selection` when the Dog filter names a dog with no entry in the selection.
  */
 export function reportNothingToPrintReason(input: {
   report: ReportDefinition | undefined;
@@ -90,6 +94,7 @@ export function reportNothingToPrintReason(input: {
   // A specific dog on a report with a Dog filter: judge only that dog's rows.
   const scoped =
     report?.supportsDogFilter && dogId && dogId !== 'all' ? narrowToDog(entries, dogId) : entries;
+  if (scoped !== entries && !hasEntriesIn(scoped)) return 'dog-not-in-selection';
   return hasEntriesIn(entriesPassing(scoped, predicate)) ? null : 'all-set-aside';
 }
 

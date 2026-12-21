@@ -6,6 +6,7 @@ import { printIframe } from '../reportPreviewUtils';
 import { FOREIGN_REPORT_NOTICE_ID } from '../reportScopedRegistries';
 import { getReportById } from '@/lib/reports/reportRegistry';
 import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
+import type { ReportEntryFormData } from '@/lib/reports/types';
 import type { Show } from '@/types/show-types';
 import { fromAny } from '@total-typescript/shoehorn';
 
@@ -181,7 +182,83 @@ describe('ReportPreview', () => {
         )
       );
       expect(screen.queryByTitle('Report Preview')).not.toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent('None of the dogs in this selection');
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'This dog has no entry in this selection.'
+      );
+    });
+
+    // The empty gate passes (a live `entries` row), but the hosted form data holds only withdrawn
+    // dogs, so the form renders no markup: the frame is marked empty and Print says so.
+    function entryForm(hostedState: 'ready' | 'refreshing' = 'ready') {
+      const withdrawnDog = {
+        dogId: 'dog-a',
+        callName: 'Rosie',
+        entries: [
+          {
+            id: 'entry-1',
+            trialId: 'trial-1',
+            classId: 'class-1',
+            element: 'Buried',
+            level: 'Novice',
+            armband: null,
+            handler: null,
+            handlerId: null,
+            submittedAt: null,
+            entryStatus: 'withdrawn',
+            checkInStatus: null,
+          },
+        ],
+      };
+      return (
+        <ReportPreview
+          reportType="akc-scent-work-entry-form"
+          show={show}
+          trials={trials}
+          classes={classes}
+          entries={[{ ...entries[0]!, entry_status: 'confirmed' } as DbEntry]}
+          trialId="trial-1"
+          classId="all"
+          dogId="all"
+          sortOrder="armband"
+          isLoading={false}
+          hosted={{
+            hostedState,
+            refetch: () => {},
+            entryFormData: fromAny<ReportEntryFormData, unknown>({
+              dogs: [withdrawnDog],
+              secretary: null,
+              trials: [],
+              show: null,
+              isLoading: false,
+              isError: false,
+            }),
+          }}
+          isError={false}
+          dataState="ready"
+        />
+      );
+    }
+
+    it('marks the frame empty when the rendered form has no markup, so Print says so', async () => {
+      render(entryForm());
+      const iframe = screen.getByTitle('Report Preview') as HTMLIFrameElement;
+      const print = vi.fn();
+      await waitFor(() => expect(iframe).toHaveAttribute('data-report-empty', 'true'));
+      iframe.contentWindow!.print = print;
+
+      expect(printIframe({ current: iframe })).toBe('empty');
+      expect(print).not.toHaveBeenCalled();
+    });
+
+    it('drops the empty mark when the hosted data is refreshing, so Print says building', async () => {
+      const { rerender } = render(entryForm());
+      const iframe = screen.getByTitle('Report Preview') as HTMLIFrameElement;
+      await waitFor(() => expect(iframe).toHaveAttribute('data-report-empty', 'true'));
+
+      rerender(entryForm('refreshing'));
+
+      await waitFor(() => expect(iframe).not.toHaveAttribute('data-report-empty'));
+      expect(printIframe({ current: iframe })).toBe('not-ready');
     });
 
     it('leaves the frame unmarked and prints when a form has a page', async () => {
@@ -219,7 +296,7 @@ describe('ReportPreview', () => {
       />
     );
     expect(screen.getByRole('status')).toHaveTextContent(
-      'None of the dogs in this selection go on this report (for example withdrawn, moved or held), so there is nothing to print.'
+      'None of the dogs in this selection go on this report, so there is nothing to print.'
     );
   });
 

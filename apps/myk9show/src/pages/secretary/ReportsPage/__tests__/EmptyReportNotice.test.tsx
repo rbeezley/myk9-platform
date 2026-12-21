@@ -12,8 +12,15 @@ describe('EmptyReportNotice (MYK9-3317)', () => {
     render(<EmptyReportNotice reason="all-set-aside" />);
     const notice = screen.getByRole('status');
     expect(notice).toHaveTextContent(
-      'None of the dogs in this selection go on this report (for example withdrawn, moved or held), so there is nothing to print.'
+      'None of the dogs in this selection go on this report, so there is nothing to print.'
     );
     expect(notice).not.toHaveTextContent('fills in once dogs are entered');
+  });
+
+  it('says the dog has no entry when the Dog filter names a dog outside the selection', () => {
+    render(<EmptyReportNotice reason="dog-not-in-selection" />);
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent('This dog has no entry in this selection.');
+    expect(notice).not.toHaveTextContent('go on this report');
   });
 });

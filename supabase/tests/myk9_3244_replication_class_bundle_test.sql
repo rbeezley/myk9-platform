@@ -334,7 +334,7 @@ BEGIN
       RAISE EXCEPTION 'FAIL P1 %: class % assignments differ from the caller''s read',
         p_label, v_class ->> 'id';
     END IF;
-    IF (v_class - 'judge_assignments') IS DISTINCT FROM (SELECT to_jsonb(r) - 'num_hides'
+    IF (v_class - 'judge_assignments') IS DISTINCT FROM (SELECT to_jsonb(r) - 'num_hides' - 'results_inputs_updated_at'
          - 'results_verified_fingerprint' FROM public.classes r WHERE r.id = (v_class ->> 'id')::uuid) THEN
       RAISE EXCEPTION 'FAIL P1 %: class % values differ from the stored row', p_label, v_class ->> 'id';
     END IF;

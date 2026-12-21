@@ -209,7 +209,7 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   UPDATE public.entries SET updated_at = '2000-01-01'
   WHERE show_id = '00000000-0000-0000-0000-000000136020';
-  UPDATE public.classes SET updated_at = '2000-01-01'
+  UPDATE public.classes SET updated_at = '2000-01-01', results_inputs_updated_at = '2000-01-01'
   WHERE id = '00000000-0000-0000-0000-000000136040';
   UPDATE public.trials SET updated_at = '2000-01-01'
   WHERE id = '00000000-0000-0000-0000-000000136030';

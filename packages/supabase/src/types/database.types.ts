@@ -1296,6 +1296,7 @@ export type Database = {
           num_hides: number | null
           qualifying_threshold: number | null
           reopened_after_closeout_at: string | null
+          results_inputs_updated_at: string | null
           results_released_at: string | null
           results_released_by: string | null
           results_verified_at: string | null
@@ -1364,6 +1365,7 @@ export type Database = {
           num_hides?: number | null
           qualifying_threshold?: number | null
           reopened_after_closeout_at?: string | null
+          results_inputs_updated_at?: string | null
           results_released_at?: string | null
           results_released_by?: string | null
           results_verified_at?: string | null
@@ -1431,6 +1433,7 @@ export type Database = {
           num_hides?: number | null
           qualifying_threshold?: number | null
           reopened_after_closeout_at?: string | null
+          results_inputs_updated_at?: string | null
           results_released_at?: string | null
           results_released_by?: string | null
           results_verified_at?: string | null

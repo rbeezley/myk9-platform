@@ -164,6 +164,9 @@ export async function startLoadPlatformSampler(
   // A rescued blip would otherwise leave no trace, hiding that the Metrics API
   // is degrading and that the retry widened that sample's window past nominal.
   let resourceRetries = 0;
+  // Stale answers read again later in their slot (MYK9-3258), kept apart from
+  // transport retries so the artifact still shows how often counters were stale.
+  let staleRereads = 0;
   let peakCpuPercent = Number.NaN;
   let peakIoPercent = Number.NaN;
   let previousResources = initialResources;
@@ -234,7 +237,7 @@ export async function startLoadPlatformSampler(
         cpuCountersUnchanged(previousResources, first) &&
         resourceRereadFits(slotStartedAt, Date.now())
           ? rereadAfterStale(env, first, () => {
-              resourceRetries += 1;
+              staleRereads += 1;
             })
           : first
       )
@@ -366,6 +369,8 @@ export async function startLoadPlatformSampler(
           sampleResources(false);
         }
         await Promise.all(pendingSamples);
+        // Probes end here; the final statement reads below are not probe time.
+        const samplingEndedAt = Date.now();
         connectionProbe.close();
 
         let finalSnapshotAtMs = Date.now();
@@ -399,12 +404,13 @@ export async function startLoadPlatformSampler(
           attempts: resourceAttempts,
           succeeded: resourceSuccesses,
           retried: resourceRetries,
+          ...(staleRereads > 0 ? { staleRereads } : {}),
           failures: resourceFailures,
         };
         const connectionSampling = {
           attempts: connectionAttempts,
           succeeded: connectionSuccesses,
-          ...connectionMisses.summary(Date.now()),
+          ...connectionMisses.summary(samplingEndedAt),
         };
         return {
           ...summarizeObservedPeaks({

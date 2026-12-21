@@ -32,14 +32,20 @@ export function describeSamplingMisses(platform: PlatformObservation | undefined
   const connection = platform.connectionSampling;
   let connectionText = 'missing';
   if (connection) {
+    const missed = Math.max(0, connection.attempts - connection.succeeded);
     connectionText = connection.failures
       ? listKinds(connection.failures)
-      : `${Math.max(0, connection.attempts - connection.succeeded)} (kinds not recorded)`;
+      : missed === 0
+        ? 'none'
+        : `${missed} (kinds not recorded)`;
     if (connection.longestGapMs !== undefined) {
       connectionText += `; longest gap ${(connection.longestGapMs / 1_000).toFixed(1)} s`;
     }
   }
-  return `${resourceText} / ${connectionText}`;
+  const rereads = resource?.staleRereads
+    ? `; ${resource.staleRereads} stale answer(s) read again`
+    : '';
+  return `${resourceText}${rereads} / ${connectionText}`;
 }
 
 function listKinds(failures: readonly { kind: string; count: number }[]): string {

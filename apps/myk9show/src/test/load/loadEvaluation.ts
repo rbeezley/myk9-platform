@@ -83,6 +83,8 @@ export interface PlatformObservation {
     succeeded: number;
     /** Rescued transient blips. A trace that the Metrics API was degrading. */
     retried?: number;
+    /** Stale Metrics API answers read once more later in their slot (MYK9-3258). */
+    staleRereads?: number;
     failures: readonly ResourceSamplingFailure[];
   };
   /**

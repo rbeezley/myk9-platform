@@ -228,10 +228,37 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
 
     // Baseline, the rescued slot and the stop-time read: every attempt landed.
     expect(result.resourceSampling).toMatchObject({ attempts: 3, succeeded: 3, failures: [] });
-    expect(result.resourceSampling?.retried).toBe(1);
+    expect(result.resourceSampling?.staleRereads).toBe(1);
+    expect(result.resourceSampling?.retried).toBe(0);
     expect(result.pressureSummary?.staleSamples).toBe(0);
-    // The rescued sample spans to the re-read, so it is no longer than one slot.
+    // The rescued sample spans from the baseline to the re-read, 15 s into its slot.
     expect(result.resourceSeries?.[0]?.intervalSeconds).toBe(75);
+  });
+
+  it('keeps a stale answer lost when its re-read fails, and never re-reads at stop', async () => {
+    vi.useFakeTimers();
+    psql.mockImplementation(async (_command, args: string[]) => ({
+      stdout: args.at(-1)?.includes('pg_stat_statements') ? '1|2|2|20' : '10',
+    }));
+    const request = vi
+      .fn()
+      .mockImplementationOnce(async () => counters(100)) // baseline
+      .mockImplementationOnce(async () => counters(100)) // stale
+      .mockImplementationOnce(async () => new Response('', { status: 400 })) // re-read fails
+      .mockImplementationOnce(async () => counters(100)); // stop-time read: stale again
+    vi.stubGlobal('fetch', request);
+    const sampler = await startLoadPlatformSampler(testEnv, 60);
+    await vi.advanceTimersByTimeAsync(75_000);
+    const result = await sampler.stop();
+
+    // Baseline, slot, stop: no fifth call, because stop does not wait to re-read.
+    expect(request).toHaveBeenCalledTimes(4);
+    expect(result.resourceSampling).toMatchObject({
+      attempts: 3,
+      succeeded: 1,
+      staleRereads: 1,
+      failures: [{ kind: 'stale-counters', count: 2 }],
+    });
   });
 
   it('measures the read after a stale one over the whole stretch, flagged as a gap', async () => {

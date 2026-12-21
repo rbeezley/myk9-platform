@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 
 /**
  * One long-lived psql connection for the 2 s connection probe (MYK9-3258).
@@ -111,7 +112,9 @@ export function openPsqlSession(
       child ??= start();
       const target = child;
       sequence += 1;
-      const marker = `__myk9_probe_done_${sequence}__`;
+      // A random part, so no query output can end a reply early.
+      const marker = `__myk9_probe_done_${sequence}_${randomUUID().replaceAll('-', '')}__`;
+      stderr = '';
       return new Promise<string>((resolve, reject) => {
         const timer = setTimeout(() => {
           fail(
@@ -137,9 +140,7 @@ export function openPsqlSession(
     close() {
       closed = true;
       fail(new PsqlSessionError('error', 'psql session closed'));
-      const target = child;
-      if (target?.stdin && !target.stdin.destroyed) target.stdin.end('\\q\n');
-      discard(target);
+      discard(child);
     },
   };
 }

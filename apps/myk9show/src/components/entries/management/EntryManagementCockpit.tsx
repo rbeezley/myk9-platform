@@ -264,7 +264,8 @@ export function EntryManagementCockpit({
     const targetId = returnFocusToRow.current;
     if (!targetId || !showQueue || cockpit.state.registrationKey !== null) return;
     returnFocusToRow.current = null;
-    document.getElementById(targetId)?.focus();
+    // The saved scroll spot is already back (useListScrollReturn); focusing must not move it.
+    document.getElementById(targetId)?.focus({ preventScroll: true });
   });
 
   return (

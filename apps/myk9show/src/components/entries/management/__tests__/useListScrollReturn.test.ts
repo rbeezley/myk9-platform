@@ -29,7 +29,7 @@ describe('useListScrollReturn', () => {
     expect(scrollTo).not.toHaveBeenCalled();
 
     rerender({ shown: true });
-    expect(scrollTo).toHaveBeenCalledWith({ top: 640, left: 0, behavior: 'auto' });
+    expect(scrollTo).toHaveBeenCalledWith({ top: 640, left: 0, behavior: 'instant' });
   });
 
   it('does nothing when the list never left', () => {

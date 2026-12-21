@@ -183,9 +183,9 @@ const ROWS: readonly RowSpec[] = [
   {
     id: 'sent-messages',
     group: 'tools-messages',
-    label: 'Sent messages',
+    label: 'Messages',
     description: "Read this show's messages and replies",
-    aliases: ['history', 'communication history', 'replies'],
+    aliases: ['sent messages', 'sent', 'history', 'communication history', 'replies'],
     icon: 'message',
     href: messagesHref,
   },

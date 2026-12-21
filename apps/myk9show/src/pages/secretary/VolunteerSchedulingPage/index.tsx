@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { Users } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useShowStore } from '@/store/showStore';
+import { formatShowDateRange } from '@/lib/format/dates';
 import { getShowHomeHref } from '@/features/show-map/cockpit/cockpitRoutes';
 import {
   useVolunteers,
@@ -34,6 +35,21 @@ export default function VolunteerSchedulingPage() {
   // other show-scoped queries) reflect the actively-viewed show.
   const activeShowId = routeShowId || selectedShowId || '';
   const showId = activeShowId || undefined;
+  // The heading names the show being staffed, resolved from the same id the lists use, so it can
+  // never name the sidebar's show for the route show's list. A show we cannot find names nothing.
+  const activeShow = useShowStore(s => s.shows.find(show => show.id === activeShowId));
+  const header = (
+    <header>
+      <h1 className="text-xl font-bold">Volunteer Scheduling</h1>
+      {activeShow && (
+        <p className="mt-1 break-words text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">{activeShow.name}</span>
+          {formatShowDateRange(activeShow.startDate, activeShow.endDate) &&
+            `, ${formatShowDateRange(activeShow.startDate, activeShow.endDate)}`}
+        </p>
+      )}
+    </header>
+  );
   useEffect(() => {
     if (routeShowId && routeShowId !== selectedShowId) selectShow(routeShowId);
   }, [routeShowId, selectedShowId, selectShow]);
@@ -134,7 +150,7 @@ export default function VolunteerSchedulingPage() {
   if (failedLoads.length > 0) {
     return (
       <div className="space-y-6 p-4 md:p-6">
-        <h1 className="text-xl font-bold">Volunteer Scheduling</h1>
+        {header}
         <ErrorState
           message="Couldn't load this show's volunteer schedule"
           description="Nothing was lost. Tap Try Again to reload it."
@@ -147,7 +163,7 @@ export default function VolunteerSchedulingPage() {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      <h1 className="text-xl font-bold">Volunteer Scheduling</h1>
+      {header}
 
       <VolunteerPool
         volunteers={volunteers}

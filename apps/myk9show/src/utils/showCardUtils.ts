@@ -16,6 +16,8 @@ export function getShowCardStatus(show: Show, entryStatus: EntryStatus): ShowCar
     case 'closing_soon':
     case 'closed':
       return entryStatus;
+    case 'cancelled':
+      return 'closed';
     // 'upcoming' is the SHOW's date status (it has not started), not a claim
     // about entries; the entry badge beside it carries that.
     case 'not_yet_open':

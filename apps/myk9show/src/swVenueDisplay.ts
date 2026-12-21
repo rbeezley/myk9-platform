@@ -1,4 +1,11 @@
 import { VENUE_DISPLAY_ROUTE_PATHS } from './utils/venueDisplayRoutePaths';
+import {
+  VENUE_DISPLAY_HELD_TAG,
+  closeNoticesExceptHeld,
+  type ShownNotification,
+} from './utils/venueDisplayNotices';
+
+export { VENUE_DISPLAY_HELD_TAG, closeNoticesExceptHeld, type ShownNotification };
 
 /**
  * Keeps server-sent push notifications off a venue display, such as the TV
@@ -91,9 +98,6 @@ export function browserAllowsQuietPush(userAgent: string): boolean {
   return /\b(Chrome|Chromium)\//.test(userAgent);
 }
 
-/** Tag of the neutral notice. Clicking it only closes it: the board stays put. */
-export const VENUE_DISPLAY_HELD_TAG = 'myk9-venue-display-held';
-
 export const VENUE_DISPLAY_HELD_TITLE = 'myK9Show';
 
 export function venueDisplayHeldNoticeOptions(): NotificationOptions {
@@ -117,33 +121,11 @@ export function choosePushPresentation(
   return browserAllowsQuietPush(userAgent) ? 'hold' : 'neutral';
 }
 
-/** The parts of a shown `Notification` this module reads. */
-export interface ShownNotification {
-  readonly tag: string;
-  close: () => void;
-}
-
 export interface PushPresenter {
   matchWindowClients: () => Promise<readonly PushWindowClient[]>;
   showNotification: (title: string, options: NotificationOptions) => Promise<void>;
   getNotifications: () => Promise<readonly ShownNotification[]>;
   userAgent: string;
-}
-
-/**
- * Notices shown before the board went up can still sit on screen (macOS and
- * Windows keep them) and be read or clicked by anyone at the TV. The next push
- * that arrives while a board is visible clears them; they are only popups, as
- * above. Clearing them the moment a board opens is MYK9-3313.
- */
-async function clearShownNotices(presenter: PushPresenter): Promise<void> {
-  try {
-    for (const notice of await presenter.getNotifications()) {
-      if (notice.tag !== VENUE_DISPLAY_HELD_TAG) notice.close();
-    }
-  } catch {
-    /* clearing is best effort; the new push is still kept off the board */
-  }
 }
 
 /**
@@ -165,7 +147,7 @@ export async function presentPush(
     presentation = 'show';
   }
 
-  if (presentation !== 'show') await clearShownNotices(presenter);
+  if (presentation !== 'show') await closeNoticesExceptHeld(() => presenter.getNotifications());
   if (presentation === 'hold') return;
   if (presentation === 'neutral') {
     await presenter.showNotification(VENUE_DISPLAY_HELD_TITLE, venueDisplayHeldNoticeOptions());

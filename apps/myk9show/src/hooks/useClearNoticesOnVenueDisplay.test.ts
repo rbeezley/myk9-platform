@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderHook, waitFor } from '@/test/utils/testUtils';
+import { VENUE_DISPLAY_HELD_TAG } from '@/utils/venueDisplayNotices';
+import { useClearNoticesOnVenueDisplay } from './useClearNoticesOnVenueDisplay';
+
+describe('useClearNoticesOnVenueDisplay', () => {
+  const originalServiceWorker = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+  let visibility: DocumentVisibilityState = 'visible';
+  let shown: { tag: string; close: ReturnType<typeof vi.fn> }[] = [];
+  const getNotifications = vi.fn(async () => shown);
+
+  /** A macrotask, so every pending microtask of a clear has run. */
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  function setVisibility(state: DocumentVisibilityState) {
+    visibility = state;
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  beforeEach(() => {
+    visibility = 'visible';
+    shown = [];
+    getNotifications.mockClear();
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { ready: Promise.resolve({ getNotifications }) },
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (originalServiceWorker) {
+      Object.defineProperty(navigator, 'serviceWorker', originalServiceWorker);
+    } else {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
+  it('closes earlier notices when a visible board opens, keeping the neutral one', async () => {
+    const earlier = { tag: 'waitlist_offer', close: vi.fn() };
+    const held = { tag: VENUE_DISPLAY_HELD_TAG, close: vi.fn() };
+    shown = [earlier, held];
+
+    renderHook(() => useClearNoticesOnVenueDisplay());
+
+    await waitFor(() => expect(earlier.close).toHaveBeenCalledOnce());
+    expect(held.close).not.toHaveBeenCalled();
+  });
+
+  it('closes notices again when the board comes back into view', async () => {
+    visibility = 'hidden';
+    renderHook(() => useClearNoticesOnVenueDisplay());
+    await settle();
+    expect(getNotifications).not.toHaveBeenCalled();
+
+    const arrivedWhileHidden = { tag: 'message', close: vi.fn() };
+    shown = [arrivedWhileHidden];
+    setVisibility('visible');
+
+    await waitFor(() => expect(arrivedWhileHidden.close).toHaveBeenCalledOnce());
+  });
+
+  it('stops listening once the board closes', async () => {
+    const { unmount } = renderHook(() => useClearNoticesOnVenueDisplay());
+    await waitFor(() => expect(getNotifications).toHaveBeenCalledOnce());
+
+    unmount();
+    setVisibility('visible');
+    await settle();
+
+    expect(getNotifications).toHaveBeenCalledOnce();
+  });
+});

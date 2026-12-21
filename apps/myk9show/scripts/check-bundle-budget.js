@@ -148,7 +148,10 @@ export const BUDGETS = {
   // MYK9-3255: My Tools in the Show tools menu (favorites store, strip, star buttons, Alt+S) is
   // part of the always-mounted command palette; the chunk measured 1287.4 KB on CI against 1280.
   // Raised 10 KB (8 KB for this feature plus one 2 KB step).
-  routerChunkKb: 1290,
+  // MYK9-3314/3316 + MYK9-3254 (workbench polish batch, 2026-12-21): the launcher's show-name line
+  // and the shell's attention count publisher land in this chunk; CI measured 1291.3 KB against
+  // 1290 with the launcher alone. Raised 10 KB once for the batch so its PRs do not trip each other.
+  routerChunkKb: 1300,
   // Everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3)
   // with the site-admin pages cached on first use. MYK9-3064: main measured 12543.5, 0.5 KB under,
   // so any new screen tripped it. The club waiver screens and their library load on first use

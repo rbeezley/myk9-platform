@@ -5,10 +5,7 @@
  * starts with none. A retired waiver cannot be picked for a new show, so it is left out and named.
  */
 import { joinTitles } from '@/features/waivers/clubWaivers';
-import {
-  knownShowRequiresWaivers,
-  rememberShowRequiresWaivers,
-} from '@/features/waivers/knownShowWaivers';
+import { rememberShowRequiresWaivers } from '@/features/waivers/knownShowWaivers';
 import { logger } from '@/services/LoggingService';
 import { useWizardStore } from '@/store/wizardStore';
 
@@ -20,7 +17,7 @@ const EDIT_HINT = 'Pick them in Edit show, Venue & policies.';
  * The source show this new show was cloned from, or null. Read from the draft itself, which
  * keeps it on this device, so a cloned draft resumed after a reload still copies its waivers.
  */
-function cloneSourceShowId(): string | null {
+export function cloneSourceShowId(): string | null {
   const { cloneSourceShowId: sourceShowId, editBaselineJudgeIds } = useWizardStore.getState();
   // An edit draft (Add trials / Add classes) is never a new show.
   if (editBaselineJudgeIds !== null) return null;
@@ -60,18 +57,4 @@ export async function copyCloneWaiverPicks(newShowId: string, notifications: War
       `The show was saved, but its club waivers could not be copied from the show you cloned. ${EDIT_HINT}`
     );
   }
-}
-
-/** Offline the new show is not on the server yet, so its waivers cannot be picked: say so. */
-export function warnCloneWaiversNeedConnection(
-  notifications: Warn,
-  /** The wizard's edit target: an edit of an existing show is never a clone. */
-  editMode?: { showId?: string | null | undefined } | null
-): void {
-  if (editMode?.showId) return;
-  const sourceShowId = cloneSourceShowId();
-  if (!sourceShowId || knownShowRequiresWaivers(sourceShowId) !== true) return;
-  notifications.warning(
-    `The show you cloned requires club waivers, and they can only be copied online. ${EDIT_HINT}`
-  );
 }

@@ -65,7 +65,7 @@ function closeMoment(window: EntryWindow) {
   return moment(window.closeDay, window.closeTime, lastMinute, window.timeZone);
 }
 
-function countdown(target: Date, now: Date, verb: 'Opens' | 'Closes'): string {
+export function countdown(target: Date, now: Date, verb: 'Opens' | 'Closes'): string {
   const ms = target.getTime() - now.getTime();
   if (ms < HOUR_MS) return `${verb} in under an hour`;
   if (ms < DAY_MS) {

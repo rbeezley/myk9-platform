@@ -12,7 +12,7 @@ import {
   getEntryAttention,
   type AttentionCounts,
 } from '@/features/show-map/attention';
-import { AttentionNeededStrip } from './AttentionNeededStrip';
+import { DashboardAttentionStrip } from './DashboardAttentionStrip';
 import { FirstShowCard } from './FirstShowCard';
 import { useFirstShowClub } from './firstShowClub';
 import { YourEntriesTodayCard } from './YourEntriesTodayCard';
@@ -147,7 +147,11 @@ export function SecretaryDashboardPage() {
       ) : null}
 
       {/* Attention strip */}
-      <AttentionNeededStrip items={attentionNeeded} countFailed={pendingEntriesError} />
+      <DashboardAttentionStrip
+        items={attentionNeeded}
+        upcoming={upcoming}
+        countFailed={pendingEntriesError}
+      />
       <YourEntriesTodayCard />
 
       {/* Phase-grouped show sections */}

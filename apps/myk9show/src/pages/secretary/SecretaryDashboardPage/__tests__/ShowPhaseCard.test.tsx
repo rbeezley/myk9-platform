@@ -79,18 +79,6 @@ describe('ShowPhaseCard — today', () => {
 });
 
 describe('ShowPhaseCard — upcoming', () => {
-  it('shows "Entries open" chip for published shows', () => {
-    const show = makeShow({ id: 's2', startDate: FUTURE, status: 'published' });
-    renderCard({ show, phase: 'upcoming' });
-    expect(screen.getByText('Entries open')).toBeInTheDocument();
-  });
-
-  it('shows "Entries closed" chip for upcoming-status shows', () => {
-    const show = makeShow({ id: 's3', startDate: FUTURE, status: 'upcoming' });
-    renderCard({ show, phase: 'upcoming' });
-    expect(screen.getByText('Entries closed')).toBeInTheDocument();
-  });
-
   it('shows days-to-show countdown', () => {
     const show = makeShow({ id: 's4', startDate: FUTURE, status: 'published' });
     renderCard({ show, phase: 'upcoming' });
@@ -109,18 +97,6 @@ describe('ShowPhaseCard — upcoming', () => {
     renderCard({ show, phase: 'upcoming' });
 
     expect(screen.getByText('Aug 1–3, 2030 · Des Moines, IA')).toBeInTheDocument();
-  });
-
-  it('shows urgent deadline chip when close date is within 7 days', () => {
-    const closeDate = new Date(Date.now() + 5 * 86_400_000).toISOString().split('T')[0];
-    const show = makeShow({
-      id: 's5',
-      startDate: FUTURE,
-      status: 'published',
-      entryCloseDate: closeDate,
-    });
-    renderCard({ show, phase: 'upcoming' });
-    expect(screen.getByText(/closes in/i)).toBeInTheDocument();
   });
 
   it('links to the workbench Setup (show base path)', () => {

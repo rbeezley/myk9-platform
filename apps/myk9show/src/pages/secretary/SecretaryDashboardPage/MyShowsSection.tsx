@@ -61,7 +61,7 @@ export function MyShowsSection({
     <section className="mb-6 border-b border-border pb-4">
       <button
         onClick={() => setOpen(v => !v)}
-        className="flex w-full items-center gap-2.5 mb-3 text-left group"
+        className="flex min-h-11 w-full items-center gap-2.5 mb-3 text-left group"
         aria-expanded={open}
         aria-controls={`section-${phase}`}
       >

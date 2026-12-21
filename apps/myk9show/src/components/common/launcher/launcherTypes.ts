@@ -30,4 +30,6 @@ export interface LauncherGroupData {
   id: string;
   heading: string;
   rows: LauncherRowData[];
+  /** The rows act on the open show (its tools, its entries); a typed result names that show. */
+  showScoped?: boolean | undefined;
 }

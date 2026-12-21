@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Command } from 'cmdk';
 import { Search, Star, X } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -89,6 +89,16 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
     [rowGroups]
   );
   const typing = search.trim() !== '';
+
+  // A new query restarts the list at its top, where the first result is the highlighted one. cmdk
+  // scrolls the row that was highlighted BEFORE the query changed into view, which can leave the new
+  // first result, and the show it belongs to, above the fold (MYK9-3316).
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (listRef.current) listRef.current.scrollTop = 0;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [search]);
 
   // Selects a row the way cmdk's own Up and Down do, so aria-activedescendant follows it, without
   // choosing it; then scrolls it into view (cmdk's select event leaves the scroll to the caller).
@@ -273,7 +283,9 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
           <Command.List
             ref={listRef}
             tabIndex={-1}
-            className="min-h-0 flex-1 overflow-y-auto bg-background p-2 pb-4 outline-none"
+            // On a phone the pinned close block covers the list's foot; its height (published by
+            // LauncherBrowse) is reserved so a selected row scrolls to above it.
+            className="min-h-0 flex-1 overflow-y-auto bg-background p-2 pb-4 outline-none max-sm:scroll-pb-[var(--launcher-close-h,0px)]"
           >
             {/* One live region, always mounted, so the note is announced however many rows match. */}
             <p role="status" className="sr-only" data-testid="launcher-entries-status">
@@ -290,11 +302,18 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                 </Command.Empty>
                 {results.length > 0 && (
                   <div data-testid="launcher-results">
-                    {results.map(group => (
+                    {results.map((group, index) => (
                       <LauncherGroup
                         key={group.id}
                         group={group}
                         testIdPrefix="launcher-result-group"
+                        // Names the open show above each run of its own results; places, records and
+                        // Create new are global and sit outside a run (MYK9-3316).
+                        show={
+                          showName && group.showScoped && !results[index - 1]?.showScoped
+                            ? { name: showName, dates: showDates }
+                            : undefined
+                        }
                       />
                     ))}
                   </div>

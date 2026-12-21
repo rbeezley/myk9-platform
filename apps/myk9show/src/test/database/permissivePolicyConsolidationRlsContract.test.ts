@@ -227,6 +227,19 @@ const reviewedLaterPolicyDdl: Readonly<Record<string, string>> = {
     'only. The manage_delete and select policies, volunteers and volunteer_general_assignments ' +
     'are untouched, and there is no grant or RLS-mode change, so the consolidation counts and ' +
     'overlap groups this test pins are unaffected. Pinned by its behavioral SQL test.',
+  '20261221061700_myk9_3226_rls_advisor_cleanup.sql':
+    'MYK9-3226. Clears the advisor overlaps on dogs INSERT and all four push_subscriptions ' +
+    'commands, which this test recorded in July as intentional because merging would change ' +
+    'the role set (TO public versus TO authenticated). Re-checked live on 2026-12-21: the only ' +
+    'role that holds a privilege on either table and is subject to RLS is authenticated; every ' +
+    'other privileged role (postgres, service_role, supabase_admin, the etl and read-only ' +
+    'users) has BYPASSRLS, and anon holds none. So TO public reaches nobody beyond TO ' +
+    'authenticated. dogs_insert and dogs_insert_secretary become one dogs_insert TO ' +
+    'authenticated whose WITH CHECK is exactly their union; "Users manage own subscriptions" ' +
+    '(owner only) is dropped as a strict subset of push_subscriptions_user_access (owner or ' +
+    'platform admin). sync_conflicts_select keeps its name, command, role and arms and only ' +
+    'moves auth.jwt() into its own SELECT. No grant, RLS-mode or helper change. The July model ' +
+    'below stays the record of that migration, not of the live state.',
 };
 
 const tableCases: TableCase[] = [

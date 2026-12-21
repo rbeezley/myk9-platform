@@ -24,6 +24,7 @@ import {
   expectOnMyShows,
   joinFullClassAsWillow,
   offerCard,
+  offerPayButton,
   offerSpotAsSecretary,
   signedInPage,
 } from './waitlistJourneySteps';
@@ -124,7 +125,7 @@ test.describe('Wait list: join -> offer -> decline -> expire -> mail-in head', (
       await expectOnMyShows(exhibitor, 'Willow', 'Spot offered');
       const card = offerCard(exhibitor, 'Willow');
       await expect(card).toContainText(/Claim by /);
-      await expect(card.getByRole('button', { name: 'Review price and pay' })).toBeVisible();
+      await expect(offerPayButton(exhibitor, 'Willow')).toBeVisible();
       await card.getByRole('button', { name: 'Decline' }).click();
       // Declining asks before it gives up the place (MYK9-1839).
       await exhibitor
@@ -242,9 +243,7 @@ test.describe('Wait list: join -> offer -> pay -> confirmed entry', () => {
 
     await test.step('the exhibitor completes payment on Stripe test-mode Checkout', async () => {
       await expectOnMyShows(exhibitor, 'Willow', 'Spot offered');
-      await offerCard(exhibitor, 'Willow')
-        .getByRole('button', { name: 'Review price and pay' })
-        .click();
+      await offerPayButton(exhibitor, 'Willow').click();
       const returnPath = await payOnStripeCheckout(exhibitor);
       expect(returnPath).toBe(`/exhibitor/entries?waitlistOffer=${willow.id}`);
       expect((await paymentLinkFor(admin, entryId)).status).toBe('open');
@@ -266,7 +265,7 @@ test.describe('Wait list: join -> offer -> pay -> confirmed entry', () => {
     await test.step('My Shows shows the claimed spot, with nothing left to pay', async () => {
       await expectOnMyShows(exhibitor, 'Willow', 'Payment is being confirmed', willow.id);
       const card = offerCard(exhibitor, 'Willow');
-      await expect(card.getByRole('button', { name: 'Review price and pay' })).toHaveCount(0);
+      await expect(offerPayButton(exhibitor, 'Willow')).toHaveCount(0);
       await expect(card).not.toContainText('Spot offered');
     });
 

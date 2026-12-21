@@ -1637,7 +1637,7 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
     // offer's "expired" state is the fixture's `status`, not a clock: no
     // `offerExpiresAt` is set, so nothing here can expire mid-test.
     await waitFor(() => expect(focusedOffer).toHaveFocus());
-    expect(focusedOffer).toHaveClass('ring-2');
+    expect(focusedOffer).toHaveClass('focus:ring-2');
     await user.click(waitlistChip());
     expect(waitlistChip()).toHaveFocus();
     const anyChip = within(
@@ -1773,7 +1773,7 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
       expect(decline.mutate).not.toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
-      expect(screen.getByRole('button', { name: 'Review price and pay' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: /^Review price and pay/ })).toBeEnabled();
     });
   });
 

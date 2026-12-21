@@ -11,6 +11,9 @@ import { act, renderHook, screen, waitFor, within } from '@testing-library/react
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@/test/utils/testUtils';
 import { WaitListSection } from '@/pages/MyEntriesPage/modules/WaitListSection';
+import { NeedsAttentionSection } from '@/pages/MyEntriesPage/modules/NeedsAttentionSection';
+import { useWaitlistActions } from '@/pages/MyEntriesPage/modules/useWaitlistActions';
+import type { WaitListEntry } from '@/types/waitlist-types';
 
 const rows = vi.hoisted(() => ({
   active: [] as unknown[],
@@ -194,24 +197,36 @@ async function renderMappedOffer(joinedVia: 'mail_in' | 'online', at: string) {
 
   vi.useFakeTimers();
   vi.setSystemTime(new Date(at));
-  const rendered = render(
-    React.createElement(WaitListSection, {
-      entries: result.current.entries,
-      isLoading: false,
-      onWithdraw: vi.fn(),
-      isWithdrawing: false,
-      onStartPayment: vi.fn(),
-      onDecline: vi.fn(),
-      payingEntryId: null,
-      decliningOfferId: null,
-      paymentError: null,
-      paymentErrorOfferId: null,
-      declineError: null,
-      declineErrorOfferId: null,
-      focusedOfferId: null,
-      onOfferDeadlineElapsed,
-    })
-  );
+  const fake = { mutate: vi.fn(), isPending: false, isError: false, error: null };
+  const entries = result.current.entries;
+  // The page's wiring (MYK9-3294): one set of actions for Needs your attention and the places.
+  function Harness({ list }: { list: WaitListEntry[] }) {
+    const actions = useWaitlistActions(
+      {
+        entries: list,
+        withdraw: fake,
+        startPayment: fake,
+        decline: fake,
+        refetchWaitlistOffers: onOfferDeadlineElapsed,
+      } as unknown as Parameters<typeof useWaitlistActions>[0],
+      null,
+      new URLSearchParams(),
+      vi.fn()
+    );
+    return (
+      <>
+        <NeedsAttentionSection
+          orders={[]}
+          now={actions.now}
+          source="confirmed"
+          waitlistEntries={list}
+          waitlistActions={actions}
+        />
+        <WaitListSection entries={list} isLoading={false} actions={actions} />
+      </>
+    );
+  }
+  const rendered = render(<Harness list={entries} />);
   return {
     offer: within(screen.getByRole('region', { name: /waitlist offer for juni/i })),
     onOfferDeadlineElapsed,
@@ -240,7 +255,9 @@ describe('MYK9-1035 mail-in offer mapping and card', () => {
         )
       ).toBeInTheDocument();
       expect(offer.queryByText(/Claim by|Checking whether|expired/)).not.toBeInTheDocument();
-      expect(offer.queryByRole('button', { name: 'Review price and pay' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /^Review price and pay/ })
+      ).not.toBeInTheDocument();
       expect(onOfferDeadlineElapsed).not.toHaveBeenCalled();
       act(() => {
         vi.advanceTimersByTime(30_000);
@@ -257,6 +274,6 @@ describe('MYK9-1035 mail-in offer mapping and card', () => {
 
     expect(offer.getByText(expected)).toBeInTheDocument();
     expect(!!onOfferDeadlineElapsed.mock.calls.length).toBe(elapsed);
-    expect(!!offer.queryByRole('button', { name: 'Review price and pay' })).toBe(!elapsed);
+    expect(!!screen.queryByRole('button', { name: /^Review price and pay/ })).toBe(!elapsed);
   });
 });

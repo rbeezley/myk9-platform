@@ -19,6 +19,9 @@
 --      20261214004700, delta ids and delta: 20261220071300). classes.updated_at itself is
 --      untouched, so class replication is unchanged.
 --   3. entry_results_delta returns '[]' at once when no entry moved and nothing is show-wide.
+--   4. A judge assignment change decides who may see scores (is_assigned_judge), and its touch of the
+--      class writes only updated_at, so touch_class_on_judge_assignment_change() now stamps the
+--      results stamp too (restated verbatim from 20260914174500 plus that one column).
 -- Placements written when a class completes are entry updates, so those rows still move.
 --
 -- No row is re-read by any replica when this applies (no updated_at changes). Rollback: re-apply
@@ -37,6 +40,10 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 BEGIN
+  -- An explicit write of the stamp (the judge-assignment touch below) is kept as written.
+  IF NEW.results_inputs_updated_at IS DISTINCT FROM OLD.results_inputs_updated_at THEN
+    RETURN NEW;
+  END IF;
   IF NEW.name IS DISTINCT FROM OLD.name
      OR NEW.level IS DISTINCT FROM OLD.level
      OR NEW.element IS DISTINCT FROM OLD.element
@@ -54,6 +61,48 @@ $$;
 REVOKE ALL ON FUNCTION private.classes_stamp_results_inputs() FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.classes_stamp_results_inputs() FROM anon;
 REVOKE ALL ON FUNCTION private.classes_stamp_results_inputs() FROM authenticated;
+
+CREATE OR REPLACE FUNCTION public.touch_class_on_judge_assignment_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_old_class_id uuid;
+  v_new_class_id uuid;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    v_new_class_id := NEW.class_id;
+  ELSIF TG_OP = 'DELETE' THEN
+    v_old_class_id := OLD.class_id;
+  ELSE
+    v_new_class_id := NEW.class_id;
+    v_old_class_id := OLD.class_id;
+  END IF;
+
+  -- Both ids, so MOVING an assignment between classes refreshes the class it left as well as
+  -- the one it joined. A show-level assignment carries class_id IS NULL and touches nothing.
+  UPDATE public.classes c
+  -- MYK9-3333: the assignment decides who may see scores, an input of the entry-results view, so
+  -- it also moves the results stamp (an update that changes only updated_at would not).
+  SET updated_at = now(), results_inputs_updated_at = now()
+  WHERE c.id IN (
+    SELECT class_id
+    FROM unnest(ARRAY[v_old_class_id, v_new_class_id]) AS class_id
+    WHERE class_id IS NOT NULL
+  );
+
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.touch_class_on_judge_assignment_change() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.touch_class_on_judge_assignment_change() FROM anon;
+REVOKE ALL ON FUNCTION public.touch_class_on_judge_assignment_change() FROM authenticated;
 
 DROP TRIGGER IF EXISTS trg_classes_stamp_results_inputs ON public.classes;
 CREATE TRIGGER trg_classes_stamp_results_inputs

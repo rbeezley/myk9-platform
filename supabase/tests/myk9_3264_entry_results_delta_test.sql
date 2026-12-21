@@ -676,30 +676,59 @@ SELECT pg_temp.assert_parity('one score plus rollup', 1);
 SELECT pg_temp.backdate();
 UPDATE public.classes SET level = 'Advanced' WHERE id = '00000000-0000-0000-0000-000000136040';
 SELECT pg_temp.assert_parity('class level', 3);
+DO $$ BEGIN IF cardinality(pg_temp.ids_for('2001-01-01')) IS DISTINCT FROM 3 THEN RAISE EXCEPTION 'FAIL 9 class level must move the class entries, got %', pg_temp.ids_for('2001-01-01'); END IF; END; $$;
 SELECT pg_temp.backdate();
 UPDATE public.classes SET element = 'Interior' WHERE id = '00000000-0000-0000-0000-000000136040';
 SELECT pg_temp.assert_parity('class element', 3);
+DO $$ BEGIN IF cardinality(pg_temp.ids_for('2001-01-01')) IS DISTINCT FROM 3 THEN RAISE EXCEPTION 'FAIL 9 class element must move the class entries, got %', pg_temp.ids_for('2001-01-01'); END IF; END; $$;
 SELECT pg_temp.backdate();
 UPDATE public.classes SET results_released_at = now() WHERE id = '00000000-0000-0000-0000-000000136040';
 SELECT pg_temp.assert_parity('class posted', 3);
+DO $$ BEGIN IF cardinality(pg_temp.ids_for('2001-01-01')) IS DISTINCT FROM 3 THEN RAISE EXCEPTION 'FAIL 9 class posted must move the class entries, got %', pg_temp.ids_for('2001-01-01'); END IF; END; $$;
 SELECT pg_temp.backdate();
 UPDATE public.classes SET results_released_at = NULL WHERE id = '00000000-0000-0000-0000-000000136040';
 SELECT pg_temp.assert_parity('class unposted', 3);
+DO $$ BEGIN IF cardinality(pg_temp.ids_for('2001-01-01')) IS DISTINCT FROM 3 THEN RAISE EXCEPTION 'FAIL 9 class unposted must move the class entries, got %', pg_temp.ids_for('2001-01-01'); END IF; END; $$;
 
--- A rollup after a stamped class keeps the stamp (not reset to updated_at, not bumped).
+-- A rollup after a stamped class keeps the stamp as it was (not restamped, not reset). now() is
+-- fixed inside a transaction, so seed a distinct historical stamp rather than comparing now().
 DO $$
-DECLARE
-  v_stamp timestamptz;
 BEGIN
-  SELECT results_inputs_updated_at INTO v_stamp FROM public.classes
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.classes SET results_inputs_updated_at = '2002-02-02'
   WHERE id = '00000000-0000-0000-0000-000000136040';
-  PERFORM pg_sleep(0.01);
+  SET LOCAL session_replication_role = origin;
   UPDATE public.classes SET scored_count = 0 WHERE id = '00000000-0000-0000-0000-000000136040';
   IF (SELECT results_inputs_updated_at FROM public.classes
-      WHERE id = '00000000-0000-0000-0000-000000136040') IS DISTINCT FROM v_stamp THEN
+      WHERE id = '00000000-0000-0000-0000-000000136040') IS DISTINCT FROM '2002-02-02'::timestamptz THEN
     RAISE EXCEPTION 'FAIL 9 a rollup update must carry the results-inputs stamp forward';
   END IF;
-  RAISE NOTICE 'PASS 9 a rollup moves the class row but no entry; view-read class columns still move every entry';
+END;
+$$;
+
+-- Who may see scores is an input of the view: a judge assignment revoked or granted moves the
+-- class's entries (the touch writes the stamp), and the exact ids are the class's three entries.
+SELECT pg_temp.backdate();
+DELETE FROM public.judge_assignments WHERE id = '00000000-0000-0000-0000-000000136071';
+DO $$
+BEGIN
+  IF cardinality(pg_temp.ids_for('2001-01-01')) IS DISTINCT FROM 3 THEN
+    RAISE EXCEPTION 'FAIL 9 a revoked judge assignment must move the class entries, got %', pg_temp.ids_for('2001-01-01');
+  END IF;
+END;
+$$;
+SELECT pg_temp.assert_parity('judge assignment revoked', 3);
+SELECT pg_temp.backdate();
+INSERT INTO public.judge_assignments (id, person_id, show_id, trial_id, class_id, status)
+VALUES ('00000000-0000-0000-0000-000000136071', '00000000-0000-0000-0000-000000136015',
+        '00000000-0000-0000-0000-000000136020', '00000000-0000-0000-0000-000000136030',
+        '00000000-0000-0000-0000-000000136040', 'confirmed');
+DO $$
+BEGIN
+  IF cardinality(pg_temp.ids_for('2001-01-01')) IS DISTINCT FROM 3 THEN
+    RAISE EXCEPTION 'FAIL 9 a granted judge assignment must move the class entries, got %', pg_temp.ids_for('2001-01-01');
+  END IF;
+  RAISE NOTICE 'PASS 9 a rollup moves the class row but no entry; view-read class columns and judge assignments still move every entry';
 END;
 $$;
 

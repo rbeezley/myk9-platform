@@ -140,6 +140,20 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
     ).toBe('Paid');
   });
 
+  it('never names a deleted row as paid beside money still owed', () => {
+    expect(
+      moneyFor([
+        makeClass({
+          id: 'c-deleted',
+          rawPaymentStatus: PaymentStatus.PAID_ONLINE,
+          deletedAt: '2026-09-03T00:00:00Z',
+          fee: 30,
+        }),
+        cashOwedClass(),
+      ])
+    ).toBe('$20.00 to pay at the show');
+  });
+
   it('never names a partly refunded fee as paid beside money still owed', () => {
     expect(
       moneyFor([

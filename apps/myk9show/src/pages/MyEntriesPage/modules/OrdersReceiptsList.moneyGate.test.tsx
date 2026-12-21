@@ -69,6 +69,7 @@ describe('OrdersReceiptsList — money under the one gate', () => {
     // MYK9-3307: while money is owed the amount lives in the words, never in
     // a separate figure built by adding sources.
     expect(screen.getByText('$45.00 due')).toBeInTheDocument();
+    expect(screen.queryByText('$45.00')).not.toBeInTheDocument();
   });
 
   // MYK9-804 findability walk (2026-09-27): a mixed order — one class paid

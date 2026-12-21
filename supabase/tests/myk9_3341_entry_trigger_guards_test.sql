@@ -196,15 +196,17 @@ end $$;
 do $$
 declare
   v_calls bigint;
+  v_refund bigint;
 begin
   set local track_functions = 'all';
   update public.entries set run_order = 9, final_placement = null, check_in_status = 'no-status'
    where id = '00000000-0000-0000-0000-000003341131';
   update public.entries set run_order = 9 where id = '00000000-0000-0000-0000-000003341132';
+  -- B to D ran before tracking was on, so any count here is from these updates.
   select coalesce(sum(pg_stat_get_xact_function_calls(p.oid)), 0) into v_calls from pg_proc p
    where p.proname in ('entries_block_score_when_awaiting_registration',
-                       'entries_refuse_cancelled_class_writes');
-  -- B and C ran before tracking was on, so any count here is from the two updates.
+                       'entries_refuse_cancelled_class_writes',
+                       'restrict_entry_refund_decision_columns');
   if v_calls <> 0 then
     raise exception 'FAIL E unrelated updates called a guard % times', v_calls;
   end if;
@@ -212,10 +214,19 @@ begin
   select coalesce(sum(pg_stat_get_xact_function_calls(p.oid)), 0) into v_calls from pg_proc p
    where p.proname in ('entries_block_score_when_awaiting_registration',
                        'entries_refuse_cancelled_class_writes');
-  if v_calls <> 2 then
-    raise exception 'FAIL E control: a score update should call both guards, counted %', v_calls;
+  select coalesce(sum(pg_stat_get_xact_function_calls(p.oid)), 0) into v_refund from pg_proc p
+   where p.proname = 'restrict_entry_refund_decision_columns';
+  if v_calls <> 2 or v_refund <> 0 then
+    raise exception 'FAIL E control: a score update should call the two score guards only, counted % and %',
+      v_calls, v_refund;
   end if;
-  raise notice 'PASS E unrelated updates skip the guards; a score update runs them';
+  update public.entries set entry_status = 'withdrawn' where id = '00000000-0000-0000-0000-000003341133';
+  select coalesce(sum(pg_stat_get_xact_function_calls(p.oid)), 0) into v_refund from pg_proc p
+   where p.proname = 'restrict_entry_refund_decision_columns';
+  if v_refund <> 1 then
+    raise exception 'FAIL E control: a status change should call the refund guard once, counted %', v_refund;
+  end if;
+  raise notice 'PASS E unrelated updates skip all three guards; each runs for its own columns';
 end $$;
 
 -- F. The inlined accounted rule against the helper, over every combination.

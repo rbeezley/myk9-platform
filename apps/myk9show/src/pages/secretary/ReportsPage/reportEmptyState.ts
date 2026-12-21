@@ -6,12 +6,14 @@
  * Only a report whose output IS its entries can be empty. A report that says something without
  * entries (`rendersWithoutEntries`: class-driven tables, a flyer, a schedule, a blank steward
  * form, the financial report) always prints, and a download-only form has its own notice.
- * Entries the reports drop (withdrawn, pulled, moved) do not count: the page would be blank.
+ * Each report decides which rows count with its own row predicate (`REPORT_ROW_PREDICATES`),
+ * the one its builder lists with, so a withdrawn dog keeps Print on where the report prints it.
  */
-import type { ReportDefinition } from '@/lib/reports/types';
+import { reportRowPredicate, type ReportRowPredicate } from '@/lib/reports/reportEntryPredicates';
+import type { ReportDbEntry, ReportDefinition, ReportEntry } from '@/lib/reports/types';
 import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
 
-import { isLiveEntry } from '@/lib/reports/akcReportAccounting';
+import { mapReportEntries } from './reportDataMapping';
 import { buildPages, selectionHasEntries } from './reportPreviewPages';
 import { FOREIGN_REPORT_NOTICE_ID } from './reportScopedRegistries';
 import { getReportRenderingMode } from './reportRenderingMode';
@@ -22,18 +24,28 @@ export const EMPTY_REPORT_NOTICE_ID = 'empty-report-notice';
 /** Reports with their own panel that never reaches the preview's empty check. */
 const OWN_PANEL_REPORT_IDS: ReadonlySet<string> = new Set(['armband-labels', 'result-labels']);
 
-/**
- * Reports that list only dogs still expected to run (the run, score and results sheets and the
- * catalog). The others, such as the result catalog, also print withdrawals, so any entry counts.
- */
-const LIVE_ENTRIES_ONLY_REPORT_IDS: ReadonlySet<string> = new Set([
-  'check-in-sheet',
-  'scoresheet',
-  'results-sheet',
-  'show-catalog',
-]);
+/** Why a report has nothing to print: no dog entered, or every dog is one the report leaves off. */
+export type NothingToPrintReason = 'no-entries' | 'all-set-aside';
 
-export function reportHasNothingToPrint(input: {
+/** The entries that satisfy `predicate`, mapped once per entries array (the page calls this each render). */
+const mappedRows = new WeakMap<object, ReportEntry[]>();
+
+function entriesPassing(entries: DbEntry[], predicate: ReportRowPredicate): DbEntry[] {
+  let rows = mappedRows.get(entries);
+  if (!rows) {
+    rows = mapReportEntries(entries as ReportDbEntry[]);
+    mappedRows.set(entries, rows);
+  }
+  const mapped = rows;
+  return entries.filter((_, index) => predicate(mapped[index]!));
+}
+
+/**
+ * Null when the report has something to print (or is still loading). Otherwise why not: `no-entries`
+ * when the selection holds no entry at all, `all-set-aside` when it holds some but every one is a
+ * row this report leaves off (withdrawn, pulled, moved), judged by the report's own row predicate.
+ */
+export function reportNothingToPrintReason(input: {
   report: ReportDefinition | undefined;
   /** False while any data is still loading or unavailable: that is not "empty". */
   dataReady: boolean;
@@ -42,37 +54,37 @@ export function reportHasNothingToPrint(input: {
   trials: DbTrial[] | null | undefined;
   classes: DbClass[] | null | undefined;
   entries: DbEntry[] | null | undefined;
-}): boolean {
-  const { report, dataReady, trialId, classId, trials, classes } = input;
-  const allEntries = input.entries;
-  if (!dataReady) return false;
+}): NothingToPrintReason | null {
+  const { report, dataReady, trialId, classId, trials, classes, entries } = input;
+  if (!dataReady) return null;
   if (
     report &&
     (report.pdfOnly || report.rendersWithoutEntries || OWN_PANEL_REPORT_IDS.has(report.id))
   ) {
-    return false;
+    return null;
   }
   const renderingMode = report ? getReportRenderingMode(report) : 'class';
-  const entries =
-    report && LIVE_ENTRIES_ONLY_REPORT_IDS.has(report.id)
-      ? (allEntries ?? []).filter(e =>
-          isLiveEntry({ entryStatus: e.entry_status, checkInStatus: e.check_in_status })
-        )
-      : allEntries;
   // A per-trial report on a show with no trials has its own notice (NoTrialsNotice).
-  if (renderingMode === 'trial' && (trials ?? []).length === 0) return false;
-  const pages =
-    renderingMode === 'class' ? buildPages(trialId, classId, trials, classes, entries) : [];
-  return !selectionHasEntries({
-    renderingMode,
-    report,
-    trialId,
-    classId,
-    trials,
-    classes,
-    entries,
-    pages,
-  });
+  if (renderingMode === 'trial' && (trials ?? []).length === 0) return null;
+  const hasEntriesIn = (rows: DbEntry[] | null | undefined): boolean =>
+    selectionHasEntries({
+      renderingMode,
+      report,
+      trialId,
+      classId,
+      trials,
+      classes,
+      entries: rows,
+      pages: renderingMode === 'class' ? buildPages(trialId, classId, trials, classes, rows) : [],
+    });
+  if (!hasEntriesIn(entries)) return 'no-entries';
+  const predicate = report ? reportRowPredicate(report.id) : undefined;
+  if (!predicate || !entries) return null;
+  return hasEntriesIn(entriesPassing(entries, predicate)) ? null : 'all-set-aside';
+}
+
+export function reportHasNothingToPrint(input: Parameters<typeof reportNothingToPrintReason>[0]) {
+  return reportNothingToPrintReason(input) !== null;
 }
 
 /**

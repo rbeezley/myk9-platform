@@ -5,13 +5,17 @@ import { buildASCAScentDetectionPostEventEvaluationValues } from './ascaScentDet
 import { buildAKCJudgeReportValues } from './akcJudgeReport';
 import { buildAKCTrialChairmanReportValues } from './akcTrialChairmanReport';
 import { buildAKCTrialSecretaryReportValues } from './akcTrialSecretaryReport';
+import { entriesAtClosing } from './akcTrialSecretaryReportPolicy';
 import {
   getOrganizationFormTemplate,
   type OrganizationFormTemplateId,
 } from './organizationFormTemplates';
 import { findMissingPdfRequiredFieldLabels } from './pdfFormCompleteness';
 import type { PdfFormFillValues } from './pdfForm';
-import { buildUKCNoseworkTrialReportValues } from './ukcNoseworkTrialReport';
+import {
+  buildUKCNoseworkTrialReportValues,
+  countUKCNoseworkEntries,
+} from './ukcNoseworkTrialReport';
 
 type ReportIdWithOfficialPdf =
   | 'akc-judge-report'
@@ -33,11 +37,11 @@ export interface OfficialPdfReportConfig {
   downloadMode?: 'fillable' | 'static';
   filenamePrefix: string;
   /**
-   * MYK9-3317: the form is filled from the trial's entries (counts, rosters), so with no live
-   * entry it would download as a form with nothing on it. A static blank, or a form filled only
-   * from event details, never sets this and stays downloadable.
+   * MYK9-3317: set on a form filled from the trial's entries, as the SAME count its builder
+   * fills from, so Download is off only when the form would carry nothing. A static blank, or a
+   * form filled only from event details, never sets this and stays downloadable.
    */
-  requiresEntries?: true;
+  hasEntriesToFill?: (props: ReportProps) => boolean;
   templateId: OrganizationFormTemplateId;
   values: (props: ReportProps) => PdfFormFillValues;
 }
@@ -45,7 +49,9 @@ export interface OfficialPdfReportConfig {
 const AKC_TRIAL_SECRETARY_CONFIG = {
   actionLabel: 'Download AKC Trial Secretary PDF',
   filenamePrefix: 'akc-trial-secretary-report',
-  requiresEntries: true,
+  // The form's "Total # of Entries at closing" counts every row but a superseded move-up half,
+  // withdrawals included, so an all-withdrawn trial still downloads.
+  hasEntriesToFill: props => entriesAtClosing(props.entries).length > 0,
   templateId: 'akc-scent-work-trial-secretary-report',
   values: buildAKCTrialSecretaryReportValues,
 } as const satisfies OfficialPdfReportConfig;
@@ -53,7 +59,8 @@ const AKC_TRIAL_SECRETARY_CONFIG = {
 const UKC_TRIAL_REPORT_CONFIG = {
   actionLabel: 'Download UKC Trial Report PDF',
   filenamePrefix: 'ukc-nosework-trial-report',
-  requiresEntries: true,
+  // `countUKCNoseworkEntries` bills withdrawn, scratched and absent dogs; only a move-up half is left out.
+  hasEntriesToFill: props => countUKCNoseworkEntries(props.entries).totalEntries > 0,
   templateId: 'ukc-nosework-trial-report',
   values: buildUKCNoseworkTrialReportValues,
 } as const satisfies OfficialPdfReportConfig;
@@ -117,7 +124,6 @@ const ASCA_SCORE_SHEET_CONFIG = {
 const ASCA_GROSS_RECEIPTS_CONFIG = {
   actionLabel: 'Download ASCA Gross Receipts PDF',
   filenamePrefix: 'asca-scent-detection-gross-receipts',
-  requiresEntries: true,
   templateId: 'asca-scent-detection-gross-receipts',
   values: buildASCAScentDetectionGrossReceiptsValues,
 } as const satisfies OfficialPdfReportConfig;

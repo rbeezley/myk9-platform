@@ -23,7 +23,8 @@ import { isReportForeignToScope, type TrialReportOption } from './reportScopedRe
 import { ForeignReportNotice } from './ForeignReportNotice';
 import { NoTrialsNotice } from './NoTrialsNotice';
 import { buildPages } from './reportPreviewPages';
-import { EMPTY_REPORT_NOTICE_ID, reportHasNothingToPrint } from './reportEmptyState';
+import { reportNothingToPrintReason } from './reportEmptyState';
+import { EmptyReportNotice } from './EmptyReportNotice';
 import type { ReportDataState } from '@/hooks/queries/useReportData';
 import { resolveClassJudgeName } from '@/utils/classJudgeDisplay';
 import { officialFormJudgeBlock } from './reportJudgeGate';
@@ -417,31 +418,16 @@ export function ReportPreview({
 
   // `rendersWithoutEntries` reports are about the trial's classes, not its entries, so the
   // generic empty state would suppress the very explanation they exist to give.
-  if (
-    reportHasNothingToPrint({
-      report,
-      dataReady: !isLoading,
-      trialId,
-      classId,
-      trials,
-      classes,
-      entries,
-    })
-  ) {
-    return (
-      <div
-        id={EMPTY_REPORT_NOTICE_ID}
-        role="status"
-        aria-live="polite"
-        className="flex flex-col items-center justify-center gap-1 p-8 text-center text-muted-foreground"
-      >
-        <p>No entries found for this selection</p>
-        <p className="max-w-prose text-sm">
-          Nothing can be printed from this report yet. It fills in once dogs are entered.
-        </p>
-      </div>
-    );
-  }
+  const nothingToPrint = reportNothingToPrintReason({
+    report,
+    dataReady: !isLoading,
+    trialId,
+    classId,
+    trials,
+    classes,
+    entries,
+  });
+  if (nothingToPrint) return <EmptyReportNotice reason={nothingToPrint} />;
 
   if (report?.buildPdf && pdfResult?.error) {
     return (

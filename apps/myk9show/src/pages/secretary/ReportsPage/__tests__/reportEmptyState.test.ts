@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reportRegistry, getReportById } from '@/lib/reports/reportRegistry';
 import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
-import { reportHasNothingToPrint } from '../reportEmptyState';
+import { reportHasNothingToPrint, reportNothingToPrintReason } from '../reportEmptyState';
 
 const trials = [{ id: 't1' }] as unknown as DbTrial[];
 const classes = [{ id: 'c1', trial_id: 't1' }] as unknown as DbClass[];
@@ -86,17 +86,71 @@ describe('reportHasNothingToPrint (MYK9-3317)', () => {
     expect(check(id, { entries: entry })).toBe(false);
   });
 
-  it.each([
+  // Each report's own row predicate decides: true = Print off (nothing to list).
+  const ROW_STATES: Array<[string, Record<string, unknown>]> = [
     ['withdrawn', { entry_status: 'withdrawn' }],
-    ['moved', { entry_status: 'moved' }],
     ['pulled', { check_in_status: 'pulled' }],
-  ])('counts a %s entry as nothing on a report that lists only live dogs', (_label, fields) => {
-    const gone = [{ id: 'e1', class_id: 'c1', ...fields }] as unknown as DbEntry[];
-    for (const id of ['check-in-sheet', 'scoresheet', 'results-sheet', 'show-catalog']) {
-      expect(check(id, { entries: gone })).toBe(true);
+    ['scratched', { entry_status: 'scratched' }],
+    ['absent', { result_status: 'absent' }],
+    ['moved', { entry_status: 'moved' }],
+  ];
+  const rowOf = (fields: Record<string, unknown>) =>
+    [{ id: 'e1', class_id: 'c1', ...fields }] as unknown as DbEntry[];
+
+  // The check-in sheet and the results sheet list withdrawn, pulled and absent dogs with a label.
+  it.each(['check-in-sheet', 'results-sheet', 'result-catalog'])(
+    '%s still prints when every dog is withdrawn, pulled or absent',
+    id => {
+      for (const [label, fields] of ROW_STATES.filter(([l]) => l !== 'moved')) {
+        expect(check(id, { entries: rowOf(fields) }), label).toBe(false);
+      }
     }
-    // The result catalog also prints withdrawals, so any entry gives it a page.
-    expect(check('result-catalog', { entries: gone })).toBe(false);
+  );
+
+  it('leaves the moved-from half of a move-up off every list', () => {
+    for (const id of ['check-in-sheet', 'results-sheet', 'result-catalog']) {
+      expect(check(id, { entries: rowOf({ entry_status: 'moved' }) }), id).toBe(true);
+    }
+  });
+
+  // The score sheet, the catalog, the counts and the entry forms list live dogs only.
+  it.each([
+    'scoresheet',
+    'show-catalog',
+    'show-entry-counts',
+    'trial-entry-counts',
+    'breed-entry-counts',
+    'akc-scent-work-entry-form',
+    'akc-scent-work-transfer-form',
+  ])('%s has nothing to print when every dog is withdrawn, pulled, scratched or moved', id => {
+    for (const [label, fields] of ROW_STATES.filter(([l]) => l !== 'absent')) {
+      expect(check(id, { entries: rowOf(fields) }), `${id} ${label}`).toBe(true);
+    }
+  });
+
+  it('counts an all-withdrawn trial as entries for the AKC Trial Secretary Report', () => {
+    expect(check('trial-secretary-report', { entries: rowOf({ entry_status: 'withdrawn' }) })).toBe(
+      false
+    );
+    expect(check('trial-secretary-report', { entries: rowOf({ entry_status: 'moved' }) })).toBe(
+      true
+    );
+  });
+
+  it('says why: no entries at all, or every dog set aside', () => {
+    const reason = (entries: DbEntry[]) =>
+      reportNothingToPrintReason({
+        report: getReportById('show-catalog'),
+        dataReady: true,
+        trialId: 'all',
+        classId: 'all',
+        trials,
+        classes,
+        entries,
+      });
+    expect(reason([])).toBe('no-entries');
+    expect(reason(rowOf({ entry_status: 'withdrawn' }))).toBe('all-set-aside');
+    expect(reason(rowOf({}))).toBeNull();
   });
 
   it('prints a live entry beside a withdrawn one', () => {

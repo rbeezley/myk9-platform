@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { getTrialRegistry } from '@/features/registries';
 import { useEntryFormData } from '@/hooks/queries/useEntryFormData';
-import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import { dogsWithLiveEntries, isActiveGridEntry } from '@/lib/reports/entryFormUtils';
 import type { ReportProps } from '@/lib/reports/types';
 import type { OfficialPdfAction } from './ReportControlsBar';
@@ -101,8 +100,11 @@ function isUKCRegistry(props: ReportProps | null | undefined): boolean {
 const NEEDS_TRIAL = 'Pick a trial above to enable this.';
 const NEEDS_CLASS = 'Pick a trial and a class above to enable this.';
 const NEEDS_DOG_AND_CLASS = 'Pick a trial, a class, and a dog above to enable this.';
-/** MYK9-3317: a form filled from entries has nothing to fill when none are live. */
-const NEEDS_ENTRIES = 'This form fills in from entries, and this selection has none yet.';
+/** MYK9-3317: a form filled from entries has nothing to fill when the selection has none. */
+const NEEDS_ENTRIES = 'This form fills in from entries, and nobody has entered this selection yet.';
+/** Entries exist, but every one is a half of a move-up the form does not count. */
+const ALL_MOVED_ENTRIES =
+  'Every entry in this selection was moved to another class, so there is nothing to fill in.';
 
 export function useAKCOfficialPdfAction({
   reportType,
@@ -586,8 +588,10 @@ export function useAKCOfficialPdfAction({
     const hasNoEntries =
       isDataReady &&
       officialPdfProps != null &&
-      officialPdfConfig.requiresEntries === true &&
-      liveReportEntries(officialPdfProps?.entries ?? []).length === 0;
+      officialPdfConfig.hasEntriesToFill != null &&
+      !officialPdfConfig.hasEntriesToFill(officialPdfProps);
+    const noEntriesReason =
+      (officialPdfProps?.entries ?? []).length > 0 ? ALL_MOVED_ENTRIES : NEEDS_ENTRIES;
     return {
       disabled:
         hasNoEntries ||
@@ -598,7 +602,7 @@ export function useAKCOfficialPdfAction({
         officialsLoading === true,
       isLoading: isDownloadingOfficialPdf,
       label: officialPdfConfig.actionLabel,
-      disabledReason: trialId === 'all' ? NEEDS_TRIAL : hasNoEntries ? NEEDS_ENTRIES : undefined,
+      disabledReason: trialId === 'all' ? NEEDS_TRIAL : hasNoEntries ? noEntriesReason : undefined,
       missingFieldLabels: officialPdfMissingFieldLabels,
       onClick: handleOfficialPdfDownload,
     };

@@ -140,7 +140,12 @@ describe('ReportPreview', () => {
   // `toScoresheetModel.test.ts`'s "resolves the class judge from an
   // assignment over a stale denormalised name, and prints it".
   describe('built but empty previews (MYK9-2738)', () => {
-    function transferForm(entry: DbEntry, hostedState: 'ready' | 'refreshing' = 'ready') {
+    // A confirmed dog the dog filter does not pick: the page has entries, the form skips them all.
+    function transferForm(
+      entry: DbEntry,
+      hostedState: 'ready' | 'refreshing' = 'ready',
+      dogId = 'all'
+    ) {
       return (
         <ReportPreview
           reportType="akc-scent-work-transfer-form"
@@ -150,7 +155,7 @@ describe('ReportPreview', () => {
           entries={[entry]}
           trialId="trial-1"
           classId="class-1"
-          dogId="all"
+          dogId={dogId}
           sortOrder="run-order"
           isLoading={false}
           hosted={{ hostedState, refetch: () => {} }}
@@ -166,10 +171,14 @@ describe('ReportPreview', () => {
     }
 
     it('marks the frame empty when every form is skipped, so Print says so', async () => {
-      const iframe = renderTransferForm({
-        ...entries[0]!,
-        entry_status: 'withdrawn',
-      } as DbEntry);
+      render(
+        transferForm(
+          { ...entries[0]!, entry_status: 'confirmed' } as DbEntry,
+          'ready',
+          'no-such-dog'
+        )
+      );
+      const iframe = screen.getByTitle('Report Preview') as HTMLIFrameElement;
       const print = vi.fn();
       await waitFor(() => expect(iframe).toHaveAttribute('data-report-empty', 'true'));
       iframe.contentWindow!.print = print;
@@ -179,9 +188,8 @@ describe('ReportPreview', () => {
     });
 
     it('drops the empty mark when the next selection data is still refreshing, so Print says building', async () => {
-      const withdrawn = { ...entries[0]!, entry_status: 'withdrawn' } as DbEntry;
       const live = { ...entries[0]!, entry_status: 'confirmed' } as DbEntry;
-      const { rerender } = render(transferForm(withdrawn));
+      const { rerender } = render(transferForm(live, 'ready', 'no-such-dog'));
       const iframe = screen.getByTitle('Report Preview') as HTMLIFrameElement;
       await waitFor(() => expect(iframe).toHaveAttribute('data-report-empty', 'true'));
 

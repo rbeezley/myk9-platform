@@ -87,6 +87,27 @@ describe('ReportsPage Print on an empty selection (MYK9-3317)', () => {
     expect(print()).toBeEnabled();
   });
 
+  // Every dog withdrawn: each report decides with its own row predicate.
+  it.each([
+    ['check-in-sheet', true],
+    ['results-sheet', true],
+    ['result-catalog', true],
+    ['scoresheet', false],
+    ['show-catalog', false],
+    ['show-entry-counts', false],
+    ['trial-entry-counts', false],
+    ['breed-entry-counts', false],
+  ])('with only withdrawn dogs, Print for %s is enabled: %s', (reportId, listsWithdrawn) => {
+    state.entries = [{ id: 'entry-1', class_id: 'class-1', entry_status: 'withdrawn' }];
+    renderPage(reportId);
+    if (listsWithdrawn) {
+      expect(print()).toBeEnabled();
+    } else {
+      expect(print()).toBeDisabled();
+      expect(print()).toHaveAttribute('aria-describedby', EMPTY_REPORT_NOTICE_ID);
+    }
+  });
+
   it('does not call a still-loading show empty', () => {
     state.dataState = 'loading';
     renderPage('check-in-sheet');

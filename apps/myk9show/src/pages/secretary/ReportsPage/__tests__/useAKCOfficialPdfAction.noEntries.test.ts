@@ -50,7 +50,6 @@ function action(reportType: string, props: ReportProps) {
 
 const FILLED_FROM_ENTRIES = [
   ['ukc-nosework-trial-report', 'UKC'],
-  ['asca-scent-detection-gross-receipts', 'ASCA'],
   ['trial-secretary-report', 'AKC'],
 ] as const;
 
@@ -61,24 +60,48 @@ const STATIC_BLANKS = [
   ['asca-scent-detection-trial-roster', 'ASCA'],
   ['asca-scent-detection-score-sheet', 'ASCA'],
   ['asca-scent-detection-post-event-evaluation', 'ASCA'],
+  // Fills only the club and event dates (the fee grid stays blank), so entries change nothing.
+  ['asca-scent-detection-gross-receipts', 'ASCA'],
 ] as const;
 
-describe('official PDF download on a trial with no live entries (MYK9-3317)', () => {
+describe('official PDF download on a trial with no entries (MYK9-3317)', () => {
   it.each(FILLED_FROM_ENTRIES)('turns %s off and says why', (reportType, registry) => {
     const result = action(reportType, propsFor(registry, []));
     expect(result?.disabled).toBe(true);
     expect(result?.disabledReason).toBe(
-      'This form fills in from entries, and this selection has none yet.'
+      'This form fills in from entries, and nobody has entered this selection yet.'
     );
   });
 
-  it('counts a withdrawn entry as none', () => {
-    const result = action(
-      'ukc-nosework-trial-report',
-      propsFor('UKC', [entry({ entryStatus: 'withdrawn' }), entry({ checkInStatus: 'pulled' })])
-    );
-    expect(result?.disabled).toBe(true);
-  });
+  // The AKC form counts withdrawals on their own line and the UKC report bills them, so an
+  // all-withdrawn trial still has a form to file.
+  it.each(FILLED_FROM_ENTRIES)(
+    'keeps %s downloadable when every dog is withdrawn, pulled or absent',
+    (reportType, registry) => {
+      const result = action(
+        reportType,
+        propsFor(registry, [
+          entry({ entryStatus: 'withdrawn' }),
+          entry({ entryStatus: 'scratched' }),
+          entry({ checkInStatus: 'pulled' }),
+          entry({ resultText: 'absent' }),
+        ])
+      );
+      expect(result?.disabled).toBe(false);
+      expect(result?.disabledReason).toBeUndefined();
+    }
+  );
+
+  it.each(FILLED_FROM_ENTRIES)(
+    'turns %s off, with a plain reason, when every entry is a moved-from half',
+    (reportType, registry) => {
+      const result = action(reportType, propsFor(registry, [entry({ entryStatus: 'moved' })]));
+      expect(result?.disabled).toBe(true);
+      expect(result?.disabledReason).toBe(
+        'Every entry in this selection was moved to another class, so there is nothing to fill in.'
+      );
+    }
+  );
 
   it.each(FILLED_FROM_ENTRIES)('turns %s on once a live entry exists', (reportType, registry) => {
     const result = action(reportType, propsFor(registry, [entry({ entryStatus: 'confirmed' })]));

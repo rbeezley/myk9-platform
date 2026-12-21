@@ -6,6 +6,7 @@ import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessS
 import { resolveShowUses } from '@/features/show-workbench/showUses';
 import { useShowWithLiveUses } from '@/features/show-workbench/useShowWithLiveUses';
 import { getShowStyle } from '@/features/registries';
+import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
 import { ShowAboutEntries, ShowAboutWhere } from '@/components/shows/about/ShowAboutFacts';
 import {
   ShowAboutWithdrawal,
@@ -65,15 +66,16 @@ export default function ShowAboutPage() {
         notice={
           canManageShow &&
           show.status === 'draft' && (
-            // MYK9-2643: the "what is still needed" lists live in ONE place, Show Desk. Only a
-            // pointer stays here, and only while the show is still a draft.
+            // MYK9-2643: the "what is still needed" list lives in ONE place. MYK9-3285: that place
+            // is Needs Attention (#publish-requirements), not Show Desk. Only a pointer stays
+            // here, and only while the show is still a draft.
             <p className="text-sm text-muted-foreground">
-              Anything still needed before you publish is listed on{' '}
+              Anything still needed before you publish is listed in{' '}
               <Link
-                to={`/shows/${show.id}`}
+                to={getPublishRequirementsHref(show.id)}
                 className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
               >
-                Show Desk
+                Needs Attention
               </Link>
               .
             </p>

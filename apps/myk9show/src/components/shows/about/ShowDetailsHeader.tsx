@@ -19,13 +19,22 @@ export function ShowDetailsHeader({ showId }: { showId: string }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <h1 className="text-lg font-semibold sm:flex-1">Show details</h1>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Button asChild size="touch" className="col-span-2 gap-2 sm:col-span-1">
+          <Button
+            asChild
+            size="touch"
+            className="col-span-2 h-auto gap-2 whitespace-normal sm:col-span-1"
+          >
             <Link to={mergeSearchOnlyHref('?edit=true', location.search)}>
               <Pencil className="h-4 w-4" aria-hidden="true" />
               Edit show
             </Link>
           </Button>
-          <Button asChild size="touch" variant="outline" className="gap-2">
+          <Button
+            asChild
+            size="touch"
+            variant="outline"
+            className="h-auto min-w-0 gap-2 whitespace-normal text-center"
+          >
             <Link to={getShowPreviewHref(showId, `${location.pathname}${location.search}`)}>
               <Eye className="h-4 w-4" aria-hidden="true" />
               View as exhibitor
@@ -35,7 +44,7 @@ export function ShowDetailsHeader({ showId }: { showId: string }) {
             type="button"
             size="touch"
             variant="outline"
-            className="gap-2"
+            className="h-auto min-w-0 gap-2 whitespace-normal text-center"
             onClick={() => void copy()}
           >
             {copied ? (

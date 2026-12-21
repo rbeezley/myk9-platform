@@ -58,3 +58,17 @@ export function buildAttentionPayments(
   }
   return items.sort((a, b) => startOf(a) - startOf(b) || a.showName.localeCompare(b.showName));
 }
+
+/**
+ * Where the balance line sends the exhibitor. It mirrors the Needs your attention item for the
+ * same show: a cart link there means a Finish paying button; without one, the item shows the
+ * same fallback named here, so the card never points at a button that is not on the page.
+ */
+export function balanceDueWhereToPay(
+  paymentHref: string | null,
+  showId: string | undefined
+): string {
+  if (paymentHref) return 'Finish paying is under Needs your attention, at the top of this page.';
+  if (showId) return 'Contact the show secretary to pay.';
+  return 'Payment options are still loading.';
+}

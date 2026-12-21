@@ -14,10 +14,20 @@ import { countdown } from '@/features/show-map/cockpit/entryStatusCardModel';
 export interface ShowEntryChip {
   label: string;
   color: 'green' | 'amber' | 'stone';
-  /** "Closes in 3 days" while entries are open, for the line beside the chip. */
+  /** "Entries close in 3 days" while entries are open, for the line beside the chip. */
   closesIn: string | null;
   /** Closing within a week: the card takes the warning border. */
   urgent: boolean;
+}
+
+/** "Entries close in 3 days": the one wording of the closing countdown, on the card and the strip. */
+export function entriesCloseText(closesAt: Date, now: Date): string {
+  return countdown(closesAt, now, 'Closes').replace(/^Closes/, 'Entries close');
+}
+
+/** "Entries open in 3 days": the opening countdown, worded like its closing twin. */
+export function entriesOpenText(opensAt: Date, now: Date): string {
+  return countdown(opensAt, now, 'Opens').replace(/^Opens/, 'Entries open');
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -35,7 +45,7 @@ export function showEntryChip(
   const phase = entryWindowPhase(window, now);
   if (phase === 'not_yet_open') {
     return {
-      label: countdown(window.opensAt, now, 'Opens'),
+      label: entriesOpenText(window.opensAt, now),
       color: 'stone',
       closesIn: null,
       urgent: false,
@@ -48,7 +58,7 @@ export function showEntryChip(
   return {
     label: 'Entries open',
     color: 'green',
-    closesIn: left <= TWO_WEEKS_MS ? countdown(window.closesAt, now, 'Closes') : null,
+    closesIn: left <= TWO_WEEKS_MS ? entriesCloseText(window.closesAt, now) : null,
     urgent: left <= WEEK_MS,
   };
 }

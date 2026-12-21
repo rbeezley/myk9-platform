@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Pencil, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/base/Chip';
-import { getTrialTimezone } from '@/features/registries';
 import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useNow } from '@/hooks/useNow';
 import { toLocalDate } from '@/lib/format/dates';
@@ -12,6 +11,7 @@ import { useTrialStore } from '@/store/trialStore';
 import { differenceInCalendarDays } from 'date-fns';
 import { ShowDateVenueLine } from './ShowDateVenueLine';
 import { showEntryChip } from './showEntryWindowChip';
+import { resolveShowEntryZone } from './showEntryZone';
 import { ShowPinButton, type ShowPin } from './ShowPinButton';
 import type { TodayClassCounts } from './todayClassCounts';
 import type { Show } from '@/types/show-types';
@@ -92,16 +92,11 @@ function TodayCard({
   );
 }
 
-/** The show's entry-window zone, the way Entry Forms reads it: the first trial's. */
-function useShowEntryZone(show: Show): { timeZone: string; known: boolean } {
+/** The show's entry-window zone, or null while it is not known (see `resolveShowEntryZone`). */
+function useShowEntryZone(show: Show): string | null {
   const { isReady } = useEntryWindowTimezone(show.id);
-  const timeZone = useTrialStore(state =>
-    getTrialTimezone(associateShowTrials(state.trials, show.id)[0])
-  );
-  return {
-    timeZone: show.entryWindowTimeZone ?? timeZone,
-    known: show.entryWindowTimeZone !== undefined || isReady,
-  };
+  const firstTrial = useTrialStore(state => associateShowTrials(state.trials, show.id)[0]);
+  return resolveShowEntryZone(show.entryWindowTimeZone, firstTrial, isReady);
 }
 
 function UpcomingCard({
@@ -112,9 +107,9 @@ function UpcomingCard({
   const daysUntil = differenceInCalendarDays(toLocalDate(show.startDate), new Date());
   // Ticks each minute so the chip follows the window while the dashboard stays open (MYK9-3315).
   const now = new Date(useNow(60_000));
-  const { timeZone, known } = useShowEntryZone(show);
+  const timeZone = useShowEntryZone(show);
   // Until the show's zone is known the card makes no entries claim rather than a wrong one.
-  const entries = known ? showEntryChip(show, timeZone, now) : null;
+  const entries = timeZone ? showEntryChip(show, timeZone, now) : null;
 
   return (
     <div

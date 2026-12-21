@@ -12,8 +12,7 @@ import {
   getEntryAttention,
   type AttentionCounts,
 } from '@/features/show-map/attention';
-import { useEntryCloseAttention } from './useEntryCloseAttention';
-import { AttentionNeededStrip } from './AttentionNeededStrip';
+import { DashboardAttentionStrip } from './DashboardAttentionStrip';
 import { FirstShowCard } from './FirstShowCard';
 import { useFirstShowClub } from './firstShowClub';
 import { YourEntriesTodayCard } from './YourEntriesTodayCard';
@@ -53,8 +52,6 @@ export function SecretaryDashboardPage() {
   const { shows, isLoading: showsLoading } = useMissionControlData();
 
   const { today, upcoming, draft, past, attentionNeeded: showAttentionItems } = useMyShows(shows);
-
-  const entryCloseItems = useEntryCloseAttention(upcoming);
 
   const { data: pendingEntries = [], isError: pendingEntriesError } = usePendingEntries();
 
@@ -106,7 +103,6 @@ export function SecretaryDashboardPage() {
       return rows;
     }),
     ...showAttentionItems,
-    ...entryCloseItems,
   ];
 
   const allTrials = useTrialStore(s => s.trials);
@@ -151,7 +147,11 @@ export function SecretaryDashboardPage() {
       ) : null}
 
       {/* Attention strip */}
-      <AttentionNeededStrip items={attentionNeeded} countFailed={pendingEntriesError} />
+      <DashboardAttentionStrip
+        items={attentionNeeded}
+        upcoming={upcoming}
+        countFailed={pendingEntriesError}
+      />
       <YourEntriesTodayCard />
 
       {/* Phase-grouped show sections */}

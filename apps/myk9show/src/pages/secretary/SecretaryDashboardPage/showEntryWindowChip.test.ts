@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildEntryStatusCard } from '@/features/show-map/cockpit/entryStatusCardModel';
-import { showEntryChip } from './showEntryWindowChip';
+import { entriesCloseText, entriesOpenText, showEntryChip } from './showEntryWindowChip';
 
 // Opens Dec 23 08:00 and closes Dec 27 17:00, America/Chicago (CST, UTC-6):
 // opening 14:00Z Dec 23; the 17:00 minute is the last one taken, so refused from 23:01Z Dec 27.
@@ -27,14 +27,15 @@ describe('showEntryChip', () => {
   it('says the opening is ahead before entries open, not "Entries open"', () => {
     const now = at('2026-12-20T18:00:00Z');
     const chip = showEntryChip(FIELDS, CHICAGO, now);
-    expect(chip.label).toBe('Opens in 3 days');
-    expect(chip.label).toBe(entryFormsPill(now));
+    expect(chip.label).toBe('Entries open in 3 days');
+    // Entry Forms' pill is the bare countdown; the dashboard prefixes it so it reads beside "In 12 days".
+    expect(entryFormsPill(now)).toBe('Opens in 3 days');
     expect(chip.closesIn).toBeNull();
   });
 
   it('is still not open one second before the opening', () => {
     expect(showEntryChip(FIELDS, CHICAGO, at('2026-12-23T13:59:59Z')).label).toBe(
-      'Opens in under an hour'
+      'Entries open in under an hour'
     );
   });
 
@@ -43,7 +44,7 @@ describe('showEntryChip', () => {
     const chip = showEntryChip(FIELDS, CHICAGO, now);
     expect(chip.label).toBe('Entries open');
     expect(entryFormsPill(now)).toBe('Entries open');
-    expect(chip.closesIn).toBe('Closes in 5 days');
+    expect(chip.closesIn).toBe('Entries close in 5 days');
     expect(chip.urgent).toBe(true);
   });
 
@@ -63,11 +64,9 @@ describe('showEntryChip', () => {
     // 14:00Z is 08:00 in Chicago but only 06:00 in Honolulu and 15:00 in Berlin.
     const now = at('2026-12-23T14:00:00Z');
     expect(showEntryChip(FIELDS, CHICAGO, now).label).toBe('Entries open');
-    expect(showEntryChip(FIELDS, 'Pacific/Honolulu', now).label).toBe('Opens in 4 hours');
+    expect(showEntryChip(FIELDS, 'Pacific/Honolulu', now).label).toBe('Entries open in 4 hours');
     expect(showEntryChip(FIELDS, 'Europe/Berlin', now).label).toBe('Entries open');
-    expect(showEntryChip(FIELDS, 'Pacific/Honolulu', now).label).toBe(
-      entryFormsPill(now, 'Pacific/Honolulu')
-    );
+    expect(entryFormsPill(now, 'Pacific/Honolulu')).toBe('Opens in 4 hours');
   });
 
   it('does not claim entries are open when either date is missing', () => {
@@ -86,7 +85,9 @@ describe('showEntryChip', () => {
 
   it('reads a day-only window as the whole days', () => {
     const fields = { entryOpenDate: '2026-12-23', entryCloseDate: '2026-12-27' };
-    expect(showEntryChip(fields, CHICAGO, at('2026-12-23T05:59:59Z')).label).toMatch(/^Opens in/);
+    expect(showEntryChip(fields, CHICAGO, at('2026-12-23T05:59:59Z')).label).toMatch(
+      /^Entries open in/
+    );
     expect(showEntryChip(fields, CHICAGO, at('2026-12-23T06:00:00Z')).label).toBe('Entries open');
     expect(showEntryChip(fields, CHICAGO, at('2026-12-28T05:59:59Z')).label).toBe('Entries open');
     expect(showEntryChip(fields, CHICAGO, at('2026-12-28T06:00:00Z')).label).toBe('Entries closed');
@@ -96,7 +97,16 @@ describe('showEntryChip', () => {
     const fields = { entryOpenDate: '2026-11-01', entryCloseDate: '2027-01-31' };
     expect(showEntryChip(fields, CHICAGO, at('2026-12-20T12:00:00Z')).closesIn).toBeNull();
     const near = showEntryChip(fields, CHICAGO, at('2027-01-20T12:00:00Z'));
-    expect(near.closesIn).toBe('Closes in 12 days');
+    expect(near.closesIn).toBe('Entries close in 12 days');
     expect(near.urgent).toBe(false);
+  });
+});
+
+describe('entry countdown wording', () => {
+  it('words the close and the open the same way on the card and the strip', () => {
+    const now = new Date('2026-12-21T12:00:00Z');
+    const later = new Date('2026-12-24T12:00:00Z');
+    expect(entriesCloseText(later, now)).toBe('Entries close in 3 days');
+    expect(entriesOpenText(later, now)).toBe('Entries open in 3 days');
   });
 });

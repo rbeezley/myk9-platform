@@ -69,4 +69,20 @@ describe('buildEntryCloseItems', () => {
       items([show({ entryOpenDate: '', entryCloseDate: '' })], '2026-12-24T18:00:00Z')
     ).toEqual([]);
   });
+
+  it('says nothing for a close-only window, like the Entry Forms status card (both dates or none)', () => {
+    expect(items([show({ entryOpenDate: '' })], '2026-12-24T18:00:00Z')).toEqual([]);
+  });
+
+  it('survives an invalid stored zone: falls back instead of throwing, other shows still listed', () => {
+    const bad = show({ id: 'show-bad', entryWindowTimeZone: 'Not/AZone' });
+    expect(() => items([bad, show()], '2026-12-24T18:00:00Z')).not.toThrow();
+    expect(items([bad, show()], '2026-12-24T18:00:00Z').map(i => i.showId)).toContain('show-1');
+  });
+
+  it('uses the fallback zone once the trials sync is ready, like the card', () => {
+    const at = new Date('2026-12-24T18:00:00Z');
+    expect(buildEntryCloseItems([show()], [], at, false)).toEqual([]);
+    expect(buildEntryCloseItems([show()], [], at, true)).toHaveLength(1);
+  });
 });

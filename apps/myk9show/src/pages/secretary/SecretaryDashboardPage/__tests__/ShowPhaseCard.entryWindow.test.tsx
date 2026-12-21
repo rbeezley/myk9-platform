@@ -60,22 +60,22 @@ describe('Upcoming card entry chip follows the Entry Forms window', () => {
   it('does not say Entries open before the window, even for a published show', () => {
     vi.setSystemTime(new Date('2026-12-20T18:00:00Z'));
     renderCard(makeShow());
-    expect(screen.getByText('Opens in 3 days')).toBeInTheDocument();
+    expect(screen.getByText('Entries open in 3 days')).toBeInTheDocument();
     expect(screen.queryByText('Entries open')).not.toBeInTheDocument();
-    expect(screen.queryByText(/closes in/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/entries close in/i)).not.toBeInTheDocument();
   });
 
   it('opens at the opening minute and closes the minute after the closing minute, while the page stays open', () => {
     vi.setSystemTime(new Date('2026-12-23T13:59:30Z'));
     renderCard(makeShow());
-    expect(screen.getByText('Opens in under an hour')).toBeInTheDocument();
+    expect(screen.getByText('Entries open in under an hour')).toBeInTheDocument();
 
     act(() => {
       vi.setSystemTime(new Date('2026-12-23T13:59:40Z'));
       vi.advanceTimersByTime(60_000);
     });
     expect(screen.getByText('Entries open')).toBeInTheDocument();
-    expect(screen.getByText('Closes in 5 days')).toBeInTheDocument();
+    expect(screen.getByText('Entries close in 5 days')).toBeInTheDocument();
 
     act(() => {
       vi.setSystemTime(new Date('2026-12-27T22:59:30Z'));
@@ -88,7 +88,13 @@ describe('Upcoming card entry chip follows the Entry Forms window', () => {
       vi.advanceTimersByTime(60_000);
     });
     expect(screen.getByText('Entries closed')).toBeInTheDocument();
-    expect(screen.queryByText(/closes in/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/entries close in/i)).not.toBeInTheDocument();
+  });
+
+  it('does not crash on an invalid stored zone', () => {
+    vi.setSystemTime(new Date('2026-12-20T18:00:00Z'));
+    expect(() => renderCard(makeShow({ entryWindowTimeZone: 'Not/AZone' }))).not.toThrow();
+    expect(screen.getByText(/^Entries open in/)).toBeInTheDocument();
   });
 
   it('reads the window in the first trial zone, not the viewer zone', () => {
@@ -106,7 +112,7 @@ describe('Upcoming card entry chip follows the Entry Forms window', () => {
     vi.setSystemTime(new Date('2026-12-23T14:00:00Z'));
     renderCard(makeShow());
     // 08:00 in Honolulu is 18:00Z.
-    expect(screen.getByText('Opens in 4 hours')).toBeInTheDocument();
+    expect(screen.getByText('Entries open in 4 hours')).toBeInTheDocument();
   });
 
   it('shows Entries open for the upcoming status when the window is open', () => {
@@ -167,7 +173,7 @@ describe('Upcoming card for a published show with no trials once the trials sync
         <ShowPhaseCard show={makeShow()} phase="upcoming" />
       </ReplicationSyncTestProvider>
     );
-    expect(screen.getByText('Opens in 2 days')).toBeInTheDocument();
+    expect(screen.getByText('Entries open in 2 days')).toBeInTheDocument();
     expect(screen.queryByText('Entries open')).not.toBeInTheDocument();
   });
 });

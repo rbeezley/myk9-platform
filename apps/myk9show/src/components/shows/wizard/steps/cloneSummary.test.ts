@@ -55,6 +55,8 @@ const liveOf = (snapshot: Snapshot): CloneSummaryLiveDraft => ({
     endDate: '',
     entryOpenDate: '',
     entryCloseDate: '',
+    latitude: snapshot.show.latitude ?? null,
+    longitude: snapshot.show.longitude ?? null,
   },
   trials: snapshot.trials.map(t => ({ trialDate: t.trialDate, eventNumber: t.eventNumber })),
 });
@@ -142,6 +144,30 @@ describe('summarizeClone trials, carried and cleared', () => {
     const carried = texts(summarize(snapshotOf({}, [trial('t1', 1)])).carried);
     expect(carried).toContain('1 trial');
     expect(carried).toContain('1 class');
+  });
+});
+
+describe('summarizeClone venue and policies (MYK9-3271)', () => {
+  it('lists the venue pin as carried only when the source had one', () => {
+    expect(texts(summarize(snapshotOf({ latitude: 36.1, longitude: -95.9 })).carried)).toContain(
+      'Venue map location'
+    );
+    expect(texts(summarize(snapshotOf()).carried)).not.toContain('Venue map location');
+    expect(texts(summarize(snapshotOf()).cleared)).not.toContain('Venue map location');
+  });
+
+  it('stops listing the pin once editing the Location cleared it', () => {
+    const snapshot = snapshotOf({ latitude: 36.1, longitude: -95.9 });
+    const live = liveOf(snapshot);
+    const moved = { ...live, show: { ...live.show, latitude: null, longitude: null } };
+    expect(texts(summarize(snapshot, moved).carried)).not.toContain('Venue map location');
+  });
+
+  it('stops listing the pin once she placed a different one by hand', () => {
+    const snapshot = snapshotOf({ latitude: 36.1, longitude: -95.9 });
+    const live = liveOf(snapshot);
+    const moved = { ...live, show: { ...live.show, latitude: 36.2, longitude: -95.8 } };
+    expect(texts(summarize(snapshot, moved).carried)).not.toContain('Venue map location');
   });
 });
 

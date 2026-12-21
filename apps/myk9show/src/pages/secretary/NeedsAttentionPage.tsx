@@ -85,7 +85,7 @@ function AttentionList({
 }
 
 function NeedsAttentionBody({ show }: { show: Show }) {
-  const attention = useShowAttention(show);
+  const attention = useShowAttention(show, { publishLabel: false });
   const blockers = attention.items.filter(namedWhenFolded);
   const rest = attention.items.filter(item => !namedWhenFolded(item));
   // The card keeps a sent offer's confirmation on screen (MYK9-2968), so it stays mounted and says

@@ -5,6 +5,7 @@ import type { Show } from '@/types/show-types';
 
 import { buildSecretaryCockpitModel } from './cockpit/secretaryCockpitModel';
 import type { SecretaryCockpitSnapshot } from './cockpit/secretaryCockpitTypes';
+import { combineAttentionReads } from './attentionReadState';
 import { buildShowAttention, type ShowAttention } from './showAttention';
 import { waitingSourcesUnread, type ShowDeskWaitingInput } from './showDeskWaitingSignals';
 import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
@@ -24,9 +25,9 @@ export interface AttentionReads {
 }
 
 /**
- * MYK9-3254: the ONE place the tab count is assembled and published. Show Desk, Needs Attention
- * and the shell's count publisher all call it with the same snapshot and reads, so the three
- * cannot count differently. Nothing is published while a read is still on its way, so a
+ * MYK9-3254: the ONE place the tab count is assembled (and, for the shell's publisher, published).
+ * Show Desk, Needs Attention and the publisher all call it with the same snapshot and reads, so
+ * the three cannot count differently. Nothing is published while a read is still on its way, so a
  * half-loaded floor ("1+") never flashes on the tab, and the tab keeps the last count for this
  * show meanwhile. Call it only for a viewer who manages the show.
  */
@@ -36,12 +37,19 @@ export function useCombinedAttention({
   waiting,
   publish,
   reads,
+  publishLabel,
 }: {
   show: Show;
   snapshot: SecretaryCockpitSnapshot;
   waiting: ShowDeskWaitingInput;
   publish: PublishAttention;
   reads: AttentionReads;
+  /**
+   * Whether this caller publishes the tab count. Exactly one place does per page: the shell's
+   * `AttentionCountPublisher`, which stands apart from the page body, so a body that does not mount
+   * (a failed schedule, an unavailable desk) cannot leave the tab without a count.
+   */
+  publishLabel: boolean;
 }): ShowAttention {
   const cockpitItems = useMemo(
     () => buildSecretaryCockpitModel(snapshot, {}).attention.all,
@@ -73,8 +81,12 @@ export function useCombinedAttention({
       snapshot.administrativeAttention,
     ]
   );
-  const settled =
-    !reads.pending && !publish.registryChecking && publish.required.state !== 'checking';
-  usePublishShowAttentionLabel(show.id, settled ? attention.countLabel : null);
+  // The publish checks report through the same rule as every other read behind the count.
+  const { pending } = combineAttentionReads([
+    reads.pending ? 'pending' : 'ready',
+    publish.registryChecking ? 'pending' : 'ready',
+    publish.required.state === 'checking' ? 'pending' : 'ready',
+  ]);
+  usePublishShowAttentionLabel(show.id, publishLabel && !pending ? attention.countLabel : null);
   return attention;
 }

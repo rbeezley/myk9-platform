@@ -537,38 +537,31 @@ describe('ShowDeskPanel cockpit', () => {
     expect(screen.getByRole('link', { name: 'Open Incident log' })).toBeInTheDocument();
   });
 
-  it('counts close-out work and the publish rows in the tab count (MYK9-1727, MYK9-3285)', async () => {
-    publishState.count = 0;
-    const props = {
-      show,
-      trials: [trial],
-      classes: [
-        {
-          id: 'class-1',
-          trialId: 'trial-1',
-          name: 'Container Novice',
-          status: 'Complete',
-          judgeSignedOffAt: '2026-06-12T14:30:00.000Z',
-        },
-      ],
-      entries: [{ id: 'entry-1', class_id: 'class-1', is_scored: true }],
-      canManageShow: true,
-      scopeNow: now,
-      attentionExtras: { incidentReportableCount: 0, tasksOpenCount: 0 },
-    };
-    const { rerender } = render(<ShowDeskPanel {...props} />, {
-      initialRoute: '/shows/show-1/show-day',
-    });
-    // Nothing is published until the waitlist, roster and paperwork reads settle (MYK9-3254).
-    await waitFor(() => expect(useShowAttentionLabelStore.getState().label).not.toBeNull());
-    // A floor ("1+") when a waiting source is unread in this harness; the number is what counts.
-    const before = /^(\d+)(\+?)$/.exec(useShowAttentionLabelStore.getState().label ?? '');
-    const closeOut = Number(before?.[1]);
-    expect(closeOut).toBeGreaterThan(0);
-
+  it('does not publish the tab count itself: the shell publisher owns it (MYK9-3254)', async () => {
     publishState.count = 2;
-    rerender(<ShowDeskPanel {...props} />);
-    expect(useShowAttentionLabelStore.getState().label).toBe(`${closeOut + 2}${before?.[2]}`);
+    useShowAttentionLabelStore.setState({ showId: null, label: null });
+    render(
+      <ShowDeskPanel
+        show={show}
+        trials={[trial]}
+        classes={[
+          {
+            id: 'class-1',
+            trialId: 'trial-1',
+            name: 'Container Novice',
+            status: 'Complete',
+            judgeSignedOffAt: '2026-06-12T14:30:00.000Z',
+          },
+        ]}
+        entries={[{ id: 'entry-1', class_id: 'class-1', is_scored: true }]}
+        canManageShow
+        scopeNow={now}
+        attentionExtras={{ incidentReportableCount: 0, tasksOpenCount: 0 }}
+      />,
+      { initialRoute: '/shows/show-1/show-day' }
+    );
+    await waitFor(() => expect(document.body.textContent).toMatch(/Container Novice/));
+    expect(useShowAttentionLabelStore.getState().label).toBeNull();
     publishState.count = 0;
   });
 

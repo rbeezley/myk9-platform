@@ -361,7 +361,7 @@ function AuthorizedShowManagementShell({
         )}
       </PageShell>
 
-      <AttentionCountPublisher show={show} section={activeManagementSection} />
+      <AttentionCountPublisher show={show} />
       {trialDialogs}
       <ShowEditPanel
         open={showEditPanel}

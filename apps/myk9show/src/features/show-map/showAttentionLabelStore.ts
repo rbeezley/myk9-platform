@@ -4,11 +4,12 @@ import { create } from 'zustand';
 import type { PrimaryTabDef } from '@/components/common/PrimaryTabs';
 
 /**
- * MYK9-3254: the Needs Attention count on the tab strip. Only the two pages that already build the
- * attention snapshot (Show Desk and Needs Attention) publish it, so every other tab pays nothing
- * (measured: building it in the shell blocked Entry Forms for about 1.6 s on a 517-entry show).
- * The last count stays on the tab while the secretary works on other tabs (Richard: always visible
- * when not zero); the next visit to either page refreshes it. A zero is not shown.
+ * MYK9-3254: the Needs Attention count on the tab strip. Exactly one component publishes it, the
+ * shell's `AttentionCountPublisher`, for every tab and independent of which page body mounts. It
+ * builds the attention snapshot after the page has had its first moment (building it beside Entry
+ * Forms on arrival blocked that page for about 1.6 s on a 517-entry show). Nothing is published
+ * while a read behind the count is pending, so the last count stays; a failed read publishes a
+ * floor or "?", never nothing. A zero is not shown.
  */
 interface ShowAttentionLabelState {
   showId: string | null;

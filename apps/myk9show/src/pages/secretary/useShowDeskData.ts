@@ -25,6 +25,11 @@ import { isValidUUID } from '@/utils/validation';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { isQueryCurrent } from '@/lib/queryIsCurrent';
 
+import {
+  classifyAttentionRead,
+  combineAttentionReads,
+} from '@/features/show-map/attentionReadState';
+
 import { associateShowTrials } from './associateShowTrials';
 import {
   EMPTY_ENTRIES,
@@ -61,6 +66,7 @@ export function useShowDeskData(showId: string | undefined) {
   const {
     data: showEntriesData,
     isLoading: showEntriesLoading,
+    isFetching: showEntriesFetching,
     isError: showEntriesIsError,
     refetch: refetchShowEntries,
   } = useSecretaryShowEntriesQuery(showId ?? '', Boolean(showId));
@@ -196,14 +202,36 @@ export function useShowDeskData(showId: string | undefined) {
     (showTasksData !== undefined && !isQueryCurrent(tasksQuery, isOnline)) ||
     (entriesKnown && showEntriesIsError) ||
     (scheduleHasConfirmedSnapshot && scheduleReadFailed);
-  // A read that is on its way (not failed, and not paused offline) has not answered yet.
-  const readsPending =
-    isLoading ||
-    scheduleReadPending ||
-    showEntriesLoading ||
-    incidentsQuery.isLoading ||
-    tasksQuery.isLoading ||
-    judgesLoading;
+  // MYK9-3254: every read the count is built from settles through one rule; any pending read
+  // holds the tab's count.
+  const { pending: readsPending } = combineAttentionReads([
+    classifyAttentionRead({ hasData: !isLoading, isFetching: isLoading, isError: false }),
+    classifyAttentionRead({
+      hasData: scheduleHasConfirmedSnapshot,
+      isFetching: scheduleReadPending,
+      isError: scheduleReadFailed,
+    }),
+    classifyAttentionRead({
+      hasData: showEntriesData !== undefined,
+      isFetching: showEntriesFetching,
+      isError: showEntriesIsError,
+    }),
+    classifyAttentionRead({
+      hasData: incidentsKnown,
+      isFetching: incidentsQuery.isFetching,
+      isError: incidentsQuery.isError,
+    }),
+    classifyAttentionRead({
+      hasData: showTasksData !== undefined,
+      isFetching: tasksQuery.isFetching,
+      isError: tasksQuery.isError,
+    }),
+    classifyAttentionRead({
+      hasData: !judgesLoading,
+      isFetching: judgesLoading,
+      isError: false,
+    }),
+  ]);
   return {
     readsStale,
     readsPending,

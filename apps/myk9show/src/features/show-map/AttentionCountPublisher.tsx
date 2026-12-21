@@ -32,7 +32,7 @@ function useAfterIdle(delayMs: number): boolean {
 }
 
 function Publisher({ show }: { show: Show }) {
-  useShowAttention(show);
+  useShowAttention(show, { publishLabel: true });
   return null;
 }
 
@@ -42,18 +42,12 @@ function DeferredPublisher({ show }: { show: Show }) {
 }
 
 /**
- * Keeps the Needs Attention tab count current on every tab. Show Desk and Needs Attention already
- * build the snapshot for their own bodies and publish the count themselves, so only the other four
- * tabs mount this. Managers only (the shell that renders it is). Keyed by show, so a switch to
+ * Keeps the Needs Attention tab count current on every tab, Show Desk and Needs Attention included.
+ * It is the ONE publisher: it reads its own data, so it does not depend on which page body mounts
+ * (a Show Desk whose schedule read failed never mounts the panel, and still gets a "?" or "N+").
+ * Managers only (the shell that renders it is). Keyed by show, so a switch to
  * another show starts from no count rather than the last show's.
  */
-export function AttentionCountPublisher({
-  show,
-  section,
-}: {
-  show: Show;
-  section: string | undefined;
-}) {
-  if (section === undefined || section === 'attention') return null;
+export function AttentionCountPublisher({ show }: { show: Show }) {
   return <DeferredPublisher key={show.id} show={show} />;
 }

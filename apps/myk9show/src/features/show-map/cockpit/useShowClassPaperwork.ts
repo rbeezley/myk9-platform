@@ -30,6 +30,7 @@ import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useShowClassRows } from '@/hooks/queries/useShowClassRows';
 import { usePrintedSheetEntries } from '@/hooks/queries/usePrintedSheetEntries';
 import type { DbClass, DbEntry } from '@/types/database-mappings';
+import { classifyAttentionRead, combineAttentionReads } from '../attentionReadState';
 import { buildClassPaperworkMap } from './buildClassPaperworkMap';
 import { linkPaperworkMap } from './paperworkReturnTo';
 import type { SecretaryCockpitPaperwork } from './secretaryCockpitTypes';
@@ -158,11 +159,27 @@ export function useShowClassPaperwork(input: {
     },
   ];
 
-  // A read still on its way (not failed, not paused offline): a count built now would be partial.
-  const loading =
-    classFacts.isLoading ||
-    prints.isLoading ||
-    (printedData === undefined && printedSheetEntries.isFetching && !printedSheetEntries.isError);
+  // MYK9-3254: the count's one settlement rule. Cached class rows being re-read (a revisit refetches
+  // on mount) are unavailable until settled, so that refresh is pending, not "unknown".
+  const { pending: loading } = combineAttentionReads([
+    classifyAttentionRead({
+      hasData: classFacts.data !== undefined,
+      isFetching: classFacts.isFetching,
+      isError: classFacts.isError,
+      dataUsable: classesAvailable,
+      enabled: trialIds.length > 0,
+    }),
+    classifyAttentionRead({
+      hasData: prints.data !== undefined,
+      isFetching: prints.isFetching,
+      isError: prints.isError,
+    }),
+    classifyAttentionRead({
+      hasData: printedData !== undefined,
+      isFetching: printedSheetEntries.isFetching,
+      isError: printedSheetEntries.isError,
+    }),
+  ]);
 
   return {
     loading,

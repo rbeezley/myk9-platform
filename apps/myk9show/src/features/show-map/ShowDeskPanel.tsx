@@ -91,12 +91,14 @@ export default function ShowDeskPanel({
     scheduleUnread: scheduleUnread === true,
     scheduleFailed: scheduleFailed === true,
   });
-  // MYK9-3254: the Needs Attention tab count, from this page's own snapshot (no second build).
+  // MYK9-3254: this page's own view of the attention (its incident line). The tab count is published
+  // by the shell's publisher, never here, so a desk that does not render still has a count.
   const attention = useCombinedAttention({
     show,
     snapshot,
     waiting,
     publish,
+    publishLabel: false,
     reads: {
       cockpitUnread: attentionUnread ?? false,
       stale: attentionStale === true,

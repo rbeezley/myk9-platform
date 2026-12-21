@@ -33,9 +33,13 @@ const knownReads: AttentionReads = {
   pending: false,
 };
 
-function mount(reads: AttentionReads, publishState: PublishAttention = publish) {
+function mount(
+  reads: AttentionReads,
+  publishState: PublishAttention = publish,
+  publishLabel = true
+) {
   return renderHook(() =>
-    useCombinedAttention({ show, snapshot, waiting, publish: publishState, reads })
+    useCombinedAttention({ show, snapshot, waiting, publish: publishState, reads, publishLabel })
   );
 }
 
@@ -47,6 +51,11 @@ describe('useCombinedAttention', () => {
   it('publishes the count for this show once every read has answered', () => {
     mount(knownReads);
     expect(useShowAttentionLabelStore.getState()).toMatchObject({ showId: 'show-1', label: '2' });
+  });
+
+  it('publishes nothing for a caller that does not own the tab count', () => {
+    mount(knownReads, publish, false);
+    expect(useShowAttentionLabelStore.getState().label).toBeNull();
   });
 
   it('publishes nothing while a read is on its way, so an unknown count is not a zero or a floor', () => {

@@ -22,7 +22,7 @@ export function ShowDetailsHeader({ showId }: { showId: string }) {
           <Button
             asChild
             size="touch"
-            className="col-span-2 h-auto gap-2 whitespace-normal sm:col-span-1"
+            className="col-span-2 h-auto min-w-0 gap-2 whitespace-normal text-center sm:col-span-1"
           >
             <Link to={mergeSearchOnlyHref('?edit=true', location.search)}>
               <Pencil className="h-4 w-4" aria-hidden="true" />

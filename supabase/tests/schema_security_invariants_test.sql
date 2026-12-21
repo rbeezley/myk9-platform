@@ -302,6 +302,8 @@ BEGIN
     ('public.get_show_committee(uuid)'),
     ('public.get_show_judges(uuid)'),
     ('public.get_shows_judges(uuid[])'),
+    -- MYK9-3336: set-based, with get_show_class_hide_counts' own gate in the body
+    ('public.get_shows_class_hide_counts(uuid[])'),
     ('public.get_show_officials(uuid)'),
     ('public.shows_card_entries_paused(uuid[])'),
     ('public.tv_board_entries(uuid,uuid[])'),

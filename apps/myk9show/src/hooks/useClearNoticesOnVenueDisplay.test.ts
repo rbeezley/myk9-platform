@@ -51,6 +51,7 @@ describe('useClearNoticesOnVenueDisplay', () => {
   it('closes notices again when the board comes back into view', async () => {
     visibility = 'hidden';
     renderHook(() => useClearNoticesOnVenueDisplay());
+    await settle();
     expect(getNotifications).not.toHaveBeenCalled();
 
     const arrivedWhileHidden = { tag: 'message', close: vi.fn() };

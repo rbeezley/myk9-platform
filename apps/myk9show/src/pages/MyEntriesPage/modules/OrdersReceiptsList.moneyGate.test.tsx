@@ -134,9 +134,8 @@ describe('OrdersReceiptsList — money under the one gate', () => {
       />
     );
 
-    // MYK9-3307: no figure beside an order that still owes, and never the $65
-    // order total, which counts the withdrawn class's $15 fee that nobody
-    // owes or paid.
+    // MYK9-3307: no figure at all, so never the $65 order total, which counts
+    // the withdrawn class's $15 fee that nobody owes or paid.
     expect(screen.queryByText('$65.00')).not.toBeInTheDocument();
     expect(screen.getByText('$20.00 paid · $30.00 due')).toBeInTheDocument();
     // The naive `totalFee - dueCents` derivation this replaces would have

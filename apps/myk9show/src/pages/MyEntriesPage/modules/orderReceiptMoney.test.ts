@@ -45,27 +45,18 @@ function moneyFor(classes: EntryClass[], paymentStatus = PaymentStatus.PENDING) 
 }
 
 describe('describeOrderReceiptMoney (MYK9-3307)', () => {
-  it('reads "Nothing due now" with no figure for a waitlisted order with nothing paid', () => {
-    expect(moneyFor([waitingClass()])).toEqual({
-      words: 'Waitlisted · Nothing due now',
-      amountCents: null,
-    });
+  it('reads "Nothing due now" for a waitlisted order with nothing paid', () => {
+    expect(moneyFor([waitingClass()])).toBe('Waitlisted · Nothing due now');
   });
 
   it('quotes cash still owed as pay at the show, with the amount actually owed', () => {
     // The waitlisted $30 class owes nothing, so the words quote the $20 cash
-    // fee alone, never the $50 order total, and no figure sums anything.
-    expect(moneyFor([cashOwedClass(), waitingClass()])).toEqual({
-      words: '$20.00 to pay at the show',
-      amountCents: null,
-    });
+    // fee alone, never the $50 order total.
+    expect(moneyFor([cashOwedClass(), waitingClass()])).toBe('$20.00 to pay at the show');
   });
 
   it('quotes a check still owed the same way', () => {
-    expect(moneyFor([cashOwedClass({ paymentMethod: 'check' })])).toEqual({
-      words: '$20.00 to pay at the show',
-      amountCents: null,
-    });
+    expect(moneyFor([cashOwedClass({ paymentMethod: 'check' })])).toBe('$20.00 to pay at the show');
   });
 
   it('keeps the paid half beside a cash fee still owed', () => {
@@ -74,10 +65,10 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
         makeClass({ id: 'c-paid', rawPaymentStatus: PaymentStatus.PAID_ONLINE, fee: 25 }),
         cashOwedClass(),
       ])
-    ).toEqual({ words: '$25.00 paid · $20.00 to pay at the show', amountCents: null });
+    ).toBe('$25.00 paid · $20.00 to pay at the show');
   });
 
-  it('says Paid only beside a paid row, and leaves the waitlisted fee out of the figure', () => {
+  it('says Paid beside a paid row and a waitlisted one', () => {
     expect(
       moneyFor(
         [
@@ -86,7 +77,7 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
         ],
         PaymentStatus.PAID_ONLINE
       )
-    ).toEqual({ words: 'Paid · Waitlist: nothing due now', amountCents: 2500 });
+    ).toBe('Paid · Waitlist: nothing due now');
   });
 
   it('says Paid for a fully paid order', () => {
@@ -95,10 +86,10 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
         [makeClass({ id: 'c-paid', rawPaymentStatus: PaymentStatus.PAID_BY_CHECK, fee: 25 })],
         PaymentStatus.PAID_BY_CHECK
       )
-    ).toEqual({ words: 'Paid', amountCents: 2500 });
+    ).toBe('Paid');
   });
 
-  it('prints no figure for a waived entry, which nobody owes or paid', () => {
+  it('says Free entry for a waived entry', () => {
     expect(
       moneyFor(
         [
@@ -112,12 +103,11 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
         ],
         PaymentStatus.WAIVED
       )
-    ).toEqual({ words: 'Free entry', amountCents: null });
+    ).toBe('Free entry');
   });
 
-  // Adversarial review round 1: a desk-paid row on a registration that still
-  // owes is shown as pending on purpose, so the balance already counts it as
-  // owed. Adding it as paid too printed $70 on a $45 order.
+  // Review round 1: a desk-paid row on a registration that still owes is
+  // shown as pending on purpose, so the balance already counts it as owed.
   it('never states a fee as both paid and owed', () => {
     expect(
       moneyFor([
@@ -130,12 +120,11 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
         }),
         cashOwedClass(),
       ])
-    ).toEqual({ words: '$45.00 to pay at the show', amountCents: null });
+    ).toBe('$45.00 to pay at the show');
   });
 
-  // Adversarial review round 2: the round-1 guard dropped a desk-paid row the
-  // balance does NOT count (withdrawn), so a paid order lost its figure.
-  it('keeps the figure for a withdrawn desk-paid order with nothing owed', () => {
+  // Review round 2: a withdrawn desk-paid row the balance does not count.
+  it('says Paid for a withdrawn desk-paid order with nothing owed', () => {
     expect(
       moneyFor([
         makeClass({
@@ -148,10 +137,10 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
           fee: 30,
         }),
       ])
-    ).toEqual({ words: 'Paid', amountCents: 3000 });
+    ).toBe('Paid');
   });
 
-  it('names a partly refunded row as paid beside what is still due', () => {
+  it('never names a partly refunded fee as paid beside money still owed', () => {
     expect(
       moneyFor([
         makeClass({
@@ -169,34 +158,25 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
           fee: 20,
         }),
       ])
-    ).toEqual({ words: '$25.00 paid · $20.00 due', amountCents: null });
+    ).toBe('$20.00 due');
   });
 
-  it('leaves refunded and deleted rows out of the figure', () => {
+  // Review round 3: a cancelled show's refund folds the shown status to
+  // refunded while the row's own status still says paid.
+  it('says Refunded for a refunded order whose rows still carry their paid status', () => {
     expect(
       moneyFor(
         [
-          makeClass({ id: 'c-paid', rawPaymentStatus: PaymentStatus.PAID_ONLINE, fee: 20 }),
           makeClass({
-            id: 'c-refunded',
-            classId: 'class-refunded',
-            status: 'withdrawn',
-            entryStatus: EntryStatus.CANCELLED,
+            id: 'c-cancelled',
             paymentStatus: PaymentStatus.REFUNDED,
-            rawPaymentStatus: PaymentStatus.REFUNDED,
+            rawPaymentStatus: PaymentStatus.PAID_ONLINE,
             fee: 25,
           }),
-          makeClass({
-            id: 'c-deleted',
-            classId: 'class-deleted',
-            rawPaymentStatus: PaymentStatus.PAID_ONLINE,
-            deletedAt: '2026-09-03T00:00:00Z',
-            fee: 30,
-          }),
         ],
-        PaymentStatus.PAID_ONLINE
-      ).amountCents
-    ).toBe(2000);
+        PaymentStatus.REFUNDED
+      )
+    ).toBe('Refunded');
   });
 
   it('keeps a waitlisted class visible beside a refunded one', () => {
@@ -216,10 +196,10 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
         ],
         PaymentStatus.REFUNDED
       )
-    ).toEqual({ words: 'Waitlisted · Nothing due now', amountCents: null });
+    ).toBe('Waitlisted · Nothing due now');
   });
 
-  it('prints no figure beside an open waitlist offer', () => {
-    expect(moneyFor([waitingClass({ isOpenWaitlistOffer: true })]).amountCents).toBeNull();
+  it('says payment needed for an open waitlist offer', () => {
+    expect(moneyFor([waitingClass({ isOpenWaitlistOffer: true })])).toBe('Payment needed');
   });
 });

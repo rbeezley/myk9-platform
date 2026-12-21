@@ -111,15 +111,10 @@ export const OrdersReceiptsList: React.FC<OrdersReceiptsListProps> = ({
       // window) rather than leaving a stranded separator.
       const rowLabel = [dogs, classNames, `entered ${submitted}`].filter(Boolean).join(' · ');
       const statesMoney = mode === 'receipt' && moneyKind !== 'unknown';
-      // MYK9-3307: the word and the figure come from what was collected or is
-      // still owed, never the order total, which can include a waitlisted
-      // class nobody owes or paid.
-      const receiptMoney = statesMoney ? describeOrderReceiptMoney(order) : null;
-      const money = receiptMoney?.words ?? null;
-      const amount =
-        receiptMoney?.amountCents != null
-          ? formatPaymentCents(receiptMoney.amountCents, 'USD')
-          : null;
+      // MYK9-3307: money in words only. No figure: the order total counted
+      // classes nobody owes or paid, and the receipt this row opens states
+      // the amounts in full.
+      const money = statesMoney ? describeOrderReceiptMoney(order) : null;
       const refund = statesMoney ? describeOrderRefund(order) : null;
       return (
         <li key={order.id}>
@@ -146,9 +141,8 @@ export const OrdersReceiptsList: React.FC<OrdersReceiptsListProps> = ({
               {rowLabel}
             </span>
             {money && (
-              <span className="shrink-0 text-right">
-                {amount && <span className="block font-medium">{amount}</span>}
-                <span className="block text-xs font-normal text-muted-foreground">{money}</span>
+              <span className="shrink-0 text-right text-sm font-normal text-muted-foreground">
+                {money}
               </span>
             )}
           </Button>

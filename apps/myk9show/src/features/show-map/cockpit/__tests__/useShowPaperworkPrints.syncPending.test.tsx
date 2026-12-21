@@ -75,6 +75,29 @@ describe('useShowPaperworkPrints first refresh', () => {
     }
   );
 
+  // Codex round 6: the switch must reopen the wait even when the show left behind had fully
+  // settled, not only while its own sync was still out.
+  it('reopens the wait when the secretary switches away from a fully loaded show', async () => {
+    const { result, rerender } = renderHook(({ id }) => useShowPaperworkPrints(id), {
+      wrapper,
+      initialProps: { id: 'show-1' },
+    });
+    await answerRead([]);
+    await act(async () => io.syncs.find(s => s.showId === 'show-1')?.settle({ success: true }));
+    await answerRead([{ id: 'print-1' }]);
+    await waitFor(() => expect(result.current.syncPending).toBe(false));
+
+    rerender({ id: 'show-2' });
+    // Show 1's settled history says nothing about show 2.
+    expect(result.current.syncPending).toBe(true);
+
+    await answerRead([]);
+    expect(result.current.syncPending).toBe(true);
+    await act(async () => io.syncs.find(s => s.showId === 'show-2')?.settle({ success: true }));
+    await answerRead([]);
+    await waitFor(() => expect(result.current.syncPending).toBe(false));
+  });
+
   it('ignores a slower sync for a show left behind', async () => {
     const { result, rerender } = renderHook(({ id }) => useShowPaperworkPrints(id), {
       wrapper,

@@ -2,13 +2,19 @@
  * MYK9-3271: a cloned show copies its source show's Venue & policies settings (Richard,
  * 2026-12-20): venue Wi-Fi, withdrawal policy, day-of entries, the class change switches, the
  * "This show uses" switches and, through copyCloneWaiverPicks, the club waivers. The venue pin
- * rides the clone snapshot itself (cloneFromShow.ts). These settings are online-only columns the
- * create RPC does not take, so they are copied right after the create, like the waivers.
+ * rides the clone snapshot itself (cloneFromShow.ts). The wizard draft does not hold these
+ * settings, so they are read from the source show and written right after the create, like the
+ * waivers; then the replica is pulled so the new show's switches, flyer and Show Desk agree.
  *
  * Wi-Fi is copied only while the new show keeps the source's club and Location: it belongs to
  * the venue. Dates (withdrawal cutoff, early discount end) are never copied.
  */
+import type { QueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
+import { settingsQueryKeys } from '@/hooks/queries/useShowSettingsDatabase';
+import { dayOfEntrySettingsKey } from '@/components/shows/useDayOfEntrySettings';
+import { classChangeSettingsKey } from '@/components/shows/useClassChangeSwitch';
 import { logger } from '@/services/LoggingService';
 import { useWizardStore } from '@/store/wizardStore';
 import {
@@ -25,6 +31,12 @@ import { knownShowRequiresWaivers } from '@/features/waivers/knownShowWaivers';
 import { cloneSourceShowId, copyCloneWaiverPicks } from './copyCloneWaiverPicks';
 
 type Warn = { warning: (message: string) => void };
+
+/** Pull the new show back into the replica and drop cached reads of the settings just written. */
+export interface CloneSettingsRefresh {
+  queryClient: QueryClient;
+  syncTable: (tableName: string) => Promise<void>;
+}
 
 interface CloneSettingsTarget {
   showId: string;
@@ -70,14 +82,39 @@ async function copyDayOfEntries(showId: string, notifications: Warn): Promise<vo
   );
 }
 
+async function copyVisibility(
+  showId: string,
+  visibility: CloneVisibilitySource,
+  notifications: Warn
+): Promise<void> {
+  const { error } = await supabase.from('show_visibility_settings').upsert(
+    {
+      show_id: showId,
+      self_checkin_enabled: visibility.self_checkin_enabled,
+      results_private: visibility.results_private,
+      // Recorded as the row's editor, as the Venue & policies switches do.
+      updated_by: (await supabase.auth.getSession()).data.session?.user?.id ?? null,
+    },
+    { onConflict: 'show_id' }
+  );
+  if (!error) return;
+  logger.warn('Copying self check-in and results privacy to a cloned show failed', 'wizard', {
+    error: error.message,
+  });
+  notifications.warning(
+    `Self check-in and results privacy could not be copied from the show you cloned${visibility.results_private ? ", so this show's results are not private yet" : ''}. ${EDIT_HINT}`
+  );
+}
+
 async function copySettings(
   sourceShowId: string,
   target: CloneSettingsTarget,
   notifications: Warn
 ): Promise<void> {
+  let copy: ReturnType<typeof buildCloneSettingsCopy>;
   try {
     const source = await readSource(sourceShowId);
-    const copy = buildCloneSettingsCopy(source.show, source.visibility, target);
+    copy = buildCloneSettingsCopy(source.show, source.visibility, target);
     // An UPDATE the shows policy filters out returns no error and no row: ask for the row back.
     const { error } = await supabase
       .from('shows')
@@ -86,20 +123,6 @@ async function copySettings(
       .select('id')
       .single();
     if (error) throw error;
-    if (copy.visibility) {
-      const { error: visibilityError } = await supabase.from('show_visibility_settings').upsert(
-        {
-          show_id: target.showId,
-          self_checkin_enabled: copy.visibility.self_checkin_enabled,
-          results_private: copy.visibility.results_private,
-          // Recorded as the row's editor, as the Venue & policies switches do.
-          updated_by: (await supabase.auth.getSession()).data.session?.user?.id ?? null,
-        },
-        { onConflict: 'show_id' }
-      );
-      if (visibilityError) throw visibilityError;
-    }
-    if (copy.acceptsDayOfEntries) await copyDayOfEntries(target.showId, notifications);
   } catch (error) {
     logger.warn('Copying venue and policy settings to a cloned show failed', 'wizard', {
       error: error instanceof Error ? error.message : String(error),
@@ -107,17 +130,35 @@ async function copySettings(
     notifications.warning(
       `The show was saved, but its venue and policy settings could not be copied from the show you cloned. ${EDIT_HINT}`
     );
+    return;
   }
+  // Each later write fails on its own and says what it missed; the shows columns are saved.
+  if (copy.visibility) await copyVisibility(target.showId, copy.visibility, notifications);
+  if (copy.acceptsDayOfEntries) await copyDayOfEntries(target.showId, notifications);
+}
+
+function refreshCopiedShow(showId: string, refresh: CloneSettingsRefresh): void {
+  void refresh.syncTable('shows').catch(() => undefined);
+  const { queryClient } = refresh;
+  void queryClient.invalidateQueries({ queryKey: showQueryKeys.detail(showId) });
+  void queryClient.invalidateQueries({ queryKey: settingsQueryKeys.show(showId) });
+  void queryClient.invalidateQueries({ queryKey: dayOfEntrySettingsKey(showId) });
+  void queryClient.invalidateQueries({ queryKey: classChangeSettingsKey(showId) });
 }
 
 /** After an online create: copy the source show's Venue & policies settings and club waivers. */
-export async function copyCloneShowSettings(newShowId: string, notifications: Warn): Promise<void> {
+export async function copyCloneShowSettings(
+  newShowId: string,
+  notifications: Warn,
+  refresh: CloneSettingsRefresh
+): Promise<void> {
   const sourceShowId = cloneSourceShowId();
   if (!sourceShowId) return;
   // The draft still holds the saved show here (the wizard resets after the copy): the club and
   // Location it was saved with decide whether the source's Wi-Fi is this venue's Wi-Fi.
   const { clubId, location } = useWizardStore.getState().show;
   await copySettings(sourceShowId, { showId: newShowId, clubId, location }, notifications);
+  refreshCopiedShow(newShowId, refresh);
   await copyCloneWaiverPicks(newShowId, notifications);
 }
 

@@ -172,9 +172,9 @@ function clonePin(show: Show): { latitude: number | null; longitude: number | nu
 }
 
 /**
- * MYK9-3271: the Venue & policies settings a clone copies once the new show exists. They are
- * online-only `shows` and `show_visibility_settings` columns that the create RPC does not take,
- * so they are read from the source show and written after the create, beside the club waivers
+ * MYK9-3271: the Venue & policies settings a clone copies once the new show exists. The wizard
+ * draft does not hold these `shows` and `show_visibility_settings` columns, so they are read
+ * from the source show and written after the create, beside the club waivers
  * (copyCloneWaiverPicks). Dates are never copied: the withdrawal cutoff and the early-discount
  * end belong to one show's calendar.
  */
@@ -211,8 +211,6 @@ export interface CloneSettingsCopy {
   acceptsDayOfEntries: boolean;
   /** The source's self check-in and results privacy, or null when it never set them. */
   visibility: CloneVisibilitySource | null;
-  /** False when the new show moved club or venue, so the source's Wi-Fi is not its Wi-Fi. */
-  wifiCopied: boolean;
 }
 
 const venueKey = (location: string | null | undefined) =>
@@ -254,7 +252,6 @@ export function buildCloneSettingsCopy(
     },
     acceptsDayOfEntries: source.accepts_day_of_entries,
     visibility,
-    wifiCopied: wifiCopied && Boolean(source.venue_wifi_network || source.venue_wifi_password),
   };
 }
 

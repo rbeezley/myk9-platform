@@ -57,6 +57,8 @@ const liveOf = (snapshot: Snapshot): CloneSummaryLiveDraft => ({
     endDate: '',
     entryOpenDate: '',
     entryCloseDate: '',
+    latitude: snapshot.show.latitude ?? null,
+    longitude: snapshot.show.longitude ?? null,
   },
   trials: snapshot.trials.map(t => ({ trialDate: t.trialDate, eventNumber: t.eventNumber })),
 });
@@ -154,6 +156,13 @@ describe('summarizeClone venue and policies (MYK9-3271)', () => {
     );
     expect(texts(summarize(snapshotOf()).carried)).not.toContain('Venue map location');
     expect(texts(summarize(snapshotOf()).cleared)).not.toContain('Venue map location');
+  });
+
+  it('stops listing the pin once editing the Location cleared it', () => {
+    const snapshot = snapshotOf({ latitude: 36.1, longitude: -95.9 });
+    const live = liveOf(snapshot);
+    const moved = { ...live, show: { ...live.show, latitude: null, longitude: null } };
+    expect(texts(summarize(snapshot, moved).carried)).not.toContain('Venue map location');
   });
 
   it('says which settings are copied on save, and which dates are not', () => {

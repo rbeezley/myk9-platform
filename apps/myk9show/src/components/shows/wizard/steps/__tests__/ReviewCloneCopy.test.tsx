@@ -51,7 +51,7 @@ describe('ReviewCloneCopy', () => {
     expect(screen.getByText('Venue map pin: copied with the venue.')).toBeInTheDocument();
     expect(screen.getByText('Venue Wi-Fi, when the venue is the same')).toBeInTheDocument();
     expect(screen.getByText('Withdrawal policy (not its cutoff date)')).toBeInTheDocument();
-    expect(screen.getByText('Club waivers')).toBeInTheDocument();
+    expect(screen.getByText('The club waivers it requires')).toBeInTheDocument();
   });
 
   it('says the Wi-Fi stays behind when the venue changed', () => {

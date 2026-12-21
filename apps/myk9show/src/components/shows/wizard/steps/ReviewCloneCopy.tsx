@@ -51,10 +51,12 @@ export const ReviewCloneCopy: React.FC = () => {
               : 'Venue Wi-Fi, when the venue is the same'}
           </li>
           <li>Withdrawal policy (not its cutoff date)</li>
-          <li>Day-of entries (not the early discount date)</li>
+          <li>
+            Day-of entries, if this show's entry close allows them (not the early discount date)
+          </li>
           <li>Class change switches</li>
           <li>The &quot;This show uses&quot; switches</li>
-          <li>Club waivers</li>
+          <li>The club waivers it requires</li>
         </ul>
         <p className="text-muted-foreground">
           Change any of them afterwards in Edit show, Venue &amp; policies.

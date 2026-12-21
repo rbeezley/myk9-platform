@@ -96,7 +96,6 @@ describe('buildCloneSettingsCopy (MYK9-3271)', () => {
     });
     expect(copy.acceptsDayOfEntries).toBe(true);
     expect(copy.visibility).toEqual({ self_checkin_enabled: false, results_private: true });
-    expect(copy.wifiCopied).toBe(true);
   });
 
   it('never copies a date: no cutoff or early-discount column is written', () => {
@@ -109,7 +108,6 @@ describe('buildCloneSettingsCopy (MYK9-3271)', () => {
     const copy = buildCloneSettingsCopy(source(), null, { ...sameVenue, location: 'Elsewhere' });
     expect(copy.showUpdate.venue_wifi_network).toBeNull();
     expect(copy.showUpdate.venue_wifi_password).toBeNull();
-    expect(copy.wifiCopied).toBe(false);
     expect(copy.showUpdate.withdrawal_policy_text).toBe('Our policy.');
   });
 });

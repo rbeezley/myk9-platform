@@ -314,7 +314,7 @@ export function useShowCreationWizardActions({
           await saveAndReportJudgeDayLimits(realShowId, trials, notifications);
           await saveAndReportEntryAcceptance(realShowId, notifications, { queryClient, syncTable });
           // MYK9-3064 / MYK9-3271: a cloned show takes its source's waivers and venue settings.
-          await copyCloneShowSettings(realShowId, notifications);
+          await copyCloneShowSettings(realShowId, notifications, { queryClient, syncTable });
 
           // A draft save INSERTS a real show, so the wizard releases it whether
           // completion continues through the overlay or directly to show detail.
@@ -516,7 +516,7 @@ export function useShowCreationWizardActions({
             queryClient,
             syncTable,
           });
-          await copyCloneShowSettings(error.showId, notifications);
+          await copyCloneShowSettings(error.showId, notifications, { queryClient, syncTable });
           completePartialShowSave(error, {
             warn: notifications.warning,
             resetWizard,

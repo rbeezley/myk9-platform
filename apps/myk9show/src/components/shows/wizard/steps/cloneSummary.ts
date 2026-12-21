@@ -33,7 +33,14 @@ export type CloneSummarySource = Pick<CloneHydrationSnapshot, 'sourceShowName' |
 export interface CloneSummaryLiveDraft {
   show: Pick<
     WizardState['show'],
-    'name' | 'judgeIds' | 'startDate' | 'endDate' | 'entryOpenDate' | 'entryCloseDate'
+    | 'name'
+    | 'judgeIds'
+    | 'startDate'
+    | 'endDate'
+    | 'entryOpenDate'
+    | 'entryCloseDate'
+    | 'latitude'
+    | 'longitude'
   >;
   trials: ReadonlyArray<{ trialDate: string; eventNumber: string }>;
 }
@@ -52,6 +59,7 @@ type FieldRule =
   | { kind: 'handled' };
 
 const JUDGES_TARGET_ID = 'judges-picker-trigger';
+const PIN_LABEL = 'Venue map location';
 const SHOW_NAME_TARGET_ID = 'show-name';
 
 export const CLONE_SNAPSHOT_FIELD_KINDS: Record<keyof CloneHydrationSnapshot, 'plumbing' | 'data'> =
@@ -85,8 +93,8 @@ export const CLONE_SHOW_FIELD_RULES: Record<ShowKey, FieldRule> = {
   entryOpenTime: { kind: 'cleared', label: 'Entry period dates' },
   entryCloseTime: { kind: 'cleared', label: 'Entry period dates' },
   // MYK9-3271: the pin follows the venue (cleared again if the Location is edited).
-  latitude: { kind: 'carried', label: 'Venue map location' },
-  longitude: { kind: 'carried', label: 'Venue map location' },
+  latitude: { kind: 'carried', label: PIN_LABEL },
+  longitude: { kind: 'carried', label: PIN_LABEL },
   officials: { kind: 'cleared', label: 'Officials' },
   style: { kind: 'cleared', label: 'Premium style' },
 };
@@ -141,12 +149,12 @@ function confirmItems(source: CloneSummarySource, live: CloneSummaryLiveDraft): 
  * draft. Always listed: the copy reads the source show at save time, online.
  */
 export const CLONE_SAVED_SETTINGS_TEXT =
-  'Venue & policies, copied when you save: Wi-Fi (same venue only), withdrawal policy, day-of entries, class changes, the "This show uses" switches and club waivers';
+  'Venue & policies, copied when you save: Wi-Fi (same venue and club only), withdrawal policy, day-of entries, class changes, the "This show uses" switches and club waivers';
 
 /** Dates on Venue & policies that a clone never copies: they belong to one show's calendar. */
 export const CLONE_SAVED_SETTINGS_CLEARED_TEXT = 'Withdrawal cutoff and early discount dates';
 
-function carriedItems(source: CloneSummarySource): CloneSummaryItem[] {
+function carriedItems(source: CloneSummarySource, live: CloneSummaryLiveDraft): CloneSummaryItem[] {
   const labels = new Set<string>();
   const trialCount = source.trials.length;
   const classCount = source.trials.reduce((sum, trial) => sum + trial.classes.length, 0);
@@ -159,6 +167,8 @@ function carriedItems(source: CloneSummarySource): CloneSummaryItem[] {
     const value = source.show[key];
     if (hasValue(value)) labels.add(rule.label);
   }
+  // Editing the Location clears the pin it carried (invalidateVenuePinIfLocationChanged).
+  if (live.show.latitude == null || live.show.longitude == null) labels.delete(PIN_LABEL);
   labels.add(CLONE_SAVED_SETTINGS_TEXT);
   return [...labels].map(item);
 }
@@ -195,7 +205,7 @@ export function summarizeClone(
 ): CloneSummary {
   return {
     needsConfirm: confirmItems(source, live),
-    carried: carriedItems(source),
+    carried: carriedItems(source, live),
     cleared: clearedItems(source, live),
   };
 }

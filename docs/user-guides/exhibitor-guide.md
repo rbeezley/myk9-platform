@@ -39,7 +39,7 @@ Each show card shows the name, club, dates, venue, entry fee, registry and entry
 
 Click any show to open its page: dates, venue, judges, entry fees, and when entries close.
 
-When you have no upcoming entries, **My Shows** says so and lists shows at the clubs you follow: **Open now at clubs you follow**, then **Opening soon at clubs you follow**, each with when entries close or open. **View show** opens the show's page.
+When you have no upcoming entries, **My Shows** says so and lists shows at the clubs you follow: **Open now at clubs you follow**, then **Opening soon at clubs you follow**, each with when entries close or open. **View show** opens the show's page. If you saved a search on Find Shows, **Use your saved search on Find Shows** opens it with your search applied.
 
 ![E-02: Show page — "Enter this show" button visible](../screenshots/E-02.png)
 

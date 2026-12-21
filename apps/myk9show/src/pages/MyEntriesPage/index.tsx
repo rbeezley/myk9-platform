@@ -26,6 +26,7 @@ import { FinishSetupLine } from './modules/FinishSetupLine';
 import { NeedsAttentionSection } from './modules/NeedsAttentionSection';
 import { RecentResultsSection } from './modules/RecentResultsSection';
 import { NoUpcomingEntriesSection } from './modules/NoUpcomingEntriesSection';
+import { isDiscoveryAllowed } from './modules/followedClubShows';
 import { buildRecentResults } from './modules/recentResults';
 import { useWaitlistActions } from './modules/useWaitlistActions';
 import { FirstRunZeroState } from '@/components/exhibitor/FirstRunZeroState';
@@ -232,6 +233,13 @@ const MyEntriesPage: React.FC = () => {
   // `useResultReveal` also owns the `?resultEntryId=` deep link.
   const dialogs = useMyEntriesDialogs({ updateEntryCheckIn, refreshEntries });
   const reveal = useResultReveal(entries);
+  const discoveryAllowed = isDiscoveryAllowed({
+    source: entriesSource,
+    selectedTab,
+    selectedStatus,
+    hasWaitlistPositions: waitlistSurface.hasPositions,
+    mayHaveDrawRequests: drawRequests.mayHaveRequests,
+  });
   // The show that just ended, with each dog's results, below anything still owed.
   const recentResults = useMemo(
     () => buildRecentResults(showGroups, todayNow, reveal.seenResultReleaseKeys, true),
@@ -322,14 +330,10 @@ const MyEntriesPage: React.FC = () => {
               model={recentResults}
               onResultRevealClick={reveal.openResultReveal}
             />
-            {/* No filter narrowing the page, no wait-list place or draw request: a show to look at. */}
-            {entriesPresentation === 'known-rows' &&
-              selectedTab === 'all' &&
-              selectedStatus === 'any' &&
-              !waitlistSurface.hasPositions &&
-              !drawRequests.mayHaveRequests && (
-                <NoUpcomingEntriesSection groups={showGroups} now={listNow} />
-              )}
+            {/* A confirmed read, no filter narrowing the page, no wait-list place or draw request. */}
+            {entriesPresentation === 'known-rows' && discoveryAllowed && (
+              <NoUpcomingEntriesSection groups={showGroups} now={listNow} />
+            )}
 
             {/* First-run zero-state: a brand-new exhibitor with no entries would
               otherwise see all-zero stat cards, and an
@@ -378,7 +382,12 @@ const MyEntriesPage: React.FC = () => {
                  at all, and "Welcome! Let's get you set up" printed above a
                  live #1 position is the same contradiction MYK9-417 is about,
                  one branch up. */
-              <FirstRunZeroState hasDogs={hasDogs} onAddDog={dialogs.openAddDog} />
+              <>
+                <FirstRunZeroState hasDogs={hasDogs} onAddDog={dialogs.openAddDog} />
+                {discoveryAllowed && (
+                  <NoUpcomingEntriesSection groups={[]} now={listNow} firstRun />
+                )}
+              </>
             ) : (
               <>
                 {/* Money owed is stated per show on each show card, never added up

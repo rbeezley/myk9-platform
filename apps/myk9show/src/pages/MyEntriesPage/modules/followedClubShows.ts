@@ -8,6 +8,8 @@
  */
 
 import type { Show } from '@/types/show-types';
+import type { UserEntriesSource } from '@/services/database/entries/userEntriesRead';
+import type { EntryStatusFilter, EntryTabFilter } from './my-entries-types';
 import { toLocalDate } from '@/utils/date-format';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import {
@@ -107,5 +109,28 @@ export function hasUpcomingShow(groups: readonly MyShowGroup[], now: Date): bool
   return groups.some(
     group =>
       group.isShowUnreadable || (!group.isShowCancelled && !isShowPastInTrialZones(group, now))
+  );
+}
+
+export interface DiscoveryGate {
+  source: UserEntriesSource;
+  selectedTab: EntryTabFilter;
+  selectedStatus: EntryStatusFilter;
+  hasWaitlistPositions: boolean;
+  mayHaveDrawRequests: boolean;
+}
+
+/**
+ * Whether My Shows may say "no upcoming entries" and offer shows: only on a read the server
+ * confirmed (an offline replica may be missing a newer entry), with no filter narrowing the page,
+ * and no wait-list place or draw request, which are standing the entry rows do not show.
+ */
+export function isDiscoveryAllowed(gate: DiscoveryGate): boolean {
+  return (
+    (gate.source === 'confirmed' || gate.source === 'confirmed-move-up-link-unavailable') &&
+    gate.selectedTab === 'all' &&
+    gate.selectedStatus === 'any' &&
+    !gate.hasWaitlistPositions &&
+    !gate.mayHaveDrawRequests
   );
 }

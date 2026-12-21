@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Show } from '@/types/show-types';
 import { makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
 import { groupEntriesByShow } from './groupEntriesByShow';
-import { buildFollowedClubShows, FOLLOWED_SHOWS_LIMIT, hasUpcomingShow } from './followedClubShows';
+import {
+  buildFollowedClubShows,
+  FOLLOWED_SHOWS_LIMIT,
+  hasUpcomingShow,
+  isDiscoveryAllowed,
+  type DiscoveryGate,
+} from './followedClubShows';
 
 // Monday 4 January 2027, midday Central.
 const TODAY = new Date('2027-01-04T18:00:00Z');
@@ -81,5 +87,34 @@ describe('hasUpcomingShow', () => {
 
   it('does not count a cancelled show as upcoming', () => {
     expect(hasUpcomingShow(groups(NOW, { isShowCancelled: true }), NOW)).toBe(false);
+  });
+});
+
+describe('isDiscoveryAllowed', () => {
+  const open: DiscoveryGate = {
+    source: 'confirmed',
+    selectedTab: 'all',
+    selectedStatus: 'any',
+    hasWaitlistPositions: false,
+    mayHaveDrawRequests: false,
+  };
+
+  it('allows a confirmed read with nothing narrowing the page', () => {
+    expect(isDiscoveryAllowed(open)).toBe(true);
+    expect(isDiscoveryAllowed({ ...open, source: 'confirmed-move-up-link-unavailable' })).toBe(
+      true
+    );
+  });
+
+  it('never claims "no upcoming entries" from an offline or failed read', () => {
+    expect(isDiscoveryAllowed({ ...open, source: 'replica-offline' })).toBe(false);
+    expect(isDiscoveryAllowed({ ...open, source: 'replica-after-error' })).toBe(false);
+  });
+
+  it('stays quiet under a filter, a wait-list place or a draw request', () => {
+    expect(isDiscoveryAllowed({ ...open, selectedTab: 'completed' })).toBe(false);
+    expect(isDiscoveryAllowed({ ...open, selectedStatus: 'pending' })).toBe(false);
+    expect(isDiscoveryAllowed({ ...open, hasWaitlistPositions: true })).toBe(false);
+    expect(isDiscoveryAllowed({ ...open, mayHaveDrawRequests: true })).toBe(false);
   });
 });

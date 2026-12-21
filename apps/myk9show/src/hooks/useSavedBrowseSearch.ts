@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ALL_MONTHS_KEY, isMonthKey } from '@/components/shows/browse/monthScrubber.helpers';
 import { RADIUS_OPTIONS } from '@/features/location/distance';
 import { DISCIPLINE_MAP } from '@/pages/showBrowseDisciplineOptions';
@@ -109,4 +110,31 @@ export function useSavedBrowseSearch() {
   }, []);
 
   return useMemo(() => ({ saved, save, forget }), [saved, save, forget]);
+}
+
+/** The link that opens Find Shows with the saved search applied (My Shows, MYK9-3294). */
+export const SAVED_SEARCH_LINK = '/shows?use=saved-search';
+
+/**
+ * Applies the saved search once when Find Shows opens from `SAVED_SEARCH_LINK`, then drops the
+ * parameter so a reload or a later filter change is not overridden.
+ */
+export function useApplySavedSearchFromLink(
+  saved: SavedBrowseSearch | null,
+  setFilters: (update: (prev: ShowFilters) => ShowFilters) => void
+): void {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wanted = searchParams.get('use') === 'saved-search';
+  useEffect(() => {
+    if (!wanted) return;
+    if (saved) setFilters(prev => applySavedSearch(prev, saved));
+    setSearchParams(
+      prev => {
+        const next = new URLSearchParams(prev);
+        next.delete('use');
+        return next;
+      },
+      { replace: true }
+    );
+  }, [wanted, saved, setFilters, setSearchParams]);
 }

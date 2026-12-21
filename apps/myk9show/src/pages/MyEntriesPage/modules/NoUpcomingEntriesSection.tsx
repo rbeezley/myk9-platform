@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { useMyFollowedClubs } from '@/features/club-follows/useClubFollow';
 import { useBrowseShowsList } from '@/hooks/useBrowseShowsList';
 import { useDirectoryViewer } from '@/hooks/useDirectoryViewer';
+import { SAVED_SEARCH_LINK, useSavedBrowseSearch } from '@/hooks/useSavedBrowseSearch';
 import type { MyShowGroup } from './groupEntriesByShow';
 import {
   buildFollowedClubShows,
@@ -24,6 +25,8 @@ interface NoUpcomingEntriesSectionProps {
   /** Every show the exhibitor has entries for, never the filtered list. */
   groups: readonly MyShowGroup[];
   now: Date;
+  /** Shown under the first-run welcome (no entries at all). */
+  firstRun?: boolean;
 }
 
 function ShowRow({ show }: { show: FollowedClubShow }) {
@@ -60,12 +63,22 @@ function ShowList({ shows }: { shows: FollowedClubShow[] }) {
 export function FollowedClubShowsView({
   lists,
   followsClubs,
+  showsKnown,
+  hasSavedSearch,
+  firstRun = false,
 }: {
   lists: FollowedClubShows;
   /** null while the followed clubs are unknown (loading, offline or failed). */
   followsClubs: boolean | null;
+  /** The shows list has loaded; until then an empty list proves nothing. */
+  showsKnown: boolean;
+  hasSavedSearch: boolean;
+  /** Under the first-run welcome, which already says no show is entered: lists only, or nothing. */
+  firstRun?: boolean;
 }) {
   const { openNow, openingSoon } = lists;
+  const anyShows = openNow.length > 0 || openingSoon.length > 0;
+  if (firstRun && !anyShows) return null;
   return (
     <section
       aria-labelledby="no-upcoming-heading"
@@ -73,7 +86,7 @@ export function FollowedClubShowsView({
       className="space-y-3"
     >
       <h2 id="no-upcoming-heading" className="text-lg font-semibold text-foreground">
-        You have no upcoming entries.
+        {firstRun ? 'Shows at clubs you follow' : 'You have no upcoming entries.'}
       </h2>
       {openNow.length > 0 && (
         <div className="space-y-2">
@@ -87,15 +100,23 @@ export function FollowedClubShowsView({
           <ShowList shows={openingSoon} />
         </div>
       )}
-      {followsClubs === false && (
+      {!firstRun && followsClubs === false && (
         <p className="text-sm text-muted-foreground">
           Follow a club from its page to see its new shows here.
         </p>
       )}
-      {followsClubs === true && openNow.length === 0 && openingSoon.length === 0 && (
+      {!firstRun && followsClubs === true && showsKnown && !anyShows && (
         <p className="text-sm text-muted-foreground">
           None of the clubs you follow has a show taking entries right now.
         </p>
+      )}
+      {hasSavedSearch && (
+        <Link
+          to={SAVED_SEARCH_LINK}
+          className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Use your saved search on Find Shows
+        </Link>
       )}
     </section>
   );
@@ -104,13 +125,16 @@ export function FollowedClubShowsView({
 function FollowedClubShowsLoader({
   enteredShowIds,
   now,
+  firstRun,
 }: {
   enteredShowIds: ReadonlySet<string>;
   now: Date;
+  firstRun: boolean;
 }) {
   const { isSignedIn } = useDirectoryViewer();
   const { data: clubs } = useMyFollowedClubs(isSignedIn);
-  const { shows } = useBrowseShowsList();
+  const { shows, isLoading, showsError, showsOffline } = useBrowseShowsList();
+  const { saved } = useSavedBrowseSearch();
   const followedClubIds = useMemo(() => new Set((clubs ?? []).map(club => club.clubId)), [clubs]);
   const lists = useMemo(
     () => buildFollowedClubShows(shows, followedClubIds, enteredShowIds, now),
@@ -120,19 +144,27 @@ function FollowedClubShowsLoader({
     <FollowedClubShowsView
       lists={lists}
       followsClubs={clubs === undefined ? null : clubs.length > 0}
+      showsKnown={!isLoading && !showsError && !showsOffline}
+      hasSavedSearch={saved !== null}
+      firstRun={firstRun}
     />
   );
 }
 
 /**
  * Renders nothing while any entered show is still to come; only then does it read the followed
- * clubs, so an exhibitor with upcoming entries costs no extra request.
+ * clubs, so an exhibitor with upcoming entries costs no extra request. The caller decides that
+ * the entry read is confirmed: an offline or failed read proves nothing about upcoming entries.
  */
-export function NoUpcomingEntriesSection({ groups, now }: NoUpcomingEntriesSectionProps) {
+export function NoUpcomingEntriesSection({
+  groups,
+  now,
+  firstRun = false,
+}: NoUpcomingEntriesSectionProps) {
   const enteredShowIds = useMemo(
     () => new Set(groups.map(group => group.showId).filter(Boolean)),
     [groups]
   );
   if (hasUpcomingShow(groups, now)) return null;
-  return <FollowedClubShowsLoader enteredShowIds={enteredShowIds} now={now} />;
+  return <FollowedClubShowsLoader enteredShowIds={enteredShowIds} now={now} firstRun={firstRun} />;
 }

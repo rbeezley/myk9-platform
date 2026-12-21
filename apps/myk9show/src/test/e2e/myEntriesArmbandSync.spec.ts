@@ -1,6 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
 import { goOffline, reportOffline } from './helpers/offlineBackend';
+import { SHOW_NOT_PUBLISHED_LABEL } from '../../lib/showNotPublished';
+import {
+  CLASS_DETAILS_UNAVAILABLE_LABEL,
+  CLASS_NOT_PUBLISHED_LABEL,
+} from '../../pages/MyEntriesPage/modules/myShowsCopy';
 
 /**
  * MYK9-3219 (verifier gap of MYK9-3206). The unit tests mock the table adapters, so they cannot see
@@ -24,39 +29,64 @@ const MAX_ARMBAND_GET_REQUESTS = 3;
 const PUBLIC_SHOW_STATUSES = new Set(['published', 'upcoming', 'in_progress', 'completed']);
 /** The request count must hold still this long before it is asserted on. */
 const QUIET_MS = 15_000;
-/**
- * What My Entries renders when the show or class row is missing (`useMyEntriesData`). Kept as
- * literals: importing the app modules into a spec would pull React and path aliases into Node.
- */
+/** What My Entries renders in place of a show or class name whose row is missing. */
 const FALLBACK_NAMES = new Set([
-  'Show not published yet',
-  'Class not published yet',
-  'Class details unavailable',
+  SHOW_NOT_PUBLISHED_LABEL,
+  CLASS_NOT_PUBLISHED_LABEL,
+  CLASS_DETAILS_UNAVAILABLE_LABEL,
 ]);
 
+/** How many times each real show title and class name is on the page. */
 interface VisibleNames {
-  shows: string[];
-  classes: string[];
+  shows: Record<string, number>;
+  classes: Record<string, number>;
 }
 
-/** The show titles and class names My Entries shows, without the missing-row fallbacks. */
+/**
+ * Past shows fold away by default, and whether they start open depends on the first groups the
+ * list mounts with, which can differ between the online load and the offline reload. Open them
+ * before every read so both reads cover the same sections.
+ */
+async function openPastShows(page: Page): Promise<void> {
+  const trigger = page.getByRole('button', { name: /^Past shows \(\d+\)/ });
+  if ((await trigger.count()) === 0) return;
+  if ((await trigger.first().getAttribute('aria-expanded')) !== 'true') {
+    await trigger.first().click();
+  }
+}
+
+/** The show titles and class names My Entries shows, counted, without the missing-row fallbacks. */
 async function visibleNames(page: Page): Promise<VisibleNames> {
-  const read = async (selector: string) =>
-    [...new Set((await page.locator(selector).allInnerTexts()).map(text => text.trim()))]
-      .filter(text => text !== '' && !FALLBACK_NAMES.has(text))
-      .sort();
+  await openPastShows(page);
+  const read = async (selector: string) => {
+    const counts: Record<string, number> = {};
+    for (const raw of await page.locator(selector).allInnerTexts()) {
+      const name = raw.trim();
+      if (name === '' || FALLBACK_NAMES.has(name)) continue;
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    return counts;
+  };
   return {
     shows: await read('.myk9-entries-show-title'),
     classes: await read('.myk9-entries-class-name'),
   };
 }
 
-/** The online names the page no longer shows. */
-function missingNames(online: VisibleNames, now: VisibleNames): VisibleNames {
-  return {
-    shows: online.shows.filter(name => !now.shows.includes(name)),
-    classes: online.classes.filter(name => !now.classes.includes(name)),
-  };
+/**
+ * The online names the page now shows fewer times. Counted, not deduped: two dogs in one class
+ * render the class name twice, and one of them falling back must not hide behind the other.
+ */
+function missingNames(
+  online: VisibleNames,
+  now: VisibleNames
+): { shows: string[]; classes: string[] } {
+  const lost = (before: Record<string, number>, after: Record<string, number>) =>
+    Object.entries(before)
+      .filter(([name, count]) => (after[name] ?? 0) < count)
+      .map(([name, count]) => `${name} (${after[name] ?? 0} of ${count})`)
+      .sort();
+  return { shows: lost(online.shows, now.shows), classes: lost(online.classes, now.classes) };
 }
 
 test.describe.configure({ timeout: 240_000 });
@@ -249,11 +279,11 @@ test('My Entries keeps armband requests low and the own armbands survive a cold 
   // MYK9-3280: the names the exhibitor read online, taken once the offline save has finished.
   const onlineNames = await visibleNames(page);
   expect(
-    onlineNames.shows.length,
+    Object.keys(onlineNames.shows).length,
     "the demo exhibitor's entries should name at least one published show"
   ).toBeGreaterThan(0);
   expect(
-    onlineNames.classes.length,
+    Object.keys(onlineNames.classes).length,
     "the demo exhibitor's entries should name at least one published class"
   ).toBeGreaterThan(0);
 

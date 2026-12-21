@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3339",
+  "kb": 2,
+  "reason": "The people-directory freshness stamp, role check and published-club memory add under 1 KB of app code and put CI's build 0.3 KB over the cap."
+}

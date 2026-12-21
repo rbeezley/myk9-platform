@@ -71,16 +71,24 @@ export default function ShowDeskPanel({
   scheduleUnread,
   scheduleFailed,
 }: ShowDeskPanelProps) {
-  const { state, tree, paperwork, snapshot, effectiveScopeNow, waiting, readsPending } =
-    useShowDeskSnapshot({
-      show,
-      trials,
-      classes,
-      entries,
-      canManageShow,
-      scopeNow,
-      putBackEntries,
-    });
+  const {
+    state,
+    tree,
+    paperwork,
+    snapshot,
+    effectiveScopeNow,
+    waiting,
+    readsPending,
+    readsFailed,
+  } = useShowDeskSnapshot({
+    show,
+    trials,
+    classes,
+    entries,
+    canManageShow,
+    scopeNow,
+    putBackEntries,
+  });
   // MYK9-3285: the publish rows left this page for Needs Attention, but they still count.
   const publish = usePublishAttention({
     show,
@@ -101,7 +109,7 @@ export default function ShowDeskPanel({
     publish,
     reads: {
       cockpitUnread: attentionUnread ?? false,
-      stale: attentionStale === true,
+      stale: attentionStale === true || readsFailed,
       incidentReportableCount: attentionExtras?.incidentReportableCount ?? null,
       tasksOpenCount: attentionExtras?.tasksOpenCount ?? null,
       // Only a viewer who manages the show publishes the count.

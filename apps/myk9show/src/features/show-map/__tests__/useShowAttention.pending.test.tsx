@@ -10,6 +10,7 @@ import { useShowAttention } from '../useShowAttention';
 const harness = vi.hoisted(() => ({
   dataPending: false,
   snapshotPending: false,
+  snapshotFailed: false,
 }));
 
 vi.mock('../cockpit/secretaryCockpitModel', () => ({
@@ -44,6 +45,7 @@ vi.mock('../useShowDeskSnapshot', () => ({
     waitlistPending: false,
     trialLabelById: new Map(),
     readsPending: harness.snapshotPending,
+    readsFailed: harness.snapshotFailed,
   }),
 }));
 vi.mock('@/features/publishing/usePublishAttention', () => ({
@@ -66,6 +68,7 @@ describe('useShowAttention publishes only after every count-producing read settl
   beforeEach(() => {
     harness.dataPending = false;
     harness.snapshotPending = false;
+    harness.snapshotFailed = false;
     useShowAttentionLabelStore.setState({ showId: 'show-1', label: '9' });
   });
   afterEach(() => {
@@ -90,5 +93,12 @@ describe('useShowAttention publishes only after every count-producing read settl
     harness.dataPending = false;
     rerender();
     expect(label()).toBe('2');
+  });
+
+  // Round 3: a failed paperwork read is terminal, so the count publishes as a floor, never exact.
+  it('publishes a floor, not an exact count, when a paperwork read failed', () => {
+    harness.snapshotFailed = true;
+    renderHook(() => useShowAttention(show));
+    expect(label()).toBe('3+');
   });
 });

@@ -161,7 +161,9 @@ export function useShowClassPaperwork(input: {
 
   // MYK9-3254: the count's one settlement rule. Cached class rows being re-read (a revisit refetches
   // on mount) are unavailable until settled, so that refresh is pending, not "unknown".
-  const { pending: loading } = combineAttentionReads([
+  // A read that failed its last refresh and holds rows is not usable here either: `available` is
+  // false for it, so its verdicts read unknown and the count must be a floor, never exact.
+  const { pending: loading, failed } = combineAttentionReads([
     classifyAttentionRead({
       hasData: classFacts.data !== undefined,
       isFetching: classFacts.isFetching,
@@ -172,17 +174,21 @@ export function useShowClassPaperwork(input: {
     classifyAttentionRead({
       hasData: prints.data !== undefined,
       isFetching: prints.isFetching,
-      isError: prints.isError,
+      isError: prints.isError || prints.syncFailed,
+      dataUsable: !prints.isError && !prints.syncFailed,
     }),
     classifyAttentionRead({
       hasData: printedData !== undefined,
       isFetching: printedSheetEntries.isFetching,
       isError: printedSheetEntries.isError,
+      dataUsable: !printedSheetEntries.isError,
     }),
   ]);
 
   return {
     loading,
+    /** A paperwork read failed with no usable answer: the attention count is a floor (MYK9-3254). */
+    failed,
     byClassId,
     /**
      * The same paperwork with print links that carry no `returnTo`: stable across navigation, for

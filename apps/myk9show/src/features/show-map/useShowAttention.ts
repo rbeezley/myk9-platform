@@ -34,14 +34,15 @@ export interface ShowAttentionView extends ShowAttention {
 
 export function useShowAttention(show: Show): ShowAttentionView {
   const data = useShowDeskData(show.id);
-  const { snapshot, waiting, waitlistPending, trialLabelById, readsPending } = useShowDeskSnapshot({
-    show,
-    trials: data.showMapTrials,
-    classes: data.showClasses,
-    entries: data.showMapEntries,
-    canManageShow: true,
-    putBackEntries: data.putBackEntries,
-  });
+  const { snapshot, waiting, waitlistPending, trialLabelById, readsPending, readsFailed } =
+    useShowDeskSnapshot({
+      show,
+      trials: data.showMapTrials,
+      classes: data.showClasses,
+      entries: data.showMapEntries,
+      canManageShow: true,
+      putBackEntries: data.putBackEntries,
+    });
 
   const publish = usePublishAttention({
     show,
@@ -62,7 +63,7 @@ export function useShowAttention(show: Show): ShowAttentionView {
     reads: {
       cockpitUnread:
         !data.scheduleHasConfirmedSnapshot || data.showEntriesLoading || !data.entriesKnown,
-      stale: data.readsStale,
+      stale: data.readsStale || readsFailed,
       incidentReportableCount: data.incidentsKnown ? data.incidentSummary.reportableCount : null,
       tasksOpenCount: data.tasksOpenCount,
       pending: data.readsPending || readsPending,

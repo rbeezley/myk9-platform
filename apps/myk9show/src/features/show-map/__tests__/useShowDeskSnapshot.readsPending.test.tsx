@@ -5,7 +5,11 @@ import type { Show } from '@/types/show-types';
 
 import { useShowDeskSnapshot } from '../useShowDeskSnapshot';
 
-const harness = vi.hoisted(() => ({ waitingLoading: false, paperworkLoading: false }));
+const harness = vi.hoisted(() => ({
+  waitingLoading: false,
+  paperworkLoading: false,
+  paperworkFailed: false,
+}));
 
 vi.mock('react-router-dom', () => ({ useLocation: () => ({ pathname: '/p', search: '' }) }));
 vi.mock('../useShowMapWorkbenchState', () => ({
@@ -19,6 +23,7 @@ vi.mock('../showDeskPendingSignals', () => ({ computeShowDeskPendingSignals: () 
 vi.mock('../cockpit/useShowClassPaperwork', () => ({
   useShowClassPaperwork: () => ({
     loading: harness.paperworkLoading,
+    failed: harness.paperworkFailed,
     byClassId: new Map(),
     available: true,
     hasPrintRecords: false,
@@ -33,7 +38,7 @@ vi.mock('../cockpit/buildSecretaryCockpitSnapshot', () => ({
 
 const show = { id: 'show-1', endDate: null } as unknown as Show;
 
-function run(canManageShow = true) {
+function snapshot(canManageShow = true) {
   return renderHook(() =>
     useShowDeskSnapshot({
       show,
@@ -42,13 +47,18 @@ function run(canManageShow = true) {
       entries: [],
       canManageShow,
     })
-  ).result.current.readsPending;
+  ).result.current;
+}
+
+function run(canManageShow = true) {
+  return snapshot(canManageShow).readsPending;
 }
 
 describe('useShowDeskSnapshot readsPending (MYK9-3254)', () => {
   beforeEach(() => {
     harness.waitingLoading = false;
     harness.paperworkLoading = false;
+    harness.paperworkFailed = false;
   });
 
   it('is settled when the waiting and paperwork reads answered', () => {
@@ -63,5 +73,15 @@ describe('useShowDeskSnapshot readsPending (MYK9-3254)', () => {
   it('is pending while the paperwork reads are on their way', () => {
     harness.paperworkLoading = true;
     expect(run()).toBe(true);
+  });
+
+  it('reports readsFailed when a paperwork read failed, for a viewer who manages the show', () => {
+    harness.paperworkFailed = true;
+    expect(snapshot().readsFailed).toBe(true);
+    expect(snapshot(false).readsFailed).toBe(false);
+  });
+
+  it('is not failed when the paperwork reads answered', () => {
+    expect(snapshot().readsFailed).toBe(false);
   });
 });

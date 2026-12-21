@@ -13,30 +13,36 @@ type ClassQuery = {
   refetch: () => void;
 };
 
+const healthyPrints = {
+  data: [] as unknown[] | undefined,
+  isLoading: false,
+  isFetching: false,
+  isError: false,
+  syncFailed: false,
+  refetch: vi.fn(),
+};
+const healthyPrinted = {
+  data: { trials: [], classes: [], entries: [], registrationsReadComplete: true } as
+    Record<string, unknown> | undefined,
+  isError: false,
+  isFetching: false,
+  noticePending: false,
+};
+
 const harness = vi.hoisted(() => ({
   classQuery: {} as ClassQuery,
+  prints: {} as Record<string, unknown>,
+  printed: {} as Record<string, unknown>,
 }));
 
 vi.mock('../useShowPaperworkPrints', () => ({
-  useShowPaperworkPrints: () => ({
-    data: [],
-    isLoading: false,
-    isFetching: false,
-    isError: false,
-    syncFailed: false,
-    refetch: vi.fn(),
-  }),
+  useShowPaperworkPrints: () => harness.prints,
 }));
 vi.mock('@/hooks/useFastShowDetails', () => ({
   useFastShowDetails: () => ({ show: { assignedJudges: [] } }),
 }));
 vi.mock('@/hooks/queries/usePrintedSheetEntries', () => ({
-  usePrintedSheetEntries: () => ({
-    data: { trials: [], classes: [], entries: [], registrationsReadComplete: true },
-    isError: false,
-    isFetching: false,
-    noticePending: false,
-  }),
+  usePrintedSheetEntries: () => harness.printed,
 }));
 vi.mock('@/hooks/queries/useShowClassRows', () => ({
   useShowClassRows: () => harness.classQuery,
@@ -55,6 +61,8 @@ const cachedRows = [{ id: 'class-1', trial_id: 'trial-1' }];
 
 describe('useShowClassPaperwork reads pending (MYK9-3254)', () => {
   beforeEach(() => {
+    harness.prints = { ...healthyPrints };
+    harness.printed = { ...healthyPrinted };
     harness.classQuery = {
       data: cachedRows,
       isLoading: false,
@@ -70,6 +78,7 @@ describe('useShowClassPaperwork reads pending (MYK9-3254)', () => {
     const result = run();
     expect(result.available).toBe(true);
     expect(result.loading).toBe(false);
+    expect(result.failed).toBe(false);
   });
 
   it('counts cached class rows refetching on mount as pending, not as unknown paperwork', () => {
@@ -91,5 +100,48 @@ describe('useShowClassPaperwork reads pending (MYK9-3254)', () => {
     const result = run();
     expect(result.available).toBe(false);
     expect(result.loading).toBe(false);
+  });
+
+  // MYK9-3254 (round 3): every failed read must reach the count as terminal-failed, so the tab
+  // shows "N+" or "?", never an exact number or a hidden zero.
+  it.each([
+    [
+      'class rows failed their refresh',
+      () => (harness.classQuery = { ...harness.classQuery, isError: true }),
+    ],
+    [
+      'class rows unread and paused offline',
+      () =>
+        (harness.classQuery = { ...harness.classQuery, data: undefined, fetchStatus: 'paused' }),
+    ],
+    ['print history errored', () => (harness.prints = { ...healthyPrints, isError: true })],
+    [
+      'print history unread',
+      () => (harness.prints = { ...healthyPrints, data: undefined, isError: true }),
+    ],
+    [
+      'print confirmations failed to sync',
+      () => (harness.prints = { ...healthyPrints, syncFailed: true }),
+    ],
+    [
+      'printed sheets failed their refresh',
+      () => (harness.printed = { ...healthyPrinted, isError: true }),
+    ],
+    [
+      'printed sheets unread',
+      () => (harness.printed = { ...healthyPrinted, data: undefined, isError: true }),
+    ],
+  ])('reports failed, not pending, when the %s', (_label, breakRead) => {
+    breakRead();
+    const result = run();
+    expect(result.failed).toBe(true);
+    expect(result.loading).toBe(false);
+  });
+
+  it('is pending, not failed, while a failing read is being retried', () => {
+    harness.prints = { ...healthyPrints, isError: true, isFetching: true };
+    const result = run();
+    expect(result.loading).toBe(true);
+    expect(result.failed).toBe(false);
   });
 });

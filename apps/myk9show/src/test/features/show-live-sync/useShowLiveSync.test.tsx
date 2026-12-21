@@ -243,7 +243,20 @@ describe('useShowLiveSync', () => {
 
 describe('useShowLiveSync scoped change nudges (MYK9-1304)', () => {
   const GAP_MS = 5_000;
-  const eventDetails = () => dispatchedSyncEvents().map(([event]) => (event as CustomEvent).detail);
+  // Every scoped target also carries when its signal arrived (MYK9-3338); compared without it.
+  const eventDetails = () =>
+    dispatchedSyncEvents().map(([event]) => {
+      const detail = (event as CustomEvent).detail;
+      if (!detail?.targets) return detail;
+      return {
+        targets: (detail.targets as Array<Record<string, unknown>>).map(
+          ({ needsReadAfter, ...target }) => {
+            expect(needsReadAfter).toEqual(expect.any(Number));
+            return target;
+          }
+        ),
+      };
+    });
 
   beforeEach(() => {
     setScoped(true);

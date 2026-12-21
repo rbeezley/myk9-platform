@@ -21,8 +21,10 @@ vi.mock('@/features/show-live-sync/showChangeSignal', () => ({
 vi.mock('@/features/show-live-sync/useShowLiveSync', () => ({ showLiveSyncEnabled: () => false }));
 const armbandSync = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const getClassById = vi.hoisted(() => vi.fn());
+const getEntriesByShow = vi.hoisted(() => vi.fn());
 vi.mock('@/services/replication', () => ({
-  replicatedArmbandsTable: { sync: armbandSync },
+  replicatedArmbandsTable: { sync: armbandSync, getByShow: () => Promise.resolve([]) },
+  replicatedEntriesTable: { getEntriesByShow },
   replicatedClassesTable: { getClassById },
 }));
 
@@ -44,6 +46,7 @@ describe('useAtShowRealtimeRefresh', () => {
     vi.useFakeTimers();
     changeHandler = undefined;
     getClassById.mockResolvedValue({ id: CLASS, trialId: 'trial-1' });
+    getEntriesByShow.mockResolvedValue([{ id: 'entry-1', classId: CLASS }]);
     unsubscribe = vi.fn(() => {
       changeHandler = undefined;
     });
@@ -283,7 +286,7 @@ describe('useAtShowRealtimeRefresh', () => {
       await act(async () => {
         for (let i = 0; i < 6; i++) await Promise.resolve();
         vi.advanceTimersByTime(ms);
-        for (let i = 0; i < 6; i++) await Promise.resolve();
+        for (let i = 0; i < 12; i++) await Promise.resolve();
       });
     };
 
@@ -417,6 +420,64 @@ describe('useAtShowRealtimeRefresh', () => {
       await flush();
       expect(armbandSync).toHaveBeenCalledTimes(2);
       expect(refresh).toHaveBeenCalledTimes(2);
+    });
+
+    // MYK9-3338: a score changes no armband, so it must not read the armbands table.
+    it('reads no armbands after a score when every entry on screen has one', async () => {
+      getEntriesByShow.mockResolvedValue([
+        { id: 'entry-1', classId: CLASS, armband: '101' },
+        { id: 'entry-2', classId: 'class-2' },
+      ]);
+      const refresh = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, vi.fn(), true));
+      act(() => emitChange());
+      passDone([{ name: 'entries', scope: SHOW }]);
+      await flush();
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(armbandSync).not.toHaveBeenCalled();
+    });
+
+    it('downloads nothing for a signal while hidden, then refreshes once on return', async () => {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      try {
+        const refresh = vi.fn(() => Promise.resolve());
+        const synchronize = vi.fn(() => Promise.resolve());
+        renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
+        act(() => emitChange());
+        await flush(PROVIDER_FALLBACK_MS);
+        expect(synchronize).not.toHaveBeenCalled();
+        expect(refresh).not.toHaveBeenCalled();
+
+        visibility.mockReturnValue('visible');
+        document.dispatchEvent(new Event('visibilitychange'));
+        await flush();
+        expect(refresh).toHaveBeenCalledOnce();
+        expect(refresh).toHaveBeenCalledWith(true);
+      } finally {
+        visibility.mockRestore();
+      }
+    });
+
+    it('does not run a fallback download for a wait whose tab has since been hidden', async () => {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      try {
+        const synchronize = vi.fn(() => Promise.resolve());
+        renderHook(() =>
+          useAtShowRealtimeRefresh(
+            SHOW,
+            [CLASS],
+            vi.fn(() => Promise.resolve()),
+            synchronize,
+            true
+          )
+        );
+        act(() => emitChange());
+        visibility.mockReturnValue('hidden');
+        await flush(PROVIDER_FALLBACK_MS);
+        expect(synchronize).not.toHaveBeenCalled();
+      } finally {
+        visibility.mockRestore();
+      }
     });
 
     it('still force-refreshes when the app returns to the foreground', async () => {

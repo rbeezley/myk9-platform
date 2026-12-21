@@ -15,6 +15,7 @@ import {
 import { features } from '@/config/features';
 import { replicatedArmbandsTable, replicatedClassesTable } from '@/services/replication';
 import { syncAtShowChangeSignals } from './atShowDataAdapter';
+import { lacksAnArmband } from './lacksAnArmband';
 
 const DEBOUNCE_MS = 1500;
 /** Room for the scoped download itself, after the nudge gate has held it as long as it can. */
@@ -40,8 +41,9 @@ const PROVIDER_SETTLE_DEBOUNCE_MS = 300;
  * MYK9-3204: every at-show route also mounts the show's live sync (ShowPresenceProvider →
  * useShowLiveSync), which already downloads the changed tables through the provider's spaced
  * scoped pass. With it on, this hook downloads nothing for a signal: it waits for that pass to
- * finish, then re-reads the local replica (plus one armband sync after an entries change,
- * which the scoped pass does not cover). If no pass finishes in time it downloads directly, so a
+ * finish, then re-reads the local replica. The scoped pass does not cover armbands, so one
+ * armband sync follows an entries change only while an entry on screen has no armband
+ * (MYK9-3338): a score never changes one. If no pass finishes in time it downloads directly, so a
  * missed pass never leaves the list stale. Foreground and forced refreshes are unchanged.
  *
  * Offline-safe: the channel is silently idle without a connection;
@@ -138,7 +140,8 @@ export function useAtShowRealtimeRefresh(
           if (needArmbands) {
             needArmbands = false;
             try {
-              await replicatedArmbandsTable.sync();
+              if (await lacksAnArmband(showId, watchedClassIds))
+                await replicatedArmbandsTable.sync();
             } catch {
               /* the local read below still runs */
             }
@@ -169,6 +172,8 @@ export function useAtShowRealtimeRefresh(
     const tripFallback = (key: string) => {
       const wait = waits.get(key);
       if (!wait) return;
+      // MYK9-3338: a hidden tab downloads nothing; becoming visible refreshes everything.
+      if (document.visibilityState === 'hidden') return dropWait(key);
       pendingSignals.push(...wait.signals);
       dropWait(key);
       void runRefresh();
@@ -253,6 +258,7 @@ export function useAtShowRealtimeRefresh(
       (signal.table === 'entries' || signal.table === 'classes');
 
     const nudge = (signal: ShowChangeSignal) => {
+      if (document.visibilityState === 'hidden') return;
       if (
         signal.classIds &&
         signal.classIds.length > 0 &&

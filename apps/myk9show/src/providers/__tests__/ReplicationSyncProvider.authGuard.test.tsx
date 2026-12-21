@@ -159,6 +159,15 @@ vi.mock(import('@myk9/replication'), async importOriginal => {
   };
 });
 
+// The settle wait before the post-upload pass (MYK9-3338) is covered in scopedNudges.
+vi.mock('../postUploadPass', () => ({
+  createPostUploadPass: (run: (targets: unknown[]) => unknown) => ({
+    schedule: (targets: object[], needsReadAfter: number) =>
+      void run(targets.map(target => ({ ...target, needsReadAfter }))),
+    dispose: () => undefined,
+  }),
+}));
+
 import { ReplicationSyncProvider } from '../ReplicationSyncProvider';
 
 function renderProvider(autoSync = true) {

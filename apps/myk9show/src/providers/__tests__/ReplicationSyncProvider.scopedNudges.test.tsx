@@ -147,6 +147,7 @@ vi.mock(import('@myk9/replication'), async importOriginal => {
 
 import { ReplicationSyncProvider } from '../ReplicationSyncProvider';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
+import { resetScopedReadLedger } from '../scopedReadLedger';
 
 const seen: { status: ReturnType<typeof useReplicationSync>['status'] | null } = { status: null };
 function StatusProbe() {
@@ -181,7 +182,7 @@ function fakeSession(): Session {
 }
 
 const settle = () => act(async () => {});
-const nudge = (targets: Array<{ name: string; scopeId: string }>) =>
+const nudge = (targets: Array<{ name: string; scopeId: string; needsReadAfter?: number }>) =>
   window.dispatchEvent(new CustomEvent('replication:sync-requested', { detail: { targets } }));
 
 // MYK9-1304: realtime nudges sync only what changed, and never in parallel.
@@ -197,6 +198,7 @@ describe('ReplicationSyncProvider: scoped realtime nudges', () => {
     uploadPendingMutations.mockReset();
     uploadPendingMutations.mockResolvedValue([]);
     window.localStorage.clear();
+    resetScopedReadLedger();
     for (const spy of Object.values(syncSpies)) {
       spy.mockReset();
       spy.mockResolvedValue({ success: true, rowsAffected: 0 });
@@ -391,5 +393,73 @@ describe('ReplicationSyncProvider: scoped realtime nudges', () => {
     await settle();
 
     expect(order).not.toContain('invalidate');
+  });
+
+  // MYK9-3338: a judge's device asks for every score twice, once for its own upload and once
+  // for the broadcast of it. Only one of the two may read.
+  const uploadScore = () =>
+    window.dispatchEvent(
+      new CustomEvent('replication:upload-complete', {
+        detail: {
+          tables: ['entries'],
+          count: 1,
+          mutations: [
+            {
+              tableName: 'entries',
+              rowId: 'entry-1',
+              operation: 'UPDATE',
+              rpcName: 'ringside_update_entry',
+            },
+          ],
+        },
+      })
+    );
+  const broadcast = (needsReadAfter: number) =>
+    nudge([
+      { name: 'entries', scopeId: 'show-1', needsReadAfter },
+      { name: 'classes', scopeId: 'trial-1', needsReadAfter },
+    ]);
+  const wait = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  const reads = () => [syncSpies.entries.mock.calls.length, syncSpies.classes.mock.calls.length];
+
+  it('reads once when the own broadcast fires before the post-upload pass', async () => {
+    await act(async () => void uploadScore());
+    await wait(200);
+    await act(async () => void broadcast(performance.now()));
+    await wait(2_000);
+    expect(reads()).toEqual([1, 1]);
+  });
+
+  it('reads once when the own broadcast fires after the post-upload pass', async () => {
+    await act(async () => void uploadScore());
+    await wait(200);
+    const receivedAt = performance.now();
+    await wait(2_000);
+    expect(reads()).toEqual([1, 1]);
+    await act(async () => void broadcast(receivedAt));
+    await wait(100);
+    expect(reads()).toEqual([1, 1]);
+  });
+
+  it('reads again for a change that arrived after the last read started', async () => {
+    await act(async () => void uploadScore());
+    await wait(2_000);
+    await act(async () => void broadcast(performance.now()));
+    await wait(100);
+    expect(reads()).toEqual([2, 2]);
+  });
+
+  it('reads again when the covering read failed', async () => {
+    syncSpies.entries.mockResolvedValueOnce({ success: false, rowsAffected: 0 });
+    await act(async () => void uploadScore());
+    await wait(200);
+    const receivedAt = performance.now();
+    await wait(2_000);
+    await act(async () => void broadcast(receivedAt));
+    await wait(100);
+    expect(reads()).toEqual([2, 1]);
   });
 });

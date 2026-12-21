@@ -3,6 +3,8 @@ import type { UploadCompleteEventDetail } from '@myk9/replication';
 export interface UploadSyncTarget {
   name: 'entries' | 'classes' | 'paperwork_prints';
   scopeId: string;
+  /** MYK9-3338: drop this request if a read that started later than this already succeeded. */
+  needsReadAfter?: number;
 }
 
 interface LocalScopeReader {

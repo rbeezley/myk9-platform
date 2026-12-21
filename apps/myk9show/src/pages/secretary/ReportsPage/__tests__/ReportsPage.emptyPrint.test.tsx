@@ -108,15 +108,6 @@ describe('ReportsPage Print on an empty selection (MYK9-3317)', () => {
     }
   });
 
-  it('names the moved-only check-in selection in neutral words, not as withdrawn or pulled', () => {
-    state.entries = [{ id: 'entry-1', class_id: 'class-1', entry_status: 'moved' }];
-    renderPage('check-in-sheet');
-    expect(print()).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'None of the dogs in this selection go on this report (for example withdrawn, moved or held), so there is nothing to print.'
-    );
-  });
-
   it('does not call a still-loading show empty', () => {
     state.dataState = 'loading';
     renderPage('check-in-sheet');

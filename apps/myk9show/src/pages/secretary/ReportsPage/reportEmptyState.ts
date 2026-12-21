@@ -62,7 +62,6 @@ export function reportNothingToPrintReason(input: {
   dogId?: string;
 }): NothingToPrintReason | null {
   const { report, dataReady, trialId, classId, trials, classes, dogId } = input;
-  const allEntries = input.entries;
   if (!dataReady) return null;
   if (
     report &&
@@ -73,11 +72,7 @@ export function reportNothingToPrintReason(input: {
   const renderingMode = report ? getReportRenderingMode(report) : 'class';
   // A per-trial report on a show with no trials has its own notice (NoTrialsNotice).
   if (renderingMode === 'trial' && (trials ?? []).length === 0) return null;
-  // A specific dog on a report with a Dog filter: judge only that dog's rows.
-  const entries =
-    report?.supportsDogFilter && dogId && dogId !== 'all' && allEntries
-      ? narrowToDog(allEntries, dogId)
-      : allEntries;
+  const entries = input.entries;
   const hasEntriesIn = (rows: DbEntry[] | null | undefined): boolean =>
     selectionHasEntries({
       renderingMode,
@@ -92,7 +87,10 @@ export function reportNothingToPrintReason(input: {
   if (!hasEntriesIn(entries)) return 'no-entries';
   const predicate = report ? reportRowPredicate(report.id) : undefined;
   if (!predicate || !entries) return null;
-  return hasEntriesIn(entriesPassing(entries, predicate)) ? null : 'all-set-aside';
+  // A specific dog on a report with a Dog filter: judge only that dog's rows.
+  const scoped =
+    report?.supportsDogFilter && dogId && dogId !== 'all' ? narrowToDog(entries, dogId) : entries;
+  return hasEntriesIn(entriesPassing(scoped, predicate)) ? null : 'all-set-aside';
 }
 
 export function reportHasNothingToPrint(input: Parameters<typeof reportNothingToPrintReason>[0]) {

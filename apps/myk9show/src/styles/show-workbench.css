@@ -6,13 +6,17 @@
  * At standard text nothing changes: `min-width: fit-content` keeps the label on one line unless
  * the label alone is wider than the row, so a button never shrinks beside its neighbours. Tabs
  * keep their own rules (PrimaryTabs). A fixed-height button grows to hold a second line; it keeps
- * its own size as a floor, and a `min-h-*` utility (the 44px touch floor) still wins.
+ * its own size as a floor, and a `min-h-*` or `min-w-*` utility (the 44px touch floor) still wins.
  */
 .show-workbench :is(a, button).whitespace-nowrap:not([role='tab']) {
-  min-width: fit-content;
   max-width: 100%;
   white-space: normal;
   overflow-wrap: break-word;
+}
+
+/* A `min-w-*` utility (for example the 44px width of an icon button) keeps its own floor. */
+.show-workbench :is(a, button).whitespace-nowrap:not([role='tab'], [class*='min-w-']) {
+  min-width: fit-content;
 }
 
 .show-workbench :is(a, button).whitespace-nowrap:is(.h-8, .h-9, .h-10, .h-11):not([role='tab']) {

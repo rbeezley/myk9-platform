@@ -21,7 +21,10 @@ describe('show workbench text zoom (MYK9-3342)', () => {
       /\.show-workbench :is\(a, button\)\.whitespace-nowrap:not\(\[role='tab'\]\) \{[^}]*max-width: 100%;[^}]*white-space: normal;/
     );
     // At standard text a label stays on one line beside its neighbours.
-    expect(css).toMatch(/:not\(\[role='tab'\]\) \{[^}]*min-width: fit-content;/);
+    expect(css).toMatch(
+      /:not\(\[role='tab'\], \[class\*='min-w-'\]\) \{\s*min-width: fit-content;/
+    );
+    expect(css).toMatch(/white-space: normal;\s*overflow-wrap: break-word;/);
     // A fixed-height button grows for a second line, but its own size floor never overrides a
     // min-h-* utility: that is the 44px touch floor (INTENT.md section 3).
     expect(css).toMatch(
@@ -29,6 +32,18 @@ describe('show workbench text zoom (MYK9-3342)', () => {
     );
     for (const size of ['h-8', 'h-9', 'h-10', 'h-11']) {
       expect(css).toContain(`.whitespace-nowrap.${size}:not([role='tab'], [class*='min-h-'])`);
+    }
+    for (const [size, rem] of [
+      ['h-8', '2rem'],
+      ['h-9', '2.25rem'],
+      ['h-10', '2.5rem'],
+      ['h-11', '2.75rem'],
+    ]) {
+      expect(css).toMatch(
+        new RegExp(
+          `\\.${size}:not\\(\\[role='tab'\\], \\[class\\*='min-h-'\\]\\) \\{\\s*min-height: ${rem.replace('.', '\\.')};`
+        )
+      );
     }
   });
 

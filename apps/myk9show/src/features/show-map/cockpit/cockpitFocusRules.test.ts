@@ -103,7 +103,7 @@ describe('the show-level initials item (MYK9-1727 review)', () => {
   const sunday: SecretaryCockpitClass = { ...baseClass, id: 'sun', trialId: 't2', name: 'Sunday' };
   const showLevel = {
     id: 'classes-needing-signature',
-    kind: 'blocker' as const,
+    kind: ACTION_ATTENTION_KIND['collect-judge-signature'],
     label: "1 class needs judge's initials",
     reason: "1 class needs judge's initials",
     destination: null,
@@ -126,7 +126,9 @@ describe('the show-level initials item (MYK9-1727 review)', () => {
       attention: needsInitials.attention.map(item => ({ ...item, kind: 'closeout' as const })),
     };
     const model = buildSecretaryCockpitModel(
-      snapshot([grey, sunday], { administrativeAttention: [showLevel] }),
+      snapshot([grey, sunday], {
+        administrativeAttention: [{ ...showLevel, kind: 'blocker' as const }],
+      }),
       {}
     );
     expect(model.attention.all.map(item => item.id)).toContain('classes-needing-signature');

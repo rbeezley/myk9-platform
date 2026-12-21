@@ -5,6 +5,7 @@ import {
 } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
 import { judgeSignOffWording } from '@/features/show-map/judgeSignOff';
 
+import { judgeDayAnchorId } from './resultsTabRoutes';
 import { JudgeRecordDeliveryNote } from './JudgeRecordDeliveryNote';
 import { ResultsJudgeSignOff } from './ResultsJudgeSignOff';
 import type { JudgeSignOffGroup } from './judgeSignOffGroup';
@@ -92,7 +93,11 @@ export function ResultsJudgeDayRow({
   );
   const reminder = judgeRecordReminder(record.registryId);
   return (
-    <li data-judge-day={record.day} className="space-y-1 px-3 py-2 text-sm">
+    <li
+      id={group ? judgeDayAnchorId(group.key) : undefined}
+      data-judge-day={record.day}
+      className="space-y-1 px-3 py-2 text-sm"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0">
           <span className="block font-medium">{record.judgeName}</span>

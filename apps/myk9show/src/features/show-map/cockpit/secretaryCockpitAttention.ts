@@ -60,8 +60,11 @@ export function buildAttentionCountByClass(
 ): ReadonlyMap<string, number> {
   const attentionCountByClass = new Map<string, number>();
   for (const item of attention) {
-    if (!item.classId) continue;
-    attentionCountByClass.set(item.classId, (attentionCountByClass.get(item.classId) ?? 0) + 1);
+    // A judge's day row stands for each of its classes, so each still reads as needing attention.
+    const classIds = item.classIds ?? (item.classId ? [item.classId] : []);
+    for (const classId of classIds) {
+      attentionCountByClass.set(classId, (attentionCountByClass.get(classId) ?? 0) + 1);
+    }
   }
   return attentionCountByClass;
 }

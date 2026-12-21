@@ -29,6 +29,10 @@ export interface SecretaryCockpitAttention {
   destination: CockpitDestination | null;
   /** Page the destination opens, added to the pill's accessible name (MYK9-1618). */
   destinationName?: string;
+  /** A judge-initials item: the judge's day it belongs to, so a day's classes read as one row. */
+  judgeDayKey?: string;
+  /** A row that stands for several classes (a judge's day): every class it counts. */
+  classIds?: readonly string[];
 }
 
 export interface SecretaryCockpitAction {

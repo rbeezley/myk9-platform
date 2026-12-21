@@ -89,6 +89,30 @@ export function getJudgeDaysHref(showId: string): string {
   return `${getResultsListHref(showId)}#${JUDGE_DAYS_ANCHOR}`;
 }
 
+/** An id on each judge-day row, so a link can open Finish at one judge's day (MYK9-3254). */
+export const JUDGE_DAY_ANCHOR_PREFIX = 'judge-day-';
+
+export function judgeDayAnchorId(judgeDayKey: string): string {
+  return `${JUDGE_DAY_ANCHOR_PREFIX}${judgeDayKey}`;
+}
+
+export function getJudgeDayHref(showId: string, judgeDayKey: string): string {
+  return `${getResultsListHref(showId)}#${encodeURIComponent(judgeDayAnchorId(judgeDayKey))}`;
+}
+
+/** The judge-day key a location hash names, or null when it names none. */
+export function judgeDayKeyFromHash(hash: string): string | null {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(hash.replace(/^#/, ''));
+  } catch {
+    return null;
+  }
+  return decoded.startsWith(JUDGE_DAY_ANCHOR_PREFIX)
+    ? decoded.slice(JUDGE_DAY_ANCHOR_PREFIX.length) || null
+    : null;
+}
+
 /** The show id, from whichever route param this tab is mounted under. */
 export function getShowIdParam(params: { showId?: string; id?: string }): string {
   return params.showId ?? params.id ?? '';

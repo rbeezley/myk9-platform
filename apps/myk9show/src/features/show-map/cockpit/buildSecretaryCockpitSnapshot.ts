@@ -208,6 +208,9 @@ export function buildSecretaryCockpitSnapshot({
             label: action.label,
             reason: action.why,
             destination: destinationFor(action),
+            ...(action.id === 'collect-judge-signature' && node.judgeDayKey
+              ? { judgeDayKey: node.judgeDayKey }
+              : {}),
           }))
       : [];
     return {

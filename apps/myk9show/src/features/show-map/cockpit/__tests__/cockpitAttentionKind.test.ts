@@ -23,11 +23,16 @@ describe('signalAttentionKind', () => {
     expect(signalAttentionKind(signal(id, priority))).toBe('preparation');
   });
 
-  it.each([
-    ['classes-needing-signature', 'high'],
-    ['class-changes-waiting', 'high'],
-  ] as const)('keeps urgent %s a blocker', (id, priority) => {
-    expect(signalAttentionKind(signal(id, priority))).toBe('blocker');
+  it.each([['class-changes-waiting', 'high']] as const)(
+    'keeps urgent %s a blocker',
+    (id, priority) => {
+      expect(signalAttentionKind(signal(id, priority))).toBe('blocker');
+    }
+  );
+
+  // Owner, 2026-12-19: judge initials are show day work, never "Blocking the show".
+  it('keeps judge initials out of the blockers', () => {
+    expect(signalAttentionKind(signal('classes-needing-signature', 'high'))).toBe('closeout');
   });
 
   it('keeps a medium signal administrative', () => {
@@ -36,9 +41,10 @@ describe('signalAttentionKind', () => {
 });
 
 describe('ACTION_ATTENTION_KIND', () => {
-  it("makes a class's judge-initials item a blocker, like the show-level signal it stands in for", () => {
+  it("gives a class's judge-initials item the kind of the show-level signal it stands in for, never a blocker", () => {
     expect(ACTION_ATTENTION_KIND['collect-judge-signature']).toBe(
       signalAttentionKind(signal('classes-needing-signature', 'high'))
     );
+    expect(ACTION_ATTENTION_KIND['collect-judge-signature']).not.toBe('blocker');
   });
 });

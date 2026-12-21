@@ -15,6 +15,7 @@ vi.mock('@/features/show-map/cockpit/trialPacket/emailJudgeRecord', async import
 }));
 
 import { ResultsJudgeProgress } from './ResultsJudgeProgress';
+import { getJudgeDayHref } from './resultsTabRoutes';
 
 function record(overrides: Partial<JudgeRecord> & { done?: boolean; finished?: number }) {
   const { done = true, finished = 2, ...rest } = overrides;
@@ -187,6 +188,24 @@ describe('ResultsJudgeProgress', () => {
       dayLabel: 'Tue, Dec 8',
       ...overrides,
     });
+
+  it("opens at the judge's day a Needs Attention link names, and scrolls to that row (MYK9-3254)", () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const monday = record({});
+    const tuesday = tuesdayOf({ done: false, finished: 1 });
+    const href = getJudgeDayHref('show-1', 'judge:p2|2026-12-08');
+    render(<ResultsJudgeProgress {...props({ records: [monday, tuesday] })} />, {
+      initialRoute: href.replace('/shows/show-1/results', '/results'),
+    });
+
+    // Tuesday is still being judged, so it would wait closed; the link opens it.
+    expect(dayOf('Tue, Dec 8')).toHaveAttribute('open');
+    const row = document.getElementById('judge-day-judge:p2|2026-12-08');
+    expect(row).not.toBeNull();
+    expect(dayOf('Tue, Dec 8')).toContainElement(row);
+    expect(scrollIntoView.mock.instances).toContain(row);
+  });
 
   it('keeps a day open after its last initials are recorded (MYK9-3249)', () => {
     const monday = record({});

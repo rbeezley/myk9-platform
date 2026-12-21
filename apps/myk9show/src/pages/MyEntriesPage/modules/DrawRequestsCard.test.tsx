@@ -93,6 +93,23 @@ describe('DrawRequestsCard', () => {
     expect(screen.queryByRole('button', { name: 'Withdraw' })).not.toBeInTheDocument();
   });
 
+  it('says less, never "the show" or "A class", when the class cannot be read', async () => {
+    fromMock.mockImplementation((table: string) => {
+      if (table === 'entry_draw_requests')
+        return chain({
+          data: [{ id: 'r1', status: 'waitlisted', class_id: 'gone', dog_id: 'd1' }],
+          error: null,
+        });
+      if (table === 'classes') return chain({ data: [], error: null });
+      return chain({ data: [{ id: 'd1', call_name: 'Juno', name: 'Juniper' }], error: null });
+    });
+    render(<DrawRequestsCard />);
+    const body = await screen.findByText('Not drawn in. You are on the waitlist, in drawn order.');
+    expect(body).toBeVisible();
+    expect(screen.getByText('Juno')).toBeVisible();
+    expect(screen.queryByText(/the show|A class/)).not.toBeInTheDocument();
+  });
+
   it('remembers on this device that requests exist, and clears it only on a fresh empty read', async () => {
     mockTables([{ id: 'r1', status: 'requested', class_id: 'c1', dog_id: 'd1' }]);
     const first = render(<DrawRequestsCard />);

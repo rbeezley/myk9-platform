@@ -148,6 +148,8 @@ describe('describeFilterScope — the relationship, stated on screen', () => {
 
   it('names the Status the When counts are scoped to', () => {
     expect(describeFilterScope('all', 'pending')).toBe('When counts are for pending entries only.');
+    // MYK9-3294: no When row on screen, so no When counts to explain.
+    expect(describeFilterScope('all', 'pending', false)).toBeNull();
   });
 
   it('names both when both narrow', () => {

@@ -28,11 +28,13 @@ async function login(page: Page) {
 }
 
 // Helper to navigate to My Shows
-async function navigateToMyShows(page: Page) {
+// `query`: the When (time) row shows only for an old `?tab=` link (MYK9-3294), so the
+// specs that read it arrive the way such a link would.
+async function navigateToMyShows(page: Page, query = '') {
   // Not `networkidle`: it needs 500ms with NO request in flight, which a page
   // with live sync may never give, and it timed out the Playwright Regression
   // run on 2026-09-24. Wait for what the tests read instead.
-  await page.goto('/exhibitor/entries', { waitUntil: 'domcontentloaded' });
+  await page.goto(`/exhibitor/entries${query}`, { waitUntil: 'domcontentloaded' });
   // Wait for the page shell — the exhibitor entries page renders an <h1> titled
   // "My Shows" (the route's display name; the file predates that rename).
   await expect(page.getByRole('heading', { name: 'My Shows', level: 1 })).toBeVisible({
@@ -126,12 +128,18 @@ test.describe('My Shows Page - Find a show button', () => {
 test.describe('My Shows Page - Filter Structure', () => {
   test.beforeEach(async ({ page }) => {
     await login(page);
-    await navigateToMyShows(page);
+    await navigateToMyShows(page, '?tab=upcoming');
   });
 
   const timeAxis = (page: Page) => page.getByRole('radiogroup', { name: /filter by time/i });
   const statusAxis = (page: Page) =>
     page.getByRole('radiogroup', { name: /filter by entry status/i });
+
+  test('shows no When row on the plain page: its sections do that job', async ({ page }) => {
+    await navigateToMyShows(page);
+    await expect(statusAxis(page)).toBeVisible();
+    await expect(timeAxis(page)).toHaveCount(0);
+  });
 
   test('renders both filter axes with scoped counts', async ({ page }) => {
     // Time and status are BOTH filters now: they narrow the same list of the
@@ -225,7 +233,7 @@ test.describe('My Shows Page - Mobile Filter Usability', () => {
 
   test.beforeEach(async ({ page }) => {
     await login(page);
-    await navigateToMyShows(page);
+    await navigateToMyShows(page, '?tab=upcoming');
   });
 
   test('every filter is reachable on a phone without sideways scrolling', async ({ page }) => {

@@ -14,6 +14,7 @@ export interface DrawRequestLine {
   trialName: string;
   /** The linked wait-list row's status: it moves on after the draw (offered, accepted, expired...). */
   offerStatus: string | null;
+  /** Empty when the class cannot be read (e.g. the show was taken down): the line says less, not "the show". */
   showName: string;
   /** Void after a draw ran: the class was cancelled before it, so no place was drawn. */
   unsuccessful: boolean;
@@ -92,12 +93,12 @@ export async function readDrawRequests(exhibitorId: string): Promise<DrawRequest
       status: r.status,
       unsuccessful: r.status === 'void',
       dogName: dog?.call_name || dog?.name || 'Your dog',
-      className: cls?.name ?? 'A class',
+      className: cls?.name ?? '',
       trialName: cls?.trials?.name ?? '',
       offerStatus: r.waitlist_entry_id
         ? (offerById.get(r.waitlist_entry_id) ?? (offers.error ? null : 'removed'))
         : null,
-      showName: cls?.trials?.shows?.name ?? 'the show',
+      showName: cls?.trials?.shows?.name ?? '',
     };
   });
 }

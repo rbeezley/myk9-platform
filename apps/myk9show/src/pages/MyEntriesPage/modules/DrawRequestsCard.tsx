@@ -32,9 +32,9 @@ export function DrawRequestsCard({ draw }: { draw: DrawRequestsState }) {
       <section
         data-testid="draw-requests-unavailable"
         aria-label="Your draw entries"
-        className="myk9-entries-strip flex-col items-stretch gap-2"
+        className="space-y-2"
       >
-        <h2 className="text-base font-semibold">Your draw entries</h2>
+        <h2 className="text-lg font-semibold text-foreground">Your draw entries</h2>
         <p className="text-sm text-muted-foreground" role="status">
           We could not load your draw entries. They are safe; this device just cannot reach them
           right now.
@@ -51,22 +51,25 @@ export function DrawRequestsCard({ draw }: { draw: DrawRequestsState }) {
   if (lines.length === 0) return null;
 
   return (
-    <section
-      data-testid="draw-requests-card"
-      aria-label="Your draw entries"
-      className="myk9-entries-strip flex-col items-stretch gap-2"
-    >
-      <h2 className="text-base font-semibold">Your draw entries</h2>
+    <section data-testid="draw-requests-card" aria-label="Your draw entries" className="space-y-2">
+      {/* A plain left-aligned section like Needs your attention. It used the centered,
+          wrapping strip layout, which centered the heading in a narrow column. */}
+      <h2 className="text-lg font-semibold text-foreground">Your draw entries</h2>
       <ul className="space-y-2">
         {lines.map(line => (
-          <li key={line.id} className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="font-medium">
-                {line.dogName}: {line.className}
+          <li
+            key={line.id}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-3"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="break-words font-medium text-foreground">
+                {line.dogName}
+                {line.className ? `: ${line.className}` : ''}
                 {line.trialName ? `, ${line.trialName}` : ''}
               </p>
-              <p className="text-sm text-muted-foreground">
-                {line.showName}. {lineCopy(line)}
+              <p className="break-words text-sm text-muted-foreground">
+                {line.showName ? `${line.showName}. ` : ''}
+                {lineCopy(line)}
               </p>
             </div>
             {line.status === 'requested' && (

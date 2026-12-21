@@ -30,6 +30,10 @@ const NOTHING_TO_PRINT = [
   'results-sheet',
   'show-catalog',
   'result-catalog',
+  // Rows are built from the entries, so no entry means a header and "Total: 0" only.
+  'show-entry-counts',
+  'trial-entry-counts',
+  'breed-entry-counts',
   // AKC only, and the preview already said "No entries found" for each.
   'akc-judge-report',
   'akc-scent-work-entry-form',
@@ -43,10 +47,7 @@ const PRINTS_WITHOUT_ENTRIES = [
   // Own panels.
   'armband-labels',
   'result-labels',
-  // A zero count, a flyer, a schedule, a blank form or a setup sheet is still the answer.
-  'show-entry-counts',
-  'trial-entry-counts',
-  'breed-entry-counts',
+  // Rows come from the classes or the schedule, or it is a flyer, a blank form or a setup sheet.
   'judge-entry-counts',
   'ribbon-counts',
   'show-flyer',
@@ -83,6 +84,27 @@ describe('reportHasNothingToPrint (MYK9-3317)', () => {
 
   it.each(NOTHING_TO_PRINT)('%s prints once an entry exists', id => {
     expect(check(id, { entries: entry })).toBe(false);
+  });
+
+  it.each([
+    ['withdrawn', { entry_status: 'withdrawn' }],
+    ['moved', { entry_status: 'moved' }],
+    ['pulled', { check_in_status: 'pulled' }],
+  ])('counts a %s entry as nothing on a report that lists only live dogs', (_label, fields) => {
+    const gone = [{ id: 'e1', class_id: 'c1', ...fields }] as unknown as DbEntry[];
+    for (const id of ['check-in-sheet', 'scoresheet', 'results-sheet', 'show-catalog']) {
+      expect(check(id, { entries: gone })).toBe(true);
+    }
+    // The result catalog also prints withdrawals, so any entry gives it a page.
+    expect(check('result-catalog', { entries: gone })).toBe(false);
+  });
+
+  it('prints a live entry beside a withdrawn one', () => {
+    const mixed = [
+      { id: 'e1', class_id: 'c1', entry_status: 'withdrawn' },
+      { id: 'e2', class_id: 'c1', entry_status: 'confirmed' },
+    ] as unknown as DbEntry[];
+    expect(check('check-in-sheet', { entries: mixed })).toBe(false);
   });
 
   it('is not empty while the data is still loading or unavailable', () => {

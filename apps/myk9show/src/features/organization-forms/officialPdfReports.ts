@@ -32,6 +32,12 @@ export interface OfficialPdfReportConfig {
   actionLabel: string;
   downloadMode?: 'fillable' | 'static';
   filenamePrefix: string;
+  /**
+   * MYK9-3317: the form is filled from the trial's entries (counts, rosters), so with no live
+   * entry it would download as a form with nothing on it. A static blank, or a form filled only
+   * from event details, never sets this and stays downloadable.
+   */
+  requiresEntries?: true;
   templateId: OrganizationFormTemplateId;
   values: (props: ReportProps) => PdfFormFillValues;
 }
@@ -39,6 +45,7 @@ export interface OfficialPdfReportConfig {
 const AKC_TRIAL_SECRETARY_CONFIG = {
   actionLabel: 'Download AKC Trial Secretary PDF',
   filenamePrefix: 'akc-trial-secretary-report',
+  requiresEntries: true,
   templateId: 'akc-scent-work-trial-secretary-report',
   values: buildAKCTrialSecretaryReportValues,
 } as const satisfies OfficialPdfReportConfig;
@@ -46,6 +53,7 @@ const AKC_TRIAL_SECRETARY_CONFIG = {
 const UKC_TRIAL_REPORT_CONFIG = {
   actionLabel: 'Download UKC Trial Report PDF',
   filenamePrefix: 'ukc-nosework-trial-report',
+  requiresEntries: true,
   templateId: 'ukc-nosework-trial-report',
   values: buildUKCNoseworkTrialReportValues,
 } as const satisfies OfficialPdfReportConfig;
@@ -109,6 +117,7 @@ const ASCA_SCORE_SHEET_CONFIG = {
 const ASCA_GROSS_RECEIPTS_CONFIG = {
   actionLabel: 'Download ASCA Gross Receipts PDF',
   filenamePrefix: 'asca-scent-detection-gross-receipts',
+  requiresEntries: true,
   templateId: 'asca-scent-detection-gross-receipts',
   values: buildASCAScentDetectionGrossReceiptsValues,
 } as const satisfies OfficialPdfReportConfig;

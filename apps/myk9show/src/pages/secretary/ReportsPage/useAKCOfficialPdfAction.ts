@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { getTrialRegistry } from '@/features/registries';
 import { useEntryFormData } from '@/hooks/queries/useEntryFormData';
+import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import { dogsWithLiveEntries, isActiveGridEntry } from '@/lib/reports/entryFormUtils';
 import type { ReportProps } from '@/lib/reports/types';
 import type { OfficialPdfAction } from './ReportControlsBar';
@@ -100,6 +101,8 @@ function isUKCRegistry(props: ReportProps | null | undefined): boolean {
 const NEEDS_TRIAL = 'Pick a trial above to enable this.';
 const NEEDS_CLASS = 'Pick a trial and a class above to enable this.';
 const NEEDS_DOG_AND_CLASS = 'Pick a trial, a class, and a dog above to enable this.';
+/** MYK9-3317: a form filled from entries has nothing to fill when none are live. */
+const NEEDS_ENTRIES = 'This form fills in from entries, and this selection has none yet.';
 
 export function useAKCOfficialPdfAction({
   reportType,
@@ -580,8 +583,14 @@ export function useAKCOfficialPdfAction({
 
   if (officialPdfConfig && selectedTrialAllowsOfficialPdfConfig) {
     const waitingOnUKCContext = isUKCRegistry(officialPdfProps) && ukcTrialReportContextLoading;
+    const hasNoEntries =
+      isDataReady &&
+      officialPdfProps != null &&
+      officialPdfConfig.requiresEntries === true &&
+      liveReportEntries(officialPdfProps?.entries ?? []).length === 0;
     return {
       disabled:
+        hasNoEntries ||
         !isDataReady ||
         !hasShow ||
         trialId === 'all' ||
@@ -589,7 +598,7 @@ export function useAKCOfficialPdfAction({
         officialsLoading === true,
       isLoading: isDownloadingOfficialPdf,
       label: officialPdfConfig.actionLabel,
-      disabledReason: trialId === 'all' ? NEEDS_TRIAL : undefined,
+      disabledReason: trialId === 'all' ? NEEDS_TRIAL : hasNoEntries ? NEEDS_ENTRIES : undefined,
       missingFieldLabels: officialPdfMissingFieldLabels,
       onClick: handleOfficialPdfDownload,
     };

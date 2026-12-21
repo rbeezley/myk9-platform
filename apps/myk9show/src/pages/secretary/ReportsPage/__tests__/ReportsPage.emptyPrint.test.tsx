@@ -59,16 +59,21 @@ describe('ReportsPage Print on an empty selection (MYK9-3317)', () => {
     state.dataState = 'ready';
   });
 
-  it.each(['check-in-sheet', 'scoresheet', 'results-sheet', 'show-catalog'])(
-    'turns Print off for %s with no entries, and points it at the explanation',
-    reportId => {
-      renderPage(reportId);
-      expect(print()).toBeDisabled();
-      expect(print()).toHaveAttribute('aria-describedby', EMPTY_REPORT_NOTICE_ID);
-    }
-  );
+  it.each([
+    'check-in-sheet',
+    'scoresheet',
+    'results-sheet',
+    'show-catalog',
+    'show-entry-counts',
+    'trial-entry-counts',
+    'breed-entry-counts',
+  ])('turns Print off for %s with no entries, and points it at the explanation', reportId => {
+    renderPage(reportId);
+    expect(print()).toBeDisabled();
+    expect(print()).toHaveAttribute('aria-describedby', EMPTY_REPORT_NOTICE_ID);
+  });
 
-  it.each(['show-entry-counts', 'ribbon-counts', 'show-flyer', 'steward-report'])(
+  it.each(['judge-entry-counts', 'ribbon-counts', 'show-flyer', 'steward-report'])(
     'keeps Print on for %s, which still says something with no entries',
     reportId => {
       renderPage(reportId);

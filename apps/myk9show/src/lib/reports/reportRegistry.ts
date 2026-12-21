@@ -450,8 +450,6 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: '',
     component: ShowEntryCounts,
     enabled: true,
-    // MYK9-3317: A zero count is the answer, so it prints as zeros.
-    rendersWithoutEntries: true,
   },
   {
     id: 'trial-entry-counts',
@@ -462,8 +460,6 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: '',
     component: TrialEntryCounts,
     enabled: true,
-    // MYK9-3317: A zero count is the answer, so it prints as zeros.
-    rendersWithoutEntries: true,
   },
   {
     id: 'breed-entry-counts',
@@ -474,8 +470,6 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: '',
     component: BreedEntryCounts,
     enabled: true,
-    // MYK9-3317: A zero count is the answer, so it prints as zeros.
-    rendersWithoutEntries: true,
   },
   {
     id: 'judge-entry-counts',
@@ -489,7 +483,7 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: 'standard',
     component: JudgeEntryCounts,
     enabled: true,
-    // MYK9-3317: A zero count is the answer, so it prints as zeros.
+    // MYK9-3317: Rows come from the show's classes, so a zero-entry show still prints a table of zeros.
     rendersWithoutEntries: true,
   },
   {

@@ -14,7 +14,11 @@ import { useReportPrintAction } from './useReportPrintAction';
 import { describePrintScope } from './printScope';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
-import { EMPTY_REPORT_NOTICE_ID, reportHasNothingToPrint } from './reportEmptyState';
+import {
+  printDisabledNoticeId,
+  reportHasNoTrials,
+  reportHasNothingToPrint,
+} from './reportEmptyState';
 import { useReportPrintStatus } from './useReportPrintStatus';
 import { useReportPaperworkDescriptor } from './useReportPaperworkDescriptor';
 import { useFocusReportControls } from './useFocusReportControls';
@@ -37,7 +41,6 @@ import { resolvePrintReadiness } from './reportReadinessCopy';
 import { ReportPrintStatus } from './ReportPrintStatus';
 import { TrialFinancialsCard } from './TrialFinancialsCard';
 import { isReportForeignToScope } from './reportScopedRegistries';
-import { getReportRenderingMode } from './reportRenderingMode';
 import { officialFormJudgeBlock } from './reportJudgeGate';
 
 const DEFAULT_REPORT_ID = 'check-in-sheet';
@@ -302,11 +305,7 @@ export default function ReportsPage() {
   // A deep link keeps a foreign-registry report reachable; it gets no Print and no Download.
   const isForeignReport = isReportForeignToScope(reportType, trialOptions, trialId);
   // A per-trial report on a show with no trials shows a notice, not a page, so Print has nothing to print.
-  const hasNoTrialsToPrint =
-    dataState === 'ready' &&
-    report != null &&
-    getReportRenderingMode(report) === 'trial' &&
-    (trials ?? []).length === 0;
+  const hasNoTrialsToPrint = dataState === 'ready' && reportHasNoTrials(report, trials);
   // A report whose output is its entries, with none in this selection: the preview says so.
   const hasNothingToPrint =
     !judgeBlock &&
@@ -322,6 +321,8 @@ export default function ReportsPage() {
       classes: previewClasses as DbClass[] | null | undefined,
       entries: previewEntries as DbEntry[] | null | undefined,
     });
+  // Print is off exactly when a notice explains why; this is the id of the one the preview shows.
+  const noticeId = printDisabledNoticeId(isForeignReport, hasNoTrialsToPrint, hasNothingToPrint);
   const officialPdfAction = isForeignReport
     ? undefined
     : downloadAction && judgeBlock
@@ -449,8 +450,8 @@ export default function ReportsPage() {
                 onDogChange={setDogId}
                 onSortChange={setSortOrder}
                 onPrint={handlePrint}
-                printDisabled={isForeignReport || hasNoTrialsToPrint || hasNothingToPrint}
-                printNoticeId={hasNothingToPrint ? EMPTY_REPORT_NOTICE_ID : undefined}
+                printDisabled={noticeId !== undefined}
+                printNoticeId={noticeId}
                 officialPdfAction={officialPdfAction}
                 judgeDay={
                   judgeDay.control && { ...judgeDay.control, onChange: handleJudgeDayChange }

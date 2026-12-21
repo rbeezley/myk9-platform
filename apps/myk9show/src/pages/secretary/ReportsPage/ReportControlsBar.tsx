@@ -94,6 +94,9 @@ interface ReportControlsBarProps {
   judgeDay?: JudgeDayControl | undefined;
 }
 
+/** The line that says why Download is off; the disabled button points at it. */
+const DOWNLOAD_REASON_ID = 'official-pdf-disabled-reason';
+
 export function ReportControlsBar({
   reportType,
   trialId,
@@ -305,6 +308,11 @@ export function ReportControlsBar({
             variant="outline"
             onClick={officialPdfAction.onClick}
             disabled={officialPdfAction.disabled || officialPdfAction.isLoading}
+            aria-describedby={
+              officialPdfAction.disabled && officialPdfAction.disabledReason
+                ? DOWNLOAD_REASON_ID
+                : undefined
+            }
             className="w-full sm:w-auto"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
@@ -312,7 +320,7 @@ export function ReportControlsBar({
           </Button>
         )}
         {officialPdfAction?.disabledReason && (
-          <p className="text-xs text-muted-foreground sm:self-center">
+          <p id={DOWNLOAD_REASON_ID} className="text-xs text-muted-foreground sm:self-center">
             {officialPdfAction.disabledReason}
           </p>
         )}

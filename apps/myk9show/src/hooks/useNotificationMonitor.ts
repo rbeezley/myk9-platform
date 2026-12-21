@@ -13,6 +13,8 @@ import { mergeClassSnapshot, mergeShowSnapshot } from '@/hooks/notificationSnaps
 import { useShowDayData } from '@/hooks/queries/useShowDayData';
 import { useShowStore } from '@/store/showStore';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
+import { getPrimaryRole } from '@/context/authContextHelpers';
+import { showNudgeJitterMs } from '@/features/show-live-sync/showNudgeGate';
 import {
   subscribeToShowChanges,
   type ShowChangeSignal,
@@ -126,7 +128,11 @@ function buildResultsActionUrl(
 }
 
 export function useNotificationMonitor(): void {
-  const { userWithRoles } = useAuthContext();
+  const { userWithRoles, getUserRoles } = useAuthContext();
+  // The monitor runs on every route, not only under the show presence provider, so it works out its
+  // own spread from the account's highest role and never writes the gate's shared width (MYK9-3334).
+  const spreadRoleRef = useRef<string | undefined>(undefined);
+  const spreadRole = userWithRoles ? getPrimaryRole(getUserRoles?.() ?? []) : undefined;
   const preferences = useNotificationStore(state => state.preferences);
   const { deliver } = useNotificationDelivery();
   const { activeShows } = useShowDayData();
@@ -244,6 +250,7 @@ export function useNotificationMonitor(): void {
     preferencesRef.current = preferences;
     userDogIdsRef.current = userDogIds;
     watchSetRef.current = watchSet;
+    spreadRoleRef.current = spreadRole;
   });
 
   // NOTE: this monitor no longer sends push. It used to, gated on
@@ -594,16 +601,23 @@ export function useNotificationMonitor(): void {
     };
 
     const nudge = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        // A hidden tab alerts on nothing; the resume refresh is a full baseline.
-        if (document.visibilityState === 'hidden' && awaySinceLastBaselineRef.current) {
-          fullPending = true;
-          return;
-        }
-        void refresh();
-      }, REFRESH_DEBOUNCE_MS);
+      // MYK9-3334: one wait per burst. The pending sets are read when the timer fires, so a signal
+      // that arrives meanwhile is folded in, and a steady run of scores cannot push the read back
+      // forever (the wait now includes this device's spread, up to 10 s on an exhibitor phone).
+      if (timer) return;
+      // The device's own place in the show's spread, so every phone does not read at t+400 ms.
+      timer = setTimeout(
+        () => {
+          timer = null;
+          // A hidden tab alerts on nothing; the resume refresh is a full baseline.
+          if (document.visibilityState === 'hidden' && awaySinceLastBaselineRef.current) {
+            fullPending = true;
+            return;
+          }
+          void refresh();
+        },
+        REFRESH_DEBOUNCE_MS + showNudgeJitterMs(spreadRoleRef.current)
+      );
     };
 
     const onSignal = (showId: string, signal: ShowChangeSignal) => {

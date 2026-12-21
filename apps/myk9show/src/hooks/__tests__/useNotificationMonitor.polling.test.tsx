@@ -8,6 +8,7 @@ import type {
   ShowChangeStatusListener,
 } from '@/features/show-live-sync/showChangeSignal';
 import { subscribeToShowChanges } from '@/features/show-live-sync/showChangeSignal';
+import { resetShowNudgeGate, setShowNudgeRandom } from '@/features/show-live-sync/showNudgeGate';
 import { useNotificationMonitor } from '../useNotificationMonitor';
 import { classRow, entry } from './notificationMonitorFixtures';
 
@@ -132,6 +133,9 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    // MYK9-3334: the monitor waits out this device's spread; these timings assume none.
+    resetShowNudgeGate();
+    setShowNudgeRandom(() => 0);
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     changeListener = undefined;
     statusListener = undefined;

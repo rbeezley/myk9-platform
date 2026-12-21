@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { vi } from 'vitest';
+import { resetShowNudgeGate, setShowNudgeRandom } from '@/features/show-live-sync/showNudgeGate';
 import {
   subscribeToShowChanges,
   type ShowChangeListener,
@@ -111,6 +112,9 @@ async function emitShowChange() {
 describe('useNotificationMonitor alerts only on changes seen while open', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    // MYK9-3334: the monitor waits out this device's spread; these timings assume none.
+    resetShowNudgeGate();
+    setShowNudgeRandom(() => 0);
     mockReadClaims.mockResolvedValue(new Map());
     vi.clearAllMocks();
     mockPreferences.enabled = true;

@@ -188,7 +188,7 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   UPDATE public.entries SET updated_at = '2000-01-01'
   WHERE show_id = '00000000-0000-0000-0000-000000136020';
-  UPDATE public.classes SET updated_at = '2000-01-01'
+  UPDATE public.classes SET updated_at = '2000-01-01', results_inputs_updated_at = '2000-01-01'
   WHERE id = '00000000-0000-0000-0000-000000136040';
   UPDATE public.trials SET updated_at = '2000-01-01'
   WHERE id = '00000000-0000-0000-0000-000000136030';
@@ -632,6 +632,74 @@ BEGIN
     RAISE EXCEPTION 'FAIL 8 entry_results_delta must read through the id set exactly once, calls=%', n_calls;
   END IF;
   RAISE NOTICE 'PASS 8 the id set is exactly the moved entries (NULL when show-wide) and the page read goes through it';
+END;
+$$;
+
+-- MYK9-3333: a score's class progress rollup must not move the class's entries.
+-- refresh_class_scoring_state rewrites scored_count / status / is_scoring_finalized / actual_*;
+-- those are not inputs of the view, so they move the class row (replication of classes) but no
+-- entry row. A class column the view DOES read still moves every entry of the class.
+SELECT pg_temp.backdate();
+UPDATE public.classes
+SET scored_count = 2, status = 'in_progress', is_scoring_finalized = false,
+    actual_start_time = now()
+WHERE id = '00000000-0000-0000-0000-000000136040';
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.classes
+    WHERE id = '00000000-0000-0000-0000-000000136040' AND updated_at > '2001-01-01'
+  ) THEN
+    RAISE EXCEPTION 'FAIL 9 the rollup must still move classes.updated_at (class replication)';
+  END IF;
+  IF cardinality(pg_temp.ids_for('2001-01-01')) IS DISTINCT FROM 0 THEN
+    RAISE EXCEPTION 'FAIL 9 a rollup-only class update must move no entry, got %', pg_temp.ids_for('2001-01-01');
+  END IF;
+END;
+$$;
+SELECT pg_temp.assert_parity('class rollup only', 0);
+
+-- The one scored dog is an entry update: exactly that entry moves, with the rollup alongside.
+SELECT pg_temp.backdate();
+UPDATE public.entries SET judge_notes = 'MYK9-3333' WHERE id = '00000000-0000-0000-0000-000000136061';
+UPDATE public.classes SET scored_count = 3 WHERE id = '00000000-0000-0000-0000-000000136040';
+DO $$
+BEGIN
+  IF pg_temp.ids_for('2001-01-01') IS DISTINCT FROM ARRAY['00000000-0000-0000-0000-000000136061']::uuid[] THEN
+    RAISE EXCEPTION 'FAIL 9 one scored entry plus the rollup must give exactly that entry, got %', pg_temp.ids_for('2001-01-01');
+  END IF;
+END;
+$$;
+SELECT pg_temp.assert_parity('one score plus rollup', 1);
+
+-- Every class column the view reads still moves the whole class.
+SELECT pg_temp.backdate();
+UPDATE public.classes SET level = 'Advanced' WHERE id = '00000000-0000-0000-0000-000000136040';
+SELECT pg_temp.assert_parity('class level', 3);
+SELECT pg_temp.backdate();
+UPDATE public.classes SET element = 'Interior' WHERE id = '00000000-0000-0000-0000-000000136040';
+SELECT pg_temp.assert_parity('class element', 3);
+SELECT pg_temp.backdate();
+UPDATE public.classes SET results_released_at = now() WHERE id = '00000000-0000-0000-0000-000000136040';
+SELECT pg_temp.assert_parity('class posted', 3);
+SELECT pg_temp.backdate();
+UPDATE public.classes SET results_released_at = NULL WHERE id = '00000000-0000-0000-0000-000000136040';
+SELECT pg_temp.assert_parity('class unposted', 3);
+
+-- A rollup after a stamped class keeps the stamp (not reset to updated_at, not bumped).
+DO $$
+DECLARE
+  v_stamp timestamptz;
+BEGIN
+  SELECT results_inputs_updated_at INTO v_stamp FROM public.classes
+  WHERE id = '00000000-0000-0000-0000-000000136040';
+  PERFORM pg_sleep(0.01);
+  UPDATE public.classes SET scored_count = 0 WHERE id = '00000000-0000-0000-0000-000000136040';
+  IF (SELECT results_inputs_updated_at FROM public.classes
+      WHERE id = '00000000-0000-0000-0000-000000136040') IS DISTINCT FROM v_stamp THEN
+    RAISE EXCEPTION 'FAIL 9 a rollup update must carry the results-inputs stamp forward';
+  END IF;
+  RAISE NOTICE 'PASS 9 a rollup moves the class row but no entry; view-read class columns still move every entry';
 END;
 $$;
 

@@ -33,6 +33,8 @@ describe('show workbench text zoom (MYK9-3342)', () => {
     const SKIP = ":not([role='tab'], [role='combobox']";
     // Every rule stays inside the workbench and leaves tabs and select boxes alone.
     for (const { selector } of rules) {
+      // One selector per rule: a second, unscoped selector in a list would reach the whole app.
+      expect(selector.replace(/\([^()]*(\([^()]*\)[^()]*)*\)/g, '()')).not.toContain(',');
       expect(selector.startsWith('.show-workbench :is(a, button).whitespace-nowrap')).toBe(true);
       expect(selector).toContain(SKIP);
     }

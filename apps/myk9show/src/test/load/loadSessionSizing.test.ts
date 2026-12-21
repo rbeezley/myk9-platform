@@ -195,8 +195,7 @@ describe('session sizing', () => {
           'steward-check-in',
           'exhibitor-check-in',
           'scoring-correction',
-          // 'secretary-class-edit' is deliberately absent (MYK9-3343): it sets a judge-set
-          // class's max time, a field scoring never writes, so it needs no active scorer.
+          'secretary-class-edit',
         ].includes(a.kind)
       );
       expect(contending.length).toBeGreaterThan(0);

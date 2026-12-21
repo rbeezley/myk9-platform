@@ -92,7 +92,8 @@ function targetFor(
   kind: LoadWorkloadKind,
   index: number,
   scoredRings: number,
-  scoredShows: readonly number[]
+  scoredShows: readonly number[],
+  classEditShows: readonly number[]
 ): LoadSessionTarget {
   switch (kind) {
     // One session per ring, each on a distinct class. Starts at dog 1.
@@ -126,7 +127,7 @@ function targetFor(
     // lock holder that never reaches the class row through the entries trigger. Not the first
     // ring: that class's time is fixed by the rulebook, and editing its status races scoring.
     case 'secretary-class-edit': {
-      const showIndex = scoredShows[index % scoredShows.length];
+      const showIndex = classEditShows[index % classEditShows.length];
       return target(
         loadRingAssignment(firstRingOrdinal(showIndex) + classEditRingIndex(showIndex)),
         1
@@ -163,6 +164,12 @@ export function buildSessionAssignments(
   const scoredShows = LOAD_SHOWS.filter(show => firstRingOrdinal(show.index) < scoredRings).map(
     show => show.index
   );
+  // The edited class must be one a scorer works, like every other contending writer. Only when no
+  // show's edit ring is scored (a one-ring smoke run) does the edit fall back to a scored show.
+  const scoredClassEditShows = scoredShows.filter(
+    showIndex => firstRingOrdinal(showIndex) + classEditRingIndex(showIndex) < scoredRings
+  );
+  const classEditShows = scoredClassEditShows.length > 0 ? scoredClassEditShows : scoredShows;
   for (const workload of scenario.workloads) {
     const sessions = smoke ? 1 : workload.sessions;
     for (let index = 0; index < sessions; index += 1) {
@@ -171,7 +178,7 @@ export function buildSessionAssignments(
         role: workload.role,
         index,
         sequence: assignments.length,
-        target: targetFor(workload.kind, index, scoredRings, scoredShows),
+        target: targetFor(workload.kind, index, scoredRings, scoredShows, classEditShows),
       });
     }
   }

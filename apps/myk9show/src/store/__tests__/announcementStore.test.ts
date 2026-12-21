@@ -4,6 +4,7 @@ import {
   JOIN_WAIT_MS,
   REJOIN_JITTER_MS,
   RETRY_BASE_MS,
+  RETRY_MAX_MS,
   type AnnouncementPrincipal,
 } from '../announcementSync';
 import { subscribeToLiveSignal } from '@/features/show-live-sync/liveSignalChannel';
@@ -279,6 +280,54 @@ describe('announcementStore', () => {
       await settle();
 
       expect(store().announcements).toHaveLength(2);
+    });
+
+    it('does not let a late failure of a left show overwrite newer state', async () => {
+      let fail: (error: Error) => void = () => undefined;
+      vi.mocked(getAnnouncementsByShows)
+        .mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)))
+        .mockResolvedValue([makeAnnouncement({ id: 'b', show_id: 's2' })]);
+      await subscribeAndJoin(['s1']);
+      await subscribeAndJoin(['s2']);
+
+      fail(new Error('late failure'));
+      await settle(RETRY_MAX_MS);
+
+      expect(store().error).toBeNull();
+      expect(store().announcements.map(a => a.id)).toEqual(['b']);
+      expect(getAnnouncementsByShows).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the new show's rows when the left show's read answers late", async () => {
+      let release: (rows: ShowAnnouncement[]) => void = () => undefined;
+      vi.mocked(getAnnouncementsByShows)
+        .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
+        .mockResolvedValueOnce([makeAnnouncement({ id: 'b', show_id: 's2' })]);
+      await subscribeAndJoin(['s1']);
+      await subscribeAndJoin(['s2']);
+
+      release([makeAnnouncement({ id: 'a', show_id: 's1' })]);
+      await settle(0);
+
+      expect(store().announcements.map(a => a.id)).toEqual(['b']);
+      expect(live.subs.map(s => s.stop.mock.calls.length)).toEqual([1, 0]);
+    });
+
+    it('drops an expired announcement of a kept show when the shows change', async () => {
+      vi.mocked(getAnnouncementsByShows).mockResolvedValueOnce([
+        makeAnnouncement({
+          id: 'old',
+          show_id: 's1',
+          expires_at: new Date(Date.now() + 60_000).toISOString(),
+        }),
+      ]);
+      await subscribeAndJoin(['s1']);
+      await settle(61_000);
+
+      subscribe(['s1', 's2']);
+
+      expect(store().announcements).toEqual([]);
+      expect(store().unreadCount).toBe(0);
     });
 
     it('lets nothing from the previous account through', async () => {

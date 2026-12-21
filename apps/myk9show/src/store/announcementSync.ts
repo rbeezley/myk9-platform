@@ -97,8 +97,12 @@ export function createAnnouncementSync(
   /** True while channels are being added: a topic may answer before the rest are members. */
   let adding = false;
 
-  const setAnnouncements = (announcements: ShowAnnouncement[]) =>
+  /** Rows kept from an earlier read can have expired since; no request is needed to drop them. */
+  const setAnnouncements = (rows: ShowAnnouncement[]) => {
+    const now = Date.now();
+    const announcements = rows.filter(a => !a.expires_at || Date.parse(a.expires_at) > now);
     set({ announcements, unreadCount: computeUnreadCount(announcements) });
+  };
 
   /** A show is loading until one of its reads has answered, either way. */
   const isLoading = () => [...members].some(([id, m]) => !m.loaded && !failed.has(id));
@@ -267,7 +271,7 @@ export function createAnnouncementSync(
     if (added.length === 0 && !removed) return;
 
     set({ currentShowIds: [...wanted] });
-    if (removed) setAnnouncements(get().announcements.filter(a => wanted.has(a.show_id)));
+    setAnnouncements(get().announcements.filter(a => wanted.has(a.show_id)));
     if (added.length > 0) {
       clearTimeout(joinTimer);
       adding = true;

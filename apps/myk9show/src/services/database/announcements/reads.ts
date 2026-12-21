@@ -40,10 +40,12 @@ export async function getAnnouncementsByShows(
   const ids = [...rows.keys()];
   const readSet = new Set<string>();
   for (let start = 0; start < ids.length; start += READ_STATE_CHUNK) {
-    const { data: reads } = await supabase
+    const { data: reads, error } = await supabase
       .from('show_announcement_reads')
       .select('announcement_id')
       .in('announcement_id', ids.slice(start, start + READ_STATE_CHUNK));
+    // Without the receipts every read row would look unread: fail, so the caller retries.
+    if (error) throw error;
     for (const read of reads ?? []) readSet.add(read.announcement_id);
   }
 

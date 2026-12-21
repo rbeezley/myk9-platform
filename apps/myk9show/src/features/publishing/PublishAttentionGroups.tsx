@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { useCanOpenClubPayments } from '@/features/payments/useCanOpenClubPayments';
 import { cn } from '@/lib/utils';
 
-import { FIX_LINK_CLASS } from './FixItRow';
 import {
   PUBLISH_REQUIREMENTS_ANCHOR,
   publishBlockerActionLabel,
@@ -13,7 +12,12 @@ import {
   savedShowBlockerHref,
   splitRequirementMessage,
 } from './publishAttention';
-import { publishBlockerSentence, publishBlockerWaitingText } from './publishBlockers';
+import {
+  publishBlockerAside,
+  publishBlockerSentence,
+  publishBlockerWaitingText,
+} from './publishBlockers';
+import { blockerHint } from './blockerHint';
 import type { PublishAttention } from './usePublishAttention';
 import { useClubAdminEmail } from './useClubAdminEmail';
 
@@ -118,23 +122,13 @@ function RequiredGroup({ publish }: { publish: PublishAttention }) {
               : undefined;
           const waiting = publishBlockerWaitingText(blocker, canOpenPayments, named);
           const label = publishBlockerActionLabel(blocker);
+          const aside = publishBlockerAside(blocker);
           return (
             <Row
               key={blocker.key}
               tone="required"
               line={sentence}
-              hint={
-                named && waiting ? (
-                  <>
-                    {waiting}
-                    <a href={named.mailto} className={`${FIX_LINK_CLASS} ml-2`}>
-                      Email them the link
-                    </a>
-                  </>
-                ) : (
-                  waiting
-                )
-              }
+              hint={blockerHint(waiting, named, aside)}
               action={
                 href ? (
                   <Link to={href} aria-label={`${label}: ${sentence}`} className={ACTION_CLASS}>

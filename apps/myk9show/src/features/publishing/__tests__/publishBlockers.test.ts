@@ -3,6 +3,7 @@ import {
   PUBLISH_BLOCKER_KEYS,
   computeWizardPublishBlockers,
   parsePublishBlockers,
+  publishBlockerAside,
   publishBlockerSentence,
   publishBlockerWaitingText,
 } from '../publishBlockers';
@@ -45,6 +46,17 @@ describe('wording', () => {
     expect(publishBlockerSentence(club('payouts_not_enabled', 'stripe', 'a day or two'))).toMatch(
       /Stripe is reviewing/
     );
+  });
+
+  it('the payouts line, and only it, says entries can still be added (MYK9-3283)', () => {
+    for (const key of PUBLISH_BLOCKER_KEYS) {
+      const aside = publishBlockerAside(club(key, 'club_admin', null));
+      if (key === 'payouts_not_enabled') {
+        expect(aside).toBe('You can still add mail-in and paper entries without a bank account.');
+      } else {
+        expect(aside).toBeNull();
+      }
+    }
   });
 
   it('says who a line waits on and roughly how long, only when it is not the viewer’s job', () => {

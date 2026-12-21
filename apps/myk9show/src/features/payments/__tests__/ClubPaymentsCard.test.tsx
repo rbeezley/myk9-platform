@@ -319,6 +319,23 @@ describe('ClubPaymentsCard', () => {
     expect(window.location.assign).toHaveBeenCalledWith('https://connect.stripe.com/setup/resume');
   });
 
+  it('closing Stripe and coming back offers Finish setting up again and rereads (MYK9-3283)', async () => {
+    const refetch = vi.fn();
+    mockAccountState(connectedAccount({ onboarding_complete: false }), { refetch });
+    mockedStartOnboarding.mockResolvedValue('https://connect.stripe.com/setup/resume');
+    const user = userEvent.setup();
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    await user.click(screen.getByRole('button', { name: /finish setting up/i }));
+    expect(await screen.findByRole('button', { name: 'Opening Stripe' })).toBeDisabled();
+
+    // The installed app's X (or Back) restores this page from the back-forward cache.
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+
+    expect(await screen.findByRole('button', { name: /finish setting up/i })).toBeEnabled();
+    expect(refetch).toHaveBeenCalled();
+  });
+
   it('payouts enabled: shows the green badge and no setup actions', () => {
     mockAccountState(connectedAccount({ onboarding_complete: true, payouts_enabled: true }));
     render(<ClubPaymentsCard clubId="club-1" />);

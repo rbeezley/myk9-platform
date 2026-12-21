@@ -1,8 +1,10 @@
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { FIX_LINK_CLASS, FixItRow } from './FixItRow';
+import { FixItRow } from './FixItRow';
+import { blockerHint } from './blockerHint';
 import type { ClubAdminEmail } from './clubAdminContacts';
 import {
+  publishBlockerAside,
   publishBlockerSentence,
   publishBlockerWaitingText,
   type PublishBlocker,
@@ -130,24 +132,14 @@ export function PublishBlockersList({
               ? clubAdminEmail
               : undefined;
           const waiting = publishBlockerWaitingText(blocker, viewerIsClubAdmin, named);
+          const aside = publishBlockerAside(blocker);
           return (
             <FixItRow
               key={blocker.key}
               message={fix?.fixedInDraft ? FIXED_IN_DRAFT_MESSAGE : publishBlockerSentence(blocker)}
               href={fix?.fixedInDraft ? undefined : fix?.href}
               onFix={fix?.fixedInDraft ? undefined : fix?.onFix}
-              note={
-                fix?.fixedInDraft ? null : named && waiting ? (
-                  <>
-                    {waiting}
-                    <a href={named.mailto} className={`${FIX_LINK_CLASS} ml-2`}>
-                      Email them the link
-                    </a>
-                  </>
-                ) : (
-                  waiting
-                )
-              }
+              note={fix?.fixedInDraft ? null : blockerHint(waiting, named, aside)}
             />
           );
         })}

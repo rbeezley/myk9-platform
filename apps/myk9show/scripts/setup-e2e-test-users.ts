@@ -401,11 +401,21 @@ async function completeOnboarding(authUserId: string): Promise<void> {
     .is('onboarding_completed_at', null)
     .select('id');
   if (error) throw new Error(`Exhibitor onboarding update failed: ${error.message}`);
-  console.log(
-    data && data.length > 0
-      ? '  Exhibitor onboarding completed'
-      : '  Exhibitor onboarding already complete'
-  );
+  if (data && data.length > 0) {
+    console.log('  Exhibitor onboarding completed');
+    return;
+  }
+  // Nothing to update: either already complete, or the profile row does not exist at all, which
+  // would send every browser session for this account to /onboarding.
+  const { data: existing, error: lookupError } = await supabase
+    .from('exhibitor_profiles')
+    .select('id')
+    .eq('auth_user_id', authUserId)
+    .maybeSingle();
+  if (lookupError) throw new Error(`Exhibitor profile lookup failed: ${lookupError.message}`);
+  if (!existing)
+    throw new Error('No exhibitor_profiles row for this account; cannot mark onboarding complete');
+  console.log('  Exhibitor onboarding already complete');
 }
 
 async function createTestUser(user: TestUser): Promise<TestUserResult> {

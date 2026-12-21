@@ -18,6 +18,7 @@ import {
   assertLoadExhibitorsProvisioned,
   assignExhibitorAccounts,
   loadExhibitorEmail,
+  loadExhibitorProfile,
   resolveLoadExhibitorPassword,
   signInLoadExhibitor,
 } from './loadExhibitors';
@@ -207,6 +208,7 @@ export async function runBrowserLoad(
             role: 'exhibitor',
             email: loadExhibitorEmail(ordinal),
             password: exhibitorPassword,
+            ...loadExhibitorProfile(ordinal),
           })
         )
       );
@@ -531,7 +533,13 @@ function pageRoute(page: Page): string {
 
 type AuthStateAccount =
   | { readonly role: 'secretary' }
-  | { readonly role: 'exhibitor'; readonly email: string; readonly password: string };
+  | {
+      readonly role: 'exhibitor';
+      readonly email: string;
+      readonly password: string;
+      readonly showId: string;
+      readonly ownEntryCount: number;
+    };
 
 async function createAuthState(browser: Browser, baseURL: string, account: AuthStateAccount) {
   const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
@@ -547,9 +555,16 @@ async function createAuthState(browser: Browser, baseURL: string, account: AuthS
       { key: ENTRY_RESULT_REPLICA_VERSION_KEY, value: ENTRY_RESULT_REPLICA_VERSION },
       { timeout: 90_000 }
     );
-    // An exhibitor replicates only its own entries, so the whole-show warm below (which waits
-    // for every entry of show 0) is a staff-only step.
-    if (account.role === 'exhibitor') return await context.storageState({ indexedDB: true });
+    if (account.role === 'exhibitor') {
+      // An exhibitor holds its own show, not show 0's 517 entries, so warm it on that show and
+      // wait until it has at least its own entries, or its first sync lands in the timed window.
+      await page.goto(`/shows/${account.showId}?tab=my-entries`, {
+        waitUntil: 'domcontentloaded',
+        timeout: 45_000,
+      });
+      await waitForReplicatedEntrySync(page, account.showId, account.ownEntryCount, true);
+      return await context.storageState({ indexedDB: true });
+    }
     await page.goto(warmPath, { waitUntil: 'domcontentloaded', timeout: 45_000 });
     await waitForReplicatedEntrySync(page, LOAD_SHOW_ID, LOAD_SHOW_ENTRY_COUNT);
     await waitForReplicatedEntry(page, warmFixture.entryId, warmFixture.classId);

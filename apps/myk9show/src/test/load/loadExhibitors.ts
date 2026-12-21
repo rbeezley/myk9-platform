@@ -53,6 +53,25 @@ export function loadExhibitorOrdinalForDog(showIndex: number, dogNumber: number)
   return accountsBeforeShow(showIndex) + Math.ceil(dogNumber / dogsPerExhibitor(showIndex));
 }
 
+/** The show an account's dogs are in and how many entries it owns there. */
+export function loadExhibitorProfile(ordinal: number): {
+  showIndex: number;
+  showId: string;
+  ownEntryCount: number;
+} {
+  for (const show of LOAD_SHOWS) {
+    const first = accountsBeforeShow(show.index) + 1;
+    const last = first + accountsInShow(show.index) - 1;
+    if (ordinal < first || ordinal > last) continue;
+    const dogs = Math.min(
+      dogsPerExhibitor(show.index),
+      show.dogCount - (ordinal - first) * dogsPerExhibitor(show.index)
+    );
+    return { showIndex: show.index, showId: show.showId, ownEntryCount: dogs * show.ringCount };
+  }
+  throw new Error(`Load exhibitor ordinal ${ordinal} is out of range.`);
+}
+
 export function loadExhibitorEmail(ordinal: number): string {
   if (!Number.isInteger(ordinal) || ordinal < 1 || ordinal > LOAD_EXHIBITOR_COUNT) {
     throw new Error(`Load exhibitor ordinal must be 1..${LOAD_EXHIBITOR_COUNT}; got ${ordinal}.`);

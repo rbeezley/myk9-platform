@@ -8,6 +8,7 @@ import {
   LOAD_EXHIBITOR_MAX_DOGS,
   loadExhibitorEmail,
   loadExhibitorOrdinalForDog,
+  loadExhibitorProfile,
   resolveLoadExhibitorPassword,
 } from './loadExhibitors';
 import { LOAD_SHOWS, loadEntryFixtureFor } from './loadFixture';
@@ -109,6 +110,24 @@ describe('load exhibitor accounts (MYK9-3335)', () => {
     const assignments: LoadSessionAssignment[] = buildSessionAssignments(G9_NORMAL_SCENARIO);
     const first = assignExhibitorAccounts(assignments);
     expect(assignExhibitorAccounts(assignments)).toEqual(first);
+  });
+
+  it('knows each account show and how many entries it owns', () => {
+    for (const dog of allDogs) {
+      const profile = loadExhibitorProfile(
+        loadExhibitorOrdinalForDog(dog.showIndex, dog.dogNumber)
+      );
+      expect(profile.showIndex).toBe(dog.showIndex);
+    }
+    const totals = new Map<number, number>();
+    for (let ordinal = 1; ordinal <= LOAD_EXHIBITOR_COUNT; ordinal += 1) {
+      const { showIndex, ownEntryCount } = loadExhibitorProfile(ordinal);
+      totals.set(showIndex, (totals.get(showIndex) ?? 0) + ownEntryCount);
+    }
+    for (const show of LOAD_SHOWS) expect(totals.get(show.index)).toBe(show.generatedEntryCount);
+    // 63 dogs in twos: the last account owns one dog.
+    expect(loadExhibitorProfile(32).ownEntryCount).toBe(8);
+    expect(() => loadExhibitorProfile(96)).toThrow();
   });
 
   it('requires the shared password', () => {

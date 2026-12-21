@@ -106,6 +106,46 @@ describe('PrimaryTabs wrapRows', () => {
     expect(screen.getAllByRole('tab')).toHaveLength(6);
   });
 
+  // Owner, 2026-12-21: no layout shift when the count loads. The count arrives after the first
+  // paint and is dropped at zero, so a tab that may carry one keeps its room without it.
+  it('keeps the count room on a reserveCount tab before any count arrives', () => {
+    stubWidths(100, 320);
+    const waiting = SIX.map(tab =>
+      tab.id === 'attention' ? { id: tab.id, label: tab.label, reserveCount: true } : tab
+    );
+    const { rerender } = render(
+      <PrimaryTabs tabs={waiting} value="entries" onValueChange={vi.fn()} fit snug wrapRows>
+        <TabsContent value="entries">content</TabsContent>
+      </PrimaryTabs>
+    );
+    const attention = screen.getByRole('tab', { name: 'Needs Attention' });
+    const placeholder = within(attention).getByTestId('tab-count-placeholder');
+    expect(placeholder).toHaveAttribute('aria-hidden', 'true');
+    expect(placeholder).toHaveClass('invisible', 'max-lg:!text-[0.85em]');
+    // The counted tab's corner band and the grid's own count line are there with no count.
+    expect(attention).toHaveClass('max-sm:pt-5', 'max-lg:!pt-1.5');
+    expect(attention.querySelector('.basis-full')).not.toBeNull();
+    // The measured copy (a row and a grid group) already holds the widest count.
+    const mirror = strip().querySelector('[aria-hidden="true"]') as HTMLElement;
+    expect(within(mirror).getAllByText('99+')).toHaveLength(2);
+
+    rerender(
+      <PrimaryTabs
+        tabs={waiting.map(tab => (tab.id === 'attention' ? { ...tab, count: 15 } : tab))}
+        value="entries"
+        onValueChange={vi.fn()}
+        fit
+        snug
+        wrapRows
+      >
+        <TabsContent value="entries">content</TabsContent>
+      </PrimaryTabs>
+    );
+    const counted = screen.getByRole('tab', { name: /Needs Attention/ });
+    expect(within(counted).queryByTestId('tab-count-placeholder')).toBeNull();
+    expect(within(counted).getByText('15')).toHaveClass('max-lg:bg-primary');
+  });
+
   it('is off unless asked: no copy, no layout attribute, the plain fit strip', () => {
     stubWidths(100, 320);
     renderSix();

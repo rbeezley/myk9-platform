@@ -133,6 +133,14 @@ describe("buildShowManagementTabDefs — the secretary's one row of six", () => 
     ]);
   });
 
+  it('keeps room for the Needs Attention count, and only there, so the strip never jumps when it loads', () => {
+    expect(
+      buildShowManagementTabDefs()
+        .filter(tab => tab.reserveCount)
+        .map(tab => tab.id)
+    ).toEqual(['attention']);
+  });
+
   it('carries the tab ids the route model declares', () => {
     expect(buildShowManagementTabDefs().map(tab => tab.id)).toEqual(
       MANAGER_SHOW_TABS.map(tab => tab.id)

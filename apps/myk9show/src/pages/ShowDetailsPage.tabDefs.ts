@@ -127,6 +127,11 @@ export function buildShowManagementTabDefs(): PrimaryTabDef[] {
         // (2), so it read as "13 things to do". Needs Attention carries the one count.
       };
     }
+    if (tab.id === 'attention') {
+      // Its count arrives after the first paint and goes away at zero: keep its room either way
+      // so the strip never changes height (owner, 2026-12-21: no layout shift on count load).
+      return { id: tab.id, label: tab.label, icon: SHOW_TAB_ICONS[tab.id], reserveCount: true };
+    }
     return { id: tab.id, label: tab.label, icon: SHOW_TAB_ICONS[tab.id] };
   });
 }

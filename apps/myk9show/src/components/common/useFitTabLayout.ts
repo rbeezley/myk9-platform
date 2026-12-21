@@ -35,9 +35,10 @@ export function chooseFitTabLayout(
 /**
  * Measures an invisible copy of the tabs (rendered at min-content width) against the strip and
  * picks the layout before paint. Re-measures when the strip's width changes or the text size
- * changes (the copy's tabs resize with it). Returns refs for the strip and the copy.
+ * changes (the copy's tabs resize with it), and when `contentKey` (what the tabs show) changes.
+ * Returns refs for the strip and the copy.
  */
-export function useFitTabLayout(enabled: boolean) {
+export function useFitTabLayout(enabled: boolean, contentKey: string) {
   const stripRef = useRef<HTMLDivElement | null>(null);
   const mirrorRef = useRef<HTMLDivElement | null>(null);
   const [layout, setLayout] = useState<FitTabLayout>('row');
@@ -65,7 +66,7 @@ export function useFitTabLayout(enabled: boolean) {
       }
     }
     return () => observer.disconnect();
-  });
+  }, [enabled, measure, contentKey]);
 
   return { stripRef, mirrorRef, layout: enabled ? layout : ('row' as FitTabLayout) };
 }

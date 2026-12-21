@@ -16,6 +16,11 @@ export interface PrimaryTabDef {
   badge?: number;
   /** Shows a small lock icon after the label — for premium-gated tabs. */
   locked?: boolean;
+  /**
+   * The tab may carry a `count` later (one that loads after the first paint, or is dropped at
+   * zero): keep the count's room while there is none, so the strip never changes height.
+   */
+  reserveCount?: boolean;
 }
 
 interface PrimaryTabsProps {
@@ -69,8 +74,7 @@ const FIT_CORNER_BADGE =
 const FIT_COUNTED_TAB = 'max-sm:pt-5';
 // MYK9-3310: six whole-word tabs need 309px (measured with the six show tabs); below that the
 // strip falls back to shrinking tabs that may break a word, so a 260px phone at 150% zoom never
-// scrolls sideways. A pattern for very narrow screens and enlarged text (a scroll strip, a menu)
-// awaits an owner decision. The literal `309px` appears in both classes: Tailwind needs it spelled out.
+// scrolls sideways. With `wrapRows` the tabs move to a grid before that (owner, 2026-12-21). The literal `309px` appears in both classes: Tailwind needs it spelled out.
 const FIT_NARROW_TAB = 'max-[309px]:min-w-0 max-[309px]:flex-auto';
 const FIT_NARROW_LABEL = 'max-[309px]:[overflow-wrap:anywhere]';
 // `snug`, 310 to 359 px: six whole-word labels fill the strip exactly, so the longest neighbours touched
@@ -79,7 +83,7 @@ const FIT_NARROW_LABEL = 'max-[309px]:[overflow-wrap:anywhere]';
 const FIT_SNUG_LABEL = 'max-[359px]:min-[310px]:text-[0.93em]';
 // ...and in that range each tab is its own width (44px at least) with the spare room around the
 // tabs, not inside the short ones, so the long labels get a gap too and the end labels keep a
-// margin from the screen edge (the strip runs full-bleed below 360px).
+// margin from the screen edge (the strip runs full-bleed below 375px).
 const FIT_SNUG_TAB =
   'max-[359px]:min-[310px]:flex-none max-[359px]:min-[310px]:w-min max-[359px]:min-[310px]:min-w-11';
 const FIT_SNUG_LIST = 'max-[359px]:min-[310px]:justify-around';
@@ -93,7 +97,7 @@ const FIT_GRID_LIST: Record<Exclude<FitTabLayout, 'row'>, string> = {
 // In the grid the selected tab is a tinted cell with a thicker underline, so it does not read as
 // a divider between the rows; the count is filled so it stays readable beside a two-line label.
 const FIT_GRID_TAB =
-  'max-lg:min-w-0 max-lg:gap-x-1.5 max-lg:rounded-md max-lg:px-1 max-lg:border-b-[3px] max-lg:aria-selected:bg-primary/10';
+  'max-lg:min-w-0 max-lg:gap-x-1.5 max-lg:rounded-md max-lg:!px-0.5 max-lg:border-b-[3px] max-lg:aria-selected:bg-primary/10';
 // In the grid the count sits after the label, or under it when the column is narrow, at the
 // label's size (not the phone corner badge, which is a fixed 10px), filled so it stays readable.
 // `!` because the corner rules are `max-sm` and would otherwise win below 640px.
@@ -108,7 +112,9 @@ const FIT_GRID_LABEL = 'max-lg:!order-none max-lg:!w-auto';
 const FIT_GRID_COUNTED_TAB = 'max-lg:!pt-1.5';
 
 function hasCornerCount(tab: PrimaryTabDef): boolean {
-  return tab.count !== undefined || (tab.badge != null && tab.badge > 0);
+  return (
+    tab.count !== undefined || (tab.badge != null && tab.badge > 0) || tab.reserveCount === true
+  );
 }
 
 interface TabClassOptions {
@@ -189,7 +195,10 @@ function TabContent({
         {tab.label}
       </span>
       {tab.locked && <Lock className="ml-0.5 h-3 w-3 opacity-40" aria-label="Premium feature" />}
-      {tab.count !== undefined && (
+      {/* In the grid the count always takes its own line under the label, so the cell's height
+          never depends on how wide the count is. */}
+      {fit && grid && hasCornerCount(tab) && <span aria-hidden="true" className="h-0 basis-full" />}
+      {(tab.count !== undefined || (measureCount && tab.reserveCount)) && (
         <Badge
           variant="secondary"
           className={cn(
@@ -200,6 +209,21 @@ function TabContent({
         >
           {/* The stand-in is as wide as a count gets, so a count arriving never changes the layout. */}
           {measureCount ? '99+' : tab.count}
+        </Badge>
+      )}
+      {/* No count yet on a tab that keeps its room: an invisible stand-in holds the count's place. */}
+      {!measureCount && tab.count === undefined && tab.reserveCount && fit && (
+        <Badge
+          variant="secondary"
+          aria-hidden="true"
+          data-testid="tab-count-placeholder"
+          className={cn(
+            'invisible ml-1 px-1.5 py-0 text-xs min-w-[20px] justify-center',
+            FIT_CORNER_BADGE,
+            grid && FIT_GRID_COUNT
+          )}
+        >
+          0
         </Badge>
       )}
       {tab.badge != null && tab.badge > 0 && (
@@ -274,7 +298,11 @@ export function PrimaryTabs({
 }: PrimaryTabsProps) {
   const prevResetKey = useRef(resetKey);
   const measuring = fit && wrapRows;
-  const { stripRef, mirrorRef, layout } = useFitTabLayout(measuring);
+  const { stripRef, mirrorRef, layout } = useFitTabLayout(
+    measuring,
+    // Re-measure when what the copy shows changes; widths and text size are observed.
+    tabs.map(tab => `${tab.id}:${tab.label}:${hasCornerCount(tab)}`).join('|')
+  );
   const grid = measuring && layout !== 'row';
   // In the grid each cell is its column's width, so the snug single-row rules stand down.
   const rowSnug = snug && !grid;

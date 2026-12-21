@@ -16,6 +16,13 @@ function passing(): Observation {
     scoringWriteP95Ms: 293,
     platform: { peakCpuPercent: 40.6 } as Observation['platform'],
     apiErrorCounts: [],
+    finalReplicationQueueDepth: 0,
+    parkedReplicationWrites: 0,
+    queueTelemetryFailures: 0,
+    expectedPersistedScores: 25,
+    persistedScores: 25,
+    persistenceFailures: [],
+    persistenceVerifications: [],
     sessionLifecycle: {
       startedWorkflows: 50,
       completedWorkflows: 50,
@@ -51,6 +58,28 @@ describe('step verdict', () => {
         } as Observation['sessionLifecycle'],
       },
       'Workflow completion 94.0%',
+    ],
+    [
+      'an undrained queue',
+      { finalReplicationQueueDepth: 1 },
+      'Final replication queue depth was 1',
+    ],
+    ['a parked write', { parkedReplicationWrites: 1 }, 'Parked writes was 1'],
+    ['queue telemetry failures', { queueTelemetryFailures: 2 }, 'Queue telemetry failures was 2'],
+    [
+      'a missing queue depth',
+      { finalReplicationQueueDepth: undefined as unknown as number },
+      'Final replication queue depth is missing',
+    ],
+    [
+      'a non-finite parked count',
+      { parkedReplicationWrites: Number.NaN },
+      'Parked writes is missing',
+    ],
+    [
+      'unsent scores (9 of 10)',
+      { expectedPersistedScores: 10, persistedScores: 9 },
+      'did not reconcile',
     ],
   ])('fails on %s at its limit', (_name, override, expected) => {
     const verdict = evaluateStepVerdict({ ...passing(), ...override }, OK);

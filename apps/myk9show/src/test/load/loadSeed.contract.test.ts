@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { loadExhibitorOrdinalForDog } from './loadExhibitors';
 import {
   LOAD_SHOWS,
   LOAD_TOTAL_GENERATED_ENTRY_COUNT,
@@ -282,5 +283,38 @@ describe('multi-show seed agrees with the fixture', () => {
     for (const classId of PRIMARY_LOAD_SHOW.classIds) {
       expect(multiShowBlock).not.toContain(classId);
     }
+  });
+});
+
+/**
+ * MYK9-3335: the seed's owner table is SQL arithmetic over the same account layout
+ * `loadExhibitors.ts` declares. Evaluate the SQL formulas here and compare them dog by dog.
+ */
+describe('per-exhibitor ownership agrees with loadExhibitors.ts', () => {
+  const sqlOrdinal = (showIndex: number, dogNumber: number): number =>
+    showIndex === 0
+      ? 1 + Math.floor((dogNumber - 1) / 2)
+      : 33 + (showIndex - 1) * 21 + Math.floor((dogNumber - 1) / 3);
+
+  it('declares the two ordinal formulas it is compared against', () => {
+    expect(fixture).toContain('1 + ((d - 1) / 2) AS ordinal');
+    expect(fixture).toContain('33 + ((s - 1) * 21) + ((d - 1) / 3)');
+  });
+
+  it('hands every dog the account the harness expects', () => {
+    for (const show of LOAD_SHOWS) {
+      for (let dogNumber = 1; dogNumber <= show.dogCount; dogNumber += 1) {
+        expect(sqlOrdinal(show.index, dogNumber)).toBe(
+          loadExhibitorOrdinalForDog(show.index, dogNumber)
+        );
+      }
+    }
+  });
+
+  it('no longer assigns any load row to the shared demo exhibitor directly', () => {
+    const inserts = fixture.slice(fixture.indexOf('-- 17. MYK9-109 LOAD FIXTURE START'));
+    expect(inserts).not.toContain("= 'exhibitor@myk9t.com'");
+    const uses = inserts.match(/FROM load_exhibitor_owner o/g) ?? [];
+    expect(uses).toHaveLength(4);
   });
 });

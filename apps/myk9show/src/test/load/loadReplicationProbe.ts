@@ -146,10 +146,12 @@ export async function waitForReplicatedEntry(
 export async function waitForReplicatedEntrySync(
   page: Page,
   showId: string,
-  expectedCount: number
+  expectedCount: number,
+  /** An account that sees more than its own rows (an exhibitor) is warm at this many or more. */
+  atLeast = false
 ): Promise<void> {
   await page.waitForFunction(
-    ({ dbName, showId, expectedCount }) =>
+    ({ dbName, showId, expectedCount, atLeast }) =>
       new Promise<boolean>(resolve => {
         const request = indexedDB.open(dbName);
         request.onerror = () => resolve(false);
@@ -172,8 +174,11 @@ export async function waitForReplicatedEntrySync(
                   scopes?: Record<string, { totalRows?: number }>;
                 }
               | undefined;
+            const totalRows = result?.scopes?.[showId]?.totalRows;
             resolve(
-              result?.syncStatus === 'idle' && result.scopes?.[showId]?.totalRows === expectedCount
+              result?.syncStatus === 'idle' &&
+                totalRows !== undefined &&
+                (atLeast ? totalRows >= expectedCount : totalRows === expectedCount)
             );
           };
           metadata.onerror = () => {
@@ -182,7 +187,7 @@ export async function waitForReplicatedEntrySync(
           };
         };
       }),
-    { dbName: REPLICATION_DB_NAME, showId, expectedCount },
+    { dbName: REPLICATION_DB_NAME, showId, expectedCount, atLeast },
     { timeout: 90_000 }
   );
 }

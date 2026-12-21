@@ -63,6 +63,36 @@ BEGIN
   END IF;
 END $$;
 
+-- MYK9-3335: who owns each load dog. One load exhibitor account per two dogs on the large show
+-- (8 entries a dog) and per three dogs on each mid show (4 entries a dog), instead of one
+-- account owning all 252 dogs and 1,260 entries. Ordinals mirror
+-- apps/myk9show/src/test/load/loadExhibitors.ts: show 0 takes 1..32, show 1 33..53,
+-- show 2 54..74, show 3 75..95.
+--
+-- A temp table, so it goes with the psql session. CONDITIONAL BY DESIGN, like the load secretaries below. The accounts come from
+-- apps/myk9show/scripts/setup-e2e-test-users.ts, not this seed; a dog whose account is not
+-- provisioned falls back to exhibitor@myk9t.com so a reseed never breaks. The rehearsal
+-- harness refuses to run on that fallback (assertLoadExhibitorsProvisioned), so a missing
+-- account costs a refused dispatch, never a quiet run on the old one-account shape.
+CREATE TEMP TABLE load_exhibitor_owner AS
+SELECT
+  o.show_index,
+  o.dog_number,
+  COALESCE(p.id, fallback.id) AS person_id
+FROM (
+  SELECT 0 AS show_index, d AS dog_number, 1 + ((d - 1) / 2) AS ordinal
+  FROM generate_series(1, 63) AS large_dogs(d)
+  UNION ALL
+  SELECT s, d, 33 + ((s - 1) * 21) + ((d - 1) / 3)
+  FROM generate_series(1, 3) AS mid_shows(s)
+  CROSS JOIN generate_series(1, 63) AS mid_dogs(d)
+) AS o
+LEFT JOIN public.people p
+  ON lower(p.email) = format('load-exhibitor-%s@myk9t.com', lpad(o.ordinal::text, 2, '0'))
+CROSS JOIN (
+  SELECT id FROM public.people WHERE lower(email) = 'exhibitor@myk9t.com'
+) AS fallback;
+
 -- ---------------------------------------------------------------------------
 -- 17. MYK9-109 LOAD FIXTURE START
 -- MYK9-109 LOAD FIXTURE START
@@ -85,7 +115,7 @@ SELECT
   DATE '2021-01-01' + dog_number,
   (ARRAY['Black', 'Brown', 'Black and White', 'Sable'])[((dog_number - 1) % 4) + 1],
   'active',
-  (SELECT id FROM public.people WHERE lower(email) = 'exhibitor@myk9t.com'),
+  (SELECT o.person_id FROM load_exhibitor_owner o WHERE o.show_index = 0 AND o.dog_number = load_dogs.dog_number),
   1
 FROM generate_series(1, 63) AS load_dogs(dog_number)
 CROSS JOIN LATERAL (
@@ -168,7 +198,7 @@ SELECT
   class_id,
   'dededede-0000-0000-0000-000000000010',
   trial_id,
-  (SELECT id FROM public.people WHERE lower(email) = 'exhibitor@myk9t.com'),
+  (SELECT o.person_id FROM load_exhibitor_owner o WHERE o.show_index = 0 AND o.dog_number = load_entries.dog_number),
   'Casey Morgan',
   'confirmed',
   'paid',
@@ -443,7 +473,7 @@ SELECT
   DATE '2021-01-01' + dog_number,
   'Black and White',
   'active',
-  (SELECT id FROM public.people WHERE lower(email) = 'exhibitor@myk9t.com'),
+  (SELECT o.person_id FROM load_exhibitor_owner o WHERE o.show_index = load_shows.s AND o.dog_number = load_dogs.dog_number),
   1
 FROM generate_series(1, 3) AS load_shows(s)
 CROSS JOIN generate_series(1, 63) AS load_dogs(dog_number)
@@ -525,7 +555,7 @@ SELECT
   format('a1090000-0000-0000-0012-%s%s', s, lpad(class_number::text, 11, '0'))::uuid,
   format('a1090000-0000-0000-0010-%s%s', s, lpad('1', 11, '0'))::uuid,
   format('a1090000-0000-0000-0011-%s%s', s, lpad((((class_number - 1) / 2) + 1)::text, 11, '0'))::uuid,
-  (SELECT id FROM public.people WHERE lower(email) = 'exhibitor@myk9t.com'),
+  (SELECT o.person_id FROM load_exhibitor_owner o WHERE o.show_index = multi_show_entries.s AND o.dog_number = multi_show_entries.dog_number),
   'Casey Morgan',
   'confirmed',
   'paid',

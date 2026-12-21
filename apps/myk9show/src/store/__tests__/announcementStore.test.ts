@@ -123,6 +123,7 @@ describe('announcementStore', () => {
       expect(getAnnouncementsByShows).toHaveBeenCalledWith(shows);
       expect(store().announcements).toHaveLength(4);
       expect(store().unreadCount).toBe(4);
+      expect(store().currentShowIds).toEqual(shows);
       expect(live.subs.map(s => [s.topic, s.event])).toEqual(
         shows.map(id => [`show:${id}:announcements`, 'announcement_change'])
       );
@@ -177,6 +178,17 @@ describe('announcementStore', () => {
       expect(getAnnouncementsByShows).toHaveBeenCalledWith(['s2']);
       expect(sub(0).stop).not.toHaveBeenCalled();
       expect(store().announcements.map(a => a.id)).toEqual(['a']);
+    });
+
+    it('does nothing when asked for the shows it already listens to', async () => {
+      await subscribeAndJoin(['s1', 's2']);
+      vi.mocked(getAnnouncementsByShows).mockClear();
+
+      subscribe(['s2', 's1']);
+      await settle(JOIN_WAIT_MS + BATCH_WINDOW_MS);
+
+      expect(getAnnouncementsByShows).not.toHaveBeenCalled();
+      expect(live.subs).toHaveLength(2);
     });
 
     it('drops a removed show without reading the others again', async () => {

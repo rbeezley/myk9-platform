@@ -23,6 +23,7 @@ import { renderDatabaseActivity } from './loadPlatformDatabase';
 import { renderPressureEvidence } from './loadPlatformPressure';
 import { renderResourceEvidence } from './loadPlatformResources';
 import { describePersistenceVerifications } from './loadPersistenceReport';
+import { describePeakConnections, describeSamplingMisses } from './loadPlatformSamplingReport';
 import { renderDatabaseCost } from './loadStatementCost';
 
 /** The version a record carries, or an honest gap for one written before versions existed. */
@@ -216,8 +217,9 @@ ${noVerdict}${notComparable}- Generated: ${evidence.generatedAt}
 ${describePersistenceVerifications(evidence.observation.persistenceVerifications)}- Platform CPU/IO peak: ${platform?.peakCpuPercent ?? 'missing'} / ${platform?.peakIoPercent ?? 'missing'}%
 - Observed CPU/IO peak (lower bound; reported even when sampling was incomplete): ${platform?.observedPeakCpuPercent ?? 'missing'} / ${platform?.observedPeakIoPercent ?? 'missing'}%
 - Observed connections peak (lower bound): ${platform?.observedPeakConnections ?? 'missing'}
-- Database connections peak/cap: ${platform?.peakConnections ?? 'missing'} / ${platform?.connectionCap ?? 'missing'}
+- Database connections peak/cap: ${describePeakConnections(platform)} / ${platform?.connectionCap ?? 'missing'}
 - Sampling coverage resource/connection: ${samplingCoverage(platform?.resourceSampling)} / ${samplingCoverage(platform?.connectionSampling)}
+- Missed samples resource / connection: ${describeSamplingMisses(platform)}
 - API errors by code (status): ${formatApiErrorCounts(evidence.observation.apiErrorCounts)}
 - pg_stat_statements deltas: ${platform?.statementDeltas.length ?? 0}
 - Scheduled/health-snapshot write deltas: ${platform?.scheduledWriteCapture ? (platform.scheduledWriteCapture.enabled ? ((platform.scheduledWriteDeltas?.map(delta => `${delta.source}=${delta.writes} ${delta.unit}`).join(', ') || '0') ?? 'missing') : 'disabled') : 'missing'}

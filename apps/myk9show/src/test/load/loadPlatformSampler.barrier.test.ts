@@ -3,9 +3,11 @@ import { startLoadPlatformSampler } from './loadPlatformSampler';
 import { METRICS_ATTEMPT_TIMEOUT_MS, PLATFORM_BASELINE_LEAD_MS } from './loadPlatformWindow';
 
 const psql = vi.hoisted(() => vi.fn());
-vi.mock('node:child_process', () => {
+vi.mock('node:child_process', async () => {
+  const { fakePsqlSessionSpawn } = await import('./loadPlatformPsqlSession.fake');
   const execFile = Object.assign(vi.fn(), { [Symbol.for('nodejs.util.promisify.custom')]: psql });
-  return { execFile, default: { execFile } };
+  const spawn = fakePsqlSessionSpawn(psql);
+  return { execFile, spawn, default: { execFile, spawn } };
 });
 
 const testEnv: NodeJS.ProcessEnv = {
@@ -206,6 +208,32 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
     expect(Number.isNaN(result.resourceSeries?.at(-1)?.ioPercent)).toBe(true);
   });
 
+  it('re-reads a stale answer once, later in the same slot, before counting it lost (MYK9-3258)', async () => {
+    vi.useFakeTimers();
+    psql.mockImplementation(async (_command, args: string[]) => ({
+      stdout: args.at(-1)?.includes('pg_stat_statements') ? '1|2|2|20' : '10',
+    }));
+    const request = vi
+      .fn()
+      .mockImplementationOnce(async () => counters(100)) // baseline
+      .mockImplementationOnce(async () => counters(100)) // stale: nothing moved
+      .mockImplementation(advancingCounters(100));
+    vi.stubGlobal('fetch', request);
+    const sampler = await startLoadPlatformSampler(testEnv, 60);
+    await vi.advanceTimersByTimeAsync(60_000); // stale read
+    expect(request).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(15_000); // the re-read
+    expect(request).toHaveBeenCalledTimes(3);
+    const result = await sampler.stop();
+
+    // Baseline, the rescued slot and the stop-time read: every attempt landed.
+    expect(result.resourceSampling).toMatchObject({ attempts: 3, succeeded: 3, failures: [] });
+    expect(result.resourceSampling?.retried).toBe(1);
+    expect(result.pressureSummary?.staleSamples).toBe(0);
+    // The rescued sample spans to the re-read, so it is no longer than one slot.
+    expect(result.resourceSeries?.[0]?.intervalSeconds).toBe(75);
+  });
+
   it('measures the read after a stale one over the whole stretch, flagged as a gap', async () => {
     vi.useFakeTimers();
     psql.mockImplementation(async (_command, args: string[]) => ({
@@ -218,6 +246,7 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
         .fn()
         .mockImplementationOnce(async () => counters(100)) // baseline
         .mockImplementationOnce(async () => counters(100)) // stale: nothing moved
+        .mockImplementationOnce(async () => counters(100)) // its re-read 15 s later: still stale
         .mockImplementation(live)
     );
     const sampler = await startLoadPlatformSampler(testEnv, 60);

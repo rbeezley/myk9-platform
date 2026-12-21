@@ -179,6 +179,15 @@ function cpuShares(previous: CpuModeCounters, current: CpuModeCounters) {
   return { total, byMode, reset };
 }
 
+/**
+ * True when no CPU time advanced between two reads: the Metrics API answered with
+ * the counters it already gave. Such a read says nothing about load (MYK9-3223).
+ */
+export function cpuCountersUnchanged(previous: CpuModeCounters, current: CpuModeCounters): boolean {
+  const cpu = cpuShares(previous, current);
+  return !cpu.reset && cpu.total <= 0;
+}
+
 export function pressureInterval(
   previous: CpuModeCounters & { pressure?: PressureCounters },
   current: CpuModeCounters & { pressure?: PressureCounters },

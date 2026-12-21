@@ -50,6 +50,14 @@ function jitter(): number {
 }
 
 /**
+ * This device's current spread delay in ms (MYK9-3334): the same per-device place the gate uses, for
+ * readers that hear the show channel directly and must not all fire at one instant.
+ */
+export function showNudgeJitterMs(): number {
+  return jitter();
+}
+
+/**
  * Widen the spread for exhibitor phones (MYK9-3265); staff keep the tight default so a secretary or
  * judge sees a score land fast. The device keeps the same place in the spread, only its width changes.
  */

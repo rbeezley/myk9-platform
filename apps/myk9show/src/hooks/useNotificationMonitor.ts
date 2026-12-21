@@ -13,6 +13,7 @@ import { mergeClassSnapshot, mergeShowSnapshot } from '@/hooks/notificationSnaps
 import { useShowDayData } from '@/hooks/queries/useShowDayData';
 import { useShowStore } from '@/store/showStore';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
+import { showNudgeJitterMs } from '@/features/show-live-sync/showNudgeGate';
 import {
   subscribeToShowChanges,
   type ShowChangeSignal,
@@ -594,7 +595,11 @@ export function useNotificationMonitor(): void {
     };
 
     const nudge = () => {
-      if (timer) clearTimeout(timer);
+      // MYK9-3334: one wait per burst. The pending sets are read when the timer fires, so a signal
+      // that arrives meanwhile is folded in, and a steady run of scores cannot push the read back
+      // forever (the wait now includes this device's spread, up to 10 s on an exhibitor phone).
+      if (timer) return;
+      // The device's own place in the show's spread, so every phone does not read at t+400 ms.
       timer = setTimeout(() => {
         timer = null;
         // A hidden tab alerts on nothing; the resume refresh is a full baseline.
@@ -603,7 +608,7 @@ export function useNotificationMonitor(): void {
           return;
         }
         void refresh();
-      }, REFRESH_DEBOUNCE_MS);
+      }, REFRESH_DEBOUNCE_MS + showNudgeJitterMs());
     };
 
     const onSignal = (showId: string, signal: ShowChangeSignal) => {

@@ -20,6 +20,8 @@ describe('show workbench text zoom (MYK9-3342)', () => {
     // (scope, tab and select-box skips, min-w-* and min-h-* touch floors, INTENT.md section 3) is
     // a deliberate edit of this text, never a quiet one.
     const css = src('styles/show-workbench.css');
+    // Nothing before the header comment, and the header is a comment.
+    expect(css.startsWith('/*\n * MYK9-3342:')).toBe(true);
     expect(css.slice(css.indexOf('*/') + 2)).toBe(`
 .show-workbench :is(a, button).whitespace-nowrap:not([role='tab'], [role='combobox']) {
   max-width: 100%;

@@ -566,6 +566,18 @@ describe('EntryManagementCockpit whole-show totals line (MYK9-635)', () => {
     expect(screen.getByTestId('registration-totals')).toHaveTextContent('2 forms · 3 entries');
   });
 
+  it('keeps each count with its unit so a unit never wraps alone (MYK9-3247)', () => {
+    renderCockpit(
+      vi.fn<StatusChangeHandler>(async () => true),
+      { entries: SPLIT_CLASS_ENTRIES }
+    );
+
+    // The raw text, not the whitespace-normalised one: a plain space would let "entries" wrap alone.
+    expect(screen.getByTestId('registration-totals').textContent).toBe(
+      '2\u00a0forms · 3\u00a0entries'
+    );
+  });
+
   it('says "form" and "entry" in the singular for a one-entry show', () => {
     renderCockpit(vi.fn<StatusChangeHandler>(async () => true));
 

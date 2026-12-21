@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
+import { focusReportListItem } from './focusReportListItem';
+
 export interface ReportPane {
   /** Which pane a phone shows. A laptop shows both whatever this says. */
   showing: 'list' | 'report';
@@ -16,16 +18,23 @@ export interface ReportPane {
  */
 export function useReportPane(
   startOnReport: boolean,
-  reportPaneRef: RefObject<HTMLElement | null>
+  reportPaneRef: RefObject<HTMLElement | null>,
+  /** MYK9-3317: the list's wrapper, and the report open now, so focus can return to its row. */
+  list: { ref: RefObject<HTMLElement | null>; reportId: string }
 ): ReportPane {
   const [showing, setShowing] = useState<'list' | 'report'>(startOnReport ? 'report' : 'list');
   const listScrollY = useRef<number | null>(null);
+  const returnFocus = useRef(false);
+  const { ref: listRef, reportId } = list;
 
   const openReport = useCallback(() => {
     if (typeof window !== 'undefined') listScrollY.current = window.scrollY;
     setShowing('report');
   }, []);
-  const backToList = useCallback(() => setShowing('list'), []);
+  const backToList = useCallback(() => {
+    returnFocus.current = true;
+    setShowing('list');
+  }, []);
   const revealReport = useCallback(() => {
     const pane = reportPaneRef.current;
     if (pane && pane.getBoundingClientRect().top < 0) pane.scrollIntoView?.({ block: 'start' });
@@ -37,11 +46,17 @@ export function useReportPane(
       if (listScrollY.current !== null) reportPaneRef.current?.scrollIntoView?.({ block: 'start' });
       return;
     }
+    if (returnFocus.current) {
+      returnFocus.current = false;
+      focusReportListItem(listRef.current, reportId);
+    }
     if (listScrollY.current === null) return;
     const y = listScrollY.current;
     listScrollY.current = null;
     window.scrollTo({ top: y });
-  }, [showing, reportPaneRef]);
+    // `reportId` is read only when she goes back, never a reason to run this again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showing, reportPaneRef, listRef]);
 
   return { showing, openReport, backToList, revealReport };
 }

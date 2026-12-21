@@ -15,10 +15,159 @@
  */
 
 import { syncAtShowData } from '@/features/at-show/atShowDataAdapter';
-import { replicatedArmbandsTable } from '@/services/replication';
+import { gatherShowStructureScopes } from '@/features/offline-readiness/showStructureScopes';
+import { replicatedArmbandsTable, replicatedShowsTable } from '@/services/replication';
 import { logger } from '@/services/LoggingService';
 import { getSyncAccountId } from '@/services/replication/attendedShowsFilter';
 import { takeArmbandCatchUp } from '@/services/database/entries/armbandCatchUp';
+import { hasShowEntriesSynced } from '@/services/replication/entriesShowSyncState';
+
+/**
+ * How long a show saved here counts as saved (MYK9-3275). My Entries saves on every confirmed read,
+ * so every reload re-saved every show seconds after the last save: about 15 requests a show. A
+ * show saved this recently is skipped only while the server's rows for it are the ones saved
+ * (same entry ids and edit stamps): a new, changed or removed entry saves the show again at once.
+ * The mark lives in storage but the entries in IndexedDB, so the skip also asks the replica
+ * (`hasShowEntriesSynced`): a cleared cache or a replica reset saves the show again at once.
+ */
+export const SAVED_SHOW_FRESH_MS = 10 * 60 * 1000;
+const SAVED_KEY = 'myk9:enteredShowsSaved:';
+
+/** When each show was last saved, and the fingerprint of the server rows it was saved for. */
+type SavedAt = Record<string, { at: number; rows: string }>;
+/** Kept in memory too, so a browser that blocks or fills its storage still skips within the session. */
+const savedInMemory = new Map<string, SavedAt>();
+
+function readSaved(accountId: string): SavedAt {
+  const kept = savedInMemory.get(accountId) ?? {};
+  try {
+    const raw = globalThis.localStorage?.getItem(SAVED_KEY + accountId);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return { ...(parsed as SavedAt), ...kept };
+    }
+  } catch {
+    // Unreadable storage: the in-memory record still answers.
+  }
+  return kept;
+}
+
+/**
+ * The confirmed read's rows for each show, as one string: entry id, edit stamp, status and class,
+ * sorted. Any entry added, removed or edited on the server gives the show a new fingerprint.
+ */
+export function showRowFingerprints(
+  rows: ReadonlyArray<Record<string, unknown>>
+): Map<string, string> {
+  const byShow = new Map<string, string[]>();
+  for (const row of rows) {
+    if (typeof row.show_id !== 'string' || !row.show_id) continue;
+    const parts = [row.id, row.updated_at, row.entry_status, row.class_id, row.deleted_at];
+    const list = byShow.get(row.show_id) ?? [];
+    list.push(parts.map(part => String(part ?? '')).join('|'));
+    byShow.set(row.show_id, list);
+  }
+  return new Map([...byShow].map(([showId, list]) => [showId, list.sort().join(';')]));
+}
+
+function isFresh(mark: SavedAt[string] | undefined, at: number): mark is SavedAt[string] {
+  return (
+    typeof mark?.at === 'number' &&
+    typeof mark.rows === 'string' &&
+    mark.at <= at &&
+    at - mark.at < SAVED_SHOW_FRESH_MS
+  );
+}
+
+function noteSaved(accountId: string, showId: string, rows: string, at: number): void {
+  // Drop stale marks so the record never grows past the shows that still count.
+  const saved: SavedAt = {};
+  for (const [id, mark] of Object.entries(readSaved(accountId))) {
+    if (isFresh(mark, at)) saved[id] = mark;
+  }
+  saved[showId] = { at, rows };
+  savedInMemory.set(accountId, saved);
+  try {
+    globalThis.localStorage?.setItem(SAVED_KEY + accountId, JSON.stringify(saved));
+  } catch {
+    // Storage full or blocked: the in-memory record still skips within this session.
+  }
+}
+
+/**
+ * The shows whose row the device can hold: the view's `show` embed is null for a show this account
+ * cannot read (a draft), and a soft-deleted show (which a site admin can still read) never enters
+ * the shows replica. Asking for either would fail on every read and re-save the show each time.
+ */
+export function readableShowIds(rows: ReadonlyArray<Record<string, unknown>>): Set<string> {
+  const ids = new Set<string>();
+  for (const row of rows) {
+    const show = row.show as { deleted_at?: unknown } | null | undefined;
+    if (typeof row.show_id === 'string' && show && typeof show === 'object' && !show.deleted_at) {
+      ids.add(row.show_id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Everything the offline My Entries read joins for this show is on the device: its entries, its
+ * trials and every trial's classes, and (for a show the account can read) the show row itself.
+ * The entries alone were not enough (MYK9-3206): a cold offline reload then listed the entries
+ * under "Show not published yet" and "Class not published yet". A failed device read answers no.
+ */
+async function isShowWholeOnDevice(showId: string, needsShowRow: boolean): Promise<boolean> {
+  try {
+    if (!(await hasShowEntriesSynced(showId))) return false;
+    const structure = await gatherShowStructureScopes(showId);
+    return (
+      (structure.show.hydrated || !needsShowRow) &&
+      structure.trials.hydrated &&
+      structure.classes.hydrated
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The picked shows to save now: every one not saved by this account within `SAVED_SHOW_FRESH_MS`,
+ * every one whose server rows changed since, and every one the device no longer holds whole
+ * (cleared cache, replica reset, a show row or class that never arrived).
+ */
+async function showsToSaveNow(
+  accountId: string | null,
+  showIds: string[],
+  fingerprints: ReadonlyMap<string, string>,
+  readable: ReadonlySet<string>,
+  at: number
+): Promise<string[]> {
+  if (!accountId) return showIds;
+  const saved = readSaved(accountId);
+  const due: string[] = [];
+  for (const id of showIds) {
+    const mark = saved[id];
+    const same = isFresh(mark, at) && mark.rows === fingerprints.get(id);
+    if (!same || !(await isShowWholeOnDevice(id, readable.has(id)))) due.push(id);
+  }
+  return due;
+}
+
+/**
+ * The at-show sync saves a show's trials, classes and entries but not the show row: that comes
+ * from the background pass, which may not have run or kept it. Pull it by id when the device lacks
+ * it, so the offline read can name the show (MYK9-3206). One request, and only when it is missing.
+ * Resolves whether the row is on the device afterwards.
+ */
+async function ensureShowRow(showId: string): Promise<boolean> {
+  if (await replicatedShowsTable.getShowById(showId)) return true;
+  return (await replicatedShowsTable.pullShowById(showId)) !== null;
+}
+
+/** Forget every saved-show mark (tests). */
+export function resetSavedShowsForTests(): void {
+  savedInMemory.clear();
+}
 
 /** A cap, so an account with many shows cannot start an unbounded sync burst. */
 export const MAX_SHOWS_SAVED_OFFLINE = 6;
@@ -58,19 +207,31 @@ export function saveEnteredShowsOffline(
   now: Date = new Date()
 ): void {
   const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const showIds = pickShowsToSaveOffline(rows, cutoff);
+  const accountId = getSyncAccountId();
+  const picked = pickShowsToSaveOffline(rows, cutoff);
   // MYK9-3216: a read that named new shows already started an armband sync; take it now, before the
   // shows save, so the batch reuses it instead of running a second refresh behind it. Taken even
   // when nothing qualifies, so an unused handle never lingers for a later save.
-  const catchUp = takeArmbandCatchUp(getSyncAccountId(), showIds);
-  if (showIds.length === 0) return;
+  const catchUp = takeArmbandCatchUp(accountId, picked);
+  if (picked.length === 0) return;
   // One show at a time, and the account-wide armbands once for the whole batch (MYK9-3206): each
   // show's own sync leaves them out, so six shows cost one armband refresh, not six. Every show is
   // remembered as attended before it runs, so the one refresh covers all of them.
   void (async () => {
+    const fingerprints = showRowFingerprints(rows);
+    const readable = readableShowIds(rows);
+    const showIds = await showsToSaveNow(accountId, picked, fingerprints, readable, Date.now());
+    if (showIds.length === 0) return;
     for (const showId of showIds) {
       try {
-        await syncAtShowData(showId, { skipArmbands: true });
+        const outcome = await syncAtShowData(showId, { skipArmbands: true });
+        // Only a show that fully arrived counts as saved; a failed or short save is retried next read,
+        // so a failed sync spends no request on the show row either.
+        const arrived = outcome?.success === true;
+        const hasShowRow = arrived && readable.has(showId) ? await ensureShowRow(showId) : true;
+        if (accountId && arrived && hasShowRow && getSyncAccountId() === accountId) {
+          noteSaved(accountId, showId, fingerprints.get(showId) ?? '', Date.now());
+        }
       } catch (error) {
         logger.warn('Could not save an entered show for offline use', 'database', {
           showId,

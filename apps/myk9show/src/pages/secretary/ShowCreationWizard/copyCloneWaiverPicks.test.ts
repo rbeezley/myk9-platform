@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useWizardStore } from '@/store/wizardStore';
-import { copyCloneWaiverPicks, warnCloneWaiversNeedConnection } from './copyCloneWaiverPicks';
-import { rememberShowRequiresWaivers } from '@/features/waivers/knownShowWaivers';
+import { copyCloneWaiverPicks } from './copyCloneWaiverPicks';
 import { pickPersistedDraft } from '@/store/wizardStore.draft';
 
 const rpc = vi.hoisted(() => vi.fn());
@@ -83,17 +82,6 @@ describe('copyCloneWaiverPicks', () => {
     await copyCloneWaiverPicks('new-show', { warning });
     expect(warning).toHaveBeenCalledWith(
       'The show was saved, but its club waivers could not be copied from the show you cloned. Pick them in Edit show, Venue & policies.'
-    );
-  });
-
-  it('offline, warns only when this device knows the source requires waivers', () => {
-    clonedFrom('source-show');
-    warnCloneWaiversNeedConnection({ warning });
-    expect(warning).not.toHaveBeenCalled();
-    rememberShowRequiresWaivers('source-show', true);
-    warnCloneWaiversNeedConnection({ warning });
-    expect(warning).toHaveBeenCalledWith(
-      'The show you cloned requires club waivers, and they can only be copied online. Pick them in Edit show, Venue & policies.'
     );
   });
 });

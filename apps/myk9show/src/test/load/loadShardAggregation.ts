@@ -1,3 +1,4 @@
+import { mergeWriteSeries } from './loadWriteSeries';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { BrowserLoadResult } from './loadBrowserRunner';
@@ -186,6 +187,18 @@ export function aggregateLoadShardArtifacts(
     api: artifacts.flatMap(artifact => [...artifact.samples.apiDurationsMs]),
     page: artifacts.flatMap(artifact => [...artifact.samples.pageDurationsMs]),
   };
+  const mergedWriteSeries = mergeWriteSeries(
+    artifacts.map(artifact => ({
+      observation: artifact.observation.writeSeries,
+      samples:
+        artifact.samples.apiResponseDurationsMs && artifact.samples.scoringSaveDurationsMs
+          ? {
+              apiResponseDurationsMs: artifact.samples.apiResponseDurationsMs,
+              scoringSaveDurationsMs: artifact.samples.scoringSaveDurationsMs,
+            }
+          : undefined,
+    }))
+  );
   const platform = platformArtifact?.platform;
   const activityIntervals = observations.flatMap(observation => [
     ...observation.sessionLifecycle.activityIntervals,
@@ -271,6 +284,7 @@ export function aggregateLoadShardArtifacts(
           ? 0
           : ((availabilityDenominator - failures) / availabilityDenominator) * 100,
       scoringWriteAttempts: sum(observations, observation => observation.scoringWriteAttempts),
+      ...(mergedWriteSeries ? { writeSeries: mergedWriteSeries } : {}),
       serializationFailures: sum(observations, observation => observation.serializationFailures),
       retryAttempts: sum(observations, observation => observation.retryAttempts),
       retrySuccesses: sum(observations, observation => observation.retrySuccesses),
@@ -302,6 +316,12 @@ export function aggregateLoadShardArtifacts(
       persistenceFailures: artifacts.flatMap(artifact =>
         (artifact.observation.persistenceFailures ?? []).map(failure => ({
           ...failure,
+          shardIndex: artifact.shard.index,
+        }))
+      ),
+      persistenceVerifications: artifacts.flatMap(artifact =>
+        (artifact.observation.persistenceVerifications ?? []).map(verification => ({
+          ...verification,
           shardIndex: artifact.shard.index,
         }))
       ),

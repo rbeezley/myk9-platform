@@ -69,6 +69,27 @@ describe('JudgeCapacityOverview', () => {
     expect(onViewWaitList).toHaveBeenCalledWith('j1', '2026-05-01');
   });
 
+  it('opens the same judge-day waitlist from the keyboard (MYK9-3318)', async () => {
+    const user = userEvent.setup();
+    const onViewWaitList = vi.fn();
+    render(<JudgeCapacityOverview judgeDays={judgeDays} onViewWaitList={onViewWaitList} />);
+
+    screen.getAllByRole('button', { name: 'View Waitlist' })[0].focus();
+    await user.keyboard('{Enter}');
+
+    expect(onViewWaitList).toHaveBeenCalledTimes(1);
+    expect(onViewWaitList).toHaveBeenCalledWith('j1', '2026-05-01');
+  });
+
+  it('gives every View Waitlist button a 44px touch target (MYK9-3318)', () => {
+    render(<JudgeCapacityOverview judgeDays={judgeDays} onViewWaitList={vi.fn()} />);
+
+    for (const button of screen.getAllByRole('button', { name: 'View Waitlist' })) {
+      expect(button.className).toMatch(/\bmin-h-11\b/);
+      expect(button.className).not.toMatch(/\bh-8\b/);
+    }
+  });
+
   it('renders empty state when no judge days', () => {
     render(<JudgeCapacityOverview judgeDays={[]} onViewWaitList={vi.fn()} />);
     expect(screen.getByText(/no judge-day assignments/i)).toBeInTheDocument();

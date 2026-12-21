@@ -1,0 +1,61 @@
+/**
+ * How many of a show's live class entries the club has accepted, and how many still wait for the
+ * secretary's review (MYK9-3294, show card status line).
+ *
+ * "Paid" and "accepted" are different facts: a paid entry can still be pending review, so the
+ * card says "Paid · 2 accepted · 1 pending review" rather than letting "Paid" stand for both.
+ * Only expected rows count: a withdrawn, pulled (day-of too), moved, declined or deleted row is not
+ * an entry the club is still deciding on, and a waitlist place is neither accepted nor under review.
+ *
+ * @module MyEntriesPage/modules/showReviewCounts
+ */
+
+import { EntryStatus } from '@/types/show-registration-types';
+import type { EntryClass, MyEntry } from './my-entries-types';
+import { isExpectedClass } from './myShowLifecycle';
+import { isAwaitingSecretaryDecision } from './paidStripSeen';
+import type { EntryStatusKind } from '@/services/entryDisplay/entryDisplaySelectors';
+
+export interface ShowReviewCounts {
+  accepted: number;
+  /** Live classes the secretary has not decided on yet (the class row's "Pending review"). */
+  pendingReview: number;
+}
+
+function isWaitlistPlace(cls: EntryClass): boolean {
+  return (
+    cls.entryStatus === EntryStatus.WAITLIST ||
+    cls.entryStatusKind === 'waitlist' ||
+    Boolean(cls.isOpenWaitlistOffer)
+  );
+}
+
+/**
+ * Kinds the secretary has accepted, including day-of progress: a class stays accepted once its dog
+ * is in the ring or scored, so the count never falls as a multi-day show runs (Codex, PR 5560).
+ */
+const ACCEPTED_KINDS: ReadonlySet<EntryStatusKind> = new Set<EntryStatusKind>([
+  'accepted',
+  'in_ring',
+  'completed',
+]);
+
+export function countShowReview(orders: readonly MyEntry[]): ShowReviewCounts {
+  let accepted = 0;
+  let pendingReview = 0;
+  for (const order of orders) {
+    for (const cls of order.classes) {
+      // Expected = live by lifecycle, not deleted, and not pulled day-of (the dog card says Pulled).
+      if (!isExpectedClass(cls) || isWaitlistPlace(cls)) continue;
+      // Read the decision the way the paid strip does: a raw `paid` row is kind `accepted` but
+      // still PENDING (payment is not acceptance), and promotion-expired and move-up-requested
+      // rows still wait on the secretary.
+      if (isAwaitingSecretaryDecision(cls.entryStatus, cls.entryStatusKind)) {
+        pendingReview += 1;
+      } else if (ACCEPTED_KINDS.has(cls.entryStatusKind)) {
+        accepted += 1;
+      }
+    }
+  }
+  return { accepted, pendingReview };
+}

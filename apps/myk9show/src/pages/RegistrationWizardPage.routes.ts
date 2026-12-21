@@ -96,14 +96,20 @@ export const STAFF_RECEIPT_DONE_LABEL = 'Return to Entry Forms';
 /** The staff receipt's primary button: key the next paper form without leaving (MYK9-1742). */
 export const STAFF_RECEIPT_ADD_ANOTHER_LABEL = 'Add another entry';
 
+/** Dog step: open the new-person form on arrival (MYK9-3326). Read once, then dropped. */
+export const START_PARAM = 'start';
+export const START_NEW_EXHIBITOR = 'new-exhibitor';
+
 /**
  * The query string for "Add another entry": the next form is usually someone else's, so the
  * handoffs that point at the last person or dog (`exhibitor`, `returnForm`, `dogId`) go, and the
- * mode the wizard was opened in (show-desk late entry) stays.
+ * mode the wizard was opened in (show-desk late entry) stays. A paper form is most often a new
+ * person, so the next run opens on the new-person form (MYK9-3326).
  */
 export function buildAddAnotherEntrySearch(search: URLSearchParams | string): string {
   const params = new URLSearchParams(search);
   for (const key of [ENTRY_EXHIBITOR_PARAM, ENTRY_RETURN_FORM_PARAM, 'dogId']) params.delete(key);
+  params.set(START_PARAM, START_NEW_EXHIBITOR);
   return params.toString();
 }
 

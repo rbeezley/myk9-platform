@@ -149,10 +149,10 @@ export function PremiumDownloadCard({
           </div>
           {/* size="touch": publishing the premium is a PRIMARY action, which
               docs/INTENT.md § 3 never permits below the 44px floor. */}
-          <div className="flex shrink-0 flex-col items-start gap-1">
+          <div className="flex min-w-0 max-w-full flex-col items-start gap-1">
             <Button
               size="touch"
-              className="whitespace-nowrap"
+              className="h-auto max-w-full whitespace-normal text-center"
               onClick={handleGenerateAndPublish}
               disabled={action.disabledReason !== undefined}
               {...(action.disabledReason ? { title: action.disabledReason } : {})}
@@ -200,10 +200,10 @@ export function PremiumDownloadCard({
           {(needsRepublish ||
             (action.disabledReason !== undefined &&
               action.disabledReason !== PREMIUM_UP_TO_DATE_REASON)) && (
-            <div className="flex shrink-0 flex-col items-start gap-1">
+            <div className="flex min-w-0 max-w-full flex-col items-start gap-1">
               <Button
                 size="touch"
-                className="whitespace-nowrap"
+                className="h-auto max-w-full whitespace-normal text-center"
                 onClick={handleGenerateAndPublish}
                 disabled={action.disabledReason !== undefined}
                 {...(action.disabledReason ? { title: action.disabledReason } : {})}
@@ -220,7 +220,7 @@ export function PremiumDownloadCard({
             type="button"
             size="touch"
             variant="outline"
-            className="shrink-0 whitespace-nowrap"
+            className="h-auto max-w-full whitespace-normal text-center"
             onClick={downloadPublishedPremium}
             disabled={isDownloading}
           >

@@ -50,6 +50,11 @@ export function ResultsUnjudgedDayRow({
       ? 'Still running'
       : wording.needsStatusLabel;
   const firstClass = group.classes[0];
+  const showsRecordInitials = !signed && group.recordClassIds.length > 0;
+  const showsUndo = Boolean(single?.signedOffAt);
+  const showsMarkComplete = Boolean(single?.needsCompletion && !single.signedOffAt);
+  // Undo is a rare reversal, so it stays quiet; setting the judge is still the open work.
+  const hasOtherOutlineAction = showsRecordInitials || showsMarkComplete;
   return (
     <li className="space-y-1 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -62,9 +67,10 @@ export function ResultsUnjudgedDayRow({
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-2">
-          {!signed && group.recordClassIds.length > 0 && (
+          {showsRecordInitials && (
             <Button
               type="button"
+              variant="outline"
               className="min-h-11"
               disabled={pending}
               aria-label={wording.recordActionLabel(undefined, where)}
@@ -73,10 +79,10 @@ export function ResultsUnjudgedDayRow({
               {wording.recordActionLabel(undefined, '')}
             </Button>
           )}
-          {single?.signedOffAt && (
+          {single && showsUndo && (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               className="min-h-11"
               disabled={pending}
               aria-label={`${wording.undoActionLabel}: ${where}`}
@@ -85,7 +91,7 @@ export function ResultsUnjudgedDayRow({
               {wording.undoActionLabel}
             </Button>
           )}
-          {single?.needsCompletion && !single.signedOffAt && (
+          {single && showsMarkComplete && (
             <Button asChild variant="outline" className="min-h-11">
               <Link
                 to={getOverviewFocusHref(showId, single.id)}
@@ -96,7 +102,11 @@ export function ResultsUnjudgedDayRow({
             </Button>
           )}
           {firstClass && (
-            <Button asChild variant="outline" className="min-h-11">
+            <Button
+              asChild
+              variant={hasOtherOutlineAction ? 'ghost' : 'outline'}
+              className="min-h-11"
+            >
               <Link
                 to={getOverviewFocusHref(showId, firstClass.id)}
                 aria-label={`Set judge: ${where}`}

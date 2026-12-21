@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startLoadPlatformSampler } from './loadPlatformSampler';
 
 const psql = vi.hoisted(() => vi.fn());
-vi.mock('node:child_process', () => {
+vi.mock('node:child_process', async () => {
+  const { fakePsqlSessionSpawn } = await import('./loadPlatformPsqlSession.fake');
   const execFile = Object.assign(vi.fn(), { [Symbol.for('nodejs.util.promisify.custom')]: psql });
-  return { execFile, default: { execFile } };
+  const spawn = fakePsqlSessionSpawn(psql);
+  return { execFile, spawn, default: { execFile, spawn } };
 });
 
 function counters(value: number) {
@@ -178,6 +180,9 @@ describe('runtime platform evidence', () => {
     expect(callsWhilePending).toBe(1);
     // Skipped scheduled observations must not look like complete peak evidence.
     expect(Number.isNaN(result.peakConnections)).toBe(true);
+    // ...and each one is recorded by why it was missed (MYK9-3258).
+    expect(result.connectionSampling?.failures).toEqual([{ kind: 'busy', count: 3 }]);
+    expect(result.connectionSampling?.longestGapMs).toBeGreaterThanOrEqual(6_000);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -302,7 +307,21 @@ describe('runtime platform evidence', () => {
     );
     await sampler.stop();
 
-    for (const [, args, options] of psql.mock.calls) {
+    const sessionCalls = psql.mock.calls.filter(([, , options]) => options?.session === true);
+    // The held probe session (MYK9-3258) gets the same credential handling; its
+    // deadline is the session's own and is pinned in loadPlatformPsqlSession.test.ts.
+    expect(sessionCalls.length).toBeGreaterThan(0);
+    for (const [, args, options] of sessionCalls) {
+      expect(args.join(' ')).not.toContain('postgresql://');
+      expect(args.join(' ')).not.toContain('test');
+      expect(args).toContain('--quiet');
+      expect(options).toMatchObject({
+        env: { PGPASSWORD: 'test', PGOPTIONS: '-c application_name=g9-telemetry' },
+      });
+    }
+    for (const [, args, options] of psql.mock.calls.filter(
+      ([, , options]) => options?.session !== true
+    )) {
       expect(args.join(' ')).not.toContain('postgresql://');
       expect(args.join(' ')).not.toContain('test');
       expect(options).toMatchObject({

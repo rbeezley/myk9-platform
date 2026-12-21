@@ -143,12 +143,12 @@ export function invalidateClassEnrichment(showId?: string): void {
   }
 }
 
-/** How recent an entry must be for a forced full sync to reuse it (MYK9-3234). */
-export const FULL_SYNC_REUSE_MS = 15_000;
+/** Forced-sync reuse window (MYK9-3234); 60 s spans My Entries' per-show saves (MYK9-3275). */
+export const FULL_SYNC_REUSE_MS = 60_000;
 
 /**
  * A forced full sync re-derives its enrichment, but a cold device runs one forced pass per trial
- * within a second or two: each would wipe what the pass before it just looked up, and bump the
+ * within seconds: each would wipe what the pass before it just looked up, and bump the
  * generation so a lookup still in flight is not remembered either. Drop everything only when some
  * entry is older than `maxAgeMs`; entries all newer than that were resolved moments ago and are
  * as current as a new lookup would be.

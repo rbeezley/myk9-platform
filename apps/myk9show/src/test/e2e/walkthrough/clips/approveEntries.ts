@@ -38,7 +38,7 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
     // The tab has no count (MYK9-3247); the show map's "N entries" line appears once the forms
     // have synced, and a click before that is lost.
     await page
-      .getByText(/[1-9]\d* entries/)
+      .getByText(/[1-9]\d*\s+entries/)
       .first()
       .waitFor({ timeout: 60000 });
   },

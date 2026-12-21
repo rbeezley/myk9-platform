@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
-import { differenceInCalendarDays } from 'date-fns';
 import { showDateRangeStatus, toLocalDate } from '@/utils/date-format';
 import type { Show } from '@/types/show-types';
-import { getShowEntryDatesHref } from '@/components/shows/showEditRoutes';
 import { useCurrentDateKey } from '@/features/_shared/hooks/useCurrentDateKey';
 
 export type ShowPhase = 'today' | 'upcoming' | 'draft' | 'past';
@@ -48,15 +46,12 @@ function toPhase(show: Show, now: Date): ShowPhase {
   const dateStatus = showDateRangeStatus(show.startDate, show.endDate || show.startDate, now);
   if (dateStatus === 'active') return 'today';
   if (dateStatus === 'past') return 'past';
-  // 'published' (entries open) or 'upcoming' (entries closed) — both go in upcoming
+  // 'published' and 'upcoming' both go in upcoming; whether entries are open follows the entry
+  // window (MYK9-3315), not the status.
   return 'upcoming';
 }
 
-function buildAttentionItems(
-  shows: Show[],
-  phases: Map<string, ShowPhase>,
-  now: Date
-): AttentionItem[] {
+function buildAttentionItems(shows: Show[], phases: Map<string, ShowPhase>): AttentionItem[] {
   const items: AttentionItem[] = [];
 
   for (const show of shows) {
@@ -90,22 +85,8 @@ function buildAttentionItems(
       });
       continue;
     }
-
-    if (phase === 'upcoming' && show.entryCloseDate) {
-      const daysToClose = differenceInCalendarDays(toLocalDate(show.entryCloseDate), now);
-      if (daysToClose >= 0 && daysToClose <= 14) {
-        items.push({
-          showId: show.id,
-          showName: show.name,
-          kind: daysToClose <= 7 ? 'urgent' : 'info',
-          tier: daysToClose <= 7 ? 'soon' : 'later',
-          actionLabel: 'Review dates',
-          text: `Entries close in ${daysToClose} day${daysToClose === 1 ? '' : 's'}`,
-          // MYK9-2837: straight to the closing date, where the date checks and change email apply.
-          href: getShowEntryDatesHref(show.id),
-        });
-      }
-    }
+    // "Entries close in ..." lives with the dashboard strip (entryCloseAttention.ts): it needs the
+    // show's zone, which this hook does not have.
   }
 
   return items.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'urgent' ? -1 : 1));
@@ -149,7 +130,7 @@ export function useMyShows(shows: Show[]): MyShowsBuckets {
       upcoming,
       draft,
       past,
-      attentionNeeded: buildAttentionItems(shows, phases, now),
+      attentionNeeded: buildAttentionItems(shows, phases),
     };
   }, [shows, currentDateKey]);
 }

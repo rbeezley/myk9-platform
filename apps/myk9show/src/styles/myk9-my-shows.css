@@ -183,20 +183,20 @@
   border-top: 1px solid var(--border);
 }
 
-/* When (day and time, bold) · class name + judge · state, with the secondary actions on a
-   line of their own beneath (MYK9-2988). `.myk9-entries-class-state` stays in the tree as the
-   wrapper existing tests and specs key on, but lays out as `display: contents` so its two
-   children (status, tools) are grid items of the row. The when column is capped like the name track
-   (11rem, at most 28% of the row) so large text sizes never push the status off a 769-900px row. */
+/* When (day and time, bold) · class name + judge · state · the Options menu (MYK9-3294), with
+   the class change words on a line of their own beneath (MYK9-2988). `.myk9-entries-class-state`
+   stays in the tree as the wrapper existing tests and specs key on, but lays out as
+   `display: contents` so its children (status, tools, options) are grid items of the row. The when
+   column is capped like the name track (11rem, at most 28% of the row) so large text sizes never
+   push the status off a 769-900px row. */
 .myk9-entries-class-row {
   display: grid;
-  grid-template-columns: minmax(0, min(11rem, 28%)) minmax(min(12rem, 35%), 1fr) minmax(
-      0,
-      max-content
-    );
+  grid-template-columns:
+    minmax(0, min(11rem, 28%)) minmax(min(12rem, 35%), 1fr) minmax(0, max-content)
+    max-content;
   grid-template-areas:
-    'when name status'
-    '. tools tools';
+    'when name status options'
+    '. tools tools tools';
   align-items: center;
   gap: 0 16px;
   min-width: 0;
@@ -253,22 +253,40 @@
   font-size: 0.875rem;
 }
 
+/* One labelled menu per class at the row's end, so the secondary actions add no line. */
+.myk9-entries-class-options {
+  grid-area: options;
+  justify-self: end;
+}
+
 .myk9-entries-dog-note {
   font-size: 0.875rem;
   color: var(--muted-foreground);
+}
+
+/* The narrowest phones keep the date on one line: the menu shows its dots alone there, and its
+   accessible name still starts "Options for". */
+@media (max-width: 359px) {
+  .myk9-entries-class-options-label {
+    display: none;
+  }
+
+  .myk9-entries-class-options button {
+    padding-inline: 12px;
+  }
 }
 
 @media (max-width: 768px) {
   /* One column. Three columns on a phone leave the trial date and the
      check-in control about 60px each. */
   .myk9-entries-class-row {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) max-content;
     grid-template-areas:
-      'when'
-      'name'
-      'status'
-      'tools';
-    gap: 2px;
+      'when options'
+      'name name'
+      'status status'
+      'tools tools';
+    gap: 2px 12px;
     padding: 10px 0;
   }
 
@@ -278,6 +296,11 @@
 
   .myk9-entries-class-status {
     justify-content: flex-start;
+  }
+
+  /* Beside the date, at the top of the row. */
+  .myk9-entries-class-options {
+    align-self: start;
   }
 
   .myk9-entries-dog-card {
@@ -292,4 +315,26 @@
   .myk9-entries-card:hover {
     transform: none;
   }
+}
+
+/* One status line per show (MYK9-3294): money and review facts, then short notes. The facts are
+   inline text joined by " · " tied to the fact before it (ShowStatusLine), so a wrapped line never
+   starts with a dot. */
+.myk9-entries-show-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 0 4px;
+}
+
+.myk9-entries-show-status-facts {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--foreground);
+}
+
+.myk9-entries-show-status-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
 }

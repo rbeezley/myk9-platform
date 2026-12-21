@@ -1,3 +1,4 @@
+import type { WriteSeriesObservation } from './loadWriteSeries';
 import {
   scenarioRingsideSessionCount,
   scenarioSessionCount,
@@ -10,9 +11,10 @@ import {
   type LoadSessionLifecycleObservation,
 } from './loadSessionLifecycle';
 import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
-import type { PersistenceFailure } from './loadPersistence';
+import type { PersistenceFailure, PersistenceVerification } from './loadPersistence';
 import type { VirtualUserCadenceMix } from './loadVirtualUserCadenceMix';
 import type { ApiErrorCount } from './loadErrorCodes';
+import type { ConnectionSamplingFailure } from './loadPlatformSamplingPlan';
 import { noVerdictReasons, verdictOf, type LoadVerdict } from './loadVerdict';
 import { contractMetricFailures, g9ContractMismatches } from './loadG9Contract';
 import { simultaneousStartReason } from './loadStartDistribution';
@@ -82,6 +84,8 @@ export interface PlatformObservation {
     succeeded: number;
     /** Rescued transient blips. A trace that the Metrics API was degrading. */
     retried?: number;
+    /** Stale Metrics API answers read once more later in their slot (MYK9-3258). */
+    staleRereads?: number;
     failures: readonly ResourceSamplingFailure[];
   };
   /**
@@ -92,6 +96,9 @@ export interface PlatformObservation {
   connectionSampling?: {
     attempts: number;
     succeeded: number;
+    /** Why probes were missed, by kind (MYK9-3258). Absent in older artifacts. */
+    failures?: readonly ConnectionSamplingFailure[];
+    longestGapMs?: number;
   };
   /**
    * Share of resource / connection samples that landed, as first-class fields so
@@ -155,6 +162,11 @@ export interface LoadObservation {
   throughputRps: number;
   availabilityPercent: number;
   scoringWriteAttempts: number;
+  /**
+   * Method-aware series (MYK9-3329): real save time without preflights or 304s. Evidence only; no
+   * threshold reads it. Absent on older artifacts and when any shard lacks it.
+   */
+  writeSeries?: WriteSeriesObservation;
   serializationFailures: number;
   retryAttempts: number;
   retrySuccesses: number;
@@ -167,6 +179,8 @@ export interface LoadObservation {
   expectedPersistedScores: number;
   persistedScores: number | null;
   persistenceFailures?: readonly PersistenceFailure[];
+  /** One per shard that scored: verified, mismatch or incomplete, with each read attempt. */
+  persistenceVerifications?: readonly PersistenceVerification[];
   platform?: PlatformObservation;
 }
 
@@ -271,13 +285,7 @@ export function evaluateLoadResult(
   if (observation.queueTelemetryFailures !== 0) {
     integrity('Replication queue telemetry was incomplete.');
   }
-  if (
-    !Number.isSafeInteger(observation.persistedScores) ||
-    observation.persistedScores !== observation.expectedPersistedScores ||
-    (observation.persistenceFailures?.length ?? 0) > 0
-  ) {
-    integrity('Persisted scoring results did not reconcile.');
-  }
+  for (const message of persistenceIntegrityFailures(observation)) integrity(message);
 
   const gateEligible = scenario.gate === 'G9' && !scenario.informational;
   // A scenario that is not the contract withholds PASS and the ceiling. A
@@ -448,4 +456,57 @@ function analyzeGeneratorEvidence(shards: readonly GeneratorShardObservation[] |
     if (assessment.saturated) saturatedShardIndexes.push(shard.shardIndex);
   }
   return { complete, saturatedShardIndexes: saturatedShardIndexes.sort((a, b) => a - b) };
+}
+
+/**
+ * Unknown is not lost (MYK9-3259): a shard whose reads never answered says
+ * nothing about its scores, while a shard that read back fewer scored entries
+ * than it wrote is a real gap. Both withhold PASS, under different words, so a
+ * reader of the report knows which one to chase.
+ */
+export function persistenceIntegrityFailures(
+  observation: Pick<
+    LoadObservation,
+    | 'expectedPersistedScores'
+    | 'persistedScores'
+    | 'persistenceFailures'
+    | 'persistenceVerifications'
+  >
+): string[] {
+  const messages: string[] = [];
+  const verifications = observation.persistenceVerifications ?? [];
+  const incomplete = verifications.filter(verification => verification.status === 'incomplete');
+  const mismatched = verifications.filter(verification => verification.status === 'mismatch');
+  if (incomplete.length > 0) {
+    messages.push(
+      `Persisted-score verification was incomplete on ${shardList(incomplete)}: persistence is unknown, not confirmed lost.`
+    );
+  }
+  if (mismatched.length > 0) {
+    const missing = mismatched.reduce(
+      (total, verification) => total + (verification.expected - (verification.observed ?? 0)),
+      0
+    );
+    messages.push(
+      `Persisted scores were missing on the server: ${missing} expected score(s) not found on ${shardList(mismatched)}.`
+    );
+  }
+  const totalsReconcile =
+    Number.isSafeInteger(observation.persistedScores) &&
+    observation.persistedScores === observation.expectedPersistedScores &&
+    (observation.persistenceFailures?.length ?? 0) === 0;
+  if (messages.length === 0 && !totalsReconcile) {
+    // Artifacts written before per-shard verification, or totals that disagree
+    // with the per-shard records: keep failing, without guessing which kind.
+    messages.push('Persisted scoring results did not reconcile.');
+  }
+  return messages;
+}
+
+function shardList(verifications: readonly { shardIndex?: number }[]): string {
+  const indexes = verifications
+    .map(verification => verification.shardIndex)
+    .filter((index): index is number => Number.isSafeInteger(index));
+  if (indexes.length === 0) return `${verifications.length} shard(s)`;
+  return `shard${indexes.length === 1 ? '' : 's'} ${[...new Set(indexes)].sort((a, b) => a - b).join(', ')}`;
 }

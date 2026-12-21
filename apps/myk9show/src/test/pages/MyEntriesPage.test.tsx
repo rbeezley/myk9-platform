@@ -19,6 +19,10 @@ import { fromAny } from '@total-typescript/shoehorn';
 import { mockSupabase, createChainableQuery } from '@/test/mocks/supabase';
 import { expectedLocalDate } from '@/test/utils/expectedLocalDate';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
+import {
+  chooseClassOption,
+  optionsButtonName,
+} from '@/pages/MyEntriesPage/modules/classDoor.testHelpers';
 
 // Mock dependencies
 const mockCheckInMutateAsync = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
@@ -386,12 +390,14 @@ const buildSelfCheckinEntryRow = () => ({
   registration: { id: 'reg-1', confirmation_number: 'ABC123' },
 });
 
-/** Walks the class row's "change" link down to a submitted check-in status change. */
+/** Walks the class row's Options menu down to a submitted check-in status change. */
 const submitSelfCheckin = async (user: ReturnType<typeof userEvent.setup>) => {
   await screen.findByText('Spring Trial');
-  // The class row carries its control in the open — nothing to expand.
-  await user.click(
-    await screen.findByRole('button', { name: /^Change check-in for .*, Novice A$/ })
+  // The class row's Options menu holds the check-in change.
+  await chooseClassOption(
+    user,
+    await screen.findByRole('button', { name: optionsButtonName('', 'Novice A') }),
+    /^Change check-in for .*, Novice A$/
   );
   const statusOptions = await screen.findAllByRole('radio', { name: /checked in/i });
   const checkedInOption = statusOptions.find(
@@ -1631,7 +1637,7 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
     // offer's "expired" state is the fixture's `status`, not a clock: no
     // `offerExpiresAt` is set, so nothing here can expire mid-test.
     await waitFor(() => expect(focusedOffer).toHaveFocus());
-    expect(focusedOffer).toHaveClass('ring-2');
+    expect(focusedOffer).toHaveClass('focus:ring-2');
     await user.click(waitlistChip());
     expect(waitlistChip()).toHaveFocus();
     const anyChip = within(
@@ -1767,7 +1773,7 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
       expect(decline.mutate).not.toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
-      expect(screen.getByRole('button', { name: 'Review price and pay' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: /^Review price and pay/ })).toBeEnabled();
     });
   });
 

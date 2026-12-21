@@ -134,7 +134,7 @@ describe('useSelfCheckinEnabled', () => {
     expect(mockFrom).toHaveBeenCalledTimes(4);
     for (const id of ids) {
       expect(result.current[id]).toBe(false);
-      expect(queryClient.getQueryData(['classes', id, 'selfCheckin'])).toBe(false);
+      expect(queryClient.getQueryData(['self-checkin', id])).toBe(false);
     }
   });
 
@@ -308,7 +308,7 @@ describe('useSelfCheckinEnabled', () => {
         makeQueryChain({ data: null, error: { message: 'settings read failed' } })
       );
       await act(async () => {
-        await queryClient.refetchQueries({ queryKey: ['classes', 'class-1', 'selfCheckin'] });
+        await queryClient.refetchQueries({ queryKey: ['self-checkin', 'class-1'] });
       });
 
       await waitFor(() => expect(result.current.enabled).toBe(false));
@@ -321,7 +321,7 @@ describe('useSelfCheckinEnabled', () => {
         classCheckin: null,
       });
       await act(async () => {
-        await queryClient.refetchQueries({ queryKey: ['classes', 'class-1', 'selfCheckin'] });
+        await queryClient.refetchQueries({ queryKey: ['self-checkin', 'class-1'] });
       });
 
       await waitFor(() => expect(result.current.enabled).toBe(true));
@@ -367,7 +367,7 @@ describe('useSelfCheckinEnabled', () => {
         makeQueryChain({ data: null, error: { message: 'settings read failed' } })
       );
       await act(async () => {
-        await queryClient.refetchQueries({ queryKey: ['classes', 'class-1', 'selfCheckin'] });
+        await queryClient.refetchQueries({ queryKey: ['self-checkin', 'class-1'] });
       });
 
       await waitFor(() => expect(result.current['class-1']).toBe(false));
@@ -507,7 +507,7 @@ describe('useSelfCheckinStateMap', () => {
       classCheckin: null,
     });
     await act(async () => {
-      await queryClient.refetchQueries({ queryKey: ['classes', 'class-1', 'selfCheckin'] });
+      await queryClient.refetchQueries({ queryKey: ['self-checkin', 'class-1'] });
     });
 
     await waitFor(() => expect(result.current['class-1']).toBe('allowed'));

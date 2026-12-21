@@ -103,8 +103,10 @@ export function EntryManagementViewToolbar({
               placeholder="Search entry forms"
               // Finding an entry is this tab's main job: a full field on a phone, never the icon.
               alwaysOpen
-              // Wide enough that the long placeholder is not cut off mid-phrase (MYK9-3105).
-              className="min-w-[12rem] flex-1 lg:w-96 lg:flex-none xl:w-[28rem]"
+              // Wide enough that the long placeholder is not cut off mid-phrase (MYK9-3105, MYK9-3247: the
+              // placeholder plus the field's icon and clear padding needs 15rem; at 12rem a 390px
+              // phone clipped it to "Search entry for", so the field now takes its own row there).
+              className="min-w-[15rem] flex-1 lg:w-96 lg:flex-none xl:w-[28rem]"
             />
             <Popover>
               <PopoverTrigger asChild>

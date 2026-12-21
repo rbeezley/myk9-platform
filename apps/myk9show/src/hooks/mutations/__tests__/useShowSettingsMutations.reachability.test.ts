@@ -152,6 +152,23 @@ describe('settings writes and server reachability (MYK9-864)', () => {
     expect(result.current.reachable).toBe(true);
   });
 
+  // MYK9-3252: the self check-in answers left the class download's invalidation, so every
+  // write that can change self check-in refreshes them itself, and only once it saved.
+  it.each(HOOKS.filter(([name]) => name !== 'useUpdateShowVisibility'))(
+    '%s refreshes the self check-in answers after a saved write only',
+    async (_, useHook, vars) => {
+      upsertResult.mockReturnValue(transportFailure);
+      const failed = renderMutation(useHook);
+      await run(failed.result, vars);
+      expect(failed.invalidate).not.toHaveBeenCalledWith({ queryKey: ['self-checkin'] });
+
+      upsertResult.mockReturnValue({ error: null, status: 201 });
+      const saved = renderMutation(useHook);
+      expect(await run(saved.result, vars)).toBeNull();
+      expect(saved.invalidate).toHaveBeenCalledWith({ queryKey: ['self-checkin'] });
+    }
+  );
+
   // MYK9-969: this guarded a read-then-write that re-sent the show's timings.
   // That read is gone: self check-in now upserts ONLY its own column, so there
   // are no timings to overwrite and no read to fail. Pin that instead.

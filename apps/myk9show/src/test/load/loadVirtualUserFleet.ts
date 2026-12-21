@@ -28,7 +28,11 @@ export interface VirtualUserFleetOptions {
    * and a staff reader for show N must carry show N's credential — a token from
    * another show would resolve a different `manageable_show_ids()`.
    */
-  readonly accessTokenFor: (role: 'exhibitor' | 'secretary', showIndex: number) => string;
+  readonly accessTokenFor: (
+    role: 'exhibitor' | 'secretary',
+    showIndex: number,
+    assignment: LoadSessionAssignment
+  ) => string;
   /** Column list for the classes delta, mirroring the application's own. */
   readonly classColumnSelect: string;
   /** Count every pass (the app's `replicationCountCadence` flag off), for the A/B arm. */
@@ -84,7 +88,7 @@ export class VirtualUserFleet {
         {
           supabaseUrl: options.supabaseUrl,
           anonKey: options.anonKey,
-          accessToken: options.accessTokenFor(role, assignment.target.showIndex),
+          accessToken: options.accessTokenFor(role, assignment.target.showIndex, assignment),
           role,
           // An exhibitor phone attends the show it opened (MYK9-3018); staff are never filtered.
           ...(role === 'exhibitor' ? { attendedShowIds: [assignment.target.showId] } : {}),

@@ -437,7 +437,7 @@ describe('ReportsPage', () => {
     const pressed = () =>
       screen
         .getAllByTestId('report-card')
-        .filter(card => card.querySelector('[aria-pressed="true"]'))
+        .filter(card => card.querySelector('[aria-current="true"]'))
         .map(card => card.getAttribute('data-report-id'));
     expect(pressed()).toEqual(['check-in-sheet']);
 
@@ -479,7 +479,7 @@ describe('ReportsPage', () => {
         screen
           .getAllByTestId('report-card')
           .find(c => c.getAttribute('data-report-id') === 'scoresheet')!
-          .querySelector('[aria-pressed="true"]')
+          .querySelector('[aria-current="true"]')
       ).not.toBeNull()
     );
   });
@@ -533,7 +533,7 @@ describe('ReportsPage', () => {
     const card = (id: string) =>
       screen.getAllByTestId('report-card').find(c => c.getAttribute('data-report-id') === id)!;
     await userEvent.click(within(card('scoresheet')).getAllByRole('button')[0]!);
-    const pressed = () => card('scoresheet').querySelector('[aria-pressed="true"]');
+    const pressed = () => card('scoresheet').querySelector('[aria-current="true"]');
     expect(pressed()).not.toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: /editTab=fees/ }));

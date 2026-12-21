@@ -90,6 +90,7 @@ import {
 } from './replicationSyncStatus';
 import {
   invalidatePostSyncQueries,
+  invalidateSyncedTable,
   refetchShowEntriesAfterScopedSync,
 } from './showEntriesPostSync';
 import { registerShortReplicaReporter } from '@/services/observability/shortReplicaAlert';
@@ -384,7 +385,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           if (result.recoveredFromEmptyReplica) {
             warnRecoveredFromEmptyReplica(tableName);
           }
-          queryClient.invalidateQueries({ queryKey: [tableName] });
+          invalidateSyncedTable(queryClient, tableName);
           setStatus(prev => ({
             ...prev,
             tablesStatus: { ...prev.tablesStatus, [tableName]: 'success' },
@@ -881,9 +882,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           void replicatedEntriesTable.settleUploadedMoveUp(uploaded.rowId);
         }
       }
-      for (const table of tables) {
-        queryClient.invalidateQueries({ queryKey: [table] });
-      }
+      for (const table of tables) invalidateSyncedTable(queryClient, table);
       void getRingsideUploadSyncTargets(detail, {
         getEntry: id => replicatedEntriesTable.get(id),
         getClass: id => replicatedClassesTable.get(id),

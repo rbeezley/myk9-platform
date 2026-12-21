@@ -1,11 +1,11 @@
 /**
- * One show on My Shows: a header, the money strips that need attention, then
- * one dog card per dog.
+ * One show on My Shows: a header, one status line, the strips that need attention, then one dog
+ * card per dog.
  *
- * Money is deliberately quiet here. A settled show says "Paid" (or, with no
- * payment behind it, "Nothing due now") in the meta line and nothing else; only a balance the exhibitor can act on earns a
- * strip, and a refund is a note on the dog it touched. No payment chip renders
- * anywhere on this page (exhibitor-money-on-exception).
+ * Money is deliberately quiet here. The status line (`ShowStatusLine`) says "Paid" (or, with no
+ * payment behind it, "Nothing due now"), or "Waiting on payment" with the amount as text; the
+ * Finish paying button lives once, in Needs your attention (MYK9-3294). A refund is a note on the
+ * dog it touched. No payment chip renders anywhere on this page (exhibitor-money-on-exception).
  *
  * @module MyEntriesPage/modules/MyShowGroup
  */
@@ -18,7 +18,6 @@ import { ArrowRight, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ResultsPublicPrompt } from '@/components/preferences/ResultsPublicPrompt';
 import { AddToCalendarDialog } from '@/features/calendar-subscribe';
-import { formatPaymentCents } from '@/features/payments/moneyPresentation';
 import { formatShortCalendarDate } from '@/lib/format/dates';
 import { buildVenueMapsUrls, formatVenueAddress } from '@/utils/venueMaps';
 import type { ResultCardModel } from '@/features/result-card';
@@ -35,7 +34,7 @@ import { MyShowActionsMenu } from './MyShowActionsMenu';
 import { MyShowDogCard } from './MyShowDogCard';
 import { findResultsPromptTarget } from './firstResultsPromptClass';
 import { isOpenOfferOnly } from './ownEntryVisibility';
-import { SettledMoneyMeta } from './SettledMoneyMeta';
+import { ShowStatusLine } from './ShowStatusLine';
 import type { LeaveClassTarget, MyEntry } from './my-entries-types';
 import { deriveMyEntryCardState } from './myEntryCardState';
 import { formatDogNamesPossessive, formatShowHeaderDateRange } from './myShowHeaderFormat';
@@ -172,6 +171,13 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
     !isPastShow &&
     editableOrders.length === 0 &&
     orderStates.some(({ state }) => state.canRequestPostDeadlineHelp);
+  // The show's one entry window line, said once on the card (MYK9-3294).
+  const entryWindowText =
+    editableOrders.length > 0 && group.entryCloseDate
+      ? `Change entries through ${formatShortCalendarDate(group.entryCloseDate)}`
+      : needsPostDeadlineHelp
+        ? 'Entries closed'
+        : null;
 
   // A show day is a day on which one of the exhibitor's entered classes runs, in
   // that trial's own zone (never the browser's). The at-show page answers
@@ -238,18 +244,6 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 )}
               </>
             )}
-            {money.kind === 'settled' && <SettledMoneyMeta orders={group.orders} />}
-            {money.kind === 'pay-at-show' && <span>Pay at show</span>}
-            {editableOrders.length > 0 && group.entryCloseDate && (
-              <>
-                <span>Entries close {formatShortCalendarDate(group.entryCloseDate)}</span>
-              </>
-            )}
-            {needsPostDeadlineHelp && (
-              <>
-                <span>Entries closed</span>
-              </>
-            )}
           </p>
           {street && <MyShowAddressLine street={street} />}
         </div>
@@ -275,6 +269,14 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
           />
         </div>
       </div>
+
+      <ShowStatusLine
+        money={money}
+        orders={allOrders}
+        showId={group.showId}
+        isPastShow={isPastShow}
+        entryWindowText={entryWindowText}
+      />
 
       {hasClassToday && (
         <Link
@@ -307,29 +309,6 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
           payment look lost. */}
       {moneyUnknown && (
         <UnconfirmedReadNotice detail="Payment amounts are hidden until we can confirm them. Receipts, under Actions above, still open." />
-      )}
-
-      {/* INTENT: a show's balance due is always visible on its own card, never collapsed behind a
-          disclosure. Owner decision 2026-12-20 (MYK9-3294): the Finish paying button lives once,
-          in Needs your attention at the top of My Shows; the card keeps the balance as text. The
-          all-shows total that used to sit above the cards was removed on the owner's decision of
-          2026-11-14 (MYK9-2030) because two totals on one page disagreed; do not add it back. */}
-      {money.kind === 'balance-due' && (
-        <div
-          data-testid="show-balance-due"
-          className="myk9-entries-strip border-warning/20 bg-warning/10 text-warning"
-        >
-          <div className="min-w-0">
-            <p className="myk9-entries-strip-head">
-              {formatDogNamesPossessive(money.dueDogNames)}{' '}
-              {money.dueDogNames.length > 1 ? 'entries are' : 'entry is'} waiting on payment
-            </p>
-            <p className="myk9-entries-strip-body">
-              {formatPaymentCents(money.amountCents, 'USD')} in entry fees due.{' '}
-              {balanceDueWhereToPay(money.paymentHref, group.showId)}
-            </p>
-          </div>
-        </div>
       )}
 
       {money.kind === 'unresolved' && (
@@ -478,17 +457,3 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
     </section>
   );
 };
-
-/**
- * Where the card's balance strip sends the exhibitor. It mirrors the Needs your attention item for
- * the same show: a cart link there means a Finish paying button; without one, the item shows the
- * same fallback named here, so the card never points at a button that is not on the page.
- */
-export function balanceDueWhereToPay(
-  paymentHref: string | null,
-  showId: string | undefined
-): string {
-  if (paymentHref) return 'Finish paying is under Needs your attention, at the top of this page.';
-  if (showId) return 'Contact the show secretary to pay.';
-  return 'Payment options are still loading.';
-}

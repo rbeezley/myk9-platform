@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3326",
+  "kb": 2,
+  "reason": "Add another entry opens the person form at once (a small arrival hook) and the slide-over panel returns focus to the dog search when its opener is gone; the build measured 0.2 KB over."
+}

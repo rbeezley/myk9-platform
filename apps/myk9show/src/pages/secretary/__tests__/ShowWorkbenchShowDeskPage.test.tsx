@@ -503,7 +503,7 @@ describe('ShowWorkbenchShowDeskPage', () => {
     expect(row).toHaveAttribute('data-href', '/secretary/messages?showId=show-1&compose=1');
   });
 
-  it('offers Sent messages as the plain history door, and Entry fees and Entry limits as deep links (MYK9-3054)', async () => {
+  it('offers Messages as the plain history door, and Entry fees and Entry limits as deep links (MYK9-3054)', async () => {
     getEntriesForShowMock.mockResolvedValue({ data: [], error: null });
     renderPage();
 
@@ -862,6 +862,18 @@ describe('ShowWorkbenchShowDeskPage', () => {
       await openMenu();
       await waitFor(() => expect(rowBadges()).toEqual(['1 open', null]));
       // The combined count lives on the Needs Attention tab; the header keeps only incidents.
+      expect(screen.queryByTestId('header-actions-badge')).toBeNull();
+    });
+
+    it('stays bare with several open tasks and no incident (MYK9-3254)', async () => {
+      deskSignals.tasks = [
+        { id: 't1', status: 'todo' },
+        { id: 't2', status: 'todo' },
+        { id: 't3', status: 'todo' },
+      ];
+      await openMenu();
+      await waitFor(() => expect(rowBadges()).toEqual(['3 open', null]));
+      // Incidents only: tasks and every other attention source are counted on the Needs Attention tab.
       expect(screen.queryByTestId('header-actions-badge')).toBeNull();
     });
 

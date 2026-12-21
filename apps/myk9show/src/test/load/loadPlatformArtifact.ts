@@ -151,7 +151,8 @@ function assertPlatformPayload(platform: PlatformObservation | undefined): void 
       typeof connections !== 'object' ||
       connections === null ||
       typeof connections.attempts !== 'number' ||
-      typeof connections.succeeded !== 'number'
+      typeof connections.succeeded !== 'number' ||
+      (connections.failures !== undefined && !Array.isArray(connections.failures))
     ) {
       throw incomplete;
     }

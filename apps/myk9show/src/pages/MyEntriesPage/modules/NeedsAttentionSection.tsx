@@ -1,7 +1,9 @@
 /**
- * "Needs your attention" on My Shows (MYK9-3294): the one place an exhibitor pays a balance.
- * Renders nothing when nothing is owed or money could not be confirmed; it never shows an
- * all-clear, because an empty list is not proof (the read may still be settling).
+ * "Needs your attention" on My Shows (MYK9-3294): the one place an exhibitor pays a balance or
+ * an offered wait-list spot. Offers come first, soonest claim-by first, because they lapse;
+ * balances follow, soonest show first. Renders nothing when nothing is owed or money could not
+ * be confirmed; it never shows an all-clear, because an empty list is not proof (the read may
+ * still be settling).
  *
  * @module MyEntriesPage/modules/NeedsAttentionSection
  */
@@ -12,15 +14,22 @@ import { Button } from '@/components/ui/button';
 import { formatPaymentCents } from '@/features/payments/moneyPresentation';
 import { cn } from '@/lib/utils';
 import type { UserEntriesSource } from '@/services/database/entries/userEntriesRead';
+import type { WaitListEntry } from '@/types/waitlist-types';
+import { AttentionOfferItem } from './AttentionOfferItem';
+import { attentionOffers } from './waitlistOfferState';
 import type { MyEntry } from './my-entries-types';
 import { formatDogNamesPossessive, formatShowHeaderDateRange } from './myShowHeaderFormat';
 import { buildAttentionPayments, type AttentionPayment } from './needsAttention';
+import type { WaitlistActions } from './useWaitlistActions';
 
 interface NeedsAttentionSectionProps {
   /** Every order the exhibitor has, never the filtered list. */
   orders: MyEntry[];
   now: Date;
   source: UserEntriesSource;
+  /** The exhibitor's wait-list places; offers among them are listed here with their pay button. */
+  waitlistEntries?: readonly WaitListEntry[];
+  waitlistActions?: WaitlistActions;
 }
 
 function PaymentItem({ item, first }: { item: AttentionPayment; first: boolean }) {
@@ -68,9 +77,16 @@ function PaymentItem({ item, first }: { item: AttentionPayment; first: boolean }
   );
 }
 
-export function NeedsAttentionSection({ orders, now, source }: NeedsAttentionSectionProps) {
+export function NeedsAttentionSection({
+  orders,
+  now,
+  source,
+  waitlistEntries = [],
+  waitlistActions,
+}: NeedsAttentionSectionProps) {
   const items = buildAttentionPayments(orders, now, source);
-  if (items.length === 0) return null;
+  const offers = waitlistActions ? attentionOffers(waitlistEntries, waitlistActions.now) : [];
+  if (items.length === 0 && offers.length === 0) return null;
   return (
     <section
       aria-labelledby="needs-attention-heading"
@@ -81,8 +97,17 @@ export function NeedsAttentionSection({ orders, now, source }: NeedsAttentionSec
         Needs your attention
       </h2>
       <ul className="space-y-2">
+        {waitlistActions &&
+          offers.map((entry, index) => (
+            <AttentionOfferItem
+              key={entry.id}
+              entry={entry}
+              actions={waitlistActions}
+              first={index === 0}
+            />
+          ))}
         {items.map((item, index) => (
-          <PaymentItem key={item.key} item={item} first={index === 0} />
+          <PaymentItem key={item.key} item={item} first={offers.length === 0 && index === 0} />
         ))}
       </ul>
     </section>

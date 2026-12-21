@@ -7,6 +7,13 @@
 import { useMemo } from 'react';
 import { createSelfCheckinBatchLoader } from './selfCheckinBatch';
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { selfCheckinKeys } from './selfCheckinRefresh';
+
+export {
+  refreshSelfCheckinAfterClassSync,
+  SELF_CHECKIN_REFRESH_MIN_AGE_MS,
+  selfCheckinKeys,
+} from './selfCheckinRefresh';
 import { supabase } from '@/services/database/supabaseClient';
 import { resolveCheckinCascade } from '@myk9/secretary';
 
@@ -83,7 +90,7 @@ function useSelfCheckinQueries(classIds: string[]) {
   const loadSettings = useMemo(() => createSelfCheckinBatchLoader(), []);
   return useQueries({
     queries: classIds.map(classId => ({
-      queryKey: ['classes', classId, 'selfCheckin'],
+      queryKey: selfCheckinKeys.forClass(classId),
       queryFn: () => loadSettings(classId),
       staleTime: 5 * 60 * 1000,
       gcTime: 10 * 60 * 1000,
@@ -152,7 +159,7 @@ export function useSelfCheckinStateMap(classIds: string[]): Record<string, SelfC
 
 export function useSelfCheckinEnabled(classId: string | null): SelfCheckinResult {
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['classes', classId, 'selfCheckin'],
+    queryKey: selfCheckinKeys.forClass(classId),
     queryFn: () => fetchSelfCheckinEnabled(classId!),
     enabled: !!classId,
     staleTime: 5 * 60 * 1000, // 5 min — rarely changes mid-show

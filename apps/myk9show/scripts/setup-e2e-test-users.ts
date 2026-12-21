@@ -21,6 +21,10 @@ import {
   type DemoAccountAddress,
 } from './demoAccountNames';
 import {
+  LOAD_EXHIBITOR_EMAILS,
+  LOAD_EXHIBITOR_PASSWORD_ENV,
+} from '../src/test/load/loadExhibitors';
+import {
   planAccountProvisioning,
   planRoleReconciliation,
   resolveEffectiveSetupMode,
@@ -184,6 +188,20 @@ const CANONICAL_TEST_USERS: TestUser[] = [
     roles: ['exhibitor'],
     optional: true,
   },
+  // MYK9-3335 per-exhibitor load accounts: each owns two or three load dogs, so a load
+  // exhibitor looks like a real one instead of one account owning all 1,260 entries.
+  // supabase/seed-load-fixture.sql hands each dog to its account when the account exists.
+  // optional for the same reason as the load secretaries: one shared password env, set only
+  // where the rehearsal is run.
+  ...LOAD_EXHIBITOR_EMAILS.map((email, index): TestUser => ({
+    email,
+    passwordEnv: LOAD_EXHIBITOR_PASSWORD_ENV,
+    firstName: 'Fixture',
+    lastName: `Exhibitor ${String(index + 1).padStart(2, '0')}`,
+    address: DEMO_ACCOUNT_ADDRESSES['exhibitor@myk9t.com']!,
+    roles: ['exhibitor'],
+    optional: true,
+  })),
 ];
 
 const provisioningPlan = planAccountProvisioning(CANONICAL_TEST_USERS, process.env);
@@ -197,9 +215,19 @@ if (provisioningPlan.missingRequired.length > 0) {
   process.exit(1);
 }
 
+// One line per unset password, not per account: the load exhibitors share one password env.
+const skippedByPasswordEnv = new Map<string, string[]>();
 for (const user of provisioningPlan.skipped) {
+  skippedByPasswordEnv.set(user.passwordEnv, [
+    ...(skippedByPasswordEnv.get(user.passwordEnv) ?? []),
+    user.email,
+  ]);
+}
+for (const [passwordEnv, emails] of skippedByPasswordEnv) {
+  const [first] = emails;
   console.warn(
-    `Skipping ${user.email}: ${user.passwordEnv} is not set. ` +
+    `Skipping ${first}${emails.length > 1 ? ` and ${emails.length - 1} more` : ''}: ` +
+      `${passwordEnv} is not set. ` +
       'Club-scope tests that sign in as this account cannot run until it is.'
   );
 }
@@ -344,6 +372,52 @@ async function reconcileRoles(
   }
 }
 
+/**
+ * The account's auth user, searching every page. listUsers returns 50 users by default, and this
+ * script now provisions over a hundred, so an unpaged lookup misses accounts on a re-run and then
+ * tries to create them again.
+ */
+async function findAuthUserByEmail(email: string): Promise<User | undefined> {
+  const perPage = 200;
+  for (let page = 1; page <= 50; page += 1) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage });
+    if (error) throw new Error(`Auth user lookup failed: ${error.message}`);
+    const match = data.users.find(candidate => candidate.email?.toLowerCase() === email);
+    if (match) return match;
+    if (data.users.length < perPage) return undefined;
+  }
+  return undefined;
+}
+
+/**
+ * A load exhibitor must not be sent to /onboarding, or every browser session for it waits on a
+ * page that never renders (MYK9-3335). Mirrors scripts/entry-rush-fixture.ts.
+ */
+async function completeOnboarding(authUserId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from('exhibitor_profiles')
+    .update({ onboarding_completed_at: new Date().toISOString() })
+    .eq('auth_user_id', authUserId)
+    .is('onboarding_completed_at', null)
+    .select('id');
+  if (error) throw new Error(`Exhibitor onboarding update failed: ${error.message}`);
+  if (data && data.length > 0) {
+    console.log('  Exhibitor onboarding completed');
+    return;
+  }
+  // Nothing to update: either already complete, or the profile row does not exist at all, which
+  // would send every browser session for this account to /onboarding.
+  const { data: existing, error: lookupError } = await supabase
+    .from('exhibitor_profiles')
+    .select('id')
+    .eq('auth_user_id', authUserId)
+    .maybeSingle();
+  if (lookupError) throw new Error(`Exhibitor profile lookup failed: ${lookupError.message}`);
+  if (!existing)
+    throw new Error('No exhibitor_profiles row for this account; cannot mark onboarding complete');
+  console.log('  Exhibitor onboarding already complete');
+}
+
 async function createTestUser(user: TestUser): Promise<TestUserResult> {
   const { email, passwordEnv, firstName, lastName, address, roles } = user;
   const password = process.env[passwordEnv];
@@ -363,10 +437,7 @@ async function createTestUser(user: TestUser): Promise<TestUserResult> {
   console.log(`\nProcessing: ${email}`);
 
   try {
-    const { data: existingUsers } = await supabase.auth.admin.listUsers();
-    const existingUser = (existingUsers?.users as User[] | undefined)?.find(
-      candidate => candidate.email === email
-    );
+    const existingUser = await findAuthUserByEmail(email);
     let userId: string;
 
     if (existingUser) {
@@ -457,6 +528,7 @@ async function createTestUser(user: TestUser): Promise<TestUserResult> {
       throw new Error('No people profile ID - cannot reconcile RBAC roles');
     } else {
       await reconcileRoles(peopleId, userId, roles);
+      if (!isPreview && LOAD_EXHIBITOR_EMAILS.includes(email)) await completeOnboarding(userId);
     }
 
     return { success: true, email, userId };

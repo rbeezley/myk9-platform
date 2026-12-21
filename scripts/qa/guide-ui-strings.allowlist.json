@@ -561,6 +561,22 @@
       {
         "text": "Needs your attention",
         "why": "not-yet-walked"
+      },
+      {
+        "text": "Options",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Change or leave this class",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Change check-in",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Move to a different class",
+        "why": "not-yet-walked"
       }
     ],
     "docs/user-guides/judge-steward-quickstart.md": [
@@ -1148,10 +1164,6 @@
       },
       {
         "text": "Send a message",
-        "why": "not-yet-walked"
-      },
-      {
-        "text": "Sent messages",
         "why": "not-yet-walked"
       },
       {

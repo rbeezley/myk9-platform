@@ -131,7 +131,7 @@ _Step 4 — Receipt:_
 9. After payment, you're returned to myK9Show with **Entry Submitted Successfully!** and your confirmation number.
 10. Your entry starts as **Pending review** — it moves to **Accepted** once the secretary reviews it.
 
-**Entered the wrong class?** Leaving a class and entering another are separate steps. On **My Shows**, use **Pull or withdraw…** on the class row (Section 9), then the show's **Actions → Add entry** to pick the right class. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
+**Entered the wrong class?** On **My Shows**, open the class row's **Options** menu and choose **Change or leave this class**. It lists what you can do for that class. Use **Move to a different class** when it is offered: it asks the secretary to move the entry, so you keep your entry and do not enter again. If you already asked, the row says the change is waiting for the secretary, and **Take back request** cancels it. If you are unsure, use **Message the show secretary** under **Actions** before you pull or withdraw (Section 9), because leaving a class does not by itself refund the fee. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
 
 ### Waitlists are free
 
@@ -141,7 +141,7 @@ If a class is full and the show allows a waitlist, you can join it at no cost. Y
 
 A full class reads **Full: join waitlist** on the class step. If the full class is the only one you picked, the payment step says joining a waitlist is free and the button is **Join waitlist**. If you picked it alongside classes that have room, you pay for those classes as usual, and the full class is added to the waitlist with them. Your dog's place then shows on **My Shows** under **My Waitlist Positions**.
 
-When a spot opens for your dog, its card reads **Spot offered** with a **Claim by** time. Choose **Review price and pay** to see the total, then pay by card to take the spot. Choose **Decline** to give it up: myK9Show asks **Give up this spot?**, because the spot goes to the next dog and you can't get it back. **Keep my spot** closes the question and changes nothing.
+When a spot opens for your dog, its card reads **Spot offered** with a **Claim by** time, and the offer is listed under **Needs your attention** at the top of **My Shows**. Choose **Review price and pay** there to see the total, then pay by card to take the spot. Choose **Decline** to give it up: myK9Show asks **Give up this spot?**, because the spot goes to the next dog and you can't get it back. **Keep my spot** closes the question and changes nothing.
 
 To leave a waitlist, open **My Shows**, find the dog under **My Waitlist Positions**, tap **Leave waitlist**, then confirm it in the dialog.
 
@@ -171,6 +171,8 @@ Each show on **My Shows** has its own **Actions** menu (on a phone, the **…** 
 | **Declined**           | Your entry was not approved — contact the secretary |
 
 When your entry is accepted, you get a confirmation email, if the show sends emails.
+
+Under each show's name, one status line says where things stand: Paid, with how many classes are accepted and how many are pending review, or Waiting on payment, with the amount due. Paid and accepted are separate: a paid entry can still be pending review. While you can still change your entries, the card also gives the last day you can change them.
 
 **Unpaid entries:** A show you still owe for says so on its card, with the amount due. To pay, use **Needs your attention** at the top of My Shows: each show you owe for is listed there, soonest show first, with its own **Finish paying** button. The service fee is shown before you pay.
 
@@ -221,7 +223,7 @@ On the day of the trial, on My Shows, a class that is open for check-in shows a 
 
 ![E-14: Entry card — a class row with the Check in link and the Check in for button](../screenshots/E-14.png)
 
-Once you check in, the class row reads **checked in** and the dog's card shows **Checked in**. Use **change** on the row to tell the secretary you are **at the gate**, have a **conflict**, or that the dog is **pulled** from that class. That last choice only tells the secretary. It does not withdraw the entry or change the fee.
+Once you check in, the class row reads **checked in** and the dog's card shows **Checked in**. Use **Change check-in** in the row's **Options** menu to tell the secretary you are **at the gate**, have a **conflict**, or that the dog is **pulled** from that class. That last choice only tells the secretary. It does not withdraw the entry or change the fee.
 
 ![E-15: Entry card — Checked in badge and a class row reading checked in](../screenshots/E-15.png)
 
@@ -266,7 +268,7 @@ The reasons a show accepts depend on its registry: AKC and UKC accept both; ASCA
 
 To leave a class:
 
-1. On **My Shows**, find the class on your dog's card and tap **Pull or withdraw…**.
+1. On **My Shows**, find the class on your dog's card, tap **Options**, then **Change or leave this class**, then **Pull or withdraw**.
 2. Choose **Withdraw** (and pick the reason) or **Pull**.
 3. Confirm with **Withdraw entry** or **Pull entry**. **Keep my entry** closes without changing anything.
 

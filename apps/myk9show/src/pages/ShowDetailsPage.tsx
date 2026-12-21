@@ -610,7 +610,6 @@ const ShowDetailsPage: React.FC = () => {
           heroViewer={heroViewerFromUser(user)}
           show={actualCurrentShow}
           showId={showId}
-          breadcrumbs={breadcrumbs}
           catalogEntryCount={catalogEntryCount}
           canonicalShowHref={canonicalShowHref}
           activeManagementSection={activeManagementSection}

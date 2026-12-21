@@ -282,9 +282,11 @@ export function EntryManagementCockpit({
       {!trialScopePending && cockpit.queueTotalsDescribeWholeShow && (
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <p className="text-sm text-muted-foreground" data-testid="registration-totals">
-            {cockpit.queueTotals.registrationCount}{' '}
+            {cockpit.queueTotals.registrationCount}
+            {'\u00a0'}
             {cockpit.queueTotals.registrationCount === 1 ? 'form' : 'forms'} ·{' '}
-            {cockpit.queueTotals.entryCount}{' '}
+            {cockpit.queueTotals.entryCount}
+            {'\u00a0'}
             {cockpit.queueTotals.entryCount === 1 ? 'entry' : 'entries'}
           </p>
           {/* A show-wide fact: shown only where the totals line is (nothing narrows the list), so

@@ -233,7 +233,7 @@ export default function SecretaryMessagesPage() {
         )}
       >
         <div className="p-4 border-b flex items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold">Sent messages</h1>
+          <h1 className="text-lg font-semibold">Messages</h1>
         </div>
         <div className="border-b px-4 py-3 flex flex-col gap-2">
           <ListViewTabs

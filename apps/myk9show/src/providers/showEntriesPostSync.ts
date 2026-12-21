@@ -1,6 +1,16 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
+import { refreshSelfCheckinAfterClassSync } from '@/hooks/queries/selfCheckinRefresh';
 import { getPostSyncInvalidationKeys } from './replicationSyncStatus';
+
+/**
+ * Invalidate one replicated table's queries after it synced. The self check-in answers left the
+ * `['classes']` prefix (MYK9-3252), so a class download also sends their one shared refresh.
+ */
+export function invalidateSyncedTable(queryClient: QueryClient, tableName: string): void {
+  void queryClient.invalidateQueries({ queryKey: [tableName] });
+  if (tableName === 'classes') void refreshSelfCheckinAfterClassSync(queryClient);
+}
 
 /**
  * After a successful scoped `entries` pass, make the show's canonical entries
@@ -61,8 +71,12 @@ export function invalidatePostSyncQueries(
   if (partialRetry && !tableNames.includes('shows') && succeeded.length > 0) {
     keys.push(['shows']);
   }
-  return Promise.all(
-    keys.map(queryKey =>
+  const classRefresh = tableNames.includes('classes')
+    ? [refreshSelfCheckinAfterClassSync(queryClient)]
+    : [];
+  return Promise.all([
+    ...classRefresh,
+    ...keys.map(queryKey =>
       queryClient.invalidateQueries({
         queryKey,
         predicate: query => {
@@ -74,6 +88,6 @@ export function invalidatePostSyncQueries(
           );
         },
       })
-    )
-  );
+    ),
+  ]);
 }

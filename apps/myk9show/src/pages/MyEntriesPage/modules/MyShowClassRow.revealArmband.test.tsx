@@ -3,6 +3,7 @@
  * card and in the check-in dialog. `MyEntry.dogName` / `armband` mirror the order's FIRST dog
  * only, so on a two-dog order the second dog's row used to carry the first dog's armband.
  */
+import { chooseClassOption, optionsButtonName } from './classDoor.testHelpers';
 import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -71,8 +72,10 @@ describe('second dog on a two-dog order (MYK9-2776)', () => {
   it("opens the check-in dialog with the second dog's name and armband", async () => {
     const { onOpenCheckIn } = renderTwoDogOrder({ checkInStatus: 'at-gate' });
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Change check-in for Willow, Container Novice A' })
+    await chooseClassOption(
+      userEvent.setup(),
+      screen.getByRole('button', { name: optionsButtonName('Willow', 'Container Novice A') }),
+      'Change check-in for Willow, Container Novice A'
     );
 
     expect(onOpenCheckIn).toHaveBeenCalledWith(

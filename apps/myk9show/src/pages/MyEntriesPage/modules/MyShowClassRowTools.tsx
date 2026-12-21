@@ -1,11 +1,23 @@
 /**
- * The secondary line of a My Shows class row (MYK9-2988): change check-in, requirements and the
- * one "Change or leave this class" door (MYK9-3180), each labelled in words and at least 44px tall.
+ * The secondary controls of a My Shows class row: one labelled "Options" menu per class
+ * (MYK9-3294, plan phase 2) holding Change check-in, the one "Change or leave this class" door
+ * (MYK9-3180) and Requirements (MYK9-2137). Every item opens a dialog or sheet that already
+ * existed; the menu only collapses three links per row into one control. The row's own Check in
+ * action and the class change waiting line stay on the row. The menu has its own grid cell
+ * (`.myk9-entries-class-options`) so it sits at the row's end instead of adding a line.
  *
  * @module MyEntriesPage/modules/MyShowClassRowTools
  */
 
 import React from 'react';
+import { MoreHorizontal } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { ClassChangeRowControls } from './ClassChangeRowControls';
 import { ClassDoorSheet } from './ClassDoorSheet';
 import { classDoorButtonId } from './dogCardAnchor';
@@ -71,52 +83,80 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
   const [changeOpen, setChangeOpen] = React.useState(false);
   const [waiting, setWaiting] = React.useState(false);
   const hasDoor = canChange || canLeave;
+  const canChangeCheckIn = CHANGEABLE.has(kind) && dogOrder !== undefined;
+  const hasRequirements = Boolean(cls.classId) && !cls.unresolved;
+  const rowName = classWhen ? `${dogName}, ${cls.name}, ${classWhen}` : `${dogName}, ${cls.name}`;
   return (
-    <span className="myk9-entries-class-tools">
-      {CHANGEABLE.has(kind) && dogOrder && (
-        <>
-          <button
-            type="button"
-            onClick={() => onOpenCheckIn(dogOrder, cls)}
-            aria-label={`Change check-in for ${dogName}, ${cls.name}`}
-            className={LINK_CLASS}
-          >
-            Change check-in
-          </button>
-        </>
-      )}
-      {/* The one destructive verb on this page, anchored to the row that
-            owns it. Muted rather than `text-destructive`: it sits beside a
-            check-in control the exhibitor uses far more often, and the
-            chooser it opens is where the consequences are stated. */}
-      <ClassChangeRowControls
-        cls={cls}
-        dogName={dogName}
-        showId={showId}
-        dogClassIds={dogClassIds}
-        allowSameDayMoveUps={order?.allowSameDayMoveUps}
-        canChange={canChange}
-        onChanged={onClassChanged}
-        sheetOpen={changeOpen}
-        onSheetOpenChange={setChangeOpen}
-        onWaitingChange={setWaiting}
-      />
-      {hasDoor && (
-        <>
-          <button
-            type="button"
-            id={classDoorButtonId(cls.id)}
-            onClick={() => setDoorOpen(true)}
-            aria-haspopup="dialog"
-            aria-label={
-              classWhen
-                ? `Change or leave this class: ${dogName}, ${cls.name}, ${classWhen}`
-                : `Change or leave this class: ${dogName}, ${cls.name}`
-            }
-            className={LINK_CLASS}
-          >
-            Change or leave this class
-          </button>
+    <>
+      <span className="myk9-entries-class-tools">
+        {/* The class change words (waiting, declined) stay on the row; its sheet is opened from
+          the door below (MYK9-3180). */}
+        <ClassChangeRowControls
+          cls={cls}
+          dogName={dogName}
+          showId={showId}
+          dogClassIds={dogClassIds}
+          allowSameDayMoveUps={order?.allowSameDayMoveUps}
+          canChange={canChange}
+          onChanged={onClassChanged}
+          sheetOpen={changeOpen}
+          onSheetOpenChange={setChangeOpen}
+          onWaitingChange={setWaiting}
+        />
+      </span>
+      {/* Its own grid cell: at the right of the row on a wide screen, beside the date on a phone. */}
+      <span className="myk9-entries-class-options">
+        {(canChangeCheckIn || hasDoor || hasRequirements) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild nativeButton>
+              {/* Keeps the door's id: the leave dialog returns focus here (dogCardAnchor). */}
+              <Button
+                type="button"
+                variant="outline"
+                id={classDoorButtonId(cls.id)}
+                aria-label={`Options for ${rowName}`}
+                className="min-h-[44px] min-w-[44px] gap-1.5"
+              >
+                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                {/* The word goes on the narrowest phones so the date keeps its line. */}
+                <span className="myk9-entries-class-options-label">Options</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-64">
+              {canChangeCheckIn && dogOrder && (
+                <DropdownMenuItem
+                  onClick={() => onOpenCheckIn(dogOrder, cls)}
+                  aria-label={`Change check-in for ${dogName}, ${cls.name}`}
+                  className="min-h-[44px] cursor-pointer"
+                >
+                  Change check-in
+                </DropdownMenuItem>
+              )}
+              {/* The one destructive door on this page, anchored to the class it acts on. The
+                sheet it opens is where the consequences are stated. */}
+              {hasDoor && (
+                <DropdownMenuItem
+                  onClick={() => setDoorOpen(true)}
+                  aria-label={`Change or leave this class: ${rowName}`}
+                  className="min-h-[44px] cursor-pointer"
+                >
+                  Change or leave this class
+                </DropdownMenuItem>
+              )}
+              {/* MYK9-2137: the same read-only Requirements view Ringside's class card opens. */}
+              {hasRequirements && (
+                <DropdownMenuItem
+                  onClick={() => onOpenRequirements()}
+                  aria-label={`Requirements for ${cls.name}`}
+                  className="min-h-[44px] cursor-pointer"
+                >
+                  Requirements
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {hasDoor && (
           <ClassDoorSheet
             open={doorOpen}
             onOpenChange={setDoorOpen}
@@ -127,22 +167,8 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
             onChangeHandler={onChangeHandler}
             onTakeOut={canLeave ? () => onLeaveClass(cls, classWhen) : undefined}
           />
-        </>
-      )}
-      {/* MYK9-2137: the same read-only Requirements view Ringside's class card opens. */}
-      {cls.classId && !cls.unresolved && (
-        <>
-          <button
-            type="button"
-            onClick={() => onOpenRequirements()}
-            aria-label={`Requirements for ${cls.name}`}
-            aria-haspopup="dialog"
-            className={LINK_CLASS}
-          >
-            Requirements
-          </button>
-        </>
-      )}
-    </span>
+        )}
+      </span>
+    </>
   );
 };

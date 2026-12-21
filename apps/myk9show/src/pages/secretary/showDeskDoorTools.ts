@@ -27,7 +27,7 @@ export function buildShowDeskDoorTools(
     sentMessages: {
       id: 'sent-messages',
       group: 'show-day',
-      title: 'Sent messages',
+      title: 'Messages',
       summary: "Read this show's messages and replies",
       href: messages,
       content: null,

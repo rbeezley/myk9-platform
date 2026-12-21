@@ -269,12 +269,18 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     const dogName = entry.callName;
     const exhibitor = await signedInPage(browser, signInAsExhibitor, '/exhibitor/entries');
 
-    // MYK9-3180: one "Change or leave this class" door; Move to a different class is its first choice.
-    const door = classRow(exhibitor, dogName, FROM_CLASS_NAME).getByRole('button', {
-      name: new RegExp(`^Change or leave this class: ${dogName}, ${FROM_CLASS_NAME}`),
+    // MYK9-3180/3294: the row's Options menu holds one "Change or leave this class" door; Move to
+    // a different class is its first choice.
+    const options = classRow(exhibitor, dogName, FROM_CLASS_NAME).getByRole('button', {
+      name: new RegExp(`^Options for ${dogName}, ${FROM_CLASS_NAME}`),
     });
-    await expect(door).toBeVisible({ timeout: 60_000 });
-    await door.click();
+    await expect(options).toBeVisible({ timeout: 60_000 });
+    await options.click();
+    await exhibitor
+      .getByRole('menuitem', {
+        name: new RegExp(`^Change or leave this class: ${dogName}, ${FROM_CLASS_NAME}`),
+      })
+      .click();
     await exhibitor.getByRole('button', { name: /^Move to a different class/ }).click();
     const sheet = exhibitor.getByRole('dialog');
     await sheet.getByRole('radio', { name: new RegExp(`^${TO_CLASS_NAME}`) }).click();
@@ -375,7 +381,10 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     // The door stays while the dog can still leave; only its Move choice follows the switch.
     const openDoor = async () => {
       await row()
-        .getByRole('button', {
+        .getByRole('button', { name: new RegExp(`^Options for ${dogName}, ${FROM_CLASS_NAME}`) })
+        .click();
+      await exhibitor
+        .getByRole('menuitem', {
           name: new RegExp(`^Change or leave this class: ${dogName}, ${FROM_CLASS_NAME}`),
         })
         .click();

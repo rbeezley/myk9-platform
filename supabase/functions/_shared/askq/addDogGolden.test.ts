@@ -84,7 +84,7 @@ describe('MYK9-2473 drop my dog and get my money back (exhibitor, guides source)
   it('prints the path, the pull-refund rule and the fee sentence from the picked blocks', () => {
     const parsed = parseSupportAnswer(
       pickReply(
-        blockIdFor('exhibitor-guide', 'tap Pull or withdraw…'),
+        blockIdFor('exhibitor-guide', 'then Change or leave this class, then Pull or withdraw'),
         blockIdFor('exhibitor-guide', "Refunds for a pull are at the club's discretion."),
         blockIdFor('exhibitor-guide', 'Any refund returns the entry fee only.')
       ),
@@ -92,7 +92,10 @@ describe('MYK9-2473 drop my dog and get my money back (exhibitor, guides source)
     );
 
     expect(parsed.escalation).toBeNull();
-    expect(parsed.answerText).toContain('Pull or withdraw…');
+    // MYK9-3294: the path now runs through the class row's Options menu.
+    expect(parsed.answerText).toContain(
+      'tap Options, then Change or leave this class, then Pull or withdraw.'
+    );
     expect(parsed.answerText).toContain("Refunds for a pull are at the club's discretion.");
     expect(parsed.answerText).toContain('Any refund returns the entry fee only.');
     expect(parsed.answerText).not.toContain('Remove entry');

@@ -1,3 +1,4 @@
+import { describeWriteSeries } from './loadWriteSeries';
 import {
   LOAD_WORKLOAD_KNOWN_GAPS,
   LOAD_WORKLOAD_PHASE,
@@ -22,6 +23,8 @@ import { renderStartDistribution } from './loadStartDistribution';
 import { renderDatabaseActivity } from './loadPlatformDatabase';
 import { renderPressureEvidence } from './loadPlatformPressure';
 import { renderResourceEvidence } from './loadPlatformResources';
+import { describePersistenceVerifications } from './loadPersistenceReport';
+import { describePeakConnections, describeSamplingMisses } from './loadPlatformSamplingReport';
 import { renderDatabaseCost } from './loadStatementCost';
 
 /** The version a record carries, or an honest gap for one written before versions existed. */
@@ -197,7 +200,8 @@ ${noVerdict}${notComparable}- Generated: ${evidence.generatedAt}
 - Prepared/open ringside sessions: ${evidence.observation.ringsideSessions}
 - Sessions configured/prepared/started/completed/failed/peak-active: ${lifecycle.configuredSessions} / ${lifecycle.preparedSessions} / ${lifecycle.startedWorkflows} / ${lifecycle.completedWorkflows} / ${lifecycle.failedWorkflows} / ${lifecycle.peakActiveWorkflows}
 - Ringside configured/prepared/started/completed/failed/peak-active: ${lifecycle.configuredRingsideSessions} / ${lifecycle.preparedRingsideSessions} / ${lifecycle.startedRingsideWorkflows} / ${lifecycle.completedRingsideWorkflows} / ${lifecycle.failedRingsideWorkflows} / ${lifecycle.peakActiveRingsideWorkflows}
-- Scoring/API p95: ${evidence.observation.scoringWriteP95Ms} / ${evidence.observation.apiP95Ms} ms
+- Scoring/API p95: ${evidence.observation.scoringWriteP95Ms} / ${evidence.observation.apiP95Ms} ms (every response on the endpoint, preflights and 304s included; the contract metric)
+- Method-aware series (browser requests, no preflights or 304s; informational, no threshold reads it): ${describeWriteSeries(evidence.observation.writeSeries)}
 - Page p95 (informational, not gating; interpret with generator evidence): ${evidence.observation.pageP95Ms} ms
 - Requests/failures/workflow failures: ${evidence.observation.requestCount} / ${evidence.observation.failedRequestCount} / ${evidence.observation.workflowFailures}
 - Requests by generator (browser/API virtual user): ${evidence.observation.browserRequestCount ?? evidence.observation.requestCount} / ${evidence.observation.virtualUserRequestCount ?? 0} — an API virtual user issues the same requests but never paints, so it cannot catch a client-side rendering regression
@@ -212,11 +216,12 @@ ${noVerdict}${notComparable}- Generated: ${evidence.generatedAt}
 - Writes parked as refused on devices: ${evidence.observation.parkedReplicationWrites}
 - Replication queue telemetry failures: ${evidence.observation.queueTelemetryFailures}
 - Persisted scores expected/observed: ${evidence.observation.expectedPersistedScores} / ${evidence.observation.persistedScores}
-- Platform CPU/IO peak: ${platform?.peakCpuPercent ?? 'missing'} / ${platform?.peakIoPercent ?? 'missing'}%
+${describePersistenceVerifications(evidence.observation.persistenceVerifications)}- Platform CPU/IO peak: ${platform?.peakCpuPercent ?? 'missing'} / ${platform?.peakIoPercent ?? 'missing'}%
 - Observed CPU/IO peak (lower bound; reported even when sampling was incomplete): ${platform?.observedPeakCpuPercent ?? 'missing'} / ${platform?.observedPeakIoPercent ?? 'missing'}%
 - Observed connections peak (lower bound): ${platform?.observedPeakConnections ?? 'missing'}
-- Database connections peak/cap: ${platform?.peakConnections ?? 'missing'} / ${platform?.connectionCap ?? 'missing'}
+- Database connections peak/cap: ${describePeakConnections(platform)} / ${platform?.connectionCap ?? 'missing'}
 - Sampling coverage resource/connection: ${samplingCoverage(platform?.resourceSampling)} / ${samplingCoverage(platform?.connectionSampling)}
+- Missed samples resource / connection: ${describeSamplingMisses(platform)}
 - API errors by code (status): ${formatApiErrorCounts(evidence.observation.apiErrorCounts)}
 - pg_stat_statements deltas: ${platform?.statementDeltas.length ?? 0}
 - Scheduled/health-snapshot write deltas: ${platform?.scheduledWriteCapture ? (platform.scheduledWriteCapture.enabled ? ((platform.scheduledWriteDeltas?.map(delta => `${delta.source}=${delta.writes} ${delta.unit}`).join(', ') || '0') ?? 'missing') : 'disabled') : 'missing'}

@@ -178,6 +178,28 @@ describe('rankLauncherRows: the order typed results rank in', () => {
     ]);
   });
 
+  it('ranks an exact alias above letters scattered through a label (MYK9-3316)', () => {
+    const ranked = rankLauncherRows(
+      [
+        row('financial', 'Financial report', 'action'),
+        row('limits', 'Entry limits', 'action', ['cap']),
+      ],
+      'cap'
+    );
+    expect(ranked.map(r => r.id)).toEqual(['limits', 'financial']);
+  });
+
+  it('ranks letters scattered through a label above letters scattered through an alias (MYK9-3316)', () => {
+    const ranked = rankLauncherRows(
+      [
+        row('alias-scatter', 'Zebra tools', 'action', ['cash payments']),
+        row('label-scatter', 'Financial report', 'action'),
+      ],
+      'cap'
+    );
+    expect(ranked.map(r => r.id)).toEqual(['label-scatter', 'alias-scatter']);
+  });
+
   it('finds an action by an alias it never displays', () => {
     expect(rankLauncherRows(rows, 'new').map(r => r.id)).toEqual(['create-dog']);
   });

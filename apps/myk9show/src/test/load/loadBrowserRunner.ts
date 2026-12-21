@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { signInAsExhibitor, signInAsSecretary } from '../e2e/helpers/testUsers';
+import { signIn, signInAsSecretary } from '../e2e/helpers/testUsers';
 import { assertApplicationTarget } from './loadAppTarget';
 import {
   buildSessionAssignments,
@@ -14,6 +14,14 @@ import {
   LOAD_SHOW_ENTRY_COUNT,
   LOAD_SHOW_ID,
 } from './loadFixture';
+import {
+  assertLoadExhibitorsProvisioned,
+  assignExhibitorAccounts,
+  loadExhibitorEmail,
+  loadExhibitorProfile,
+  resolveLoadExhibitorPassword,
+  signInLoadExhibitor,
+} from './loadExhibitors';
 import { assertCanonicalFixture } from './loadFixturePreflight';
 import { LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT } from './loadClassColumns';
 import { generationOptionsFor, planGeneration } from './loadGenerationPlan';
@@ -113,6 +121,7 @@ export async function runBrowserLoad(
 ): Promise<BrowserLoadResult> {
   await assertApplicationTarget(browser, target);
   await assertCanonicalFixture();
+  await assertLoadExhibitorsProvisioned();
   const metrics = new LoadMetrics();
   const failurePages = new FailurePageStateCollector(options.shard?.index ?? 0);
   const allAssignments = buildSessionAssignments(scenario, options.smoke === true);
@@ -179,14 +188,40 @@ export async function runBrowserLoad(
     // resolves through four arms and one of them is club-scoped.
     assertScopedToOwnShow(staffAuth.map(entry => entry.scope));
     const secretaryState = await step('secretary browser sign-in', () =>
-      createAuthState(browser, target.baseUrl, 'secretary')
+      createAuthState(browser, target.baseUrl, { role: 'secretary' })
     );
-    const exhibitorState = await step('exhibitor browser sign-in', () =>
-      createAuthState(browser, target.baseUrl, 'exhibitor')
-    );
-    const exhibitorAccessToken = await step('exhibitor token', () =>
-      exhibitorAccessTokenFor(supabaseUrl, anonKey)
-    );
+    // Each exhibitor session acts as its own load account (MYK9-3335), so a shard signs in only
+    // the accounts its sessions use: browsers get a stored browser state, readers an API token.
+    const exhibitorPassword = resolveLoadExhibitorPassword(process.env);
+    // From the whole scenario, not this shard's slice: a slice would restart every shard at the
+    // first account and leave most accounts idle.
+    const exhibitorAccounts = assignExhibitorAccounts(allAssignments);
+    const accountsFor = (sessions: readonly LoadSessionAssignment[]) => [
+      ...new Set(sessions.flatMap(session => exhibitorAccounts.get(session.sequence) ?? [])),
+    ];
+    const exhibitorStates = new Map<number, Awaited<ReturnType<typeof createAuthState>>>();
+    for (const ordinal of accountsFor(generation.browser)) {
+      exhibitorStates.set(
+        ordinal,
+        await step(`exhibitor browser sign-in ${ordinal}`, () =>
+          createAuthState(browser, target.baseUrl, {
+            role: 'exhibitor',
+            email: loadExhibitorEmail(ordinal),
+            password: exhibitorPassword,
+            ...loadExhibitorProfile(ordinal),
+          })
+        )
+      );
+    }
+    const exhibitorTokens = new Map<number, string>();
+    for (const ordinal of accountsFor(generation.virtualUser)) {
+      exhibitorTokens.set(
+        ordinal,
+        await step(`exhibitor token ${ordinal}`, () =>
+          signInLoadExhibitor(supabaseUrl, anonKey, ordinal, exhibitorPassword)
+        )
+      );
+    }
     const secretaryTokens = new Map(
       staffAuth.map(entry => [entry.scope.showIndex, entry.accessToken])
     );
@@ -198,7 +233,10 @@ export async function runBrowserLoad(
         // different mutation from the staff check-in. Running it under staff
         // credentials would exercise the secretary path and report it as
         // exhibitor coverage.
-        const storageState = assignment.role === 'exhibitor' ? exhibitorState : secretaryState;
+        const storageState =
+          assignment.role === 'exhibitor'
+            ? exhibitorStates.get(exhibitorAccounts.get(assignment.sequence) ?? 0)
+            : secretaryState;
         // The production bundle registers the PWA (main.tsx gates on !DEV), so each
         // fresh context would Workbox-precache the whole 41 MB manifest inside the
         // measurement window. Real devices pay that once and arrive warm; 100 cold
@@ -221,9 +259,9 @@ export async function runBrowserLoad(
       virtualUsers = new VirtualUserFleet(generation.virtualUser, {
         supabaseUrl,
         anonKey,
-        accessTokenFor: (role, showIndex) =>
+        accessTokenFor: (role, showIndex, assignment) =>
           role === 'exhibitor'
-            ? exhibitorAccessToken
+            ? (exhibitorTokens.get(exhibitorAccounts.get(assignment.sequence) ?? 0) ?? '')
             : (secretaryTokens.get(showIndex) ?? secretaryTokens.get(0) ?? ''),
         classColumnSelect: LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT,
         countEveryPass: process.env.LOAD_TEST_COUNT_EVERY_PASS === 'true',
@@ -387,6 +425,7 @@ export async function runBrowserLoad(
       expectedPersistedScores: scoredEntryIds.size,
       persistedScores: persistence.count,
       persistenceFailures: persistence.failures,
+      persistenceVerification: persistence.verification,
       platform,
     });
     return {
@@ -492,20 +531,40 @@ function pageRoute(page: Page): string {
   }
 }
 
-async function createAuthState(browser: Browser, baseURL: string, role: 'secretary' | 'exhibitor') {
+type AuthStateAccount =
+  | { readonly role: 'secretary' }
+  | {
+      readonly role: 'exhibitor';
+      readonly email: string;
+      readonly password: string;
+      readonly showId: string;
+      readonly ownEntryCount: number;
+    };
+
+async function createAuthState(browser: Browser, baseURL: string, account: AuthStateAccount) {
   const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
   const page = await context.newPage();
   try {
     const warmFixture = loadEntryFixture(1);
     const warmPath = `/at-show/${LOAD_SHOW_ID}/class/${warmFixture.classId}`;
     const signInOptions = LOAD_HARNESS_SIGN_IN_OPTIONS;
-    if (role === 'secretary') await signInAsSecretary(page, '/shows', signInOptions);
-    else await signInAsExhibitor(page, '/shows', signInOptions);
+    if (account.role === 'secretary') await signInAsSecretary(page, '/shows', signInOptions);
+    else await signIn(page, account.email, account.password, '/shows', signInOptions);
     await page.waitForFunction(
       ({ key, value }) => localStorage.getItem(key) === value,
       { key: ENTRY_RESULT_REPLICA_VERSION_KEY, value: ENTRY_RESULT_REPLICA_VERSION },
       { timeout: 90_000 }
     );
+    if (account.role === 'exhibitor') {
+      // An exhibitor holds its own show, not show 0's 517 entries, so warm it on that show and
+      // wait until it has at least its own entries, or its first sync lands in the timed window.
+      await page.goto(`/shows/${account.showId}?tab=my-entries`, {
+        waitUntil: 'domcontentloaded',
+        timeout: 45_000,
+      });
+      await waitForReplicatedEntrySync(page, account.showId, account.ownEntryCount, true);
+      return await context.storageState({ indexedDB: true });
+    }
     await page.goto(warmPath, { waitUntil: 'domcontentloaded', timeout: 45_000 });
     await waitForReplicatedEntrySync(page, LOAD_SHOW_ID, LOAD_SHOW_ENTRY_COUNT);
     await waitForReplicatedEntry(page, warmFixture.entryId, warmFixture.classId);
@@ -705,19 +764,6 @@ function requiredEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is required to drive API-level virtual readers.`);
   return value;
-}
-
-/** One exhibitor token serves every exhibitor reader; they share a scope. */
-async function exhibitorAccessTokenFor(supabaseUrl: string, anonKey: string): Promise<string> {
-  const email = process.env.E2E_DEMO_EXHIBITOR_EMAIL ?? 'exhibitor@myk9t.com';
-  const password = process.env.E2E_DEMO_EXHIBITOR_PASSWORD;
-  if (!password) throw new Error('E2E_DEMO_EXHIBITOR_PASSWORD is required for virtual readers.');
-  const { accessToken } = await authenticateAndResolveScope(supabaseUrl, anonKey, {
-    email,
-    password,
-    showIndex: 0,
-  });
-  return accessToken;
 }
 
 function emptySessionResult(): SessionResult {

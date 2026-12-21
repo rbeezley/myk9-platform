@@ -10,6 +10,15 @@ const section = readFileSync(
   resolve(__dirname, '../../pages/MyEntriesPage/modules/WaitListSection.tsx'),
   'utf8'
 );
+// MYK9-3294: the pay button lives in Needs your attention; the shared hook owns the deep-link focus.
+const attentionOffer = readFileSync(
+  resolve(__dirname, '../../pages/MyEntriesPage/modules/AttentionOfferItem.tsx'),
+  'utf8'
+);
+const actions = readFileSync(
+  resolve(__dirname, '../../pages/MyEntriesPage/modules/useWaitlistActions.ts'),
+  'utf8'
+);
 
 describe('My Entries waitlist-offer recovery wiring', () => {
   it('fetches the promoted entry for actions and fetches a terminal row only when the owner deep-links to it', () => {
@@ -29,10 +38,12 @@ describe('My Entries waitlist-offer recovery wiring', () => {
 
   it('renders accessible offer actions and focuses the deep-linked row without a new route', () => {
     expect(section).toContain('role="region"');
-    expect(section).toContain('Review price and pay');
+    expect(attentionOffer).toContain('Review price and pay');
+    expect(attentionOffer).toContain('min-h-[44px]');
     expect(section).toContain('Decline');
     expect(section).toContain('min-h-[44px]');
-    expect(section).toContain("scrollIntoView({ behavior: 'smooth', block: 'center' })");
-    expect(section).not.toContain('WaitListPaymentPage');
+    expect(actions).toContain("scrollIntoView({ behavior: 'smooth', block: 'center' })");
+    for (const source of [section, attentionOffer, actions])
+      expect(source).not.toContain('WaitListPaymentPage');
   });
 });

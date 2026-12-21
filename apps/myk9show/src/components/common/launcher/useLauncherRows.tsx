@@ -18,6 +18,7 @@ import type { AppAction } from '@/features/actions/actionRegistry';
 import { useCommandMenuContext } from '@/features/command-menu/commandMenuContextStore';
 import { buildContextualNavigationCommands } from '@/features/command-menu/contextualCommands';
 import {
+  CREATE_GROUP_ID,
   groupRankedRows,
   launcherMatch,
   MAX_DATA_RESULTS,
@@ -268,6 +269,17 @@ export function useLauncherRows(
     [groups]
   );
 
+  // The groups whose rows act on the open show: its tool groups, not the global Create new.
+  const showToolGroupIds = useMemo(
+    () =>
+      new Set(
+        isShowToolsMenu
+          ? groups.filter(group => group.id !== CREATE_GROUP_ID).map(group => group.id)
+          : []
+      ),
+    [groups, isShowToolsMenu]
+  );
+
   const results = useMemo<LauncherGroupData[]>(() => {
     if (!search.trim()) return [];
     // Entries (at most three, capped in their hook) and directory records each keep their own
@@ -295,8 +307,27 @@ export function useLauncherRows(
         return row.kind === 'data' ? RECORDS_GROUP : (actionGroup.get(row.id) ?? GO_TO_GROUP);
       },
       row => (launcherMatch(row, search)?.prefix ? 0 : 1)
-    ).map(({ id, group, rows }) => ({ id, heading: group.heading, rows }));
-  }, [actionGroup, contextual, entryRows, groups, places, recordRows, search]);
+    ).map(({ id, group, rows }) => ({
+      id,
+      heading: group.heading,
+      rows,
+      // The open show's own tools and entries; Create new, places and records are global, so they
+      // never carry the show's name (MYK9-3316).
+      ...(showName && (group.id === ENTRIES_GROUP.id || showToolGroupIds.has(group.id))
+        ? { showScoped: true }
+        : {}),
+    }));
+  }, [
+    actionGroup,
+    contextual,
+    entryRows,
+    groups,
+    places,
+    recordRows,
+    search,
+    showName,
+    showToolGroupIds,
+  ]);
 
   return { groups, results, entriesStatus, showName, showDates, isShowToolsMenu };
 }

@@ -56,7 +56,7 @@ describe('ShowHeader host club', () => {
 });
 
 describe('ShowHeader on a phone (MYK9-2969)', () => {
-  it('offers a 44px back link to the list beside the name, shown below sm only', () => {
+  it('offers a 44px back link to the list beside the name, shown below md only (MYK9-3247: the workbench has no breadcrumb row)', () => {
     render(
       <MemoryRouter>
         <ShowHeader name="Test Show" backHref="/shows" entryCount={null} controls={null} />
@@ -64,7 +64,7 @@ describe('ShowHeader on a phone (MYK9-2969)', () => {
     );
     const back = screen.getByRole('link', { name: 'Back to Shows' });
     expect(back).toHaveAttribute('href', '/shows');
-    expect(back).toHaveClass('h-11', 'w-11', 'sm:hidden');
+    expect(back).toHaveClass('h-11', 'w-11', 'md:hidden');
   });
 
   it('names Show Desk when the chevron goes there instead of the list (MYK9-3056)', () => {
@@ -88,10 +88,10 @@ describe('ShowHeader on a phone (MYK9-2969)', () => {
   it('draws no back link, and keeps the host club visible, when no back target is given', () => {
     renderHeader();
     expect(screen.queryByRole('link', { name: 'Back to Shows' })).toBeNull();
-    expect(screen.getByText('Bergen KC')).not.toHaveClass('max-sm:hidden');
+    expect(screen.getByText('Bergen KC')).not.toHaveClass('max-md:hidden');
   });
 
-  it('hides the host club below sm when the back link stands in for the breadcrumb', () => {
+  it('hides the host club below md when the back link stands in for the breadcrumb', () => {
     render(
       <MemoryRouter>
         <ShowHeader
@@ -103,6 +103,6 @@ describe('ShowHeader on a phone (MYK9-2969)', () => {
         />
       </MemoryRouter>
     );
-    expect(screen.getByText('Bergen KC')).toHaveClass('max-sm:hidden');
+    expect(screen.getByText('Bergen KC')).toHaveClass('max-md:hidden');
   });
 });

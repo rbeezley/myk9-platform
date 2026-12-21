@@ -6,6 +6,7 @@
  * catch changes between preparation and load. A post-reseed failure still runs
  * the workflow's mandatory restoration because its ownership marker is set.
  */
+import { resolveLoadExhibitorPassword } from '../src/test/load/loadExhibitors';
 import {
   assertScopedToOwnShow,
   assertStaffCredentialsComplete,
@@ -16,6 +17,8 @@ import {
 async function main(): Promise<void> {
   const resolved = resolveStaffCredentials(process.env);
   assertStaffCredentialsComplete(resolved);
+  // MYK9-3335: each exhibitor session is its own account, so the shared password must be set.
+  resolveLoadExhibitorPassword(process.env);
   if (process.argv.includes('--verify-scope')) {
     const url = process.env.VITE_SUPABASE_URL;
     const anonKey = process.env.VITE_SUPABASE_ANON_KEY;

@@ -8,7 +8,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { chooseDoorOption, doorButtonName } from './classDoor.testHelpers';
+import {
+  chooseDoorOption,
+  doorButtonName,
+  expectNoDoorOption,
+  findClassOption,
+  optionsButtonName,
+} from './classDoor.testHelpers';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import { getEntryStatusKindForDisplay } from '@/services/entryDisplay/entryDisplaySelectors';
 import { mapEntryStatus } from '@/services/entryDisplay/entryStatusUiAdapter';
@@ -182,7 +188,7 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
 
     await chooseDoorOption(
       userEvent.setup(),
-      screen.getByRole('button', { name: doorButtonName('Juni', 'Interior Advanced') }),
+      screen.getByRole('button', { name: optionsButtonName('Juni', 'Interior Advanced') }),
       /^Change who handles Juni/
     );
 
@@ -208,7 +214,7 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
     // the class rather than the whole string.
     await chooseDoorOption(
       user,
-      screen.getByRole('button', { name: doorButtonName('Juni', 'Exterior Excellent') }),
+      screen.getByRole('button', { name: optionsButtonName('Juni', 'Exterior Excellent') }),
       /^Pull or withdraw Juni/
     );
 
@@ -231,31 +237,44 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
   // WCAG 2.5.3 Label in Name. Asserted as a RELATION between the two strings,
   // not as a hard-coded name: a future rewording of either has to keep them
   // consistent, which a literal expectation would not enforce.
-  it('has an accessible name that starts with its visible label', () => {
+  it('has accessible names that start with their visible labels', async () => {
     renderRows([liveRow([aheadClass()])]);
 
-    const control = screen.getByRole('button', { name: /^Change or leave this class/ });
-    const visible = control.textContent?.trim() ?? '';
-    const accessible = control.getAttribute('aria-label') ?? '';
-
-    expect(visible).toBe('Change or leave this class');
-    expect(control).toHaveClass('min-h-[44px]');
-    expect(accessible.toLowerCase().startsWith(visible.toLowerCase())).toBe(true);
-    // Still carries the disambiguators the act needs.
-    expect(accessible).toContain('Juni');
-    expect(accessible).toContain('Interior Advanced');
+    const options = screen.getByRole('button', { name: optionsButtonName('Juni') });
+    const item = await findClassOption(userEvent.setup(), options, doorButtonName('Juni'));
+    for (const [control, label] of [
+      [options, 'Options'],
+      [item, 'Change or leave this class'],
+    ] as const) {
+      const visible = control.textContent?.trim() ?? '';
+      const accessible = control.getAttribute('aria-label') ?? '';
+      expect(visible).toBe(label);
+      expect(accessible.toLowerCase().startsWith(visible.toLowerCase())).toBe(true);
+      // Still carries the disambiguators the act needs.
+      expect(accessible).toContain('Juni');
+      expect(accessible).toContain('Interior Advanced');
+    }
+    expect(options).toHaveClass('min-h-[44px]');
   });
 
   it('offers the control on every live row, and never in the menu', async () => {
     renderRows([liveRow([aheadClass()])]);
 
-    expect(screen.getByRole('button', { name: doorButtonName('Juni') })).toBeInTheDocument();
-    const menu = await openShowActions(userEvent.setup(), SHOW);
+    const user = userEvent.setup();
+    expect(
+      await findClassOption(
+        user,
+        screen.getByRole('button', { name: optionsButtonName('Juni') }),
+        doorButtonName('Juni')
+      )
+    ).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    const menu = await openShowActions(user, SHOW);
     expect(menu.queryByRole('menuitem', { name: /Withdraw/i })).not.toBeInTheDocument();
     expect(menu.queryByRole('menuitem', { name: /Leave/i })).not.toBeInTheDocument();
   });
 
-  it('withholds it once the class has run', () => {
+  it('withholds it once the class has run', async () => {
     renderRows([
       liveRow([aheadClass({ isScored: true, resultStatus: 'qualified' })], {
         showDate: day('2026-10-24'),
@@ -264,9 +283,7 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
     ]);
 
     expect(screen.getByText('Interior Advanced')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /^Change or leave this class:/ })
-    ).not.toBeInTheDocument();
+    await expectNoDoorOption();
   });
 
   // The row kind is derived from the LOSSLESS `entryStatusKind`, so the
@@ -274,7 +291,7 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
   // `entry_status` — a hand-set UI enum would not reach the branch at all.
   it.each(['withdrawn', 'scratched', 'moved', 'not_accepted'])(
     'withholds it once the entry is %s',
-    rawStatus => {
+    async rawStatus => {
       const kind = getEntryStatusKindForDisplay(rawStatus, null);
       renderRows([
         liveRow(
@@ -292,9 +309,7 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
       // Positive control: the row IS on screen, so the absence above is the
       // control being withheld rather than nothing having rendered.
       expect(screen.getByText('Interior Advanced')).toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', { name: /^Change or leave this class:/ })
-      ).not.toBeInTheDocument();
+      await expectNoDoorOption();
     }
   );
 
@@ -303,13 +318,11 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
   // `useShowRegistryId('')` never resolves, so the chooser opened with Withdraw
   // disabled under "Checking the show's rules…" forever while Pull — the arm
   // with no refund path — stayed clickable.
-  it('withholds it while the show relation is still replicating', () => {
+  it('withholds it while the show relation is still replicating', async () => {
     renderRows([liveRow([aheadClass()], { showId: '' })]);
 
     expect(screen.getByText('Interior Advanced')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /^Change or leave this class:/ })
-    ).not.toBeInTheDocument();
+    await expectNoDoorOption();
   });
 
   // Round 1, lens K (P3-1). `pulled` is a `check_in_status`, not a lifecycle
@@ -317,14 +330,17 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
   // (PRE_SHOW_CHECK_IN_STATUSES). Withholding the control meant a dog pulled at
   // the gate could never be converted into a RECORDED withdrawal, because the
   // "change" link beside it writes check-in alone.
-  it('still offers it on a pre-show row already pulled at check-in', () => {
+  it('still offers it on a pre-show row already pulled at check-in', async () => {
     renderRows([liveRow([aheadClass({ checkInStatus: 'pulled' })])]);
 
+    const options = screen.getByRole('button', {
+      name: optionsButtonName('Juni', 'Interior Advanced'),
+    });
     expect(
-      screen.getByRole('button', { name: doorButtonName('Juni', 'Interior Advanced') })
+      await findClassOption(userEvent.setup(), options, doorButtonName('Juni', 'Interior Advanced'))
     ).toBeInTheDocument();
-    // And the check-in "change" link is still there — the two do different things.
-    expect(screen.getByRole('button', { name: /Change check-in for Juni/ })).toBeInTheDocument();
+    // And the check-in change is still there — the two do different things.
+    expect(screen.getByRole('menuitem', { name: /Change check-in for Juni/ })).toBeInTheDocument();
   });
 
   // Round 1, lens K (P2-2) + the owner rule this PR states in its body and in
@@ -345,7 +361,7 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
     // ...but leaving the class is still offered, and still routes to THAT row.
     await chooseDoorOption(
       userEvent.setup(),
-      screen.getByRole('button', { name: doorButtonName('Juni', 'Interior Advanced') }),
+      screen.getByRole('button', { name: optionsButtonName('Juni', 'Interior Advanced') }),
       /^Pull or withdraw Juni/
     );
     expect(props.onLeaveClass).toHaveBeenCalledWith(
@@ -370,7 +386,7 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
       ]),
     ]);
 
-    const controls = screen.getAllByRole('button', { name: doorButtonName('Juni') });
+    const controls = screen.getAllByRole('button', { name: optionsButtonName('Juni') });
     expect(controls).toHaveLength(2);
     const names = controls.map(c => c.getAttribute('aria-label'));
     // The whole point: the two accessible names differ.
@@ -387,7 +403,7 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
     );
   });
 
-  it('withholds it once the show itself is over', () => {
+  it('withholds it once the show itself is over', async () => {
     renderRows([
       liveRow([aheadClass({ trialDate: day('2026-08-01') })], {
         showDate: day('2026-08-01'),
@@ -396,20 +412,16 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
     ]);
 
     expect(screen.getByText('Interior Advanced')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /^Change or leave this class:/ })
-    ).not.toBeInTheDocument();
+    await expectNoDoorOption();
   });
 
   // MYK9-778: the secretary's closeout ends the show too, even before its last
   // calendar day is behind us — and the server refuses an owner from then on.
   // The positive control is `liveRow([aheadClass()])` above, which offers it.
-  it('withholds it once the secretary has closed the show out', () => {
+  it('withholds it once the secretary has closed the show out', async () => {
     renderRows([liveRow([aheadClass()], { isShowClosedOut: true })]);
 
     expect(screen.getByText('Interior Advanced')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /^Change or leave this class:/ })
-    ).not.toBeInTheDocument();
+    await expectNoDoorOption();
   });
 });

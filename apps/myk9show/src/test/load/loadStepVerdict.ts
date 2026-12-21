@@ -1,5 +1,9 @@
 import { NO_ERROR_CODE } from './loadErrorCodes';
-import type { LoadEvaluation, LoadObservation } from './loadEvaluation';
+import {
+  persistenceIntegrityFailures,
+  type LoadEvaluation,
+  type LoadObservation,
+} from './loadEvaluation';
 
 /**
  * Pass criteria for one step of the Micro step series (MYK9-3026), set with the
@@ -45,6 +49,13 @@ export function evaluateStepVerdict(
     | 'platform'
     | 'apiErrorCounts'
     | 'sessionLifecycle'
+    | 'finalReplicationQueueDepth'
+    | 'parkedReplicationWrites'
+    | 'queueTelemetryFailures'
+    | 'expectedPersistedScores'
+    | 'persistedScores'
+    | 'persistenceFailures'
+    | 'persistenceVerifications'
   >,
   evaluation?: Pick<LoadEvaluation, 'verdict' | 'noVerdictReasons' | 'integrityFailures'>
 ): StepVerdict {
@@ -74,6 +85,22 @@ export function evaluateStepVerdict(
       failures.push(`Measurements were not valid: ${evaluation.integrityFailures.join(' ')}`);
     }
   }
+
+  // A write still unsent, parked as refused, or unreadable means a judge's score may be in flight.
+  // The G9 evaluator files a non-zero queue depth as a plain failure, not an integrity failure,
+  // so the step judges drainage itself. Missing or non-finite is a miss, never zero (MYK9-3332).
+  for (const [label, value] of [
+    ['Final replication queue depth', observation.finalReplicationQueueDepth],
+    ['Parked writes', observation.parkedReplicationWrites],
+    ['Queue telemetry failures', observation.queueTelemetryFailures],
+  ] as const) {
+    if (!finite(value)) {
+      failures.push(`${label} is missing, so drainage cannot be confirmed.`);
+    } else if (value !== 0) {
+      failures.push(`${label} was ${value}, not zero: writes were still unsent or refused.`);
+    }
+  }
+  for (const message of persistenceIntegrityFailures(observation)) failures.push(message);
 
   // Requests only: the aggregate errorRate also counts failed workflows, which this series
   // judges separately through completion, so a workflow failure must not fail this criterion.

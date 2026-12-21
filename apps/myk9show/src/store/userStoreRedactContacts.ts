@@ -53,7 +53,7 @@ export async function redactDirectoryContacts(
     await options.storage?.setItem(storageName, {
       // The incomplete flag outlives the strip: names are still a short copy (MYK9-2253).
       // No stamp: only a download restores the contact details (MYK9-3339).
-      state: { users, directoryIncomplete, directoryStamp: null },
+      state: { users, directoryIncomplete, directoryStamp: null, directoryAccess: null },
       version: options.version ?? 0,
     });
     return true;

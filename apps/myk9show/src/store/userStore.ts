@@ -65,6 +65,10 @@ export interface UserStore {
   directoryIncomplete: boolean;
   /** MYK9-3339: who the saved copy was downloaded for, and when. Saved with the copy. */
   directoryStamp: DirectoryStamp | null;
+  /** MYK9-3339: the roles the saved copy is held under, sorted and comma-joined. Saved with it. */
+  directoryAccess: string | null;
+  /** Records the roles; `discard` drops the copy read under roles this account no longer has. */
+  setAccess: (access: string, discard: boolean) => void;
 
   // Local-First Actions
   addUser: (userData: UserInput) => Promise<User>;
@@ -136,6 +140,12 @@ export const useUserStore = create<UserStore>()(
       error: null,
       directoryIncomplete: false,
       directoryStamp: null,
+      directoryAccess: null,
+      setAccess: (access, discard) =>
+        set({
+          directoryAccess: access,
+          ...(discard && { users: [], people: [], directoryStamp: null }),
+        }),
 
       // Database-First Implementation
       addUser: async (userData: UserInput): Promise<User> => {
@@ -296,7 +306,7 @@ export const useUserStore = create<UserStore>()(
         redactDirectoryContacts(
           useUserStore.persist,
           { users: get().users, directoryIncomplete: get().directoryIncomplete },
-          users => set({ users, people: users, directoryStamp: null })
+          users => set({ users, people: users, directoryStamp: null, directoryAccess: null })
         ),
 
       loadUsers: async (options = {}): Promise<void> => {
@@ -454,6 +464,7 @@ export const useUserStore = create<UserStore>()(
           error: null,
           directoryIncomplete: false,
           directoryStamp: null,
+          directoryAccess: null,
           selectedUser: null,
           isAddUserDialogOpen: false,
           isEditUserDialogOpen: false,

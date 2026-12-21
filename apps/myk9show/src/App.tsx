@@ -83,6 +83,9 @@ function UserDataInitializer() {
   // bulk fetch so a plain-exhibitor session never loads it. Re-runs if roles
   // resolve after `user` (RBAC loads async).
   const shouldLoad = shouldLoadPeopleDirectory(userWithRoles?.roles);
+  // MYK9-3339: the saved copy is only reused under the roles it was read with, so a role change
+  // runs the preload again.
+  const roleKey = [...(userWithRoles?.roles ?? [])].sort().join(',');
   // Roles are only truly resolved when RBAC finished AND userWithRoles is set —
   // `!rbacLoading` alone is true during the initial auth window (see helper).
   const rolesResolved = areRolesResolved({ rbacLoading, hasUserWithRoles: !!userWithRoles });
@@ -100,7 +103,7 @@ function UserDataInitializer() {
           // management route.
           const { preloadPeopleDirectory } =
             await import('@/services/database/users/peopleDirectoryPreload');
-          if (!cancelled) await preloadPeopleDirectory(user.id);
+          if (!cancelled) await preloadPeopleDirectory(user.id, roleKey.split(','));
         } catch (error) {
           logger.error('Failed to load user data after auth:', 'app', {}, error as Error);
         }
@@ -134,7 +137,7 @@ function UserDataInitializer() {
       cancelled = true;
       unsubscribe?.();
     };
-  }, [user, shouldLoad, rolesResolved]);
+  }, [user, shouldLoad, rolesResolved, roleKey]);
 
   return null;
 }

@@ -3,7 +3,10 @@ import { getOptimalStorage } from '@/services/database/storage-adapter';
 import type { UserStore } from './userStore';
 import { mustStripContacts, stripPeopleContacts } from './userStoreContactRedaction';
 
-export type SavedUserStore = Pick<UserStore, 'users' | 'directoryIncomplete' | 'directoryStamp'>;
+export type SavedUserStore = Pick<
+  UserStore,
+  'users' | 'directoryIncomplete' | 'directoryStamp' | 'directoryAccess'
+>;
 
 export const userStorePersistOptions: PersistOptions<UserStore, SavedUserStore> = {
   name: 'myk9show-user-storage',
@@ -13,6 +16,7 @@ export const userStorePersistOptions: PersistOptions<UserStore, SavedUserStore> 
     users: state.users,
     directoryIncomplete: state.directoryIncomplete,
     directoryStamp: state.directoryStamp,
+    directoryAccess: state.directoryAccess,
   }),
   // Sync `people` from `users` after rehydration so the two arrays
   // are always in sync.  `people` is NOT persisted (redundant copy),

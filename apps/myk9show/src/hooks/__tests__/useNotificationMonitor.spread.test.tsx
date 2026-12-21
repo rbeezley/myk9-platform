@@ -7,7 +7,11 @@ import type {
   ShowChangeStatus,
   ShowChangeStatusListener,
 } from '@/features/show-live-sync/showChangeSignal';
-import { resetShowNudgeGate, setShowNudgeRandom } from '@/features/show-live-sync/showNudgeGate';
+import {
+  resetShowNudgeGate,
+  setShowNudgeRandom,
+  showNudgeJitterMs,
+} from '@/features/show-live-sync/showNudgeGate';
 import { useNotificationMonitor } from '../useNotificationMonitor';
 import { classRow, entry } from './notificationMonitorFixtures';
 
@@ -195,6 +199,20 @@ describe('useNotificationMonitor request spread (MYK9-3334)', () => {
     expect(viewLookups().length).toBeGreaterThan(before);
   });
 
+  it('the highest role sets the width, so a secretary who is also an exhibitor stays tight', async () => {
+    const before = await mountAndSignal(0.5, 'class-other', ['exhibitor', 'secretary']);
+    await advance(1_899);
+    expect(viewLookups()).toHaveLength(before);
+    await advance(1);
+    expect(viewLookups()).toHaveLength(before + 1);
+  });
+
+  it("does not change the gate's shared width", async () => {
+    await mountAndSignal(0.5, 'class-other');
+    // A staff caller of the gate itself still gets the tight width.
+    expect(showNudgeJitterMs('judge')).toBe(1_500);
+  });
+
   it('staff keep the tight 3 s spread', async () => {
     const before = await mountAndSignal(0.5, 'class-other', ['secretary']);
     await advance(1_899);
@@ -215,6 +233,9 @@ describe('useNotificationMonitor request spread (MYK9-3334)', () => {
     await advance(1_399);
     expect(viewLookups()).toHaveLength(before);
     await advance(1);
+    expect(viewLookups()).toHaveLength(before + 1);
+    // Nothing else was scheduled by the follow-up signals.
+    await advance(10_000);
     expect(viewLookups()).toHaveLength(before + 1);
   });
 });

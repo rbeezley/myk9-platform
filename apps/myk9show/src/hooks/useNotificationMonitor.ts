@@ -14,7 +14,7 @@ import { useShowDayData } from '@/hooks/queries/useShowDayData';
 import { useShowStore } from '@/store/showStore';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
 import { getPrimaryRole } from '@/context/authContextHelpers';
-import { setShowNudgeSpread, showNudgeJitterMs } from '@/features/show-live-sync/showNudgeGate';
+import { showNudgeJitterMs } from '@/features/show-live-sync/showNudgeGate';
 import {
   subscribeToShowChanges,
   type ShowChangeSignal,
@@ -129,13 +129,10 @@ function buildResultsActionUrl(
 
 export function useNotificationMonitor(): void {
   const { userWithRoles, getUserRoles } = useAuthContext();
-  // The monitor runs on every route, not only under the show presence provider that sets the
-  // spread, so an exhibitor on Home or My Shows still gets the wide one (MYK9-3334).
-  const hasAccount = Boolean(userWithRoles);
-  useEffect(() => {
-    const roles = hasAccount ? getUserRoles?.() : undefined;
-    if (roles) setShowNudgeSpread(getPrimaryRole(roles));
-  }, [hasAccount, getUserRoles]);
+  // The monitor runs on every route, not only under the show presence provider, so it works out its
+  // own spread from the account's highest role and never writes the gate's shared width (MYK9-3334).
+  const spreadRoleRef = useRef<string | undefined>(undefined);
+  spreadRoleRef.current = userWithRoles ? getPrimaryRole(getUserRoles?.() ?? []) : undefined;
   const preferences = useNotificationStore(state => state.preferences);
   const { deliver } = useNotificationDelivery();
   const { activeShows } = useShowDayData();
@@ -608,15 +605,18 @@ export function useNotificationMonitor(): void {
       // forever (the wait now includes this device's spread, up to 10 s on an exhibitor phone).
       if (timer) return;
       // The device's own place in the show's spread, so every phone does not read at t+400 ms.
-      timer = setTimeout(() => {
-        timer = null;
-        // A hidden tab alerts on nothing; the resume refresh is a full baseline.
-        if (document.visibilityState === 'hidden' && awaySinceLastBaselineRef.current) {
-          fullPending = true;
-          return;
-        }
-        void refresh();
-      }, REFRESH_DEBOUNCE_MS + showNudgeJitterMs());
+      timer = setTimeout(
+        () => {
+          timer = null;
+          // A hidden tab alerts on nothing; the resume refresh is a full baseline.
+          if (document.visibilityState === 'hidden' && awaySinceLastBaselineRef.current) {
+            fullPending = true;
+            return;
+          }
+          void refresh();
+        },
+        REFRESH_DEBOUNCE_MS + showNudgeJitterMs(spreadRoleRef.current)
+      );
     };
 
     const onSignal = (showId: string, signal: ShowChangeSignal) => {

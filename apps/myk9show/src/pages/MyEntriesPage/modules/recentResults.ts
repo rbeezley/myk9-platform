@@ -9,14 +9,14 @@
 
 import { formatTrialLabel } from '@myk9/core';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
-import { buildResultCardModel, buildResultCardVisibility } from '@/features/result-card';
 import type { ResultCardModel } from '@/features/result-card';
 import { formatOwnResultLine } from '@/features/result-card/ownResultLine';
 import { isShowPastInTrialZones, showLastDayOf, showTrialZones } from './dayCheckIn';
 import type { MyShowClass, MyShowGroup } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
 import { formatShowHeaderDateRange } from './myShowHeaderFormat';
-import { isExpectedClass } from './myShowLifecycle';
+import { isAcceptedExpectedClass } from './showReviewCounts';
+import { buildDogScopedResultModel } from './useResultReveal';
 import { isLastDayPastInZones } from './showPastInZones';
 
 /** Days after a show's last day that its results stay at the top of My Shows. */
@@ -67,16 +67,14 @@ function isRecentlyEnded(group: MyShowGroup, now: Date, days: number): boolean {
 function rowState(
   cls: MyShowClass,
   order: MyEntry | undefined,
-  dogName: string,
+  dogId: string,
   seen: ReadonlySet<string>,
   revealEnabled: boolean
 ): RecentResultState {
-  if (revealEnabled && order) {
-    const model = buildResultCardModel({
-      entry: { ...order, dogName, classes: [cls] },
-      classEntry: cls,
-      visibility: buildResultCardVisibility(cls),
-    });
+  // The owning dog's view of the order, so a second dog's card carries its own armband.
+  const orderDog = order?.dogs.find(dog => dog.dogId === dogId);
+  if (revealEnabled && order && orderDog) {
+    const model = buildDogScopedResultModel(order, orderDog, cls);
     if (model && !seen.has(model.releaseKey)) return { kind: 'unseen', model };
   }
   const line = formatOwnResultLine({
@@ -92,9 +90,56 @@ function rowState(
     : { kind: 'not-posted' };
 }
 
+function buildRows(
+  group: MyShowGroup,
+  seenResultReleaseKeys: ReadonlySet<string>,
+  revealEnabled: boolean
+): RecentResultDog[] {
+  const ordersById = new Map(group.orders.map(order => [order.id, order]));
+  // Only classes the dog had a place in: a wait-list place or an entry still under review never ran.
+  const accepted = group.dogs.map(dog => ({
+    dog,
+    classes: dog.classes.filter(isAcceptedExpectedClass),
+  }));
+  const trialLabels = new Set(
+    accepted.flatMap(({ classes }) =>
+      classes.map(cls => formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber }))
+    )
+  );
+  const dogs: RecentResultDog[] = [];
+  for (const { dog, classes } of accepted) {
+    if (classes.length === 0) continue;
+    dogs.push({
+      dogId: dog.dogId,
+      dogName: dog.dogName,
+      rows: classes.map(cls => ({
+        key: cls.id,
+        className: cls.name,
+        when: [
+          trialLabels.size > 1
+            ? formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber })
+            : null,
+          cls.trialDate ? formatWeekdayMonthDay(cls.trialDate) : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        state: rowState(
+          cls,
+          ordersById.get(cls.orderId),
+          dog.dogId,
+          seenResultReleaseKeys,
+          revealEnabled
+        ),
+      })),
+    });
+  }
+  return dogs;
+}
+
 /**
- * The Results section's model, or null when no show ended in the last `days` days. With two
- * such shows, the one that ended last wins; the other stays under Past shows.
+ * The Results section's model, or null when no show the exhibitor's dogs ran in ended in the
+ * last `days` days. With two such shows, the one that ended last wins; the other stays under
+ * Past shows. A show with no accepted class is skipped, so it never hides an earlier one.
  */
 export function buildRecentResults(
   groups: readonly MyShowGroup[],
@@ -103,51 +148,21 @@ export function buildRecentResults(
   revealEnabled: boolean,
   days: number = RECENT_RESULTS_DAYS
 ): RecentResultsModel | null {
-  let latest: MyShowGroup | undefined;
+  let latest: { group: MyShowGroup; lastDay: Date; dogs: RecentResultDog[] } | undefined;
   for (const group of groups) {
     if (!group.showId || group.isShowCancelled || group.isShowUnreadable) continue;
     if (!isRecentlyEnded(group, now, days)) continue;
-    const lastDay = showLastDayOf(group)!;
-    if (!latest || lastDay.getTime() > showLastDayOf(latest)!.getTime()) latest = group;
+    const lastDay = showLastDayOf(group);
+    if (!lastDay || (latest && lastDay.getTime() <= latest.lastDay.getTime())) continue;
+    const dogs = buildRows(group, seenResultReleaseKeys, revealEnabled);
+    if (dogs.length > 0) latest = { group, lastDay, dogs };
   }
   if (!latest) return null;
-
-  const ordersById = new Map(latest.orders.map(order => [order.id, order]));
-  const trialLabels = new Set(
-    latest.dogs.flatMap(dog =>
-      dog.classes.map(cls =>
-        formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber })
-      )
-    )
-  );
-  const dogs: RecentResultDog[] = [];
-  for (const dog of latest.dogs) {
-    const rows = dog.classes.filter(isExpectedClass).map(cls => ({
-      key: cls.id,
-      className: cls.name,
-      when: [
-        trialLabels.size > 1
-          ? formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber })
-          : null,
-        cls.trialDate ? formatWeekdayMonthDay(cls.trialDate) : null,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      state: rowState(
-        cls,
-        ordersById.get(cls.orderId),
-        dog.dogName,
-        seenResultReleaseKeys,
-        revealEnabled
-      ),
-    }));
-    if (rows.length > 0) dogs.push({ dogId: dog.dogId, dogName: dog.dogName, rows });
-  }
-  if (dogs.length === 0) return null;
+  const { group, dogs } = latest;
   return {
-    showId: latest.showId,
-    showName: latest.showName,
-    dateRange: formatShowHeaderDateRange(latest.showDate, latest.showEndDate),
+    showId: group.showId,
+    showName: group.showName,
+    dateRange: formatShowHeaderDateRange(group.showDate, group.showEndDate),
     dogs,
     hasPreliminary: dogs.some(dog =>
       dog.rows.some(row => row.state.kind === 'result' && !row.state.official)

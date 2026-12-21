@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EntryStatus } from '@/types/show-registration-types';
 import { day, makeClass, makeRow, toOrders } from '@/test/fixtures/myShowsFixtures';
 import type { EntryClass, MyEntry } from './my-entries-types';
 import { groupEntriesByShow } from './groupEntriesByShow';
@@ -145,5 +146,65 @@ describe('buildRecentResults (MYK9-3294 phase 6)', () => {
       }),
     ]);
     expect(model?.showName).toBe('Later Show');
+  });
+  it("reveals a second dog's result with that dog's own name and armband", () => {
+    const model = build(
+      [
+        dogRow('ranger', 'Ranger', [makeClass({ id: 'r1', classId: 'k1', ...released })], {
+          registrationId: 'r-shared',
+          armband: '107',
+        }),
+        dogRow('willow', 'Willow', [makeClass({ id: 'w1', classId: 'k2', ...released })], {
+          registrationId: 'r-shared',
+          armband: '100',
+        }),
+      ],
+      AFTER,
+      new Set(),
+      true
+    );
+    const willow = model?.dogs.find(dog => dog.dogName === 'Willow');
+    const state = willow?.rows[0].state;
+    expect(state?.kind === 'unseen' && state.model).toMatchObject({
+      dogName: 'Willow',
+      armband: '100',
+    });
+  });
+
+  it('leaves out wait-list places and entries still under review', () => {
+    expect(
+      build([
+        dogRow('hazel', 'Hazel', [
+          makeClass({ id: 'w', classId: 'w', entryStatus: EntryStatus.WAITLIST }),
+          makeClass({ id: 'p', classId: 'p', entryStatus: EntryStatus.PENDING }),
+        ]),
+      ])
+    ).toBeNull();
+  });
+
+  it('skips a newer show where no class ran, keeping the earlier one', () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [makeClass(released)]),
+      dogRow(
+        'bear',
+        'Bear',
+        [
+          makeClass({
+            trialDate: day('2026-10-26'),
+            status: 'withdrawn',
+            entryStatusKind: 'withdrawn',
+          }),
+        ],
+        {
+          id: 'e-later',
+          registrationId: 'r-later',
+          showId: 'show-later',
+          showName: 'Later Show',
+          showDate: day('2026-10-26'),
+          showEndDate: day('2026-10-26'),
+        }
+      ),
+    ]);
+    expect(model?.showName).toBe('Heartland Scent Work Classic');
   });
 });

@@ -1,86 +1,220 @@
 /**
- * The My Shows show-day card's rows (MYK9-2988): for every show with a class today, one line per
- * dog naming its NEXT class today and that class's start time.
+ * The My Shows Today panel's model (MYK9-2988, MYK9-3294 phase 4): every class the exhibitor's
+ * dogs still have to run today, across every show running today, with the next run first.
  *
  * Built from the page's own show groups, the same ones the list below renders, so a dog's name,
- * class and time agree with its row and a cold offline replica cannot blank them. Dogs sort by
- * soonest next class so an imminent run is never the one hidden behind "+N more"; a dog with no
- * posted time sorts after timed ones, and a dog finished for the day sorts last.
+ * class and time agree with its row and a cold offline replica cannot blank them. Only posted
+ * facts are carried: a class with no posted start time goes to its own group and is never given
+ * a guessed place in the day, and a ring, armband or running order is shown only once posted.
  *
  * @module MyEntriesPage/modules/myShowsToday
  */
 
 import { parseStoredClockTime } from '@myk9/core/clock-time';
-import type { ShowTodayCardItem, ShowTodayDogLine } from '@/features/show-today/ShowTodayCard';
+import { zonedTimeToUtcDate } from '@/features/lifecycle-emails/schedule';
 import { isShowPastInTrialZones, trialDayState } from './dayCheckIn';
 import type { MyShowClass, MyShowGroup } from './groupEntriesByShow';
 import { isExpectedClass, isOutstandingClass } from './myShowLifecycle';
 import { isExhibitorInEntry } from './statusFilterPredicate';
 
-function minutes(time: string | undefined): number | null {
-  return time ? parseStoredClockTime(time) : null;
+/** One class a dog still has to run today. */
+export interface TodayRun {
+  /** The entry row id: unique across the page. */
+  key: string;
+  showId: string;
+  showName: string;
+  dogName: string;
+  /** Undefined until the secretary assigns one. */
+  armband: string | undefined;
+  className: string;
+  /** For the judge lookup; undefined on a row whose class has not replicated. */
+  classId: string | undefined;
+  /** As stored; undefined when the class has no posted time. */
+  startTime: string | undefined;
+  /** As stored; undefined until posted. */
+  ring: string | undefined;
+  /** The secretary's published running order; undefined until posted. */
+  runOrder: number | undefined;
 }
 
-function compareTimes(a: number | null, b: number | null): number {
-  if (a !== null && b !== null) return a - b;
-  if (a !== null) return -1;
-  if (b !== null) return 1;
-  return 0;
+/** One show running today, with the dogs that have finished there. */
+export interface TodayShow {
+  showId: string;
+  showName: string;
+  /** "Topeka, KS", or undefined when the show carries no city. */
+  place: string | undefined;
+  /** Dogs entered today whose classes are all done. */
+  finishedDogNames: string[];
 }
 
-export function buildShowTodayCardItems(
-  groups: readonly MyShowGroup[],
-  now: Date
-): ShowTodayCardItem[] {
-  const items: ShowTodayCardItem[] = [];
+export interface TodayPanelModel {
+  /** Shows running today for the exhibitor, the next run's show first. Empty: no panel. */
+  shows: TodayShow[];
+  /** The soonest timed run, or null when no run left today has a posted time. */
+  next: TodayRun | null;
+  /** The other timed runs, soonest first. */
+  later: TodayRun[];
+  /** Runs with no posted start time, in show then dog order. */
+  untimed: TodayRun[];
+  /** Today's date as the trial calendar reads it ("Sat, Jan 16"), when known. */
+  dayLabel: string | undefined;
+}
+
+const EMPTY: TodayPanelModel = {
+  shows: [],
+  next: null,
+  later: [],
+  untimed: [],
+  dayLabel: undefined,
+};
+
+/** Trials carry a resolved zone; the migration default covers legacy rows (as dayCheckIn). */
+const DEFAULT_TIMEZONE = 'America/New_York';
+
+/**
+ * The real instant a class starts: its posted wall-clock time on the trial's calendar day, in
+ * the trial's own zone. Null when no time is posted. Comparing instants, never bare clock times,
+ * keeps 11:15 AM Mountain after 11:00 AM Central on a two-zone day.
+ */
+function startInstant(cls: MyShowClass): number | null {
+  const at = cls.startTime ? parseStoredClockTime(cls.startTime) : null;
+  const date = cls.trialDate;
+  if (at === null || !date || Number.isNaN(date.getTime())) return null;
+  return zonedTimeToUtcDate(
+    {
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+      hour: Math.floor(at / 60),
+      minute: at % 60,
+      second: 0,
+      millisecond: 0,
+    },
+    cls.trialTimezone || DEFAULT_TIMEZONE
+  ).getTime();
+}
+
+/**
+ * "Sat, Jan 16" for a trial's calendar day. The trial date is a local-midnight Date for a
+ * calendar day, so midday UTC on that day reads back as the same day in every show zone.
+ */
+function trialDayLabel(cls: MyShowClass): string | undefined {
+  const date = cls.trialDate;
+  if (!date || Number.isNaN(date.getTime())) return undefined;
+  const midday = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(midday);
+}
+
+function placeOf(group: MyShowGroup): string | undefined {
+  const city = group.location?.city?.trim();
+  const state = group.location?.state?.trim();
+  if (!city) return undefined;
+  return state ? `${city}, ${state}` : city;
+}
+
+/** Classes the show still expects this dog in today: confirmed, not withdrawn, moved or pulled. */
+function todaysClasses(classes: readonly MyShowClass[], now: Date): MyShowClass[] {
+  return classes.filter(
+    cls =>
+      cls.status === 'entered' &&
+      cls.entryStatus !== undefined &&
+      isExhibitorInEntry({ entryStatus: cls.entryStatus }) &&
+      isExpectedClass(cls) &&
+      trialDayState(cls.trialDate, cls.trialTimezone, now) === 'today'
+  );
+}
+
+export function buildTodayPanel(groups: readonly MyShowGroup[], now: Date): TodayPanelModel {
+  const shows: TodayShow[] = [];
+  const timed: Array<{ run: TodayRun; at: number; showIndex: number }> = [];
+  const untimed: TodayRun[] = [];
+  let dayLabel: string | undefined;
   for (const group of groups) {
     // Not past, then the per-class trial-zone day decides. No device-calendar start-date filter:
     // an exhibitor west of the venue just after venue midnight must still see the first day.
     if (isShowPastInTrialZones(group, now)) continue;
     if (!group.showId || group.isShowUnreadable || group.isShowCancelled) continue;
-    const dogs: Array<ShowTodayDogLine & { sort: number | null }> = [];
-    for (const dog of group.dogs) {
-      // Classes the show still expects this dog in today: a confirmed entry (not pending, not
-      // withdrawn or moved), not pulled at the gate. A dog with none is not shown at all.
-      const todays: MyShowClass[] = dog.classes.filter(
-        cls =>
-          cls.status === 'entered' &&
-          cls.entryStatus !== undefined &&
-          isExhibitorInEntry({ entryStatus: cls.entryStatus }) &&
-          isExpectedClass(cls) &&
-          trialDayState(cls.trialDate, cls.trialTimezone, now) === 'today'
-      );
-      if (todays.length === 0) continue;
-      const upcoming = todays
-        .filter(isOutstandingClass)
-        .sort((a, b) => compareTimes(minutes(a.startTime), minutes(b.startTime)));
-      const next = upcoming[0];
-      dogs.push({
-        key: dog.id,
-        dogName: dog.dogName,
-        nextClassName: next?.name ?? null,
-        nextClassTime: next?.startTime ?? null,
-        nextClassRing: next?.ring ?? null,
-        allDone: !next,
-        sort: minutes(next?.startTime),
-      });
-    }
-    if (dogs.length === 0) continue;
-    dogs.sort((a, b) =>
-      a.allDone !== b.allDone ? (a.allDone ? 1 : -1) : compareTimes(a.sort, b.sort)
-    );
-    items.push({
+    const show: TodayShow = {
       showId: group.showId,
       showName: group.showName,
-      dogs: dogs.map(dog => ({
-        key: dog.key,
-        dogName: dog.dogName,
-        nextClassName: dog.nextClassName,
-        nextClassTime: dog.nextClassTime,
-        nextClassRing: dog.nextClassRing,
-        allDone: dog.allDone,
-      })),
-    });
+      place: placeOf(group),
+      finishedDogNames: [],
+    };
+    const showIndex = shows.length;
+    let entered = false;
+    for (const dog of group.dogs) {
+      const todays = todaysClasses(dog.classes, now);
+      if (todays.length === 0) continue;
+      entered = true;
+      dayLabel ??= trialDayLabel(todays[0]!);
+      const outstanding = todays.filter(isOutstandingClass);
+      if (outstanding.length === 0) {
+        show.finishedDogNames.push(dog.dogName);
+        continue;
+      }
+      for (const cls of outstanding) {
+        const run: TodayRun = {
+          key: cls.id,
+          showId: group.showId,
+          showName: group.showName,
+          dogName: dog.dogName,
+          armband: dog.armband,
+          className: cls.name,
+          classId: cls.classId,
+          startTime: cls.startTime,
+          ring: cls.ring,
+          runOrder: cls.runOrder != null && cls.runOrder > 0 ? cls.runOrder : undefined,
+        };
+        const at = startInstant(cls);
+        if (at === null) untimed.push(run);
+        else timed.push({ run, at, showIndex });
+      }
+    }
+    if (entered) shows.push(show);
   }
-  return items;
+  if (shows.length === 0) return EMPTY;
+
+  // Soonest start first. Two dogs in one class share its start time, so the secretary's posted
+  // running order decides between them; a dog with no posted order goes after one with an order.
+  timed.sort(
+    (a, b) =>
+      a.at - b.at ||
+      (a.run.runOrder ?? Number.MAX_SAFE_INTEGER) - (b.run.runOrder ?? Number.MAX_SAFE_INTEGER) ||
+      a.showIndex - b.showIndex
+  );
+  const runs = timed.map(item => item.run);
+  const next = runs[0] ?? null;
+  // The next run's show leads, so its Ringside link is the first one.
+  const ordered = next
+    ? [
+        ...shows.filter(s => s.showId === next.showId),
+        ...shows.filter(s => s.showId !== next.showId),
+      ]
+    : shows;
+  return { shows: ordered, next, later: runs.slice(1), untimed, dayLabel };
+}
+
+const COUNT_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
+
+/** "Bear", "Bear and Juni", "Bear, Juni and Willow". */
+export function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/**
+ * "Two shows today: A in Topeka, KS and B in Lawrence, KS." The app knows each show's town,
+ * not the drive between them, so it names the places and states no travel time.
+ */
+export function travelNote(shows: readonly TodayShow[]): string {
+  const count = COUNT_WORDS[shows.length] ?? String(shows.length);
+  const named = shows.map(show =>
+    show.place ? `${show.showName} in ${show.place}` : show.showName
+  );
+  return `${count} shows today: ${joinNames(named)}. Check each show's class times before you travel between them.`;
 }

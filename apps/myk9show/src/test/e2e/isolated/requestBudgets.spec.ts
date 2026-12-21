@@ -275,7 +275,7 @@ test('judge: ringside class list and scoring sheet', async ({ page, context }) =
 test('exhibitor: My Entries, run schedule, wizard, idle', async ({ page, context }) => {
   test.setTimeout(300_000);
   const todayShowId = await findShowDayShowId();
-  const entries: Screen = { path: /\/exhibitor\/entries/, text: /Next class today/i };
+  const entries: Screen = { path: /\/exhibitor\/entries/, text: /Open Ringside/i };
   const wizardPath = new RegExp(`/shows/${SHOW_ID}/register`);
   const meter = await Meter.attach(context, page, {
     'exhibitor-cold-my-entries-first-minute': entries,

@@ -17,11 +17,11 @@ import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { DrawRequestsCard } from './modules/DrawRequestsCard';
 import { holdsBackUnfilteredEmptyState, useDrawRequests } from './modules/useDrawRequests';
-import { ShowTodayCard } from '@/features/show-today/ShowTodayCard';
 import { useEntryCloseNow } from './modules/useEntryCloseNow';
 import { useTodayClock } from './modules/useTodayClock';
 import { groupEntriesByShow } from './modules/groupEntriesByShow';
-import { buildShowTodayCardItems } from './modules/myShowsToday';
+import { buildTodayPanel } from './modules/myShowsToday';
+import { TodayPanel } from './modules/TodayPanel';
 import { FinishSetupLine } from './modules/FinishSetupLine';
 import { NeedsAttentionSection } from './modules/NeedsAttentionSection';
 import { useWaitlistActions } from './modules/useWaitlistActions';
@@ -171,11 +171,11 @@ const MyEntriesPage: React.FC = () => {
   // rollover clock, so the card and the list's check-in rows never disagree about today.
   const closeNow = useEntryCloseNow(entries, true);
   const listNow = closeNow.getTime() > todayNow.getTime() ? closeNow : todayNow;
-  const todayCardItems = useMemo(
-    () => buildShowTodayCardItems(groupEntriesByShow(entries), todayNow),
+  const todayPanel = useMemo(
+    () => buildTodayPanel(groupEntriesByShow(entries), todayNow),
     [entries, todayNow]
   );
-  const showDayActive = todayCardItems.length > 0;
+  const showDayActive = todayPanel.shows.length > 0;
 
   const navigate = useNavigate();
 
@@ -280,7 +280,7 @@ const MyEntriesPage: React.FC = () => {
             {/* MYK9-2988 / MYK9-3294: a compact header, not a card, and no greeting. The button
               wraps under the heading on a narrow phone instead of crowding it (it touched the
               last letter of "My Shows" at 320px). On a show day "Find a show" drops to an
-              outline button, so the show-day card below carries the one filled action. */}
+              outline button, so the Today panel below carries the one filled action. */}
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
               <h1 className="min-w-0 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 My Shows
@@ -295,10 +295,10 @@ const MyEntriesPage: React.FC = () => {
               </Button>
             </div>
 
-            {/* Today's dog, class and time, with the one filled "Go to show day" action. Renders
-              nothing when no show is today. This is the surface an entered exhibitor lands on,
-              since HomeRedirect keeps them off Home (where the banner also mounts). */}
-            <ShowTodayCard items={todayCardItems} />
+            {/* The Today panel: the next run first, then the rest of the day, with the one filled
+              "Open Ringside" action. Renders nothing when no show is today. This is the surface an
+              entered exhibitor lands on, since HomeRedirect keeps them off Home. */}
+            <TodayPanel model={todayPanel} />
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />
             {/* All orders, never the filtered list, so a filter cannot hide money owed. */}

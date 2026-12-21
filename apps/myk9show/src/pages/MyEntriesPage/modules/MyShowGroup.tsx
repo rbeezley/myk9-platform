@@ -14,7 +14,7 @@ import { isResultFinal } from '@myk9/core';
 import { paidAsFromRow } from '@/features/payments/pullOutMoney';
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ResultsPublicPrompt } from '@/components/preferences/ResultsPublicPrompt';
 import { AddToCalendarDialog } from '@/features/calendar-subscribe';
@@ -180,8 +180,8 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
         : null;
 
   // A show day is a day on which one of the exhibitor's entered classes runs, in
-  // that trial's own zone (never the browser's). The at-show page answers
-  // "where do I go next?" for every dog; this is only the way in (MYK9-1046).
+  // that trial's own zone (never the browser's). The page's Today panel is the way
+  // into Ringside (MYK9-3294); the card only says when a day is still unknown.
   const enteredDayStates = group.dogs.flatMap(dog =>
     dog.classes
       .filter(cls => cls.status === 'entered')
@@ -277,16 +277,6 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
         isPastShow={isPastShow}
         entryWindowText={entryWindowText}
       />
-
-      {hasClassToday && (
-        <Link
-          to={`/at-show/${group.showId}`}
-          className="myk9-entries-strip min-h-[44px] items-center justify-between border-primary/20 bg-primary/10 font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-        >
-          <span>Where to be today</span>
-          <ArrowRight className="h-5 w-5" aria-hidden="true" />
-        </Link>
-      )}
 
       {hasUnknownDayClass && (
         <div className="myk9-entries-strip border-border bg-muted/40 text-muted-foreground">

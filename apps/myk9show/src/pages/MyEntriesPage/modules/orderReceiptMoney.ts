@@ -5,9 +5,18 @@
  * balance, and printed `order.totalFee` beside the word. That called an order
  * "Paid" when its only class waited on the waitlist owing nothing, or when a
  * cash or check fee was still owed at the show, and the figure could include
- * a class nobody owes or paid. The word now comes from the same
- * `deriveSettledMoneyWord` the show header uses, and the figure is built only
- * from money that was collected or is still owed.
+ * a class nobody owes or paid.
+ *
+ * Two rules keep it honest:
+ *  - While anything is owed, the amounts live in the words only, each from
+ *    one source: the order balance for what is owed, the paid rows for what
+ *    was paid. No figure is built by adding the two, because a paid row can
+ *    also be counted as owed by the balance (a desk-paid row on a registration
+ *    that still owes is shown as pending on purpose), and the sum then counts
+ *    the same fee twice (adversarial review, rounds 1 and 2).
+ *  - With nothing owed, the word comes from `deriveSettledMoneyWord`, the show
+ *    header's, and a figure prints only beside "Paid": the fees of the rows
+ *    whose own status shows the money arrived.
  *
  * @module MyEntriesPage/modules/orderReceiptMoney
  */
@@ -15,47 +24,31 @@
 import { formatPaymentCents } from '@/features/payments/moneyPresentation';
 import { PaymentStatus } from '@/types/show-registration-types';
 import { getOrderOnlinePrompt, getOrderPayAtShowPrompt } from './myEntryOrderBalance';
-import { deriveSettledMoneyWord, settledMoneyFacts } from './settledMoneyWord';
+import { deriveSettledMoneyWord, hasPaymentEvidence, settledMoneyFacts } from './settledMoneyWord';
 import type { EntryClass, MyEntry } from './my-entries-types';
 
 /**
- * Statuses that mean the club received this row's money and still holds at
- * least part of it. Matches `settledMoneyWord`'s paid evidence, so the words
- * and the figure agree on what "paid" covers. A fully REFUNDED row is left out:
- * that money went back, and the refund note under the row states it.
+ * Fees of the rows whose own status shows the money arrived (the same paid
+ * evidence the show header reads), deleted rows left out. Never
+ * `order.totalFee - dueCents`: a class can leave `dueCents` for reasons that
+ * have nothing to do with payment (withdrawn, moved, waitlisted), and that
+ * subtraction relabeled its fee as paid (Codex review on MYK9-804, PR #2578).
  */
-const PAID_STATUSES: ReadonlySet<PaymentStatus> = new Set([
-  PaymentStatus.PAID_ONLINE,
-  PaymentStatus.PAID_BY_CHECK,
-  PaymentStatus.PAID_BY_CASH,
-  PaymentStatus.PARTIAL_REFUND,
-]);
-
-/**
- * Whether this row's fee counts as paid on the receipt.
- *
- * The row's own status (`rawPaymentStatus`, never folded against a sibling,
- * MYK9-495) must show the money arrived, AND the status the balance reads must
- * not be pending. A desk-paid row on a registration that still owes is shown
- * as pending on purpose (`resolveEffectivePaymentStatus`), so the balance
- * already counts it as owed; counting it as paid too would add the same fee
- * twice. A deleted row counts for nothing.
- */
-function isPaidRow(cls: EntryClass): boolean {
-  if (cls.deletedAt) return false;
-  const own = cls.rawPaymentStatus ?? cls.paymentStatus;
-  if (own === undefined || !PAID_STATUSES.has(own)) return false;
-  return (cls.paymentStatus ?? own) !== PaymentStatus.PENDING;
+function paidCents(order: MyEntry, filter: (cls: EntryClass) => boolean = () => true): number {
+  return order.classes
+    .filter(cls => !cls.deletedAt && hasPaymentEvidence(cls) && filter(cls))
+    .reduce((sum, cls) => sum + Math.round(cls.fee * 100), 0);
 }
 
 /**
- * Fees of the paid rows, summed. Never `order.totalFee - dueCents`: a class
- * can leave `dueCents` for reasons that have nothing to do with payment
- * (withdrawn, moved, waitlisted), and that subtraction relabeled its fee as
- * paid (Codex review on MYK9-804, PR #2578).
+ * While something is owed, a paid row is named as paid only when the balance
+ * does not read it as pending too. A desk-paid row on a registration that
+ * still owes is shown as pending on purpose, and the balance may already
+ * count its fee as owed; naming it as paid as well would state the same fee
+ * twice. Leaving it unnamed under-states, never contradicts.
  */
-function paidCents(order: MyEntry): number {
-  return order.classes.filter(isPaidRow).reduce((sum, cls) => sum + Math.round(cls.fee * 100), 0);
+function notPendingToBalance(cls: EntryClass): boolean {
+  return cls.paymentStatus !== PaymentStatus.PENDING;
 }
 
 /** The ONLINE amount still owed, from the same balance the cart quotes. */
@@ -74,9 +67,9 @@ export interface OrderReceiptMoney {
   /** The money in words, e.g. "$20.00 paid · $30.00 due" or "Nothing due now". */
   words: string;
   /**
-   * The figure printed beside the words: money paid and still held on the
-   * order plus money still owed. `null` when that is zero, so a waitlisted order that
-   * owes and paid nothing prints no figure at all.
+   * The figure printed above the words, only beside "Paid": what the paid
+   * rows were charged. `null` otherwise, so no figure ever stands for money
+   * nobody owes or paid.
    */
   amountCents: number | null;
 }
@@ -84,31 +77,24 @@ export interface OrderReceiptMoney {
 export function describeOrderReceiptMoney(order: MyEntry): OrderReceiptMoney {
   const online = onlineDueCents(order);
   const atShow = payAtShowDueCents(order);
-  const paid = paidCents(order);
-  const total = paid + online + atShow;
-  const amountCents = total > 0 ? total : null;
 
   if (online > 0 || atShow > 0) {
+    const paid = paidCents(order, notPendingToBalance);
     const parts = [
       paid > 0 ? `${formatPaymentCents(paid, 'USD')} paid` : null,
       online > 0 ? `${formatPaymentCents(online, 'USD')} due` : null,
       atShow > 0 ? `${formatPaymentCents(atShow, 'USD')} to pay at the show` : null,
     ].filter((part): part is string => part !== null);
-    return { words: parts.join(' · '), amountCents };
+    return { words: parts.join(' · '), amountCents: null };
   }
 
-  if (order.paymentStatus === PaymentStatus.REFUNDED) return { words: 'Refunded', amountCents };
-
-  // The partial-replication window: the order arrived before its class rows,
-  // so there is no row to read. Its own status is the only evidence left.
-  if (order.classes.length === 0) {
-    return order.paymentStatus !== undefined && PAID_STATUSES.has(order.paymentStatus)
-      ? { words: 'Paid', amountCents: Math.round(order.totalFee * 100) || null }
-      : { words: 'Nothing due now', amountCents: null };
+  const word = deriveSettledMoneyWord([order]);
+  if (word === 'nothing-due' && order.paymentStatus === PaymentStatus.REFUNDED) {
+    return { words: 'Refunded', amountCents: null };
   }
-
+  const paid = word === 'paid' || word === 'paid-and-waitlisted' ? paidCents(order) : 0;
   return {
-    words: settledMoneyFacts(deriveSettledMoneyWord([order])).join(' · '),
-    amountCents,
+    words: settledMoneyFacts(word).join(' · '),
+    amountCents: paid > 0 ? paid : null,
   };
 }

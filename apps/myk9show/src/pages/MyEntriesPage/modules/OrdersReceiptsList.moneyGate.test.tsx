@@ -56,7 +56,7 @@ describe('OrdersReceiptsList — money under the one gate', () => {
     expect(screen.getByRole('button', { name: /Rex · Interior Advanced/ })).toBeEnabled();
   });
 
-  it('prints the figure and the money word on a confirmed balance', () => {
+  it('prints the money words on a confirmed balance', () => {
     render(
       <OrdersReceiptsList
         orders={[order('a')]}
@@ -66,8 +66,9 @@ describe('OrdersReceiptsList — money under the one gate', () => {
       />
     );
 
-    expect(screen.getByText('$45.00')).toBeInTheDocument();
-    expect(screen.getByText(/\$45\.00 due/)).toBeInTheDocument();
+    // MYK9-3307: while money is owed the amount lives in the words, never in
+    // a separate figure built by adding sources.
+    expect(screen.getByText('$45.00 due')).toBeInTheDocument();
   });
 
   // MYK9-804 findability walk (2026-09-27): a mixed order — one class paid
@@ -133,10 +134,9 @@ describe('OrdersReceiptsList — money under the one gate', () => {
       />
     );
 
-    // MYK9-3307: the figure is what was paid plus what is owed ($20 + $30),
-    // never the $65 order total, which counts the withdrawn class's $15 fee
-    // that nobody owes or paid.
-    expect(screen.getByText('$50.00')).toBeInTheDocument();
+    // MYK9-3307: no figure beside an order that still owes, and never the $65
+    // order total, which counts the withdrawn class's $15 fee that nobody
+    // owes or paid.
     expect(screen.queryByText('$65.00')).not.toBeInTheDocument();
     expect(screen.getByText('$20.00 paid · $30.00 due')).toBeInTheDocument();
     // The naive `totalFee - dueCents` derivation this replaces would have

@@ -53,18 +53,18 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
   });
 
   it('quotes cash still owed as pay at the show, with the amount actually owed', () => {
-    // The waitlisted $30 class owes nothing, so the figure is the $20 cash
-    // fee alone, never the $50 order total.
+    // The waitlisted $30 class owes nothing, so the words quote the $20 cash
+    // fee alone, never the $50 order total, and no figure sums anything.
     expect(moneyFor([cashOwedClass(), waitingClass()])).toEqual({
       words: '$20.00 to pay at the show',
-      amountCents: 2000,
+      amountCents: null,
     });
   });
 
   it('quotes a check still owed the same way', () => {
     expect(moneyFor([cashOwedClass({ paymentMethod: 'check' })])).toEqual({
       words: '$20.00 to pay at the show',
-      amountCents: 2000,
+      amountCents: null,
     });
   });
 
@@ -74,7 +74,7 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
         makeClass({ id: 'c-paid', rawPaymentStatus: PaymentStatus.PAID_ONLINE, fee: 25 }),
         cashOwedClass(),
       ])
-    ).toEqual({ words: '$25.00 paid · $20.00 to pay at the show', amountCents: 4500 });
+    ).toEqual({ words: '$25.00 paid · $20.00 to pay at the show', amountCents: null });
   });
 
   it('says Paid only beside a paid row, and leaves the waitlisted fee out of the figure', () => {
@@ -117,22 +117,41 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
 
   // Adversarial review round 1: a desk-paid row on a registration that still
   // owes is shown as pending on purpose, so the balance already counts it as
-  // owed. Counting it as paid too printed $70 on a $45 order.
-  it('never counts a fee as both paid and owed', () => {
-    const money = moneyFor([
-      cashOwedClass({
-        id: 'c-desk',
-        classId: 'class-desk',
-        rawPaymentStatus: PaymentStatus.PAID_BY_CHECK,
-        paymentMethod: 'check',
-        fee: 25,
-      }),
-      cashOwedClass(),
-    ]);
-    expect(money).toEqual({ words: '$45.00 to pay at the show', amountCents: 4500 });
+  // owed. Adding it as paid too printed $70 on a $45 order.
+  it('never states a fee as both paid and owed', () => {
+    expect(
+      moneyFor([
+        cashOwedClass({
+          id: 'c-desk',
+          classId: 'class-desk',
+          rawPaymentStatus: PaymentStatus.PAID_BY_CHECK,
+          paymentMethod: 'check',
+          fee: 25,
+        }),
+        cashOwedClass(),
+      ])
+    ).toEqual({ words: '$45.00 to pay at the show', amountCents: null });
   });
 
-  it('names a partly refunded row as paid, so the words add up to the figure', () => {
+  // Adversarial review round 2: the round-1 guard dropped a desk-paid row the
+  // balance does NOT count (withdrawn), so a paid order lost its figure.
+  it('keeps the figure for a withdrawn desk-paid order with nothing owed', () => {
+    expect(
+      moneyFor([
+        makeClass({
+          id: 'c-desk',
+          status: 'withdrawn',
+          entryStatus: EntryStatus.CANCELLED,
+          paymentStatus: PaymentStatus.PENDING,
+          rawPaymentStatus: PaymentStatus.PAID_BY_CASH,
+          paymentMethod: 'secretary_paid',
+          fee: 30,
+        }),
+      ])
+    ).toEqual({ words: 'Paid', amountCents: 3000 });
+  });
+
+  it('names a partly refunded row as paid beside what is still due', () => {
     expect(
       moneyFor([
         makeClass({
@@ -150,7 +169,7 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
           fee: 20,
         }),
       ])
-    ).toEqual({ words: '$25.00 paid · $20.00 due', amountCents: 4500 });
+    ).toEqual({ words: '$25.00 paid · $20.00 due', amountCents: null });
   });
 
   it('leaves refunded and deleted rows out of the figure', () => {
@@ -162,6 +181,7 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
             id: 'c-refunded',
             classId: 'class-refunded',
             status: 'withdrawn',
+            entryStatus: EntryStatus.CANCELLED,
             paymentStatus: PaymentStatus.REFUNDED,
             rawPaymentStatus: PaymentStatus.REFUNDED,
             fee: 25,
@@ -179,15 +199,27 @@ describe('describeOrderReceiptMoney (MYK9-3307)', () => {
     ).toBe(2000);
   });
 
-  it('keeps Paid and the total for a paid order whose class rows have not arrived yet', () => {
-    const [order] = toOrders([
-      makeRow({ paymentStatus: PaymentStatus.PAID_ONLINE, totalFee: 40, classes: [] }),
-    ]);
+  it('keeps a waitlisted class visible beside a refunded one', () => {
     expect(
-      describeOrderReceiptMoney({ ...order, totalFee: 40, classes: [], balance: undefined })
-    ).toEqual({
-      words: 'Paid',
-      amountCents: 4000,
-    });
+      moneyFor(
+        [
+          waitingClass(),
+          makeClass({
+            id: 'c-refunded',
+            classId: 'class-refunded',
+            status: 'withdrawn',
+            entryStatus: EntryStatus.CANCELLED,
+            paymentStatus: PaymentStatus.REFUNDED,
+            rawPaymentStatus: PaymentStatus.REFUNDED,
+            fee: 25,
+          }),
+        ],
+        PaymentStatus.REFUNDED
+      )
+    ).toEqual({ words: 'Waitlisted · Nothing due now', amountCents: null });
+  });
+
+  it('prints no figure beside an open waitlist offer', () => {
+    expect(moneyFor([waitingClass({ isOpenWaitlistOffer: true })]).amountCents).toBeNull();
   });
 });

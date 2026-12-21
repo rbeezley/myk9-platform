@@ -58,13 +58,7 @@ const HEAVY_DEPENDENCIES = {
 };
 
 // Dependencies that should be code-split
-const CODE_SPLIT_CANDIDATES = [
-  'react-big-calendar',
-  'recharts',
-  '@tiptap/react',
-  'jspdf',
-  'xlsx',
-];
+const CODE_SPLIT_CANDIDATES = ['react-big-calendar', 'recharts', '@tiptap/react', 'jspdf', 'xlsx'];
 
 // Utility libraries that benefit from tree-shaking
 const TREE_SHAKEABLE = ['lodash', 'date-fns', 'lucide-react', '@radix-ui/*'];

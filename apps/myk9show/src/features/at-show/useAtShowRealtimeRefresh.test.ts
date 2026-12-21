@@ -458,6 +458,46 @@ describe('useAtShowRealtimeRefresh', () => {
       }
     });
 
+    it('keeps a reconcile signal that arrives while hidden and applies it on return', async () => {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      try {
+        const refresh = vi.fn(() => Promise.resolve());
+        const synchronize = vi.fn(() => Promise.resolve());
+        renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
+        act(() => changeHandler?.({ table: 'classes', id: CLASS }));
+        await flush(PROVIDER_FALLBACK_MS);
+        expect(synchronize).not.toHaveBeenCalled();
+
+        visibility.mockReturnValue('visible');
+        document.dispatchEvent(new Event('visibilitychange'));
+        await flush();
+        expect(synchronize).toHaveBeenCalledWith(SHOW, [{ table: 'classes', id: CLASS }]);
+        expect(refresh).toHaveBeenCalledWith(true);
+      } finally {
+        visibility.mockRestore();
+      }
+    });
+
+    it('reads no armbands for a soft-deleted entry that has none', async () => {
+      getEntriesByShow.mockResolvedValue([
+        { id: 'entry-1', classId: CLASS, armband: '101' },
+        { id: 'entry-2', classId: CLASS, deletedAt: '2026-12-21T00:00:00Z' },
+      ]);
+      renderHook(() =>
+        useAtShowRealtimeRefresh(
+          SHOW,
+          [CLASS],
+          vi.fn(() => Promise.resolve()),
+          vi.fn(),
+          true
+        )
+      );
+      act(() => emitChange());
+      passDone([{ name: 'entries', scope: SHOW }]);
+      await flush();
+      expect(armbandSync).not.toHaveBeenCalled();
+    });
+
     it('does not run a fallback download for a wait whose tab has since been hidden', async () => {
       const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
       try {

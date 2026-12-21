@@ -462,4 +462,21 @@ describe('ReplicationSyncProvider: scoped realtime nudges', () => {
     await wait(100);
     expect(reads()).toEqual([2, 1]);
   });
+
+  it('holds the post-upload pass of a device hidden after saving a score', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      await act(async () => void uploadScore());
+      await wait(2_000);
+      expect(reads()).toEqual([0, 0]);
+
+      visibility.mockReturnValue('visible');
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      await wait(20_000);
+      expect(syncSpies.entries).toHaveBeenCalledWith('show-1', expect.anything());
+      expect(syncSpies.classes).toHaveBeenCalledWith('trial-1', expect.anything());
+    } finally {
+      visibility.mockRestore();
+    }
+  });
 });

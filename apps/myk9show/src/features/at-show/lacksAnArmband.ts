@@ -18,6 +18,8 @@ export async function lacksAnArmband(
     const maps = buildShowArmbandMaps(armbands);
     return entries.some(
       entry =>
+        // MYK9-2477: a soft-deleted row is never listed, so its missing number shows nowhere.
+        (entry.deletedAt ?? entry.deleted_at) == null &&
         (classIds.size === 0 || classIds.has(entry.classId ?? '')) &&
         resolveEntryArmband(entry, maps) === null
     );

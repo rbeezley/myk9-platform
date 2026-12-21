@@ -93,6 +93,10 @@ export function useAtShowRealtimeRefresh(
       inFlight = true;
       try {
         if (forceFullSync) {
+          // A forced refresh downloads, but removes no row: a reconcile signal still has to run.
+          const reconciles = signals.filter(signal => signal.id);
+          if (reconciles.length > 0)
+            await synchronizeRef.current(showId, reconciles).catch(() => undefined);
           await refreshRef.current(true);
         } else {
           try {
@@ -258,7 +262,12 @@ export function useAtShowRealtimeRefresh(
       (signal.table === 'entries' || signal.table === 'classes');
 
     const nudge = (signal: ShowChangeSignal) => {
-      if (document.visibilityState === 'hidden') return;
+      // MYK9-3338: hidden, nothing runs. Becoming visible refreshes everything, but only a
+      // reconcile signal can remove a deleted or moved class, so that one is kept for then.
+      if (document.visibilityState === 'hidden') {
+        if (signal.id) pendingSignals.push(signal);
+        return;
+      }
       if (
         signal.classIds &&
         signal.classIds.length > 0 &&

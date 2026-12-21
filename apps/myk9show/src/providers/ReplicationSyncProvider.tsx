@@ -877,7 +877,12 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
 
   // Invalidate React Query caches when auto-upload completes
   useEffect(() => {
-    const postUploadPass = createPostUploadPass(targets => triggerSyncRef.current?.(targets));
+    const postUploadPass = createPostUploadPass(targets => {
+      // A backgrounded device holds it with the broadcasts' passes (useSyncPassScheduler).
+      if (document.visibilityState !== 'hidden') return triggerSyncRef.current?.(targets);
+      window.dispatchEvent(new CustomEvent('replication:sync-requested', { detail: { targets } }));
+      return undefined;
+    });
     const handleUploadComplete = (event: Event) => {
       const detail = (event as CustomEvent<UploadCompleteEventDetail>).detail;
       const { tables } = detail;

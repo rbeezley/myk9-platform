@@ -66,11 +66,7 @@ import { ShowLocationField } from '@/components/shows/browse/ShowLocationField';
 import { ShowsMapPanel } from '@/components/shows/browse/ShowsMapPanel';
 import { ShowsEmptyState } from '@/components/shows/browse/ShowsEmptyState';
 import { SavedSearchBar } from '@/components/shows/browse/SavedSearchBar';
-import {
-  applySavedSearch,
-  useApplySavedSearchFromLink,
-  useSavedBrowseSearch,
-} from '@/hooks/useSavedBrowseSearch';
+import { applySavedSearch, useSavedBrowseSearch } from '@/hooks/useSavedBrowseSearch';
 import {
   pastEmptyStateProps,
   summarizePastShows,
@@ -156,7 +152,6 @@ const BrowseShowsPage: React.FC = () => {
     clearAllFilters,
   } = useBrowseShowsFilters({ shows, entries, userContext, selectedTab, origin });
   const savedSearch = useSavedBrowseSearch();
-  useApplySavedSearchFromLink(savedSearch.saved, setFilters);
 
   // Sync filtered shows into state for the data hook (avoids second hook call)
   useEffect(() => {

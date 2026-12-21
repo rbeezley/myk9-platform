@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { useMyFollowedClubs } from '@/features/club-follows/useClubFollow';
 import { useBrowseShowsList } from '@/hooks/useBrowseShowsList';
 import { useDirectoryViewer } from '@/hooks/useDirectoryViewer';
-import { SAVED_SEARCH_LINK, useSavedBrowseSearch } from '@/hooks/useSavedBrowseSearch';
+import { savedSearchHref, useSavedBrowseSearch } from '@/hooks/useSavedBrowseSearch';
 import type { MyShowGroup } from './groupEntriesByShow';
 import {
   buildFollowedClubShows,
@@ -64,7 +64,7 @@ export function FollowedClubShowsView({
   lists,
   followsClubs,
   showsKnown,
-  hasSavedSearch,
+  savedSearchLink,
   firstRun = false,
 }: {
   lists: FollowedClubShows;
@@ -72,13 +72,14 @@ export function FollowedClubShowsView({
   followsClubs: boolean | null;
   /** The shows list has loaded; until then an empty list proves nothing. */
   showsKnown: boolean;
-  hasSavedSearch: boolean;
-  /** Under the first-run welcome, which already says no show is entered: lists only, or nothing. */
+  /** Find Shows with the exhibitor's saved search applied, or null when none is saved. */
+  savedSearchLink: string | null;
+  /** Under the first-run welcome, which already says no show is entered: no "no upcoming" line. */
   firstRun?: boolean;
 }) {
   const { openNow, openingSoon } = lists;
   const anyShows = openNow.length > 0 || openingSoon.length > 0;
-  if (firstRun && !anyShows) return null;
+  if (firstRun && !anyShows && !savedSearchLink) return null;
   return (
     <section
       aria-labelledby="no-upcoming-heading"
@@ -86,7 +87,7 @@ export function FollowedClubShowsView({
       className="space-y-3"
     >
       <h2 id="no-upcoming-heading" className="text-lg font-semibold text-foreground">
-        {firstRun ? 'Shows at clubs you follow' : 'You have no upcoming entries.'}
+        {firstRun ? 'Find your next show' : 'You have no upcoming entries.'}
       </h2>
       {openNow.length > 0 && (
         <div className="space-y-2">
@@ -110,9 +111,9 @@ export function FollowedClubShowsView({
           None of the clubs you follow has a show taking entries right now.
         </p>
       )}
-      {hasSavedSearch && (
+      {savedSearchLink && (
         <Link
-          to={SAVED_SEARCH_LINK}
+          to={savedSearchLink}
           className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
           Use your saved search on Find Shows
@@ -145,7 +146,7 @@ function FollowedClubShowsLoader({
       lists={lists}
       followsClubs={clubs === undefined ? null : clubs.length > 0}
       showsKnown={!isLoading && !showsError && !showsOffline}
-      hasSavedSearch={saved !== null}
+      savedSearchLink={saved ? savedSearchHref(saved) : null}
       firstRun={firstRun}
     />
   );

@@ -154,9 +154,13 @@ describe('buildTodayPanel (MYK9-3294)', () => {
         cls('h2', 'Interior 2', '11:00 AM', { checkInStatus: 'pulled' }),
         cls('h3', 'Exterior 3', '1:30 PM'),
       ]),
+      dogRow('bear', 'Bear', [cls('b1', 'Interior 1', '10:40 AM', { checkInStatus: 'pulled' })]),
     ]);
     expect(model.next && summary([model.next])).toEqual(['Hazel: Exterior 3']);
     expect(model.later).toEqual([]);
+    expect(model.untimed).toEqual([]);
+    // A dog whose only class today was pulled is neither running nor "finished".
+    expect(model.shows[0]?.finishedDogNames).toEqual([]);
   });
 
   it('is empty on a day with nothing entered', () => {

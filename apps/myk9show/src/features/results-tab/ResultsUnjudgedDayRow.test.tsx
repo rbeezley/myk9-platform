@@ -73,4 +73,34 @@ describe('ResultsUnjudgedDayRow', () => {
     expect(outlined()).toEqual([setJudge]);
     expect(setJudge).toHaveClass('min-h-11');
   });
+
+  it('drops Set judge to ghost when Mark complete first is the outline action', () => {
+    renderRow(
+      makeGroup({
+        recordClassIds: [],
+        classes: [{ ...doneClass, needsCompletion: true }],
+      })
+    );
+
+    const markComplete = screen.getByRole('link', { name: /Mark complete first/ });
+    const setJudge = screen.getByRole('link', { name: /Set judge/ });
+    expect(outlined()).toEqual([markComplete]);
+    expect(setJudge).not.toHaveClass('border-border');
+    expect(setJudge).toHaveClass('min-h-11');
+  });
+
+  it('drops Set judge to ghost when Undo is the outline action', () => {
+    renderRow(
+      makeGroup({
+        recordClassIds: [],
+        classes: [{ ...doneClass, signedOffAt: '2026-10-10T12:00:00Z' }],
+      })
+    );
+
+    const undo = screen.getByRole('button', { name: /Undo/ });
+    const setJudge = screen.getByRole('link', { name: /Set judge/ });
+    expect(outlined()).toEqual([undo]);
+    expect(setJudge).not.toHaveClass('border-border');
+    expect(setJudge).toHaveClass('min-h-11');
+  });
 });

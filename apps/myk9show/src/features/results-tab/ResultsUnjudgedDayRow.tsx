@@ -51,6 +51,9 @@ export function ResultsUnjudgedDayRow({
       : wording.needsStatusLabel;
   const firstClass = group.classes[0];
   const showsRecordInitials = !signed && group.recordClassIds.length > 0;
+  const showsUndo = Boolean(single?.signedOffAt);
+  const showsMarkComplete = Boolean(single?.needsCompletion && !single.signedOffAt);
+  const hasOtherOutlineAction = showsRecordInitials || showsUndo || showsMarkComplete;
   return (
     <li className="space-y-1 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -75,7 +78,7 @@ export function ResultsUnjudgedDayRow({
               {wording.recordActionLabel(undefined, '')}
             </Button>
           )}
-          {single?.signedOffAt && (
+          {single && showsUndo && (
             <Button
               type="button"
               variant="outline"
@@ -87,7 +90,7 @@ export function ResultsUnjudgedDayRow({
               {wording.undoActionLabel}
             </Button>
           )}
-          {single?.needsCompletion && !single.signedOffAt && (
+          {single && showsMarkComplete && (
             <Button asChild variant="outline" className="min-h-11">
               <Link
                 to={getOverviewFocusHref(showId, single.id)}
@@ -100,7 +103,7 @@ export function ResultsUnjudgedDayRow({
           {firstClass && (
             <Button
               asChild
-              variant={showsRecordInitials ? 'ghost' : 'outline'}
+              variant={hasOtherOutlineAction ? 'ghost' : 'outline'}
               className="min-h-11"
             >
               <Link

@@ -1,0 +1,90 @@
+/**
+ * "Needs your attention" on My Shows (MYK9-3294): the one place an exhibitor pays a balance.
+ * Renders nothing when nothing is owed or money could not be confirmed; it never shows an
+ * all-clear, because an empty list is not proof (the read may still be settling).
+ *
+ * @module MyEntriesPage/modules/NeedsAttentionSection
+ */
+
+import { Link } from 'react-router-dom';
+import { CreditCard } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { formatPaymentCents } from '@/features/payments/moneyPresentation';
+import { cn } from '@/lib/utils';
+import type { UserEntriesSource } from '@/services/database/entries/userEntriesRead';
+import type { MyEntry } from './my-entries-types';
+import { formatDogNamesPossessive, formatShowHeaderDateRange } from './myShowHeaderFormat';
+import { buildAttentionPayments, type AttentionPayment } from './needsAttention';
+
+interface NeedsAttentionSectionProps {
+  /** Every order the exhibitor has, never the filtered list. */
+  orders: MyEntry[];
+  now: Date;
+  source: UserEntriesSource;
+}
+
+function PaymentItem({ item, first }: { item: AttentionPayment; first: boolean }) {
+  const dates = formatShowHeaderDateRange(item.showDate, item.showEndDate);
+  const many = item.dueDogNames.length > 1;
+  return (
+    <li
+      data-testid="attention-payment"
+      className={cn(
+        'flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30',
+        first ? 'bg-warning/10 p-4' : 'bg-card px-4 py-3'
+      )}
+    >
+      <div className="min-w-0">
+        <p className="font-semibold text-foreground">
+          {formatDogNamesPossessive(item.dueDogNames)} {many ? 'entries are' : 'entry is'} waiting
+          on payment
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {item.showName}
+          {dates ? ` · ${dates}` : ''}
+        </p>
+        <p className="text-sm text-foreground">
+          {formatPaymentCents(item.amountCents, 'USD')} in entry fees due. Plus an online service
+          fee, shown at payment.
+        </p>
+      </div>
+      {item.paymentHref ? (
+        <Button asChild variant={first ? 'default' : 'outline'} className="min-h-[44px] shrink-0">
+          {/* MYK9-2734: the button names no figure; checkout adds the service fee. */}
+          <Link to={item.paymentHref} aria-label={`Finish paying for ${item.showName}`}>
+            <CreditCard className="mr-1.5 h-5 w-5" aria-hidden="true" />
+            Finish paying
+          </Link>
+        </Button>
+      ) : (
+        // INTENT: an exhibitor who owes money must never face a dead end. An empty showId is the
+        // replication window and WILL resolve; anything else needs the secretary.
+        <Button disabled variant="outline" className="min-h-[44px] shrink-0">
+          <CreditCard className="mr-1.5 h-5 w-5" aria-hidden="true" />
+          {item.showId ? 'Contact the show secretary to pay' : 'Payment options loading…'}
+        </Button>
+      )}
+    </li>
+  );
+}
+
+export function NeedsAttentionSection({ orders, now, source }: NeedsAttentionSectionProps) {
+  const items = buildAttentionPayments(orders, now, source);
+  if (items.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="needs-attention-heading"
+      data-testid="needs-attention"
+      className="space-y-3"
+    >
+      <h2 id="needs-attention-heading" className="text-lg font-semibold text-foreground">
+        Needs your attention
+      </h2>
+      <ul className="space-y-2">
+        {items.map((item, index) => (
+          <PaymentItem key={item.key} item={item} first={index === 0} />
+        ))}
+      </ul>
+    </section>
+  );
+}

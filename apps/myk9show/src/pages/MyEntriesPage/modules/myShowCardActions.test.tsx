@@ -115,7 +115,7 @@ describe('MYK9-631 AC2 — the show card carries ONE actions trigger', () => {
     ]);
   });
 
-  it('keeps the pay button on the money strip and OUT of the menu', async () => {
+  it('keeps paying off the card and OUT of the menu (Needs your attention owns it)', async () => {
     renderRows([
       liveRow(
         [
@@ -129,11 +129,12 @@ describe('MYK9-631 AC2 — the show card carries ONE actions trigger', () => {
       ),
     ]);
 
-    // On the strip; the amount is stated beside it, not on the button (MYK9-2734).
-    const pay = screen.getByRole('link', { name: 'Finish paying' });
-    expect(pay).toHaveAttribute('href', '/cart?showId=show-flint&entryIds=c-juni-1');
+    // The card states the balance; the one Finish paying button is in Needs your attention
+    // (owner decision 2026-12-20, MYK9-3294).
+    expect(screen.getByText(/\$45\.00 in entry fees due/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Finish paying/ })).not.toBeInTheDocument();
 
-    // And NOT repeated in the menu: a status banner keeps its own verb.
+    // And NOT moved into the menu either.
     const menu = await openShowActions(userEvent.setup(), SHOW);
     expect(menu.queryByRole('menuitem', { name: /pay/i })).not.toBeInTheDocument();
     expect(menu.queryByRole('menuitem', { name: /payment/i })).not.toBeInTheDocument();

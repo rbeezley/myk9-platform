@@ -20,6 +20,7 @@ import {
   toOrders,
 } from '@/test/fixtures/myShowsFixtures';
 import { parseShowDate } from './myEntriesStats.helpers';
+import { balanceDueWhereToPay } from './MyShowGroup';
 import { MyShowsList, type MyShowsListProps } from './MyShowsList';
 import type { MyEntry } from './my-entries-types';
 import type { PaidStripPayment } from './paidStripSeen';
@@ -93,19 +94,20 @@ describe('balance due', () => {
     }),
   ];
 
-  it('renders exactly one warm strip naming the dog, the amount, and the cart link', () => {
+  it('renders exactly one warm strip naming the dog and the amount, with no pay button', () => {
     renderRows(rows);
 
     expect(screen.getByText("Scout's entry is waiting on payment")).toBeInTheDocument();
     expect(
-      screen.getByText('$45.00 in entry fees due. Plus an online service fee, shown at payment.')
+      screen.getByText(
+        '$45.00 in entry fees due. Finish paying is under Needs your attention, at the top of this page.'
+      )
     ).toBeInTheDocument();
 
-    // MYK9-631: the strip keeps its own button — a status banner does not
-    // hand its verb to the menu — but it is titled with the amount now, so it
-    // cannot read as a duplicate of the page header's "Finish Payment".
-    const finish = screen.getByRole('link', { name: 'Finish paying' });
-    expect(finish).toHaveAttribute('href', '/cart?showId=show-flint&entryIds=c-scout-1');
+    // Owner decision 2026-12-20 (MYK9-3294): the one Finish paying button lives in Needs your
+    // attention (NeedsAttentionSection.test.tsx); the card keeps the balance as text.
+    expect(screen.queryByRole('link', { name: /Finish paying/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /pay/i })).not.toBeInTheDocument();
   });
 
   it('drops the money word from the meta line while a balance is owed', () => {
@@ -113,6 +115,45 @@ describe('balance due', () => {
 
     expect(screen.queryByText('Paid')).not.toBeInTheDocument();
     expect(screen.queryByText('Pay at show')).not.toBeInTheDocument();
+  });
+
+  // Codex, PR 5549: Needs your attention quotes the balance from every order of the show, so the
+  // card must quote the same figure when a filter shows only one of the show's unpaid orders.
+  it('quotes the whole show balance when a filter shows only one unpaid order', () => {
+    const second = futureShowRow({
+      id: 'e-maple',
+      dogId: 'dog-maple',
+      dogName: 'Maple',
+      totalFee: 45,
+      paymentStatus: PaymentStatus.PENDING,
+      paymentMethod: 'online',
+      classes: [
+        makeClass({
+          id: 'c-maple-1',
+          fee: 45,
+          trialDate: day('2026-11-14'),
+          paymentStatus: PaymentStatus.PENDING,
+          paymentMethod: 'online',
+        }),
+      ],
+    });
+    renderRows(rows, { allOrders: toOrders([...rows, second]) });
+
+    expect(screen.getByTestId('show-balance-due')).toHaveTextContent('$90.00 in entry fees due.');
+    expect(screen.queryByText(/\$45\.00 in entry fees due/)).not.toBeInTheDocument();
+  });
+});
+
+describe('balanceDueWhereToPay', () => {
+  it('points at Finish paying only when the attention item has a cart link', () => {
+    expect(balanceDueWhereToPay('/cart?showId=s', 's')).toBe(
+      'Finish paying is under Needs your attention, at the top of this page.'
+    );
+  });
+
+  it('names the same fallback the attention item shows when there is no cart link', () => {
+    expect(balanceDueWhereToPay(null, 's')).toBe('Contact the show secretary to pay.');
+    expect(balanceDueWhereToPay(null, '')).toBe('Payment options are still loading.');
   });
 });
 

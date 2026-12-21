@@ -163,15 +163,20 @@ function registerZoomReflowChecks(
         );
         expect(wrapModes, `${zoom * 100}%: action rows are not set to wrap`).toEqual(['wrap']);
 
-        // 5. Money stays readable: a show's own balance strip (MYK9-2030), when
-        //    the demo exhibitor owes anything, paints its amount and its Finish
-        //    paying link (MYK9-2734) without truncating either.
-        //    Both are read from the same strip, so a page-wide match elsewhere
-        //    cannot stand in for the card's own amount.
-        const payLink = page.getByRole('link', { name: /^Finish paying$/ });
-        const strip = page.locator('.myk9-entries-strip').filter({ has: payLink }).first();
+        // 5. Money stays readable: a show's item in Needs your attention (MYK9-2030,
+        //    MYK9-3294), when the demo exhibitor owes anything, paints its amount and
+        //    its Finish paying link (MYK9-2734) without truncating either.
+        //    Both are read from the same item, so a page-wide match elsewhere
+        //    cannot stand in for that show's own amount.
+        const payLink = page
+          .getByTestId('needs-attention')
+          .getByRole('link', { name: /^Finish paying/ });
+        const strip = page
+          .getByTestId('attention-payment')
+          .filter({ has: page.getByRole('link', { name: /^Finish paying/ }) })
+          .first();
         const moneyChecks = [
-          ['Finish paying link', strip.getByRole('link', { name: /^Finish paying$/ })],
+          ['Finish paying link', strip.getByRole('link', { name: /^Finish paying/ })],
           ['amount owed', strip.getByText(/\$[\d,]+\.\d{2} in entry fees due/)],
         ] as const;
         const owes = (await payLink.count()) > 0;

@@ -19,6 +19,7 @@ import { render } from '@/test/utils/testUtils';
 import { useMyEntriesData } from './useMyEntriesData';
 import { openShowActions } from '@/test/fixtures/myShowsFixtures';
 import { MyShowsList } from './MyShowsList';
+import { NeedsAttentionSection } from './NeedsAttentionSection';
 import { UnconfirmedReadNotice, UNCONFIRMED_READ_HEADLINE } from './UnconfirmedReadNotice';
 import { getUserEntries } from '@/services/database/entries';
 import type { UserEntriesSource } from '@/services/database/entries/userEntriesRead';
@@ -129,17 +130,25 @@ function renderMyShows(source: UserEntriesSource) {
 
 function ListOf({ hook }: { hook: ReturnType<typeof renderMyShows> }) {
   return (
-    <MyShowsList
-      filteredEntries={hook.result.current.entries}
-      // THE line under test. Everything money-shaped on this page hangs off it.
-      source={hook.result.current.source}
-      seenResultReleaseKeys={new Set<string>()}
-      onCheckInDay={vi.fn()}
-      onOpenCheckIn={vi.fn()}
-      onOpenEdit={vi.fn()}
-      onOpenReceipts={vi.fn()}
-      onLeaveClass={vi.fn()}
-    />
+    <>
+      {/* Needs your attention reads the same source: it owns the Finish paying button. */}
+      <NeedsAttentionSection
+        orders={hook.result.current.entries}
+        now={new Date()}
+        source={hook.result.current.source}
+      />
+      <MyShowsList
+        filteredEntries={hook.result.current.entries}
+        // THE line under test. Everything money-shaped on this page hangs off it.
+        source={hook.result.current.source}
+        seenResultReleaseKeys={new Set<string>()}
+        onCheckInDay={vi.fn()}
+        onOpenCheckIn={vi.fn()}
+        onOpenEdit={vi.fn()}
+        onOpenReceipts={vi.fn()}
+        onLeaveClass={vi.fn()}
+      />
+    </>
   );
 }
 
@@ -226,9 +235,7 @@ describe('My Shows money under an UNCONFIRMED account read (MYK9-629 AC1)', () =
     expect(screen.queryByText(/\$\d/)).not.toBeInTheDocument();
     // No cart deep link and no pay button.
     expect(document.querySelector('a[href*="/cart?"], a[href^="/cart"]')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: /^(Pay \$|Finish paying$)/ })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^(Pay \$|Finish paying)/ })).not.toBeInTheDocument();
     // No meta word that states a payment state either.
     expect(screen.queryByText('Paid')).not.toBeInTheDocument();
     expect(screen.queryByText('Pay at show')).not.toBeInTheDocument();
@@ -270,10 +277,11 @@ describe('My Shows money under an UNCONFIRMED account read (MYK9-629 AC1)', () =
 
     // The positive control. Without it, the assertions above would pass on a
     // list that rendered nothing at all.
-    expect(screen.getByText(/\$30\.00 in entry fees due/)).toBeInTheDocument();
-    // MYK9-2734: the strip's button names no figure; the amount above is the
-    // entry fees, and checkout adds the service fee.
-    expect(screen.getByRole('link', { name: 'Finish paying' })).toBeInTheDocument();
+    // Stated on the card and in Needs your attention.
+    expect(screen.getAllByText(/\$30\.00 in entry fees due/)).toHaveLength(2);
+    // MYK9-2734: the button names no figure; the amount is the entry fees, and checkout adds
+    // the service fee. It lives once, in Needs your attention (MYK9-3294).
+    expect(screen.getByRole('link', { name: /^Finish paying for / })).toBeInTheDocument();
     // The refund figure the unconfirmed cases withhold IS stated here.
     expect(screen.getByText(/Partial refund of \$15\.00/i)).toBeInTheDocument();
     expect(screen.queryByText(/couldn't reach myK9Show to confirm them/i)).not.toBeInTheDocument();

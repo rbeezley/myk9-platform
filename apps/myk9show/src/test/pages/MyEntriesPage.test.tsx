@@ -992,7 +992,7 @@ describe('MyEntriesPage UI Improvements', () => {
       expect(screen.queryByTestId('entry-fee-balance')).not.toBeInTheDocument();
     });
 
-    it('states money owed per show with its own Pay button and no all-shows total (MYK9-2030)', async () => {
+    it('states money owed per show, with one Pay button each in Needs your attention and no all-shows total (MYK9-2030, MYK9-3294)', async () => {
       seedAuthWithPerson();
       (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
         source: 'confirmed',
@@ -1010,8 +1010,13 @@ describe('MyEntriesPage UI Improvements', () => {
       renderWithProviders(<MyEntriesPage />);
 
       await screen.findByText('Show 1');
-      expect(await screen.findAllByRole('link', { name: 'Finish paying' })).toHaveLength(2);
-      expect(screen.getAllByText(/\$30\.00 in entry fees due/)).toHaveLength(2);
+      const attention = await screen.findByTestId('needs-attention');
+      expect(within(attention).getAllByRole('link', { name: /^Finish paying for / })).toHaveLength(
+        2
+      );
+      expect(screen.getAllByRole('link', { name: /Finish paying/ })).toHaveLength(2);
+      expect(within(attention).getAllByText(/\$30\.00 in entry fees due/)).toHaveLength(2);
+      expect(screen.getAllByTestId('show-balance-due')).toHaveLength(2);
       expect(screen.queryByTestId('entry-fee-balance')).not.toBeInTheDocument();
       expect(screen.queryByText('$60.00')).not.toBeInTheDocument();
       expect(screen.queryByText(/Finish Payment/)).not.toBeInTheDocument();

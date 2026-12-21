@@ -14,7 +14,7 @@ import { isResultFinal } from '@myk9/core';
 import { paidAsFromRow } from '@/features/payments/pullOutMoney';
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, CreditCard } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ResultsPublicPrompt } from '@/components/preferences/ResultsPublicPrompt';
 import { AddToCalendarDialog } from '@/features/calendar-subscribe';
@@ -136,7 +136,9 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
     (a, b) => Number(hasRunToday(b, now)) - Number(hasRunToday(a, now))
   );
   const resultsPrompt = findResultsPromptTarget(group, resultsPromptClassId);
-  const money = deriveShowMoneyState(group.orders, now, source);
+  // The show's FULL order set, never the filtered rows: Needs your attention quotes the balance
+  // from every order of the show, so the card must quote the same figure under any filter.
+  const money = deriveShowMoneyState(allOrders, now, source);
   const moneyUnknown = money.kind === 'unknown';
 
   const refunds = refundNotesByDog(group.orders, source);
@@ -307,44 +309,26 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
         <UnconfirmedReadNotice detail="Payment amounts are hidden until we can confirm them. Receipts, under Actions above, still open." />
       )}
 
-      {/* INTENT: a show's balance due is always visible on its own card with
-          its own Pay button, never collapsed behind a disclosure. The all-shows
-          total that used to sit above the cards was removed on the owner's
-          decision of 2026-11-14 (MYK9-2030) because two totals on one page
-          disagreed; do not add it back. */}
+      {/* INTENT: a show's balance due is always visible on its own card, never collapsed behind a
+          disclosure. Owner decision 2026-12-20 (MYK9-3294): the Finish paying button lives once,
+          in Needs your attention at the top of My Shows; the card keeps the balance as text. The
+          all-shows total that used to sit above the cards was removed on the owner's decision of
+          2026-11-14 (MYK9-2030) because two totals on one page disagreed; do not add it back. */}
       {money.kind === 'balance-due' && (
-        <div className="myk9-entries-strip border-warning/20 bg-warning/10 text-warning">
+        <div
+          data-testid="show-balance-due"
+          className="myk9-entries-strip border-warning/20 bg-warning/10 text-warning"
+        >
           <div className="min-w-0">
             <p className="myk9-entries-strip-head">
               {formatDogNamesPossessive(money.dueDogNames)}{' '}
               {money.dueDogNames.length > 1 ? 'entries are' : 'entry is'} waiting on payment
             </p>
             <p className="myk9-entries-strip-body">
-              {formatPaymentCents(money.amountCents, 'USD')} in entry fees due. Plus an online
-              service fee, shown at payment.
+              {formatPaymentCents(money.amountCents, 'USD')} in entry fees due.{' '}
+              {balanceDueWhereToPay(money.paymentHref, group.showId)}
             </p>
           </div>
-          {money.paymentHref ? (
-            <Button asChild className="min-h-[44px]">
-              {/* MYK9-2734: the button names no figure. The amount above is the
-                  entry fees; checkout adds the service fee (MYK9-2646: the exact
-                  fee shows only where money changes hands), so "Pay $30.00"
-                  promised a figure the cart does not collect. */}
-              <Link to={money.paymentHref}>
-                <CreditCard className="mr-1.5 h-5 w-5" />
-                Finish paying
-              </Link>
-            </Button>
-          ) : (
-            // INTENT: an exhibitor who owes money must never face a dead end.
-            // No cart can be built safely, so say which kind of "not yet" this
-            // is. An empty showId is the replication window and WILL resolve;
-            // anything else needs the secretary, not a spinner.
-            <Button disabled className="min-h-[44px]">
-              <CreditCard className="mr-1.5 h-5 w-5" />
-              {group.showId ? 'Contact the show secretary to pay' : 'Payment options loading…'}
-            </Button>
-          )}
         </div>
       )}
 
@@ -494,3 +478,17 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
     </section>
   );
 };
+
+/**
+ * Where the card's balance strip sends the exhibitor. It mirrors the Needs your attention item for
+ * the same show: a cart link there means a Finish paying button; without one, the item shows the
+ * same fallback named here, so the card never points at a button that is not on the page.
+ */
+export function balanceDueWhereToPay(
+  paymentHref: string | null,
+  showId: string | undefined
+): string {
+  if (paymentHref) return 'Finish paying is under Needs your attention, at the top of this page.';
+  if (showId) return 'Contact the show secretary to pay.';
+  return 'Payment options are still loading.';
+}

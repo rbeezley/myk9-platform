@@ -23,6 +23,7 @@ import { useTodayClock } from './modules/useTodayClock';
 import { groupEntriesByShow } from './modules/groupEntriesByShow';
 import { buildShowTodayCardItems } from './modules/myShowsToday';
 import { FinishSetupLine } from './modules/FinishSetupLine';
+import { NeedsAttentionSection } from './modules/NeedsAttentionSection';
 import { FirstRunZeroState } from '@/components/exhibitor/FirstRunZeroState';
 import { areReplicationTablesPendingFirstSync } from '@/utils/replicationSyncEmptyState';
 import { useCheckInMutation } from '@/hooks/mutations/useCheckInMutation';
@@ -330,6 +331,8 @@ const MyEntriesPage: React.FC = () => {
             <ShowTodayCard items={todayCardItems} />
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />
+            {/* All orders, never the filtered list, so a filter cannot hide money owed. */}
+            <NeedsAttentionSection orders={entries} now={listNow} source={entriesSource} />
 
             {/* First-run zero-state: a brand-new exhibitor with no entries would
               otherwise see all-zero stat cards, and an

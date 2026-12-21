@@ -152,6 +152,8 @@ export const ANON_COLUMN_ALLOWLIST: Readonly<Record<string, readonly string[]>> 
     // MYK9-2709: the signed-out class page shows "preliminary" until the judge initials.
     // judge_signed_off_by stays staff-only and must NOT be added here.
     'judge_signed_off_at',
+    // MYK9-3294: the posted ring ("Ring 2") is shown on the public class pages.
+    'ring',
   ],
   judge_assignments: [
     'id',

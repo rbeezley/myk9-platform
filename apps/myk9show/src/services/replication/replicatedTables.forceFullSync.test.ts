@@ -28,6 +28,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
 import { ReplicatedTrialsTable } from './ReplicatedTrialsTable';
 import { ReplicatedClassesTable } from './ReplicatedClassesTable';
 import { ReplicatedShowsTable } from './ReplicatedShowsTable';
+import { classColumnsBackfill } from './classReplicaColumnBackfill';
 
 const tables = [
   ['trials', () => new ReplicatedTrialsTable()],
@@ -38,6 +39,8 @@ const tables = [
 describe.each(tables)('%s table sync forceFullSync', (_name, make) => {
   beforeEach(() => {
     engine.mockClear();
+    // Columns already backfilled: the default stays incremental (MYK9-3294 has its own test).
+    vi.spyOn(classColumnsBackfill, 'owed').mockReturnValue(false);
   });
 
   it('passes forceFullSync: true to the engine when asked', async () => {
@@ -50,5 +53,31 @@ describe.each(tables)('%s table sync forceFullSync', (_name, make) => {
   it('stays incremental by default', async () => {
     await make().sync('scope-1');
     expect(engine.mock.calls[0]?.[3]).toMatchObject({ forceFullSync: false });
+  });
+});
+
+describe('classes: one full sync per scope after a new class column (MYK9-3294)', () => {
+  beforeEach(() => {
+    engine.mockClear();
+  });
+
+  it('forces a full sync while the scope owes it, and settles it only on success', async () => {
+    vi.spyOn(classColumnsBackfill, 'owed').mockReturnValue(true);
+    const settle = vi.spyOn(classColumnsBackfill, 'settle').mockImplementation(() => {});
+
+    engine.mockResolvedValueOnce({
+      tableName: 'classes',
+      success: false,
+      operation: 'full-sync' as never,
+      rowsAffected: 0,
+      duration: 0,
+    });
+    await new ReplicatedClassesTable().sync('trial-9');
+    expect(engine.mock.calls[0]?.[3]).toMatchObject({ forceFullSync: true });
+    expect(settle).not.toHaveBeenCalled();
+
+    await new ReplicatedClassesTable().sync('trial-9');
+    expect(engine.mock.calls[1]?.[3]).toMatchObject({ forceFullSync: true });
+    expect(settle).toHaveBeenCalledWith('trial-9');
   });
 });

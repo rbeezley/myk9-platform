@@ -360,6 +360,13 @@ const classEntryFeeFields = {
   entryFeeEdited: z.boolean().optional(),
 };
 
+/** MYK9-3294: where the class runs, short text such as "Ring 2". Empty means not posted. */
+const classRingFields = {
+  ring: z.string().trim().max(40, 'Keep the ring to 40 characters or fewer').optional(),
+  ringLoaded: z.boolean().optional(),
+  ringEdited: z.boolean().optional(),
+};
+
 export const classSchemas = {
   /** Full mode — ClassData editing (element/level read-only but required) */
   full: z
@@ -390,6 +397,7 @@ export const classSchemas = {
       allowsWaitlist: z.boolean().nullable().optional(),
       editedCapacity: z.array(z.enum(['maxEntries', 'allowsWaitlist'])).optional(),
       ...classEntryFeeFields,
+      ...classRingFields,
     })
     .superRefine((data, ctx) => {
       for (const issue of classDurationRangeIssues(data))
@@ -414,6 +422,7 @@ export const classSchemas = {
     allowsWaitlist: z.boolean().nullable().optional(),
     editedCapacity: z.array(z.enum(['maxEntries', 'allowsWaitlist'])).optional(),
     ...classEntryFeeFields,
+    ...classRingFields,
   }),
 };
 

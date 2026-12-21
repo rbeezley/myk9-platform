@@ -37,6 +37,7 @@ import { ClassLiveSettingsCard } from './ClassLiveSettingsCard';
 import { useLiveJudgeSync } from './useLiveJudgeSync';
 import { ClassWaitlistFields } from './ClassWaitlistFields';
 import { ClassEntryFeeField } from './ClassEntryFeeField';
+import { ClassRingField } from './ClassRingField';
 import { ClassTimeLimitButton } from './ClassTimeLimitButton';
 import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { locateClassField, type ClassTabValue } from './ClassEditPanel.validationTab';
@@ -254,6 +255,7 @@ const TrialClassEditForm: React.FC<{
               />
             </FormField>
           </div>
+          <ClassRingField />
         </CardContent>
       </Card>
 

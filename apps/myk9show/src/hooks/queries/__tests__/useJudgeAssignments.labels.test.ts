@@ -46,6 +46,7 @@ const makeReplicated = (
   classLevel: 'Novice',
   classStatus: 'upcoming',
   classStartTime: '09:00:00',
+  classRing: null,
   classCheckedInCount: 0,
   classScoredCount: 0,
   classTotalEntries: 0,

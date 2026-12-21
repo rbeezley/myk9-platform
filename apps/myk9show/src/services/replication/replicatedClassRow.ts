@@ -40,6 +40,8 @@ export interface ReplicatedClass {
   handlerAgeMax?: number | undefined;
   startTime?: string | undefined;
   revisedExpectedStart?: string | null | undefined;
+  /** MYK9-3294: where the class runs, as the secretary posted it ("Ring 2", "Gym"); null until posted. */
+  ring?: string | null | undefined;
   /** MYK9-1513: briefing | break | offline_scoring while in_progress, else null. */
   ringPhase?: string | null | undefined;
   /** MYK9-1513: the briefing time or "Break until" time (time of day) for a briefing/break phase. */
@@ -206,6 +208,8 @@ export function rowToClass(row: ClassRow): ReplicatedClass {
     startTime: row.start_time ?? undefined,
     revisedExpectedStart: (dbRow.revised_expected_start as string | null | undefined) ?? null,
     ...ringPhaseFromRow(dbRow),
+    // undefined = synced before the ring column existed; null = not posted (MYK9-3294).
+    ring: row.ring,
     statusBeforeClose: (dbRow.status_before_close as string | null | undefined) ?? null,
     scoresOnPaper: (dbRow.scores_on_paper as boolean | null | undefined) ?? null,
     estimatedDuration: row.estimated_duration ?? undefined,

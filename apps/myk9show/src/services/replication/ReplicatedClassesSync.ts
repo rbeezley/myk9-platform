@@ -1,8 +1,5 @@
-/**
- * The read side of the classes replica: sync, server-derived enrichment (visibility, hide
- * counts, time limits, judges) and conflict resolution. ReplicatedClassesTable adds the writes
- * (MYK9-2423 split from ReplicatedClassesTable.ts).
- */
+/** The classes replica's read side: sync, enrichment (visibility, hide counts, time limits,
+ * judges), conflicts. ReplicatedClassesTable adds the writes (MYK9-2423). */
 import { asBackgroundRead } from '@/services/database/requestScheduler/backgroundRead';
 import {
   ReplicatedTable,
@@ -33,6 +30,7 @@ import {
 } from './classEnrichmentCache';
 import { createClassEnrichmentCoalescer } from './classEnrichmentCoalescer';
 import { createClassScopeReads } from './classScopeReads';
+import { classColumnsBackfill } from './classReplicaColumnBackfill';
 import {
   markHideCountsOwed,
   OWED_CLASS_FETCH_CHUNK,
@@ -348,8 +346,10 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     const dirtyAtStart = await this.withUnsentEdits(owedHideCountClassIds(undefined));
     // MYK9-2913: an unscoped pass leaves completed shows' classes out (null: nothing left out).
     const past = await getPastShowsFilter(syncScopeId);
-    // A trial that left the exclusion has old timestamps: one full sync backfills it.
-    const backfill = !syncScopeId && exclusionShrank(this.getTableName(), past?.trialIds);
+    // One full sync backfills old timestamps: a trial back from the exclusion, or a new column.
+    const backfill =
+      (!syncScopeId && exclusionShrank(this.getTableName(), past?.trialIds)) ||
+      classColumnsBackfill.owed(syncScopeId);
 
     const adapter: SyncReplicatedTableAdapter<EnrichedClassRow, ReplicatedClass> = {
       ...this.getRowRefetchAdapter(),
@@ -427,9 +427,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
           : rows.filter(r => !(r.trialId && past?.trialIds.has(r.trialId))),
       localScopeIndex: 'trial',
       resolveConflict: (local, remote) => this.resolveConflict(local, remote),
-      // MYK9-2346: hard-deleted classes must leave the replica on a full sync. The engine
-      // keeps dirty rows and rows with pending writes, and skips cleanup after a fetch short
-      // of the server count (getRemoteRowCount above).
+      // MYK9-2346: hard-deleted classes leave on a full sync. The engine keeps dirty rows and
+      // pending writes, and skips cleanup after a fetch short of the count (getRemoteRowCount).
       cleanupStaleRowsOnFullSync: true,
     };
 
@@ -453,6 +452,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     if (crossedBoundary) await this.scrubCachedHideCounts();
     if (result.success && !crossedBoundary) await this.settleAppliedOwed(answered, dirtyAtStart);
     if (result.success && !syncScopeId) commitExclusion(this.getTableName(), past?.trialIds);
+    if (result.success) classColumnsBackfill.settle(syncScopeId);
 
     if (!result.success && result.error && !isAbortSyncError(result.error)) {
       logger.error(`[${this.getTableName()}] Sync failed:`, result.error);

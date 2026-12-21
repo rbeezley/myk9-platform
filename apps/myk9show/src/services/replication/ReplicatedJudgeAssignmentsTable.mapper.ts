@@ -20,6 +20,8 @@ export interface JudgeAssignmentEnrichment {
   classLevel: string | null;
   classStatus: string | null;
   classStartTime: string | null;
+  /** MYK9-3294: `classes.ring` as posted; null until posted. */
+  classRing: string | null;
   classCheckedInCount: number | null;
   classScoredCount: number | null;
   classTotalEntries: number | null;
@@ -55,6 +57,7 @@ export type JudgeAssignmentJoinedRow = JudgeAssignmentRow & {
     level: string | null;
     status: string | null;
     start_time: string | null;
+    ring?: string | null;
     scored_count: number | null;
     checked_in_count: number | null;
     total_entries_count: number | null;
@@ -73,6 +76,7 @@ export const EMPTY_ENRICHMENT: JudgeAssignmentEnrichment = {
   classLevel: null,
   classStatus: null,
   classStartTime: null,
+  classRing: null,
   classCheckedInCount: null,
   classScoredCount: null,
   classTotalEntries: null,
@@ -102,6 +106,7 @@ export function rowToJudgeAssignment(row: JudgeAssignmentJoinedRow): ReplicatedJ
     classLevel: cls?.level ?? null,
     classStatus: cls?.status ?? null,
     classStartTime: cls?.start_time ?? null,
+    classRing: cls?.ring ?? null,
     classCheckedInCount: cls?.checked_in_count ?? null,
     classScoredCount: cls?.scored_count ?? null,
     classTotalEntries: cls?.total_entries_count ?? null,

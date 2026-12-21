@@ -196,6 +196,10 @@ export const mapClassInputToUpdate = (updates: Partial<ClassInput>): DbClassUpda
   if (updates.allowsWaitlist !== undefined) {
     updateData.allow_waitlist = updates.allowsWaitlist;
   }
+  // MYK9-3294: blank clears the posted ring.
+  if (updates.ring !== undefined) {
+    updateData.ring = updates.ring?.trim() || null;
+  }
   if (updates.requiresJumpHeight !== undefined) {
     updateData.jump_heights = updates.requiresJumpHeight ? ['12"', '16"', '20"', '24"'] : null;
   }
@@ -254,6 +258,8 @@ export const mapDatabaseToClass = (dbClass: DbClassWithRelations): SyncableClass
     classOrder: '',
     startTime: formatClassStartTime(dbClass.start_time),
     revisedExpectedStart: dbClass.revised_expected_start ?? null,
+    // undefined = the read did not carry the ring; null = not posted (MYK9-3294).
+    ring: dbClass.ring,
     scoresOnPaper: dbClass.scores_on_paper ?? null,
     timeLimitSeconds: dbClass.time_limit_seconds ?? null,
     timeLimitArea2Seconds: dbClass.time_limit_area2_seconds ?? null,
@@ -534,6 +540,9 @@ export const mapReplicatedClassToDbRow = (
     ring_phase: cls.ringPhase ?? null,
     ring_phase_time: cls.ringPhaseTime ?? null,
     scores_on_paper: cls.scoresOnPaper ?? null,
+    // MYK9-3294: a row synced before the ring column existed has no ring; keep it absent so the
+    // editor hides the field instead of offering "not posted" as fact.
+    ...(cls.ring !== undefined ? { ring: cls.ring } : {}),
     deleted_at: null,
   };
 

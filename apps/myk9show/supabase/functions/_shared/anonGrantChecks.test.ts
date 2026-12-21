@@ -19,7 +19,7 @@ describe('anonGrantsCheck — exact applied ACL drift', () => {
     // 2026-10-16.
     // 73 -> 74: platform_settings.premium_included (MYK9-2598).
     // 74 -> 75: classes.judge_signed_off_at (MYK9-2709, MYK9-2746).
-    expect(check.detail).toContain('75 column grants');
+    expect(check.detail).toContain('76 column grants');
   });
 
   it('fails when a table not on the allowlist gains an anon grant', () => {

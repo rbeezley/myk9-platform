@@ -177,7 +177,8 @@ const CLASS_COLUMN_SELECT = `id,
       status_source,
       reopened_after_closeout_at,
       revised_expected_start,
-      judge_signed_off_at`;
+      judge_signed_off_at,
+      ring`;
 
 /** The granted columns, for the contract test that pins them against the SQL allowlist. */
 export const CLASS_COLUMNS = CLASS_COLUMN_SELECT.split(',').map(column => column.trim());

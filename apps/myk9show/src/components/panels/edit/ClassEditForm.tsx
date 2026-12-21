@@ -23,6 +23,7 @@ import { getJudgeNameById } from '@/utils/buildAssignedJudges';
 import { NoJudgesNotice } from '@/components/shows/NoJudgesNotice';
 import { ClassWaitlistFields } from './ClassWaitlistFields';
 import { ClassEntryFeeField } from './ClassEntryFeeField';
+import { ClassRingField } from './ClassRingField';
 import { ClassTimeLimitButton } from './ClassTimeLimitButton';
 import { ClassLiveSettingsCard } from './ClassLiveSettingsCard';
 import { useLiveJudgeSync } from './useLiveJudgeSync';
@@ -259,9 +260,10 @@ export const ClassEditForm: React.FC<{
         >
           <Card>
             <CardHeader>
-              <CardTitle>Timing Details</CardTitle>
+              <CardTitle>Ring and timing</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              <ClassRingField />
               <div className="space-y-2">
                 <ClassDurationField
                   id="estimatedJudgingTime"

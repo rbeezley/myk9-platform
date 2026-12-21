@@ -10,40 +10,51 @@ import { describe, expect, it } from 'vitest';
  */
 const src = (path: string) => readFileSync(join(__dirname, '..', path), 'utf8');
 
+/** Each rule as one-line selector and body, so line breaks from the formatter do not matter. */
+function cssRules(css: string): { selector: string; body: string }[] {
+  const flat = css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\( /g, '(')
+    .replace(/,? \)/g, ')');
+  return [...flat.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => ({
+    selector: selector.trim(),
+    body: body.trim(),
+  }));
+}
+
 describe('show workbench text zoom (MYK9-3342)', () => {
   it('loads the wrap rule globally', () => {
     expect(src('index.css')).toContain("@import './styles/show-workbench.css';");
   });
 
-  it('wraps no-wrap buttons and links, never tabs, and never past their row', () => {
-    const css = src('styles/show-workbench.css');
-    expect(css).toMatch(
-      /\.show-workbench :is\(a, button\)\.whitespace-nowrap:not\(\[role='tab'\]\) \{[^}]*max-width: 100%;[^}]*white-space: normal;/
-    );
-    // At standard text a label stays on one line beside its neighbours.
-    expect(css).toMatch(
-      /:not\(\[role='tab'\], \[class\*='min-w-'\]\) \{\s*min-width: fit-content;/
-    );
-    expect(css).toMatch(/white-space: normal;\s*overflow-wrap: break-word;/);
+  it('wraps no-wrap buttons and links, never tabs or select boxes, and never past their row', () => {
+    const rules = cssRules(src('styles/show-workbench.css'));
+    const SKIP = ":not([role='tab'], [role='combobox']";
+    // Every rule stays inside the workbench and leaves tabs and select boxes alone.
+    for (const { selector } of rules) {
+      expect(selector.startsWith('.show-workbench :is(a, button).whitespace-nowrap')).toBe(true);
+      expect(selector).toContain(SKIP);
+    }
+    const find = (declaration: string) => rules.find(rule => rule.body.includes(declaration));
+    expect(find('white-space: normal;')?.body).toContain('max-width: 100%;');
+    expect(find('white-space: normal;')?.body).toContain('overflow-wrap: break-word;');
+    // At standard text a label stays on one line beside its neighbours; a min-w-* floor wins.
+    expect(find('min-width: fit-content;')?.selector).toContain("[class*='min-w-']");
     // A fixed-height button grows for a second line, but its own size floor never overrides a
     // min-h-* utility: that is the 44px touch floor (INTENT.md section 3).
-    expect(css).toMatch(
-      /:is\(\.h-8, \.h-9, \.h-10, \.h-11\):not\(\[role='tab'\]\) \{[^}]*height: auto;/
+    expect(rules.find(rule => /(^|[\s;])height: auto;/.test(rule.body))?.selector).toContain(
+      ':is(.h-8, .h-9, .h-10, .h-11)'
     );
-    for (const size of ['h-8', 'h-9', 'h-10', 'h-11']) {
-      expect(css).toContain(`.whitespace-nowrap.${size}:not([role='tab'], [class*='min-h-'])`);
-    }
     for (const [size, rem] of [
       ['h-8', '2rem'],
       ['h-9', '2.25rem'],
       ['h-10', '2.5rem'],
       ['h-11', '2.75rem'],
     ]) {
-      expect(css).toMatch(
-        new RegExp(
-          `\\.${size}:not\\(\\[role='tab'\\], \\[class\\*='min-h-'\\]\\) \\{\\s*min-height: ${rem.replace('.', '\\.')};`
-        )
-      );
+      const floor = rules.find(rule => rule.selector.includes(`.whitespace-nowrap.${size}:not(`));
+      expect(floor?.selector).toContain("[class*='min-h-']");
+      expect(floor?.body).toBe(`min-height: ${rem};`);
     }
   });
 

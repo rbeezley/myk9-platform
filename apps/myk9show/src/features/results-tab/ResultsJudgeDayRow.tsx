@@ -69,7 +69,7 @@ export function ResultsJudgeDayRow({
   const recordButton = (quiet: boolean) => (
     <Button
       type="button"
-      variant={quiet ? 'ghost' : 'default'}
+      variant={quiet ? 'ghost' : 'outline'}
       className="min-h-11"
       disabled={pending || recordIds.length === 0}
       aria-label={`${quiet ? ALREADY_PRINTED : ''}${wording.recordActionLabel(record.judgeName, record.dayLabel)}`}
@@ -79,10 +79,10 @@ export function ResultsJudgeDayRow({
       {wording.recordActionLabel(undefined, '')}
     </Button>
   );
-  const printButton = (label: string, quiet: boolean) => (
+  const printButton = (label: string, variant: 'outline' | 'ghost' = 'outline') => (
     <Button
       type="button"
-      variant={quiet ? 'outline' : 'default'}
+      variant={variant}
       className="min-h-11"
       aria-label={`${label}: ${who}`}
       onClick={() => onPrint(record)}
@@ -111,30 +111,31 @@ export function ResultsJudgeDayRow({
           )}
         </span>
         <span className="flex flex-wrap items-center gap-2">
-          {step === 'so-far' && hasResults && printButton('Print results so far', true)}
+          {step === 'so-far' && hasResults && printButton('Print results so far')}
           {step === 'for-initials' && (
             <>
-              {printButton('Print results for initials', false)}
+              {printButton('Print results for initials')}
               {recordButton(true)}
             </>
           )}
           {step === 'record' && (
             <>
               {recordButton(false)}
-              {printButton('Print again', true)}
+              {printButton('Print again', 'ghost')}
             </>
           )}
           {step === 'initialled' && (
             <>
               <Button
                 type="button"
+                variant="outline"
                 className="min-h-11"
                 aria-label={`Judge's record: ${who}`}
                 onClick={() => onOpenRecord(record)}
               >
                 Judge&apos;s record
               </Button>
-              {printButton('Print again', true)}
+              {printButton('Print again', 'ghost')}
             </>
           )}
         </span>

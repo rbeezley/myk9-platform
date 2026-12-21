@@ -317,6 +317,38 @@ describe('ResultsJudgeProgress', () => {
     );
   });
 
+  it('leaves the solid primary button to the promoted next step, never a judge-day row (MYK9-3249)', () => {
+    const { unmount } = render(<ResultsJudgeProgress {...props()} />);
+    for (const button of screen.getAllByRole('button')) {
+      expect(button.className).not.toMatch(/(^|\s)bg-primary(\s|$)/);
+    }
+    unmount();
+
+    render(<ResultsJudgeProgress {...props({ printed: new Set(['judge:p1|2026-12-07']) })} />);
+    const record = screen.getByRole('button', { name: /^Record initials/ });
+    expect(record.className).not.toMatch(/(^|\s)bg-primary(\s|$)/);
+    expect(record.className).toMatch(/border/);
+  });
+
+  it('keeps one emphasized action in the record step: Print again is quieter than Record initials', () => {
+    render(<ResultsJudgeProgress {...props({ printed: new Set(['judge:p1|2026-12-07']) })} />);
+    const record = screen.getByRole('button', { name: /^Record initials/ });
+    const again = screen.getByRole('button', { name: /^Print again/ });
+    expect(record.className).toMatch(/(^|\s)border-border(\s|$)/);
+    expect(again.className).not.toMatch(/(^|\s)border-border(\s|$)/);
+    expect(again.className).toMatch(/min-h-11/);
+    expect(again.className).not.toMatch(/(^|\s)bg-primary(\s|$)/);
+  });
+
+  it('keeps one emphasized action in the initials step: Already printed is quieter than the print', () => {
+    render(<ResultsJudgeProgress {...props()} />);
+    const print = screen.getByRole('button', { name: /^Print results for initials/ });
+    const already = screen.getByRole('button', { name: /^Already printed\? Record initials/ });
+    expect(print.className).toMatch(/(^|\s)border-border(\s|$)/);
+    expect(already.className).not.toMatch(/(^|\s)border-border(\s|$)/);
+    expect(already.className).toMatch(/min-h-11/);
+  });
+
   it('moves only the printed day on to recording the initials', async () => {
     const user = userEvent.setup();
     const sunday = record({ day: '2026-12-06', dayLabel: 'Sun, Dec 6' });

@@ -1,9 +1,10 @@
-import { ChevronRight, Clock3, User } from 'lucide-react';
+import { ChevronRight, Clock3, MapPin, User } from 'lucide-react';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import { getEffectiveClassStatus, type ClassEntry } from '@myk9/ringside';
 import { StatusBadge } from '@/components/status';
 import { cn } from '@/lib/utils';
 import { formatAtShowClassTime } from './atShowClassTiming';
+import { formatRingLabel } from '@/utils/ringLabel';
 import {
   AtShowClassStatusInfo,
   OfflineScoringBadge,
@@ -132,6 +133,7 @@ export function AtShowClassRow({
   // MYK9-1847: a cancelled class reads Cancelled whatever its counts or times say. Derived on
   // every render from the class status, so changing the status back restores the card.
   const isCancelled = entry.is_cancelled === true;
+  const ringLabel = formatRingLabel(entry.ring ?? null);
   const status = getEffectiveClassStatus(entry);
   // MYK9-1970: a paper class makes no next-up claim.
   const showNextUp =
@@ -173,6 +175,12 @@ export function AtShowClassRow({
               <div className="mt-0.5 flex min-w-0 items-start gap-1 break-words text-sm text-muted-foreground">
                 <User size={13} className="shrink-0" />
                 {entry.judge_name}
+              </div>
+            )}
+            {!isCancelled && ringLabel && (
+              <div className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
+                <MapPin size={13} className="shrink-0" aria-hidden />
+                {ringLabel}
               </div>
             )}
             {!isCancelled && (

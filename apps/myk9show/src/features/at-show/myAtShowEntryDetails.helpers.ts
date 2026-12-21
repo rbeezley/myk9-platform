@@ -9,6 +9,7 @@
  *
  * @module at-show/myAtShowEntryDetails.helpers
  */
+import { formatRingLabel } from '@/utils/ringLabel';
 import type { CheckInStatus } from '@myk9/core';
 import {
   isAwaitingApproval,
@@ -61,6 +62,8 @@ export interface AtShowClassSummary {
   isCancelled?: boolean | undefined;
   resultsReleasedAt?: string | null | undefined;
   expectedStartLabel?: string | undefined;
+  /** "Ring 2" / "Gym" once the secretary posts the class's ring (MYK9-3294). */
+  ringLabel?: string | undefined;
   /** The class's raw `start_time` (ISO instant or clock string), for ordering only. */
   startTime?: string | undefined;
   /** The class's `class_order`, the secretary's own sequence, for ordering ties. */
@@ -78,6 +81,11 @@ export interface AtShowClassSummary {
   selfCheckinState?: SelfCheckinState | undefined;
 }
 
+function ringLabelOf(cls: ClassEntry): { ringLabel?: string } {
+  const label = formatRingLabel(cls.ring ?? null);
+  return label ? { ringLabel: label } : {};
+}
+
 /** One class-list row as the "Your dogs today" rows read it. */
 export function toAtShowClassSummary(
   cls: ClassEntry,
@@ -93,6 +101,7 @@ export function toAtShowClassSummary(
       ? { expectedStartLabel: formatAtShowClassTime(cls.start_time, timeZone) }
       : {}),
     ...(cls.start_time ? { startTime: cls.start_time } : {}),
+    ...ringLabelOf(cls),
     classOrder: cls.class_order,
     isRevisedStart: Boolean(cls.revised_expected_start),
     ...(cls.scores_on_paper != null ? { scoresOnPaper: cls.scores_on_paper } : {}),
@@ -136,6 +145,8 @@ export interface AtShowEntryDetail {
   /** Null when the class isn't in today's replicated class list yet. */
   className: string | null;
   expectedStartLabel: string | null;
+  /** The class's posted ring ("Ring 2"), or null until posted (MYK9-3294). */
+  ringLabel?: string | null | undefined;
   isRevisedStart: boolean;
   /** Whether the exhibitor's row has a run-order position assigned. */
   hasRunOrder: boolean;
@@ -294,6 +305,7 @@ export function buildMyAtShowEntryDetails(
       checkInStatus: entry.checkInStatus ?? 'no-status',
       className: classSummary?.className ?? null,
       expectedStartLabel: classSummary?.expectedStartLabel ?? null,
+      ringLabel: classSummary?.ringLabel ?? null,
       isRevisedStart: classSummary?.isRevisedStart ?? false,
       hasRunOrder: entry.runOrder != null,
       isScored: (entry.isScored ?? false) && !pulled,

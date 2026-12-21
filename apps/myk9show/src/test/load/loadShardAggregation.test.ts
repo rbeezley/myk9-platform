@@ -18,6 +18,7 @@ import {
   scenarioRingsideSessionCount,
   scenarioSessionCount,
 } from './loadScenario';
+import { describeWriteSeries, WriteSeries } from './loadWriteSeries';
 import { calculatePeakActiveWorkflows } from './loadSessionLifecycle';
 import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
 
@@ -417,6 +418,42 @@ describe('distributed load aggregation', () => {
     expect(() =>
       aggregateLoadShardArtifacts(artifacts, G9_NORMAL_SCENARIO, platformArtifact())
     ).toThrow();
+  });
+
+  it('pools the method-aware write series across shards and renders it (MYK9-3329)', () => {
+    const artifacts = Array.from({ length: DISTRIBUTED_G9_SHARD_COUNT }, (_, index) => {
+      const artifact = shardArtifact(index);
+      const writes = new WriteSeries();
+      const url = 'https://p.supabase.co/rest/v1/rpc/ringside_update_entry';
+      writes.response({ requestId: 'o', method: 'OPTIONS', url, status: 204, durationMs: 1 });
+      writes.response({
+        requestId: 'p',
+        method: 'POST',
+        url,
+        status: 200,
+        durationMs: 100 * (index + 1),
+        postData: `body-${index}`,
+      });
+      writes.finished('p');
+      artifact.observation.writeSeries = writes.observation();
+      artifact.samples = { ...artifact.samples, ...writes.samples() };
+      return artifact;
+    });
+    const { observation } = aggregateLoadShardArtifacts(artifacts, G9_NORMAL_SCENARIO, undefined);
+    const count = DISTRIBUTED_G9_SHARD_COUNT;
+
+    expect(observation.writeSeries).toMatchObject({
+      scoringSaves: count,
+      scoringSaveP95Ms: Math.ceil(0.95 * count) * 100,
+      preflights: { total: count, api: count, scoring: count },
+      requests: count,
+    });
+    expect(describeWriteSeries(observation.writeSeries)).toContain(`saves ${count}`);
+
+    artifacts[0].samples = { ...artifacts[0].samples, scoringSaveDurationsMs: undefined };
+    expect(
+      aggregateLoadShardArtifacts(artifacts, G9_NORMAL_SCENARIO, undefined).observation.writeSeries
+    ).toBeUndefined();
   });
 
   it('sums the virtual-user request split through to the rendered evidence (MYK9-126)', () => {

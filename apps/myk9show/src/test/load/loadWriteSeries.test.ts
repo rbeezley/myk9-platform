@@ -1,7 +1,7 @@
 import type { CDPSession, Page } from '@playwright/test';
 import { describe, expect, it, vi } from 'vitest';
 import { LoadMetrics } from './loadMetrics';
-import { mergeWriteSeries } from './loadWriteSeries';
+import { describeWriteSeries, mergeWriteSeries, WriteSeries } from './loadWriteSeries';
 
 const SCORE_URL = 'https://project.supabase.co/rest/v1/rpc/ringside_update_entry';
 
@@ -39,15 +39,22 @@ async function harness() {
 }
 
 function series(h: Awaited<ReturnType<typeof harness>>) {
-  const result = h.metrics.samples();
-  return { samples: result, observation: observationOf(h) };
-}
-
-function observationOf(h: Awaited<ReturnType<typeof harness>>) {
-  const o = (
-    h.metrics as unknown as { writeSeries: { observation(): ReturnType<typeof mergeWriteSeries> } }
-  ).writeSeries.observation();
-  return o!;
+  // Through the public path every shard artifact uses, not the private field.
+  const observation = h.metrics.buildObservation({
+    concurrentSessions: 1,
+    ringsideSessions: 1,
+    sessionLifecycle: {} as never,
+    generator: {} as never,
+    elapsedMs: 1_000,
+    maxReplicationQueueDepth: 0,
+    finalReplicationQueueDepth: 0,
+    parkedReplicationWrites: 0,
+    queueTelemetryFailures: 0,
+    expectedPersistedScores: 0,
+    persistedScores: 0,
+  }).writeSeries;
+  if (!observation) throw new Error('buildObservation dropped the write series');
+  return { samples: h.metrics.samples(), observation };
 }
 
 describe('method-aware write series (MYK9-3329)', () => {
@@ -127,6 +134,8 @@ describe('method-aware write series (MYK9-3329)', () => {
     const { observation } = series(h);
     expect(observation.scoringSaveHttpErrors).toBe(1);
     expect(observation.failedRequests).toBe(1);
+    expect(observation.scoringSaves).toBe(1);
+    expect(observation.scoringSaveP95Ms).toBeCloseTo(8_000, 0);
   });
 
   it('cannot establish a save time from preflights alone', async () => {
@@ -142,20 +151,67 @@ describe('method-aware write series (MYK9-3329)', () => {
     expect(observation.preflights.scoring).toBe(2);
   });
 
-  it('merges shards by summing counts and pooling samples, and drops the series if any shard lacks it', async () => {
-    const h = await harness();
-    h.sent('p', 'POST', SCORE_URL, 1, '{"a":1}');
-    h.responded('p', SCORE_URL, 200, 1.1);
-    h.finished('p');
-    const part = series(h);
-    const shard = {
-      observation: part.observation,
-      samples: {
-        apiResponseDurationsMs: part.samples.apiResponseDurationsMs!,
-        scoringSaveDurationsMs: part.samples.scoringSaveDurationsMs!,
-      },
+  it('merges shards by pooling samples and summing every counter', () => {
+    const shardA = new WriteSeries();
+    const shardB = new WriteSeries();
+    const save = (w: WriteSeries, id: string, ms: number, status: number, body: string) => {
+      w.response({
+        requestId: id,
+        method: 'POST',
+        url: SCORE_URL,
+        status,
+        durationMs: ms,
+        postData: body,
+      });
+      w.finished(id);
     };
-    expect(mergeWriteSeries([shard, shard])?.scoringSaves).toBe(2);
-    expect(mergeWriteSeries([shard, {}])).toBeUndefined();
+    save(shardA, 'a1', 100, 200, '1');
+    save(shardA, 'a2', 200, 200, '1');
+    save(shardA, 'a3', 300, 504, '2');
+    shardA.response({
+      requestId: 'ao',
+      method: 'OPTIONS',
+      url: SCORE_URL,
+      status: 204,
+      durationMs: 1,
+    });
+    shardA.response({
+      requestId: 'as',
+      method: 'GET',
+      url: 'https://x/a.css',
+      status: 304,
+      durationMs: 1,
+    });
+    shardB.response({
+      requestId: 'b1',
+      method: 'POST',
+      url: SCORE_URL,
+      status: 200,
+      durationMs: 4_000,
+      postData: '3',
+    });
+    shardB.finished('b1');
+    shardB.failed({ requestId: 'b2', method: 'POST', url: SCORE_URL, hadResponse: false });
+    const part = (w: WriteSeries) => ({ observation: w.observation(), samples: w.samples() });
+
+    const merged = mergeWriteSeries([part(shardA), part(shardB)]);
+    expect(merged).toMatchObject({
+      scoringSaves: 4,
+      scoringSaveP95Ms: 4_000,
+      scoringSaveHttpErrors: 1,
+      scoringSaveNoResponse: 1,
+      scoringSaveIncompleteBody: 0,
+      scoringDistinctWrites: 3,
+      scoringReplays: 1,
+      preflights: { total: 1, api: 1, scoring: 1 },
+      cacheResponses: 1,
+      apiResponses: 4,
+      requests: 5,
+      failedRequests: 2,
+    });
+    expect(mergeWriteSeries([part(shardA), {}])).toBeUndefined();
+    expect(describeWriteSeries(undefined)).toBe('missing');
+    expect(describeWriteSeries(merged)).toContain('saves 4 (p95 4000 ms)');
+    expect(describeWriteSeries(new WriteSeries().observation())).toContain('p95 missing');
   });
 });

@@ -56,13 +56,7 @@ import {
 } from './modules';
 import type { MyEntriesPresentation } from './modules/entriesIdentityState';
 import { useMyEntriesPresentation } from './modules/useMyEntriesPresentation';
-import { WaitlistOfferRowsProvider } from './modules/WaitlistOfferRowsProvider';
-import {
-  carriedOffers,
-  placesOutsideShowCards,
-  useRefreshEntriesWhenOfferCloses,
-} from './modules/waitlistOfferContext';
-import { attentionOffers } from './modules/waitlistOfferState';
+import { hideOffersShownOnWaitlistCards } from './modules/ownEntryVisibility';
 import {
   countDistinctShows,
   useEntryFilterStripVisible,
@@ -121,22 +115,11 @@ const MyEntriesPage: React.FC = () => {
     searchParams,
     setSearchParams
   );
-  // MYK9-3294: an open offer is listed once, as a class row in its show card (Decline in its
-  // Options menu). One classification (`carriedOffers`) feeds the row, the section and the chip.
-  const entries = allEntries;
-  const offersInCards = useMemo(
-    () => carriedOffers(waitlistEntries, allEntries, waitlistActions.now),
-    [waitlistEntries, allEntries, waitlistActions.now]
+  // MYK9-2811: an offer whose wait-list card is on the page is not listed twice.
+  const entries = useMemo(
+    () => hideOffersShownOnWaitlistCards(allEntries, waitlistEntries),
+    [allEntries, waitlistEntries]
   );
-  const sectionPlaces = useMemo(
-    () => placesOutsideShowCards(waitlistEntries, offersInCards),
-    [waitlistEntries, offersInCards]
-  );
-  const openOfferIds = useMemo(
-    () => attentionOffers(waitlistEntries, waitlistActions.now).map(offer => offer.id),
-    [waitlistEntries, waitlistActions.now]
-  );
-  useRefreshEntriesWhenOfferCloses(openOfferIds, !waitlistLoading, refreshEntries);
 
   const {
     filteredEntries,
@@ -157,9 +140,8 @@ const MyEntriesPage: React.FC = () => {
     // Active vs displayed: `waitlistEntries` can carry a terminal offer that a
     // `?waitlistOffer=` deep link pulled in to explain. It earns the section,
     // never a place on the chip.
-    // A carried offer is counted once, as its class row (a Waitlist row, `statusFilterPredicate`).
-    activeWaitlistPositionCount: Math.max(0, activeWaitlistPositionCount - offersInCards.size),
-    displayedWaitlistPositionCount: sectionPlaces.length,
+    activeWaitlistPositionCount,
+    displayedWaitlistPositionCount: waitlistEntries.length,
     waitlistPositionsLoading: waitlistLoading,
   });
 
@@ -250,7 +232,7 @@ const MyEntriesPage: React.FC = () => {
   // Reuse the position card in both filter placements; do not invent an entry card.
   const waitlistSection = waitlistSurface.showPositions ? (
     <WaitListSection
-      entries={sectionPlaces}
+      entries={waitlistEntries}
       isLoading={waitlistLoading}
       actions={waitlistActions}
     />
@@ -422,44 +404,39 @@ const MyEntriesPage: React.FC = () => {
                     </p>
                     {/* One column at every width (modules/, MYK9-482 D10, MYK9-1447): today's show, then
                       upcoming shows with their entries inline, then a collapsed Past shows section. */}
-                    <WaitlistOfferRowsProvider
-                      offersByEntryId={offersInCards}
-                      actions={waitlistActions}
-                    >
-                      <MyShowsList
-                        emptyState={
-                          filteredEntries.length === 0 &&
-                          waitlistSurface.allowEmptyState &&
-                          !holdsBackUnfilteredEmptyState(
-                            drawRequests,
-                            selectedTab,
-                            selectedStatus
-                          ) ? (
-                            <EntriesEmptyState
-                              selectedTab={selectedTab}
-                              selectedStatus={selectedStatus}
-                              onSwitchTab={setSelectedTab}
-                            />
-                          ) : null
-                        }
-                        filteredEntries={filteredEntries}
-                        allOrders={entries}
-                        now={listNow}
-                        source={entriesSource}
-                        selectedStatus={selectedStatus}
-                        selfCheckinByClassId={selfCheckinByClassId}
-                        seenResultReleaseKeys={reveal.seenResultReleaseKeys}
-                        onCheckInDay={dialogs.checkInClassesForDay}
-                        onOpenCheckIn={dialogs.openCheckIn}
-                        onOpenEdit={dialogs.openEdit}
-                        onLeaveClass={dialogs.openLeaveClass}
-                        onClassChanged={refreshEntries}
-                        onOpenReceipts={(group, moneyKind) =>
-                          dialogs.openReceipt(group.orders, moneyKind)
-                        }
-                        onResultRevealClick={reveal.openResultReveal}
-                      />
-                    </WaitlistOfferRowsProvider>
+                    <MyShowsList
+                      emptyState={
+                        filteredEntries.length === 0 &&
+                        waitlistSurface.allowEmptyState &&
+                        !holdsBackUnfilteredEmptyState(
+                          drawRequests,
+                          selectedTab,
+                          selectedStatus
+                        ) ? (
+                          <EntriesEmptyState
+                            selectedTab={selectedTab}
+                            selectedStatus={selectedStatus}
+                            onSwitchTab={setSelectedTab}
+                          />
+                        ) : null
+                      }
+                      filteredEntries={filteredEntries}
+                      allOrders={entries}
+                      now={listNow}
+                      source={entriesSource}
+                      selectedStatus={selectedStatus}
+                      selfCheckinByClassId={selfCheckinByClassId}
+                      seenResultReleaseKeys={reveal.seenResultReleaseKeys}
+                      onCheckInDay={dialogs.checkInClassesForDay}
+                      onOpenCheckIn={dialogs.openCheckIn}
+                      onOpenEdit={dialogs.openEdit}
+                      onLeaveClass={dialogs.openLeaveClass}
+                      onClassChanged={refreshEntries}
+                      onOpenReceipts={(group, moneyKind) =>
+                        dialogs.openReceipt(group.orders, moneyKind)
+                      }
+                      onResultRevealClick={reveal.openResultReveal}
+                    />
                     {selectedStatus === 'waitlist' && waitlistSection}
                   </div>
                 </div>

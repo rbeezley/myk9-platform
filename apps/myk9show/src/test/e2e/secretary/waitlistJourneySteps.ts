@@ -23,24 +23,15 @@ export async function signedInPage(
   return page;
 }
 
-/** A wait-list place in the Wait list section: waiting, or an offer's outcome (declined, expired). */
 export function offerCard(page: Page, dogName: string) {
   return page.getByRole('region', { name: `Waitlist offer for ${dogName}` });
 }
 
-/** MYK9-3294: an OPEN offer is listed in Needs your attention (its class row carries Decline). */
-export function attentionOffer(page: Page, dogName: string) {
-  return page.getByRole('listitem', { name: `Waitlist offer for ${dogName}` });
-}
-
-/**
- * MYK9-3294: an offered spot is a class row in its show card; Decline is in its Options menu. The
- * dog has other class rows on the seeded show, so the row is named by its class too.
- */
-export async function declineFromRowOptions(page: Page, dogName: string): Promise<void> {
-  const row = `${dogName}, ${CLASS_LABEL.source}`;
-  await page.getByRole('button', { name: new RegExp(`^Options for ${row}`) }).click();
-  await page.getByRole('menuitem', { name: new RegExp(`^Decline this spot: ${row}`) }).click();
+/** MYK9-3294: an open offer's Decline sits beside Review price and pay in Needs your attention. */
+export function offerDeclineButton(page: Page, dogName: string) {
+  return page
+    .getByTestId('needs-attention')
+    .getByRole('button', { name: new RegExp(`^Decline the spot for ${dogName}, `) });
 }
 
 /** MYK9-3294: an open offer's one "Review price and pay" button is in Needs your attention. */
@@ -53,9 +44,7 @@ export function offerPayButton(page: Page, dogName: string) {
 /**
  * My Shows reads the wait list on load; reload until the server's change shows. The list holds
  * only waiting and offered rows, so a closed offer is opened the way its notification links to it
- * (`?waitlistOffer=<id>`), which is the only place the app explains a terminal state: its place in
- * the Wait list section. Without that link the text is read on the open offer in Needs your
- * attention.
+ * (`?waitlistOffer=<id>`), which is the only place the app explains a terminal state.
  */
 export async function expectOnMyShows(
   page: Page,
@@ -68,8 +57,7 @@ export async function expectOnMyShows(
     : '/exhibitor/entries';
   await expect(async () => {
     await page.goto(url);
-    const where = focusedOfferId ? offerCard(page, dogName) : attentionOffer(page, dogName);
-    await expect(where).toContainText(text, { timeout: 10_000 });
+    await expect(offerCard(page, dogName)).toContainText(text, { timeout: 10_000 });
   }).toPass({ timeout: 60_000 });
 }
 

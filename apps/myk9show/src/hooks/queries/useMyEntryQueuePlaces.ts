@@ -1,12 +1,13 @@
-import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
 import { cacheStrategies } from '@/lib/queryClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { parseClaimState, type ClaimState } from '@myk9/ringside/run-queue';
 import { useShowChannelsLive } from '@/hooks/useShowChannelsLive';
-import { useEntriesReplicaInvalidation } from './useEntriesReplicaInvalidation';
+import { replicatedEntriesTable } from '@/services/replication';
+import { queuePlacesScopeSignature } from './queuePlacesScope';
 
 /**
  * MYK9-995: the caller's place in line for their own entries, counted on the
@@ -225,10 +226,7 @@ export function useMyEntryQueuePlacesWithFreshness(
     refetchInterval: channelLive ? QUEUE_PLACES_LIVE_REFETCH_MS : QUEUE_PLACES_REFETCH_MS,
   });
 
-  useEntriesReplicaInvalidation(
-    [[QUEUE_PLACES_KEY, user?.id ?? 'anonymous']],
-    QUEUE_PLACES_REPLICA_COALESCE_MS
-  );
+  useQueuePlacesReplicaInvalidation(user?.id ?? 'anonymous', ids, key);
 
   return settledQueuePlacesWithFreshness(
     {
@@ -245,4 +243,58 @@ export function useMyEntryQueuePlacesWithFreshness(
 
 export function useMyEntryQueuePlaces(entryIds: readonly string[], showId?: string): QueuePlaces {
   return useMyEntryQueuePlacesWithFreshness(entryIds, showId).places;
+}
+
+/**
+ * Re-count when the entries replica changes in a class this phone is waiting in (MYK9-3265).
+ *
+ * Notices are coalesced as before (one RPC per window). When the window closes the watched
+ * classes' rows are compared with the last time this ran: a change elsewhere in the show moves
+ * nobody's place here, so it asks nothing. Whenever the scope cannot be decided (the first
+ * notice after mount or a change of entries, rows not handed over, an own entry not in the
+ * replica) it re-counts, as it always did.
+ * The poll above still covers what no replica row shows (another exhibitor's progress, the
+ * time-based live-to-stale change).
+ */
+function useQueuePlacesReplicaInvalidation(
+  userId: string,
+  ids: readonly string[],
+  key: string
+): void {
+  const queryClient = useQueryClient();
+  const idsRef = useRef(ids);
+  const baselineRef = useRef<string | null>(null);
+  useEffect(() => {
+    idsRef.current = ids;
+  });
+  useEffect(() => {
+    // A different set of entries is a different question: the next notice decides afresh.
+    baselineRef.current = null;
+  }, [key]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let latestRows: unknown;
+    const schedule = (rows?: unknown) => {
+      latestRows = rows;
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        const signature = queuePlacesScopeSignature(latestRows, idsRef.current);
+        const unchanged = signature !== null && signature === baselineRef.current;
+        baselineRef.current = signature;
+        if (unchanged) return;
+        void queryClient.invalidateQueries({ queryKey: [QUEUE_PLACES_KEY, userId] });
+      }, QUEUE_PLACES_REPLICA_COALESCE_MS);
+    };
+    const unsubscribe = (
+      replicatedEntriesTable as unknown as {
+        subscribe(callback: (rows?: unknown) => void, options: { emitCurrent: false }): () => void;
+      }
+    ).subscribe(schedule, { emitCurrent: false });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [queryClient, userId]);
 }

@@ -23,10 +23,10 @@ vi.mock('@/services/database/supabaseClient', () => ({
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ user: { id: 'auth-user-1' } }),
 }));
-const replica = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
+const replica = vi.hoisted(() => ({ listeners: new Set<(rows?: unknown) => void>() }));
 vi.mock('@/services/replication', () => ({
   replicatedEntriesTable: {
-    subscribe: (listener: () => void) => {
+    subscribe: (listener: (rows?: unknown) => void) => {
       replica.listeners.add(listener);
       return () => replica.listeners.delete(listener);
     },
@@ -360,6 +360,66 @@ describe('useMyEntryQueuePlaces refresh cadence', () => {
       await vi.advanceTimersByTimeAsync(200);
     });
     expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  // MYK9-3265: only a change in a class this phone waits in can move its place.
+  describe('class-aware replica refresh', () => {
+    const row = (id: string, classId: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      classId,
+      ...extra,
+    });
+    const notify = (rows: unknown) => replica.listeners.forEach(listener => listener(rows));
+    const advance = async () => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(QUEUE_PLACES_REPLICA_COALESCE_MS + 100);
+      });
+    };
+    const base = [row('e1', 'c1'), row('x1', 'c2')];
+
+    async function baselineMounted() {
+      mount();
+      await settle();
+      notify(base); // first notice has no baseline: counts, and records one
+      await advance();
+      expect(rpc).toHaveBeenCalledTimes(2);
+    }
+
+    it('asks nothing for a change only in a class the phone is not waiting in', async () => {
+      await baselineMounted();
+      notify([row('e1', 'c1'), row('x1', 'c2', { status: 'scored' })]);
+      await advance();
+      expect(rpc).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks again when another dog changes in the same class', async () => {
+      await baselineMounted();
+      notify([row('e1', 'c1'), row('y1', 'c1'), row('x1', 'c2')]);
+      await advance();
+      expect(rpc).toHaveBeenCalledTimes(3);
+    });
+
+    it('asks again when an own entry changes or moves class', async () => {
+      await baselineMounted();
+      notify([row('e1', 'c1', { checkInStatus: 'checked-in' }), row('x1', 'c2')]);
+      await advance();
+      expect(rpc).toHaveBeenCalledTimes(3);
+      notify([row('e1', 'c2'), row('x1', 'c2')]);
+      await advance();
+      expect(rpc).toHaveBeenCalledTimes(4);
+    });
+
+    it.each([
+      ['an own entry is not in the replica', [row('x1', 'c2')]],
+      ['a row carries no class', [row('e1', 'c1'), { id: 'z' }]],
+    ])('counts as before when the scope is uncertain: %s', async (_label, rows) => {
+      await baselineMounted();
+      notify(rows);
+      await advance();
+      notify(rows);
+      await advance();
+      expect(rpc).toHaveBeenCalledTimes(4);
+    });
   });
 
   it('does not ask on a replica change while offline', async () => {

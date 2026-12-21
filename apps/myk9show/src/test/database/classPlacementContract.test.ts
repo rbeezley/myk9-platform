@@ -231,7 +231,7 @@ describe('completion gate — refresh_class_scoring_state (latest definition)', 
   it('asserts against the newest migration that redefines the function', () => {
     // Same rule as the ranking pin above: repoint it at the new file and
     // re-check every assertion below, rather than deleting it.
-    expect(latestGateMigrationFile).toBe('20261205222700_myk9_2770_withdrawn_result_settles.sql');
+    expect(latestGateMigrationFile).toBe('20261221215700_myk9_3341_cheaper_score_saves.sql');
   });
 
   it('excludes absent lifecycle rows from the expected denominator', () => {
@@ -298,7 +298,7 @@ describe('completion gate — refresh_class_scoring_state (latest definition)', 
     // The counting query must keep its deleted_at filter: a tombstoned entry
     // is not owed a run, so it must not hold the class out of 'completed'.
     expect(gateBody).toMatch(
-      /INTO v_expected_count, v_accounted_count, v_scored_count\s+FROM public\.entries\s+WHERE class_id = p_class_id\s+AND deleted_at IS NULL/
+      /INTO v_expected_count, v_accounted_count, v_scored_count, v_first_activity, v_last_scored\s+FROM public\.entries\s+WHERE class_id = p_class_id\s+AND deleted_at IS NULL/
     );
   });
 

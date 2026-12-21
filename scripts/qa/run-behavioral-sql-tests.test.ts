@@ -133,6 +133,7 @@ const launchCriticalSqlTests = [
   'myk9_2905_armbands_select_hoist_test.sql',
   'myk9_2908_waitlist_select_hoist_test.sql',
   'myk9_2916_classes_select_hoist_test.sql',
+  'myk9_3337_trials_select_hoist_test.sql',
   'myk9_1540_nationals_leaderboard_inputs_test.sql',
   'judge_assignment_touches_class_test.sql',
   'myk9_1300_armbands_updated_at_test.sql',
@@ -286,6 +287,7 @@ const launchCriticalSqlTests = [
   'myk9_995_my_entry_queue_places_test.sql',
   'myk9_3260_entry_results_inline_parity_test.sql',
   'myk9_3264_entry_results_delta_test.sql',
+  'myk9_3336_per_row_sql_parity_test.sql',
   'myk9_2631_run_order_sql_readers_test.sql',
   'myk9_2770_withdrawn_result_settles_test.sql',
   'myk9_1969_place_in_line_claim_state_test.sql',
@@ -391,6 +393,7 @@ const launchCriticalSqlTests = [
   'myk9_2899_submit_entries_merged_handler_test.sql',
   'myk9_3017_replication_changes_since_test.sql',
   'myk9_3244_replication_class_bundle_test.sql',
+  'myk9_3341_entry_trigger_guards_test.sql',
   'schema_security_invariants_test.sql',
 ];
 

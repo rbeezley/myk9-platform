@@ -40,7 +40,7 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
   ]),
   secretary('report page: Armband Labels'),
   ...['one class', 'dog menu', 'check-in picker'].map(part => secretary(`show desk: ${part}`)),
-  ...['Basic Info', 'Officials', 'Judges', 'Fees', 'Venue & policies'].map(tab =>
+  ...['Basic Info', 'Officials', 'Judges', 'Fees', 'Venue & policies', 'Waitlist & draw'].map(tab =>
     secretary(`edit show: ${tab}`)
   ),
   secretary('palette'),

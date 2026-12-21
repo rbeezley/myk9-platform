@@ -100,6 +100,9 @@ export function createAnnouncementSync(
   const setAnnouncements = (announcements: ShowAnnouncement[]) =>
     set({ announcements, unreadCount: computeUnreadCount(announcements) });
 
+  /** A show is loading until one of its reads has answered, either way. */
+  const isLoading = () => [...members].some(([id, m]) => !m.loaded && !failed.has(id));
+
   const request = (showIds: Iterable<string>) => {
     for (const showId of showIds) if (members.has(showId)) due.add(showId);
     if (due.size > 0) batchTimer ??= setTimeout(() => void read(), BATCH_WINDOW_MS);
@@ -152,7 +155,7 @@ export function createAnnouncementSync(
         failed.delete(showId);
       }
       if (failed.size === 0) failures = 0;
-      set({ isLoading: false, error: failed.size === 0 ? null : get().error });
+      set({ isLoading: isLoading(), error: failed.size === 0 ? null : get().error });
     } catch (err) {
       const lost = newest();
       if (lost.length === 0) return;
@@ -160,7 +163,7 @@ export function createAnnouncementSync(
       for (const { showId } of lost) failed.add(showId);
       set({
         error: err instanceof Error ? err.message : 'Failed to load announcements',
-        isLoading: false,
+        isLoading: isLoading(),
       });
       if (retryTimer !== undefined) return;
       const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** failures);
@@ -259,16 +262,13 @@ export function createAnnouncementSync(
       failed.delete(showId);
       removed = true;
     }
-    if (accessChanged) request(members.keys());
+    if (accessChanged) request([...members].flatMap(([id, m]) => (m.waiting ? [] : [id])));
     const added = [...wanted].filter(showId => !members.has(showId));
     if (added.length === 0 && !removed) return;
 
     set({ currentShowIds: [...wanted] });
     if (removed) setAnnouncements(get().announcements.filter(a => wanted.has(a.show_id)));
-    if (added.length === 0) {
-      if (members.size === 0) set({ isLoading: false, error: null });
-    } else {
-      set({ isLoading: true });
+    if (added.length > 0) {
       clearTimeout(joinTimer);
       adding = true;
       for (const showId of added) join(showId);
@@ -278,6 +278,8 @@ export function createAnnouncementSync(
         releaseWaiting(true);
       }, JOIN_WAIT_MS);
     }
+    // A removed show takes its unfinished read and its failure with it.
+    set({ isLoading: isLoading(), error: failed.size === 0 ? null : get().error });
     releaseWaiting(false);
   };
 

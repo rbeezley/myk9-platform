@@ -325,6 +325,18 @@ describe('announcementStore', () => {
       expect(store().isLoading).toBe(false);
     });
 
+    it('stops loading and drops the error of a show that was left', async () => {
+      await subscribeAndJoin(['s1']);
+      vi.mocked(getAnnouncementsByShows).mockRejectedValueOnce(new Error('Network error'));
+      await subscribeAndJoin(['s1', 's2']);
+      subscribe(['s1', 's3']);
+
+      expect(store().error).toBeNull();
+      expect(store().isLoading).toBe(true);
+      subscribe(['s1']);
+      expect(store().isLoading).toBe(false);
+    });
+
     it('clears state when subscribing to no shows', async () => {
       vi.mocked(getAnnouncementsByShows).mockResolvedValueOnce([makeAnnouncement()]);
       await subscribeAndJoin(['show-1']);

@@ -75,7 +75,10 @@ export function useWaitlistActions(
       setHandledId(focusedOfferId);
   };
 
+  // An action writes the offer into the URL so its outcome survives a reload; that is not a link
+  // arriving, so it must not scroll the person away from the place they acted on.
   const keepOfferInUrl = (id: string) => {
+    scrolledRef.current = id;
     const next = new URLSearchParams(searchParams);
     next.set('waitlistOffer', id);
     setSearchParams(next, { replace: true });

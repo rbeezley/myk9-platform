@@ -127,6 +127,9 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
 
     const item = attentionOffer('scout');
     expect(item).toHaveTextContent('Spot offered: Scout in Novice Agility');
+    expect(within(item).getByText(/Spot offered: Scout/)).not.toHaveClass('truncate');
+    const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
+    expect(within(place).getByText('Scout')).not.toHaveClass('truncate');
     expect(item).toHaveTextContent('Fall Trial · Sat, Jul 18, 2026');
     expect(item).toHaveTextContent('You will see the total, with any online fees, before you pay.');
   });
@@ -168,10 +171,12 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     expect(attentionOffer('scout')).toHaveTextContent(
       'Your spot is still held. Please try payment again.'
     );
-    fireEvent.click(screen.getByRole('button', { name: /Review price and pay for Scout/ }));
-    expect(
-      screen.getByRole('button', { name: /Review price and pay for Scout/ })
-    ).toHaveTextContent('Try payment again');
+    const retry = screen.getByRole('button', {
+      name: 'Try payment again for Scout, Novice Agility',
+    });
+    expect(retry).toHaveTextContent('Try payment again');
+    expect(screen.queryByRole('button', { name: /Review price and pay/ })).not.toBeInTheDocument();
+    fireEvent.click(retry);
     expect(startPayment.mutate).toHaveBeenCalledWith({
       entryId: 'entry-1',
       waitlistEntryId: 'offer-1',
@@ -182,13 +187,25 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     renderSection({ startPayment: paymentFailed(WAITLIST_CARD_PAUSED_MESSAGE) });
 
     expect(screen.getByRole('status')).toHaveTextContent(WAITLIST_CARD_PAUSED_MESSAGE);
-    expect(screen.getByRole('button', { name: /Review price and pay/ })).toHaveTextContent(
-      'Review price and pay'
-    );
+    expect(
+      screen.getByRole('button', { name: 'Review price and pay for Scout, Novice Agility' })
+    ).toHaveTextContent('Review price and pay');
     expect(screen.queryByText('Try payment again')).not.toBeInTheDocument();
     expect(
       screen.queryByText('Your spot is still held. Please try payment again.')
     ).not.toBeInTheDocument();
+  });
+
+  it('names the button by what it shows while payment starts', () => {
+    renderSection({
+      startPayment: mutation({
+        isPending: true,
+        variables: { entryId: 'entry-1', waitlistEntryId: 'offer-1' },
+      }),
+    });
+    expect(
+      screen.getByRole('button', { name: 'Starting payment… for Scout, Novice Agility' })
+    ).toBeDisabled();
   });
 
   it('shows retry state only on the offer whose payment failed', () => {
@@ -202,13 +219,37 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
   });
 
   it('does not offer checkout for an expired offer, and lists nothing to attend to', () => {
+    const startPayment = mutation();
     renderSection({
+      startPayment,
       entries: [{ ...ACTIVE_OFFER, status: 'expired', offerExpiresAt: '2026-07-12T10:00:00.000Z' }],
     });
 
     expect(screen.getByText('This offer has expired.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Review price and pay/ })).not.toBeInTheDocument();
     expect(screen.queryByTestId('needs-attention')).not.toBeInTheDocument();
+    for (const button of screen.queryAllByRole('button')) fireEvent.click(button);
+    expect(startPayment.mutate).not.toHaveBeenCalled();
+  });
+
+  it('lists an expiring online offer ahead of a mail-in offer, whatever the mail-in row carries', () => {
+    renderSection({
+      entries: [
+        {
+          ...ACTIVE_OFFER,
+          id: 'offer-mail',
+          dogName: 'Pilot',
+          joinedVia: 'mail_in',
+          offerExpiresAt: '2026-07-13T13:00:00.000Z',
+        },
+        { ...ACTIVE_OFFER, offerExpiresAt: '2026-07-14T10:00:00.000Z' },
+      ],
+    });
+    const items = screen.getAllByTestId('attention-offer');
+    expect(items.map(item => item.getAttribute('aria-label'))).toEqual([
+      'Waitlist offer for Scout',
+      'Waitlist offer for Pilot',
+    ]);
   });
 
   it('lists a mail-in offer with what to do, and no online payment button', () => {
@@ -282,6 +323,26 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
     expect(screen.getByRole('region', { name: /waitlist offer for scout/i })).toHaveFocus();
   });
 
+  it('keeps the person on the place after Decline writes the offer into the link', () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    const decline = mutation();
+    const { props, rerender } = renderSection({ decline });
+
+    const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
+    fireEvent.click(within(place).getByRole('button', { name: 'Decline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Give up spot' }));
+    expect(decline.mutate).toHaveBeenCalledWith('offer-1');
+    // The page re-renders with ?waitlistOffer=offer-1 that the action itself wrote.
+    rerender(<Harness {...props} focusedOfferId="offer-1" />);
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(attentionOffer('scout')).not.toHaveFocus();
+  });
+
   it('does not re-scroll the deep-linked offer after a waitlist refetch', () => {
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
@@ -296,27 +357,34 @@ describe('Wait-list offers: pay in Needs your attention, decline on the place (M
   });
 });
 
+/** The deadline must read on the attention item AND on the place, each on its own. */
+function expectDeadlineOnBothSurfaces(text: string) {
+  expect(within(attentionOffer('scout')).getByText(text)).toBeInTheDocument();
+  const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
+  expect(within(place).getByText(text)).toBeInTheDocument();
+}
+
 describe('Wait-list offer deadline as a clock time (MYK9-1002)', () => {
   it('names the deadline in the trial timezone', () => {
     renderSection({ entries: [{ ...ACTIVE_OFFER, trialTimezone: 'America/Chicago' }] });
 
-    expect(screen.getAllByText('Claim by Tue, Jul 14, 5:00 AM CDT').length).toBeGreaterThan(0);
+    expectDeadlineOnBothSurfaces('Claim by Tue, Jul 14, 5:00 AM CDT');
     expect(screen.queryByText(/Expires in/)).not.toBeInTheDocument();
   });
 
   it('falls back to New York when the trial timezone is missing or invalid', () => {
     const { unmount } = renderSection({ entries: [{ ...ACTIVE_OFFER }] });
-    expect(screen.getAllByText('Claim by Tue, Jul 14, 6:00 AM EDT').length).toBeGreaterThan(0);
+    expectDeadlineOnBothSurfaces('Claim by Tue, Jul 14, 6:00 AM EDT');
     unmount();
 
     renderSection({ entries: [{ ...ACTIVE_OFFER, trialTimezone: 'Not/AZone' }] });
-    expect(screen.getAllByText('Claim by Tue, Jul 14, 6:00 AM EDT').length).toBeGreaterThan(0);
+    expectDeadlineOnBothSurfaces('Claim by Tue, Jul 14, 6:00 AM EDT');
   });
 
   it('says the offer ends when it has no deadline', () => {
     renderSection({ entries: [{ ...ACTIVE_OFFER, offerExpiresAt: null }] });
 
-    expect(screen.getAllByText('Claim it before the offer ends.').length).toBeGreaterThan(0);
+    expectDeadlineOnBothSurfaces('Claim it before the offer ends.');
   });
 });
 

@@ -63,7 +63,9 @@ export function waitlistOfferTargetId(id: string): string {
 
 /** Offers that belong in Needs your attention: open (online or mail-in) or being checked. */
 export function attentionOffers(entries: readonly WaitListEntry[], now: Date): WaitListEntry[] {
+  // A mail-in offer never expires (the club holds the spot), whatever timestamp the row carries.
   const deadline = (entry: WaitListEntry) => {
+    if (entry.joinedVia === 'mail_in') return Number.POSITIVE_INFINITY;
     const time = entry.offerExpiresAt ? Date.parse(entry.offerExpiresAt) : Number.NaN;
     return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
   };

@@ -40,6 +40,12 @@ export function AttentionOfferItem({
   // MYK9-2166: retrying cannot fix a club whose payouts are off, so a paused offer gets the
   // paused sentence and keeps the plain button label.
   const cardPaused = hasPaymentError && actions.paymentError === WAITLIST_CARD_PAUSED_MESSAGE;
+  // The visible label and the spoken name come from one value, so they never disagree.
+  const payLabel = isPaying
+    ? 'Starting payment…'
+    : hasPaymentError && !cardPaused
+      ? 'Try payment again'
+      : 'Review price and pay';
   const day = trialDayLabel(entry);
   const focused = actions.focusedOfferId === entry.id;
   return (
@@ -88,14 +94,10 @@ export function AttentionOfferItem({
           className="min-h-[44px] shrink-0"
           disabled={isPaying || isDeclining}
           onClick={() => actions.onStartPayment(entry.promotedEntryId!, entry.id)}
-          aria-label={`Review price and pay for ${entry.dogName}, ${entry.className}`}
+          aria-label={`${payLabel} for ${entry.dogName}, ${entry.className}`}
         >
           <CreditCard className="mr-1.5 h-5 w-5" aria-hidden="true" />
-          {isPaying
-            ? 'Starting payment…'
-            : hasPaymentError && !cardPaused
-              ? 'Try payment again'
-              : 'Review price and pay'}
+          {payLabel}
         </Button>
       )}
     </li>

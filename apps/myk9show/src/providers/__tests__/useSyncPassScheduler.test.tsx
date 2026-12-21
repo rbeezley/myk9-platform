@@ -162,3 +162,39 @@ describe('useSyncPassScheduler sync requests', () => {
     expect(trigger).not.toHaveBeenCalled();
   });
 });
+
+describe('useSyncPassScheduler in a hidden tab (MYK9-3338)', () => {
+  const nudge = (targets: UploadSyncTarget[]) =>
+    window.dispatchEvent(new CustomEvent('replication:sync-requested', { detail: { targets } }));
+
+  it('holds scoped passes while hidden and runs them as one on return', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      renderHook(() => useSyncPassScheduler(false, triggerRef));
+      nudge([{ name: 'entries', scopeId: 'show-1', needsReadAfter: 1 }]);
+      nudge([
+        { name: 'entries', scopeId: 'show-1', needsReadAfter: 5 },
+        { name: 'classes', scopeId: 'trial-1', needsReadAfter: 5 },
+      ]);
+      expect(trigger).not.toHaveBeenCalled();
+
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      const scoped = trigger.mock.calls.filter(([targets]) => targets);
+      expect(scoped).toEqual([
+        [
+          [
+            { name: 'entries', scopeId: 'show-1', needsReadAfter: 5 },
+            { name: 'classes', scopeId: 'trial-1', needsReadAfter: 5 },
+          ],
+        ],
+      ]);
+
+      trigger.mockClear();
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(trigger.mock.calls.filter(([targets]) => targets)).toEqual([]);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+});

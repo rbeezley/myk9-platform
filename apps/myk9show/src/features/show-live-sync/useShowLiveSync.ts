@@ -47,7 +47,11 @@ function fireScopedPass(
     .then(({ targets, fullPass }) => {
       if (targets.length)
         window.dispatchEvent(
-          new CustomEvent('replication:sync-requested', { detail: { targets } })
+          new CustomEvent('replication:sync-requested', {
+            detail: {
+              targets: targets.map(target => ({ ...target, needsReadAfter: scope.signalledAt })),
+            },
+          })
         );
       if (fullPass) window.dispatchEvent(new Event('replication:sync-requested'));
     });
@@ -90,12 +94,17 @@ export function useShowLiveSync(showId: string | undefined, role?: string): void
     // replica and dispatches a window event), so one of two mounts for a show
     // unmounting never drops the other's pending nudge. The deferred reconnect
     // path below is deliberately separate.
-    const scopedChange = (table: ShowChangeTable, classIds?: readonly string[]) => {
+    const scopedChange = (
+      table: ShowChangeTable,
+      classIds?: readonly string[],
+      receivedAt?: number
+    ) => {
       scheduleShowNudge(
         showId,
         new Set([table]),
         (tables, scope) => fireScopedPass(showId, tables, scope),
-        classIds
+        classIds,
+        receivedAt
       );
     };
 
@@ -127,12 +136,14 @@ export function useShowLiveSync(showId: string | undefined, role?: string): void
         // No class lookup to wait for: schedule in the same tick.
         if (signal.table !== 'classes' || !signal.classIds?.length)
           return scopedChange(signal.table);
+        // Stamped before the lookup: it must not make the signal look newer than it is.
+        const receivedAt = performance.now();
         void namesUnknownClass(signal)
           .catch(() => true)
           .then(needsFullPass => {
             if (unmounted) return;
             if (needsFullPass) nudgeSync();
-            else scopedChange(signal.table, signal.classIds);
+            else scopedChange(signal.table, signal.classIds, receivedAt);
           });
       },
       status => {

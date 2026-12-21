@@ -144,6 +144,26 @@ export function syncAtShowData(
 }
 
 /**
+ * Remove the local rows of classes a reconcile signal says were deleted or moved, which no
+ * download removes. Reads nothing from the server.
+ */
+export async function removeReconciledClasses(signals: readonly ShowChangeSignal[]): Promise<void> {
+  const classIds = [
+    ...new Set(
+      signals.flatMap(signal =>
+        signal.table === 'classes' &&
+        signal.id &&
+        (!signal.classIds || signal.classIds.length === 0)
+          ? [signal.id]
+          : []
+      )
+    ),
+  ];
+  // Dirty rows or rows with queued writes are kept: the next full sync reconciles them.
+  if (classIds.length > 0) await replicatedClassesTable.deleteRowsIfClean(classIds);
+}
+
+/**
  * Pull only the authoritative replica path named by relevant Broadcast signals.
  * Legacy/unscoped signals retain the complete-sync fallback during rolling deploys.
  */
@@ -155,21 +175,7 @@ export async function syncAtShowChangeSignals(
     signal => signal.table === 'entries' || signal.table === 'classes'
   );
   if (relevant.length === 0) return;
-  const classIdsRequiringLocalReset = [
-    ...new Set(
-      relevant.flatMap(signal =>
-        signal.table === 'classes' &&
-        signal.id &&
-        (!signal.classIds || signal.classIds.length === 0)
-          ? [signal.id]
-          : []
-      )
-    ),
-  ];
-  if (classIdsRequiringLocalReset.length > 0) {
-    // Dirty rows or rows with queued writes are kept: the full sync below reconciles them.
-    await replicatedClassesTable.deleteRowsIfClean(classIdsRequiringLocalReset);
-  }
+  await removeReconciledClasses(relevant);
   if (relevant.some(signal => !signal.classIds || signal.classIds.length === 0)) {
     await syncAtShowData(showId);
     return;

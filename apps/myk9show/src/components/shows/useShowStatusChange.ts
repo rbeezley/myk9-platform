@@ -7,6 +7,7 @@ import { useUpdateShowMutation } from '@/hooks/queries/useShowsDatabase';
 import {
   showPublishBlockersQueryKey,
   usePublishBlockers,
+  type PublishBlockersState,
 } from '@/features/publishing/usePublishBlockers';
 import {
   CLUB_PAYMENTS_LINK_LABEL,
@@ -33,6 +34,36 @@ export const SHOW_TRANSITIONS: Record<string, { label: string; next: string }[]>
   completed: [],
   cancelled: [],
 };
+
+/**
+ * How the one status change on offer reads as a single button or menu item (MYK9-3190, S25): the
+ * header's status line and the show heading's menu (MYK9-3284) word it the same way and hold it
+ * back for the same reasons. `failedCheck` asks the caller to say the blocker list could not be read.
+ */
+export function describeStatusChange(
+  status: string,
+  next: string,
+  { online, blockers }: { online: boolean; blockers: PublishBlockersState }
+): { label: string; disabled: boolean; failedCheck: boolean } {
+  const publishes = becomesPublic(status, next);
+  const checking = publishes && blockers.state === 'checking';
+  const blocked = publishes && blockers.state === 'ready' && blockers.blockers.length > 0;
+  const offline = publishes && !online;
+  const label = offline
+    ? 'Reconnect to publish.'
+    : checking
+      ? 'Checking what blocks publishing…'
+      : blocked
+        ? 'See what blocks publishing'
+        : next === 'published'
+          ? 'Publish show'
+          : 'Hide show from exhibitors';
+  return {
+    label,
+    disabled: offline || checking,
+    failedCheck: publishes && blockers.state === 'failed',
+  };
+}
 
 /**
  * The one way a show's status changes from the app (MYK9-3190 pulled it out of ShowStatusPill so

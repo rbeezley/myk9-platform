@@ -13,7 +13,7 @@ import {
   getStatusDescriptor,
   getStatusSurfaceClasses,
 } from '@/components/status';
-import { useShowStatusChange } from './useShowStatusChange';
+import { describeStatusChange, useShowStatusChange } from './useShowStatusChange';
 
 interface ShowStatusPillProps {
   showId: string;
@@ -46,11 +46,6 @@ function pillConfig(status: string): { label: string; className: string } {
   };
 }
 
-/** The plain-words name of a status change, for the button (MYK9-3190, S25). */
-function changeButtonLabel(next: string): string {
-  return next === 'published' ? 'Publish show' : 'Hide show from exhibitors';
-}
-
 export function ShowStatusPill({
   showId,
   status,
@@ -73,17 +68,7 @@ export function ShowStatusPill({
     const change = transitions[0];
     const text = <span className="font-medium text-foreground">{config.label}</span>;
     if (!change) return text;
-    const publishes = becomesPublic(status, change.next);
-    const checking = publishes && blockers.state === 'checking';
-    const blocked = publishes && blockers.state === 'ready' && blockers.blockers.length > 0;
-    const offline = publishes && !online;
-    const label = offline
-      ? 'Reconnect to publish.'
-      : checking
-        ? 'Checking what blocks publishing…'
-        : blocked
-          ? 'See what blocks publishing'
-          : changeButtonLabel(change.next);
+    const item = describeStatusChange(status, change.next, { online, blockers });
     return (
       <span className="inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-1">
         {text}
@@ -92,12 +77,12 @@ export function ShowStatusPill({
           variant="outline"
           // Wraps instead of pushing the page sideways at 150% zoom on a phone (MYK9-3277).
           className="h-auto min-h-11 max-w-full whitespace-normal px-4 py-2"
-          disabled={isPending || offline || checking}
+          disabled={isPending || item.disabled}
           onClick={() => void handleTransition(change.next)}
         >
-          {label}
+          {item.label}
         </Button>
-        {publishes && blockers.state === 'failed' && (
+        {item.failedCheck && (
           <span className="basis-full text-sm text-muted-foreground">
             Could not check what blocks publishing. myK9Show will tell you if it refuses.
           </span>

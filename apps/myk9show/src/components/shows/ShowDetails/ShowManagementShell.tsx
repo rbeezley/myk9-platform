@@ -10,6 +10,7 @@ import { EntryDataUnavailableNotice } from './EntryDataUnavailableNotice';
 import { StorageNotKeptNotice } from './StorageNotKeptNotice';
 import { ShowHeader } from './ShowHeader';
 import { ShowHeaderControls } from './ShowHeaderControls';
+import { ShowHeadingMenu } from './ShowHeadingMenu';
 import { ShowStatusLine } from './ShowStatusLine';
 import { SHOW_TAB_STRIP_CLASS } from './showStickyLayout';
 import { ShowEditPanel } from '@/components/panels/edit/ShowEditPanel';
@@ -239,8 +240,7 @@ function AuthorizedShowManagementShell({
     showId: show.id,
   });
   const entryDataUnavailable = entryDataState !== 'ready';
-  // Any other child route (a legacy redirect rendering its one frame) lights Show Desk, the
-  // show home it lands on.
+  // Any other child route (a legacy redirect's one frame) lights Show Desk, the show home.
   const activeTabId: ShowTabId =
     MANAGER_SHOW_TABS.find(tab => tab.path === activeManagementSection)?.id ?? 'overview';
   const location = useLocation();
@@ -260,7 +260,6 @@ function AuthorizedShowManagementShell({
   // The shared dialog has already purged the show and refreshed its lists.
   const handleShowDeleted = () => navigate('/shows');
 
-  const headerControls = <ShowHeaderControls show={show} />;
   const isShowDesk = !activeManagementSection;
   const hideBreadcrumb = isShowDesk && classSelectedOnLaptop;
   // Every `#setup-publish*` link (readiness signals, the status-line nudge) means the publish
@@ -301,7 +300,8 @@ function AuthorizedShowManagementShell({
             endDate={show.endDate}
             parent={showHeroParent(show, { viewer: heroViewer })}
             entryCount={detailsEntryCount}
-            controls={headerControls}
+            controls={<ShowHeaderControls show={show} />}
+            menu={isShowDesk && <ShowHeadingMenu show={show} onEditShow={openEditPanel} />}
             // Inside a show the chevron climbs one level, to Show Desk (MYK9-3056); Show Desk's own
             // way up is the Shows list.
             backHref={isShowDesk ? '/shows' : canonicalShowHref}

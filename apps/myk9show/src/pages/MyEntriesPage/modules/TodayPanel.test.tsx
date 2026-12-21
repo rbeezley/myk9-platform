@@ -263,9 +263,13 @@ describe('TodayPanel (MYK9-3294)', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: 'Check in Willow for 1 class today' }));
       expect(
-        await screen.findByText('Willow: Checked in for 1 of 2 today. The rest did not go through.')
+        await screen.findByText(
+          'Willow: Checked in for 1 of 2 today. Interior Novice A did not go through.'
+        )
       ).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Try again for Willow' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Try again for Willow: Interior Novice A' })
+      ).toBeInTheDocument();
     });
 
     it('shows a class that is already checked in as a state, with no button', () => {
@@ -312,7 +316,9 @@ describe('TodayPanel (MYK9-3294)', () => {
       );
       const next = screen.getByRole('group', { name: 'Next up' });
       fireEvent.click(
-        within(next).getByRole('button', { name: 'Check in Willow for Container Novice A' })
+        within(next).getByRole('button', {
+          name: 'Check in for this class: Willow, Container Novice A',
+        })
       );
       await waitFor(() => expect(onCheckIn).toHaveBeenCalledWith(willow.dog, [container]));
       expect(onCheckIn).toHaveBeenCalledTimes(1);
@@ -339,7 +345,9 @@ describe('TodayPanel (MYK9-3294)', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Check in Willow for Interior Novice A' })
       );
-      fireEvent.click(await screen.findByRole('button', { name: 'Try again for Willow' }));
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Try again for Willow: Interior Novice A' })
+      );
       await waitFor(() => expect(onCheckIn).toHaveBeenCalledTimes(2));
       expect(onCheckIn).toHaveBeenLastCalledWith(willow.dog, [interior]);
     });
@@ -363,9 +371,13 @@ describe('TodayPanel (MYK9-3294)', () => {
       ).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Check in Ranger for 1 class today' }));
       expect(
-        await screen.findByText('Ranger: no classes checked in yet. The rest did not go through.')
+        await screen.findByText(
+          'Ranger: no classes checked in yet. Interior Novice A did not go through.'
+        )
       ).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Try again for Ranger' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Try again for Ranger: Interior Novice A' })
+      ).toBeInTheDocument();
     });
 
     it('holds every dog in a batch until the batch ends', async () => {

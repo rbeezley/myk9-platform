@@ -37,7 +37,11 @@ export function RunCheckInControl({
         variant="outline"
         size="touch"
         disabled={state.busy.size > 0}
-        aria-label={`Check in ${run.dogName} for ${run.className}`}
+        aria-label={
+          label === 'Check in'
+            ? `Check in ${run.dogName} for ${run.className}`
+            : `${label}: ${run.dogName}, ${run.className}`
+        }
         onClick={() => void state.run([{ dog, classes: [run.cls] }])}
         className="h-auto shrink-0 whitespace-normal py-2"
       >
@@ -60,12 +64,13 @@ function DogCheckIn({ dog, state }: { dog: TodayDog; state: TodayCheckInState })
   const busy = state.busy.size > 0;
   const retry = retryClasses(dog, state);
   const didFail = retry.length > 0;
+  const retryNames = joinNames(retry.map(cls => cls.name));
   if (!didFail && dog.targets.length === 0 && !dog.confirmation) return null;
   return (
     <div className="space-y-2">
       {didFail && (
         <p role="status" className="text-sm font-semibold text-foreground">
-          {dog.dogName}: {dog.confirmation ?? 'no classes checked in yet'}. The rest did not go
+          {dog.dogName}: {dog.confirmation ?? 'no classes checked in yet'}. {retryNames} did not go
           through.
         </p>
       )}
@@ -83,7 +88,7 @@ function DogCheckIn({ dog, state }: { dog: TodayDog; state: TodayCheckInState })
           className={wideButton}
         >
           <ClipboardCheck className="mr-1.5 h-5 w-5 shrink-0" aria-hidden="true" />
-          Try again for {dog.dogName}
+          Try again for {dog.dogName}: {retryNames}
         </Button>
       ) : (
         dog.targets.length > 0 && (

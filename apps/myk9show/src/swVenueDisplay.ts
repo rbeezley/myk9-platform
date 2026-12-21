@@ -6,10 +6,15 @@ import { VENUE_DISPLAY_ROUTE_PATHS } from './utils/venueDisplayRoutePaths';
  * toasts, sounds and voice off the board (MYK9-3303); this is the service
  * worker's half, for the system notification a push would pop up over it.
  *
- * Nothing is lost by holding a push: every push mirrors a database row (a
- * message, an announcement, a wait list offer, a class status) that the app
- * delivers to the owner's own inbox through its normal in-app path. The push
- * is only the system popup.
+ * Holding a push loses only the popup on this one device. The owner's other
+ * devices still get it, and the app's in-app paths still deliver what it was
+ * about: stored rows (messages, announcements, wait list offers) reach the
+ * inbox, and show-day alerts (your turn, class starting, results) are worked
+ * out again by the notification monitor whenever a personal page is open.
+ *
+ * A window's `url` here is the address its document was loaded at, not where
+ * in-app navigation has taken it since. `useVenueDisplayDocumentBoundary`
+ * makes every move onto or off the board a full page load so the two agree.
  *
  * Runs inside the service worker, so it must not import React Router: that
  * would pull React into the worker. The board's route patterns come from the
@@ -74,7 +79,9 @@ export function hasVisibleVenueDisplay(clients: readonly PushWindowClient[]): bo
 /**
  * Whether this browser lets a push show nothing while one of the site's pages
  * is visible. Chromium does: it skips its "site updated in the background"
- * notice when a tab of the origin is visible. Safari (every iOS browser) has
+ * notice when the site's tab is the active one (in a board on a second screen
+ * while another window has focus, Chromium may show that generic notice
+ * itself, which carries no private text either). Safari (every iOS browser) has
  * no such exemption and revokes the push subscription after a few pushes that
  * show nothing; Firefox counts them against a per-site quota. Those browsers
  * get a neutral notice instead, with no private text.

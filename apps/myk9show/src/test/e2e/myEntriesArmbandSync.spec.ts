@@ -14,12 +14,50 @@ import { goOffline, reportOffline } from './helpers/offlineBackend';
  *    and survive a cold offline reload with the backend unreachable. The expected ids come from the
  *    network responses captured online, so "some armband row exists" can never stand in for "the
  *    exhibitor's own assignments are saved".
+ * 3. The published show and class names visible online are still visible after the cold offline
+ *    reload, rather than falling back to "Show not published yet", "Class not published yet" or
+ *    "Class details unavailable" (MYK9-3280: production rendered the fallbacks while the dogs,
+ *    entries and armbands all survived).
  */
 const MAX_ARMBAND_GET_REQUESTS = 3;
 /** The show statuses the armband read policy lets an exhibitor see. */
 const PUBLIC_SHOW_STATUSES = new Set(['published', 'upcoming', 'in_progress', 'completed']);
 /** The request count must hold still this long before it is asserted on. */
 const QUIET_MS = 15_000;
+/**
+ * What My Entries renders when the show or class row is missing (`useMyEntriesData`). Kept as
+ * literals: importing the app modules into a spec would pull React and path aliases into Node.
+ */
+const FALLBACK_NAMES = new Set([
+  'Show not published yet',
+  'Class not published yet',
+  'Class details unavailable',
+]);
+
+interface VisibleNames {
+  shows: string[];
+  classes: string[];
+}
+
+/** The show titles and class names My Entries shows, without the missing-row fallbacks. */
+async function visibleNames(page: Page): Promise<VisibleNames> {
+  const read = async (selector: string) =>
+    [...new Set((await page.locator(selector).allInnerTexts()).map(text => text.trim()))]
+      .filter(text => text !== '' && !FALLBACK_NAMES.has(text))
+      .sort();
+  return {
+    shows: await read('.myk9-entries-show-title'),
+    classes: await read('.myk9-entries-class-name'),
+  };
+}
+
+/** The online names the page no longer shows. */
+function missingNames(online: VisibleNames, now: VisibleNames): VisibleNames {
+  return {
+    shows: online.shows.filter(name => !now.shows.includes(name)),
+    classes: online.classes.filter(name => !now.classes.includes(name)),
+  };
+}
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -208,11 +246,30 @@ test('My Entries keeps armband requests low and the own armbands survive a cold 
     );
   expect(missing(await savedArmbands(page))).toEqual([]);
 
+  // MYK9-3280: the names the exhibitor read online, taken once the offline save has finished.
+  const onlineNames = await visibleNames(page);
+  expect(
+    onlineNames.shows.length,
+    "the demo exhibitor's entries should name at least one published show"
+  ).toBeGreaterThan(0);
+  expect(
+    onlineNames.classes.length,
+    "the demo exhibitor's entries should name at least one published class"
+  ).toBeGreaterThan(0);
+
   const interceptedCount = await goOffline(context);
   await reportOffline(context);
   await page.reload({ waitUntil: 'domcontentloaded' });
 
   await expect(countStatus).toBeVisible({ timeout: 30_000 });
   expect(missing(await savedArmbands(page))).toEqual([]);
+  // Polled: the device copy fills the show and class rows in after the count renders.
+  await expect
+    .poll(async () => missingNames(onlineNames, await visibleNames(page)), {
+      message: 'published show and class names seen online should survive the offline reload',
+      timeout: 30_000,
+      intervals: [1_000],
+    })
+    .toEqual({ shows: [], classes: [] });
   expect(interceptedCount()).toBeGreaterThan(0);
 });

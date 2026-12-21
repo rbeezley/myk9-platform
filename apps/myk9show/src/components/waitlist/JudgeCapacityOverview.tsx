@@ -122,7 +122,7 @@ export function JudgeCapacityOverview({
                 )}
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="touch"
                   className="w-full"
                   id={`${judgeDayCardId(day.judgeId, day.showDate)}-view`}
                   onClick={() => onViewWaitList(day.judgeId, day.showDate)}

@@ -100,7 +100,7 @@ export function ConnectBankChecklist({
       <p className="text-sm text-muted-foreground">
         This takes about 10 minutes. You can safely stop and resume later.
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           onClick={() => answer && onContinue(answer === 'yes')}
           disabled={!answer || isStarting}

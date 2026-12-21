@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/services/database/supabaseClient';
+import { RECONNECT_REJOIN_JITTER_MS, reconnectJitterMs } from './reconnectJitter';
 
 /**
  * Shared, reference-counted private Broadcast topics for signal-only live updates (MYK9-3021).
@@ -53,17 +54,21 @@ interface Backoff {
 }
 const backoff = new Map<string, Backoff>();
 
-/** A device coming back online joins backed-off topics now, and forgets records nobody holds. */
+/**
+ * A device coming back online joins backed-off topics soon, and forgets records nobody holds.
+ * "Soon" is this device's share of the reconnect spread, one wait for all its topics, so a
+ * venue's devices do not all ask the database to authorize at once (MYK9-3340).
+ */
 export function retryLiveSignalsNow(): void {
   for (const topic of [...backoff.keys()]) {
     if (!topics.has(topic)) backoff.delete(topic);
   }
+  const wait = reconnectJitterMs(RECONNECT_REJOIN_JITTER_MS);
   for (const [topic, entry] of topics) {
     if (!entry.retry || entry.closed) continue;
     clearTimeout(entry.retry);
-    entry.retry = undefined;
-    backoff.set(topic, { failures: 0, until: 0 });
-    joinTopic(topic, entry.event, entry);
+    backoff.set(topic, { failures: 0, until: Date.now() + wait });
+    scheduleRejoin(topic, entry, wait);
   }
 }
 

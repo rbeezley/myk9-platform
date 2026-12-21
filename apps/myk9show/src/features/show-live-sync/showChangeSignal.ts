@@ -1,5 +1,8 @@
-import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import { supabase } from '@/services/database/supabaseClient';
+import {
+  LIVE_SIGNAL_LEAVE_GRACE_MS,
+  subscribeToLiveSignal,
+  type LiveSignalStatus,
+} from './liveSignalChannel';
 
 export const SHOWDAY_CHANGE_EVENT = 'showday_change';
 
@@ -13,34 +16,12 @@ export interface ShowChangeSignal {
   classIds?: readonly string[];
 }
 
-export type ShowChangeStatus = 'SUBSCRIBED' | 'TIMED_OUT' | 'CLOSED' | 'CHANNEL_ERROR';
+export type ShowChangeStatus = LiveSignalStatus;
 export type ShowChangeListener = (signal: ShowChangeSignal) => void;
 export type ShowChangeStatusListener = (status: ShowChangeStatus) => void;
 
-type ShowChangeClient = Pick<SupabaseClient, 'channel' | 'removeChannel' | 'realtime'>;
-
-interface RegistryEntry {
-  channel: RealtimeChannel | null;
-  listeners: Set<ShowChangeListener>;
-  statusListeners: Set<ShowChangeStatusListener>;
-  status?: ShowChangeStatus;
-  /** Pending leave after the last listener went away; a new listener cancels it. */
-  teardown?: ReturnType<typeof setTimeout> | undefined;
-  /** Set once the grace period ended with no listener; a pending join must not go ahead. */
-  closed?: boolean;
-}
-
-/**
- * How long a show keeps its channel after the last listener leaves. An effect that re-runs
- * unsubscribes and resubscribes in one commit; without a grace period that leaves and rejoins,
- * and every private join costs the database one `realtime.authorize` call.
- */
-export const SHOW_CHANGE_LEAVE_GRACE_MS = 5_000;
-
-/** A failed or closed channel is never worth keeping: the next subscriber must join afresh. */
-function hasFailed(status: ShowChangeStatus | undefined): boolean {
-  return status !== undefined && status !== 'SUBSCRIBED';
-}
+/** How long a show keeps its channel after the last listener leaves. */
+export const SHOW_CHANGE_LEAVE_GRACE_MS = LIVE_SIGNAL_LEAVE_GRACE_MS;
 
 export function showChangesTopic(showId: string): string {
   return `show:${showId}:changes`;
@@ -101,106 +82,23 @@ function parseShowChangeSignal(value: unknown): ShowChangeSignal | null {
   };
 }
 
-export function createShowChangeSignalRegistry(client: ShowChangeClient) {
-  const entries = new Map<string, RegistryEntry>();
-
-  const release = (showId: string, entry: RegistryEntry): void => {
-    if (entry.closed) return;
-    if (entry.teardown) clearTimeout(entry.teardown);
-    entry.teardown = undefined;
-    entry.closed = true;
-    if (entries.get(showId) === entry) entries.delete(showId);
-    if (entry.channel) void client.removeChannel(entry.channel);
-  };
-
-  const subscribe = (
-    showId: string,
-    listener: ShowChangeListener,
-    statusListener?: ShowChangeStatusListener
-  ): (() => void) => {
-    let entry = entries.get(showId);
-    // An entry held only by the grace period that has since failed must not be reused.
-    if (entry && entry.listeners.size === 0 && hasFailed(entry.status)) {
-      release(showId, entry);
-      entry = undefined;
-    }
-
-    if (!entry) {
-      const listeners = new Set<ShowChangeListener>();
-      const statusListeners = new Set<ShowChangeStatusListener>();
-      const createdEntry: RegistryEntry = { channel: null, listeners, statusListeners };
-      entry = createdEntry;
-      entries.set(showId, createdEntry);
-
-      // Supabase Realtime Authorization is separate from PostgREST auth. A
-      // private Broadcast channel must not join until setAuth has supplied the
-      // current session JWT; otherwise the socket can connect while the channel
-      // silently fails authorization and no show-day nudges arrive.
-      void client.realtime
-        .setAuth()
-        .then(() => {
-          // Every consumer may have unmounted while auth was resolving.
-          if (entries.get(showId) !== createdEntry || createdEntry.closed) return;
-
-          const channel = client.channel(showChangesTopic(showId), { config: { private: true } });
-          createdEntry.channel = channel;
-          channel
-            .on('broadcast', { event: SHOWDAY_CHANGE_EVENT }, message => {
-              const signal = parseShowChangeSignal(message.payload);
-              if (!signal) return;
-              for (const currentListener of listeners) currentListener(signal);
-            })
-            .subscribe(status => {
-              const currentStatus = status as ShowChangeStatus;
-              createdEntry.status = currentStatus;
-              for (const currentListener of statusListeners) {
-                currentListener(currentStatus);
-              }
-            });
-        })
-        .catch(() => {
-          if (entries.get(showId) !== createdEntry) return;
-          createdEntry.status = 'CHANNEL_ERROR';
-          for (const currentListener of statusListeners) currentListener('CHANNEL_ERROR');
-        });
-    }
-
-    const subscribedEntry = entry;
-    if (subscribedEntry.teardown) {
-      clearTimeout(subscribedEntry.teardown);
-      subscribedEntry.teardown = undefined;
-    }
-    subscribedEntry.listeners.add(listener);
-    if (statusListener) {
-      subscribedEntry.statusListeners.add(statusListener);
-      if (subscribedEntry.status) statusListener(subscribedEntry.status);
-    }
-
-    let active = true;
-    return () => {
-      if (!active) return;
-      active = false;
-
-      subscribedEntry.listeners.delete(listener);
-      if (statusListener) subscribedEntry.statusListeners.delete(statusListener);
-      if (subscribedEntry.listeners.size > 0) return;
-
-      if (hasFailed(subscribedEntry.status)) {
-        release(showId, subscribedEntry);
-        return;
-      }
-      if (subscribedEntry.teardown) clearTimeout(subscribedEntry.teardown);
-      subscribedEntry.teardown = setTimeout(() => {
-        subscribedEntry.teardown = undefined;
-        if (subscribedEntry.listeners.size > 0) return;
-        release(showId, subscribedEntry);
-      }, SHOW_CHANGE_LEAVE_GRACE_MS);
-    };
-  };
-
-  return { subscribe };
+/**
+ * A show's change topic. The shared live-signal registry owns the channel, so a failed join is
+ * removed and backed off like every other topic instead of being retried about every 13 s by the
+ * realtime client (MYK9-3230, MYK9-3340). Returns an unsubscribe function.
+ */
+export function subscribeToShowChanges(
+  showId: string,
+  listener: ShowChangeListener,
+  statusListener?: ShowChangeStatusListener
+): () => void {
+  return subscribeToLiveSignal(
+    showChangesTopic(showId),
+    SHOWDAY_CHANGE_EVENT,
+    payload => {
+      const signal = parseShowChangeSignal(payload);
+      if (signal) listener(signal);
+    },
+    statusListener
+  );
 }
-
-const showChangeSignalRegistry = createShowChangeSignalRegistry(supabase);
-
-export const subscribeToShowChanges = showChangeSignalRegistry.subscribe;

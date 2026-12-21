@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
+import { createAppQueryClient } from '@/lib/queryClient';
 import { QueryClient, QueryClientProvider, useQuery, onlineManager } from '@tanstack/react-query';
 import React from 'react';
 import { useRefetchQueriesOnReconnect } from '../useRefetchQueriesOnReconnect';
@@ -193,5 +194,50 @@ describe('useRefetchQueriesOnReconnect', () => {
 
     expect(queryFn).toHaveBeenCalledTimes(1);
     client.clear();
+  });
+});
+
+// MYK9-3340: with the app's own defaults, a venue-wide reconnect re-reads stale data only.
+describe("reconnect with the app's query defaults", () => {
+  beforeEach(() => {
+    setOnLine(true);
+    onlineManager.setOnline(true);
+  });
+
+  afterEach(() => {
+    setOnLine(true);
+    onlineManager.setOnline(true);
+  });
+
+  it('refetches a stale key and leaves a fresh one alone', async () => {
+    const stale = vi.fn().mockResolvedValue('stale');
+    const fresh = vi.fn().mockResolvedValue('fresh');
+    const queryClient = createAppQueryClient();
+    enterColdOfflineBoot();
+    setOnLine(true);
+    renderHook(
+      () => {
+        useRefetchQueriesOnReconnect();
+        useQuery({ queryKey: ['reconnect-stale'], queryFn: stale, staleTime: 0 });
+        useQuery({ queryKey: ['reconnect-fresh'], queryFn: fresh });
+      },
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        ),
+      }
+    );
+    await waitFor(() => expect(fresh).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      setOnLine(false);
+      window.dispatchEvent(new Event('offline'));
+      setOnLine(true);
+      window.dispatchEvent(new Event('online'));
+    });
+
+    await waitFor(() => expect(stale.mock.calls.length).toBeGreaterThan(1));
+    expect(fresh).toHaveBeenCalledTimes(1);
+    queryClient.clear();
   });
 });

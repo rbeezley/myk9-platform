@@ -1,3 +1,4 @@
+import { RECONNECT_REJOIN_JITTER_MS } from '@/features/show-live-sync/reconnectJitter';
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -233,6 +234,9 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
       statusListener?.('SUBSCRIBED');
     });
     await flush();
+    // MYK9-3340: not at once; every device in the show rejoins together.
+    expect(fromCalls('classes')).toBe(1);
+    await advance(RECONNECT_REJOIN_JITTER_MS);
 
     expect(fromCalls('classes')).toBe(2);
     expect(deliveredTypes()).toContain('class_starting');

@@ -173,4 +173,35 @@ describe('ReplicationSyncProvider: reconnect marks the remote count due', () => 
     await act(async () => {});
     expect(hoisted.markRealtimeReconnected).toHaveBeenCalledTimes(1);
   });
+
+  // MYK9-3340: the download spreads across devices; queued scores do not wait for it.
+  async function reconnectAuthenticated(pending: number) {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrap = (online: boolean) => (
+      <QueryClientProvider client={queryClient}>{tree(online)}</QueryClientProvider>
+    );
+    const view = render(wrap(true));
+    await act(async () => {
+      authState.callback?.('INITIAL_SESSION', { user: { id: 'user-1' } } as Session);
+    });
+    view.rerender(wrap(false));
+    await act(async () => {});
+    getPendingCount.mockResolvedValue(pending);
+    uploadPendingMutations.mockClear();
+    view.rerender(wrap(true));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
+  }
+
+  it('uploads queued scores as soon as the device is back online', async () => {
+    await reconnectAuthenticated(1);
+    expect(uploadPendingMutations).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not sync at once when nothing is queued', async () => {
+    await reconnectAuthenticated(0);
+    expect(uploadPendingMutations).not.toHaveBeenCalled();
+  });
 });

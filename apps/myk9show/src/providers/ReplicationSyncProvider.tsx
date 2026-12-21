@@ -19,6 +19,7 @@ import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useQueueBacklogNotice } from '@/hooks/useQueueBacklogNotice';
 import { useStoreSubscriptions } from '@/hooks/useStoreSubscriptions';
 import { resolveSessionUser } from '@/hooks/authSessionUser';
+import { scheduleReconnectSync } from './scheduleReconnectSync';
 import { logger } from '@/services/LoggingService';
 import { notifications } from '@/lib/notifications';
 import {
@@ -784,8 +785,10 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         // MYK9-1301: events may have been missed while offline, so the next pass counts.
         markRealtimeReconnected();
         logger.info('Back online - triggering sync', 'replication');
-        const timer = setTimeout(() => triggerSyncRef.current?.(), 0);
-        return () => clearTimeout(timer);
+        return scheduleReconnectSync(
+          () => void triggerSyncRef.current?.(),
+          () => mutationManager.getPendingCount()
+        );
       }
     }
     return undefined;

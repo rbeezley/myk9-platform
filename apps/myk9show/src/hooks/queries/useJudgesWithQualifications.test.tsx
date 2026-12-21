@@ -21,7 +21,7 @@ vi.mock('@/features/judges/judgeListDeviceCopy', () => ({
 }));
 
 function observerOptions(refresh?: JudgeListRefresh) {
-  // The app's own client, so its defaults (refetchOnReconnect: 'always') are the real ones.
+  // The app's own client, so its defaults are the real ones.
   const queryClient = createAppQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -40,10 +40,10 @@ describe('useJudgesWithQualifications refresh mode (MYK9-1323)', () => {
     const options = observerOptions();
     await waitFor(() => expect(options).toBeDefined());
     expect(options?.refetchOnWindowFocus).toBe('always');
-    expect(options?.refetchOnReconnect).toBe('always');
+    expect(options?.refetchOnReconnect).toBe(true);
   });
 
-  it("'when-stale' refetches on focus and on reconnect only once stale", async () => {
+  it("'when-stale' refetches on focus only once stale", async () => {
     const options = observerOptions('when-stale');
     await waitFor(() => expect(options).toBeDefined());
     expect(options?.refetchOnWindowFocus).toBe(true);

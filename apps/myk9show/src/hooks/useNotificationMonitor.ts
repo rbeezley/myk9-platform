@@ -16,6 +16,10 @@ import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
 import { getPrimaryRole } from '@/context/authContextHelpers';
 import { showNudgeJitterMs } from '@/features/show-live-sync/showNudgeGate';
 import {
+  RECONNECT_REJOIN_JITTER_MS,
+  reconnectJitterMs,
+} from '@/features/show-live-sync/reconnectJitter';
+import {
   subscribeToShowChanges,
   type ShowChangeSignal,
 } from '@/features/show-live-sync/showChangeSignal';
@@ -717,9 +721,14 @@ export function useNotificationMonitor(): void {
   // whose own initial fetch already covers it.
   const wasLiveRef = useRef(false);
   useEffect(() => {
-    if (channelsLive && !wasLiveRef.current && observedRef.current !== null) {
-      refreshNowRef.current?.();
-    }
+    const rejoined = channelsLive && !wasLiveRef.current && observedRef.current !== null;
     wasLiveRef.current = channelsLive;
+    if (!rejoined) return;
+    // MYK9-3340: every device in the show rejoins together, so each waits its own share.
+    const timer = setTimeout(
+      () => refreshNowRef.current?.(),
+      reconnectJitterMs(RECONNECT_REJOIN_JITTER_MS)
+    );
+    return () => clearTimeout(timer);
   }, [channelsLive]);
 }

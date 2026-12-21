@@ -107,7 +107,9 @@ export const createAppQueryClient = () =>
 
         // Optimized refetch settings for mobile performance
         refetchOnWindowFocus: false,
-        refetchOnReconnect: 'always', // Always refetch on reconnect for fresh data
+        // MYK9-3340: stale data only. 'always' re-read every mounted query on every device the
+        // instant a venue's Wi-Fi returned. A query that must, opts in.
+        refetchOnReconnect: true,
         refetchOnMount: true, // Reduced frequency for performance
 
         // Enhanced request deduplication for mobile

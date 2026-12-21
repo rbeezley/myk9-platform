@@ -75,6 +75,8 @@ const threadFor = (showId: string): DbThread => ({
 describe('message membership changes (MYK9-3221 review)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    // No reconnect spread (MYK9-3340), so a rejoin recovers inside `settle`.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     useMessageStore.getState().reset();
     useMessageStore.getState().setCurrentUserId('me');
     live.subs.length = 0;
@@ -86,6 +88,7 @@ describe('message membership changes (MYK9-3221 review)', () => {
   afterEach(() => {
     useMessageStore.getState().reset();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('joins staff topics for shows added while the first read is in flight', async () => {

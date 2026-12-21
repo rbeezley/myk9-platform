@@ -1,9 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import type { RealtimeChannel } from '@supabase/supabase-js';
+
+const client = vi.hoisted(() => ({
+  channel: vi.fn(),
+  removeChannel: vi.fn(),
+  getChannels: vi.fn(() => []),
+  realtime: { setAuth: vi.fn() },
+}));
+vi.mock('@/services/database/supabaseClient', () => ({ supabase: client }));
+
+import { LIVE_SIGNAL_RETRY_BASE_MS } from './liveSignalChannel';
 import {
   SHOW_CHANGE_LEAVE_GRACE_MS,
-  createShowChangeSignalRegistry,
   showChangesTopic,
+  subscribeToShowChanges,
   type ShowChangeSignal,
 } from './showChangeSignal';
 
@@ -19,8 +29,7 @@ interface FakeChannel {
 
 function createClient() {
   const channels: FakeChannel[] = [];
-  const removeResolvers: Array<() => void> = [];
-  const channel = vi.fn(() => {
+  client.channel.mockReset().mockImplementation(() => {
     let broadcastHandler: BroadcastHandler | undefined;
     let statusHandler: StatusHandler | undefined;
     const fake: FakeChannel = {
@@ -38,43 +47,38 @@ function createClient() {
     channels.push(fake);
     return fake as unknown as RealtimeChannel;
   });
-  const removeChannel = vi.fn(
-    () =>
-      new Promise<'ok'>(resolve => {
-        removeResolvers.push(() => resolve('ok'));
-      })
-  );
-  const setAuth = vi.fn().mockResolvedValue(undefined);
+  client.removeChannel.mockReset().mockResolvedValue('ok');
+  client.realtime.setAuth.mockReset().mockResolvedValue(undefined);
 
   return {
-    client: { channel, removeChannel, realtime: { setAuth } } as unknown as Pick<
-      SupabaseClient,
-      'channel' | 'removeChannel' | 'realtime'
-    >,
-    channel,
+    channel: client.channel,
     channels,
-    removeChannel,
-    setAuth,
-    resolveRemoval: () => removeResolvers.shift()?.(),
+    removeChannel: client.removeChannel,
+    setAuth: client.realtime.setAuth,
   };
 }
 
-const finishRealtimeAuth = () => Promise.resolve();
+const finishRealtimeAuth = () => vi.advanceTimersByTimeAsync(0);
 
 describe('showChangeSignal', () => {
+  // The registry is module state shared by every test, so each one uses its own show.
+  let showId: string;
+  let shows = 0;
+  let fake: ReturnType<typeof createClient>;
+
   beforeEach(() => {
     vi.useFakeTimers();
+    showId = `show-${++shows}`;
+    fake = createClient();
   });
   afterEach(() => {
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('authenticates Realtime before joining the private show topic', async () => {
-    const fake = createClient();
-    const registry = createShowChangeSignalRegistry(fake.client);
-
-    registry.subscribe('4584f257-19b5-4016-aae6-5e7827b769cb', vi.fn());
+    subscribeToShowChanges('4584f257-19b5-4016-aae6-5e7827b769cb', vi.fn());
     expect(fake.setAuth).toHaveBeenCalledOnce();
     expect(fake.channel).not.toHaveBeenCalled();
     await finishRealtimeAuth();
@@ -93,13 +97,11 @@ describe('showChangeSignal', () => {
   });
 
   it('accepts database Broadcast ids and fans normalized signals out to every consumer', async () => {
-    const fake = createClient();
-    const registry = createShowChangeSignalRegistry(fake.client);
     const first = vi.fn();
     const second = vi.fn();
 
-    registry.subscribe('show-1', first);
-    registry.subscribe('show-1', second);
+    subscribeToShowChanges(showId, first);
+    subscribeToShowChanges(showId, second);
     await finishRealtimeAuth();
     fake.channels[0].emit({ table: 'entries' } satisfies ShowChangeSignal);
     fake.channels[0].emit({
@@ -143,10 +145,8 @@ describe('showChangeSignal', () => {
   });
 
   it('removes the shared channel only after the final consumer unsubscribes', async () => {
-    const fake = createClient();
-    const registry = createShowChangeSignalRegistry(fake.client);
-    const unsubscribeFirst = registry.subscribe('show-1', vi.fn());
-    const unsubscribeSecond = registry.subscribe('show-1', vi.fn());
+    const unsubscribeFirst = subscribeToShowChanges(showId, vi.fn());
+    const unsubscribeSecond = subscribeToShowChanges(showId, vi.fn());
     await finishRealtimeAuth();
 
     unsubscribeFirst();
@@ -160,13 +160,11 @@ describe('showChangeSignal', () => {
   });
 
   it('keeps the channel when a consumer returns within the grace period', async () => {
-    const fake = createClient();
-    const registry = createShowChangeSignalRegistry(fake.client);
-    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    const unsubscribe = subscribeToShowChanges(showId, vi.fn());
     await finishRealtimeAuth();
     unsubscribe();
     vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS - 1);
-    const again = registry.subscribe('show-1', vi.fn());
+    const again = subscribeToShowChanges(showId, vi.fn());
     vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS * 2);
 
     expect(fake.channel).toHaveBeenCalledTimes(1);
@@ -177,13 +175,11 @@ describe('showChangeSignal', () => {
   });
 
   it('does not let old asynchronous cleanup disconnect a rapid re-subscription', async () => {
-    const fake = createClient();
-    const registry = createShowChangeSignalRegistry(fake.client);
-    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    const unsubscribe = subscribeToShowChanges(showId, vi.fn());
     unsubscribe();
 
     const listener = vi.fn();
-    registry.subscribe('show-1', listener);
+    subscribeToShowChanges(showId, listener);
     await finishRealtimeAuth();
     fake.channels[0].emit({ table: 'classes' });
 
@@ -193,30 +189,29 @@ describe('showChangeSignal', () => {
   });
 
   it('does not reuse a channel that failed before its consumer returned', async () => {
-    const fake = createClient();
-    const registry = createShowChangeSignalRegistry(fake.client);
-    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    const unsubscribe = subscribeToShowChanges(showId, vi.fn());
     await finishRealtimeAuth();
     fake.channels[0].setStatus('CHANNEL_ERROR');
     unsubscribe();
     expect(fake.removeChannel).toHaveBeenCalledOnce();
 
-    const again = registry.subscribe('show-1', vi.fn());
+    const again = subscribeToShowChanges(showId, vi.fn());
     await finishRealtimeAuth();
+    // A remount does not skip the backoff.
+    expect(fake.channel).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS * 2);
     expect(fake.setAuth).toHaveBeenCalledTimes(2);
     expect(fake.channel).toHaveBeenCalledTimes(2);
     again();
   });
 
   it('drops a channel that fails while held in the grace period', async () => {
-    const fake = createClient();
-    const registry = createShowChangeSignalRegistry(fake.client);
-    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    const unsubscribe = subscribeToShowChanges(showId, vi.fn());
     await finishRealtimeAuth();
     unsubscribe();
     fake.channels[0].setStatus('TIMED_OUT');
 
-    const again = registry.subscribe('show-1', vi.fn());
+    const again = subscribeToShowChanges(showId, vi.fn());
     await finishRealtimeAuth();
     expect(fake.removeChannel).toHaveBeenCalledOnce();
     expect(fake.channel).toHaveBeenCalledTimes(2);
@@ -224,9 +219,7 @@ describe('showChangeSignal', () => {
   });
 
   it('removes the channel once even when removal reports CLOSED', async () => {
-    const fake = createClient();
-    const registry = createShowChangeSignalRegistry(fake.client);
-    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    const unsubscribe = subscribeToShowChanges(showId, vi.fn());
     await finishRealtimeAuth();
     fake.removeChannel.mockImplementation(async () => {
       fake.channels[0].setStatus('CLOSED');
@@ -239,14 +232,12 @@ describe('showChangeSignal', () => {
   });
 
   it('does not reuse an entry whose auth failed while held in the grace period', async () => {
-    const fake = createClient();
     fake.setAuth.mockRejectedValueOnce(new Error('no session'));
-    const registry = createShowChangeSignalRegistry(fake.client);
-    registry.subscribe('show-1', vi.fn())();
+    subscribeToShowChanges(showId, vi.fn())();
     await finishRealtimeAuth();
     await finishRealtimeAuth();
 
-    const again = registry.subscribe('show-1', vi.fn());
+    const again = subscribeToShowChanges(showId, vi.fn());
     await finishRealtimeAuth();
     expect(fake.setAuth).toHaveBeenCalledTimes(2);
     expect(fake.channel).toHaveBeenCalledTimes(1);
@@ -254,11 +245,9 @@ describe('showChangeSignal', () => {
   });
 
   it('never joins when the grace period ends while auth is still resolving', async () => {
-    const fake = createClient();
     let resolveAuth: () => void = () => {};
     fake.setAuth.mockReturnValueOnce(new Promise<void>(resolve => (resolveAuth = resolve)));
-    const registry = createShowChangeSignalRegistry(fake.client);
-    registry.subscribe('show-1', vi.fn())();
+    subscribeToShowChanges(showId, vi.fn())();
     vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS);
     resolveAuth();
     await finishRealtimeAuth();
@@ -268,13 +257,11 @@ describe('showChangeSignal', () => {
   });
 
   it('reports connection state to every registered status listener', async () => {
-    const fake = createClient();
-    const registry = createShowChangeSignalRegistry(fake.client);
     const firstStatus = vi.fn();
     const secondStatus = vi.fn();
 
-    registry.subscribe('show-1', vi.fn(), firstStatus);
-    registry.subscribe('show-1', vi.fn(), secondStatus);
+    subscribeToShowChanges(showId, vi.fn(), firstStatus);
+    subscribeToShowChanges(showId, vi.fn(), secondStatus);
     await finishRealtimeAuth();
     fake.channels[0].setStatus('SUBSCRIBED');
     fake.channels[0].setStatus('CHANNEL_ERROR');
@@ -284,15 +271,34 @@ describe('showChangeSignal', () => {
   });
 
   it('replays the current channel status to a consumer that mounts later', async () => {
-    const fake = createClient();
-    const registry = createShowChangeSignalRegistry(fake.client);
-    registry.subscribe('show-1', vi.fn(), vi.fn());
+    subscribeToShowChanges(showId, vi.fn(), vi.fn());
     await finishRealtimeAuth();
     fake.channels[0].setStatus('SUBSCRIBED');
 
     const lateStatus = vi.fn();
-    registry.subscribe('show-1', vi.fn(), lateStatus);
+    subscribeToShowChanges(showId, vi.fn(), lateStatus);
 
     expect(lateStatus).toHaveBeenCalledWith('SUBSCRIBED');
+  });
+
+  it('removes an errored channel and backs off instead of leaving it to rejoin', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const stop = subscribeToShowChanges(showId, vi.fn());
+    await finishRealtimeAuth();
+    fake.channels[0].setStatus('CHANNEL_ERROR');
+
+    expect(fake.removeChannel).toHaveBeenCalledExactlyOnceWith(fake.channels[0]);
+    await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS - 1);
+    expect(fake.channel).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fake.channel).toHaveBeenCalledTimes(2);
+
+    // The second failure waits twice as long.
+    fake.channels[1].setStatus('CHANNEL_ERROR');
+    await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS * 2 - 1);
+    expect(fake.channel).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fake.channel).toHaveBeenCalledTimes(3);
+    stop();
   });
 });

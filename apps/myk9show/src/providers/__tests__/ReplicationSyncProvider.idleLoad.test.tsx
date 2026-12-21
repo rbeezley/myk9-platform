@@ -1,3 +1,4 @@
+import { RECONNECT_SYNC_JITTER_MS } from '@/features/show-live-sync/reconnectJitter';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useEffect } from 'react';
 import { act, render } from '@testing-library/react';
@@ -263,7 +264,7 @@ describe('ReplicationSyncProvider: idle load', () => {
     expect(fullPassCount()).toBe(0);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(15_000);
+      await vi.advanceTimersByTimeAsync(15_000 + RECONNECT_SYNC_JITTER_MS);
     });
     expect(fullPassCount()).toBe(1);
   });

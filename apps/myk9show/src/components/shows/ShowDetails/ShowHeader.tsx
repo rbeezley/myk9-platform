@@ -40,6 +40,8 @@ interface ShowHeaderProps {
   backHref?: string | undefined;
   /** The chevron's accessible name; "Back to Shows" when the list is where it goes. */
   backLabel?: string | undefined;
+  /** The show's own menu (MYK9-3284), in the name row's right-hand corner like a trial card's. */
+  menu?: React.ReactNode;
   /** Let the name wrap on every width, so a long name is readable on a phone (no hover there). */
   wrapName?: boolean;
 }
@@ -64,6 +66,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   status,
   statusOnOwnRow = false,
   wrapName = false,
+  menu,
   backHref,
   backLabel = 'Back to Shows',
 }) => {
@@ -118,6 +121,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             {name}
           </h1>
           {organization && <Badge variant="default">{organization}</Badge>}
+          {menu}
         </div>
         <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           {parent &&

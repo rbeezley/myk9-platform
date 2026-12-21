@@ -1,8 +1,8 @@
 /**
  * Waitlist queue section for the My Shows page. Extracted from `index.tsx`
  * (task 4.7) to keep the page shell under the 500-line ratchet. MYK9-3294: an offered spot's
- * "Review price and pay" lives in Needs your attention (one payment button per page); the place
- * here keeps Decline and says where to pay. The clock, the deep-link focus and the checking
+ * "Review price and pay" and Decline live in Needs your attention (one place to act on an offer);
+ * the place here says where they are. The clock, the deep-link focus and the checking
  * refetch live in `useWaitlistActions`, shared with that section.
  *
  * @module MyEntriesPage/modules/WaitListSection
@@ -29,21 +29,7 @@ interface WaitListSectionProps {
   actions: WaitlistActions;
 }
 
-type ConfirmKind = 'decline' | 'withdraw';
-interface ConfirmTarget {
-  kind: ConfirmKind;
-  id: string;
-}
-
-function describeConfirm(kind: ConfirmKind, entry: WaitListEntry | null) {
-  if (kind === 'decline') {
-    return {
-      title: 'Give up this spot?',
-      description: `Your spot in ${entry?.className ?? 'this class'} will be offered to the next person on the waitlist. You cannot get it back.`,
-      confirmLabel: 'Give up spot',
-      cancelLabel: 'Keep my spot',
-    };
-  }
+function describeConfirm(entry: WaitListEntry | null) {
   return {
     title: 'Leave the waitlist?',
     description: `${entry?.dogName || 'Your dog'} will lose its place in line for ${entry?.className ?? 'this class'}. You cannot get that place back.`,
@@ -57,18 +43,18 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
   isLoading,
   actions,
 }) => {
-  const { now, decliningOfferId, declineError, declineErrorOfferId } = actions;
-  // Declining or leaving gives the place away at once and cannot be undone, so
-  // the tap only opens a question. `confirmTarget` outlives `confirmOpen` so the
-  // copy stays put while the dialog fades out.
-  const [confirmTarget, setConfirmTarget] = React.useState<ConfirmTarget | null>(null);
+  const { now } = actions;
+  // Leaving gives the place away at once and cannot be undone, so the tap only
+  // opens a question. `confirmTargetId` outlives `confirmOpen` so the copy stays
+  // put while the dialog fades out.
+  const [confirmTargetId, setConfirmTargetId] = React.useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
-  const askToConfirm = (kind: ConfirmKind, id: string) => {
-    setConfirmTarget({ kind, id });
+  const askToConfirm = (id: string) => {
+    setConfirmTargetId(id);
     setConfirmOpen(true);
   };
-  const confirmEntry = entries.find(entry => entry.id === confirmTarget?.id) ?? null;
-  const confirmCopy = confirmTarget ? describeConfirm(confirmTarget.kind, confirmEntry) : null;
+  const confirmEntry = entries.find(entry => entry.id === confirmTargetId) ?? null;
+  const confirmCopy = confirmTargetId ? describeConfirm(confirmEntry) : null;
   // No container/width wrapper of its own: the section now sits INSIDE the page
   // stack (it used to hang off the bottom of the page below the container), so
   // owning its own gutters here would double the page's padding and nest a
@@ -105,11 +91,9 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
             {entries.map(entry => {
               const displayState = getOfferDisplayState(entry, now);
               const payable = isOfferPayableOnline(entry, now);
-              const isDecliningOffer = decliningOfferId === entry.id;
               // An open or checking offer is listed in Needs your attention, which takes the
               // `?waitlistOffer=` landing id; the place here keeps it only for other states.
               const listedAbove = displayState === 'offered' || displayState === 'checking';
-              const hasDeclineError = declineErrorOfferId === entry.id && !!declineError;
 
               return (
                 <section
@@ -148,8 +132,8 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
                         )}
                         {payable && (
                           <p className="mt-1 text-sm text-muted-foreground">
-                            Review price and pay is under Needs your attention, at the top of this
-                            page.
+                            Review price and pay, or decline, under Needs your attention at the top
+                            of this page.
                           </p>
                         )}
                         {displayState === 'checking' && (
@@ -190,32 +174,17 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
                           Checking offer
                         </Badge>
                       )}
-                      {payable ? (
+                      {displayState === 'waiting' && (
                         <button
-                          onClick={() => askToConfirm('decline', entry.id)}
-                          disabled={
-                            isDecliningOffer || actions.payingEntryId === entry.promotedEntryId
-                          }
-                          className="inline-flex min-h-[44px] items-center justify-center rounded px-3 text-sm text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
-                        >
-                          {isDecliningOffer ? 'Declining…' : 'Decline'}
-                        </button>
-                      ) : displayState === 'waiting' ? (
-                        <button
-                          onClick={() => askToConfirm('withdraw', entry.id)}
+                          onClick={() => askToConfirm(entry.id)}
                           disabled={actions.isWithdrawing}
                           className="inline-flex min-h-[44px] items-center rounded px-2 text-xs text-muted-foreground transition-colors duration-150 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
                         >
                           Leave waitlist
                         </button>
-                      ) : null}
+                      )}
                     </div>
                   </div>
-                  {displayState === 'offered' && hasDeclineError && (
-                    <p className="mt-3 text-sm text-muted-foreground" role="status">
-                      We could not decline this spot. Please try again.
-                    </p>
-                  )}
                 </section>
               );
             })}
@@ -231,10 +200,7 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
         cancelLabel={confirmCopy?.cancelLabel ?? 'Cancel'}
         destructive
         onConfirm={() => {
-          if (confirmTarget && confirmEntry) {
-            if (confirmTarget.kind === 'decline') actions.onDecline(confirmEntry.id);
-            else actions.onWithdraw(confirmEntry.id);
-          }
+          if (confirmEntry) actions.onWithdraw(confirmEntry.id);
           setConfirmOpen(false);
         }}
       />

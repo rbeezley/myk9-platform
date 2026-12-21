@@ -110,6 +110,27 @@ CREATE TRIGGER trg_classes_stamp_results_inputs
   BEFORE UPDATE ON public.classes
   FOR EACH ROW EXECUTE FUNCTION private.classes_stamp_results_inputs();
 
+-- A new class never carries a client-written stamp: NULL reads as updated_at.
+CREATE OR REPLACE FUNCTION private.classes_clear_results_inputs_on_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  NEW.results_inputs_updated_at := NULL;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.classes_clear_results_inputs_on_insert() FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.classes_clear_results_inputs_on_insert() FROM anon;
+REVOKE ALL ON FUNCTION private.classes_clear_results_inputs_on_insert() FROM authenticated;
+
+DROP TRIGGER IF EXISTS trg_classes_clear_results_inputs_insert ON public.classes;
+CREATE TRIGGER trg_classes_clear_results_inputs_insert
+  BEFORE INSERT ON public.classes
+  FOR EACH ROW EXECUTE FUNCTION private.classes_clear_results_inputs_on_insert();
+
 CREATE OR REPLACE VIEW public.view_authenticated_entry_results
   WITH (security_invoker = false)
 AS

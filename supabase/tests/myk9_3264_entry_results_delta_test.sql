@@ -718,6 +718,19 @@ BEGIN
 END;
 $$;
 
+-- A class inserted with a client-written stamp starts with none.
+INSERT INTO public.classes (id, trial_id, name, status, results_inputs_updated_at)
+VALUES ('00000000-0000-0000-0000-000000136049', '00000000-0000-0000-0000-000000136030',
+        'MYK9-3333 stamp insert', 'upcoming', now() + interval '1 year');
+DO $$
+BEGIN
+  IF (SELECT results_inputs_updated_at FROM public.classes
+      WHERE id = '00000000-0000-0000-0000-000000136049') IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL 9 a client-written results stamp on INSERT must be discarded';
+  END IF;
+END;
+$$;
+
 -- Who may see scores is an input of the view: a judge assignment revoked or granted moves the
 -- class's entries (the touch writes the stamp), and the exact ids are the class's three entries.
 SELECT pg_temp.backdate();

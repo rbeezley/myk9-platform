@@ -154,10 +154,6 @@ describe('MyShowsList sections', () => {
         within(region).getByRole('button', { name: `Actions for ${name}` })
       ).toBeInTheDocument();
     }
-    expect(screen.getByRole('link', { name: /Where to be today/ })).toHaveAttribute(
-      'href',
-      '/at-show/show-heartland'
-    );
     expect(screen.queryByTestId('master-detail-layout')).not.toBeInTheDocument();
   });
 

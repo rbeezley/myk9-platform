@@ -57,9 +57,9 @@ function AttentionList({
           return (
             <li
               key={item.id}
-              className="flex min-h-11 items-center justify-between gap-3 px-4 py-2"
+              className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 px-4 py-2"
             >
-              <span className="text-sm">
+              <span className="min-w-0 flex-1 basis-48 text-sm">
                 {text}
                 {reason && <span className="block text-xs text-muted-foreground">{reason}</span>}
               </span>
@@ -68,7 +68,7 @@ function AttentionList({
                   to={href}
                   // The visible words lead the name, then the item, so two "Open" links differ.
                   aria-label={`${openLabel}: ${text}`}
-                  className="min-h-11 shrink-0 content-center text-sm font-medium text-primary underline-offset-2 hover:underline"
+                  className="min-h-11 max-w-full shrink-0 content-center text-sm font-medium text-primary underline-offset-2 hover:underline"
                 >
                   {openLabel}
                 </Link>

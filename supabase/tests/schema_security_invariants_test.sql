@@ -531,6 +531,7 @@ BEGIN
   INSERT INTO _withheld_registry(tbl, col, reason, guard_trigger) VALUES
     ('classes', 'num_hides', 'read-secret', NULL),
     ('classes', 'results_verified_fingerprint', 'server-owned', 'trg_00_block_direct_results_verified_write'),
+    ('classes', 'results_inputs_updated_at', 'server-owned', 'trg_classes_stamp_results_inputs'),
     ('judge_assignments', 'fee', 'read-secret', NULL),
     ('judge_assignments', 'notes', 'read-secret', NULL);
 

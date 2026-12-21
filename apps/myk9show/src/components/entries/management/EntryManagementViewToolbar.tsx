@@ -106,7 +106,9 @@ export function EntryManagementViewToolbar({
               // Wide enough that the long placeholder is not cut off mid-phrase (MYK9-3105, MYK9-3247: the
               // placeholder plus the field's icon and clear padding needs 15rem; at 12rem a 390px
               // phone clipped it to "Search entry for", so the field now takes its own row there).
-              className="min-w-[15rem] flex-1 lg:w-96 lg:flex-none xl:w-[28rem]"
+              // Never wider than the row, though: with enlarged text 15rem passes the screen edge
+              // (MYK9-3342), and a field that fits is better than a page that scrolls sideways.
+              className="min-w-[min(15rem,100%)] flex-1 lg:w-96 lg:flex-none xl:w-[28rem]"
             />
             <Popover>
               <PopoverTrigger asChild>

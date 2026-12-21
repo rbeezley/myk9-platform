@@ -184,7 +184,7 @@ Under each show's name, one status line says where things stand: Paid, with how 
 
 Before show day, open the show page (**Actions → View show page**) and choose the **My Entries** tab. **Where to be & when** lists each of your classes by day, with the start time, your armband number, and your place.
 
-On show day, a **Go to show day** button appears. Tap it, then **See all classes**. Open a class to see your dog and the other handlers' dogs in that class. Each dog has a **Favorite** control, so you can follow the dogs you care about.
+On show day, My Shows has an **Open Ringside** button. Tap it, then **See all classes**. Open a class to see your dog and the other handlers' dogs in that class. Each dog has a **Favorite** control, so you can follow the dogs you care about.
 
 1. Go to **My Shows**.
 2. Open the show's **Actions** menu → **View show page**.
@@ -197,7 +197,7 @@ On show day, a **Go to show day** button appears. Tap it, then **See all classes
 
 Once the secretary has set the order and the trial day has arrived, your dog shows its place in line: **Next up**, **2nd up**, **3rd up** and so on, with how many dogs are ahead of you. The dog in the ring is not counted, so **Next up** means you go after the dog running now. When it is running or has finished, it shows **In ring** or **Done**. Without an internet connection the app cannot count the line, so your dog shows **Waiting** until you are back online; watch the ring and the Message Center for your turn. The app does not estimate a wait time. Before the secretary sets an order, the row reads **Order not set yet**.
 
-**Ring assignments** are communicated by the secretary directly — they're not tracked in the app.
+**Rings:** once the secretary posts the ring for a class, My Shows shows it on show day. Until then, the secretary tells you where each class runs.
 
 **Don't see a place?** The run order hasn't been set yet, or the show is still days away. Watch for an announcement in the Message Center.
 
@@ -207,13 +207,13 @@ Once the secretary has set the order and the trial day has arrived, your dog sho
 
 Check your dog in so the secretary and stewards know you're at the show.
 
-**Show day banner:**
+**Today on My Shows:**
 
-On show day, a green banner reading **Show day is here** appears near the top of My Shows. It only shows on the actual day of your show. For each dog it names the next class and its start time, and the ring once the secretary has posted it.
+On show day, a green **Today** panel appears near the top of My Shows. It only shows on the actual day of your show. **Next up** names your next class, its start time, and, once the secretary has posted them, the ring, your armband number, the running order and the judge. **Later today** lists your other classes in time order. A class whose start time is not posted yet is listed under **Time not posted yet**; the app never guesses a time. With two shows on the same day, the panel names both shows and where they are.
 
 ![E-13: My Shows — green "Show Day Is Here" banner at top with first-class time, entry count, and "Go to show day"](../screenshots/E-13.png)
 
-Tap **Go to show day** to open that show in Ringside. A **Where to be today** bar on the show also takes you there.
+Tap **Open Ringside** to open that show in Ringside. With two shows, each show has its own button.
 
 In Ringside, **Your dogs today** shows your own dogs. You may land on it, or tap **Your dogs today** at the top of the class list. If you don't see it, check in from My Shows as described below. The page has one row for each of your dogs in each class. Once the run order is posted and the club lets you check yourself in, the row has a **Check in** button. After you check in, the row shows **View class** and, while your dog waits its turn, its place in line, such as Next up or 4th up.
 

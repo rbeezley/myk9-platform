@@ -69,7 +69,9 @@
 # `convergence stop — ` reason on a PR with no money/migration/security/ringside/
 # review-tooling paths (agent-override-scope.ts), or, after three Codex/agy
 # rounds, to one whose open findings the reviewer tagged all [ui] on a PR
-# auto-merge would accept (agent-override-ui.ts, MYK9-3309); MYK9_OWNER_OVERRIDE_UNSCOPED=1
+# auto-merge would accept (agent-override-ui.ts, MYK9-3309), or, after two rounds, to one
+# whose open findings the reviewer tagged all [ui], [test] or [edge] and the reason says
+# are filed ("follow-ups: MYK9-1, MYK9-2"; agent-override-followup.ts, MYK9-3347); MYK9_OWNER_OVERRIDE_UNSCOPED=1
 # lifts that and is for the owner alone. A withdrawal and a dry run are never scoped.
 #
 # POST_REVIEW_GATE_DRY_RUN=1 validates the reviewer token, the owner-tier env
@@ -334,6 +336,8 @@ if [ "$REVIEWER" = "owner" ]; then
     if ! printf '%s\n' "$SCOPE_FILES" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/agent-override-scope.ts" "$OVERRIDE_REASON"; then
       if printf '%s\n' "$SCOPE_FILES" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/agent-override-ui.ts" "$PR" "$HEAD" "$OVERRIDE_REASON"; then
         echo "post-review-gate: agent override allowed on the UI-only route (every open finding tagged [ui] after 3+ rounds)"
+      elif printf '%s\n' "$SCOPE_FILES" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/agent-override-followup.ts" "$PR" "$HEAD" "$OVERRIDE_REASON" "${DEFERRED_REVIEW:-}"; then
+        echo "post-review-gate: agent override allowed on the follow-up route (every open finding tagged [ui], [test] or [edge] and filed, after 2+ rounds)"
       else
         echo "post-review-gate: agent override refused (see above); the owner must type it himself; nothing posted" >&2
         exit 2

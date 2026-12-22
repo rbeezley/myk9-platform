@@ -1,78 +1,47 @@
 /**
- * The show page's By dog data: the account read My Shows uses, kept in step with what the day
- * view beside it watches (MYK9-3365).
+ * The show page's By dog data: the account read My Shows uses, kept in step with the day view
+ * beside it (MYK9-3365).
  *
- * INTENT: the two views of one show never disagree. A result entered, released or corrected
- * re-reads this one, and a check-in saved here refreshes the page's own entries read.
+ * INTENT: the two views of one show never disagree. Two rules, and no per-action wiring: this
+ * read follows the entries and classes on the device, and the page's own entries read follows
+ * this one.
  *
  * @module components/shows/tabs/showEntries/useShowDogData
  */
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
 import { replicatedClassesTable, replicatedEntriesTable } from '@/services/replication';
 import { useMyShowsEntries } from '@/pages/MyEntriesPage/modules/useMyShowsEntries';
 
-/** A sync pass changes the replica in bursts; one re-read covers the burst. */
-export const DOG_DATA_REREAD_MS = 1000;
+/** A result entered, released or corrected lands as a change to one of these. */
+function onDeviceChange(onChange: () => void): () => void {
+  const options = { emitCurrent: false };
+  const unsubscribes = [
+    replicatedEntriesTable.subscribe(onChange, options),
+    replicatedClassesTable.subscribe(onChange, options),
+  ];
+  return () => {
+    for (const unsubscribe of unsubscribes) unsubscribe();
+  };
+}
 
 export function useShowDogData(showId: string) {
-  const data = useMyShowsEntries();
-  const { updateEntryCheckIn: saveCheckIn, refreshEntries } = data;
+  const data = useMyShowsEntries(onDeviceChange);
+  const { entries, isLoading, isSavingCheckIn } = data;
   const queryClient = useQueryClient();
 
-  const writes = useRef(0);
-  const owed = useRef(false);
-  const refreshRef = useRef(refreshEntries);
+  // Any change after the first read (a check-in, a pull, an edit, a re-read) re-reads the
+  // page's entries too; again once a check-in has saved, which changes no row here.
+  const loaded = useRef(false);
   useEffect(() => {
-    refreshRef.current = refreshEntries;
-  }, [refreshEntries]);
-
-  // A read during a check-in could paint the row as it was before it: hold it until the
-  // write settles.
-  const reread = useCallback(() => {
-    if (writes.current > 0) {
-      owed.current = true;
-      return;
+    if (isLoading) return;
+    if (loaded.current) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.showEntries(showId) });
     }
-    owed.current = false;
-    void refreshRef.current();
-  }, []);
+    loaded.current = true;
+  }, [entries, isSavingCheckIn, isLoading, queryClient, showId]);
 
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = () => {
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        reread();
-      }, DOG_DATA_REREAD_MS);
-    };
-    const options = { emitCurrent: false };
-    const unsubscribes = [
-      replicatedEntriesTable.subscribe(schedule, options),
-      replicatedClassesTable.subscribe(schedule, options),
-    ];
-    return () => {
-      clearTimeout(timer);
-      for (const unsubscribe of unsubscribes) unsubscribe();
-    };
-  }, [reread]);
-
-  const updateEntryCheckIn = useCallback<typeof saveCheckIn>(
-    async (...args) => {
-      writes.current += 1;
-      try {
-        const version = await saveCheckIn(...args);
-        void queryClient.invalidateQueries({ queryKey: queryKeys.showEntries(showId) });
-        return version;
-      } finally {
-        writes.current -= 1;
-        if (owed.current) reread();
-      }
-    },
-    [saveCheckIn, queryClient, showId, reread]
-  );
-
-  return { ...data, updateEntryCheckIn };
+  return data;
 }

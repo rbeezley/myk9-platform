@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { render } from '@/test/utils/testUtils';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
@@ -17,9 +18,15 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@/pages/MyEntriesPage/modules/useMyShowsEntries', () => ({
-  useMyShowsEntries: () => mocks.data,
-}));
+vi.mock('@/pages/MyEntriesPage/modules/useMyShowsEntries', async () => {
+  const { useRefreshOnReturn } = await import('@/hooks/useRefreshOnReturn');
+  return {
+    useMyShowsEntries: (subscribe: (onChange: () => void) => () => void) => {
+      useRefreshOnReturn(mocks.data.refreshEntries as () => Promise<void>, true, false, subscribe);
+      return mocks.data;
+    },
+  };
+});
 vi.mock('@/pages/MyEntriesPage/modules/useMyShowJudges', () => ({
   useMyShowJudges: () => mocks.judges,
 }));
@@ -42,8 +49,9 @@ import {
   buildSubmittedEntryProjection,
   toSubmittedEntryProjectionRow,
 } from '@/features/exhibitor-entry/submittedEntryProjection';
+import { queryKeys } from '@/lib/queryClient';
 import { ShowDogEntries } from './ShowDogEntries';
-import { DOG_DATA_REREAD_MS } from './useShowDogData';
+import { useShowDogData } from './useShowDogData';
 
 const SATURDAY = new Date('2030-10-26T00:00:00');
 
@@ -265,16 +273,54 @@ describe('ShowDogEntries', () => {
     expect(screen.queryByText(/Qualified/)).not.toBeInTheDocument();
   });
 
-  it('reads again when a result or class changes under it', async () => {
-    vi.useFakeTimers();
-    const refreshEntries = vi.fn();
+  it('reads again when a result or class changes under it, one read at a time', async () => {
+    let finish = () => {};
+    const refreshEntries = vi.fn(() => new Promise<void>(resolve => (finish = resolve)));
     setData([makeEntry('e1', 'Maggie', [makeClass('a')])], { refreshEntries });
     renderDogs();
 
     mocks.changed.forEach(change => change());
-    await vi.advanceTimersByTimeAsync(DOG_DATA_REREAD_MS);
-
+    mocks.changed.forEach(change => change());
     expect(refreshEntries).toHaveBeenCalledTimes(1);
+
+    finish();
+    await vi.waitFor(() => expect(refreshEntries).toHaveBeenCalledTimes(2));
+  });
+
+  it("re-reads the page's own entries when these change, as after a pull", () => {
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const view = () => (
+      <QueryClientProvider client={client}>
+        <Probe />
+      </QueryClientProvider>
+    );
+    function Probe() {
+      useShowDogData('show-1');
+      return null;
+    }
+    setData([makeEntry('e1', 'Maggie', [makeClass('a')])]);
+    const { rerender } = render(view());
+    expect(invalidate).not.toHaveBeenCalled();
+
+    setData([]);
+    rerender(view());
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.showEntries('show-1') });
+  });
+
+  it('does not send a pending entry to check in', () => {
+    vi.setSystemTime(new Date('2030-10-26T12:00:00Z'));
+    localStorage.setItem('myk9.showEntriesView.show-1', 'dog');
+    setData([
+      makeEntry('e1', 'Maggie', [makeClass('a', { entryStatus: EntryStatus.PENDING })], {
+        entryStatus: EntryStatus.PENDING,
+      }),
+    ]);
+    renderDogs();
+
+    const row = within(card('Maggie')).getByRole('listitem');
+    expect(within(row).getByText('Pending review')).toBeInTheDocument();
+    expect(within(row).queryByText(/check in with/i)).not.toBeInTheDocument();
   });
 
   it('falls back to My Shows when there is nothing to list', () => {

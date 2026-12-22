@@ -112,8 +112,11 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
       {/* One muted word, no control. 'not-yet-eligible' has none on purpose: ahead of the trial
         day and not eligible either way (pending review, self check-in off, unresolved class),
         the dog-level status and the row's date already say what is true. 'closed-today' is the
-        trial day with the secretary owning check-in. */}
-      {passiveText && <span className="text-muted-foreground">{passiveText}</span>}
+        trial day with the secretary owning check-in. An entry still pending review says only that:
+        it is not yet one to check in. */}
+      {passiveText && !pendingReview && (
+        <span className="text-muted-foreground">{passiveText}</span>
+      )}
       {/* Settled without a score — absent, excused, withdrawn. The existing
         ResultBadge already names each one; only a row whose outcome was
         never recorded falls back to the bare word. */}

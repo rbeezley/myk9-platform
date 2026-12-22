@@ -1,6 +1,9 @@
 /**
  * Re-read a page's data when the exhibitor comes back to it (MYK9-1523).
  *
+ * A surface that must follow changes while it is on screen passes `subscribe`; those notices
+ * run through the same one-at-a-time rule.
+ *
  * INTENT: the exhibitor knows where their dog stands without asking. They
  * glance at the phone between runs: a returning window focus or a tab becoming
  * visible is that moment, so the page re-reads then instead of listening to
@@ -18,7 +21,8 @@ import { useEffect, useRef } from 'react';
 export function useRefreshOnReturn(
   refresh: () => Promise<void> | void,
   enabled = true,
-  isWriting = false
+  isWriting = false,
+  subscribe?: (onChange: () => void) => () => void
 ): void {
   const refreshRef = useRef(refresh);
   const writingRef = useRef(isWriting);
@@ -64,12 +68,14 @@ export function useRefreshOnReturn(
     };
     window.addEventListener('focus', onReturn);
     document.addEventListener('visibilitychange', onReturn);
+    const unsubscribe = subscribe?.(onReturn);
     return () => {
+      unsubscribe?.();
       disposed = true;
       syncRef.current = () => {};
       overlapRef.current = () => {};
       window.removeEventListener('focus', onReturn);
       document.removeEventListener('visibilitychange', onReturn);
     };
-  }, [enabled]);
+  }, [enabled, subscribe]);
 }

@@ -318,6 +318,13 @@ describe('multi-show seed agrees with the fixture', () => {
       expect(stamp).toMatch(new RegExp(`${column}_status\\s*= 'sent'`));
     }
     expect(stamp).toContain("entry_status = 'confirmed'");
+    // Only this reseed's rows: preserved entries keep their own email state.
+    expect(stamp).toMatch(/AND created_at = now\(\)/);
+    const entryColumns = code('supabase/seed-demo.sql').match(
+      /INSERT INTO public\.entries \([^)]*\)/g
+    );
+    expect(entryColumns?.length).toBeGreaterThan(0);
+    for (const columns of entryColumns ?? []) expect(columns).not.toContain('created_at');
     expect(code('supabase/seed-entry-rush-fixture.sql')).toMatch(
       /INSERT INTO public\.show_lifecycle_email_steps[^;]*'accepted', false\)[^;]*DO UPDATE SET is_enabled = false/
     );

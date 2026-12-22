@@ -87,7 +87,11 @@ describe('classRowActions', () => {
   it.each([
     ['accepted, ahead of the trial day', {}, ['leave', 'changeClass', 'requirements']],
     ['pending review', { entryStatus: EntryStatus.PENDING }, ['leave', 'requirements']],
-    ['an open wait-list offer', { isOpenWaitlistOffer: true }, ['changeClass', 'requirements']],
+    [
+      'an open wait-list offer',
+      { isOpenWaitlistOffer: true, entryStatus: EntryStatus.PENDING },
+      ['requirements'],
+    ],
     ['withdrawn', { entryStatus: EntryStatus.CANCELLED }, ['requirements']],
     ['scored', { isScored: true }, ['requirements']],
   ] as const)('%s', (_name, cls, expected) => {

@@ -230,6 +230,12 @@ export function remapDogIdReferences<T extends Record<string, unknown>>(
       changed = true;
     }
   }
+  // MYK9-3109: a queued paper waiver names its dogs as the RPC's array argument.
+  const dogIds = next.p_dog_ids;
+  if (Array.isArray(dogIds) && dogIds.includes(oldDogId)) {
+    next.p_dog_ids = dogIds.map(id => (id === oldDogId ? newDogId : id));
+    changed = true;
+  }
 
   return { data: next as T, changed };
 }

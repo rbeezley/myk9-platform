@@ -31,34 +31,7 @@ export {
   type FieldGuideChipVariant,
 } from './components/FieldGuideChip';
 
-export {
-  FieldGuideHeading,
-  type FieldGuideHeadingProps,
-  type FieldGuideHeadingLevel,
-} from './components/FieldGuideHeading';
-
-export {
-  FieldGuideSectionHead,
-  type FieldGuideSectionHeadProps,
-} from './components/FieldGuideSectionHead';
-
-export {
-  FieldGuideDataGrid,
-  type FieldGuideDataGridProps,
-  type FieldGuideDataGridCell,
-} from './components/FieldGuideDataGrid';
-
 export { FieldGuideDarkBand, type FieldGuideDarkBandProps } from './components/FieldGuideDarkBand';
-
-export {
-  FieldGuideTable,
-  FieldGuideTableHeaderCell,
-  FieldGuideTableLabelCell,
-  FieldGuideTableRow,
-  FieldGuideTableValueCell,
-  type FieldGuideTableProps,
-  type FieldGuideTableRowProps,
-} from './components/FieldGuideTable';
 
 export { FieldGuideLandingPage } from './landing/FieldGuideLandingPage';
 export {

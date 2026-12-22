@@ -79,7 +79,7 @@ const STOPS: ReadonlyArray<{ name: string; path: string; unlocked?: string | Reg
   },
   {
     name: 'dog-titles',
-    path: `/dogs/${SEED_DOG_ID}?section=career&view=titles`,
+    path: `/dogs/${SEED_DOG_ID}?section=titles`,
     unlocked: 'Log Result',
   },
   { name: 'payments', path: '/exhibitor/payments' },

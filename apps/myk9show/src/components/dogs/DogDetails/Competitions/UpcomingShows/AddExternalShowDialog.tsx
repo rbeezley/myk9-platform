@@ -133,7 +133,7 @@ const AddExternalShowDialog: React.FC<AddExternalShowDialogProps> = ({
           <Input
             id="competitionName"
             name="name"
-            value={''}
+            value={form.name}
             onChange={handleChange}
             onBlur={handleBlur}
             required
@@ -148,7 +148,7 @@ const AddExternalShowDialog: React.FC<AddExternalShowDialogProps> = ({
               id="competitionDate"
               name="date"
               type="date"
-              value={''}
+              value={form.date}
               onChange={handleChange}
               onBlur={handleBlur}
               required
@@ -161,7 +161,7 @@ const AddExternalShowDialog: React.FC<AddExternalShowDialogProps> = ({
             <Input
               id="competitionLocation"
               name="location"
-              value={''}
+              value={form.location}
               onChange={handleChange}
               onBlur={handleBlur}
               required
@@ -173,7 +173,7 @@ const AddExternalShowDialog: React.FC<AddExternalShowDialogProps> = ({
         </div>
         <FormField label="Status" fieldId="competitionStatus" required error={statusError}>
           <Select
-            value={''}
+            value={form.status}
             onValueChange={value => {
               setForm({ ...form, status: value as Competition['status'] });
               setTouched({ ...touched, status: true });
@@ -189,15 +189,12 @@ const AddExternalShowDialog: React.FC<AddExternalShowDialogProps> = ({
             </SelectTrigger>
             <SelectContent>
               {statusOptions.map(opt => (
-                <SelectItem key={opt} value={''}>
+                <SelectItem key={opt} value={opt}>
                   {opt}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </FormField>
-        <FormField label="Dog ID" fieldId="dogId">
-          <Input id="dogId" name="dogId" value={''} onChange={handleChange} onBlur={handleBlur} />
         </FormField>
       </form>
     </StandardDialog>

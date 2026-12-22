@@ -104,6 +104,25 @@ describe('listChangeClassOptions', () => {
       ['c', 'full'],
     ]);
   });
+
+  // MYK9-3355 (Codex round 2): a class change keeps the entry's show spot, so a show at its total
+  // entry limit leaves an open class open; the class or its judge's day still closes it.
+  it('keeps a class open when only the show is at its total', () => {
+    const atShowTotal = [
+      { ...base, classId: 'a', className: 'A' },
+      { ...base, classId: 'b', className: 'B', isFull: true, classOrJudgeDayFull: false },
+      { ...base, classId: 'c', className: 'C', isFull: true, classOrJudgeDayFull: true },
+    ] as unknown as Parameters<typeof listChangeClassOptions>[0]['classes'];
+    const options = listChangeClassOptions({
+      classes: atShowTotal,
+      currentClassId: 'a',
+      dogClassIds: new Set(['a']),
+    });
+    expect(options.map(o => [o.classId, o.state])).toEqual([
+      ['b', 'open'],
+      ['c', 'full'],
+    ]);
+  });
 });
 
 describe('classChangesClosedByShow with a stored close time (MYK9-2688)', () => {

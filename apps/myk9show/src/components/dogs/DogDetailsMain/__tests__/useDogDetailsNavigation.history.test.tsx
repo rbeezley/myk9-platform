@@ -15,9 +15,9 @@ function DogSections() {
     <>
       <output data-testid="url">{`${location.pathname}${location.search}`}</output>
       <output data-testid="section">{state.section}</output>
-      <button onClick={() => setSection('career')}>Career</button>
+      <button onClick={() => setSection('titles')}>Titles</button>
       <button onClick={() => setSection('records')}>Records</button>
-      <button onClick={() => setView('titles')}>Titles</button>
+      <button onClick={() => setView('statistics')}>Statistics</button>
       <button onClick={() => navigate(-1)}>Back</button>
     </>
   );
@@ -35,7 +35,7 @@ describe('useDogDetailsNavigation history (MYK9-930, owner decision 5)', () => {
   it('Back after two section changes leaves the dog page', () => {
     renderAtDog();
 
-    fireEvent.click(screen.getByText('Career'));
+    fireEvent.click(screen.getByText('Titles'));
     fireEvent.click(screen.getByText('Records'));
     expect(screen.getByTestId('section')).toHaveTextContent('records');
 
@@ -47,8 +47,8 @@ describe('useDogDetailsNavigation history (MYK9-930, owner decision 5)', () => {
   it('Back after opening a secondary view leaves the dog page too', () => {
     renderAtDog();
 
-    fireEvent.click(screen.getByText('Career'));
     fireEvent.click(screen.getByText('Titles'));
+    fireEvent.click(screen.getByText('Statistics'));
     fireEvent.click(screen.getByText('Back'));
 
     expect(screen.getByTestId('url')).toHaveTextContent(/^\/dogs$/);

@@ -2,7 +2,7 @@
  * Dog workspace responsive/navigation regression (MYK9-74, task 3.9).
  *
  * Signs in as the canonical demo exhibitor and walks the consolidated Dog
- * Details workspace (Overview / Career / Records) at the four audited
+ * Details workspace (Overview / Shows / Titles / Records) at the four audited
  * viewport classes in light and dark modes, asserting: section nav visible
  * and operable, no horizontal overflow, aria-selected tracking, legacy tab
  * deep links resolving, and Premium views open with no lock (Premium is
@@ -26,13 +26,6 @@ const VIEWPORTS = [
 
 // The secondary nav renders as a tablist (wide containers) or a labeled
 // select/combobox (narrow) — accept either shape.
-function careerNavOrSelect(page: Page) {
-  return page
-    .getByRole('tablist', { name: 'Career view' })
-    .or(page.getByLabel('Career view'))
-    .first();
-}
-
 function recordsNavOrSelect(page: Page) {
   return page
     .getByRole('tablist', { name: 'Records view' })
@@ -89,19 +82,27 @@ test.describe('Slice 2 dog workspace evidence (demo exhibitor)', () => {
           fullPage: false,
         });
 
-        // Career — secondary nav operable.
-        // Sections lazy-load: wait for the section's own secondary nav (its
-        // chunk) before shooting, or the screenshot races the transition and
-        // captures the previous section's still-visible UI.
-        await sectionNav.getByRole('tab', { name: 'Career' }).click();
-        await expect(page).toHaveURL(/section=career/);
-        await expect(careerNavOrSelect(page)).toBeVisible({ timeout: 15000 });
-        await expect(sectionNav.getByRole('tab', { name: 'Career' })).toHaveAttribute(
-          'aria-selected',
-          'true'
-        );
-        await expectNoHorizontalOverflow(page, `${vp.name}/${theme}/career`);
-        await page.screenshot({ path: `${SHOTS}/${vp.name}-${theme}-career.png` });
+        // Shows and Titles.
+        // Sections lazy-load: wait for the section's own content (its chunk)
+        // before shooting, or the screenshot races the transition and captures
+        // the previous section's still-visible UI.
+        // Each marker is drawn by the lazy section itself, never the card heading.
+        for (const [tab, loaded] of [
+          ['Shows', page.getByText(/entr(y|ies) upcoming|No Upcoming Shows/).first()],
+          ['Titles', page.getByRole('button', { name: 'Log Result' })],
+        ] as const) {
+          await sectionNav.getByRole('tab', { name: tab }).click();
+          await expect(page).toHaveURL(new RegExp(`section=${tab.toLowerCase()}`));
+          await expect(loaded).toBeVisible({ timeout: 15000 });
+          await expect(sectionNav.getByRole('tab', { name: tab })).toHaveAttribute(
+            'aria-selected',
+            'true'
+          );
+          await expectNoHorizontalOverflow(page, `${vp.name}/${theme}/${tab}`);
+          await page.screenshot({
+            path: `${SHOTS}/${vp.name}-${theme}-${tab.toLowerCase()}.png`,
+          });
+        }
 
         // Records — grouped treatment.
         await sectionNav.getByRole('tab', { name: 'Records' }).click();
@@ -121,7 +122,8 @@ test.describe('Slice 2 dog workspace evidence (demo exhibitor)', () => {
     // merely the (unchanged) input URL.
     await page.setViewportSize({ width: 1280, height: 800 });
     for (const [legacy, topTab, secondaryNav] of [
-      ['tab=title-progress', 'Career', 'Career view'],
+      ['tab=title-progress', 'Titles', null],
+      ['section=career', 'Shows', null],
       ['tab=pedigree', 'Records', 'Records view'],
       ['tab=registrations', 'Overview', null],
     ] as const) {
@@ -151,7 +153,6 @@ test.describe('Slice 2 dog workspace evidence (demo exhibitor)', () => {
     // Title Progress is unlocked: its own Log Result action is reachable, with
     // no blur or upgrade prompt.
     await page.goto(`${dogPath}?tab=title-progress`);
-    await expect(careerNavOrSelect(page)).toBeVisible({ timeout: 15000 });
     await expectTitleProgressUnlocked(page);
   });
 });

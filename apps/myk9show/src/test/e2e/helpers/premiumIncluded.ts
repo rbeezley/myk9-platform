@@ -70,7 +70,7 @@ export async function expectNoPaidPromotion(page: Page) {
 }
 
 /**
- * Positive unlocked evidence on Career > Title Progress: the real section's own
+ * Positive unlocked evidence on the Titles tab: the real section's own
  * action is reachable. BlurGate children are `aria-hidden`, so a role query only
  * finds "Log Result" when the section is genuinely unlocked. Missing-lock checks
  * alone pass on a page that never rendered the capability at all.

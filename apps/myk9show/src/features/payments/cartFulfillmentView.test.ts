@@ -139,14 +139,16 @@ describe('buildCartFulfillmentView', () => {
     expect(view.waitlistSubtotalCents).toBe(2500);
   });
 
-  it('consumes remaining spots in cart order, waitlisting the overflow', () => {
+  // MYK9-3355: the server refuses a wait-list request while a spot is open (MYK9-2685), and the
+  // request is filed before Pay holds the first line, so the overflow is blocked, not wait-listed.
+  it('consumes remaining spots in cart order, blocking the overflow the cart crowds out', () => {
     const first = item('item-1', 'class-open');
     const second = item('item-2', 'class-open');
 
     const view = fulfillmentFor([first, second], [judgeDay(1, ['class-open'])]);
 
     expect(view.fulfillmentByItemId['item-1']).toBe('payable');
-    expect(view.fulfillmentByItemId['item-2']).toBe('waitlist');
+    expect(view.fulfillmentByItemId['item-2']).toBe('blocked');
     expect(view.payableSubtotalCents).toBe(2500);
   });
 

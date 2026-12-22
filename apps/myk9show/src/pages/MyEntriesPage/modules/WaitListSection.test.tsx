@@ -351,6 +351,24 @@ describe('Wait-list offers: pay and decline in Needs your attention (MYK9-3294)'
     expect(screen.getByRole('region', { name: /waitlist offer for scout/i })).toHaveFocus();
   });
 
+  // MYK9-3328: a link opened at the deadline. Landing on the item while it is being
+  // checked left the outcome below the fold when the item then went away.
+  it('waits for a checked offer to settle, then lands on the place that explains it', () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    const elapsed = { ...ACTIVE_OFFER, offerExpiresAt: '2026-07-12T10:00:00.000Z' };
+    const { props, rerender } = renderSection({ focusedOfferId: 'offer-1', entries: [elapsed] });
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    rerender(<Harness {...props} entries={[{ ...elapsed, status: 'expired' }]} />);
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('region', { name: /waitlist offer for scout/i })).toHaveFocus();
+  });
+
   it('lands a Decline on its place once the reloaded list shows the outcome', () => {
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {

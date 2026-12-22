@@ -17,6 +17,8 @@ interface ShowEditTrialDatesProps {
    * buttons are not offered.
    */
   onEditTrial?: ((trialId: string) => void) | undefined;
+  /** Moves every trial together (MYK9-3282). Offered with two or more trials. */
+  onMoveAll?: (() => void) | undefined;
 }
 
 /**
@@ -29,6 +31,7 @@ export const ShowEditTrialDates: React.FC<ShowEditTrialDatesProps> = ({
   endDate,
   showId,
   onEditTrial,
+  onMoveAll,
 }) => {
   // Read the context directly (not useEditPanel) so the tab still renders outside a wrapper.
   // Leaving with unsaved edits would skip the wrapper's discard prompt, so the buttons wait.
@@ -45,11 +48,24 @@ export const ShowEditTrialDates: React.FC<ShowEditTrialDatesProps> = ({
       <p className="text-sm font-medium" data-testid="show-dates-text">
         {formatShowDatesText(startDate, endDate)}
       </p>
-      <p className="text-sm text-muted-foreground">
-        A show runs on the days of its trials. To move the show, change a trial&apos;s day.
-      </p>
+      <p className="text-sm text-muted-foreground">A show runs on the days of its trials.</p>
       {onEditTrial && trials.length > 0 && (
         <div className="flex flex-col items-start gap-2">
+          {onMoveAll && trials.length > 1 && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                disabled={hasChanges}
+                aria-describedby={hasChanges ? 'trial-day-link-hint' : undefined}
+                onClick={onMoveAll}
+              >
+                Move all trials
+              </Button>
+              <p className="text-sm font-medium">Or change one trial</p>
+            </>
+          )}
           {trials.map(trial => {
             const label = formatTrialLabel({ name: trial.name, trialNumber: trial.trialNumber });
             const day = trial.trialDate ? formatTrialDate(trial.trialDate) : 'No date yet';

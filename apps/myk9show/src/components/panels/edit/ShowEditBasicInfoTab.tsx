@@ -42,6 +42,8 @@ interface ShowEditBasicInfoTabProps {
   initialStatus?: string | undefined;
   /** Opens a trial's Edit Trial from the show's dates (MYK9-2375). */
   onEditTrial?: ((trialId: string) => void) | undefined;
+  /** Moves every trial together (MYK9-3282). */
+  onMoveAllTrials?: (() => void) | undefined;
 }
 
 export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
@@ -53,6 +55,7 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
   handleSelectChange,
   initialStatus,
   onEditTrial,
+  onMoveAllTrials,
 }) => {
   const nameError = form?.getError('name');
   const clubError = form?.getError('clubId');
@@ -330,6 +333,7 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
                   endDate={data.endDate}
                   showId={data.id}
                   onEditTrial={onEditTrial}
+                  onMoveAll={onMoveAllTrials}
                 />
               }
               entryError={entryOpenError ?? entryCloseError}

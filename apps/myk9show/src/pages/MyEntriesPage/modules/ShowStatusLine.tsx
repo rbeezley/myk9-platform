@@ -6,7 +6,7 @@
  * It replaces the money word in the header meta and the tinted balance strip (owner decision
  * 2026-12-20: one plain status line, the Finish paying button lives once in Needs your
  * attention). It decides WORDS only: every amount and link comes from `deriveShowMoneyState`,
- * and the settled words from `deriveSettledMoneyWord`, both over the show's FULL order set, so a
+ * and the settled words from `settledOrderFacts`, both over the show's FULL order set, so a
  * Dog or Status filter cannot make this line disagree with Needs your attention.
  *
  * @module MyEntriesPage/modules/ShowStatusLine
@@ -18,7 +18,7 @@ import { formatPaymentCents } from '@/features/payments/moneyPresentation';
 import type { MyEntry } from './my-entries-types';
 import { formatDogNamesPossessive } from './myShowHeaderFormat';
 import { balanceDueWhereToPay } from './needsAttention';
-import { deriveSettledMoneyWord, settledMoneyFacts } from './settledMoneyWord';
+import { settledOrderFacts } from './settledMoneyWord';
 import type { ShowMoneyState } from './showMoneyState';
 import { countShowReview } from './showReviewCounts';
 
@@ -43,7 +43,7 @@ export interface ShowStatusLineProps {
  * dog card already says which entry the secretary is reviewing, so this line only counts.
  */
 function settledFacts(orders: readonly MyEntry[], isPastShow: boolean): string[] {
-  const facts = settledMoneyFacts(deriveSettledMoneyWord([...orders]));
+  const facts = settledOrderFacts(orders);
   if (!facts.includes('Paid') || isPastShow) return facts;
   const review = countShowReview(orders);
   const counts = [

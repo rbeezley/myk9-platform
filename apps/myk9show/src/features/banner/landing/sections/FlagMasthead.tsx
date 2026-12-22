@@ -158,7 +158,11 @@ export function FlagMasthead({
       >
         {[
           { label: 'Dates', value: dateRangeLabel || '—' },
-          { label: 'Closes', value: closesLabel || TO_BE_ANNOUNCED_LABEL },
+          {
+            label: 'Closes',
+            value:
+              pending.kind === 'cancelled' ? pending.nav : closesLabel || TO_BE_ANNOUNCED_LABEL,
+          },
           { label: 'Capacity', value: formatEntryLimit(entryLimit) },
           { label: 'Venue', value: venueLabel || TO_BE_ANNOUNCED_LABEL },
         ].map((cell, i, arr) => (

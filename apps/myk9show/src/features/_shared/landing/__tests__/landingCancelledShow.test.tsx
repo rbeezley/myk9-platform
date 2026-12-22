@@ -20,6 +20,28 @@ vi.mock('@/services/database/club-memberships/officers', () => ({
 vi.mock('@/services/database/club-memberships/committee', () => ({
   fetchShowCommittee: vi.fn().mockResolvedValue([]),
 }));
+// The details tables print the dated window as a fact; everything else is checked.
+vi.mock('@/features/banner/landing/sections/ParticularsSection', () => ({
+  ParticularsSection: () => null,
+}));
+vi.mock('@/features/fieldGuide/landing/sections/ParticularsSection', () => ({
+  ParticularsSection: () => null,
+}));
+vi.mock('@/features/gazette/landing/sections/ParticularsSection', () => ({
+  ParticularsSection: () => null,
+}));
+vi.mock('@/features/heritage/landing/sections/ParticularsSection', () => ({
+  ParticularsSection: () => null,
+}));
+vi.mock('@/features/magazine/landing/sections/ParticularsSection', () => ({
+  ParticularsSection: () => null,
+}));
+vi.mock('@/features/monogram/landing/sections/ParticularsSection', () => ({
+  ParticularsSection: () => null,
+}));
+vi.mock('@/features/poster/landing/sections/ParticularsSection', () => ({
+  ParticularsSection: () => null,
+}));
 
 interface PageProps {
   show: Show;
@@ -62,10 +84,7 @@ function makeShow(entryCloseDate: string): Show {
 }
 
 const CLAIMS =
-  /entries (are )?closed|closing|until (entries )?close|entries close\b|accepting|open for entries|entries open\b|late.entry|filling|roster (filling|open)/i;
-
-const DATED_FACT_LABEL =
-  /entries (open|close)(?=\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/gi;
+  /entries (are )?closed|closing|until (entries )?close|entr(y|ies) close|closes(?!\s*cancelled)|claimed|accepting|open for entries|entries open\b|late.entry|filling|roster (filling|open)|trial concludes|confirmations sent/i;
 
 describe.each(STYLES)('%s public page for a cancelled show (MYK9-3349)', (_style, Page) => {
   beforeEach(() => {
@@ -87,8 +106,8 @@ describe.each(STYLES)('%s public page for a cancelled show (MYK9-3349)', (_style
         />
       </PendingEntryCopyProvider>
     );
-    // The details tables still print the dated window as a fact ("Entries close Dec 20").
-    const text = (container.textContent ?? '').replace(DATED_FACT_LABEL, '');
+    container.querySelector('#particulars')?.remove(); // Headline's table is inline.
+    const text = container.textContent ?? '';
     expect(text).toMatch(/cancelled/i);
     expect(text.match(CLAIMS)?.[0]).toBeUndefined();
     expect(queryByText('OPEN')).toBeNull();

@@ -1,6 +1,7 @@
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { formatEditorialDateRange, formatShortDate } from '../utils/dateFormat';
 import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
+import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 // formatShortDate retained for the "Closes" cell which needs the full
 // "Jun 3, 2026" form rather than a bare range.
 
@@ -34,13 +35,18 @@ export function IssueStrip({
 }: IssueStripProps) {
   const dateValue = formatEditorialDateRange(trialStartDate, trialEndDate, timezone) || null;
 
+  const pending = usePendingEntryCopy();
   const closeValue = entryCloseDate
     ? (entryWindow?.close?.monthDay ?? formatShortDate(entryCloseDate, timezone))
     : null;
 
   const cells: Array<{ label: string; value: React.ReactNode } | null> = [
     dateValue ? { label: 'Dates', value: dateValue } : null,
-    closeValue ? { label: 'Closes', value: closeValue } : null,
+    pending.kind === 'cancelled'
+      ? { label: 'Closes', value: pending.nav }
+      : closeValue
+        ? { label: 'Closes', value: closeValue }
+        : null,
     {
       label: 'Capacity',
       value: formatEntryLimit(entryLimit),

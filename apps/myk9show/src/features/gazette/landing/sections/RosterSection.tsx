@@ -7,6 +7,7 @@ import {
   FINAL_ROSTER_TITLE,
   formatEntryCount,
 } from '@/features/_shared/landing/entryCount';
+import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 
 interface RosterSectionProps {
   entryCount: number | null;
@@ -33,6 +34,7 @@ export function RosterSection({
   pastShow,
 }: RosterSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
+  const cancelled = usePendingEntryCopy().kind === 'cancelled';
   const pct = entryCapacityPercent(entryCount, entryLimit);
 
   return (
@@ -94,7 +96,7 @@ export function RosterSection({
             color: 'var(--gz-brown)',
           }}
         >
-          {entryLimit ? 'entries claimed at this hour' : 'entries received'}
+          {entryLimit && !cancelled ? 'entries claimed at this hour' : 'entries received'}
         </div>
         {pct != null && (
           <div

@@ -6,6 +6,7 @@ import { fieldGuideColors, fieldGuideSpacing } from '../../tokens';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import { entryCapacityPercent, formatEntryCount } from '@/features/_shared/landing/entryCount';
 import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
+import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 
 interface RosterSectionProps {
   entryCount: number | null;
@@ -34,7 +35,8 @@ export function RosterSection({
   timezone,
 }: RosterSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
-  if (entryLimit == null) return null;
+  const cancelled = usePendingEntryCopy().kind === 'cancelled';
+  if (entryLimit == null || cancelled) return null;
   const pct = entryCapacityPercent(entryCount, entryLimit);
   const openedLabel = entryOpenDate
     ? (entryWindow?.open?.iso ?? formatDateInTimezone(entryOpenDate, timezone, 'iso'))

@@ -329,9 +329,9 @@ function Roster({
   canEnterOnline: boolean;
   entryClosed: boolean;
 }) {
+  const entryPendingCancelled = usePendingEntryCopy().kind === 'cancelled';
   const hasLimit = typeof data.entryLimit === 'number' && data.entryLimit > 0;
   const pct = entryCapacityPercent(data.entryCount, data.entryLimit);
-
   return (
     <section className="hd-section" id="roster">
       <SectionHead index={3} kicker="Live status" title="Entry status at a glance." />
@@ -346,7 +346,7 @@ function Roster({
               {hasLimit && <span className="of">/{data.entryLimit}</span>}
             </div>
             <div className="lbl">
-              Entries claimed
+              {entryPendingCancelled ? 'Entries received' : 'Entries claimed'}
               <br />
               <span className="accent">
                 {data.entryCount == null

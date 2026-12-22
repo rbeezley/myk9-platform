@@ -347,7 +347,7 @@ persistence reconciliation, target tier, statement deltas, and platform
 evidence. Missing G9 metrics fail closed.
 
 Supabase CPU and IO are carried in the aggregate artifact as a series, not only
-as peaks (`loadPlatformResources.ts`): one sample per minute, each the average
+as peaks (`loadPlatformResources.ts`): one sample per scrape, each the average
 utilization over its interval, with mean, p95, peak and the number of samples
 at or above 90% CPU. The evidence Markdown lists every sample as an offset into
 the load window, and the step summary shows CPU and IO beside connections,
@@ -364,9 +364,14 @@ extra request: CPU executing (user and system) apart from disk wait and
 hypervisor steal, memory available and committed, swap used and swap-in/out
 rates, major page faults, out-of-memory kills, and read/write throughput of the
 busiest disk. Counters that went backwards are flagged as resets, intervals
-that span a lost sample as gaps, absent metrics as missing, and an interval
-whose CPU counters did not move is stale: it is recorded as a lost sample
-(`stale-counters`), never credited as a healthy one.
+that span a lost sample as gaps, and absent metrics as missing.
+
+Supabase refreshes these counters once a minute, so the sampler polls every 15 s
+and closes an interval only when the CPU counters move (MYK9-3353). A repeated
+answer is not a loss. Resource coverage is the share of the load window, in
+one-minute slots, measured by intervals of 150 s or less; a longer interval still
+gives its average but does not count, and counters that stop moving count for
+nothing. Memory and swap as they were before load are reported beside the peaks.
 
 "How sessions started" reports the measured start offsets separately for real
 browsers and virtual readers, and states that every session was prepared and

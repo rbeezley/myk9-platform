@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
 import { ShowTodayBanner } from './ShowTodayBanner';
 import { useShowTodayBanner } from './useShowTodayBanner';
@@ -9,11 +9,16 @@ vi.mock('./useShowTodayBanner');
 const mockUseShowTodayBanner = vi.mocked(useShowTodayBanner);
 const preFavoriteShow = vi.fn<() => Promise<boolean>>();
 
+function AtShowStub() {
+  const { pathname, search } = useLocation();
+  return <div data-testid="at-show-url">{pathname + search}</div>;
+}
+
 function renderBanner() {
   return render(
     <Routes>
       <Route path="/" element={<ShowTodayBanner />} />
-      <Route path="/at-show/:showId" element={<div>AT SHOW</div>} />
+      <Route path="/at-show/:showId" element={<AtShowStub />} />
     </Routes>,
     { initialRoute: '/' }
   );
@@ -76,7 +81,8 @@ describe('ShowTodayBanner', () => {
     fireEvent.click(screen.getByRole('button', { name: /go to show day/i }));
 
     await waitFor(() => expect(preFavoriteShow).toHaveBeenCalledWith('show-1'));
-    expect(await screen.findByText('AT SHOW')).toBeInTheDocument();
+    // MYK9-3345: staff land on "Your dogs today" too, so the view is in the address.
+    expect(await screen.findByTestId('at-show-url')).toHaveTextContent('/at-show/show-1?view=mine');
   });
 
   it('still routes when pre-favorite cannot complete', async () => {
@@ -100,7 +106,8 @@ describe('ShowTodayBanner', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /go to show day/i }));
 
-    expect(await screen.findByText('AT SHOW')).toBeInTheDocument();
+    // MYK9-3345: staff land on "Your dogs today" too, so the view is in the address.
+    expect(await screen.findByTestId('at-show-url')).toHaveTextContent('/at-show/show-1?view=mine');
   });
 
   it('renders multiple shows in sorted stacked rows', () => {

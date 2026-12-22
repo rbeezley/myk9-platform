@@ -54,6 +54,8 @@ export interface AtShowMyEntriesTodayProps {
   loadFailed: boolean;
   onRetry: () => void;
   onSeeAllClasses: () => void;
+  /** Staff's offline-readiness action, which every branch of the class list page carries. */
+  readySlot?: React.ReactNode;
 }
 
 function AtShowMyEntriesTodaySkeleton() {
@@ -82,6 +84,7 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
   loadFailed,
   onRetry,
   onSeeAllClasses,
+  readySlot,
 }) => {
   const navigate = useNavigate();
   const [pendingEntryId, setPendingEntryId] = useState<string | null>(null);
@@ -253,6 +256,7 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
         <RingsideUpButton label="Dashboard" onClick={() => navigate('/')} />
       </div>
       <UnreadMessagesStrip className="mb-2 rounded-md border" />
+      {readySlot}
       {(showName || showDateLabel || venue) && (
         <div className="mb-3 text-center" data-testid="at-show-identity">
           {showName && <p className="text-base font-semibold">{showName}</p>}

@@ -326,22 +326,7 @@ export const AtShowClassListPage: React.FC = () => {
     );
   }
 
-  if (isJudgeOnly && assignmentsUnknown && !seeEveryClass) {
-    return (
-      <AtShowClassListScopeUnknownScreen
-        readySlot={readySlot}
-        isOnline={isOnline}
-        onRetry={retryAssignments}
-        onSeeEveryClass={() => setSeeEveryClass(true)}
-        onBack={onBackToDashboard}
-      />
-    );
-  }
-
-  if (isJudgeOnly && !assignmentsUnknown && assignedClassIds.size === 0) {
-    return <AtShowClassListNoAssignmentsScreen readySlot={readySlot} onBack={onBackToDashboard} />;
-  }
-
+  // Ahead of the judge screens: a judge's own dogs do not depend on an assignment here (MYK9-3345).
   if (view === 'mine') {
     return (
       <AtShowMyEntriesToday
@@ -350,7 +335,33 @@ export const AtShowClassListPage: React.FC = () => {
         showDateLabel={showDateLabel}
         venue={showLocation}
         {...myEntryDetails}
+        readySlot={readySlot}
         onSeeAllClasses={() => setManualView('all')}
+      />
+    );
+  }
+
+  const onMyDogs = ownEntryIds.size > 0 ? () => setManualView('mine') : undefined;
+
+  if (isJudgeOnly && assignmentsUnknown && !seeEveryClass) {
+    return (
+      <AtShowClassListScopeUnknownScreen
+        readySlot={readySlot}
+        isOnline={isOnline}
+        onRetry={retryAssignments}
+        onSeeEveryClass={() => setSeeEveryClass(true)}
+        onBack={onBackToDashboard}
+        onMyDogs={onMyDogs}
+      />
+    );
+  }
+
+  if (isJudgeOnly && !assignmentsUnknown && assignedClassIds.size === 0) {
+    return (
+      <AtShowClassListNoAssignmentsScreen
+        readySlot={readySlot}
+        onBack={onBackToDashboard}
+        onMyDogs={onMyDogs}
       />
     );
   }

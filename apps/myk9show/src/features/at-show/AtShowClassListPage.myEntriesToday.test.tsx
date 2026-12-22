@@ -271,8 +271,8 @@ describe('AtShowClassListPage — exhibitor "Your dogs today" default', () => {
     expect(screen.queryByRole('heading', { name: 'All classes' })).not.toBeInTheDocument();
   });
 
-  // MYK9-3345: "Go to show day" sends `?view=mine` for every account. A judge with no
-  // assignment here must still see their own dog, not a judge-only screen.
+  // MYK9-3345: "Go to show day" sends `?view=mine` for every account. A judge whose
+  // assignments are unknown must still see their own dog, not a judge-only screen.
   it.each([[UserRole.EXHIBITOR], [UserRole.SECRETARY], [UserRole.JUDGE]])(
     'opens "Your dogs today" for %s arriving from Go to show day',
     async role => {

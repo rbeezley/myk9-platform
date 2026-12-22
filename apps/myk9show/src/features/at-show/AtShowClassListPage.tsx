@@ -327,7 +327,9 @@ export const AtShowClassListPage: React.FC = () => {
   }
 
   // Ahead of the judge screens: a judge's own dogs do not depend on an assignment here (MYK9-3345).
-  if (view === 'mine') {
+  // Staff whose ownership cannot be read keep their class list (the MYK9-2135 rule), not an
+  // empty "Your dogs today"; an exhibitor-only account gets that view's own empty state.
+  if (view === 'mine' && (isExhibitorOnly || ownershipLoading || !ownershipUnknown)) {
     return (
       <AtShowMyEntriesToday
         showId={showId as string}
@@ -335,10 +337,13 @@ export const AtShowClassListPage: React.FC = () => {
         showDateLabel={showDateLabel}
         venue={showLocation}
         {...myEntryDetails}
+        readySlot={readySlot}
         onSeeAllClasses={() => setManualView('all')}
       />
     );
   }
+
+  const onMyDogs = ownEntryIds.size > 0 ? () => setManualView('mine') : undefined;
 
   if (isJudgeOnly && assignmentsUnknown && !seeEveryClass) {
     return (
@@ -348,12 +353,19 @@ export const AtShowClassListPage: React.FC = () => {
         onRetry={retryAssignments}
         onSeeEveryClass={() => setSeeEveryClass(true)}
         onBack={onBackToDashboard}
+        onMyDogs={onMyDogs}
       />
     );
   }
 
   if (isJudgeOnly && !assignmentsUnknown && assignedClassIds.size === 0) {
-    return <AtShowClassListNoAssignmentsScreen readySlot={readySlot} onBack={onBackToDashboard} />;
+    return (
+      <AtShowClassListNoAssignmentsScreen
+        readySlot={readySlot}
+        onBack={onBackToDashboard}
+        onMyDogs={onMyDogs}
+      />
+    );
   }
 
   if (!hasClasses && isAwaitingClassProof) {

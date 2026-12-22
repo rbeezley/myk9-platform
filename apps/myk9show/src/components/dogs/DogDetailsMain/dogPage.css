@@ -1,0 +1,107 @@
+/*
+ * The dog page's layout rules (MYK9-3358). Plain CSS, imported by the page, so it loads with the
+ * dog page instead of adding to the stylesheet every visitor downloads first. Widths are the
+ * container's, not the window's: the page also sits in the Dogs list's detail pane.
+ */
+.dog-hero,
+.dog-layout {
+  container-type: inline-size;
+}
+
+.dog-hero {
+  background-image: linear-gradient(
+    to bottom right,
+    rgb(254 243 199 / 0.7),
+    var(--card),
+    var(--card)
+  );
+}
+
+.dark .dog-hero {
+  background-image: linear-gradient(to bottom right, rgb(69 26 3 / 0.3), var(--card), var(--card));
+}
+
+/* Stacked, the photo runs edge to edge; beside the text it is a portrait. */
+.dog-hero .dog-hero-body {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.dog-hero-cover {
+  width: calc(100% + 3rem);
+  margin: -1.5rem -1.5rem 0;
+}
+
+.dog-photo {
+  aspect-ratio: 4 / 3;
+  max-height: 20rem;
+}
+
+.dog-photo .dog-avatar {
+  border-radius: 0;
+}
+
+.dog-photo img {
+  aspect-ratio: auto;
+  object-position: center 30%;
+}
+
+.dog-photo-paw {
+  width: 75%;
+  height: 75%;
+  color: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.dog-registered-name {
+  font-size: 17px;
+}
+
+.dog-layout-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+@container (min-width: 34rem) {
+  .dog-hero .dog-hero-body {
+    flex-direction: row;
+  }
+
+  .dog-hero-cover {
+    width: 14rem;
+    margin: 0;
+  }
+
+  .dog-photo {
+    aspect-ratio: 5 / 6;
+    max-height: none;
+  }
+
+  .dog-photo .dog-avatar {
+    border-radius: 1rem;
+  }
+
+  .dog-hero .dog-enter {
+    width: auto;
+  }
+}
+
+@container (min-width: 48rem) {
+  .dog-hero-cover {
+    width: 16rem;
+  }
+}
+
+@container (min-width: 50rem) {
+  .dog-layout-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1.5rem;
+  }
+
+  .dog-about {
+    width: 320px;
+    flex-shrink: 0;
+  }
+}

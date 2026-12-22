@@ -56,6 +56,9 @@ interface DetailHeroProps {
   secondaryActions?: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
+  headingClassName?: string | undefined;
+  /** Extra classes on the cover-and-text row, for a page that lays it out itself. */
+  bodyClassName?: string | undefined;
 }
 
 export function DetailHero({
@@ -77,6 +80,8 @@ export function DetailHero({
   secondaryActions,
   footer,
   className,
+  headingClassName,
+  bodyClassName,
 }: DetailHeroProps) {
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const hasSideActions = Boolean(secondaryActions || primaryAction || closedMessage);
@@ -94,7 +99,8 @@ export function DetailHero({
           'gap-4 sm:gap-6 p-6',
           cover
             ? 'flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-start'
-            : 'flex flex-col sm:flex-row sm:items-start sm:justify-between'
+            : 'flex flex-col sm:flex-row sm:items-start sm:justify-between',
+          bodyClassName
         )}
       >
         {cover && (
@@ -118,7 +124,8 @@ export function DetailHero({
               className={cn(
                 'text-2xl font-bold tracking-tight break-words',
                 headingLevel === 1 &&
-                  'rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+                  'rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                headingClassName
               )}
             >
               {name}

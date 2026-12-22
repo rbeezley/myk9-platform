@@ -127,4 +127,22 @@ describe('DogDetailsMain narrow surface — registration and health mutations fo
     // Health vaccinations are owner / platform-admin writes, so read-only for a secretary too.
     expect(screen.getByTestId('health-records')).toHaveAttribute('data-read-only', 'true');
   });
+
+  it('offers the owner Enter a show, carrying this dog into the entry flow', async () => {
+    mockRoles = ['exhibitor'];
+    mockPersonId = OWNER_PERSON_ID;
+    render(<DogDetailsMain dog={dog} />);
+    const link = await screen.findByRole('link', { name: 'Enter a show' });
+    expect(link).toHaveAttribute('href', `/shows?dogId=${dog.id}`);
+  });
+
+  it.each(['secretary', 'club_admin'])(
+    "does not offer a %s Enter a show for someone else's dog",
+    async role => {
+      mockRoles = [role];
+      render(<DogDetailsMain dog={dog} />);
+      expect(await screen.findByText('CH Willow Of Test')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Enter a show' })).toBeNull();
+    }
+  );
 });

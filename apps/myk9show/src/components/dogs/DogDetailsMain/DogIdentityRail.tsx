@@ -1,7 +1,7 @@
 /**
- * DogIdentityRail — the dog's "passport": key facts, registry table, owner and
- * the entry action, in one column beside the page content. The photo, names,
- * badges and menu moved into the page's DetailHero (DogHero, MYK9-930).
+ * DogIdentityRail — "About": key facts, registry table and owner, in one column
+ * beside or below the page content. The photo, names, badges and Enter a show
+ * are in the page's hero (DogHero).
  *
  * Replaces the hero card plus the About / Owner contact / Registrations
  * sidebar cards (docs/plan-dog-detail-passport-rail.md). The registry table
@@ -12,13 +12,10 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Phone, Plus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { useEmbeddedDetail } from '@/components/layout/embeddedDetail';
 import { formatDogAge, getDogDisplayName } from '@/types/dog-types';
 import { DogRegistryTable } from '@/components/dogs/common/DogRegistryTable';
 import { buildDogCardRegistryModel } from '@/components/dogs/common/dogRegistryModel';
-import { withEntryDogContext } from '@/features/registration/entryDogContext';
 import { formatDisplayDate } from './utils';
 import type { DogIdentityRailProps } from './types';
 
@@ -27,7 +24,7 @@ function Row({ label, value, mono }: { label: string; value: string | null; mono
   return (
     <div className="flex items-baseline justify-between gap-4 text-sm">
       <span className="text-muted-foreground flex-shrink-0">{label}</span>
-      <span className={mono ? 'font-mono text-xs text-right' : 'font-medium text-right truncate'}>
+      <span className={mono ? 'font-mono text-sm text-right' : 'font-medium text-right truncate'}>
         {value}
       </span>
     </div>
@@ -56,7 +53,6 @@ const DogIdentityRail: React.FC<DogIdentityRailProps> = ({
   role = 'exhibitor',
   canOpenOwnerRecord = false,
 }) => {
-  const embedded = useEmbeddedDetail();
   const isSecretary = role === 'secretary';
   const [now] = useState(() => Date.now());
   const registry = useMemo(
@@ -97,15 +93,15 @@ const DogIdentityRail: React.FC<DogIdentityRailProps> = ({
       {owner.email && owner.email !== 'N/A' && (
         <a
           href={`mailto:${owner.email}`}
-          className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors mt-1.5"
+          className="flex min-h-11 items-center gap-2 break-all text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
-          <Mail className="h-3.5 w-3.5 flex-shrink-0" />
+          <Mail className="h-4 w-4 flex-shrink-0" />
           {owner.email}
         </a>
       )}
       {owner.phone && owner.phone !== 'N/A' && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
-          <Phone className="h-3.5 w-3.5 flex-shrink-0" />
+        <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+          <Phone className="h-4 w-4 flex-shrink-0" />
           {owner.phone}
         </div>
       )}
@@ -115,28 +111,12 @@ const DogIdentityRail: React.FC<DogIdentityRailProps> = ({
   return (
     <aside
       data-dog-identity
-      className={cn(
-        'rounded-xl bg-card border border-border overflow-hidden',
-        !embedded && 'lg:w-[320px] lg:flex-shrink-0'
-      )}
+      className="overflow-hidden rounded-xl border border-border bg-card dog-about"
     >
       <div className="p-4 lg:p-5">
-        {!isSecretary && (
-          <div className="mt-4">
-            <Button variant="default" className="min-h-11 w-full gap-1.5" asChild>
-              {/* Carries this dog through browse -> show detail -> the entry
-                  wizard, which preselects it if it is still enterable
-                  (MYK9-519). Still the ordinary browse page, not a second
-                  entry flow. */}
-              <Link to={withEntryDogContext('/shows', dog.id)}>
-                <Plus className="h-4 w-4" />
-                Enter a show
-              </Link>
-            </Button>
-          </div>
-        )}
+        <h2 className="m-0 text-lg font-semibold">About {getDogDisplayName(dog)}</h2>
 
-        <div className="mt-4 space-y-2">
+        <div className="mt-3 space-y-2">
           <Row label="Breed" value={registry.breed} />
           {registry.breedVaries && <Row label="Breed" value="Varies by registry" />}
           <Row label="Born" value={born} />
@@ -145,17 +125,17 @@ const DogIdentityRail: React.FC<DogIdentityRailProps> = ({
           <Row label="Microchip" value={dog.microchipNumber ?? null} mono />
         </div>
 
-        <div className="mt-4 mb-1 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="mt-4 mb-1 flex flex-wrap items-center justify-between gap-x-3">
+          <span className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Registrations
           </span>
           {onAddRegistration && (
             <button
               type="button"
               onClick={onAddRegistration}
-              className="inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+              className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap text-sm font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-4 w-4" />
               Add registration
             </button>
           )}
@@ -170,35 +150,35 @@ const DogIdentityRail: React.FC<DogIdentityRailProps> = ({
         {registry.rows.length > 0 ? (
           <>
             {registrationsOffline && (
-              <p className="text-xs text-muted-foreground" role="status">
+              <p className="text-sm text-muted-foreground" role="status">
                 Offline copy. It may be out of date.
               </p>
             )}
             <DogRegistryTable registry={registry} />
           </>
         ) : registrationsLoading ? (
-          <p className="text-xs text-muted-foreground" role="status">
+          <p className="text-sm text-muted-foreground" role="status">
             Loading registrations…
           </p>
         ) : registrationsOffline ? (
-          <p className="text-xs text-muted-foreground" role="status">
+          <p className="text-sm text-muted-foreground" role="status">
             Offline. Registrations show when you reconnect.
           </p>
         ) : registrationsFailed ? (
           <div className="flex items-center gap-2">
-            <p className="text-xs text-destructive">Couldn’t load registrations.</p>
+            <p className="text-sm text-destructive">Couldn’t load registrations.</p>
             {onRetryRegistrations && (
               <button
                 type="button"
                 onClick={onRetryRegistrations}
-                className="inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
               >
                 Try again
               </button>
             )}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">No registrations yet.</p>
+          <p className="text-sm text-muted-foreground">No registrations yet.</p>
         )}
         {/* Always mounted for anyone allowed to manage (canManageDogRegistrations) — not gated on the row count, and not
             on the read succeeding. Unmounting it while the panel is open (last
@@ -209,7 +189,7 @@ const DogIdentityRail: React.FC<DogIdentityRailProps> = ({
             type="button"
             onClick={onManageRegistrations}
             aria-haspopup="dialog"
-            className="mt-2 inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
           >
             Manage registrations
           </button>
@@ -221,7 +201,7 @@ const DogIdentityRail: React.FC<DogIdentityRailProps> = ({
             isSecretary && 'rounded-lg border border-teal-400 dark:border-teal-600 p-3'
           )}
         >
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             {isSecretary ? 'Primary contact' : 'Owner'}
           </div>
           {ownerBody}

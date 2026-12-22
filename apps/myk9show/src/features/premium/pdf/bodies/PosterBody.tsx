@@ -15,8 +15,8 @@ interface Props {
 
 /**
  * Poster body — inner pages that follow the single-page hero cover. Keeps the
- * Archivo Black eyebrow labels for visual continuity with the cover but
- * switches to readable Inter body copy. The first inner page uses
+ * slab labels for visual continuity with the cover but
+ * switches to readable body copy. The first inner page uses
  * `<View break>` to force a clean page break at the typography shift so
  * @react-pdf doesn't try to interleave the hero with body sections.
  */
@@ -35,7 +35,7 @@ export function PosterBody({ data, tokens }: Props) {
     marginBottom: 6,
   };
   const eyebrowStyle = {
-    fontFamily: 'IBM Plex Mono',
+    fontFamily: 'Oswald',
     fontSize: 8,
     color: tokens.secondaryColor,
     textTransform: 'uppercase' as const,
@@ -313,7 +313,7 @@ export function PosterBody({ data, tokens }: Props) {
       >
         <Text
           style={{
-            fontFamily: 'IBM Plex Mono',
+            fontFamily: 'Oswald',
             fontSize: 8,
             color: tokens.surfaceColor,
             textTransform: 'uppercase',

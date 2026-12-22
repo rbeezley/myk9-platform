@@ -88,31 +88,28 @@ export const STYLE_TOKENS: Record<PremiumStyle, StyleTokens> = {
     bodyLayout: 'standard',
   },
   magazine: {
-    displayFont: 'Cormorant Garamond',
-    bodyFont: 'Source Serif 4',
+    displayFont: 'Fraunces',
+    bodyFont: 'Source Sans 3',
     boldWeight: 700,
-    accentColor: '#4a3826', // Deep warm umber (gradient terminus)
-    secondaryColor: '#c9a87c', // Warm gold (gradient origin)
-    surfaceColor: '#fbf8f1', // Warm cream
-    textColor: '#1a1a1a',
+    accentColor: '#17352c', // Masthead green
+    secondaryColor: '#8f2c14', // Deep rust
+    surfaceColor: '#f7f3e6', // Paper
+    textColor: '#1d211e',
     pagePadding: 56,
     bodyFontSize: 11,
     coverStyle: 'editorial',
     bodyLayout: 'standard',
   },
   poster: {
-    // Archivo Black, Oswald, and Inter Tight all use CFF outlines which crash
-    // @react-pdf's glyph-metrics parser. Falling back to Inter 700 — proven
-    // to render reliably (used by Banner, Headline, Field Guide). The poster
-    // aesthetic is preserved via large fontSize + uppercase + tight tracking
-    // in PosterCover/PosterBody.
-    displayFont: 'Inter',
-    bodyFont: 'Inter',
+    // MYK9-3369: the public Poster page's faces and colors. (Archivo Black, which crashes
+    // @react-pdf's glyph parser, is not used.)
+    displayFont: 'Alfa Slab One',
+    bodyFont: 'Libre Franklin',
     boldWeight: 700,
-    accentColor: '#c83b1a', // Red
-    secondaryColor: '#1f1d18', // Dark olive
-    surfaceColor: '#f3ede0', // Cream
-    textColor: '#1f1d18',
+    accentColor: '#1f5c4a', // Club green
+    secondaryColor: '#1d2b3a', // Navy
+    surfaceColor: '#fbf3df', // Cream
+    textColor: '#1d2b3a',
     pagePadding: 56,
     bodyFontSize: 11,
     coverStyle: 'poster',

@@ -170,12 +170,7 @@
     {
       "screen": "club members: View choices",
       "role": "club-admin",
-      "lines": [
-        "Admins (2)",
-        "All (5)",
-        "Officers (0)",
-        "Show secretaries (2)"
-      ]
+      "lines": ["Admins (2)", "All (5)", "Officers (0)", "Show secretaries (2)"]
     },
     {
       "screen": "club page tab: About",
@@ -9361,10 +9356,7 @@
     {
       "screen": "entry forms: payment menu",
       "role": "secretary",
-      "lines": [
-        "Paid in Full: Online…",
-        "Record part payment"
-      ]
+      "lines": ["Paid in Full: Online…", "Record part payment"]
     },
     {
       "screen": "entry forms: Pulls",
@@ -9660,11 +9652,7 @@
     {
       "screen": "message center: compose, recipient choices",
       "role": "secretary",
-      "lines": [
-        "A class",
-        "Everyone checked in",
-        "Everyone in show"
-      ]
+      "lines": ["A class", "Everyone checked in", "Everyone in show"]
     },
     {
       "screen": "message center: panel",
@@ -12735,11 +12723,7 @@
     {
       "screen": "show desk: class menu",
       "role": "secretary",
-      "lines": [
-        "Auto-sort run order",
-        "Edit class",
-        "Score this class"
-      ]
+      "lines": ["Auto-sort run order", "Edit class", "Score this class"]
     },
     {
       "screen": "show desk: completed class checklist",

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Circle, Loader2, PawPrint } from 'lucide-react';
+import { Check, Circle, PawPrint } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { cn } from '@/lib/utils';
@@ -34,8 +34,6 @@ export function FirstDownloadScreen({ onOpen }: { onOpen: () => void }) {
   const broken = FIRST_DOWNLOAD_BATCHES.map(batch =>
     batch.tables.some(table => status.tablesStatus[table] === 'error')
   );
-  // A failed step does not stop the ones after it.
-  const current = saved.findIndex((isSaved, i) => !isSaved && !broken[i]);
   const ready = done === saved.length;
   // `status.error` covers a pass that failed before any table was asked.
   const failed = !ready && !status.isSyncing && (!!status.error || broken.includes(true));
@@ -118,36 +116,27 @@ export function FirstDownloadScreen({ onOpen }: { onOpen: () => void }) {
         {done} of {saved.length} done
       </p>
       <ul className="mt-1 w-full text-left">
-        {FIRST_DOWNLOAD_BATCHES.map((batch, i) => {
-          const now = working && i === current;
-          return (
-            <li key={batch.label} className="flex items-center gap-3 py-2 text-base">
-              {saved[i] ? (
-                <span
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success"
-                  role="img"
-                  aria-label="Saved"
-                >
-                  <Check className="h-3.5 w-3.5 text-background" aria-hidden="true" />
-                </span>
-              ) : now ? (
-                <Loader2
-                  className="h-5 w-5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Circle className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              )}
-              <span className={cn(!saved[i] && !now && 'text-muted-foreground')}>
-                {batch.label}
-                {now && <span className="block text-sm text-primary">Downloading now</span>}
-                {broken[i] && !saved[i] && (
-                  <span className="block text-sm text-destructive">Not saved yet</span>
-                )}
+        {FIRST_DOWNLOAD_BATCHES.map((batch, i) => (
+          <li key={batch.label} className="flex items-center gap-3 py-2 text-base">
+            {saved[i] ? (
+              <span
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success"
+                role="img"
+                aria-label="Saved"
+              >
+                <Check className="h-3.5 w-3.5 text-background" aria-hidden="true" />
               </span>
-            </li>
-          );
-        })}
+            ) : (
+              <Circle className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            )}
+            <span className={cn(!saved[i] && 'text-muted-foreground')}>
+              {batch.label}
+              {broken[i] && !saved[i] && (
+                <span className="block text-sm text-destructive">Not saved yet</span>
+              )}
+            </span>
+          </li>
+        ))}
       </ul>
 
       {!ready && (slow || failed) && (

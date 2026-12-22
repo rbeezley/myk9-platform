@@ -135,12 +135,13 @@ describe('FirstDownloadGate (MYK9-3354)', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('marks the step really downloading when an earlier one failed', async () => {
+  it('marks a failed step and never claims which step is running', async () => {
     mocks.status = { isSyncing: true, tablesStatus: { shows: 'error' }, error: null };
     render(gate, { initialRoute: '/exhibitor/entries' });
     await flush();
     const [first, second] = screen.getAllByRole('listitem');
     expect(first).toHaveTextContent('Not saved yet');
-    expect(second).toHaveTextContent('Downloading now');
+    expect(second).not.toHaveTextContent('Not saved yet');
+    expect(screen.queryByText('Downloading now')).not.toBeInTheDocument();
   });
 });

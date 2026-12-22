@@ -14,6 +14,8 @@ interface RegistrationWizardShellProps {
    * Omitted on the Receipt step, which has nothing left to total.
    */
   aside?: React.ReactNode;
+  /** MYK9-3296: below `sm` the content sits straight on the page, with no card around it. */
+  flatOnPhone?: boolean | undefined;
 }
 
 /**
@@ -73,6 +75,7 @@ export function RegistrationWizardShell({
   header,
   rootRef,
   aside,
+  flatOnPhone = false,
 }: RegistrationWizardShellProps) {
   const headerRef = useRef<HTMLElement>(null);
 
@@ -147,9 +150,15 @@ export function RegistrationWizardShell({
           <section
             data-layout="registration-wizard-card"
             data-testid="registration-wizard-card"
-            className="flex min-h-[600px] min-w-0 flex-col rounded-2xl border border-border bg-card shadow-sm"
+            className={cn(
+              'flex min-h-[600px] min-w-0 flex-col rounded-2xl border border-border bg-card shadow-sm',
+              flatOnPhone &&
+                'max-sm:min-h-0 max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none'
+            )}
           >
-            <div className="flex-1 p-4 sm:p-8">{children}</div>
+            <div className={cn('flex-1 p-4 sm:p-8', flatOnPhone && 'max-sm:px-0 max-sm:pt-0')}>
+              {children}
+            </div>
             <div className="relative px-4 pb-6 sm:px-8 sm:pb-8">{footer}</div>
           </section>
           {aside}

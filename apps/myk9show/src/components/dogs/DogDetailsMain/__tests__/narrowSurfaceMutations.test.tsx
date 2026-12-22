@@ -83,11 +83,9 @@ vi.mock('@/components/dogs/DogDetails/Registrations/DogRegistrationDialogs', () 
 vi.mock('@/hooks/useSubscriptionGate', () => ({
   useSubscriptionGate: () => ({ isPremium: true, canAuthorizePremium: true, isLoading: false }),
 }));
-// Health Records: capture the readOnly flag the narrow surface hands down.
-vi.mock('@/components/dogs/DogDetails/HealthRecords/HealthRecordsSection', () => ({
-  default: (props: { readOnly?: boolean; vaccinationsOnly?: boolean }) => (
-    <div data-testid="health-records" data-read-only={String(props.readOnly)} />
-  ),
+// Vaccinations are read-only by construction; the stub only shows they are on the page.
+vi.mock('../SecretaryVaccinations', () => ({
+  default: () => <div data-testid="secretary-vaccinations" />,
 }));
 vi.mock('../ActivityTab', () => ({ default: () => null }));
 vi.mock('../TitleProgressSection', () => ({ default: () => null }));
@@ -113,7 +111,7 @@ describe('DogDetailsMain narrow surface — registration and health mutations fo
     expect(screen.queryByTestId('manage-registrations')).toBeNull();
     expect(screen.queryByRole('button', { name: /add registration/i })).toBeNull();
     expect(document.querySelector('[data-dog-identity]')).not.toBeNull();
-    expect(screen.getByTestId('health-records')).toHaveAttribute('data-read-only', 'true');
+    expect(screen.getByTestId('secretary-vaccinations')).toBeInTheDocument();
   });
 
   it('a secretary keeps the registration controls and dialogs', async () => {
@@ -124,8 +122,7 @@ describe('DogDetailsMain narrow surface — registration and health mutations fo
     ).toBeInTheDocument();
     expect(screen.getByTestId('registration-dialogs')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /add registration/i })).toBeInTheDocument();
-    // Health vaccinations are owner / platform-admin writes, so read-only for a secretary too.
-    expect(screen.getByTestId('health-records')).toHaveAttribute('data-read-only', 'true');
+    expect(screen.getByTestId('secretary-vaccinations')).toBeInTheDocument();
   });
 
   it('offers the owner Enter a show, carrying this dog into the entry flow', async () => {

@@ -1,0 +1,482 @@
+/**
+ * MYK9-3366: the public Poster page only (Poster D). `../poster.css` is also loaded by the
+ * entry-received screen, which this redesign leaves as it was, so everything here needs
+ * `data-poster-page` as well.
+ */
+
+[data-poster][data-poster-page] {
+  background-color: #f1e4c6;
+  background-image: radial-gradient(rgba(90, 60, 20, 0.09) 1px, transparent 1px);
+  background-size: 5px 5px;
+  color: #1d2b3a;
+  font-family: 'Libre Franklin', system-ui, sans-serif;
+}
+
+[data-poster][data-poster-page] a {
+  color: #1d2b3a;
+}
+
+[data-poster][data-poster-page] a:focus-visible,
+[data-poster][data-poster-page] button:focus-visible {
+  outline: 2px solid #1d5fd1;
+}
+
+/* The blue ring does not read on the navy strip, footer and phone bar. */
+[data-poster][data-poster-page] .po-sticky-nav a:focus-visible,
+[data-poster][data-poster-page] footer a:focus-visible,
+[data-poster][data-poster-page] .landing-sticky-cta a:focus-visible {
+  outline-color: #f4e9d2;
+}
+
+@media (max-width: 960px) {
+  [data-poster][data-poster-page] [data-poster-final-cta] {
+    --po-final-cta-size: clamp(36px, 11vw, 72px);
+  }
+}
+
+/* MYK9-3366 Poster D: heading face, strip and framed bill. */
+[data-poster][data-poster-page] .po-section-title {
+  font-size: 52px !important;
+  letter-spacing: 0 !important;
+  line-height: 1.1 !important;
+}
+
+@media (max-width: 960px) {
+  [data-poster][data-poster-page] .po-section-title {
+    font-size: 36px !important;
+  }
+}
+
+[data-poster][data-poster-page] .po-classes > section {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 56px 32px;
+}
+
+[data-poster][data-poster-page] .po-sticky-nav {
+  position: sticky;
+  top: var(--app-top-inset, 3rem);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  min-height: 48px;
+  padding: 0 16px;
+  background: #1d2b3a;
+  color: #f4e9d2;
+  font-family: 'Oswald', 'Arial Narrow', sans-serif;
+  letter-spacing: 0.04em;
+}
+
+[data-poster][data-poster-page] .po-sticky-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-poster][data-poster-page] .po-sticky-nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: #f4e9d2;
+}
+
+[data-poster][data-poster-page] .po-sticky-nav a.po-sticky-nav__enter {
+  padding: 0 16px;
+  background: var(--po-club);
+  color: var(--po-on-club);
+  border: 2px solid #f4e9d2;
+}
+
+[data-poster][data-poster-page] .po-hero {
+  padding: 22px;
+}
+
+[data-poster][data-poster-page] .po-frame {
+  position: relative;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 14px 22px 18px;
+  text-align: center;
+  border: 10px solid var(--po-club);
+  outline: 4px solid #1d2b3a;
+  outline-offset: 4px;
+  box-shadow:
+    inset 0 0 0 3px #1d2b3a,
+    0 0 0 1px #1d2b3a;
+}
+
+[data-poster][data-poster-page] .po-stars {
+  position: absolute;
+  top: 30px;
+  color: var(--po-club-ink);
+  font-size: 24px;
+  letter-spacing: 0.6em;
+}
+
+[data-poster][data-poster-page] .po-stars--left {
+  left: 28px;
+}
+
+[data-poster][data-poster-page] .po-stars--right {
+  right: 20px;
+}
+
+[data-poster][data-poster-page] .po-presents {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  font:
+    600 19px/1.35 'Oswald',
+    'Arial Narrow',
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+
+[data-poster][data-poster-page] .po-presents p {
+  margin: 0;
+  max-width: 60%;
+  overflow-wrap: anywhere;
+}
+
+[data-poster][data-poster-page] .po-presents em {
+  font-weight: 400;
+  color: var(--po-club-ink);
+}
+
+[data-poster][data-poster-page] .po-crest {
+  width: 66px;
+  height: 66px;
+  flex: none;
+  object-fit: contain;
+  color: var(--po-club-ink);
+}
+
+[data-poster][data-poster-page] .po-title {
+  margin: 6px auto 8px;
+  font-family: 'Alfa Slab One', Georgia, serif;
+  font-weight: 400;
+  line-height: 1.02;
+  color: var(--po-club-ink);
+  text-shadow: 4px 4px 0 #e3c382;
+  text-wrap: balance;
+}
+
+[data-poster][data-poster-page] .po-ribbon {
+  display: inline-block;
+  margin: 0;
+  padding: 8px 34px;
+  background: #1d2b3a;
+  color: #f4e9d2;
+  font:
+    600 20px 'Oswald',
+    'Arial Narrow',
+    sans-serif;
+  letter-spacing: 0.06em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 50%, 100% 100%, 0 100%, 16px 50%);
+}
+
+[data-poster][data-poster-page] .po-stage {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+  text-align: left;
+}
+
+[data-poster][data-poster-page] .po-stage--undated {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+
+[data-poster][data-poster-page] .po-dateblock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  text-align: center;
+  background: var(--po-club);
+  color: var(--po-on-club);
+  border: 3px solid #1d2b3a;
+}
+
+[data-poster][data-poster-page] .po-dateblock span {
+  font:
+    600 30px 'Oswald',
+    'Arial Narrow',
+    sans-serif;
+}
+
+[data-poster][data-poster-page] .po-dateblock b {
+  font:
+    400 52px/1.15 'Alfa Slab One',
+    Georgia,
+    serif;
+  white-space: nowrap;
+}
+
+[data-poster][data-poster-page] .po-dateblock--cross b {
+  font-size: 40px;
+}
+
+[data-poster][data-poster-page] .po-dateblock i {
+  font:
+    600 20px 'Oswald',
+    'Arial Narrow',
+    sans-serif;
+  font-style: normal;
+}
+
+[data-poster][data-poster-page] .po-art {
+  position: relative;
+  min-height: 340px;
+  margin: 0;
+  background: #fbf3df;
+  border: 3px solid #1d2b3a;
+}
+
+[data-poster][data-poster-page] .po-art img {
+  position: absolute;
+  inset: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  object-fit: cover;
+  object-position: 50% 40%;
+  filter: sepia(0.28) saturate(1.1) contrast(1.02);
+}
+
+[data-poster][data-poster-page] .po-emblem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 340px;
+  border: 3px solid #1d2b3a;
+  background: repeating-conic-gradient(from 0deg at 50% 100%, #e8c982 0 6deg, #f1e4c6 6deg 12deg);
+}
+
+[data-poster][data-poster-page] .po-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(272px, 80%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fbf3df;
+  box-shadow:
+    0 0 0 6px var(--po-club),
+    0 0 0 9px #fbf3df,
+    0 0 0 12px #1d2b3a;
+}
+
+[data-poster][data-poster-page] .po-badge img {
+  width: 72%;
+}
+
+[data-poster][data-poster-page] .po-stub {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 22px;
+  background: #fbf3df;
+  border: 2px solid #1d2b3a;
+  border-left: 6px dashed #1d2b3a;
+}
+
+[data-poster][data-poster-page] .po-status,
+[data-poster][data-poster-page] .po-stub dl,
+[data-poster][data-poster-page] .po-stub dd {
+  margin: 0;
+}
+
+[data-poster][data-poster-page] .po-status {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-poster][data-poster-page] .po-status strong {
+  font-size: 18px;
+}
+
+[data-poster][data-poster-page] .po-stub dl {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+[data-poster][data-poster-page] .po-stub dl div {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 10px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #c9b68e;
+}
+
+[data-poster][data-poster-page] .po-stub dt {
+  font:
+    600 16px 'Oswald',
+    'Arial Narrow',
+    sans-serif;
+  color: var(--po-club-ink);
+}
+
+[data-poster][data-poster-page] .po-stub dd {
+  font-weight: 700;
+}
+
+[data-poster][data-poster-page] .po-stub dd small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+[data-poster][data-poster-page] .po-stub .po-price dd {
+  font:
+    400 30px/1.1 'Alfa Slab One',
+    Georgia,
+    serif;
+}
+
+[data-poster][data-poster-page] .po-stub .po-price dd small {
+  display: inline;
+  font:
+    600 14px 'Libre Franklin',
+    system-ui,
+    sans-serif;
+}
+
+[data-poster][data-poster-page] .po-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+[data-poster][data-poster-page] .po-stub a.po-enter {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 24px;
+  background: var(--po-club);
+  color: var(--po-on-club);
+  border: 2px solid #1d2b3a;
+  font:
+    600 19px 'Oswald',
+    'Arial Narrow',
+    sans-serif;
+  letter-spacing: 0.05em;
+}
+
+@media (max-width: 960px) {
+  [data-poster][data-poster-page] .po-stars {
+    display: none;
+  }
+
+  [data-poster][data-poster-page] .po-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  [data-poster][data-poster-page] .po-art {
+    min-height: 0;
+    height: 220px;
+  }
+
+  [data-poster][data-poster-page] .po-emblem {
+    display: none;
+  }
+
+  [data-poster][data-poster-page] .po-dateblock {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    align-items: baseline;
+    padding: 6px 10px;
+  }
+
+  [data-poster][data-poster-page] .po-dateblock span {
+    font-size: 20px;
+  }
+
+  [data-poster][data-poster-page] .po-dateblock b {
+    font-size: 30px;
+  }
+}
+
+/* Phones: the bottom bar is the entry action, and the strip only says why there is none. */
+@media (max-width: 639px) {
+  [data-poster][data-poster-page] .po-sticky-nav {
+    display: none;
+  }
+
+  [data-poster][data-poster-page] .po-sticky-nav.po-sticky-nav--status {
+    display: flex;
+  }
+
+  [data-poster][data-poster-page] .po-sticky-nav ul,
+  [data-poster][data-poster-page] .po-stub a.po-enter {
+    display: none;
+  }
+
+  [data-poster][data-poster-page] .po-hero {
+    padding: 14px 12px;
+  }
+
+  [data-poster][data-poster-page] .po-frame {
+    padding: 10px 10px 14px;
+    border-width: 6px;
+    outline-width: 2px;
+    outline-offset: 3px;
+  }
+
+  [data-poster][data-poster-page] .po-presents {
+    font-size: 15px;
+    gap: 10px;
+  }
+
+  [data-poster][data-poster-page] .po-presents p {
+    max-width: none;
+  }
+
+  [data-poster][data-poster-page] .po-crest {
+    width: 44px;
+    height: 44px;
+  }
+
+  [data-poster][data-poster-page] .po-ribbon {
+    font-size: 14px;
+    padding: 6px 20px;
+  }
+
+  [data-poster][data-poster-page] .po-art {
+    height: 132px;
+  }
+
+  [data-poster][data-poster-page] .po-classes > section {
+    padding: 40px 20px;
+  }
+
+  [data-poster][data-poster-page] .po-stub .po-price dd small {
+    display: block;
+  }
+}
+
+/* Two columns of display type leave about three words a line on a phone. */
+@media (max-width: 600px) {
+  [data-poster][data-poster-page] .po-onday-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  [data-poster][data-poster-page] .po-onday-grid > div {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    border-right: none !important;
+  }
+}

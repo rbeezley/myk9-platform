@@ -10,10 +10,7 @@ import type { HealthImportOutcome, ParsedHealthImportRow } from './healthImport'
 export interface HealthRecordsSectionProps {
   user: { isPremium: boolean };
   dogId?: string;
-  vaccinationsOnly?: boolean;
   readOnly?: boolean;
-  /** False only for non-owner viewers; defaults true so a Premium downgrade keeps Delete. */
-  canDelete?: boolean;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Mutation results have varying TData/TVariables; dispatch function handles casting

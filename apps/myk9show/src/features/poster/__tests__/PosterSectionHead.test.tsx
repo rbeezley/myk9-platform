@@ -21,14 +21,14 @@ describe('PosterSectionHead', () => {
     expect(container.querySelector('h2')?.textContent).toBe('A note from the chair.');
   });
 
-  it('paints the folio number in red by default', () => {
+  it('paints the folio number in the club color by default', () => {
     const { container } = render(
       <PosterSectionHead number="03" label="Judges">
         x
       </PosterSectionHead>
     );
     const folio = container.querySelector('.po-section-head > div') as HTMLElement;
-    expect(folio.style.color).toBe('rgb(200, 59, 26)');
+    expect(folio.style.color).toBe('var(--po-club-ink, #1f5c4a)');
   });
 
   it('honours numberColor and titleColor overrides (used on dark/olive bands)', () => {

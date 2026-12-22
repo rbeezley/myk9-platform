@@ -1,8 +1,13 @@
 import { PosterSectionHead } from '../../components/PosterSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
-import { POSTER_BODY_FAMILY, POSTER_DISPLAY_FAMILY, POSTER_MONO_FAMILY } from '../../fonts';
-import { posterColors, posterSpacing } from '../../tokens';
+import { posterSpacing } from '../../tokens';
 import type { PosterOnDayItem } from '../types';
+import {
+  pagePalette as posterColors,
+  POSTER_BODY_FAMILY,
+  POSTER_DISPLAY_FAMILY,
+  POSTER_MONO_FAMILY,
+} from '../pageTheme';
 
 interface OnTheDaySectionProps {
   items: PosterOnDayItem[];
@@ -46,15 +51,20 @@ export function OnTheDaySection({
       }}
     >
       <div style={{ maxWidth: posterSpacing.contentMax, margin: '0 auto' }}>
-        <PosterSectionHead number="06" label="On the day" titleColor={posterColors.cream}>
+        <PosterSectionHead
+          number="06"
+          label="On the day"
+          numberColor={posterColors.gold}
+          titleColor={posterColors.cream}
+        >
           From here
           <br />
-          to <span style={{ color: posterColors.red }}>trial day.</span>
+          to <span style={{ color: posterColors.gold }}>trial day.</span>
         </PosterSectionHead>
 
         <div
           ref={ref}
-          className={`po-reveal ${revealed ? 'in' : ''}`}
+          className={`po-onday-grid po-reveal ${revealed ? 'in' : ''}`}
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(2, 1fr)',

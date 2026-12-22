@@ -6,7 +6,7 @@ import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { useEntryStore } from '@/store/entryStore';
 import { useShowEntriesForUser } from '@/hooks/useShowEntriesForUser';
 import { WhereToBe } from './WhereToBe';
-import { DogEntriesSection } from './DogEntriesSection';
+import { ShowDogEntries } from './showEntries/ShowDogEntries';
 import type {
   SubmittedEntryDbRow,
   SubmittedEntryReadState,
@@ -25,18 +25,11 @@ export function MyEntriesTab({
 }: MyEntriesTabProps) {
   const navigate = useNavigate();
   const loadEntries = useEntryStore(s => s.loadEntries);
-  const {
-    dogGroups,
-    allEntries,
-    scheduleEntries,
-    totalClasses,
-    scheduleDogCount,
-    isLoading,
-    isError,
-  } = useShowEntriesForUser(
-    showId,
-    canonicalEntries ? { rows: canonicalEntries, state: entryDataState } : undefined
-  );
+  const { allEntries, scheduleEntries, totalClasses, scheduleDogCount, isLoading, isError } =
+    useShowEntriesForUser(
+      showId,
+      canonicalEntries ? { rows: canonicalEntries, state: entryDataState } : undefined
+    );
 
   if (isLoading) {
     return <LoadingSkeleton variant="cards" count={3} />;
@@ -104,7 +97,7 @@ export function MyEntriesTab({
                   {' '}
                   {offScheduleCount} other {offScheduleCount === 1 ? 'entry' : 'entries'}{' '}
                   (withdrawn, pulled, moved up, or expired) {offScheduleCount === 1 ? 'is' : 'are'}{' '}
-                  listed below but {offScheduleCount === 1 ? 'does' : 'do'} not run.
+                  listed under By dog but {offScheduleCount === 1 ? 'does' : 'do'} not run.
                 </>
               )}
             </p>
@@ -121,11 +114,17 @@ export function MyEntriesTab({
         </Button>
       </div>
 
-      <WhereToBe entries={scheduleEntries} showId={showId} />
-
-      {dogGroups.map(group => (
-        <DogEntriesSection key={group.dogId} group={group} showId={showId} />
-      ))}
+      <ShowDogEntries
+        showId={showId}
+        // The whole row, so no field the day view can change is left out of the list.
+        pageRevision={JSON.stringify(allEntries)}
+        byDay={<WhereToBe entries={scheduleEntries} showId={showId} />}
+        movedUpFromByEntryId={
+          new Map(
+            allEntries.flatMap(e => (e.movedUpFrom ? [[e.entryId, e.movedUpFrom] as const] : []))
+          )
+        }
+      />
     </div>
   );
 }

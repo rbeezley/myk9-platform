@@ -1,8 +1,13 @@
 import { PosterSectionHead } from '../../components/PosterSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
-import { POSTER_BODY_FAMILY, POSTER_DISPLAY_FAMILY, POSTER_MONO_FAMILY } from '../../fonts';
-import { posterColors, posterSpacing } from '../../tokens';
+import { posterSpacing } from '../../tokens';
 import type { PosterJudge } from '../types';
+import {
+  pagePalette as posterColors,
+  POSTER_BODY_FAMILY,
+  POSTER_DISPLAY_FAMILY,
+  POSTER_MONO_FAMILY,
+} from '../pageTheme';
 
 interface JudgesSectionProps {
   judges: PosterJudge[];

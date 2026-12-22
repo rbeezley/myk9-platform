@@ -8,7 +8,6 @@ import { Heart, AlertTriangle } from 'lucide-react';
 import type { HealthItemType } from './AddHealthItemDialog';
 import {
   useDogHealthDataQuery,
-  useVaccinationsQuery,
   useCreateVaccinationMutation,
   useCreateMedicationMutation,
   useCreateAllergyMutation,
@@ -57,11 +56,9 @@ interface PendingHealthDelete {
 const HealthRecordsSection: React.FC<HealthRecordsSectionProps> = ({
   user,
   dogId = '',
-  vaccinationsOnly = false,
   readOnly: readOnlyProp = false,
-  canDelete = true,
 }) => {
-  const readOnly = readOnlyProp || (!user.isPremium && !vaccinationsOnly);
+  const readOnly = readOnlyProp || !user.isPremium;
   const [viewMode, setViewMode] = useState<HealthViewMode>('timeline');
   const [addDialogType, setAddDialogType] = useState<HealthItemType | null>(null);
   const [editingVaccination, setEditingVaccination] = useState<VaccinationRecord | null>(null);
@@ -82,18 +79,10 @@ const HealthRecordsSection: React.FC<HealthRecordsSectionProps> = ({
     vetVisits,
     ofaScreenings,
     geneticScreenings,
-    isLoading: isFullLoading,
-    isError: isFullError,
-    error: fullError,
+    isLoading,
+    isError,
+    error,
   } = useDogHealthDataQuery(dogId, user.isPremium);
-
-  // When vaccinationsOnly, use a scoped query that avoids RLS errors on
-  // tables secretaries can't access (medications, allergies, vet_visits, etc.)
-  const vaccinationsOnlyQuery = useVaccinationsQuery(vaccinationsOnly ? dogId : undefined);
-
-  const isLoading = vaccinationsOnly ? vaccinationsOnlyQuery.isLoading : isFullLoading;
-  const isError = vaccinationsOnly ? vaccinationsOnlyQuery.isError : isFullError;
-  const error = vaccinationsOnly ? vaccinationsOnlyQuery.error : fullError;
 
   const createVaccination = useCreateVaccinationMutation();
   const createMedication = useCreateMedicationMutation();
@@ -113,10 +102,7 @@ const HealthRecordsSection: React.FC<HealthRecordsSectionProps> = ({
   const deleteGeneticScreening = useDeleteGeneticScreeningMutation();
   const [pendingDelete, setPendingDelete] = useState<PendingHealthDelete | null>(null);
 
-  const vaccinationsData = useMemo(
-    () => (vaccinationsOnly ? vaccinationsOnlyQuery.data : vaccinations.data) || [],
-    [vaccinationsOnly, vaccinationsOnlyQuery.data, vaccinations.data]
-  );
+  const vaccinationsData = useMemo(() => vaccinations.data || [], [vaccinations.data]);
   const medicationsData = useMemo(() => medications.data || [], [medications.data]);
   const allergiesData = useMemo(() => allergies.data || [], [allergies.data]);
   const vetVisitsData = useMemo(() => vetVisits.data || [], [vetVisits.data]);
@@ -199,7 +185,6 @@ const HealthRecordsSection: React.FC<HealthRecordsSectionProps> = ({
 
   const requestDelete = useCallback(
     (type: HealthItemType, id: string, title: string) => {
-      if (!canDelete) return;
       if (
         deleteVaccination.isPending ||
         deleteMedication.isPending ||
@@ -213,7 +198,6 @@ const HealthRecordsSection: React.FC<HealthRecordsSectionProps> = ({
       setPendingDelete({ type, id, title });
     },
     [
-      canDelete,
       deleteAllergy.isPending,
       deleteGeneticScreening.isPending,
       deleteMedication.isPending,
@@ -398,11 +382,7 @@ const HealthRecordsSection: React.FC<HealthRecordsSectionProps> = ({
         </div>
       )}
 
-      <HealthRecordsHeader
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        showViewToggle={!vaccinationsOnly}
-      />
+      <HealthRecordsHeader viewMode={viewMode} onViewModeChange={setViewMode} />
 
       {viewMode === 'timeline' ? (
         <HealthTimeline
@@ -410,16 +390,11 @@ const HealthRecordsSection: React.FC<HealthRecordsSectionProps> = ({
           events={timelineEvents}
           onAddEvent={() => setAddDialogType('vaccination')}
           onImportRecords={handleImportRecords}
-          {...(!canDelete
-            ? {}
-            : {
-                onDeleteEvent: (event: HealthEvent) => {
-                  if (event.recordId && event.recordType) {
-                    requestDelete(event.recordType, event.recordId, event.title);
-                  }
-                },
-              })}
-          vaccinationsOnly={vaccinationsOnly}
+          onDeleteEvent={(event: HealthEvent) => {
+            if (event.recordId && event.recordType) {
+              requestDelete(event.recordType, event.recordId, event.title);
+            }
+          }}
           readOnly={readOnly}
         />
       ) : (
@@ -434,7 +409,6 @@ const HealthRecordsSection: React.FC<HealthRecordsSectionProps> = ({
           now={now}
           thirtyDaysFromNow={thirtyDaysFromNow}
           readOnly={readOnly}
-          canDelete={canDelete}
           onAddItem={setAddDialogType}
           onEditVaccination={setEditingVaccination}
           onEditMedication={setEditingMedication}

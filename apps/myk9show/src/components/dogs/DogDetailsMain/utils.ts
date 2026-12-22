@@ -135,3 +135,7 @@ export async function saveDogPhoto({
 
   return { success: true, dog: savedDog, imageUrl };
 }
+
+/** Retired and deceased dogs take no new entries. */
+export const isInactiveDog = (dog: Pick<Dog, 'status'> | undefined) =>
+  dog?.status === 'retired' || dog?.status === 'deceased';

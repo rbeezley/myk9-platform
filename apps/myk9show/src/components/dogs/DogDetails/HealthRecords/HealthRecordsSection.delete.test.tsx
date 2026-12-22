@@ -48,34 +48,17 @@ const event = {
   title: 'Rabies shot',
 } as unknown as HealthEvent;
 
-// The timeline is the only view the non-owner surface renders, so expose its
-// delete handler: present only when the section allows deleting.
+// Expose the timeline's delete handler.
 vi.mock('./HealthTimeline', () => ({
-  HealthTimeline: ({ onDeleteEvent }: { onDeleteEvent?: (e: HealthEvent) => void }) =>
-    onDeleteEvent ? (
-      <button onClick={() => onDeleteEvent(event)}>timeline-delete</button>
-    ) : (
-      <span>no-timeline-delete</span>
-    ),
+  HealthTimeline: ({ onDeleteEvent }: { onDeleteEvent?: (e: HealthEvent) => void }) => (
+    <button onClick={() => onDeleteEvent?.(event)}>timeline-delete</button>
+  ),
 }));
 
 describe('HealthRecordsSection delete access', () => {
-  it('keeps Delete for a read-only owner (canDelete defaults on)', async () => {
+  it('keeps Delete for a read-only owner', async () => {
     render(<HealthRecordsSection user={{ isPremium: false }} dogId="d1" readOnly />);
     await userEvent.click(screen.getByRole('button', { name: 'timeline-delete' }));
     expect(await screen.findByText(/delete this health record/i)).toBeInTheDocument();
-  });
-
-  it('removes the timeline delete handler when canDelete is false', () => {
-    render(
-      <HealthRecordsSection
-        user={{ isPremium: false }}
-        dogId="d1"
-        vaccinationsOnly
-        readOnly
-        canDelete={false}
-      />
-    );
-    expect(screen.getByText('no-timeline-delete')).toBeInTheDocument();
   });
 });

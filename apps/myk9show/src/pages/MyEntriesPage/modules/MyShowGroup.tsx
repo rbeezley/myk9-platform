@@ -11,7 +11,7 @@
  */
 
 import { isResultFinal } from '@myk9/core';
-import { paidAsFromRow } from '@/features/payments/pullOutMoney';
+import { leaveClassTarget } from './classRowView';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
@@ -37,7 +37,7 @@ import { isOpenOfferOnly } from './ownEntryVisibility';
 import { ShowStatusLine } from './ShowStatusLine';
 import type { LeaveClassTarget, MyEntry } from './my-entries-types';
 import { deriveMyEntryCardState } from './myEntryCardState';
-import { formatDogNamesPossessive, formatShowHeaderDateRange } from './myShowHeaderFormat';
+import { formatShowHeaderDateRange } from './myShowHeaderFormat';
 import {
   derivePaidStrip,
   hasSeenPaidStrip,
@@ -51,6 +51,7 @@ import {
   refundNotesByDog,
   type ShowMoneyKind,
 } from './showMoneyState';
+import { UnresolvedBalanceStrip } from './UnresolvedBalanceStrip';
 import { UnconfirmedReadNotice } from './UnconfirmedReadNotice';
 
 export interface MyShowGroupProps {
@@ -304,19 +305,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
         <UnconfirmedReadNotice detail="Payment amounts are hidden until we can confirm them. Receipts, under Actions above, still open." />
       )}
 
-      {money.kind === 'unresolved' && (
-        <div className="myk9-entries-strip border-warning/20 bg-warning/10 text-warning">
-          <div className="min-w-0">
-            <p className="myk9-entries-strip-head">
-              {formatDogNamesPossessive(money.dueDogNames)}{' '}
-              {money.dueDogNames.length > 1 ? 'entries have' : 'entry has'} an outstanding balance
-            </p>
-            <p className="myk9-entries-strip-body">
-              Please contact the club to settle this outstanding balance.
-            </p>
-          </div>
-        </div>
-      )}
+      {money.kind === 'unresolved' && <UnresolvedBalanceStrip dueDogNames={money.dueDogNames} />}
 
       {paidStrip && (
         <div className="myk9-entries-strip border-success/20 bg-success/10 text-success">
@@ -410,27 +399,10 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 onOpenCheckIn={onOpenCheckIn}
                 editableOrderIds={editableOrderIds}
                 onEditEntry={order => onOpenEdit([order])}
-                // The show id lives on the GROUP, not the class row, so the
-                // target is assembled here — one place, rather than a showId
-                // prop threaded through every card and row.
+                // The show id lives on the GROUP, not the class row, so the target is assembled
+                // here, rather than threading a showId prop through every card and row.
                 onLeaveClass={(leavingDog, cls, classWhen) =>
-                  onLeaveClass({
-                    classId: cls.id,
-                    className: cls.name,
-                    // The row's own "when" column, carried so the chooser can
-                    // tell two same-named classes apart (round 1, lens L).
-                    classWhen,
-                    dogName: leavingDog.dogName,
-                    dogId: leavingDog.dogId,
-                    dogCardId: leavingDog.id,
-                    showId: group.showId,
-                    entryFee: cls.fee,
-                    // The RECONCILED status and the recorded method, as the card's own badge reads them.
-                    paidAs: paidAsFromRow({
-                      paymentStatus: cls.paymentStatus,
-                      paymentMethod: cls.paymentMethod,
-                    }),
-                  })
+                  onLeaveClass(leaveClassTarget(leavingDog, cls, classWhen, group.showId))
                 }
                 onClassChanged={onClassChanged}
                 onResultRevealClick={onResultRevealClick}

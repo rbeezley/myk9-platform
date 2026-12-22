@@ -5,25 +5,19 @@
  * mobile-only sticky bottom bar reusing the same copy — below 640px.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render } from '@/test/utils/testUtils';
+import { render, screen, within } from '@/test/utils/testUtils';
 import { FieldGuideLandingPage } from '../FieldGuideLandingPage';
-import type { FieldGuideLandingData } from '../types';
+import type { LandingData } from '@/features/_shared/landing/landingData';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
 
-vi.mock('../../fonts', () => ({
-  ensureFieldGuideFontsLoaded: vi.fn(),
-  FIELD_GUIDE_DISPLAY_FAMILY: "'Space Grotesk', sans-serif",
-  FIELD_GUIDE_BODY_FAMILY: "'IBM Plex Sans', sans-serif",
-  FIELD_GUIDE_MONO_FAMILY: "'IBM Plex Mono', monospace",
-}));
+vi.mock('../../fonts', () => ({ ensureFieldGuideParkFontsLoaded: vi.fn() }));
 
-const baseData: FieldGuideLandingData = {
+const baseData: LandingData = {
   clubName: 'Field Guide Kennel Club',
   showName: 'Heartland Scent Work Classic',
   showSubtitle: 'FIELD GUIDE · AKC-2026 · REV 01',
   welcomeText: null,
   trialChairName: null,
-  trialChairEmail: null,
   entryOpenDate: '2026-04-01',
   entryCloseDate: '2099-01-01',
   confirmationDate: null,
@@ -52,14 +46,10 @@ const baseData: FieldGuideLandingData = {
   memberClubLanguage: 'A member club of the American Kennel Club.',
   journeySteps: [],
   entryWizardUrl: '/shows/show-1/register',
-  showCode: 'AKC-2026',
-  quickRefCells: [],
-  officers: [],
-  onTheDay: [],
 };
 
-vi.mock('../useFieldGuideLandingData', () => ({
-  useFieldGuideLandingData: () => baseData,
+vi.mock('@/features/_shared/landing/useLandingShowData', () => ({
+  useLandingShowData: () => baseData,
 }));
 
 describe('FieldGuideLandingPage — entry CTA count (MYK9-633)', () => {
@@ -112,7 +102,21 @@ describe('FieldGuideLandingPage — entry CTA count (MYK9-633)', () => {
     const links = container.querySelectorAll(`a[href="${baseData.entryWizardUrl}"]`);
     expect(links).toHaveLength(2);
     for (const link of Array.from(links)) {
-      expect(link.textContent?.trim()).toBe('ENTER →');
+      expect(link.textContent?.trim()).toBe('Enter this show');
     }
+  });
+
+  it('links each section it renders, including a schedule made of notes only', () => {
+    baseData.houseRulesNotes = 'Crate in your car.';
+    render(<FieldGuideLandingPage show={null} trial={null} allTrials={[]} />);
+    const nav = screen.getByRole('navigation', { name: 'Show sections' });
+    const targets = within(nav)
+      .getAllByRole('link')
+      .map(link => link.getAttribute('href'));
+    expect(targets).toEqual(['#schedule', '#venue', '#entry-info']);
+    for (const target of targets) {
+      expect(document.querySelector(target ?? '')).not.toBeNull();
+    }
+    baseData.houseRulesNotes = null;
   });
 });

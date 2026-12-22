@@ -161,7 +161,6 @@ describe('Field Guide closing section (MYK9-2041)', () => {
   it('makes no refund promise of its own', () => {
     render(
       <FinalCtaSection
-        entryWizardUrl="/shows/show-1/register"
         classesHref={null}
         entryCloseDate="2099-06-10"
         timezone="America/New_York"

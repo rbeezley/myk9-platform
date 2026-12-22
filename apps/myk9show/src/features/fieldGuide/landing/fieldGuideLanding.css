@@ -1,0 +1,534 @@
+/* Field Guide public show page: a park guide. Scoped under .fgl. The page does not carry
+   [data-field-guide]: fieldGuide.css (entry documents) stays loaded once visited and would
+   restyle this page's links. */
+.fgl {
+  --fgl-club: #23523a;
+  --fgl-on-club: #fbf5e6;
+  --fgl-paper: #fbf5e6;
+  --fgl-ink: #1d2a22;
+  --fgl-line: #d9c9a2;
+  --fgl-cta: #ad4413;
+  --fgl-head: 'National Park', 'Zilla Slab', serif;
+  min-height: 100vh;
+  background: var(--fgl-paper);
+  color: var(--fgl-ink);
+  font-family: 'Public Sans', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+.fgl h1,
+.fgl h2,
+.fgl h3 {
+  font-family: var(--fgl-head);
+  line-height: 1.15;
+  margin: 0;
+}
+.fgl p,
+.fgl dl,
+.fgl dd,
+.fgl ul {
+  margin: 0;
+  padding: 0;
+}
+.fgl ul {
+  list-style: none;
+}
+.fgl [id] {
+  scroll-margin-top: calc(var(--app-top-inset, 3rem) + 64px);
+}
+
+/* Masthead */
+.fgl-masthead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 14px 32px 16px;
+  background-color: var(--fgl-club);
+  background-image: repeating-radial-gradient(
+    ellipse 90% 140% at 12% 30%,
+    transparent 0 20px,
+    rgb(255 255 255 / 7%) 20px 21px
+  );
+  color: var(--fgl-on-club);
+}
+.fgl-emblem {
+  width: 138px;
+  height: 138px;
+  flex: none;
+  font-family: var(--fgl-head);
+}
+.fgl-emblem-small {
+  width: 92px;
+  height: 92px;
+  flex: none;
+  font-family: var(--fgl-head);
+}
+.fgl-emblem-paper {
+  fill: var(--fgl-paper);
+}
+.fgl-emblem-club {
+  fill: var(--fgl-club);
+}
+.fgl-emblem-lettering {
+  fill: var(--fgl-on-club);
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.fgl-emblem-ribbon {
+  fill: var(--fgl-paper);
+  stroke: var(--fgl-club);
+  stroke-width: 3;
+}
+.fgl-title {
+  min-width: 0;
+  max-width: 960px;
+}
+.fgl-club {
+  font: 700 1.25rem var(--fgl-head);
+}
+.fgl .fgl-title h1 {
+  font-size: clamp(2.25rem, 4.6vw, 3.625rem);
+  font-weight: 800;
+  line-height: 1.02;
+  text-wrap: balance;
+  margin: 2px 0;
+}
+.fgl-registry {
+  font-weight: 600;
+}
+
+/* Photo or drawn scenery, with a curved edge into the page */
+.fgl-scene {
+  position: relative;
+  height: 236px;
+  overflow: hidden;
+}
+.fgl-scene img,
+.fgl-scene .fgl-scape {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+.fgl-curve {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 100%;
+  height: 30px;
+  fill: var(--fgl-paper);
+}
+.fgl-scape-far {
+  fill: color-mix(in srgb, var(--fgl-club) 38%, #efdfb4);
+}
+.fgl-scape-middle {
+  fill: color-mix(in srgb, var(--fgl-club) 75%, #d9c39a);
+}
+.fgl-scape-pines {
+  fill: color-mix(in srgb, var(--fgl-club) 55%, #0c1a12);
+}
+.fgl-band .fgl-scape {
+  display: block;
+  width: 100%;
+  height: 200px;
+}
+
+/* First-screen facts */
+.fgl-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 8px 14px 18px;
+}
+.fgl-board > div {
+  min-width: 0;
+  padding: 8px 18px;
+}
+.fgl-where {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.fgl-date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 112px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--fgl-club);
+  color: var(--fgl-on-club);
+  font: 700 1.125rem/1.15 var(--fgl-head);
+  text-align: center;
+}
+.fgl-date b {
+  font-size: 2.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.fgl-date b.fgl-date-range {
+  font-size: 1.25rem;
+}
+.fgl-weekdays {
+  font: 800 1.25rem/1.25 var(--fgl-head);
+}
+.fgl-town {
+  font-weight: 700;
+}
+.fgl-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}
+.fgl-status {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.fgl-status-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-weight: 700;
+}
+.fgl-status-open .fgl-status-mark {
+  color: #1f6b41;
+}
+.fgl-status-pending .fgl-status-mark {
+  color: #8a5a00;
+}
+.fgl-status-closed .fgl-status-mark {
+  color: #9b2c1c;
+}
+.fgl-status p {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.fgl-status strong {
+  font-size: 1.125rem;
+}
+.fgl-money {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 8px 0 !important;
+  margin: 8px 0 0 !important;
+  border-top: 1px solid var(--fgl-line);
+}
+.fgl-money > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.fgl-money dt {
+  order: 2;
+  font-size: 0.9375rem;
+}
+.fgl-money dd {
+  font: 800 1.875rem/1.2 var(--fgl-head);
+}
+.fgl-money dd.fgl-money-note {
+  order: 3;
+  font:
+    400 0.9375rem/1.4 'Public Sans',
+    system-ui,
+    sans-serif;
+}
+.fgl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+.fgl-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 26px;
+  border-radius: 8px;
+  background: var(--fgl-cta);
+  color: #fff;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.fgl .fgl-glance h2 {
+  font-size: 1.375rem;
+  color: var(--fgl-club);
+}
+.fgl-glance ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  font: 700 1.125rem var(--fgl-head);
+}
+
+/* Section links */
+.fgl-nav {
+  position: sticky;
+  top: var(--app-top-inset, 3rem);
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  background: #f6ecd2;
+  border-block: 1px solid var(--fgl-line);
+}
+.fgl-nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 16px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+.fgl-nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+/* Sections */
+.fgl main {
+  position: relative;
+  /* The margin plates must not hang past a short page onto the footer. */
+  overflow: clip;
+}
+.fgl-plate {
+  display: none;
+  position: absolute;
+  height: auto;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+@media (min-width: 1300px) {
+  .fgl-plate {
+    display: block;
+    width: min(130px, calc((100% - 1000px) / 2 - 12px));
+  }
+  .fgl-plate-left {
+    top: 340px;
+    left: 8px;
+  }
+  .fgl-plate-right {
+    top: 980px;
+    right: 8px;
+  }
+}
+.fgl-icon {
+  display: inline;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.4em;
+  vertical-align: -0.05em;
+}
+.fgl #offered-classes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 0 28px;
+  align-content: start;
+}
+.fgl #offered-classes > h2 {
+  grid-column: 1 / -1;
+}
+.fgl-column {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 36px 24px 12px;
+}
+.fgl-section + .fgl-section {
+  border-top: 1px solid var(--fgl-line);
+}
+.fgl .fgl-section h2 {
+  margin-bottom: 16px;
+  color: var(--fgl-club);
+  font-size: 2rem;
+  font-weight: 800;
+}
+.fgl .fgl-section h3 {
+  margin: 22px 0 6px;
+  font-size: 1.25rem;
+}
+.fgl .fgl-section p {
+  max-width: 46em;
+  margin-block: 6px;
+}
+.fgl-address {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+.fgl-prose {
+  white-space: pre-line;
+}
+.fgl-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0 28px;
+}
+.fgl-rows > li {
+  min-width: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--fgl-line);
+}
+.fgl .fgl-rows h3 {
+  margin: 0 0 2px;
+}
+.fgl-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0 28px;
+}
+.fgl-days .fgl-rows {
+  grid-template-columns: 1fr;
+}
+.fgl-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0 28px;
+}
+.fgl-facts > div {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--fgl-line);
+}
+.fgl-facts dt {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.fgl-meter {
+  height: 14px;
+  overflow: hidden;
+  border: 1px solid var(--fgl-ink);
+  border-radius: 7px;
+}
+.fgl-meter > div {
+  height: 100%;
+  background: var(--fgl-club);
+}
+.fgl-fern {
+  display: flex;
+  justify-content: center;
+  padding-top: 24px;
+}
+.fgl-fern img {
+  width: 130px;
+  height: auto;
+  opacity: 0.6;
+  mix-blend-mode: multiply;
+}
+.fgl-fern img:first-child {
+  transform: scaleX(-1);
+}
+.fgl-footer {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px 36px;
+  background: var(--fgl-club);
+  color: var(--fgl-on-club);
+}
+.fgl-footer > div {
+  min-width: 0;
+}
+
+.fgl a:focus-visible,
+.fgl button:focus-visible {
+  outline: 3px solid #1b5fd6;
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .fgl-masthead {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 14px 10px;
+    text-align: center;
+  }
+  .fgl-emblem {
+    width: 76px;
+    height: 76px;
+  }
+  .fgl-club {
+    font-size: 1rem;
+  }
+  .fgl .fgl-title h1 {
+    font-size: clamp(1.625rem, 9vw, 2.25rem);
+  }
+  .fgl-registry {
+    font-size: 0.9375rem;
+  }
+  .fgl-scene {
+    height: 112px;
+  }
+  .fgl-curve {
+    height: 12px;
+  }
+  .fgl-board {
+    display: block;
+    padding: 2px 14px 12px;
+  }
+  .fgl-board > div {
+    padding: 8px 0;
+  }
+  .fgl-board > div + div {
+    border-top: 1px solid var(--fgl-line);
+  }
+  .fgl-date {
+    min-width: 92px;
+    padding: 8px;
+    font-size: 1rem;
+  }
+  .fgl-date b {
+    font-size: 2rem;
+  }
+  .fgl-date b.fgl-date-range {
+    font-size: 1.125rem;
+  }
+  .fgl-desktop-only {
+    display: none !important;
+  }
+  .fgl-nav {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fgl-nav a {
+    padding: 0 4px;
+  }
+  .fgl-column {
+    padding: 28px 16px 8px;
+  }
+  .fgl .fgl-section h2 {
+    font-size: 1.5rem;
+  }
+  .fgl-band .fgl-scape {
+    height: 140px;
+  }
+  .fgl-fern img {
+    width: 96px;
+  }
+}
+@media (min-width: 640px) {
+  .fgl-board > div + div {
+    border-left: 1px solid var(--fgl-line);
+  }
+}

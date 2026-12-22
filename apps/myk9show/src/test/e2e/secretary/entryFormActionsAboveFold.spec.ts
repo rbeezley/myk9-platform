@@ -30,6 +30,10 @@ async function openReviewForm(page: Page, viewport: { width: number; height: num
   await signInAsSecretary(page, ENTRIES_PATH);
   // Measured as the secretary meets the page: counts loaded. While they load, a notice sits above
   // the tabs and pushes the form down by its own height.
+  // The tab's number first: the loading notice can appear after an early "is hidden" check passes.
+  await expect(page.getByRole('tab', { name: /Needs Attention/ })).toContainText(/\d/, {
+    timeout: 30_000,
+  });
   await expect(page.getByText('Entry counts are loading.')).toBeHidden({ timeout: 30_000 });
   const review = page.getByRole('button', { name: /^Review for / }).first();
   await expect(review).toBeVisible({ timeout: 30_000 });
@@ -68,6 +72,15 @@ for (const viewport of VIEWPORTS) {
     );
     expect(overflow).toBeLessThanOrEqual(0);
 
+    // With room to spare nothing moves the page: the form fits where it sits, so height added
+    // above it cannot be hidden by the scroll that opening a form may do (MYK9-3276).
+    if (viewport.width === 1920) {
+      const moved = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('*')).some(element => element.scrollTop > 0)
+      );
+      expect(moved, 'opening the form did not scroll').toBe(false);
+    }
+
     // Every checklist action is above the fold, not only the next step: a laptop secretary does
     // not scroll the panel to find Cash or Assign.
     const buttons = checklist.getByRole('button');
@@ -95,3 +108,27 @@ for (const viewport of VIEWPORTS) {
     }
   });
 }
+
+// Switching from a short form to a long one: the reveal must judge the one clicked, not the one
+// still in the pane (MYK9-3276). Clicks are dispatched so the browser does not scroll to the row
+// first: only the app can move the page.
+test("laptop 1280x800: switching forms puts the next one's actions on screen", async ({ page }) => {
+  await openReviewForm(page, { width: 1280, height: 800 });
+  await page
+    .getByRole('button', { name: /^Resolve payment for / })
+    .first()
+    .dispatchEvent('click');
+  await expect(page.getByRole('region', { name: /^Entry form for Jordan Ellis/ })).toBeVisible();
+  await page.evaluate(() => {
+    for (const element of Array.from(document.querySelectorAll('*'))) element.scrollTop = 0;
+  });
+
+  await page
+    .getByRole('button', { name: /^Review for / })
+    .first()
+    .dispatchEvent('click');
+  const checklist = page
+    .getByRole('region', { name: /^Entry form for Casey Morgan/ })
+    .getByRole('region', { name: 'To finish this form' });
+  await expect(checklist.getByRole('button').last()).toBeInViewport({ ratio: 1 });
+});

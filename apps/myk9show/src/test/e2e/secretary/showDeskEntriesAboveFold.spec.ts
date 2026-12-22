@@ -248,8 +248,12 @@ test('1280x800: the class name stays in view while the entries scroll (MYK9-1989
 }) => {
   await openClass(page, { width: 1280, height: 800 });
   const heading = page.getByRole('heading', { level: 2, name: CLASS_NAME });
-  await page.getByTestId('class-entry-row').last().scrollIntoViewIfNeeded();
-  await expect(page.getByTestId('class-entry-row').last()).toBeInViewport();
+  // The list re-renders while it settles, which can detach the row mid-scroll: scroll again.
+  const lastRow = page.getByTestId('class-entry-row').last();
+  await expect(async () => {
+    await lastRow.scrollIntoViewIfNeeded({ timeout: 2_000 });
+    await expect(lastRow).toBeInViewport({ timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(heading).toBeInViewport();
 });
 

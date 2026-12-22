@@ -44,7 +44,7 @@ const DESTINATION: Record<string, number> = {
 /** Opens the class's released results, under the privacy rules: the class page's one job. */
 const RELEASED_RESULTS: Record<string, number> = {
   'components/dogs/DogDetails/Competitions/PastResults/PastResultsSection.tsx': 1,
-  'components/dogs/DogDetailsMain/ActivityTab.tsx': 1,
+  'components/dogs/DogDetailsMain/RecentResultsSection.tsx': 1,
 };
 
 /**

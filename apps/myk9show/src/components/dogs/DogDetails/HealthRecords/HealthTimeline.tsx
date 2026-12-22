@@ -70,7 +70,6 @@ interface HealthTimelineProps {
   onDeleteEvent?: (event: HealthEvent) => void;
   onImportRecords?:
     ((records: ParsedHealthImportRow[]) => Promise<HealthImportOutcome>) | undefined;
-  vaccinationsOnly?: boolean;
   readOnly?: boolean;
 }
 
@@ -146,11 +145,10 @@ export function HealthTimeline({
   onAddEvent,
   onDeleteEvent,
   onImportRecords,
-  vaccinationsOnly = false,
   readOnly = false,
 }: HealthTimelineProps) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterType, setFilterType] = useState<string>(vaccinationsOnly ? 'vaccination' : 'all');
+  const [filterType, setFilterType] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'timeline' | 'grid'>('timeline');
   const [isImportOpen, setIsImportOpen] = useState(false);
   // Container width (not viewport width) drives reflow: the Dog Details
@@ -163,12 +161,11 @@ export function HealthTimeline({
     () => ({ searchTerm, filterType }),
     [searchTerm, filterType]
   );
-  const baselineFilterType = vaccinationsOnly ? 'vaccination' : 'all';
-  const filtersActive = hasActiveHealthTimelineFilters(activeFilters, baselineFilterType);
+  const filtersActive = hasActiveHealthTimelineFilters(activeFilters);
 
   const clearFilters = () => {
     setSearchTerm('');
-    setFilterType(vaccinationsOnly ? 'vaccination' : 'all');
+    setFilterType('all');
   };
 
   const handleFilterFieldChange = (patch: Partial<HealthTimelineFilters>) => {
@@ -181,15 +178,8 @@ export function HealthTimeline({
       value: key,
       label: config.label,
     })),
-    vaccinationsOnly,
     onChange: handleFilterFieldChange,
   });
-  // The whole set the filters narrow: in vaccinations-only mode that is the
-  // vaccinations, not every record on the dog.
-  const wholeSet = vaccinationsOnly
-    ? events.filter(event => event.type === 'vaccination').length
-    : events.length;
-
   const filteredEvents = useMemo(() => {
     return filterHealthEvents(events, activeFilters).sort(
       (a, b) => b.date.getTime() - a.date.getTime()
@@ -261,36 +251,34 @@ export function HealthTimeline({
           <h2 className="text-xl font-semibold">Health Timeline</h2>
         </div>
 
-        {!vaccinationsOnly && (
-          <div className={cn('flex flex-wrap gap-2', isNarrow && 'w-full')}>
-            {!readOnly && (
-              <Button
-                variant="outline"
-                size="sm"
-                className={cn(isNarrow && 'flex-1')}
-                onClick={() => setIsImportOpen(true)}
-              >
-                <Upload className="h-4 w-4 mr-2" />
-                Import Records
-              </Button>
-            )}
+        <div className={cn('flex flex-wrap gap-2', isNarrow && 'w-full')}>
+          {!readOnly && (
             <Button
               variant="outline"
               size="sm"
               className={cn(isNarrow && 'flex-1')}
-              onClick={handleExportTimeline}
+              onClick={() => setIsImportOpen(true)}
             >
-              <Download className="h-4 w-4 mr-2" />
-              Export Timeline
+              <Upload className="h-4 w-4 mr-2" />
+              Import Records
             </Button>
-            {!readOnly && (
-              <Button size="sm" className={cn(isNarrow && 'flex-1')} onClick={onAddEvent}>
-                <Plus className="h-4 w-4" />
-                Add Event
-              </Button>
-            )}
-          </div>
-        )}
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            className={cn(isNarrow && 'flex-1')}
+            onClick={handleExportTimeline}
+          >
+            <Download className="h-4 w-4 mr-2" />
+            Export Timeline
+          </Button>
+          {!readOnly && (
+            <Button size="sm" className={cn(isNarrow && 'flex-1')} onClick={onAddEvent}>
+              <Plus className="h-4 w-4" />
+              Add Event
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Filters and Search */}
@@ -326,7 +314,7 @@ export function HealthTimeline({
           <ListResultLine
             className="mt-3"
             shown={filteredEvents.length}
-            total={wholeSet}
+            total={events.length}
             noun={['health record', 'health records']}
             filtered={filtersActive}
             onShowAll={clearFilters}

@@ -41,8 +41,8 @@ const NonOwnerDogNote: React.FC = () => {
       <AlertTitle>Entries and results live with each show.</AlertTitle>
       <AlertDescription>
         <p>
-          This page shows the dog&apos;s registration and health records. To see what this dog is
-          entered in, open the show&apos;s Entries page and search for the dog&apos;s name.
+          This page shows the dog&apos;s registration and vaccination records. To see what this dog
+          is entered in, open the show&apos;s Entries page and search for the dog&apos;s name.
         </p>
         <Link
           to={href}

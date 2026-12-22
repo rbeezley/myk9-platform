@@ -34,6 +34,8 @@ export interface UseDogActivityResult {
    * apply the rule differently.
    */
   canTrustEmpty: boolean;
+  /** Every entry row the read returned, whatever its state. Zero means "new" only when `canTrustEmpty`. */
+  entryCount: number;
   /** Scored facts and release status were read from the authorized result view. */
   resultsVerified: boolean;
   /** Re-run the read — lets an error state offer retry without a page reload. */
@@ -60,6 +62,7 @@ export function useDogActivity(dogId: string): UseDogActivityResult {
   return {
     upcoming,
     recentResults,
+    entryCount: entries.length,
     isLoading,
     isError,
     // An unresolved query has no provenance yet, so it cannot vouch for an

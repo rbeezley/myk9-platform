@@ -129,14 +129,11 @@ describe('UpcomingShowsSection', () => {
       career.unmount();
 
       render(<ActivityTab dogId={DOG_ID} dogName="Willow" role="exhibitor" />);
-      expect(
-        screen.getByText(
-          new Date(year, month - 1, day).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-          })
-        )
-      ).toBeInTheDocument();
+      // Overview shows the date as a month-over-day tile.
+      const monthName = new Date(year, month - 1, day).toLocaleDateString('en-US', {
+        month: 'short',
+      });
+      expect(screen.getByText(monthName).parentElement?.textContent).toBe(`${monthName}${day}`);
     });
 
     it('lists the dog’s upcoming platform entries instead of a false empty state', () => {

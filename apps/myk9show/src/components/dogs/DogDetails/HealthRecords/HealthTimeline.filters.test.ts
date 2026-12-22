@@ -126,24 +126,6 @@ describe('hasActiveHealthTimelineFilters', () => {
     ).toBe(false);
   });
 
-  it('is false for the vaccinationsOnly baseline (filterType locked to "vaccination")', () => {
-    expect(
-      hasActiveHealthTimelineFilters(
-        { ...defaultHealthTimelineFilters, filterType: 'vaccination' },
-        'vaccination'
-      )
-    ).toBe(false);
-  });
-
-  it('is true when a search term is added on top of the vaccinationsOnly baseline', () => {
-    expect(
-      hasActiveHealthTimelineFilters(
-        { searchTerm: 'rabies', filterType: 'vaccination' },
-        'vaccination'
-      )
-    ).toBe(true);
-  });
-
   it('is true when filterType is "vaccination" against the default ("all") baseline', () => {
     expect(
       hasActiveHealthTimelineFilters({ ...defaultHealthTimelineFilters, filterType: 'vaccination' })

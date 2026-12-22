@@ -44,6 +44,10 @@ import {
 import { ShowDogCard } from './ShowDogCard';
 import { useShowEntriesViewChoice } from './useShowEntriesViewChoice';
 import { useShowDogData } from './useShowDogData';
+import { useShowWaitlist } from './useShowWaitlist';
+import { EntrySummaryPanel } from './EntrySummaryPanel';
+import { isBeforeShowDays, summarizeEntries } from './entrySummary';
+import { hideOffersShownOnWaitlistCards } from '@/pages/MyEntriesPage/modules/ownEntryVisibility';
 // The class status and money lines are My Shows' own, so are their styles.
 import '@/styles/myk9-my-shows.css';
 
@@ -79,7 +83,16 @@ export function ShowDogEntries({
   const { user } = useAuthContext();
   const data = useShowDogData(showId, pageRevision);
   const { entries, source, isLoading, isError, refreshing, refreshEntries } = data;
-  const orders = useMemo(() => entries.filter(e => e.showId === showId), [entries, showId]);
+  const { places: waitlistPlaces } = useShowWaitlist(showId);
+  // As on My Shows: an offer listed with its wait-list place is not listed again (MYK9-2811).
+  const orders = useMemo(
+    () =>
+      hideOffersShownOnWaitlistCards(
+        entries.filter(e => e.showId === showId),
+        waitlistPlaces
+      ),
+    [entries, showId, waitlistPlaces]
+  );
   const group = useMemo(() => groupEntriesByShow(orders)[0], [orders]);
   // As on My Shows: entry-close wakes, plus a clock that follows the day over (MYK9-2988).
   const todayNow = useTodayClock();
@@ -160,8 +173,14 @@ export function ShowDogEntries({
       onResultRevealClick: reveal.openResultReveal,
     };
 
+    const summary =
+      !group.isShowCancelled && isBeforeShowDays(classes, now)
+        ? summarizeEntries(classes, waitlistPlaces.length, money.kind)
+        : null;
+
     return (
       <div className="space-y-4">
+        {summary && <EntrySummaryPanel summary={summary} />}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <ShowStatusLine

@@ -33,7 +33,7 @@ import {
 export { calendarDayOf };
 
 /** Trials carry a resolved zone; the migration default covers legacy rows. */
-const DEFAULT_TIMEZONE = 'America/New_York';
+export const DEFAULT_TIMEZONE = 'America/New_York';
 
 /**
  * Whether a class's trial day is `now`: `today`, `not-today`, or `unknown` when

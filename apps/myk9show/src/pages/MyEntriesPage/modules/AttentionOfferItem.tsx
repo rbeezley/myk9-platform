@@ -11,6 +11,7 @@
 
 import React from 'react';
 import { CreditCard } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { WAITLIST_CARD_PAUSED_MESSAGE } from '@/features/payments/cardPausedCopy';
 import { Button } from '@/components/ui/button';
@@ -29,10 +30,13 @@ export function AttentionOfferItem({
   entry,
   actions,
   first,
+  payHref,
 }: {
   entry: WaitListEntry;
   actions: WaitlistActions;
   first: boolean;
+  /** Away from My Shows: the pay button is a link to it, so payment stays in one place. */
+  payHref?: string | undefined;
 }) {
   const state = getOfferDisplayState(entry, actions.now);
   const payable = isOfferPayableOnline(entry, actions.now);
@@ -106,16 +110,28 @@ export function AttentionOfferItem({
       </div>
       {payable && entry.promotedEntryId && (
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          <Button
-            variant={first ? 'default' : 'outline'}
-            className="min-h-[44px]"
-            disabled={isPaying || isDeclining}
-            onClick={() => actions.onStartPayment(entry.promotedEntryId!, entry.id)}
-            aria-label={`${payLabel} for ${entry.dogName}, ${entry.className}`}
-          >
-            <CreditCard className="mr-1.5 h-5 w-5" aria-hidden="true" />
-            {payLabel}
-          </Button>
+          {payHref ? (
+            <Button asChild variant={first ? 'default' : 'outline'} className="min-h-[44px]">
+              <Link
+                to={payHref}
+                aria-label={`Review price and pay for ${entry.dogName}, ${entry.className}`}
+              >
+                <CreditCard className="mr-1.5 h-5 w-5" aria-hidden="true" />
+                Review price and pay
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              variant={first ? 'default' : 'outline'}
+              className="min-h-[44px]"
+              disabled={isPaying || isDeclining}
+              onClick={() => actions.onStartPayment(entry.promotedEntryId!, entry.id)}
+              aria-label={`${payLabel} for ${entry.dogName}, ${entry.className}`}
+            >
+              <CreditCard className="mr-1.5 h-5 w-5" aria-hidden="true" />
+              {payLabel}
+            </Button>
+          )}
           {/* Only an online offer: a mail-in spot is held by the club, and the exhibitor talks to
             the secretary to give it up. Never while its payment is starting. */}
           <Button

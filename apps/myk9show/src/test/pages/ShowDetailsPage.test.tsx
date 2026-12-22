@@ -70,6 +70,16 @@ vi.mock('@/hooks/useAuthContext', () => ({
 vi.mock('@/features/at-show/useHasRingsideStaffAccess', () => ({
   useHasRingsideStaffAccess: () => false,
 }));
+// The page's wait-list read has its own tests; only the places it answers with matter here.
+let mockWaitlistPlaces: unknown[] = [];
+vi.mock('@/components/shows/tabs/showEntries/useShowWaitlist', () => ({
+  useShowWaitlist: () => ({
+    waitlist: { entries: mockWaitlistPlaces },
+    places: mockWaitlistPlaces,
+    isLoading: false,
+    error: null,
+  }),
+}));
 vi.mock('@/features/entitlement/useEntitlement', () => ({
   useEntitlement: () => ({
     canAuthorizePremium: true,
@@ -592,6 +602,13 @@ describe('ShowDetailsPage', () => {
     renderPage();
     expect(screen.getByTestId('monogram-landing')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Overview/ })).toBeNull();
+  });
+
+  it('gives someone with only a waitlist place the show page, not the public one', () => {
+    mockWaitlistPlaces = [{ id: 'w-1' }];
+    renderPage();
+    expect(screen.queryByTestId('monogram-landing')).toBeNull();
+    mockWaitlistPlaces = [];
   });
 
   it('shows Add Entry when an owned dog has an active entry', () => {

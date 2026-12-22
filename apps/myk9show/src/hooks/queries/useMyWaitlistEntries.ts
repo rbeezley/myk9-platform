@@ -37,7 +37,7 @@ interface WaitlistEntryRow {
       id: string;
       date?: string | null;
       timezone: string | null;
-      shows: { name: string } | null;
+      shows: { id?: string; name: string } | null;
     } | null;
   } | null;
   dogs: { name: string | null; call_name: string | null } | null;
@@ -64,6 +64,7 @@ function mapWaitlistEntry(row: WaitlistEntryRow, exhibitorId: string): WaitListE
     classId: row.class_id,
     className: row.classes?.name ?? 'Unknown Class',
     showName: row.classes?.trials?.shows?.name ?? SHOW_NOT_PUBLISHED_LABEL,
+    showId: row.classes?.trials?.shows?.id ?? null,
     exhibitorId,
     exhibitorName,
     dogId: null,
@@ -97,7 +98,7 @@ const WAITLIST_ENTRY_SELECT = `
       id,
       date,
       timezone,
-      shows ( name )
+      shows ( id, name )
     )
   ),
   dogs ( name, call_name ),

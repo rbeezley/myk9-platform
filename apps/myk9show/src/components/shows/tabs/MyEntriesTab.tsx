@@ -7,6 +7,8 @@ import { useEntryStore } from '@/store/entryStore';
 import { useShowEntriesForUser } from '@/hooks/useShowEntriesForUser';
 import { WhereToBe } from './WhereToBe';
 import { ShowDogEntries } from './showEntries/ShowDogEntries';
+import { ShowWaitlist } from './showEntries/ShowWaitlist';
+import { useShowWaitlist } from './showEntries/useShowWaitlist';
 import type {
   SubmittedEntryDbRow,
   SubmittedEntryReadState,
@@ -31,7 +33,9 @@ export function MyEntriesTab({
       canonicalEntries ? { rows: canonicalEntries, state: entryDataState } : undefined
     );
 
-  if (isLoading) {
+  const { places: waitlistPlaces, isLoading: waitlistLoading } = useShowWaitlist(showId);
+
+  if (isLoading || (allEntries.length === 0 && waitlistLoading)) {
     return <LoadingSkeleton variant="cards" count={3} />;
   }
 
@@ -54,7 +58,9 @@ export function MyEntriesTab({
   // exact gap between the "My Entries" tab badge and the schedule figure.
   const offScheduleCount = allEntries.length - scheduleEntries.length;
 
+  // A place in line is not an entry, but it is why this person is here.
   if (allEntries.length === 0) {
+    if (waitlistPlaces.length > 0) return <ShowWaitlist showId={showId} />;
     return (
       <EmptyState
         icon={Search}
@@ -113,6 +119,8 @@ export function MyEntriesTab({
           All classes
         </Button>
       </div>
+
+      <ShowWaitlist showId={showId} />
 
       <ShowDogEntries
         showId={showId}

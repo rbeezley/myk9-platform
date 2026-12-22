@@ -37,6 +37,7 @@ import { ShowExhibitorView } from '@/components/shows/ShowDetails/ShowExhibitorV
 import { heroViewerFromUser } from '@/components/common/heroParentLink';
 import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
 import { resolveShowAudience } from './ShowDetailsPage.audience';
+import { useShowWaitlist } from '@/components/shows/tabs/showEntries/useShowWaitlist';
 import { useHasRingsideStaffAccess } from '@/features/at-show/useHasRingsideStaffAccess';
 import {
   buildShowDetailTabDefs,
@@ -251,6 +252,10 @@ const ShowDetailsPage: React.FC = () => {
   const hasUserEntries = submittedEntryProjection.hasActiveEntries;
   const hasOwnedEntryHistory = submittedEntryProjection.historyCount > 0;
   const isAuthenticated = !!user;
+  // A place in line or an open offer is enough for this page (MYK9-3365). The page does not wait
+  // on that read, so someone with only a place sees the public page until it answers.
+  const { places: waitlistPlaces } = useShowWaitlist(showId_ ?? '');
+  const hasWaitlistPlace = waitlistPlaces.length > 0;
   const hasRingsideAccess = useHasRingsideStaffAccess(id, actualCurrentShow?.clubId);
   const requestedTab = searchParams.get('tab');
   const entryDogId = readEntryDogId(searchParams);
@@ -279,7 +284,7 @@ const ShowDetailsPage: React.FC = () => {
     rbacLoading: viewerRolesUnresolved,
     isAuthenticated,
     userEntriesLoading: exhibitorEntryDataState === 'loading',
-    hasUserEntries: hasOwnedEntryHistory,
+    hasUserEntries: hasOwnedEntryHistory || hasWaitlistPlace,
     hasRingsideAccess,
   });
 
@@ -311,7 +316,10 @@ const ShowDetailsPage: React.FC = () => {
   // skeleton on `'pending'` before a tab is ever built. One gate, one place.
   const allowedTabs = useMemo(() => allowedExhibitorTabIds(isAuthenticated), [isAuthenticated]);
   const defaultTab =
-    isAuthenticated && !canManageShow && !isWaitingForExhibitorEntryDefault && hasUserEntries
+    isAuthenticated &&
+    !canManageShow &&
+    !isWaitingForExhibitorEntryDefault &&
+    (hasUserEntries || hasWaitlistPlace)
       ? 'my-entries'
       : 'details';
   const [activeTab, setTab] = useUrlTab(allowedTabs, defaultTab);
@@ -629,6 +637,7 @@ const ShowDetailsPage: React.FC = () => {
           catalogEntryCount={classEntryCountsUnavailable ? null : catalogEntryCount}
           entryStatus={entryStatus}
           hasUserEntries={hasUserEntries}
+          hasWaitlistPlace={hasWaitlistPlace}
           onRegister={handleRegisterForShow}
           isManagementSection={isManagementSection}
           isWaitingForEntryDefault={isWaitingForExhibitorEntryDefault}

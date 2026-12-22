@@ -118,15 +118,8 @@ export function useUpdateAchievement(
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: UpdateAchievementData) => {
-      const { id, ...updateData } = data;
-      void id; // Mark as used for ESLint
-      const errors = achievementMappers.validate(updateData as CreateAchievementData);
-      if (errors.length > 0) {
-        throw new Error(`Validation failed: ${errors.join(', ')}`);
-      }
-      return updateAchievement(data);
-    },
+    // An edit sends only some fields, so the new-achievement check does not apply.
+    mutationFn: (data: UpdateAchievementData) => updateAchievement(data),
     onSuccess: achievement => {
       // Update the cache
       queryClient.setQueryData(achievementKeys.detail(achievement.id), achievement);

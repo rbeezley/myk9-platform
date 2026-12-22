@@ -136,6 +136,10 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 1,
     reason: 'time window of the active-users chart (MYK9-3351), not a list filter',
   },
+  'components/dogs/DogDetails/TitleTracking/TitleTrail.tsx': {
+    count: 1,
+    reason: 'picks which title on a trail shows its qualifying runs (MYK9-3363), not a filter',
+  },
   'features/results-tab/CoinFlipDialog.tsx': {
     count: 1,
     reason: 'a dog in the tie order the coin flip decided (MYK9-1473), not a list filter',

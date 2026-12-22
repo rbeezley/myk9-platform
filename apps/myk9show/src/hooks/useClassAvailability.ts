@@ -207,24 +207,20 @@ export function useClassAvailability(
         const entryLimit = cls.max_entries ?? 0;
         const judgeId = counts.judge_id;
         const judgeDayAvailable = counts.judge_day_available ?? 0;
-        const classOrDaySpots = counts.class_full
-          ? 0
-          : judgeId
-            ? judgeDayAvailable
-            : Math.max(0, entryLimit - counts.entry_count);
-        // MYK9-3355: the show's total limit is one budget over every class; null = no limit.
+        // MYK9-3355: the spots left are the smallest of every limit that applies: the class's own,
+        // its judge's day and the show's total. A class with none of them reads 0 (no limit), as
+        // before; `entryLimit === 0` says "no limit" to the readers.
         const showRemaining: number | null =
           typeof counts.show_remaining === 'number' ? Math.max(0, counts.show_remaining) : null;
         const showFull = showRemaining === 0;
         const classOrJudgeDayFull = counts.class_full || counts.judge_day_full;
-        // A class with no limit of its own reads 0 above; the show's count is then its spots.
-        const hasOwnLimit = counts.class_full || judgeId !== null || entryLimit > 0;
-        const spotsAvailable =
-          showRemaining === null
-            ? classOrDaySpots
-            : hasOwnLimit
-              ? Math.min(classOrDaySpots, showRemaining)
-              : showRemaining;
+        const limits = [
+          ...(counts.class_full ? [0] : []),
+          ...(entryLimit > 0 ? [Math.max(0, entryLimit - counts.entry_count)] : []),
+          ...(judgeId ? [judgeDayAvailable] : []),
+          ...(showRemaining !== null ? [showRemaining] : []),
+        ];
+        const spotsAvailable = limits.length > 0 ? Math.min(...limits) : 0;
 
         return {
           classId: cls.id,

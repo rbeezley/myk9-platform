@@ -133,13 +133,13 @@ export function CartItemCard({
               )}
               {isBlocked && (
                 <Badge variant="destructive" className="text-xs">
-                  {fullReason?.kind === 'judge-day'
-                    ? 'Judge day full'
-                    : fullReason?.kind === 'show'
-                      ? fullReason.spotsLeft > 0
-                        ? 'Show limit reached'
-                        : 'Show full'
-                      : 'Class full'}
+                  {fullReason?.takenByCart
+                    ? 'Not enough spots'
+                    : fullReason?.kind === 'judge-day'
+                      ? 'Judge day full'
+                      : fullReason?.kind === 'show'
+                        ? 'Show full'
+                        : 'Class full'}
                 </Badge>
               )}
             </div>
@@ -155,8 +155,10 @@ export function CartItemCard({
             )}
             {isBlocked && (
               <p className="mb-2 text-sm text-destructive">
-                {fullReasonText} This class is not accepting waitlist entries. Remove it to continue
-                to payment.
+                {fullReasonText}{' '}
+                {fullReason?.takenByCart
+                  ? 'Remove it to continue to payment.'
+                  : 'This class is not accepting waitlist entries. Remove it to continue to payment.'}
               </p>
             )}
 

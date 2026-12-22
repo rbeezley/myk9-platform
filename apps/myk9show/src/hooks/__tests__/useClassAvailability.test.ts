@@ -162,13 +162,28 @@ describe('useClassAvailability', () => {
   });
 
   it('reports open judge-day room as the spots left', async () => {
-    serve([row({ entry_count: 2, judge_id: 'judge-1', judge_day_available: 103 })]);
+    serve([row({ entry_count: 2, judge_id: 'judge-1', judge_day_available: 103 })], null, [
+      { ...CLASS_DATA[0]!, max_entries: 0 },
+    ]);
 
     const result = await renderFor('show-1');
 
     const cls = result.current.classes[0]!;
     expect(cls.isFull).toBe(false);
     expect(cls.spotsAvailable).toBe(103);
+  });
+
+  // Codex round 3: the smallest of every limit that applies, the class's own included.
+  it("caps the spots at the class's own limit when its judge's day and the show have more", async () => {
+    serve(
+      [row({ entry_count: 4, judge_id: 'judge-1', judge_day_available: 40, show_remaining: 10 })],
+      null,
+      [{ ...CLASS_DATA[0]!, max_entries: 5 }]
+    );
+
+    const result = await renderFor('show-1');
+
+    expect(result.current.classes[0]!.spotsAvailable).toBe(1);
   });
 
   // MYK9-3355 (Codex round 2): the show's total limit caps the spots shown, fills every class at

@@ -16,20 +16,43 @@ export function describeCartFullReason(
   reason: CartFullReason | undefined,
   judgeNameById: ReadonlyMap<string, string> = new Map()
 ): string {
-  if (!reason || reason.kind === 'class') return 'This class has no spots left right now.';
+  const byCart = reason?.takenByCart === true;
+  if (!reason || reason.kind === 'class') {
+    return byCart
+      ? "Earlier entries in your cart take this class's last spots right now."
+      : 'This class has no spots left right now.';
+  }
   if (reason.kind === 'show') {
-    if (reason.spotsLeft <= 0) return 'This show has no entry spots left right now.';
+    if (!byCart) return 'This show has no entry spots left right now.';
     return reason.spotsLeft === 1
-      ? 'This show has only 1 entry spot left right now, and earlier classes in your cart take it.'
-      : `This show has only ${reason.spotsLeft} entry spots left right now, and earlier classes in your cart take them.`;
+      ? 'This show has only 1 entry spot left right now, and earlier entries in your cart take it.'
+      : `This show has only ${reason.spotsLeft} entry spots left right now, and earlier entries in your cart take them.`;
   }
 
   const day = formatWeekdayLongMonthDay(reason.showDate);
   const judgeName = judgeNameById.get(reason.judgeId);
-  const whose = judgeName ? `${judgeName}'s judging day` : "One judge's day";
-  return day
-    ? `${whose} on ${day} has no spots left right now.`
-    : `${whose} has no spots left right now.`;
+  const whose = judgeName ? `${judgeName}'s judging day` : "one judge's day";
+  const onDay = day ? `${whose} on ${day}` : whose;
+  if (byCart) return `Earlier entries in your cart take the last spots on ${onDay} right now.`;
+  return `${onDay.charAt(0).toUpperCase()}${onDay.slice(1)} has no spots left right now.`;
+}
+
+/**
+ * MYK9-3355: what a blocked line asks of the exhibitor. A line whose limit was full before this
+ * cart (`takenByCart` unset) is blocked because its class takes no wait list; a line that earlier
+ * entries in this cart crowd out just needs removing, whatever its wait-list setting.
+ */
+export type BlockedCartKind = 'no-waitlist' | 'taken-by-cart' | 'mixed';
+
+export function blockedCartKind(
+  blockedItems: readonly CartItemWithDetails[],
+  fullReasonByItemId: ReadonlyMap<string, CartFullReason>
+): BlockedCartKind {
+  const byCart = blockedItems.filter(
+    item => fullReasonByItemId.get(item.id)?.takenByCart === true
+  ).length;
+  if (byCart === 0) return 'no-waitlist';
+  return byCart === blockedItems.length ? 'taken-by-cart' : 'mixed';
 }
 
 /**
@@ -48,18 +71,14 @@ export function describeBlockedCheckout(
         judgeNameById
       )}`
   );
-  // MYK9-3355: a line past a show's last spots is held back because the show still has room,
-  // not because a wait list is closed.
-  const pastShowSpots = blockedItems.every(item => {
-    const reason = fullReasonByItemId.get(item.id);
-    return reason?.kind === 'show' && reason.spotsLeft > 0;
-  });
-  const action = pastShowSpots
-    ? blockedItems.length === 1
-      ? 'Remove it to continue.'
-      : 'Remove them to continue.'
-    : blockedItems.length === 1
-      ? 'It is not accepting waitlist entries. Remove it to continue.'
-      : 'They are not accepting waitlist entries. Remove them to continue.';
+  const one = blockedItems.length === 1;
+  const action =
+    blockedCartKind(blockedItems, fullReasonByItemId) === 'no-waitlist'
+      ? one
+        ? 'It is not accepting waitlist entries. Remove it to continue.'
+        : 'They are not accepting waitlist entries. Remove them to continue.'
+      : one
+        ? 'Remove it to continue.'
+        : 'Remove them to continue.';
   return `${lines.join(' ')} ${action}`;
 }

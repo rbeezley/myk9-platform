@@ -48,6 +48,7 @@ DECLARE
   v_open date;
   v_close date;
   v_draw date;
+  v_stops timestamp;
   v_new_open date;
   v_new_close date;
   v_new_draw date;
@@ -120,6 +121,13 @@ BEGIN
   v_new_close := CASE WHEN v_shift THEN v_close + v_delta ELSE v_close END;
   v_new_draw := CASE WHEN v_shift THEN v_draw + v_delta ELSE v_draw END;
 
+  -- When draw requests stop: ask the rule the server enforces, never a copy of it. It gives the
+  -- instant after the last open minute; a shift moves every input alike, so the new day is this
+  -- one plus the same days.
+  IF v_show.entry_method = 'random_draw' THEN
+    v_stops := (private.show_draw_closes_at(p_show_id) - interval '1 minute') AT TIME ZONE v_tz;
+  END IF;
+
   v_draw_ran := EXISTS (SELECT 1 FROM public.draw_runs d WHERE d.show_id = p_show_id);
 
   -- What the preview showed: the trial days and the entry window.
@@ -128,7 +136,7 @@ BEGIN
     v_show.entry_open_date::text, v_show.entry_open_time::text,
     v_show.entry_close_date::text, v_show.entry_close_time::text,
     v_show.draw_close_date::text, v_show.draw_close_time::text,
-    v_show.status, v_show.accepts_day_of_entries::text,
+    v_show.status, v_show.accepts_day_of_entries::text, v_show.entry_method,
     v_show.draw_held_on::text, v_show.early_discount_ends_on::text));
 
   -- ---- What stops the move -------------------------------------------------
@@ -248,9 +256,9 @@ BEGIN
     'entry_close_time', v_show.entry_close_time,
     'new_entry_close', v_new_close,
     'draw_ran', v_draw_ran,
-    'draw_close', v_draw,
-    'draw_close_time', v_show.draw_close_time,
-    'new_draw_close', v_new_draw,
+    'draw_close', v_stops::date,
+    'draw_close_time', v_stops::time,
+    'new_draw_close', v_stops::date + CASE WHEN v_shift THEN v_delta ELSE 0 END,
     'draw_held_on', v_show.draw_held_on,
     'early_discount_ends', v_show.early_discount_ends_on,
     'waitlist_close', (v_show.waitlist_close_date AT TIME ZONE 'UTC')::date,

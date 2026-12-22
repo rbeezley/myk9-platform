@@ -6,7 +6,8 @@
 -- is refused; 5 shifting the window crosses the March daylight-saving change without moving a
 -- day; 6 moving earlier with entries closing after the new first day is blocked and writes
 -- nothing; 7 a day-of show is blocked unless the window moves with it; 8 a started trial, the
--- same day and a past day are blocked; 9 so is a dog in the ring.
+-- same day and a past day are blocked; 9 so is a dog in the ring; 10 the draw
+-- deadline shown is the one in force.
 --
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/myk9_3282_move_show_trial_days_test.sql
 -- All fixtures roll back.
@@ -196,5 +197,18 @@ INSERT INTO public.entries (show_id, trial_id, class_id, dog_id, entry_status, i
 VALUES (pg_temp.uid(1, 4), pg_temp.uid(14, 1), pg_temp.uid(93, 1), pg_temp.uid(94, 1), 'confirmed', true);
 SELECT pg_temp.check_eq('9 in the ring', pg_temp.blockers(pg_temp.mv(4, pg_temp.d(3, 10), false, true)), 'trial_started');
 SELECT pg_temp.check_eq('9 nothing moved', pg_temp.days(4), pg_temp.list(pg_temp.d(3, 3), pg_temp.d(3, 4), pg_temp.d(3, 4)));
+
+-- 10. The draw deadline shown is the one in force: the entry close when it comes first, and none
+-- on a show that does not draw.
+SELECT pg_temp.mk_show(5, pg_temp.d(2, 20));
+UPDATE public.shows SET draw_close_date = pg_temp.d(3, 1)::timestamp AT TIME ZONE 'UTC'
+ WHERE id = pg_temp.uid(1, 5);
+SELECT pg_temp.check_eq('10 not a draw show', pg_temp.mv(5, pg_temp.d(3, 10), true, false) ->> 'draw_close', NULL);
+UPDATE public.shows SET entry_method = 'random_draw' WHERE id = pg_temp.uid(1, 5);
+SELECT pg_temp.check_eq('10 entry close first', pg_temp.mv(5, pg_temp.d(3, 10), true, false) ->> 'draw_close', pg_temp.d(2, 20)::text);
+SELECT pg_temp.check_eq('10 shifted', pg_temp.mv(5, pg_temp.d(3, 10), true, false) ->> 'new_draw_close', (pg_temp.d(2, 20) + 7)::text);
+UPDATE public.shows SET draw_close_date = pg_temp.d(2, 1)::timestamp AT TIME ZONE 'UTC'
+ WHERE id = pg_temp.uid(1, 5);
+SELECT pg_temp.check_eq('10 period end first', pg_temp.mv(5, pg_temp.d(3, 10), true, false) ->> 'draw_close', pg_temp.d(2, 1)::text);
 
 ROLLBACK;

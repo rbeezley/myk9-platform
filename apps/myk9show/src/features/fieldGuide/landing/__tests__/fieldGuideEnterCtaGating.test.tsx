@@ -1,55 +1,83 @@
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { NO_CLASSES_COPY } from '@/features/_shared/landing/pendingEntryCopy';
 import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@/test/utils/testUtils';
-import { TopStrip } from '../sections/TopStrip';
+import { render, screen } from '@/test/utils/testUtils';
+import { Hero } from '../sections/Hero';
+import type { LandingData } from '@/features/_shared/landing/landingData';
 import { FinalCtaSection } from '../sections/FinalCtaSection';
 
 const ENTRY_URL = '/shows/show-1/register';
 
 describe('FieldGuide Enter CTA gating', () => {
-  describe('TopStrip', () => {
-    const baseProps = {
-      showCode: 'AKC-2026',
+  describe('Hero', () => {
+    const data: LandingData = {
+      clubName: 'Heartland Scent Work Club',
+      showName: 'Heartland Scent Work Classic',
+      showSubtitle: 'AKC Licensed Trial · 1 Trial',
+      welcomeText: null,
+      trialChairName: null,
+      entryOpenDate: null,
+      entryCloseDate: null,
+      confirmationDate: null,
+      trialStartDate: '2027-02-05',
+      trialEndDate: '2027-02-06',
+      timezone: 'America/Chicago',
+      venueName: null,
+      venueAddress: '100 Dog Show Lane',
+      venueCity: null,
+      trials: [],
+      judges: [],
+      entryCount: null,
+      entryLimit: null,
+      fees: [],
+      accommodations: [],
+      vetClinic: null,
+      coverImageUrl: null,
+      pullQuote: null,
+      pullQuoteAttribution: null,
+      hospitalityNotes: null,
+      awardsDescription: null,
+      houseRulesNotes: null,
+      secretaryName: null,
+      secretaryEmail: null,
       licenseLanguage: 'AKC Licensed Trial',
+      memberClubLanguage: '',
+      journeySteps: [],
       entryWizardUrl: ENTRY_URL,
-      classesHref: null,
-      entryLimit: 360,
     };
+    const hero = (canEnterOnline: boolean, entryClosed = false) => (
+      <Hero
+        show={null}
+        data={data}
+        town={null}
+        mapsTarget=""
+        classElements={[]}
+        classesHref={null}
+        canEnterOnline={canEnterOnline}
+        entryClosed={entryClosed}
+      />
+    );
 
-    it('labels its section navigation with descriptive link names', () => {
-      render(<TopStrip {...baseProps} />);
-
-      const nav = screen.getByRole('navigation', { name: 'Show sections' });
-      expect(within(nav).getByRole('link', { name: 'Welcome' })).toHaveAttribute('href', '#§01');
-      expect(screen.getByRole('link', { name: 'Enter show' })).toHaveAttribute('href', ENTRY_URL);
-    });
-
-    it('renders the Enter link when canEnterOnline is omitted (default true)', () => {
-      render(<TopStrip {...baseProps} />);
-      const link = screen.getByRole('link', { name: /enter/i });
-      expect(link).toHaveAttribute('href', ENTRY_URL);
-    });
-
-    it('renders the Enter link when canEnterOnline is true', () => {
-      render(<TopStrip {...baseProps} canEnterOnline />);
-      const link = screen.getByRole('link', { name: /enter/i });
-      expect(link).toHaveAttribute('href', ENTRY_URL);
-    });
-
-    it('hides the Enter link and shows fallback when canEnterOnline is false', () => {
-      render(
-        <PendingEntryCopyProvider value={NO_CLASSES_COPY}>
-          <TopStrip {...baseProps} canEnterOnline={false} />
-        </PendingEntryCopyProvider>
+    it('offers Enter and says entries are open', () => {
+      render(hero(true));
+      expect(screen.getByRole('link', { name: 'Enter this show' })).toHaveAttribute(
+        'href',
+        ENTRY_URL
       );
-      expect(screen.queryByRole('link', { name: /enter/i })).toBeNull();
+      expect(screen.getByText('Entries open')).toBeInTheDocument();
+    });
+
+    it('hides Enter and says why when entry is pending', () => {
+      render(
+        <PendingEntryCopyProvider value={NO_CLASSES_COPY}>{hero(false)}</PendingEntryCopyProvider>
+      );
+      expect(screen.queryByRole('link', { name: 'Enter this show' })).toBeNull();
       expect(screen.getByText('Classes pending')).toBeInTheDocument();
     });
 
-    it('shows closed-entry copy when entries are closed', () => {
-      render(<TopStrip {...baseProps} canEnterOnline={false} entryClosed />);
-      expect(screen.queryByRole('link', { name: /enter/i })).toBeNull();
+    it('says entries are closed', () => {
+      render(hero(false, true));
+      expect(screen.queryByRole('link', { name: 'Enter this show' })).toBeNull();
       expect(screen.getByText('Entries closed')).toBeInTheDocument();
       expect(screen.queryByText('Classes pending')).not.toBeInTheDocument();
     });
@@ -57,7 +85,6 @@ describe('FieldGuide Enter CTA gating', () => {
 
   describe('FinalCtaSection', () => {
     const baseProps = {
-      entryWizardUrl: ENTRY_URL,
       classesHref: null,
       entryCloseDate: '2026-06-10',
       timezone: 'America/New_York',

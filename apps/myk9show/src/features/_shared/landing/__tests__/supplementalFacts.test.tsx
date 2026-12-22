@@ -32,7 +32,6 @@ describe('shared supplemental facts in formerly divergent landing styles', () =>
   it('renders Field Guide awards and house rules in the existing schedule section', () => {
     render(
       <FieldGuideScheduleSection
-        items={[]}
         hospitalityNotes={null}
         awardsDescription={awards}
         houseRulesNotes={houseRules}

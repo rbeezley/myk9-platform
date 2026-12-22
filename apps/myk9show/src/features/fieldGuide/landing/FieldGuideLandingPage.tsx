@@ -1,30 +1,34 @@
-import type { EntryPendingReason } from '@/utils/entryStatusUtils';
 import { useEffect } from 'react';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
+import type { EntryPendingReason } from '@/utils/entryStatusUtils';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
+import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
-import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
-import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
-import { ensureFieldGuideFontsLoaded, FIELD_GUIDE_DISPLAY_FAMILY } from '../fonts';
-import { useFieldGuideLandingData } from './useFieldGuideLandingData';
-import { fieldGuideColors, fieldGuideSpacing } from '../tokens';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
-import { TopStrip } from './sections/TopStrip';
-import { DataGridHero } from './sections/DataGridHero';
+import { useLandingShowData } from '@/features/_shared/landing/useLandingShowData';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
+import { formatVenueAddress } from '@/utils/venueMaps';
+import { ensureFieldGuideParkFontsLoaded } from '../fonts';
+import { Hero } from './sections/Hero';
+import { SectionNav, type SectionLink } from './sections/SectionNav';
 import { WelcomeSection } from './sections/WelcomeSection';
 import { ParticularsSection } from './sections/ParticularsSection';
 import { JudgesSection } from './sections/JudgesSection';
 import { RosterSection } from './sections/RosterSection';
 import { ScheduleSection } from './sections/ScheduleSection';
-import { PlanSection } from './sections/PlanSection';
+import { VenueSection } from './sections/VenueSection';
 import { OfficersSection } from './sections/OfficersSection';
 import { FinalCtaSection } from './sections/FinalCtaSection';
 import { FieldGuideFooter } from './sections/FieldGuideFooter';
-import '../fieldGuide.css';
+import { Landscape } from './sections/Landscape';
+import fern from './art/fern.webp';
+import watsonia from './art/watsonia.webp';
+import pomegranate from './art/pomegranate.webp';
+import './fieldGuideLanding.css';
 
 interface FieldGuideLandingPageProps {
   show: Show | null | undefined;
@@ -35,22 +39,21 @@ interface FieldGuideLandingPageProps {
   entryPendingReason?: EntryPendingReason | undefined;
 }
 
-/**
- * Field-Guide-style public trial landing page. Renders when
- * `getShowStyle(show) === 'fieldGuide'`.
- *
- * Field Guide is fully fixed (no per-club brand color), so unlike
- * Banner there's no `style` prop carrying a CSS-var bundle — the
- * `[data-field-guide]` scope picks up the palette from `fieldGuide.css`.
- */
-// MYK9-2041: the shared policy and premium sections take the page's column, like
-// the sections around them; the class alone sets padding only on narrow screens.
-const SHARED_SECTION_STYLE = {
-  maxWidth: fieldGuideSpacing.contentMax,
-  margin: '0 auto',
-  padding: `${fieldGuideSpacing.sectionPaddingY}px ${fieldGuideSpacing.pageGutterX}px`,
-} as const;
+function Fern() {
+  return (
+    <div className="fgl-fern" aria-hidden="true">
+      <img src={fern} alt="" />
+      <img src={fern} alt="" />
+    </div>
+  );
+}
 
+/**
+ * Field Guide public show page, renders when `getShowStyle(show) === 'fieldGuide'`.
+ *
+ * INTENT: an outdoor park guide an exhibitor can read standing outside with a leash in one
+ * hand: what, when, where, cost, open or closed, and how to enter on the first screen.
+ */
 export function FieldGuideLandingPage({
   show,
   trial,
@@ -59,65 +62,82 @@ export function FieldGuideLandingPage({
   entryPendingReason,
 }: FieldGuideLandingPageProps) {
   useEffect(() => {
-    ensureFieldGuideFontsLoaded();
+    ensureFieldGuideParkFontsLoaded();
   }, []);
 
-  const data = useFieldGuideLandingData(show, trial, allTrials);
+  const data = useLandingShowData(show, trial, allTrials);
   const classesHref = publicClassesHref(show);
-  const entryCountdown = useEntryCountdown(data.entryCloseDate, data.timezone, data.entryWindow);
-  const entryClosed = entryCountdown.closed;
-  // `entryPendingReason` matters as much as closed: a show whose entries open
-  // months from now must not advertise an entry CTA that dead-ends.
+  const countdown = useEntryCountdown(data.entryCloseDate, data.timezone, data.entryWindow);
+  const entryClosed = countdown.closed;
+  // A show whose entries open months from now must not advertise an Enter that dead-ends.
   const canEnterOnline = hasEntryClassInventory !== false && !entryClosed && !entryPendingReason;
+  const classElements = [
+    ...new Set(
+      buildOfferedClasses(show).flatMap(offered => offered.elements.map(item => item.element))
+    ),
+  ];
+  const officers = data.clubOfficers ?? [];
+  const town = formatVenueAddress([show?.city, show?.state]) || null;
+  const mapsTarget =
+    formatVenueAddress([show?.venueName, show?.address, show?.city, show?.state, show?.zipCode]) ||
+    formatVenueAddress([show?.location]);
+  const description = `${data.showName}: ${data.showSubtitle}`;
+
+  const links: SectionLink[] = [
+    ...(classesHref ? [{ id: classesHref.slice(1), label: 'Classes' }] : []),
+    ...(data.judges.length ? [{ id: 'judges', label: 'Judges' }] : []),
+    ...(data.trials.some(item => item.date) ? [{ id: 'schedule', label: 'Schedule' }] : []),
+    { id: 'venue', label: 'Venue' },
+    { id: 'entry-info', label: 'Entry info' },
+  ];
 
   return (
-    <div data-field-guide className="min-h-screen">
+    <div data-field-guide className="fgl">
       <title>
         {data.showName} · {data.clubName}
       </title>
-      <meta
-        name="description"
-        content={data.welcomeText ?? `${data.showName} — ${data.showSubtitle}`}
-      />
+      <meta name="description" content={data.welcomeText ?? description} />
       <meta property="og:title" content={`${data.showName} · ${data.clubName}`} />
       <meta property="og:description" content={data.showSubtitle} />
       <meta property="og:type" content="event" />
       <meta property="og:url" content={typeof window !== 'undefined' ? window.location.href : ''} />
+      {data.coverImageUrl && <meta property="og:image" content={data.coverImageUrl} />}
       <meta name="twitter:card" content="summary" />
 
-      <TopStrip
-        showCode={data.showCode}
-        licenseLanguage={data.licenseLanguage}
-        entryWizardUrl={data.entryWizardUrl}
-        entryLimit={data.entryLimit}
+      <Hero
+        show={show}
+        data={data}
+        town={town}
+        mapsTarget={mapsTarget}
+        classElements={classElements}
+        classesHref={classesHref}
         canEnterOnline={canEnterOnline}
         entryClosed={entryClosed}
       />
-
-      <DataGridHero
-        showName={data.showName}
-        showSubtitle={data.showSubtitle}
-        heroChips={[
-          {
-            label: entryPendingReason === 'cancelled' ? 'CANCELLED' : 'OPEN',
-            variant: 'orange',
-          },
-          { label: data.licenseLanguage.toUpperCase() },
-          {
-            label: `${data.trials.length} TRIAL${data.trials.length === 1 ? '' : 'S'}`,
-            variant: 'cyan',
-          },
-        ]}
-        description={data.welcomeText}
-        cells={data.quickRefCells}
-      />
+      <SectionNav links={links} />
 
       <main>
-        <WelcomeSection
-          welcomeText={data.welcomeText}
-          trialChairName={data.trialChairName}
-          trialChairEmail={data.trialChairEmail}
+        {/* Botanical plates in the margins, only where the screen has margin to spare. */}
+        <img className="fgl-plate fgl-plate-left" src={watsonia} alt="" loading="lazy" />
+        <img className="fgl-plate fgl-plate-right" src={pomegranate} alt="" loading="lazy" />
+        <WelcomeSection welcomeText={data.welcomeText} trialChairName={data.trialChairName} />
+        <OfferedClassesSection show={show} className="fgl-section fgl-column" />
+        <Fern />
+        <JudgesSection judges={data.judges} />
+        <ScheduleSection
+          trials={data.trials}
+          timezone={data.timezone}
+          hospitalityNotes={data.hospitalityNotes}
+          awardsDescription={data.awardsDescription}
+          houseRulesNotes={data.houseRulesNotes}
         />
+        <VenueSection
+          venueLine={data.venueAddress}
+          mapsTarget={mapsTarget}
+          accommodations={data.accommodations}
+          vetClinic={data.vetClinic}
+        />
+        <Fern />
         <ParticularsSection
           licenseLanguage={data.licenseLanguage}
           entryOpenDate={data.entryOpenDate}
@@ -129,84 +149,55 @@ export function FieldGuideLandingPage({
           trialsCount={data.trials.length}
           timezone={data.timezone}
         />
-        <WithdrawalPolicySection
-          showId={show?.id}
-          className="fg-section"
-          style={SHARED_SECTION_STYLE}
-        />
-        <RecordingFeeSection
-          statement={data.recordingFee}
-          className="fg-section"
-          style={SHARED_SECTION_STYLE}
-        />
+        <WithdrawalPolicySection showId={show?.id} className="fgl-section fgl-column" />
+        <RecordingFeeSection statement={data.recordingFee} className="fgl-section fgl-column" />
         <ScoutingStatementSection
           statement={data.scoutingStatement}
-          className="fg-section"
-          style={SHARED_SECTION_STYLE}
+          className="fgl-section fgl-column"
         />
-        <PremiumDownloadSection show={show} className="fg-section" style={SHARED_SECTION_STYLE} />
-        <JudgesSection judges={data.judges} trialsCount={data.trials.length} />
-        <RosterSection
-          entryCount={data.entryCount}
-          entryLimit={data.entryLimit}
-          entryOpenDate={data.entryOpenDate}
-          entryCloseDate={data.entryCloseDate}
-          entryWindow={data.entryWindow}
-          timezone={data.timezone}
-        />
-        <ScheduleSection
-          items={data.onTheDay}
-          hospitalityNotes={data.hospitalityNotes}
-          awardsDescription={data.awardsDescription}
-          houseRulesNotes={data.houseRulesNotes}
-        />
-        <PlanSection accommodations={data.accommodations} />
+        <RosterSection entryCount={data.entryCount} entryLimit={data.entryLimit} />
         <OfficersSection
-          officers={data.officers}
+          officers={officers}
           secretaryName={data.secretaryName}
           secretaryEmail={data.secretaryEmail}
         />
+        <FinalCtaSection
+          classesHref={classesHref}
+          entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
+          timezone={data.timezone}
+          entryLimit={data.entryLimit}
+          canEnterOnline={canEnterOnline}
+          entryClosed={entryClosed}
+        />
       </main>
 
-      <OfferedClassesSection show={show} className="fg-section" />
-
-      <FinalCtaSection
-        entryWizardUrl={data.entryWizardUrl}
-        classesHref={classesHref}
-        entryCloseDate={data.entryCloseDate}
-        entryWindow={data.entryWindow}
-        timezone={data.timezone}
-        entryLimit={data.entryLimit}
-        canEnterOnline={canEnterOnline}
-        entryClosed={entryClosed}
-      />
-
+      {data.coverImageUrl && (
+        <div className="fgl-band">
+          <Landscape seed={data.clubName} />
+        </div>
+      )}
       <FieldGuideFooter
-        showCode={data.showCode}
         clubName={data.clubName}
+        clubKnown={data.clubKnown !== false}
+        town={town}
         memberClubLanguage={data.memberClubLanguage}
-        licenseLanguage={data.licenseLanguage}
         venueAddress={data.venueAddress}
-        secretaryName={data.secretaryName}
-        secretaryEmail={data.secretaryEmail}
       />
 
-      {/* MYK9-633: last child, after the footer — see StickyEntryCtaBar's
-          doc comment for why placement matters. */}
+      {/* MYK9-633: last child, after the footer — see StickyEntryCtaBar's doc comment. */}
       <StickyEntryCtaBar
         entryWizardUrl={data.entryWizardUrl}
         canShowEntryCta={canEnterOnline}
-        label="ENTER →"
-        ariaLabel="Enter show"
+        label="Enter this show"
         surface={{
-          background: fieldGuideColors.ink,
-          buttonBackground: fieldGuideColors.orange,
-          buttonColor: fieldGuideColors.paper,
-          fontFamily: FIELD_GUIDE_DISPLAY_FAMILY,
+          background: '#fffdf7',
+          borderTop: '1px solid #b9ad92',
+          buttonBackground: '#ad4413',
+          buttonColor: '#ffffff',
+          fontFamily: "'Public Sans', system-ui, sans-serif",
           fontWeight: 700,
-          fontSize: 14,
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
+          fontSize: 18,
         }}
       />
     </div>

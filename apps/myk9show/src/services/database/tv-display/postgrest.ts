@@ -88,10 +88,17 @@ function mapRpcEntry(raw: TVBoardEntryRow): TVEntry {
   };
 }
 
+/** Reads the show's judge names; the board and the results can share one read per refresh. */
+export type LoadJudgeNames = () => Promise<Map<string, string>>;
+
 export async function getPostgrestTVDisplayData(
   showId: string,
-  trialId?: string
+  trialId?: string,
+  loadJudgeNames: LoadJudgeNames = () => fetchJudgeNamesByClass(showId)
 ): Promise<TVDisplayData> {
+  // Started before the first await so a refresh's two reads share it. It never rejects.
+  const judgeNames = loadJudgeNames();
+
   const { data: showData, error: showError } = await supabase
     .from('shows')
     .select('id, name, start_date, end_date')
@@ -126,7 +133,7 @@ export async function getPostgrestTVDisplayData(
   const [entryData, entryCounts, judgeNamesByClass] = await Promise.all([
     fetchTVBoardEntries(showId, classIds),
     fetchTVEntryCounts(showId, classIds),
-    fetchJudgeNamesByClass(showId),
+    judgeNames,
   ]);
 
   const classIdByEntryId = new Map<string, string>(
@@ -170,8 +177,11 @@ export async function getPostgrestTVDisplayData(
 
 export async function getPostgrestTVDisplayResults(
   showId: string,
-  trialId?: string
+  trialId?: string,
+  loadJudgeNames: LoadJudgeNames = () => fetchJudgeNamesByClass(showId)
 ): Promise<TVCompletedClass[]> {
+  const judgeNames = loadJudgeNames();
+
   let classQuery = supabase
     .from('classes')
     .select(
@@ -191,7 +201,7 @@ export async function getPostgrestTVDisplayResults(
   const classIds = classData.map(c => c.id);
   const [entryCounts, judgeNamesByClass] = await Promise.all([
     fetchTVEntryCounts(showId, classIds),
-    fetchJudgeNamesByClass(showId),
+    judgeNames,
   ]);
   // INTENT: The TV display is a public surface. Read results through
   // view_public_entry_results so the release gate and the result-visibility

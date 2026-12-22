@@ -43,7 +43,7 @@ describe('useTVRealtime', () => {
     vi.useRealTimers();
   });
 
-  it('subscribes through the shared show channel and invalidates on a signal', () => {
+  it('subscribes through the shared show channel and invalidates on a signal', async () => {
     const { Wrapper, qc } = makeWrapper();
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
     renderHook(() => useTVRealtime('show-1'), { wrapper: Wrapper });
@@ -53,11 +53,14 @@ describe('useTVRealtime', () => {
       expect.any(Function),
       expect.any(Function)
     );
-    act(() => changeHandler?.({ table: 'entries' }));
+    await act(async () => {
+      changeHandler?.({ table: 'entries' });
+      await vi.advanceTimersByTimeAsync(500);
+    });
     expect(invalidate).toHaveBeenCalledTimes(2);
   });
 
-  it('reports connected when subscribed and polls after a channel error', () => {
+  it('reports connected when subscribed and polls after a channel error', async () => {
     const { Wrapper, qc } = makeWrapper();
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
     const { result } = renderHook(() => useTVRealtime('show-1'), { wrapper: Wrapper });
@@ -66,9 +69,9 @@ describe('useTVRealtime', () => {
     expect(result.current.isConnected).toBe(true);
 
     invalidate.mockClear();
-    act(() => {
+    await act(async () => {
       statusHandler?.('CHANNEL_ERROR');
-      vi.advanceTimersByTime(30_000);
+      await vi.advanceTimersByTimeAsync(30_000);
     });
     expect(result.current.isConnected).toBe(false);
     expect(invalidate).toHaveBeenCalledTimes(2);

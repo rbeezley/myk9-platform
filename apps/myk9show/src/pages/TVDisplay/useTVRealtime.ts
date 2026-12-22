@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '@/lib/queryClient';
 import { subscribeToShowChanges } from '@/features/show-live-sync/showChangeSignal';
+import { createTVRefresher } from './tvRefresher';
 
 const POLL_INTERVAL_MS = 30_000;
 
@@ -17,27 +17,32 @@ export function useTVRealtime(showId: string): TVRealtimeState {
   useEffect(() => {
     if (!showId) return;
 
-    const invalidate = () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.tvClasses(showId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.tvResults(showId) });
-    };
+    const refresher = createTVRefresher(queryClient, showId);
 
-    const unsubscribe = subscribeToShowChanges(showId, invalidate, status => {
-      const connected = status === 'SUBSCRIBED';
-      setIsConnected(connected);
+    const unsubscribe = subscribeToShowChanges(
+      showId,
+      signal => {
+        // The board shows no paperwork data.
+        if (signal.table !== 'paperwork_prints') refresher.changed();
+      },
+      status => {
+        const connected = status === 'SUBSCRIBED';
+        setIsConnected(connected);
 
-      if (!connected && !pollRef.current) {
-        pollRef.current = setInterval(invalidate, POLL_INTERVAL_MS);
+        if (!connected && !pollRef.current) {
+          pollRef.current = setInterval(refresher.poll, POLL_INTERVAL_MS);
+        }
+        if (connected && pollRef.current) {
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+          refresher.catchUp(); // Refresh immediately on reconnect
+        }
       }
-      if (connected && pollRef.current) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-        invalidate(); // Refresh immediately on reconnect
-      }
-    });
+    );
 
     return () => {
       unsubscribe();
+      refresher.dispose();
       if (pollRef.current) {
         clearInterval(pollRef.current);
         pollRef.current = null;

@@ -98,7 +98,10 @@ export function useEntitlement(): UseEntitlementResult {
     queryKey,
     queryFn: fetchOwnEntitlementContext,
     enabled: !!user?.id,
-    staleTime: 0,
+    // MYK9-3339: consumers mounting within the interval share one answer. The boundary timeout
+    // below still rereads at trustedUntil, writes invalidate the key, and the server decides
+    // every save.
+    staleTime: ENTITLEMENT_MAX_STALE_MS,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });

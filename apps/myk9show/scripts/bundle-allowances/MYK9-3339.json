@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3339",
+  "kb": 1,
+  "reason": "Remembering which clubs have published a first show adds a small module and storage key, with main already within 1 KB of the cap."
+}

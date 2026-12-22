@@ -71,6 +71,21 @@ describe('useEntitlement', () => {
     expect(result.current.canAuthorizePremium).toBe(true);
   });
 
+  it('a consumer mounting later reuses the fresh answer (MYK9-3339)', async () => {
+    mockFetchOwnEntitlementContext.mockResolvedValue(activePaidContext());
+
+    const { result, queryClient } = renderWithClient();
+    await waitFor(() => expect(result.current.isTrusted).toBe(true));
+
+    const later = renderHook(() => useEntitlement(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    });
+    expect(later.result.current.canAuthorizePremium).toBe(true);
+    expect(mockFetchOwnEntitlementContext).toHaveBeenCalledTimes(1);
+  });
+
   it('no trusted result exists: query errors before any successful load -> fail closed', async () => {
     mockFetchOwnEntitlementContext.mockRejectedValue(new Error('network down'));
 

@@ -91,6 +91,12 @@ export const STORAGE_KEYS = {
    */
   PREMIUM_INCLUDED: 'myk9:premium-included',
 
+  /**
+   * Club ids known to have published a first show (MYK9-3339). That never goes back, and published
+   * shows are public, so it is safe to keep across sign-out.
+   */
+  PUBLISHED_CLUBS: 'myk9:published-clubs',
+
   // ==========================================================================
   // Security (Handled by SecureStorage, not direct localStorage)
   // ==========================================================================

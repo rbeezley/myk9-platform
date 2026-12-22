@@ -180,7 +180,7 @@ const UpcomingShowsSection: React.FC<UpcomingShowsSectionProps> = ({
     }
 
     // The generic name: this section has no dog record to take one from.
-    const coOwnerNote = coOwner && upcoming.length === 0 ? coOwnerEntriesNote('the dog') : null;
+    const coOwnerNote = coOwner ? coOwnerEntriesNote('the dog') : null;
 
     if (!hasContent) {
       if (coOwnerNote) {

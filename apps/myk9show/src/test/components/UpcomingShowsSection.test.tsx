@@ -110,9 +110,15 @@ describe('UpcomingShowsSection', () => {
       render(<UpcomingShowsSection {...defaultProps} coOwner />);
 
       expect(screen.queryByText('No Upcoming Shows')).toBeNull();
-      expect(
-        screen.getByText(/As a co-owner, you only see entries you handle/)
-      ).toBeInTheDocument();
+      expect(screen.getByText(/As a co-owner, you may not see every entry/)).toBeInTheDocument();
+    });
+
+    it('does not count only the entries a co-owner can read', () => {
+      useEntriesByDogQueryMock.mockReturnValue(resolved([entryRow()]));
+      render(<UpcomingShowsSection {...defaultProps} coOwner />);
+
+      expect(screen.queryByText(/1 entry upcoming/)).toBeNull();
+      expect(screen.getByText(/As a co-owner, you may not see every entry/)).toBeInTheDocument();
     });
 
     it('does not count zero entries for a co-owner who has external shows', () => {
@@ -122,9 +128,7 @@ describe('UpcomingShowsSection', () => {
       render(<UpcomingShowsSection {...defaultProps} coOwner />);
 
       expect(screen.queryByText(/0 entries/)).toBeNull();
-      expect(
-        screen.getByText(/As a co-owner, you only see entries you handle/)
-      ).toBeInTheDocument();
+      expect(screen.getByText(/As a co-owner, you may not see every entry/)).toBeInTheDocument();
     });
 
     it.each(

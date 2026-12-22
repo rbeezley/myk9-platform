@@ -3,4 +3,4 @@
  * (`entries_select`), so a co-owner's empty read never means "not entered" (MYK9-3384).
  */
 export const coOwnerEntriesNote = (dogName: string) =>
-  `As a co-owner, you only see entries you handle. Ask ${dogName}'s owner what else is entered.`;
+  `As a co-owner, you may not see every entry. Ask ${dogName}'s owner what else is entered.`;

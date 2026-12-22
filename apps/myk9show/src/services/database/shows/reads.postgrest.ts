@@ -6,7 +6,7 @@ import { supabase, createDatabaseError } from '../supabaseClient';
 export const PUBLIC_SHOW_STATUSES = ['published', 'upcoming', 'in_progress', 'completed'];
 
 interface ShowVisibilityFilterable<Q> {
-  in(column: 'status', values: string[]): Q;
+  or(filters: string): Q;
   is(column: 'deleted_at', value: null): Q;
 }
 
@@ -17,11 +17,16 @@ interface ShowVisibilityFilterable<Q> {
  * public read states both filters so it means the same thing whoever runs it
  * (MYK9-768, MYK9-779, MYK9-780).
  *
- * 'cancelled' is asked for by status alone: the server decides which cancelled shows had
- * been public (MYK9-3356), so this filter also works before that migration is applied.
+ * A cancelled show needs the publication stamp stated here too: a ringside staff passcode
+ * reads its own show through shows_select whatever the status, so RLS alone would list a
+ * cancelled draft on their public pages (MYK9-3356).
  */
 export function onlyPublicShows<Q extends ShowVisibilityFilterable<Q>>(query: Q): Q {
-  return query.in('status', [...PUBLIC_SHOW_STATUSES, 'cancelled']).is('deleted_at', null);
+  return query
+    .or(
+      `status.in.(${PUBLIC_SHOW_STATUSES.join(',')}),and(status.eq.cancelled,first_public_at.not.is.null)`
+    )
+    .is('deleted_at', null);
 }
 
 export async function postgrestGetPublicShows() {

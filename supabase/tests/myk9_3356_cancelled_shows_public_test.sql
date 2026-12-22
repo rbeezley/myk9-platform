@@ -23,18 +23,40 @@ INSERT INTO public.user_roles (user_id, role_id, is_active, auth_user_id)
 SELECT '00000000-0000-0000-0000-000003356010', id, true, '00000000-0000-0000-0000-000003356100'
   FROM public.roles WHERE name = 'site_admin';
 
--- 21 was published then cancelled; 31 is a draft that was cancelled.
+-- A show inserted already published is stamped too.
+SAVEPOINT direct_publish;
+INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status)
+VALUES ('00000000-0000-0000-0000-000003356061', 'MYK9-3356 Direct', 'AKC', current_date + 30,
+        current_date + 30, '00000000-0000-0000-0000-000003356001', 'published');
+DO $$
+BEGIN
+  IF (SELECT first_public_at FROM public.shows WHERE id = '00000000-0000-0000-0000-000003356061') IS NULL THEN
+    RAISE EXCEPTION 'FAIL stamp: a published insert was not stamped';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT direct_publish;
+
+-- 21 is a draft that is published and later cancelled (the usual path); 31 a cancelled draft.
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status, first_public_at)
 VALUES
   ('00000000-0000-0000-0000-000003356021', 'MYK9-3356 Public', 'AKC', current_date + 30,
-   current_date + 30, '00000000-0000-0000-0000-000003356001', 'published', NULL),
+   current_date + 30, '00000000-0000-0000-0000-000003356001', 'draft', NULL),
   ('00000000-0000-0000-0000-000003356031', 'MYK9-3356 Draft', 'AKC', current_date + 30,
    current_date + 30, '00000000-0000-0000-0000-000003356001', 'draft', now());
 
 DO $$
 BEGIN
+  IF (SELECT first_public_at FROM public.shows WHERE id = '00000000-0000-0000-0000-000003356021') IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL stamp: a draft was stamped';
+  END IF;
+END $$;
+
+UPDATE public.shows SET status = 'published' WHERE id = '00000000-0000-0000-0000-000003356021';
+
+DO $$
+BEGIN
   IF (SELECT first_public_at FROM public.shows WHERE id = '00000000-0000-0000-0000-000003356021') IS NULL THEN
-    RAISE EXCEPTION 'FAIL stamp: a published insert was not stamped';
+    RAISE EXCEPTION 'FAIL stamp: publishing a draft did not stamp it';
   END IF;
   IF (SELECT first_public_at FROM public.shows WHERE id = '00000000-0000-0000-0000-000003356031') IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL stamp: a caller set first_public_at on a draft';

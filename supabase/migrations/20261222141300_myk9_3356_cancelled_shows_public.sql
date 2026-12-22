@@ -29,6 +29,9 @@ COMMENT ON COLUMN public.shows.first_public_at IS
 -- queued only for a show cancelled from a public status (MYK9-2127). Runs before the trigger,
 -- which would otherwise discard the value. Public shows need no backfill: cancelling one stamps
 -- it from OLD.status.
+-- The unproven rows were reviewed on 2026-12-22 (pre-launch): every cancelled show without that
+-- email is test data (MYK9-639 cart/link walks, an old demo draft, a verification show), so they
+-- stay hidden rather than being guessed public.
 UPDATE public.shows s
    SET first_public_at = now()
  WHERE s.status = 'cancelled'

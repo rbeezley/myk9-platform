@@ -7,6 +7,7 @@ const query = vi.hoisted(() => ({
   select: vi.fn(),
   eq: vi.fn(),
   in: vi.fn(),
+  or: vi.fn(),
   is: vi.fn(),
   maybeSingle: vi.fn(),
 }));
@@ -16,6 +17,7 @@ beforeEach(() => {
   query.select.mockReturnValue(query);
   query.eq.mockReturnValue(query);
   query.in.mockReturnValue(query);
+  query.or.mockReturnValue(query);
   query.is.mockReturnValue(query);
   vi.mocked(supabase.from).mockReturnValue(query as never);
 });
@@ -28,13 +30,11 @@ describe('getPublicShowById (MYK9-779)', () => {
 
     expect(supabase.from).toHaveBeenCalledWith('shows');
     expect(query.eq).toHaveBeenCalledWith('id', 'show-1');
-    // shows_select (20260823190000) for anon: these statuses, never deleted.
-    expect(query.in).toHaveBeenCalledWith('status', [
-      'published',
-      'upcoming',
-      'in_progress',
-      'completed',
-    ]);
+    // anon's visibility rule, stated by the read: a cancelled show only with its publication
+    // stamp, because a staff passcode's RLS would list a cancelled draft (MYK9-3356).
+    expect(query.or).toHaveBeenCalledWith(
+      'status.in.(published,upcoming,in_progress,completed),and(status.eq.cancelled,first_public_at.not.is.null)'
+    );
     expect(query.is).toHaveBeenCalledWith('deleted_at', null);
   });
 
@@ -58,6 +58,7 @@ describe('postgrestGetShowById without publicOnly', () => {
     await postgrestGetShowById('show-1');
 
     expect(query.is).toHaveBeenCalledWith('deleted_at', null);
+    expect(query.or).not.toHaveBeenCalled();
     expect(query.in).not.toHaveBeenCalled();
   });
 });

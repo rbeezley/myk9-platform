@@ -6,6 +6,7 @@ const query = vi.hoisted(() => ({
   select: vi.fn(),
   eq: vi.fn(),
   in: vi.fn(),
+  or: vi.fn(),
   is: vi.fn(),
   order: vi.fn(),
 }));
@@ -15,6 +16,7 @@ beforeEach(() => {
   query.select.mockReturnValue(query);
   query.eq.mockReturnValue(query);
   query.in.mockReturnValue(query);
+  query.or.mockReturnValue(query);
   query.is.mockReturnValue(query);
   vi.mocked(supabase.from).mockReturnValue(query as never);
 });
@@ -27,16 +29,14 @@ describe('getPublicClubShows (MYK9-768)', () => {
 
     expect(supabase.from).toHaveBeenCalledWith('shows');
     expect(query.select).toHaveBeenCalledWith(
-      'id, name, organization, start_date, end_date, location, accent_color, trials(trial_type)'
+      'id, name, organization, status, start_date, end_date, location, accent_color, trials(trial_type)'
     );
     expect(query.eq).toHaveBeenCalledWith('club_id', 'club-1');
-    // shows_select (20260823190000) for anon: these statuses, never deleted.
-    expect(query.in).toHaveBeenCalledWith('status', [
-      'published',
-      'upcoming',
-      'in_progress',
-      'completed',
-    ]);
+    // anon's visibility rule, stated by the read: a cancelled show only with its publication
+    // stamp, because a staff passcode's RLS would list a cancelled draft (MYK9-3356).
+    expect(query.or).toHaveBeenCalledWith(
+      'status.in.(published,upcoming,in_progress,completed),and(status.eq.cancelled,first_public_at.not.is.null)'
+    );
     expect(query.is).toHaveBeenCalledWith('deleted_at', null);
   });
 

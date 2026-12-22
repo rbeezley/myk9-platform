@@ -31,3 +31,25 @@ describe('wizard on a closed show (MYK9-2622)', () => {
     ).toBeNull();
   });
 });
+
+describe('wizard on a cancelled show (MYK9-3356)', () => {
+  const exhibitor = { ...base, workflowMode: 'exhibitor' as const, showStatus: 'cancelled' };
+
+  it('holds an exhibitor with the cancelled reason, whatever the entry window says', () => {
+    const availability = getEntryCloseAvailability({
+      ...exhibitor,
+      showId: 'show-1',
+      entryOpenDate: '2999-01-01',
+    });
+    expect(availability).toMatchObject({
+      canEnter: false,
+      unavailableReason: 'show_closed',
+      reason: 'This show was cancelled.',
+    });
+    expect(getEntrySubmitBlocker(exhibitor)).toBe('This show was cancelled.');
+  });
+
+  it('leaves staff as before', () => {
+    expect(getEntrySubmitBlocker({ ...base, showStatus: 'cancelled' })).toBeNull();
+  });
+});

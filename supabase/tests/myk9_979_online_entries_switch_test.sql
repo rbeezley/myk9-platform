@@ -66,6 +66,8 @@ BEGIN
   END IF;
   SELECT array_agg(m[1]) INTO v_policy_statuses
     FROM regexp_matches(v_policy, '''([a-z_]+)''::text', 'g') AS m;
+  -- MYK9-3356: 'cancelled' is its own arm, public only for a show that had been public.
+  v_policy_statuses := array_remove(v_policy_statuses, 'cancelled');
   IF coalesce(array_length(v_policy_statuses, 1), 0) = 0 THEN
     RAISE EXCEPTION 'FAIL wiring: could not read a status list from shows_anon_select: %', v_policy;
   END IF;

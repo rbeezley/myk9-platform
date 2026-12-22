@@ -7,7 +7,7 @@ export interface ClubDetailsProps {
 export type ClubTab = 'shows' | 'about' | 'members' | 'payments';
 
 export interface ShowStatus {
-  status: 'completed' | 'registration' | 'upcoming';
+  status: 'completed' | 'registration' | 'upcoming' | 'cancelled';
   label: string;
 }
 

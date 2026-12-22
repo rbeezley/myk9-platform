@@ -71,6 +71,7 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'get_nationals_leaderboard_inputs',
   'get_own_entitlement_context',
   'get_person_sign_in_status',
+  'get_presence_day',
   'get_presence_summary',
   'get_secretary_live_entry_count',
   'get_show_class_availability',

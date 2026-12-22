@@ -29,9 +29,10 @@ vi.mock('@/features/show-live-sync/showChangeSignal', () => ({
 /** shows, live classes, board entries, counts, finalized classes, counts, 2 results, judges. */
 const READS_PER_REFRESH = 9;
 const READ_MS = 100;
+let readMs = READ_MS;
 
 function later<T>(value: T) {
-  return new Promise<T>(resolve => setTimeout(() => resolve(value), READ_MS));
+  return new Promise<T>(resolve => setTimeout(() => resolve(value), readMs));
 }
 
 function slowQuery(data: unknown) {
@@ -129,6 +130,7 @@ describe('TV board request budget', () => {
     vi.useFakeTimers();
     resetMockSupabase();
     scored = 1;
+    readMs = READ_MS;
     mockShow();
     vi.mocked(subscribeToShowChanges).mockImplementation((_showId, onChange, onStatus) => {
       signal = onChange;
@@ -170,7 +172,8 @@ describe('TV board request budget', () => {
     clearReads();
 
     send('entries');
-    await settle(TV_SIGNAL_COLLECT_MS + READ_MS / 2);
+    // Far enough into the refresh that it has read its counts, with the old value.
+    await settle(TV_SIGNAL_COLLECT_MS + READ_MS * 2.5);
     scored = 2;
     for (let i = 0; i < 5; i++) send('entries');
     await settle();
@@ -180,12 +183,14 @@ describe('TV board request budget', () => {
   });
 
   it('does not lose a change that arrives during the first load', async () => {
+    // Slow enough that the first load is still running when the signal's refresh is due.
+    readMs = TV_SIGNAL_COLLECT_MS * 2;
     const view = await mountBoard();
-    // By 2.5 reads in, this load has asked for its counts and got the old value.
-    await settle(READ_MS * 2.5);
+    // The load has asked for its counts and got the old value.
+    await settle(readMs * 2.1);
     scored = 2;
     send('entries');
-    await settle();
+    await settle(readMs * 10);
 
     expect(view.result.current.data.classes[0]?.scoredCount).toBe(2);
   });

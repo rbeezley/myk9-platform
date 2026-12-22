@@ -80,6 +80,16 @@ function mapWaitlistEntry(row: WaitlistEntryRow, exhibitorId: string): WaitListE
   };
 }
 
+/** The held positions, brought up to date with one row read just now (null: it is gone). */
+function withLinkedRow(held: WaitListEntry[], id: string, row: WaitListEntry | null) {
+  if (row?.status !== 'waiting' && row?.status !== 'offered') {
+    return held.filter(entry => entry.id !== id);
+  }
+  return held.some(entry => entry.id === id)
+    ? held.map(entry => (entry.id === id ? row : entry))
+    : [...held, row];
+}
+
 const WAITLIST_ENTRY_SELECT = `
   id,
   class_id,
@@ -149,7 +159,18 @@ export function useMyWaitlistEntries(
         .maybeSingle();
 
       if (error) throw error;
-      return data ? mapWaitlistEntry(data as unknown as WaitlistEntryRow, exhibitorId!) : null;
+      const row = data ? mapWaitlistEntry(data as unknown as WaitlistEntryRow, exhibitorId!) : null;
+      // A notification can land while the held list still says 'waiting'. This
+      // read is the later one, so the held list takes it (MYK9-3328).
+      const heldKey = [...MY_WAITLIST_KEY, exhibitorId];
+      if (queryClient.getQueryData(heldKey)) {
+        // An older read still in flight would put the old row back.
+        await queryClient.cancelQueries({ queryKey: heldKey });
+        queryClient.setQueryData<WaitListEntry[]>(heldKey, held =>
+          withLinkedRow(held ?? NO_ENTRIES, focusedOfferId!, row)
+        );
+      }
+      return row;
     },
     enabled: !!exhibitorId && !!focusedOfferId,
   });
@@ -233,19 +254,13 @@ export function useMyWaitlistEntries(
   // returning from Stripe with `?waitlistOffer=<id>` for an offer that has
   // expired but is still in `offered` state, so it is not in the active list
   // and arrives only through the focused query.
-  // A notification can land while the held list still says 'waiting'. When the
-  // link's own read is later AND disagrees, that row is the true one. Unchanged
-  // rows must keep the same array: the recheck effect depends on it (MYK9-3328).
-  const linkedRowMovedOn =
-    !!focusedOffer &&
-    focusedOfferQuery.dataUpdatedAt > query.dataUpdatedAt &&
-    entries.some(entry => entry.id === focusedOffer.id && entry.status !== focusedOffer.status);
-  const combinedEntries = useMemo(() => {
-    if (!focusedOffer) return entries;
-    if (!entries.some(entry => entry.id === focusedOffer.id)) return [focusedOffer, ...entries];
-    if (!linkedRowMovedOn) return entries;
-    return entries.map(entry => (entry.id === focusedOffer.id ? focusedOffer : entry));
-  }, [entries, focusedOffer, linkedRowMovedOn]);
+  const combinedEntries = useMemo(
+    () =>
+      focusedOffer && !entries.some(entry => entry.id === focusedOffer.id)
+        ? [focusedOffer, ...entries]
+        : entries,
+    [entries, focusedOffer]
+  );
 
   const { refetch: refetchActiveWaitlistOffers } = query;
   const { refetch: refetchFocusedWaitlistOffer } = focusedOfferQuery;
@@ -263,9 +278,7 @@ export function useMyWaitlistEntries(
      * so its expiry can be explained, and counting a dead offer as a position
      * would put it on My Shows' Waitlist chip (MYK9-417).
      */
-    activePositionCount: linkedRowMovedOn
-      ? combinedEntries.filter(e => e.status === 'waiting' || e.status === 'offered').length
-      : entries.length,
+    activePositionCount: entries.length,
     isLoading: query.isLoading || focusedOfferQuery.isLoading,
     error: query.error?.message ?? focusedOfferQuery.error?.message ?? null,
     withdraw,

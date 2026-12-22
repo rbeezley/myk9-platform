@@ -139,6 +139,31 @@ describe('useMyWaitlistEntries active position count', () => {
     expect(result.current.activePositionCount).toBe(1);
   });
 
+  // The held list must learn what the link read, or it says the old thing again
+  // as soon as the link changes or goes.
+  it.each([
+    ['another offer', 'w2' as string | null],
+    ['no link', null],
+  ])('keeps what a link read after moving on to %s', async (_label, next) => {
+    rows.active = [makeRow('w1', 'waiting', 1)];
+    const { result, rerender } = renderHook(
+      ({ offerId }: { offerId: string | null }) => useMyWaitlistEntries('exhibitor-1', offerId),
+      { wrapper: wrapper(), initialProps: { offerId: null as string | null } }
+    );
+    await waitFor(() => expect(result.current.entries).toHaveLength(1));
+    rows.focused = makeRow('w1', 'offered', 1);
+    rerender({ offerId: 'w1' });
+    await waitFor(() => expect(result.current.entries[0]?.status).toBe('offered'));
+
+    rows.focused = null;
+    rerender({ offerId: next });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    expect(result.current.entries.map(entry => [entry.id, entry.status])).toEqual([
+      ['w1', 'offered'],
+    ]);
+  });
+
   it('drops a position the link shows has closed from the count', async () => {
     rows.active = [makeRow('w1', 'offered', 1)];
     const { result, rerender } = renderHook(

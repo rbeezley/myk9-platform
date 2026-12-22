@@ -210,12 +210,18 @@ export function useMyWaitlistEntries(
 
   const decline = useMutation({
     mutationFn: async (waitlistEntryId: string) => {
-      const { error } = await supabase.functions.invoke('decline-waitlist-offer', {
+      const { data, error } = await supabase.functions.invoke('decline-waitlist-offer', {
         body: { waitlist_entry_id: waitlistEntryId },
       });
       if (error) throw new Error('We could not decline this offer. Please try again.');
+      return data as { already_closed?: boolean } | null;
     },
-    onSuccess: (_data, waitlistEntryId) => invalidateWaitlistOffer(waitlistEntryId),
+    onSuccess: (data, waitlistEntryId) => {
+      // A page filter can hide the place that says so (MYK9-3328).
+      if (data?.already_closed) toast.info('This offer had already closed.');
+      else toast.success('You declined this spot.');
+      invalidateWaitlistOffer(waitlistEntryId);
+    },
     onError: (_error, waitlistEntryId) => invalidateWaitlistOffer(waitlistEntryId),
   });
 

@@ -148,12 +148,22 @@ export function getClosedShowSubmitBlocker({
   return getClosedShowEntryBlock(isShowClosedForEntries(showStatus), 'add');
 }
 
+/** A cancelled show takes no self-service entry, whatever its window says (MYK9-3356). */
+export function getCancelledShowSubmitBlocker({
+  showStatus,
+  workflowMode,
+}: EntryCloseSubmitGuardContext): string | null {
+  if (workflowMode !== 'exhibitor' || showStatus !== 'cancelled') return null;
+  return 'This show was cancelled.';
+}
+
 /**
- * Full submission gate: entries must have opened AND not yet closed, and a closed-out show takes
- * no staff entry. Returns the first blocking reason or null when submission is allowed.
+ * Full submission gate: the show is not cancelled, entries must have opened AND not yet closed,
+ * and a closed-out show takes no staff entry. Returns the first blocking reason or null when submission is allowed.
  */
 export function getEntrySubmitBlocker(context: EntryCloseSubmitGuardContext): string | null {
   return (
+    getCancelledShowSubmitBlocker(context) ??
     getEntryOpenSubmitBlocker(context) ??
     getEntryCloseSubmitBlocker(context) ??
     getClosedShowSubmitBlocker(context)
@@ -163,9 +173,11 @@ export function getEntrySubmitBlocker(context: EntryCloseSubmitGuardContext): st
 export function getEntryCloseAvailability(
   context: EntryCloseSubmitGuardContext & { showId: string }
 ): EntryCloseAvailability {
-  const openReason = getEntryOpenSubmitBlocker(context);
-  const closeReason = getEntryCloseSubmitBlocker(context);
-  const closedShowReason = getClosedShowSubmitBlocker(context);
+  // A cancelled show reads like a closed one: the notice says why and links back to the show.
+  const cancelledReason = getCancelledShowSubmitBlocker(context);
+  const openReason = cancelledReason ? null : getEntryOpenSubmitBlocker(context);
+  const closeReason = cancelledReason ? null : getEntryCloseSubmitBlocker(context);
+  const closedShowReason = cancelledReason ?? getClosedShowSubmitBlocker(context);
   const reason = openReason ?? closeReason ?? closedShowReason;
 
   return {

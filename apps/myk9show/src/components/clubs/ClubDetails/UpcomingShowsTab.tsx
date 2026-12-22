@@ -61,7 +61,7 @@ export const UpcomingShowsTab: React.FC<UpcomingShowsTabProps> = ({
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {shows.map(show => {
-        const showStatus = getShowStatus(show.date, true);
+        const showStatus = getShowStatus(show.date, true, show.cancelled);
 
         return (
           <div
@@ -79,11 +79,13 @@ export const UpcomingShowsTab: React.FC<UpcomingShowsTabProps> = ({
                 name={show.name}
                 statusLabel={showStatus.label}
                 statusClassName={
-                  showStatus.status === 'upcoming'
-                    ? 'bg-green-500/10 text-green-500 border border-green-500/20'
-                    : showStatus.status === 'registration'
-                      ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20'
-                      : 'bg-purple-500/10 text-purple-500 border border-purple-500/20'
+                  showStatus.status === 'cancelled'
+                    ? 'bg-destructive/10 text-destructive border border-destructive/20'
+                    : showStatus.status === 'upcoming'
+                      ? 'bg-green-500/10 text-green-500 border border-green-500/20'
+                      : showStatus.status === 'registration'
+                        ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20'
+                        : 'bg-purple-500/10 text-purple-500 border border-purple-500/20'
                 }
               >
                 <DropdownMenu>
@@ -102,10 +104,12 @@ export const UpcomingShowsTab: React.FC<UpcomingShowsTabProps> = ({
                       <Eye className="mr-2 h-4 w-4" />
                       View Details
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onRegisterForShow(show.id)}>
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Enter
-                    </DropdownMenuItem>
+                    {!show.cancelled && (
+                      <DropdownMenuItem onClick={() => onRegisterForShow(show.id)}>
+                        <ExternalLink className="mr-2 h-4 w-4" />
+                        Enter
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </ShowCardTitleRow>

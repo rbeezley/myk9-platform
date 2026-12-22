@@ -34,7 +34,7 @@ export const PastShowsTab: React.FC<PastShowsTabProps> = ({ shows, onViewShowDet
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {shows.map(show => {
-        const showStatus = getShowStatus(show.date, false);
+        const showStatus = getShowStatus(show.date, false, show.cancelled);
 
         return (
           <div
@@ -51,7 +51,11 @@ export const PastShowsTab: React.FC<PastShowsTabProps> = ({ shows, onViewShowDet
               <ShowCardTitleRow
                 name={show.name}
                 statusLabel={showStatus.label}
-                statusClassName="bg-purple-500/10 text-purple-500 border border-purple-500/20"
+                statusClassName={
+                  show.cancelled
+                    ? 'bg-destructive/10 text-destructive border border-destructive/20'
+                    : 'bg-purple-500/10 text-purple-500 border border-purple-500/20'
+                }
               >
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -67,7 +71,7 @@ export const PastShowsTab: React.FC<PastShowsTabProps> = ({ shows, onViewShowDet
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => onViewShowDetails(show.id)}>
                       <Eye className="mr-2 h-4 w-4" />
-                      View Results
+                      {show.cancelled ? 'View Details' : 'View Results'}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

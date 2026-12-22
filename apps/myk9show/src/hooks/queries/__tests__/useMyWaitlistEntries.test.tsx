@@ -67,7 +67,7 @@ vi.mock('@/services/replication/ReplicatedWaitlistEntriesTable', () => ({
   replicatedWaitlistEntriesTable: { delete: replica.deleteLocal },
 }));
 
-const toastSpy = vi.hoisted(() => ({ error: vi.fn() }));
+const toastSpy = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toastSpy }));
 
 import { useMyWaitlistEntries } from '../useMyWaitlistEntries';
@@ -92,6 +92,8 @@ describe('useMyWaitlistEntries active position count', () => {
     rows.deleteResult = { data: [], error: null };
     replica.deleteLocal.mockClear();
     toastSpy.error.mockClear();
+    toastSpy.success.mockClear();
+    toastSpy.info.mockClear();
   });
 
   it('counts the positions the exhibitor holds', async () => {
@@ -116,6 +118,39 @@ describe('useMyWaitlistEntries active position count', () => {
     await waitFor(() => expect(result.current.entries).toHaveLength(1));
     // ...and never the count My Shows puts on the Waitlist chip.
     expect(result.current.activePositionCount).toBe(0);
+  });
+
+  it('does not claim a decline for an offer that had already closed', async () => {
+    vi.mocked(supabaseClientModule.supabase.functions.invoke).mockResolvedValue({
+      data: { status: 'expired', already_closed: true },
+      error: null,
+    });
+    const { result } = renderHook(() => useMyWaitlistEntries('exhibitor-1'), {
+      wrapper: wrapper(),
+    });
+
+    act(() => result.current.decline.mutate('w1'));
+
+    await waitFor(() =>
+      expect(toastSpy.info).toHaveBeenCalledWith('This offer had already closed.')
+    );
+    expect(toastSpy.success).not.toHaveBeenCalled();
+  });
+
+  // MYK9-3328: under a Completed or Pending filter the place that says so is hidden,
+  // so the decline must be confirmed somewhere no filter can remove.
+  it('confirms a decline in a message no page filter can hide', async () => {
+    vi.mocked(supabaseClientModule.supabase.functions.invoke).mockResolvedValue({
+      data: {},
+      error: null,
+    });
+    const { result } = renderHook(() => useMyWaitlistEntries('exhibitor-1'), {
+      wrapper: wrapper(),
+    });
+
+    act(() => result.current.decline.mutate('w1'));
+
+    await waitFor(() => expect(toastSpy.success).toHaveBeenCalledWith('You declined this spot.'));
   });
 
   // MYK9-1000: Withdraw hard-deletes the server row; the secretary's replica

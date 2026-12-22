@@ -31,6 +31,7 @@ export interface Club {
     date: string;
     location: string;
     description: string;
+    cancelled?: boolean;
   }>;
   pastShows: Array<{
     id: string;
@@ -38,6 +39,7 @@ export interface Club {
     date: string;
     location: string;
     description: string;
+    cancelled?: boolean;
   }>;
 
   // MYK9-572: null = not yet authorized by a site admin (gates show

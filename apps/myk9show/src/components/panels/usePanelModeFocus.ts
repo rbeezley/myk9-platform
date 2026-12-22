@@ -6,7 +6,7 @@ const FIELD_SELECTOR =
   'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [role="combobox"]:not([disabled])';
 const ANY_CONTROL_SELECTOR = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
-function firstEntry(body: HTMLElement): HTMLElement | null {
+export function firstEntry(body: HTMLElement): HTMLElement | null {
   return (
     body.querySelector<HTMLElement>(FIELD_SELECTOR) ??
     body.querySelector<HTMLElement>(ANY_CONTROL_SELECTOR)

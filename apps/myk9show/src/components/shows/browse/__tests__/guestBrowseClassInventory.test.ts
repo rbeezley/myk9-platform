@@ -53,9 +53,9 @@ function guestRow(trialExtras: Record<string, unknown> = {}) {
 function serve(rows: unknown[]) {
   const order = vi.fn().mockResolvedValue({ data: rows, error: null });
   const is = vi.fn().mockReturnValue({ order });
-  const inFn = vi.fn().mockReturnValue({ is });
+  const or = vi.fn().mockReturnValue({ is });
   // MYK9-952: the guest read filters demo clubs out before the status filter.
-  const eq = vi.fn().mockReturnValue({ in: inFn });
+  const eq = vi.fn().mockReturnValue({ or });
   mockSelect.mockReturnValue({ eq });
 }
 

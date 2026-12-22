@@ -5,8 +5,8 @@ function makeData(overrides: Partial<PosterEmailData> = {}): PosterEmailData {
   return {
     clubName: 'Bexar County Kennel Club',
     clubCity: 'San Antonio, TX',
+    clubEstablished: null,
     showTitle: 'Spring Scent Work Trial',
-    showAbbreviation: "SS'26",
     dateRange: 'Jun 12–14, 2026',
     salutation: 'Sarah',
     armband: '247',
@@ -50,21 +50,28 @@ describe('buildPosterHtml', () => {
     expect(html).toContain('Spring Scent Work Trial');
   });
 
-  it('renders the cream paper background', () => {
+  it('uses the public Poster page paper and navy', () => {
     const html = buildPosterHtml(makeData());
-    expect(html).toContain('background:#f3ede0');
+    expect(html).toContain('background:#f1e4c6');
+    expect(html).toContain('#1d2b3a');
   });
 
-  it('renders the ink top mono strip with the show abbreviation', () => {
-    const html = buildPosterHtml(makeData());
-    expect(html).toContain('CONFIRMED');
-    expect(html).toContain("SS'26");
+  it('renders the "You\'re in!" headline', () => {
+    expect(buildPosterHtml(makeData())).toContain('You&#8217;re in!');
   });
 
-  it('renders the hero "You\'re in." headline', () => {
-    const html = buildPosterHtml(makeData());
-    expect(html).toContain('You&apos;re ');
-    expect(html).toContain('in.');
+  it("draws the frame in the show's accent color, or the Poster green without one", () => {
+    expect(buildPosterHtml(makeData({ accentColor: '#7a1f1f' }))).toContain('background:#7a1f1f');
+    expect(buildPosterHtml(makeData())).toContain('background:#1f5c4a');
+  });
+
+  it('shows a hosted club logo and leaves out an uploaded data: one', () => {
+    expect(buildPosterHtml(makeData({ clubLogoUrl: 'https://x.test/logo.png' }))).toContain(
+      'src="https://x.test/logo.png"'
+    );
+    expect(buildPosterHtml(makeData({ clubLogoUrl: 'data:image/png;base64,AAAA' }))).not.toContain(
+      '<img'
+    );
   });
 
   it('renders the armband line in the hero when armband is supplied', () => {
@@ -75,17 +82,13 @@ describe('buildPosterHtml', () => {
 
   it('omits the armband line when armband is null', () => {
     const html = buildPosterHtml(makeData({ armband: null }));
-    expect(html).not.toContain('Armband');
+    // The runs table still has its Armband column; the ticket box is what goes.
+    expect(html).not.toContain('Armband<br/>');
   });
 
-  it('renders the receipt number suffix when supplied', () => {
-    const html = buildPosterHtml(makeData({ receiptNumber: '2026-0137' }));
-    expect(html).toContain('RECEIPT 2026-0137');
-  });
-
-  it('omits the receipt suffix when null', () => {
-    const html = buildPosterHtml(makeData({ receiptNumber: null }));
-    expect(html).not.toContain('RECEIPT');
+  it('renders the receipt number when supplied, and leaves it out when null', () => {
+    expect(buildPosterHtml(makeData())).toContain('1 run · Receipt 2026-0137');
+    expect(buildPosterHtml(makeData({ receiptNumber: null }))).not.toContain('Receipt');
   });
 
   it('renders no mix-blend-mode (Outlook safety — ink-blot is omitted)', () => {
@@ -104,7 +107,7 @@ describe('buildPosterHtml', () => {
     expect(html).not.toContain('-webkit-background-clip');
   });
 
-  it('renders no font-style:italic (Poster discipline — Archivo Black has no italic)', () => {
+  it('renders no italic type (Poster discipline)', () => {
     const html = buildPosterHtml(makeData());
     expect(html).not.toContain('font-style:italic');
   });
@@ -134,48 +137,51 @@ describe('buildPosterHtml', () => {
     expect(html).toContain('—'); // null armband fallback
   });
 
-  it('renders the on-the-day dark band when day data is supplied', () => {
+  it('renders the on-the-day section when day data is supplied', () => {
     const html = buildPosterHtml(makeData());
-    expect(html).toContain('NO 03 / ON THE DAY');
-    expect(html).toContain('Doors');
+    expect(html).toContain('On the day');
     expect(html).toContain('7:00 AM');
   });
 
-  it('omits the on-the-day band when no day data is supplied', () => {
-    const html = buildPosterHtml(
-      makeData({
-        doorsTime: null,
-        firstClassTime: null,
-        venue: null,
-        parkingNotes: null,
-        hospitalityNotes: null,
-        cratingNotes: null,
-      })
-    );
-    expect(html).not.toContain('NO 03 / ON THE DAY');
+  const NO_DAY_DATA = {
+    doorsTime: null,
+    firstClassTime: null,
+    venue: null,
+    parkingNotes: null,
+    hospitalityNotes: null,
+    cratingNotes: null,
+  };
+
+  it('omits the on-the-day section when no day data is supplied', () => {
+    expect(buildPosterHtml(makeData(NO_DAY_DATA))).not.toContain('On the day');
+  });
+
+  it("still prints the secretary's note when there is no day data", () => {
+    const html = buildPosterHtml(makeData({ ...NO_DAY_DATA, secretaryNote: 'Gate opens late.' }));
+    expect(html).toContain('Gate opens late.');
   });
 
   it('renders the withdraw section with the secretary email link', () => {
     const html = buildPosterHtml(makeData());
-    expect(html).toContain('NO 04 / IF YOU MUST WITHDRAW');
+    expect(html).toContain('If you must withdraw');
     expect(html).toContain('mailto:secretary@bckc.org');
   });
 
   it('renders the CTA button when trialUrl is set', () => {
     const html = buildPosterHtml(makeData());
-    expect(html).toContain('SEE YOUR ENTRIES IN MY SHOWS');
+    expect(html).toContain('See your entries in My Shows');
     expect(html).toContain('https://myk9show.com/bckc-spring-2026');
   });
 
-  it('renders the trial-chair signoff (uppercased) when supplied', () => {
+  it('renders the trial-chair signoff when supplied', () => {
     const html = buildPosterHtml(makeData());
-    expect(html).toContain('SARAH WHITMAN');
-    expect(html).toContain('TRIAL CHAIR · BCKC');
+    expect(html).toContain('Sarah Whitman');
+    expect(html).toContain('Trial Chair · BCKC');
   });
 
-  it('renders the dark footer with club name uppercased', () => {
+  it('renders the footer with the club, membership and licence lines', () => {
     const html = buildPosterHtml(makeData());
-    expect(html).toContain('BEXAR COUNTY KENNEL CLUB.');
+    expect(html).toContain('Bexar County Kennel Club');
     expect(html).toContain('A member club of the American Kennel Club');
     expect(html).toContain('License №2026-2841');
   });
@@ -187,33 +193,9 @@ describe('buildPosterHtml', () => {
         showTitle: '"OnLoad" trial & co.',
       })
     );
-    // Raw script tag never reaches the output unescaped, regardless of the
-    // case transform Poster applies to club names in the masthead/footer.
     expect(html).not.toContain('<script>alert(1)</script>');
-    expect(html).not.toContain('<SCRIPT>ALERT(1)</SCRIPT>');
-    // The escaped form survives the uppercase transform.
-    expect(html.toLowerCase()).toContain('&lt;script&gt;');
+    expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('&quot;OnLoad&quot;');
     expect(html).toContain('co.');
-  });
-
-  it('uses the Archivo Black + Inter Tight stack in display contexts', () => {
-    const html = buildPosterHtml(makeData());
-    // The stack lists Archivo Black first with Inter Tight as the
-    // immediate fallback — clients without the Google Fonts link
-    // render Inter Tight which carries the heavy condensed character.
-    expect(html).toContain("'Archivo Black','Inter Tight'");
-  });
-
-  it('uses the IBM Plex Mono mono stack for kickers', () => {
-    const html = buildPosterHtml(makeData());
-    expect(html).toContain("'IBM Plex Mono'");
-  });
-
-  it('uses the 0.04em mono letter-spacing (NOT 0.32em)', () => {
-    const html = buildPosterHtml(makeData());
-    expect(html).toContain('letter-spacing:0.04em');
-    // Confirm the wide tracking value never appears.
-    expect(html).not.toContain('letter-spacing:0.32em');
   });
 });

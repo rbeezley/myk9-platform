@@ -8,7 +8,6 @@ function makeData(overrides: Partial<MagazineEmailData> = {}): MagazineEmailData
     clubCity: 'San Antonio, TX',
     showTitle: 'Spring Scent Work Trial',
     dateRange: '12–14 June 2026',
-    editionLabel: 'Vol LXXIX · Spring 2026',
     salutation: 'Ms. Patricia Holloway',
     dogName: "GCh. Ridgeway's Wandering Cooper, CGC",
     dogCallName: 'Cooper',
@@ -26,7 +25,6 @@ function makeData(overrides: Partial<MagazineEmailData> = {}): MagazineEmailData
     runCount: 1,
     totalFeesFormatted: '$25.00',
     receiptNumber: '2026-0137',
-    primaryArmband: '247',
     venue: null,
     doorsTime: null,
     firstClassTime: null,
@@ -51,19 +49,19 @@ describe('buildMagazineHtml', () => {
     expect(html).toContain('Spring Scent Work Trial');
   });
 
-  it('renders the warm cream Magazine page background', () => {
+  it('uses the public Magazine page paper and green', () => {
     const html = buildMagazineHtml(makeData());
-    expect(html).toContain('background:#f6f1e8');
+    expect(html).toContain('background:#f7f3e6');
+    expect(html).toContain('bgcolor="#17352c"');
   });
 
-  it('renders the gold gradient hairline rule', () => {
-    const html = buildMagazineHtml(makeData());
-    expect(html).toContain('linear-gradient(90deg, #c9a87c, #a8814f)');
-  });
-
-  it('renders the dark editorial footer gradient', () => {
-    const html = buildMagazineHtml(makeData());
-    expect(html).toContain('linear-gradient(135deg, #4a3826 0%, #2e2820 60%, #1a1a1a 100%)');
+  it('shows a hosted club logo and leaves out an uploaded data: one', () => {
+    expect(buildMagazineHtml(makeData({ clubLogoUrl: 'https://x.test/logo.png' }))).toContain(
+      'src="https://x.test/logo.png"'
+    );
+    expect(
+      buildMagazineHtml(makeData({ clubLogoUrl: 'data:image/png;base64,AAAA' }))
+    ).not.toContain('<img');
   });
 
   // ─── Outlook safety (per reconciliation notes) ────────────────────────────
@@ -73,13 +71,6 @@ describe('buildMagazineHtml', () => {
     expect(html).not.toContain('background-clip:text');
     expect(html).not.toContain('background-clip: text');
     expect(html).not.toContain('-webkit-background-clip');
-  });
-
-  it('paints italic gold emphasis with solid color #4a3826 (no gradient text)', () => {
-    const html = buildMagazineHtml(makeData());
-    // Quick spot-check on a key italic emphasis span (the "confirmed" accent
-    // in the headline).
-    expect(html).toMatch(/font-style:italic;color:#4a3826;">confirmed/);
   });
 
   // ─── Content rendering ────────────────────────────────────────────────────
@@ -97,19 +88,13 @@ describe('buildMagazineHtml', () => {
   it('renders the dog name and call-name byline', () => {
     const html = buildMagazineHtml(makeData());
     expect(html).toContain('GCh. Ridgeway');
-    expect(html).toContain('called &quot;Cooper&quot;');
+    expect(html).toContain('&quot;Cooper&quot;');
   });
 
-  it('renders the primary armband callout when all runs share an armband', () => {
-    const html = buildMagazineHtml(makeData({ primaryArmband: '247' }));
-    expect(html).toContain('Armband <span');
-    expect(html).toContain('>247<');
-  });
-
-  it('falls back to "N runs entered" when no primary armband is set', () => {
+  it('counts the runs, and mentions armbands only when one is assigned', () => {
+    expect(buildMagazineHtml(makeData())).toContain('dog, runs and armband number');
     const html = buildMagazineHtml(
       makeData({
-        primaryArmband: null,
         runCount: 3,
         runs: [
           {
@@ -122,17 +107,8 @@ describe('buildMagazineHtml', () => {
         ],
       })
     );
-    expect(html).toContain('3 runs entered');
-  });
-
-  it('singularizes "run entered" when only one run', () => {
-    const html = buildMagazineHtml(
-      makeData({
-        primaryArmband: null,
-        runCount: 1,
-      })
-    );
-    expect(html).toContain('1 run entered');
+    expect(html).toContain('3 runs · Receipt');
+    expect(html).toContain('Your dog and runs are below.');
   });
 
   // ─── Escaping ────────────────────────────────────────────────────────────
@@ -154,12 +130,12 @@ describe('buildMagazineHtml', () => {
 
   it('omits the On The Day block when no on-the-day fields are provided', () => {
     const html = buildMagazineHtml(makeData());
-    expect(html).not.toContain('Article ii · On the day');
+    expect(html).not.toContain('On the day');
   });
 
   it('renders the On The Day block when any on-the-day field is set', () => {
     const html = buildMagazineHtml(makeData({ doorsTime: '7:00 AM', firstClassTime: '8:30 AM' }));
-    expect(html).toContain('Article ii · On the day');
+    expect(html).toContain('On the day');
     expect(html).toContain('7:00 AM');
     expect(html).toContain('8:30 AM');
   });
@@ -169,10 +145,9 @@ describe('buildMagazineHtml', () => {
     expect(html).not.toContain('See your entries in My Shows');
   });
 
-  it('renders the CTA + "My Shows" link when trialUrl is set', () => {
+  it('renders the CTA when trialUrl is set', () => {
     const html = buildMagazineHtml(makeData({ trialUrl: 'https://myk9show.com/bckc-spring-2026' }));
-    expect(html).toContain('See your entries in My Shows →');
-    expect(html).toContain('>My Shows<');
+    expect(html).toContain('See your entries in My Shows');
   });
 
   it('renders the license reference in the footer fine print', () => {
@@ -241,11 +216,6 @@ describe('buildMagazineHtml', () => {
     );
     expect(html).toContain('Sarah Whitman');
     expect(html).toContain('Trial Chair · BCKC');
-    expect(html).toContain('With our compliments,');
-  });
-
-  it('renders the edition label in the top meta strip', () => {
-    const html = buildMagazineHtml(makeData({ editionLabel: 'Vol LXXIX · Spring 2026' }));
-    expect(html).toContain('Vol LXXIX · Spring 2026');
+    expect(html).toContain('See you on trial day,');
   });
 });

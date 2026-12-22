@@ -12,12 +12,7 @@ import { buildMagazineHtml } from './magazine-email.ts';
 import { buildPosterHtml } from './poster-email.ts';
 import { buildHeritageHtml, type HeritageEmailData } from './heritage-email.ts';
 import { clubNameForInitials } from '../_shared/showPublicFacts.ts';
-import {
-  deriveGazetteEditionLabel,
-  deriveMagazineEditionLabel,
-  deriveShowAbbreviation,
-  deriveShowCode,
-} from './dispatch-helpers.ts';
+import { deriveGazetteEditionLabel, deriveShowCode } from './dispatch-helpers.ts';
 import type { RegistryEmailLanguage } from './registryLanguage.ts';
 
 /** The show columns the style dispatch reads. */
@@ -26,6 +21,14 @@ export interface ConfirmationStyleShow {
   style?: string | null;
   experience_published_style?: string | null;
   brand_color?: string | null;
+  accent_color?: string | null;
+  logo_url?: string | null;
+  clubs?: ClubBranding | ClubBranding[] | null;
+}
+
+interface ClubBranding {
+  logo_url?: string | null;
+  accent_color?: string | null;
 }
 
 /** The full confirmation's HTML in the show's published style. */
@@ -56,6 +59,10 @@ export function renderConfirmationEmail(
   const armbands = new Set(emailData.runs.map(run => run.armband).filter(Boolean));
   const primaryArmband = armbands.size === 1 ? (emailData.runs[0]?.armband ?? null) : null;
 
+  // The public page's rule: the show's own branding, else the club's.
+  const club = Array.isArray(show.clubs) ? show.clubs[0] : show.clubs;
+  const clubLogoUrl = show.logo_url || club?.logo_url || null;
+
   switch (emailBuilder) {
     case 'headline':
       return buildHeadlineHtml(emailData);
@@ -79,16 +86,16 @@ export function renderConfirmationEmail(
     case 'magazine':
       return buildMagazineHtml({
         ...emailData,
-        editionLabel: deriveMagazineEditionLabel(show.start_date),
-        primaryArmband,
+        clubLogoUrl,
         // No license-reference column yet: the footer line stays off until one lands.
         licenseReference: null,
       });
     case 'poster':
       return buildPosterHtml({
         ...emailData,
-        showAbbreviation: deriveShowAbbreviation(emailData.showTitle, show.start_date),
         armband: primaryArmband,
+        accentColor: show.accent_color || club?.accent_color || null,
+        clubLogoUrl,
         licenseLanguage: registry.licenseLanguage,
       });
     default:

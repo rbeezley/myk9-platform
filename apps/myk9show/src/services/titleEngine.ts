@@ -8,6 +8,8 @@ import type { SportTitleRow } from '@/types/sport-template-types';
 import type { ExhibitorResult } from '@/hooks/queries/useExhibitorResults';
 import type { ManualResult } from '@/types/manual-result-types';
 import type { LevelsForElements } from '@/features/registries/elementLevels';
+import { resolveConfiguredRegistryId } from '@/features/registries/helpers';
+import type { RegistryId } from '@/features/registries/types';
 
 // ========================================
 // TYPES
@@ -20,7 +22,10 @@ export interface QualifyingLeg {
   level: string;
   trial_date: string;
   show_name: string;
+  /** Manual legs only: the sport the owner filed the result under. */
   sport_template_id?: string | null;
+  /** Platform legs only: the trial's registry, null when it could not be read. */
+  registry_id?: RegistryId | null;
   judge?: string | null;
   location?: string | null;
   notes?: string | null;
@@ -68,6 +73,7 @@ export function mapExhibitorResultToLeg(result: ExhibitorResult): QualifyingLeg 
     level,
     trial_date: result.showDate,
     show_name: result.showName,
+    registry_id: resolveConfiguredRegistryId(result.registryId),
   };
 }
 
@@ -87,6 +93,23 @@ export function mapManualResultToLeg(result: ManualResult): QualifyingLeg | null
     notes: result.notes,
     search_time_seconds: result.search_time_seconds,
   };
+}
+
+/**
+ * MYK9-3360: whether a leg may count toward a sport's titles. A platform run belongs only to
+ * the registry that sanctioned its trial; an unreadable registry counts for none. A manual
+ * result carries its sport template, and one filed without a sport counts for every sport.
+ */
+export function legCountsForTemplate(
+  leg: QualifyingLeg,
+  template: { id: string; organization: string }
+): boolean {
+  if (leg.source === 'manual') {
+    return !leg.sport_template_id || leg.sport_template_id === template.id;
+  }
+  return (
+    !!leg.registry_id && leg.registry_id === resolveConfiguredRegistryId(template.organization)
+  );
 }
 
 // ========================================

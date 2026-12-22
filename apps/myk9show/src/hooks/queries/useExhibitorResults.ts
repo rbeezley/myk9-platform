@@ -26,6 +26,8 @@ export interface ExhibitorResult {
   showId: string;
   classId: string;
   trialId?: string | null;
+  /** `trials.registry_id` of the trial; null when the trial could not be read. */
+  registryId?: string | null;
   className: string;
   classLevel: string | null;
   classElement: string | null;
@@ -99,18 +101,19 @@ async function fetchExhibitorResults(dogIds: string[]) {
   }
 
   // The result view names the show start date, which can precede this trial
-  // by several days. Resolve actual trial dates before publishing the history.
+  // by several days. Resolve actual trial dates before publishing the history, and
+  // each trial's registry, which title progress is counted by (MYK9-3360).
   const trialIds = [
     ...new Set(rows.map(row => row.trial_id).filter((id): id is string => typeof id === 'string')),
   ];
-  const trialDates = new Map<string, string>();
+  const trialsById = new Map<string, { date: string; registry_id: string }>();
   for (let from = 0; from < trialIds.length; from += PAGE_SIZE) {
     const { data, error } = await supabase
       .from('trials')
-      .select('id, date')
+      .select('id, date, registry_id')
       .in('id', trialIds.slice(from, from + PAGE_SIZE));
     if (error) throw error;
-    for (const trial of data ?? []) trialDates.set(trial.id, trial.date);
+    for (const trial of data ?? []) trialsById.set(trial.id, trial);
   }
 
   // MYK9-2709: a posted result reads preliminary until the judge initials. The result view does
@@ -136,6 +139,7 @@ async function fetchExhibitorResults(dogIds: string[]) {
     showId: row.show_id as string,
     classId: row.class_id as string,
     trialId: row.trial_id as string | null,
+    registryId: trialsById.get(row.trial_id as string)?.registry_id ?? null,
     className: (row.class_name as string) || 'Unknown Class',
     classLevel: row.class_level as string | null,
     classElement: row.class_element as string | null,
@@ -150,10 +154,7 @@ async function fetchExhibitorResults(dogIds: string[]) {
     // the show start date. '' means no date is known at all; date parsers
     // downstream (titles, stats) need a date or '', so the view labels that
     // case itself (PastResultsSection).
-    showDate:
-      (row.trial_id ? trialDates.get(row.trial_id as string) : undefined) ||
-      (row.show_start_date as string) ||
-      '',
+    showDate: trialsById.get(row.trial_id as string)?.date || (row.show_start_date as string) || '',
     resultsReleasedAt: (row.class_results_released_at as string | null) ?? null,
     judgeSignedOffAt: judgeSignedOff.get(row.class_id as string) ?? null,
   }));

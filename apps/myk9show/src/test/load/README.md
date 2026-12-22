@@ -329,6 +329,12 @@ alone to remove it. It excludes the finalized/released class and aborts unless
 the show total is exactly 517. Before an approved rehearsal run both files and
 verify `517|504|0`; afterwards run `seed-demo.sql` alone and verify `13|0|0`.
 The prepare job of `load-rehearsal.yml` applies both files itself.
+It also applies `supabase/seed-load-demo-show-day.sql`, which dates the demo show on show day and
+marks the four load shows' entries as already emailed with the paper packet off, so a rehearsal sends
+no confirmation, reminder or packet email for them. `seed-demo.sql` marks its own accepted entries
+the same way, so the restore is quiet too, and the entry-rush fixture switches off its show's
+acceptance email (MYK9-3377). `stripe-webhook` also skips the receipt
+for a test-mode checkout by a load account, once that function is deployed.
 
 The browser runner scores deterministic entries through the live scoresheet,
 changes check-in through the live status dialog, samples request/page metrics,

@@ -151,6 +151,13 @@ FROM (VALUES
   (1, 'Container'), (2, 'Interior'), (3, 'Exterior'), (4, 'Buried')
 ) AS rush_classes(c, element);
 
+-- MYK9-3377: the rush accepts hundreds of entries, and Resend allows 100 emails a day. Switch off
+-- the show's acceptance email, so the scheduled confirmation run skips it. The teardown deletes
+-- the show, which removes this row. The checkout receipt is not covered by this switch.
+INSERT INTO public.show_lifecycle_email_steps (show_id, step_type, is_enabled)
+VALUES ('a1090000-0000-0000-0031-000000000001'::uuid, 'accepted', false)
+ON CONFLICT (show_id, step_type) DO UPDATE SET is_enabled = false, updated_at = now();
+
 -- Postcondition: 1 club, 1 show, 1 trial, 4 classes (2 limited), and both limited
 -- classes allow waitlisting (shows.allow_waitlist = true; classes inherit it).
 DO $$

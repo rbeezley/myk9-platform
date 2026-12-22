@@ -278,6 +278,58 @@ describe('multi-show seed agrees with the fixture', () => {
     expect(block).toContain('show-changed email job');
   });
 
+  it('leaves nothing on the four load shows for the scheduled email runs', () => {
+    // MYK9-3377: the load accounts have no mailbox and Resend allows 100 emails a day.
+    const dayFile = readFileSync(resolve(repoRoot, 'supabase/seed-load-demo-show-day.sql'), 'utf8');
+    const code = dayFile.replace(/--.*$/gm, '');
+    const statements = code.slice(0, code.indexOf('DO $$')).split(';');
+    const stamp = statements.find(sql => sql.includes('UPDATE public.entries')) ?? '';
+    const packet = statements.find(sql => sql.includes('uses_paper_packet = false')) ?? '';
+    for (const column of ['confirmation_email', 'reminder_email']) {
+      expect(stamp).toMatch(new RegExp(`${column}_sent_at\\s*= now\\(\\)`));
+      expect(stamp).toMatch(new RegExp(`${column}_status\\s*= 'sent'`));
+    }
+    for (const sql of [stamp, packet]) {
+      expect(sql).toContain(`'${PRIMARY_LOAD_SHOW.showId}'::uuid`);
+      expect(sql).toContain("'a1090000-0000-0000-0010-000000000000'::uuid");
+      expect(sql).toContain("'a1090000-0000-0000-0011-000000000000'::uuid");
+    }
+    // The rehearsal itself refuses to run if a load entry could still be emailed.
+    expect(code).toContain("RAISE EXCEPTION 'MYK9-3377");
+    // The id range above is the one the other three shows are seeded in.
+    for (const show of LOAD_SHOWS.slice(1)) {
+      expect(show.showId.startsWith('a1090000-0000-0000-0010-')).toBe(true);
+    }
+    // The isolated e2e stack seeds the shared fixture and must keep sending.
+    expect(fixture).not.toContain('uses_paper_packet = false');
+    expect(fixture).not.toContain('confirmation_email_sent_at');
+  });
+
+  it('sends nothing from a reseed or from the entry-rush show', () => {
+    // MYK9-3377: the rehearsal restores with seed-demo.sql, and the rush accepts hundreds of entries.
+    const code = (file: string) =>
+      readFileSync(resolve(repoRoot, file), 'utf8').replace(/--.*$/gm, '');
+    const stamp =
+      code('supabase/seed-demo.sql')
+        .split(';')
+        .find(sql => sql.includes('UPDATE public.entries') && sql.includes('email_sent_at')) ?? '';
+    for (const column of ['confirmation_email', 'reminder_email']) {
+      expect(stamp).toMatch(new RegExp(`${column}_sent_at\\s*= now\\(\\)`));
+      expect(stamp).toMatch(new RegExp(`${column}_status\\s*= 'sent'`));
+    }
+    expect(stamp).toContain("entry_status = 'confirmed'");
+    // Only this reseed's rows: preserved entries keep their own email state.
+    expect(stamp).toMatch(/AND created_at = now\(\)/);
+    const entryColumns = code('supabase/seed-demo.sql').match(
+      /INSERT INTO public\.entries \([^)]*\)/g
+    );
+    expect(entryColumns?.length).toBeGreaterThan(0);
+    for (const columns of entryColumns ?? []) expect(columns).not.toContain('created_at');
+    expect(code('supabase/seed-entry-rush-fixture.sql')).toMatch(
+      /INSERT INTO public\.show_lifecycle_email_steps[^;]*'accepted', false\)[^;]*DO UPDATE SET is_enabled = false/
+    );
+  });
+
   it('leaves the original show untouched by the multi-show block', () => {
     expect(multiShowBlock).not.toContain(PRIMARY_LOAD_SHOW.showId);
     for (const classId of PRIMARY_LOAD_SHOW.classIds) {

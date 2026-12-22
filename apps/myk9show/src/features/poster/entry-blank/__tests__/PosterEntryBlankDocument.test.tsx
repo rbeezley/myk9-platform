@@ -66,77 +66,46 @@ const BASE_OPTS = {
 };
 
 describe('PosterEntryBlankDocument', () => {
-  it('renders a pdf-document root', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<PosterEntryBlankDocument {...props} />);
-    expect(screen.getByTestId('pdf-document')).toBeTruthy();
+  const renderBlank = (opts: Parameters<typeof buildEntryBlankProps>[0] = BASE_OPTS) =>
+    render(<PosterEntryBlankDocument {...buildEntryBlankProps(opts)} />);
+
+  it('heads the blank with the club and show', () => {
+    renderBlank();
+    expect(screen.getAllByText(/Bexar County Kennel Club/).length).toBeGreaterThan(0);
+    expect(screen.getByText(BASE_OPTS.show.name)).toBeTruthy();
   });
 
-  it('renders the club name in the header strip (uppercased)', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<PosterEntryBlankDocument {...props} />);
-    expect(screen.getByText(/BEXAR COUNTY KENNEL CLUB/)).toBeTruthy();
+  it('has all six sections', () => {
+    renderBlank();
+    for (const title of [
+      '1. Particulars of the dog',
+      '2. Classes entered',
+      '3. Owner and handler',
+      '4. Fees tendered',
+      '5. Agreement and signature',
+      '6. Where to send it',
+    ]) {
+      expect(screen.getByText(title)).toBeTruthy();
+    }
   });
 
-  it('renders the show title in the masthead (uppercased)', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<PosterEntryBlankDocument {...props} />);
-    expect(screen.getByText('SPRING SCENT WORK TRIAL')).toBeTruthy();
-  });
-
-  it('renders the §01 dog particulars section folio', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<PosterEntryBlankDocument {...props} />);
-    expect(screen.getByText('01.')).toBeTruthy();
-    expect(screen.getByText(/PARTICULARS OF THE DOG/)).toBeTruthy();
-  });
-
-  it('renders the §02 classes-entered section folio', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<PosterEntryBlankDocument {...props} />);
-    expect(screen.getByText('02.')).toBeTruthy();
-    expect(screen.getByText(/CLASSES ENTERED/)).toBeTruthy();
-  });
-
-  it('renders the §03 owner & handler section folio', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<PosterEntryBlankDocument {...props} />);
-    expect(screen.getByText('03.')).toBeTruthy();
-    expect(screen.getByText(/OWNER & HANDLER/)).toBeTruthy();
-  });
-
-  it('renders the §04 fees section folio', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<PosterEntryBlankDocument {...props} />);
-    expect(screen.getByText('04.')).toBeTruthy();
-    expect(screen.getByText(/FEES TENDERED/)).toBeTruthy();
-  });
-
-  it('renders the §05 agreement section folio', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<PosterEntryBlankDocument {...props} />);
-    expect(screen.getByText('05.')).toBeTruthy();
-    expect(screen.getByText(/AGREEMENT & SIGNATURE/)).toBeTruthy();
-  });
-
-  it('renders the trial numerals from the data', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<PosterEntryBlankDocument {...props} />);
-    expect(screen.getByText('I')).toBeTruthy();
-    expect(screen.getByText('II')).toBeTruthy();
-  });
-
-  it('renders the judges in the trial table', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<PosterEntryBlankDocument {...props} />);
+  it('prints one class grid with each trial and judge', () => {
+    renderBlank();
+    expect(screen.getByText('Trial and judge')).toBeTruthy();
     expect(screen.getByText('C. Beagles')).toBeTruthy();
     expect(screen.getByText('M. Whitfield')).toBeTruthy();
+    expect(screen.getByText(/N Novice, A Advanced, E Excellent, M Master/)).toBeTruthy();
   });
 
-  it('renders the mail-to panel with secretary uppercased', () => {
+  it('states only the fee checkout charges', () => {
+    renderBlank();
+    expect(screen.getByText('Entry fee · $25.00 per class')).toBeTruthy();
+    expect(screen.queryByText(/each additional/i)).toBeNull();
+  });
+
+  it('prints the agreement the registry supplies', () => {
     const props = buildEntryBlankProps(BASE_OPTS);
-    render(<PosterEntryBlankDocument {...props} />);
-    expect(screen.getByText('JAMES NAKAMURA')).toBeTruthy();
-    expect(screen.getByText('secretary@bckc.org')).toBeTruthy();
+    render(<PosterEntryBlankDocument {...props} agreementText="First part. Second part." />);
+    expect(screen.getByText('First part. Second part.')).toBeTruthy();
   });
 });

@@ -11,6 +11,7 @@ import {
 import { toRoman } from '@/features/heritage/landing/useHeritageLandingData';
 import { formatFee } from '@/utils/format';
 import { earlyDiscountLastDay } from '@/features/_shared/earlyDiscountPrice';
+import { buildClassGrid } from './classGrid';
 import type {
   EntryBlankDog,
   EntryBlankFees,
@@ -38,6 +39,8 @@ interface ShowInput {
   organization?: string | null;
   // MYK9-662 column (may be absent until type-regen).
   junior_handler_fee?: number | null;
+  logo_url?: string | null;
+  accent_color?: string | null;
 }
 
 interface TrialInput {
@@ -285,6 +288,21 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
     });
   }
 
+  const classGrid = buildClassGrid(
+    sport,
+    sortedTrials.map((trial, i) => ({
+      id: trial.id,
+      numeral: trialRows[i]!.numeral,
+      dateLabel: trialRows[i]!.dateLabel,
+      judgeName:
+        [...new Set(judges.filter(j => j.trial_id === trial.id).map(j => j.judgeName))].join(
+          ', '
+        ) || '—',
+    })),
+    classes,
+    { trialId: entryTrialId, classId: entryClassId }
+  );
+
   // §I — dog.
   //
   // Identity comes from the registration held with the sanctioning organization
@@ -393,6 +411,10 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
     dog: dogProps,
     trials: trialRows,
     levelCells,
+    classGrid,
+    registryId: registry.id,
+    logoUrl: /^data:image\/(png|jpe?g);/i.test(show.logo_url ?? '') ? show.logo_url! : null,
+    accentColor: show.accent_color || null,
     owner: ownerProps,
     fees: feesProps,
     agreementText: registry.exhibitorAgreement,

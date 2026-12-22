@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
 import { render } from '@/test/utils/testUtils';
 import AchievementsSection from './AchievementsSection';
 
@@ -49,6 +50,10 @@ describe('AchievementsSection', () => {
     toastError.mockReset();
   });
 
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
   // The first achievement is added from the empty state, and the fields used to
   // be bound to '' so nothing typed could stay.
   it('adds a dog’s first achievement with what was typed', async () => {
@@ -83,6 +88,20 @@ describe('AchievementsSection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved');
     expect(screen.getByLabelText(/^Title/)).toHaveValue('Novice Jumper');
     expect(setAddDialogOpen).not.toHaveBeenCalled();
+  });
+
+  // Paused instead of failed, the save would wait forever behind a locked dialog.
+  it('says the save failed when offline rather than waiting', async () => {
+    db.create.mockRejectedValue(new Error('offline'));
+    renderAdding();
+    await screen.findByText('No achievements yet.');
+    onlineManager.setOnline(false);
+    type(/^Title/, 'Novice Jumper');
+    type('Date', '2026-03-14');
+    type(/^Description/, 'Third leg');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved');
   });
 
   it('refuses a date in the future before saving', async () => {

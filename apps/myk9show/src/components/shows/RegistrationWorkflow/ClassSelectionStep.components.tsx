@@ -404,7 +404,9 @@ const ClassRow: React.FC<ClassRowProps> = ({
         )}
         {isSelected && !isAlreadyEntered && (
           <Badge variant="outline" className="h-5 text-xs text-foreground">
-            {isFull ? 'On your waitlist request' : 'In your entry'}
+            {isFull && allowsWaitlist && !isClassClosed
+              ? 'On your waitlist request'
+              : 'In your entry'}
           </Badge>
         )}
         {registrationGuidance && (

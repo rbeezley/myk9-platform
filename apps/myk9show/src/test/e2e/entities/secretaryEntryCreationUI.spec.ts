@@ -104,7 +104,7 @@ test.describe('Secretary Entry Creation', () => {
     await page.waitForLoadState('networkidle');
 
     // ── Step 2: Select class ──────────────────────────────────────────────
-    await page.waitForSelector('text=Select Classes', { timeout: 8000 });
+    await page.getByRole('heading', { name: /^Classes for / }).waitFor({ timeout: 8000 });
     const classCheckboxes = page.locator('[role="checkbox"]');
     await expect(classCheckboxes.first()).toBeVisible();
 

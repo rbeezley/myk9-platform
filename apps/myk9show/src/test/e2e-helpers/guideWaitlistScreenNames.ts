@@ -5,7 +5,7 @@
  */
 export const WAITLIST_SCREENS = [
   { screen: 'exhibitor: register, full class', shows: /^Full: join waitlist$/ },
-  { screen: 'exhibitor: register, class selected', shows: /^In your entry$/ },
+  { screen: 'exhibitor: register, class selected', shows: /^On your waitlist request$/ },
   { screen: 'exhibitor: register, waitlist payment', shows: /^Join waitlist$/ },
   { screen: 'exhibitor entries: waitlist offer', shows: /^Spot offered$/ },
   { screen: 'exhibitor entries: Give up this spot?', shows: /^Give up this spot\?$/ },

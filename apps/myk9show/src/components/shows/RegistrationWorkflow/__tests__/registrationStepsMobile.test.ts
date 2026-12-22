@@ -59,7 +59,8 @@ describe('registration steps — mobile responsive guards', () => {
   });
 
   it('the dog buttons wrap instead of overflowing', () => {
-    expect(dogSwitcher).toContain('flex-wrap');
+    const list = dogSwitcher.slice(dogSwitcher.indexOf('<TabsList'));
+    expect(list.slice(0, list.indexOf('>'))).toContain('flex-wrap');
   });
 
   it('class rows keep a tap height of at least 44px at every width', () => {

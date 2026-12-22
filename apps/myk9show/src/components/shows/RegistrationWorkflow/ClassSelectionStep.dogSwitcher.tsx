@@ -54,7 +54,7 @@ export const DogSwitcher = React.forwardRef<HTMLDivElement, { children: React.Re
         <p className="mb-1 text-sm text-muted-foreground">Choosing for</p>
         <TabsList
           aria-label="Choosing classes for"
-          className="flex h-auto flex-wrap justify-start gap-2 border-0 bg-transparent p-0"
+          className="flex h-auto max-h-[25dvh] flex-wrap justify-start gap-2 overflow-y-auto border-0 bg-transparent p-0"
         >
           {children}
         </TabsList>

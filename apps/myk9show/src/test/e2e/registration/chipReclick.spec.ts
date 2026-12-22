@@ -7,9 +7,9 @@
  * on `entry_cart_items_unique_dog_class_idx` (23505), leaving the cart count
  * undercounting until the next cart reload.
  *
- * The trial headings' "N new" count is the assertion that matters: with a cart,
- * a row is selected from the real `cart.items` list, so it catches both a
- * duplicate insert and a local list that has fallen short of the DB.
+ * The app header's cart count is the assertion that matters: it is the length of
+ * the real `cart.items` list, so it catches both a duplicate insert and a local
+ * list that has fallen short of the DB.
  *
  * Nothing here opens a Stripe session or submits an entry, and the test
  * releases its own selection through the UI before it ends.
@@ -35,10 +35,11 @@ const SHOW_ID = 'dededede-0000-0000-0000-000000000011';
 
 const EVIDENCE = '../../.logs/evidence-530';
 
-/** The dog's count as the trial headings report it: "N new" per trial (MYK9-3296). */
+/** Rows in the cart itself, from the app header's badge: never the wizard's own selections. */
 async function cartCount(page: import('@playwright/test').Page): Promise<number> {
-  const counts = await page.getByText(/^\d+ new$/).allTextContents();
-  return counts.reduce((sum, text) => sum + Number.parseInt(text, 10), 0);
+  const badge = page.getByRole('button', { name: 'Entry in progress' });
+  if ((await badge.count()) === 0) return 0;
+  return Number.parseInt((await badge.textContent()) ?? '0', 10);
 }
 
 test('select, re-click to deselect, select again — no error, count correct throughout', async ({

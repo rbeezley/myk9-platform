@@ -63,6 +63,18 @@ describe('ElementCard — full chip reason (MYK9-515)', () => {
     expect(screen.getByText(waitlistReason)).toBeInTheDocument();
   });
 
+  it.each([
+    [{ allowsWaitlist: true }, 'On your waitlist request'],
+    [{ allowsWaitlist: false }, 'In your entry'],
+    [{ allowsWaitlist: true, isClassClosed: true }, 'In your entry'],
+  ])(
+    'promises a waitlist request on a selected full class only when one exists (%o)',
+    (flags, text) => {
+      renderCard([{ ...baseLevel, isSelected: true, isFull: true, fullReason: REASON, ...flags }]);
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+  );
+
   it('renders nothing extra for a class that is not full', () => {
     renderCard([{ ...baseLevel, isFull: false, fullReason: REASON }]);
     expect(screen.queryByText(REASON)).not.toBeInTheDocument();

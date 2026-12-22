@@ -3234,6 +3234,25 @@ UPDATE public.shows
 -- The show-day fixture (section 19) is inserted with online entries on by the
 -- fixture function itself.
 
+-- ---------------------------------------------------------------------------
+-- NO EMAIL FROM A RESEED (MYK9-3377)
+--
+-- A reseed re-inserts accepted entries, and the scheduled confirmation and reminder runs would
+-- email their owners each time (the load rehearsal restores with this file). Resend allows 100
+-- emails a day. Mark the accepted entries THIS reseed inserted as already sent: the whole file is
+-- one transaction and no insert here sets created_at, so created_at = now() picks exactly those.
+-- Preserved rows (club demo shows, anything accepted by hand) are not touched.
+-- ---------------------------------------------------------------------------
+UPDATE public.entries
+SET confirmation_email_status  = 'sent',
+    confirmation_email_sent_at = now(),
+    reminder_email_status      = 'sent',
+    reminder_email_sent_at     = now()
+WHERE show_id >= 'dededede-0000-0000-0000-000000000000'::uuid
+  AND show_id <= 'dededede-ffff-ffff-ffff-ffffffffffff'::uuid
+  AND entry_status = 'confirmed'
+  AND created_at = now();
+
 -- Date-coherence postcondition (MYK9-1281), the file's last statement: every
 -- seed-owned show closes entries before it starts and holds its trials inside
 -- its dates, and no two share a name and start date. Seed-owned is derived from

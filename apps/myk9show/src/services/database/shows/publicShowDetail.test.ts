@@ -59,5 +59,6 @@ describe('postgrestGetShowById without publicOnly', () => {
 
     expect(query.is).toHaveBeenCalledWith('deleted_at', null);
     expect(query.or).not.toHaveBeenCalled();
+    expect(query.in).not.toHaveBeenCalled();
   });
 });

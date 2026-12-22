@@ -1,94 +1,59 @@
+import type { Ref } from 'react';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
-import { POSTER_MONO_FAMILY } from '../../fonts';
-import { posterColors } from '../../tokens';
-import { PosterMonoStrip } from '../../components/PosterMonoStrip';
-import { formatDateRange } from '../utils/dateFormat';
-import { formatEntryCount } from '@/features/_shared/landing/entryCount';
+
+export interface PosterNavLink {
+  href: string;
+  label: string;
+}
 
 interface StickyNavProps {
-  showAbbreviation: string;
-  trialStartDate: string | null;
-  trialEndDate: string | null;
-  timezone: string;
-  venueName: string | null;
-  venueCity: string | null;
-  entryCount: number | null;
-  entryLimit: number | null;
+  links?: PosterNavLink[];
   entryWizardUrl: string;
   canEnterOnline?: boolean;
   entryClosed?: boolean;
+  /** False while the hero's Enter button is on screen: the page offers one at a time. */
+  showCta?: boolean;
+  navRef?: Ref<HTMLElement>;
 }
 
 /**
- * The Poster top mono running strip — sits at the very top of the page
- * carrying the show abbreviation, dates, venue, capacity counter, and
- * an enter-CTA chip in red.
- *
- * Sticky positioning is intentional: the strip stays in view as the user
- * scrolls so the entry CTA is always reachable. On narrow viewports the
- * later items hide off-edge (`po-strip-item--hide-narrow`).
+ * The Poster navy strip: jumps to the page's sections, then the entry action once the hero's
+ * button has scrolled away, or why there is none.
  */
 export function StickyNav({
-  showAbbreviation,
-  trialStartDate,
-  trialEndDate,
-  timezone,
-  venueName,
-  venueCity,
-  entryCount,
-  entryLimit,
+  links = [],
   entryWizardUrl,
   canEnterOnline = true,
   entryClosed = false,
+  showCta = true,
+  navRef,
 }: StickyNavProps) {
   const pending = usePendingEntryCopy();
-  const dateLabel = formatDateRange(trialStartDate, trialEndDate, timezone, true);
-  const venueLabel = [venueName, venueCity].filter(Boolean).join(', ').toUpperCase();
-  const capacityLabel =
-    entryCount == null
-      ? 'ENTRY COUNT UNAVAILABLE'
-      : entryLimit != null
-        ? `${formatEntryCount(entryCount)} / ${entryLimit} CLAIMED`
-        : `${formatEntryCount(entryCount)} ENTERED`;
-
-  const items = [
-    { label: showAbbreviation || 'TRIAL' },
-    ...(dateLabel ? [{ label: dateLabel }] : []),
-    ...(venueLabel ? [{ label: venueLabel }] : []),
-    { label: capacityLabel },
-  ];
-
-  if (!canEnterOnline) {
-    return (
-      <PosterMonoStrip
-        items={items}
-        className="po-sticky-nav"
-        ariaLabel="Show navigation"
-        landmarkRole="navigation"
-      >
-        <span
-          style={{
-            color: posterColors.mute,
-            fontFamily: POSTER_MONO_FAMILY,
-            fontWeight: 500,
-            fontSize: 11,
-            letterSpacing: '0.04em',
-            flexShrink: 0,
-          }}
-        >
-          {entryClosed ? 'Entries closed' : pending.nav}
-        </span>
-      </PosterMonoStrip>
-    );
-  }
 
   return (
-    <PosterMonoStrip
-      items={items}
-      cta={{ label: 'ENTER →', href: entryWizardUrl }}
-      className="po-sticky-nav"
-      ariaLabel="Show navigation"
-      landmarkRole="navigation"
-    />
+    <nav
+      ref={navRef}
+      aria-label="Show navigation"
+      className={`po-sticky-nav${canEnterOnline ? '' : ' po-sticky-nav--status'}`}
+    >
+      <ul>
+        {links.map(link => (
+          <li key={link.href}>
+            <a href={link.href}>{link.label}</a>
+          </li>
+        ))}
+      </ul>
+      {!canEnterOnline ? (
+        <span className="po-sticky-nav__status">
+          {entryClosed ? 'Entries closed' : pending.nav}
+        </span>
+      ) : (
+        showCta && (
+          <a className="po-sticky-nav__enter" href={entryWizardUrl}>
+            Enter this show
+          </a>
+        )
+      )}
+    </nav>
   );
 }

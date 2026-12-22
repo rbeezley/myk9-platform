@@ -1,263 +1,176 @@
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
-import { type CSSProperties } from 'react';
-import { PosterInkBlot } from '../../components/PosterInkBlot';
-import { PosterRotatingSquare } from '../../components/PosterRotatingSquare';
-import { PosterTitleStack, type PosterTitleWord } from '../../components/PosterTitleStack';
-import {
-  POSTER_DISPLAY_FAMILY,
-  POSTER_DISPLAY_TIGHT_FAMILY,
-  POSTER_MONO_FAMILY,
-} from '../../fonts';
-import { posterColors, posterSpacing } from '../../tokens';
-import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
+import type { RefObject } from 'react';
+import { ClubEmblem } from '@/features/_shared/landing/ClubEmblem';
+import { FittedText } from '@/features/_shared/landing/FittedText';
+import { formatEntryCount } from '@/features/_shared/landing/entryCount';
 import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
+import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
+import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
+import type { PosterFee } from '../types';
+import { buildDateBlock } from '../utils/dateBlock';
 import { formatDateInTimezone } from '../utils/dateFormat';
 
-interface HeroBlockProps {
+export interface HeroBlockProps {
   clubName: string;
+  logoUrl?: string | null | undefined;
   showName: string;
   showSubtitle: string;
   trialStartDate: string | null;
+  trialEndDate: string | null;
+  venueCity: string | null;
+  venueLine: string | null;
+  fee: PosterFee | undefined;
   entryCloseDate: string | null;
   entryWindow?: LandingEntryWindow | undefined;
-  entryLimit: number | null;
-  venueName: string | null;
   timezone: string;
-  /** AKC license number, e.g. "2026—2841". Falls back to license language. */
-  licenseLabel: string | null;
+  entryCount: number | null;
+  entryLimit: number | null;
+  coverImageUrl: string | null;
+  entryWizardUrl: string;
+  classesHref: string | null;
+  canEnterOnline: boolean;
+  entryClosed: boolean;
+  /** The stub's Enter button, so the strip can offer its own once this one scrolls away. */
+  enterRef?: RefObject<HTMLAnchorElement | null>;
 }
 
-/**
- * Build the title stack from the show name. Heuristic: split into 1–4
- * words, last word becomes red, first becomes ink, middle (if any) becomes
- * olive, and a final outline word ("'YY") riff is added when we have a
- * trial year.
- *
- * Falls back to a single-word stack with the full name if splitting
- * doesn't produce a good shape.
- */
-function buildTitleWords(showName: string): PosterTitleWord[] {
-  const cleaned = showName.trim();
-  if (!cleaned) return [{ text: 'TRIAL', variant: 'ink' }];
-
-  const tokens = cleaned.split(/\s+/).filter(Boolean);
-  if (tokens.length === 1) return [{ text: tokens[0]!.toUpperCase(), variant: 'ink' }];
-  if (tokens.length === 2) {
-    return [
-      { text: tokens[0]!.toUpperCase(), variant: 'ink' },
-      { text: tokens[1]!.toUpperCase() + '.', variant: 'red' },
-    ];
-  }
-  // 3+: ink / red / olive / + tail joined into the third
-  const head = tokens[0]!.toUpperCase();
-  const accent = tokens[1]!.toUpperCase();
-  const tail = tokens.slice(2).join(' ').toUpperCase() + '.';
-  return [
-    { text: head, variant: 'ink' },
-    { text: accent, variant: 'red' },
-    { text: tail, variant: 'olive' },
-  ];
+function capacityNote(count: number | null, limit: number | null): string | null {
+  if (count == null) return null;
+  return limit != null
+    ? `${formatEntryCount(count)} / ${limit} claimed`
+    : `${formatEntryCount(count)} entered`;
 }
 
+/** MYK9-3366 Poster D: the framed bill: presenter, name, date block, photo or dog, ticket stub. */
 export function HeroBlock({
   clubName,
+  logoUrl,
   showName,
   showSubtitle,
   trialStartDate,
+  trialEndDate,
+  venueCity,
+  venueLine,
+  fee,
   entryCloseDate,
   entryWindow,
-  entryLimit,
-  venueName,
   timezone,
-  licenseLabel,
+  entryCount,
+  entryLimit,
+  coverImageUrl,
+  entryWizardUrl,
+  classesHref,
+  canEnterOnline,
+  entryClosed,
+  enterRef,
 }: HeroBlockProps) {
-  const titleWords = buildTitleWords(showName);
+  const pending = usePendingEntryCopy();
   const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
-  // Gate on countdown.closed (not just entryCloseDate presence) so a past close
-  // date doesn't keep reading as still-pending after registration has closed.
-  const closesShort =
+  const date = buildDateBlock(trialStartDate, trialEndDate);
+  const closes =
     entryCloseDate && countdown.closeAhead
-      ? (entryWindow?.close?.day.toUpperCase() ??
-        formatDateInTimezone(entryCloseDate, timezone, 'monthDayUpper'))
+      ? [
+          entryWindow?.close?.day ?? formatDateInTimezone(entryCloseDate, timezone, 'short'),
+          entryWindow?.close?.clockWithZone ??
+            formatDateInTimezone(entryCloseDate, timezone, 'time'),
+        ]
+          .filter(Boolean)
+          .join(', ')
       : null;
-  const closesTime =
-    entryCloseDate && countdown.closeAhead
-      ? (entryWindow?.close?.clockWithZone ??
-        formatDateInTimezone(entryCloseDate, timezone, 'time'))
-      : null;
-  const trialYear = trialStartDate
-    ? new Date(trialStartDate).getFullYear().toString().slice(-2)
-    : null;
-
-  const subtitleParts: string[] = [];
-  if (entryLimit != null) subtitleParts.push(formatEntryLimit(entryLimit));
-  if (venueName) subtitleParts.push(`Hosted at ${venueName}`);
-  const subtitle = subtitleParts.length > 0 ? subtitleParts.join(' · ') : showSubtitle;
-
-  const heroStyle: CSSProperties = {
-    position: 'relative',
-    padding: `48px ${posterSpacing.pageGutterX}px 64px`,
-    overflow: 'hidden',
-    minHeight: '88vh',
-    background: posterColors.cream,
-  };
+  const status = canEnterOnline ? 'Entries open' : entryClosed ? 'Entries closed' : pending.nav;
+  const capacity = capacityNote(entryCount, entryLimit);
 
   return (
-    <header className="po-hero" style={heroStyle}>
-      <PosterInkBlot />
-      <PosterRotatingSquare />
+    <header className="po-hero">
+      <div className="po-frame">
+        <span className="po-stars po-stars--left" aria-hidden="true">
+          &#9733; &#9733; &#9733;
+        </span>
+        <span className="po-stars po-stars--right" aria-hidden="true">
+          &#9733; &#9733; &#9733;
+        </span>
+        <div className="po-presents">
+          <ClubEmblem className="po-crest" logoUrl={logoUrl} clubName={clubName} />
+          <p>
+            {clubName} <em>presents</em>
+          </p>
+        </div>
+        <FittedText className="po-title" text={showName} max={82} phoneMax={46} maxHeight={200} />
+        <p className="po-ribbon">{showSubtitle}</p>
 
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 2,
-          maxWidth: posterSpacing.contentMax,
-          margin: '0 auto',
-        }}
-      >
-        {/* Masthead row — club mark on left, license meta on right */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            gap: 32,
-            paddingBottom: 32,
-            borderBottom: `2px solid ${posterColors.ink}`,
-            marginBottom: 48,
-          }}
-        >
-          <div
-            style={{
-              fontFamily: POSTER_DISPLAY_FAMILY,
-              fontSize: 24,
-              letterSpacing: '-0.025em',
-              color: posterColors.ink,
-            }}
-          >
-            {clubName.toUpperCase()}
-            <span style={{ color: posterColors.red }}>.</span>
-          </div>
-          {licenseLabel && (
-            <div
-              style={{
-                textAlign: 'right',
-                fontFamily: POSTER_MONO_FAMILY,
-                fontWeight: 500,
-                fontSize: 11,
-                letterSpacing: '0.04em',
-                color: posterColors.ink,
-              }}
-            >
-              {licenseLabel}
+        <div className={`po-stage${date ? '' : ' po-stage--undated'}`}>
+          {date && (
+            <div className={`po-dateblock${date.cross ? ' po-dateblock--cross' : ''}`}>
+              {date.cross ? (
+                <>
+                  <b>{date.top}</b>
+                  <i>to</i>
+                  <b>{date.middle}</b>
+                </>
+              ) : (
+                <>
+                  <span>{date.top}</span>
+                  <b>{date.middle}</b>
+                </>
+              )}
+              <span>{date.bottom}</span>
             </div>
           )}
-        </div>
 
-        {/* Title stack + year stamp */}
-        <PosterTitleStack
-          words={[
-            ...titleWords,
-            ...(trialYear ? [{ text: `'${trialYear}`, variant: 'cream-on-ink' as const }] : []),
-          ]}
-        />
+          {coverImageUrl ? (
+            <figure className="po-art">
+              <img src={coverImageUrl} alt="" />
+            </figure>
+          ) : (
+            <div className="po-emblem" aria-hidden="true">
+              <div className="po-badge">
+                <img src="/landing/scent-dog.svg" alt="" loading="lazy" />
+              </div>
+            </div>
+          )}
 
-        {/* Bottom row — sub-headline + closing chip */}
-        <div
-          className="po-hero-bottom"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr auto',
-            gap: 64,
-            alignItems: 'end',
-            marginTop: 64,
-            position: 'relative',
-            zIndex: 4,
-          }}
-        >
-          <p
-            style={{
-              fontFamily: POSTER_DISPLAY_TIGHT_FAMILY,
-              fontWeight: 800,
-              fontSize: 26,
-              letterSpacing: '-0.02em',
-              lineHeight: 1.15,
-              color: posterColors.ink,
-              maxWidth: 540,
-              margin: 0,
-              textWrap: 'balance',
-            }}
-          >
-            {subtitle}
-          </p>
-          {closesShort && (
-            <div
-              style={{
-                background: posterColors.ink,
-                color: posterColors.cream,
-                padding: '24px 32px',
-                fontFamily: POSTER_MONO_FAMILY,
-                minWidth: 280,
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 10,
-                  letterSpacing: '0.32em',
-                  textTransform: 'uppercase',
-                  color: posterColors.red,
-                  fontWeight: 600,
-                  marginBottom: 8,
-                }}
-              >
-                Closing
-              </div>
-              <div
-                style={{
-                  fontFamily: POSTER_DISPLAY_FAMILY,
-                  fontSize: 38,
-                  letterSpacing: '-0.025em',
-                  lineHeight: 0.95,
-                  color: posterColors.cream,
-                }}
-              >
-                {closesShort}
-              </div>
-              {closesTime && (
-                <div
-                  style={{
-                    fontFamily: POSTER_MONO_FAMILY,
-                    fontSize: 11,
-                    color: 'rgba(243,237,224,0.7)',
-                    marginTop: 6,
-                    letterSpacing: '0.04em',
-                  }}
-                >
-                  {closesTime} · FIRM
+          <aside className="po-stub">
+            <p className="po-status">
+              <strong>{status}</strong>
+              {capacity && <span>{capacity}</span>}
+            </p>
+            <dl>
+              {(venueCity || venueLine) && (
+                <div>
+                  <dt>Where</dt>
+                  <dd>
+                    {venueCity}
+                    {venueLine && <small>{venueLine}</small>}
+                  </dd>
                 </div>
               )}
+              {fee && (
+                <div className="po-price">
+                  <dt>Entry</dt>
+                  <dd>
+                    {fee.amount}
+                    {fee.sub && <small> {fee.sub}</small>}
+                  </dd>
+                </div>
+              )}
+              {closes && (
+                <div>
+                  <dt>Closes</dt>
+                  <dd>{closes}</dd>
+                </div>
+              )}
+            </dl>
+            <div className="po-actions">
+              {canEnterOnline && (
+                <a ref={enterRef} className="po-enter" href={entryWizardUrl}>
+                  Enter this show
+                </a>
+              )}
+              <SeeClassesLink href={classesHref} label="See classes" />
             </div>
-          )}
+          </aside>
         </div>
       </div>
-
-      {/* Hidden semantic h1 for screen readers — title-stack uses span elements
-          so a hidden h1 carries the document outline without breaking layout. */}
-      <h1
-        style={{
-          position: 'absolute',
-          width: 1,
-          height: 1,
-          padding: 0,
-          margin: -1,
-          overflow: 'hidden',
-          clip: 'rect(0, 0, 0, 0)',
-          whiteSpace: 'nowrap',
-          border: 0,
-        }}
-      >
-        {showName}
-      </h1>
     </header>
   );
 }

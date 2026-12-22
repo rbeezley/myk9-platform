@@ -43,15 +43,15 @@ export const WHATS_NEW_ENTRIES: readonly WhatsNewEntry[] = [
     id: 'csv-columns',
     date: '2026-12-15',
     audience: 'secretary',
-    title: 'Choose the columns you export',
-    body: 'Spreadsheet downloads let you pick which columns to include, and remember your choice.',
+    title: 'Choose the columns in entry and financial downloads',
+    body: 'When you export Entry Forms or the Financial summary, you can pick the columns, and your choice is remembered.',
   },
   {
     id: 'show-tools-menu',
     date: '2026-12-15',
     audience: 'secretary',
     title: 'The same Show tools menu on every show tab',
-    body: 'Messages, entry limits, class fees and reports are in one menu, whichever tab you are on.',
+    body: 'Messages, entry limits, entry fees and reports are in one menu, whichever tab you are on.',
   },
   {
     id: 'waitlist-limits',
@@ -65,7 +65,7 @@ export const WHATS_NEW_ENTRIES: readonly WhatsNewEntry[] = [
     date: '2026-12-14',
     audience: 'secretary',
     title: 'Set class fees in one place',
-    body: 'When you create a show, set every class to one fee, or copy the classes and judges from another trial.',
+    body: 'When you create a show, give each class its own fee, or set every class to one fee.',
   },
   {
     id: 'ribbon-counts',
@@ -94,7 +94,7 @@ export const WHATS_NEW_ENTRIES: readonly WhatsNewEntry[] = [
     date: '2026-12-21',
     audience: 'exhibitor',
     title: 'My Shows starts with today',
-    body: "On a show day, your dogs' next runs are at the top, and you can check in from there.",
+    body: "On a show day, your dogs' next runs are at the top, and you can check in from there if the show allows self check-in.",
     link: OPEN_MY_SHOWS,
   },
   {
@@ -110,7 +110,7 @@ export const WHATS_NEW_ENTRIES: readonly WhatsNewEntry[] = [
     date: '2026-12-15',
     audience: 'exhibitor',
     title: 'See how far along your class is',
-    body: 'On show day, Your dogs today shows how many dogs in a class have finished.',
+    body: 'On show day, open Ringside from My Shows. Your dogs today can show how many dogs in your next class have finished.',
     link: OPEN_MY_SHOWS,
   },
   {

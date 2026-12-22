@@ -13,7 +13,8 @@ import { markSeen, parseSeenIds, readSeenSnapshot } from './seenEntries';
 const LINK_CLASS =
   'inline-flex min-h-11 items-center gap-1 rounded-md text-base font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-const MANAGER_ROLES = [UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.SITE_ADMIN];
+// The roles /secretary/dashboard admits.
+const MANAGER_ROLES = [UserRole.SECRETARY, UserRole.SITE_ADMIN];
 
 function EntryLink({ link }: { link: NonNullable<WhatsNewEntry['link']> }) {
   if ('guideHref' in link) {

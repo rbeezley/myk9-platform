@@ -10,6 +10,7 @@
  */
 
 import { isStaleCheckIn, type ExpectedCheckIn } from '@/services/show-day/checkInStatus';
+import { OFFLINE_CHECK_IN } from './myShowsCopy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -225,8 +226,12 @@ export function useMyEntriesDialogs({
           await updateEntryCheckIn(cls.orderId, cls.id, 'checked-in');
         }
         return true;
-      } catch {
-        toast.error(`We could not check ${dog.dogName} in. Please try again.`);
+      } catch (error) {
+        toast.error(
+          error instanceof Error && error.message === OFFLINE_CHECK_IN
+            ? OFFLINE_CHECK_IN
+            : `We could not check ${dog.dogName} in. Please try again.`
+        );
         return false;
       }
     },

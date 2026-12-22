@@ -28,18 +28,23 @@ import {
 import { buildMyShowActions, type MyShowAction, type MyShowActionsFacts } from './myShowActions';
 
 export interface MyShowActionsMenuProps extends MyShowActionsFacts {
+  /** The menu sits on the show page itself, so it offers no link there. */
+  onShowPage?: boolean | undefined;
   onOpenEdit: () => void;
   onOpenReceipts: () => void;
   onAddToCalendar: () => void;
 }
 
 export const MyShowActionsMenu: React.FC<MyShowActionsMenuProps> = ({
+  onShowPage = false,
   onOpenEdit,
   onOpenReceipts,
   onAddToCalendar,
   ...facts
 }) => {
-  const actions = buildMyShowActions(facts);
+  const actions = buildMyShowActions(facts).filter(
+    action => !(onShowPage && action.id === 'view-show')
+  );
   if (actions.length === 0) return null;
 
   const runAction = (action: MyShowAction) => {

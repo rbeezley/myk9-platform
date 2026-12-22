@@ -82,6 +82,21 @@ type WithdrawOwnEntry = WithArg<
 >;
 
 /**
+ * `request_entry_draw(p_class_id, p_exhibitor_id uuid, ...)` —
+ * latest `supabase/migrations/20261215195700_myk9_3091_draw_period_end.sql`.
+ *
+ * NULL `p_exhibitor_id` is a mail-in request the secretary files for someone with no
+ * account (`joinedVia = 'mail_in'`); the function branches on `p_exhibitor_id IS NULL`.
+ * This widening used to be hand-edited into the generated file, where the
+ * 2026-12-22 regeneration removed it.
+ */
+type RequestEntryDraw = WithArg<
+  GeneratedFunctions['request_entry_draw'],
+  'p_exhibitor_id',
+  string | null
+>;
+
+/**
  * `update_own_entry_jump_height(p_entry_id uuid, p_jump_height text,
  * p_expected_version integer)` —
  * `supabase/migrations/20260916194700_update_own_entry_jump_height_rpc.sql`.
@@ -333,6 +348,7 @@ export type Database = Omit<GeneratedDatabase, 'public'> & {
     Functions: Omit<
       GeneratedFunctions,
       | 'withdraw_own_entry'
+      | 'request_entry_draw'
       | 'update_own_entry_jump_height'
       | 'list_club_role_requests'
       | 'move_up_entry'
@@ -350,6 +366,7 @@ export type Database = Omit<GeneratedDatabase, 'public'> & {
       | keyof DeletePreviewFunctions
     > & {
       withdraw_own_entry: WithdrawOwnEntry;
+      request_entry_draw: RequestEntryDraw;
       update_own_entry_jump_height: UpdateOwnEntryJumpHeight;
       list_club_role_requests: ListClubRoleRequests;
       move_up_entry: MoveUpEntry;

@@ -9,9 +9,6 @@ import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSect
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
-import { showEntryWindow } from '@/features/_shared/landing/entryWindowContext';
-import { listedEntryFee } from '@/components/shows/overview/quickInfoLabels';
-import { formatFee } from '@/utils/format';
 import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
 import { posterSpacing } from '../tokens';
@@ -86,13 +83,11 @@ export function PosterLandingPage({
     color: pagePalette.ink,
   } as CSSProperties;
 
-  // The price a new entry pays today, as the browse card and the wizard have it (MYK9-3179): an
-  // ended early discount must not stay on the bill.
-  const todayFee = show ? listedEntryFee(show, showEntryWindow(show)) : null;
+  // The bill prints the shared rows, already priced for the show's zone (an ended early discount
+  // is labelled there): this page does no fee arithmetic of its own.
+  const [fee, dayOfFee] = data.fees.filter(row => !row.label.endsWith('(ended)'));
   const heroFee =
-    todayFee === null
-      ? data.fees[0]
-      : { label: 'Entry', amount: formatFee(todayFee), sub: 'per dog, per trial' };
+    fee && dayOfFee ? { ...fee, sub: `${fee.sub}; ${dayOfFee.amount} day of show` } : fee;
 
   // The strip offers Enter only once the hero's button has scrolled off the top.
   const enterRef = useRef<HTMLAnchorElement>(null);

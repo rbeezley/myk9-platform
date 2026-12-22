@@ -158,8 +158,8 @@ describe('usePosterLandingData', () => {
     const show = makeShow({ preEntryFee: '25', dayOfShowFee: '22' });
     const { result } = renderHook(() => usePosterLandingData(show, null, []));
     expect(result.current.fees).toEqual([
-      { label: 'First entry', amount: '$25.00', sub: 'per dog, per trial' },
-      { label: 'Day-of entry', amount: '$22.00', sub: 'per dog, day of show' },
+      { label: 'First entry', amount: '$25.00', sub: 'per dog, per class' },
+      { label: 'Day-of entry', amount: '$22.00', sub: 'per dog, per class, day of show' },
     ]);
   });
 

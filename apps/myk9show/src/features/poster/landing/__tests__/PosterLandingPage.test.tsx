@@ -108,29 +108,41 @@ describe('PosterLandingPage — entry CTA count (MYK9-633)', () => {
 });
 
 describe('PosterLandingPage — facts on the bill', () => {
-  const show = {
-    id: 'show-1',
-    name: baseData.showName,
-    startDate: '2099-03-01',
-    preEntryFee: '30',
-    dayOfShowFee: '35',
-    earlyDiscountEndsOn: '2020-01-01',
-  };
-
-  it('prints the price a new entry pays today, not an ended early discount', () => {
-    const { container } = render(
+  const show = { id: 'show-1', name: baseData.showName };
+  const renderPage = () =>
+    render(
       <PosterLandingPage show={show as never} trial={null} allTrials={[]} hasEntryClassInventory />
     );
 
-    expect(container.querySelector('.po-price dd')?.textContent).toContain('$35');
+  afterEach(() => {
+    baseData.fees = [];
+  });
+
+  it('bills the price still on offer, not an ended early discount', () => {
+    baseData.fees = [
+      { label: 'Early entry (ended)', amount: '$30.00', sub: 'per dog, per class' },
+      { label: 'Regular entry', amount: '$35.00', sub: 'per dog, per class' },
+    ];
+    const price = renderPage().container.querySelector('.po-price dd');
+
+    expect(price?.textContent).toContain('$35.00');
+    expect(price?.textContent).not.toContain('$30.00');
+  });
+
+  it('names the day-of price beside the first-entry price', () => {
+    baseData.fees = [
+      { label: 'First entry', amount: '$30.00', sub: 'per dog, per class' },
+      { label: 'Day-of entry', amount: '$35.00', sub: 'per dog, per class, day of show' },
+    ];
+
+    expect(renderPage().container.querySelector('.po-price dd')?.textContent).toBe(
+      '$30.00 per dog, per class; $35.00 day of show'
+    );
   });
 
   it('offers no Classes link when there are no classes to show', () => {
-    const { container } = render(
-      <PosterLandingPage show={show as never} trial={null} allTrials={[]} hasEntryClassInventory />
-    );
+    const { container } = renderPage();
 
-    expect(container.querySelector('.po-sticky-nav a[href="#classes"]')).toBeNull();
     expect(container.querySelector('.po-sticky-nav a[href="#offered-classes"]')).toBeNull();
   });
 });

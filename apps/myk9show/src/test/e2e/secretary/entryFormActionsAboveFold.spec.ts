@@ -30,6 +30,10 @@ async function openReviewForm(page: Page, viewport: { width: number; height: num
   await signInAsSecretary(page, ENTRIES_PATH);
   // Measured as the secretary meets the page: counts loaded. While they load, a notice sits above
   // the tabs and pushes the form down by its own height.
+  // The tab's number first: the loading notice can appear after an early "is hidden" check passes.
+  await expect(page.getByRole('tab', { name: /Needs Attention/ })).toContainText(/\d/, {
+    timeout: 30_000,
+  });
   await expect(page.getByText('Entry counts are loading.')).toBeHidden({ timeout: 30_000 });
   const review = page.getByRole('button', { name: /^Review for / }).first();
   await expect(review).toBeVisible({ timeout: 30_000 });

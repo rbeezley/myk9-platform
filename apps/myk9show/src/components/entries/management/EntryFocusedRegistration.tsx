@@ -146,12 +146,13 @@ export function EntryFocusedRegistration({
 
   return (
     <section
-      className="overflow-hidden rounded-xl border bg-card shadow-sm [container-type:inline-size]"
+      // The scroll margin is the pane's pinned spot (`revealForm`); keep in step with the cockpit.
+      className="scroll-mt-[calc(var(--app-top-inset,3rem)+1rem)] overflow-hidden rounded-xl border bg-card shadow-sm [container-type:inline-size] lg:scroll-mt-[calc(var(--app-top-inset,3rem)+var(--show-header-h,0px)+3rem+1rem)]"
       aria-label={`Entry form for ${registration.exhibitorName}`}
     >
-      <header className="px-5 pb-1.5 pt-2.5">
+      <header className="px-5 pb-1.5 pt-1.5">
         {onBack && (
-          <Button variant="ghost" size="sm" className="-ml-2 mb-1 gap-2" onClick={onBack}>
+          <Button variant="ghost" size="sm" className="-ml-2 gap-2" onClick={onBack}>
             <ArrowLeft className="h-4 w-4" aria-hidden />
             Back to list
           </Button>
@@ -175,7 +176,7 @@ export function EntryFocusedRegistration({
             }
           />
         </div>
-        <p className="mt-0.5 text-sm text-muted-foreground">
+        <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
           <span
             className={cn('mr-1.5 inline-block h-2 w-2 rounded-full align-middle', statusDot)}
             aria-hidden
@@ -200,7 +201,7 @@ export function EntryFocusedRegistration({
             />
           </div>
         )}
-        <div className="border-t border-border/60 py-2">
+        <div className="border-t border-border/60 py-2" data-form-checklist>
           <EntryFormChecklist
             checklist={checklist}
             onBulkStatusChange={onBulkStatusChange}

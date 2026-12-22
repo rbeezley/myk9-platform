@@ -145,16 +145,24 @@ function headerProblems(page: Page, required: string[]) {
     for (const wanted of expected) {
       if (!controls.some(el => name(el).startsWith(wanted))) problems.push(`${wanted} is missing`);
     }
-    if (home && visible(home) && brand.length === 0) problems.push('brand link shows nothing');
+    // Below 360px a cart hides the brand on purpose; everywhere else it must show.
+    const brandHidden = window.innerWidth < 360 && expected.includes('Entry in progress');
+    if (!brandHidden && brand.length === 0) problems.push('brand is missing');
     for (const el of brand) {
       if (el.scrollWidth > el.clientWidth + 1) problems.push('wordmark truncated');
     }
     for (const control of controls) {
       const bounds = control.getBoundingClientRect();
       // In-flow text only: badges are absolute and screen-reader text is 1px.
-      for (const child of control.querySelectorAll('span')) {
-        const box = child.getBoundingClientRect();
-        if (box.width <= 1 || getComputedStyle(child).position === 'absolute') continue;
+      // Text nodes too: "Sign In" is bare text in its link.
+      const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement!;
+        if (parent.closest('[class*="absolute"], .sr-only')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const box = range.getBoundingClientRect();
+        if (box.width <= 1) continue;
         if (box.left < bounds.left - 0.5 || box.right > bounds.right + 0.5) {
           problems.push(`${name(control)} spills its label`);
         }

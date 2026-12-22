@@ -20,7 +20,7 @@ export function NotificationBell() {
     >
       <Bell aria-hidden="true" className="h-5 w-5" />
       {totalUnread > 0 && (
-        <span className="absolute -top-1 -right-1 flex h-[min(1.25rem,24px)] w-[min(1.25rem,24px)] items-center justify-center rounded-full bg-red-600 text-[length:min(0.75rem,14px)] text-white md:h-5 md:w-5 md:text-xs">
+        <span className="absolute -top-1 -right-1 flex h-[min(1.25rem,24px)] w-[min(1.25rem,24px)] items-center justify-center rounded-full bg-red-600 text-[length:min(0.875rem,14px)] text-white md:h-5 md:w-5 md:text-xs">
           {badgeLabel}
         </span>
       )}

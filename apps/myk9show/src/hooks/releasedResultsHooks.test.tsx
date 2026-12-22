@@ -82,6 +82,7 @@ function row(id: string, dogId: string, resultsReleasedAt: string | null): Exhib
     showId: 's',
     classId: 'c',
     trialId: 't',
+    registryId: 'AKC',
     className: 'Container Novice',
     classLevel: 'Novice',
     classElement: 'Container',

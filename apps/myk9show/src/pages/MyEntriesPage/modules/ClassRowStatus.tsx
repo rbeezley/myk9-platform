@@ -63,6 +63,8 @@ export interface ClassRowStatusProps {
   onPaper?: boolean | undefined;
   refundNote?: RefundNote | undefined;
   waitlistNothingDue?: boolean | undefined;
+  /** Says the entry still waits on the secretary, where no dog-level line can say which one. */
+  pendingReview?: boolean | undefined;
   seenResultReleaseKeys: Set<string>;
   onResultRevealClick?: ((model: ResultCardModel) => void) | undefined;
   /** The row's own "Check in" control, where the surface puts it beside the status. */
@@ -76,6 +78,7 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
   onPaper = false,
   refundNote,
   waitlistNothingDue = false,
+  pendingReview = false,
   seenResultReleaseKeys,
   onResultRevealClick,
   checkInControl,
@@ -93,6 +96,9 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
         <span className={`font-semibold ${getStatusDescriptor('entry', word.status).colorClass}`}>
           {word.text}
         </span>
+      )}
+      {pendingReview && !word && state.kind !== 'result' && (
+        <span className="font-semibold text-foreground">Pending review</span>
       )}
       {waitlistNothingDue && (
         <span className="block text-sm text-muted-foreground">{WAITLIST_NOTHING_DUE}</span>

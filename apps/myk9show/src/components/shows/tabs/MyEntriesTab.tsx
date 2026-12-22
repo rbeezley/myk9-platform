@@ -97,7 +97,7 @@ export function MyEntriesTab({
                   {' '}
                   {offScheduleCount} other {offScheduleCount === 1 ? 'entry' : 'entries'}{' '}
                   (withdrawn, pulled, moved up, or expired) {offScheduleCount === 1 ? 'is' : 'are'}{' '}
-                  listed below but {offScheduleCount === 1 ? 'does' : 'do'} not run.
+                  listed under By dog but {offScheduleCount === 1 ? 'does' : 'do'} not run.
                 </>
               )}
             </p>

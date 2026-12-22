@@ -1,0 +1,220 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, within } from '@testing-library/react';
+import { fromPartial } from '@total-typescript/shoehorn';
+import { render } from '@/test/utils/testUtils';
+import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
+import { groupEntriesByOrder } from '@/pages/MyEntriesPage/modules/groupEntriesByOrder';
+import type { EntryClass, MyEntry } from '@/pages/MyEntriesPage/modules/my-entries-types';
+import { withFixtureKind } from '@/test/fixtures/entryClassKind';
+
+const mocks = vi.hoisted(() => ({
+  data: {} as Record<string, unknown>,
+  judges: {} as Record<string, string>,
+}));
+
+vi.mock('@/pages/MyEntriesPage/modules/useMyShowsEntries', () => ({
+  useMyShowsEntries: () => mocks.data,
+}));
+vi.mock('@/pages/MyEntriesPage/modules/useMyShowJudges', () => ({
+  useMyShowJudges: () => mocks.judges,
+}));
+vi.mock('@/hooks/useEntriesPersonId', () => ({ useEntriesPersonId: () => 'person-1' }));
+vi.mock('@/hooks/useDogStoreCompat', () => ({ useDogStoreCompat: () => ({ dogs: [] }) }));
+vi.mock('@/hooks/queries/useSelfCheckinEnabled', () => ({ useSelfCheckinMap: () => ({}) }));
+vi.mock('@/features/at-show/usePaperClaims', () => ({
+  usePaperClaims: () => ({ paperClassIds: new Set<string>() }),
+}));
+vi.mock('@/pages/MyEntriesPage/modules/MyEntriesDialogs', () => ({
+  MyEntriesDialogGroup: () => null,
+}));
+
+import { ShowDogEntries } from './ShowDogEntries';
+
+const SATURDAY = new Date('2030-10-26T00:00:00');
+
+function makeClass(id: string, overrides: Partial<EntryClass> = {}): EntryClass {
+  return withFixtureKind({
+    id,
+    entryStatus: EntryStatus.ACCEPTED,
+    classId: `class-${id}`,
+    name: `Class ${id}`,
+    number: '101',
+    fee: 25,
+    status: 'entered',
+    trialDate: SATURDAY,
+    trialNumber: '1',
+    trialTimezone: 'America/Chicago',
+    paymentStatus: PaymentStatus.PAID_ONLINE,
+    paymentMethod: 'online',
+    ...overrides,
+  } as EntryClass);
+}
+
+function makeEntry(
+  id: string,
+  dogName: string,
+  classes: EntryClass[],
+  overrides: Partial<MyEntry> = {}
+): MyEntry {
+  return fromPartial<MyEntry>({
+    id,
+    registrationId: `r-${id}`,
+    showId: 'show-1',
+    showName: 'Heartland Classic',
+    showDate: SATURDAY,
+    showEndDate: SATURDAY,
+    location: { venue: 'Expo Hall', city: 'Tulsa', state: 'OK' },
+    dogName,
+    dogId: `dog-${dogName}`,
+    armband: '10',
+    classes,
+    dogs: [],
+    totalFee: 25,
+    entryStatus: EntryStatus.ACCEPTED,
+    paymentStatus: PaymentStatus.PAID_ONLINE,
+    submittedAt: new Date('2030-09-01'),
+    lastUpdated: new Date('2030-09-02'),
+    ...overrides,
+  });
+}
+
+function setData(entries: MyEntry[], overrides: Record<string, unknown> = {}) {
+  mocks.data = {
+    entries: groupEntriesByOrder(entries, new Date('2030-10-01')),
+    source: 'confirmed',
+    isLoading: false,
+    isError: false,
+    refreshing: false,
+    refreshEntries: vi.fn(),
+    updateEntryCheckIn: vi.fn(),
+    ...overrides,
+  };
+}
+
+function renderDogs(movedUpFrom: ReadonlyMap<string, string> = new Map()) {
+  return render(
+    <ShowDogEntries showId="show-1" byDay={<p>day view</p>} movedUpFromByEntryId={movedUpFrom} />
+  );
+}
+
+const card = (dogName: string) => screen.getByRole('region', { name: `${dogName}'s entries` });
+
+describe('ShowDogEntries', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2030-10-01T12:00:00Z'));
+    localStorage.clear();
+    mocks.judges = {};
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
+
+  it('groups classes under each dog, with the dog page link and armband', () => {
+    setData([
+      makeEntry('e1', 'Maggie', [makeClass('a')]),
+      makeEntry('e2', 'Daisy', [makeClass('b')], { armband: '11' }),
+      makeEntry('other', 'Rex', [makeClass('z')], { showId: 'show-2' }),
+    ]);
+    renderDogs();
+
+    expect(within(card('Maggie')).getByRole('link', { name: 'Maggie' })).toHaveAttribute(
+      'href',
+      '/dogs/dog-Maggie'
+    );
+    expect(within(card('Maggie')).getByText('Class a')).toBeInTheDocument();
+    expect(within(card('Maggie')).queryByText('Class b')).not.toBeInTheDocument();
+    expect(within(card('Daisy')).getByText('11')).toBeInTheDocument();
+    expect(screen.queryByText('Rex')).not.toBeInTheDocument();
+  });
+
+  it('drops the old row of a moved dog, as the tab badge does', () => {
+    setData([
+      makeEntry('e1', 'Maggie', [
+        makeClass('old', { status: 'moved', entryStatusKind: 'moved' }),
+        makeClass('new'),
+      ]),
+    ]);
+    renderDogs(new Map([['new', 'Class old']]));
+
+    expect(screen.queryByRole('button', { name: /^Class old/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Class new/ })).toBeInTheDocument();
+    expect(screen.getByText('Class changed from Class old')).toBeInTheDocument();
+  });
+
+  it('marks the one class still waiting on the secretary for an otherwise accepted dog', () => {
+    setData([
+      makeEntry('e1', 'Maggie', [makeClass('a')]),
+      makeEntry('e2', 'Maggie', [makeClass('b', { entryStatus: EntryStatus.PENDING })], {
+        entryStatus: EntryStatus.PENDING,
+      }),
+    ]);
+    renderDogs();
+
+    const rows = within(card('Maggie')).getAllByRole('listitem');
+    const rowFor = (name: string) => rows.find(row => within(row).queryByText(name))!;
+    expect(within(rowFor('Class b')).getByText('Pending review')).toBeInTheDocument();
+    expect(within(rowFor('Class a')).queryByText('Pending review')).not.toBeInTheDocument();
+  });
+
+  it('keeps an unreleased result preliminary and claims no placement', () => {
+    setData([
+      makeEntry('e1', 'Maggie', [
+        makeClass('a', {
+          isScored: true,
+          resultStatus: 'qualified',
+          searchTimeSeconds: 38.5,
+          finalPlacement: 1,
+          classScoredCount: 4,
+        }),
+      ]),
+    ]);
+    renderDogs();
+
+    expect(screen.getByText('preliminary')).toBeInTheDocument();
+    expect(screen.queryByText(/1st/)).not.toBeInTheDocument();
+  });
+
+  it('words an unset judge plainly', () => {
+    mocks.judges = { 'class-a': 'TBD' };
+    setData([makeEntry('e1', 'Maggie', [makeClass('a')])]);
+    renderDogs();
+
+    expect(screen.getByText(/Judge to be announced/)).toBeInTheDocument();
+  });
+
+  it('keeps cached rows and offers a retry when the refresh fails', () => {
+    setData([makeEntry('e1', 'Maggie', [makeClass('a')])], { isError: true });
+    renderDogs();
+
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+    expect(card('Maggie')).toBeInTheDocument();
+  });
+
+  it('warns about fees still unpaid after the show', () => {
+    vi.setSystemTime(new Date('2030-11-05T12:00:00Z'));
+    setData([
+      makeEntry(
+        'e1',
+        'Maggie',
+        [makeClass('a', { paymentStatus: PaymentStatus.PENDING, paymentMethod: 'online' })],
+        { paymentStatus: PaymentStatus.PENDING }
+      ),
+    ]);
+    renderDogs();
+
+    expect(screen.getByText(/outstanding balance\./)).toBeInTheDocument();
+  });
+
+  it('falls back to My Shows when there is nothing to list', () => {
+    setData([]);
+    renderDogs();
+
+    expect(screen.getByRole('link', { name: 'Open My Shows' })).toHaveAttribute(
+      'href',
+      '/exhibitor/entries'
+    );
+  });
+});

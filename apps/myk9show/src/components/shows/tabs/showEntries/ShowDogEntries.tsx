@@ -26,11 +26,14 @@ import { EntriesLoadingSkeleton } from '@/pages/MyEntriesPage/modules/EntriesLoa
 import { UnconfirmedReadNotice } from '@/pages/MyEntriesPage/modules/UnconfirmedReadNotice';
 import { MyShowActionsMenu } from '@/pages/MyEntriesPage/modules/MyShowActionsMenu';
 import { ShowStatusLine } from '@/pages/MyEntriesPage/modules/ShowStatusLine';
+import { useTodayClock } from '@/pages/MyEntriesPage/modules/useTodayClock';
+import { UnresolvedBalanceStrip } from '@/pages/MyEntriesPage/modules/UnresolvedBalanceStrip';
 import { useEntryCloseNow } from '@/pages/MyEntriesPage/modules/useEntryCloseNow';
 import { useMyShowJudges } from '@/pages/MyEntriesPage/modules/useMyShowJudges';
 import {
   groupEntriesByShow,
   indexOrdersById,
+  type MyShowDog,
 } from '@/pages/MyEntriesPage/modules/groupEntriesByShow';
 import { buildDayCheckInContext, trialDayState } from '@/pages/MyEntriesPage/modules/dayCheckIn';
 import { deriveMyEntryCardState } from '@/pages/MyEntriesPage/modules/myEntryCardState';
@@ -56,13 +59,25 @@ const VIEW_BUTTON =
   'min-h-[44px] px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-inset focus-visible:ring-primary';
 
+/**
+ * A moved dog's old row is not a class it holds: drop it when a live one survives, as the tab
+ * badge does (MYK9-387). Only the listed rows; money still reads the whole orders.
+ */
+function withoutMovedSources(dog: MyShowDog): MyShowDog {
+  const live = dog.classes.filter(cls => cls.entryStatusKind !== 'moved');
+  return live.length > 0 ? { ...dog, classes: live } : dog;
+}
+
 export function ShowDogEntries({ showId, byDay, movedUpFromByEntryId }: ShowDogEntriesProps) {
   const { user } = useAuthContext();
   const data = useMyShowsEntries();
   const { entries, source, isLoading, isError, refreshing, refreshEntries } = data;
   const orders = useMemo(() => entries.filter(e => e.showId === showId), [entries, showId]);
   const group = useMemo(() => groupEntriesByShow(orders)[0], [orders]);
-  const now = useEntryCloseNow(orders, true);
+  // As on My Shows: entry-close wakes, plus a clock that follows the day over (MYK9-2988).
+  const todayNow = useTodayClock();
+  const closeNow = useEntryCloseNow(orders, true);
+  const now = closeNow.getTime() > todayNow.getTime() ? closeNow : todayNow;
 
   const classes = useMemo(() => group?.dogs.flatMap(dog => dog.classes) ?? [], [group]);
   const selfCheckinByClassId = useSelfCheckinMap(
@@ -163,10 +178,14 @@ export function ShowDogEntries({ showId, byDay, movedUpFromByEntryId }: ShowDogE
             onAddToCalendar={() => setCalendarOpen(true)}
           />
         </div>
+        {isError && (
+          <EntriesLoadErrorCard variant="inline" refreshing={refreshing} onRetry={refreshEntries} />
+        )}
+        {money.kind === 'unresolved' && <UnresolvedBalanceStrip dueDogNames={money.dueDogNames} />}
         {moneyUnknown && (
           <UnconfirmedReadNotice detail="Payment amounts are hidden until we can confirm them." />
         )}
-        {group.dogs.map(dog => (
+        {group.dogs.map(withoutMovedSources).map(dog => (
           <ShowDogCard
             key={dog.dogId}
             dog={dog}

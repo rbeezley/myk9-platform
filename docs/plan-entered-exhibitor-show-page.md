@@ -35,18 +35,35 @@ new navigation.
 - Ring shows only when posted. Times are never inferred. Results show only once released.
 - Public style affects the header accent only.
 
+## Class sheet: what each state may do
+
+Each rule is the one My Shows and the server already apply; the sheet adds none. Server-backed
+actions need a connection and say so when there is none. Every destructive action confirms
+with the dog, class, trial and refund wording.
+
+| Row state                        | Actions offered                                                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Accepted, entries open           | Details, move to a different class, change handler or jump height, requirements, payment and receipt, message secretary, withdraw from this class |
+| Accepted, entries closed         | As above, but no handler or height change; class change only if the club allows it after close                                                    |
+| Trial day, not yet at the ring   | Check in (if the club allows self check-in), pull from this class, request a move-up, details, receipt                                            |
+| At gate, called, in ring, or run | Details, receipt, result once released. No pull or class change                                                                                   |
+| Pending review                   | Details, change handler or jump height, payment and receipt, withdraw from this class                                                             |
+| Offered spot (online)            | Review price and pay (opens My Shows), decline, details. Claim time and zone shown; nothing payable once expired or unconfirmed                   |
+| Offered spot (mail-in)           | Details only, with "pay the club directly". No pay or decline                                                                                     |
+| Waitlisted                       | Details, leave the waitlist (only while waiting)                                                                                                  |
+| Withdrawn or pulled              | Details, payment, refund status and receipt                                                                                                       |
+
 ## Phases (one PR each, in order)
 
-| #   | Change                                                                                                                                                                         | Main files                                                    | Tests first                                                                |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 1   | Header with the style accent; My Entries as dog groups with photo, paw placeholder, name link, By dog / By day (By day by default on a trial day, the exhibitor's choice kept) | `ShowExhibitorView`, `tabs/MyEntriesTab`, `DogEntriesSection` | grouping, default view, kept choice, one-dog layout                        |
-| 2   | Class sheet with every existing action                                                                                                                                         | new sheet, reuses `MyShowClassRow*` dialogs                   | each action's window and refusal matches My Shows for the same row         |
-| 3   | Show day: next run card, ring, check-in, live call above scheduled time, offline banner and stale wording                                                                      | `WhereToBe`, `TodayPanel` model                               | call outranks time; offline never shows a call as current                  |
-| 4   | Details as collapsible sections, adding premium and refund policy                                                                                                              | `ExhibitorDetailsTab`, `_shared/landing` sections             | each section present; online-only reads fail visibly                       |
-| 5   | Results: your results, dog filter, medals, qualified mark, whole-show section                                                                                                  | `results/ShowResultsTab`                                      | nothing before release; preliminary labelled; private entries stay private |
-| 6   | Offers and waitlist places; who gets this page                                                                                                                                 | `useMyWaitlistEntries` (add show id), audience rule           | expired or unconfirmed offers never payable                                |
+| #   | Change                                                                                                                                      | Main files                                                                       | Tests first                                                                                    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 1   | Status and action rules as one tested model (state, phase, deadline, connection, release)                                                   | new module over the My Shows rules                                               | every row of the table above                                                                   |
+| 2   | Header with the style accent; dog groups with photo, paw placeholder, name link, By dog / By day; class sheet with the existing dialogs     | `ShowExhibitorView`, `tabs/MyEntriesTab`, `DogEntriesSection`, `MyShowClassRow*` | grouping, default view, kept choice, each action matches My Shows                              |
+| 3   | After-entry confirmation, waitlist places and offers, who gets this page                                                                    | `useMyWaitlistEntries` (add show id), audience rule                              | pending never called entered; counts derived from the submission; expired offers never payable |
+| 4   | Show day: compact header, live call above scheduled time, ring, check-in, conflict report, Ringside beside the call, offline wording        | `WhereToBe`, `TodayPanel` model                                                  | call and next run on one 390x844 screen; offline shows "last known", never a current call      |
+| 5   | Results (yours, dog filter, medals, qualified mark, preliminary note, whole show) and Details (collapsible, adds premium and refund policy) | `results/ShowResultsTab`, `ExhibitorDetailsTab`                                  | nothing before release; private entries stay private; online-only reads fail visibly           |
 
-The after-entry confirmation ships with phase 1. Its wording is driven by entry state:
+The after-entry confirmation ships with phase 3. Its wording is driven by entry state:
 submitted, accepted, waitlisted, payment needed, or mixed. A pending entry is never called
 entered.
 
@@ -57,19 +74,19 @@ entered.
 | Manage classes on this page, or link to My Shows?                       | On this page, through the same dialogs.                                                 |
 | The offer notice: pay here, or open the one payment button on My Shows? | Open My Shows, keeping the 2026-12-20 rule of one payment button.                       |
 | Show the offer amount before the price review?                          | Not at first. The app does not load it, so say "You will see the total before you pay". |
-| Build a new "two classes may overlap" warning?                          | Not at first. Keep the existing Conflict check-in status.                               |
+| Build a new "two classes may overlap" warning?                          | Not at first. Offer "Report a conflict" with today's check-in status.                   |
 | Do exhibitors with only a waitlist place or offer get this page?        | Yes.                                                                                    |
 | Accommodations on Details?                                              | Leave out until it is stored as show data.                                              |
 
 ## Data and dependencies
 
-- No migration is needed for phases 1 to 5.
+- No migration is needed.
 - New reads on this page: waitlist entries (plus show id), premium and policy sections, dog photo.
 - Club logo is left out of show reads on purpose (large values); read it from the replicated
   club row and check on a real phone.
 - Depends on the dog page redesign (MYK9-3358) for the shared missing-photo component.
 - The Poster and Magazine public styles are being redrawn in another task; match the header
-  accent to whichever is current when phase 1 is built.
+  accent to whichever is current when phase 2 is built.
 
 ## Testing
 

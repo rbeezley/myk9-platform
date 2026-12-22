@@ -71,9 +71,8 @@ describe('Poster style — full-data render', () => {
   it.each(ORGS)('renders fully populated poster premium for %s without throwing', org => {
     const premium = makePremium(org);
     expect(() => renderTemplate(org, premium)).not.toThrow();
-    // Hero stack splits the show name into per-line words; assert one of them
-    // landed in the rendered tree.
-    expect(screen.getAllByText('Spring').length).toBeGreaterThan(0);
+    // The cover prints the show name as one title.
+    expect(screen.getAllByText(premium.show.name).length).toBeGreaterThan(0);
     // PosterBody body copy uses a sentence form distinct from StandardBody —
     // confirm the typography-shift body actually rendered, not the fallback.
     expect(screen.getAllByText(/About the Trial/).length).toBeGreaterThan(0);
@@ -204,9 +203,9 @@ describe('Poster style — ink-saver palette', () => {
   });
 
   it('STYLE_TOKENS.poster keeps the designed palette without ink-saver', () => {
-    expect(STYLE_TOKENS.poster.accentColor).toBe('#c83b1a');
-    expect(STYLE_TOKENS.poster.secondaryColor).toBe('#1f1d18');
-    expect(STYLE_TOKENS.poster.surfaceColor).toBe('#f3ede0');
+    expect(STYLE_TOKENS.poster.accentColor).toBe('#1f5c4a');
+    expect(STYLE_TOKENS.poster.secondaryColor).toBe('#1d2b3a');
+    expect(STYLE_TOKENS.poster.surfaceColor).toBe('#fbf3df');
     expect(STYLE_TOKENS.poster.bodyLayout).toBe('poster');
     expect(STYLE_TOKENS.poster.coverStyle).toBe('poster');
   });

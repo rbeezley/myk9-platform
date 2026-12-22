@@ -107,17 +107,15 @@ describe('Magazine + Heritage style matrix', () => {
 
 describe('Magazine sparse-show (no trials)', () => {
   it.each(['AKC', 'UKC'] as Org[])(
-    'renders magazine cover without crashing when trials is empty (org=%s) — italic placeholder path',
+    'renders the magazine cover without a trial count when trials is empty (org=%s)',
     org => {
       const premium: GeneratedPremium = {
         ...makePremium(org, 'magazine'),
         trials: [],
       };
-      // This exercises the !hasSubstantiveContent branch in AtAGlancePanel,
-      // which renders "Details coming soon" with fontStyle:'italic' on
-      // Cormorant Garamond — the family must have an italic variant registered.
       expect(() => renderTemplate(org, premium)).not.toThrow();
-      expect(screen.getAllByText('Details coming soon').length).toBeGreaterThan(0);
+      expect(screen.getAllByText(premium.show.name).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/^0 trials?$/)).toBeNull();
     }
   );
 });

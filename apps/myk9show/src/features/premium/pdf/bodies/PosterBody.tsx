@@ -214,7 +214,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.showHours.trim() && (
         <>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={70}>
             <Text style={labelStyle}>Show Hours</Text>
           </View>
           <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.showHours}</Text>
@@ -223,7 +223,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.trialInformation.trim() && (
         <>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={70}>
             <Text style={labelStyle}>About the Trial</Text>
           </View>
           <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.trialInformation}</Text>
@@ -264,7 +264,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.venueExtras.map(block => (
         <View key={block.title} style={sectionGap}>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={70}>
             <Text style={labelStyle}>{block.title}</Text>
           </View>
           {block.entries.map((e, i) => (
@@ -277,7 +277,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.hospitalityNotes && (
         <>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={70}>
             <Text style={labelStyle}>Hospitality</Text>
           </View>
           <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.hospitalityNotes}</Text>
@@ -286,7 +286,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.awardsDescription && (
         <>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={70}>
             <Text style={labelStyle}>Awards</Text>
           </View>
           <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.awardsDescription}</Text>
@@ -295,7 +295,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.additionalNotes && (
         <>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={70}>
             <Text style={labelStyle}>Notes</Text>
           </View>
           <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.additionalNotes}</Text>

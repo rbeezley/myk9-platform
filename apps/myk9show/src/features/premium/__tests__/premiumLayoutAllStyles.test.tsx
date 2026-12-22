@@ -190,6 +190,8 @@ describe.each(STYLES)('premium layout, style %s (MYK9-3125)', style => {
         if (body.length === 0) return [];
         const lastTop = Math.max(...body.map(w => w.top));
         const lastLine = body.filter(w => Math.abs(w.top - lastTop) < 3);
+        // A sentence that happens to end "the trial." is not a heading; headings have no period.
+        if (lastLine.some(w => w.str.trim().endsWith('.'))) return [];
         // The field guide numbers its headings ("§01 Officials").
         const line = squash(lastLine.map(w => w.str).join('')).replace(/^\d{2}/, '');
         return HEADINGS.has(line) ? [`page ${i + 1}: ${line}`] : [];

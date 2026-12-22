@@ -1,12 +1,12 @@
-import React, { Suspense } from 'react';
+import React from 'react';
 import RegistrationsSection from '@/components/dogs/DogDetails/Registrations/RegistrationsSection';
 import TitleProgressSection from './TitleProgressSection';
-import { TabContentSkeleton } from './Skeletons';
 import { useSubscriptionGate } from '@/hooks/useSubscriptionGate';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { getDogDisplayName } from '@/types/dog-types';
 import type { DogDetailsTabsProps } from './types';
 import NonOwnerDogNote from './NonOwnerDogNote';
+import SecretaryVaccinations from './SecretaryVaccinations';
 import ActivityTab from './ActivityTab';
 import { useDogDetailsNavigation } from './useDogDetailsNavigation';
 import { TopLevelSectionNav } from './DogDetailsSectionNav';
@@ -19,6 +19,8 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
   dog,
   role = 'exhibitor',
   canEditRegistrations,
+  ownEntry,
+  welcomeActions,
 }) => {
   const { isPremium, isLoading, canAuthorizePremium } = useSubscriptionGate();
   const { user } = useAuthContext();
@@ -31,30 +33,14 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
   // surface create/edit controls the server will reject.
   const locked = !isLoading && !isPremium;
 
-  // The secretary role keeps its existing narrow surface — Registrations
-  // plus a vaccinations-only Health Records view — not the exhibitor
-  // four tabs this file otherwise implements.
+  // The secretary role keeps its narrow surface, Registrations plus read-only
+  // vaccinations, not the exhibitor four tabs this file otherwise implements.
   if (isSecretary) {
     return (
       <div className="pt-6 space-y-8">
         <NonOwnerDogNote />
         <RegistrationsSection dog={dog} canEdit={canEditRegistrations} />
-        <section>
-          <h2 className="text-base font-semibold mb-3">Health Records</h2>
-          <Suspense fallback={<TabContentSkeleton />}>
-            <RecordsSection
-              dogId={dog.id}
-              view="health"
-              isPremium={isPremium}
-              canWrite={canAuthorizePremium}
-              vaccinationsOnly
-              // The narrow surface is a non-owner, non-site-admin viewer. The live
-              // vaccinations INSERT/UPDATE/DELETE policies admit only the dog's
-              // owner/co-owner or a platform admin, so this view never writes.
-              readOnly
-            />
-          </Suspense>
-        </section>
+        <SecretaryVaccinations dogId={dog.id} />
       </div>
     );
   }
@@ -64,12 +50,17 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
       <TopLevelSectionNav value={state.section} onValueChange={setSection} />
 
       {state.section === 'overview' && (
-        <div className="pt-4 lg:pt-6 space-y-8">
-          <section>
-            <h2 className="text-base font-semibold mb-3">Activity</h2>
-            <ActivityTab dogId={dog.id} dogName={dogName} role={role} />
-          </section>
-          {isPremium && <TitleProgressSection dogId={dog.id} />}
+        <div className="pt-4 lg:pt-6">
+          <ActivityTab
+            dog={dog}
+            dogId={dog.id}
+            dogName={dogName}
+            role={role}
+            ownEntry={ownEntry}
+            welcomeActions={welcomeActions}
+          >
+            {isPremium && <TitleProgressSection dogId={dog.id} />}
+          </ActivityTab>
         </div>
       )}
 

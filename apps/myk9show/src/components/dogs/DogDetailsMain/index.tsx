@@ -343,6 +343,8 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
     refetch: refetchRegistrations,
   } = useRailRegistrationsQuery(updatedDog.id);
 
+  const enterShowHref = isSecretary ? undefined : withEntryDogContext('/shows', updatedDog.id);
+
   return (
     <>
       <PageShell>
@@ -361,7 +363,7 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
           onPhotoDialogOpen={canEditDog ? () => handlePhotoDialogOpen(true) : undefined}
           onStatusDialogOpen={canEditDog ? openStatusDialog : undefined}
           headingRef={headingRef}
-          enterShowHref={isSecretary ? undefined : withEntryDogContext('/shows', updatedDog.id)}
+          enterShowHref={enterShowHref}
         />
         {/* About sits beside the content where the page has room for both, below it where it
             does not. Measured on this box, so a list's detail pane decides for itself. */}
@@ -373,6 +375,13 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
                 dog={updatedDog}
                 role={isSecretary ? 'secretary' : 'exhibitor'}
                 canEditRegistrations={canManageRegistrations}
+                ownEntry={gates.viewerOwnsDog}
+                welcomeActions={{
+                  onEditDetails: canEditDog ? () => setIsEditPanelOpen(true) : undefined,
+                  onAddPhoto: canEditDog ? () => handlePhotoDialogOpen(true) : undefined,
+                  onAddRegistration: canAddRegistration ? openAddRegistration : undefined,
+                  findShowHref: enterShowHref,
+                }}
               />
             </div>
             <DogIdentityRail

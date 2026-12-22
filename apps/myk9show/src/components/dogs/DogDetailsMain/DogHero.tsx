@@ -19,7 +19,7 @@ import { cn, getInitials } from '@/lib/utils';
 import { badgeVariants } from '@/utils/badgeVariants';
 import { getDogDisplayName, getDogRegisteredName, type Dog } from '@/types/dog-types';
 import { DOG_STATUS_BADGES, getDogSexBadge } from '@/components/dogs/common/dogStatusBadges';
-import { formatDisplayDate } from './utils';
+import { formatDisplayDate, isInactiveDog } from './utils';
 
 interface DogHeroProps {
   dog: Dog;
@@ -138,15 +138,21 @@ const DogHero: React.FC<DogHeroProps> = ({
           )}
           {enterShowHref && (
             <div className="mt-2 w-full">
-              <Button asChild className="dog-enter min-h-11 w-full gap-1.5">
-                {/* Carries this dog through browse -> show detail -> the entry wizard, which
-                    preselects it if it is still enterable (MYK9-519). Still the ordinary
-                    browse page, not a second entry flow. */}
-                <Link to={enterShowHref}>
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  Enter a show
-                </Link>
-              </Button>
+              {isInactiveDog(dog) ? (
+                <Button asChild className="dog-enter min-h-11 w-full">
+                  <Link to="?section=shows">View show history</Link>
+                </Button>
+              ) : (
+                <Button asChild className="dog-enter min-h-11 w-full gap-1.5">
+                  {/* Carries this dog through browse -> show detail -> the entry wizard, which
+                      preselects it if it is still enterable (MYK9-519). Still the ordinary
+                      browse page, not a second entry flow. */}
+                  <Link to={enterShowHref}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Enter a show
+                  </Link>
+                </Button>
+              )}
             </div>
           )}
         </>

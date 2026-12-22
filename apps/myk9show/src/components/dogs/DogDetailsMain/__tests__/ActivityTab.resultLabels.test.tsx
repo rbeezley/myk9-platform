@@ -34,7 +34,7 @@ function mockRows(rows: unknown[]) {
 }
 
 function rowFor(className: string): HTMLElement {
-  const row = screen.getByText(className).closest('div.flex.items-start');
+  const row = screen.getByText(className).closest('li');
   if (!(row instanceof HTMLElement)) throw new Error(`no result row for ${className}`);
   return row;
 }

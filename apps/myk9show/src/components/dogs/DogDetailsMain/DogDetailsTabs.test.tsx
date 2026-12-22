@@ -189,9 +189,9 @@ describe('DogDetailsTabs navigation', () => {
       );
     });
 
-    it('starts Overview with Activity and no duplicate registration empty state', () => {
+    it('starts Overview with the next show and no duplicate registration empty state', async () => {
       renderAt('/dogs/dog-1');
-      expect(screen.getByRole('heading', { name: 'Activity' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Next show' })).toBeInTheDocument();
       expect(screen.queryByText('No Registrations Found')).not.toBeInTheDocument();
       expect(
         screen.queryByRole('heading', { name: 'Manage registrations' })
@@ -199,9 +199,9 @@ describe('DogDetailsTabs navigation', () => {
       expect(screen.queryByRole('tab', { name: /activity/i })).not.toBeInTheDocument();
     });
 
-    it('renders exactly one Activity heading (not repeated per view)', () => {
+    it('renders exactly one Next show heading (not repeated per view)', async () => {
       renderAt('/dogs/dog-1');
-      expect(screen.getAllByRole('heading', { name: 'Activity' })).toHaveLength(1);
+      expect(await screen.findAllByRole('heading', { name: 'Next show' })).toHaveLength(1);
     });
 
     // MYK9-478: registrations are consulted rarely and the identity rail
@@ -416,9 +416,9 @@ describe('DogDetailsTabs navigation', () => {
   });
 
   describe('secretary role', () => {
-    it('renders Registrations and a vaccinations-only Health Records section, no tab strip', () => {
+    it('renders Registrations and read-only Vaccinations, no tab strip', () => {
       render(<DogDetailsTabs dog={mockDog} role="secretary" canEditRegistrations={false} />);
-      expect(screen.getByRole('heading', { name: 'Health Records' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Vaccinations' })).toBeInTheDocument();
       expect(screen.queryByRole('tab', { name: 'Titles' })).not.toBeInTheDocument();
     });
   });

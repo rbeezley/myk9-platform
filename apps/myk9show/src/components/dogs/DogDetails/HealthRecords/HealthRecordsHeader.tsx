@@ -6,16 +6,11 @@ export type HealthViewMode = 'timeline' | 'traditional';
 interface HealthRecordsHeaderProps {
   viewMode: HealthViewMode;
   onViewModeChange: (mode: HealthViewMode) => void;
-  showViewToggle: boolean;
 }
 
 // The header wraps (title row, then the toggle row) rather than running the
 // nowrap toggle buttons past a 390px viewport (MYK9-1069).
-export function HealthRecordsHeader({
-  viewMode,
-  onViewModeChange,
-  showViewToggle,
-}: HealthRecordsHeaderProps) {
+export function HealthRecordsHeader({ viewMode, onViewModeChange }: HealthRecordsHeaderProps) {
   return (
     <div
       data-testid="health-records-header"
@@ -30,26 +25,24 @@ export function HealthRecordsHeader({
           Track your dog&apos;s health history and upcoming care needs
         </p>
       </div>
-      {showViewToggle && (
-        <div data-testid="health-view-toggle" className="flex flex-wrap gap-2">
-          <Button
-            variant={viewMode === 'timeline' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => onViewModeChange('timeline')}
-          >
-            <Calendar className="h-4 w-4 mr-2" />
-            Timeline View
-          </Button>
-          <Button
-            variant={viewMode === 'traditional' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => onViewModeChange('traditional')}
-          >
-            <List className="h-4 w-4 mr-2" />
-            Traditional View
-          </Button>
-        </div>
-      )}
+      <div data-testid="health-view-toggle" className="flex flex-wrap gap-2">
+        <Button
+          variant={viewMode === 'timeline' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => onViewModeChange('timeline')}
+        >
+          <Calendar className="h-4 w-4 mr-2" />
+          Timeline View
+        </Button>
+        <Button
+          variant={viewMode === 'traditional' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => onViewModeChange('traditional')}
+        >
+          <List className="h-4 w-4 mr-2" />
+          Traditional View
+        </Button>
+      </div>
     </div>
   );
 }

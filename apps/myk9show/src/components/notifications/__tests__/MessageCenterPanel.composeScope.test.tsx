@@ -157,9 +157,14 @@ const heartlandClubAdmin = () =>
   staff(['club_admin'], [{ scopeType: 'club', scopeId: HEARTLAND, roleId: 'club_admin' }]);
 const judge = () => staff(['judge'], [], 'person-judge');
 
-function openCompose(route: string) {
+/** The compose form is its own chunk, so it arrives a tick after the panel opens. */
+const composerReady = () =>
+  waitFor(() => expect(screen.queryByTestId('compose-loading')).not.toBeInTheDocument());
+
+async function openCompose(route: string) {
   render(<MessageCenterPanel />, { initialRoute: route });
   fireEvent.click(screen.getByRole('button', { name: /compose/i }));
+  await composerReady();
   return screen.getByRole('dialog', { name: /compose show message/i });
 }
 
@@ -198,8 +203,8 @@ afterEach(() => {
 });
 
 describe('secretary and club admin: the shows their club runs (MYK9-641)', () => {
-  it('opens on the show page it was opened from, locked to that show', () => {
-    const dialog = openCompose('/shows/heartland-ukc');
+  it('opens on the show page it was opened from, locked to that show', async () => {
+    const dialog = await openCompose('/shows/heartland-ukc');
 
     expect(within(dialog).getByTestId('message-show-composer')).toHaveTextContent(
       'Composer for heartland-ukc'
@@ -208,16 +213,16 @@ describe('secretary and club admin: the shows their club runs (MYK9-641)', () =>
     expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument();
   });
 
-  it('inherits the show from a nested secretary route', () => {
-    const dialog = openCompose('/secretary/shows/heartland-classic/edit');
+  it('inherits the show from a nested secretary route', async () => {
+    const dialog = await openCompose('/secretary/shows/heartland-classic/edit');
 
     expect(within(dialog).getByTestId('message-show-composer')).toHaveTextContent(
       'Composer for heartland-classic'
     );
   });
 
-  it("does not inherit another club's show page; it offers the picker instead", () => {
-    const dialog = openCompose('/shows/blue-sky-weekend');
+  it("does not inherit another club's show page; it offers the picker instead", async () => {
+    const dialog = await openCompose('/shows/blue-sky-weekend');
 
     expect(within(dialog).queryByTestId('message-show-composer')).not.toBeInTheDocument();
     expect(offeredShowNames(dialog)).toEqual([
@@ -226,8 +231,8 @@ describe('secretary and club admin: the shows their club runs (MYK9-641)', () =>
     ]);
   });
 
-  it("offers only the club's own shows, never another club's or a club-less one", () => {
-    const dialog = openCompose('/secretary/dashboard');
+  it("offers only the club's own shows, never another club's or a club-less one", async () => {
+    const dialog = await openCompose('/secretary/dashboard');
 
     expect(offeredShowNames(dialog)).toEqual([
       'Heartland Scent Work Classic',
@@ -235,18 +240,18 @@ describe('secretary and club admin: the shows their club runs (MYK9-641)', () =>
     ]);
   });
 
-  it('does not offer a show the secretary is only subscribed to as an exhibitor', () => {
+  it('does not offer a show the secretary is only subscribed to as an exhibitor', async () => {
     useAnnouncementStore.setState({ currentShowIds: ['blue-sky-weekend'] });
 
-    const dialog = openCompose('/secretary/dashboard');
+    const dialog = await openCompose('/secretary/dashboard');
 
     expect(offeredShowNames(dialog)).not.toContain('Blue Sky Scent Work Weekend');
   });
 
-  it('scopes a club admin to their own club too', () => {
+  it('scopes a club admin to their own club too', async () => {
     authContext = heartlandClubAdmin();
 
-    const dialog = openCompose('/secretary/dashboard');
+    const dialog = await openCompose('/secretary/dashboard');
 
     expect(offeredShowNames(dialog)).toEqual([
       'Heartland Scent Work Classic',
@@ -254,19 +259,19 @@ describe('secretary and club admin: the shows their club runs (MYK9-641)', () =>
     ]);
   });
 
-  it('says it is loading, not that there are no shows, while the show list hydrates', () => {
+  it('says it is loading, not that there are no shows, while the show list hydrates', async () => {
     useShowStore.setState({ shows: [], isLoading: true });
 
-    const dialog = openCompose('/shows/heartland-ukc');
+    const dialog = await openCompose('/shows/heartland-ukc');
 
     expect(within(dialog).getByText(/loading your shows/i)).toBeInTheDocument();
     expect(within(dialog).queryByTestId('message-show-composer')).not.toBeInTheDocument();
   });
 
-  it('lets a site admin post to any show', () => {
+  it('lets a site admin post to any show', async () => {
     authContext = staff(['site_admin'], []);
 
-    const dialog = openCompose('/shows/blue-sky-weekend');
+    const dialog = await openCompose('/shows/blue-sky-weekend');
 
     expect(within(dialog).getByTestId('message-show-composer')).toHaveTextContent(
       'Composer for blue-sky-weekend'
@@ -283,7 +288,7 @@ describe('judge: the shows they are assigned to judge (MYK9-722)', () => {
       { showId: 'heartland-ukc', firstTrialDate: '2026-11-07' },
     ]);
 
-    const dialog = openCompose('/judge/dashboard');
+    const dialog = await openCompose('/judge/dashboard');
 
     await waitFor(() => expect(within(dialog).getByRole('combobox')).toBeInTheDocument());
     expect(judgeReads.getActiveJudgeAssignmentShows).toHaveBeenCalledWith('person-judge');
@@ -301,7 +306,7 @@ describe('judge: the shows they are assigned to judge (MYK9-722)', () => {
       { showId: 'future-show', firstTrialDate: '2027-03-06' },
     ]);
 
-    const dialog = openCompose('/judge/dashboard');
+    const dialog = await openCompose('/judge/dashboard');
 
     await waitFor(() => expect(within(dialog).getByRole('combobox')).toBeInTheDocument());
     const names = offeredShowNames(dialog);
@@ -317,7 +322,7 @@ describe('judge: the shows they are assigned to judge (MYK9-722)', () => {
       { showId: 'heartland-ukc', firstTrialDate: '2026-11-07' },
     ]);
 
-    const dialog = openCompose('/at-show/heartland-ukc');
+    const dialog = await openCompose('/at-show/heartland-ukc');
 
     const composer = await within(dialog).findByTestId('message-show-composer');
     expect(composer).toHaveTextContent('Composer for heartland-ukc');
@@ -335,7 +340,7 @@ describe('judge: the shows they are assigned to judge (MYK9-722)', () => {
       { showId: 'heartland-ukc', firstTrialDate: '2026-11-07' },
     ]);
 
-    const dialog = openCompose('/at-show/heartland-ukc');
+    const dialog = await openCompose('/at-show/heartland-ukc');
 
     const composer = await within(dialog).findByTestId('message-show-composer');
     expect(composer).toHaveTextContent('Composer for heartland-ukc');
@@ -349,18 +354,18 @@ describe('judge: the shows they are assigned to judge (MYK9-722)', () => {
       { showId: 'heartland-classic', firstTrialDate: '2026-10-10' },
     ]);
 
-    const dialog = openCompose('/shows/blue-sky-weekend');
+    const dialog = await openCompose('/shows/blue-sky-weekend');
 
     // The only assigned show is offered, never the page the judge is browsing.
     const composer = await within(dialog).findByTestId('message-show-composer');
     expect(composer).toHaveTextContent('Composer for heartland-classic');
   });
 
-  it('says it is loading, not that there are no shows, while identity is unresolved', () => {
+  it('says it is loading, not that there are no shows, while identity is unresolved', async () => {
     // Offline cold boot: roles come from the permissions cache, the person row does not.
     authContext = staff(['judge'], [], undefined);
 
-    const dialog = openCompose('/judge/dashboard');
+    const dialog = await openCompose('/judge/dashboard');
 
     expect(within(dialog).getByText(/loading the shows you're judging/i)).toBeInTheDocument();
     expect(within(dialog).queryByText(/no shows/i)).not.toBeInTheDocument();
@@ -371,7 +376,7 @@ describe('judge: the shows they are assigned to judge (MYK9-722)', () => {
     authContext = judge();
     judgeTableStatus = 'syncing';
 
-    const dialog = openCompose('/judge/dashboard');
+    const dialog = await openCompose('/judge/dashboard');
 
     await waitFor(() => expect(judgeReads.getActiveJudgeAssignmentShows).toHaveBeenCalled());
     expect(within(dialog).getByText(/loading the shows you're judging/i)).toBeInTheDocument();
@@ -385,7 +390,7 @@ describe('judge: the shows they are assigned to judge (MYK9-722)', () => {
       { showId: 'heartland-classic', firstTrialDate: '2026-10-10' },
     ]);
 
-    const dialog = openCompose('/judge/dashboard');
+    const dialog = await openCompose('/judge/dashboard');
 
     expect(await within(dialog).findByText('Heartland Scent Work Classic')).toBeInTheDocument();
     expect(within(dialog).getByText('Show')).toBeInTheDocument();
@@ -399,7 +404,7 @@ describe('judge: the shows they are assigned to judge (MYK9-722)', () => {
     authContext = judge();
     judgeTableStatus = 'idle';
 
-    const dialog = openCompose('/judge/dashboard');
+    const dialog = await openCompose('/judge/dashboard');
 
     expect(await within(dialog).findByText(/aren't on this device yet/i)).toBeInTheDocument();
     expect(within(dialog).queryByText(/still loading/i)).not.toBeInTheDocument();
@@ -409,7 +414,7 @@ describe('judge: the shows they are assigned to judge (MYK9-722)', () => {
     authContext = judge();
     judgeTableStatus = 'idle';
 
-    const dialog = openCompose('/judge/dashboard');
+    const dialog = await openCompose('/judge/dashboard');
 
     await waitFor(() => expect(judgeReads.getActiveJudgeAssignmentShows).toHaveBeenCalled());
     expect(within(dialog).getByText(/loading the shows you're judging/i)).toBeInTheDocument();
@@ -420,7 +425,7 @@ describe('judge: the shows they are assigned to judge (MYK9-722)', () => {
     authContext = judge();
     judgeReads.getActiveJudgeAssignmentShows.mockRejectedValue(new Error('idb read failed'));
 
-    const dialog = openCompose('/judge/dashboard');
+    const dialog = await openCompose('/judge/dashboard');
 
     expect(
       await within(dialog).findByText(/couldn't check the shows you're judging/i)
@@ -431,7 +436,7 @@ describe('judge: the shows they are assigned to judge (MYK9-722)', () => {
   it('says when a judge truly has no assignments to post to', async () => {
     authContext = judge();
 
-    const dialog = openCompose('/judge/dashboard');
+    const dialog = await openCompose('/judge/dashboard');
 
     expect(await within(dialog).findByText(/no shows you can post to/i)).toBeInTheDocument();
   });
@@ -448,7 +453,7 @@ describe('secretary who also judges', () => {
       { showId: 'blue-sky-weekend', firstTrialDate: '2026-10-10' },
     ]);
 
-    const judged = openCompose('/shows/blue-sky-weekend');
+    const judged = await openCompose('/shows/blue-sky-weekend');
     const judgedComposer = await within(judged).findByTestId('message-show-composer');
     expect(judgedComposer).toHaveTextContent('Composer for blue-sky-weekend');
     expect(judgedComposer).toHaveAttribute('data-allowed-recipients', 'all_show');
@@ -466,7 +471,7 @@ describe('secretary who also judges', () => {
     ]);
 
     const user = userEvent.setup();
-    const dialog = openCompose('/secretary/dashboard');
+    const dialog = await openCompose('/secretary/dashboard');
     await user.click(await within(dialog).findByRole('combobox'));
     await user.click(await screen.findByRole('option', { name: 'Heartland Scent Work Classic' }));
     const managed = await within(dialog).findByTestId('message-show-composer');
@@ -487,7 +492,7 @@ describe('secretary who also judges', () => {
 
   // Codex, PR #2443 round 2: an unsynced judge list must not hold back the shows
   // the secretary already manages (offline cold start).
-  it('offers managed shows at once while the judged list is still loading', () => {
+  it('offers managed shows at once while the judged list is still loading', async () => {
     authContext = staff(
       ['secretary', 'judge'],
       [{ scopeType: 'club', scopeId: HEARTLAND, roleId: 'secretary' }],
@@ -495,7 +500,7 @@ describe('secretary who also judges', () => {
     );
     judgeTableStatus = 'syncing';
 
-    const dialog = openCompose('/secretary/dashboard');
+    const dialog = await openCompose('/secretary/dashboard');
 
     expect(within(dialog).getByText(/still loading the shows you're judging/i)).toBeInTheDocument();
     expect(offeredShowNames(dialog)).toEqual([
@@ -514,7 +519,7 @@ describe('secretary who also judges', () => {
       { showId: 'blue-sky-weekend', firstTrialDate: '2026-10-10' },
     ]);
 
-    const dialog = openCompose('/secretary/dashboard');
+    const dialog = await openCompose('/secretary/dashboard');
     fireEvent.click(await within(dialog).findByRole('combobox'));
 
     await waitFor(() =>
@@ -528,10 +533,11 @@ describe('secretary who also judges', () => {
 });
 
 describe('Message exhibitors: the composer opened for a whole show (MYK9-3054)', () => {
-  it('opens straight into compose on that show with no person, then returns to the list', () => {
+  it('opens straight into compose on that show with no person, then returns to the list', async () => {
     // The route is another show: the request's show wins, not the page the viewer is on.
     render(<MessageCenterPanel />, { initialRoute: '/secretary/entries/blue-sky-weekend' });
     act(() => useNotificationStore.getState().openComposeFor({ showId: 'heartland-ukc' }));
+    await composerReady();
 
     const dialog = screen.getByRole('dialog', { name: /compose show message/i });
     const composer = within(dialog).getByTestId('message-show-composer');
@@ -552,9 +558,10 @@ describe('Message exhibitors: the composer opened for a whole show (MYK9-3054)',
 describe('Email exhibitor: the composer opened scoped to one person (MYK9-1693)', () => {
   const request = { showId: 'heartland-ukc', personId: 'person-9', personName: 'Alice Martin' };
 
-  it('opens straight into compose for that show and person, then returns to the list', () => {
+  it('opens straight into compose for that show and person, then returns to the list', async () => {
     render(<MessageCenterPanel />, { initialRoute: '/secretary/entries/heartland-ukc' });
     act(() => useNotificationStore.getState().openComposeFor(request));
+    await composerReady();
 
     const dialog = screen.getByRole('dialog', { name: /compose show message/i });
     const composer = within(dialog).getByTestId('message-show-composer');
@@ -568,11 +575,12 @@ describe('Email exhibitor: the composer opened scoped to one person (MYK9-1693)'
     expect(screen.queryByTestId('message-show-composer')).not.toBeInTheDocument();
   });
 
-  it('refuses a show the person does not manage instead of offering the composer', () => {
+  it('refuses a show the person does not manage instead of offering the composer', async () => {
     render(<MessageCenterPanel />, { initialRoute: '/' });
     act(() =>
       useNotificationStore.getState().openComposeFor({ ...request, showId: 'blue-sky-weekend' })
     );
+    await composerReady();
 
     expect(screen.queryByTestId('message-show-composer')).not.toBeInTheDocument();
     expect(
@@ -580,10 +588,11 @@ describe('Email exhibitor: the composer opened scoped to one person (MYK9-1693)'
     ).toBeInTheDocument();
   });
 
-  it('refuses a club admin, who has no targeted-send permission, on a show they manage', () => {
+  it('refuses a club admin, who has no targeted-send permission, on a show they manage', async () => {
     authContext = heartlandClubAdmin();
     render(<MessageCenterPanel />, { initialRoute: '/' });
     act(() => useNotificationStore.getState().openComposeFor(request));
+    await composerReady();
 
     expect(screen.queryByTestId('message-show-composer')).not.toBeInTheDocument();
     expect(

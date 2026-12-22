@@ -231,10 +231,6 @@
         "why": "unreachable"
       },
       {
-        "text": "Add late entry",
-        "why": "unreachable"
-      },
-      {
         "text": "Score this class",
         "why": "other-role"
       },
@@ -260,10 +256,6 @@
       },
       {
         "text": "Exhibitor self check-in",
-        "why": "other-role"
-      },
-      {
-        "text": "Self check-in",
         "why": "other-role"
       },
       {
@@ -349,14 +341,6 @@
       {
         "text": "Remove admin",
         "why": "unreachable"
-      },
-      {
-        "text": "Show tools",
-        "why": "not-yet-walked"
-      },
-      {
-        "text": "Logistics",
-        "why": "not-yet-walked"
       }
     ],
     "docs/user-guides/exhibitor-guide.md": [
@@ -461,10 +445,6 @@
         "why": "unreachable"
       },
       {
-        "text": "Next up",
-        "why": "other-role"
-      },
-      {
         "text": "In ring",
         "why": "other-role"
       },
@@ -557,14 +537,6 @@
         "why": "other-role"
       },
       {
-        "text": "Needs your attention",
-        "why": "not-yet-walked"
-      },
-      {
-        "text": "Options",
-        "why": "not-yet-walked"
-      },
-      {
         "text": "Change or leave this class",
         "why": "not-yet-walked"
       },
@@ -577,19 +549,7 @@
         "why": "not-yet-walked"
       },
       {
-        "text": "Open Ringside",
-        "why": "unreachable"
-      },
-      {
         "text": "Later today",
-        "why": "unreachable"
-      },
-      {
-        "text": "Time not posted yet",
-        "why": "unreachable"
-      },
-      {
-        "text": "Not posted yet",
         "why": "unreachable"
       },
       {
@@ -609,12 +569,12 @@
         "why": "unreachable"
       },
       {
-        "text": "Check in all dogs at",
+        "text": "Try again",
         "why": "unreachable"
       },
       {
-        "text": "Try again",
-        "why": "unreachable"
+        "text": "Receipts",
+        "why": "not-yet-walked"
       }
     ],
     "docs/user-guides/judge-steward-quickstart.md": [
@@ -704,6 +664,10 @@
       },
       {
         "text": "Show tools",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Offline copy: saved on this device",
         "why": "not-yet-walked"
       }
     ],
@@ -813,10 +777,6 @@
         "why": "unreachable"
       },
       {
-        "text": "Add Judge",
-        "why": "other-role"
-      },
-      {
         "text": "Judge Qualifications",
         "why": "unreachable"
       },
@@ -841,10 +801,6 @@
         "why": "unreachable"
       },
       {
-        "text": "Assign judge",
-        "why": "unreachable"
-      },
-      {
         "text": "Assign steward",
         "why": "unreachable"
       },
@@ -858,10 +814,6 @@
       },
       {
         "text": "Resolve missing information",
-        "why": "unreachable"
-      },
-      {
-        "text": "Add late entry",
         "why": "unreachable"
       },
       {
@@ -1093,10 +1045,6 @@
         "why": "unreachable"
       },
       {
-        "text": "Class started",
-        "why": "unreachable"
-      },
-      {
         "text": "Announce a delay",
         "why": "unreachable"
       },
@@ -1181,43 +1129,11 @@
         "why": "unreachable"
       },
       {
-        "text": "Entries and payments",
-        "why": "not-yet-walked"
-      },
-      {
-        "text": "Show setup",
-        "why": "not-yet-walked"
-      },
-      {
-        "text": "Printing and reports",
-        "why": "not-yet-walked"
-      },
-      {
         "text": "End of show",
         "why": "not-yet-walked"
       },
       {
-        "text": "Post results",
-        "why": "not-yet-walked"
-      },
-      {
-        "text": "Send a message",
-        "why": "not-yet-walked"
-      },
-      {
-        "text": "Email delivery status",
-        "why": "not-yet-walked"
-      },
-      {
-        "text": "Entry limits (judge limits",
-        "why": "not-yet-walked"
-      },
-      {
         "text": "See Email delivery status",
-        "why": "not-yet-walked"
-      },
-      {
-        "text": "Run order (check-in sheet",
         "why": "not-yet-walked"
       },
       {

@@ -1307,13 +1307,13 @@ migration. Do not edit an applied migration in place.
 Run Supabase **Medium** (4 GB RAM, 120 connections, about $2/day) for entries opening and for the show
 weekend. **Who:** Richard does the resize, the check and the step down. Agents never resize.
 
-| When                                      | Resize up to Medium              | Step down to Micro                                       |
+| When                                      | Resize up to Medium              | Step down to Small                                       |
 | ----------------------------------------- | -------------------------------- | -------------------------------------------------------- |
 | Entries open (Fri 2027-01-22)             | Thu 2027-01-21, evening          | Sun 2027-01-24, evening                                  |
 | March show weekend (dates not yet locked) | Thursday evening before the show | Monday evening, after results are finalized and released |
 
-**Before stepping down, confirm the target size.** Later the same day (2026-12-19) the owner said
-production stays on Small for now. The decision above names Micro.
+The step-down size is **Small** (owner, 2026-12-22). It replaces the Micro named in the 2026-12-19
+decision.
 
 **Capacity is not proven.** On 2026-12-21, Small ran 50 users quickly and failed at 100, short of
 memory. Medium has not been load-tested since the recent performance fixes, so no user count is

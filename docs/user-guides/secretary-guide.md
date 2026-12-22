@@ -116,16 +116,16 @@ On the show page, open the **status pill** under the show's name and choose **Pu
 
 **If you are not a club admin.** You cannot connect the bank yourself. While the payouts line waits on a club admin, it says so, and it can name them and offer **Email them the link**. It opens an email draft addressed to them, with the link to the club's Payments tab in its body, for you to send. The admin follows that link; the button does not open the Payments tab for you. When the line reads "Stripe is reviewing your club's bank account.", there is nothing to send: wait for Stripe. If your treasurer is not an admin yet, a club admin adds them (see the [Club Admin Guide](https://help.myk9show.com/guides/club-admin-guide)).
 
-**The premium list.** On the wizard's **Review** step, before the show is saved, the premium line has no link: there is no show to publish a premium for yet. Choose **Add Show**, then publish the premium from the saved show's **Details** tab. Once the show is saved, next to the status, a line in amber reads "premium list not yet published" until you publish one. Choose it and you land on **Details**, on the **Premium List** card. **Generate & publish premium** builds the premium list from the show's details and publishes it. If your club shares its own premium list, switch on **We publish our own premium list** (card 3) and that reminder goes away. For a show that uses a public landing page, the same card then offers **Publish landing page**, and the line reads "landing page not yet published" until you do. If you add a trial or change the times after the premium is published, open **Edit show**, then **Premium**: under **Show Hours** and **Trial Information**, **Use the show's current details** rebuilds that one section from the show as saved (save any change to the show's name or location first). It appears only when the text differs and you are online, and your other edits stay as they are.
+**The premium list.** On the wizard's **Review** step, before the show is saved, the premium line has no link: there is no show to publish a premium for yet. Choose **Add Show**, then publish the premium from the saved show's **Details** tab. Once the show is saved, next to the status, a line in amber reads "premium list not yet published" until you publish one. Choose it and you land on **Details**, on the **Premium List** card. **Generate & publish premium** builds the premium list from the show's details and publishes it. If your club shares its own premium list, switch on **We publish our own premium list** (card 3) and that reminder goes away. If you publish the premium list from myK9Show and its public landing page is not up yet, the same card then offers **Publish landing page**, and the line reads "landing page not yet published" until you do. If you add a trial or change the times after the premium is published, open **Edit show**, then **Premium**: under **Show Hours** and **Trial Information**, **Use the show's current details** rebuilds that one section from the show as saved (save any change to the show's name or location first). It appears only when the text differs and you are online, and your other edits stay as they are.
 
 ### See the show the way a stranger does
 
 Every published show has its own page and its own link. To open it signed out, as an exhibitor who has never signed in would:
 
-1. Open the show and look at **Details**. The **About this show** card has a **Share This Event** box. Its link button copies the show's link. You can also copy the web address from your browser's address bar while you are on the show.
+1. Open the show and look at **Details**. **Copy link** at the top copies the show's link. To send it by email or post it on Facebook, use **Share** on the **Public page** row under **Publishing and sharing**.
 2. Open a private browser window (a private or incognito window), so you are not signed in, and paste the link.
 
-You should see the dates, classes, fees and how to enter, and nothing that only you can see: no **Show Desk**, no **Entry Forms**, no **Show tools**. **View as exhibitor** on the same card shows you a close version while you stay signed in, but only a private window shows what a stranger gets.
+You should see the dates, classes, fees and how to enter, and nothing that only you can see: no **Show Desk**, no **Entry Forms**, no **Show tools**. **View as exhibitor** at the top of **Details** shows you a close version while you stay signed in, but only a private window shows what a stranger gets.
 
 _A practice show is not on the public list._ **Find Shows** leaves out shows that belong to a test or demo club, so a signed-out visitor will not find a practice show by searching. They can still open it from its link. Use the link, never the list, to check a practice show.
 
@@ -136,7 +136,7 @@ _A practice show is not on the public list._ **Find Shows** leaves out shows tha
 - **Edit show details:** **Show tools → Edit show details** (**Show tools** is in the top bar), or **Edit show** on the **Details** tab. The edit panel opens over the page you are on, with tabs **Basic Info**, **Officials**, **Judges**, **Fees**, **Venue & policies** and **Premium**.
   - The show's presentation style (the look of the premium list, landing page, entry form and confirmation email): save the show first. Then open **Edit show**, go to the **Premium** tab, and on the Show Experience Style card choose Open show Preview. Pick a style on the Premium presentation style card at the top of the preview and save it there. The **Premium List** card on **Details** names the style now set as the Draft style. It does not change a premium already published until you republish, and a club that publishes its own premium list has no style line.
 - **Venue & policies:** each card or switch on this tab saves on its own, so the panel's **Save Changes** is not needed for it. The switches save the moment you flip them. The pin, WiFi and policy cards each have their own button (**Save pin**, **Save**, **Save policy**). It holds, in order:
-  - **This show uses…** switches for the optional tools: **Exhibitor self check-in**, **Judges score on devices**, **Paper fallback packet**, **Volunteer tracking**, **Public landing page**, and **We publish our own premium list**. A club that never uses a tool can turn it off. A new show has self check-in, judges scoring on devices and the paper packet on, and volunteer tracking, public landing page and own premium list off, so switch on volunteer tracking if you want that row. **Exhibitor self check-in**, **Judges score on devices** and **Volunteer tracking** hide their row in **Show tools**. **Paper fallback packet** controls the packet myK9 emails the evening before each trial day, the reminder to print it, and the **Saved copy** section of the before-trial packet. **Public landing page** shows or hides the Landing page card and its reminder. **We publish our own premium list** stops the premium list reminder. Nothing is deleted when you turn a tool off. **Exhibitor self check-in** needs a connection to change. In the week before the show, **Ready for show day** (see Getting ready for show day) may offer one quiet suggestion for a tool that is off, such as "Want judges to score on their phones?", with a **Turn it on** link to this tab. The X beside it hides that suggestion on that device.
+  - **This show uses…** switches for the optional tools: **Exhibitor self check-in**, **Judges score on devices**, **Paper fallback packet**, **Volunteer tracking**, and **We publish our own premium list**. A club that never uses a tool can turn it off. A new show has self check-in, judges scoring on devices and the paper packet on, and volunteer tracking and own premium list off, so switch on volunteer tracking if you want that row. **Exhibitor self check-in**, **Judges score on devices** and **Volunteer tracking** hide their row in **Show tools**. **Paper fallback packet** controls the packet myK9 emails the evening before each trial day, the reminder to print it, and the **Saved copy** section of the before-trial packet. **We publish our own premium list** stops the premium list reminder. Nothing is deleted when you turn a tool off. **Exhibitor self check-in** needs a connection to change. In the week before the show, **Ready for show day** (see Getting ready for show day) may offer one quiet suggestion for a tool that is off, such as "Want judges to score on their phones?", with a **Turn it on** link to this tab. The X beside it hides that suggestion on that device.
   - **Venue Map Pin**, **Venue Wi-Fi** (network name and password, printed on the armband labels) and the **Withdrawal Refund Policy** for this show (**Save policy**). **Details** shows the address, Wi-Fi and withdrawal policy read only.
 
   ![Edit show on the Venue & policies tab, with the This show uses switches](../screenshots/S-25.png)
@@ -436,7 +436,7 @@ A single dog's label (a lost label, or a late entry) is quicker from **Show Desk
 
 > Your registry may have its own named version — **UKC Nosework Trial Score Sheet**, **ASCA Scent Detection Score Sheet**. Pick the one matching the trial's registry.
 
-**Judge setup cheat sheet.** For AKC and UKC shows, **Reports → UKC Judge Setup Cheat Sheet** (or **AKC Judge Setup Cheat Sheet**) prints the registry's search-area setup values to hand the judge: one table per element and level, with short quotes from the rulebook underneath. The UKC sheet includes a page for Handler Discrimination. It is static, so it prints even before anyone has entered.
+**Judge setup cheat sheet.** For AKC and UKC shows, **Reports → More reports → UKC Judge Setup Cheat Sheet** (or **AKC Judge Setup Cheat Sheet**) prints the registry's search-area setup values to hand the judge: one table per element and level, with short quotes from the rulebook underneath. The UKC sheet includes a page for Handler Discrimination. It is static, so it prints even before anyone has entered.
 
 ## 14 · Track each class's paperwork
 
@@ -455,7 +455,7 @@ A single dog's label (a lost label, or a late entry) is quicker from **Show Desk
 
 > **Watch:** [Give judges and stewards their access codes (1 min 34 s)](https://youtu.be/EUay7yOlSm4)
 
-**Show tools → Access codes.** Separate codes for Admin, Steward, and Exhibitor, and one code for each judge, listed under the judge's name. A judge's code opens only that judge's classes at ringside; the Admin and Steward codes open every class. A judge's code is also printed on their page of **Reports → Judge Supply Checklists**. Copy a code, copy a share link, print a slip, or generate new codes if one gets out. Generating new codes replaces every code, the judges' too. To replace just one judge's code, use **New code** on that judge's row; every other code stays the same.
+**Show tools → Access codes.** Separate codes for Admin, Steward, and Exhibitor, and one code for each judge, listed under the judge's name. A judge's code opens only that judge's classes at ringside; the Admin and Steward codes open every class. A judge's code is also printed on their page of **Reports → More reports → Judge Supply Checklists**. Copy a code, copy a share link, print a slip, or generate new codes if one gets out. Generating new codes replaces every code, the judges' too. To replace just one judge's code, use **New code** on that judge's row; every other code stays the same.
 
 ## 16 · Volunteers, lunch orders, and the paper fallback
 
@@ -463,8 +463,8 @@ All under **Show tools → Logistics**:
 
 - **Volunteers**: add volunteers and assign them to per-class slots grouped by trial.
 - **Lunch orders**: one list for each show day, for anyone working it. That day's judges, officials and volunteers are on the list already. **Add person** opens a name and role, and **Add to list** adds them. Give each person a lunch order and a dietary note, then press **Save** on that row. Closing the panel with unsaved rows asks first.
-- **Judge supplies**: every judge at the show, once, with the trials they judge. Open a judge to set what they are handed. The list applies to every trial that judge is on, so a judge on two trials is set up once. **Reports → Judge Supply Checklists** prints them.
-- **Hospitality plan**: **Reports → Hospitality plan** prints the headcount by role for each show day, with the lunch orders and dietary notes. Print it before the show, once volunteers and lunch orders are in, and hand it to whoever runs hospitality.
+- **Judge supplies**: every judge at the show, once, with the trials they judge. Open a judge to set what they are handed. The list applies to every trial that judge is on, so a judge on two trials is set up once. **Reports → More reports → Judge Supply Checklists** prints them.
+- **Hospitality plan**: **Reports → More reports → Hospitality plan** prints the headcount by role for each show day, with the lunch orders and dietary notes. Print it before the show, once volunteers and lunch orders are in, and hand it to whoever runs hospitality.
 - **Tasks and notes**: reminders for this show.
 - **Paper fallback**: while **Paper fallback packet** is on (card 3), the before-trial packet has a **Saved copy** section. It saves a trial day's packet as a PDF, emails it to the show's managers, lists the copies sent and marks one printed, in case devices or the internet fail on the day.
 
@@ -625,7 +625,7 @@ To keep a whole show's results private, turn on **Keep this show's results priva
 
 ## 25 · Registry reports
 
-**Reports**, filtered to your registry. The main ones:
+**Reports**, filtered to your registry. The Financial Report and High in Trial are in the everyday list, under **Financials** and **Results**. The others are under **More reports**. The main ones:
 
 | Registry | Reports                                                                                                                                                                |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -638,7 +638,7 @@ Each renders the registry's own instructions and layout.
 
 ### Read the Financial Report
 
-**Reports → Financial Report** (it is listed under **Anytime**, and it covers the whole show). It tells you what was charged, what came in, what went back out and what is still owed. Print it after you have counted your own money, so you can compare the two.
+**Reports → Financial Report** (it is listed under **Financials**, and it covers the whole show). It tells you what was charged, what came in, what went back out and what is still owed. Print it after you have counted your own money, so you can compare the two.
 
 It has three parts, in this order:
 
@@ -660,9 +660,9 @@ To check your count, set your cash box against **Cash**, your cheques against **
 
 ### Reports to keep or post after a show
 
-On **Reports**, **After the show** lists the reports that make sense once classes are scored. Which of them you keep, post or send is up to your club and your registry. These are the usual ones:
+On **Reports**, the **Results** group lists the reports you will reach for once classes are scored, and the others are under **More reports**. Which of them you keep, post or send is up to your club and your registry. These are the usual ones:
 
-- **Results Sheet** and **Result Catalog**: the results, to post at the show or send to exhibitors (cards 22 and 23).
+- **Results Sheet** and **Result Catalog** (under **More reports**): the results, to post at the show or send to exhibitors (cards 22 and 23).
 - **High in Trial**, if your registry has one (card 27).
 - _Your registry's own trial reports_, from the table above, for your registry. Card 24 covers sending results to the registry.
 - **Financial Report**: for your club's own records.

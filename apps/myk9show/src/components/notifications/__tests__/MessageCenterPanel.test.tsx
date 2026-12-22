@@ -195,6 +195,10 @@ beforeEach(async () => {
   });
 });
 
+/** The compose form is its own chunk, so it arrives a tick after the panel opens. */
+const composerReady = () =>
+  waitFor(() => expect(screen.queryByTestId('compose-loading')).not.toBeInTheDocument());
+
 describe('MessageCenterPanel', () => {
   it('renders a right-side Message Center dialog', () => {
     renderPanel();
@@ -367,6 +371,7 @@ describe('MessageCenterPanel', () => {
 
     renderPanel();
     fireEvent.click(screen.getByRole('button', { name: /compose/i }));
+    await composerReady();
 
     expect(screen.getByRole('dialog', { name: /compose show message/i })).toBeInTheDocument();
     expect(screen.getByRole('combobox')).toBeInTheDocument();
@@ -394,6 +399,7 @@ describe('MessageCenterPanel', () => {
 
     renderPanel('/secretary/messages?showId=show-1');
     fireEvent.click(screen.getByRole('button', { name: /compose/i }));
+    await composerReady();
 
     expect(screen.getByTestId('message-show-composer')).toHaveTextContent('Composer for show-1');
     expect(screen.queryByText(/Select a show to continue/i)).not.toBeInTheDocument();
@@ -421,6 +427,7 @@ describe('MessageCenterPanel', () => {
 
     renderPanel('/secretary/messages?showId=unknown');
     fireEvent.click(screen.getByRole('button', { name: /compose/i }));
+    await composerReady();
 
     expect(screen.getByText(/Select a show to continue/i)).toBeInTheDocument();
     expect(screen.queryByText(/Composer for unknown/i)).not.toBeInTheDocument();
@@ -495,6 +502,7 @@ describe('MessageCenterPanel', () => {
     renderPanel();
     expect(screen.getByRole('button', { name: /compose/i })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: /compose/i }));
+    await composerReady();
 
     expect(screen.getByRole('dialog', { name: /compose show message/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('combobox'));
@@ -529,6 +537,7 @@ describe('MessageCenterPanel', () => {
 
     renderPanel('/shows/show-1');
     fireEvent.click(screen.getByRole('button', { name: /compose/i }));
+    await composerReady();
 
     expect(screen.getByText("Couldn't load classes for this show.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
@@ -555,6 +564,7 @@ describe('MessageCenterPanel', () => {
 
     renderPanel();
     fireEvent.click(screen.getByRole('button', { name: /compose/i }));
+    await composerReady();
 
     const composer = await screen.findByTestId('message-show-composer');
     expect(composer).toHaveAttribute('data-allowed-recipients', 'all_show');
@@ -579,6 +589,7 @@ describe('MessageCenterPanel', () => {
 
     renderPanel('/shows/show-1');
     fireEvent.click(screen.getByRole('button', { name: /compose/i }));
+    await composerReady();
 
     const composer = screen.getByTestId('message-show-composer');
     expect(composer).toHaveAttribute('data-allowed-recipients', 'all_show,class,checked_in');
@@ -803,7 +814,7 @@ describe('MessageCenterPanel', () => {
   });
 
   describe('compose is a mode of the one panel (MYK9-1088)', () => {
-    function openComposeAsSecretary(route?: string) {
+    async function openComposeAsSecretary(route?: string) {
       authContext = {
         user: { id: 'secretary-1', email: 'secretary@test.com' },
         userWithRoles: {
@@ -818,10 +829,11 @@ describe('MessageCenterPanel', () => {
       };
       renderPanel(route);
       fireEvent.click(screen.getByRole('button', { name: /compose/i }));
+      await composerReady();
     }
 
     it('renders the compose form inside the single panel, not a second dialog', async () => {
-      openComposeAsSecretary();
+      await openComposeAsSecretary();
 
       const dialogs = screen.getAllByRole('dialog');
       expect(dialogs).toHaveLength(1);
@@ -830,8 +842,8 @@ describe('MessageCenterPanel', () => {
       expect(dialogs[0].querySelector('.slide-over-panel')).not.toBeNull();
     });
 
-    it('keeps focus inside the panel after Compose and after Back', () => {
-      openComposeAsSecretary();
+    it('keeps focus inside the panel after Compose and after Back', async () => {
+      await openComposeAsSecretary();
       const panel = () => screen.getByRole('dialog').querySelector('.slide-over-panel');
       expect(panel()).toContainElement(document.activeElement as HTMLElement);
       expect(document.activeElement).not.toBe(document.body);
@@ -842,7 +854,7 @@ describe('MessageCenterPanel', () => {
     });
 
     it('Escape inside the show picker closes the popup but stays in compose', async () => {
-      openComposeAsSecretary();
+      await openComposeAsSecretary();
       fireEvent.click(screen.getByRole('combobox'));
       expect(await screen.findByRole('listbox')).toBeInTheDocument();
       fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
@@ -852,7 +864,7 @@ describe('MessageCenterPanel', () => {
     });
 
     it('Back returns to the Message Center list', async () => {
-      openComposeAsSecretary();
+      await openComposeAsSecretary();
 
       fireEvent.click(screen.getByRole('button', { name: /back/i }));
 
@@ -862,7 +874,7 @@ describe('MessageCenterPanel', () => {
     });
 
     it('returns to the list after a message is sent', async () => {
-      openComposeAsSecretary('/secretary/messages?showId=show-1');
+      await openComposeAsSecretary('/secretary/messages?showId=show-1');
 
       fireEvent.click(screen.getByRole('button', { name: /mock send/i }));
 
@@ -871,7 +883,7 @@ describe('MessageCenterPanel', () => {
     });
 
     it('Escape steps back to the list before closing the panel', async () => {
-      openComposeAsSecretary();
+      await openComposeAsSecretary();
 
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.getByRole('dialog', { name: /message center/i })).toBeInTheDocument();

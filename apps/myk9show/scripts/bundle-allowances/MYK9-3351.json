@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3351",
+  "kb": 7,
+  "reason": "3 KB came with the day chart work (PR 5629). About 4 KB more is chunk overhead from loading the message compose form as its own chunk, which takes about 23 KB off the router."
+}

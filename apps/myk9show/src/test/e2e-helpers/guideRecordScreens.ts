@@ -30,7 +30,7 @@ const clubAdmin = (screen: string): ExpectedScreen => ({ role: 'club-admin', scr
 export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
   secretary('secretary-home'),
   secretary('show-page'),
-  ...['Details', 'Entry Forms', 'Finish', 'Reports', 'Show Desk'].map(tab =>
+  ...['Details', 'Entry Forms', 'Finish', 'Needs Attention', 'Reports', 'Show Desk'].map(tab =>
     secretary(`show-tab: ${tab}`)
   ),
   ...['entries', 'reports', 'results', 'register'].map(page => secretary(`show-page: ${page}`)),
@@ -39,6 +39,7 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
     secretary(`report page: ${name}`),
   ]),
   secretary('report page: Armband Labels'),
+  secretary('report picker: More reports'),
   ...['one class', 'dog menu', 'check-in picker'].map(part => secretary(`show desk: ${part}`)),
   ...['Basic Info', 'Officials', 'Judges', 'Fees', 'Venue & policies', 'Waitlist & draw'].map(tab =>
     secretary(`edit show: ${tab}`)

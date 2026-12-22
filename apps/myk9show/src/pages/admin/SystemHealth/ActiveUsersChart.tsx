@@ -6,8 +6,8 @@
 import { useState } from 'react';
 import {
   CartesianGrid,
-  Line,
-  LineChart,
+  Area,
+  AreaChart,
   ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
@@ -60,7 +60,7 @@ export function ActiveUsersChart({
   return (
     <div role="img" aria-label={label} className="h-64 w-full text-[#1f6fb2] dark:text-[#6cb0ea]">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={slots} margin={{ top: 20, right: 12, left: -16, bottom: 0 }}>
+        <AreaChart data={slots} margin={{ top: 20, right: 12, left: -16, bottom: 0 }}>
           <CartesianGrid vertical={false} className="opacity-40" />
           <XAxis
             dataKey="t"
@@ -100,7 +100,8 @@ export function ActiveUsersChart({
             formatter={value => [`${value}`, 'Signed in']}
             contentStyle={{ borderRadius: 8, color: '#181411' }}
           />
-          <Line
+          <Area
+            fill="none"
             dataKey="users"
             stroke="currentColor"
             strokeWidth={2}
@@ -114,7 +115,7 @@ export function ActiveUsersChart({
             isAnimationActive={false}
             connectNulls={false}
           />
-        </LineChart>
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   );

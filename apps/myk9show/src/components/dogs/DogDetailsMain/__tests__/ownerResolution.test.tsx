@@ -225,7 +225,7 @@ describe('DogDetailsMain — owner resolution', () => {
     expect(within(rail()).queryByRole('link', { name: 'Jane Smith' })).not.toBeInTheDocument();
   });
 
-  it('renders the identity rail before the tabs, with the owner inside it', () => {
+  it('renders About after the tabs, with the owner inside it (design D, MYK9-3358)', () => {
     mockPeople = [
       { id: DOG_OWNER_ID, firstName: 'Jane', lastName: 'Smith', email: 'jane@example.com' },
     ];
@@ -236,7 +236,7 @@ describe('DogDetailsMain — owner resolution', () => {
     expect(rail).not.toBeNull();
     expect(rail).toHaveTextContent('Jane Smith');
     const tabs = screen.getByTestId('dog-tabs');
-    expect(rail!.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rail!.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it('shows Loading… then owner name when owner is not in the store but DB returns data', async () => {

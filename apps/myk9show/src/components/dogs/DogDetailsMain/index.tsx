@@ -18,6 +18,7 @@ import { isListNavigation } from '@/components/layout/listNavigation';
 import { PageHeader } from '@/components/common/PageHeader';
 import { toPageHeaderCrumbs } from '@/components/common/pageHeaderCrumbs';
 import { useBreadcrumb } from '@/hooks/useBreadcrumb';
+import { withEntryDogContext } from '@/features/registration/entryDogContext';
 import { getDogDisplayName, type Dog, type DogStatus, type Owner } from '@/types/dog-types';
 import { useRailRegistrationsQuery } from '@/hooks/queries/useRegistrationsDatabase';
 import { supabase } from '@/services/database/supabaseClient';
@@ -359,32 +360,34 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
           onPhotoDialogOpen={canEditDog ? () => handlePhotoDialogOpen(true) : undefined}
           onStatusDialogOpen={canEditDog ? openStatusDialog : undefined}
           headingRef={headingRef}
+          enterShowHref={isSecretary ? undefined : withEntryDogContext('/shows', updatedDog.id)}
         />
-        {/* Identity rail beside the content column; stacked below lg, and always in a pane. */}
-        <div
-          className={`flex flex-col gap-4 ${embedded ? '' : 'lg:flex-row lg:items-start lg:gap-6'}`}
-        >
-          <DogIdentityRail
-            dog={updatedDog}
-            owner={owner}
-            registrations={railRead?.registrations}
-            onAddRegistration={canAddRegistration ? openAddRegistration : undefined}
-            onManageRegistrations={
-              canManageRegistrations ? () => setIsManageRegistrationsOpen(true) : undefined
-            }
-            registrationsFailed={registrationsFailed}
-            registrationsLoading={registrationsLoading}
-            registrationsOffline={railRead?.offline ?? false}
-            onRetryRegistrations={() => void refetchRegistrations()}
-            role={isSecretary ? 'secretary' : 'exhibitor'}
-            canOpenOwnerRecord={canOpenOwnerRecord}
-          />
-          {/* A plain container, not a landmark: the app shell's <main> already owns that role (MYK9-2893). */}
-          <div className="flex-1 min-w-0">
-            <DogDetailsTabs
+        {/* About sits beside the content where the page has room for both, below it where it
+            does not. Measured on this box, so a list's detail pane decides for itself. */}
+        <div className="[container-type:inline-size]">
+          <div className="flex flex-col gap-4 [@container(min-width:50rem)]:flex-row [@container(min-width:50rem)]:items-start [@container(min-width:50rem)]:gap-6">
+            {/* A plain container, not a landmark: the app shell's <main> already owns that role (MYK9-2893). */}
+            <div className="min-w-0 flex-1">
+              <DogDetailsTabs
+                dog={updatedDog}
+                role={isSecretary ? 'secretary' : 'exhibitor'}
+                canEditRegistrations={canManageRegistrations}
+              />
+            </div>
+            <DogIdentityRail
               dog={updatedDog}
+              owner={owner}
+              registrations={railRead?.registrations}
+              onAddRegistration={canAddRegistration ? openAddRegistration : undefined}
+              onManageRegistrations={
+                canManageRegistrations ? () => setIsManageRegistrationsOpen(true) : undefined
+              }
+              registrationsFailed={registrationsFailed}
+              registrationsLoading={registrationsLoading}
+              registrationsOffline={railRead?.offline ?? false}
+              onRetryRegistrations={() => void refetchRegistrations()}
               role={isSecretary ? 'secretary' : 'exhibitor'}
-              canEditRegistrations={canManageRegistrations}
+              canOpenOwnerRecord={canOpenOwnerRecord}
             />
           </div>
         </div>

@@ -114,4 +114,24 @@ describe('DogHero (MYK9-930)', () => {
     );
     expect(screen.getByRole('button', { name: 'Edit dog photo' })).toBeInTheDocument();
   });
+
+  // MYK9-519: the browse hop carries the dog so the wizard can preselect it.
+  it('offers Enter a show with the dog carried along, when given somewhere to go', () => {
+    renderHero(base, { enterShowHref: '/shows?dogId=dog-1' });
+    expect(screen.getByRole('link', { name: /enter a show/i })).toHaveAttribute(
+      'href',
+      '/shows?dogId=dog-1'
+    );
+  });
+
+  it('offers no Enter a show without it (a secretary looking at someone else’s dog)', () => {
+    renderHero(base);
+    expect(screen.queryByRole('link', { name: /enter a show/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the initial when the dog has no photo', () => {
+    renderHero(base);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByText('M')).toBeInTheDocument();
+  });
 });

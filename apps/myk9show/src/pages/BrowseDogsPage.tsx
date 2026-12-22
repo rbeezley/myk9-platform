@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
-import { MasterDetailLayout } from '@/components/layout/MasterDetailLayout';
+import { DogsSplitLayout } from '@/components/dogs/browse/DogsSplitLayout';
 import { DOGS_LAYOUT_ID, NAME_LIST_SIZE } from '@/components/layout/nameListSize';
 import { SelectModeButton } from '@/components/layout/SelectModeButton';
 import { useSelectMode } from '@/components/layout/useSelectMode';
@@ -209,15 +209,15 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
   // roles may retain table/management chrome while still receiving an own-dogs
   // roster, so deriving this from `isExhibitorOnly` would reintroduce the
   // My Dogs/Dogs mismatch (MYK9-237).
-  const searchPlaceholder = 'Search dogs';
   const pageTitle = ownDogsOnly ? 'My Dogs' : 'Dogs';
 
   const filterQuery = filtersQueryString(filters, DEFAULT_DOG_FILTERS);
   // An empty roster's own empty state carries Add Dog, so the heading adds it only over a list.
-  const listHeading = (asH1: boolean) => (
+  const listHeading = (asH1: boolean, extra?: React.ReactNode) => (
     <DogsListHeading
       title={pageTitle}
       asH1={asH1}
+      extra={extra}
       onAddDog={canCreateDogs && dogs.length > 0 ? openCreateDogPanel : undefined}
     />
   );
@@ -414,16 +414,16 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
             </div>
           )}
 
-          <MasterDetailLayout
+          <DogsSplitLayout
             id={DOGS_LAYOUT_ID}
             listSize={NAME_LIST_SIZE}
             listLabel="Dog list"
             detailLabel="Dog details"
             detail={splitOpen ? detail : null}
-            listHeader={
+            listHeader={hideButton =>
               emptyListStatus ? undefined : (
                 <div className="space-y-3">
-                  {splitOpen && listHeading(false)}
+                  {splitOpen && listHeading(false, hideButton)}
                   <ListToolbarLayout
                     compact={splitOpen}
                     selectAction={selectAction}
@@ -440,7 +440,7 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
                       <ListFilterBar
                         searchValue={filters.search}
                         onSearchChange={handleSearchChange}
-                        searchPlaceholder={searchPlaceholder}
+                        searchPlaceholder="Search dogs"
                         fields={[]}
                         compact={splitOpen}
                         {...(splitOpen ? { className: 'min-w-0 flex-1' } : {})}

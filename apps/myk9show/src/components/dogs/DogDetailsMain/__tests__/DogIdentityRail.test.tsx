@@ -83,16 +83,11 @@ describe('DogIdentityRail', () => {
     expect(screen.queryByRole('button', { name: /^edit( dog)?$/i })).not.toBeInTheDocument();
   });
 
-  it('shows the owner as plain text and offers Enter a show for an exhibitor', () => {
+  it('shows the owner as plain text to an exhibitor', () => {
     renderRail(base);
     // /people/:id is SECRETARY | SITE_ADMIN only, so an exhibitor gets no link to a refusal page.
     expect(screen.getByText('Jane Smith')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Jane Smith' })).not.toBeInTheDocument();
-    // MYK9-519: the browse hop carries the dog so the wizard can preselect it.
-    expect(screen.getByRole('link', { name: /enter a show/i })).toHaveAttribute(
-      'href',
-      '/shows?dogId=dog-1'
-    );
   });
 
   it('links the owner for a viewer who may open /people/:id and returns to this dog', () => {

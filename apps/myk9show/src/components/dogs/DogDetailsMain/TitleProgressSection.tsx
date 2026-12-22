@@ -47,7 +47,7 @@ const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId }) =>
         </h2>
         <Link
           to={`/dogs/${dogId}?section=career&view=titles`}
-          className="text-sm text-primary hover:underline"
+          className="inline-flex min-h-11 items-center text-sm text-primary hover:underline"
         >
           See full progress
         </Link>

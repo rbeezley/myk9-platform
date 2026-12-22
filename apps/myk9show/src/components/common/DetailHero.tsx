@@ -56,6 +56,12 @@ interface DetailHeroProps {
   secondaryActions?: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
+  headingClassName?: string | undefined;
+  /**
+   * Stack the cover above the text by the hero's own width instead of the window's, for a hero
+   * that also sits in a list's detail pane. The cover's classes then use the same breakpoint.
+   */
+  stackByContainer?: boolean;
 }
 
 export function DetailHero({
@@ -77,6 +83,8 @@ export function DetailHero({
   secondaryActions,
   footer,
   className,
+  headingClassName,
+  stackByContainer = false,
 }: DetailHeroProps) {
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const hasSideActions = Boolean(secondaryActions || primaryAction || closedMessage);
@@ -85,6 +93,7 @@ export function DetailHero({
     <div
       className={cn(
         'relative rounded-xl border border-border/50 bg-card overflow-hidden',
+        stackByContainer && '[container-type:inline-size]',
         className
       )}
     >
@@ -92,9 +101,11 @@ export function DetailHero({
       <div
         className={cn(
           'gap-4 sm:gap-6 p-6',
-          cover
-            ? 'flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-start'
-            : 'flex flex-col sm:flex-row sm:items-start sm:justify-between'
+          stackByContainer
+            ? 'flex flex-col [@container(min-width:34rem)]:flex-row'
+            : cover
+              ? 'flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-start'
+              : 'flex flex-col sm:flex-row sm:items-start sm:justify-between'
         )}
       >
         {cover && (
@@ -118,7 +129,8 @@ export function DetailHero({
               className={cn(
                 'text-2xl font-bold tracking-tight break-words',
                 headingLevel === 1 &&
-                  'rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+                  'rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                headingClassName
               )}
             >
               {name}

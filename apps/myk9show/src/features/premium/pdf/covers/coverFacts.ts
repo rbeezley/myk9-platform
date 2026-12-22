@@ -37,3 +37,40 @@ export function coverTitleSize(name: string, max: number, columnWidth: number): 
   const longest = Math.max(1, ...name.split(/\s+/).map(word => word.length));
   return Math.min(max, Math.floor(columnWidth / (longest * 0.72)));
 }
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+export interface CoverDateBlock {
+  month: string;
+  days: string;
+  year: string;
+}
+
+/**
+ * "February / 5 & 6 / 2027" for a show inside one month; null otherwise, and the cover prints the
+ * whole date range instead. Reads the calendar day as stored, with no time zone conversion.
+ */
+export function coverDateBlock(start?: string | null, end?: string | null): CoverDateBlock | null {
+  const parse = (value?: string | null) => /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+  const first = parse(start);
+  const last = parse(end) ?? first;
+  if (!first || !last || first[1] !== last[1] || first[2] !== last[2]) return null;
+  const [from, to] = [Number(first[3]), Number(last[3])];
+  const month = MONTHS[Number(first[2]) - 1];
+  if (!month || to < from) return null;
+  const days = from === to ? `${from}` : to === from + 1 ? `${from} & ${to}` : `${from}–${to}`;
+  return { month, days, year: first[1]! };
+}

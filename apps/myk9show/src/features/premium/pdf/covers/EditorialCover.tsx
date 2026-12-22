@@ -2,7 +2,13 @@ import { Image, Page, Text, View } from '@react-pdf/renderer';
 import type { GeneratedPremium } from '../../../../types/premium-types';
 import { PdfFooter } from '../PdfFooter';
 import type { CoverContext } from './coverContext';
-import { coverFactRows, coverLogo, coverTitleSize, trialCountLabel } from './coverFacts';
+import {
+  coverDateBlock,
+  coverFactRows,
+  coverLogo,
+  coverTitleSize,
+  trialCountLabel,
+} from './coverFacts';
 
 const PANEL = '#ece3c8';
 const GOLD = '#9a7b45';
@@ -18,9 +24,13 @@ export function renderEditorialCover(ctx: CoverContext) {
   const coverImageUrl = data.supplemental.coverImageUrl?.trim() || null;
   const logo = coverLogo(ctx);
   const count = trialCountLabel(ctx);
+  const date = coverDateBlock(data.show.startDate, data.show.endDate);
 
   return (
-    <Page size="LETTER" style={{ backgroundColor: t.surfaceColor, padding: 0 }}>
+    <Page
+      size="LETTER"
+      style={{ backgroundColor: t.surfaceColor, padding: 0, fontFamily: t.bodyFont }}
+    >
       <PdfFooter style={data.style} color={t.secondaryColor} />
       <View
         style={{
@@ -64,6 +74,33 @@ export function renderEditorialCover(ctx: CoverContext) {
               src={coverImageUrl}
               style={{ height: '100%', width: '100%', objectFit: 'cover' }}
             />
+          ) : date ? (
+            <View style={{ alignItems: 'center' }}>
+              <Text
+                style={{
+                  fontFamily: t.displayFont,
+                  fontStyle: 'italic',
+                  fontSize: 72,
+                  lineHeight: 1.1,
+                  color: t.accentColor,
+                }}
+              >
+                {date.days}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: t.displayFont,
+                  fontSize: 18,
+                  color: t.accentColor,
+                  borderTopWidth: 1,
+                  borderTopColor: t.accentColor,
+                  paddingTop: 6,
+                  paddingHorizontal: 18,
+                }}
+              >
+                {date.month} {date.year}
+              </Text>
+            </View>
           ) : (
             <Text
               style={{

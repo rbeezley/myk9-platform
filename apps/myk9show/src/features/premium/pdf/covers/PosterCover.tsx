@@ -1,6 +1,12 @@
 import { Image, Page, Path, Svg, Text, View } from '@react-pdf/renderer';
 import type { CoverContext } from './coverContext';
-import { coverFactRows, coverLogo, coverTitleSize, trialCountLabel } from './coverFacts';
+import {
+  coverDateBlock,
+  coverFactRows,
+  coverLogo,
+  coverTitleSize,
+  trialCountLabel,
+} from './coverFacts';
 import { PdfFooter } from '../PdfFooter';
 
 const PAPER = '#f1e4c6';
@@ -32,10 +38,15 @@ export function renderPosterCover(ctx: CoverContext) {
   const logo = coverLogo(ctx);
   const photo = data.supplemental.coverImageUrl?.trim() || null;
   const count = trialCountLabel(ctx);
+  const date = coverDateBlock(data.show.startDate, data.show.endDate);
   const rows = coverFactRows(ctx).filter(row => row.label !== 'Enter' && row.label !== 'Dates');
 
   return (
-    <Page size="LETTER" style={{ backgroundColor: PAPER, padding: 22 }}>
+    <Page
+      size="LETTER"
+      // The bottom margin keeps the frame clear of the page footer.
+      style={{ backgroundColor: PAPER, padding: 22, paddingBottom: 42, fontFamily: t.bodyFont }}
+    >
       <PdfFooter style={data.style} color={t.secondaryColor} />
       <View
         wrap={false}
@@ -139,17 +150,34 @@ export function renderPosterCover(ctx: CoverContext) {
                 padding: 10,
               }}
             >
-              <Text
-                style={{
-                  fontFamily: t.displayFont,
-                  fontSize: 15,
-                  lineHeight: 1.35,
-                  color: PAPER,
-                  textAlign: 'center',
-                }}
-              >
-                {facts.dateRange}
-              </Text>
+              {date ? (
+                <>
+                  <Text style={{ ...LABEL, fontSize: 13, color: PAPER }}>{date.month}</Text>
+                  <Text
+                    style={{
+                      fontFamily: t.displayFont,
+                      fontSize: 30,
+                      lineHeight: 1.2,
+                      color: PAPER,
+                    }}
+                  >
+                    {date.days}
+                  </Text>
+                  <Text style={{ ...LABEL, fontSize: 11, color: PAPER }}>{date.year}</Text>
+                </>
+              ) : (
+                <Text
+                  style={{
+                    fontFamily: t.displayFont,
+                    fontSize: 15,
+                    lineHeight: 1.35,
+                    color: PAPER,
+                    textAlign: 'center',
+                  }}
+                >
+                  {facts.dateRange}
+                </Text>
+              )}
             </View>
             <View
               style={{

@@ -38,15 +38,16 @@ export const DogTabTrigger: React.FC<DogTabTriggerProps> = ({
     key={dogId}
     value={dogId}
     className={cn(
-      'inline-flex min-h-11 flex-none items-center gap-2 rounded-full border px-4 py-1.5',
+      // A long call name or several badges wrap inside the button, never past the screen.
+      'inline-flex min-h-11 min-w-0 max-w-full flex-none flex-wrap items-center gap-2 whitespace-normal rounded-full border px-4 py-1.5',
       'cursor-pointer text-sm font-semibold',
       isActive
         ? 'border-primary bg-primary/10 text-primary'
         : 'border-border bg-card text-foreground hover:border-primary/50'
     )}
   >
-    <span>{dog?.callName || dog?.name || 'Unknown'}</span>
-    <div className="flex items-center gap-1">
+    <span className="min-w-0 break-words">{dog?.callName || dog?.name || 'Unknown'}</span>
+    <div className="flex flex-wrap items-center gap-1">
       {readinessText && (
         // A label, not a button: the tab is already a button. Selecting the tab
         // opens the panel whose fix buttons sit under the readiness note.
@@ -356,7 +357,8 @@ const ClassRow: React.FC<ClassRowProps> = ({
             // the class started after it went in, Payment now refuses the whole
             // submission, and the one control that would fix it is greyed out.
             (isClassClosed && !isSelected) ||
-            (isFull && allowsWaitlist === false)
+            // Same for a class that filled after it went in.
+            (isFull && allowsWaitlist === false && !isSelected)
           }
           aria-describedby={description ? `${feeId} ${descriptionId}` : feeId}
           onCheckedChange={() =>

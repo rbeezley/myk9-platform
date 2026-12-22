@@ -75,6 +75,11 @@ describe('ElementCard — full chip reason (MYK9-515)', () => {
     }
   );
 
+  it('lets a selected class that filled without a waitlist be unchecked', () => {
+    renderCard([{ ...baseLevel, isSelected: true, isFull: true, allowsWaitlist: false }]);
+    expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('renders nothing extra for a class that is not full', () => {
     renderCard([{ ...baseLevel, isFull: false, fullReason: REASON }]);
     expect(screen.queryByText(REASON)).not.toBeInTheDocument();

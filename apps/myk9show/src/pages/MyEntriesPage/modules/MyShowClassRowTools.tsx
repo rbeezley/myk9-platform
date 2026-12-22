@@ -21,18 +21,9 @@ import {
 import { ClassChangeRowControls } from './ClassChangeRowControls';
 import { ClassDoorSheet } from './ClassDoorSheet';
 import { classDoorButtonId } from './dogCardAnchor';
-import type { ClassRowKind } from './myShowDogState';
+import type { ClassRowActions } from './classRowActions';
 import type { MyShowClass } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
-
-/** States that carry a "change" link into the existing check-in dialog. */
-const CHANGEABLE: ReadonlySet<ClassRowKind> = new Set<ClassRowKind>([
-  'at-gate',
-  'come-to-gate',
-  'conflict',
-  'pulled',
-  'checked-in',
-]);
 
 const LINK_BASE_CLASS =
   'inline-flex min-h-[44px] items-center rounded font-medium ' +
@@ -43,7 +34,8 @@ export const LINK_CLASS = `${LINK_BASE_CLASS} text-primary hover:underline`;
 
 export interface MyShowClassRowToolsProps {
   cls: MyShowClass;
-  kind: ClassRowKind;
+  /** What this row offers (`classRowActions`). */
+  actions: ClassRowActions;
   dogName: string;
   showId: string;
   order: MyEntry | undefined;
@@ -52,8 +44,6 @@ export interface MyShowClassRowToolsProps {
   dogClassIds: ReadonlySet<string>;
   /** Date and trial label: the discriminator the withdraw label and chooser name. */
   classWhen: string;
-  canLeave: boolean;
-  canChange: boolean;
   onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
   onOpenRequirements: () => void;
   /** Opens the entry editor for this class's order; absent when the order is no longer editable. */
@@ -64,15 +54,13 @@ export interface MyShowClassRowToolsProps {
 
 export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
   cls,
-  kind,
+  actions,
   dogName,
   showId,
   order,
   dogOrder,
   dogClassIds,
   classWhen,
-  canLeave,
-  canChange,
   onOpenCheckIn,
   onOpenRequirements,
   onChangeHandler,
@@ -82,9 +70,9 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
   const [doorOpen, setDoorOpen] = React.useState(false);
   const [changeOpen, setChangeOpen] = React.useState(false);
   const [waiting, setWaiting] = React.useState(false);
+  const { leave: canLeave, changeClass: canChange, requirements: hasRequirements } = actions;
   const hasDoor = canChange || canLeave;
-  const canChangeCheckIn = CHANGEABLE.has(kind) && dogOrder !== undefined;
-  const hasRequirements = Boolean(cls.classId) && !cls.unresolved;
+  const canChangeCheckIn = actions.changeCheckIn && dogOrder !== undefined;
   const rowName = classWhen ? `${dogName}, ${cls.name}, ${classWhen}` : `${dogName}, ${cls.name}`;
   return (
     <>

@@ -41,17 +41,17 @@ Each rule is the one My Shows and the server already apply; the sheet adds none.
 actions need a connection and say so when there is none. Every destructive action confirms
 with the dog, class, trial and refund wording.
 
-| Row state                        | Actions offered                                                                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Accepted, entries open           | Details, move to a different class, change handler or jump height, requirements, payment and receipt, message secretary, withdraw from this class |
-| Accepted, entries closed         | As above, but no handler or height change; class change only if the club allows it after close                                                    |
-| Trial day, not yet at the ring   | Check in (if the club allows self check-in), pull from this class, request a move-up, details, receipt                                            |
-| At gate, called, in ring, or run | Details, receipt, result once released. No pull or class change                                                                                   |
-| Pending review                   | Details, change handler or jump height, payment and receipt, withdraw from this class                                                             |
-| Offered spot (online)            | Review price and pay (opens My Shows), decline, details. Claim time and zone shown; nothing payable once expired or unconfirmed                   |
-| Offered spot (mail-in)           | Details only, with "pay the club directly". No pay or decline                                                                                     |
-| Waitlisted                       | Details, leave the waitlist (only while waiting)                                                                                                  |
-| Withdrawn or pulled              | Details, payment, refund status and receipt                                                                                                       |
+| Row state                        | Actions offered                                                                                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Accepted, entries open           | Details, move to a different class, change handler or jump height, requirements, payment and receipt, message secretary, withdraw from this class                               |
+| Accepted, entries closed         | As above, but no handler or height change; class change only if the club allows it after close                                                                                  |
+| Trial day, not yet at the ring   | Check in (if the club allows self check-in), change or leave the class, details, receipt                                                                                        |
+| At gate, called, in ring, or run | Checked in, at gate or called: change check-in, pull (the dialog greys what the server refuses), no class change. In ring or run: no pull or class change. Result once released |
+| Pending review                   | Details, change handler or jump height, payment and receipt, withdraw from this class. No class change                                                                          |
+| Offered spot (online)            | Review price and pay (opens My Shows), decline, details. Claim time and zone shown; nothing payable once expired or unconfirmed                                                 |
+| Offered spot (mail-in)           | Details only, with "pay the club directly". No pay or decline                                                                                                                   |
+| Waitlisted                       | Details, leave the waitlist (only while waiting)                                                                                                                                |
+| Withdrawn or pulled              | Details, payment, refund status and receipt                                                                                                                                     |
 
 ## Phases (one PR each, in order)
 

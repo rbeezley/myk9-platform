@@ -32,11 +32,10 @@ import { formatTrialLabel } from '@myk9/core';
 import { ClassRequirementsDialog } from '@/features/at-show/slots/RequirementsDialog';
 import { formatStartTime } from '@/components/schedule/schedule-timeline.utils';
 import { runQueueStateNote } from '@myk9/ringside/run-queue';
-import { canLeaveClass } from './leaveClassRow';
-import { canChangeClass, classChangesClosedByShow } from './changeClassRow';
+import { classRowActions } from './classRowActions';
 import { LINK_CLASS, MyShowClassRowTools } from './MyShowClassRowTools';
 import type { ClassRowKind } from './myShowDogState';
-import { CLASS_ROW_TEXT, classRowDisplay } from './classRowStatusText';
+import { CLASS_ROW_TEXT } from './classRowStatusText';
 import type { DayCheckInContext } from './dayCheckIn';
 import type { MyShowClass } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
@@ -155,7 +154,8 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   onResultRevealClick,
 }) => {
   const [requirementsOpen, setRequirementsOpen] = useState(false);
-  const state = classRowDisplay(cls, checkInContext);
+  const actions = classRowActions({ cls, order, showId, context: checkInContext });
+  const state = actions.display;
   const dogOrder = asDogOrder(order, cls.id);
   const word = state.word;
   const passiveText = PASSIVE_TEXT[state.kind];
@@ -174,26 +174,6 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   const runOrder = runOrderText(state.kind, cls.runOrder);
   const paperNote = onPaper ? runQueueStateNote({ kind: 'paper' }) : null;
 
-  // All five terms live in `leaveClassRow.ts` so the rule is drivable without a
-  // render. Deliberately NOT gated on the entry-close deadline — see that
-  // module and `docs/plan-exhibitor-show-actions.md` §4 Q9.
-  const canLeave = canLeaveClass({
-    kind: state.kind,
-    isPastShow: checkInContext.isPastShow,
-    isShowClosedOut: Boolean(order?.isShowClosedOut),
-    unresolved: Boolean(cls.unresolved),
-    hasShowId: showId !== '',
-    isOpenWaitlistOffer: Boolean(cls.isOpenWaitlistOffer),
-  });
-  const canChange = canChangeClass({
-    kind: state.kind,
-    isPastShow: checkInContext.isPastShow,
-    isShowClosedOut: Boolean(order?.isShowClosedOut),
-    unresolved: Boolean(cls.unresolved),
-    hasShowId: showId !== '',
-    entryStatus: cls.entryStatus,
-    closedByShowSwitch: classChangesClosedByShow(order, checkInContext.now),
-  });
   // The same discriminator the row already shows. Two trials of one show can
   // run a class with the SAME display name, which is why RemoveFromClassDialog
   // keys its body on the class id — but the destructive control and all three
@@ -230,7 +210,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
               {refundNoteText(refundNote)}
             </span>
           )}
-          {state.kind === 'check-in-available' && (
+          {actions.checkIn && (
             <button
               type="button"
               onClick={() => onCheckInClass(cls)}
@@ -273,15 +253,13 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
         {/* Secondary, but labelled in words: change, requirements and the one destructive verb. */}
         <MyShowClassRowTools
           cls={cls}
-          kind={state.kind}
           dogName={dogName}
           showId={showId}
           order={order}
           dogOrder={dogOrder}
           dogClassIds={dogClassIds}
           classWhen={classWhen}
-          canLeave={canLeave}
-          canChange={canChange}
+          actions={actions}
           onOpenCheckIn={onOpenCheckIn}
           onChangeHandler={
             order && dogOrder && onEditEntry && editableOrderIds?.has(order.id)

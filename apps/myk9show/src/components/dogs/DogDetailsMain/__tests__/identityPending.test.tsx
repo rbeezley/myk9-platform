@@ -82,7 +82,8 @@ vi.mock('@/hooks/useSubscriptionGate', () => ({
 }));
 vi.mock('../ActivityTab', () => ({ default: () => null }));
 vi.mock('../TitleProgressSection', () => ({ default: () => null }));
-vi.mock('../CareerSection', () => ({ default: () => null }));
+vi.mock('../ShowsSection', () => ({ default: () => null }));
+vi.mock('../TitlesSection', () => ({ default: () => null }));
 vi.mock('../RecordsSection', () => ({ default: () => null }));
 vi.mock('@/components/dogs/DogDetails/Registrations/RegistrationsSection', () => ({
   default: () => null,

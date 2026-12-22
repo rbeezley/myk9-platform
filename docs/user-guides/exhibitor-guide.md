@@ -305,7 +305,7 @@ To print a receipt, use the **Receipt** link on the row — it opens **My Shows*
 
 Fields you can update include call name, breed, sex, date of birth, color, height, weight, microchip number, and the AKC or UKC registration. The dog's registered name and registration number live in its registration, which is edited from the same panel.
 
-**Competition history:** On the dog detail page, choose **Career**, then **Past Results**, to see past entries and results for that dog.
+**Competition history:** On the dog detail page, choose **Shows** to see upcoming entries and past results for that dog. **Titles** shows title progress and achievements.
 
 ---
 

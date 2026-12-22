@@ -37,12 +37,8 @@ vi.mock('@/components/shows/tabs/WhereToBe', () => ({
     <div data-testid="where-to-be">{entries.length}</div>
   ),
 }));
-vi.mock('@/components/shows/tabs/DogEntriesSection', () => ({
-  DogEntriesSection: ({ group }: { group: { dogName: string; entries: unknown[] } }) => (
-    <div data-testid="dog-section" data-entry-count={String(group.entries.length)}>
-      {group.dogName}
-    </div>
-  ),
+vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
+  ShowDogEntries: ({ byDay }: { byDay: React.ReactNode }) => <>{byDay}</>,
 }));
 
 import { MyEntriesTab } from '../MyEntriesTab';
@@ -171,16 +167,15 @@ describe('show page entry counts reconcile (MYK9-387)', () => {
   it('keeps the history set the two figures share identical', () => {
     renderTab();
 
-    // WhereToBe receives the schedule set; the dog sections carry the history
-    // set, which is exactly what the tab badge counts. The hook and the page
-    // projection implement move-up suppression separately — if either drifts,
-    // these two numbers stop matching and this assertion fails.
+    // WhereToBe receives the schedule set; the header states how many more the exhibitor
+    // holds. Together they are the history set the tab badge counts. The hook and the page
+    // projection implement move-up suppression separately; if either drifts, these numbers
+    // stop matching.
     expect(screen.getByTestId('where-to-be')).toHaveTextContent(String(EXPECTED_SCHEDULED_RUNS));
-    const renderedHistoryCount = screen
-      .getAllByTestId('dog-section')
-      .reduce((total, node) => total + Number(node.getAttribute('data-entry-count')), 0);
-    expect(renderedHistoryCount).toBe(tabBadgeCount());
-    expect(renderedHistoryCount).toBe(EXPECTED_HISTORY_COUNT);
+    const stated = screen.getByText(/other entries \(withdrawn/).textContent ?? '';
+    const offSchedule = Number(/(\d+) other entries/.exec(stated)?.[1]);
+    expect(EXPECTED_SCHEDULED_RUNS + offSchedule).toBe(tabBadgeCount());
+    expect(tabBadgeCount()).toBe(EXPECTED_HISTORY_COUNT);
     expect(EXPECTED_HISTORY_COUNT).toBeGreaterThan(EXPECTED_SCHEDULED_RUNS);
   });
 });

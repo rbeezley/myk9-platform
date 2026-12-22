@@ -480,6 +480,44 @@ export type Database = {
           },
         ]
       }
+      app_presence: {
+        Row: {
+          last_seen_at: string
+          show_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_seen_at?: string
+          show_id?: string | null
+          user_id: string
+        }
+        Update: {
+          last_seen_at?: string
+          show_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      app_signed_out_presence: {
+        Row: {
+          device_id: string
+          last_seen_at: string
+          show_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          device_id: string
+          last_seen_at?: string
+          show_id?: string | null
+        }
+        Update: {
+          device_id?: string
+          last_seen_at?: string
+          show_id?: string | null
+        }
+        Relationships: []
+      }
       armbands: {
         Row: {
           armband_number: string
@@ -1642,6 +1680,97 @@ export type Database = {
           },
         ]
       }
+      club_follow_alerts: {
+        Row: {
+          attempts: number
+          auth_user_id: string
+          claimed_at: string
+          club_id: string
+          sent_at: string | null
+          show_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          auth_user_id: string
+          claimed_at?: string
+          club_id: string
+          sent_at?: string | null
+          show_id: string
+        }
+        Update: {
+          attempts?: number
+          auth_user_id?: string
+          claimed_at?: string
+          club_id?: string
+          sent_at?: string | null
+          show_id?: string
+        }
+        Relationships: []
+      }
+      club_follow_intents: {
+        Row: {
+          auth_user_id: string
+          created_at: string
+          show_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_user_id: string
+          created_at?: string
+          show_id: string
+        }
+        Update: {
+          auth_user_id?: string
+          created_at?: string
+          show_id?: string
+        }
+        Relationships: []
+      }
+      club_follow_settings: {
+        Row: {
+          club_id: string
+          enabled: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          club_id: string
+          enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          club_id?: string
+          enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      club_follows: {
+        Row: {
+          auth_user_id: string
+          club_id: string
+          created_at: string
+          unsubscribe_token: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_user_id: string
+          club_id: string
+          created_at?: string
+          unsubscribe_token?: string
+        }
+        Update: {
+          auth_user_id?: string
+          club_id?: string
+          created_at?: string
+          unsubscribe_token?: string
+        }
+        Relationships: []
+      }
       club_members: {
         Row: {
           club_id: string
@@ -2040,6 +2169,7 @@ export type Database = {
           version: number
           waiver_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -2077,6 +2207,7 @@ export type Database = {
           retired_at: string | null
           retired_by: string | null
         }
+        ComputedFields: never
         Insert: {
           club_id: string
           created_at?: string
@@ -2516,10 +2647,10 @@ export type Database = {
       }
       draw_runs: {
         Row: {
-          id: string
-          ordered_request_ids: Json
-          request_count: number
           drawn_in_count: number
+          id: string
+          ordered_request_ids: NonNullable<Json>
+          request_count: number
           run_at: string
           run_by: string | null
           seed: string
@@ -2530,10 +2661,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          id?: string
-          ordered_request_ids: Json
-          request_count: number
           drawn_in_count: number
+          id?: string
+          ordered_request_ids: NonNullable<Json>
+          request_count: number
           run_at?: string
           run_by?: string | null
           seed: string
@@ -2543,10 +2674,10 @@ export type Database = {
           waitlisted_count: number
         }
         Update: {
-          id?: string
-          ordered_request_ids?: Json
-          request_count?: number
           drawn_in_count?: number
+          id?: string
+          ordered_request_ids?: NonNullable<Json>
+          request_count?: number
           run_at?: string
           run_by?: string | null
           seed?: string
@@ -3634,7 +3765,6 @@ export type Database = {
       }
       entry_draw_requests: {
         Row: {
-          id: string
           class_id: string
           created_at: string
           dog_id: string
@@ -3643,6 +3773,7 @@ export type Database = {
           exhibitor_id: string | null
           handler_id: string | null
           handler_name: string | null
+          id: string
           joined_via: string
           show_id: string
           status: string
@@ -3650,7 +3781,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          id?: string
           class_id: string
           created_at?: string
           dog_id: string
@@ -3659,13 +3789,13 @@ export type Database = {
           exhibitor_id?: string | null
           handler_id?: string | null
           handler_name?: string | null
+          id?: string
           joined_via?: string
           show_id: string
           status?: string
           waitlist_entry_id?: string | null
         }
         Update: {
-          id?: string
           class_id?: string
           created_at?: string
           dog_id?: string
@@ -3674,6 +3804,7 @@ export type Database = {
           exhibitor_id?: string | null
           handler_id?: string | null
           handler_name?: string | null
+          id?: string
           joined_via?: string
           show_id?: string
           status?: string
@@ -3700,7 +3831,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "people"
             referencedColumns: ["id"]
-          }
+          },
         ]
       }
       entry_form_notes: {
@@ -5932,6 +6063,7 @@ export type Database = {
           judge_affiliation: string | null
           last_name: string
           license_key: string | null
+          merged_into_id: string | null
           phone: string | null
           profile_image: string | null
           state: string | null
@@ -5959,6 +6091,7 @@ export type Database = {
           judge_affiliation?: string | null
           last_name: string
           license_key?: string | null
+          merged_into_id?: string | null
           phone?: string | null
           profile_image?: string | null
           state?: string | null
@@ -5985,6 +6118,7 @@ export type Database = {
           judge_affiliation?: string | null
           last_name?: string
           license_key?: string | null
+          merged_into_id?: string | null
           phone?: string | null
           profile_image?: string | null
           state?: string | null
@@ -6043,6 +6177,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "view_stats_summary"
             referencedColumns: ["show_id"]
+          },
+          {
+            foreignKeyName: "people_merged_into_id_fkey"
+            columns: ["merged_into_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -6189,6 +6330,63 @@ export type Database = {
         }
         Relationships: []
       }
+      person_merge_moves: {
+        Row: {
+          action: string
+          column_name: string | null
+          detail: NonNullable<Json>
+          id: string
+          merge_id: string
+          new_value: string | null
+          old_value: string | null
+          row_hash: string
+          row_id: string
+          seq: number
+          table_name: string
+          undo_result: string | null
+          undone_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          column_name?: string | null
+          detail?: NonNullable<Json>
+          id?: string
+          merge_id: string
+          new_value?: string | null
+          old_value?: string | null
+          row_hash: string
+          row_id: string
+          seq: number
+          table_name: string
+          undo_result?: string | null
+          undone_at?: string | null
+        }
+        Update: {
+          action?: string
+          column_name?: string | null
+          detail?: NonNullable<Json>
+          id?: string
+          merge_id?: string
+          new_value?: string | null
+          old_value?: string | null
+          row_hash?: string
+          row_id?: string
+          seq?: number
+          table_name?: string
+          undo_result?: string | null
+          undone_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "person_merge_moves_merge_id_fkey"
+            columns: ["merge_id"]
+            isOneToOne: false
+            referencedRelation: "person_merges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       person_merges: {
         Row: {
           id: string
@@ -6198,10 +6396,10 @@ export type Database = {
           merged_by_person_id: string
           merged_person_id: string
           other_auth_user_id: string | null
-          preview: Json
+          preview: NonNullable<Json>
           reason: string
-          undo_report: Json | null
           undo_reason: string | null
+          undo_report: Json | null
           undone_at: string | null
           undone_by_person_id: string | null
         }
@@ -6214,10 +6412,10 @@ export type Database = {
           merged_by_person_id: string
           merged_person_id: string
           other_auth_user_id?: string | null
-          preview?: Json
+          preview?: NonNullable<Json>
           reason: string
-          undo_report?: Json | null
           undo_reason?: string | null
+          undo_report?: Json | null
           undone_at?: string | null
           undone_by_person_id?: string | null
         }
@@ -6229,10 +6427,10 @@ export type Database = {
           merged_by_person_id?: string
           merged_person_id?: string
           other_auth_user_id?: string | null
-          preview?: Json
+          preview?: NonNullable<Json>
           reason?: string
-          undo_report?: Json | null
           undo_reason?: string | null
+          undo_report?: Json | null
           undone_at?: string | null
           undone_by_person_id?: string | null
         }
@@ -6561,6 +6759,66 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      presence_samples: {
+        Row: {
+          active_users: number
+          sampled_at: string
+          signed_out_devices: number | null
+          zeros_recorded: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          active_users: number
+          sampled_at: string
+          signed_out_devices?: number | null
+          zeros_recorded?: boolean
+        }
+        Update: {
+          active_users?: number
+          sampled_at?: string
+          signed_out_devices?: number | null
+          zeros_recorded?: boolean
+        }
+        Relationships: []
+      }
+      presence_show_samples: {
+        Row: {
+          active_users: number
+          sampled_at: string
+          show_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active_users: number
+          sampled_at: string
+          show_id: string
+        }
+        Update: {
+          active_users?: number
+          sampled_at?: string
+          show_id?: string
+        }
+        Relationships: []
+      }
+      presence_signed_out_show_samples: {
+        Row: {
+          devices: number
+          sampled_at: string
+          show_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          devices: number
+          sampled_at: string
+          show_id: string
+        }
+        Update: {
+          devices?: number
+          sampled_at?: string
+          show_id?: string
+        }
+        Relationships: []
       }
       push_notification_queue: {
         Row: {
@@ -7135,6 +7393,115 @@ export type Database = {
           reason?: string | null
         }
         Relationships: []
+      }
+      ringside_refused_scores: {
+        Row: {
+          class_id: string
+          entry_id: string
+          failure_kind: string | null
+          fields: NonNullable<Json>
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          mutation_id: string
+          reason: string | null
+          reported_at: string
+          reporter_person_id: string | null
+          reporter_role: string | null
+          reporter_user_id: string
+          show_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          entry_id: string
+          failure_kind?: string | null
+          fields?: NonNullable<Json>
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          mutation_id: string
+          reason?: string | null
+          reported_at?: string
+          reporter_person_id?: string | null
+          reporter_role?: string | null
+          reporter_user_id: string
+          show_id: string
+        }
+        Update: {
+          class_id?: string
+          entry_id?: string
+          failure_kind?: string | null
+          fields?: NonNullable<Json>
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          mutation_id?: string
+          reason?: string | null
+          reported_at?: string
+          reporter_person_id?: string | null
+          reporter_role?: string | null
+          reporter_user_id?: string
+          show_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ringside_refused_scores_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ringside_refused_scores_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ringside_refused_scores_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results_replication"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ringside_refused_scores_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_entry_with_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ringside_refused_scores_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_fastest_times"
+            referencedColumns: ["entry_id"]
+          },
+          {
+            foreignKeyName: "ringside_refused_scores_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_myk9q_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ringside_refused_scores_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_own_entry_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ringside_refused_scores_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_stats_summary"
+            referencedColumns: ["entry_id"]
+          },
+        ]
       }
       ringside_sessions: {
         Row: {
@@ -8141,6 +8508,7 @@ export type Database = {
           show_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -9912,6 +10280,7 @@ export type Database = {
           show_id: string
           waiver_id: string
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           added_by?: string | null
@@ -9940,7 +10309,6 @@ export type Database = {
           accept_cash_payments: boolean
           accept_check_payments: boolean
           accepts_day_of_entries: boolean
-          early_discount_ends_on: string | null
           address: string | null
           allow_class_changes_after_close: boolean
           allow_non_owner_handlers: boolean | null
@@ -9965,10 +10333,11 @@ export type Database = {
           draw_held_on: string | null
           draw_held_place: string | null
           draw_held_time: string | null
+          early_discount_ends_on: string | null
           end_date: string
           entry_close_date: string | null
-          entry_method: string
           entry_close_time: string
+          entry_method: string
           entry_open_date: string | null
           entry_open_time: string
           experience_is_published: boolean
@@ -10041,7 +10410,6 @@ export type Database = {
           accept_cash_payments?: boolean
           accept_check_payments?: boolean
           accepts_day_of_entries?: boolean
-          early_discount_ends_on?: string | null
           address?: string | null
           allow_class_changes_after_close?: boolean
           allow_non_owner_handlers?: boolean | null
@@ -10066,10 +10434,11 @@ export type Database = {
           draw_held_on?: string | null
           draw_held_place?: string | null
           draw_held_time?: string | null
+          early_discount_ends_on?: string | null
           end_date: string
           entry_close_date?: string | null
-          entry_method?: string
           entry_close_time?: string
+          entry_method?: string
           entry_open_date?: string | null
           entry_open_time?: string
           experience_is_published?: boolean
@@ -10141,7 +10510,6 @@ export type Database = {
           accept_cash_payments?: boolean
           accept_check_payments?: boolean
           accepts_day_of_entries?: boolean
-          early_discount_ends_on?: string | null
           address?: string | null
           allow_class_changes_after_close?: boolean
           allow_non_owner_handlers?: boolean | null
@@ -10166,10 +10534,11 @@ export type Database = {
           draw_held_on?: string | null
           draw_held_place?: string | null
           draw_held_time?: string | null
+          early_discount_ends_on?: string | null
           end_date?: string
           entry_close_date?: string | null
-          entry_method?: string
           entry_close_time?: string
+          entry_method?: string
           entry_open_date?: string | null
           entry_open_time?: string
           experience_is_published?: boolean
@@ -12947,6 +13316,7 @@ export type Database = {
           waiver_id: string
           waiver_version_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dog_id: string
@@ -14706,12 +15076,12 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
-      capture_query_speed_snapshot: {
-        Args: { p_max_queries?: number }
-        Returns: number
-      }
       cancel_own_entry_class_change: {
         Args: { p_entry_id: string; p_expected_version?: number }
+        Returns: number
+      }
+      capture_query_speed_snapshot: {
+        Args: { p_max_queries?: number }
         Returns: number
       }
       cart_checkout_lease_seconds: {
@@ -14948,6 +15318,11 @@ export type Database = {
       class_substitute_judge_offer: {
         Args: { p_class_id: string }
         Returns: Json
+      }
+      class_waitlist_switch: { Args: { p_class_id: string }; Returns: boolean }
+      classes_visible_trial_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
       }
       cleanup_stale_ringside_anon_users: {
         Args: {
@@ -15518,11 +15893,8 @@ export type Database = {
         }
         Returns: boolean
       }
+      follow_club: { Args: { p_club_id: string }; Returns: boolean }
       force_delete_dog: { Args: { p_dog_id: string }; Returns: undefined }
-      follow_club: {
-        Args: { p_club_id: string }
-        Returns: boolean
-      }
       fulfill_cart_line: {
         Args: { p_cart_item_id: string; p_session_id: string }
         Returns: {
@@ -15672,12 +16044,14 @@ export type Database = {
           num_hides: number | null
           qualifying_threshold: number | null
           reopened_after_closeout_at: string | null
+          results_inputs_updated_at: string | null
           results_released_at: string | null
           results_released_by: string | null
           results_verified_at: string | null
           results_verified_by: string | null
           results_verified_fingerprint: string | null
           revised_expected_start: string | null
+          ring: string | null
           ring_phase: string | null
           ring_phase_time: string | null
           scored_count: number | null
@@ -15737,6 +16111,7 @@ export type Database = {
           judge_affiliation: string | null
           last_name: string
           license_key: string | null
+          merged_into_id: string | null
           phone: string | null
           profile_image: string | null
           state: string | null
@@ -15769,7 +16144,6 @@ export type Database = {
           accept_cash_payments: boolean
           accept_check_payments: boolean
           accepts_day_of_entries: boolean
-          early_discount_ends_on: string | null
           address: string | null
           allow_class_changes_after_close: boolean
           allow_non_owner_handlers: boolean | null
@@ -15789,16 +16163,23 @@ export type Database = {
           deleted_at: string | null
           deleted_by: string | null
           description: string | null
+          draw_close_date: string | null
+          draw_close_time: string | null
+          draw_held_on: string | null
+          draw_held_place: string | null
+          draw_held_time: string | null
+          early_discount_ends_on: string | null
           end_date: string
           entry_close_date: string | null
-          entry_method: string
           entry_close_time: string
+          entry_method: string
           entry_open_date: string | null
           entry_open_time: string
           experience_is_published: boolean
           experience_published_at: string | null
           experience_published_content: NonNullable<Json>
           experience_published_style: string | null
+          first_public_at: string | null
           id: string
           is_nationals: boolean
           junior_handler_fee: number | null
@@ -15847,6 +16228,9 @@ export type Database = {
           venue_wifi_password: string | null
           version: number
           waitlist_auto_offer: boolean
+          waitlist_close_date: string | null
+          waitlist_close_time: string | null
+          waitlist_limit: number | null
           waitlist_payment_deadline_hours: number
           withdrawal_cutoff_date: string | null
           withdrawal_policy_notes: string | null
@@ -15968,6 +16352,13 @@ export type Database = {
           entry_count: number
         }[]
       }
+      get_message_sender_names: {
+        Args: { p_thread_ids: string[] }
+        Returns: {
+          sender_id: string
+          sender_name: string
+        }[]
+      }
       get_my_checkout_order: {
         Args: { p_session_id: string }
         Returns: {
@@ -15995,6 +16386,9 @@ export type Database = {
         Args: { p_entry_ids: string[] }
         Returns: {
           claim_state: string
+          class_claim_state: string
+          class_finished: number
+          class_total: number
           entry_id: string
           place: number
         }[]
@@ -16079,10 +16473,11 @@ export type Database = {
           last_sign_in_at: string
         }[]
       }
-      get_presence_summary: {
-        Args: { p_days?: number }
+      get_presence_day: {
+        Args: { p_day?: string; p_show_id?: string }
         Returns: Json
       }
+      get_presence_summary: { Args: { p_days?: number }; Returns: Json }
       get_secretary_live_entry_count: {
         Args: { p_show_id: string }
         Returns: number
@@ -16650,6 +17045,11 @@ export type Database = {
           mode: string
         }[]
       }
+      page_payout_waiting: { Args: { p_payout_id: string }; Returns: string }
+      payout_run_last_result: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       person_can_sign_in: { Args: { p_person_id: string }; Returns: boolean }
       person_edit_allowed: {
         Args: {
@@ -16669,6 +17069,7 @@ export type Database = {
         Args: { p_person_id: string; p_show_id: string }
         Returns: string[]
       }
+      person_live_id: { Args: { p_person_id: string }; Returns: string }
       person_merge_preview: {
         Args: { p_kept_person_id: string; p_merged_person_id: string }
         Returns: Json
@@ -16689,12 +17090,6 @@ export type Database = {
           p_reason: string
         }
         Returns: Json
-      }
-      person_live_id: {
-        Args: {
-          p_person_id: string
-        }
-        Returns: string
       }
       promote_waitlist_entry: {
         Args: { p_deadline_hours?: number; p_waitlist_entry_id: string }
@@ -16894,6 +17289,10 @@ export type Database = {
           replayed: boolean
         }[]
       }
+      record_club_follow_intent: {
+        Args: { p_follow: boolean; p_show_id: string }
+        Returns: undefined
+      }
       record_enrollment_payment: {
         Args: {
           p_amount?: number
@@ -16952,6 +17351,14 @@ export type Database = {
           post_hoc_cents: number
         }[]
       }
+      record_payout_run_finished: {
+        Args: { p_detail?: string; p_ok: boolean; p_started_at: string }
+        Returns: boolean
+      }
+      record_payout_run_started: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       record_refund_attempt: {
         Args: {
           p_attempt_id: string
@@ -16965,6 +17372,10 @@ export type Database = {
           stripe_refund_id: string
         }[]
       }
+      record_signed_out_heartbeat: {
+        Args: { p_device_id: string; p_show_id?: string }
+        Returns: undefined
+      }
       record_stripe_reconciliation_result: {
         Args: { p_result: Json }
         Returns: undefined
@@ -16976,10 +17387,6 @@ export type Database = {
           p_event_id: string
         }
         Returns: boolean
-      }
-      record_club_follow_intent: {
-        Args: { p_show_id: string; p_follow: boolean }
-        Returns: undefined
       }
       record_waiver_acceptances: {
         Args: {
@@ -17069,6 +17476,15 @@ export type Database = {
         Returns: number
       }
       replication_changes_since: { Args: { p_watermarks: Json }; Returns: Json }
+      replication_class_bundle: {
+        Args: {
+          p_excluded_show_ids?: string[]
+          p_excluded_trial_ids?: string[]
+          p_max_rows?: number
+          p_mode: string
+        }
+        Returns: Json
+      }
       report_refused_score: {
         Args: {
           p_entry_id: string
@@ -17083,6 +17499,10 @@ export type Database = {
         Args: { p_kind: string; p_show_id?: string }
         Returns: string
       }
+      request_access_request_email_dispatch: {
+        Args: { p_base_url: string; p_secret: string }
+        Returns: undefined
+      }
       request_club_follow_alerts: {
         Args: { p_base_url: string; p_secret: string }
         Returns: undefined
@@ -17091,7 +17511,7 @@ export type Database = {
         Args: {
           p_class_id: string
           p_dog_id: string
-          p_exhibitor_id: string | null
+          p_exhibitor_id: string
           p_handler_id?: string
           p_handler_name?: string
           p_joined_via?: string
@@ -17117,10 +17537,6 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
-      }
-      request_access_request_email_dispatch: {
-        Args: { p_base_url: string; p_secret: string }
-        Returns: undefined
       }
       request_new_club: {
         Args: {
@@ -17287,12 +17703,14 @@ export type Database = {
           num_hides: number | null
           qualifying_threshold: number | null
           reopened_after_closeout_at: string | null
+          results_inputs_updated_at: string | null
           results_released_at: string | null
           results_released_by: string | null
           results_verified_at: string | null
           results_verified_by: string | null
           results_verified_fingerprint: string | null
           revised_expected_start: string | null
+          ring: string | null
           ring_phase: string | null
           ring_phase_time: string | null
           scored_count: number | null
@@ -17347,6 +17765,7 @@ export type Database = {
           judge_affiliation: string | null
           last_name: string
           license_key: string | null
+          merged_into_id: string | null
           phone: string | null
           profile_image: string | null
           state: string | null
@@ -17370,7 +17789,6 @@ export type Database = {
           accept_cash_payments: boolean
           accept_check_payments: boolean
           accepts_day_of_entries: boolean
-          early_discount_ends_on: string | null
           address: string | null
           allow_class_changes_after_close: boolean
           allow_non_owner_handlers: boolean | null
@@ -17390,16 +17808,23 @@ export type Database = {
           deleted_at: string | null
           deleted_by: string | null
           description: string | null
+          draw_close_date: string | null
+          draw_close_time: string | null
+          draw_held_on: string | null
+          draw_held_place: string | null
+          draw_held_time: string | null
+          early_discount_ends_on: string | null
           end_date: string
           entry_close_date: string | null
-          entry_method: string
           entry_close_time: string
+          entry_method: string
           entry_open_date: string | null
           entry_open_time: string
           experience_is_published: boolean
           experience_published_at: string | null
           experience_published_content: NonNullable<Json>
           experience_published_style: string | null
+          first_public_at: string | null
           id: string
           is_nationals: boolean
           junior_handler_fee: number | null
@@ -17448,6 +17873,9 @@ export type Database = {
           venue_wifi_password: string | null
           version: number
           waitlist_auto_offer: boolean
+          waitlist_close_date: string | null
+          waitlist_close_time: string | null
+          waitlist_limit: number | null
           waitlist_payment_deadline_hours: number
           withdrawal_cutoff_date: string | null
           withdrawal_policy_notes: string | null
@@ -17549,22 +17977,7 @@ export type Database = {
         }
         Returns: number
       }
-      run_entry_draw: {
-        Args: { p_show_id: string }
-        Returns: Json
-      }
-      set_club_follow_enabled: {
-        Args: { p_club_id: string; p_enabled: boolean }
-        Returns: boolean
-      }
-      show_entry_phase: {
-        Args: { p_show_id: string }
-        Returns: string
-      }
-      show_draw_period_ended: {
-        Args: { p_show_id: string }
-        Returns: boolean
-      }
+      run_entry_draw: { Args: { p_show_id: string }; Returns: Json }
       run_system_health_check_now: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -17637,6 +18050,10 @@ export type Database = {
       set_club_authorization: {
         Args: { p_authorized: boolean; p_club_id: string }
         Returns: undefined
+      }
+      set_club_follow_enabled: {
+        Args: { p_club_id: string; p_enabled: boolean }
+        Returns: boolean
       }
       set_entry_refund_decision: {
         Args: { p_decision: string; p_entry_id: string; p_reason: string }
@@ -17741,6 +18158,24 @@ export type Database = {
           trial_name: string
         }[]
       }
+      show_draw_period_ended: { Args: { p_show_id: string }; Returns: boolean }
+      show_entry_phase: { Args: { p_show_id: string }; Returns: string }
+      show_entry_total_reached: {
+        Args: {
+          p_count_holds?: boolean
+          p_exclude_auth_user_id?: string
+          p_show_id: string
+        }
+        Returns: boolean
+      }
+      show_entry_total_remaining: {
+        Args: {
+          p_count_holds?: boolean
+          p_exclude_auth_user_id?: string
+          p_show_id: string
+        }
+        Returns: number
+      }
       show_live_entry_person_ids: {
         Args: { p_show_id: string }
         Returns: string[]
@@ -17750,6 +18185,7 @@ export type Database = {
         Returns: boolean
       }
       show_publish_blockers: { Args: { p_show_id: string }; Returns: Json }
+      show_waitlist_state: { Args: { p_show_id: string }; Returns: string }
       shows_card_entries_paused: {
         Args: { p_show_ids: string[] }
         Returns: string[]
@@ -17790,6 +18226,7 @@ export type Database = {
           judge_affiliation: string | null
           last_name: string
           license_key: string | null
+          merged_into_id: string | null
           phone: string | null
           profile_image: string | null
           state: string | null
@@ -17900,6 +18337,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      trials_visible_show_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       tv_board_entries: {
         Args: { p_class_ids: string[]; p_show_id: string }
         Returns: {
@@ -17923,15 +18364,9 @@ export type Database = {
           scored_count: number
         }[]
       }
+      unfollow_club: { Args: { p_club_id: string }; Returns: boolean }
+      unfollow_club_by_token: { Args: { p_token: string }; Returns: boolean }
       unpublish_premium: { Args: { p_show_id: string }; Returns: undefined }
-      unfollow_club: {
-        Args: { p_club_id: string }
-        Returns: boolean
-      }
-      unfollow_club_by_token: {
-        Args: { p_token: string }
-        Returns: boolean
-      }
       update_entry_handler: {
         Args: { p_entry_id: string; p_handler: string }
         Returns: undefined
@@ -18024,6 +18459,10 @@ export type Database = {
         Args: { p_class_id: string; p_offered_at: string }
         Returns: string
       }
+      waitlist_visible_class_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       withdraw_entry_draw_request: {
         Args: { p_request_id: string }
         Returns: {
@@ -18062,7 +18501,10 @@ export type Database = {
         Args: { p_reason: string; p_submission_id: string }
         Returns: undefined
       }
-      withdraw_volunteer_offer: { Args: { p_show_id: string }; Returns: boolean }
+      withdraw_volunteer_offer: {
+        Args: { p_show_id: string }
+        Returns: boolean
+      }
       withdraw_waitlist_offer_internal: {
         Args: { p_actor_auth_user_id: string; p_waitlist_entry_id: string }
         Returns: Json

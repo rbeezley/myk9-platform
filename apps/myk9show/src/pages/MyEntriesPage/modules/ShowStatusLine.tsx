@@ -12,6 +12,7 @@
  * @module MyEntriesPage/modules/ShowStatusLine
  */
 
+import { Link } from 'react-router-dom';
 import { Fragment } from 'react';
 import { Check } from 'lucide-react';
 import { formatPaymentCents } from '@/features/payments/moneyPresentation';
@@ -36,6 +37,8 @@ export interface ShowStatusLineProps {
   isPastShow: boolean;
   /** "Change entries through ..." or "Entries closed"; null when neither applies. */
   entryWindowText: string | null;
+  /** Off My Shows (the show page), where the Finish paying button is not on this page. */
+  awayFromMyShows?: boolean | undefined;
 }
 
 /**
@@ -60,6 +63,7 @@ export function ShowStatusLine({
   showId,
   isPastShow,
   entryWindowText,
+  awayFromMyShows = false,
 }: ShowStatusLineProps) {
   if (money.kind === 'balance-due') {
     // INTENT: a show's balance due is always visible on its own card, never collapsed behind a
@@ -77,7 +81,16 @@ export function ShowStatusLine({
         <p className="myk9-entries-show-status-note">
           {formatDogNamesPossessive(money.dueDogNames)}{' '}
           {money.dueDogNames.length > 1 ? 'entries are' : 'entry is'} waiting on payment.{' '}
-          {balanceDueWhereToPay(money.paymentHref, showId)}
+          {awayFromMyShows && money.paymentHref ? (
+            <Link
+              to="/exhibitor/entries"
+              className="inline-flex min-h-[44px] items-center font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Finish paying on My Shows
+            </Link>
+          ) : (
+            balanceDueWhereToPay(money.paymentHref, showId)
+          )}
         </p>
         {entryWindowText && <p className="myk9-entries-show-status-note">{entryWindowText}</p>}
       </div>

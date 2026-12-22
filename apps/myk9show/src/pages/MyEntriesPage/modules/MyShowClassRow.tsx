@@ -15,60 +15,17 @@
  */
 
 import React, { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { ResultBadge } from '@/components/common/ResultBadge';
-import { refundNoteText } from './refundNoteText';
-import { WAITLIST_NOTHING_DUE } from './myShowsCopy';
 import type { RefundNote } from './showMoneyState';
-import { getStatusDescriptor } from '@/components/status/statusIconGrammar';
-import {
-  buildResultCardModel,
-  buildResultCardVisibility,
-  formatOwnResultLine,
-  type ResultCardModel,
-} from '@/features/result-card';
-import { formatWeekdayMonthDay } from '@/lib/format/dates';
-import { formatTrialLabel } from '@myk9/core';
-import { ClassRequirementsDialog } from '@/features/at-show/slots/RequirementsDialog';
-import { formatStartTime } from '@/components/schedule/schedule-timeline.utils';
-import { runQueueStateNote } from '@myk9/ringside/run-queue';
+import type { ResultCardModel } from '@/features/result-card';
+import { ClassRowRequirementsDialog } from './ClassRowRequirementsDialog';
 import { classRowActions } from './classRowActions';
+import { ClassRowStatus } from './ClassRowStatus';
+import { asDogOrder, classRowWhen, classScopedView } from './classRowView';
 import { LINK_CLASS, MyShowClassRowTools } from './MyShowClassRowTools';
-import type { ClassRowKind } from './myShowDogState';
 import { CLASS_ROW_TEXT } from './classRowStatusText';
 import type { DayCheckInContext } from './dayCheckIn';
 import type { MyShowClass } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
-import { findOwningDog, toDogEntryView } from './myEntryDogView';
-
-/**
- * Kinds of a class the dog has yet to run: the running order means something for these only. A
- * posted order (`runOrder` set) is the secretary's published number, shown as a plain fact. It
- * is not a place in line: that needs the day's progress and stays in Ringside (MYK9-2138).
- */
-const RUN_ORDER_KINDS: ReadonlySet<ClassRowKind> = new Set<ClassRowKind>([
-  'not-yet-eligible',
-  'opens-later',
-  'check-in-available',
-  'closed-today',
-  'checked-in',
-  'at-gate',
-  'come-to-gate',
-]);
-
-function runOrderText(kind: ClassRowKind, runOrder: number | undefined): string | null {
-  return RUN_ORDER_KINDS.has(kind) && runOrder != null && runOrder > 0
-    ? `Running order ${runOrder}`
-    : null;
-}
-
-/** Rows with a muted word and no control. */
-const PASSIVE_TEXT: Partial<Record<ClassRowKind, string>> = {
-  'opens-later': CLASS_ROW_TEXT.opensLater,
-  'closed-today': CLASS_ROW_TEXT.closedToday,
-  'day-unknown': CLASS_ROW_TEXT.dayUnknown,
-  'not-run': CLASS_ROW_TEXT.notRun,
-};
 
 export interface MyShowClassRowProps {
   cls: MyShowClass;
@@ -112,26 +69,6 @@ export interface MyShowClassRowProps {
 
 const NO_CLASS_IDS: ReadonlySet<string> = new Set();
 
-/**
- * The order seen as the dog that owns this class row: the check-in dialog, its Pull toast and
- * the result card name that dog and its armband. The order's own `dogName` / `armband` mirror
- * its FIRST dog, so a second dog's card read the first dog's number (MYK9-2776).
- */
-function asDogOrder(order: MyEntry | undefined, classRowId: string): MyEntry | undefined {
-  const dog = order ? findOwningDog(order, classRowId) : undefined;
-  return order && dog ? toDogEntryView(order, dog) : order;
-}
-
-/**
- * The editor opens on THIS dog's slice of the order and, when the row maps to one of its classes,
- * only that class, so a second dog or a same-named class is never edited by mistake (MYK9-3180).
- */
-function classScopedView(dogOrder: MyEntry, classRowId: string): MyEntry {
-  const own = dogOrder.classes.filter(c => c.id === classRowId);
-  // The entry id follows the class row too: presence and history key on it.
-  return own[0] ? { ...dogOrder, id: own[0].id, classes: own } : dogOrder;
-}
-
 export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   cls,
   judgeName,
@@ -155,31 +92,8 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
 }) => {
   const [requirementsOpen, setRequirementsOpen] = useState(false);
   const actions = classRowActions({ cls, order, showId, context: checkInContext });
-  const state = actions.display;
   const dogOrder = asDogOrder(order, cls.id);
-  const word = state.word;
-  const passiveText = PASSIVE_TEXT[state.kind];
-
-  const startTime = formatStartTime(cls.startTime ?? null);
-  // Day and time lead the row so two classes with the same name on different days or times are
-  // told apart without reading further (MYK9-2988). A missing time is simply absent, never "TBD".
-  const when = [cls.trialDate ? formatWeekdayMonthDay(cls.trialDate) : null, startTime].filter(
-    (part): part is string => Boolean(part)
-  );
-  const timeNotPosted = Boolean(cls.trialDate) && !startTime;
-  const trialLabel =
-    showTrialNumber && (cls.trialName || cls.trialNumber)
-      ? formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber })
-      : null;
-  const runOrder = runOrderText(state.kind, cls.runOrder);
-  const paperNote = onPaper ? runQueueStateNote({ kind: 'paper' }) : null;
-
-  // The same discriminator the row already shows. Two trials of one show can
-  // run a class with the SAME display name, which is why RemoveFromClassDialog
-  // keys its body on the class id — but the destructive control and all three
-  // of the chooser's steps were naming the class by that ambiguous string
-  // alone, so a screen-reader user got two identical buttons.
-  const classWhen = [when[0] ?? null, trialLabel].filter(Boolean).join(' · ');
+  const { when, timeNotPosted, trialLabel, classWhen } = classRowWhen(cls, showTrialNumber);
 
   return (
     <div className="myk9-entries-class-row">
@@ -193,63 +107,28 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
         {judgeName && <span className="myk9-entries-class-when-detail">Judge {judgeName}</span>}
       </span>
       <span className="myk9-entries-class-state">
-        <span className="myk9-entries-class-status">
-          {state.kind === 'result' && renderResult()}
-          {word && (
-            <span
-              className={`font-semibold ${getStatusDescriptor('entry', word.status).colorClass}`}
-            >
-              {word.text}
-            </span>
-          )}
-          {waitlistNothingDue && (
-            <span className="block text-sm text-muted-foreground">{WAITLIST_NOTHING_DUE}</span>
-          )}
-          {refundNote && (
-            <span className="block text-sm text-muted-foreground" data-testid="class-row-refund">
-              {refundNoteText(refundNote)}
-            </span>
-          )}
-          {actions.checkIn && (
-            <button
-              type="button"
-              onClick={() => onCheckInClass(cls)}
-              aria-label={`Check in ${dogName} for ${cls.name}`}
-              className={LINK_CLASS}
-            >
-              {CLASS_ROW_TEXT.checkIn}
-            </button>
-          )}
-          {/* One muted word, no control. 'not-yet-eligible' has none on purpose: ahead of the trial
-            day and not eligible either way (pending review, self check-in off, unresolved class),
-            the dog-level status and the row's date already say what is true. 'closed-today' is the
-            trial day with the secretary owning check-in. */}
-          {passiveText && <span className="text-muted-foreground">{passiveText}</span>}
-          {/* Settled without a score — absent, excused, withdrawn. The existing
-            ResultBadge already names each one; only a row whose outcome was
-            never recorded falls back to the bare word. */}
-          {state.kind === 'absent' &&
-            (state.outcomeStatus ? (
-              <ResultBadge resultStatus={state.outcomeStatus} />
-            ) : (
-              <span className="text-muted-foreground">{CLASS_ROW_TEXT.absent}</span>
-            ))}
-          {/* Grouped with check-in: the posted running order is a fact about this class, shown
-            beside the check-in state rather than buried under the class name. */}
-          {runOrder && (
-            <span
-              className="whitespace-nowrap text-muted-foreground"
-              data-testid="class-row-running-order"
-            >
-              {runOrder}
-            </span>
-          )}
-          {runOrder && paperNote && (
-            <span className="basis-full text-muted-foreground" data-testid="class-row-paper-note">
-              {paperNote}
-            </span>
-          )}
-        </span>
+        <ClassRowStatus
+          cls={cls}
+          actions={actions}
+          dogOrder={dogOrder}
+          onPaper={onPaper}
+          refundNote={refundNote}
+          waitlistNothingDue={waitlistNothingDue}
+          seenResultReleaseKeys={seenResultReleaseKeys}
+          onResultRevealClick={onResultRevealClick}
+          checkInControl={
+            actions.checkIn && (
+              <button
+                type="button"
+                onClick={() => onCheckInClass(cls)}
+                aria-label={`Check in ${dogName} for ${cls.name}`}
+                className={LINK_CLASS}
+              >
+                {CLASS_ROW_TEXT.checkIn}
+              </button>
+            )
+          }
+        />
         {/* Secondary, but labelled in words: change, requirements and the one destructive verb. */}
         <MyShowClassRowTools
           cls={cls}
@@ -271,94 +150,9 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
           onClassChanged={onClassChanged}
         />
       </span>
-      {requirementsOpen && cls.classId && (
-        <ClassRequirementsDialog
-          isOpen
-          onClose={() => setRequirementsOpen(false)}
-          showEntryCount={false}
-          perAreaFromClass
-          {...(cls.trialTimezone ? { timeZone: cls.trialTimezone } : {})}
-          classData={{
-            id: cls.classId,
-            element: '',
-            level: '',
-            class_name: cls.name,
-            entry_count: 0,
-          }}
-        />
+      {requirementsOpen && (
+        <ClassRowRequirementsDialog cls={cls} onClose={() => setRequirementsOpen(false)} />
       )}
     </div>
   );
-
-  /**
-   * A scored row. An unseen release replaces the static result with the same
-   * "New result" reveal button the old details panel offered — the reveal is
-   * the moment this page exists for, and a result the exhibitor has not opened
-   * yet must not be spoiled by the row beside it.
-   */
-  function renderResult() {
-    const resultModel = dogOrder
-      ? buildResultCardModel({
-          entry: { ...dogOrder, classes: [cls] },
-          classEntry: cls,
-          visibility: buildResultCardVisibility(cls),
-        })
-      : null;
-    const unseen = resultModel != null && !seenResultReleaseKeys.has(resultModel.releaseKey);
-
-    if (resultModel && unseen && onResultRevealClick) {
-      return (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => onResultRevealClick(resultModel)}
-          className="min-h-[44px] shrink-0 border-primary text-primary"
-        >
-          New result
-        </Button>
-      );
-    }
-
-    // One sentence, shared with Ringside: "Qualified, 0:52.40, 2nd of 14". A placement is
-    // claimed only after release; before it the line carries "preliminary" and none.
-    const resultLine = formatOwnResultLine({
-      resultStatus: cls.resultStatus,
-      searchTimeSeconds: cls.searchTimeSeconds,
-      finalPlacement: cls.finalPlacement,
-      resultsReleasedAt: cls.resultsReleasedAt,
-      judgeSignedOffAt: cls.judgeSignedOffAt,
-      ranCount: cls.classScoredCount,
-    });
-
-    return (
-      <>
-        {resultLine?.isPreliminary && !cls.judgeSignedOffAt && (
-          <span className="font-semibold text-foreground">Waiting for judge approval</span>
-        )}
-        {resultLine && (
-          <span className="font-medium tabular-nums" data-testid="own-result-line">
-            {resultLine.text}
-          </span>
-        )}
-        {resultLine?.isPreliminary && <span className="text-muted-foreground">preliminary</span>}
-        {cls.totalFaults != null && cls.totalFaults > 0 && (
-          <span className="font-medium text-warning">
-            {cls.totalFaults} {cls.totalFaults === 1 ? 'fault' : 'faults'}
-          </span>
-        )}
-        {resultModel && onResultRevealClick && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => onResultRevealClick(resultModel)}
-            className="min-h-[44px] shrink-0 border-border text-muted-foreground"
-          >
-            Result card
-          </Button>
-        )}
-      </>
-    );
-  }
 };

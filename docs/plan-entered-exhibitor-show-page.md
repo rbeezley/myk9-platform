@@ -63,6 +63,10 @@ with the dog, class, trial and refund wording.
 | 4   | Show day: compact header, live call above scheduled time, ring, check-in, conflict report, Ringside beside the call, offline wording        | `WhereToBe`, `TodayPanel` model                                                  | call and next run on one 390x844 screen; offline shows "last known", never a current call      |
 | 5   | Results (yours, dog filter, medals, qualified mark, preliminary note, whole show) and Details (collapsible, adds premium and refund policy) | `results/ShowResultsTab`, `ExhibitorDetailsTab`                                  | nothing before release; private entries stay private; online-only reads fail visibly           |
 
+Step 2 ships as two pull requests. 2a is the dog groups, By dog / By day and the class actions,
+which open as a bottom sheet; By day is still the "Where to be & when" list until step 4. 2b is the
+header's style accent.
+
 The after-entry confirmation ships with phase 3. Its wording is driven by entry state:
 submitted, accepted, waitlisted, payment needed, or mixed. A pending entry is never called
 entered.
@@ -90,7 +94,7 @@ entered.
 
 ## Testing
 
-Per phase: unit and component tests above, `pnpm typecheck`, the whole suite shuffled once,
-then a browser walk at 1440x900 and 390x844 with an exhibitor holding several dogs, one dog,
+Per phase: unit and component tests above, the related tests, `pnpm typecheck` and lint (CI runs
+the full suite), then a browser walk at 1440x900 and 390x844 with an exhibitor holding several dogs, one dog,
 a waitlist place and a show-day entry, including offline. Codex review per the project rule.
 Show freeze dates in `CLAUDE.md` apply.

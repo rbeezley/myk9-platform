@@ -19,6 +19,7 @@ const personRow: PersonTable['Row'] = {
   judge_affiliation: null,
   last_name: 'Doe',
   license_key: null,
+  merged_into_id: null,
   phone: null,
   profile_image: null,
   state: null,

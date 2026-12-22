@@ -18,6 +18,12 @@ describe('describeCartFullReason', () => {
     );
   });
 
+  it('says the show when its total entry limit is what is full (MYK9-3355)', () => {
+    expect(describeCartFullReason({ kind: 'show' })).toBe(
+      'This show has no entry spots left right now.'
+    );
+  });
+
   it('says the class when the class limit is what is full', () => {
     expect(describeCartFullReason({ kind: 'class' })).toBe(
       'This class has no spots left right now.'

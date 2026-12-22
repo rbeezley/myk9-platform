@@ -68,6 +68,7 @@ export default function CartPage() {
     judgeDays,
     classSpots,
     waitlistClassIds,
+    showSpots,
     judgeNameById,
     isLoading: isCapacityLoading,
     isFetching: isCapacityFetching,
@@ -143,9 +144,10 @@ export default function CartPage() {
         items,
         capacityResolved ? judgeDays : null,
         classSpots,
-        waitlistClassIds
+        waitlistClassIds,
+        showSpots
       ),
-    [items, judgeDays, classSpots, capacityResolved, waitlistClassIds]
+    [items, judgeDays, classSpots, capacityResolved, waitlistClassIds, showSpots]
   );
 
   // Param names come from the shared module `buildFinishPaymentHref` writes,

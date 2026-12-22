@@ -133,7 +133,11 @@ export function CartItemCard({
               )}
               {isBlocked && (
                 <Badge variant="destructive" className="text-xs">
-                  {fullReason?.kind === 'judge-day' ? 'Judge day full' : 'Class full'}
+                  {fullReason?.kind === 'judge-day'
+                    ? 'Judge day full'
+                    : fullReason?.kind === 'show'
+                      ? 'Show full'
+                      : 'Class full'}
                 </Badge>
               )}
             </div>

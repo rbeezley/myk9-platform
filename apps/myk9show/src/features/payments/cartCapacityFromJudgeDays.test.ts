@@ -74,6 +74,17 @@ describe('cartCapacityFromJudgeDays', () => {
     expect(facts.classSpots).toEqual([{ classId: 'buried', availableSpots: 0 }]);
   });
 
+  // MYK9-3355: the show's spots left, the same on every row; absent (an older database) = no limit.
+  it("reads the show's spots left, and no limit when the server sends none", () => {
+    expect(
+      cartCapacityFromJudgeDays([
+        row({ class_id: 'buried', show_remaining: 2 }),
+        row({ class_id: 'exterior', show_remaining: 2 }),
+      ]).showSpots
+    ).toBe(2);
+    expect(cartCapacityFromJudgeDays([row({ class_id: 'buried' })]).showSpots).toBeNull();
+  });
+
   // MYK9-3355: a show at its total entry limit fills classes that have no limit of their own.
   it('holds back a line in a class with no limit when the server calls it full', () => {
     const facts = cartCapacityFromJudgeDays([

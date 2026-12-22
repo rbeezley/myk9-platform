@@ -17,6 +17,7 @@ export function describeCartFullReason(
   judgeNameById: ReadonlyMap<string, string> = new Map()
 ): string {
   if (!reason || reason.kind === 'class') return 'This class has no spots left right now.';
+  if (reason.kind === 'show') return 'This show has no entry spots left right now.';
 
   const day = formatWeekdayLongMonthDay(reason.showDate);
   const judgeName = judgeNameById.get(reason.judgeId);

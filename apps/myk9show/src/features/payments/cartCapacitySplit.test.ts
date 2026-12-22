@@ -173,3 +173,51 @@ describe('splitCartItemsByJudgeDayCapacity per judge day (MYK9-753)', () => {
     expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'class' });
   });
 });
+
+// MYK9-3355: the show's total entry limit is one budget shared by every line in the cart.
+describe('splitCartItemsByJudgeDayCapacity show total (MYK9-3355)', () => {
+  const lines = [
+    item('first', 'class-a', false),
+    item('second', 'class-b', true),
+    item('third', 'class-c', false),
+  ];
+
+  it('pays lines in cart order until the show budget runs out, then says the show is full', () => {
+    const result = splitCartItemsByJudgeDayCapacity(
+      lines,
+      [],
+      [],
+      serverWaitlistClassIds(lines),
+      1
+    );
+
+    expect(result.confirmedItemIds).toEqual(new Set(['first']));
+    expect(result.waitlistItemIds).toEqual(new Set(['second']));
+    expect(result.blockedItems.map(line => line.id)).toEqual(['third']);
+    expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'show' });
+    expect(result.fullReasonByItemId.get('third')).toEqual({ kind: 'show' });
+  });
+
+  it('places nothing against the show when it has no limit', () => {
+    const result = splitCartItemsByJudgeDayCapacity(
+      lines,
+      [],
+      [],
+      serverWaitlistClassIds(lines),
+      null
+    );
+    expect(result.confirmedItemIds).toEqual(new Set(['first', 'second', 'third']));
+  });
+
+  it('does not spend the show budget on a line its class already holds back', () => {
+    const result = splitCartItemsByJudgeDayCapacity(
+      lines,
+      [],
+      [{ classId: 'class-a', availableSpots: 0 }],
+      serverWaitlistClassIds(lines),
+      1
+    );
+    expect(result.fullReasonByItemId.get('first')).toEqual({ kind: 'class' });
+    expect(result.confirmedItemIds).toEqual(new Set(['second']));
+  });
+});

@@ -17,9 +17,12 @@ export interface CartClassCapacity {
   availableSpots: number;
 }
 
-/** Why a line cannot be paid now: its class, or one judge's day it runs on. */
+/**
+ * Why a line cannot be paid now: its class, one judge's day it runs on, or the show's
+ * total entry limit (MYK9-3355).
+ */
 export type CartFullReason =
-  { kind: 'class' } | { kind: 'judge-day'; judgeId: string; showDate: string };
+  { kind: 'class' } | { kind: 'judge-day'; judgeId: string; showDate: string } | { kind: 'show' };
 
 export interface CartCapacitySplitDecision {
   confirmedItemIds: Set<string>;
@@ -44,6 +47,9 @@ export interface CartCapacitySplitDecision {
  * taking a wait list (`allow_waitlist`, the EFFECTIVE value: the class's own
  * setting, else the show's, MYK9-1019). The cart never works that out itself,
  * so checkout's refetch carries a setting changed while the cart was open.
+ *
+ * MYK9-3355: `showSpots` is the show's spots left under its total entry limit
+ * (null = no limit). It is one budget shared by every line, like a judge's day.
  * A class missing from the set is "no", so a denied class never becomes a
  * wait-list request.
  */
@@ -51,8 +57,10 @@ export function splitCartItemsByJudgeDayCapacity(
   items: CartItemWithDetails[],
   judgeDays: readonly CartJudgeDayCapacity[],
   classSpots: readonly CartClassCapacity[] = [],
-  waitlistClassIds: readonly string[] = []
+  waitlistClassIds: readonly string[] = [],
+  showSpots: number | null = null
 ): CartCapacitySplitDecision {
+  let showLeft = showSpots === null ? null : Math.max(0, showSpots);
   const takesWaitlist = new Set(waitlistClassIds);
   const remainingByJudgeDay = new Map<string, number>();
   const remainingByClass = new Map<string, number>();
@@ -94,7 +102,9 @@ export function splitCartItemsByJudgeDayCapacity(
         ? { kind: 'class' }
         : fullDay
           ? { kind: 'judge-day', judgeId: fullDay.judgeId, showDate: fullDay.showDate }
-          : null;
+          : showLeft !== null && showLeft <= 0
+            ? { kind: 'show' }
+            : null;
 
     if (reason) {
       fullReasonByItemId.set(item.id, reason);
@@ -108,6 +118,7 @@ export function splitCartItemsByJudgeDayCapacity(
 
     confirmedItemIds.add(item.id);
     if (classLeft !== undefined) remainingByClass.set(classId, classLeft - 1);
+    if (showLeft !== null) showLeft -= 1;
     for (const day of itemJudgeDays) {
       const key = judgeDayKey(day);
       remainingByJudgeDay.set(key, (remainingByJudgeDay.get(key) ?? 0) - 1);

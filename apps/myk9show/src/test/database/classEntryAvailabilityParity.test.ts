@@ -93,7 +93,10 @@ describe('class_entry_availability parity', () => {
   // which every capacity decision reads: the submit (under its show lock), the wizard/cart
   // verdict (with the caller's own hold arguments) and the wait-list offer.
   it("counts the show total with the submit's statuses and holds, in one helper every reader calls", () => {
-    const total = latestDefinition('show_entry_total_reached');
+    const total = latestDefinition('show_entry_total_remaining');
+    expect(compact(latestDefinition('show_entry_total_reached').body)).toContain(
+      'public.show_entry_total_remaining(p_show_id, p_exclude_auth_user_id, p_count_holds) <= 0'
+    );
     const [evaluateList] = capacityStatusLists(evaluate.body);
     const totalLists = capacityStatusLists(total.body);
     expect(totalLists).toHaveLength(1);
@@ -111,6 +114,29 @@ describe('class_entry_availability parity', () => {
     // The entry draw reads 'Class is full' as "not drawn in"; the show total must use those words.
     expect(compact(latestDefinition('promote_waitlist_entry_internal').body)).toContain(
       "IF public.show_entry_total_reached(v_show_id) THEN RAISE EXCEPTION 'Class is full';"
+    );
+    // The cart shares one show budget across its lines, from the cart read's show_remaining.
+    expect(compact(latestDefinition('get_show_class_judge_day_availability').body)).toContain(
+      'SELECT public.show_entry_total_remaining(p_show_id, auth.uid()) AS show_remaining'
+    );
+  });
+
+  // MYK9-3355: every offer path takes the show's capacity lock BEFORE any class lock, as
+  // evaluate_entry_capacity does (show, then class), so the show-total check is serialized and
+  // two paths can never wait on each other's locks in opposite order.
+  it('locks the show before any class in every wait-list offer path', () => {
+    const showLock = "'showcapacity:' ||";
+    for (const [fn, classLock] of [
+      ['promote_waitlist_entry_internal', 'hashtext(v_wl.class_id::text)'],
+      ['promote_waitlist_entry_from_cron', 'hashtext(v_wl.class_id::text)'],
+    ] as const) {
+      const body = latestDefinition(fn).body;
+      expect(body.indexOf(showLock)).toBeGreaterThan(-1);
+      expect(body.indexOf(showLock)).toBeLessThan(body.indexOf(classLock));
+    }
+    const evaluateBody = evaluate.body;
+    expect(evaluateBody.indexOf(showLock)).toBeLessThan(
+      evaluateBody.indexOf('hashtext(p_class_id::text)')
     );
   });
 

@@ -13,7 +13,11 @@
 --   5. promote_waitlist_entry_internal refuses an offer with the full-class words ('Class is full').
 --   6. A withdrawn entry frees a spot; a pending-payment entry holds one.
 --   7. No limit (NULL or 0) never reaches; entries in a deleted class do not count.
---   8. Wiring: show_entry_total_reached is not executable by anon or authenticated.
+--   8. Wiring: the helpers are not executable by anon or authenticated; the recreated cart read
+--      keeps its grants.
+--   9. get_show_class_judge_day_availability reports show_remaining (NULL with no limit).
+--  10. request_own_entry_class_change is not refused because the show is at its total.
+--  11. Every offer path (manual, automatic, draw) takes the show's capacity lock before a class lock.
 --
 -- Run with psql -X -v ON_ERROR_STOP=1 against a migrated database; fixtures roll back.
 -- Runs in CI (scripts/qa/run-behavioral-sql-tests.sh) or locally with `pnpm qa:sql-local`.
@@ -257,12 +261,94 @@ $$;
 -- ---------------------------------------------------------------------------
 DO $$
 DECLARE
-  v_fn text := 'public.show_entry_total_reached(uuid, uuid, boolean)';
+  v_fn text;
 BEGIN
-  IF has_function_privilege('anon', v_fn, 'EXECUTE') OR has_function_privilege('authenticated', v_fn, 'EXECUTE') THEN
-    RAISE EXCEPTION 'FAIL 8 % is executable by a client role', v_fn;
+  FOREACH v_fn IN ARRAY ARRAY['public.show_entry_total_reached(uuid, uuid, boolean)',
+                              'public.show_entry_total_remaining(uuid, uuid, boolean)'] LOOP
+    IF has_function_privilege('anon', v_fn, 'EXECUTE') OR has_function_privilege('authenticated', v_fn, 'EXECUTE') THEN
+      RAISE EXCEPTION 'FAIL 8 % is executable by a client role', v_fn;
+    END IF;
+  END LOOP;
+  IF has_function_privilege('anon', 'public.get_show_class_judge_day_availability(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.get_show_class_judge_day_availability(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL 8 the recreated cart read lost its grants';
   END IF;
-  RAISE NOTICE 'PASS 8 show_entry_total_reached is not client-executable';
+  RAISE NOTICE 'PASS 8 the helpers are not client-executable; the cart read keeps its grants';
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 9. The cart read reports the show's spots left; 10. a class change at a full show
+-- ---------------------------------------------------------------------------
+-- State after 7: class 5 deleted; dog 9 holds classes 3 and 4. Dog 1 (the caller's) takes class 4
+-- too, so the show holds 3 of 3.
+INSERT INTO public.entries (id, show_id, trial_id, class_id, dog_id, handler_id, entry_status,
+                            payment_status, entry_fee)
+VALUES (pg_temp.uid(8, 6), pg_temp.uid(1, 1), pg_temp.uid(2, 1), pg_temp.uid(4, 1),
+        pg_temp.uid(93, 1), pg_temp.uid(91, 1), 'confirmed', 'pending', 30);
+
+DO $$
+DECLARE
+  v_rows text;
+  v_version integer;
+BEGIN
+  SELECT string_agg(DISTINCT coalesce(a.show_remaining::text, 'null'), ',') INTO v_rows
+  FROM public.get_show_class_judge_day_availability(pg_temp.uid(1, 1)) a;
+  IF v_rows IS DISTINCT FROM '0' THEN
+    RAISE EXCEPTION 'FAIL 9 show_remaining at the total: %', v_rows;
+  END IF;
+  UPDATE public.shows SET max_total_entries = 5 WHERE id = pg_temp.uid(1, 1);
+  SELECT string_agg(DISTINCT coalesce(a.show_remaining::text, 'null'), ',') INTO v_rows
+  FROM public.get_show_class_judge_day_availability(pg_temp.uid(1, 1)) a;
+  IF v_rows IS DISTINCT FROM '2' THEN
+    RAISE EXCEPTION 'FAIL 9 show_remaining with two left: %', v_rows;
+  END IF;
+  UPDATE public.shows SET max_total_entries = NULL WHERE id = pg_temp.uid(1, 1);
+  SELECT string_agg(DISTINCT coalesce(a.show_remaining::text, 'null'), ',') INTO v_rows
+  FROM public.get_show_class_judge_day_availability(pg_temp.uid(1, 1)) a;
+  IF v_rows IS DISTINCT FROM 'null' THEN
+    RAISE EXCEPTION 'FAIL 9 show_remaining with no limit: %', v_rows;
+  END IF;
+  RAISE NOTICE 'PASS 9 the cart read reports the show''s spots left, NULL with no limit';
+
+  -- At the total, the caller asks to move dog 1 from class 4 to class 3: it adds nobody.
+  UPDATE public.shows SET max_total_entries = 3 WHERE id = pg_temp.uid(1, 1);
+  IF public.show_entry_total_reached(pg_temp.uid(1, 1)) IS NOT TRUE THEN
+    RAISE EXCEPTION 'FIXTURE 10 the show should be at its total';
+  END IF;
+  v_version := public.request_own_entry_class_change(pg_temp.uid(8, 6), pg_temp.uid(3, 1), 'wrong_level');
+  IF (SELECT entry_status FROM public.entries WHERE id = pg_temp.uid(8, 6)) IS DISTINCT FROM 'move-up-requested' THEN
+    RAISE EXCEPTION 'FAIL 10 the class change at a full show was not recorded';
+  END IF;
+  RAISE NOTICE 'PASS 10 a class change is not refused because the show is at its total';
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 11. Every offer path takes the show's capacity lock before its class lock
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_fn text;
+  v_src text;
+BEGIN
+  FOREACH v_fn IN ARRAY ARRAY['public.promote_waitlist_entry_internal(uuid, integer)',
+                              'public.promote_waitlist_entry_from_cron(uuid)',
+                              'private.run_entry_draw_seeded_inner(uuid, text)'] LOOP
+    v_src := pg_get_functiondef(v_fn::regprocedure);
+    IF position('showcapacity:' IN v_src) = 0 THEN
+      RAISE EXCEPTION 'FAIL 11 % takes no show capacity lock', v_fn;
+    END IF;
+    IF position('showcapacity:' IN v_src) > position('hashtext(v_wl.class_id::text)' IN v_src)
+       AND position('hashtext(v_wl.class_id::text)' IN v_src) > 0 THEN
+      RAISE EXCEPTION 'FAIL 11 % takes its class lock before the show lock', v_fn;
+    END IF;
+    IF position('showcapacity:' IN v_src) > position('v_req.class_id::text' IN v_src)
+       AND position('v_req.class_id::text' IN v_src) > 0 THEN
+      RAISE EXCEPTION 'FAIL 11 % takes a class lock before the show lock', v_fn;
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'PASS 11 every offer path locks the show before any class';
 END;
 $$;
 

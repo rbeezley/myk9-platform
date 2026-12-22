@@ -143,7 +143,10 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
 
   return (
     <div className="myk9-section-content">
-      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(14rem, 100%), 1fr))' }}>
+      <div
+        className="grid gap-4"
+        style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(14rem, 100%), 1fr))' }}
+      >
         {/* Platform results (read-only) */}
         {platformResults.map(result => {
           // MYK9-263/MYK9-2709: placement is withheld until the class is

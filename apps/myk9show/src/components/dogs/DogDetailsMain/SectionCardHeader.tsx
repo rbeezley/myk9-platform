@@ -14,7 +14,11 @@ const SectionCardHeader: React.FC<SectionCardHeaderProps> = ({ title, addLabel, 
   <div className="myk9-section-header">
     <h2 className="myk9-section-title">{title}</h2>
     {onAdd && (
-      <Button variant="outline" className="h-auto min-h-11 gap-1.5 whitespace-normal" onClick={onAdd}>
+      <Button
+        variant="outline"
+        className="h-auto min-h-11 gap-1.5 whitespace-normal"
+        onClick={onAdd}
+      >
         <Plus className="w-4 h-4" aria-hidden="true" />
         {addLabel}
       </Button>

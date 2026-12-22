@@ -126,7 +126,8 @@ const UpcomingShowsSection: React.FC<UpcomingShowsSectionProps> = ({
     if (isLoading) {
       return (
         <div
-          className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(14rem, 100%), 1fr))' }}
+          className="grid gap-4"
+          style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(14rem, 100%), 1fr))' }}
           aria-busy="true"
           aria-label="Loading upcoming shows"
         >
@@ -211,7 +212,10 @@ const UpcomingShowsSection: React.FC<UpcomingShowsSectionProps> = ({
             {externalShows.length > 0 ? ` · ${pluralExternal(externalShows.length)}` : ''}
           </div>
         )}
-        <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(14rem, 100%), 1fr))' }}>
+        <div
+          className="grid gap-4"
+          style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(14rem, 100%), 1fr))' }}
+        >
           {upcoming.map(entry => {
             const showName = entry.show?.name ?? 'Unknown show';
             const showHref = entry.show?.id ? `/shows/${entry.show.id}` : undefined;

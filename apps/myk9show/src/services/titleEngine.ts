@@ -23,7 +23,7 @@ export interface QualifyingLeg {
   trial_date: string;
   show_name: string;
   /** Platform legs only: the trial the run was scored at. */
-  trial_id?: string | null;
+  trial_id?: string | null | undefined;
   /** Manual legs only: the sport the owner filed the result under. */
   sport_template_id?: string | null;
   /** Platform legs only: the trial's registry, null when it could not be read. */

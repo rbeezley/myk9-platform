@@ -10,6 +10,7 @@ import { createTestQueryClient } from '@/test/utils/testUtils';
 import type { ExhibitorResult } from '@/hooks/queries/useExhibitorResults';
 import type { ManualResult } from '@/types/manual-result-types';
 import type { SportTemplateRow, SportTitleRow } from '@/types/sport-template-types';
+import { computeTitleProgress, mapExhibitorResultToLeg } from '@/services/titleEngine';
 import { useTitleProgress } from './useTitleProgress';
 
 const mocks = vi.hoisted(() => ({
@@ -176,6 +177,18 @@ describe('UKC element titles count one pass per trial (MYK9-3387)', () => {
   it.each(['AKC', 'ASCA'])('leaves %s counting every pass', registry => {
     mocks.results = [run('r1', registry, 't1'), run('r2', registry, 't1')];
     expect(legCounts()[registry]).toBe(2);
+  });
+
+  it('leaves champion legs from one trial alone: the rule is for element titles', () => {
+    const leg = (id: string) =>
+      mapExhibitorResultToLeg(run(id, 'UKC', 't1')) as NonNullable<
+        ReturnType<typeof mapExhibitorResultToLeg>
+      >;
+    const champion: SportTitleRow = { ...titles[1], title_type: 'champion' };
+    const [progress] = computeTitleProgress([leg('r1'), leg('r2')], [champion], ['Novice'], {
+      distinctTrials: true,
+    });
+    expect(progress?.earnedLegs).toBe(2);
   });
 
   it('does not count a hand entry that repeats a run scored in myK9', () => {

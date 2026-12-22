@@ -84,7 +84,7 @@ function makeShow(entryCloseDate: string): Show {
 }
 
 const CLAIMS =
-  /entries (are )?closed|closing|until (entries )?close|entr(y|ies) close|closes(?!\s*cancelled)|claimed|accepting|open for entries|entries open\b|late.entry|filling|roster (filling|open)|trial concludes|confirmations sent/i;
+  /entries (are )?closed|closing|until (entries )?close|entr(y|ies) close|closes(?!\s*cancelled)|closed\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|claimed|accepting|open for entries|entries open\b|late.entry|filling|roster (filling|open)|trial concludes|confirmations sent/i;
 
 describe.each(STYLES)('%s public page for a cancelled show (MYK9-3349)', (_style, Page) => {
   beforeEach(() => {

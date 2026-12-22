@@ -297,10 +297,6 @@
     overflow-x: auto;
   }
 
-  [data-magazine][data-magazine-page] .mz-strip__enter {
-    display: none !important;
-  }
-
   [data-magazine][data-magazine-page] .mz-cover-spread {
     display: flex;
     flex-direction: column;
@@ -387,4 +383,11 @@
   max-width: 1128px;
   margin: 0 auto;
   padding: 24px;
+}
+
+/* The phone bar (StickyEntryCtaBar) takes over below 640px, and only there. */
+@media (max-width: 639px) {
+  [data-magazine][data-magazine-page] .mz-strip__enter {
+    display: none !important;
+  }
 }

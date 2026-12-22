@@ -135,6 +135,23 @@ describe('MagazineLandingPage, the cover (MYK9-3366)', () => {
     expect(container.querySelector('.mz-typeart__month')).toHaveTextContent(/^August$/);
   });
 
+  it('shows the uploaded photograph and its caption instead of the date artwork', () => {
+    Object.assign(baseData, {
+      coverImageUrl: 'https://example.com/cover.jpg',
+      coverCaption: 'Photograph by the trial committee',
+    });
+    const { container } = page('Tulsa');
+    Object.assign(baseData, { coverImageUrl: null, coverCaption: null });
+
+    const image = container.querySelector('.mz-art img');
+    expect(image).toHaveAttribute('src', 'https://example.com/cover.jpg');
+    expect(image).toHaveAttribute('alt', `${baseData.showName} cover photograph`);
+    expect(container.querySelector('.mz-art figcaption')).toHaveTextContent(
+      'Photograph by the trial committee'
+    );
+    expect(container.querySelector('.mz-typeart')).toBeNull();
+  });
+
   it('offers no Classes link when the show has no classes to see', () => {
     const { container } = page();
 

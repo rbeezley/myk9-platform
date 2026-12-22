@@ -70,9 +70,11 @@ export function CoverSpread({
   const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
   const date = buildDateBlock(trialStartDate, trialEndDate);
   const status = canEnterOnline ? 'Entries open' : entryClosed ? 'Entries closed' : pending.nav;
-  const closeDay = entryCloseDate
-    ? (entryWindow?.close?.day ?? formatDateInTimezone(entryCloseDate, timezone, 'short'))
-    : null;
+  // Neither ahead nor passed means a cancelled show, which has no close to speak of (MYK9-3349).
+  const closeDay =
+    entryCloseDate && (countdown.closeAhead || countdown.closed)
+      ? (entryWindow?.close?.day ?? formatDateInTimezone(entryCloseDate, timezone, 'short'))
+      : null;
   const closeTime = entryCloseDate
     ? (entryWindow?.close?.clockWithZone ?? formatDateInTimezone(entryCloseDate, timezone, 'time'))
     : null;

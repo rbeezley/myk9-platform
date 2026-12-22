@@ -14,13 +14,16 @@ const FirstDownloadScreen = lazy(() =>
   import('./FirstDownloadScreen').then(m => ({ default: m.FirstDownloadScreen }))
 );
 
-/** The signed-in surfaces that read show data. Sign-in, account and legal pages are never covered. */
-const COVERED_PATH = /^\/(at-show|secretary|judge|exhibitor|shows|dogs)(\/|$)|^\/$/;
+/**
+ * The signed-in surfaces that read show data. Sign-in, account and legal pages are never covered,
+ * nor is `/at-show` itself: it holds the passcode form, which signs in before the code is checked.
+ */
+const COVERED_PATH = /^\/(secretary|judge|exhibitor|shows|dogs)(\/|$)|^\/at-show\/.|^\/$/;
 
 /**
  * MYK9-3354: on a device's first download, hold the page (and so its own reads) behind one
  * loading screen. A device with saved data, or no connection, renders its page immediately.
- * Once open it never closes again, so nothing already on screen is unmounted.
+ * Once a signed-in page has rendered, the screen never covers it, so nothing on it is lost.
  */
 export function FirstDownloadGate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -28,13 +31,11 @@ export function FirstDownloadGate({ children }: { children: ReactNode }) {
   const { isOnline } = useNetworkStatus();
   const [phase, setPhase] = useState<'checking' | 'show' | 'open'>('checking');
 
-  // While the screen is up it saves its own marker, which must not close it early.
-  const eligible =
-    phase !== 'open' &&
-    !!user &&
-    isOnline &&
-    COVERED_PATH.test(pathname) &&
-    (phase === 'show' || !hasSavedData());
+  const covered = phase !== 'open' && !!user && COVERED_PATH.test(pathname);
+  // Saved data or no signal: this page renders now and stays, even if either changes later.
+  // While the screen is up it saves its own marker, so only lost signal closes it early.
+  if (covered && (!isOnline || (phase === 'checking' && hasSavedData()))) setPhase('open');
+  const eligible = covered && isOnline && (phase === 'show' || !hasSavedData());
 
   useEffect(() => {
     if (!eligible || phase !== 'checking') return undefined;
@@ -53,9 +54,6 @@ export function FirstDownloadGate({ children }: { children: ReactNode }) {
     expediteFirstDownload();
     setPhase('open');
   }, []);
-
-  // Losing signal mid-download opens the app with whatever is saved, for good.
-  if (!isOnline && phase === 'show') setPhase('open');
 
   if (!eligible) return <>{children}</>;
   if (phase !== 'show') return null;

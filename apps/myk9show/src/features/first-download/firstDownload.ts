@@ -11,9 +11,9 @@ import { replicatedClubsTable } from '@/services/replication/ReplicatedClubsTabl
 /** Tables not listed here download with the last batch. */
 export const FIRST_DOWNLOAD_BATCHES = [
   { label: 'Classes and schedule', tables: ['shows', 'clubs', 'trials', 'classes'] },
-  { label: 'Dogs and entries', tables: ['entries', 'dogs', 'dog_registrations'] },
+  { label: 'Dogs and registrations', tables: ['entries', 'dogs', 'dog_registrations'] },
   {
-    label: 'Armbands and everything else',
+    label: 'Armbands and assignments',
     tables: ['armbands', 'people', 'judge_assignments', 'waitlist_entries', 'paperwork_prints'],
   },
 ] as const;

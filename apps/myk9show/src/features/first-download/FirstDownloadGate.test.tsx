@@ -6,7 +6,11 @@ const mocks = vi.hoisted(() => ({
   isOnline: true,
   first: vi.fn(),
   expedite: vi.fn(),
-  status: { isSyncing: true, tablesStatus: {} as Record<string, string> },
+  status: {
+    isSyncing: true,
+    tablesStatus: {} as Record<string, string>,
+    error: null as string | null,
+  },
   triggerSync: vi.fn(),
 }));
 
@@ -44,7 +48,7 @@ describe('FirstDownloadGate (MYK9-3354)', () => {
     vi.useFakeTimers();
     window.localStorage.clear();
     mocks.isOnline = true;
-    mocks.status = { isSyncing: true, tablesStatus: {} };
+    mocks.status = { isSyncing: true, tablesStatus: {}, error: null };
     mocks.first.mockReset().mockResolvedValue(true);
     mocks.expedite.mockReset();
     mocks.triggerSync.mockReset();
@@ -60,7 +64,7 @@ describe('FirstDownloadGate (MYK9-3354)', () => {
     expect(mocks.first).not.toHaveBeenCalled();
   });
 
-  it.each(['/sign-in', '/account'])('never covers %s', route => {
+  it.each(['/sign-in', '/account', '/at-show?passcode=1'])('never covers %s', route => {
     render(gate, { initialRoute: route });
     expect(screen.getByText('the page')).toBeInTheDocument();
   });
@@ -85,9 +89,11 @@ describe('FirstDownloadGate (MYK9-3354)', () => {
     expect(screen.queryByText('the page')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('0 of 3 done');
 
-    mocks.status = { isSyncing: false, tablesStatus: allSaved };
+    mocks.status = { isSyncing: false, tablesStatus: allSaved, error: null };
     view.rerender(<FirstDownloadGate>{page}</FirstDownloadGate>);
-    expect(screen.getByText('Show information saved for offline use.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Open your show while you still have signal to save its entries too.')
+    ).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(READY_HOLD_MS));
     expect(screen.getByText('the page')).toBeInTheDocument();
   });
@@ -104,12 +110,37 @@ describe('FirstDownloadGate (MYK9-3354)', () => {
   });
 
   it('says so when a download failed, and can try again', async () => {
-    mocks.status = { isSyncing: false, tablesStatus: { shows: 'error' } };
+    mocks.status = { isSyncing: false, tablesStatus: { shows: 'error' }, error: null };
     render(gate, { initialRoute: '/exhibitor/entries' });
     await flush();
     expect(screen.getByText('We could not get everything')).toBeInTheDocument();
     act(() => screen.getByRole('button', { name: 'Try again' }).click());
     expect(mocks.triggerSync).toHaveBeenCalled();
     expect(mocks.expedite).toHaveBeenCalled();
+  });
+
+  it('keeps a page opened offline when signal returns', async () => {
+    mocks.isOnline = false;
+    const view = render(gate, { initialRoute: '/at-show/s1' });
+    mocks.isOnline = true;
+    view.rerender(<FirstDownloadGate>{page}</FirstDownloadGate>);
+    expect(screen.getByText('the page')).toBeInTheDocument();
+    expect(mocks.first).not.toHaveBeenCalled();
+  });
+
+  it('offers Try again when the pass failed before any table', async () => {
+    mocks.status = { isSyncing: false, tablesStatus: {}, error: 'no storage' };
+    render(gate, { initialRoute: '/exhibitor/entries' });
+    await flush();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('marks the step really downloading when an earlier one failed', async () => {
+    mocks.status = { isSyncing: true, tablesStatus: { shows: 'error' }, error: null };
+    render(gate, { initialRoute: '/exhibitor/entries' });
+    await flush();
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(first).toHaveTextContent('Not saved yet');
+    expect(second).toHaveTextContent('Downloading now');
   });
 });

@@ -18,10 +18,10 @@ export const SPLASH_LINES = [
 ];
 export const LINE_MS = 2_500;
 export const SLOW_AFTER_MS = 20_000;
-export const READY_HOLD_MS = 2_000;
+export const READY_HOLD_MS = 3_000;
 
 /** INTENT: calm and honest. Progress is real (a step ticks when its tables are saved), and the
- * "saved for offline use" promise appears only once every step has. */
+ * copy never promises entries, which are saved only when a show is opened. */
 export function FirstDownloadScreen({ onOpen }: { onOpen: () => void }) {
   const { status, triggerSync } = useReplicationSync();
   const [line, setLine] = useState(0);
@@ -31,10 +31,14 @@ export function FirstDownloadScreen({ onOpen }: { onOpen: () => void }) {
     batch.tables.every(table => status.tablesStatus[table] === 'success')
   );
   const done = saved.filter(Boolean).length;
-  const current = saved.indexOf(false);
+  const broken = FIRST_DOWNLOAD_BATCHES.map(batch =>
+    batch.tables.some(table => status.tablesStatus[table] === 'error')
+  );
+  // A failed step does not stop the ones after it.
+  const current = saved.findIndex((isSaved, i) => !isSaved && !broken[i]);
   const ready = done === saved.length;
-  const failed =
-    !ready && !status.isSyncing && Object.values(status.tablesStatus).includes('error');
+  // `status.error` covers a pass that failed before any table was asked.
+  const failed = !ready && !status.isSyncing && (!!status.error || broken.includes(true));
 
   useEffect(() => {
     const lines = setInterval(() => setLine(i => (i + 1) % SPLASH_LINES.length), LINE_MS);
@@ -58,10 +62,11 @@ export function FirstDownloadScreen({ onOpen }: { onOpen: () => void }) {
   };
 
   let title = 'Getting your show ready';
-  let why = 'Saving your show on this device so it works without wifi.';
+  // Entries are saved per show, when it is opened, so this screen must not promise them.
+  let why = 'Saving the basics on this device so the app opens without wifi.';
   if (ready) {
     title = 'Ready';
-    why = 'Show information saved for offline use.';
+    why = 'Open your show while you still have signal to save its entries too.';
   } else if (failed) {
     title = 'We could not get everything';
     why = 'Check your connection and try again.';
@@ -136,6 +141,9 @@ export function FirstDownloadScreen({ onOpen }: { onOpen: () => void }) {
               <span className={cn(!saved[i] && !now && 'text-muted-foreground')}>
                 {batch.label}
                 {now && <span className="block text-sm text-primary">Downloading now</span>}
+                {broken[i] && !saved[i] && (
+                  <span className="block text-sm text-destructive">Not saved yet</span>
+                )}
               </span>
             </li>
           );

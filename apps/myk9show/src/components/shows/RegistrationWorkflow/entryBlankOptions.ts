@@ -12,6 +12,8 @@ interface ShowSource {
   endDate: string;
   entryCloseDate?: string | null;
   preEntryFee?: string | number | null;
+  dayOfShowFee?: string | number | null | undefined;
+  earlyDiscountEndsOn?: string | null | undefined;
   juniorHandlerFee?: string | number | null | undefined;
   clubName?: string | null;
   clubEmail?: string | null;
@@ -35,6 +37,7 @@ interface ClassSource {
   level?: string | null | undefined;
   section?: string | null | undefined;
   judge?: string | null | undefined;
+  entryFee?: number | null | undefined;
 }
 
 interface RegistrationSource {
@@ -241,6 +244,8 @@ export function buildRegistrationEntryBlankDownloads(
           end_date: currentShow.endDate,
           entry_close_date: currentShow.entryCloseDate ?? null,
           pre_entry_fee: parseOptionalNumber(currentShow.preEntryFee),
+          day_of_show_fee: parseOptionalNumber(currentShow.dayOfShowFee),
+          early_discount_ends_on: currentShow.earlyDiscountEndsOn ?? null,
           junior_handler_fee: parseOptionalNumber(currentShow.juniorHandlerFee),
           organization: currentShow.organization ?? null,
         },
@@ -259,6 +264,7 @@ export function buildRegistrationEntryBlankDownloads(
           element: classItem.element ?? null,
           section: classItem.section ?? null,
           name: classItem.className ?? null,
+          entry_fee: classItem.entryFee ?? null,
         })),
         judges,
         club: { name: currentShow.clubName || currentShow.name },

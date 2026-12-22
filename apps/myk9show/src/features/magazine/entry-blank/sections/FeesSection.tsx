@@ -86,10 +86,8 @@ export function FeesSection({ fees }: { fees: Fees }) {
       >
         {/* Fee rows column */}
         <View style={{ flex: 1, paddingRight: 18 }}>
-          <FeeRow label={`First entry · ${fees.firstEntryFee} ×`} value="$ ______" />
-          <FeeRow label={`Each additional · ${fees.additionalEntryFee} ×`} value="$ ______" />
+          <FeeRow label={`Entry fee · ${fees.entryFee} ×`} value="$ ______" />
           <FeeRow label={`Junior handler · ${fees.juniorHandlerFee} ×`} value="$ ______" />
-          <FeeRow label={`Mail-in processing · ${fees.mailProcessingFee}`} value="$ ______" />
           <FeeRow label="Total" value={fees.totalAmount ?? '$  '} total />
         </View>
 

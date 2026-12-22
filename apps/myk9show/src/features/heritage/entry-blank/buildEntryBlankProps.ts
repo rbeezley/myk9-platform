@@ -10,6 +10,7 @@ import {
 } from '@/features/registries/scentWork';
 import { toRoman } from '@/features/heritage/landing/useHeritageLandingData';
 import { formatFee } from '@/utils/format';
+import { earlyDiscountLastDay } from '@/features/_shared/earlyDiscountPrice';
 import type {
   EntryBlankDog,
   EntryBlankFees,
@@ -32,6 +33,8 @@ interface ShowInput {
   end_date: string;
   entry_close_date?: string | null;
   pre_entry_fee?: number | null;
+  day_of_show_fee?: number | null;
+  early_discount_ends_on?: string | null;
   organization?: string | null;
   // MYK9-662 column (may be absent until type-regen).
   junior_handler_fee?: number | null;
@@ -54,6 +57,8 @@ interface ClassInput {
   element?: string | null;
   section?: string | null;
   name?: string | null;
+  /** The class's own fee (MYK9-1931); zero or absent means the show's fee applies. */
+  entry_fee?: number | null;
 }
 
 interface JudgeInput {
@@ -114,6 +119,33 @@ interface PersonInput {
   city?: string | null;
   state?: string | null;
   zip_code?: string | null;
+}
+
+// ─── Entry fee ────────────────────────────────────────────────────────────────
+
+/**
+ * The fee a mail-in exhibitor should expect, as checkout prices it (`getShowEntryFee`): a
+ * class's own fee wins over the show's, and once the early-entry discount ends a new entry
+ * pays the day-of fee. No fee set means checkout refuses the entry, so none is guessed.
+ */
+function entryFeeLine(show: ShowInput, classes: readonly ClassInput[]): string {
+  const showFee = show.pre_entry_fee ?? null;
+  const ownFees = classes.map(c => c.entry_fee ?? 0).filter(fee => fee > 0);
+  if (ownFees.some(fee => fee !== showFee)) return 'varies by class, see the premium list';
+  if (showFee === null) return 'ask the trial secretary';
+
+  const perClass = `${formatFee(showFee)} per class`;
+  const lastDay = earlyDiscountLastDay(show.early_discount_ends_on);
+  const laterFee = show.day_of_show_fee ?? 0;
+  if (!lastDay || !(laterFee > showFee)) return perClass;
+  return `${perClass} through ${formatShortDate(lastDay)}, then ${formatFee(laterFee)}`;
+}
+
+function formatShortDate(isoDate: string): string {
+  return new Date(isoDate + 'T00:00:00').toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 // ─── Date formatting ──────────────────────────────────────────────────────────
@@ -315,11 +347,8 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
     juniorHandlerAge: null,
   };
 
-  // §IV — fees
-  // AKC convention: first entry includes a $3 mail-in processing surcharge;
-  // additional entries are $3 less. Null pre_entry_fee → AKC defaults ($25/$22).
-  const preEntry = show.pre_entry_fee ?? 25;
-  const additional = show.pre_entry_fee != null ? Math.max(0, preEntry - 3) : 22;
+  // §IV — fees. Only what checkout charges, per class (MYK9-3386).
+  const entryFee = entryFeeLine(show, classes);
   const total = entry?.entry_fee != null ? formatFee(entry.entry_fee) : null;
   // Only mail-in payment methods (check/money_order/online) appear on the physical blank.
   // 'paid' and other system statuses map to null (blank checkbox row on the form).
@@ -334,10 +363,8 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
       ? formatFee(show.junior_handler_fee)
       : 'Not applicable';
   const feesProps: EntryBlankFees = {
-    firstEntryFee: formatFee(preEntry),
-    additionalEntryFee: formatFee(additional),
+    entryFee,
     juniorHandlerFee,
-    mailProcessingFee: '$3.00',
     totalAmount: total,
     paymentMethod: MAIL_PAYMENT_METHODS.has(paymentMethod ?? '')
       ? (paymentMethod as 'check' | 'money_order' | 'online')

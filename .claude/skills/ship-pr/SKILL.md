@@ -313,7 +313,8 @@ source supabase/.env && PGPASSWORD="$SUPABASE_DB_PASSWORD" pnpm qa:prelaunch-tri
 ```
 
 Never add `set -a`: it would export every secret in `supabase/.env` to each command that follows.
-A cloud session handing the merge to the Mac puts this exact command in its instructions, not a
+A cloud session handing the merge to the Mac starts a fresh Mac session for it (not one opened
+for a review), names `docs/agents/standing-approvals.md`, and puts this exact command in its instructions, not a
 bare `gh pr merge` (MYK9-3382: auto mode refused the bare form). A migration
 PR adds `--accept-migration-hold` to the tripwire. If it is refused, report the exact refusal; do
 not try another form. When the user's own words authorize the merge and standing approvals do not

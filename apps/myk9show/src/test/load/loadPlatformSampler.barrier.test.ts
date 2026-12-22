@@ -102,7 +102,9 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
       // The first new scrape only re-bases: it would have averaged in the idle lead.
       expect(result.resourceSampling?.failures).toEqual([{ kind, ...detail, count: 1 }]);
       expect(result.resourceSeries?.every(sample => sample.intervalSeconds === 60)).toBe(true);
-      expect(result.resourceSampling?.succeeded).toBeLessThan(4);
+      // Five scrapes are new after the barrier; the first of them only re-bases.
+      expect(result.resourceSeries).toHaveLength(4);
+      expect(result.resourceSampling?.succeeded).toBeLessThan(5);
     }
   );
 
@@ -194,6 +196,29 @@ describe('a Metrics API that refreshes once a minute (MYK9-3353)', () => {
     expect(result.resourceSampling?.failures[0]?.kind).toBe('timeout');
     // The counters are cumulative, so the average over the outage still lands.
     expect(result.pressureSeries?.some(sample => sample.flags.includes('gap'))).toBe(true);
+  });
+
+  it('does not count the stretch around a restart as measured', async () => {
+    vi.useFakeTimers();
+    mockSamples();
+    const live = fakeMetricsApi();
+    let restarted = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        if (!restarted) return live();
+        return new Response(
+          'node_cpu_seconds_total{cpu="0",mode="idle"} 1\nnode_disk_io_time_seconds_total{device="disk0"} 1'
+        );
+      })
+    );
+    const sampler = await startLoadPlatformSampler(testEnv, 60);
+    await vi.advanceTimersByTimeAsync(45_000);
+    restarted = true;
+    await vi.advanceTimersByTimeAsync(15_000);
+    const result = await sampler.stop();
+
+    expect(result.resourceSampling).toMatchObject({ attempts: 1, succeeded: 0 });
   });
 
   it('never credits counters that stopped moving', async () => {

@@ -117,11 +117,11 @@ export interface PlatformObservation {
   /** Supabase CPU/IO per sample interval, diagnostic only (MYK9-126). */
   resourceSeries?: readonly PlatformResourceSample[];
   resourceSummary?: PlatformResourceSummary;
-  /** Memory, swap, CPU-versus-disk-wait and disk per sample interval (MYK9-3223). */
   /** Memory and swap read before load began (MYK9-3353). */
   preLoadMemory?: PlatformMemoryReading;
   /** Postgres-side activity and counter growth (MYK9-3229). */
   databaseActivity?: DatabaseActivityObservation;
+  /** Memory, swap, CPU-versus-disk-wait and disk per sample interval (MYK9-3223). */
   pressureSeries?: readonly PlatformPressureSample[];
   pressureSummary?: PlatformPressureSummary;
 }

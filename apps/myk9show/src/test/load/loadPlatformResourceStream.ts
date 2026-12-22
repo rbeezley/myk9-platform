@@ -268,7 +268,10 @@ export function createResourceStream(
     } else {
       const seconds = scrapeSeconds(previous, counters, (observedAt - previousAt) / 1_000);
       const utilization = resourceUtilization(previous, counters, seconds);
-      intervals.push({ fromMs: previousAt, toMs: observedAt, seconds });
+      // A restart between scrapes leaves no CPU figure: that time was not measured.
+      if (Number.isFinite(utilization.cpuPercent)) {
+        intervals.push({ fromMs: previousAt, toMs: observedAt, seconds });
+      }
       resourceSeries.push({ atMs: observedAt, intervalSeconds: seconds, ...utilization });
       pressureSeries.push(pressureInterval(previous, counters, observedAt, seconds));
       peakCpuPercent = maxFinite(peakCpuPercent, utilization.cpuPercent);

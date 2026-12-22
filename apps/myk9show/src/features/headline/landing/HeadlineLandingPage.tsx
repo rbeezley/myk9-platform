@@ -379,7 +379,7 @@ function Roster({
             <table className="hd-detail-table">
               <tbody>
                 <tr>
-                  <th>Total</th>
+                  <th>Entry limit</th>
                   <td>{formatEntryLimit(data.entryLimit)}</td>
                 </tr>
                 <tr>

@@ -67,7 +67,7 @@ export function buildDateBlock(
     const to = toDay(endDate) ?? from;
     if (!from || !to) return null;
     values = [];
-    for (let time = from.time; time <= to.time && values.length < 31; time += DAY_MS) {
+    for (let time = from.time; time <= to.time && values.length < 366; time += DAY_MS) {
       values.push(new Date(time).toISOString().slice(0, 10));
     }
   }
@@ -88,8 +88,8 @@ export function buildDateBlock(
   const weekdays =
     grouped.length > 1
       ? `${days.length} dates`
-      : names.length > 2
-        ? `${names[0]} to ${names[names.length - 1]}`
+      : days.length > 2
+        ? `${format(first, { weekday: 'long' })} to ${format(last, { weekday: 'long' })}`
         : names.join(' and ');
 
   return {

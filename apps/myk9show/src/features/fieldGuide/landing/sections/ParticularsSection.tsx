@@ -51,7 +51,7 @@ export function ParticularsSection({
     { label: 'Entries close', value: momentValue(entryWindow?.close) ?? day(entryCloseDate) },
     { label: 'Confirmations', value: day(confirmationDate) },
     // MYK9-2041: the same pre-entry and day-of fees every other style prints.
-    ...fees.map(fee => ({ label: fee.label, value: `${fee.amount} per dog, per trial` })),
+    ...fees.map(fee => ({ label: fee.label, value: `${fee.amount} per dog, per class` })),
   ].filter((row): row is { label: string; value: string | ReactElement } => Boolean(row.value));
 
   return (

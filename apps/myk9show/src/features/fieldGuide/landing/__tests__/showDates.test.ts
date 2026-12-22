@@ -37,4 +37,10 @@ describe('buildDateBlock', () => {
     expect(buildDateBlock([null], '2027-02-05', '2027-02-06')?.days).toBe('5–6');
     expect(buildDateBlock([], null, null)).toBeNull();
   });
+
+  it('runs to the show’s real last day when no trial is dated, however long the show', () => {
+    const block = buildDateBlock([], '2027-01-01', '2027-02-09');
+    expect(block?.ranges).toEqual(['Jan 1 – Feb 9']);
+    expect(block?.weekdays).toBe('Friday to Tuesday');
+  });
 });

@@ -1,3 +1,4 @@
+import { entryFeeToday } from '@/components/shows/overview/quickInfoLabels';
 import type { Show } from '@/types/show-types';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
@@ -92,8 +93,12 @@ export function Hero({
     data.trialEndDate
   );
   const clubName = data.clubKnown === false ? null : data.clubName;
-  // MYK9-3179: once the early price ends it stays listed, but it is not what checkout charges.
-  const fee = data.fees.find(item => item.label !== 'Early entry (ended)') ?? data.fees[0];
+  // MYK9-3179: the headline is the price checkout charges today, by the shared charging rule.
+  // data.fees lists the pre-entry price first and the higher one second.
+  const tier = show
+    ? entryFeeToday(show, data.entryWindow?.timeZone ?? data.timezone)?.tier
+    : undefined;
+  const fee = data.fees[tier && tier !== 'pre_entry' ? 1 : 0] ?? data.fees[0];
   const otherFees = data.fees.filter(item => item !== fee);
   const close = cancelled ? null : data.entryWindow?.close;
   const trialCount = data.trials.length;
@@ -158,7 +163,7 @@ export function Hero({
             <dl className="fgl-money">
               {fee && (
                 <div>
-                  <dt>{fee.label}, per dog, per trial</dt>
+                  <dt>{fee.label}, per dog, per class</dt>
                   <dd>{fee.amount}</dd>
                   {otherFees.map(other => (
                     <dd key={other.label} className="fgl-money-note">

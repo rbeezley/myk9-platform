@@ -1,8 +1,9 @@
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { NO_CLASSES_COPY } from '@/features/_shared/landing/pendingEntryCopy';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import { Hero } from '../sections/Hero';
+import type { Show } from '@/types/show-types';
 import type { LandingData } from '@/features/_shared/landing/landingData';
 import { FinalCtaSection } from '../sections/FinalCtaSection';
 
@@ -48,10 +49,11 @@ describe('FieldGuide Enter CTA gating', () => {
     const hero = (
       canEnterOnline: boolean,
       entryClosed = false,
-      patch: Partial<LandingData> = {}
+      patch: Partial<LandingData> = {},
+      show: Show | null = null
     ) => (
       <Hero
-        show={null}
+        show={show}
         data={{ ...data, ...patch }}
         town={null}
         mapsTarget=""
@@ -79,17 +81,45 @@ describe('FieldGuide Enter CTA gating', () => {
       expect(screen.getByText('Classes pending')).toBeInTheDocument();
     });
 
-    it('headlines the price charged now once the early price has ended', () => {
+    const pricedShow = (extra: Partial<Show>) =>
+      ({ preEntryFee: '25', dayOfShowFee: '35', startDate: '2027-02-05', ...extra }) as Show;
+    const headline = () => document.querySelector('.fgl-money > div')?.textContent;
+
+    it('headlines the regular price once the early price has ended', () => {
       render(
-        hero(true, false, {
-          fees: [
-            { label: 'Early entry (ended)', amount: '$25.00' },
-            { label: 'Regular entry', amount: '$35.00' },
-          ],
-        })
+        hero(
+          true,
+          false,
+          {
+            fees: [
+              { label: 'Early entry (ended)', amount: '$25.00' },
+              { label: 'Regular entry', amount: '$35.00' },
+            ],
+          },
+          pricedShow({ earlyDiscountEndsOn: '2020-01-01' })
+        )
       );
-      expect(screen.getByText('Regular entry, per dog, per trial')).toBeInTheDocument();
-      expect(screen.getByText('Early entry (ended): $25.00')).toBeInTheDocument();
+      expect(headline()).toBe('Regular entry, per dog, per class$35.00Early entry (ended): $25.00');
+    });
+
+    it('headlines the day-of price on show day', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2027-02-05T15:00:00Z'));
+      render(
+        hero(
+          true,
+          false,
+          {
+            fees: [
+              { label: 'First entry', amount: '$25.00' },
+              { label: 'Day-of entry', amount: '$35.00' },
+            ],
+          },
+          pricedShow({})
+        )
+      );
+      expect(headline()).toBe('Day-of entry, per dog, per class$35.00First entry: $25.00');
+      vi.useRealTimers();
     });
 
     it('says entries are closed', () => {

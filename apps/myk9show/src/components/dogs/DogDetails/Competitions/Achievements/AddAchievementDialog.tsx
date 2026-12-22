@@ -90,14 +90,14 @@ const AddAchievementDialog: React.FC<AddAchievementDialogProps> = ({
             id="title"
             name="title"
             className="bg-input"
-            value={''}
+            value={form.title}
             onChange={handleChange}
             required
           />
         </FormField>
         <FormField label="Date" fieldId="achievementDate" required>
           <DatePickerField
-            value={''}
+            value={form.date}
             onChange={handleDateChange}
             required
             name="date"
@@ -109,7 +109,7 @@ const AddAchievementDialog: React.FC<AddAchievementDialogProps> = ({
             id="description"
             name="description"
             className="bg-input"
-            value={''}
+            value={form.description}
             onChange={handleChange}
             required
           />
@@ -120,7 +120,7 @@ const AddAchievementDialog: React.FC<AddAchievementDialogProps> = ({
               id="icon"
               name="icon"
               className="border rounded px-2 py-1 bg-input"
-              value={''}
+              value={form.icon}
               onChange={handleChange}
             >
               <option value="🏆">🏆 Trophy</option>
@@ -135,7 +135,7 @@ const AddAchievementDialog: React.FC<AddAchievementDialogProps> = ({
               id="color"
               name="color"
               className="border rounded px-2 py-1 bg-input"
-              value={''}
+              value={form.color}
               onChange={handleChange}
             >
               <option value="bg-yellow-50">Yellow</option>

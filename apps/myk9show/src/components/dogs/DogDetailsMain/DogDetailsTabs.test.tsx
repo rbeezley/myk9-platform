@@ -350,6 +350,13 @@ describe('DogDetailsTabs navigation', () => {
       ).toBeInTheDocument();
     });
 
+    it('free user: a Statistics link lands on the locked treatment too', () => {
+      renderAt('/dogs/dog-1?section=titles&view=statistics');
+      expect(screen.getByText('Premium Feature')).toBeInTheDocument();
+      // BlurGate still draws the section behind its blur, so the lock is what is asserted.
+      expect(screen.getByText(/Visualize your dog's performance trends/)).toBeInTheDocument();
+    });
+
     it('free user: Records exposes one coherent locked treatment for Health', async () => {
       renderAt('/dogs/dog-1?section=records');
       expect(

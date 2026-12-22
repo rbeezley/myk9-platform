@@ -86,15 +86,18 @@ test.describe('Slice 2 dog workspace evidence (demo exhibitor)', () => {
         // Sections lazy-load: wait for the section's own content (its chunk)
         // before shooting, or the screenshot races the transition and captures
         // the previous section's still-visible UI.
-        for (const [tab, heading] of [
-          ['Shows', 'Upcoming shows'],
-          ['Titles', 'Achievements'],
+        // Each marker is drawn by the lazy section itself, never the card heading.
+        for (const [tab, loaded] of [
+          ['Shows', page.getByText(/entr(y|ies) upcoming|No Upcoming Shows/).first()],
+          ['Titles', page.getByRole('button', { name: 'Log Result' })],
         ] as const) {
           await sectionNav.getByRole('tab', { name: tab }).click();
           await expect(page).toHaveURL(new RegExp(`section=${tab.toLowerCase()}`));
-          await expect(page.getByRole('heading', { name: heading })).toBeVisible({
-            timeout: 15000,
-          });
+          await expect(loaded).toBeVisible({ timeout: 15000 });
+          await expect(sectionNav.getByRole('tab', { name: tab })).toHaveAttribute(
+            'aria-selected',
+            'true'
+          );
           await expectNoHorizontalOverflow(page, `${vp.name}/${theme}/${tab}`);
           await page.screenshot({
             path: `${SHOTS}/${vp.name}-${theme}-${tab.toLowerCase()}.png`,

@@ -110,10 +110,14 @@ export async function updateAchievement(data: UpdateAchievementData): Promise<Ac
 }
 
 export async function deleteAchievement(id: string): Promise<void> {
-  const { error } = await supabase.from('achievements').delete().eq('id', id);
+  // RLS refuses a delete by matching no rows, not with an error, so ask for the row back.
+  const { data, error } = await supabase.from('achievements').delete().eq('id', id).select('id');
 
   if (error) {
     throw new Error(`Failed to delete achievement: ${error.message}`);
+  }
+  if (!data?.length) {
+    throw new Error('Failed to delete achievement: nothing was deleted');
   }
 }
 

@@ -19,6 +19,7 @@ import {
   ACHIEVEMENT_TYPES,
   DISCIPLINES,
 } from '../../types/achievement';
+import { getTodayLocal } from '@/utils/dateLocal';
 
 // Database to App Mappers
 export const achievementMappers = {
@@ -94,7 +95,8 @@ export const achievementMappers = {
       if (isNaN(date.getTime())) {
         errors.push('Invalid date format');
       }
-      if (date > new Date()) {
+      // A calendar day, compared as one: `new Date('YYYY-MM-DD')` is UTC midnight.
+      if (data.date_earned.slice(0, 10) > getTodayLocal()) {
         errors.push('Date earned cannot be in the future');
       }
     }

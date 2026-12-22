@@ -9,6 +9,7 @@ import {
   WAITLIST_ENTRY_CHANGED_MESSAGE,
 } from '@/services/database/waitlists/deleteWaitlistEntry';
 import { getTrialTimezone } from '@/features/registries';
+import { useLinkedWaitlistReread } from './useLinkedWaitlistReread';
 import {
   WAITLIST_CARD_PAUSED_MESSAGE,
   isPayoutsOffRefusal,
@@ -152,6 +153,8 @@ export function useMyWaitlistEntries(
       return data ? mapWaitlistEntry(data as unknown as WaitlistEntryRow, exhibitorId!) : null;
     },
     enabled: !!exhibitorId && !!focusedOfferId,
+    // A link reads its row afresh each time it is followed: that read is what notices a stale list.
+    staleTime: 0,
   });
 
   const withdraw = useMutation({
@@ -242,6 +245,8 @@ export function useMyWaitlistEntries(
   );
 
   const { refetch: refetchActiveWaitlistOffers } = query;
+  const isSettlingLink = useLinkedWaitlistReread(query, focusedOfferQuery, focusedOfferId);
+
   const { refetch: refetchFocusedWaitlistOffer } = focusedOfferQuery;
   const refetchWaitlistOffers = useCallback(async () => {
     await refetchActiveWaitlistOffers();
@@ -259,6 +264,7 @@ export function useMyWaitlistEntries(
      */
     activePositionCount: entries.length,
     isLoading: query.isLoading || focusedOfferQuery.isLoading,
+    isSettlingLink,
     error: query.error?.message ?? focusedOfferQuery.error?.message ?? null,
     withdraw,
     startPayment,

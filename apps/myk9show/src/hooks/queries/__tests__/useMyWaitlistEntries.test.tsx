@@ -67,7 +67,12 @@ vi.mock('@/services/replication/ReplicatedWaitlistEntriesTable', () => ({
   replicatedWaitlistEntriesTable: { delete: replica.deleteLocal },
 }));
 
-const toastSpy = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
+const toastSpy = vi.hoisted(() => ({
+  error: vi.fn(),
+  success: vi.fn(),
+  info: vi.fn(),
+  dismiss: vi.fn(),
+}));
 vi.mock('sonner', () => ({ toast: toastSpy }));
 
 import { useMyWaitlistEntries } from '../useMyWaitlistEntries';

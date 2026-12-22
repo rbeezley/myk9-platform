@@ -7,7 +7,8 @@ export const WAITLIST_SCREENS = [
   { screen: 'exhibitor: register, full class', shows: /^Full: join waitlist$/ },
   { screen: 'exhibitor: register, class selected', shows: /^On your waitlist request$/ },
   { screen: 'exhibitor: register, waitlist payment', shows: /^Join waitlist$/ },
-  { screen: 'exhibitor entries: waitlist offer', shows: /^Spot offered$/ },
+  // The offer in Needs your attention reads "Spot offered: <dog> in <class>" (MYK9-3294).
+  { screen: 'exhibitor entries: waitlist offer', shows: /^Spot offered\b/ },
   { screen: 'exhibitor entries: Give up this spot?', shows: /^Give up this spot\?$/ },
 ] as const;
 

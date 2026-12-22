@@ -28,7 +28,7 @@ An explicit `/ship-pr`, "ship this branch," or "create a PR" request authorizes 
 - apply the `codex` and `codex-automation` labels when available; and
 - update the PR description as part of the shipping workflow.
 
-Do not ask for confirmation again before these steps. Merging, enabling auto-merge, closing a PR, or deploying a shared system requires separate explicit authorization unless the user explicitly requested merge or shipping through completion, or [`docs/agents/standing-approvals.md`](../../../docs/agents/standing-approvals.md) covers it: while it says `status: ACTIVE` (read it fresh) and `pnpm qa:prelaunch-tripwire --merge --pr <n>` exits 0 right before the merge (exit 4: the PR adds a migration; hold it unless checks and review gate are green, then `--accept-migration-hold` applies, owner 2026-12-18), Step 5's immediate `gh pr merge --squash` needs no go-ahead. Standing approvals never cover auto-merge: GitHub would merge later, after the tripwire's answer is stale. If the check watcher times out, stop and wait instead of arming it. Anything that needs the owner goes to Linear (`needs:decision` / `needs:operator`), not a chat question.
+Do not ask for confirmation again before these steps. Merging, enabling auto-merge, closing a PR, or deploying a shared system requires separate explicit authorization unless the user explicitly requested merge or shipping through completion, or [`docs/agents/standing-approvals.md`](../../../docs/agents/standing-approvals.md) covers it: while it says `status: ACTIVE` (read it fresh) and `pnpm qa:prelaunch-tripwire --merge --pr <n>` exits 0 right before the merge (exit 4: the PR adds a migration; hold it unless checks and review gate are green, then `--accept-migration-hold` applies, owner 2026-12-18), Step 5's immediate merge command needs no go-ahead. Standing approvals never cover auto-merge: GitHub would merge later, after the tripwire's answer is stale. If the check watcher times out, stop and wait instead of arming it. Anything that needs the owner goes to Linear (`needs:decision` / `needs:operator`), not a chat question.
 
 ## Workflow
 
@@ -304,11 +304,22 @@ evidence` check itself (MYK9-1946); do not judge those by hand.
 | 5    | required green, a non-required check red                                              | Inspect each failure. A Vercel preview whose `targetUrl` ends `upgradeToPro=build-rate-limit` is the account quota: non-blocking if this diff does not need the preview for visual QA. Judge any other failure on its merits. Say which you checked. |
 | 6    | PR conflicts with its base                                                            | Merge `origin/main` in and push: a new head, so the gate runs again.                                                                                                                                                                                 |
 
-**Path A — the watcher exited 0.**
+**Path A — the watcher exited 0.** While standing approvals are `ACTIVE`, run the tripwire and the
+merge as **one command** from the main checkout, with the PR number and the watched head SHA (all 40
+characters) written in literally:
 
 ```bash
-gh pr merge $PR_NUMBER --squash
-gh pr view $PR_NUMBER --json state,mergedAt
+set -a; source supabase/.env; set +a; PGPASSWORD="$SUPABASE_DB_PASSWORD" pnpm qa:prelaunch-tripwire --merge --pr <n> && gh pr merge <n> --squash --match-head-commit <sha>
+```
+
+A cloud session handing the merge to the Mac puts this exact command in its instructions, not a
+bare `gh pr merge` (MYK9-3382: auto mode refused the bare form). A migration
+PR adds `--accept-migration-hold` to the tripwire. If it is refused, report the exact refusal; do
+not try another form. When the user's own words authorize the merge and standing approvals do not
+apply, run `gh pr merge <n> --squash --match-head-commit <sha>` alone. Then confirm:
+
+```bash
+gh pr view <n> --json state,mergedAt
 ```
 
 Do not proceed until `state == "MERGED"`.

@@ -10,6 +10,9 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
  * MYK9-3121: the three 375px collisions MYK9-3104 fixed, checked by rendered geometry. A
  * sideways-scroll check passes while two controls sit on top of each other.
  *
+ * Every subject must be painted before it is measured: hidden or screen-reader-only text takes no
+ * room, so it overlaps nothing and would pass. The same words in an sr-only span do not count.
+ *
  * The count badge on the show tabs is now Needs Attention's: Entry Forms lost its own count in
  * MYK9-3247.
  *
@@ -110,8 +113,9 @@ async function expectShowToolsClearOfBell(page: Page) {
   const nav = page.locator('nav');
   const tools = nav.getByTestId('header-actions-trigger');
   await expect(tools).toContainText('Show tools', { timeout: 60_000 });
-  // A hidden button has an empty box, which can overlap nothing.
-  await expect(tools).toBeVisible();
+  // The painted label, not the sr-only copy of the same words.
+  const label = tools.locator('span[aria-hidden="true"]', { hasText: /^Show tools$/ });
+  await expect(label).toBeVisible();
   const bell = nav.getByRole('button', { name: /^Message Center \d+\+? unread$/ });
   await expect(bell).toBeVisible({ timeout: 60_000 });
   const badge = bell.locator('span');
@@ -162,8 +166,9 @@ test('375x812: Show tools clears the bell, and the tab count clears the tab labe
       const leaves = [...list.querySelectorAll('[role="tab"] span')].filter(
         el =>
           el.children.length === 0 &&
-          getComputedStyle(el).visibility !== 'hidden' &&
-          el.getBoundingClientRect().width > 0
+          el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+          // An sr-only label is 1px: it is read out, not seen.
+          el.getBoundingClientRect().width > 1
       );
       const labels = leaves.filter(el => /^[A-Za-z]/.test(el.textContent?.trim() ?? ''));
       const counts = [...list.querySelectorAll('[role="tab"] *')].filter(
@@ -209,7 +214,7 @@ test('375x812: the Check-in desk shows every dog name whole', async ({ page }) =
       if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) {
         return { name, problems: ['the name is hidden'] };
       }
-      if (drawn.width === 0 || drawn.height === 0) {
+      if (drawn.width <= 1 || drawn.height <= 1) {
         return { name, problems: ['the name has no size'] };
       }
       if (el.scrollWidth > el.clientWidth) problems.push('clipped sideways');

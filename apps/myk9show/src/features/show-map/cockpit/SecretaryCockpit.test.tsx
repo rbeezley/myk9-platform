@@ -7,6 +7,7 @@ import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { render } from '@/test/utils/testUtils';
 import { SecretaryCockpit } from './SecretaryCockpit';
 import { resetHonouredAnchorForTests } from './cockpitAnchorHonoured';
+import { SHOW_DESK_READY_HEADING } from '@/test/load/loadPageMarkers';
 
 // jsdom has no layout. Unmeasured (null) is the stacked layout; the anchor scroll waits for a
 // measured width, so the test that restores one sets it.
@@ -72,6 +73,14 @@ describe('SecretaryCockpit class selection (show home overview)', () => {
     Element.prototype.scrollIntoView = originalScrollIntoView;
     vi.restoreAllMocks();
     window.history.replaceState(null, '', '/');
+  });
+
+  it('renders the heading the load runners wait on to call Show Desk ready (MYK9-3352)', () => {
+    render(<SecretaryCockpit snapshot={snapshot} canManageShow onCommand={vi.fn()} />, {
+      initialRoute: '/shows/show-1',
+    });
+
+    expect(screen.getByRole('heading', { name: SHOW_DESK_READY_HEADING })).toBeInTheDocument();
   });
 
   it('focuses the selected class without scrolling the page', async () => {

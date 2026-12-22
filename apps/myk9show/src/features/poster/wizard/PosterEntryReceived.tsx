@@ -1,45 +1,49 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { PosterInkBlot } from '../components/PosterInkBlot';
-import {
-  POSTER_BODY_FAMILY,
-  POSTER_DISPLAY_FAMILY,
-  POSTER_DISPLAY_TIGHT_FAMILY,
-  POSTER_MONO_FAMILY,
-  ensurePosterFontsLoaded,
-} from '../fonts';
-import { posterColors } from '../tokens';
+import { ClubEmblem } from '@/features/_shared/landing/ClubEmblem';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
 import type { HeritageEntryReceivedProps } from '@/features/heritage/wizard/HeritageEntryReceived';
-import { useEffect } from 'react';
-import '../poster.css';
+import {
+  DEFAULT_CLUB_COLOR,
+  ensurePosterPageFontsLoaded,
+  PAPER,
+  POSTER_BODY_FAMILY,
+  POSTER_DISPLAY_FAMILY,
+  POSTER_MONO_FAMILY,
+} from '../landing/pageTheme';
 
-/**
- * Poster wizard completion props mirror Heritage 1:1 — Poster has no
- * per-club overrides. The receipt's identity is graphic-shape based
- * (the corner ink-blot) plus the Archivo Black totals, both fully
- * data-system-driven.
- */
-export type PosterEntryReceivedProps = HeritageEntryReceivedProps;
+export interface PosterEntryReceivedProps extends HeritageEntryReceivedProps {
+  /** The show's accent color and club logo, as the public page uses them. */
+  accentColor?: string | null | undefined;
+  logoUrl?: string | null | undefined;
+}
 
-/**
- * Poster-styled "you're in" wizard completion.
- *
- * Visual structure mirrors the design mock:
- *   - 240px ink-blot in upper-right (smaller sibling of the hero ink-blot)
- *   - "NO 01 / SUBMITTED · ENTRY 2026-0137" mono kicker
- *   - "ENTRY SUBMITTED." Archivo Black headline at 48px
- *   - Inter Tight 700 byline with the show / club / dates
- *   - Detail card with mono folio, Archivo Black dog name, mono call name
- *   - Total in Archivo Black 32px red
- *   - Two CTAs (primary ink, secondary outline)
- *   - Caption with confirmation date
- *
- * Wired from RegistrationWorkflow/WorkflowStepContent.tsx for shows with
- * `style='poster'`.
- */
+const NAVY = '#1d2b3a';
+const CREAM = '#fbf3df';
+
+const LABEL = {
+  margin: 0,
+  fontFamily: POSTER_MONO_FAMILY,
+  fontWeight: 600,
+  fontSize: 12,
+  letterSpacing: '0.06em',
+  textTransform: 'uppercase',
+} as const;
+
+const BUTTON = {
+  fontFamily: POSTER_MONO_FAMILY,
+  fontWeight: 600,
+  fontSize: 16,
+  border: `2px solid ${NAVY}`,
+  borderRadius: 0,
+  padding: '14px 18px',
+  height: 'auto',
+} as const;
+
+/** Poster "entry submitted" screen, framed like the public Poster page (MYK9-3369). */
 export function PosterEntryReceived({
   showName,
   clubName,
@@ -52,258 +56,142 @@ export function PosterEntryReceived({
   entryBlankActions,
   onPrintEntryBlank,
   hideReturnToDashboard = false,
+  accentColor,
+  logoUrl,
 }: PosterEntryReceivedProps) {
   const navigate = useNavigate();
   useEffect(() => {
-    ensurePosterFontsLoaded();
+    ensurePosterPageFontsLoaded();
   }, []);
+  const theme = clubTheme(accentColor, DEFAULT_CLUB_COLOR, PAPER);
 
   return (
-    <div
-      data-poster
-      style={{
-        background: posterColors.cream,
-        color: posterColors.ink,
-        fontFamily: POSTER_BODY_FAMILY,
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
-      {/* Decorative corner ink-blot — 240px, no animation (receipts are static). */}
-      <PosterInkBlot size={240} position={{ top: -100, right: -100 }} staticMount filter={null} />
-
-      {/* Header */}
-      <header
-        style={{
-          padding: '28px 28px 22px',
-          borderBottom: `2px solid ${posterColors.ink}`,
-          position: 'relative',
-          zIndex: 1,
-        }}
-      >
-        <p
-          style={{
-            margin: '0 0 12px',
-            fontFamily: POSTER_MONO_FAMILY,
-            fontWeight: 600,
-            fontSize: 11,
-            letterSpacing: '0.04em',
-            color: posterColors.red,
-          }}
-        >
-          NO 01 / SUBMITTED
-          {registrationNumber ? ` · ${formatConfirmationNumberLabel(registrationNumber)}` : ''}
-        </p>
-        <h2
-          style={{
-            margin: '0 0 12px',
-            fontFamily: POSTER_DISPLAY_FAMILY,
-            fontWeight: 400,
-            fontSize: 48,
-            letterSpacing: '-0.045em',
-            lineHeight: 0.85,
-            color: posterColors.ink,
-          }}
-        >
-          ENTRY <span style={{ color: posterColors.red }}>SUBMITTED.</span>
-        </h2>
-        <p
-          style={{
-            margin: 0,
-            fontFamily: POSTER_DISPLAY_TIGHT_FAMILY,
-            fontWeight: 700,
-            fontSize: 14,
-            letterSpacing: '-0.005em',
-            lineHeight: 1.35,
-            color: posterColors.inkSoft,
-          }}
-        >
-          {/* Defensive — HeritageEntryReceivedProps types these as `string`,
-              but the registration workflow can supply transient empty / nullish
-              values during step transitions. Coalesce before uppercasing so the
-              receipt never throws on a NPE during a re-render. */}
-          {(showName ?? '').toUpperCase()} · {(clubName ?? '').toUpperCase()} ·{' '}
-          {(dateRange ?? '').toUpperCase()}
-        </p>
-      </header>
-
-      {/* Detail card */}
-      <div
-        style={{
-          padding: '20px 28px',
-          borderBottom: `2px solid ${posterColors.ink}`,
-          position: 'relative',
-          zIndex: 1,
-        }}
-      >
-        <p
-          style={{
-            margin: '0 0 8px',
-            fontFamily: POSTER_MONO_FAMILY,
-            fontWeight: 600,
-            fontSize: 11,
-            letterSpacing: '0.04em',
-            color: posterColors.red,
-          }}
-        >
-          NO 02 / {dogs.length > 1 ? 'THE DOGS' : 'THE DOG'}
-        </p>
-        {dogs.map(dog => (
-          <Fragment key={dog.id}>
-            <p
-              style={{
-                margin: '0 0 6px',
-                fontFamily: POSTER_DISPLAY_FAMILY,
-                fontWeight: 400,
-                fontSize: 22,
-                letterSpacing: '-0.035em',
-                lineHeight: 1.0,
-                color: posterColors.ink,
-              }}
-            >
-              {(dog.registeredName ?? '').toUpperCase()}
-            </p>
-            {dog.callName && (
-              <p
-                style={{
-                  margin: '0 0 14px',
-                  fontFamily: POSTER_MONO_FAMILY,
-                  fontWeight: 500,
-                  fontSize: 11,
-                  letterSpacing: '0.04em',
-                  color: posterColors.mute,
-                }}
-              >
-                &ldquo;{dog.callName.toUpperCase()}&rdquo;
-              </p>
-            )}
-            <p
-              style={{
-                margin: '0 0 16px',
-                fontFamily: POSTER_BODY_FAMILY,
-                fontSize: 14,
-                lineHeight: 1.55,
-                color: posterColors.inkSoft,
-              }}
-            >
-              {dog.classSummary}
-            </p>
-          </Fragment>
-        ))}
+    <div style={{ background: PAPER, color: NAVY, fontFamily: POSTER_BODY_FAMILY, padding: 10 }}>
+      <div style={{ border: `2px solid ${NAVY}`, background: theme.fill, padding: 4 }}>
         <div
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-            flexWrap: 'wrap',
-            columnGap: 16,
-            borderTop: `1px solid ${posterColors.hair}`,
-            paddingTop: 12,
+            border: `2px solid ${NAVY}`,
+            background: PAPER,
+            padding: '18px 16px',
+            textAlign: 'center',
           }}
         >
-          <span
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
+            <ClubEmblem className="h-9 w-9 shrink-0" logoUrl={logoUrl} clubName={clubName} />
+            <span style={{ ...LABEL, textTransform: 'none', textAlign: 'left' }}>{clubName}</span>
+          </div>
+          <h2
             style={{
-              fontFamily: POSTER_MONO_FAMILY,
-              fontWeight: 600,
-              fontSize: 11,
-              letterSpacing: '0.04em',
-              color: posterColors.mute,
-            }}
-          >
-            {totalLabel.toUpperCase()}
-          </span>
-          <span
-            style={{
+              margin: '14px 0 10px',
               fontFamily: POSTER_DISPLAY_FAMILY,
               fontWeight: 400,
-              fontSize: 32,
-              letterSpacing: '-0.05em',
-              color: posterColors.red,
+              fontSize: 36,
+              lineHeight: 1.15,
+              color: theme.ink,
             }}
           >
-            {totalFeesFormatted}
-          </span>
+            Entry Submitted
+          </h2>
+          {registrationNumber && (
+            <p
+              style={{
+                ...LABEL,
+                textTransform: 'none',
+                display: 'inline-block',
+                background: NAVY,
+                color: '#f4e9d2',
+                padding: '6px 20px',
+              }}
+            >
+              {formatConfirmationNumberLabel(registrationNumber)}
+            </p>
+          )}
+          <p style={{ margin: '10px 0 0', fontSize: 14 }}>
+            <strong style={{ display: 'block' }}>{showName}</strong>
+            {dateRange}
+          </p>
+
+          <div
+            style={{
+              background: CREAM,
+              border: `2px solid ${NAVY}`,
+              marginTop: 14,
+              padding: 14,
+              textAlign: 'left',
+            }}
+          >
+            <p style={{ ...LABEL, color: theme.ink }}>{dogs.length > 1 ? 'The dogs' : 'The dog'}</p>
+            {dogs.map(dog => (
+              <Fragment key={dog.id}>
+                <p
+                  style={{
+                    margin: '4px 0',
+                    fontFamily: POSTER_DISPLAY_FAMILY,
+                    fontSize: 21,
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {dog.registeredName}
+                </p>
+                {dog.callName && (
+                  <p style={{ ...LABEL, textTransform: 'none' }}>&ldquo;{dog.callName}&rdquo;</p>
+                )}
+                <p style={{ margin: '8px 0 12px', fontSize: 14, lineHeight: 1.55 }}>
+                  {dog.classSummary}
+                </p>
+              </Fragment>
+            ))}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+                flexWrap: 'wrap',
+                columnGap: 16,
+                borderTop: `4px dashed ${NAVY}`,
+                paddingTop: 10,
+              }}
+            >
+              <span style={{ ...LABEL, color: theme.ink }}>{totalLabel}</span>
+              <span style={{ fontFamily: POSTER_DISPLAY_FAMILY, fontSize: 30 }}>
+                {totalFeesFormatted}
+              </span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+            {entryBlankActions ?? (
+              <Button
+                onClick={onPrintEntryBlank}
+                disabled={!onPrintEntryBlank}
+                style={{ ...BUTTON, background: theme.fill, color: theme.onFill }}
+                className="w-full"
+                aria-label="Print my entry blank"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Print my entry blank
+              </Button>
+            )}
+            {!hideReturnToDashboard && (
+              <Button
+                variant="outline"
+                onClick={() => navigate('/')}
+                style={{ ...BUTTON, background: 'transparent', color: NAVY }}
+                className="w-full"
+                aria-label="Return to dashboard"
+              >
+                Return to dashboard
+              </Button>
+            )}
+          </div>
+
+          {fullConfirmationNote && (
+            <p style={{ margin: '12px 0 0', fontSize: 13, lineHeight: 1.6 }}>
+              {fullConfirmationNote}
+            </p>
+          )}
         </div>
       </div>
-
-      {/* CTAs */}
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 10,
-          padding: '22px 28px 18px',
-          position: 'relative',
-          zIndex: 1,
-        }}
-      >
-        {entryBlankActions ?? (
-          <Button
-            onClick={onPrintEntryBlank}
-            disabled={!onPrintEntryBlank}
-            style={{
-              background: posterColors.ink,
-              color: posterColors.cream,
-              fontFamily: POSTER_DISPLAY_FAMILY,
-              fontWeight: 400,
-              fontSize: 15,
-              letterSpacing: '-0.015em',
-              border: 'none',
-              borderRadius: 0,
-              padding: '16px 18px',
-              height: 'auto',
-            }}
-            className="w-full"
-            aria-label="Print my entry blank"
-          >
-            <Download className="mr-2 h-4 w-4" />
-            PRINT MY ENTRY BLANK
-          </Button>
-        )}
-        {!hideReturnToDashboard && (
-          <Button
-            variant="outline"
-            onClick={() => navigate('/')}
-            style={{
-              background: 'transparent',
-              color: posterColors.ink,
-              borderColor: posterColors.ink,
-              borderWidth: 2,
-              fontFamily: POSTER_DISPLAY_FAMILY,
-              fontWeight: 400,
-              fontSize: 15,
-              letterSpacing: '-0.015em',
-              borderRadius: 0,
-              padding: '16px 18px',
-              height: 'auto',
-            }}
-            className="w-full"
-            aria-label="Return to dashboard"
-          >
-            RETURN TO DASHBOARD
-          </Button>
-        )}
-      </div>
-
-      {/* Caption */}
-      {fullConfirmationNote && (
-        <p
-          style={{
-            textAlign: 'left',
-            padding: '14px 28px 28px',
-            fontFamily: POSTER_BODY_FAMILY,
-            fontSize: 13,
-            lineHeight: 1.6,
-            color: posterColors.mute,
-            borderTop: `1px solid ${posterColors.hair}`,
-            margin: '4px 0 0',
-            position: 'relative',
-            zIndex: 1,
-          }}
-        >
-          {fullConfirmationNote}
-        </p>
-      )}
     </div>
   );
 }

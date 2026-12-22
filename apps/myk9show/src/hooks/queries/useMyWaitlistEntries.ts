@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { SHOW_NOT_PUBLISHED_LABEL } from '@/lib/showNotPublished';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
@@ -233,13 +233,19 @@ export function useMyWaitlistEntries(
   // returning from Stripe with `?waitlistOffer=<id>` for an offer that has
   // expired but is still in `offered` state, so it is not in the active list
   // and arrives only through the focused query.
-  const combinedEntries = useMemo(
-    () =>
-      focusedOffer && !entries.some(entry => entry.id === focusedOffer.id)
-        ? [focusedOffer, ...entries]
-        : entries,
-    [entries, focusedOffer]
-  );
+  // A notification can land while the held list still says 'waiting'. When the
+  // link's own read is later AND disagrees, that row is the true one. Unchanged
+  // rows must keep the same array: the recheck effect depends on it (MYK9-3328).
+  const linkedRowMovedOn =
+    !!focusedOffer &&
+    focusedOfferQuery.dataUpdatedAt > query.dataUpdatedAt &&
+    entries.some(entry => entry.id === focusedOffer.id && entry.status !== focusedOffer.status);
+  const combinedEntries = useMemo(() => {
+    if (!focusedOffer) return entries;
+    if (!entries.some(entry => entry.id === focusedOffer.id)) return [focusedOffer, ...entries];
+    if (!linkedRowMovedOn) return entries;
+    return entries.map(entry => (entry.id === focusedOffer.id ? focusedOffer : entry));
+  }, [entries, focusedOffer, linkedRowMovedOn]);
 
   const { refetch: refetchActiveWaitlistOffers } = query;
   const { refetch: refetchFocusedWaitlistOffer } = focusedOfferQuery;
@@ -247,17 +253,6 @@ export function useMyWaitlistEntries(
     await refetchActiveWaitlistOffers();
     if (focusedOfferId) await refetchFocusedWaitlistOffer();
   }, [focusedOfferId, refetchActiveWaitlistOffers, refetchFocusedWaitlistOffer]);
-
-  // A notification can land while the held list still says 'waiting'. When the
-  // link's own read is later and disagrees, read the list again, and count as
-  // loading until it answers so nothing lands on the old row (MYK9-3328).
-  const heldListIsBehind =
-    !!focusedOffer &&
-    entries.some(entry => entry.id === focusedOffer.id && entry.status !== focusedOffer.status) &&
-    focusedOfferQuery.dataUpdatedAt > Math.max(query.dataUpdatedAt, query.errorUpdatedAt);
-  useEffect(() => {
-    if (heldListIsBehind) void refetchActiveWaitlistOffers();
-  }, [heldListIsBehind, refetchActiveWaitlistOffers]);
 
   return {
     entries: combinedEntries,
@@ -268,8 +263,10 @@ export function useMyWaitlistEntries(
      * so its expiry can be explained, and counting a dead offer as a position
      * would put it on My Shows' Waitlist chip (MYK9-417).
      */
-    activePositionCount: entries.length,
-    isLoading: query.isLoading || focusedOfferQuery.isLoading || heldListIsBehind,
+    activePositionCount: linkedRowMovedOn
+      ? combinedEntries.filter(e => e.status === 'waiting' || e.status === 'offered').length
+      : entries.length,
+    isLoading: query.isLoading || focusedOfferQuery.isLoading,
     error: query.error?.message ?? focusedOfferQuery.error?.message ?? null,
     withdraw,
     startPayment,

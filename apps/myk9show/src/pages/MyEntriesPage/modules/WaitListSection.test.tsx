@@ -77,7 +77,14 @@ function Harness({
   refetchWaitlistOffers = vi.fn(async () => {}),
   isLoading = false,
 }: HarnessProps) {
-  const waitlist = { entries, startPayment, decline, withdraw, refetchWaitlistOffers };
+  const waitlist = {
+    entries,
+    isLoading,
+    startPayment,
+    decline,
+    withdraw,
+    refetchWaitlistOffers,
+  };
   const actions = useWaitlistActions(
     waitlist as unknown as Parameters<typeof useWaitlistActions>[0],
     focusedOfferId,
@@ -367,6 +374,22 @@ describe('Wait-list offers: pay and decline in Needs your attention (MYK9-3294)'
 
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('region', { name: /waitlist offer for scout/i })).toHaveFocus();
+  });
+
+  // The held row can be minutes old: landing on it before the link's own read
+  // answers puts the focus on an item that may be about to go.
+  it('does not land a link while its offer is still being read', () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    const { props, rerender } = renderSection({ focusedOfferId: 'offer-1', isLoading: true });
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    rerender(<Harness {...props} isLoading={false} />);
+
+    expect(attentionOffer('scout')).toHaveFocus();
   });
 
   it('lands a Decline on its place once the reloaded list shows the outcome', () => {

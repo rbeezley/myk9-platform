@@ -122,7 +122,7 @@ describe('useMyWaitlistEntries active position count', () => {
 
   // MYK9-3328: a notification tapped minutes after the list was read. The held
   // list still says 'waiting'; the row the link just read is the newer answer.
-  it('reads the held list again when a link shows its row has moved on', async () => {
+  it('shows the offer a link just read over an older waiting row in the held list', async () => {
     rows.active = [makeRow('w1', 'waiting', 1)];
     const { result, rerender } = renderHook(
       ({ offerId }: { offerId: string | null }) => useMyWaitlistEntries('exhibitor-1', offerId),
@@ -131,7 +131,6 @@ describe('useMyWaitlistEntries active position count', () => {
     await waitFor(() => expect(result.current.entries).toHaveLength(1));
 
     await new Promise(resolve => setTimeout(resolve, 5));
-    rows.active = [makeRow('w1', 'offered', 1)];
     rows.focused = makeRow('w1', 'offered', 1);
     rerender({ offerId: 'w1' });
 
@@ -149,7 +148,6 @@ describe('useMyWaitlistEntries active position count', () => {
     await waitFor(() => expect(result.current.activePositionCount).toBe(1));
 
     await new Promise(resolve => setTimeout(resolve, 5));
-    rows.active = [];
     rows.focused = makeRow('w1', 'expired', 1);
     rerender({ offerId: 'w1' });
 

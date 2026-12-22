@@ -103,7 +103,8 @@ export function useWaitlistActions(
     }
 
     const arrivalId = arrivalRef.current;
-    if (!arrivalId) return;
+    // The held row can be minutes old until the link's own read answers.
+    if (!arrivalId || waitlist.isLoading) return;
     // An offer being checked can still leave Needs your attention; land once it settles.
     const arrived = entries.find((item: WaitListEntry) => item.id === arrivalId);
     if (arrived && getOfferDisplayState(arrived, now) === 'checking') return;

@@ -18,8 +18,6 @@ export interface ShowHeaderAccent {
   title: CSSProperties;
   /** Google Fonts `family=` value for the heading face. */
   font: string;
-  /** The paper is dark, so status chips need their own light ground. */
-  dark: boolean;
 }
 
 interface Accent {
@@ -84,7 +82,7 @@ const ACCENTS: Record<Exclude<ShowStyle, 'banner' | 'poster'>, Accent> = {
   },
 };
 
-function accentFor(style: ShowStyle, show: Show): Accent & { dark?: boolean } {
+function accentFor(style: ShowStyle, show: Show): Accent {
   if (style === 'banner') {
     const club = deriveBannerBrandColors(show.brand_color);
     return {
@@ -94,7 +92,6 @@ function accentFor(style: ShowStyle, show: Show): Accent & { dark?: boolean } {
       family: "'Inter Tight', system-ui, sans-serif",
       font: 'Inter+Tight:wght@800',
       title: { fontWeight: 800 },
-      dark: club.textOnFlag.toLowerCase() !== '#111111',
     };
   }
   if (style === 'poster') {
@@ -119,7 +116,6 @@ export function showHeaderAccent(show: Show): ShowHeaderAccent {
     block: { backgroundColor: accent.paper, color: accent.ink, ...accent.border },
     title: { fontFamily: accent.family, ...accent.title },
     font: accent.font,
-    dark: accent.dark ?? false,
   };
 }
 

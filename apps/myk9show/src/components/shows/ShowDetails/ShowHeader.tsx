@@ -152,7 +152,8 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
                 to={parent.href}
                 className={cn(
                   'inline-flex min-h-11 min-w-11 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  !accent && 'hover:text-foreground'
+                  // The theme's colors are not the paper's, so an accented link keeps its own ink.
+                  accent ? 'focus-visible:ring-current' : 'hover:text-foreground'
                 )}
               >
                 {parent.label}
@@ -165,8 +166,9 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
           ))}
           {!statusOnOwnRow &&
             status &&
-            // A status chip is tinted for the app's own ground, so a dark accent gives it one.
-            (accent?.dark ? (
+            // A status chip is tinted for the app's own ground, which an accent's paper is not in
+            // both themes, so it keeps that ground under it.
+            (accent ? (
               <span className="inline-flex rounded-full bg-background">{status}</span>
             ) : (
               status

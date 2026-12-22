@@ -36,7 +36,8 @@ export interface ShowFilters {
 /**
  * Default filter values
  */
-const DEFAULT_FILTERS: ShowFilters = {
+/** Find Shows' filters with nothing set; exported so a link can write the same URL params. */
+export const BROWSE_SHOW_FILTER_DEFAULTS: ShowFilters = {
   search: '',
   discipline: 'all',
   entryStatus: 'all',
@@ -144,7 +145,7 @@ export function useBrowseShowsFilters({
 }: UseBrowseShowsFiltersProps): UseBrowseShowsFiltersReturn {
   // URL-backed so a refresh, back-navigation, or shared link keeps the same
   // result set (MYK9-221). Same [values, setValues] contract as useState.
-  const [rawFilters, setFilters] = useUrlFilters<ShowFilters>(DEFAULT_FILTERS, {
+  const [rawFilters, setFilters] = useUrlFilters<ShowFilters>(BROWSE_SHOW_FILTER_DEFAULTS, {
     allowedValues: ALLOWED_FILTER_VALUES,
   });
   // Normalized at read time so nothing narrows the list that the page cannot
@@ -190,7 +191,7 @@ export function useBrowseShowsFilters({
 
   // Clear all filters to defaults
   const clearAllFilters = useCallback(() => {
-    setFilters(DEFAULT_FILTERS);
+    setFilters(BROWSE_SHOW_FILTER_DEFAULTS);
   }, [setFilters]);
 
   // Apply filters to shows

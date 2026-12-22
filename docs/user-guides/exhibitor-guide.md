@@ -39,6 +39,8 @@ Each show card shows the name, club, dates, venue, entry fee, registry and entry
 
 Click any show to open its page: dates, venue, judges, entry fees, and when entries close.
 
+When you have no upcoming entries, **My Shows** says so and lists shows at the clubs you follow: **Open now at clubs you follow**, then **Opening soon at clubs you follow**, each with when entries close or open. **View show** opens the show's page. If you saved a search on Find Shows, **Use your saved search on Find Shows** opens it with your search applied.
+
 ![E-02: Show page — "Enter this show" button visible](../screenshots/E-02.png)
 
 When you're ready to enter, click **Enter this show**. If you already have entries in this show, the button reads **Add Entry** instead. If you're not signed in, you're asked to sign in first. No account yet? Choose **Create account** (Section 2).
@@ -151,7 +153,7 @@ To leave a waitlist, open **My Shows**, find the dog under **My Waitlist Positio
 
 > **Watch:** [How to track your entry (1 min 47 s)](https://youtu.be/pBGfCX3VTk4)
 
-Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first, each with your dogs and their classes inline. Finished shows sit in a collapsed **Past shows** section at the bottom. Open it to see them. Once you have entries at three or more shows, **Class entries** above the list narrows it by when (All, Upcoming, Completed) and by status (Any status, Pending, Accepted, Waitlist). On a phone, **My Dogs** is at the bottom of the page.
+Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first, each with your dogs and their classes inline. Finished shows sit in a collapsed **Past shows** section at the bottom. Open it to see them. Once you have entries at three or more shows, **Class entries** above the list narrows it by status (Any status, Pending, Accepted, Waitlist). On a phone, **My Dogs** is at the bottom of the page.
 
 ![E-11: My Shows — an upcoming show with its Actions menu open](../screenshots/E-11.png)
 

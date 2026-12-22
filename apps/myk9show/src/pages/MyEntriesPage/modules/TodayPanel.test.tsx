@@ -325,6 +325,21 @@ describe('TodayPanel (MYK9-3294)', () => {
       expect(onCheckIn).toHaveBeenCalledTimes(1);
     });
 
+    it('offers one button, not two, when the day check-in is just the next class', async () => {
+      const willow = todayDog('Willow', [container]);
+      renderPanel(
+        model({
+          shows: [{ ...heartland, dogs: [willow] }],
+          next: run({ rowKind: 'check-in-available', cls: container }),
+        })
+      );
+      const next = screen.getByRole('group', { name: 'Next up' });
+      expect(within(next).queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^Check in/ })).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Check in Willow for 1 class today' }));
+      await waitFor(() => expect(onCheckIn).toHaveBeenCalledWith(willow.dog, [container]));
+    });
+
     it('retries only the class that failed, never other open classes', async () => {
       onCheckIn.mockResolvedValueOnce(false);
       const willow = todayDog('Willow', [container, interior]);

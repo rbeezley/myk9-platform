@@ -26,7 +26,7 @@ import {
   type TodayShow,
 } from './myShowsToday';
 import { classRowStatusText } from './classRowStatusText';
-import { DayCheckInActions, RunCheckInControl } from './TodayCheckInControls';
+import { DayCheckInActions, RunCheckInControl, dayButtonCoversOnly } from './TodayCheckInControls';
 import {
   useTodayCheckIn,
   type TodayCheckInHandler,
@@ -177,18 +177,19 @@ export function TodayPanel({
 
       {model.next && (
         <NextUp run={model.next} multi={multi} judgeByClassId={judgeByClassId}>
-          {(model.next.rowKind === 'check-in-available' ||
-            classRowStatusText(model.next.rowKind)) && (
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-foreground">
-              {model.next.rowKind !== 'check-in-available' && <span>This class:</span>}
-              <RunCheckInControl
-                run={model.next}
-                dog={showOf(model.next)?.dogs.find(dog => dog.key === model.next?.dogKey)}
-                state={checkIn}
-                label="Check in for this class"
-              />
-            </div>
-          )}
+          {!dayButtonCoversOnly(model.next, showOf(model.next)) &&
+            (model.next.rowKind === 'check-in-available' ||
+              classRowStatusText(model.next.rowKind)) && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-foreground">
+                {model.next.rowKind !== 'check-in-available' && <span>This class:</span>}
+                <RunCheckInControl
+                  run={model.next}
+                  dog={showOf(model.next)?.dogs.find(dog => dog.key === model.next?.dogKey)}
+                  state={checkIn}
+                  label="Check in for this class"
+                />
+              </div>
+            )}
         </NextUp>
       )}
 

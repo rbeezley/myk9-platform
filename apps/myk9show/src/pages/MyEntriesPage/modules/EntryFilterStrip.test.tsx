@@ -67,4 +67,39 @@ describe('EntryFilterStrip — scoped counts (MYK9-657)', () => {
 
     expect(screen.queryByText(/counts are for/)).not.toBeInTheDocument();
   });
+
+  it('hides the When row unless an old link narrowed it, then keeps it while open', () => {
+    const counts = { any: 2, pending: 1, accepted: 1, waitlist: 0 };
+    const { rerender } = renderStrip('all', 'pending', counts, counts);
+    expect(screen.queryByRole('radiogroup', { name: 'Filter by time' })).not.toBeInTheDocument();
+    // No When row, so nothing says "When counts are for ...".
+    expect(screen.queryByText(/counts are for/)).not.toBeInTheDocument();
+
+    rerender(
+      <EntryFilterStrip
+        selectedTab="completed"
+        onSelectTab={vi.fn()}
+        tabCounts={{ all: 2, upcoming: 1, completed: 1 }}
+        selectedStatus="any"
+        onSelectStatus={vi.fn()}
+        statusCounts={counts}
+        statusCountsAllWindows={counts}
+      />
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Filter by time' })).toBeInTheDocument();
+
+    rerender(
+      <EntryFilterStrip
+        selectedTab="all"
+        onSelectTab={vi.fn()}
+        tabCounts={{ all: 2, upcoming: 1, completed: 1 }}
+        selectedStatus="any"
+        onSelectStatus={vi.fn()}
+        statusCounts={counts}
+        statusCountsAllWindows={counts}
+      />
+    );
+    // Pressing All does not pull the row out from under the focused chip.
+    expect(screen.getByRole('radiogroup', { name: 'Filter by time' })).toBeInTheDocument();
+  });
 });

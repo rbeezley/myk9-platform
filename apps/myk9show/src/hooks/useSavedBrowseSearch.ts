@@ -2,7 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { ALL_MONTHS_KEY, isMonthKey } from '@/components/shows/browse/monthScrubber.helpers';
 import { RADIUS_OPTIONS } from '@/features/location/distance';
 import { DISCIPLINE_MAP } from '@/pages/showBrowseDisciplineOptions';
-import type { ShowFilters } from '@/hooks/useBrowseShowsFilters';
+import { BROWSE_SHOW_FILTER_DEFAULTS, type ShowFilters } from '@/hooks/useBrowseShowsFilters';
+import { applyUrlFilters } from '@/hooks/urlFilters';
 
 /** The filters an exhibitor can keep as their usual Find Shows search (MYK9-3112). */
 export type SavedBrowseSearch = Pick<
@@ -109,4 +110,18 @@ export function useSavedBrowseSearch() {
   }, []);
 
   return useMemo(() => ({ saved, save, forget }), [saved, save, forget]);
+}
+
+/**
+ * A Find Shows link with the saved search already in its URL (My Shows, MYK9-3294). Find Shows
+ * reads its filters from the URL, so the link needs no code on that page to apply them.
+ */
+export function savedSearchHref(saved: SavedBrowseSearch): string {
+  const params = applyUrlFilters(
+    new URLSearchParams(),
+    applySavedSearch(BROWSE_SHOW_FILTER_DEFAULTS, saved),
+    BROWSE_SHOW_FILTER_DEFAULTS
+  );
+  const query = params.toString();
+  return query ? `/shows?${query}` : '/shows';
 }

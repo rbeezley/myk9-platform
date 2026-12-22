@@ -169,12 +169,17 @@ export function statusChipCountText(
  * One plain sentence under the strip saying which row's counts the other row
  * is narrowing, or null when neither narrows (All + Any status).
  */
-export function describeFilterScope(tab: EntryTabFilter, status: EntryStatusFilter): string | null {
+export function describeFilterScope(
+  tab: EntryTabFilter,
+  status: EntryStatusFilter,
+  /** False when the When row is not on screen (MYK9-3294): there are no When counts to explain. */
+  timeRowShown = true
+): string | null {
   const parts: string[] = [];
   if (tab !== 'all') {
     parts.push(`Status counts are for ${tabLabel(tab).toLowerCase()} shows only.`);
   }
-  if (status !== 'any') {
+  if (status !== 'any' && timeRowShown) {
     parts.push(`When counts are for ${statusLabel(status).toLowerCase()} entries only.`);
   }
   return parts.length > 0 ? parts.join(' ') : null;

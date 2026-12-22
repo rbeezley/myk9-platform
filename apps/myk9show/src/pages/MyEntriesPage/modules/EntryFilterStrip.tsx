@@ -22,7 +22,7 @@
  * @module MyEntriesPage/modules/EntryFilterStrip
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ENTRY_STATUS_FILTER_DEFS, ENTRY_TAB_DEFS } from './entryTabDefs';
 import { describeFilterScope, statusChipCountText } from './entryFilterCounts';
@@ -122,19 +122,26 @@ export const EntryFilterStrip: React.FC<EntryFilterStripProps> = ({
   statusCounts,
   statusCountsAllWindows,
 }) => {
+  // MYK9-3294: the page's sections (Today, Upcoming shows, Past shows) do the When row's job,
+  // so it shows only for an old `?tab=` link, where it says what is narrowed and undoes it.
+  // Latched during render, so pressing "All" does not unmount the row under the focused chip.
+  const [timeRowShown, setTimeRowShown] = useState(selectedTab !== 'all');
+  if (selectedTab !== 'all' && !timeRowShown) setTimeRowShown(true);
   // MYK9-657: each row's counts are scoped to the other row's choice, which
   // the strip used to do silently. Say so, in one plain sentence.
-  const scopeNote = describeFilterScope(selectedTab, selectedStatus);
+  const scopeNote = describeFilterScope(selectedTab, selectedStatus, timeRowShown);
   return (
     <div data-testid="entry-filter-strip" className="flex flex-col gap-3">
-      <EntryFilterChipGroup
-        label="When"
-        ariaLabel="Filter by time"
-        options={TAB_OPTIONS}
-        value={selectedTab}
-        onSelect={onSelectTab}
-        countText={id => String(tabCounts[id])}
-      />
+      {timeRowShown && (
+        <EntryFilterChipGroup
+          label="When"
+          ariaLabel="Filter by time"
+          options={TAB_OPTIONS}
+          value={selectedTab}
+          onSelect={onSelectTab}
+          countText={id => String(tabCounts[id])}
+        />
+      )}
       <EntryFilterChipGroup
         label="Status"
         ariaLabel="Filter by entry status"

@@ -64,6 +64,16 @@ export function RunCheckInControl({
   );
 }
 
+/**
+ * True when the dog's day button would check in exactly this one class, so a second
+ * "Check in for this class" button beside Next up would do the same thing twice.
+ */
+export function dayButtonCoversOnly(run: TodayRun, show: TodayShow | undefined): boolean {
+  if (run.rowKind !== 'check-in-available') return false;
+  const dog = show?.dogs.find(candidate => candidate.key === run.dogKey);
+  return dog?.targets.length === 1 && dog.targets[0]?.id === run.cls.id;
+}
+
 const wideButton = 'h-auto max-w-full whitespace-normal py-2 text-left [overflow-wrap:anywhere]';
 
 function DogCheckIn({ dog, state }: { dog: TodayDog; state: TodayCheckInState }) {

@@ -46,7 +46,6 @@ interface WaitlistEntryRow {
 }
 
 const MY_WAITLIST_KEY = ['my-waitlist-entries'] as const;
-const MY_FOCUSED_WAITLIST_OFFER_KEY = ['my-focused-waitlist-offer'] as const;
 
 interface StartWaitlistPaymentInput {
   entryId: string;
@@ -105,6 +104,43 @@ const WAITLIST_ENTRY_SELECT = `
   )
 `;
 
+const isHeld = (entry: WaitListEntry) => entry.status === 'waiting' || entry.status === 'offered';
+
+/**
+ * The held positions plus the offer a link names, read in ONE fetch so the two
+ * can never disagree (MYK9-3328). The linked row wins, and is kept when it has
+ * closed so the page can say what happened to it.
+ */
+async function readWaitlist(exhibitorId: string, linkedId: string | null) {
+  const [list, linked] = await Promise.all([
+    supabase
+      .from('waitlist_entries')
+      .select(WAITLIST_ENTRY_SELECT)
+      .eq('exhibitor_id', exhibitorId)
+      .in('status', ['waiting', 'offered'])
+      .order('created_at', { ascending: true }),
+    linkedId
+      ? supabase
+          .from('waitlist_entries')
+          .select(WAITLIST_ENTRY_SELECT)
+          .eq('exhibitor_id', exhibitorId)
+          .eq('id', linkedId)
+          .maybeSingle()
+      : null,
+  ]);
+  if (list.error) throw list.error;
+  const toEntry = (row: unknown) => mapWaitlistEntry(row as WaitlistEntryRow, exhibitorId);
+  const held = (list.data as unknown[]).map(toEntry);
+  // A failed or empty linked read (a mistyped link) leaves the held list as it is.
+  const row = linked && !linked.error && linked.data ? toEntry(linked.data) : null;
+  if (!row) return { linkedId, rows: held };
+  const rows = held.some(entry => entry.id === row.id)
+    ? held.flatMap(entry => (entry.id !== row.id ? [entry] : isHeld(row) ? [row] : []))
+    : held;
+  if (rows.some(entry => entry.id === row.id)) return { linkedId, rows };
+  return { linkedId, rows: [row, ...rows] };
+}
+
 export function useMyWaitlistEntries(
   exhibitorId: string | undefined,
   focusedOfferId: string | null = null
@@ -116,45 +152,23 @@ export function useMyWaitlistEntries(
     queryClient.invalidateQueries({ queryKey: ['entry-draw-requests', exhibitorId ?? ''] });
   };
 
+  const listKey = [...MY_WAITLIST_KEY, exhibitorId];
   const query = useQuery({
-    queryKey: [...MY_WAITLIST_KEY, exhibitorId],
-    queryFn: async (): Promise<WaitListEntry[]> => {
-      const { data, error } = await supabase
-        .from('waitlist_entries')
-        .select(WAITLIST_ENTRY_SELECT)
-        .eq('exhibitor_id', exhibitorId!)
-        .in('status', ['waiting', 'offered'])
-        .order('created_at', { ascending: true });
-
-      if (error) throw error;
-
-      return (data as unknown as WaitlistEntryRow[]).map(row =>
-        mapWaitlistEntry(row, exhibitorId!)
-      );
-    },
+    // The link is not part of the key: a link that changes re-reads this one list,
+    // and a failed re-read keeps what is on screen.
+    queryKey: listKey,
+    queryFn: () => readWaitlist(exhibitorId!, focusedOfferId),
     enabled: !!exhibitorId,
   });
+  const { refetch } = query;
 
-  // Keep the normal list limited to active positions. A notification deep link
-  // may arrive after the cron has closed the offer, so fetch only that owned row
-  // separately to explain its terminal state without creating a history view.
-  const focusedOfferQuery = useQuery({
-    queryKey: [...MY_FOCUSED_WAITLIST_OFFER_KEY, exhibitorId, focusedOfferId],
-    queryFn: async (): Promise<WaitListEntry | null> => {
-      const { data, error } = await supabase
-        .from('waitlist_entries')
-        .select(WAITLIST_ENTRY_SELECT)
-        .eq('id', focusedOfferId!)
-        .eq('exhibitor_id', exhibitorId!)
-        .maybeSingle();
-
-      if (error) throw error;
-      return data ? mapWaitlistEntry(data as unknown as WaitlistEntryRow, exhibitorId!) : null;
-    },
-    // A link is opened to see where the offer stands now, never where it stood.
-    staleTime: 0,
-    enabled: !!exhibitorId && !!focusedOfferId,
-  });
+  // The held list can be minutes old when a notification is tapped.
+  useEffect(() => {
+    if (!exhibitorId || !focusedOfferId) return;
+    const key = [...MY_WAITLIST_KEY, exhibitorId];
+    // A first read still in flight may have started for an earlier link.
+    void queryClient.cancelQueries({ queryKey: key }).then(() => refetch());
+  }, [exhibitorId, focusedOfferId, queryClient, refetch]);
 
   const withdraw = useMutation({
     // Evicts the replica row only when the server confirms the delete: a spot
@@ -175,13 +189,6 @@ export function useMyWaitlistEntries(
       );
     },
   });
-
-  const invalidateWaitlistOffer = (waitlistEntryId: string) => {
-    invalidateMyWaitlist();
-    queryClient.invalidateQueries({
-      queryKey: [...MY_FOCUSED_WAITLIST_OFFER_KEY, exhibitorId, waitlistEntryId],
-    });
-  };
 
   const startPayment = useMutation({
     mutationFn: async ({ entryId, waitlistEntryId }: StartWaitlistPaymentInput): Promise<void> => {
@@ -207,7 +214,7 @@ export function useMyWaitlistEntries(
 
       window.location.assign(data.url);
     },
-    onError: (_error, variables) => invalidateWaitlistOffer(variables.waitlistEntryId),
+    onError: () => invalidateMyWaitlist(),
   });
 
   const decline = useMutation({
@@ -218,58 +225,42 @@ export function useMyWaitlistEntries(
       if (error) throw new Error('We could not decline this offer. Please try again.');
       return data as { already_closed?: boolean } | null;
     },
-    onSuccess: (data, waitlistEntryId) => {
+    onSuccess: data => {
       // A page filter can hide the place that says so (MYK9-3328).
       if (data?.already_closed) toast.info('This offer had already closed.');
       else toast.success('You declined this spot.');
-      invalidateWaitlistOffer(waitlistEntryId);
+      invalidateMyWaitlist();
     },
-    onError: (_error, waitlistEntryId) => invalidateWaitlistOffer(waitlistEntryId),
+    onError: () => invalidateMyWaitlist(),
   });
 
-  const entries = query.data ?? NO_ENTRIES;
-  const focusedOffer = focusedOfferQuery.data;
-  // Memoised because WaitListSection runs an effect over this array that can
-  // call back into a refetch. An unstable identity turned that into a loop:
-  // refetch -> new array -> effect re-fires -> refetch. The trigger is real —
-  // returning from Stripe with `?waitlistOffer=<id>` for an offer that has
-  // expired but is still in `offered` state, so it is not in the active list
-  // and arrives only through the focused query.
-  const combinedEntries = useMemo(
+  // A closed row stays only while its link does; a cached one must not outlive it.
+  const entries = useMemo(
     () =>
-      focusedOffer && !entries.some(entry => entry.id === focusedOffer.id)
-        ? [focusedOffer, ...entries]
-        : entries,
-    [entries, focusedOffer]
+      query.data?.rows.filter(entry => isHeld(entry) || entry.id === focusedOfferId) ?? NO_ENTRIES,
+    [query.data, focusedOfferId]
   );
+  // True from the render the link changes, before the re-read has started.
+  const isReadingLink =
+    !!focusedOfferId &&
+    (query.isFetching ||
+      (query.data?.linkedId !== focusedOfferId && !query.isError && !query.isPaused));
 
-  const { refetch: refetchActiveWaitlistOffers } = query;
-  const { refetch: refetchFocusedWaitlistOffer } = focusedOfferQuery;
-
-  // The held list can be minutes old when a notification is tapped, so a link
-  // arriving reads all of it again: one read owns every row (MYK9-3328).
-  useEffect(() => {
-    if (exhibitorId && focusedOfferId) void refetchActiveWaitlistOffers();
-  }, [exhibitorId, focusedOfferId, refetchActiveWaitlistOffers]);
   const refetchWaitlistOffers = useCallback(async () => {
-    await refetchActiveWaitlistOffers();
-    if (focusedOfferId) await refetchFocusedWaitlistOffer();
-  }, [focusedOfferId, refetchActiveWaitlistOffers, refetchFocusedWaitlistOffer]);
+    await refetch();
+  }, [refetch]);
 
   return {
-    entries: combinedEntries,
+    entries,
     /**
-     * Positions the exhibitor actually HOLDS — the active query alone, which is
-     * filtered to `waiting`/`offered`. Deliberately not `combinedEntries.length`:
-     * that list can carry a terminal offer pulled in by `?waitlistOffer=` purely
-     * so its expiry can be explained, and counting a dead offer as a position
-     * would put it on My Shows' Waitlist chip (MYK9-417).
+     * Positions the exhibitor actually HOLDS. A closed offer a link pulled in to be
+     * explained is in `entries` but never on My Shows' Waitlist chip (MYK9-417).
      */
-    activePositionCount: entries.length,
-    isLoading: query.isLoading || focusedOfferQuery.isLoading,
+    activePositionCount: entries.filter(isHeld).length,
+    isLoading: query.isLoading,
     /** The linked offer is still being read; what is on screen may be about to move. */
-    isReadingLink: !!focusedOfferId && (query.isFetching || focusedOfferQuery.isFetching),
-    error: query.error?.message ?? focusedOfferQuery.error?.message ?? null,
+    isReadingLink,
+    error: query.error?.message ?? null,
     withdraw,
     startPayment,
     decline,

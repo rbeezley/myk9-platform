@@ -173,6 +173,26 @@ describe('useMyWaitlistEntries active position count', () => {
     expect(result.current.entries).toBe(before);
   });
 
+  // One read owns every row: whatever refreshes the list (a recheck, a reconnect)
+  // refreshes the linked offer with it, so the two can never disagree.
+  it('shows a linked offer closed as soon as the list is read again', async () => {
+    rows.active = [makeRow('w1', 'offered', 1)];
+    rows.focused = makeRow('w1', 'offered', 1);
+    const { result } = renderHook(() => useMyWaitlistEntries('exhibitor-1', 'w1'), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current.isReadingLink).toBe(false));
+
+    rows.active = [];
+    rows.focused = makeRow('w1', 'withdrawn', 1);
+    await act(() => result.current.refetchWaitlistOffers());
+
+    await waitFor(() =>
+      expect(result.current.entries.map(entry => entry.status)).toEqual(['withdrawn'])
+    );
+    expect(result.current.activePositionCount).toBe(0);
+  });
+
   it('does not claim a decline for an offer that had already closed', async () => {
     vi.mocked(supabaseClientModule.supabase.functions.invoke).mockResolvedValue({
       data: { status: 'expired', already_closed: true },

@@ -9,6 +9,7 @@ import type { Show } from '@/types/show-types';
 import type { FieldGuideJudge, FieldGuideLandingData, FieldGuideQuickRefCell } from './types';
 import { formatDateInTimezone, formatDateRange } from './utils/dateFormat';
 import { deriveShowCode } from './utils/showCode';
+import { CANCELLED_COPY } from '@/features/_shared/landing/pendingEntryCopy';
 
 function pad2(value: number | string): string {
   const number = typeof value === 'number' ? value : Number.parseInt(String(value), 10);
@@ -58,10 +59,13 @@ export function useFieldGuideLandingData(
       },
       {
         label: 'CLOSES',
-        value: shared.entryCloseDate
-          ? (shared.entryWindow?.close?.monthDay ??
-            formatDateInTimezone(shared.entryCloseDate, shared.timezone, 'monthDay'))
-          : TO_BE_ANNOUNCED_LABEL,
+        value:
+          show?.status === 'cancelled'
+            ? CANCELLED_COPY.nav
+            : shared.entryCloseDate
+              ? (shared.entryWindow?.close?.monthDay ??
+                formatDateInTimezone(shared.entryCloseDate, shared.timezone, 'monthDay'))
+              : TO_BE_ANNOUNCED_LABEL,
         emphasis: true,
       },
       {
@@ -89,5 +93,5 @@ export function useFieldGuideLandingData(
       officers: shared.clubOfficers ?? [],
       onTheDay: [],
     };
-  }, [shared]);
+  }, [shared, show?.status]);
 }

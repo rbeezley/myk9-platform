@@ -167,7 +167,7 @@ export function MagazineLandingPage({
           entryLimit={data.entryLimit}
           journeySteps={data.journeySteps}
           timezone={data.timezone}
-          pastShow={data.showHasHappened}
+          pastShow={data.rosterIsFinal}
         />
 
         <PlanSection

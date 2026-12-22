@@ -1,4 +1,5 @@
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
+import { CANCELLED_COPY } from '@/features/_shared/landing/pendingEntryCopy';
 import { HeadlineRosterStatus } from './HeadlineRosterStatus';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
@@ -187,12 +188,12 @@ function Hero({
           <SeeClassesLink href={classesHref} />
           {/* Gate on countdown.closed (not just entryCloseDate presence) so a past
               close date doesn't keep reading as still-pending after close. */}
-          {!countdown.closed && (
+          {countdown.closeAhead && (
             <span className="hd-cta-meta">Closes {entryMomentLabel(data, 'close')}</span>
           )}
         </div>
 
-        {countdown.hasTarget && !countdown.closed && (
+        {countdown.hasTarget && countdown.closeAhead && (
           <div className="hd-ticker" aria-label="Countdown to entries close">
             <div className="pre">Closing in</div>
             {[
@@ -328,9 +329,9 @@ function Roster({
   canEnterOnline: boolean;
   entryClosed: boolean;
 }) {
+  const entryPendingCancelled = usePendingEntryCopy().kind === 'cancelled';
   const hasLimit = typeof data.entryLimit === 'number' && data.entryLimit > 0;
   const pct = entryCapacityPercent(data.entryCount, data.entryLimit);
-
   return (
     <section className="hd-section" id="roster">
       <SectionHead index={3} kicker="Live status" title="Entry status at a glance." />
@@ -345,7 +346,7 @@ function Roster({
               {hasLimit && <span className="of">/{data.entryLimit}</span>}
             </div>
             <div className="lbl">
-              Entries claimed
+              {entryPendingCancelled ? 'Entries received' : 'Entries claimed'}
               <br />
               <span className="accent">
                 {data.entryCount == null
@@ -450,10 +451,11 @@ export function HeadlineLandingPage({
       </title>
       <meta
         name="description"
-        content={`${data.showName} — ${data.showSubtitle}. Entries close ${entryMomentLabel(
-          data,
-          'close'
-        )}.`}
+        content={`${data.showName} — ${data.showSubtitle}. ${
+          entryPendingReason === 'cancelled'
+            ? CANCELLED_COPY.sentence
+            : `Entries close ${entryMomentLabel(data, 'close')}.`
+        }`}
       />
       <meta property="og:title" content={`${data.clubName} · ${data.showName}`} />
       <meta property="og:description" content={data.showSubtitle} />

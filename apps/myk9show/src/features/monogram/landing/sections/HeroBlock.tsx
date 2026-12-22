@@ -88,7 +88,7 @@ export function HeroBlock({
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
   // date doesn't keep reading as still-pending after registration has closed.
   const closesLabel =
-    entryCloseDate && !entryClosed
+    entryCloseDate && countdown.closeAhead
       ? (entryWindow?.close?.monthDay ?? formatDateInTimezone(entryCloseDate, timezone, 'monthDay'))
       : null;
   const venueLabel = [venueName, venueCity].filter(Boolean).join(' · ') || venueAddress || null;
@@ -201,7 +201,12 @@ export function HeroBlock({
           <div className="mg-hero__meta-cell" style={metaCellStyle}>
             <span style={SMALLCAPS_MUTE}>Closes</span>
             <span style={META_VALUE}>
-              {closesLabel || (entryClosed ? 'Closed' : TO_BE_ANNOUNCED_LABEL)}
+              {closesLabel ||
+                (pending.kind === 'cancelled'
+                  ? pending.nav
+                  : entryClosed
+                    ? 'Closed'
+                    : TO_BE_ANNOUNCED_LABEL)}
             </span>
           </div>
           <div className="mg-hero__meta-cell" style={metaCellStyle}>

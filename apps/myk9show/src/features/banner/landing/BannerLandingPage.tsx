@@ -175,7 +175,7 @@ export function BannerLandingPage({
           flag={brandColors.flag}
           flagText={brandColors.flagText}
           flagBright={brandColors.flagBright}
-          pastShow={data.showHasHappened}
+          pastShow={data.rosterIsFinal}
         />
         <PlanSection accommodations={data.accommodations} flagText={brandColors.flagText} />
         <OnTheDaySection

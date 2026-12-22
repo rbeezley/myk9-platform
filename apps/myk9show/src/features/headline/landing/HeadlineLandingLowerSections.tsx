@@ -105,7 +105,7 @@ export function FinalCta({
         <div>
           {/* Gate on countdown.closed (not just entryCloseDate presence) so a
               past close date doesn't keep reading as still-pending after close. */}
-          {!countdown.closed && (
+          {countdown.closeAhead && (
             <div className="hd-final-tag">Closing {entryMomentLabel(data, 'close')}</div>
           )}
           <h2>

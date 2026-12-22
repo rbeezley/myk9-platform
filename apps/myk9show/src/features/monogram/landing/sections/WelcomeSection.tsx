@@ -7,6 +7,7 @@ import {
   MONOGRAM_MONOGRAM_FAMILY,
 } from '../../fonts';
 import { monogramColors, monogramSpacing } from '../../tokens';
+import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 
 interface WelcomeSectionProps {
   welcomeText: string | null;
@@ -55,6 +56,7 @@ export function WelcomeSection({
   asideEyebrow,
   asideAttribution,
 }: WelcomeSectionProps) {
+  const pending = usePendingEntryCopy();
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   const hasContent = !!welcomeText || !!asideQuote;
   if (!hasContent) return null;
@@ -104,7 +106,9 @@ export function WelcomeSection({
         >
           {paragraphs.length === 0 ? (
             <p style={{ fontStyle: 'italic', color: monogramColors.quill }}>
-              The trial chair&apos;s welcome will be published here ahead of entry close.
+              {pending.kind === 'cancelled'
+                ? pending.sentence
+                : "The trial chair's welcome will be published here ahead of entry close."}
             </p>
           ) : (
             paragraphs.map((para, i) => (

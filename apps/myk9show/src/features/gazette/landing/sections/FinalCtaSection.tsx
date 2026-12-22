@@ -33,7 +33,7 @@ export function FinalCtaSection({
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
   // date doesn't keep reading as still-pending after registration has closed.
   const closeLabel =
-    entryCloseDate && !countdown.closed
+    entryCloseDate && countdown.closeAhead
       ? (entryWindow?.close?.long ?? formatDateInTimezone(entryCloseDate, timezone, 'long'))
       : null;
 
@@ -61,7 +61,9 @@ export function FinalCtaSection({
             ? ` · Entries close ${closeLabel}`
             : countdown.closed
               ? ' · Entries closed'
-              : ' · Entries open'}
+              : pending.kind === 'cancelled'
+                ? ` · ${pending.nav}`
+                : ' · Entries open'}
         </div>
         <h2
           className="mx-auto mb-5 max-w-[18ch] text-balance"

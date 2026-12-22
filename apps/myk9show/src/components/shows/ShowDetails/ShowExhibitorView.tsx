@@ -18,6 +18,7 @@ import { SuspenseWrapper } from '@/routes/utils/SuspenseWrapper';
 import type { EntryStatus, EntryStatusInfo } from '@/utils/entryStatusUtils';
 import type { Show } from '@/types/show-types';
 import { showHeroParent } from './showHeroParent';
+import { showHeaderAccent } from './showHeaderAccent';
 import { VolunteerOfferBar, showTakesVolunteerOffers } from './VolunteerOfferBar';
 import type { HeroViewer } from '@/components/common/heroParentLink';
 
@@ -97,6 +98,7 @@ export function ShowExhibitorView({
           ShowHeader, with the exhibitor's entry status and entry buttons in its slots. */}
       <ShowHeader
         wrapName
+        accent={hasUserEntries ? showHeaderAccent(show) : undefined}
         name={show.name || 'Untitled Show'}
         organization={show.organization}
         startDate={show.startDate}

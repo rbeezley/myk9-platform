@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SHOW_NOT_PUBLISHED_LABEL } from '@/lib/showNotPublished';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
@@ -47,6 +47,13 @@ interface WaitlistEntryRow {
 
 const MY_WAITLIST_KEY = ['my-waitlist-entries'] as const;
 const MY_FOCUSED_WAITLIST_OFFER_KEY = ['my-focused-waitlist-offer'] as const;
+
+/** Whether the held list and the linked row's own read tell different stories (MYK9-3371). */
+function linkDisagrees(entries: WaitListEntry[], linkId: string, linked: WaitListEntry | null) {
+  const listed = entries.find(entry => entry.id === linkId);
+  if (linked?.status !== 'waiting' && linked?.status !== 'offered') return !!listed;
+  return listed?.status !== linked.status || listed.offerExpiresAt !== linked.offerExpiresAt;
+}
 
 interface StartWaitlistPaymentInput {
   entryId: string;
@@ -152,6 +159,8 @@ export function useMyWaitlistEntries(
       return data ? mapWaitlistEntry(data as unknown as WaitlistEntryRow, exhibitorId!) : null;
     },
     enabled: !!exhibitorId && !!focusedOfferId,
+    // A link reads its row afresh each time it is followed: that read is what notices a stale list.
+    staleTime: 0,
   });
 
   const withdraw = useMutation({
@@ -242,6 +251,27 @@ export function useMyWaitlistEntries(
   );
 
   const { refetch: refetchActiveWaitlistOffers } = query;
+
+  // The list stays the only source for held rows. When the linked row's fresh read disagrees with
+  // it, read the whole list again, once per linked read, rather than merging the two (MYK9-3371).
+  const [rereadFor, setRereadFor] = useState(0);
+  const linkedReadAt = focusedOfferQuery.dataUpdatedAt;
+  const listIsSettled = query.data !== undefined && !query.isFetching;
+  const needsReread =
+    !!focusedOfferId &&
+    focusedOffer !== undefined &&
+    !focusedOfferQuery.isFetching &&
+    listIsSettled &&
+    rereadFor !== linkedReadAt &&
+    linkDisagrees(entries, focusedOfferId, focusedOffer);
+  useEffect(() => {
+    if (!needsReread) return;
+    void refetchActiveWaitlistOffers().finally(() => setRereadFor(linkedReadAt));
+  }, [needsReread, linkedReadAt, refetchActiveWaitlistOffers]);
+  /** A followed link is still being read: don't settle on its row yet. */
+  const isSettlingLink =
+    !!focusedOfferId && (focusedOfferQuery.isFetching || query.isFetching || needsReread);
+
   const { refetch: refetchFocusedWaitlistOffer } = focusedOfferQuery;
   const refetchWaitlistOffers = useCallback(async () => {
     await refetchActiveWaitlistOffers();
@@ -259,6 +289,7 @@ export function useMyWaitlistEntries(
      */
     activePositionCount: entries.length,
     isLoading: query.isLoading || focusedOfferQuery.isLoading,
+    isSettlingLink,
     error: query.error?.message ?? focusedOfferQuery.error?.message ?? null,
     withdraw,
     startPayment,

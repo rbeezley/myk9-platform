@@ -11,7 +11,7 @@
  */
 
 import { isResultFinal } from '@myk9/core';
-import { paidAsFromRow } from '@/features/payments/pullOutMoney';
+import { leaveClassTarget } from './classRowView';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
@@ -410,27 +410,10 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 onOpenCheckIn={onOpenCheckIn}
                 editableOrderIds={editableOrderIds}
                 onEditEntry={order => onOpenEdit([order])}
-                // The show id lives on the GROUP, not the class row, so the
-                // target is assembled here — one place, rather than a showId
-                // prop threaded through every card and row.
+                // The show id lives on the GROUP, not the class row, so the target is assembled
+                // here, rather than threading a showId prop through every card and row.
                 onLeaveClass={(leavingDog, cls, classWhen) =>
-                  onLeaveClass({
-                    classId: cls.id,
-                    className: cls.name,
-                    // The row's own "when" column, carried so the chooser can
-                    // tell two same-named classes apart (round 1, lens L).
-                    classWhen,
-                    dogName: leavingDog.dogName,
-                    dogId: leavingDog.dogId,
-                    dogCardId: leavingDog.id,
-                    showId: group.showId,
-                    entryFee: cls.fee,
-                    // The RECONCILED status and the recorded method, as the card's own badge reads them.
-                    paidAs: paidAsFromRow({
-                      paymentStatus: cls.paymentStatus,
-                      paymentMethod: cls.paymentMethod,
-                    }),
-                  })
+                  onLeaveClass(leaveClassTarget(leavingDog, cls, classWhen, group.showId))
                 }
                 onClassChanged={onClassChanged}
                 onResultRevealClick={onResultRevealClick}

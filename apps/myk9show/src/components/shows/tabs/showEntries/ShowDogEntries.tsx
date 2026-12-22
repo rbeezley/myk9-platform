@@ -1,0 +1,246 @@
+/**
+ * The exhibitor's dogs at one show, with every action My Shows offers on a class (MYK9-3365).
+ *
+ * INTENT: one entry-action surface in two places. This reads the same entries as My Shows,
+ * narrowed to one show, and opens the same dialogs. No rule is decided here.
+ *
+ * @module components/shows/tabs/showEntries/ShowDogEntries
+ */
+
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuthContext } from '@/hooks/useAuthContext';
+import { useEntriesPersonId } from '@/hooks/useEntriesPersonId';
+import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
+import { useSelfCheckinMap } from '@/hooks/queries/useSelfCheckinEnabled';
+import { usePaperClaims } from '@/features/at-show/usePaperClaims';
+import { AddToCalendarDialog } from '@/features/calendar-subscribe';
+import { formatShortCalendarDate } from '@/lib/format/dates';
+import { leaveClassTarget } from '@/pages/MyEntriesPage/modules/classRowView';
+import { useMyShowsEntries } from '@/pages/MyEntriesPage/modules/useMyShowsEntries';
+import { useMyEntriesDialogs } from '@/pages/MyEntriesPage/modules/useMyEntriesDialogs';
+import { useResultReveal } from '@/pages/MyEntriesPage/modules/useResultReveal';
+import { MyEntriesDialogGroup } from '@/pages/MyEntriesPage/modules/MyEntriesDialogs';
+import { EntriesLoadErrorCard } from '@/pages/MyEntriesPage/modules/EntriesLoadErrorCard';
+import { EntriesLoadingSkeleton } from '@/pages/MyEntriesPage/modules/EntriesLoadingSkeleton';
+import { UnconfirmedReadNotice } from '@/pages/MyEntriesPage/modules/UnconfirmedReadNotice';
+import { MyShowActionsMenu } from '@/pages/MyEntriesPage/modules/MyShowActionsMenu';
+import { ShowStatusLine } from '@/pages/MyEntriesPage/modules/ShowStatusLine';
+import { useEntryCloseNow } from '@/pages/MyEntriesPage/modules/useEntryCloseNow';
+import { useMyShowJudges } from '@/pages/MyEntriesPage/modules/useMyShowJudges';
+import {
+  groupEntriesByShow,
+  indexOrdersById,
+} from '@/pages/MyEntriesPage/modules/groupEntriesByShow';
+import { buildDayCheckInContext, trialDayState } from '@/pages/MyEntriesPage/modules/dayCheckIn';
+import { deriveMyEntryCardState } from '@/pages/MyEntriesPage/modules/myEntryCardState';
+import {
+  deriveShowMoneyState,
+  refundNotesByClass,
+  refundNotesByDog,
+} from '@/pages/MyEntriesPage/modules/showMoneyState';
+import { ShowDogCard } from './ShowDogCard';
+import { useShowEntriesViewChoice } from './useShowEntriesViewChoice';
+// The class status and money lines are My Shows' own, so are their styles.
+import '@/styles/myk9-my-shows.css';
+
+export interface ShowDogEntriesProps {
+  showId: string;
+  /** The day-by-day view (`WhereToBe`). */
+  byDay: ReactNode;
+  /** Set on a move-up destination row, keyed by entry id. */
+  movedUpFromByEntryId: ReadonlyMap<string, string>;
+}
+
+const VIEW_BUTTON =
+  'min-h-[44px] px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 ' +
+  'focus-visible:ring-inset focus-visible:ring-primary';
+
+export function ShowDogEntries({ showId, byDay, movedUpFromByEntryId }: ShowDogEntriesProps) {
+  const { user } = useAuthContext();
+  const data = useMyShowsEntries();
+  const { entries, source, isLoading, isError, refreshing, refreshEntries } = data;
+  const orders = useMemo(() => entries.filter(e => e.showId === showId), [entries, showId]);
+  const group = useMemo(() => groupEntriesByShow(orders)[0], [orders]);
+  const now = useEntryCloseNow(orders, true);
+
+  const classes = useMemo(() => group?.dogs.flatMap(dog => dog.classes) ?? [], [group]);
+  const selfCheckinByClassId = useSelfCheckinMap(
+    useMemo(
+      () => [...new Set(classes.filter(c => !c.isScored).flatMap(c => c.classId ?? []))],
+      [classes]
+    )
+  );
+  const judgeByClassId = useMyShowJudges(
+    useMemo(() => [{ showId, classIds: classes.flatMap(c => c.classId ?? []) }], [showId, classes])
+  );
+  const { paperClassIds } = usePaperClaims([showId]);
+
+  const ownerId = useEntriesPersonId() ?? '';
+  const { dogs } = useDogStoreCompat();
+  const photoByDogId = useMemo(() => new Map(dogs.map(dog => [dog.id, dog.imageUrl])), [dogs]);
+
+  const dialogs = useMyEntriesDialogs({
+    updateEntryCheckIn: data.updateEntryCheckIn,
+    refreshEntries,
+  });
+  const reveal = useResultReveal(orders);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+
+  const hasClassToday = classes.some(
+    cls =>
+      cls.status === 'entered' && trialDayState(cls.trialDate, cls.trialTimezone, now) === 'today'
+  );
+  const [view, chooseView] = useShowEntriesViewChoice(showId, hasClassToday);
+
+  const renderDogs = () => {
+    if (isLoading) return <EntriesLoadingSkeleton />;
+    if (!group) {
+      return isError ? (
+        <EntriesLoadErrorCard refreshing={refreshing} onRetry={refreshEntries} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Your class actions are not available here yet.{' '}
+          <Link to="/exhibitor/entries" className="font-medium text-primary hover:underline">
+            Open My Shows
+          </Link>
+        </p>
+      );
+    }
+
+    const checkInContext = buildDayCheckInContext(group, now, selfCheckinByClassId);
+    const money = deriveShowMoneyState(orders, now, source);
+    const moneyUnknown = money.kind === 'unknown';
+    const orderStates = group.orders.map(order => ({
+      order,
+      state: deriveMyEntryCardState(order, now, selfCheckinByClassId),
+    }));
+    const editableOrders = orderStates.filter(s => s.state.canEdit).map(s => s.order);
+    const entryWindowText =
+      editableOrders.length > 0 && group.entryCloseDate
+        ? `Change entries through ${formatShortCalendarDate(group.entryCloseDate)}`
+        : !checkInContext.isPastShow && orderStates.some(s => s.state.canRequestPostDeadlineHelp)
+          ? 'Entries closed'
+          : null;
+    const refunds = refundNotesByDog(group.orders, source);
+    const classRefunds = refundNotesByClass(group.orders, source);
+    const ordersById = indexOrdersById(group);
+    const row = {
+      showId,
+      checkInContext,
+      showTrialNumber: new Set(classes.map(c => c.trialNumber).filter(Boolean)).size > 1,
+      seenResultReleaseKeys: reveal.seenResultReleaseKeys,
+      editableOrderIds: new Set(editableOrders.map(order => order.id)),
+      onOpenCheckIn: dialogs.openCheckIn,
+      onEditEntry: dialogs.openEdit,
+      onOpenReceipt: (order: (typeof orders)[number]) => dialogs.openReceipt(order, money.kind),
+      onClassChanged: refreshEntries,
+      onResultRevealClick: reveal.openResultReveal,
+    };
+
+    return (
+      <div className="space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <ShowStatusLine
+              money={money}
+              orders={orders}
+              showId={showId}
+              isPastShow={checkInContext.isPastShow}
+              entryWindowText={entryWindowText}
+              awayFromMyShows
+            />
+          </div>
+          <MyShowActionsMenu
+            showId={showId}
+            showName={group.showName}
+            isShowUnreadable={group.isShowUnreadable}
+            hasEditableOrders={editableOrders.length > 0}
+            hasOrders={group.orders.length > 0}
+            isPastShow={checkInContext.isPastShow}
+            onOpenEdit={() => dialogs.openEdit(editableOrders)}
+            onOpenReceipts={() => dialogs.openReceipt(group.orders, money.kind)}
+            onAddToCalendar={() => setCalendarOpen(true)}
+          />
+        </div>
+        {moneyUnknown && (
+          <UnconfirmedReadNotice detail="Payment amounts are hidden until we can confirm them." />
+        )}
+        {group.dogs.map(dog => (
+          <ShowDogCard
+            key={dog.dogId}
+            dog={dog}
+            imageUrl={photoByDogId.get(dog.dogId)}
+            allOrders={orders}
+            ordersById={ordersById}
+            isShowCancelled={group.isShowCancelled}
+            moneyUnknown={moneyUnknown}
+            refundNote={refunds[dog.dogId]}
+            classRefunds={classRefunds}
+            judgeByClassId={judgeByClassId}
+            paperClassIds={paperClassIds}
+            movedUpFromByEntryId={movedUpFromByEntryId}
+            row={row}
+            onCheckInDay={dialogs.checkInClassesForDay}
+            onLeaveClass={(leavingDog, cls, classWhen) =>
+              dialogs.openLeaveClass(leaveClassTarget(leavingDog, cls, classWhen, showId))
+            }
+          />
+        ))}
+        {calendarOpen && (
+          <AddToCalendarDialog
+            open={calendarOpen}
+            onOpenChange={setCalendarOpen}
+            showId={showId}
+            showName={group.showName}
+          />
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div
+        role="group"
+        aria-label="How to list your entries"
+        className="inline-flex overflow-hidden rounded-xl border border-border"
+      >
+        {(['dog', 'day'] as const).map(option => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={view === option}
+            onClick={() => chooseView(option)}
+            className={`${VIEW_BUTTON} ${view === option ? 'bg-primary/10 text-primary' : 'text-foreground'}`}
+          >
+            {option === 'dog' ? 'By dog' : 'By day'}
+          </button>
+        ))}
+      </div>
+
+      {view === 'day' ? byDay : renderDogs()}
+
+      {/* Outside the view switch so a dialog never unmounts under the exhibitor. */}
+      <MyEntriesDialogGroup
+        user={user}
+        checkInDialog={dialogs.checkInDialog}
+        onCloseCheckIn={dialogs.closeCheckIn}
+        onUpdateCheckInStatus={dialogs.submitCheckInStatus}
+        editDialog={dialogs.editDialog}
+        onCloseEdit={dialogs.closeEdit}
+        onEntryUpdated={dialogs.entryUpdated}
+        receiptDialog={dialogs.receiptDialog}
+        onCloseReceipt={dialogs.closeReceipt}
+        leaveClassDialog={dialogs.leaveClassDialog}
+        onCloseLeaveClass={dialogs.closeLeaveClass}
+        resultRevealModel={reveal.resultRevealModel}
+        onCloseResultReveal={reveal.closeResultReveal}
+        onResultRevealSeen={reveal.markSeen}
+        addDogOpen={dialogs.addDogOpen}
+        onCloseAddDog={dialogs.closeAddDog}
+        currentUserPersonId={ownerId}
+      />
+    </div>
+  );
+}

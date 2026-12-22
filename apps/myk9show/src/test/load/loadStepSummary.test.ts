@@ -132,8 +132,23 @@ it('keeps unavailable telemetry explicit for older runs', () => {
 });
 
 it('withholds comparison for a simultaneous dispatch even when starts spread out', () => {
-  const observation = passingG9Observation();
+  const base = passingG9Observation();
+  const observation = passingG9Observation({
+    sessionLifecycle: {
+      ...base.sessionLifecycle,
+      activityIntervals: base.sessionLifecycle.activityIntervals.map(interval => ({
+        ...interval,
+        origin: 'browser' as const,
+        startedAtMs: 1000 + interval.sequence * 100,
+        finishedAtMs: 60000,
+      })),
+    },
+  });
+  expect(evaluateLoadResult(G9_NORMAL_SCENARIO, observation).verdict).toBe('pass');
   const evaluation = evaluateLoadResult(G9_NORMAL_SCENARIO, observation, 'simultaneous');
+  expect(evaluation.notComparableReasons).toEqual([
+    'Configured simultaneous start is not comparable with the ramped G9 contract.',
+  ]);
   expect(evaluation.verdict).toBe('not-comparable');
   expect(
     renderLoadStepSummary({ ...evidence({}), evaluation, observation, startMode: 'simultaneous' })

@@ -378,8 +378,7 @@ browsers and virtual readers, and states that every session was prepared and
 warm before the first start. The default start is unchanged (browsers ramped
 over the scenario's ramp, virtual readers at the barrier). Set
 `LOAD_TEST_START_MODE=simultaneous` for the separate scenario in which every
-browser starts at the barrier; an unknown value is refused. The workflow does
-not expose it yet, so runs through it are always ramped.
+browser starts at the barrier. The runner refuses unknown values.
 
 ### Request traffic, database waits and comparing runs (MYK9-3229)
 
@@ -406,9 +405,10 @@ The evidence adds "Browser request traffic" (`loadRequestTraffic.ts`) and
 API readers), the same role mix, browsers ramped over the scenario's 120 s ramp,
 warm devices, the same thresholds. The workflow's `start_mode` input is `ramped`
 by default and carries through a step series; `simultaneous` starts every browser
-at the barrier and is a separate scenario. "How sessions started" in the evidence
-states which one ran from measured start times, so a run is never read as a
-stronger start than it was.
+at the barrier. Both reports show the configured mode alongside measured start
+times. A simultaneous dispatch cannot establish the ramped G9 ceiling, even if
+browser starts spread out. Older records show an unknown configured mode and
+retain the measured comparison.
 
 After a forced workflow cancellation, verify that the cleanup job completed.
 If GitHub itself prevented cleanup from running, manually restore the approved

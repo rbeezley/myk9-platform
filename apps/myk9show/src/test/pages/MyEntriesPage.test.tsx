@@ -1530,14 +1530,23 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
 
   it('shows the position — not the "nothing to do" empty state — under the Waitlist filter', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<MyEntriesPage />);
+    // Arrive on an old `?tab=` link so the When row is on screen, then go back to All:
+    // its count must still include the position under the Waitlist filter.
+    renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=upcoming');
 
     await screen.findByRole('radiogroup', { name: /filter by entry status/i });
+    await user.click(
+      within(screen.getByRole('radiogroup', { name: /filter by time/i })).getByRole('radio', {
+        name: /^all/i,
+      })
+    );
     await user.click(waitlistChip());
 
     expect(await screen.findByText('My Waitlist Positions')).toBeInTheDocument();
     expect(screen.getByText('Juni')).toBeInTheDocument();
     const filteredSection = screen.getByTestId('entries-filter-section');
+    const timeAxis = within(filteredSection).getByRole('radiogroup', { name: /filter by time/i });
+    expect(within(timeAxis).getByRole('radio', { name: /^all\s*1$/i })).toBeInTheDocument();
     expect(within(filteredSection).getByText('My Waitlist Positions')).toBeInTheDocument();
     expect(within(filteredSection).getByRole('status')).toHaveTextContent('1 waitlist position');
     expect(screen.getAllByText('My Waitlist Positions')).toHaveLength(1);

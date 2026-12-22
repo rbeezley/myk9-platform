@@ -186,6 +186,8 @@ test.describe('My Shows Page - Filter Structure', () => {
   // The combination the old six-tab strip could not express: picking a status
   // then a time replaced the filter instead of refining it.
   test('status filter composes with the time filter instead of replacing it', async ({ page }) => {
+    // Start on Completed, so picking Upcoming below is a real change of time filter.
+    await navigateToMyShows(page, '?tab=completed');
     await statusAxis(page)
       .getByRole('radio', { name: /^Accepted/ })
       .click();

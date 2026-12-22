@@ -50,9 +50,14 @@ export function buildSportTrails(
   return { tracks, others };
 }
 
-/** The step the dog is working on: the first unearned one it may work toward. */
+/**
+ * The step the dog is working on: the first unearned one it may work toward that has a run, else
+ * the first it may work toward. UKC and ASCA element titles have no prerequisite, so a dog can
+ * have runs at a level above an empty one.
+ */
 export function currentStep(steps: TitleProgressResult[]): TitleProgressResult | undefined {
-  return steps.find(step => !step.isEarned && step.prerequisiteMet);
+  const open = steps.filter(step => !step.isEarned && step.prerequisiteMet);
+  return open.find(step => step.earnedLegs > 0) ?? open[0];
 }
 
 export function remainingLine(title: TitleProgressResult): string {
@@ -69,8 +74,8 @@ export function elementTitlesLine(title: TitleProgressResult): string {
 
 export function stepState(step: TitleProgressResult, current: TitleProgressResult | undefined) {
   if (step.isEarned) return 'Counted';
-  if (step === current) return step.earnedLegs > 0 ? 'In progress' : 'Next';
-  return 'Later';
+  if (step.earnedLegs > 0 && step.prerequisiteMet) return 'In progress';
+  return step === current ? 'Next' : 'Later';
 }
 
 export function otherTitleLine(title: TitleProgressResult): string {

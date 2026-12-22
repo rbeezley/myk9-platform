@@ -374,7 +374,13 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
           onStatusDialogOpen={canEditDog ? openStatusDialog : undefined}
           headingRef={headingRef}
           enterShowHref={enterShowHref}
-          career={<DogCareer dogId={updatedDog.id} seesWholeHistory={isPrimaryOwner} />}
+          career={
+            <DogCareer
+              dogId={updatedDog.id}
+              seesWholeHistory={isPrimaryOwner}
+              linked={!isSecretary}
+            />
+          }
         />
         {/* About sits beside the content where the page has room for both, below it where it
             does not. Measured on this box, so a list's detail pane decides for itself. */}

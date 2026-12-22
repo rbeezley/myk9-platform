@@ -71,6 +71,15 @@ describe('buildSportTrails', () => {
     expect(currentStep(container!.steps)?.titleId).toBe('SCA');
   });
 
+  it('works toward a higher title with runs when an open one below has none', () => {
+    const steps = [
+      title('NC', 1, { prerequisiteMet: true }),
+      title('AC', 2, { prerequisiteMet: true, earnedLegs: 1, requiredLegs: 2 }),
+    ];
+
+    expect(currentStep(steps)?.titleId).toBe('AC');
+  });
+
   it('says what is left, for runs and for element titles', () => {
     expect(remainingLine(progress[0]!)).toBe('1 more qualifying run to earn SCA');
     expect(elementTitlesLine(progress[3]!)).toBe('1 of 2 element titles. Still needs SIN');
@@ -85,7 +94,7 @@ describe('title wording', () => {
 
     expect(stepState(counted, next)).toBe('Counted');
     expect(stepState(next, next)).toBe('Next');
-    expect(stepState({ ...next, earnedLegs: 1 }, undefined)).toBe('Later');
+    expect(stepState({ ...next, earnedLegs: 1, prerequisiteMet: true }, later)).toBe('In progress');
     expect(stepState(later, next)).toBe('Later');
   });
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import type { QualifyingLeg, TitleProgressResult } from '@/services/titleEngine';
 import { formatDateMMDDYYYY } from '@/utils/dateFormat';
@@ -16,6 +16,14 @@ const TitleTrail: React.FC<TitleTrailProps> = ({ heading, track }) => {
   const working = current && current.earnedLegs > 0 ? current : undefined;
   const [chosen, setChosen] = useState<string | null>(null);
   const selected = track.steps.find(step => step.titleId === chosen) ?? working;
+  const trail = useRef<HTMLOListElement>(null);
+
+  // A long trail is wider than a phone: start with the step being worked on in view.
+  useEffect(() => {
+    const list = trail.current;
+    const step = list?.querySelector<HTMLElement>('[data-current]');
+    if (list && step) list.scrollLeft = step.offsetLeft - (list.clientWidth - step.clientWidth) / 2;
+  }, [current?.titleId]);
 
   return (
     <div>
@@ -24,23 +32,29 @@ const TitleTrail: React.FC<TitleTrailProps> = ({ heading, track }) => {
         <p className="mt-1 font-semibold text-primary">{remainingLine(working)}</p>
       )}
 
-      <ol className="dog-trail">
+      <ol className="dog-trail" ref={trail}>
         {track.steps.map(step => {
           const state = stepState(step, current);
+          const ringed = !step.isEarned && (step === current || state === 'In progress');
+          const count = ringed ? `, ${step.earnedLegs} of ${step.requiredLegs}` : '';
           return (
-            <li key={step.titleId} className="dog-trail-step">
+            <li
+              key={step.titleId}
+              className="dog-trail-step"
+              data-current={step === current || undefined}
+            >
               <button
                 type="button"
                 className="dog-trail-button"
                 aria-pressed={selected === step}
-                aria-label={`${step.fullName}: ${state}`}
+                aria-label={`${step.abbreviation}, ${step.fullName}: ${state}${count}`}
                 onClick={() => setChosen(step.titleId)}
               >
                 {step.isEarned ? (
                   <span className="dog-trail-dot dog-trail-earned">
                     <Check className="h-5 w-5" aria-hidden="true" />
                   </span>
-                ) : step === current ? (
+                ) : ringed ? (
                   <ProgressRing have={step.earnedLegs} need={step.requiredLegs} size="small" />
                 ) : (
                   <span className="dog-trail-dot dog-trail-later" />
@@ -61,6 +75,10 @@ const TitleTrail: React.FC<TitleTrailProps> = ({ heading, track }) => {
 function TitleRuns({ title }: { title: TitleProgressResult }) {
   return (
     <div className="mt-2 rounded-xl border bg-card p-4">
+      <p className="text-sm text-muted-foreground">
+        {title.fullName}
+        {title.earnedDate && `, counted ${formatDateMMDDYYYY(title.earnedDate)}`}
+      </p>
       <p className="font-semibold">
         {title.isEarned
           ? `Runs counted for ${title.abbreviation}`

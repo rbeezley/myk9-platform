@@ -55,7 +55,7 @@ describe('useDogCareerNumbers', () => {
     expect(numbers().qualifyingRuns).toBe(1);
   });
 
-  it('counts shows once, leaving out withdrawn and deleted entries', () => {
+  it('counts shows once, leaving out withdrawn, waitlisted and deleted entries', () => {
     reads.entries = {
       verified: true,
       rows: [
@@ -64,6 +64,9 @@ describe('useDogCareerNumbers', () => {
         { show: { id: 'b' }, entry_status: 'accepted' },
         { show_id: 'c', entry_status: 'withdrawn' },
         { show_id: 'd', entry_status: 'accepted', deleted_at: '2026-01-01' },
+        { show_id: 'e', entry_status: 'waitlisted' },
+        { show_id: 'f', entry_status: 'promotion-expired' },
+        { show_id: 'g', entry_status: 'pending-payment' },
       ],
     };
 

@@ -99,8 +99,8 @@ const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId, owne
             <div className="space-y-6">
               <p className="text-sm text-muted-foreground">
                 myK9&rsquo;s count, from released results of shows run in myK9 and results added by
-                hand. Runs not recorded here are not counted. Titles on record are listed under
-                Achievements.
+                hand. Runs not recorded here, or that your account cannot see, are not counted.
+                Titles on record are listed under Achievements.
               </p>
               <PendingReleaseNote count={unreleasedCount} />
               {sports.map(template => (

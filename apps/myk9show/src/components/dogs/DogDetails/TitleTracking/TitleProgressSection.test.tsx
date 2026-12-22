@@ -100,7 +100,7 @@ describe('TitleProgressSection', () => {
     expect(screen.getByRole('heading', { name: 'AKC Scent Work: Container' })).toBeInTheDocument();
     expect(screen.getByText('1 more qualifying run to earn SCN')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Scent Work Container Novice: In progress' })
+      screen.getByRole('button', { name: 'SCN, Scent Work Container Novice: In progress, 2 of 3' })
     ).toHaveAttribute('aria-pressed', 'true');
   });
 

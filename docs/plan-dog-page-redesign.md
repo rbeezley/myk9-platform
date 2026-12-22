@@ -64,7 +64,7 @@ Header numbers. Each shows a dash until its read has answered, never a zero:
 
 - **Qualifying runs:** qualified results of shows run in myK9 that the secretary has posted, plus qualified results added by hand. Full history, not the recent list.
 - **Titles earned:** the number of recorded achievements. Nothing the title engine computes is added.
-- **Shows entered:** distinct shows with an entry that is not deleted, withdrawn, scratched or otherwise out, upcoming ones included. Read only from a verified online answer.
+- **Shows entered:** distinct shows with an entry that stands (not deleted, withdrawn, scratched or turned down, and not waiting for a spot), upcoming ones included. A dog pulled on show day still entered. Read only from a verified online answer.
 
 Anyone but the primary owner reads "Counts cover only what your account can see": hand-added results are private to whoever added them, and co-owners and show staff read part of the history.
 

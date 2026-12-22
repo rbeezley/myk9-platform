@@ -8,10 +8,30 @@ interface DogCareerProps {
   dogId: string;
   /** The primary owner can read the dog's whole history; anyone else may see part of it. */
   seesWholeHistory: boolean;
+  /** False where the page has no Shows or Titles tab to open (the secretary's view). */
+  linked: boolean;
+}
+
+function Stat({
+  to,
+  className,
+  children,
+}: {
+  to: string | undefined;
+  className: string;
+  children: React.ReactNode;
+}) {
+  return to ? (
+    <Link to={to} replace className={className}>
+      {children}
+    </Link>
+  ) : (
+    <span className={className}>{children}</span>
+  );
 }
 
 /** Recorded titles and the three career numbers, under the header's actions. */
-const DogCareer: React.FC<DogCareerProps> = ({ dogId, seesWholeHistory }) => {
+const DogCareer: React.FC<DogCareerProps> = ({ dogId, seesWholeHistory, linked }) => {
   const { qualifyingRuns, titlesEarned, showsEntered, recordedTitles } = useDogCareerNumbers(dogId);
   const showsHref = useDogSectionHref('shows');
   const titlesHref = useDogSectionHref('titles');
@@ -25,26 +45,33 @@ const DogCareer: React.FC<DogCareerProps> = ({ dogId, seesWholeHistory }) => {
   return (
     <div className="dog-career">
       {recordedTitles.length > 0 && (
-        <ul aria-label="Recorded titles" className="dog-titles">
+        <div className="dog-titles">
           <Award className="h-5 w-5 shrink-0 self-center" aria-hidden="true" />
-          {recordedTitles.map(title => (
-            <li key={title.id}>
-              <Link to={titlesHref} replace className="dog-title-chip">
-                {title.title}
-              </Link>
-            </li>
-          ))}
-        </ul>
+          <ul aria-label="Recorded titles" className="contents">
+            {recordedTitles.map(title => (
+              <li key={title.id}>
+                <Stat to={linked ? titlesHref : undefined} className="dog-title-chip">
+                  {title.title}
+                </Stat>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <ul className="dog-numbers">
         {numbers.map(({ label, value, href }) => (
           <li key={label}>
-            <Link to={href} replace className="dog-number">
+            <Stat to={linked ? href : undefined} className="dog-number">
               <span className="text-3xl font-bold">
-                {value ?? <span aria-label="Not available">&ndash;</span>}
+                {value ?? (
+                  <>
+                    <span aria-hidden="true">&ndash;</span>
+                    <span className="sr-only">Not available</span>
+                  </>
+                )}
               </span>
               <span className="text-sm text-muted-foreground">{label}</span>
-            </Link>
+            </Stat>
           </li>
         ))}
       </ul>

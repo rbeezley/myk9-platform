@@ -7,7 +7,11 @@ import { useExhibitorResults } from '@/hooks/queries/useExhibitorResults';
 import { onlyReleasedResults } from '@/hooks/queries/releasedExhibitorResults';
 import { useQualifyingManualResultsQuery } from '@/hooks/queries/useManualResultsDatabase';
 import { useAchievements } from '@/hooks/queries/useAchievementsDatabase';
-import { isExpectedEntry } from '@/features/_shared/entryAccounting';
+import {
+  getEntryStatusKind,
+  isOpenWaitlistOfferEntry,
+  isRemovedStatus,
+} from '@/services/entryDisplay/entryDisplaySelectors';
 import type { DogActivityEntry } from '@/features/_shared/dogActivity';
 import type { Achievement } from '@/types/achievement';
 
@@ -17,6 +21,17 @@ interface DogCareerNumbers {
   showsEntered: number | null;
   /** The recorded titles, oldest first. */
   recordedTitles: Achievement[];
+}
+
+/** An entry that stands: not deleted, taken out or turned down, and not still waiting for a spot. */
+function isEntered(entry: DogActivityEntry): boolean {
+  const kind = getEntryStatusKind(entry.entry_status);
+  return (
+    !entry.deleted_at &&
+    !isRemovedStatus(kind) &&
+    kind !== 'waitlist' &&
+    !isOpenWaitlistOfferEntry(entry.entry_status)
+  );
 }
 
 export function useDogCareerNumbers(dogId: string): DogCareerNumbers {
@@ -38,12 +53,7 @@ export function useDogCareerNumbers(dogId: string): DogCareerNumbers {
     ? new Set(
         entries.data.rows
           .map(row => row as unknown as DogActivityEntry)
-          .filter(row =>
-            isExpectedEntry({
-              entry_status: row.entry_status ?? undefined,
-              deleted_at: row.deleted_at ?? undefined,
-            })
-          )
+          .filter(isEntered)
           .map(row => row.show_id ?? row.show?.id)
           .filter(Boolean)
       ).size

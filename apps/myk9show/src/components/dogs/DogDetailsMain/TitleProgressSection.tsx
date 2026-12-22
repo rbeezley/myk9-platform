@@ -64,7 +64,7 @@ const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId }) =>
         ))}
       </ul>
       <p className="mt-2 text-sm text-muted-foreground">
-        myK9&rsquo;s count of qualifying runs recorded here.
+        myK9&rsquo;s count of the qualifying runs your account can see here.
       </p>
     </section>
   );

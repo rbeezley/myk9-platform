@@ -71,6 +71,9 @@ vi.mock('@/components/notifications/NotificationCenter', () => ({
 }));
 vi.mock('@/components/notifications/ToastContainer', () => ({ ToastContainer: () => null }));
 vi.mock('@/components/layout/AppToaster', () => ({ AppToaster: () => null }));
+vi.mock('@/features/first-download/FirstDownloadGate', () => ({
+  FirstDownloadGate: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock('./components/pwa/PWAInstallBanner', () => ({ PWAInstallBanner: () => null }));
 vi.mock('./components/common/RbacOfflineNotice', () => ({ RbacOfflineNotice: () => null }));
 vi.mock('./services/error/GlobalErrorHandler', () => ({

@@ -28,7 +28,6 @@ import {
 } from '@/context/ReplicationSyncContext';
 import {
   ReplicatedTable,
-  SyncCacheWriter,
   abortableWait,
   configureConflictSurfacing,
   isShortOnlyFailure,
@@ -40,6 +39,15 @@ import {
 } from '@myk9/replication';
 import { toast } from 'sonner';
 import { createConcurrencyLimiter } from './createConcurrencyLimiter';
+import { ensureAuthenticatedEntryResultReplicaVersion } from './entryResultReplicaVersion';
+import {
+  clearSavedData,
+  finishFirstDownload,
+  isFirstDownload,
+  resetFirstDownload,
+  runInBatches,
+  waitBeforeFirstDownload,
+} from '@/features/first-download/firstDownload';
 import { showConflictNotice } from './conflictNotice';
 import { showFailedWriteNotice } from './failedWriteNotice';
 import { showConflictSurfacingEnabled } from '@/features/show-presence/conflictSurfacingFlag';
@@ -150,9 +158,6 @@ export const MAX_PARALLEL_TABLE_DOWNLOADS = 4;
 
 const REPLICATED_TABLE_NAMES = REPLICATED_TABLES.map(({ name }) => name);
 const REPLICATED_TABLE_NAME_SET: ReadonlySet<string> = new Set(REPLICATED_TABLE_NAMES);
-const ENTRY_RESULT_REPLICA_VERSION_KEY = 'myk9:entry-result-replica-version';
-const ENTRY_RESULT_REPLICA_VERSION = '20260620-authenticated-entry-results-view-v2';
-let entryResultReplicaVersionPromise: Promise<void> | null = null;
 
 // Connect the shared MutationManager (owned by sharedMutationManager.ts so
 // hooks can import it read-only) to all replicated tables.
@@ -177,67 +182,6 @@ configureRemoteCountCadence({ everyPass: !features.replicationCountCadence });
  */
 function warnRecoveredFromEmptyReplica(tableName: string): void {
   logger.warn('Replica recovered from unexpected empty state', 'replication', { tableName });
-}
-
-async function applyAuthenticatedEntryResultReplicaVersion(signal?: AbortSignal): Promise<void> {
-  if (typeof window === 'undefined') return;
-  // MYK9-1624: an aborted pass (offline, unmount) starts nothing destructive.
-  if (signal?.aborted) return;
-
-  try {
-    if (
-      window.localStorage.getItem(ENTRY_RESULT_REPLICA_VERSION_KEY) === ENTRY_RESULT_REPLICA_VERSION
-    ) {
-      return;
-    }
-  } catch (error) {
-    logger.warn('Could not read entry result replica version', 'replication', { error });
-  }
-
-  const pendingCount = await mutationManager.getPendingCount();
-  if (pendingCount > 0) {
-    logger.warn(
-      'Deferring entry result replica refresh while mutations are pending',
-      'replication',
-      {
-        pendingCount,
-      }
-    );
-    return;
-  }
-
-  const existingEntryIds = await replicatedEntriesTable.getAllLocalIds();
-  // Re-checked after the awaits above and right before the clear: offline
-  // downloads cannot refill a cache this empties (show-day data loss), and the
-  // version marker below must not claim a refresh that never happened.
-  if (signal?.aborted) return;
-  if (existingEntryIds.size > 0) {
-    await new SyncCacheWriter(replicatedEntriesTable, signal).clear();
-  }
-
-  try {
-    window.localStorage.setItem(ENTRY_RESULT_REPLICA_VERSION_KEY, ENTRY_RESULT_REPLICA_VERSION);
-  } catch (error) {
-    logger.warn('Could not persist entry result replica version', 'replication', { error });
-  }
-
-  logger.info('Entry result replica cache refreshed for authenticated result view', 'replication');
-}
-
-async function ensureAuthenticatedEntryResultReplicaVersion(signal?: AbortSignal): Promise<void> {
-  if (entryResultReplicaVersionPromise) {
-    return entryResultReplicaVersionPromise;
-  }
-
-  const operation = applyAuthenticatedEntryResultReplicaVersion(signal);
-  entryResultReplicaVersionPromise = operation;
-  try {
-    await operation;
-  } finally {
-    if (entryResultReplicaVersionPromise === operation) {
-      entryResultReplicaVersionPromise = null;
-    }
-  }
 }
 
 export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = ({
@@ -306,10 +250,12 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         lastAuthUserIdRef.current = resolvedUserId;
         authGenerationRef.current += 1;
         replicaWarmRef.current = false;
+        resetFirstDownload();
       }
       // One user's download-failure history never carries to the next (MYK9-2748).
       if (event === 'SIGNED_OUT') {
         cancelPassForAccountChange();
+        clearSavedData();
         replicaWarmRef.current = false;
         failedDownloadTablesRef.current = new Set();
         toastedFailuresRef.current.clear();
@@ -520,6 +466,13 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           endAbortedPass(selectedNames);
           return;
         }
+        // MYK9-3354: a new device waits its random share, then downloads in batches.
+        const firstDownload = !targets && !onlyTables && (await isFirstDownload());
+        if (firstDownload) await waitBeforeFirstDownload(signal);
+        if (signal.aborted) {
+          endAbortedPass(selectedNames);
+          return;
+        }
         // MYK9-3017: one "what changed?" probe; a settled table nothing moved in skips its read.
         const changeProbe = targets
           ? new Map<string, ChangeProbeAnswer>()
@@ -534,51 +487,61 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         // MYK9-3015: at most MAX_PARALLEL_TABLE_DOWNLOADS reads per device at once (full and
         // scoped passes alike), started in table order so shows, trials, classes and entries land
         // first. A table that has not started when the pass aborts never starts.
-        const syncResults = await Promise.all(
-          selectedTables.map(({ name, table, scope }) =>
-            tableDownloadLimiter.run(async () => {
+        const download = ({ name, table, scope }: (typeof selectedTables)[number]) =>
+          tableDownloadLimiter.run(async () => {
+            if (signal.aborted)
+              return { name, ok: false, error: 'AbortError', recoveredFromEmptyReplica: false };
+            try {
+              // Bounded by the pass signal whatever a table does after its download.
+              const probe = changeProbe.get(name);
+              const options = probe ? { signal, changeProbe: probe } : { signal };
+              // A sync that joins a read already running started earlier than we can know.
+              const joined =
+                name === 'entries' && !!replicatedEntriesTable.whenShowSyncSettles?.(scope);
+              const startedAt = performance.now();
+              const result = await abortableWait(table.sync(scope, options), signal);
+              if (scope && !joined && result.success && !signal.aborted)
+                noteScopedRead(name, scope, startedAt);
+              // MYK9-2906: a full pass publishes each table the moment its own download lands,
+              // so a cold device's screens stop waiting on the slowest unrelated table.
+              if (!targets && result.success && !signal.aborted) publishTableSynced(name);
+              return {
+                name,
+                ok: result.success,
+                error: result.error,
+                recoveredFromEmptyReplica: result.recoveredFromEmptyReplica ?? false,
+                shortReplica: isShortOnlyFailure(result),
+              };
+            } catch (err) {
               if (signal.aborted)
                 return { name, ok: false, error: 'AbortError', recoveredFromEmptyReplica: false };
-              try {
-                // Bounded by the pass signal whatever a table does after its download.
-                const probe = changeProbe.get(name);
-                const options = probe ? { signal, changeProbe: probe } : { signal };
-                // A sync that joins a read already running started earlier than we can know.
-                const joined =
-                  name === 'entries' && !!replicatedEntriesTable.whenShowSyncSettles?.(scope);
-                const startedAt = performance.now();
-                const result = await abortableWait(table.sync(scope, options), signal);
-                if (scope && !joined && result.success && !signal.aborted)
-                  noteScopedRead(name, scope, startedAt);
-                // MYK9-2906: a full pass publishes each table the moment its own download lands,
-                // so a cold device's screens stop waiting on the slowest unrelated table.
-                if (!targets && result.success && !signal.aborted) publishTableSynced(name);
-                return {
-                  name,
-                  ok: result.success,
-                  error: result.error,
-                  recoveredFromEmptyReplica: result.recoveredFromEmptyReplica ?? false,
-                  shortReplica: isShortOnlyFailure(result),
-                };
-              } catch (err) {
-                if (signal.aborted)
-                  return { name, ok: false, error: 'AbortError', recoveredFromEmptyReplica: false };
-                logger.error('Table sync threw', 'replication', { name }, err as Error);
-                return {
-                  name,
-                  ok: false,
-                  error: err instanceof Error ? err.message : String(err),
-                  recoveredFromEmptyReplica: false,
-                };
-              }
-            })
-          )
-        );
+              logger.error('Table sync threw', 'replication', { name }, err as Error);
+              return {
+                name,
+                ok: false,
+                error: err instanceof Error ? err.message : String(err),
+                recoveredFromEmptyReplica: false,
+              };
+            }
+          });
+        const publishOutcome = (result: Awaited<ReturnType<typeof download>>) => {
+          if (signal.aborted) return;
+          const { tableStatusUpdates } = classifyTableSyncResults([result], isAbortSyncError);
+          setStatus(prev => ({
+            ...prev,
+            tablesStatus: { ...prev.tablesStatus, ...tableStatusUpdates },
+          }));
+        };
+        const syncResults = firstDownload
+          ? await runInBatches(selectedTables, download, signal, publishOutcome)
+          : await Promise.all(selectedTables.map(download));
 
         if (signal.aborted) {
           endAbortedPass(selectedNames);
           return;
         }
+
+        if (firstDownload) finishFirstDownload();
 
         const { tableStatusUpdates, downloadFailures, recoveredTables, abortedTables } =
           classifyTableSyncResults(syncResults, isAbortSyncError);

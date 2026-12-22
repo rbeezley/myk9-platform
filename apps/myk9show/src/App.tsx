@@ -55,6 +55,7 @@ import { NewRoleStepBanner } from './components/exhibitor/NewRoleStepBanner';
 import { GlobalErrorHandler } from './services/error/GlobalErrorHandler';
 import { ScoresNotSentNotice } from '@/features/at-show/scoresNotSent/ScoresNotSentNotice';
 import { ScoreReporters } from '@/features/at-show/scoresNotSent/ScoreReporters';
+import { FirstDownloadGate } from '@/features/first-download/FirstDownloadGate';
 
 // Debug utilities - only load in development
 if (import.meta.env.DEV) {
@@ -260,7 +261,7 @@ function App() {
                         // is signed in on the device driving it (MYK9-3303).
                         <Outlet />
                       ) : (
-                        <>
+                        <FirstDownloadGate>
                           <PWAInstallBanner />
                           <RbacOfflineNotice />
                           <AppHeader />
@@ -274,7 +275,7 @@ function App() {
                                 end of the document so it reserves its own room there and
                                 never covers a page's last control (MYK9-1131). */}
                           <NewRoleStepBanner />
-                        </>
+                        </FirstDownloadGate>
                       )}
                     </div>
                   </AppShellMobileNavProvider>

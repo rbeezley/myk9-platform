@@ -205,6 +205,12 @@ export async function signIn(
   const navigationTimeoutMs = options.navigationTimeoutMs ?? DEFAULT_SIGN_IN_NAVIGATION_TIMEOUT_MS;
   const reuseSession = options.reuseSession !== false;
 
+  // Specs start on an empty device; skip the first-download screen and its pacing (MYK9-3354).
+  // The load harness passes reuseSession: false and measures the real thing.
+  if (reuseSession) {
+    await page.addInitScript(() => localStorage.setItem('myk9:first-download-off', '1'));
+  }
+
   if (reuseSession && (await restoreSharedSession(page, email, returnTo))) return;
 
   await runSignInLadder(email, {

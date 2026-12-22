@@ -16,7 +16,6 @@ export function ActiveUsersCard() {
   const { data, isLoading, error, refetch } = usePresenceSummary();
   const [day, setDay] = useState<string | null>(null);
   const [showId, setShowId] = useState<string | null>(null);
-  const shows = data?.shows ?? [];
 
   let online;
   if (isLoading) {
@@ -49,7 +48,7 @@ export function ActiveUsersCard() {
       <div className="flex flex-col gap-4">
         <Eyebrow as="h2">Active users</Eyebrow>
         {online}
-        <ActiveUsersDay day={day} showId={showId} shows={shows} onDay={setDay} onShow={setShowId} />
+        <ActiveUsersDay day={day} showId={showId} onDay={setDay} onShow={setShowId} />
         {data && !error && (
           <ActiveUsersCompare
             summary={data}

@@ -13,6 +13,7 @@ import {
   type PresenceRange,
 } from '@/features/admin-system-health/presenceDay';
 import { formatTime, formatWeekdayMonthDay } from '@/lib/format/dates';
+import { calendarDateInTimeZone } from '@/utils/calendarDate';
 import { usePresenceDay } from '@/features/admin-system-health/usePresenceDay';
 import { ActiveUsersChart, ActiveUsersTable, CountStepper } from './ActiveUsersChart';
 import { ActiveUsersControls } from './ActiveUsersControls';
@@ -20,16 +21,18 @@ import { ActiveUsersControls } from './ActiveUsersControls';
 /** Central, the same zone the daily peaks are grouped by. */
 const clockTime = (at: number | string) => formatTime(new Date(at), 'America/Chicago');
 
+/** The Central calendar day of a count, "Mon, Dec 21". */
+const countDay = (at: string) =>
+  formatWeekdayMonthDay(calendarDateInTimeZone(new Date(at), 'America/Chicago'));
+
 export function ActiveUsersDay({
   day,
   showId,
-  shows,
   onDay,
   onShow,
 }: {
   day: string | null;
   showId: string | null;
-  shows: { show_id: string; name: string }[];
   onDay: (day: string | null) => void;
   onShow: (showId: string | null) => void;
 }) {
@@ -74,7 +77,7 @@ export function ActiveUsersDay({
   const range = ranges.some(r => r.id === picked) ? picked : 'full';
   const bounds = rangeWindow(data, range, now);
   const visible = slots.filter(s => s.t >= bounds[0] && s.t <= bounds[1]);
-  const showName = shows.find(s => s.show_id === showId)?.name ?? 'all shows';
+  const showName = data.shows.find(s => s.show_id === showId)?.name ?? 'all shows';
   const startsUnclear =
     data.zeros_recorded_since === null ||
     Date.parse(data.day_start) < Date.parse(data.zeros_recorded_since);
@@ -97,7 +100,8 @@ export function ActiveUsersDay({
         </p>
         {data.last_count_at && (
           <p className="text-xs text-muted-foreground">
-            Last count {clockTime(data.last_count_at)} Central, every 5 minutes
+            Latest count, all shows: {countDay(data.last_count_at)}, {clockTime(data.last_count_at)}{' '}
+            Central
           </p>
         )}
       </div>
@@ -105,7 +109,7 @@ export function ActiveUsersDay({
         day={data.day}
         today={data.today}
         onDay={onDay}
-        shows={shows}
+        shows={data.shows}
         showId={showId}
         onShow={onShow}
         ranges={ranges}
@@ -130,7 +134,8 @@ export function ActiveUsersDay({
       <p className="text-xs text-muted-foreground">
         Signed-in accounts that had the app open in the 5 minutes before a count. One account on two
         devices counts once, and a show counts only devices inside it. Load-test users are included.
-        A spike shorter than 5 minutes can be missed. A shaded gap means no count was recorded.
+        Counts run every 5 minutes, so a shorter spike can be missed. A shaded gap means no count
+        was recorded.
         {startsUnclear && ' On this day, a quiet time and a missed count may look the same.'}
       </p>
     </div>

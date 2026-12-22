@@ -121,6 +121,20 @@ begin
         left join public.presence_show_samples ss
           on ss.show_id = p_show_id and ss.sampled_at = s.sampled_at
         where s.sampled_at >= day_start and s.sampled_at < day_end
+      ), '[]'::jsonb),
+    -- Every show the chart can still draw, not only the ones get_presence_summary() shortlists.
+    'shows',
+      coalesce((
+        select pg_catalog.jsonb_agg(
+          pg_catalog.jsonb_build_object('show_id', sh.id, 'name', sh.name)
+          order by latest.sampled_at desc, sh.name)
+        from public.shows sh
+        cross join lateral (
+          select max(s.sampled_at) as sampled_at
+          from public.presence_show_samples s
+          where s.show_id = sh.id
+        ) latest
+        where sh.deleted_at is null and latest.sampled_at is not null
       ), '[]'::jsonb)
   );
 end;

@@ -20,6 +20,8 @@ export interface PresenceDayData {
   last_count_at: string | null;
   entry_opens_at: string | null;
   points: { at: string; users: number }[];
+  /** Every show with a count still kept, latest activity first. */
+  shows: { show_id: string; name: string }[];
 }
 
 export interface PresenceSlot {
@@ -43,6 +45,9 @@ export function buildSlots(data: PresenceDayData, nowMs: number): PresenceSlot[]
     counted.set(Math.floor((t - start) / SLOT_MS), { t, users: point.users });
   }
 
+  // The wait for a late count applies only after the newest one: an earlier hole is already missed.
+  const newest = Math.max(-1, ...counted.keys());
+
   const slots: PresenceSlot[] = [];
   // A day with a daylight-saving change has 23 or 25 hours, so the count comes from its ends.
   for (let i = 0; i < Math.round((end - start) / SLOT_MS); i += 1) {
@@ -50,7 +55,7 @@ export function buildSlots(data: PresenceDayData, nowMs: number): PresenceSlot[]
     const found = counted.get(i);
     if (found) {
       slots.push(found);
-    } else if (t + SLOT_MS + LATE_MS <= nowMs) {
+    } else if (i < newest || t + SLOT_MS + LATE_MS <= nowMs) {
       const collecting = firstRecorded !== null && t + SLOT_MS > firstRecorded;
       const beforeZeros = zerosSince === null || t < zerosSince;
       slots.push({ t, users: collecting && beforeZeros ? 0 : null });
@@ -68,6 +73,17 @@ export function peakSlot(slots: PresenceSlot[]): { t: number; users: number } | 
     }
   }
   return best;
+}
+
+/** Counts with no counted neighbour: a line draws nothing for them, so they need a dot. */
+export function isolatedSlots(slots: PresenceSlot[]): Set<number> {
+  const alone = slots.filter(
+    (slot, i) =>
+      slot.users !== null &&
+      (slots[i - 1]?.users ?? null) === null &&
+      (slots[i + 1]?.users ?? null) === null
+  );
+  return new Set(alone.map(slot => slot.t));
 }
 
 /** Runs of uncounted slots, as [from, to] times for shading. */

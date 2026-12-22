@@ -33,11 +33,12 @@ const data = (points: PresenceDayData['points']): PresenceDayData => ({
   last_count_at: points.at(-1)?.at ?? null,
   entry_opens_at: null,
   points,
+  shows: [{ show_id: 'old-show', name: 'Show from October' }],
 });
 
 const onDay = vi.fn();
 const renderDay = () =>
-  render(<ActiveUsersDay day={null} showId={null} shows={[]} onDay={onDay} onShow={vi.fn()} />);
+  render(<ActiveUsersDay day={null} showId={null} onDay={onDay} onShow={vi.fn()} />);
 
 describe('ActiveUsersDay', () => {
   beforeEach(() => {
@@ -58,6 +59,13 @@ describe('ActiveUsersDay', () => {
     renderDay();
     expect(screen.getByText('peak on Mon, Dec 21, at 12:08 AM')).toBeInTheDocument();
     expect(screen.getByText(/Load-test users are included/)).toBeInTheDocument();
+  });
+
+  it('says which day the latest count was taken', () => {
+    renderDay();
+    expect(
+      screen.getByText('Latest count, all shows: Mon, Dec 21, 12:08 AM Central')
+    ).toBeInTheDocument();
   });
 
   it('lists every slot in the table, saying which have no count', () => {

@@ -51,6 +51,16 @@ begin
   end if;
   raise notice 'PASS: one day of runs, zero included, with recording boundaries';
 
+  -- A show last counted 60 days ago is outside the summary's 30 days and still pickable here.
+  update public.presence_show_samples set sampled_at = noon - interval '60 days';
+  result := public.get_presence_day(the_day);
+  if result -> 'shows' is distinct from
+     jsonb_build_array(jsonb_build_object('show_id', live_show, 'name', 'MYK9-3351 Show')) then
+    raise exception 'FAIL: expected the old show in the picker, got %', result -> 'shows';
+  end if;
+  update public.presence_show_samples set sampled_at = noon + interval '5 minutes';
+  raise notice 'PASS: every show with a kept count can be picked';
+
   result := public.get_presence_day(the_day, live_show);
   if (result -> 'points' -> 0 ->> 'users')::integer is distinct from 0
      or (result -> 'points' -> 1 ->> 'users')::integer is distinct from 2 then

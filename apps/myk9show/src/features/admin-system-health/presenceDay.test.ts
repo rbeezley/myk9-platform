@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildSlots,
+  isolatedSlots,
   missingSpans,
   opensDuringDay,
   peakSlot,
@@ -57,6 +58,32 @@ describe('buildSlots', () => {
   it('claims nothing for time before the first count ever taken', () => {
     const slots = buildSlots(day({ first_recorded_at: at(8), zeros_recorded_since: null }), now);
     expect(slots.map(s => s.users)).toEqual([null, 0, 0, 0, 0]);
+  });
+
+  it('calls a skipped run missing at once when a later run has arrived', () => {
+    const slots = buildSlots(
+      day({
+        points: [
+          { at: at(13), users: 2 },
+          { at: at(23), users: 3 },
+        ],
+      }),
+      Date.parse(at(24))
+    );
+    expect(slots.map(s => s.users)).toEqual([null, null, 2, null, 3]);
+  });
+
+  it('marks a count with no counted neighbour, which a line cannot draw', () => {
+    expect([
+      ...isolatedSlots([
+        { t: 1, users: 4 },
+        { t: 2, users: null },
+        { t: 3, users: 5 },
+        { t: 4, users: 6 },
+        { t: 5, users: null },
+        { t: 6, users: 0 },
+      ]),
+    ]).toEqual([1, 6]);
   });
 
   it('leaves the rest of today blank', () => {

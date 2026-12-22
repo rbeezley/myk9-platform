@@ -18,6 +18,7 @@ import {
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
+  isolatedSlots,
   missingSpans,
   peakSlot,
   SLOT_MS,
@@ -55,6 +56,7 @@ export function ActiveUsersChart({
 }) {
   // Four equal steps of a whole number, so the axis never labels 29 next to 24.
   const step = Math.max(1, Math.ceil(Math.max(0, ...slots.map(s => s.users ?? 0)) / 4));
+  const alone = isolatedSlots(slots);
   return (
     <div role="img" aria-label={label} className="h-64 w-full text-[#1f6fb2] dark:text-[#6cb0ea]">
       <ResponsiveContainer width="100%" height="100%">
@@ -102,7 +104,13 @@ export function ActiveUsersChart({
             dataKey="users"
             stroke="currentColor"
             strokeWidth={2}
-            dot={false}
+            dot={({ cx, cy, payload }: { cx?: number; cy?: number; payload: PresenceSlot }) =>
+              alone.has(payload.t) ? (
+                <circle key={payload.t} cx={cx} cy={cy} r={3} fill="currentColor" />
+              ) : (
+                <g key={payload.t} />
+              )
+            }
             isAnimationActive={false}
             connectNulls={false}
           />

@@ -16,7 +16,8 @@ async function fetchPresenceDay(
   if (error) throw error;
   const result = data as unknown as PresenceDayData | null;
   // A shape we cannot read is a failed read, never an empty day.
-  if (!result || !Array.isArray(result.points)) throw new Error('Unreadable active-user counts');
+  if (!result || !Array.isArray(result.points) || !Array.isArray(result.shows))
+    throw new Error('Unreadable active-user counts');
   return result;
 }
 

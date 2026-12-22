@@ -86,11 +86,21 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({
     );
   }
 
+  // Mounted in both branches: a dog's first achievement is added from the empty state.
+  const addDialog = (
+    <AddAchievementDialog
+      open={addDialogOpen}
+      onClose={() => setAddDialogOpen(false)}
+      onAdd={handleAdd}
+    />
+  );
+
   if (achievements.length === 0) {
     return (
       <div className="bg-card rounded-xl p-6 flex flex-col items-center justify-center py-12 text-muted-foreground gap-3">
         <Trophy className="w-10 h-10 opacity-40" />
         <p className="text-sm">No achievements yet.</p>
+        {addDialog}
       </div>
     );
   }
@@ -141,11 +151,7 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({
           </SectionCard>
         ))}
       </div>
-      <AddAchievementDialog
-        open={addDialogOpen}
-        onClose={() => setAddDialogOpen(false)}
-        onAdd={handleAdd}
-      />
+      {addDialog}
       <EditAchievementDialog
         open={editDialogOpen}
         onClose={() => setEditDialogOpen(false)}

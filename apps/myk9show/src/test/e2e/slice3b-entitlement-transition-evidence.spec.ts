@@ -68,7 +68,7 @@ async function openExhibitorEditPanel(page: Page) {
 }
 
 /**
- * Opens the exhibitor's first dog on Career → Title Progress: an account-Premium
+ * Opens the exhibitor's first dog on the Titles tab: an account-Premium
  * capability, so it is the surface that must flip locked/unlocked with a grant.
  */
 async function openDogTitleProgress(page: Page) {
@@ -91,7 +91,7 @@ async function openDogTitleProgress(page: Page) {
 
   const dogId = new URL(page.url()).pathname.split('/dogs/')[1]?.split('/')[0];
   expect(dogId, 'expected a dog detail URL after opening the first dog').toBeTruthy();
-  await page.goto(`/dogs/${dogId}?section=career&view=titles`);
+  await page.goto(`/dogs/${dogId}?section=titles`);
 }
 
 /**

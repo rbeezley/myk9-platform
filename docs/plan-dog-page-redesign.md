@@ -37,6 +37,11 @@ MYK9-3360 (a platform qualifying run counts toward AKC, UKC and ASCA titles at o
 - **Dog list:** a Hide list button on wide screens, using `MasterDetailLayout`'s `listHidden`; the choice is remembered.
 - **Not in phase 1:** title chips and career numbers (phase 4), tab changes (phase 2), Overview content (phase 3).
 
+## Phase 2
+
+- **Tabs:** Overview, Shows, Titles, Records. Shows stacks Upcoming shows and Results, each with its own Add external button. Titles shows title progress and achievements, with a Statistics button in place of a second tab row.
+- **Old links:** `section=career` and the `tab=` ids open the same content in its new tab.
+
 ## Facts checked, 2026-12-22 (read only)
 
 - Live `sport_titles`: AKC Scent Work 49, UKC Nosework 45, ASCA Scent Detection 40. Nothing for Agility or Rally.
@@ -53,4 +58,4 @@ MYK9-3360 (a platform qualifying run counts toward AKC, UKC and ASCA titles at o
 - Component tests for the header: viewer gates (owner, secretary, no right to change the dog), no photo, status control, Enter a show keeps the dog context.
 - Existing `DogDetailsMain` tests stay green.
 - Real browser at 320, 375, 390, 430, 1024 and 1440 px: no horizontal overflow, text at least 14px, controls at least 44px, long registered name, landscape, portrait and square photos.
-- Whole app suite shuffled once before pushing.
+- Related tests, typecheck and lint locally; CI runs the full suite on the PR (owner, 2026-12-22).

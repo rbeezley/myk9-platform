@@ -156,10 +156,10 @@ test.describe('Slice 5: cross-surface reconciliation', () => {
     await page.screenshot({ path: `${EVIDENCE_DIR}/dog-activity.png`, fullPage: true });
 
     // Overview deliberately draws no upgrade teaser even for a free account, so
-    // the missing lock above proves nothing alone. Positive control: Career >
-    // Title Progress offers its own Log Result action only when unlocked
+    // the missing lock above proves nothing alone. Positive control: the Titles tab,
+    // which offers its own Log Result action only when unlocked
     // (BlurGate hides locked children from role queries).
-    await page.goto(`/dogs/${SEED.dogId}?section=career&view=titles`);
+    await page.goto(`/dogs/${SEED.dogId}?section=titles`);
     record.dogTitleProgressUnlocked = await page
       .getByRole('button', { name: 'Log Result' })
       .waitFor({ state: 'visible', timeout: 20000 })

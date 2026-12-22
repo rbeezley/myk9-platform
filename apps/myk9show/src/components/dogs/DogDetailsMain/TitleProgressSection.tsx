@@ -1,9 +1,9 @@
 /**
- * TitleProgressSection — a compact Overview orientation summary. Career ›
- * Titles owns the individual tracks, progress bars, and earned title detail.
+ * TitleProgressSection — a compact Overview orientation summary. The Titles tab
+ * owns the individual tracks, progress bars, and earned title detail.
  *
  * Premium-only, mounted by DogDetailsTabs. INTENT: free users see no teaser
- * here — Career's locked-view treatment is the single upgrade path for Title
+ * here — the Titles tab's locked-view treatment is the single upgrade path for Title
  * Progress and Statistics, so Overview never repeats a competing upgrade card
  * (spec: exhibitor-dog-management "Premium locks preserve the free dog
  * workspace").
@@ -21,9 +21,9 @@ interface TitleProgressSectionProps {
 const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId }) => {
   const { progressBySport, earnedAbbreviations, isLoading } = useTitleProgress(dogId);
   const tracks = Object.values(progressBySport).flat();
-  // Must stay byte-identical to Career's SportTitleGroup `inProgress` filter:
+  // Must stay byte-identical to the Titles tab's SportTitleGroup `inProgress` filter:
   // titleEngine step 6 can mark an UNEARNED title superseded, so adding
-  // `!isSuperseded` here makes Overview under-count what Career lists.
+  // `!isSuperseded` here makes Overview under-count what Titles lists.
   const inProgressCount = tracks.filter(
     t => !t.isEarned && t.prerequisiteMet && t.earnedLegs > 0
   ).length;
@@ -46,7 +46,7 @@ const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId }) =>
           Title progress
         </h2>
         <Link
-          to={`/dogs/${dogId}?section=career&view=titles`}
+          to={`/dogs/${dogId}?section=titles`}
           className="inline-flex min-h-11 items-center text-sm text-primary hover:underline"
         >
           See full progress

@@ -6,7 +6,7 @@ import ActivityTab from '../ActivityTab';
 // booked" when the read is authoritative. `getEntriesByDog` is online-first and
 // reports `verified`; an offline result comes from the local replica, which for
 // a dog is only ever a lower bound because entries replicate per-show. Overview
-// must apply the same rule Career does — these two surfaces disagreeing is the
+// must apply the same rule the Shows tab does — these two surfaces disagreeing is the
 // bug MYK9-121 reported in the first place.
 
 const useEntriesByDogQueryMock = vi.hoisted(() => vi.fn());

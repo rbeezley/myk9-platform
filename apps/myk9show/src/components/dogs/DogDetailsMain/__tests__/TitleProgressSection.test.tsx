@@ -35,7 +35,7 @@ describe('TitleProgressSection', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('summarizes title counts and links to the full Career view without duplicating tracks', () => {
+  it('summarizes title counts and links to the full Titles view without duplicating tracks', () => {
     progress.value = {
       progressBySport: {
         'scent-work': [
@@ -59,7 +59,7 @@ describe('TitleProgressSection', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /see full progress/i })).toHaveAttribute(
       'href',
-      '/dogs/dog-1?section=career&view=titles'
+      '/dogs/dog-1?section=titles'
     );
   });
 

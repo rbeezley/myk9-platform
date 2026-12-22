@@ -273,7 +273,6 @@ export function isAuthorizationError(error: unknown): boolean {
  * (the dog is already in that class, the entry was pulled or has run, a different show). Its
  * P0002 stays retryable: the entry may be one this device queued that the server has not
  * received yet.
- *
  * MYK9-3139: `update_entry_handler_for_entry_management` raises 22023 for a chosen handler
  * person that does not exist; its entry-not-found also uses 22023.
  */
@@ -281,6 +280,7 @@ export const RPC_PERMANENT_CODES: ReadonlyMap<string, ReadonlySet<string>> = new
   ['set_class_judge', new Set(['P0002', '22023'])],
   ['move_up_entry', new Set(['22023'])],
   ['update_entry_handler_for_entry_management', new Set(['22023'])],
+  ['record_waiver_acceptances', new Set(['22023'])], // MYK9-3109: dropped waiver, unknown signer
 ]);
 
 /** HTTP statuses of a gateway that answered but could not reach a healthy backend (MYK9-1488). */

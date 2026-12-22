@@ -432,8 +432,10 @@ export class MutationManager {
     const discarded = await this.queueStore.discardFailedMutation(mutationId, authUserId, () =>
       this.identity.requireSameLocalQueueOwnerUserId(authUserId)
     );
-    if (discarded === 'discarded')
+    if (discarded === 'discarded') {
       this.logger.log(`[MutationManager] Discarded failed mutation ${mutationId}`);
+      this.scheduleUpload(); // MYK9-3109: what waited on it can be sent now.
+    }
     return discarded;
   }
 

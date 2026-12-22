@@ -34,6 +34,7 @@ import {
   submitRegistrationCartCheckout,
 } from '@/features/registration/registrationCartCheckout';
 import { submitOfflineLateEntry } from '@/features/registration/submitOfflineLateEntry';
+import type { PaperWaiverFiling } from '@/features/waivers/queuePaperWaivers';
 import type { SubmitShowRegistrationParams } from '@/features/registration/submitShowRegistration';
 import type { SelectedDogsOwnerResult } from '@/features/registration/selectedDogsOwner';
 import type { ArmbandAssignment } from '@/components/shows/RegistrationWorkflow/ConfirmationStep.types';
@@ -79,7 +80,7 @@ export interface SubmitPaymentStepContext {
    * throws a worded `PlainEntryError`.
    * Runs before anything is filed or paid, so the entries check and the card checkout find them.
    */
-  recordWaiverAcceptances?: (() => Promise<void>) | undefined;
+  recordWaiverAcceptances?: (() => Promise<PaperWaiverFiling | void>) | undefined;
   /** MYK9-3111: records her "Follow this club" tick for the show. Never throws, waits at most a moment. */
   followHostingClub?: (() => Promise<void>) | undefined;
   /** MYK9-3064: reload the show's waiver list after a refusal; ticks for unchanged versions stay. */
@@ -234,7 +235,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
     // Before anything is filed, drawn or paid: her typed signature, or the desk's paper ticks.
-    await ctx.recordWaiverAcceptances?.();
+    const paperWaivers = (await ctx.recordWaiverAcceptances?.()) || undefined;
     // MYK9-3111: only her tick is sent; the server follows once an entry of hers exists.
     if (ctx.currentWorkflowMode === 'exhibitor') await ctx.followHostingClub?.();
     if (ctx.currentWorkflowMode === 'exhibitor')
@@ -313,6 +314,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
         paymentDetails: ctx.paymentDetails,
         showFeeInfo: ctx.showFeeInfo,
         canRecordDeskPayment: ctx.canRecordDeskPayment,
+        paperWaivers,
       });
 
       if (offlineResult.armbandAssignments.length > 0) {

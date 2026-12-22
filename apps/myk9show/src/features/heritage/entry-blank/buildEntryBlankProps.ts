@@ -10,7 +10,10 @@ import {
 } from '@/features/registries/scentWork';
 import { toRoman } from '@/features/heritage/landing/useHeritageLandingData';
 import { formatFee } from '@/utils/format';
-import { earlyDiscountLastDay } from '@/features/_shared/earlyDiscountPrice';
+import {
+  getShowEntryFee,
+  type ShowFeeInfo,
+} from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import type {
   EntryBlankDog,
   EntryBlankFees,
@@ -34,7 +37,6 @@ interface ShowInput {
   entry_close_date?: string | null;
   pre_entry_fee?: number | null;
   day_of_show_fee?: number | null;
-  early_discount_ends_on?: string | null;
   organization?: string | null;
   // MYK9-662 column (may be absent until type-regen).
   junior_handler_fee?: number | null;
@@ -124,33 +126,28 @@ interface PersonInput {
 // ─── Entry fee ────────────────────────────────────────────────────────────────
 
 /**
- * The fee a mail-in exhibitor should expect, as checkout prices it (`getShowEntryFee`): a
- * class's own fee wins over the show's, and once the early-entry discount ends a new entry
- * pays the day-of fee. No fee set means checkout refuses the entry, so none is guessed.
+ * The fee a mail-in exhibitor should expect, asked of checkout's own `getShowEntryFee` for an
+ * early and a late entry. WHEN the later price starts depends on the close date, the first show
+ * day, the early-discount date and the time zone, so the blank names both prices and leaves the
+ * dates to the premium list. No fee set means checkout refuses the entry, so none is guessed.
  */
 function entryFeeLine(show: ShowInput, classes: readonly ClassInput[]): string {
-  const showFee = show.pre_entry_fee ?? null;
-  const ownFees = classes.map(c => c.entry_fee ?? 0).filter(fee => fee > 0);
-  if (ownFees.some(fee => fee !== showFee)) return 'varies by class, see the premium list';
-  if (showFee === null) return 'ask the trial secretary';
-
-  const perClass = `${formatFee(showFee)} per class`;
-  const laterFee = show.day_of_show_fee ?? 0;
-  if (!(laterFee > 0) || laterFee === showFee) return perClass;
-  const lastDay = earlyDiscountLastDay(show.early_discount_ends_on);
-  if (lastDay && laterFee > showFee) {
-    return `${perClass} through ${formatShortDate(lastDay)}, then ${formatFee(laterFee)}`;
-  }
-  // Checkout's day-of price also applies to any entry taken after entries close.
-  const from = show.entry_close_date ? 'after entries close' : 'from the first day of the show';
-  return `${perClass}, ${formatFee(laterFee)} ${from}`;
-}
-
-function formatShortDate(isoDate: string): string {
-  return new Date(isoDate + 'T00:00:00').toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
+  const feeInfo: ShowFeeInfo = {
+    preEntryFee: show.pre_entry_fee?.toString() ?? '',
+    dayOfShowFee: show.day_of_show_fee?.toString(),
+    startDate: show.start_date,
+  };
+  const classFees = classes.length ? classes.map(c => c.entry_fee ?? undefined) : [undefined];
+  const prices = new Set(
+    classFees.map(fee =>
+      JSON.stringify([getShowEntryFee(feeInfo, fee, false), getShowEntryFee(feeInfo, fee, true)])
+    )
+  );
+  if (prices.size > 1) return 'varies by class, see the premium list';
+  const [early, late] = JSON.parse([...prices][0]!) as [number, number];
+  if (early <= 0) return 'ask the trial secretary';
+  if (late === early) return `${formatFee(early)} per class`;
+  return `${formatFee(early)} or ${formatFee(late)} per class by entry date, see the premium list`;
 }
 
 // ─── Date formatting ──────────────────────────────────────────────────────────

@@ -27,32 +27,40 @@ describe('buildEntryBlankProps — entry fee (MYK9-3386)', () => {
       secretary: SECRETARY,
     }).fees.entryFee;
 
+  const BY_DATE = '$25.00 or $28.00 per class by entry date, see the premium list';
+
   it('states one per-class fee, with no discount for further entries', () => {
     expect(entryFee({ day_of_show_fee: null })).toBe('$25.00 per class');
     expect(entryFee({ day_of_show_fee: 0 })).toBe('$25.00 per class');
     expect(entryFee({ day_of_show_fee: 25 })).toBe('$25.00 per class');
   });
 
-  it('states the day-of price checkout charges once entries close', () => {
-    expect(entryFee({ entry_close_date: '2026-06-03' })).toBe(
-      '$25.00 per class, $28.00 after entries close'
-    );
-    expect(entryFee({})).toBe('$25.00 per class, $28.00 from the first day of the show');
+  // When the second price starts is checkout's clock rule; the blank never restates it.
+  it('names both prices checkout can charge', () => {
+    expect(entryFee({})).toBe(BY_DATE);
+    expect(entryFee({ entry_close_date: '2026-06-12' })).toBe(BY_DATE);
+    expect(entryFee({}, [{ ...CLASSES[0], entry_fee: 0 }])).toBe(BY_DATE);
   });
 
-  it('states the later price when the show has an early-entry discount date', () => {
-    expect(entryFee({ early_discount_ends_on: '2026-05-10' })).toBe(
-      '$25.00 per class through May 10, then $28.00'
+  it('keeps a class fee when the day-of fee is lower, as checkout does', () => {
+    expect(entryFee({ day_of_show_fee: 20 })).toBe('$25.00 per class');
+    expect(entryFee({ day_of_show_fee: 20 }, [])).toBe(
+      '$25.00 or $20.00 per class by entry date, see the premium list'
     );
   });
 
   it('does not invent a fee the show has not set', () => {
-    expect(entryFee({ pre_entry_fee: null }, [])).toBe('ask the trial secretary');
+    expect(entryFee({ pre_entry_fee: null, day_of_show_fee: null }, [])).toBe(
+      'ask the trial secretary'
+    );
   });
 
-  it('points to the premium list when a class has its own fee', () => {
-    expect(entryFee({}, [{ ...CLASSES[0], entry_fee: 40 }])).toBe(
-      'varies by class, see the premium list'
-    );
+  it('points to the premium list when classes are priced differently', () => {
+    expect(
+      entryFee({}, [
+        { ...CLASSES[0], entry_fee: 40 },
+        { ...CLASSES[0], id: 'cls-2' },
+      ])
+    ).toBe('varies by class, see the premium list');
   });
 });

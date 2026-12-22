@@ -10,6 +10,8 @@
  *   - `judgeDays`: one bucket per (judge, date) listing every class that takes
  *     a spot on it, so several lines on one judge's day share what is left of it;
  *   - `classSpots`: spots left in each class that has an entry limit;
+ *   - `showSpots`: the show's entry spots left under its total entry limit, shared by every
+ *     line in the cart, or null when the show has no limit (MYK9-3355);
  *   - `waitlistClassIds`: every class whose `allow_waitlist` is true. The
  *     server reports the EFFECTIVE value (the class's own setting, else the
  *     show's "Allow wait lists", MYK9-1019), so the cart never resolves it.
@@ -26,6 +28,8 @@ export type ClassJudgeDayAvailabilityRow =
 export interface CartCapacityFacts {
   judgeDays: CartJudgeDayCapacity[];
   classSpots: CartClassCapacity[];
+  /** MYK9-3355: the show's spots left under its total entry limit; null = no limit. */
+  showSpots: number | null;
   waitlistClassIds: string[];
 }
 
@@ -35,9 +39,16 @@ export function cartCapacityFromJudgeDays(
   const days = new Map<string, CartJudgeDayCapacity>();
   const classSpots = new Map<string, number>();
   const waitlistClassIds = new Set<string>();
+  // The server sends the same figure on every row; a missing column (a database without
+  // MYK9-3355) reads as no limit, as it did before. The smallest wins on a disagreement.
+  let showSpots: number | null = null;
 
   for (const row of rows) {
     if (row.allow_waitlist === true) waitlistClassIds.add(row.class_id);
+    const showLeft: number | null | undefined = row.show_remaining;
+    if (typeof showLeft === 'number') {
+      showSpots = showSpots === null ? showLeft : Math.min(showSpots, showLeft);
+    }
     if (row.class_remaining !== null) {
       classSpots.set(row.class_id, row.class_full ? 0 : row.class_remaining);
     }
@@ -67,6 +78,7 @@ export function cartCapacityFromJudgeDays(
       classId,
       availableSpots,
     })),
+    showSpots,
     waitlistClassIds: Array.from(waitlistClassIds),
   };
 }

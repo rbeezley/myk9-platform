@@ -147,7 +147,8 @@ export async function startCartCheckout({
       items,
       fresh?.judgeDays ?? [],
       fresh?.classSpots ?? [],
-      fresh?.waitlistClassIds ?? []
+      fresh?.waitlistClassIds ?? [],
+      fresh?.showSpots ?? null
     );
     const blockedItems = splitDecision.blockedItems;
 

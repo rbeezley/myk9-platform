@@ -89,6 +89,57 @@ describe('class_entry_availability parity', () => {
     expect(judgeDayLists[0]).toEqual(evaluateList);
   });
 
+  // MYK9-3355: a show's total entry limit is counted in ONE helper, show_entry_total_reached,
+  // which the submit (under its show lock) and the wait-list offer read. The class verdict
+  // (class_entry_availability) stays the class's own, so a class change, which keeps its show
+  // spot, is never refused by the show; the two client reads carry show_remaining beside it.
+  it("counts the show total with the submit's statuses and holds, in one helper every reader calls", () => {
+    const total = latestDefinition('show_entry_total_remaining');
+    expect(compact(latestDefinition('show_entry_total_reached').body)).toContain(
+      'public.show_entry_total_remaining(p_show_id, p_exclude_auth_user_id, p_count_holds) <= 0'
+    );
+    const [evaluateList] = capacityStatusLists(evaluate.body);
+    const totalLists = capacityStatusLists(total.body);
+    expect(totalLists).toHaveLength(1);
+    expect(totalLists[0]).toEqual(evaluateList);
+    expect(compact(total.body)).toContain(
+      'public.held_spot_count( ARRAY(SELECT sc.id FROM show_classes sc), p_exclude_auth_user_id )'
+    );
+    expect(compact(evaluate.body)).toContain(
+      'IF NOT v_is_full AND public.show_entry_total_reached(resolved_show_id) THEN v_is_full := true;'
+    );
+    expect(availability.body).not.toContain('show_entry_total');
+    // The entry draw reads 'Class is full' as "not drawn in"; the show total must use those words.
+    expect(compact(latestDefinition('promote_waitlist_entry_internal').body)).toContain(
+      "IF public.show_entry_total_reached(v_show_id) THEN RAISE EXCEPTION 'Class is full';"
+    );
+    // The wizard and the cart read the show's spots left beside the class verdict.
+    for (const read of ['get_show_class_availability', 'get_show_class_judge_day_availability']) {
+      expect(compact(latestDefinition(read).body)).toContain(
+        'SELECT public.show_entry_total_remaining(p_show_id, auth.uid()) AS show_remaining'
+      );
+    }
+  });
+
+  // MYK9-3355: every offer path takes the show's capacity lock BEFORE any class lock, as
+  // evaluate_entry_capacity does (show, then class), so the show-total check is serialized and
+  // two paths can never wait on each other's locks in opposite order.
+  it('locks the show before any class in every wait-list offer path', () => {
+    const showLock = "'showcapacity:' ||";
+    for (const [fn, classLock] of [
+      ['promote_waitlist_entry_internal', 'hashtext(v_wl.class_id::text)'],
+      ['promote_waitlist_entry_from_cron', 'hashtext(v_wl.class_id::text)'],
+    ] as const) {
+      const body = latestDefinition(fn).body;
+      expect(body.indexOf(showLock)).toBeGreaterThan(-1);
+      expect(body.indexOf(showLock)).toBeLessThan(body.indexOf(classLock));
+    }
+    const evaluateBody = evaluate.body;
+    expect(evaluateBody.indexOf(showLock)).toBeLessThan(
+      evaluateBody.indexOf('hashtext(p_class_id::text)')
+    );
+  });
+
   // MYK9-753: the class -> judge-day mapping lives in ONE helper,
   // class_judge_day_capacity, which the wizard's verdict and the cart's
   // per-day read both call. The arithmetic stays in get_judge_day_capacity_live.

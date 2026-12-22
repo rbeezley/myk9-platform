@@ -79,7 +79,9 @@ export function buildCartFulfillmentView(
   judgeDays: readonly CartJudgeDayCapacity[] | null,
   classSpots: readonly CartClassCapacity[] = [],
   /** Classes the server reports as taking a wait list (effective value, MYK9-1019). */
-  waitlistClassIds: readonly string[] = []
+  waitlistClassIds: readonly string[] = [],
+  /** MYK9-3355: the show's spots left under its total entry limit; null = no limit. */
+  showSpots: number | null = null
 ): CartFulfillmentView {
   if (items.length === 0) {
     return { capacityKnown: judgeDays !== null, ...EMPTY_VIEW };
@@ -115,7 +117,13 @@ export function buildCartFulfillmentView(
     };
   }
 
-  const decision = splitCartItemsByJudgeDayCapacity(items, judgeDays, classSpots, waitlistClassIds);
+  const decision = splitCartItemsByJudgeDayCapacity(
+    items,
+    judgeDays,
+    classSpots,
+    waitlistClassIds,
+    showSpots
+  );
   const blockedItemIds = new Set(decision.blockedItems.map(item => item.id));
 
   const fulfillmentByItemId: Record<string, CartItemFulfillment> = {};

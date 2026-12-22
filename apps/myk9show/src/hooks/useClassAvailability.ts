@@ -56,9 +56,18 @@ export interface ClassAvailability {
   trialTimezone?: string | null;
   entryLimit: number;
   currentEntries: number;
+  /** Spots left in the class, its judge's day and the show's total limit (MYK9-3355). */
   spotsAvailable: number;
   waitlistCount: number;
+  /** No spot now: the class, its judge's day or the show's total entry limit is full. */
   isFull: boolean;
+  /**
+   * MYK9-3355: the class or its judge's day is full, leaving the show's total out. A class
+   * change keeps the entry's show spot, so it reads this, not `isFull`. Absent = `isFull`.
+   */
+  classOrJudgeDayFull?: boolean;
+  /** MYK9-3355: the show's entry spots left under its total limit; null or absent = no limit. */
+  showRemaining?: number | null;
   hasWaitlist: boolean;
   allowsWaitlist: boolean;
   // Judge-day capacity fields
@@ -198,11 +207,20 @@ export function useClassAvailability(
         const entryLimit = cls.max_entries ?? 0;
         const judgeId = counts.judge_id;
         const judgeDayAvailable = counts.judge_day_available ?? 0;
-        const spotsAvailable = counts.class_full
-          ? 0
-          : judgeId
-            ? judgeDayAvailable
-            : Math.max(0, entryLimit - counts.entry_count);
+        // MYK9-3355: the spots left are the smallest of every limit that applies: the class's own,
+        // its judge's day and the show's total. A class with none of them reads 0 (no limit), as
+        // before; `entryLimit === 0` says "no limit" to the readers.
+        const showRemaining: number | null =
+          typeof counts.show_remaining === 'number' ? Math.max(0, counts.show_remaining) : null;
+        const showFull = showRemaining === 0;
+        const classOrJudgeDayFull = counts.class_full || counts.judge_day_full;
+        const limits = [
+          ...(counts.class_full ? [0] : []),
+          ...(entryLimit > 0 ? [Math.max(0, entryLimit - counts.entry_count)] : []),
+          ...(judgeId ? [judgeDayAvailable] : []),
+          ...(showRemaining !== null ? [showRemaining] : []),
+        ];
+        const spotsAvailable = limits.length > 0 ? Math.min(...limits) : 0;
 
         return {
           classId: cls.id,
@@ -222,7 +240,9 @@ export function useClassAvailability(
           currentEntries: counts.entry_count,
           spotsAvailable,
           waitlistCount: counts.waitlist_count,
-          isFull: counts.class_full || counts.judge_day_full,
+          isFull: classOrJudgeDayFull || showFull,
+          classOrJudgeDayFull,
+          showRemaining,
           hasWaitlist: counts.waitlist_count > 0,
           allowsWaitlist: counts.allow_waitlist,
           judgeId,
@@ -257,7 +277,11 @@ export function useClassAvailability(
     await queryRefetch();
   }, [queryRefetch]);
 
-  const totalSpotsAvailable = classes.reduce((sum, cls) => sum + cls.spotsAvailable, 0);
+  // MYK9-3355: every class shares the show's total limit, so the sum never exceeds it.
+  const showRemaining = classes.find(cls => typeof cls.showRemaining === 'number')?.showRemaining;
+  const classSpotsTotal = classes.reduce((sum, cls) => sum + cls.spotsAvailable, 0);
+  const totalSpotsAvailable =
+    typeof showRemaining === 'number' ? Math.min(classSpotsTotal, showRemaining) : classSpotsTotal;
   const fullClasses = classes.filter(cls => cls.isFull).length;
 
   return {

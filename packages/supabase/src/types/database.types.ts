@@ -16109,6 +16109,7 @@ export type Database = {
           judge_day_full: boolean
           judge_id: string
           self_service_block: string
+          show_remaining: number
           waitlist_count: number
         }[]
       }
@@ -16135,6 +16136,7 @@ export type Database = {
           judge_id: string
           self_service_block: string
           show_date: string
+          show_remaining: number
         }[]
       }
       get_show_club_admin_contacts: {

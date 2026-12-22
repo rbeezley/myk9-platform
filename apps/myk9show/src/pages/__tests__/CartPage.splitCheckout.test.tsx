@@ -502,7 +502,10 @@ describe('CartPage split checkout wiring', () => {
     expect(setErrorMock).not.toHaveBeenCalledWith(expect.stringContaining('Remove it'));
   });
 
-  it('spends remaining judge-day capacity on earlier cart items before waitlisting later items', async () => {
+  // MYK9-3355: the last spot goes to the earlier line; the later one is crowded out by this cart,
+  // not by a full day, so it is blocked (a wait-list request would be refused while the spot is
+  // still open, MYK9-2685) and checkout waits until it is removed.
+  it('spends remaining judge-day capacity on earlier cart items, then blocks the line crowded out', async () => {
     judgeDayCapacityState.judgeDays = [
       {
         judgeId: 'judge-1',
@@ -523,8 +526,12 @@ describe('CartPage split checkout wiring', () => {
     await user.click(screen.getByRole('button', { name: 'Checkout' }));
 
     await waitFor(() =>
-      expect(checkoutWithWaitlistMock).toHaveBeenCalledWith('exhibitor-1', new Set(['item-full']))
+      expect(setErrorMock).toHaveBeenCalledWith(
+        "Full Class: Earlier entries in your cart take the last spots on one judge's day on Tuesday, Sep 1 right now. Remove it to continue."
+      )
     );
+    expect(checkoutWithWaitlistMock).not.toHaveBeenCalled();
+    expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
   });
 
   it('does not carry a split token when checkout has no waitlisted lines', async () => {

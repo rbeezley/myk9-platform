@@ -16,14 +16,14 @@ test('browser Back leaves an entry that can be resumed at the saved step', async
   const dogName = await dog.getAttribute('aria-label');
   await dog.click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`${showPath}$`));
   await page.goto(entryPath);
   await expect(page.getByRole('button', { name: 'Resume entry' })).toBeVisible();
   await page.getByRole('button', { name: 'Resume entry' }).click();
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible();
 
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: dogName!, exact: true })).toBeChecked();

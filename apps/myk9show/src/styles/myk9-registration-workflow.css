@@ -62,68 +62,82 @@
   margin-top: 24px !important;
 }
 
-/* ─── Element Card ───────────────────────────────────────────── */
+/* ─── Class rows (MYK9-3296) ─────────────────────────────────── */
+
+.myk9-class-list {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  overflow: hidden;
+}
 
 .myk9-element-card {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 12px 14px;
-  background: var(--card);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.myk9-element-card-single {
-  padding: 10px 14px;
+.myk9-class-row {
+  border-top: 1px solid var(--border);
 }
 
-/* ─── Level Chip ─────────────────────────────────────────────── */
+.myk9-class-list > .myk9-element-card:first-child > .myk9-class-row:first-child {
+  border-top: 0;
+}
+
+@media (min-width: 1024px) {
+  .myk9-element-card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  /* One level of an element takes the whole width, not half of it. */
+  .myk9-element-card > .myk9-class-row:only-child {
+    grid-column: 1 / -1;
+  }
+}
 
 .myk9-level-chip {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  gap: 12px;
+  padding: 10px 12px;
   cursor: pointer;
-  /* 14px floor. These chips are the primary content an exhibitor reads to pick
-     classes, often outdoors on a phone; the type scale's smallest step is not
-     the right size for the decision the screen exists to support. */
-  font-size: 14px;
   color: var(--foreground);
-  background: var(--background);
-  transition:
-    border-color 0.15s,
-    background-color 0.15s;
-  min-width: 80px;
-  /* 44px tap floor on every width, not just phones — exhibitors select classes
-     one-handed at a show on tablets too (exhibitor-facing INTENT rule). */
-  min-height: 44px;
+  /* The whole row is the tap target: exhibitors select classes one-handed at a show. */
+  min-height: 56px;
+  transition: background-color 0.15s;
 }
 
 .myk9-level-chip:hover {
-  border-color: color-mix(in srgb, var(--primary) 50%, transparent);
   background: color-mix(in srgb, var(--primary) 5%, transparent);
 }
 
-.myk9-level-chip-selected {
-  border-color: var(--primary);
+.myk9-class-row:has(.myk9-level-chip-selected) {
   background: color-mix(in srgb, var(--primary) 10%, transparent);
-  color: var(--primary);
 }
 
 /* "Already entered" — a completed/locked state, so it borrows the theme-aware
    success token (light green-800 / dark green-400, both AA-verified) instead of
    a hardcoded teal that ignored the theme. */
 .myk9-level-chip-entered {
-  border-color: rgb(var(--success));
-  background: rgb(var(--success) / 0.1);
   color: rgb(var(--success));
   cursor: default;
 }
 
 .myk9-level-chip-entered:hover {
-  border-color: rgb(var(--success));
-  background: rgb(var(--success) / 0.1);
+  background: transparent;
+}
+
+/* Status lines sit under the class name, clear of the checkbox. */
+.myk9-class-row-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 0 12px 10px 48px;
+}
+
+.myk9-class-row-status:empty {
+  display: none;
 }
 
 /* Responsive adjustments */
@@ -131,22 +145,6 @@
   .myk9-class-grid {
     grid-template-columns: 1fr !important;
     gap: 16px !important;
-  }
-}
-
-@media (max-width: 480px) {
-  .myk9-level-chip {
-    min-width: 70px;
-    /* Keep a comfortable tap height on phones — exhibitors select classes
-       one-handed at a show. Width can shrink, height should not. */
-    min-height: 44px;
-    padding: 6px 10px;
-    /* Held at the 14px floor — the phone is where this is hardest to read. */
-    font-size: 14px;
-  }
-
-  .myk9-element-card {
-    padding: 10px 12px;
   }
 }
 

@@ -129,7 +129,7 @@ async function pickDogs(page: Page, rec: RushRecorder, plan: RushSessionPlan) {
   await rec.step('page', 'read', 'classes-step', async () => {
     await page.getByRole('button', { name: /^Next$/ }).click();
     await page
-      .getByRole('heading', { name: 'Select Classes', exact: true })
+      .getByRole('heading', { name: /^Classes for / })
       .waitFor({ timeout: STEP_TIMEOUT_MS });
   });
 }
@@ -146,7 +146,7 @@ async function goBackOnce(page: Page, rec: RushRecorder) {
   await rec.step('page', 'read', 'retry-forward', async () => {
     await page.getByRole('button', { name: /^Next$/ }).click();
     await page
-      .getByRole('heading', { name: 'Select Classes', exact: true })
+      .getByRole('heading', { name: /^Classes for / })
       .waitFor({ timeout: STEP_TIMEOUT_MS });
   });
 }
@@ -154,7 +154,9 @@ async function goBackOnce(page: Page, rec: RushRecorder) {
 /** Each class pick writes the entry's cart, so each is a counted write. */
 async function pickClasses(page: Page, rec: RushRecorder, plan: RushSessionPlan) {
   for (const dog of plan.exhibitor.dogs) {
-    await page.getByRole('tab', { name: new RegExp(`^${dog.callName}(\\D|$)`) }).click();
+    if (plan.exhibitor.dogs.length > 1) {
+      await page.getByRole('tab', { name: new RegExp(`^${dog.callName}(\\D|$)`) }).click();
+    }
     // Only the chosen dog's panel is shown, and the chips reuse `chip-<classId>` across dogs, so
     // the chip is looked up inside the one visible panel.
     const panel = page.getByRole('tabpanel').filter({ visible: true });

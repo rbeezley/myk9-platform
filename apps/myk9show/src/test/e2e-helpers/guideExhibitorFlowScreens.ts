@@ -75,11 +75,14 @@ export async function walkWizardScreens(
   // The first dog on the list, then Next. No class is chosen, so nothing is entered.
   await page.getByRole('checkbox').first().click();
   await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByText('Select Classes').first().waitFor();
+  await page
+    .getByText(/^Classes for /)
+    .first()
+    .waitFor();
   check(
     'exhibitor: register, Classes step',
     await capture('exhibitor: register, Classes step'),
-    /^Select Classes$/
+    /^Classes for /
   );
   return missed;
 }

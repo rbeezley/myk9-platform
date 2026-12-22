@@ -65,9 +65,10 @@ describe('ElementCard — a started class (MYK9-516)', () => {
       />
     );
 
-    const describedBy = screen.getByRole('checkbox').getAttribute('aria-describedby');
-    expect(describedBy).toBeTruthy();
-    expect(document.getElementById(describedBy!)?.textContent).toBe('This class has finished');
+    expect(screen.getByRole('checkbox').getAttribute('aria-describedby')).toContain('chip-reason-');
+    expect(screen.getByRole('checkbox')).toHaveAccessibleDescription(
+      new RegExp('This class has finished')
+    );
   });
 
   it('does not toggle when the chip is clicked anyway', async () => {

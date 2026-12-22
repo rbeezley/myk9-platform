@@ -46,7 +46,7 @@ async function openClassStepWithBothDogs(page: Page): Promise<void> {
     await clickClearOfStickyChrome(page, page.getByRole('checkbox', { name: `Select ${name}` }));
   }
   await clickClearOfStickyChrome(page, page.getByRole('button', { name: /^Next$/ }));
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
     timeout: 30_000,
   });
   // Availability and existing entries arrive after the chips render, and a copy decides from

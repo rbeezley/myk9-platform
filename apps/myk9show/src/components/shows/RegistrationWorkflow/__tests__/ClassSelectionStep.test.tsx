@@ -917,7 +917,7 @@ describe('ClassSelectionStep — add-only entry actions (6.4)', () => {
   it('(c) points existing entries to My Shows and class changes to the secretary', async () => {
     renderAddOnlyStep();
 
-    expect(await screen.findByText(/already entered in the classes marked/i)).toBeInTheDocument();
+    expect(await screen.findByText(/is already entered in this show/i)).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'My Shows' });
     expect(link).toHaveAttribute('href', '/exhibitor/entries');
   });
@@ -1177,7 +1177,7 @@ describe('ClassSelectionStep — add-only entry actions (6.4)', () => {
     expect(chip).toHaveAttribute('aria-disabled', 'true');
     // Every disabled chip says why, the same way a full or started one does.
     expect(screen.getAllByText(/loading your entry/i).length).toBeGreaterThan(0);
-    expect(chip).toHaveAttribute('aria-describedby', `chip-reason-${NEW_CLASS_ID}`);
+    expect(chip.getAttribute('aria-describedby')).toContain(`chip-reason-${NEW_CLASS_ID}`);
 
     await user.click(chip);
 
@@ -1227,9 +1227,9 @@ describe('ClassSelectionStep — add-only entry actions (6.4)', () => {
     expect(addItem).toHaveBeenCalledWith(
       expect.objectContaining({ dogId: DOG_ID, classId: NEW_CLASS_ID })
     );
-    expect(toast.success).toHaveBeenCalledWith('Added to your entry', {
-      position: 'top-center',
-    });
+    // MYK9-3296: no pop-up; the row says it and screen readers hear it.
+    expect(await screen.findByText('Added to your entry')).toHaveAttribute('role', 'status');
+    expect(toast.success).not.toHaveBeenCalled();
     expect(onSelectionChange).toHaveBeenCalled();
   });
 });

@@ -1,8 +1,7 @@
 import { EntryLevelAdvice, getEntryAdviceKind } from './ClassSelectionStep.entryAdvice';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Info } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
@@ -47,6 +46,7 @@ import {
   ElementCard,
 } from './ClassSelectionStep.components';
 import { AlreadyEnteredNotice } from './AlreadyEnteredNotice';
+import { ClassStepHeading, DogSwitcher } from './ClassSelectionStep.dogSwitcher';
 import { NoRegistrationNumberHelp } from '@/components/dogs/NoRegistrationNumberHelp';
 import { resolveConfiguredRegistryId } from '@/features/registries';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
@@ -104,6 +104,9 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     syncStatus.tablesStatus.trials === 'idle';
 
   const [activeTab, setActiveTab] = useState(selectedDogs[0] || '');
+  // MYK9-3296: the row and the total show an add; this says it to screen readers.
+  const [announcement, setAnnouncement] = useState('');
+  const dogTabsRef = useRef<HTMLDivElement>(null);
   /**
    * Key of the cart add currently in flight, or null.
    *
@@ -554,6 +557,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     classId: string,
     entryFee: number
   ) => {
+    // Cleared first so the same sentence is announced again for the next class.
+    setAnnouncement('');
     await toggleClassSelection({
       useCartFlow,
       cartItems,
@@ -571,7 +576,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
       isAddInFlight: () => addingItemRef.current !== null,
       isCartReady: cartReady,
       onBlockedByCart,
-      notifyAdded: () => toast.success('Added to your entry', { position: 'top-center' }),
+      notifyAdded: () => setAnnouncement('Added to your entry'),
       notifyError: message => toast.error(message),
     });
   };
@@ -630,63 +635,75 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     );
   }
 
+  const multipleDogs = selectedDogs.length > 1;
+  const shownDogId = selectedDogs.includes(activeTab) ? activeTab : selectedDogs[0]!;
+  const shownDog = getDogById(dogs, shownDogId);
+  const shownDogName = shownDog?.callName || shownDog?.name || 'this dog';
+  const switchDog = () => {
+    dogTabsRef.current?.scrollIntoView({ block: 'nearest' });
+    dogTabsRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  };
+
   return (
-    <div className="space-y-4">
-      <div className="mb-4">
-        <h3 className="text-lg font-semibold">Select Classes</h3>
-        <p className="text-sm text-muted-foreground mt-1">
-          Choose which classes each dog will enter. Select all that apply.
-        </p>
-      </div>
-
-      {useCartFlow && <ClosedClassRemovedNotice />}
-
-      {useCartFlow && cartOpen?.kind === 'failed' && (
-        // Rendered from the opener's own result, not from a separate error flag
-        // that some failure path might forget to set: without this the chips
-        // simply stayed disabled behind "Loading your cart…" and nothing ever
-        // said why (rounds 2 and 3).
-        <Alert variant="destructive">
-          <Info className="h-4 w-4" />
-          <AlertDescription className="flex flex-wrap items-center gap-3">
-            <span>We couldn’t open your entry, so classes can’t be selected yet.</span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={cartReopening}
-              onClick={() => setCartOpenAttempt(attempt => attempt + 1)}
-            >
-              {cartReopening ? 'Retrying…' : 'Try again'}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* Advice for an exhibitor choosing their own classes, not for a secretary
-          keying in a form that already names them (MYK9-2020). */}
-      {isOwnAddress && <EntryLevelAdvice kind={entryAdviceKind} showId={showId} />}
-
-      {!drawEntry &&
-        availabilityClasses.some(cls => cls.isFull && cls.allowsWaitlist !== false) && (
-          <WaitlistFreeNote />
+    <div className="space-y-3">
+      <Tabs value={shownDogId} onValueChange={setActiveTab} className="space-y-3">
+        {multipleDogs && (
+          <DogSwitcher ref={dogTabsRef}>
+            {selectedDogs.map(dogId => (
+              <DogTabTrigger
+                key={dogId}
+                dogId={dogId}
+                dog={getDogById(dogs, dogId)}
+                isActive={shownDogId === dogId}
+                existingEntryCount={getEntriesForDog(dogId).length}
+                cartCount={Math.max(
+                  getCartCountForDog(cartItems, dogId),
+                  classSelections.find(sel => sel.dogId === dogId)?.selectedClasses.length ?? 0
+                )}
+                readinessText={dogReadinessChipText(readinessByDog.get(dogId) ?? [])}
+                readinessDetail={(readinessByDog.get(dogId) ?? []).map(i => i.label).join(', ')}
+              />
+            ))}
+          </DogSwitcher>
         )}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="flex gap-0 border-0 border-b border-border bg-transparent h-auto p-0 overflow-x-auto">
-          {selectedDogs.map(dogId => (
-            <DogTabTrigger
-              key={dogId}
-              dogId={dogId}
-              dog={getDogById(dogs, dogId)}
-              isActive={activeTab === dogId}
-              existingEntryCount={getEntriesForDog(dogId).length}
-              cartCount={getCartCountForDog(cartItems, dogId)}
-              readinessText={dogReadinessChipText(readinessByDog.get(dogId) ?? [])}
-              readinessDetail={(readinessByDog.get(dogId) ?? []).map(i => i.label).join(', ')}
-            />
-          ))}
-        </TabsList>
+        <ClassStepHeading dogName={shownDogName} onSwitchDog={multipleDogs ? switchDog : null} />
+        <p role="status" className="sr-only">
+          {announcement}
+        </p>
+
+        {useCartFlow && <ClosedClassRemovedNotice />}
+
+        {useCartFlow && cartOpen?.kind === 'failed' && (
+          // Rendered from the opener's own result, not from a separate error flag
+          // that some failure path might forget to set: without this the chips
+          // simply stayed disabled behind "Loading your cart…" and nothing ever
+          // said why (rounds 2 and 3).
+          <Alert variant="destructive">
+            <Info className="h-4 w-4" />
+            <AlertDescription className="flex flex-wrap items-center gap-3">
+              <span>We couldn’t open your entry, so classes can’t be selected yet.</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={cartReopening}
+                onClick={() => setCartOpenAttempt(attempt => attempt + 1)}
+              >
+                {cartReopening ? 'Retrying…' : 'Try again'}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* Advice for an exhibitor choosing their own classes, not for a secretary
+          keying in a form that already names them (MYK9-2020). */}
+        {isOwnAddress && <EntryLevelAdvice kind={entryAdviceKind} showId={showId} />}
+
+        {!drawEntry &&
+          availabilityClasses.some(cls => cls.isFull && cls.allowsWaitlist !== false) && (
+            <WaitlistFreeNote />
+          )}
 
         {selectedDogs.map(dogId => {
           const existingEntryCount = getEntriesForDog(dogId).length;
@@ -709,179 +726,177 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
 
           return (
             <TabsContent key={dogId} value={dogId}>
-              <Card>
-                <CardContent className="pt-4">
-                  {existingEntryCount > 0 && (
-                    <AlreadyEnteredNotice
-                      showId={showId}
-                      dogName={dogName}
-                      workflowMode={workflowMode}
-                    />
-                  )}
-                  {readinessItems.length > 0 && (
-                    <div
-                      className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-warning/50 bg-warning/10 p-3 text-sm"
-                      data-testid="dog-readiness-note"
-                    >
-                      <span className="basis-full font-medium">
-                        {dogName} needs {readinessItems.map(i => i.label).join(' and ')} before
-                        classes can be picked.
-                      </span>
-                      {readinessItems.map(item =>
-                        item.fix === 'owner-address' && isOwnAddress ? (
-                          <Link
-                            key={item.fix}
-                            to={OWN_ADDRESS_HREF}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={buttonVariants({ variant: 'outline', size: 'touch' })}
-                          >
-                            Fix address
-                          </Link>
-                        ) : (
-                          <Button
-                            key={item.fix}
-                            type="button"
-                            variant="outline"
-                            size="touch"
-                            onClick={() => {
-                              if (item.fix === 'registration') {
-                                setRegistrationRegistryId(
-                                  item.registryId ??
-                                    resolveConfiguredRegistryId(showTrials[0]?.registryId)
-                                );
-                                openRegistrationEditor(dogId);
-                              } else if (dog?.owner) {
-                                setAddressTarget({ dogId, owner: dog.owner });
-                              }
-                            }}
-                          >
-                            {item.fix === 'registration' ? 'Fix registration' : 'Fix address'}
-                          </Button>
-                        )
-                      )}
-                    </div>
-                  )}
-                  {availabilityUnreadable && hasClassGroups && <AvailabilityUnreadableNotice />}
-                  {showTrials.length === 0 && isTrialsSyncing ? (
-                    <div role="status" aria-label="Loading trials" className="space-y-3 py-2">
-                      {Array.from({ length: 3 }).map((_, index) => (
-                        <Skeleton key={index} className="h-24 rounded-lg" />
-                      ))}
-                    </div>
-                  ) : showTrials.length === 0 ? (
-                    <NoTrialsAlert isOrganizer={isSecretary || isAdmin} />
-                  ) : !hasClassGroups ? (
-                    <NoClassesAlert
-                      trialCount={showTrials.length}
-                      isOrganizer={isSecretary || isAdmin}
-                    />
-                  ) : (
-                    <div className="space-y-2">
-                      {showTrials.map(trial => {
-                        const elementGroups = enrichedByTrial.get(trial.id) || [];
-                        if (elementGroups.length === 0) return null;
-
-                        const selectedCount = elementGroups.reduce(
-                          (count, group) => count + group.levels.filter(l => l.isSelected).length,
-                          0
-                        );
-                        const trialRegistryId = resolveConfiguredRegistryId(trial.registryId);
-                        const trialIndex = copyableTrialIds.indexOf(trial.id);
-                        const previousId =
-                          trialIndex > 0 ? copyableTrialIds[trialIndex - 1] : undefined;
-                        const previousHolds =
-                          previousId !== undefined &&
-                          sourceClasses(enrichedByTrial.get(previousId) ?? []).length > 0;
-                        const copyResult =
-                          copy.result?.dogId === dogId && copy.result.originTrialId === trial.id
-                            ? copy.result
-                            : null;
-
-                        return (
-                          <TrialSection
-                            key={`${trial.id}-${dogId}`}
-                            trialName={trial.name || 'Unnamed Trial'}
-                            trialDate={trial.trialDate}
-                            trialType={trial.trialType}
-                            selectedCount={selectedCount}
-                            isExpanded={expandedTrials.has(trial.id)}
-                            onToggle={() => toggleTrial(trial.id)}
-                            actions={
-                              <ClassCopyControls
-                                dogName={dogName}
-                                previousTrialName={
-                                  previousHolds && previousId ? copyTrialLabel(previousId) : null
-                                }
-                                applyToAllLabel={
-                                  copyableTrialIds.length > 1 &&
-                                  applyAllScope(elementGroups).classes.length > 0
-                                    ? applyAllLabel(
-                                        applyAllScope(elementGroups),
-                                        copyableTrialIds.length - 1
-                                      )
-                                    : null
-                                }
-                                busy={copy.busy}
-                                showWorking={
-                                  copy.busyTrialId === trial.id && copy.busyDogId === dogId
-                                }
-                                blockedReason={useCartFlow ? blockedReason : null}
-                                onCopyPrevious={() =>
-                                  previousId &&
-                                  void copy.run(dogId, previousId, 'previous', [trial.id])
-                                }
-                                onApplyToAll={() =>
-                                  void copy.run(dogId, trial.id, 'all', copyableTrialIds)
-                                }
-                                result={copyResult}
-                                trialName={copyTrialLabel}
-                                onUndo={() => void copy.undo()}
-                                onDismiss={copy.dismiss}
-                              />
+              <div>
+                {existingEntryCount > 0 && (
+                  <AlreadyEnteredNotice
+                    showId={showId}
+                    dogName={dogName}
+                    workflowMode={workflowMode}
+                  />
+                )}
+                {readinessItems.length > 0 && (
+                  <div
+                    className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-warning/50 bg-warning/10 p-3 text-sm"
+                    data-testid="dog-readiness-note"
+                  >
+                    <span className="basis-full font-medium">
+                      {dogName} needs {readinessItems.map(i => i.label).join(' and ')} before
+                      classes can be picked.
+                    </span>
+                    {readinessItems.map(item =>
+                      item.fix === 'owner-address' && isOwnAddress ? (
+                        <Link
+                          key={item.fix}
+                          to={OWN_ADDRESS_HREF}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={buttonVariants({ variant: 'outline', size: 'touch' })}
+                        >
+                          Fix address
+                        </Link>
+                      ) : (
+                        <Button
+                          key={item.fix}
+                          type="button"
+                          variant="outline"
+                          size="touch"
+                          onClick={() => {
+                            if (item.fix === 'registration') {
+                              setRegistrationRegistryId(
+                                item.registryId ??
+                                  resolveConfiguredRegistryId(showTrials[0]?.registryId)
+                              );
+                              openRegistrationEditor(dogId);
+                            } else if (dog?.owner) {
+                              setAddressTarget({ dogId, owner: dog.owner });
                             }
-                          >
-                            {elementGroups.map(group => (
-                              <ElementCard
-                                key={group.element}
-                                element={group.element}
-                                fee={group.fee}
-                                isSingleClass={group.isSingleClass}
-                                dogName={dog?.callName || dog?.name || 'this dog'}
-                                levels={group.levels}
-                                cartBlockedReason={blockedReason}
-                                onToggle={classId =>
-                                  handleClassToggle(
-                                    dogId,
-                                    trial.id,
-                                    classId,
-                                    levelFee(group, classId)
-                                  )
-                                }
-                                onAddRegistration={() => {
-                                  setRegistrationRegistryId(trialRegistryId);
-                                  openRegistrationEditor(dogId);
-                                }}
-                                registrationHelp={
-                                  <NoRegistrationNumberHelp showId={showId} opensInNewTab />
-                                }
-                                ownerAddressAction={
-                                  <OwnerAddressAction
-                                    isOwnAddress={isOwnAddress}
-                                    onEditOwner={() =>
-                                      dog?.owner && setAddressTarget({ dogId, owner: dog.owner })
-                                    }
-                                  />
-                                }
-                              />
-                            ))}
-                          </TrialSection>
-                        );
-                      })}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                          }}
+                        >
+                          {item.fix === 'registration' ? 'Fix registration' : 'Fix address'}
+                        </Button>
+                      )
+                    )}
+                  </div>
+                )}
+                {availabilityUnreadable && hasClassGroups && <AvailabilityUnreadableNotice />}
+                {showTrials.length === 0 && isTrialsSyncing ? (
+                  <div role="status" aria-label="Loading trials" className="space-y-3 py-2">
+                    {Array.from({ length: 3 }).map((_, index) => (
+                      <Skeleton key={index} className="h-24 rounded-lg" />
+                    ))}
+                  </div>
+                ) : showTrials.length === 0 ? (
+                  <NoTrialsAlert isOrganizer={isSecretary || isAdmin} />
+                ) : !hasClassGroups ? (
+                  <NoClassesAlert
+                    trialCount={showTrials.length}
+                    isOrganizer={isSecretary || isAdmin}
+                  />
+                ) : (
+                  <div className="space-y-2">
+                    {showTrials.map(trial => {
+                      const elementGroups = enrichedByTrial.get(trial.id) || [];
+                      if (elementGroups.length === 0) return null;
+
+                      const selectedCount = elementGroups.reduce(
+                        (count, group) => count + group.levels.filter(l => l.isSelected).length,
+                        0
+                      );
+                      const trialRegistryId = resolveConfiguredRegistryId(trial.registryId);
+                      const trialIndex = copyableTrialIds.indexOf(trial.id);
+                      const previousId =
+                        trialIndex > 0 ? copyableTrialIds[trialIndex - 1] : undefined;
+                      const previousHolds =
+                        previousId !== undefined &&
+                        sourceClasses(enrichedByTrial.get(previousId) ?? []).length > 0;
+                      const copyResult =
+                        copy.result?.dogId === dogId && copy.result.originTrialId === trial.id
+                          ? copy.result
+                          : null;
+
+                      return (
+                        <TrialSection
+                          key={`${trial.id}-${dogId}`}
+                          trialName={trial.name || 'Unnamed Trial'}
+                          trialDate={trial.trialDate}
+                          trialType={trial.trialType}
+                          selectedCount={selectedCount}
+                          isExpanded={expandedTrials.has(trial.id)}
+                          onToggle={() => toggleTrial(trial.id)}
+                          actions={
+                            <ClassCopyControls
+                              dogName={dogName}
+                              previousTrialName={
+                                previousHolds && previousId ? copyTrialLabel(previousId) : null
+                              }
+                              applyToAllLabel={
+                                copyableTrialIds.length > 1 &&
+                                applyAllScope(elementGroups).classes.length > 0
+                                  ? applyAllLabel(
+                                      applyAllScope(elementGroups),
+                                      copyableTrialIds.length - 1
+                                    )
+                                  : null
+                              }
+                              busy={copy.busy}
+                              showWorking={
+                                copy.busyTrialId === trial.id && copy.busyDogId === dogId
+                              }
+                              blockedReason={useCartFlow ? blockedReason : null}
+                              onCopyPrevious={() =>
+                                previousId &&
+                                void copy.run(dogId, previousId, 'previous', [trial.id])
+                              }
+                              onApplyToAll={() =>
+                                void copy.run(dogId, trial.id, 'all', copyableTrialIds)
+                              }
+                              result={copyResult}
+                              trialName={copyTrialLabel}
+                              onUndo={() => void copy.undo()}
+                              onDismiss={copy.dismiss}
+                            />
+                          }
+                        >
+                          {elementGroups.map(group => (
+                            <ElementCard
+                              key={group.element}
+                              element={group.element}
+                              fee={group.fee}
+                              isSingleClass={group.isSingleClass}
+                              dogName={dog?.callName || dog?.name || 'this dog'}
+                              levels={group.levels}
+                              cartBlockedReason={blockedReason}
+                              onToggle={classId =>
+                                handleClassToggle(
+                                  dogId,
+                                  trial.id,
+                                  classId,
+                                  levelFee(group, classId)
+                                )
+                              }
+                              onAddRegistration={() => {
+                                setRegistrationRegistryId(trialRegistryId);
+                                openRegistrationEditor(dogId);
+                              }}
+                              registrationHelp={
+                                <NoRegistrationNumberHelp showId={showId} opensInNewTab />
+                              }
+                              ownerAddressAction={
+                                <OwnerAddressAction
+                                  isOwnAddress={isOwnAddress}
+                                  onEditOwner={() =>
+                                    dog?.owner && setAddressTarget({ dogId, owner: dog.owner })
+                                  }
+                                />
+                              }
+                            />
+                          ))}
+                        </TrialSection>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </TabsContent>
           );
         })}

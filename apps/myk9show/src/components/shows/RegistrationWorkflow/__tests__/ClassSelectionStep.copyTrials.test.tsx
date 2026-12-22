@@ -244,12 +244,8 @@ describe('ClassSelectionStep: copy classes between trials (MYK9-3092)', () => {
     );
 
     // The result sits under the trial whose button was pressed (Trial 2), not the source.
-    const trialTwo = screen
-      .getByRole('heading', { name: 'Trial 2' })
-      .closest('.mb-4') as HTMLElement;
-    const trialOne = screen
-      .getByRole('heading', { name: 'Trial 1' })
-      .closest('.mb-4') as HTMLElement;
+    const trialTwo = screen.getByText('Trial 2').closest('.mb-4') as HTMLElement;
+    const trialOne = screen.getByText('Trial 1').closest('.mb-4') as HTMLElement;
     expect(within(trialTwo).getByTestId('class-copy-result')).toBeInTheDocument();
     expect(within(trialOne).queryByTestId('class-copy-result')).not.toBeInTheDocument();
 

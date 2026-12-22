@@ -57,8 +57,9 @@ describe('ElementCard', () => {
 
   it('renders element name and fee', () => {
     render(<ElementCard {...defaultProps} />);
-    expect(screen.getByText('Handler Discrimination')).toBeInTheDocument();
-    expect(screen.getByText('$10/class')).toBeInTheDocument();
+    // MYK9-3296: each row names its element and its own price.
+    expect(screen.getAllByText('Handler Discrimination')).toHaveLength(baseLevels.length);
+    expect(screen.getAllByText('$10')).toHaveLength(baseLevels.length);
   });
 
   it('renders all level chips', () => {
@@ -197,16 +198,15 @@ describe('ElementCard', () => {
     );
     expect(screen.getByText('Buried')).toBeInTheDocument();
     expect(screen.getByText('Advanced')).toBeInTheDocument();
-    expect(screen.getByText('$10/class')).toBeInTheDocument();
+    expect(screen.getByText('$10')).toBeInTheDocument();
   });
 
   // MYK9-3160: a class with its own fee must not show the show's fee.
-  it('shows one header price when every class costs the same, even from its own fee', () => {
+  it('shows the class fee on each row, not the element fee', () => {
     const levels = baseLevels.map(l => ({ ...l, fee: 30 }));
     render(<ElementCard {...defaultProps} levels={levels} />);
-    expect(screen.getByText('$30/class')).toBeInTheDocument();
-    expect(screen.queryByText('$10/class')).not.toBeInTheDocument();
-    expect(screen.queryByText('$30')).not.toBeInTheDocument();
+    expect(screen.getAllByText('$30')).toHaveLength(baseLevels.length);
+    expect(screen.queryByText('$10')).not.toBeInTheDocument();
   });
 
   it('names each class its own price when the fees differ', () => {

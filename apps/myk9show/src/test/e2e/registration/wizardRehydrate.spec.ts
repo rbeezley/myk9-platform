@@ -29,7 +29,7 @@ test('a reload on Select classes restores the step, the dog and the selected cla
 }) => {
   await signInAsExhibitor(page, `/shows/${SHOW_ID}/register`);
   await selectFirstDogAndContinue(page);
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
     timeout: 20000,
   });
 
@@ -42,7 +42,7 @@ test('a reload on Select classes restores the step, the dog and the selected cla
 
   // The step heading — not the cart — is the claim. Before the fix this read
   // "Choose dogs to enter".
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
     timeout: 30000,
   });
   await expect(chipById(page, selection.id).and(page.locator('[data-checked]'))).toHaveCount(1, {

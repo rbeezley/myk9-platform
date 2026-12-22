@@ -114,9 +114,9 @@ _Step 2 — Classes:_
 
 ![E-06: Registration wizard — Step 1 (class selection after the Dogs step)](../screenshots/E-06.png)
 
-4. Classes are grouped by trial, then by element, with the level in each class name. Select the class or classes you want to enter. A toast reading **Added to your entry** confirms each selection.
+4. Classes are grouped by trial, then by element, with the level in each class name. Select the class or classes you want to enter. Each class you choose reads **In your entry**.
 
-![E-07: Registration wizard — class selected, with the "Added to your entry" toast](../screenshots/E-07.png)
+![E-07: Registration wizard — with a class selected](../screenshots/E-07.png)
 
 5. Click **Next**.
 
@@ -405,22 +405,22 @@ More videos for exhibitors: [myK9Show - Exhibitors](https://www.youtube.com/play
 
 All shots from `docs/training/screenshot-shot-list.md`. Status as of 2026-12-07 (dates are each file's last capture in git) (stale = the app no longer looks like the caption; recapture before `verified`):
 
-| Shot ID | Section | Description                                                   | Status                          |
-| ------- | ------- | ------------------------------------------------------------- | ------------------------------- |
-| E-01    | § 1     | Shows list with entry status badges                           | captured 2026-06-19             |
-| E-02    | § 1     | Show detail — "Enter This Show" CTA                           | captured 2026-12-10 (MYK9-2880) |
-| E-03    | § 2     | Sign-up form                                                  | captured 2026-11-20             |
-| E-04    | § 3     | My Dogs list                                                  | captured 2026-12-10 (MYK9-2880) |
-| E-05    | § 3     | Add Dog form                                                  | captured 2026-12-04 (MYK9-2758) |
-| E-06    | § 4     | Registration wizard — Step 1 (class selection)                | captured 2026-12-10 (MYK9-2880) |
-| E-07    | § 4     | Registration wizard — Step 1 with class selected + cart toast | captured 2026-12-10 (MYK9-2880) |
-| E-08    | § 4     | Confirmation receipt                                          | captured 2026-06-20             |
-| E-09    | § 5     | My Shows — Pending entry card                                 | captured 2026-12-10 (MYK9-2880) |
-| E-10    | § 5     | My Shows — Accepted entry card                                | captured 2026-12-10 (MYK9-2880) |
-| E-11    | § 5     | My Shows — show card                                          | captured 2026-12-10 (MYK9-2880) |
-| E-12    | § 6     | Class detail — the dog's result card after the class          | captured 2026-12-10 (MYK9-2880) |
-| E-13    | § 7     | Show Today banner                                             | captured 2026-12-10 (MYK9-2880) |
-| E-14    | § 7     | Entry card — "Not Checked In" status pill                     | captured 2026-12-10 (MYK9-2880) |
-| E-15    | § 7     | Entry card — Checked In state                                 | captured 2026-12-10 (MYK9-2880) |
-| E-16    | § 8     | Entry card — class row with the result and Result card        | captured 2026-12-10 (MYK9-2880) |
-| E-17    | § 8     | Class results page                                            | captured 2026-12-10 (MYK9-2880) |
+| Shot ID | Section | Description                                            | Status                          |
+| ------- | ------- | ------------------------------------------------------ | ------------------------------- |
+| E-01    | § 1     | Shows list with entry status badges                    | captured 2026-06-19             |
+| E-02    | § 1     | Show detail — "Enter This Show" CTA                    | captured 2026-12-10 (MYK9-2880) |
+| E-03    | § 2     | Sign-up form                                           | captured 2026-11-20             |
+| E-04    | § 3     | My Dogs list                                           | captured 2026-12-10 (MYK9-2880) |
+| E-05    | § 3     | Add Dog form                                           | captured 2026-12-04 (MYK9-2758) |
+| E-06    | § 4     | Registration wizard — Step 1 (class selection)         | captured 2026-12-10 (MYK9-2880) |
+| E-07    | § 4     | Registration wizard — Step 1 with class selected       | captured 2026-12-10 (MYK9-2880) |
+| E-08    | § 4     | Confirmation receipt                                   | captured 2026-06-20             |
+| E-09    | § 5     | My Shows — Pending entry card                          | captured 2026-12-10 (MYK9-2880) |
+| E-10    | § 5     | My Shows — Accepted entry card                         | captured 2026-12-10 (MYK9-2880) |
+| E-11    | § 5     | My Shows — show card                                   | captured 2026-12-10 (MYK9-2880) |
+| E-12    | § 6     | Class detail — the dog's result card after the class   | captured 2026-12-10 (MYK9-2880) |
+| E-13    | § 7     | Show Today banner                                      | captured 2026-12-10 (MYK9-2880) |
+| E-14    | § 7     | Entry card — "Not Checked In" status pill              | captured 2026-12-10 (MYK9-2880) |
+| E-15    | § 7     | Entry card — Checked In state                          | captured 2026-12-10 (MYK9-2880) |
+| E-16    | § 8     | Entry card — class row with the result and Result card | captured 2026-12-10 (MYK9-2880) |
+| E-17    | § 8     | Class results page                                     | captured 2026-12-10 (MYK9-2880) |

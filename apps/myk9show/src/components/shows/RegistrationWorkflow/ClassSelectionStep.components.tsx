@@ -1,7 +1,6 @@
 import React from 'react';
-import { ChevronRight, Info, CheckCircle2, ClipboardList, AlertCircle } from 'lucide-react';
+import { ChevronRight, Info, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { TabsTrigger } from '@/components/ui/tabs';
@@ -39,12 +38,11 @@ export const DogTabTrigger: React.FC<DogTabTriggerProps> = ({
     key={dogId}
     value={dogId}
     className={cn(
-      'relative inline-flex items-center gap-2 px-3 py-3 -mb-[0.5px] sm:px-5',
-      'border-0 border-b-2 font-medium text-sm transition-all duration-200',
-      'bg-transparent rounded-none cursor-pointer',
+      'inline-flex min-h-11 flex-none items-center gap-2 rounded-full border px-4 py-1.5',
+      'cursor-pointer text-sm font-semibold',
       isActive
-        ? 'text-primary border-primary font-semibold'
-        : 'text-muted-foreground border-transparent hover:text-foreground'
+        ? 'border-primary bg-primary/10 text-primary'
+        : 'border-border bg-card text-foreground hover:border-primary/50'
     )}
   >
     <span>{dog?.callName || dog?.name || 'Unknown'}</span>
@@ -80,8 +78,7 @@ export const DogTabTrigger: React.FC<DogTabTriggerProps> = ({
           )}
           title={`${cartCount} class${cartCount !== 1 ? 'es' : ''} in your entry`}
         >
-          <ClipboardList className="h-3 w-3" />
-          {cartCount}
+          {cartCount} new
         </Badge>
       )}
     </div>
@@ -130,44 +127,42 @@ export const TrialSection: React.FC<TrialSectionProps> = ({
         type="button"
         onClick={onToggle}
         aria-expanded={isExpanded}
-        className="flex items-center justify-between gap-2 w-full pb-2 border-b cursor-pointer hover:bg-muted/30 -mx-1 px-1 rounded-sm transition-colors"
+        className="-mx-1 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-1 pb-2 transition-colors hover:bg-muted/30"
       >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-left">
+        <div className="flex min-w-0 items-start gap-2 text-left">
           <ChevronRight
             className={cn(
-              'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
+              'mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
               isExpanded && 'rotate-90'
             )}
           />
-          <h4 className="font-medium text-sm">{trialName || 'Unnamed Trial'}</h4>
-          {dayLabel && (
-            <span data-testid="trial-day-label" className="text-sm text-muted-foreground">
-              {/* The separator is part of the text node, not a `gap` or a
-                  `::before`: under `flex-wrap` the name and the day can land on
-                  separate lines, where proximity alone stops carrying the
-                  relationship — and a CSS-only separator is invisible to the
-                  button's accessible name, which would read "Trial 1 Friday,
-                  Oct 30" as one run-on phrase. */}
-              {`\u00b7 ${dayLabel}`}
-            </span>
-          )}
-          {trialType && (
-            <Badge variant="outline" className="text-xs">
-              {formatTrialTypeLabel(trialType)}
-            </Badge>
-          )}
+          <div className="min-w-0">
+            {dayLabel && (
+              <h4 data-testid="trial-day-label" className="text-base font-semibold">
+                {dayLabel}
+              </h4>
+            )}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="text-sm text-muted-foreground">{trialName || 'Unnamed Trial'}</span>
+              {trialType && (
+                <Badge variant="outline" className="text-xs">
+                  {formatTrialTypeLabel(trialType)}
+                </Badge>
+              )}
+            </div>
+          </div>
         </div>
         <span
           className={cn(
-            'text-xs font-medium whitespace-nowrap',
+            'whitespace-nowrap text-sm font-medium',
             selectedCount > 0 ? 'text-primary' : 'text-muted-foreground'
           )}
         >
-          {selectedCount} selected
+          {selectedCount} new
         </span>
       </button>
       {isExpanded && actions}
-      {isExpanded && <div className="mt-3 space-y-2 pl-6">{children}</div>}
+      {isExpanded && <div className="myk9-class-list mt-2">{children}</div>}
     </div>
   );
 };
@@ -211,154 +206,41 @@ export const ElementCard: React.FC<ElementCardProps> = ({
   ownerAddressAction,
   registrationHelp,
 }) => {
-  const isCartPending = Boolean(cartBlockedReason);
-  // MYK9-3160: one price in the header while every class here costs the same; when a class
-  // has a fee of its own that differs, each chip names its own price instead.
-  const feeOf = (level: LevelInfo) => level.fee ?? fee;
-  const levelFees = levels.map(feeOf);
-  const sharedFee = levelFees.every(f => f === levelFees[0]) ? (levelFees[0] ?? fee) : null;
-  if (isSingleClass) {
-    const cls = levels[0];
-    if (!cls) return null;
-    const singleDescription = cartBlockedReason
-      ? cartBlockedReason
-      : cls.isClassClosed
-        ? cls.classClosedReason
-        : cls.isFull && !cls.isAlreadyEntered
-          ? cls.fullReason
-          : null;
-    return (
-      <div className="myk9-element-card myk9-element-card-single">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id={`single-${cls.classId}`}
-              checked={cls.isSelected || cls.isAlreadyEntered}
-              disabled={
-                isCartPending ||
-                cls.isAlreadyEntered ||
-                // Selected + blocked or closed stays operable so a stale cart
-                // line can be removed; see the LevelChip note.
-                (cls.isRegistrationBlocked && !cls.isSelected) ||
-                (cls.isClassClosed && !cls.isSelected) ||
-                (cls.isFull && cls.allowsWaitlist === false)
-              }
-              aria-label={
-                cls.isAlreadyEntered
-                  ? `${dogName} is already entered in ${element}`
-                  : `Enter ${dogName} in ${element}`
-              }
-              {...(singleDescription ? { 'aria-describedby': `single-reason-${cls.classId}` } : {})}
-              onCheckedChange={() =>
-                !isCartPending &&
-                !cls.isAlreadyEntered &&
-                (!cls.isClassClosed || cls.isSelected) &&
-                onToggle(cls.classId)
-              }
-            />
-            <Label
-              htmlFor={`single-${cls.classId}`}
-              className={cn(
-                'font-semibold text-sm cursor-pointer',
-                cls.isAlreadyEntered && 'text-success'
-              )}
-            >
-              <span className="sr-only">Enter {dogName} in</span> {element}
-            </Label>
-            {cls.isAlreadyEntered && (
-              <Badge variant="secondary" className="h-5 gap-1 text-xs text-success">
-                <CheckCircle2 className="h-3 w-3" />
-                Already entered
-              </Badge>
-            )}
-            {cls.isSelected && !cls.isAlreadyEntered && (
-              <Badge variant="outline" className="h-5 text-xs text-foreground">
-                In your entry
-              </Badge>
-            )}
-            {singleDescription && (
-              <span id={`single-reason-${cls.classId}`} className="text-sm text-muted-foreground">
-                {singleDescription}
-              </span>
-            )}
-            {cls.isAvailabilityUnknown && !cls.isClassClosed && !cls.isAlreadyEntered && (
-              <AvailabilityUnknownBadge />
-            )}
-            {cls.isFull &&
-              cls.allowsWaitlist !== false &&
-              !cls.isClassClosed &&
-              !cls.isAlreadyEntered && <WaitlistBadge waitlistCount={cls.waitlistCount} />}
-            {cls.isFull &&
-              cls.allowsWaitlist === false &&
-              !cls.isClassClosed &&
-              !cls.isAlreadyEntered && (
-                <Badge variant="destructive" className="h-5 text-xs">
-                  Full
-                </Badge>
-              )}
-            {cls.registrationGuidance && !cls.isRegistrationBlocked && (
-              <span className="text-sm text-muted-foreground">{cls.registrationGuidance}</span>
-            )}
-          </div>
-          <span className="text-xs text-muted-foreground">${feeOf(cls)}</span>
-        </div>
-        {cls.isRegistrationBlocked && cls.registrationGuidance && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-warning/10 p-2">
-            <span className="text-sm text-foreground">{cls.registrationGuidance}</span>
-            <RegistrationFixAction
-              fix={cls.registrationFix}
-              onAddRegistration={onAddRegistration}
-              ownerAddressAction={ownerAddressAction}
-              registrationHelp={registrationHelp}
-            />
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  const blockedRegistration = levels.find(
+  const rows = isSingleClass ? levels.slice(0, 1) : levels;
+  const blockedRegistration = rows.find(
     level => level.isRegistrationBlocked && level.registrationGuidance
   );
 
   return (
     <div className="myk9-element-card">
-      <div className="flex items-center justify-between mb-2.5">
-        <span className="font-semibold text-sm text-card-foreground">{element}</span>
-        {sharedFee !== null && (
-          <span className="text-xs text-muted-foreground">${sharedFee}/class</span>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {levels.map(cls => (
-          <LevelChip
-            key={cls.classId}
-            classId={cls.classId}
-            namePrefix={
-              cls.isAlreadyEntered
-                ? `${dogName} is already entered in ${element}`
-                : `Enter ${dogName} in ${element}`
-            }
-            displayLabel={cls.displayLabel}
-            isSelected={cls.isSelected}
-            isAlreadyEntered={cls.isAlreadyEntered}
-            isFull={cls.isFull}
-            waitlistCount={cls.waitlistCount}
-            allowsWaitlist={cls.allowsWaitlist}
-            isAvailabilityUnknown={cls.isAvailabilityUnknown}
-            isRegistrationBlocked={cls.isRegistrationBlocked}
-            registrationGuidance={cls.isRegistrationBlocked ? null : cls.registrationGuidance}
-            isClassClosed={cls.isClassClosed}
-            classClosedReason={cls.classClosedReason}
-            fullReason={cls.fullReason}
-            fee={sharedFee === null ? feeOf(cls) : undefined}
-            cartBlockedReason={cartBlockedReason}
-            onToggle={onToggle}
-          />
-        ))}
-      </div>
+      {rows.map(cls => (
+        <ClassRow
+          key={cls.classId}
+          classId={cls.classId}
+          namePrefix={
+            cls.isAlreadyEntered ? `${dogName} is already entered in` : `Enter ${dogName} in`
+          }
+          element={element}
+          displayLabel={cls.displayLabel}
+          isSelected={cls.isSelected}
+          isAlreadyEntered={cls.isAlreadyEntered}
+          isFull={cls.isFull}
+          waitlistCount={cls.waitlistCount}
+          allowsWaitlist={cls.allowsWaitlist}
+          isAvailabilityUnknown={cls.isAvailabilityUnknown}
+          isRegistrationBlocked={cls.isRegistrationBlocked}
+          registrationGuidance={cls.isRegistrationBlocked ? null : cls.registrationGuidance}
+          isClassClosed={cls.isClassClosed}
+          classClosedReason={cls.classClosedReason}
+          fullReason={cls.fullReason}
+          // MYK9-3160: a class with a fee of its own shows that; the rest show the element's.
+          fee={cls.fee ?? fee}
+          cartBlockedReason={cartBlockedReason}
+          onToggle={onToggle}
+        />
+      ))}
       {blockedRegistration?.registrationGuidance && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-warning/10 p-2">
+        <div className="col-span-full m-2 flex flex-wrap items-center gap-2 rounded-md bg-warning/10 p-2">
           <span className="text-sm text-foreground">
             {blockedRegistration.registrationGuidance}
           </span>
@@ -389,12 +271,13 @@ const WaitlistBadge: React.FC<WaitlistBadgeProps> = ({ waitlistCount }) => (
   </Badge>
 );
 
-// ─── Level Chip ─────────────────────────────────────────────────────────────────
+// ─── Class Row ──────────────────────────────────────────────────────────────────
 
-interface LevelChipProps {
+interface ClassRowProps {
   classId: string;
-  /** Screen-reader-only words that precede the level: dog, action and element. */
+  /** Screen-reader-only words that precede the class: dog and action. */
   namePrefix: string;
+  element: string;
   displayLabel: string;
   isSelected: boolean;
   isAlreadyEntered: boolean;
@@ -407,15 +290,15 @@ interface LevelChipProps {
   isClassClosed?: boolean | undefined;
   classClosedReason?: string | null | undefined;
   fullReason?: string | null | undefined;
-  /** Shown beside the label only when the classes in this element cost different amounts. */
-  fee?: number | undefined;
+  fee: number;
   cartBlockedReason?: string | null | undefined;
   onToggle: (classId: string) => void;
 }
 
-const LevelChip: React.FC<LevelChipProps> = ({
+const ClassRow: React.FC<ClassRowProps> = ({
   classId,
   namePrefix,
+  element,
   displayLabel,
   isSelected,
   isAlreadyEntered,
@@ -435,6 +318,9 @@ const LevelChip: React.FC<LevelChipProps> = ({
   const isCartPending = Boolean(cartBlockedReason);
   const isChecked = isSelected || isAlreadyEntered;
   const descriptionId = `chip-reason-${classId}`;
+  // Hidden from the checkbox's NAME and read as its description, so the name stays
+  // "Enter <dog> in <element> <level>".
+  const feeId = `chip-fee-${classId}`;
   // A started class outranks a full one: it takes nothing at all, so offering a
   // waitlist or another day would be wrong, not merely redundant.
   // A blocked cart outranks both: nothing here is actionable while the cart is
@@ -448,7 +334,7 @@ const LevelChip: React.FC<LevelChipProps> = ({
         : null;
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="myk9-class-row">
       <label
         className={cn(
           'myk9-level-chip',
@@ -472,50 +358,59 @@ const LevelChip: React.FC<LevelChipProps> = ({
             (isClassClosed && !isSelected) ||
             (isFull && allowsWaitlist === false)
           }
-          {...(description ? { 'aria-describedby': descriptionId } : {})}
+          aria-describedby={description ? `${feeId} ${descriptionId}` : feeId}
           onCheckedChange={() =>
             !isCartPending &&
             !isAlreadyEntered &&
             (!isClassClosed || isSelected) &&
             onToggle(classId)
           }
-          className="h-5 w-5"
+          className="h-6 w-6 shrink-0"
         />
         {/* The wrapping <label> is the checkbox's single naming source. Do NOT add
             an aria-label here too — it stacks with the label text and doubles the
             accessible name (e.g. "Select Advanced Select Advanced"). */}
         <span className="sr-only">{namePrefix}</span>{' '}
-        <span className="text-xs">{displayLabel}</span>
-        {fee !== undefined && <span className="text-xs text-muted-foreground">${fee}</span>}
-      </label>
-      {description && (
-        <span id={descriptionId} className="max-w-64 text-xs text-muted-foreground">
-          {description}
+        <span className="min-w-0 flex-1 break-words text-base">
+          <span className="font-semibold">{element}</span>{' '}
+          {displayLabel && <span>{displayLabel}</span>}
         </span>
-      )}
-      {isAvailabilityUnknown && !isClassClosed && !isAlreadyEntered && <AvailabilityUnknownBadge />}
-      {isFull && allowsWaitlist && !isClassClosed && !isAlreadyEntered && (
-        <WaitlistBadge waitlistCount={waitlistCount} />
-      )}
-      {isFull && !allowsWaitlist && !isClassClosed && !isAlreadyEntered && (
-        <Badge variant="destructive" className="h-5 text-xs">
-          Full
-        </Badge>
-      )}
-      {isAlreadyEntered && (
-        <Badge variant="secondary" className="h-5 gap-1 text-xs text-success">
-          <CheckCircle2 className="h-3 w-3" />
-          Already entered
-        </Badge>
-      )}
-      {isSelected && !isAlreadyEntered && (
-        <Badge variant="outline" className="h-5 text-xs text-foreground">
-          In your entry
-        </Badge>
-      )}
-      {registrationGuidance && (
-        <span className="max-w-64 text-sm text-muted-foreground">{registrationGuidance}</span>
-      )}
+        <span id={feeId} aria-hidden="true" className="whitespace-nowrap text-sm">
+          ${fee}
+        </span>
+      </label>
+      <div className="myk9-class-row-status">
+        {description && (
+          <span id={descriptionId} className="basis-full text-sm text-muted-foreground">
+            {description}
+          </span>
+        )}
+        {isAvailabilityUnknown && !isClassClosed && !isAlreadyEntered && (
+          <AvailabilityUnknownBadge />
+        )}
+        {isFull && allowsWaitlist && !isClassClosed && !isAlreadyEntered && (
+          <WaitlistBadge waitlistCount={waitlistCount} />
+        )}
+        {isFull && !allowsWaitlist && !isClassClosed && !isAlreadyEntered && (
+          <Badge variant="destructive" className="h-5 text-xs">
+            Full
+          </Badge>
+        )}
+        {isAlreadyEntered && (
+          <Badge variant="secondary" className="h-5 gap-1 text-xs text-success">
+            <CheckCircle2 className="h-3 w-3" />
+            Already entered
+          </Badge>
+        )}
+        {isSelected && !isAlreadyEntered && (
+          <Badge variant="outline" className="h-5 text-xs text-foreground">
+            {isFull ? 'On your waitlist request' : 'In your entry'}
+          </Badge>
+        )}
+        {registrationGuidance && (
+          <span className="basis-full text-sm text-muted-foreground">{registrationGuidance}</span>
+        )}
+      </div>
     </div>
   );
 };

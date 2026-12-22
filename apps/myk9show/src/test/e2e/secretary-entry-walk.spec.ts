@@ -206,7 +206,7 @@ test.describe('Secretary Entry Walk', () => {
 
     // ── Step 2: Classes ────────────────────────────────────────────────────
     await nextBtn.click();
-    await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
       timeout: 8000,
     });
 
@@ -219,7 +219,7 @@ test.describe('Secretary Entry Walk', () => {
       .getByRole('checkbox', { name: /Enter .* in Container Novice A/ })
       .first()
       .click();
-    await expect(page.getByText(/1 selected/).first()).toBeVisible();
+    await expect(page.getByText(/^1 new$/).first()).toBeVisible();
 
     // Click Next to step 3 (Payment; the handler defaults to the owner, MYK9-2020)
     const nextBtn2 = page.getByRole('button', { name: /next/i });

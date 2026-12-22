@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Info } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import type { ElementGroup } from './ClassSelectionStep.types';
 
 export type EntryAdviceKind = 'novice-offered' | 'no-novice' | 'unresolved';
@@ -37,35 +39,52 @@ export function EntryLevelAdvice({
   kind: EntryAdviceKind;
   showId: string;
 }): React.ReactElement | null {
+  // MYK9-3296: advice on demand, so the classes start higher on a phone.
+  const [open, setOpen] = useState(false);
   if (kind === 'unresolved') return null;
+  const toggle = (
+    <Button
+      type="button"
+      variant="link"
+      className="h-auto min-h-11 justify-start px-0 text-sm"
+      aria-expanded={open}
+      onClick={() => setOpen(value => !value)}
+    >
+      Which level should I pick?
+    </Button>
+  );
+  if (!open) return <div>{toggle}</div>;
   return (
-    <Alert>
-      <Info className="h-4 w-4" />
-      <AlertDescription>
-        {kind === 'novice-offered' ? (
-          <>
-            New to this sport? Start with Novice or the entry-level class named by the show. Move to
-            higher levels only after earning the required qualifications.
-          </>
-        ) : (
-          <>
-            This show does not list a Novice class. Check the{' '}
-            <Link
-              to={`/shows/${showId}`}
-              className="underline"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              show details
-            </Link>{' '}
-            to see which classes it offers, or use{' '}
-            <Link to="/shows" className="underline" target="_blank" rel="noopener noreferrer">
-              Find Shows
-            </Link>{' '}
-            to look for a show with Novice classes.
-          </>
-        )}
-      </AlertDescription>
-    </Alert>
+    <div>
+      {toggle}
+      <Alert>
+        <Info className="h-4 w-4" />
+        <AlertDescription>
+          {kind === 'novice-offered' ? (
+            <>
+              New to this sport? Start with Novice or the entry-level class named by the show. Move
+              to higher levels only after earning the required qualifications.
+            </>
+          ) : (
+            <>
+              This show does not list a Novice class. Check the{' '}
+              <Link
+                to={`/shows/${showId}`}
+                className="underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                show details
+              </Link>{' '}
+              to see which classes it offers, or use{' '}
+              <Link to="/shows" className="underline" target="_blank" rel="noopener noreferrer">
+                Find Shows
+              </Link>{' '}
+              to look for a show with Novice classes.
+            </>
+          )}
+        </AlertDescription>
+      </Alert>
+    </div>
   );
 }

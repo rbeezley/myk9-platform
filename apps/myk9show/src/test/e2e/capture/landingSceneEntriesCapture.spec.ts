@@ -277,7 +277,7 @@ test('captures the Entries open scene on the exhibitor’s phone and the secreta
     await clickClearOfStickyChrome(page, page.getByRole('button', { name: /^Next$/ }));
 
     await stage('the classes step', page, async () => {
-      await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+      await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
         timeout: 30_000,
       });
       await waitForChipsToSettle(page);

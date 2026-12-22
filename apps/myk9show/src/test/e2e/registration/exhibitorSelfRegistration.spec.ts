@@ -190,7 +190,7 @@ async function collapseEntriesTotals(page: Page, width: number) {
 }
 
 async function selectFirstAvailableClass(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
     timeout: 15000,
   });
 

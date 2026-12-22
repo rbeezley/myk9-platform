@@ -247,7 +247,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
       <WizardLeaveGuard submitted={isLastStep} />
       <RegistrationWizardShell
         rootRef={scrollTopRef}
-        flatOnPhone={!entryCloseAvailability.canEnter}
+        flatOnPhone={!entryCloseAvailability.canEnter || currentStepId === 'class-selection'}
         {...(entriesPanel ? { aside: entriesPanel } : {})}
         header={
           <div className="container mx-auto max-w-7xl px-4 pb-3 pt-1 sm:px-6 sm:pt-3">

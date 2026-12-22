@@ -56,9 +56,9 @@ export async function walkWaitlistScreens(
   await exhibitor.goto(`/shows/${SHOW_ID}/register`);
   await exhibitor.getByRole('checkbox', { name: /^Select Willow$/ }).click();
   await exhibitor.getByRole('button', { name: /^Next$/ }).click();
-  await expect(exhibitor.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible(
-    { timeout: 15_000 }
-  );
+  await expect(exhibitor.getByRole('heading', { name: /^Classes for / })).toBeVisible({
+    timeout: 15_000,
+  });
   const card = exhibitor
     .locator('.myk9-element-card')
     .filter({ hasText: /Handler Discrimination/ });

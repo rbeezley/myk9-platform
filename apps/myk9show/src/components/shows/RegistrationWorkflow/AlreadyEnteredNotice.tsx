@@ -12,8 +12,6 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import type { WorkflowMode } from './RegistrationWorkflow.types';
 
 interface AlreadyEnteredNoticeProps {
@@ -45,48 +43,53 @@ export const AlreadyEnteredNotice: React.FC<AlreadyEnteredNoticeProps> = ({
   const isStaff = workflowMode !== 'exhibitor';
 
   return (
-    <Alert className="mb-3">
-      <CheckCircle2 className="h-4 w-4 text-success" />
-      <AlertDescription>
-        {dogName} is already entered in the classes marked &ldquo;Already entered&rdquo; below.
-        Those can&apos;t be changed here.{' '}
-        {isStaff ? (
-          <>
-            To change or withdraw an existing entry, use{' '}
-            <Link
-              to={`/shows/${showId}/entries`}
-              className="font-medium underline underline-offset-2"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Entry Forms
-            </Link>
-            .
-          </>
-        ) : (
-          <>
-            To see or pull this entry, open it in{' '}
-            <Link
-              to="/exhibitor/entries"
-              className="font-medium underline underline-offset-2"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              My Shows
-            </Link>
-            . To change a class,{' '}
-            <Link
-              to={`/messages/${showId}`}
-              className="font-medium underline underline-offset-2"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              message the secretary
-            </Link>
-            .
-          </>
-        )}
-      </AlertDescription>
-    </Alert>
+    // MYK9-3296: one line, with the way to change the entry on demand.
+    <div className="mb-2 text-sm">
+      <p>{dogName} is already entered in this show.</p>
+      <details>
+        <summary className="flex min-h-11 cursor-pointer items-center font-medium text-primary underline underline-offset-4">
+          Manage existing entry
+        </summary>
+        <div className="rounded-md border border-border bg-muted/30 p-3">
+          Classes marked &ldquo;Already entered&rdquo; can&apos;t be changed here.{' '}
+          {isStaff ? (
+            <>
+              To change or withdraw an existing entry, use{' '}
+              <Link
+                to={`/shows/${showId}/entries`}
+                className="font-medium underline underline-offset-2"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Entry Forms
+              </Link>
+              .
+            </>
+          ) : (
+            <>
+              To see or pull this entry, open it in{' '}
+              <Link
+                to="/exhibitor/entries"
+                className="font-medium underline underline-offset-2"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                My Shows
+              </Link>
+              . To change a class,{' '}
+              <Link
+                to={`/messages/${showId}`}
+                className="font-medium underline underline-offset-2"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                message the secretary
+              </Link>
+              .
+            </>
+          )}
+        </div>
+      </details>
+    </div>
   );
 };

@@ -333,7 +333,8 @@ It also applies `supabase/seed-load-demo-show-day.sql`, which dates the demo sho
 marks the four load shows' entries as already emailed with the paper packet off, so a rehearsal sends
 no confirmation, reminder or packet email for them. `seed-demo.sql` marks its own accepted entries
 the same way, so the restore is quiet too, and the entry-rush fixture switches off its show's
-acceptance email (MYK9-3377). Not covered: the entry-rush checkout receipt, sent by `stripe-webhook`.
+acceptance email (MYK9-3377). `stripe-webhook` also skips the receipt
+for a test-mode checkout by a load account, once that function is deployed.
 
 The browser runner scores deterministic entries through the live scoresheet,
 changes check-in through the live status dialog, samples request/page metrics,

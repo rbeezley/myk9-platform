@@ -13,6 +13,7 @@ import {
   receiptEntryFeeCents,
   renderStripeEntryConfirmationEmail,
 } from './entryConfirmationEmail.ts';
+import { isLoadTestReceipt } from './loadTestReceipt.ts';
 import {
   formatVenueLines,
   JUDGE_ASSIGNMENT_NAME_SELECT,
@@ -98,6 +99,8 @@ export async function sendEntryConfirmationEmail(
       return false;
     }
     recipientEmail = person.email;
+    // MYK9-3377: reported as sent, so the webhook neither retries nor records a failure.
+    if (isLoadTestReceipt(session, person.email)) return true;
 
     // Get show details. `location` is where the show wizard saves the street address (MYK9-2486).
     const { data: show } = await supabase

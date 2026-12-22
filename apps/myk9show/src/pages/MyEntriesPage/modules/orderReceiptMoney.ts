@@ -75,6 +75,11 @@ function payAtShowDueCents(order: MyEntry): number {
   return order.balance?.payAtShowDueCents ?? Math.round(order.totalFee * 100);
 }
 
+/** Whether this order still owes money, online or at the show, by the order balance. */
+export function orderOwesMoney(order: MyEntry): boolean {
+  return onlineDueCents(order) > 0 || payAtShowDueCents(order) > 0;
+}
+
 export function describeOrderReceiptMoney(order: MyEntry): string {
   const online = onlineDueCents(order);
   const atShow = payAtShowDueCents(order);

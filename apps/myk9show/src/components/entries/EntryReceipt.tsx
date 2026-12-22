@@ -31,6 +31,8 @@ interface EntryClass {
   runOrder?: number;
   /** MYK9-632: 'withdrawn' and 'scratched' (a pull) are DIFFERENT acts. */
   status: 'entered' | 'withdrawn' | 'scratched' | 'moved' | 'absent';
+  /** MYK9-3325: on the waitlist with nothing paid; its fee stays out of the total. */
+  nothingDue?: boolean;
 }
 
 interface EntryReceiptData {
@@ -96,6 +98,8 @@ interface EntryReceiptData {
   paymentReference?: string | null;
   submittedAt: Date;
   paymentStatus: string;
+  /** Badge colour; defaults to paid only when `paymentStatus` is 'Paid' (MYK9-3325). */
+  paymentTone?: 'paid' | 'pending';
 }
 
 interface EntryReceiptProps {
@@ -480,6 +484,11 @@ export function EntryReceipt({
                     <td className="py-3">
                       {cls.name}
                       {cls.number && <span className="text-muted-foreground"> #{cls.number}</span>}
+                      {cls.nothingDue && (
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          (Waitlist: nothing due now)
+                        </span>
+                      )}
                     </td>
                     <td className="py-3">{cls.jumpHeight || '-'}</td>
                     <td className="py-3 text-right font-mono">{formatCurrency(cls.fee)}</td>
@@ -509,7 +518,9 @@ export function EntryReceipt({
                   <div className="total-label text-sm text-muted-foreground">Total</div>
                   <div className="total-amount text-2xl font-bold font-mono">
                     {formatCurrency(
-                      activeClasses.reduce((sum, classEntry) => sum + classEntry.fee, 0)
+                      activeClasses
+                        .filter(classEntry => !classEntry.nothingDue)
+                        .reduce((sum, classEntry) => sum + classEntry.fee, 0)
                     )}
                   </div>
                 </div>
@@ -571,7 +582,8 @@ export function EntryReceipt({
             </h2>
             <span
               className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${
-                entry.paymentStatus === 'Paid'
+                (entry.paymentTone ?? (entry.paymentStatus === 'Paid' ? 'paid' : 'pending')) ===
+                'paid'
                   ? 'bg-teal-100 text-teal-800'
                   : 'bg-amber-100 text-amber-800'
               }`}

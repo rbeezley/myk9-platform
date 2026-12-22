@@ -445,7 +445,7 @@ describe('MyEntriesPage UI Improvements', () => {
       renderWithProviders(<MyEntriesPage />);
 
       // Wait for the full layout (tabs only render once entries exist)
-      await screen.findByRole('radiogroup', { name: /filter by time/i });
+      await screen.findByRole('radiogroup', { name: /filter by entry status/i });
 
       // Verify no fake trend percentages exist
       expect(screen.queryByText('+5%')).not.toBeInTheDocument();
@@ -458,7 +458,7 @@ describe('MyEntriesPage UI Improvements', () => {
       seedLoadedEntry();
       renderWithProviders(<MyEntriesPage />);
 
-      await screen.findByRole('radiogroup', { name: /filter by time/i });
+      await screen.findByRole('radiogroup', { name: /filter by entry status/i });
 
       // Verify the page renders its filters and no fake trend strings leak in
       // from anywhere on the page.
@@ -483,7 +483,8 @@ describe('MyEntriesPage UI Improvements', () => {
   describe('Tab Structure', () => {
     it('keeps the tab strip on the time axis alone', async () => {
       seedLoadedEntry();
-      renderWithProviders(<MyEntriesPage />);
+      // The When row shows only for an old `?tab=` link (MYK9-3294).
+      renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=upcoming');
 
       await screen.findByRole('radiogroup', { name: /filter by time/i });
 
@@ -525,7 +526,8 @@ describe('MyEntriesPage UI Improvements', () => {
 
     it('offers entry status as a composable second axis, not more tabs', async () => {
       seedLoadedEntry();
-      renderWithProviders(<MyEntriesPage />);
+      // The When row shows only for an old `?tab=` link (MYK9-3294).
+      renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=upcoming');
 
       await screen.findByRole('radiogroup', { name: /filter by time/i });
 
@@ -545,7 +547,8 @@ describe('MyEntriesPage UI Improvements', () => {
 
     it('wraps the filters on narrow screens instead of scrolling them sideways', async () => {
       seedLoadedEntry();
-      renderWithProviders(<MyEntriesPage />);
+      // The When row shows only for an old `?tab=` link (MYK9-3294).
+      renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=upcoming');
 
       // The tab strip used to scroll horizontally on phones, which hides
       // options with no indication they exist. Chips wrap instead.
@@ -576,11 +579,14 @@ describe('MyEntriesPage UI Improvements', () => {
       expect(await screen.findByRole('radiogroup', { name: /filter by time/i })).toBeVisible();
     });
 
-    it('shows the rail from the third show', async () => {
+    it('shows the rail from the third show, without the When row (MYK9-3294)', async () => {
       seedLoadedEntry(3);
       renderWithProviders(<MyEntriesPage />, '/exhibitor/entries');
 
-      expect(await screen.findByRole('radiogroup', { name: /filter by time/i })).toBeVisible();
+      expect(
+        await screen.findByRole('radiogroup', { name: /filter by entry status/i })
+      ).toBeVisible();
+      expect(timeRail()).toBeNull();
     });
 
     it.each([500, 1440])(
@@ -608,7 +614,7 @@ describe('MyEntriesPage UI Improvements', () => {
       seedLoadedEntry();
       renderWithProviders(<MyEntriesPage />);
 
-      await screen.findByRole('radiogroup', { name: /filter by time/i });
+      await screen.findByRole('radiogroup', { name: /filter by entry status/i });
 
       // The "Class entries" label anchors the entries section wrapper.
       const entriesWrapper = screen.getByText('Class entries').closest('div');
@@ -1167,7 +1173,7 @@ describe('Current Status Integration', () => {
     seedLoadedEntry();
     const { container } = renderWithProviders(<MyEntriesPage />);
 
-    await screen.findByRole('radiogroup', { name: /filter by time/i });
+    await screen.findByRole('radiogroup', { name: /filter by entry status/i });
 
     // Should NOT have the old progress elements
     expect(screen.queryByText('Entry Progress')).not.toBeInTheDocument();
@@ -1532,8 +1538,6 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
     expect(await screen.findByText('My Waitlist Positions')).toBeInTheDocument();
     expect(screen.getByText('Juni')).toBeInTheDocument();
     const filteredSection = screen.getByTestId('entries-filter-section');
-    const timeAxis = within(filteredSection).getByRole('radiogroup', { name: /filter by time/i });
-    expect(within(timeAxis).getByRole('radio', { name: /^all\s*1$/i })).toBeInTheDocument();
     expect(within(filteredSection).getByText('My Waitlist Positions')).toBeInTheDocument();
     expect(within(filteredSection).getByRole('status')).toHaveTextContent('1 waitlist position');
     expect(screen.getAllByText('My Waitlist Positions')).toHaveLength(1);

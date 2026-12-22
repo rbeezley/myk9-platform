@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor, within } from '@/test/utils/testUtils';
 import { usePreFavoriteAccountTodayEntries } from '@/features/show-today/accountTodayEntries';
 import {
@@ -88,11 +88,16 @@ function model(overrides: Partial<TodayPanelModel>): TodayPanelModel {
   };
 }
 
+function AtShowStub() {
+  const { pathname, search } = useLocation();
+  return <div data-testid="at-show-url">{pathname + search}</div>;
+}
+
 function renderPanel(value: TodayPanelModel) {
   return render(
     <Routes>
       <Route path="/" element={<TodayPanel model={value} onCheckIn={onCheckIn} />} />
-      <Route path="/at-show/:showId" element={<div>AT SHOW</div>} />
+      <Route path="/at-show/:showId" element={<AtShowStub />} />
     </Routes>,
     { initialRoute: '/' }
   );
@@ -174,7 +179,9 @@ describe('TodayPanel (MYK9-3294)', () => {
   it('opens Ringside for the show after favoriting its dogs', async () => {
     renderPanel(model({ next: run({}) }));
     fireEvent.click(screen.getByRole('button', { name: 'Open Ringside' }));
-    await waitFor(() => expect(screen.getByText('AT SHOW')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByTestId('at-show-url')).toHaveTextContent('/at-show/show-1?view=mine')
+    );
     expect(preFavoriteShow).toHaveBeenCalledWith('show-1');
   });
 

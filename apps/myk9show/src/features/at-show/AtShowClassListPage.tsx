@@ -326,6 +326,20 @@ export const AtShowClassListPage: React.FC = () => {
     );
   }
 
+  // Ahead of the judge screens: a judge's own dogs do not depend on an assignment here (MYK9-3345).
+  if (view === 'mine') {
+    return (
+      <AtShowMyEntriesToday
+        showId={showId as string}
+        showName={showName}
+        showDateLabel={showDateLabel}
+        venue={showLocation}
+        {...myEntryDetails}
+        onSeeAllClasses={() => setManualView('all')}
+      />
+    );
+  }
+
   if (isJudgeOnly && assignmentsUnknown && !seeEveryClass) {
     return (
       <AtShowClassListScopeUnknownScreen
@@ -340,19 +354,6 @@ export const AtShowClassListPage: React.FC = () => {
 
   if (isJudgeOnly && !assignmentsUnknown && assignedClassIds.size === 0) {
     return <AtShowClassListNoAssignmentsScreen readySlot={readySlot} onBack={onBackToDashboard} />;
-  }
-
-  if (view === 'mine') {
-    return (
-      <AtShowMyEntriesToday
-        showId={showId as string}
-        showName={showName}
-        showDateLabel={showDateLabel}
-        venue={showLocation}
-        {...myEntryDetails}
-        onSeeAllClasses={() => setManualView('all')}
-      />
-    );
   }
 
   if (!hasClasses && isAwaitingClassProof) {

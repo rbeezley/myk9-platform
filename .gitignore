@@ -123,3 +123,6 @@ tmpclaude-*-cwd
 # failing review (#2812). Delete old ones with `rm .logs-*` at the checkout root
 # (never `git clean -X`: that removes every ignored file, node_modules and .env too).
 .logs-*
+
+# MYK9-3366: made on each machine by scripts/qa/public-style-visual.sh
+apps/myk9show/src/test/e2e/__snapshots__/public-style-visual.spec.ts/

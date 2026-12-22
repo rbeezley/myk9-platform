@@ -1,3 +1,6 @@
+import { evaluateLoadResult } from './loadEvaluation';
+import { passingG9Observation } from './loadG9Acceptance.fixtures';
+import { G9_NORMAL_SCENARIO } from './loadScenario';
 import { describe, expect, it } from 'vitest';
 import type { LoadRunEvidence } from './loadEvidence';
 import { renderLoadStepSummary } from './loadStepSummary';
@@ -85,4 +88,54 @@ describe('step summary', () => {
     expect(summary).toContain('- Error rate exceeded or was missing.');
     expect(summary).not.toContain('NO VERDICT');
   });
+});
+
+it('reports start mode separately from measured starts, browser traffic and database waits', () => {
+  const run = evidence({});
+  const summary = renderLoadStepSummary({
+    ...run,
+    startMode: 'simultaneous',
+    observation: {
+      ...run.observation,
+      requestTraffic: {
+        devices: [{ requests: 3, apiRequests: 2, firstMinuteApiRequests: 1, maxInFlight: 2 }],
+        endpoints: { 'rest/dogs': 2 },
+        preflightRequests: 1,
+        cancelReasons: { aborted: 1 },
+        inFlightBySecond: { 10: 2 },
+      },
+      platform: {
+        ...run.observation.platform!,
+        databaseActivity: {
+          peakActive: 7,
+          peakWaiting: 3,
+          deltas: { rollbacks: 4, deadlocks: 1, tempFiles: 2, tempBytes: 0, conflicts: 0 },
+        },
+      },
+    },
+  });
+  expect(summary).toContain('Configured start mode: simultaneous');
+  expect(summary).toContain('Session start distribution: missing');
+  expect(summary).toContain('CORS preflights excluded: 1');
+  expect(summary).toContain('| rest/dogs | 2 | 100% |');
+  expect(summary).toContain('Browser cancellations by reason: aborted 1');
+  expect(summary).toContain('pooled connection): 3');
+  expect(summary).toContain('4 rollbacks, 1 deadlocks, 2 temp files');
+  expect(summary).toContain('connection-acquisition failures');
+});
+
+it('keeps unavailable telemetry explicit for older runs', () => {
+  const summary = renderLoadStepSummary(evidence({}));
+  expect(summary).toContain('Configured start mode: not recorded');
+  expect(summary).toContain('Browser request traffic: missing');
+  expect(summary).toContain('pg_stat_database growth): n/a');
+});
+
+it('withholds comparison for a simultaneous dispatch even when starts spread out', () => {
+  const observation = passingG9Observation();
+  const evaluation = evaluateLoadResult(G9_NORMAL_SCENARIO, observation, 'simultaneous');
+  expect(evaluation.verdict).toBe('not-comparable');
+  expect(
+    renderLoadStepSummary({ ...evidence({}), evaluation, observation, startMode: 'simultaneous' })
+  ).toContain('NOT COMPARABLE');
 });

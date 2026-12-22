@@ -1,9 +1,10 @@
+import { renderDatabaseActivity } from './loadPlatformDatabase';
 import { describeWriteSeries } from './loadWriteSeries';
-import { describeWorkloadVersion, type LoadRunEvidence } from './loadEvidence';
+import { renderSessionStarts, describeWorkloadVersion, type LoadRunEvidence } from './loadEvidence';
 import { describeCadenceMix } from './loadVirtualUserCadenceMix';
 import { formatApiErrorCounts } from './loadErrorCodes';
 import { pressureSummaryRow } from './loadPlatformPressure';
-import { requestTrafficSummaryRows } from './loadRequestTraffic';
+import { renderRequestTraffic, requestTrafficSummaryRows } from './loadRequestTraffic';
 import { summarizeResourceSeries } from './loadPlatformResources';
 import { MIN_PLATFORM_COVERAGE_PERCENT, verdictLabel, coveragePercent } from './loadVerdict';
 
@@ -62,5 +63,19 @@ export function renderLoadStepSummary(evidence: LoadRunEvidence): string {
   if (evaluation.failures.length > 0) {
     lines.push('', '### Failures', ...evaluation.failures.map(failure => `- ${failure}`));
   }
+  lines.push(
+    '',
+    '### How sessions started',
+    '',
+    renderSessionStarts(evidence),
+    '',
+    '### Browser request traffic',
+    '',
+    renderRequestTraffic(observation.requestTraffic),
+    '',
+    '### Database activity',
+    '',
+    renderDatabaseActivity(platform?.databaseActivity)
+  );
   return `${lines.join('\n')}\n`;
 }

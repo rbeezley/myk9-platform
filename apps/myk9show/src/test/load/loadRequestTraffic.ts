@@ -232,11 +232,10 @@ function spread(values: readonly number[]): string {
   return `${nearestRank(values, 0.5)} / ${nearestRank(values, 0.95)} / ${Math.max(...values)}`;
 }
 
-const TOP_ENDPOINTS = 12;
-
 /** Markdown for the evidence report. Always present, with what is and is not measured. */
 export function renderRequestTraffic(traffic: RequestTrafficObservation | undefined): string {
-  if (!traffic) return '- Browser request traffic: missing (no shard recorded it)';
+  if (!traffic)
+    return '- Browser request traffic: missing (one or more shards unavailable). Device, endpoint, preflight, in-flight and cancellation counts are unavailable.';
   const devices = traffic.devices;
   const apiTotal = devices.reduce((sum, device) => sum + device.apiRequests, 0);
   const fleetPeak = Math.max(0, ...Object.values(traffic.inFlightBySecond));
@@ -253,12 +252,10 @@ export function renderRequestTraffic(traffic: RequestTrafficObservation | undefi
     '',
     '| Endpoint | Requests | Share |',
     '| --- | --- | --- |',
-    ...endpoints
-      .slice(0, TOP_ENDPOINTS)
-      .map(
-        ([name, count]) =>
-          `| ${name} | ${count} | ${apiTotal > 0 ? Math.round((count / apiTotal) * 1000) / 10 : 0}% |`
-      ),
+    ...endpoints.map(
+      ([name, count]) =>
+        `| ${name} | ${count} | ${apiTotal > 0 ? Math.round((count / apiTotal) * 1000) / 10 : 0}% |`
+    ),
   ].join('\n');
 }
 

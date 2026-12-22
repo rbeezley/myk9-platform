@@ -17,7 +17,7 @@ import type { ApiErrorCount } from './loadErrorCodes';
 import type { ConnectionSamplingFailure } from './loadPlatformSamplingPlan';
 import { noVerdictReasons, verdictOf, type LoadVerdict } from './loadVerdict';
 import { contractMetricFailures, g9ContractMismatches } from './loadG9Contract';
-import { simultaneousStartReason } from './loadStartDistribution';
+import { simultaneousStartReason, type LoadStartMode } from './loadStartDistribution';
 import type {
   PlatformMemoryReading,
   PlatformPressureSample,
@@ -225,7 +225,8 @@ function finite(value: number): boolean {
 
 export function evaluateLoadResult(
   scenario: LoadScenario,
-  observation: LoadObservation
+  observation: LoadObservation,
+  startMode?: LoadStartMode
 ): LoadEvaluation {
   const failures: string[] = [];
   const integrityFailures: string[] = [];
@@ -303,7 +304,9 @@ export function evaluateLoadResult(
   // same run still reads FAIL and the ladder keeps its signal.
   const startReason =
     scenario.gate === 'G9'
-      ? simultaneousStartReason(scenario.rampUpMs, lifecycle?.activityIntervals)
+      ? startMode === 'simultaneous'
+        ? 'Configured simultaneous start is not comparable with the ramped G9 contract.'
+        : simultaneousStartReason(scenario.rampUpMs, lifecycle?.activityIntervals)
       : undefined;
   const notComparableReasons =
     scenario.gate === 'G9'

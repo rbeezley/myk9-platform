@@ -368,7 +368,7 @@ describe('manual distributed load workflow', () => {
     expect(workflow).toMatch(
       /start_mode:[\s\S]*?default: 'ramped'\n\s+type: choice\n\s+options:\n\s+- 'ramped'\n\s+- 'simultaneous'/
     );
-    expect(workflow).toContain('LOAD_TEST_START_MODE: ${{ inputs.start_mode }}');
+    expect(workflow.split('LOAD_TEST_START_MODE: ${{ inputs.start_mode }}')).toHaveLength(3);
     expect(workflow).toContain('START_MODE: ${{ inputs.start_mode }}');
     expect(workflow).toContain('-f start_mode="$START_MODE"');
   });

@@ -107,6 +107,7 @@ export function renderDatabaseActivity(activity: DatabaseActivityObservation | u
     deltas
       ? `- Over the run (pg_stat_database growth): ${deltas.rollbacks} rollbacks, ${deltas.deadlocks} deadlocks, ${deltas.tempFiles} temp files (${Math.round(deltas.tempBytes / 1024 / 1024)} MB), ${deltas.conflicts} conflicts`
       : '- Over the run (pg_stat_database growth): n/a (a read failed or counters reset)',
+    '- Individual connection states and wait types are unavailable. The active wait total combines Lock, LWLock, IO, BufferPin and IPC.',
     '- Not measured here: requests waiting for a pooled connection, HTTP 504s, statements cancelled by statement_timeout. Read these from Supabase logs (API gateway and Postgres logs) for the run window',
   ].join('\n');
 }

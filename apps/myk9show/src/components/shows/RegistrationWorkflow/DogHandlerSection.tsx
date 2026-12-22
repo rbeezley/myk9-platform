@@ -13,6 +13,8 @@ import {
 } from '@/features/_shared/classLabel';
 import { readDogHandler, typedHandlerName, writeHandlerToClasses } from './dogHandlerAssignments';
 import { useHandlerClassInfo } from './useHandlerClassInfo';
+import { useHandlerClashes } from './useHandlerClashes';
+import { isClashAnswered, type ClashExistingEntry } from './handlerClashes';
 
 export interface DogHandlerSectionProps {
   showId: string;
@@ -20,9 +22,16 @@ export interface DogHandlerSectionProps {
   classSelections: ClassSelectionData[];
   handlerAssignments: Record<string, HandlerInfo>;
   onHandlerAssignmentChange: (assignments: Record<string, HandlerInfo>) => void;
+  /** With the next two, the one-line summary agrees with the same-class question. */
+  existingEntries?: readonly ClashExistingEntry[];
+  deferredPairKeys?: readonly string[];
 }
 
+const NO_ENTRIES: readonly ClashExistingEntry[] = [];
+
 /**
+ * MYK9-3296: a dog's handler reads as one line until Change opens it.
+ *
  * MYK9-3094: one handler field per dog, applied to every class the dog is
  * entered in, with a per-class exception. Optional: blank means the owner
  * handles. The same-class question (MYK9-2021) writes the same map, so it is
@@ -34,7 +43,10 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
   classSelections,
   handlerAssignments,
   onHandlerAssignmentChange,
+  existingEntries = NO_ENTRIES,
+  deferredPairKeys = [],
 }) => {
+  const clashes = useHandlerClashes(selectedDogs, classSelections, existingEntries);
   const { dogs } = useDogStoreCompat();
   const classInfo = useHandlerClassInfo();
   const allTrials = useTrialStore(s => s.trials);
@@ -52,6 +64,7 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
     [allTrials, showId]
   );
   const [openDogs, setOpenDogs] = useState<ReadonlySet<string>>(() => new Set());
+  const [editingDogs, setEditingDogs] = useState<ReadonlySet<string>>(() => new Set());
 
   const rows = useMemo(
     () =>
@@ -134,12 +147,23 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
 
   if (rows.length === 0) return null;
 
-  const toggle = (dogId: string) =>
-    setOpenDogs(prev => {
+  const flip = (set: typeof setOpenDogs, dogId: string) =>
+    set(prev => {
       const next = new Set(prev);
       if (!next.delete(dogId)) next.add(dogId);
       return next;
     });
+
+  const summaryFor = (dogId: string, sharedName: string, mixed: boolean): string => {
+    if (mixed) return 'different for some classes';
+    if (sharedName) return sharedName;
+    const asked = clashes.filter(clash => clash.subjectDogId === dogId);
+    if (asked.some(clash => !isClashAnswered(clash, handlerAssignments, deferredPairKeys))) {
+      return 'not chosen yet';
+    }
+    if (asked.some(clash => deferredPairKeys.includes(clash.pairKey))) return 'decide at the show';
+    return 'the owner';
+  };
 
   return (
     <div className="mt-4 space-y-3" data-testid="dog-handlers">
@@ -148,41 +172,63 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
         const name = dog ? getDogDisplayName(dog) : 'this dog';
         const view = readDogHandler(handlerAssignments, dogId, classIds);
         const open = openDogs.has(dogId);
+        const editing = editingDogs.has(dogId);
         const labels = labelsFor(classIds);
         const inputId = `dog-handler-${dogId}`;
         return (
-          <div key={dogId} className="rounded-lg border p-4 space-y-3">
-            <div className="flex items-start gap-2">
-              <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-              <label htmlFor={inputId} className="text-sm font-medium">
-                Who handles {name}? Leave blank if the owner does.
-              </label>
+          <div key={dogId} className="rounded-lg border px-4 py-1 space-y-3">
+            <div className="flex flex-wrap items-center gap-x-3">
+              <UserRound className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <p className="min-w-0 flex-1 basis-40 break-words text-sm">
+                Handler for {name}:{' '}
+                <span className="font-semibold">
+                  {summaryFor(dogId, view.sharedName, view.mixed)}
+                </span>
+              </p>
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto min-h-11 px-0 text-sm"
+                aria-expanded={editing}
+                aria-label={`${editing ? 'Done' : 'Change'} handler for ${name}`}
+                onClick={() => flip(setEditingDogs, dogId)}
+              >
+                {editing ? 'Done' : 'Change'}
+              </Button>
             </div>
-            <Input
-              id={inputId}
-              className="h-11"
-              placeholder={view.mixed ? 'Different for some classes' : "Handler's name"}
-              value={view.sharedName}
-              onChange={event => {
-                onHandlerAssignmentChange(
-                  writeHandlerToClasses(
-                    handlerAssignments,
-                    dogId,
-                    classIds,
-                    event.target.value,
-                    ownerFor(dogId)
-                  )
-                );
-              }}
-            />
-            {classIds.length > 1 && (
+            {editing && (
+              <div className="space-y-1">
+                <label htmlFor={inputId} className="text-sm text-muted-foreground">
+                  Handler&apos;s name
+                </label>
+                <Input
+                  id={inputId}
+                  aria-label={`Handler's name for ${name}`}
+                  className="h-11"
+                  placeholder={view.mixed ? 'Different for some classes' : 'Blank means the owner'}
+                  value={view.sharedName}
+                  onChange={event => {
+                    onHandlerAssignmentChange(
+                      writeHandlerToClasses(
+                        handlerAssignments,
+                        dogId,
+                        classIds,
+                        event.target.value,
+                        ownerFor(dogId)
+                      )
+                    );
+                  }}
+                />
+              </div>
+            )}
+            {editing && classIds.length > 1 && (
               <>
                 <Button
                   type="button"
                   variant="link"
                   className="h-auto min-h-11 px-0 text-sm"
                   aria-expanded={open}
-                  onClick={() => toggle(dogId)}
+                  onClick={() => flip(setOpenDogs, dogId)}
                 >
                   {open ? 'Hide per-class handlers' : 'Different handler for one class'}
                 </Button>

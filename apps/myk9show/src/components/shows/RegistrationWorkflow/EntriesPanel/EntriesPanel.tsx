@@ -245,21 +245,31 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
         )}
         {/* No vertical padding on a phone: the 44px Details button already sets
             the row height, and every pixel here is taken from the step (MYK9-622). */}
-        <div className="flex min-h-11 items-center gap-2 px-4 sm:py-1.5">
+        <div className="flex min-h-11 flex-wrap items-center gap-x-2 px-4 sm:py-1.5">
           <ClipboardList className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span data-testid="entries-panel-total" className="min-w-0 text-sm font-medium">
-            <span className="block truncate">
-              {classCount} class{classCount === 1 ? '' : 'es'} ·{' '}
+          <span
+            data-testid="entries-panel-total"
+            className="min-w-0 flex-1 basis-36 text-sm font-medium"
+          >
+            <span className={cn('break-words', isPayment && 'block')}>
+              {classCount} {isPayment ? '' : 'new '}class{classCount === 1 ? '' : 'es'} ·{' '}
               <span className="tabular-nums">{headline}</span>
             </span>
-            {/* Its own line, so a narrow phone can never clip the label beside Details. */}
+            {/* Before payment it finishes the sentence; on payment it gets its own line,
+                so a narrow phone can never clip the label beside Details. */}
             {amountNote && (
-              <span
-                data-testid="entries-panel-amount-note"
-                className="block break-words text-xs font-normal text-muted-foreground"
-              >
-                {amountNote}
-              </span>
+              <>
+                {' '}
+                <span
+                  data-testid="entries-panel-amount-note"
+                  className={cn(
+                    'break-words text-xs font-normal text-muted-foreground',
+                    isPayment ? 'block' : 'lowercase'
+                  )}
+                >
+                  {amountNote}
+                </span>
+              </>
             )}
           </span>
           <Button
@@ -278,7 +288,7 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
             />
           </Button>
         </div>
-        {navigation && <div className="px-4 pb-3">{navigation}</div>}
+        {navigation && <div className="px-4 pb-3 max-[359px]:px-2">{navigation}</div>}
       </div>
 
       {/* Once per panel: the line list above is rendered twice (aside + bar). */}

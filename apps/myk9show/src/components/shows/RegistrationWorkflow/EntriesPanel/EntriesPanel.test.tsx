@@ -247,7 +247,7 @@ describe('EntriesPanel phone bar', () => {
   it('reads "N classes · $X" and carries the wizard navigation', () => {
     render(<EntriesPanel groups={groupsFor(5)} navigation={<button type="button">Next</button>} />);
     const bar = within(screen.getByTestId('entries-panel-bar'));
-    expect(bar.getByTestId('entries-panel-total')).toHaveTextContent('5 classes · $150.00');
+    expect(bar.getByTestId('entries-panel-total')).toHaveTextContent('5 new classes · $150.00');
     expect(bar.getByRole('button', { name: 'Next' })).toBeInTheDocument();
   });
 
@@ -537,7 +537,7 @@ describe('EntriesPanel bar explains the fees next to the total', () => {
 
   it('labels the pre-payment amount as entry fees', () => {
     render(<EntriesPanel groups={groupsFor(2)} />);
-    expect(bar().getByTestId('entries-panel-total')).toHaveTextContent('2 classes · $60.00');
+    expect(bar().getByTestId('entries-panel-total')).toHaveTextContent('2 new classes · $60.00');
     expect(bar().getByTestId('entries-panel-amount-note')).toHaveTextContent('Entry fees');
   });
 

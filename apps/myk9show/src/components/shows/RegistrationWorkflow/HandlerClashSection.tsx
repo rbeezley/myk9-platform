@@ -1,16 +1,14 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { UserRound } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
-import { useHandlerClassInfo } from './useHandlerClassInfo';
+import { useHandlerClashes } from './useHandlerClashes';
 import { makeHandlerKey, OWNER_HANDLER_FALLBACK_LABEL } from '@/types/show-registration-types';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
-import { getDogDisplayName } from '@/types/dog-types';
 import {
   clashHandlerName,
   clashQuestion,
-  findHandlerClashes,
   isClashAnswered,
   type ClashExistingEntry,
   type HandlerClash,
@@ -51,24 +49,7 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
   onPendingChange,
 }) => {
   const { dogs } = useDogStoreCompat();
-  const classInfo = useHandlerClassInfo();
-
-  const clashes = useMemo(
-    () =>
-      findHandlerClashes({
-        selectedDogIds: selectedDogs,
-        classSelections,
-        dogs: dogs.map(dog => ({
-          id: dog.id,
-          ownerId: dog.ownerId,
-          ownerName: dog.ownerName,
-          name: getDogDisplayName(dog),
-        })),
-        existingEntries,
-        getClass: classId => classInfo.get(classId),
-      }),
-    [selectedDogs, classSelections, dogs, existingEntries, classInfo]
-  );
+  const clashes = useHandlerClashes(selectedDogs, classSelections, existingEntries);
 
   const unanswered = clashes.filter(
     clash => !isClashAnswered(clash, handlerAssignments, deferredPairKeys)
@@ -138,16 +119,17 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
                 {clashQuestion(clash)}
               </label>
             </div>
+            <label htmlFor={inputId} className="block text-sm text-muted-foreground">
+              Handler&apos;s name
+            </label>
             <Input
               id={inputId}
               className="h-11"
-              placeholder="Handler's name"
+              // The two answers exclude each other, so only one can be on screen as given.
+              disabled={deferred}
               value={clashHandlerName(clash, handlerAssignments)}
               onChange={event => {
                 const value = event.target.value;
-                if (deferred) {
-                  onDeferredChange(deferredPairKeys.filter(key => key !== clash.pairKey));
-                }
                 writeHandler(
                   clash,
                   value.trim()
@@ -163,6 +145,7 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
               <Checkbox
                 id={`${inputId}-later`}
                 checked={deferred}
+                disabled={!!clashHandlerName(clash, handlerAssignments)}
                 onCheckedChange={value => {
                   if (value !== true) {
                     onDeferredChange(deferredPairKeys.filter(key => key !== clash.pairKey));

@@ -625,7 +625,7 @@ test('the phone entries bar totals the cart without covering the class list', as
     // The desktop aside must NOT also be on screen at this width — one total.
     await expect(page.getByTestId('entries-panel')).toBeHidden();
     await expect(page.getByTestId('entries-panel-total')).toHaveText(
-      /\d+ class(es)? · \$\d+\.\d{2}/
+      /\d+ new class(es)? · \$\d+\.\d{2}/
     );
 
     // The bar is sticky inside the wizard's own scrollport, so it must lie

@@ -135,6 +135,11 @@ describe('HandlerClashSection (MYK9-2021)', () => {
       })
     );
     expect(onPending).toHaveBeenLastCalledWith(0, null);
+    // A typed name is the answer, so "at the show" cannot be given beside it.
+    expect(screen.getByRole('checkbox', { name: 'Decide at the show' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('lets her decide at the show, leaving the owner as handler', async () => {
@@ -155,6 +160,7 @@ describe('HandlerClashSection (MYK9-2021)', () => {
       })
     );
     expect(button).toBeChecked();
+    expect(screen.getByRole('textbox')).toBeDisabled();
     expect(onPending).toHaveBeenLastCalledWith(0, null);
   });
 

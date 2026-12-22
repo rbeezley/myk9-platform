@@ -221,7 +221,11 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
         variant={isPaymentStep ? 'payment' : 'default'}
         {...(isDesktopLayout
           ? { asideNavigation: wizardNavigation('mt-0 border-t-0 border-b pt-0 pb-4') }
-          : { navigation: wizardNavigation('mt-0 border-t-0 pt-0') })}
+          : {
+              navigation: wizardNavigation(
+                'mt-0 gap-2 border-t-0 pt-0 [&_button]:px-3 max-[359px]:[&_svg]:hidden'
+              ),
+            })}
         capacityReady={capacityReady}
         capacityUnavailable={capacityUnavailable}
         feeTier={entryWindowTimezoneState}

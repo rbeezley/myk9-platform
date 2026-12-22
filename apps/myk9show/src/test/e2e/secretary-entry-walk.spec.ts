@@ -168,6 +168,18 @@ test.describe('Secretary Entry Walk', () => {
       });
     });
 
+    // MYK9-3327: the assigned number is queued back to the dog's armband row; keep it off the
+    // live one.
+    await page.route('**/rest/v1/armbands**', async route => {
+      if (['GET', 'HEAD'].includes(route.request().method())) return route.fallback();
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: 'secretary-walk-armband', version: 2 }]),
+      });
+    });
+
     await page.route('**/rest/v1/entries**', async route => {
       const request = route.request();
       if (request.method() !== 'PATCH') return route.fallback();

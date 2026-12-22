@@ -146,8 +146,9 @@ export function EntryFocusedRegistration({
 
   return (
     <section
-      // The scroll margin is the pane's pinned spot (`revealForm`); keep in step with the cockpit.
-      className="scroll-mt-[calc(var(--app-top-inset,3rem)+1rem)] overflow-hidden rounded-xl border bg-card shadow-sm [container-type:inline-size] lg:scroll-mt-[calc(var(--app-top-inset,3rem)+var(--show-header-h,0px)+3rem+1rem)]"
+      // The scroll margin puts `revealForm` at the pane's pinned spot; keep in step with the cockpit.
+      // Below lg the document's own scroll padding already clears the app header.
+      className="scroll-mt-4 overflow-hidden rounded-xl border bg-card shadow-sm [container-type:inline-size] lg:scroll-mt-[calc(var(--app-top-inset,3rem)+var(--show-header-h,0px)+3rem+1rem)]"
       aria-label={`Entry form for ${registration.exhibitorName}`}
     >
       <header className="px-5 pb-1.5 pt-1.5">

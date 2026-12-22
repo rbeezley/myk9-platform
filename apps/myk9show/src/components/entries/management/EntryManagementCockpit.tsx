@@ -361,7 +361,7 @@ export function EntryManagementCockpit({
                 onOpenForm={(groupKey, entryId) => {
                   openedFromDog.current = entryId;
                   cockpit.setFocus(groupKey);
-                  requestReveal();
+                  requestReveal(groupKey);
                 }}
                 onOpenEditEntry={onOpenEditEntry}
               />
@@ -376,7 +376,7 @@ export function EntryManagementCockpit({
                   returnFocusToRow.current = null;
                   cockpit.setFocus(group.groupKey);
                   dispatchResponsive({ type: 'open-detail' });
-                  requestReveal();
+                  requestReveal(group.groupKey);
                 }}
                 onToggle={cockpit.selection.toggleItem}
                 onToggleAll={cockpit.selection.toggleAll}

@@ -47,26 +47,6 @@ const AchievementDetailsDialog: React.FC<AchievementDetailsDialogProps> = ({
                 <span className="whitespace-pre-line">{achievement.description}</span>
               </div>
             )}
-
-            {achievement.color && (
-              <div className="grid grid-cols-[100px_1fr] gap-2 items-center">
-                <span className="font-medium text-muted-foreground">Color:</span>
-                <div className="flex items-center gap-2">
-                  <div
-                    className="h-4 w-4 rounded-full border"
-                    style={{ backgroundColor: achievement.color }}
-                  />
-                  <span className="text-sm">{achievement.color}</span>
-                </div>
-              </div>
-            )}
-
-            {achievement.icon && (
-              <div className="grid grid-cols-[100px_1fr] gap-2 items-center">
-                <span className="font-medium text-muted-foreground">Icon:</span>
-                <span className="text-2xl">{achievement.icon}</span>
-              </div>
-            )}
           </div>
         </div>
       }

@@ -54,7 +54,12 @@ describe('postgrestGetPublicShows', () => {
     const select = mockSelect.mock.calls[0]?.[0] as string;
     expect(select).toMatch(/club:clubs!inner\s*\(/);
     expect(mockEq).toHaveBeenCalledWith('club.is_demo', false);
-    expect(mockOr).not.toHaveBeenCalled();
+    // The only OR is the status rule; none reaches into the club embed.
+    expect(mockOr.mock.calls).toEqual([
+      [
+        'status.in.(published,upcoming,in_progress,completed),and(status.eq.cancelled,first_public_at.not.is.null)',
+      ],
+    ]);
   });
 
   it('embeds trials so the discipline filter has a source', async () => {

@@ -6,19 +6,27 @@ import { supabase, createDatabaseError } from '../supabaseClient';
 export const PUBLIC_SHOW_STATUSES = ['published', 'upcoming', 'in_progress', 'completed'];
 
 interface ShowVisibilityFilterable<Q> {
-  in(column: 'status', values: string[]): Q;
+  or(filters: string): Q;
   is(column: 'deleted_at', value: null): Q;
 }
 
 /**
- * The shows anon may see. shows_select (latest:
- * 20260823190000_admin_soft_deleted_show_visibility.sql) returns exactly
- * `deleted_at IS NULL AND status IN PUBLIC_SHOW_STATUSES` to anon; every
+ * The shows anon may see. shows_anon_select (latest:
+ * 20261222141300_myk9_3356_cancelled_shows_public.sql) returns non-deleted shows with a
+ * status in PUBLIC_SHOW_STATUSES, plus a cancelled show that had been public; every
  * public read states both filters so it means the same thing whoever runs it
  * (MYK9-768, MYK9-779, MYK9-780).
+ *
+ * A cancelled show needs the publication stamp stated here too: a ringside staff passcode
+ * reads its own show through shows_select whatever the status, so RLS alone would list a
+ * cancelled draft on their public pages (MYK9-3356).
  */
 export function onlyPublicShows<Q extends ShowVisibilityFilterable<Q>>(query: Q): Q {
-  return query.in('status', PUBLIC_SHOW_STATUSES).is('deleted_at', null);
+  return query
+    .or(
+      `status.in.(${PUBLIC_SHOW_STATUSES.join(',')}),and(status.eq.cancelled,first_public_at.not.is.null)`
+    )
+    .is('deleted_at', null);
 }
 
 export async function postgrestGetPublicShows() {

@@ -362,6 +362,7 @@ const launchCriticalSqlTests = [
   'myk9_1473_coin_flip_tie_order_test.sql',
   'myk9_1563_merge_user_preferences_test.sql',
   'myk9_1863_cancelled_class_writes_test.sql',
+  'myk9_3356_cancelled_shows_public_test.sql',
   'myk9_1950_per_judge_passcodes_test.sql',
   'myk9_2005_qualified_time_test.sql',
   'myk9_3130_placement_rule_parity_test.sql',

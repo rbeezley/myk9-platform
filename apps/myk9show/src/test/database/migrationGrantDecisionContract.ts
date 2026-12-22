@@ -19,6 +19,8 @@ const LEGACY_MIGRATION_FILENAME_SHA256 =
   '1c33ed17ca2c89fbe89fd48330e59f829518928e93a227efe23ff9340ce9a1e7';
 
 const ANON_EXECUTE_KEEP_LIST: Readonly<Record<string, string>> = {
+  'club_has_public_show(uuid)':
+    'MYK9-572 (20260916004500) granted anon deliberately: clubs_select calls it for signed-out reads, so a club hosting a public show stays readable. MYK9-3356 re-creates it unchanged except that a cancelled show that had been public also counts; it returns one boolean about a club id.',
   'auto_assign_armband_on_accept()':
     'Pre-existing anon grant, untouched by 20260830160000 and its revert 20260830190000, both of which edit the body only. Narrowing it belongs in a deliberate ACL sweep.',
   'get_my_person_id()':

@@ -104,6 +104,9 @@ export function useWaitlistActions(
 
     const arrivalId = arrivalRef.current;
     if (!arrivalId) return;
+    // An offer being checked can still leave Needs your attention; land once it settles.
+    const arrived = entries.find((item: WaitListEntry) => item.id === arrivalId);
+    if (arrived && getOfferDisplayState(arrived, now) === 'checking') return;
     const target = document.getElementById(waitlistOfferTargetId(arrivalId));
     if (!target) return;
     arrivalRef.current = null;

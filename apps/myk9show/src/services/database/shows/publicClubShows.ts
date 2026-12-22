@@ -7,7 +7,7 @@ import { onlyPublicShows } from './reads.postgrest';
  * trials embed is for the event line only, as in postgrestGetPublicShows.
  */
 export const PUBLIC_CLUB_SHOW_COLUMNS =
-  'id, name, organization, start_date, end_date, location, accent_color, trials(trial_type)';
+  'id, name, organization, status, start_date, end_date, location, accent_color, trials(trial_type)';
 
 /** One show as the club page lists it; `Show` satisfies this shape too. */
 export interface ClubShowListItem {
@@ -18,12 +18,14 @@ export interface ClubShowListItem {
   location: string;
   events?: string[];
   accentColor?: string | null;
+  status?: string | null;
 }
 
 interface PublicClubShowRow {
   id: string;
   name: string;
   organization: string | null;
+  status: string | null;
   start_date: string;
   end_date: string;
   location: string | null;
@@ -45,6 +47,7 @@ function rowToClubShow(row: PublicClubShowRow): ClubShowListItem {
     location: row.location ?? '',
     events: trialTypes.length > 0 ? trialTypes : row.organization ? [row.organization] : [],
     accentColor: row.accent_color,
+    status: row.status,
   };
 }
 

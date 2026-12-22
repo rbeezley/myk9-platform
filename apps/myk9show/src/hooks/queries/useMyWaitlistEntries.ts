@@ -215,7 +215,11 @@ export function useMyWaitlistEntries(
       });
       if (error) throw new Error('We could not decline this offer. Please try again.');
     },
-    onSuccess: (_data, waitlistEntryId) => invalidateWaitlistOffer(waitlistEntryId),
+    onSuccess: (_data, waitlistEntryId) => {
+      // A page filter can hide the place that says so (MYK9-3328).
+      toast.success('You declined this spot.');
+      invalidateWaitlistOffer(waitlistEntryId);
+    },
     onError: (_error, waitlistEntryId) => invalidateWaitlistOffer(waitlistEntryId),
   });
 
@@ -227,13 +231,15 @@ export function useMyWaitlistEntries(
   // returning from Stripe with `?waitlistOffer=<id>` for an offer that has
   // expired but is still in `offered` state, so it is not in the active list
   // and arrives only through the focused query.
-  const combinedEntries = useMemo(
-    () =>
-      focusedOffer && !entries.some(entry => entry.id === focusedOffer.id)
-        ? [focusedOffer, ...entries]
-        : entries,
-    [entries, focusedOffer]
-  );
+  // The same row in both reads: the later read is the true one. A notification can
+  // land while the held list still says 'waiting' (MYK9-3328).
+  const focusedIsNewer = focusedOfferQuery.dataUpdatedAt > query.dataUpdatedAt;
+  const combinedEntries = useMemo(() => {
+    if (!focusedOffer) return entries;
+    if (!entries.some(entry => entry.id === focusedOffer.id)) return [focusedOffer, ...entries];
+    if (!focusedIsNewer) return entries;
+    return entries.map(entry => (entry.id === focusedOffer.id ? focusedOffer : entry));
+  }, [entries, focusedOffer, focusedIsNewer]);
 
   const { refetch: refetchActiveWaitlistOffers } = query;
   const { refetch: refetchFocusedWaitlistOffer } = focusedOfferQuery;

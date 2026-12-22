@@ -67,7 +67,7 @@ vi.mock('@/services/replication/ReplicatedWaitlistEntriesTable', () => ({
   replicatedWaitlistEntriesTable: { delete: replica.deleteLocal },
 }));
 
-const toastSpy = vi.hoisted(() => ({ error: vi.fn() }));
+const toastSpy = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toastSpy }));
 
 import { useMyWaitlistEntries } from '../useMyWaitlistEntries';
@@ -92,6 +92,7 @@ describe('useMyWaitlistEntries active position count', () => {
     rows.deleteResult = { data: [], error: null };
     replica.deleteLocal.mockClear();
     toastSpy.error.mockClear();
+    toastSpy.success.mockClear();
   });
 
   it('counts the positions the exhibitor holds', async () => {
@@ -116,6 +117,41 @@ describe('useMyWaitlistEntries active position count', () => {
     await waitFor(() => expect(result.current.entries).toHaveLength(1));
     // ...and never the count My Shows puts on the Waitlist chip.
     expect(result.current.activePositionCount).toBe(0);
+  });
+
+  // MYK9-3328: a notification tapped minutes after the list was read. The held
+  // list still says 'waiting'; the row the link just read is the newer answer.
+  it('shows the offer a link just read over an older waiting row in the held list', async () => {
+    rows.active = [makeRow('w1', 'waiting', 1)];
+    const { result, rerender } = renderHook(
+      ({ offerId }: { offerId: string | null }) => useMyWaitlistEntries('exhibitor-1', offerId),
+      { wrapper: wrapper(), initialProps: { offerId: null as string | null } }
+    );
+    await waitFor(() => expect(result.current.entries).toHaveLength(1));
+
+    await new Promise(resolve => setTimeout(resolve, 5));
+    rows.focused = makeRow('w1', 'offered', 1);
+    rerender({ offerId: 'w1' });
+
+    await waitFor(() => expect(result.current.entries[0]?.status).toBe('offered'));
+    expect(result.current.entries).toHaveLength(1);
+    expect(result.current.activePositionCount).toBe(1);
+  });
+
+  // MYK9-3328: under a Completed or Pending filter the place that says so is hidden,
+  // so the decline must be confirmed somewhere no filter can remove.
+  it('confirms a decline in a message no page filter can hide', async () => {
+    vi.mocked(supabaseClientModule.supabase.functions.invoke).mockResolvedValue({
+      data: {},
+      error: null,
+    });
+    const { result } = renderHook(() => useMyWaitlistEntries('exhibitor-1'), {
+      wrapper: wrapper(),
+    });
+
+    act(() => result.current.decline.mutate('w1'));
+
+    await waitFor(() => expect(toastSpy.success).toHaveBeenCalledWith('You declined this spot.'));
   });
 
   // MYK9-1000: Withdraw hard-deletes the server row; the secretary's replica

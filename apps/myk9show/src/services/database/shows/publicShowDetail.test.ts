@@ -34,6 +34,7 @@ describe('getPublicShowById (MYK9-779)', () => {
       'upcoming',
       'in_progress',
       'completed',
+      'cancelled',
     ]);
     expect(query.is).toHaveBeenCalledWith('deleted_at', null);
   });

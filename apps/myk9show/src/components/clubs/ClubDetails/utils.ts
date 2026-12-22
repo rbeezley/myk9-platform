@@ -11,8 +11,10 @@ export const getClubInitials = (name: string): string => {
     .slice(0, 2);
 };
 
-/** Determine show status based on date and whether it is upcoming */
-export const getShowStatus = (date: string, isUpcoming: boolean): ShowStatus => {
+/** Determine show status based on cancellation, date and whether it is upcoming */
+export const getShowStatus = (date: string, isUpcoming: boolean, cancelled = false): ShowStatus => {
+  if (cancelled) return { status: 'cancelled', label: 'Cancelled' };
+
   const showDate = toLocalDate(date);
   const today = new Date();
   const daysUntil = Math.ceil((showDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));

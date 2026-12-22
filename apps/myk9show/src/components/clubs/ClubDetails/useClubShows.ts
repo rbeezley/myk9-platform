@@ -41,6 +41,7 @@ function splitByDate(list: readonly ClubShowListItem[], now: Date) {
       date: show.startDate,
       location: show.location,
       description: show.events?.join(', ') || '',
+      cancelled: show.status === 'cancelled',
     };
     if (showDateRangeStatus(show.startDate, show.endDate, now) === 'past') past.push(clubShow);
     else upcoming.push(clubShow);

@@ -240,6 +240,8 @@ const reviewedLaterPolicyDdl: Readonly<Record<string, string>> = {
     'platform admin). sync_conflicts_select keeps its name, command, role and arms and only ' +
     'moves auth.jwt() into its own SELECT. No grant, RLS-mode or helper change. The July model ' +
     'below stays the record of that migration, not of the live state.',
+  '20261222141300_myk9_3356_cancelled_shows_public.sql':
+    'judge_assignments_select and judge_assignments_anon_select: ALTER only, same roles and command; the public-show arm also admits a cancelled show that had been public (MYK9-3356).',
 };
 
 const tableCases: TableCase[] = [

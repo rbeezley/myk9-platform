@@ -27,7 +27,7 @@ describe('getPublicClubShows (MYK9-768)', () => {
 
     expect(supabase.from).toHaveBeenCalledWith('shows');
     expect(query.select).toHaveBeenCalledWith(
-      'id, name, organization, start_date, end_date, location, accent_color, trials(trial_type)'
+      'id, name, organization, status, start_date, end_date, location, accent_color, trials(trial_type)'
     );
     expect(query.eq).toHaveBeenCalledWith('club_id', 'club-1');
     // shows_select (20260823190000) for anon: these statuses, never deleted.
@@ -36,6 +36,7 @@ describe('getPublicClubShows (MYK9-768)', () => {
       'upcoming',
       'in_progress',
       'completed',
+      'cancelled',
     ]);
     expect(query.is).toHaveBeenCalledWith('deleted_at', null);
   });

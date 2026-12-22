@@ -11,14 +11,17 @@ interface ShowVisibilityFilterable<Q> {
 }
 
 /**
- * The shows anon may see. shows_select (latest:
- * 20260823190000_admin_soft_deleted_show_visibility.sql) returns exactly
- * `deleted_at IS NULL AND status IN PUBLIC_SHOW_STATUSES` to anon; every
+ * The shows anon may see. shows_anon_select (latest:
+ * 20261222141300_myk9_3356_cancelled_shows_public.sql) returns non-deleted shows with a
+ * status in PUBLIC_SHOW_STATUSES, plus a cancelled show that had been public; every
  * public read states both filters so it means the same thing whoever runs it
  * (MYK9-768, MYK9-779, MYK9-780).
+ *
+ * 'cancelled' is asked for by status alone: the server decides which cancelled shows had
+ * been public (MYK9-3356), so this filter also works before that migration is applied.
  */
 export function onlyPublicShows<Q extends ShowVisibilityFilterable<Q>>(query: Q): Q {
-  return query.in('status', PUBLIC_SHOW_STATUSES).is('deleted_at', null);
+  return query.in('status', [...PUBLIC_SHOW_STATUSES, 'cancelled']).is('deleted_at', null);
 }
 
 export async function postgrestGetPublicShows() {

@@ -1,6 +1,28 @@
 # P3 bug and dead-code batch
 
-> **Status:** Active
+> **Status:** Complete
+
+## Closeout (2026-12-22, MYK9-3305)
+
+The sections below are the historical record. Their "In Progress", "remains
+Active" and "not yet merged" statements were true when written.
+
+- All 13 issues in scope are Done in Linear: MYK9-298, 305, 308, 309, 313, 314,
+  319, 320, 321, 322, 327, 328 and 334.
+- The deferred package cleanup, the last open item, merged as PR
+  [#1990](https://github.com/rbeezley/myk9-platform/pull/1990)
+  (`04be60937`) on 2026-09-03. See the archived
+  [verification](../../openspec/changes/archive/2026-09-03-internal-package-dead-code/verification.md).
+- Retained on purpose, not deleted: the live and compatibility code listed in the
+  [Wave 3 inventory](../qa/wave3-dead-code-import-inventory.md) and the
+  [package inventory](../qa/myk9-328-package-dead-code-inventory.md).
+- Not completed: a 2026-09-08 audit comment on MYK9-322 found that its sweep
+  missed some code. The pipeline kanban and print cluster has since been deleted.
+  These unused or test-only exports were still on `main` at `864acaf6`:
+  `clearSupportClientErrors`, `computePipelineReorder`, `CLASS_STAGE_META`,
+  `listPdfFormFields`, and the entry-blank PDF primitives `GOLD_1`, `LEAF`,
+  `HAIRLINE`, `FlagRule`, `CYAN` and `OLIVE`. They are listed on MYK9-3304
+  (the dead-code recheck) and do not keep this plan open.
 
 ## Scope
 
@@ -44,7 +66,7 @@ reference evidence confirms the symbols are unreachable.
   `84324c1ff595c3fd8da314e3d3facf44d5410d7d`, with required CI passing.
   MYK9-328's earlier approved `@myk9/supabase` subset shipped in #1977.
   This does not mean every originally listed package export was deleted:
-  [the Wave 3 inventory](qa/wave3-dead-code-import-inventory.md) records retained
+  [the Wave 3 inventory](../qa/wave3-dead-code-import-inventory.md) records retained
   live/compatibility APIs and deferred package ownership decisions. The inert
   replication TTL is removed with approved public-boundary safety tests; it was never wired.
 - MYK9-305 is Done after acceptance verification against main `8d6264d29`:
@@ -85,9 +107,10 @@ Do not treat retained APIs as deleted or wire the TTL.
 
 ## Internal-package continuation
 
-OpenSpec: `openspec/changes/internal-package-dead-code/`. Branch:
+OpenSpec (since archived):
+`openspec/changes/archive/2026-09-03-internal-package-dead-code/`. Branch:
 `codex/myk9-328-completion`, based on `d5a495862`. Work is local and unmerged.
-The [package inventory](qa/myk9-328-package-dead-code-inventory.md) records
+The [package inventory](../qa/myk9-328-package-dead-code-inventory.md) records
 167 removed source declarations on `codex/myk9-328-completion`.
 The missing temporary worktree was recovered from recorded file patches.
 The remaining ringside/logger/secretary helpers are now removed locally.

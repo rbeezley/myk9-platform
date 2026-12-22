@@ -57,7 +57,7 @@ describe('ActiveUsersDay', () => {
 
   it('shows the day peak with its Central time', () => {
     renderDay();
-    expect(screen.getByText('peak on Mon, Dec 21, at 12:08 AM')).toBeInTheDocument();
+    expect(screen.getByText('signed-in peak on Mon, Dec 21, at 12:08 AM')).toBeInTheDocument();
     expect(screen.getByText(/Load-test users are included/)).toBeInTheDocument();
   });
 

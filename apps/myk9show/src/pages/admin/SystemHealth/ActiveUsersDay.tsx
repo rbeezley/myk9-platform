@@ -98,9 +98,9 @@ export function ActiveUsersDay({
           </span>
           <span className="text-sm text-muted-foreground">
             {peak && peak.users > 0
-              ? `peak on ${formatWeekdayMonthDay(data.day)}, at ${clockTime(peak.t)}`
+              ? `signed-in peak on ${formatWeekdayMonthDay(data.day)}, at ${clockTime(peak.t)}`
               : peak
-                ? `nobody was counted on ${formatWeekdayMonthDay(data.day)}`
+                ? `no signed-in accounts on ${formatWeekdayMonthDay(data.day)}`
                 : `no count was recorded on ${formatWeekdayMonthDay(data.day)}`}
           </span>
         </p>

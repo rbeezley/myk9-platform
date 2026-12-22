@@ -85,9 +85,15 @@ begin
     return;
   end if;
 
-  if not exists (select 1 from public.app_signed_out_presence d where d.device_id = p_device_id)
-     and (select count(*) from public.app_signed_out_presence) >= 5000 then
-    return;
+  -- New devices are let in one at a time, so callers cannot slip past the cap together. A caller that
+  -- finds the door busy is dropped rather than queued; its next beat tries again.
+  if not exists (select 1 from public.app_signed_out_presence d where d.device_id = p_device_id) then
+    if not pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended('app_signed_out_presence', 0)) then
+      return;
+    end if;
+    if (select count(*) from public.app_signed_out_presence) >= 5000 then
+      return;
+    end if;
   end if;
 
   select sh.id into the_show

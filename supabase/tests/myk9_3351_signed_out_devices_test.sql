@@ -96,8 +96,9 @@ begin
   -- The sampler counts the recent devices and drops the old rows. An older run has no count at all.
   insert into public.app_signed_out_presence (device_id, last_seen_at)
   values (gen_random_uuid(), now() - interval '11 minutes');
+  -- Yesterday noon, so it can never share the sampler's minute.
   insert into public.presence_samples (sampled_at, active_users, zeros_recorded)
-  values (date_trunc('day', now() at time zone 'America/Chicago') at time zone 'America/Chicago', 0, true);
+  values (((today - 1) + time '12:00') at time zone 'America/Chicago', 0, true);
   perform public.sample_app_presence();
   if (select signed_out_devices from public.presence_samples order by sampled_at desc limit 1) is distinct from 2 then
     raise exception 'FAIL: expected 2 signed-out devices in the run';
@@ -111,10 +112,13 @@ begin
   raise notice 'PASS: the sampler counts signed-out devices and prunes them';
 
   create or replace function public.is_site_admin() returns boolean language sql as 'select true';
+  result := public.get_presence_day(today - 1);
+  if result -> 'points' -> 0 -> 'signed_out' is distinct from 'null'::jsonb then
+    raise exception 'FAIL: a run from before the count must read as no data, got %', result -> 'points';
+  end if;
   result := public.get_presence_day(today);
-  if result -> 'points' -> 0 -> 'signed_out' is distinct from 'null'::jsonb
-     or (result -> 'points' -> -1 ->> 'signed_out')::integer is distinct from 2 then
-    raise exception 'FAIL: expected no data then 2, got %', result -> 'points';
+  if (result -> 'points' -> -1 ->> 'signed_out')::integer is distinct from 2 then
+    raise exception 'FAIL: expected 2 signed out, got %', result -> 'points';
   end if;
   result := public.get_presence_day(today, live_show);
   if (result -> 'points' -> -1 ->> 'signed_out')::integer is distinct from 1

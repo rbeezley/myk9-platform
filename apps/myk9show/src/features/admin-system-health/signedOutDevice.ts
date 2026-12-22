@@ -9,11 +9,25 @@
  * change belongs at a quiet hour, not in the evening.
  */
 import { calendarDateInTimeZone } from '@/utils/calendarDate';
+import { shiftDay } from './presenceDay';
 
 export const SIGNED_OUT_DEVICE_KEY = 'myk9:signed-out-device';
 
+/** By the Central clock, not elapsed hours, so it stays 3 AM across daylight-saving changes. */
+function idDay(now: Date): string {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Chicago',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).format(now)
+  );
+  const day = calendarDateInTimeZone(now, 'America/Chicago');
+  return hour < 3 ? shiftDay(day, -1) : day;
+}
+
 export function signedOutDeviceId(now: Date = new Date()): string | null {
-  const day = calendarDateInTimeZone(new Date(now.getTime() - 3 * 60 * 60_000), 'America/Chicago');
+  const day = idDay(now);
   try {
     const stored = window.localStorage.getItem(SIGNED_OUT_DEVICE_KEY);
     if (stored?.startsWith(`${day} `)) return stored.slice(day.length + 1);

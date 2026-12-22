@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { ShowEditTrialDates } from '../ShowEditTrialDates';
+import { PersonnelDraftProvider, type PersonnelDraftApi } from '../usePersonnelDraft';
 import { formatShowDatesText } from '../formatShowDatesText';
 import { EditPanelContext, type EditPanelContextValue } from '../useEditPanel';
 import { formDataToShow } from '../ShowEditPanel.helpers';
@@ -154,6 +155,22 @@ describe('Move all trials', () => {
     const { user } = renderWithMove(onMoveAll);
     await user.click(screen.getByRole('button', { name: 'Move all trials' }));
     expect(onMoveAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits while the Personnel tab has unsaved changes', () => {
+    mockUseShowTrials.mockReturnValue({ data: TRIALS });
+    render(
+      <PersonnelDraftProvider value={{ dirty: true } as unknown as PersonnelDraftApi}>
+        <ShowEditTrialDates
+          startDate="2026-12-12T00:00:00+00:00"
+          endDate="2026-12-13T00:00:00+00:00"
+          showId="show-1"
+          onEditTrial={vi.fn()}
+          onMoveAll={vi.fn()}
+        />
+      </PersonnelDraftProvider>
+    );
+    expect(screen.getByRole('button', { name: 'Move all trials' })).toBeDisabled();
   });
 
   it('is not offered with one trial, where Change day does the same', () => {

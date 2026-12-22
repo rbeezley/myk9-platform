@@ -32,6 +32,12 @@ export interface MoveTrialsResult {
   entry_close_time: string | null;
   new_entry_close: string | null;
   draw_ran: boolean;
+  /** Random-draw shows: the day requests stop. Moves with the entry window. */
+  draw_close: string | null;
+  draw_close_time: string | null;
+  new_draw_close: string | null;
+  draw_held_on: string | null;
+  early_discount_ends: string | null;
   waitlist_close: string | null;
   withdrawal_cutoff: string | null;
   mail_in_release: string | null;

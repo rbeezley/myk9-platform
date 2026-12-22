@@ -128,7 +128,8 @@ BEGIN
     v_show.entry_open_date::text, v_show.entry_open_time::text,
     v_show.entry_close_date::text, v_show.entry_close_time::text,
     v_show.draw_close_date::text, v_show.draw_close_time::text,
-    v_show.status, v_show.accepts_day_of_entries::text));
+    v_show.status, v_show.accepts_day_of_entries::text,
+    v_show.draw_held_on::text, v_show.early_discount_ends_on::text));
 
   -- ---- What stops the move -------------------------------------------------
   IF v_show.status IN ('completed', 'cancelled') THEN
@@ -144,7 +145,13 @@ BEGIN
           OR EXISTS (SELECT 1 FROM public.classes c
                       WHERE c.trial_id = t.id AND c.deleted_at IS NULL
                         AND (c.status IN ('in_progress', 'completed')
-                             OR c.actual_start_time IS NOT NULL)))
+                             OR c.actual_start_time IS NOT NULL))
+          -- classes.status lags the ring: it reads 'upcoming' until the first score, so a dog
+          -- in the ring or scored counts too (submit_show_entries' rule, MYK9-516).
+          OR EXISTS (SELECT 1 FROM public.entries e
+                       JOIN public.classes c ON c.id = e.class_id
+                      WHERE c.trial_id = t.id AND c.deleted_at IS NULL AND e.deleted_at IS NULL
+                        AND (e.is_in_ring IS TRUE OR e.is_scored IS TRUE)))
    ORDER BY t.date, t.id
    LIMIT 1;
   IF v_started IS NOT NULL THEN
@@ -241,6 +248,11 @@ BEGIN
     'entry_close_time', v_show.entry_close_time,
     'new_entry_close', v_new_close,
     'draw_ran', v_draw_ran,
+    'draw_close', v_draw,
+    'draw_close_time', v_show.draw_close_time,
+    'new_draw_close', v_new_draw,
+    'draw_held_on', v_show.draw_held_on,
+    'early_discount_ends', v_show.early_discount_ends_on,
     'waitlist_close', (v_show.waitlist_close_date AT TIME ZONE 'UTC')::date,
     'withdrawal_cutoff', (v_show.withdrawal_cutoff_date AT TIME ZONE 'UTC')::date,
     'mail_in_release', v_show.mail_in_release_date,

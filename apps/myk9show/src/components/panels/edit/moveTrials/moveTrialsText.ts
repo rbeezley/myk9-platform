@@ -115,6 +115,8 @@ export function datesLeftAlone(result: MoveTrialsResult): string[] {
     ['Waitlist close', result.waitlist_close],
     ['Withdrawal cutoff', result.withdrawal_cutoff],
     ['Mail-in release', result.mail_in_release],
+    ['The draw date', result.draw_held_on],
+    ['The early discount end', result.early_discount_ends],
   ];
   return dates.flatMap(([label, day]) =>
     day ? [`${label}, ${formatTrialDate(day.slice(0, 10))}, stays as it is.`] : []

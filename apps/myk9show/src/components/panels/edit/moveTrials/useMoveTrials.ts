@@ -3,10 +3,13 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { waitListSettingsKey } from '@/components/shows/useWaitListSwitch';
+import { dayOfEntrySettingsQueryOptions } from '@/components/shows/useDayOfEntrySettings';
 import {
   callMoveShowTrialDays,
   hasUnsentChanges,
   refreshAfterMove,
+  type MoveTrialsRequest,
   type MoveTrialsResult,
 } from './moveTrialsApi';
 import { OFFLINE_NOTICE, UNSENT_NOTICE, type Notice } from './moveTrialsText';
@@ -15,7 +18,7 @@ export function useMoveTrials(showId: string) {
   const [isOpen, setIsOpen] = useState(false);
   const [day, setDay] = useState<Date | undefined>(undefined);
   const [shiftEntryWindow, setShiftEntryWindow] = useState(false);
-  const [moved, setMoved] = useState<MoveTrialsResult | null>(null);
+  const [moved, setMoved] = useState<(MoveTrialsResult & { entriesMoved: boolean }) | null>(null);
   const [unsent, setUnsent] = useState(false);
   const isOnline = useIsOnline();
   const queryClient = useQueryClient();
@@ -29,14 +32,19 @@ export function useMoveTrials(showId: string) {
     gcTime: 0,
     staleTime: 0,
     retry: false,
+    // Never stand one day's preview in for another, or for none (the client default keeps it).
+    placeholderData: (): MoveTrialsResult | undefined => undefined,
   });
 
   const apply = useMutation({
-    mutationFn: async (fingerprint: string): Promise<MoveTrialsResult | null> => {
+    mutationFn: async (input: {
+      request: MoveTrialsRequest;
+      fingerprint: string;
+    }): Promise<MoveTrialsResult | null> => {
       if (await hasUnsentChanges()) return null;
-      return callMoveShowTrialDays(request, fingerprint);
+      return callMoveShowTrialDays(input.request, input.fingerprint);
     },
-    onSuccess: async result => {
+    onSuccess: async (result, input) => {
       setUnsent(result === null);
       if (!result) return;
       if (!result.applied) {
@@ -45,7 +53,13 @@ export function useMoveTrials(showId: string) {
         return;
       }
       await refreshAfterMove(showId);
-      setMoved(result);
+      setMoved({ ...result, entriesMoved: input.request.shiftEntryWindow });
+      for (const queryKey of [
+        waitListSettingsKey(showId),
+        dayOfEntrySettingsQueryOptions(showId).queryKey,
+      ]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
       // Not the preview: asking again about the day the show now starts would only answer "same day".
       void queryClient.invalidateQueries({
         queryKey: ['shows'],
@@ -94,12 +108,13 @@ export function useMoveTrials(showId: string) {
     isMoving: apply.isPending,
     canMove:
       isOnline &&
+      !!newFirstDay &&
       !!preview.data &&
       !preview.isFetching &&
       !apply.isPending &&
       preview.data.blockers.length === 0,
     move: () => {
-      if (preview.data) apply.mutate(preview.data.fingerprint);
+      if (preview.data) apply.mutate({ request, fingerprint: preview.data.fingerprint });
     },
     moved,
   };

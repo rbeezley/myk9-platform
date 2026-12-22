@@ -6,6 +6,7 @@ import { useShowTrials } from '@/hooks/queries/useShowTrials';
 import { mapDatabaseToTrial, type DbTrialWithShow } from '@/services/mappers/trialMappers';
 import { formatShowDatesText } from './formatShowDatesText';
 import { EditPanelContext } from './useEditPanel';
+import { useHasPersonnelDraft } from './usePersonnelDraft';
 
 interface ShowEditTrialDatesProps {
   startDate: string;
@@ -35,7 +36,10 @@ export const ShowEditTrialDates: React.FC<ShowEditTrialDatesProps> = ({
 }) => {
   // Read the context directly (not useEditPanel) so the tab still renders outside a wrapper.
   // Leaving with unsaved edits would skip the wrapper's discard prompt, so the buttons wait.
-  const hasChanges = React.useContext(EditPanelContext)?.hasChanges ?? false;
+  // The Personnel draft lives outside the form, so it is asked separately.
+  const formChanges = React.useContext(EditPanelContext)?.hasChanges ?? false;
+  const personnelChanges = useHasPersonnelDraft();
+  const hasChanges = formChanges || personnelChanges;
   // Replica-first read (offline-safe); soft-deleted trials are already excluded. Re-read each time
   // the sheet opens: a day moved or a trial deleted in Edit Trial must show here, not 5 minutes later.
   const { data: rows = [] } = useShowTrials(onEditTrial ? (showId ?? null) : null, {

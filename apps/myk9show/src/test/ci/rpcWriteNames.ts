@@ -44,6 +44,7 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   'mark_enrollment_paid_online',
   'mark_refused_score_handled',
   'merge_user_preferences',
+  'move_show_trial_days',
   'move_up_entry',
   'offer_to_volunteer',
   'promote_waitlist_entry',

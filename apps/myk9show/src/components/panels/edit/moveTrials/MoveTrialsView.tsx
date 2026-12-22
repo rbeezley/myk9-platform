@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatTrialDate } from '@myk9/core';
+import { startOfDay } from 'date-fns';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { Label } from '@/components/ui/label';
@@ -68,7 +69,7 @@ export const MoveTrialsView: React.FC<{ move: MoveTrials }> = ({ move }) => {
         <h3 className="text-xl font-semibold">Moved {moved.trials.length} trials</h3>
         <p>
           The show now runs {newFirst === newLast ? `on ${newFirst}` : `${newFirst} to ${newLast}`}.{' '}
-          {shiftEntryWindow ? 'Entry dates moved too.' : 'Entry dates did not change.'}
+          {moved.entriesMoved ? 'Entry dates moved too.' : 'Entry dates did not change.'}
           {moved.email_count > 0 && ' Exhibitors will be emailed.'}
         </p>
       </div>
@@ -86,7 +87,9 @@ export const MoveTrialsView: React.FC<{ move: MoveTrials }> = ({ move }) => {
           onChange={move.setDay}
           placeholder="Pick the new first day"
           className="h-11 sm:max-w-xs"
-          minDate={new Date()}
+          // The calendar compares whole days; the server has the last word on "past".
+          minDate={startOfDay(new Date())}
+          disabled={move.isMoving}
         />
         <p className="text-sm text-muted-foreground">Trials keep the same spacing.</p>
       </div>
@@ -103,7 +106,7 @@ export const MoveTrialsView: React.FC<{ move: MoveTrials }> = ({ move }) => {
         <Checkbox
           checked={shiftEntryWindow}
           onCheckedChange={checked => move.setShiftEntryWindow(checked === true)}
-          disabled={preview?.draw_ran === true && !shiftEntryWindow}
+          disabled={move.isMoving || (preview?.draw_ran === true && !shiftEntryWindow)}
         />
         <span>
           Also move entry opening and closing
@@ -128,6 +131,15 @@ export const MoveTrialsView: React.FC<{ move: MoveTrials }> = ({ move }) => {
                 from: dayAndTime(preview.entry_close, preview.entry_close_time),
                 to: dayAndTime(preview.new_entry_close, preview.entry_close_time),
               },
+              ...(preview.draw_close
+                ? [
+                    {
+                      label: 'Draw requests close',
+                      from: dayAndTime(preview.draw_close, preview.draw_close_time),
+                      to: dayAndTime(preview.new_draw_close, preview.draw_close_time),
+                    },
+                  ]
+                : []),
             ]}
           />
         ) : (
@@ -136,6 +148,8 @@ export const MoveTrialsView: React.FC<{ move: MoveTrials }> = ({ move }) => {
             <p className="text-muted-foreground">
               Opens {dayAndTime(preview.entry_open, preview.entry_open_time)}. Closes{' '}
               {dayAndTime(preview.entry_close, preview.entry_close_time)}.
+              {preview.draw_close &&
+                ` Draw requests close ${dayAndTime(preview.draw_close, preview.draw_close_time)}.`}
             </p>
           </div>
         ))}

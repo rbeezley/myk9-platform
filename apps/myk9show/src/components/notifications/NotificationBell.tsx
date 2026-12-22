@@ -16,11 +16,11 @@ export function NotificationBell() {
     <button
       aria-label={totalUnread > 0 ? `Message Center ${badgeLabel} unread` : 'Message Center'}
       onClick={openCenter}
-      className="relative flex min-h-11 min-w-11 items-center justify-center rounded-md p-2 hover:bg-muted"
+      className="relative flex min-h-11 min-w-[44px] items-center justify-center rounded-md px-[2px] py-2 hover:bg-muted md:min-w-11 md:px-2"
     >
       <Bell aria-hidden="true" className="h-5 w-5" />
       {totalUnread > 0 && (
-        <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">
+        <span className="absolute -top-1 -right-1 flex h-[min(1.25rem,24px)] w-[min(1.25rem,24px)] items-center justify-center rounded-full bg-red-600 text-[length:min(0.875rem,14px)] text-white md:h-5 md:w-5 md:text-xs">
           {badgeLabel}
         </span>
       )}

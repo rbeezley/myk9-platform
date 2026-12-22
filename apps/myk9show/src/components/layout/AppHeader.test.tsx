@@ -138,7 +138,8 @@ describe('AppHeader branding', () => {
     const wordmark = screen.getByText('myK9Show');
 
     expect(homeLink).toHaveAttribute('href', '/');
-    expect(homeLink).toHaveClass('max-[359px]:hidden');
+    // The hide-with-a-cart class sits on the wrapper that is the brand's size container.
+    expect(homeLink.parentElement).toHaveClass('max-[359px]:hidden');
     expect(mark).toHaveAttribute('src', '/brand-mark-28.png');
     expect(mark).toHaveAttribute(
       'srcset',

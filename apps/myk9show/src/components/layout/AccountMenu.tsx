@@ -57,14 +57,18 @@ export function AccountMenu({
                 ? rail
                   ? 'flex h-auto w-full flex-col items-center gap-1 px-1 py-2'
                   : 'flex w-full justify-start gap-3 px-2 py-2 text-left hover:bg-muted/50'
-                : 'flex min-w-11 items-center gap-1.5 px-2 py-2 hover:bg-muted/50',
+                : 'flex min-w-[44px] items-center gap-1.5 px-[2px] py-2 hover:bg-muted/50 md:min-w-11 md:px-2',
               className
             )}
           >
             <span className="sr-only">{isSidebar ? 'Account menu for ' : 'Account menu'}</span>
             <Avatar
               aria-hidden="true"
-              className={cn('shrink-0', isSidebar ? 'h-8 w-8' : 'h-7 w-7')}
+              className={cn(
+                'shrink-0',
+                // Grows with text, capped so it stays inside a small phone's header.
+                isSidebar ? 'h-8 w-8' : 'h-[min(1.75rem,40px)] w-[min(1.75rem,40px)] md:h-7 md:w-7'
+              )}
             >
               {currentPerson?.profileImage && (
                 <AvatarImage src={currentPerson.profileImage} alt="Profile photo" />

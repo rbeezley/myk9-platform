@@ -1,10 +1,4 @@
-import { create, type StoreApi } from 'zustand';
-import {
-  ANNOUNCEMENT_CHANGE_EVENT,
-  announcementChangesTopic,
-  subscribeToLiveSignal,
-  type LiveSignalStatus,
-} from '@/features/show-live-sync/liveSignalChannel';
+import { create } from 'zustand';
 import type {
   ShowAnnouncement,
   CreateAnnouncementInput,
@@ -12,14 +6,17 @@ import type {
   AnnouncementAuthorRole,
 } from '@/types/announcement-types';
 import {
-  getAnnouncementsByShow,
   createAnnouncement as createAnnouncementQuery,
   updateAnnouncement as updateAnnouncementQuery,
   deleteAnnouncement as deleteAnnouncementQuery,
   markAnnouncementRead,
   markAllAnnouncementsRead,
 } from '@/services/database/announcements';
-import { useToastStore } from '@/store/toastStore';
+import {
+  computeUnreadCount,
+  createAnnouncementSync,
+  type AnnouncementPrincipal,
+} from '@/store/announcementSync';
 import { logger } from '@/services/LoggingService';
 
 interface AnnouncementState {
@@ -35,13 +32,10 @@ interface AnnouncementState {
    */
   ringsideShowId: string | null;
   setRingsideShowId: (showId: string | null) => void;
-  /** Unsubscribe functions for the per-show announcement signal topics. */
-  channels: Array<() => void>;
-
-  subscribe: (showIds: string[]) => Promise<void>;
+  /** Listens to exactly these shows for this account; unchanged shows are left alone. */
+  subscribe: (showIds: string[], principal: AnnouncementPrincipal) => void;
+  /** Stops listening and forgets everything read. */
   unsubscribe: () => void;
-  /** Re-reads one show's announcements after a live signal, toasting new high/urgent ones. */
-  refreshShowAnnouncements: (showId: string) => Promise<void>;
   createAnnouncement: (
     input: CreateAnnouncementInput,
     authorId: string,
@@ -54,85 +48,6 @@ interface AnnouncementState {
   markAllRead: (userId: string) => Promise<void>;
 }
 
-function computeUnreadCount(announcements: ShowAnnouncement[]): number {
-  return announcements.filter(a => !a.is_read).length;
-}
-
-/** Newest in-flight re-read per show; see refreshShowAnnouncements. */
-const refreshTickets = new Map<string, number>();
-
-/**
- * Subscribe/unsubscribe with one owner per attempt, the shape the message store uses: every
- * subscribe and unsubscribe bumps `generation`, and an attempt that is no longer current
- * registers nothing and writes no state, so a superseded read can neither leak listeners nor
- * leave the store loading.
- */
-function createAnnouncementSubscriptions(
-  set: StoreApi<AnnouncementState>['setState'],
-  get: StoreApi<AnnouncementState>['getState']
-): Pick<AnnouncementState, 'subscribe' | 'unsubscribe'> {
-  let generation = 0;
-
-  const unsubscribe = () => {
-    generation += 1;
-    for (const stop of get().channels) stop();
-    set({ channels: [], currentShowIds: [], isLoading: false });
-  };
-
-  const subscribe = async (showIds: string[]): Promise<void> => {
-    // Skip if already subscribed to the same shows
-    const sorted = [...showIds].sort();
-    const currentSorted = [...get().currentShowIds].sort();
-    if (JSON.stringify(sorted) === JSON.stringify(currentSorted)) return;
-
-    unsubscribe();
-    const owner = generation;
-    const isCurrent = () => owner === generation;
-
-    if (showIds.length === 0) {
-      set({ announcements: [], unreadCount: 0 });
-      return;
-    }
-
-    set({ isLoading: true, error: null, currentShowIds: showIds });
-
-    try {
-      const results = await Promise.all(showIds.map(getAnnouncementsByShow));
-      if (!isCurrent()) return;
-      const all = results
-        .flat()
-        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-
-      set({ announcements: all, unreadCount: computeUnreadCount(all), isLoading: false });
-
-      // One signal per announcement change; each re-reads that show through the normal path
-      // (MYK9-3021: this moved off the database change feed, so a signal carries no row data).
-      const channels = showIds.map(showId =>
-        subscribeToLiveSignal(
-          announcementChangesTopic(showId),
-          ANNOUNCEMENT_CHANGE_EVENT,
-          () => void get().refreshShowAnnouncements(showId),
-          // Every join, first or after a reconnect, may follow missed signals (one can land
-          // between the initial read and the join): read again once the topic is live.
-          (status: LiveSignalStatus) => {
-            if (status === 'SUBSCRIBED') void get().refreshShowAnnouncements(showId);
-          }
-        )
-      );
-      set({ channels });
-    } catch (err) {
-      if (!isCurrent()) return;
-      logger.error('Failed to subscribe to announcements:', 'announcements', { data: err });
-      set({
-        error: err instanceof Error ? err.message : 'Failed to load announcements',
-        isLoading: false,
-      });
-    }
-  };
-
-  return { subscribe, unsubscribe };
-}
-
 export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   announcements: [],
   unreadCount: 0,
@@ -141,50 +56,8 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   currentShowIds: [],
   ringsideShowId: null,
   setRingsideShowId: showId => set({ ringsideShowId: showId }),
-  channels: [],
 
-  ...createAnnouncementSubscriptions(set, get),
-
-  refreshShowAnnouncements: async showId => {
-    if (!get().currentShowIds.includes(showId)) return;
-    // Only the newest read for a show may apply; an older response arriving late is dropped.
-    const ticket = (refreshTickets.get(showId) ?? 0) + 1;
-    refreshTickets.set(showId, ticket);
-    try {
-      const fresh = await getAnnouncementsByShow(showId);
-      if (refreshTickets.get(showId) !== ticket) return;
-      if (!get().currentShowIds.includes(showId)) return;
-      const known = new Map(get().announcements.map(a => [a.id, a]));
-      const added = fresh.filter(a => !known.has(a.id));
-      set(state => {
-        const others = state.announcements.filter(a => a.show_id !== showId);
-        const readLocally = new Set(
-          state.announcements.filter(a => a.show_id === showId && a.is_read).map(a => a.id)
-        );
-        const merged = [
-          ...others,
-          ...fresh.map(a => (readLocally.has(a.id) ? { ...a, is_read: true } : a)),
-        ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-        return { announcements: merged, unreadCount: computeUnreadCount(merged) };
-      });
-      for (const ann of added) {
-        // Trigger toast for high/urgent announcements (per spec: realtime flow step 4)
-        if (!ann.is_read && (ann.priority === 'high' || ann.priority === 'urgent')) {
-          useToastStore.getState().addToast({
-            id: `ann-${ann.id}`,
-            type: 'announcement',
-            title: ann.title,
-            body: ann.content,
-            priority: ann.priority,
-            // When it was posted, not when this device read it (MYK9-3293).
-            timestamp: Math.min(Date.parse(ann.created_at) || Date.now(), Date.now()),
-          });
-        }
-      }
-    } catch (err) {
-      logger.error('Failed to refresh announcements:', 'announcements', { data: err });
-    }
-  },
+  ...createAnnouncementSync(set, get),
 
   createAnnouncement: async (input, authorId, authorRole, authorName) => {
     // Optimistic add

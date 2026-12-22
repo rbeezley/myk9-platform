@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3330",
+  "kb": 2,
+  "reason": "The batched announcement subscription (join wait, coalescing, retry, rejoin jitter and account reset) adds about 1.5 KB of app code that cannot shrink without dropping one of those guarantees."
+}

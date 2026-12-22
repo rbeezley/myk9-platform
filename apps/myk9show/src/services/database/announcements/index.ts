@@ -1,7 +1,7 @@
 // Authoritative data access module for the Announcement entity.
 // All callers import from here — never from supabaseClient directly.
 
-export { getAnnouncementsByShow } from './reads';
+export { getAnnouncementsByShows } from './reads';
 
 export {
   createAnnouncement,

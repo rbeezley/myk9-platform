@@ -154,28 +154,34 @@ const AppHeader: React.FC = () => {
                   <Menu className="h-5 w-5" />
                 </Button>
               )}
-            <Link
-              to="/"
-              aria-label="myK9Show home"
-              // A size container below md: the wordmark gives way to the mark when this link
-              // is too narrow for it. rem in a container query follows the text size.
-              className={`flex min-h-11 min-w-[28px] flex-1 items-center gap-2 [container-type:inline-size] md:flex-none md:[container-type:normal] ${
+            {/* A size container below md, so the wordmark gives way to the mark when it cannot
+                fit. rem in a container query follows the text size. The wrapper takes the spare
+                width; the link stays as wide as the brand so blank space is not a tap target. */}
+            <div
+              className={`flex min-w-[28px] flex-1 [container-type:inline-size] md:flex-none md:[container-type:normal] ${
                 cartItemCount > 0 ? 'max-[359px]:hidden' : ''
               }`}
             >
-              <img
-                src="/brand-mark-28.png"
-                srcSet="/brand-mark-28.png 1x, /brand-mark-56.png 2x, /brand-mark-84.png 3x"
-                alt=""
-                aria-hidden="true"
-                width="28"
-                height="28"
-                className="block min-[360px]:hidden sm:block [@container(max-width:7rem)]:block h-[28px] w-[28px] shrink-0 object-contain"
-              />
-              <span className="max-[359px]:hidden [@container(max-width:7rem)]:hidden truncate text-base sm:text-lg font-bold text-foreground tracking-tight">
-                myK9Show
-              </span>
-            </Link>
+              <Link
+                to="/"
+                aria-label="myK9Show home"
+                className="flex min-h-11 min-w-0 items-center gap-2"
+              >
+                <img
+                  src="/brand-mark-28.png"
+                  srcSet="/brand-mark-28.png 1x, /brand-mark-56.png 2x, /brand-mark-84.png 3x"
+                  alt=""
+                  aria-hidden="true"
+                  width="28"
+                  height="28"
+                  className="block min-[360px]:hidden sm:block [@container(max-width:7.2rem)]:block h-[28px] w-[28px] shrink-0 object-contain md:h-7 md:w-7"
+                />
+                {/* From sm the mark sits beside the wordmark, so the pair needs more room. */}
+                <span className="max-[359px]:hidden [@container(max-width:7.2rem)]:hidden sm:[@container(max-width:11.5rem)]:hidden truncate text-base sm:text-lg font-bold text-foreground tracking-tight">
+                  myK9Show
+                </span>
+              </Link>
+            </div>
           </div>
 
           {/* The one launcher trigger (MYK9-2764): centred search-field bar from md up, the
@@ -204,11 +210,11 @@ const AppHeader: React.FC = () => {
                     variant="ghost"
                     size="sm"
                     onClick={() => navigate('/cart')}
-                    className="relative min-h-11 min-w-[44px] px-[6px] py-2"
+                    className="relative min-h-11 min-w-[44px] px-[6px] py-2 md:min-w-11 md:px-2"
                     aria-label="Entry in progress"
                   >
                     <ClipboardList className="h-4 w-4" />
-                    <span className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full bg-primary text-primary-foreground text-[10px] font-medium flex items-center justify-center">
+                    <span className="absolute -top-0.5 -right-0.5 h-[min(1rem,20px)] w-[min(1rem,20px)] md:h-4 md:w-4 rounded-full bg-primary text-primary-foreground text-[10px] font-medium flex items-center justify-center">
                       {cartItemCount > 9 ? '9+' : cartItemCount}
                     </span>
                   </Button>
@@ -262,7 +268,7 @@ const AppHeader: React.FC = () => {
                   variant="ghost"
                   size="sm"
                   onClick={handleGuestThemeToggle}
-                  className="min-h-11 min-w-[44px] rounded-lg px-[6px] py-2"
+                  className="min-h-11 min-w-[44px] rounded-lg px-[6px] py-2 md:min-w-11 md:px-2"
                   aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 >
                   {theme === 'dark' ? (

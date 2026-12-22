@@ -81,7 +81,7 @@ describe('useFieldGuideLandingData', () => {
     expect(cells.find(c => c.label === 'OPENS')?.emphasis).toBeFalsy();
   });
 
-  it('falls back to "To be announced" / "NO ENTRY LIMIT" when source dates are missing', () => {
+  it('falls back to "To be announced" / "LIMITS APPLY PER DAY" when source dates are missing', () => {
     const show = makeShow({
       entryOpenDate: undefined as unknown as string,
       entryCloseDate: undefined as unknown as string,
@@ -92,7 +92,7 @@ describe('useFieldGuideLandingData', () => {
     const cells = result.current.quickRefCells;
     expect(cells.find(c => c.label === 'OPENS')?.value).toBe('To be announced');
     expect(cells.find(c => c.label === 'CLOSES')?.value).toBe('To be announced');
-    expect(cells.find(c => c.label === 'CAP')?.value).toBe('NO ENTRY LIMIT');
+    expect(cells.find(c => c.label === 'CAP')?.value).toBe('LIMITS APPLY PER DAY');
   });
 
   it('sorts trials by trial number and dedupes judges by name', () => {

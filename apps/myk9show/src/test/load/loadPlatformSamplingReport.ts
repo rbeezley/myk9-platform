@@ -21,7 +21,7 @@ export function describePeakConnections(platform: PlatformObservation | undefine
 export function describeSamplingMisses(platform: PlatformObservation | undefined): string {
   if (!platform) return 'missing';
   const resource = platform.resourceSampling;
-  const resourceText = resource
+  let resourceText = resource
     ? listKinds(
         resource.failures.map(failure => ({
           kind: failure.status ? `${failure.kind} ${failure.status}` : failure.kind,
@@ -42,10 +42,10 @@ export function describeSamplingMisses(platform: PlatformObservation | undefined
       connectionText += `; longest gap ${(connection.longestGapMs / 1_000).toFixed(1)} s`;
     }
   }
-  const rereads = resource?.staleRereads
-    ? `; ${resource.staleRereads} stale answer(s) read again`
-    : '';
-  return `${resourceText}${rereads} / ${connectionText}`;
+  if (resource?.longestGapMs !== undefined) {
+    resourceText += `; longest without new counters ${(resource.longestGapMs / 1_000).toFixed(1)} s`;
+  }
+  return `${resourceText} / ${connectionText}`;
 }
 
 function listKinds(failures: readonly { kind: string; count: number }[]): string {

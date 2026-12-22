@@ -21,7 +21,7 @@ import { verdictLabel } from './loadVerdict';
 import { renderRequestTraffic } from './loadRequestTraffic';
 import { renderStartDistribution } from './loadStartDistribution';
 import { renderDatabaseActivity } from './loadPlatformDatabase';
-import { renderPressureEvidence } from './loadPlatformPressure';
+import { renderPreLoadMemory, renderPressureEvidence } from './loadPlatformPressure';
 import { renderResourceEvidence } from './loadPlatformResources';
 import { describePersistenceVerifications } from './loadPersistenceReport';
 import { describePeakConnections, describeSamplingMisses } from './loadPlatformSamplingReport';
@@ -249,6 +249,7 @@ ${renderDatabaseActivity(platform?.databaseActivity)}
 
 ## Memory, swap, disk wait and disk
 
+${renderPreLoadMemory(platform?.preLoadMemory)}
 ${renderPressureEvidence(platform?.pressureSeries, loadStartMs(lifecycle.activityIntervals))}
 
 ${renderEvidenceDatabaseCost(evidence)}

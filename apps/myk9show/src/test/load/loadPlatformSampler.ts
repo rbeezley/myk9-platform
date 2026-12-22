@@ -1,10 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import type {
-  PlatformObservation,
-  ResourceSamplingFailure,
-  StatementDelta,
-} from './loadEvaluation';
+import type { PlatformObservation, StatementDelta } from './loadEvaluation';
 import {
   CONNECTION_ACTIVITY_SQL,
   DATABASE_COUNTERS_SQL,
@@ -14,15 +10,9 @@ import {
   type DatabaseCounters,
 } from './loadPlatformDatabase';
 import { summarizeObservedPeaks } from './loadPlatformPeaks';
-import {
-  cpuCountersUnchanged,
-  parsePressureCounters,
-  pressureInterval,
-  summarizePressureSeries,
-  type PlatformPressureSample,
-  type PressureCounters,
-} from './loadPlatformPressure';
-import { summarizeResourceSeries, type PlatformResourceSample } from './loadPlatformResources';
+import { memoryReading, summarizePressureSeries } from './loadPlatformPressure';
+import { summarizeResourceSeries } from './loadPlatformResources';
+import { createResourceStream, readResourceCountersWithRetry } from './loadPlatformResourceStream';
 import { platformCoverage } from './loadVerdict';
 import {
   attachStatementLabels,
@@ -31,28 +21,19 @@ import {
   statementTotals,
   TOP_STATEMENTS_IN_EVIDENCE,
 } from './loadStatementCost';
-import { METRICS_ATTEMPT_TIMEOUT_MS } from './loadPlatformWindow';
 import { openPsqlSession, PsqlSessionError } from './loadPlatformPsqlSession';
-import {
-  connectionMissTracker,
-  RESOURCE_INTERVAL_MS,
-  resourceRereadFits,
-  STALE_REREAD_DELAY_MS,
-} from './loadPlatformSamplingPlan';
+import { connectionMissTracker } from './loadPlatformSamplingPlan';
 import {
   parseScheduledWriteSnapshot,
   scheduledWriteDeltas,
   type ScheduledWriteSnapshot,
 } from './loadScheduledWriteEvidence';
 
-class ResourceSampleError extends Error {
-  constructor(
-    readonly kind: ResourceSamplingFailure['kind'],
-    readonly status?: number
-  ) {
-    super(`Platform resource sample failed: ${kind}`);
-  }
-}
+export {
+  parsePrometheusResourceCounters,
+  resourceUtilization,
+  type ResourceCounters,
+} from './loadPlatformResourceStream';
 
 const execFileAsync = promisify(execFile);
 // One row per statement: pg_stat_statements keys on (user, database, statement, top-level), so an
@@ -83,13 +64,6 @@ interface StatementSnapshot {
   calls: number;
   rows: number;
   totalExecTimeMs: number;
-}
-
-export interface ResourceCounters {
-  cpuSecondsByMode: ReadonlyMap<string, number>;
-  diskIoSecondsByDevice: ReadonlyMap<string, number>;
-  /** Memory, swap and disk counters from the same response (MYK9-3223). */
-  pressure?: PressureCounters;
 }
 
 interface DatabaseCommand {
@@ -148,32 +122,15 @@ export async function startLoadPlatformSampler(
       : Promise.resolve(undefined),
   ]);
   const initialDatabaseCounters = await readDatabaseCounters(command);
+  const preLoadMemory = memoryReading(initialResources.pressure, initialResourcesAt);
+  const resources = createResourceStream(env, initialResources, initialResourcesAt);
   let peakConnections = 0;
   let peakActiveStatements: number | undefined;
   let peakWaitingStatements: number | undefined;
   let connectionAttempts = 0;
   let connectionSuccesses = 0;
-  const resourceFailures: ResourceSamplingFailure[] = [];
-  const resourceSeries: PlatformResourceSample[] = [];
-  const pressureSeries: PlatformPressureSample[] = [];
-  // The baseline read counts as the first resource sample only when load starts
-  // with the sampler. Ahead of a barrier it is pre-load evidence, not coverage.
-  const baselineAtBarrier = options.loadStartAtMs !== undefined;
-  let resourceAttempts = baselineAtBarrier ? 0 : 1;
-  let resourceSuccesses = baselineAtBarrier ? 0 : 1;
-  // A rescued blip would otherwise leave no trace, hiding that the Metrics API
-  // is degrading and that the retry widened that sample's window past nominal.
-  let resourceRetries = 0;
-  // Stale answers read again later in their slot (MYK9-3258), kept apart from
-  // transport retries so the artifact still shows how often counters were stale.
-  let staleRereads = 0;
-  let peakCpuPercent = Number.NaN;
-  let peakIoPercent = Number.NaN;
-  let previousResources = initialResources;
-  let previousResourceSampleAt = initialResourcesAt;
   let stopPromise: Promise<PlatformObservation> | undefined;
   let connectionSample: Promise<void> | undefined;
-  let resourceSample: Promise<void> | undefined;
   const pendingSamples = new Set<Promise<void>>();
 
   // One held connection for the 2 s probe, not a new psql per probe (MYK9-3258).
@@ -212,140 +169,15 @@ export async function startLoadPlatformSampler(
     pendingSamples.add(task);
   };
 
-  // `rereadStale` is off for the stop-time read: stop must not wait on a re-read.
-  const sampleResources = (rereadStale = true) => {
-    resourceAttempts += 1;
-    const slotStartedAt = Date.now();
-    // Symmetric with sampleConnections. Two attempts at 15s each against a 60s
-    // interval cannot overlap today, but that is arithmetic rather than a
-    // guarantee, and the consequence would be silent: the block below is a
-    // read-modify-write of previousResources across an await, so concurrent
-    // samples would diff against the same baseline and double-count a window.
-    if (resourceSample) {
-      resourceFailures.push({ kind: 'transport', count: 1 });
-      return;
-    }
-    const task = readResourceCountersWithRetry(env, () => {
-      resourceRetries += 1;
-    })
-      .then(first =>
-        // The Metrics API can hand back counters it already served: in the Dec 19
-        // Micro run a slow read finished 48 s after the last one and nothing had
-        // moved. Read once more, later in the same slot, before calling it lost.
-        rereadStale &&
-        !openingGap &&
-        cpuCountersUnchanged(previousResources, first) &&
-        resourceRereadFits(slotStartedAt, Date.now())
-          ? rereadAfterStale(env, first, () => {
-              staleRereads += 1;
-            })
-          : first
-      )
-      .then(counters => {
-        const sampledAt = Date.now();
-        if (openingGap) {
-          const gap = openingGap;
-          openingGap = undefined;
-          const existing = resourceFailures.find(
-            failure => failure.kind === gap.kind && failure.status === gap.status
-          );
-          if (existing) existing.count += 1;
-          else resourceFailures.push(gap);
-          previousResources = counters;
-          previousResourceSampleAt = sampledAt;
-          return;
-        }
-        const intervalSeconds = (sampledAt - previousResourceSampleAt) / 1_000;
-        const utilization = resourceUtilization(previousResources, counters, intervalSeconds);
-        const pressure = pressureInterval(previousResources, counters, sampledAt, intervalSeconds);
-        pressureSeries.push(pressure);
-        if (pressure.flags.includes('stale-cpu')) {
-          // Unchanged counters carry no load information: recorded as a lost sample,
-          // never as a healthy one.
-          const existing = resourceFailures.find(failure => failure.kind === 'stale-counters');
-          if (existing) existing.count += 1;
-          else resourceFailures.push({ kind: 'stale-counters', count: 1 });
-        } else {
-          resourceSuccesses += 1;
-        }
-        if (pressure.flags.includes('stale-cpu')) {
-          // No usable interval: n/a, not 0%, and the baseline stays put so the next
-          // fresh read spans the whole stretch and is flagged as a gap.
-          resourceSeries.push({
-            atMs: sampledAt,
-            intervalSeconds,
-            cpuPercent: Number.NaN,
-            ioPercent: Number.NaN,
-          });
-          return;
-        }
-        resourceSeries.push({ atMs: sampledAt, intervalSeconds, ...utilization });
-        peakCpuPercent = maxFinite(peakCpuPercent, utilization.cpuPercent);
-        peakIoPercent = maxFinite(peakIoPercent, utilization.ioPercent);
-        previousResources = counters;
-        previousResourceSampleAt = sampledAt;
-      })
-      .catch((error: unknown) => {
-        const kind = error instanceof ResourceSampleError ? error.kind : 'transport';
-        const status = error instanceof ResourceSampleError ? error.status : undefined;
-        const existing = resourceFailures.find(
-          failure => failure.kind === kind && failure.status === status
-        );
-        if (existing) existing.count += 1;
-        else resourceFailures.push({ kind, ...(status !== undefined ? { status } : {}), count: 1 });
-      })
-      .finally(() => {
-        resourceSample = undefined;
-        pendingSamples.delete(task);
-      });
-    resourceSample = task;
-    pendingSamples.add(task);
-  };
-
   let connectionInterval: NodeJS.Timeout | undefined;
-  let resourceInterval: NodeJS.Timeout | undefined;
   let begun = false;
-  // The barrier re-read is on time only if it lands within a couple of seconds
-  // of the barrier. A late or failed one leaves the first in-load interval
-  // either missing its opening traffic or spanning pre-load idle time, so that
-  // interval is reported as a missed sample instead of an in-load peak.
-  const BARRIER_READ_TOLERANCE_MS = 2_000;
-  // Why the opening interval cannot be trusted, kept as the barrier read's own
-  // classification so a slow response is not reported as a network failure.
-  let openingGap: ResourceSamplingFailure | undefined;
+  const baselineAtBarrier = options.loadStartAtMs !== undefined;
   const beginSampling = () => {
     begun = true;
     connectionMisses.start(Date.now());
-    if (baselineAtBarrier) {
-      const barrierAtMs = options.loadStartAtMs ?? Date.now();
-      // Re-base the resource diff on the barrier itself. The pre-barrier read can
-      // be a minute old, and diffing the first in-load sample against it would
-      // average the idle lead into the first minute of load, the minute most
-      // likely to peak. Uncounted; if it fails, the earlier baseline still holds.
-      const rebase = readResourceCountersWithRetry(env)
-        .then(counters => {
-          previousResources = counters;
-          previousResourceSampleAt = Date.now();
-          if (previousResourceSampleAt - barrierAtMs > BARRIER_READ_TOLERANCE_MS) {
-            openingGap = { kind: 'timeout', count: 1 };
-          }
-        })
-        .catch((error: unknown) => {
-          openingGap =
-            error instanceof ResourceSampleError
-              ? {
-                  kind: error.kind,
-                  ...(error.status !== undefined ? { status: error.status } : {}),
-                  count: 1,
-                }
-              : { kind: 'transport', count: 1 };
-        })
-        .finally(() => pendingSamples.delete(rebase));
-      pendingSamples.add(rebase);
-    }
     sampleConnections();
     connectionInterval = setInterval(sampleConnections, 2_000);
-    resourceInterval = setInterval(() => sampleResources(), RESOURCE_INTERVAL_MS);
+    resources.start(options.loadStartAtMs);
   };
   // Until the barrier nothing is counted, so no pre-start attempt or peak exists
   // to leak into the verdict.
@@ -359,17 +191,18 @@ export async function startLoadPlatformSampler(
       if (stopPromise) return stopPromise;
       clearTimeout(barrierTimer);
       clearInterval(connectionInterval);
-      clearInterval(resourceInterval);
+      // Ends the measured window now: nothing read while stopping extends it.
+      const resourcesStopped = resources.stop(begun || !baselineAtBarrier);
       stopPromise = (async () => {
         await Promise.all(pendingSamples);
         // Stopped before the barrier: only idle-project data exists, and it must
         // not read as complete coverage.
         if (begun || !baselineAtBarrier) {
           sampleConnections();
-          sampleResources(false);
         }
         await Promise.all(pendingSamples);
         connectionProbe.close();
+        const resource = await resourcesStopped;
 
         let finalSnapshotAtMs = Date.now();
         const [finalSnapshot, finalScheduledWrites, finalDatabaseCounters] = await Promise.all([
@@ -386,10 +219,6 @@ export async function startLoadPlatformSampler(
             : Promise.resolve(undefined),
           readDatabaseCounters(command),
         ]);
-        // For resources, a partial sample is retained as a lower-bound
-        // measurement. loadEvaluation fails only when no valid resource sample
-        // exists; the failure list remains in the artifact for diagnosis.
-        //
         // Connections remain zero-tolerance. Probes run every 2s, so a single ~15s
         // psql stall costs ~7 consecutive skips out of ~450 attempts -- under 2%,
         // which no percentage bar catches -- and psql stalls precisely when the
@@ -397,14 +226,7 @@ export async function startLoadPlatformSampler(
         // and the gate only fails when connections EXCEED the cap, so tolerating
         // them is a silent pass on the capacity verdict itself.
         //
-        // The retry above is the real fix for transient loss. This stays closed.
-        const resourceSampling = {
-          attempts: resourceAttempts,
-          succeeded: resourceSuccesses,
-          retried: resourceRetries,
-          ...(staleRereads > 0 ? { staleRereads } : {}),
-          failures: resourceFailures,
-        };
+        // This stays closed.
         const connectionSampling = {
           attempts: connectionAttempts,
           succeeded: connectionSuccesses,
@@ -412,8 +234,8 @@ export async function startLoadPlatformSampler(
         };
         return {
           ...summarizeObservedPeaks({
-            peakCpuPercent,
-            peakIoPercent,
+            peakCpuPercent: resource.peakCpuPercent,
+            peakIoPercent: resource.peakIoPercent,
             peakConnections,
             connectionAttempts,
             connectionSuccesses,
@@ -437,19 +259,20 @@ export async function startLoadPlatformSampler(
             baselineSucceeded: initialScheduledWrites?.succeeded ?? false,
             finalSucceeded: finalScheduledWrites?.succeeded ?? false,
           },
-          resourceSampling,
+          resourceSampling: resource.sampling,
           connectionSampling,
           databaseActivity: {
             ...(peakActiveStatements !== undefined ? { peakActive: peakActiveStatements } : {}),
             ...(peakWaitingStatements !== undefined ? { peakWaiting: peakWaitingStatements } : {}),
             deltas: databaseCounterDeltas(initialDatabaseCounters, finalDatabaseCounters),
           },
-          resourceSeries,
-          pressureSeries,
-          pressureSummary: summarizePressureSeries(pressureSeries),
-          resourceSummary: summarizeResourceSeries(resourceSeries),
+          resourceSeries: resource.resourceSeries,
+          pressureSeries: resource.pressureSeries,
+          pressureSummary: summarizePressureSeries(resource.pressureSeries),
+          resourceSummary: summarizeResourceSeries(resource.resourceSeries),
+          ...(preLoadMemory ? { preLoadMemory } : {}),
           // First-class so the summary and the no-verdict rule read one number.
-          ...platformCoverage({ resourceSampling, connectionSampling }),
+          ...platformCoverage({ resourceSampling: resource.sampling, connectionSampling }),
         };
       })();
       return stopPromise;
@@ -515,168 +338,6 @@ export function statementDeltas(
   return deltas.sort((left, right) => right.totalExecTimeMs - left.totalExecTimeMs).slice(0, 20);
 }
 
-export function parsePrometheusResourceCounters(metrics: string): ResourceCounters {
-  const cpuSecondsByMode = new Map<string, number>();
-  const diskIoSecondsByDevice = new Map<string, number>();
-
-  for (const line of metrics.split('\n')) {
-    const parsed = parsePrometheusSample(line);
-    if (!parsed) continue;
-    if (parsed.name === 'node_cpu_seconds_total') {
-      const mode = parsed.labels.get('mode');
-      if (mode) {
-        cpuSecondsByMode.set(mode, (cpuSecondsByMode.get(mode) ?? 0) + parsed.value);
-      }
-    } else if (parsed.name === 'node_disk_io_time_seconds_total') {
-      const device = parsed.labels.get('device');
-      if (device) diskIoSecondsByDevice.set(device, parsed.value);
-    }
-  }
-
-  if (cpuSecondsByMode.size === 0 || diskIoSecondsByDevice.size === 0) {
-    throw new Error('Supabase Metrics API response omitted CPU or disk IO counters.');
-  }
-
-  return { cpuSecondsByMode, diskIoSecondsByDevice };
-}
-
-export function resourceUtilization(
-  previous: ResourceCounters,
-  current: ResourceCounters,
-  elapsedSeconds: number
-): { cpuPercent: number; ioPercent: number } {
-  if (!Number.isFinite(elapsedSeconds) || elapsedSeconds <= 0) {
-    return { cpuPercent: Number.NaN, ioPercent: Number.NaN };
-  }
-
-  let totalCpuDelta = 0;
-  let idleCpuDelta = 0;
-  for (const [mode, value] of current.cpuSecondsByMode) {
-    const delta = Math.max(0, value - (previous.cpuSecondsByMode.get(mode) ?? value));
-    totalCpuDelta += delta;
-    if (mode === 'idle') idleCpuDelta += delta;
-  }
-
-  let ioPercent = Number.NaN;
-  for (const [device, value] of current.diskIoSecondsByDevice) {
-    const previousValue = previous.diskIoSecondsByDevice.get(device);
-    if (previousValue === undefined) continue;
-    const devicePercent = (Math.max(0, value - previousValue) / elapsedSeconds) * 100;
-    ioPercent = maxFinite(ioPercent, Math.min(100, devicePercent));
-  }
-
-  return {
-    // Counters that did not advance say nothing about load. They used to read as
-    // 0%, crediting a stale sample as a healthy one (MYK9-3223).
-    cpuPercent:
-      totalCpuDelta > 0
-        ? Math.min(100, ((totalCpuDelta - idleCpuDelta) / totalCpuDelta) * 100)
-        : Number.NaN,
-    ioPercent,
-  };
-}
-
-/**
- * One immediate retry on a transient failure. A dropped sample costs more than
- * itself: `previousResources` is only advanced on success, so the NEXT sample
- * spans 120 s instead of 60 s and averages away exactly the spike a peak exists
- * to catch. Run 33038456110 lost 3 of 14 samples to Metrics API timeouts and
- * with them the whole CPU/IO/connection picture.
- */
-async function readResourceCountersWithRetry(
-  env: NodeJS.ProcessEnv,
-  onRetry: () => void = () => {}
-): Promise<ResourceCounters> {
-  try {
-    return await readResourceCounters(env);
-  } catch (error) {
-    // Fail-closed classification: only an explicitly-classified transient kind
-    // is retried. A missing project ref or service key throws a plain Error
-    // before the fetch, and defaulting those to 'transport' would double the
-    // cost of every sample on a misconfigured run for no possible benefit.
-    if (!(error instanceof ResourceSampleError)) throw error;
-    if (
-      error.kind !== 'timeout' &&
-      error.kind !== 'transport' &&
-      !(error.kind === 'http' && isRetryableHttpStatus(error.status))
-    ) {
-      throw error;
-    }
-    onRetry();
-    return await readResourceCounters(env);
-  }
-}
-
-/** One later read after a stale answer; if it fails, the stale answer stands. */
-async function rereadAfterStale(
-  env: NodeJS.ProcessEnv,
-  stale: ResourceCounters,
-  onReread: () => void
-): Promise<ResourceCounters> {
-  await new Promise(resolve => setTimeout(resolve, STALE_REREAD_DELAY_MS));
-  onReread();
-  return readResourceCounters(env).catch(() => stale);
-}
-
-function isRetryableHttpStatus(status: number | undefined): boolean {
-  return status === 408 || status === 429 || (status !== undefined && status >= 500);
-}
-
-/**
- * Run 48369516674 lost 12 of 14 Metrics API samples to timeouts with no record of
- * how long any attempt took, so "slow", "starved" and "blocked" were
- * indistinguishable. One log line per attempt (to the platform job log, not the
- * artifact) makes the next run answer it: compare with the 2 s connection probes,
- * which answered 100% of the time over the same window.
- */
-function logMetricsAttempt(outcome: string, startedAt: number): void {
-  console.warn(`[platform-sampler] metrics api ${outcome} after ${Date.now() - startedAt} ms`);
-}
-
-async function readResourceCounters(env: NodeJS.ProcessEnv): Promise<ResourceCounters> {
-  const projectRef = env.LOAD_TEST_SUPABASE_PROJECT_REF;
-  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!projectRef || !/^[a-z0-9]{20}$/.test(projectRef)) {
-    throw new Error('Missing or invalid Supabase project ref for Metrics API telemetry.');
-  }
-  if (!serviceKey) throw new Error('Missing Supabase Metrics API credential.');
-
-  const authorization = Buffer.from(`username:${serviceKey}`).toString('base64');
-  const startedAt = Date.now();
-  try {
-    const response = await fetch(
-      `https://${projectRef}.supabase.co/customer/v1/privileged/metrics`,
-      {
-        headers: { Authorization: `Basic ${authorization}` },
-        signal: AbortSignal.timeout(METRICS_ATTEMPT_TIMEOUT_MS),
-      }
-    );
-    if (!response.ok) throw new ResourceSampleError('http', response.status);
-    const text = await response.text();
-    try {
-      const counters = parsePrometheusResourceCounters(text);
-      logMetricsAttempt('ok', startedAt);
-      return { ...counters, pressure: parsePressureCounters(text) };
-    } catch {
-      logMetricsAttempt('invalid-counters', startedAt);
-      throw new ResourceSampleError('invalid-counters');
-    }
-  } catch (error) {
-    if (error instanceof ResourceSampleError) {
-      if (error.kind !== 'invalid-counters') {
-        logMetricsAttempt(`${error.kind}${error.status ? ` ${error.status}` : ''}`, startedAt);
-      }
-      throw error;
-    }
-    logMetricsAttempt(error instanceof Error ? error.name : 'unknown', startedAt);
-    throw new ResourceSampleError(
-      error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name)
-        ? 'timeout'
-        : 'transport'
-    );
-  }
-}
-
 function databaseCommand(databaseUrl: string, baseEnv: NodeJS.ProcessEnv): DatabaseCommand {
   let parsed: URL;
   try {
@@ -720,26 +381,6 @@ function databaseCommand(databaseUrl: string, baseEnv: NodeJS.ProcessEnv): Datab
         parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost' ? 'disable' : 'require',
     },
   };
-}
-
-function parsePrometheusSample(
-  line: string
-): { name: string; labels: ReadonlyMap<string, string>; value: number } | undefined {
-  const match = line.match(/^([a-zA-Z_:][a-zA-Z0-9_:]*)\{([^}]*)\}\s+(\S+)$/);
-  if (!match) return undefined;
-  const value = Number(match[3]);
-  if (!Number.isFinite(value)) return undefined;
-  const labels = new Map<string, string>();
-  for (const label of match[2].matchAll(/([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\.|[^"])*)"/g)) {
-    labels.set(label[1], label[2]);
-  }
-  return { name: match[1], labels, value };
-}
-
-function maxFinite(left: number, right: number): number {
-  if (!Number.isFinite(left)) return right;
-  if (!Number.isFinite(right)) return left;
-  return Math.max(left, right);
 }
 
 async function runPsql(command: DatabaseCommand, sql: string): Promise<string> {

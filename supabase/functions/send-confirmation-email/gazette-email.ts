@@ -252,7 +252,7 @@ export function buildGazetteHtml(data: GazetteEmailData): string {
   <tr>
     <td style="padding:24px 40px 0;">
       <div style="font-family:${GZ_META};font-weight:600;font-size:10px;letter-spacing:0.28em;text-transform:uppercase;color:${GZ_BROWN};margin-bottom:6px;">Section C · Notices</div>
-      <p style="margin:0;font-family:${GZ_BODY};font-size:15px;line-height:1.65;color:${GZ_SOFT};">Draw is set, so refunds are no longer available, but please notify the secretary if you cannot attend so we can release your slot. Email ${noticeContact}${noticePhone} as early as you can.</p>
+      <p style="margin:0;font-family:${GZ_BODY};font-size:15px;line-height:1.65;color:${GZ_SOFT};">Please notify the secretary if you cannot attend so we can release your slot. Email ${noticeContact}${noticePhone} as early as you can.</p>
     </td>
   </tr>
 

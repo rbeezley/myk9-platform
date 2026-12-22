@@ -128,6 +128,10 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 1,
     reason: 'Financial Report / Trial entries and fees view choice, not a list filter (MYK9-3251)',
   },
+  'pages/admin/SystemHealth/ActiveUsersControls.tsx': {
+    count: 1,
+    reason: 'time window of the active-users chart (MYK9-3351), not a list filter',
+  },
   'features/results-tab/CoinFlipDialog.tsx': {
     count: 1,
     reason: 'a dog in the tie order the coin flip decided (MYK9-1473), not a list filter',

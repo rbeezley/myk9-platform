@@ -49,6 +49,8 @@ import {
  */
 
 let record: RenderedTextRecord = { version: 1, screens: [] };
+// A fresh session per test, and no first-download screen in front of the pages being read.
+const WALK_SIGN_IN = { reuseSession: false, skipFirstDownload: true };
 const SHOW_PAGES = ['entries', 'reports', 'results', 'register'] as const;
 
 test.skip(
@@ -77,7 +79,7 @@ async function settle(page: Page) {
 test('records the text the secretary screens render', async ({ page }) => {
   await installSharedStagingWriteGuard(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await signInAsSecretary(page, '/', { reuseSession: false });
+  await signInAsSecretary(page, '/', WALK_SIGN_IN);
 
   const capture = recorder(page, 'secretary');
 
@@ -178,7 +180,7 @@ test('records the text the secretary screens render', async ({ page }) => {
 test('records the text the exhibitor screens render', async ({ page }) => {
   await installSharedStagingWriteGuard(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await signInAsExhibitor(page, '/', { reuseSession: false });
+  await signInAsExhibitor(page, '/', WALK_SIGN_IN);
   const capture = recorder(page, 'exhibitor');
   const missed: string[] = [];
   for (const exhibitorPage of EXHIBITOR_PAGES) {
@@ -286,7 +288,7 @@ test('records the text the secretary report, label and show desk screens render'
 }) => {
   await installSharedStagingWriteGuard(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await signInAsSecretary(page, '/', { reuseSession: false });
+  await signInAsSecretary(page, '/', WALK_SIGN_IN);
   const capture = recorder(page, 'secretary');
   const missed: string[] = [];
 
@@ -325,6 +327,17 @@ test('records the text the secretary report, label and show desk screens render'
     await capture('report page: Armband Labels');
   } catch {
     missed.push('Armband Labels');
+  }
+
+  // The picker's collapsed More reports group, opened, so the reports the guide names there are read.
+  try {
+    await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}/reports`);
+    await settle(page);
+    await page.getByRole('button', { name: /^More reports/ }).click();
+    const lines = await capture('report picker: More reports');
+    if (!lines.includes('Judge Supply Checklists')) missed.push('More reports did not open');
+  } catch {
+    missed.push('More reports');
   }
 
   // Edit show, each tab but Premium. Premium builds its text on open and can record a failure
@@ -398,12 +411,12 @@ for (const { name, role, signIn, walk } of SCREEN_WALKS) {
   test(`records the text the ${name} screens render`, async ({ page }) => {
     await installSharedStagingWriteGuard(page);
     await page.setViewportSize({ width: 1280, height: 800 });
-    if (signIn === 'secretary') await signInAsSecretary(page, '/', { reuseSession: false });
+    if (signIn === 'secretary') await signInAsSecretary(page, '/', WALK_SIGN_IN);
     if (signIn === 'club-admin') {
       test.skip(!process.env.E2E_CLUB_ADMIN_PASSWORD, 'Needs E2E_CLUB_ADMIN_PASSWORD');
       await signInAsTestUser(page, 'CLUB_ADMIN');
     }
-    if (signIn === 'exhibitor') await signInAsExhibitor(page, '/', { reuseSession: false });
+    if (signIn === 'exhibitor') await signInAsExhibitor(page, '/', WALK_SIGN_IN);
     const missed = await walk(page, LIVE_SECRETARY_SHOW_ID, recorder(page, role));
     if (missed.length > 0) throw new Error(`${name} screens not recorded: ${missed.join(', ')}`);
   });
@@ -413,7 +426,7 @@ test('records the text the judge screens render', async ({ page }) => {
   await installSharedStagingWriteGuard(page);
   // The judge scores on a phone, so this walk reads the phone layout.
   await page.setViewportSize({ width: 430, height: 900 });
-  await signInAsJudge(page, '/', { reuseSession: false });
+  await signInAsJudge(page, '/', WALK_SIGN_IN);
   const capture = recorder(page, 'judge');
   const missed: string[] = [];
   const seen = async (name: string, recordAs = name): Promise<string[]> => {
@@ -530,7 +543,7 @@ test('records the text the secretary closeout screens render', async ({ page, br
   test.setTimeout(240_000);
   await installSharedStagingWriteGuard(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await signInAsSecretary(page, '/', { reuseSession: false });
+  await signInAsSecretary(page, '/', WALK_SIGN_IN);
   const missed = await walkCloseoutScreens(page, recorder(page, 'secretary'));
   const admin = waitlistAdmin();
   const undo = await markShowCompleted(admin);

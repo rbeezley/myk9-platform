@@ -103,7 +103,7 @@ Publish is refused until every line is gone, and the refusal names what is missi
 | **Show Desk**   | The show home: the schedule, each class's work and checklist, trials and classes (add, edit, delete); Add trial, Select classes and the show tools are under **Show tools** in the top bar. Called Overview before November 2026 |
 | **Entry Forms** | Approve entries, record payments, handle pulls, refunds, move-ups and the waitlist                                                                                                                                               |
 | **Finish**      | What is left after the classes: judges' initials, submit results to the registry, then close the show. Classes are posted on Show Desk                                                                                           |
-| **Reports**     | Print any of the show's reports, grouped by **Before the show**, **During the show**, **After the show**, and **Anytime**                                                                                                        |
+| **Reports**     | Print any of the show's reports. The everyday ones are listed under **Before**, **During**, **Results** and **Financials**, and the rest are under **More reports**                                                              |
 | **Details**     | The show's facts, read only: where it is, entry fees, the withdrawal policy, officials and judges. The **Premium List** card that publishes the premium list is here                                                             |
 
 **Show tools** in the top bar has **Edit show details**, which opens the show's edit panel. It appears only for shows you manage; it does not expand your permissions.
@@ -229,7 +229,7 @@ What each show can say, for a show whose last day is December 9:
 | Nothing to send. This show has no online entry fees to pay out.                             | No entry fees for the show were paid online, so there is no payout                                                                                                                                                                                                                           |
 | Payout figures not available yet.                                                           | Stripe has a charge on record for the show, but myK9Show has no payout figures for it. The row shows no amounts and no payout date rather than guess. Contact us if it does not fill in                                                                                                      |
 
-**Need itemized records?** Open the show, go to the **Entry Forms** tab, and export from there — you do not need to ask the secretary. The **Reports** tab also carries the Financial Report, which sits under the **Anytime** heading because it is as useful while entries are open as it is at reconciliation.
+**Need itemized records?** Open the show, go to the **Entry Forms** tab, and export from there — you do not need to ask the secretary. The **Reports** tab also carries the Financial Report, which sits under the **Financials** heading because it is as useful while entries are open as it is at reconciliation.
 
 ---
 

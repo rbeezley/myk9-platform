@@ -10,8 +10,8 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
  * MYK9-3121: the three 375px collisions MYK9-3104 fixed, checked by rendered geometry. A
  * sideways-scroll check passes while two controls sit on top of each other.
  *
- * Every subject must be painted before it is measured: hidden or screen-reader-only text takes no
- * room, so it overlaps nothing and would pass. The same words in an sr-only span do not count.
+ * Every subject must pass `isPainted` before it is measured: a hidden, transparent or
+ * screen-reader-only element overlaps nothing and would pass. That is the one definition used here.
  *
  * The count badge on the show tabs is now Needs Attention's: Entry Forms lost its own count in
  * MYK9-3247.
@@ -27,6 +27,31 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(120_000);
 
 let createdThreadId: string | null = null;
+
+declare global {
+  interface Window {
+    isPainted: (el: Element) => boolean;
+  }
+}
+
+/** Runs in the page. Shown, not transparent, and bigger than the 1px of an sr-only element. */
+function installIsPainted() {
+  window.isPainted = el => {
+    const box = el.getBoundingClientRect();
+    return (
+      el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+      box.width > 1 &&
+      box.height > 1
+    );
+  };
+}
+
+async function expectPainted(locator: Locator, what: string) {
+  await expect(locator, `${what} is there`).toBeAttached({ timeout: 60_000 });
+  await expect
+    .poll(() => locator.evaluate(el => window.isPainted(el)), { message: `${what} is painted` })
+    .toBe(true);
+}
 
 async function authUserId(email: string): Promise<string> {
   const { data, error } = await getIsolatedAdminClient().auth.admin.listUsers({ perPage: 200 });
@@ -81,6 +106,7 @@ async function openAt375(page: Page, path: string) {
   await installSharedStagingWriteGuard(page);
   await keepBrowserStorage(page);
   await page.setViewportSize(PHONE);
+  await page.addInitScript(installIsPainted);
   await signInAsSecretary(page, path);
   await page.goto(path);
 }
@@ -113,13 +139,14 @@ async function expectShowToolsClearOfBell(page: Page) {
   const nav = page.locator('nav');
   const tools = nav.getByTestId('header-actions-trigger');
   await expect(tools).toContainText('Show tools', { timeout: 60_000 });
-  // The painted label, not the sr-only copy of the same words.
+  // The label itself, not the sr-only copy of the same words.
   const label = tools.locator('span[aria-hidden="true"]', { hasText: /^Show tools$/ });
-  await expect(label).toBeVisible();
+  await expectPainted(label, 'the Show tools label');
   const bell = nav.getByRole('button', { name: /^Message Center \d+\+? unread$/ });
-  await expect(bell).toBeVisible({ timeout: 60_000 });
+  await expectPainted(bell.locator('svg'), 'the bell');
   const badge = bell.locator('span');
   await expect(badge).toHaveText(/^\d+\+?$/);
+  await expectPainted(badge, 'the unread badge');
 
   // Polled: the header reflows for a moment after its roles and counts arrive.
   await expect(async () => {
@@ -164,15 +191,11 @@ test('375x812: Show tools clears the bell, and the tab count clears the tab labe
         return [...range.getClientRects()];
       };
       const leaves = [...list.querySelectorAll('[role="tab"] span')].filter(
-        el =>
-          el.children.length === 0 &&
-          el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
-          // An sr-only label is 1px: it is read out, not seen.
-          el.getBoundingClientRect().width > 1
+        el => el.children.length === 0 && window.isPainted(el)
       );
       const labels = leaves.filter(el => /^[A-Za-z]/.test(el.textContent?.trim() ?? ''));
       const counts = [...list.querySelectorAll('[role="tab"] *')].filter(
-        el => /^\d+\+?$/.test(el.textContent?.trim() ?? '') && el.getBoundingClientRect().width > 0
+        el => /^\d+\+?$/.test(el.textContent?.trim() ?? '') && window.isPainted(el)
       );
       if (labels.length < 6) return ['tab labels not found'];
       if (counts.length === 0) return ['no tab count found'];
@@ -209,14 +232,7 @@ test('375x812: the Check-in desk shows every dog name whole', async ({ page }) =
       const el = [...card.querySelectorAll('p')].find(p => p.textContent === name);
       const problems: string[] = [];
       if (!el) return { name, problems: ['the name is not on the card'] };
-      // A hidden name has an empty box, which would pass every check below.
-      const drawn = el.getBoundingClientRect();
-      if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) {
-        return { name, problems: ['the name is hidden'] };
-      }
-      if (drawn.width <= 1 || drawn.height <= 1) {
-        return { name, problems: ['the name has no size'] };
-      }
+      if (!window.isPainted(el)) return { name, problems: ['the name is not painted'] };
       if (el.scrollWidth > el.clientWidth) problems.push('clipped sideways');
       if (el.scrollHeight > el.clientHeight) problems.push('clipped top or bottom');
       // A squeezed column breaks words apart ("Wil/low"), which clips nothing but is unreadable.

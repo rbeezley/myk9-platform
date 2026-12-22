@@ -57,7 +57,7 @@ vi.mock('@/services/database/judges', () => ({
 const authState = vi.hoisted(() => ({
   hasRole: (_role: unknown): boolean => false,
   userWithRoles: null as UserWithRoles | null,
-  user: null as { is_anonymous?: boolean } | null,
+  user: null as { id?: string; is_anonymous?: boolean } | null,
 }));
 
 // The picker resolves the ringside role (for Class Options gating) the way the

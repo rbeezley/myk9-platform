@@ -60,7 +60,7 @@ export function AtShowClassListNoAssignmentsScreen({
   onMyDogs,
 }: Pick<ScreenProps, 'readySlot'> & {
   onBack: (() => void) | undefined;
-  onMyDogs: (() => void) | undefined;
+  onMyDogs?: (() => void) | undefined;
 }) {
   return (
     <main className="ringside-root flex min-h-96 flex-col items-center justify-center gap-3 px-4 text-center">
@@ -100,7 +100,7 @@ export function AtShowClassListScopeUnknownScreen({
   onRetry: () => void;
   onSeeEveryClass: () => void;
   onBack: (() => void) | undefined;
-  onMyDogs: (() => void) | undefined;
+  onMyDogs?: (() => void) | undefined;
 }) {
   return (
     <main className="ringside-root flex min-h-96 flex-col items-center justify-center gap-3 px-4 text-center">

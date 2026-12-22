@@ -19,6 +19,7 @@ import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useQueueBacklogNotice } from '@/hooks/useQueueBacklogNotice';
 import { useStoreSubscriptions } from '@/hooks/useStoreSubscriptions';
 import { resolveSessionUser } from '@/hooks/authSessionUser';
+import { scheduleReconnectSync } from './scheduleReconnectSync';
 import { logger } from '@/services/LoggingService';
 import { notifications } from '@/lib/notifications';
 import {
@@ -762,20 +763,21 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   // "UI shows empty on cold load" confusion: users navigated around in the
   // gap before IndexedDB got populated.
   useEffect(() => {
+    // MYK9-3340: once the device has been offline, the first pass belongs to the reconnect below,
+    // which spreads it. Running it here as well would sync every device at once.
+    if (!isOnline && syncOnReconnect) hasInitialSynced.current = true;
     if (autoSync && isOnline && !hasInitialSynced.current) {
-      hasInitialSynced.current = true;
       const timer = setTimeout(() => {
+        // Set here, not above, so a StrictMode remount that cleared the timer can re-arm it.
+        hasInitialSynced.current = true;
         logger.info('Starting initial sync', 'replication');
         triggerSyncRef.current?.();
       }, 0);
 
-      return () => {
-        clearTimeout(timer);
-        hasInitialSynced.current = false; // Reset so StrictMode remount can re-trigger
-      };
+      return () => clearTimeout(timer);
     }
     return undefined;
-  }, [autoSync, isOnline]);
+  }, [autoSync, isOnline, syncOnReconnect]);
 
   // An anonymous passcode session that is active and online takes over this
   // device's held ringside scores for its show (MYK9-1205). Runs on auth init
@@ -795,8 +797,10 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         // MYK9-1301: events may have been missed while offline, so the next pass counts.
         markRealtimeReconnected();
         logger.info('Back online - triggering sync', 'replication');
-        const timer = setTimeout(() => triggerSyncRef.current?.(), 0);
-        return () => clearTimeout(timer);
+        return scheduleReconnectSync(
+          () => void triggerSyncRef.current?.(),
+          () => mutationManager.getPendingCount()
+        );
       }
     }
     return undefined;

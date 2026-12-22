@@ -1,3 +1,4 @@
+import { RECONNECT_REJOIN_JITTER_MS } from '@/features/show-live-sync/reconnectJitter';
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -229,10 +230,15 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
     expect(fromCalls('classes')).toBe(1);
 
     setServer({ status: 'In Progress' });
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     await act(async () => {
       statusListener?.('SUBSCRIBED');
     });
-    await flush();
+    // MYK9-3340: not at once; every device in the show rejoins together.
+    // `advance` flushes 10 ms more than it is asked for.
+    await advance(RECONNECT_REJOIN_JITTER_MS / 2 - 11);
+    expect(fromCalls('classes')).toBe(1);
+    await advance(1);
 
     expect(fromCalls('classes')).toBe(2);
     expect(deliveredTypes()).toContain('class_starting');

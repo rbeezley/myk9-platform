@@ -585,6 +585,8 @@ describe('ReplicationSyncProvider — auth guard', () => {
     });
 
     it('a reconnect re-reads the session and syncs once one exists', async () => {
+      // No reconnect spread (MYK9-3340): the sync is due at once.
+      vi.spyOn(Math, 'random').mockReturnValue(0);
       persistSavedSession();
       authState.liveSession = null;
       const view = renderReconnectProvider();

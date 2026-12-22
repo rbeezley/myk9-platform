@@ -32,6 +32,7 @@ import {
   parseIdSignal,
   subscribeToLiveSignal,
 } from './liveSignalChannel';
+import { RECONNECT_REJOIN_JITTER_MS } from './reconnectJitter';
 
 const flush = () =>
   Promise.resolve()
@@ -284,11 +285,16 @@ describe('liveSignalChannel', () => {
       again();
     });
 
-    it('joins backed-off topics at once when the device comes back online', async () => {
+    it("joins backed-off topics after this device's share of the spread once online", async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const share = RECONNECT_REJOIN_JITTER_MS / 2;
       const stop = subscribeToLiveSignal('t:online', 'e', vi.fn());
       await flush();
       failJoin(0, 'Unauthorized');
       window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(share - 1);
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
       await flush();
       expect(mocks.create).toHaveBeenCalledTimes(2);
       stop();
@@ -315,6 +321,7 @@ describe('liveSignalChannel', () => {
       failJoin(0);
       mocks.setAuth.mockRejectedValueOnce(new Error('offline'));
       window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(RECONNECT_REJOIN_JITTER_MS / 2);
       await flush();
       await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS);
       await flush();

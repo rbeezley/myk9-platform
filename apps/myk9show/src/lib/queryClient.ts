@@ -1,3 +1,4 @@
+import { refetchOnReconnectPolicy } from './reconnectRefetch';
 import { QueryCache, MutationCache } from '@tanstack/react-query';
 import { logger } from '@/services/LoggingService';
 import { captureMonitoredQueryFailure } from '@/services/observability/sentry';
@@ -107,7 +108,9 @@ export const createAppQueryClient = () =>
 
         // Optimized refetch settings for mobile performance
         refetchOnWindowFocus: false,
-        refetchOnReconnect: 'always', // Always refetch on reconnect for fresh data
+        // MYK9-3340: stale data, plus anything answered around the outage. Not 'always', which
+        // re-read every mounted query on every device the instant a venue's Wi-Fi returned.
+        refetchOnReconnect: refetchOnReconnectPolicy,
         refetchOnMount: true, // Reduced frequency for performance
 
         // Enhanced request deduplication for mobile

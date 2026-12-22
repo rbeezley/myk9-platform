@@ -9,6 +9,11 @@
  * poll.
  */
 
+import {
+  RECONNECT_SYNC_JITTER_MS,
+  reconnectJitterMs,
+} from '@/features/show-live-sync/reconnectJitter';
+
 /** Minimum spacing between untargeted passes. */
 export const UNTARGETED_PASS_MIN_GAP_MS = 15_000;
 
@@ -31,7 +36,9 @@ export interface SyncPassScheduler {
    * Realtime re-SUBSCRIBED: events may have been missed while the channel was
    * down, so a pass is owed, but never at once. A reconnect storm on a flapping
    * channel then collapses into one pass per gap instead of one per reconnect.
-   * Delayed by the gap (not dropped); the 60s poll remains the backstop.
+   * Delayed by the gap plus this device's random share of the reconnect spread
+   * (not dropped), so a venue-wide reconnect does not come due on every device at
+   * once (MYK9-3340). The 60s poll remains the backstop.
    */
   requestDeferred: () => void;
   dispose: () => void;
@@ -77,7 +84,7 @@ export function createSyncPassScheduler({
       }
     },
     requestDeferred: () => {
-      schedule(minGapMs);
+      schedule(minGapMs + reconnectJitterMs(RECONNECT_SYNC_JITTER_MS));
     },
     dispose: () => {
       if (timer) clearTimeout(timer);

@@ -8,6 +8,10 @@ import {
   type LiveSignalStatus,
   type MessageSignal,
 } from '@/features/show-live-sync/liveSignalChannel';
+import {
+  RECONNECT_REJOIN_JITTER_MS,
+  reconnectJitterMs,
+} from '@/features/show-live-sync/reconnectJitter';
 import { supabase } from '@/services/database/supabaseClient';
 import { logger } from '@/services/LoggingService';
 import { messageToastPayload } from '@/features/messages/messagePreview';
@@ -47,6 +51,10 @@ export function createMessageSubscriptions(
   /** A recovery re-reads every show (the person's own topic) or just the shows whose topic rejoined. */
   let recoverAll = false;
   const recoverShows = new Set<string>();
+  /** Recovery owed by rejoined topics, waiting out this device's share of the spread. */
+  let rejoinTimer: ReturnType<typeof setTimeout> | undefined;
+  let rejoinAll = false;
+  const rejoinShows = new Set<string>();
   /** Shows read since the channels were last built; a membership change reads only the rest. */
   const hydrated = new Set<string>();
   /** The route show whose threads the open page has already read itself. */
@@ -72,6 +80,10 @@ export function createMessageSubscriptions(
     recoverPending = false;
     recoverAll = false;
     recoverShows.clear();
+    if (rejoinTimer) clearTimeout(rejoinTimer);
+    rejoinTimer = undefined;
+    rejoinAll = false;
+    rejoinShows.clear();
     downTopics.clear();
     joinedTopics.clear();
     initialReadDone = false;
@@ -265,6 +277,25 @@ export function createMessageSubscriptions(
     schedule(isCurrent);
   };
 
+  const recoverNow = (isCurrent: () => boolean, all: boolean, showIds: Iterable<string> = []) => {
+    recoverPending = true;
+    recoverAll ||= all;
+    for (const showId of showIds) recoverShows.add(showId);
+    schedule(isCurrent);
+  };
+
+  /** MYK9-3340: one wait for every topic that rejoins together, so they still share one read. */
+  const recoverAfterRejoin = (isCurrent: () => boolean, scopeShowId?: string) => {
+    if (scopeShowId) rejoinShows.add(scopeShowId);
+    else rejoinAll = true;
+    rejoinTimer ??= setTimeout(() => {
+      rejoinTimer = undefined;
+      if (isCurrent()) recoverNow(isCurrent, rejoinAll, rejoinShows);
+      rejoinAll = false;
+      rejoinShows.clear();
+    }, reconnectJitterMs(RECONNECT_REJOIN_JITTER_MS));
+  };
+
   /**
    * A topic that joins again after dropping may have missed anything. Re-hydrating the subscribed
    * shows is the one recovery path (shared by every topic that rejoins together): it merges by id,
@@ -292,10 +323,8 @@ export function createMessageSubscriptions(
           // A first join that lands after the initial read finished may have missed what came
           // between the snapshot and the join, so it recovers like a rejoin.
           if (!wasDown && !(firstJoin && initialReadDone)) return;
-          recoverPending = true;
-          if (scopeShowId) recoverShows.add(scopeShowId);
-          else recoverAll = true;
-          schedule(isCurrent);
+          if (wasDown) recoverAfterRejoin(isCurrent, scopeShowId);
+          else recoverNow(isCurrent, !scopeShowId, scopeShowId ? [scopeShowId] : []);
           if (downTopics.size === 0 && get().error === LIVE_UPDATES_ERROR) set({ error: null });
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           markDown();

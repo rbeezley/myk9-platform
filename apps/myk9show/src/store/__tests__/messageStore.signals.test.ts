@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMessageStore } from '../messageStore';
 import type { DbMessage, DbThread } from '../messageStore.types';
 import type { LiveSignalStatus } from '@/features/show-live-sync/liveSignalChannel';
+import { RECONNECT_REJOIN_JITTER_MS } from '@/features/show-live-sync/reconnectJitter';
 
 const live = vi.hoisted(() => ({
   subs: [] as Array<{
@@ -125,11 +126,14 @@ describe('message live signals', () => {
     db.names = [];
     db.nameReads = 0;
     toasts.addToast.mockReset();
+    // No reconnect spread, so a rejoin recovers inside `settle`.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
   });
 
   afterEach(() => {
     useMessageStore.getState().reset();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   const joined = async (showIds = ['show-1']) => {
@@ -422,6 +426,21 @@ describe('message live signals', () => {
     sub.onStatus?.('CHANNEL_ERROR');
     sub.onStatus?.('SUBSCRIBED');
     expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+  });
+
+  it("waits this device's share of the spread before recovering a rejoin", async () => {
+    const sub = await joined();
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+    db.showReads = 0;
+    vi.mocked(Math.random).mockReturnValue(0.5);
+
+    sub.onStatus?.('CLOSED');
+    sub.onStatus?.('SUBSCRIBED');
+    await vi.advanceTimersByTimeAsync(RECONNECT_REJOIN_JITTER_MS / 2);
+    expect(db.showReads).toBe(0);
+    await settle();
+    expect(db.showReads).toBe(1);
   });
 
   it('shares one recovery pass when several topics rejoin together', async () => {

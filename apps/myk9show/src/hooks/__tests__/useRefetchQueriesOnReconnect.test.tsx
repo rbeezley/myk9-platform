@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
+import { createAppQueryClient } from '@/lib/queryClient';
+import { OUTAGE_LEAD_MS, refetchOnReconnectPolicy } from '@/lib/reconnectRefetch';
 import { QueryClient, QueryClientProvider, useQuery, onlineManager } from '@tanstack/react-query';
 import React from 'react';
 import { useRefetchQueriesOnReconnect } from '../useRefetchQueriesOnReconnect';
@@ -193,5 +195,67 @@ describe('useRefetchQueriesOnReconnect', () => {
 
     expect(queryFn).toHaveBeenCalledTimes(1);
     client.clear();
+  });
+});
+
+// MYK9-3340: with the app's own defaults, a venue-wide reconnect re-reads stale data only.
+describe("reconnect with the app's query defaults", () => {
+  beforeEach(() => {
+    setOnLine(true);
+    onlineManager.setOnline(true);
+  });
+
+  afterEach(() => {
+    setOnLine(true);
+    onlineManager.setOnline(true);
+  });
+
+  it('refetches stale data and outage-time answers, and leaves fresh data alone', async () => {
+    const stale = vi.fn().mockResolvedValue('stale');
+    const fresh = vi.fn().mockResolvedValue('fresh');
+    const fallback = vi.fn().mockResolvedValue('saved copy');
+    const queryClient = createAppQueryClient();
+    // Answered well before the outage, and still inside its stale time.
+    queryClient.setQueryData(['reconnect-fresh'], 'fresh', {
+      updatedAt: Date.now() - OUTAGE_LEAD_MS * 2,
+    });
+
+    function Reads({ offlineRead }: { offlineRead: boolean }) {
+      useRefetchQueriesOnReconnect();
+      useQuery({ queryKey: ['reconnect-stale'], queryFn: stale, staleTime: 0 });
+      useQuery({ queryKey: ['reconnect-fresh'], queryFn: fresh });
+      // `always`: a replica-backed read runs with no connection.
+      useQuery({
+        queryKey: ['reconnect-fallback'],
+        queryFn: fallback,
+        networkMode: 'always',
+        refetchOnReconnect: refetchOnReconnectPolicy,
+        enabled: offlineRead,
+      });
+      return null;
+    }
+    const tree = (offlineRead: boolean) => (
+      <QueryClientProvider client={queryClient}>
+        <Reads offlineRead={offlineRead} />
+      </QueryClientProvider>
+    );
+    const view = render(tree(false));
+    await waitFor(() => expect(stale).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      setOnLine(false);
+      window.dispatchEvent(new Event('offline'));
+    });
+    view.rerender(tree(true));
+    await waitFor(() => expect(fallback).toHaveBeenCalledTimes(1));
+    act(() => {
+      setOnLine(true);
+      window.dispatchEvent(new Event('online'));
+    });
+
+    await waitFor(() => expect(fallback).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(stale.mock.calls.length).toBeGreaterThan(1));
+    expect(fresh).not.toHaveBeenCalled();
+    queryClient.clear();
   });
 });

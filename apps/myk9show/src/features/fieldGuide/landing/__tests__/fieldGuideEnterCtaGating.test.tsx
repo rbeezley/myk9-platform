@@ -1,6 +1,6 @@
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { NO_CLASSES_COPY } from '@/features/_shared/landing/pendingEntryCopy';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import { Hero } from '../sections/Hero';
 import type { Show } from '@/types/show-types';
@@ -83,9 +83,19 @@ describe('FieldGuide Enter CTA gating', () => {
 
     const pricedShow = (extra: Partial<Show>) =>
       ({ preEntryFee: '25', dayOfShowFee: '35', startDate: '2027-02-05', ...extra }) as Show;
+    // The charging rule reads the real clock, so each price test sets its own day.
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const onDay = (iso: string) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(iso));
+    };
     const headline = () => document.querySelector('.fgl-money > div')?.textContent;
 
     it('headlines the regular price once the early price has ended', () => {
+      // After the discount's last day and well before show day.
+      onDay('2026-12-22T15:00:00Z');
       render(
         hero(
           true,
@@ -96,15 +106,14 @@ describe('FieldGuide Enter CTA gating', () => {
               { label: 'Regular entry', amount: '$35.00' },
             ],
           },
-          pricedShow({ earlyDiscountEndsOn: '2020-01-01' })
+          pricedShow({ earlyDiscountEndsOn: '2026-12-01' })
         )
       );
       expect(headline()).toBe('Regular entry, per dog, per class$35.00Early entry (ended): $25.00');
     });
 
     it('headlines the day-of price on show day', () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(new Date('2027-02-05T15:00:00Z'));
+      onDay('2027-02-05T15:00:00Z');
       render(
         hero(
           true,
@@ -119,7 +128,6 @@ describe('FieldGuide Enter CTA gating', () => {
         )
       );
       expect(headline()).toBe('Day-of entry, per dog, per class$35.00First entry: $25.00');
-      vi.useRealTimers();
     });
 
     it('says entries are closed', () => {

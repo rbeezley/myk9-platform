@@ -1301,6 +1301,42 @@ migration. Do not edit an applied migration in place.
 
 ---
 
+## Compute size: resize and step down
+
+**Owner decision (Richard, 2026-12-19, [MYK9-3238](https://linear.app/myk9-platform/issue/MYK9-3238)).**
+Run Supabase **Medium** (4 GB RAM, 120 connections, about $2/day) for entries opening and for the show
+weekend. **Who:** Richard does the resize, the check and the step down. Agents never resize.
+
+| When                                      | Resize up to Medium              | Step down to Micro                                       |
+| ----------------------------------------- | -------------------------------- | -------------------------------------------------------- |
+| Entries open (Fri 2027-01-22)             | Thu 2027-01-21, evening          | Sun 2027-01-24, evening                                  |
+| March show weekend (dates not yet locked) | Thursday evening before the show | Monday evening, after results are finalized and released |
+
+**Before stepping down, confirm the target size.** Later the same day (2026-12-19) the owner said
+production stays on Small for now. The decision above names Micro.
+
+**Capacity is not proven.** On 2026-12-21, Small ran 50 users quickly and failed at 100, short of
+memory. Medium has not been load-tested since the recent performance fixes, so no user count is
+claimed for it.
+
+### Resize (up or down)
+
+1. Supabase Dashboard → project `sojmvhhwsjxmfistvzbe` → Settings → Compute and Disk.
+2. Pick the size and confirm. The change restarts the database: Supabase says usually under
+   2 minutes of downtime, sometimes longer
+   ([docs](https://supabase.com/docs/guides/platform/compute-and-disk#upgrades)). Do not do it while
+   a class is being scored.
+3. Run the check below once the dashboard shows the project healthy again.
+
+### Check after every resize
+
+- [ ] Sign in at myk9show.com.
+- [ ] Open Laura's show and confirm it loads.
+- [ ] `/admin/health` is green, on a run made after the resize (use **Run now**).
+- [ ] Dashboard → Logs → Postgres shows no errors since the restart.
+
+---
+
 ## Rollback appendix
 
 **Decide fast, roll back small.** Preferred order: feature kill-switch → Vercel redeploy of the

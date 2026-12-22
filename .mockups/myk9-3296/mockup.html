@@ -20,6 +20,8 @@ body{background:#d9dde3;font:14px/1.4 system-ui,sans-serif;color:#1d2430}
 .app{--bg:#faf7f2;--card:#fff;--fg:#181411;--mut:#6b6358;--line:#e4dccc;--soft:#f3efe6;--pri:#a8472d;--prifg:#fff;--tint:#fbeee8;--ok:#166534;--warnbg:#fef3c7;--warn:#92400e;--bad:#b91c1c;--ctl:#8c7d68;
  font-family:Montserrat,system-ui,sans-serif;font-size:calc(16px * var(--s,1));line-height:1.4;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;position:relative}
 .app[data-theme=dark]{--bg:#181411;--card:#1e1c19;--fg:#faf7f2;--mut:#a39a8d;--line:#35302b;--soft:#26221d;--pri:#d97757;--prifg:#181411;--tint:#33231c;--ok:#4ade80;--warnbg:#3a2a0a;--warn:#fbbf24;--bad:#f87171;--ctl:#8a7f73}
+.app[data-theme=dark] input{color-scheme:dark}
+.pin{display:flex;justify-content:space-between;align-items:center;gap:.5em;font-size:.875em}
 .app button,.app input,.app a{font:inherit;color:inherit}
 .app :focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -50,6 +52,7 @@ h2{font-size:1.25em;margin:0;line-height:1.25}
 h3{font-size:1em;margin:0;line-height:1.3}
 .mut{color:var(--mut)}
 .small{font-size:.875em}
+.small .txt{padding:0}
 .note{border:1px solid var(--line);border-radius:.6em;padding:.6em .8em;background:var(--soft);margin:.2em 0 .6em;font-size:.9375em}
 .warn{background:var(--warnbg);border-color:var(--warn)}
 .trial{margin-top:.7em}
@@ -93,6 +96,7 @@ button.th{cursor:pointer}
 .desk .list.two .row:nth-child(-n+2){border-top:0}
 .desk .list.two .row:nth-child(even){border-left:1px solid var(--line)}
 .aside{position:sticky;top:6em;border:1px solid var(--line);border-radius:.7em;background:var(--card);padding:1em}
+.big .hd .show{font-size:.8125em}.big .steps .l,.big .pin{font-size:.75em}.big .why,.big .foot .link{font-size:.75em}.big .steps{padding:.25em 1em .35em}.big main{padding-top:.4em}.big .foot{padding-bottom:.35em}
 .notes{max-width:900px;margin:0 auto 40px;background:#fff;border:1px solid #b8c1cf;border-radius:10px;padding:8px 22px 18px}
 .notes li{margin:5px 0}
 </style>
@@ -124,7 +128,8 @@ button.th{cursor:pointer}
     <li>Classes are full-width rows instead of boxes inside boxes. The whole row is the tap target.</li>
     <li>The "Added to your entry" pop-up goes. The row and the total say it, and screen readers hear it.</li>
     <li>The handler box becomes one line, "Handler for Juni: the owner", with a Change button. The required two-dogs question stays open.</li>
-    <li>At large text the blocker sentence moves into the page, so the bottom bar stays short.</li>
+    <li>The reason Next is off stays beside Next, shorter at large text.</li>
+    <li>On small screens or large text, "Choosing for Willow" stays pinned once the dog buttons scroll away.</li>
     <li>Closed, not-yet-open and draw-ended screens drop the step bar.</li>
     <li>Desktop keeps the side panel and gets the same class rows.</li>
   </ul>
@@ -133,7 +138,7 @@ button.th{cursor:pointer}
 <script>
 const $=id=>document.getElementById(id);
 const I=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const UI={picked:{},dog:null,help:false,handler:false,about:false,shut:{}};
+const UI={later:false,perClass:false,picked:{},dog:null,help:false,handler:false,about:false,shut:{}};
 const C=(id,el,lv,price,state)=>({id,el,lv,price:price??30,state});
 const SHOWS={
  one:{show:'Heartland UKC Nosework Trial',dogs:['Juni'],trials:[{day:'Friday, Feb 12',name:'UKC Nosework Trial',rows:[C('a','Container','Novice'),C('b','Vehicle','Advanced')]}]},
@@ -148,10 +153,11 @@ const SHOWS={
 };
 function row(c,dog){
  const key=dog+c.id, on=!!UI.picked[key];
- const st={dup:'This dog already has an entry in this class',entered:'Already entered',wait:'Full. Join the waitlist (2 waiting). Nothing to pay now.',full:'Full. No waitlist. Email testadmin@myk9t.com.',started:'Judging has started. This class is closed.',unknown:'We could not check for room yet.',reg:'Needs an AKC number'}[c.state]||'';
- const off=['dup','entered','full','started'].includes(c.state)||(c.state==='reg'&&dog==='Scout'&&!on);
- const line=on?(c.state==='wait'?'On your waitlist request':'In your entry'):st;
- return `<label class="row${on?' sel':''}${off?' off':''}"><input type="checkbox" data-pick="${key}" ${on||c.state==='entered'?'checked':''} ${off?'disabled':''}><span class="n"><span class="sr">Enter ${dog} in </span><b>${c.el}</b> ${c.lv}${line&&!(c.state==='reg'&&dog!=='Scout')?`<span class="st${c.state==='entered'?' ok':''}">${line}</span>`:''}</span><span class="p">$${c.price}</span></label>`;
+ const st={dup:'Already entered',entered:'Already entered',wait:'Full. Join the waitlist (2 waiting). Nothing to pay now.',full:'Full. No waitlist. Email testadmin@myk9t.com.',started:'Judging has started. This class is closed.',unknown:'We could not check for room yet.',reg:'Needs an AKC number'}[c.state]||'';
+ const have=c.state==='dup'||c.state==='entered';
+ const off=have||(!on&&(['full','started'].includes(c.state)||(c.state==='reg'&&dog==='Scout')));
+ const line=on?(c.state==='wait'?'On your waitlist request':c.state==='unknown'?'In your entry. Room not confirmed yet.':'In your entry'):st;
+ return `<label class="row${on?' sel':''}${off?' off':''}"><input type="checkbox" data-pick="${key}" ${on||have?'checked':''} ${off?'disabled':''}><span class="n"><span class="sr">Enter ${dog} in </span><b>${c.el}</b> ${c.lv}${line&&!(c.state==='reg'&&dog!=='Scout')?`<span class="st${have?' ok':''}">${line}</span>`:''}</span><span class="p">$${c.price}</span></label>`;
 }
 const chosen=(d,dog)=>d.trials.flatMap(t=>t.rows).filter(c=>UI.picked[dog+c.id]);
 function render(){
@@ -168,47 +174,51 @@ function render(){
  const head=`<div class="hd"><div class="hr"><button class="txt">${I('<path d="M19 12H5m6-6-6 6 6 6"/>').replace('<svg','<svg width="18" height="18"')} Back to show</button><button class="txt mut">Help</button></div><h1 class="show">${d.show}</h1></div>`;
  let body;
  if(closed){
-  body=`${head}<div class="closed"><h2>${closed[0]}</h2><p>${closed[1]}</p><button class="btn p">Message the show secretary</button><button class="btn">Back to show</button></div>`;
+  body=`${head}<div class="closed"><h2>${closed[0]}</h2><p>${closed[1]}</p>${sc==='closed'?'<p class="small mut">The reason the app gives today, including the day-of entry explanation, stays here.</p>':''}<button class="btn p">Message the show secretary</button><button class="btn">Back to show</button></div>`;
  } else {
   const all=d.dogs.flatMap(n=>chosen(d,n)),pay=all.filter(c=>c.state!=='wait'),wait=all.length-pay.length;
   const total=pay.reduce((a,c)=>a+c.price,0);
-  const clash=sc==='clash'&&d.dogs.every(n=>UI.picked[n+'a'])&&!UI.clashName;
-  const summary=`${pay.length} ${pay.length===1?'class':'classes'} · $${total.toFixed(2)}${wait?` · ${wait} waitlist`:''}`;
-  const why=!all.length?'Select at least one class to continue.':clash?'Who handles Juni in Interior Advanced?':'';
+  const both=sc==='clash'&&d.dogs.every(n=>UI.picked[n+'a']);
+  const clash=both&&!UI.clashName&&!UI.later;
+  const summary=`${pay.length} new ${pay.length===1?'class':'classes'} · $${total.toFixed(2)} entry fees${wait?` · ${wait} waitlist`:''}`;
   const big=$('scale').value!=='1'&&!desk;
+  const why=!all.length?(sc==='reg'&&dog==='Scout'?"Fix Scout's registration or choose another dog.":big?'Pick a class to continue.':'Select at least one class to continue.'):clash?(big?'Who handles Juni?':'Who handles Juni in Interior Advanced?'):'';
   const whyHtml=!why?'':clash?`<button class="txt link small" data-k="goq" style="text-align:left">${why} Answer it</button>`:`<p class="why">${why}</p>`;
-  const nav=`${big?'':whyHtml}<div class="nav"><button class="btn">Back</button><button class="btn p" ${why?'disabled':''}>Next</button></div>`;
-  const dogsBar=multi?`<div class="dogs" role="group" aria-label="Choosing classes for"><b>Choosing for</b>${d.dogs.map(n=>`<button class="dog" data-k="dog:${n}" aria-pressed="${n===dog}">${n}${sc==='reg'&&n==='Scout'?'<small aria-label="1 step to enter">!</small>':chosen(d,n).length?`<small>${chosen(d,n).length}<span class="sr"> picked</span></small>`:''}</button>`).join('')}</div>`:'';
-  const steps=`<div class="steps"><div class="l"><span><b>Step 2 of 4</b> Classes</span><span>Saved</span></div><div class="bar" aria-hidden="true"><i class="done"></i><i class="on"></i><i></i><i></i></div>${(desk||h>700)&&$('scale').value==='1'?dogsBar:''}</div>${(desk||h>700)&&$('scale').value==='1'?'':multi?`<div style="padding:0 1em">${dogsBar}</div>`:''}`;
+  const nav=`${whyHtml}<div class="nav"><button class="btn">Back</button><button class="btn p" ${why?'disabled':''}>Next</button></div>`;
+  const dogsBar=multi?`<div class="dogs" role="group" aria-label="Choosing classes for"><b>Choosing for</b>${d.dogs.map(n=>`<button class="dog" data-k="dog:${n}" aria-pressed="${n===dog}">${n}${sc==='reg'&&n==='Scout'?'<small style="width:auto;padding:0 .5em">1 step to enter</small>':chosen(d,n).length?`<small>${chosen(d,n).length}<span class="sr"> picked</span></small>`:''}</button>`).join('')}</div>`:'';
+  const pinned=(desk||h>700)&&$('scale').value==='1';
+  const pinLine=multi&&!pinned?`<div class="pin"><span>For <b>${dog}</b></span><button class="txt link" data-k="switch" style="white-space:nowrap">Switch dog</button></div>`:'';
+  const steps=`<div class="steps"><div class="l"><span><b>Step 2 of 4</b> Classes</span><span>Draft saved</span></div><div class="bar" aria-hidden="true"><i class="done"></i><i class="on"></i><i></i><i></i></div>${pinned?dogsBar:pinLine}</div>${!pinned&&multi?`<div style="padding:0 1em" id="switcher">${dogsBar}</div>`:''}`;
   const trials=d.trials.map((t,i)=>{
    const n=t.rows.filter(c=>UI.picked[dog+c.id]).length,many=d.trials.length>1,shut=UI.shut[sc+i];
    const tag=many?'button':'div';
-   return `<section class="trial"><${tag} class="th" ${many?`data-k="trial:${i}" aria-expanded="${!shut}"`:''}><span><h3>${t.day}</h3><span class="small mut">${t.name}</span></span>${many?`<span class="c${n?' on':''}">${n} picked ${shut?'▸':'▾'}</span>`:''}</${tag}>${shut?'':`${t.copy?'<button class="btn w">Same as previous trial</button>':''}<div class="list${desk&&t.rows.length>1?' two':''}">${t.rows.map(c=>row(c,dog)).join('')}</div>`}</section>`;
+   return `<section class="trial"><${tag} class="th" ${many?`data-k="trial:${i}" aria-expanded="${!shut}"`:''}><span><h3>${t.day}</h3><span class="small mut">${t.name}${many?' · Scent Work':''}</span></span>${many?`<span class="c${n?' on':''}">${n} new ${shut?'▸':'▾'}</span>`:''}</${tag}>${shut?'':`${t.copy&&d.trials[i-1].rows.some(c=>UI.picked[dog+c.id])?'<button class="btn w">Same as previous trial</button>':''}${n&&d.trials.length>1?`<button class="btn w">Add ${n>1?'these classes':'this class'} to ${d.trials.length} trials</button>`:''}<div class="list${desk&&t.rows.length>1?' two':''}">${t.rows.map(c=>row(c,dog)).join('')}</div>`}</section>`;
   }).join('');
-  const handler=!chosen(d,dog).length||(sc==='clash'&&d.dogs.every(n=>UI.picked[n+'a']))?'':`<div class="handler"><span>Handler for ${dog}: <b>${UI.handler?'':'the owner'}</b></span><button class="txt link" data-k="handler" aria-expanded="${UI.handler}">${UI.handler?'Done':'Change'}</button>${UI.handler?`<input aria-label="Handler's name for ${dog}" placeholder="Handler's name (blank means the owner)">`:''}</div>`;
-  const q=sc==='clash'&&d.dogs.every(n=>UI.picked[n+'a'])?`<div class="note warn" id="q" style="margin-top:.8em"><b>Willow and Juni are both in Interior Advanced. Who handles Juni?</b><input class="field" data-k="clash" style="margin-top:.5em" aria-label="Handler for Juni" placeholder="Handler's name" value="${UI.clashName||''}"><label style="display:flex;gap:.6em;align-items:center;min-height:44px"><input type="checkbox" style="width:22px;height:22px" data-k="later">Decide at the show</label></div>`:'';
+  const handler=!chosen(d,dog).length?'':`<div class="handler"><span>Handler for ${dog}: <b>${UI.handler?'':'the owner'}</b></span><button class="txt link" data-k="handler" aria-expanded="${UI.handler}">${UI.handler?'Done':'Change'}</button>${UI.handler?`<label style="width:100%">Handler's name<input placeholder="Blank means the owner"></label><button class="txt link" data-k="perClass" aria-expanded="${UI.perClass}">${UI.perClass?'Hide per-class handlers':'Different handler for one class'}</button>${UI.perClass?chosen(d,dog).map(c=>`<label style="width:100%">${c.el} ${c.lv}<input placeholder="Same as above"></label>`).join(''):''}`:''}</div>`;
+  const q=both?`<div class="note warn" id="q" style="margin-top:.8em"><b>Willow and Juni are both in Interior Advanced. Who handles Juni?</b><label style="display:block;margin-top:.5em">Handler's name<input class="field" data-k="clash" value="${UI.clashName||''}"></label><label style="display:flex;gap:.6em;align-items:center;min-height:44px"><input type="checkbox" style="width:22px;height:22px" data-k="later" ${UI.later?'checked':''}>Decide at the show</label></div>`:'';
   const advice=`<button class="txt link" data-k="help" aria-expanded="${UI.help}" style="margin-left:-.4em">Which level should I pick?</button>${UI.help?'<div class="note">New to this sport? Start with Novice or the entry-level class named by the show. Move to higher levels only after earning the required qualifications.</div>':''}`;
-  const already=sc==='three'&&dog==='Willow'?`<div class="small">Willow already has an entry here. <button class="txt link" data-k="about" aria-expanded="${UI.about}">Change it?</button>${UI.about?'<div class="note">Classes marked "Already entered" can\'t be changed here. To see or pull the entry, open it in My Shows. To change a class, message the secretary.</div>':''}</div>`:'';
-  const regNote=sc==='reg'&&dog==='Scout'?'<div class="note warn">Scout needs an AKC registration number before classes can be picked.<button class="btn" style="display:flex;margin-top:.5em">Fix registration</button></div>':'';
-  const content=`<div><h2>Classes for ${dog}</h2>${advice}${already}${regNote}${sc==='trouble'?'<div class="note">A full class with a waitlist can be requested for free.</div>':''}${trials}${q}${handler}${big?whyHtml:''}</div>`;
-  body=`${head}${steps}<main>${content}${desk?`<aside class="aside"><h3>Your entry</h3><p>${summary}<br><span class="small mut">Entry fees</span></p>${nav}</aside>`:''}</main>`;
-  var foot=desk?'':`<div class="foot"><div class="sum"><span><b class="${big?'small':''}">${summary}</b></span><button class="txt ${big?'small':''}">Details ▾</button></div>${nav}</div>`;
+  const already=sc==='three'&&dog==='Willow'?`<div class="small">Willow already has an entry here. <button class="txt link" data-k="about" aria-expanded="${UI.about}">Manage existing entry</button>${UI.about?'<div class="note">Classes marked "Already entered" can\'t be changed here. To see or pull the entry, <a class="link" href="#">open it in My Shows</a>. To change a class, <a class="link" href="#">message the secretary</a>.</div>':''}</div>`:'';
+  const regNote=sc==='reg'&&dog==='Scout'?'<div class="note warn">Scout needs an AKC registration number before classes can be picked.<button class="btn" style="display:flex;margin-top:.5em">Fix registration</button><a class="link" href="#">No number yet?</a></div>':'';
+  const content=`<div><h2>Classes for ${dog}</h2>${advice}${already}${regNote}${sc==='trouble'?'<div class="note">Joining the waitlist is free. You only pay if a spot opens and you claim it.</div>':''}${trials}${q}${handler}${big?whyHtml:''}</div>`;
+  body=`${head}${steps}<main>${content}${desk?`<aside class="aside"><h3>Your entry</h3>${d.dogs.map(n=>chosen(d,n).length?`<p class="small"><b>${n}</b>${d.trials.flatMap(t=>t.rows.filter(c=>UI.picked[n+c.id]).map(c=>`<br>${t.day}, ${t.name}: ${c.el} ${c.lv}, ${c.state==='wait'?'waitlist':'$'+c.price}`)).join('')}</p>`:'').join('')}<p><b>${summary}</b></p>${nav}</aside>`:''}</main>`;
+  var foot=desk?'':`<div class="foot"><div class="sum"><span><b class="small">${big?`${pay.length} new · $${total.toFixed(2)}${wait?` · ${wait} waitlist`:''}`:summary}</b></span><button class="txt small" style="white-space:nowrap">Details ▾</button></div>${nav}</div>`;
  }
- f.innerHTML=`<div class="app${desk?' desk':''}" data-theme="${$('theme').value}" style="--s:${$('scale').value};height:${h}px">${top}<div class="scroll">${body}</div>${closed?'':foot}<div class="sr" aria-live="polite">${UI.say||''}</div></div>`;
+ f.innerHTML=`<div class="app${desk?' desk':''}${$('scale').value!=='1'?' big':''}" data-theme="${$('theme').value}" style="--s:${$('scale').value};height:${h}px">${top}<div class="scroll">${body}</div>${closed?'':foot}<div class="sr" aria-live="polite">${UI.say||''}</div></div>`;
  f.querySelector('.scroll').scrollTop=oldScroll;
  if(focus) f.querySelector(`[data-k="${focus}"],[data-pick="${focus}"]`)?.focus({preventScroll:true});
 }
 document.addEventListener('change',e=>{
  const p=e.target.dataset.pick;
- if(p){UI.picked[p]=e.target.checked;UI.say=e.target.checked?'Added to your entry':'Removed from your entry';render();}
+ if(p){UI.picked[p]=e.target.checked;UI.say=!e.target.checked?'Removed':e.target.closest('.row').textContent.includes('waitlist')?'Added a waitlist request':'Added to your entry';render();}
  else if(e.target.dataset.k==='clash'){UI.clashName=e.target.value;render();}
- else if(e.target.dataset.k==='later'){UI.clashName='Decide at the show';render();}
- else if(e.target.closest('.demo')){if(e.target.id==='scene'){Object.assign(UI,{picked:{},dog:null,help:false,handler:false,about:false,shut:{},clashName:'',say:''});document.querySelector('.scroll')?.scrollTo(0,0);}render();}
+ else if(e.target.dataset.k==='later'){UI.later=e.target.checked;render();}
+ else if(e.target.closest('.demo')){if(e.target.id==='scene'){Object.assign(UI,{picked:{},dog:null,help:false,handler:false,about:false,shut:{},clashName:'',later:false,perClass:false,say:''});document.querySelector('.scroll')?.scrollTo(0,0);}render();}
 });
 document.addEventListener('click',e=>{
  const k=e.target.closest('[data-k]')?.dataset.k;if(!k||k==='clash'||k==='later')return;
  if(k.startsWith('dog:'))UI.dog=k.slice(4);
  else if(k.startsWith('trial:')){const i=$('scene').value+k.slice(6);UI.shut[i]=!UI.shut[i];}
+ else if(k==='switch'){document.getElementById('switcher').scrollIntoView({block:'center'});return;}
  else if(k==='goq'){document.getElementById('q').scrollIntoView({block:'center'});document.querySelector('[data-k=clash]').focus();return;}
  else UI[k]=!UI[k];
  render();

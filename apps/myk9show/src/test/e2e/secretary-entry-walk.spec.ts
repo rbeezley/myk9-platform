@@ -3,7 +3,10 @@ import { signInAsSecretary } from './uat/shared/auth';
 import { LIVE_SECRETARY_SHOW_ID } from './uat/shared/seededShows';
 
 const TEST_SHOW_ID = LIVE_SECRETARY_SHOW_ID;
-const DOG_SEARCH = 'Ranger';
+const DOG_CALL_NAME = 'Ranger';
+// MYK9-3327: more than one dog is called Ranger, so search by the seeded one's AKC number.
+// seed-demo.sql derives it from the dog id, so a reseed keeps it.
+const DOG_SEARCH = 'SR034F848C';
 const MOCK_CART_ID = '00000000-0000-4000-8000-00000000c001';
 
 test.describe('Secretary Entry Walk', () => {
@@ -195,7 +198,7 @@ test.describe('Secretary Entry Walk', () => {
     await expect(page.getByText(/1 dog/i)).toBeVisible({ timeout: 5000 });
 
     const dogCheckbox = page.getByRole('checkbox', {
-      name: new RegExp(`Select ${DOG_SEARCH}`, 'i'),
+      name: new RegExp(`Select ${DOG_CALL_NAME}`, 'i'),
     });
     await dogCheckbox.click();
     await expect(dogCheckbox).toHaveAttribute('aria-checked', 'true');
@@ -227,9 +230,8 @@ test.describe('Secretary Entry Walk', () => {
     await nextBtn2.click();
     await page.waitForSelector('text=Payment Information', { timeout: 8000 });
 
-    await page.getByRole('button', { name: /Secretary Payment \(Already Received\)/i }).click();
     // MYK9-1742: a check from the envelope is recorded by its number.
-    await page.getByRole('button', { name: 'Check', exact: true }).click();
+    await page.getByRole('button', { name: /^Check received/ }).click();
     await page.getByLabel('Check number').fill('4417');
 
     // MYK9-1742: the exhibitor signed the paper form, so the agreement arrives
@@ -252,9 +254,11 @@ test.describe('Secretary Entry Walk', () => {
     await page.getByRole('button', { name: 'Add another entry' }).click();
     await expect(page.getByLabel(/First Name/i)).toBeVisible({ timeout: 15000 });
     await expect(page).toHaveURL(new RegExp(`/secretary/register/${TEST_SHOW_ID}$`));
+    // The first Escape leaves the new-person form for the panel's steps; the second closes it.
     await page.keyboard.press('Escape');
-    if (await page.getByLabel(/First Name/i).isVisible()) await page.keyboard.press('Escape');
-    await expect(page.getByLabel(/First Name/i)).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Add Person' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible();
     await expect(searchInput).toBeFocused();
     await expect(searchInput).toHaveValue('');

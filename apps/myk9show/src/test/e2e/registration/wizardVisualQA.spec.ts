@@ -967,18 +967,16 @@ for (const viewport of [
       `the seeded full class (${FULL_CLASS_ID}) must render on this page — see the comment above this test`
     ).toBeVisible();
 
-    // The chip's wrapper (`div.flex.flex-col.gap-1`) holds the label, the
-    // reason text and the "Full" badge as SIBLINGS, not nested inside the
-    // label — `label:has(...)` alone times out looking for the badge text
-    // inside it. Scope to the wrapper, which is the closest ancestor that
-    // contains all three.
-    const chip = page.locator('div.flex.flex-col.gap-1').filter({ has: checkbox });
+    // The class row holds the label, the reason text and the "Full" badge as
+    // SIBLINGS, not nested inside the label, so scope to the row.
+    const chip = page.locator('.myk9-class-row').filter({ has: checkbox });
     await expect(chip.getByText('Full', { exact: true })).toBeVisible();
 
     const describedBy = await checkbox.getAttribute('aria-describedby');
     expect(describedBy, 'a full chip must carry an accessible description').toBeTruthy();
 
-    const reason = page.locator(`#${describedBy}`);
+    // The description is the price, then the reason.
+    const reason = page.locator(`#${describedBy?.split(' ').pop()}`);
     await expect(reason).toBeVisible();
     await expect(reason).toContainText(/is full/);
 

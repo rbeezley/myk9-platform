@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3366",
+  "kb": 8.2,
+  "reason": "Poster D public page: its own lazy stylesheet, the stub, emblem and fitted-name helpers"
+}

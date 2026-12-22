@@ -1,0 +1,390 @@
+/**
+ * MYK9-3366: the public Magazine page (Magazine D), on top of `../magazine.css`: the palette and
+ * faces every section reads, then the masthead, cover, story and cover lines.
+ */
+
+[data-magazine][data-magazine-page] {
+  --mz-paper: #f7f2e6;
+  --mz-paper-deep: #e9dfc5;
+  --mz-ink: #1c241f;
+  --mz-soft: #2b342e;
+  --mz-mute: #5c5646;
+  --mz-quill: #3d463f;
+  --mz-gold-1: #e8c77e;
+  --mz-gold-2: #9a7b45;
+  --mz-gold-3: #8f2c14;
+  --mz-gold-rule: linear-gradient(90deg, #9a7b45, #9a7b45);
+  --mz-final-band: #17352c;
+  --mz-display: 'Fraunces', Georgia, serif;
+  --mz-body: 'Source Sans 3', system-ui, sans-serif;
+  --mz-meta: 'Source Sans 3', system-ui, sans-serif;
+  font-family: var(--mz-body);
+}
+
+[data-magazine][data-magazine-page] a:focus-visible,
+[data-magazine][data-magazine-page] button:focus-visible {
+  outline: 2px solid #1d5fd1;
+  outline-offset: 3px;
+}
+
+/* The blue ring does not read on the green strip, closing band and phone bar. */
+[data-magazine][data-magazine-page] .mz-strip a:focus-visible,
+[data-magazine][data-magazine-page] .mz-final-band a:focus-visible,
+[data-magazine][data-magazine-page] .landing-sticky-cta a:focus-visible {
+  outline-color: #f7f1e3;
+}
+
+[data-magazine][data-magazine-page] .mz-strip {
+  position: sticky;
+  top: var(--app-top-inset, 3rem);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 0 24px;
+  background: #17352c;
+  color: #f7f1e3;
+  font-weight: 600;
+}
+
+[data-magazine][data-magazine-page] .mz-strip ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 24px;
+}
+
+[data-magazine][data-magazine-page] .mz-strip a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  font-size: 15px;
+}
+
+[data-magazine][data-magazine-page] .mz-strip a.mz-strip__enter {
+  padding: 0 18px;
+  background: #b23a1e;
+  color: #fff;
+}
+
+[data-magazine][data-magazine-page] .mz-mast {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 12px 48px;
+  background: var(--mz-club);
+  color: var(--mz-on-club);
+  border-bottom: 4px double #c4a66c;
+  text-align: center;
+}
+
+[data-magazine][data-magazine-page] .mz-mast__emblem {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #fffaf0;
+  color: #17352c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mz-display);
+  font-weight: 600;
+}
+
+[data-magazine][data-magazine-page] .mz-mast__name {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-magazine][data-magazine-page] .mz-mast__title {
+  margin: 0;
+  font-family: var(--mz-display);
+  font-weight: 600;
+  line-height: 1.08;
+}
+
+[data-magazine][data-magazine-page] .mz-mast__edition {
+  margin: 8px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid currentColor;
+  font-weight: 600;
+}
+
+[data-magazine][data-magazine-page] .mz-cover-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+}
+
+[data-magazine][data-magazine-page] .mz-art {
+  position: relative;
+  margin: 0;
+  min-height: 470px;
+}
+
+[data-magazine][data-magazine-page] .mz-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 38%;
+}
+
+[data-magazine][data-magazine-page] .mz-art figcaption {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 4px 10px;
+  background: rgba(23, 53, 44, 0.85);
+  color: #f7f1e3;
+  font-size: 13px;
+}
+
+[data-magazine][data-magazine-page] .mz-typeart {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 470px;
+  padding: 24px;
+  background: var(--mz-paper-deep);
+  box-shadow:
+    inset 0 0 0 10px var(--mz-paper-deep),
+    inset 0 0 0 11px var(--mz-gold-2);
+  color: #17352c;
+  text-align: center;
+}
+
+[data-magazine][data-magazine-page] .mz-typeart img {
+  width: 250px;
+  max-width: 100%;
+}
+
+[data-magazine][data-magazine-page] .mz-typeart__days {
+  margin: 0;
+  font: italic 600 clamp(96px, 11vw, 150px) / 1 var(--mz-display);
+}
+
+[data-magazine][data-magazine-page] .mz-typeart__days--cross {
+  font-size: clamp(48px, 5.6vw, 82px);
+}
+
+[data-magazine][data-magazine-page] .mz-typeart__month {
+  margin: 8px 0 0;
+  padding: 8px 26px;
+  border-top: 2px solid #17352c;
+  border-bottom: 2px solid #17352c;
+  font: 600 28px var(--mz-display);
+}
+
+[data-magazine][data-magazine-page] .mz-story {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px 34px;
+}
+
+[data-magazine][data-magazine-page] .mz-kicker {
+  align-self: flex-start;
+  margin: 0;
+  padding-bottom: 2px;
+  border-bottom: 2px solid #b23a1e;
+  color: var(--mz-gold-3);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+[data-magazine][data-magazine-page] .mz-story__title {
+  margin: 0;
+  color: var(--mz-club-ink);
+  font-family: var(--mz-display);
+  font-weight: 600;
+  line-height: 1.06;
+}
+
+[data-magazine][data-magazine-page] .mz-ruled {
+  margin: 0;
+  border-top: 1px solid var(--mz-gold-2);
+}
+
+[data-magazine][data-magazine-page] .mz-ruled div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--mz-gold-2);
+}
+
+[data-magazine][data-magazine-page] .mz-ruled dt {
+  color: var(--mz-gold-3);
+  font: italic 500 18px var(--mz-display);
+}
+
+[data-magazine][data-magazine-page] .mz-ruled dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+[data-magazine][data-magazine-page] .mz-status {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+[data-magazine][data-magazine-page] .mz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+[data-magazine][data-magazine-page] .mz-enter {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 24px;
+  background: #b23a1e;
+  color: #fff;
+  font-weight: 700;
+}
+
+[data-magazine][data-magazine-page] .mz-story__premium a {
+  min-height: 44px;
+}
+
+[data-magazine][data-magazine-page] .mz-coverlines {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: #fffaf0;
+  border-top: 1px solid var(--mz-gold-2);
+  border-bottom: 4px double #c4a66c;
+}
+
+[data-magazine][data-magazine-page] .mz-coverlines li {
+  padding: 10px 30px;
+  border-right: 1px solid var(--mz-rule-soft);
+}
+
+[data-magazine][data-magazine-page] .mz-coverlines b {
+  display: block;
+  color: var(--mz-gold-3);
+  font: 600 27px var(--mz-display);
+}
+
+@media (max-width: 700px) {
+  [data-magazine][data-magazine-page] .mz-strip {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  [data-magazine][data-magazine-page] .mz-strip:not(.mz-strip--status) ul,
+  [data-magazine][data-magazine-page] .mz-strip--status ul {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 16px;
+    overflow-x: auto;
+  }
+
+  [data-magazine][data-magazine-page] .mz-strip__enter {
+    display: none !important;
+  }
+
+  [data-magazine][data-magazine-page] .mz-cover-spread {
+    display: flex;
+    flex-direction: column;
+  }
+
+  [data-magazine][data-magazine-page] .mz-mast {
+    gap: 10px;
+    padding: 10px 14px;
+  }
+
+  [data-magazine][data-magazine-page] .mz-mast__emblem {
+    width: 42px;
+    height: 42px;
+    font-size: 13px;
+  }
+
+  [data-magazine][data-magazine-page] .mz-mast__edition {
+    font-size: 14px;
+  }
+
+  [data-magazine][data-magazine-page] .mz-coverlines {
+    order: 1;
+  }
+
+  [data-magazine][data-magazine-page] .mz-coverlines li {
+    padding: 8px 10px;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  [data-magazine][data-magazine-page] .mz-coverlines b {
+    font-size: 17px;
+  }
+
+  [data-magazine][data-magazine-page] .mz-cover-grid {
+    order: 2;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-magazine][data-magazine-page] .mz-art {
+    min-height: 0;
+    height: 210px;
+  }
+
+  [data-magazine][data-magazine-page] .mz-typeart {
+    flex-direction: row;
+    gap: 14px;
+    min-height: 110px;
+    padding: 14px;
+  }
+
+  [data-magazine][data-magazine-page] .mz-typeart img {
+    flex: none;
+    width: 96px;
+  }
+
+  [data-magazine][data-magazine-page] .mz-typeart__days {
+    font-size: 50px;
+    white-space: nowrap;
+  }
+
+  [data-magazine][data-magazine-page] .mz-typeart__days--cross {
+    min-width: 0;
+    font-size: 26px;
+    line-height: 1.15;
+    white-space: normal;
+  }
+
+  [data-magazine][data-magazine-page] .mz-typeart__month {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 17px;
+  }
+
+  [data-magazine][data-magazine-page] .mz-story {
+    padding: 14px 18px 18px;
+  }
+}
+
+/* The shared class list brings no page margin of its own. */
+[data-magazine][data-magazine-page] .mz-classes {
+  max-width: 1128px;
+  margin: 0 auto;
+  padding: 24px;
+}

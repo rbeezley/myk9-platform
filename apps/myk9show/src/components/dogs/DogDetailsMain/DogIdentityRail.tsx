@@ -111,7 +111,7 @@ const DogIdentityRail: React.FC<DogIdentityRailProps> = ({
   return (
     <aside
       data-dog-identity
-      className="overflow-hidden rounded-xl border border-border bg-card [@container(min-width:50rem)]:w-[320px] [@container(min-width:50rem)]:flex-shrink-0"
+      className="overflow-hidden rounded-xl border border-border bg-card dog-about"
     >
       <div className="p-4 lg:p-5">
         <h2 className="m-0 text-lg font-semibold">About {getDogDisplayName(dog)}</h2>

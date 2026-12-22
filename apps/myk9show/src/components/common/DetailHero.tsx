@@ -57,11 +57,8 @@ interface DetailHeroProps {
   footer?: React.ReactNode;
   className?: string;
   headingClassName?: string | undefined;
-  /**
-   * Stack the cover above the text by the hero's own width instead of the window's, for a hero
-   * that also sits in a list's detail pane. The cover's classes then use the same breakpoint.
-   */
-  stackByContainer?: boolean;
+  /** Extra classes on the cover-and-text row, for a page that lays it out itself. */
+  bodyClassName?: string | undefined;
 }
 
 export function DetailHero({
@@ -84,7 +81,7 @@ export function DetailHero({
   footer,
   className,
   headingClassName,
-  stackByContainer = false,
+  bodyClassName,
 }: DetailHeroProps) {
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const hasSideActions = Boolean(secondaryActions || primaryAction || closedMessage);
@@ -93,7 +90,6 @@ export function DetailHero({
     <div
       className={cn(
         'relative rounded-xl border border-border/50 bg-card overflow-hidden',
-        stackByContainer && '[container-type:inline-size]',
         className
       )}
     >
@@ -101,11 +97,10 @@ export function DetailHero({
       <div
         className={cn(
           'gap-4 sm:gap-6 p-6',
-          stackByContainer
-            ? 'flex flex-col [@container(min-width:34rem)]:flex-row'
-            : cover
-              ? 'flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-start'
-              : 'flex flex-col sm:flex-row sm:items-start sm:justify-between'
+          cover
+            ? 'flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-start'
+            : 'flex flex-col sm:flex-row sm:items-start sm:justify-between',
+          bodyClassName
         )}
       >
         {cover && (

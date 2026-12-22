@@ -51,26 +51,18 @@ const DogHero: React.FC<DogHeroProps> = ({
       ? ` — ${formatDisplayDate(dog.deceasedDate)}`
       : '';
 
-  // Stacked (a phone, a narrow pane) the photo runs edge to edge; beside the text it is a portrait.
   const photo = (
-    <div className="relative aspect-[4/3] max-h-80 w-full [@container(min-width:34rem)]:aspect-[5/6] [@container(min-width:34rem)]:max-h-none">
-      <Avatar
-        key={dog.imageUrl ?? 'none'}
-        className="h-full w-full rounded-none shadow-lg [@container(min-width:34rem)]:rounded-2xl"
-      >
+    <div className="dog-photo relative w-full">
+      <Avatar key={dog.imageUrl ?? 'none'} className="dog-avatar h-full w-full shadow-lg">
         {dog.imageUrl && (
           <AvatarImage
             src={dog.imageUrl}
             alt={`${dog.callName}'s photo`}
-            className="aspect-auto object-cover object-[center_30%]"
+            className="object-cover"
           />
         )}
-        <AvatarFallback className="relative rounded-none bg-muted">
-          <PawPrint
-            className="absolute h-3/4 w-3/4 text-primary/[0.08]"
-            strokeWidth={0.75}
-            aria-hidden="true"
-          />
+        <AvatarFallback className="absolute inset-0 rounded-none bg-muted">
+          <PawPrint className="dog-photo-paw absolute" strokeWidth={0.75} aria-hidden="true" />
           <span className="relative text-7xl font-semibold text-primary">
             {getInitials(dog.callName)}
           </span>
@@ -91,17 +83,17 @@ const DogHero: React.FC<DogHeroProps> = ({
 
   return (
     <DetailHero
-      stackByContainer
-      className="bg-gradient-to-br from-amber-100/70 via-card to-card dark:from-amber-950/30"
+      className="dog-hero"
+      bodyClassName="dog-hero-body"
       cover={photo}
-      coverClassName="-mx-6 -mt-6 w-[calc(100%+3rem)] [@container(min-width:34rem)]:m-0 [@container(min-width:34rem)]:w-56 [@container(min-width:48rem)]:w-64"
+      coverClassName="dog-hero-cover"
       name={getDogDisplayName(dog)}
       headingLevel={1}
       headingRef={headingRef}
       headingClassName="text-4xl"
       subtitle={
         registeredName ? (
-          <span className="block break-words text-[17px] font-semibold text-foreground">
+          <span className="block break-words dog-registered-name font-semibold text-foreground">
             {registeredName}
           </span>
         ) : undefined
@@ -146,10 +138,7 @@ const DogHero: React.FC<DogHeroProps> = ({
           )}
           {enterShowHref && (
             <div className="mt-2 w-full">
-              <Button
-                asChild
-                className="min-h-11 w-full gap-1.5 [@container(min-width:34rem)]:w-auto"
-              >
+              <Button asChild className="dog-enter min-h-11 w-full gap-1.5">
                 {/* Carries this dog through browse -> show detail -> the entry wizard, which
                     preselects it if it is still enterable (MYK9-519). Still the ordinary
                     browse page, not a second entry flow. */}

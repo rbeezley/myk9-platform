@@ -18,6 +18,7 @@ import { isListNavigation } from '@/components/layout/listNavigation';
 import { PageHeader } from '@/components/common/PageHeader';
 import { toPageHeaderCrumbs } from '@/components/common/pageHeaderCrumbs';
 import { useBreadcrumb } from '@/hooks/useBreadcrumb';
+import './dogPage.css';
 import { withEntryDogContext } from '@/features/registration/entryDogContext';
 import { getDogDisplayName, type Dog, type DogStatus, type Owner } from '@/types/dog-types';
 import { useRailRegistrationsQuery } from '@/hooks/queries/useRegistrationsDatabase';
@@ -364,8 +365,8 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
         />
         {/* About sits beside the content where the page has room for both, below it where it
             does not. Measured on this box, so a list's detail pane decides for itself. */}
-        <div className="[container-type:inline-size]">
-          <div className="flex flex-col gap-4 [@container(min-width:50rem)]:flex-row [@container(min-width:50rem)]:items-start [@container(min-width:50rem)]:gap-6">
+        <div className="dog-layout">
+          <div className="dog-layout-row">
             {/* A plain container, not a landmark: the app shell's <main> already owns that role (MYK9-2893). */}
             <div className="min-w-0 flex-1">
               <DogDetailsTabs

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useParams } from 'react-router-dom';
 import { List, PanelLeftClose } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MasterDetailLayout, MASTER_DETAIL_QUERY } from '@/components/layout/MasterDetailLayout';
@@ -22,7 +23,9 @@ type DogsSplitLayoutProps = Omit<
  */
 export function DogsSplitLayout({ listHeader, ...layout }: DogsSplitLayoutProps) {
   const isWide = useMediaQuery(MASTER_DETAIL_QUERY);
-  const split = Boolean(layout.detail) && isWide;
+  // With no dog in the URL the detail is only the "Select a dog" prompt, so the list stays.
+  const { id: openDogId } = useParams<{ id: string }>();
+  const split = Boolean(openDogId) && Boolean(layout.detail) && isWide;
   const [mode, setMode] = useViewPreference<PaneMode>('dogs-pane', 'open', PANE_MODES);
   const folded = split && mode === 'folded';
   const rootRef = useRef<HTMLDivElement>(null);

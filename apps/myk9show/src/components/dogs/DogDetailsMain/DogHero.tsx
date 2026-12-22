@@ -20,6 +20,7 @@ import { badgeVariants } from '@/utils/badgeVariants';
 import { getDogDisplayName, getDogRegisteredName, type Dog } from '@/types/dog-types';
 import { DOG_STATUS_BADGES, getDogSexBadge } from '@/components/dogs/common/dogStatusBadges';
 import { formatDisplayDate, isInactiveDog } from './utils';
+import { useDogSectionHref } from './useDogDetailsNavigation';
 
 interface DogHeroProps {
   dog: Dog;
@@ -43,6 +44,7 @@ const DogHero: React.FC<DogHeroProps> = ({
   enterShowHref,
   headingRef,
 }) => {
+  const showsHref = useDogSectionHref('shows');
   const registeredName = getDogRegisteredName(dog);
   const sexBadge = getDogSexBadge(dog.sex);
   const statusBadge = DOG_STATUS_BADGES[dog.status || 'active'];
@@ -140,7 +142,9 @@ const DogHero: React.FC<DogHeroProps> = ({
             <div className="mt-2 w-full">
               {isInactiveDog(dog) ? (
                 <Button asChild className="dog-enter min-h-11 w-full">
-                  <Link to="?section=shows">View show history</Link>
+                  <Link to={showsHref} replace>
+                    View show history
+                  </Link>
                 </Button>
               ) : (
                 <Button asChild className="dog-enter min-h-11 w-full gap-1.5">

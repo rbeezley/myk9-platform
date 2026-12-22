@@ -18,7 +18,7 @@ export function vaccinationState(expirationDate: string, now: Date): Vaccination
 /** One row per vaccine: a replaced shot must not read as an expired one. */
 export function latestByVaccine(records: VaccinationRecord[]): VaccinationRecord[] {
   const latest = new Map<string, VaccinationRecord>();
-  const order = (r: VaccinationRecord) => `${r.expiration_date ?? ''}|${r.date_given}`;
+  const order = (r: VaccinationRecord) => `${r.date_given}|${r.expiration_date ?? ''}`;
   for (const record of records) {
     const key = record.vaccine_name.trim().toLowerCase();
     const held = latest.get(key);

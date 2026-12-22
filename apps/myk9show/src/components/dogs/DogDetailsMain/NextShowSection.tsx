@@ -15,6 +15,7 @@ import { deriveEntryPresentation } from '@/services/entryDisplay/entryPresentati
 import { SELECTED_SHOW_PARAM } from '@/pages/MyEntriesPage/modules/myShowSections';
 import { toLocalDate } from '@/utils/date-format';
 import OverviewHeading from './OverviewHeading';
+import { useDogSectionHref } from './useDogDetailsNavigation';
 
 interface NextShowSectionProps {
   dogName: string;
@@ -141,13 +142,14 @@ const NextShowSection: React.FC<NextShowSectionProps> = ({
   onRetry,
   title = 'Next show',
 }) => {
+  const showsHref = useDogSectionHref('shows');
   const nextKey = upcoming.length > 0 ? showKey(upcoming[0]) : null;
   const nextEntries = upcoming.filter(entry => showKey(entry) === nextKey);
   const laterShows = new Set(upcoming.map(showKey)).size - 1;
 
   return (
     <section>
-      <OverviewHeading title={title} linkLabel="All shows" linkTo="?section=shows" />
+      <OverviewHeading title={title} linkLabel="All shows" linkTo={showsHref} replace />
       {unresolved ? (
         <div className="myk9-section-card flex flex-col items-center gap-3 text-center">
           <WifiOff className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />

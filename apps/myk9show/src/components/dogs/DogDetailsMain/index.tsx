@@ -8,7 +8,7 @@ import { useCanDeleteDog } from '@/hooks/useRoleBasedData';
 import { useCanEditDog } from '@/hooks/queries/useCanEditDog';
 import { UserRole } from '@/types/auth-types';
 import { deriveDogPageGates, type DogPageGates } from './dogViewerAccess';
-import { useDogViewerRelationship } from './useDogViewerRelationship';
+import { useDogViewerRelationship, useViewerPersonId } from './useDogViewerRelationship';
 import { DogPageSkeleton } from './Skeletons';
 import { PageShell } from '@/components/common/PageShell';
 import { CloseDetailLink } from '@/components/layout/CloseDetailLink';
@@ -74,6 +74,9 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
   // MYK9-912 / MYK9-935: narrow surface and registration rights come from the one
   // resolved relationship (dogViewerAccess), never from role or ownership checks here.
   const isSecretary = gates.narrowSurface;
+  // Not a co-owner: entry reads and My Shows cover only the owner and the handler.
+  const viewerPersonId = useViewerPersonId();
+  const isPrimaryOwner = !!viewerPersonId && dog.ownerId === viewerPersonId;
   // Same check as the /people/:id route guard, so the owner is a link only for someone who can open it.
   const canOpenOwnerRecord = hasRole(UserRole.SECRETARY) || hasRole(UserRole.SITE_ADMIN);
   // Mirror the soft_delete_dog RPC gate so the Delete action is hidden (not
@@ -375,7 +378,7 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
                 dog={updatedDog}
                 role={isSecretary ? 'secretary' : 'exhibitor'}
                 canEditRegistrations={canManageRegistrations}
-                ownEntry={gates.viewerOwnsDog}
+                ownEntry={isPrimaryOwner}
                 welcomeActions={{
                   onEditDetails: canEditDog ? () => setIsEditPanelOpen(true) : undefined,
                   onAddPhoto: canEditDog ? () => handlePhotoDialogOpen(true) : undefined,

@@ -16,6 +16,7 @@ import { formatOrdinal } from '@/features/result-card/resultCardModel';
 import { formatFaultCount } from '@/features/_shared/faultLabel';
 import { formatSecondsAsMSSCC } from '@/lib/format/searchTime';
 import OverviewHeading from './OverviewHeading';
+import { useDogSectionHref } from './useDogDetailsNavigation';
 
 function ResultRow({
   entry,
@@ -119,6 +120,7 @@ const RecentResultsSection: React.FC<RecentResultsSectionProps> = ({
   resultsUnavailable,
   onRetry,
 }) => {
+  const showsHref = useDogSectionHref('shows');
   const startedRuns = results.filter(e => STARTED_RESULTS.has(e.result_status ?? '')).length;
   const qualifyingRuns = results.filter(e => e.result_status === 'qualified').length;
 
@@ -134,7 +136,7 @@ const RecentResultsSection: React.FC<RecentResultsSectionProps> = ({
       )}
       {results.length > 0 && (
         <section>
-          <OverviewHeading title={title} linkLabel="All results" linkTo="?section=shows" />
+          <OverviewHeading title={title} linkLabel="All results" linkTo={showsHref} replace />
           {startedRuns > 0 && (
             <p className="mb-2 text-sm text-muted-foreground">
               {`${qualifyingRuns}/${startedRuns} qualifying runs`}

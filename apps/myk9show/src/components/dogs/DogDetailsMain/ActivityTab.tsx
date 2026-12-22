@@ -63,7 +63,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
   // An empty list is only "nothing booked" when the read actually resolved.
   const upcomingUnresolved = upcoming.length === 0 && (isError || !canTrustEmpty);
   // "New" needs the same proof: no rows at all, from a read that can vouch for that.
-  const isNewDog = !inactive && canTrustEmpty && !isError && entryCount === 0;
+  const isNewDog = ownEntry && !inactive && canTrustEmpty && !isError && entryCount === 0;
 
   if (isLoading) {
     return (

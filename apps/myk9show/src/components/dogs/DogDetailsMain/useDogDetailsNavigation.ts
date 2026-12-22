@@ -9,6 +9,15 @@ import {
 } from './dogDetailsSections';
 
 /**
+ * Link to a section that keeps the rest of the address (the dog list's filters).
+ * Pair it with `replace`, as the tabs do.
+ */
+export function useDogSectionHref(section: DogDetailsSection): string {
+  const [searchParams] = useSearchParams();
+  return `?${applyDogDetailsState(searchParams, { section, view: null }).toString()}`;
+}
+
+/**
  * URL-synced tab and secondary-view state for Dog Details.
  * Wraps the pure dogDetailsSections model around react-router search params
  * so legacy `tab=` links, Back/Forward, refresh, and copied deep links all

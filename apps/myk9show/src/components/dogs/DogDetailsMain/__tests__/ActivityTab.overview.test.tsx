@@ -84,6 +84,31 @@ describe('dog Overview states', () => {
     );
   });
 
+  it('does not welcome a co-owner, who may not be able to read the entries', () => {
+    read([]);
+    render(
+      <ActivityTab
+        dog={dog}
+        dogId="dog-1"
+        dogName="Scout"
+        role="exhibitor"
+        welcomeActions={actions}
+      />
+    );
+    expect(screen.queryByRole('heading', { name: /Welcome/ })).toBeNull();
+  });
+
+  it('keeps the rest of the address when linking to the Shows section', () => {
+    read([entry('1', 'a', '2099-01-23', 'Container')]);
+    render(<ActivityTab dog={dog} dogId="dog-1" dogName="Scout" role="exhibitor" />, {
+      initialRoute: '/dogs/dog-1?q=sco',
+    });
+    expect(screen.getByRole('link', { name: 'All shows' })).toHaveAttribute(
+      'href',
+      '/dogs/dog-1?q=sco&section=shows'
+    );
+  });
+
   it.each([
     ['offline', { data: { rows: [], verified: false } }],
     ['failed', { data: undefined, isError: true }],

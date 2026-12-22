@@ -258,7 +258,7 @@ export function buildHeritageHtml(data: HeritageEmailData): string {
   <tr>
     <td style="padding:4px 56px 12px;font-family:${BODY_FONT};font-size:13.5px;line-height:1.6;color:${INK};">
       <p style="margin:0 0 10px;text-align:center;font-family:${DISPLAY};font-style:italic;font-size:13px;color:${CLARET};letter-spacing:0.04em;">§ If you must withdraw</p>
-      <p style="margin:0 0 10px;">Should circumstances prevent your attendance, kindly notify the Trial Secretary in writing. Refunds (less $5 processing) are issued for written withdrawals received before closing; entries withdrawn after closing cannot be refunded but the slot will be released to the wait list.</p>
+      <p style="margin:0 0 10px;">Should circumstances prevent your attendance, kindly notify the Trial Secretary in writing so your place can be released.</p>
       <p style="margin:0;">For any other matter, please write to ${contactLine}${phonePart}.</p>
     </td>
   </tr>

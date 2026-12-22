@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3351",
-  "kb": 3,
-  "reason": "The day chart on the site-admin health page, its controls and table add 1.7 KB to the lazy route; recharts was already in the bundle."
+  "kb": 7,
+  "reason": "The day chart on the site-admin health page adds 1.7 KB to its lazy route, and loading the message compose form as its own chunk (about 23 KB off the router) adds about 4 KB of chunk overhead to the precache."
 }

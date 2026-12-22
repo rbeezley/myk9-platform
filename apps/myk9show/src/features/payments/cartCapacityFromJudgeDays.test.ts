@@ -74,6 +74,24 @@ describe('cartCapacityFromJudgeDays', () => {
     expect(facts.classSpots).toEqual([{ classId: 'buried', availableSpots: 0 }]);
   });
 
+  // MYK9-3355: a show at its total entry limit fills classes that have no limit of their own.
+  it('holds back a line in a class with no limit when the server calls it full', () => {
+    const facts = cartCapacityFromJudgeDays([
+      row({ class_id: 'buried', class_full: true }),
+      row({ class_id: 'exterior' }),
+    ]);
+    expect(facts.classSpots).toEqual([{ classId: 'buried', availableSpots: 0 }]);
+
+    const decision = splitCartItemsByJudgeDayCapacity(
+      [line('buried-line', 'buried'), line('exterior-line', 'exterior')],
+      facts.judgeDays,
+      facts.classSpots,
+      facts.waitlistClassIds
+    );
+    expect(decision.blockedItems.map(item => item.id)).toEqual(['buried-line']);
+    expect(decision.confirmedItemIds).toEqual(new Set(['exterior-line']));
+  });
+
   it("blocks the class on Alma's full day but still pays Bert's class", () => {
     const facts = cartCapacityFromJudgeDays(serverRows);
     const decision = splitCartItemsByJudgeDayCapacity(

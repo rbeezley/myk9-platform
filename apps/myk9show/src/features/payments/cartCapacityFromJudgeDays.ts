@@ -9,7 +9,8 @@
  *
  *   - `judgeDays`: one bucket per (judge, date) listing every class that takes
  *     a spot on it, so several lines on one judge's day share what is left of it;
- *   - `classSpots`: spots left in each class that has an entry limit;
+ *   - `classSpots`: spots left in each class that has an entry limit, and 0 for any class the
+ *     server calls full (a show at its total entry limit fills classes with no limit, MYK9-3355);
  *   - `waitlistClassIds`: every class whose `allow_waitlist` is true. The
  *     server reports the EFFECTIVE value (the class's own setting, else the
  *     show's "Allow wait lists", MYK9-1019), so the cart never resolves it.
@@ -38,8 +39,12 @@ export function cartCapacityFromJudgeDays(
 
   for (const row of rows) {
     if (row.allow_waitlist === true) waitlistClassIds.add(row.class_id);
-    if (row.class_remaining !== null) {
-      classSpots.set(row.class_id, row.class_full ? 0 : row.class_remaining);
+    // MYK9-3355: a class can be full with no limit of its own, when its show is at its total
+    // entry limit; the server then reports class_full, so the class has no spot left.
+    if (row.class_full) {
+      classSpots.set(row.class_id, 0);
+    } else if (row.class_remaining !== null) {
+      classSpots.set(row.class_id, row.class_remaining);
     }
 
     if (!row.judge_id || !row.show_date) continue;

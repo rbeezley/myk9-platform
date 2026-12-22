@@ -89,6 +89,31 @@ describe('class_entry_availability parity', () => {
     expect(judgeDayLists[0]).toEqual(evaluateList);
   });
 
+  // MYK9-3355: a show's total entry limit is counted in ONE helper, show_entry_total_reached,
+  // which every capacity decision reads: the submit (under its show lock), the wizard/cart
+  // verdict (with the caller's own hold arguments) and the wait-list offer.
+  it("counts the show total with the submit's statuses and holds, in one helper every reader calls", () => {
+    const total = latestDefinition('show_entry_total_reached');
+    const [evaluateList] = capacityStatusLists(evaluate.body);
+    const totalLists = capacityStatusLists(total.body);
+    expect(totalLists).toHaveLength(1);
+    expect(totalLists[0]).toEqual(evaluateList);
+    expect(compact(total.body)).toContain(
+      'public.held_spot_count( ARRAY(SELECT sc.id FROM show_classes sc), p_exclude_auth_user_id )'
+    );
+    expect(compact(evaluate.body)).toContain(
+      'IF NOT v_is_full AND public.show_entry_total_reached(resolved_show_id) THEN v_is_full := true;'
+    );
+    expect(compact(availability.body)).toContain(
+      'public.show_entry_total_reached( shows_requested.show_id, p_exclude_auth_user_id, p_count_holds )'
+    );
+    expect(compact(availability.body)).toContain('OR COALESCE(st.reached, false)');
+    // The entry draw reads 'Class is full' as "not drawn in"; the show total must use those words.
+    expect(compact(latestDefinition('promote_waitlist_entry_internal').body)).toContain(
+      "IF public.show_entry_total_reached(v_show_id) THEN RAISE EXCEPTION 'Class is full';"
+    );
+  });
+
   // MYK9-753: the class -> judge-day mapping lives in ONE helper,
   // class_judge_day_capacity, which the wizard's verdict and the cart's
   // per-day read both call. The arithmetic stays in get_judge_day_capacity_live.

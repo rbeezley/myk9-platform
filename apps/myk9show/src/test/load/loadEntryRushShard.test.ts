@@ -83,6 +83,14 @@ describe('releasing a runner together (MYK9-3203)', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it('starts no sign-in on a runner that gets there after the start', async () => {
+    vi.setSystemTime(START + 1_000);
+    const { deps } = fakes(1_000);
+    const results = await run(deps);
+    expect(deps.open).not.toHaveBeenCalled();
+    expect(results.map(result => result.ready)).toEqual(NUMBERS.map(() => false));
+  });
+
   it('refuses a share larger than the runner can hold, before any sign-in', async () => {
     const { deps } = fakes(1_000);
     await expect(

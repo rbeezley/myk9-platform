@@ -95,12 +95,13 @@ export async function runRushTogether(
     );
   }
   const waiting = new Map<RushSessionPlan, RushBrowserSession>();
-  let released = false;
+  // The clock alone says whether the window is open: a runner can reach this after the start.
+  const started = () => Date.now() >= startAtMs;
   const signingIn = (async () => {
     await sleep(startupSlotDelayMs(shardIndex, startAtMs, Date.now()));
     for (const plan of plans) {
       // No sign-in starts inside the measured window.
-      if (released) return;
+      if (started()) return;
       try {
         // A new recorder for each attempt: nothing before the start is measured.
         const session = await runSetupWithBoundedRetry(
@@ -108,7 +109,7 @@ export async function runRushTogether(
           () => deps.open(browser, plan, options, new RushRecorder()),
           { startAtMs }
         );
-        if (released) await session.context.close().catch(() => undefined);
+        if (started()) await session.context.close().catch(() => undefined);
         else waiting.set(plan, session);
       } catch {
         // Logged by the retry helper; the exhibitor is reported not ready below.
@@ -116,7 +117,6 @@ export async function runRushTogether(
     }
   })();
   await sleep(Math.max(0, startAtMs - Date.now()));
-  released = true;
   const results = await Promise.all(
     plans.map(async plan => {
       const startedAtMs = Date.now();

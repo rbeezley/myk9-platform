@@ -62,6 +62,7 @@ interface HarnessProps {
   withdraw?: FakeMutation;
   refetchWaitlistOffers?: () => Promise<void>;
   isLoading?: boolean;
+  isReadingLink?: boolean;
 }
 
 /**
@@ -76,10 +77,11 @@ function Harness({
   withdraw = mutation(),
   refetchWaitlistOffers = vi.fn(async () => {}),
   isLoading = false,
+  isReadingLink = false,
 }: HarnessProps) {
   const waitlist = {
     entries,
-    isLoading,
+    isReadingLink,
     startPayment,
     decline,
     withdraw,
@@ -384,10 +386,10 @@ describe('Wait-list offers: pay and decline in Needs your attention (MYK9-3294)'
       configurable: true,
       value: scrollIntoView,
     });
-    const { props, rerender } = renderSection({ focusedOfferId: 'offer-1', isLoading: true });
+    const { props, rerender } = renderSection({ focusedOfferId: 'offer-1', isReadingLink: true });
     expect(scrollIntoView).not.toHaveBeenCalled();
 
-    rerender(<Harness {...props} isLoading={false} />);
+    rerender(<Harness {...props} isReadingLink={false} />);
 
     expect(attentionOffer('scout')).toHaveFocus();
   });

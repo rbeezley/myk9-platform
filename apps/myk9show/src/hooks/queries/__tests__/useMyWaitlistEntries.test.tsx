@@ -122,46 +122,21 @@ describe('useMyWaitlistEntries active position count', () => {
 
   // MYK9-3328: a notification tapped minutes after the list was read. The held
   // list still says 'waiting'; the row the link just read is the newer answer.
-  it('shows the offer a link just read over an older waiting row in the held list', async () => {
-    rows.active = [makeRow('w1', 'waiting', 1)];
+  it('reads the whole list again when a link arrives', async () => {
+    rows.active = [makeRow('w1', 'waiting', 1), makeRow('w2', 'waiting', 2)];
     const { result, rerender } = renderHook(
       ({ offerId }: { offerId: string | null }) => useMyWaitlistEntries('exhibitor-1', offerId),
       { wrapper: wrapper(), initialProps: { offerId: null as string | null } }
     );
-    await waitFor(() => expect(result.current.entries).toHaveLength(1));
+    await waitFor(() => expect(result.current.entries).toHaveLength(2));
 
-    await new Promise(resolve => setTimeout(resolve, 5));
+    rows.active = [makeRow('w1', 'offered', 1), makeRow('w2', 'offered', 2)];
     rows.focused = makeRow('w1', 'offered', 1);
     rerender({ offerId: 'w1' });
+    expect(result.current.isReadingLink).toBe(true);
 
-    await waitFor(() => expect(result.current.entries[0]?.status).toBe('offered'));
-    expect(result.current.entries).toHaveLength(1);
-    expect(result.current.activePositionCount).toBe(1);
-  });
-
-  // The held list must learn what the link read, or it says the old thing again
-  // as soon as the link changes or goes.
-  it.each([
-    ['another offer', 'w2' as string | null],
-    ['no link', null],
-  ])('keeps what a link read after moving on to %s', async (_label, next) => {
-    rows.active = [makeRow('w1', 'waiting', 1)];
-    const { result, rerender } = renderHook(
-      ({ offerId }: { offerId: string | null }) => useMyWaitlistEntries('exhibitor-1', offerId),
-      { wrapper: wrapper(), initialProps: { offerId: null as string | null } }
-    );
-    await waitFor(() => expect(result.current.entries).toHaveLength(1));
-    rows.focused = makeRow('w1', 'offered', 1);
-    rerender({ offerId: 'w1' });
-    await waitFor(() => expect(result.current.entries[0]?.status).toBe('offered'));
-
-    rows.focused = null;
-    rerender({ offerId: next });
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    expect(result.current.entries.map(entry => [entry.id, entry.status])).toEqual([
-      ['w1', 'offered'],
-    ]);
+    await waitFor(() => expect(result.current.isReadingLink).toBe(false));
+    expect(result.current.entries.map(entry => entry.status)).toEqual(['offered', 'offered']);
   });
 
   it('drops a position the link shows has closed from the count', async () => {
@@ -173,6 +148,7 @@ describe('useMyWaitlistEntries active position count', () => {
     await waitFor(() => expect(result.current.activePositionCount).toBe(1));
 
     await new Promise(resolve => setTimeout(resolve, 5));
+    rows.active = [];
     rows.focused = makeRow('w1', 'expired', 1);
     rerender({ offerId: 'w1' });
 

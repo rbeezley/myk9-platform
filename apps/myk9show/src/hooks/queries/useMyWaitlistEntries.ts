@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { SHOW_NOT_PUBLISHED_LABEL } from '@/lib/showNotPublished';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
@@ -80,16 +80,6 @@ function mapWaitlistEntry(row: WaitlistEntryRow, exhibitorId: string): WaitListE
   };
 }
 
-/** The held positions, brought up to date with one row read just now (null: it is gone). */
-function withLinkedRow(held: WaitListEntry[], id: string, row: WaitListEntry | null) {
-  if (row?.status !== 'waiting' && row?.status !== 'offered') {
-    return held.filter(entry => entry.id !== id);
-  }
-  return held.some(entry => entry.id === id)
-    ? held.map(entry => (entry.id === id ? row : entry))
-    : [...held, row];
-}
-
 const WAITLIST_ENTRY_SELECT = `
   id,
   class_id,
@@ -159,19 +149,10 @@ export function useMyWaitlistEntries(
         .maybeSingle();
 
       if (error) throw error;
-      const row = data ? mapWaitlistEntry(data as unknown as WaitlistEntryRow, exhibitorId!) : null;
-      // A notification can land while the held list still says 'waiting'. This
-      // read is the later one, so the held list takes it (MYK9-3328).
-      const heldKey = [...MY_WAITLIST_KEY, exhibitorId];
-      if (queryClient.getQueryData(heldKey)) {
-        // An older read still in flight would put the old row back.
-        await queryClient.cancelQueries({ queryKey: heldKey });
-        queryClient.setQueryData<WaitListEntry[]>(heldKey, held =>
-          withLinkedRow(held ?? NO_ENTRIES, focusedOfferId!, row)
-        );
-      }
-      return row;
+      return data ? mapWaitlistEntry(data as unknown as WaitlistEntryRow, exhibitorId!) : null;
     },
+    // A link is opened to see where the offer stands now, never where it stood.
+    staleTime: 0,
     enabled: !!exhibitorId && !!focusedOfferId,
   });
 
@@ -264,6 +245,12 @@ export function useMyWaitlistEntries(
 
   const { refetch: refetchActiveWaitlistOffers } = query;
   const { refetch: refetchFocusedWaitlistOffer } = focusedOfferQuery;
+
+  // The held list can be minutes old when a notification is tapped, so a link
+  // arriving reads all of it again: one read owns every row (MYK9-3328).
+  useEffect(() => {
+    if (exhibitorId && focusedOfferId) void refetchActiveWaitlistOffers();
+  }, [exhibitorId, focusedOfferId, refetchActiveWaitlistOffers]);
   const refetchWaitlistOffers = useCallback(async () => {
     await refetchActiveWaitlistOffers();
     if (focusedOfferId) await refetchFocusedWaitlistOffer();
@@ -280,6 +267,8 @@ export function useMyWaitlistEntries(
      */
     activePositionCount: entries.length,
     isLoading: query.isLoading || focusedOfferQuery.isLoading,
+    /** The linked offer is still being read; what is on screen may be about to move. */
+    isReadingLink: !!focusedOfferId && (query.isFetching || focusedOfferQuery.isFetching),
     error: query.error?.message ?? focusedOfferQuery.error?.message ?? null,
     withdraw,
     startPayment,

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signInAsExhibitor, signInAsSecretary } from '../e2e/helpers/testUsers';
 import { LOAD_CLASS_IDS, LOAD_SHOW_ID } from './loadFixture';
+import { SHOW_DESK_READY_HEADING } from './loadPageMarkers';
 
 /**
  * MYK9-126 acceptance criterion 6: reproduce the dominant page-readiness
@@ -37,7 +38,7 @@ const PROBES: ReadinessProbe[] = [
     name: 'operations-read / Show Desk',
     role: 'secretary',
     route: `/shows/${LOAD_SHOW_ID}/show-day`,
-    locate: page => page.getByRole('heading', { name: 'Show Desk', exact: true }),
+    locate: page => page.getByRole('heading', { name: SHOW_DESK_READY_HEADING }),
   },
   {
     name: 'run-order-read / dog-card',

@@ -48,19 +48,18 @@ export function UserDataInitializer() {
       // (myk9show-user-storage, async IndexedDB) purged — now and on rehydration.
       if (!rolesResolved) return;
 
+      // MYK9-3350: sent show-desk rows are stored apart from the directory, so
+      // strip them whether or not a directory is saved.
+      void import('@/services/database/users/signOutPeopleRedaction')
+        .then(m => m.redactShowDeskRows())
+        .catch(error =>
+          logger.error('Could not remove show-desk contacts', 'app', {}, error as Error)
+        );
+
       const stop = keepPeopleDirectoryPurged(
         {
           getPeopleCount: () => useUserStore.getState().people.length,
-          clearPeople: () => {
-            useUserStore.getState().setUsers([]);
-            // MYK9-3350: a saved directory here means access ended on this
-            // device, so strip sent show-desk rows now, not at the next start.
-            void import('@/services/database/users/signOutPeopleRedaction')
-              .then(m => m.redactShowDeskRows())
-              .catch(error =>
-                logger.error('Could not remove show-desk contacts', 'app', {}, error as Error)
-              );
-          },
+          clearPeople: () => useUserStore.getState().setUsers([]),
           subscribe: listener => useUserStore.subscribe(listener),
         },
         { rolesResolved: true, canLoadDirectory: false }

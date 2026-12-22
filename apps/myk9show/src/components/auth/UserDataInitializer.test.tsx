@@ -39,6 +39,14 @@ describe('UserDataInitializer (MYK9-3350)', () => {
     expect(loadUsers).not.toHaveBeenCalled();
   });
 
+  it('strips sent show-desk rows even when no directory is saved', async () => {
+    useUserStore.setState({ users: [], people: [] });
+    auth.roles = [UserRole.CHAIRMAN];
+    render(<UserDataInitializer />);
+
+    await waitFor(() => expect(redactShowDeskRows).toHaveBeenCalled());
+  });
+
   it('keeps the saved directory and reloads it for a secretary', async () => {
     auth.roles = [UserRole.SECRETARY];
     render(<UserDataInitializer />);

@@ -26,12 +26,21 @@ const input = { entryId: 'e1', classId: 'e1', newStatus: 'checked-in' };
 describe('useMyShowsEntries check-in', () => {
   afterEach(() => {
     onlineManager.setOnline(true);
+    vi.restoreAllMocks();
     mocks.mutateAsync.mockClear();
   });
 
   it('refuses a check-in while offline instead of parking it', async () => {
     renderHook(() => useMyShowsEntries());
     onlineManager.setOnline(false);
+
+    await expect(mocks.persist!(input)).rejects.toThrow(OFFLINE_CHECK_IN);
+    expect(mocks.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('refuses on a cold offline start, before React Query has noticed', async () => {
+    renderHook(() => useMyShowsEntries());
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 
     await expect(mocks.persist!(input)).rejects.toThrow(OFFLINE_CHECK_IN);
     expect(mocks.mutateAsync).not.toHaveBeenCalled();

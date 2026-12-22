@@ -23,7 +23,10 @@ export function useMyShowsEntries(changeKey?: string) {
   // already reading "checked in", and a closed app would lose it, so refuse it up front.
   const persistCheckInStatus = useCallback(
     (input: PersistCheckInStatusInput) =>
-      onlineManager.isOnline() ? trackCheckIn(input) : Promise.reject(new Error(OFFLINE_CHECK_IN)),
+      // The browser's own flag too: React Query's starts "online" on a cold offline boot.
+      navigator.onLine && onlineManager.isOnline()
+        ? trackCheckIn(input)
+        : Promise.reject(new Error(OFFLINE_CHECK_IN)),
     [trackCheckIn]
   );
   const entriesData = useMyEntriesData({ persistCheckInStatus });

@@ -116,16 +116,8 @@ export function MyEntriesTab({
 
       <ShowDogEntries
         showId={showId}
-        pageRevision={JSON.stringify(
-          allEntries.map(e => [
-            e.entryId,
-            e.classId,
-            e.entryStatus,
-            e.paymentStatus,
-            e.hasResult,
-            e.result,
-          ])
-        )}
+        // The whole row, so no field the day view can change is left out of the list.
+        pageRevision={JSON.stringify(allEntries)}
         byDay={<WhereToBe entries={scheduleEntries} showId={showId} />}
         movedUpFromByEntryId={
           new Map(

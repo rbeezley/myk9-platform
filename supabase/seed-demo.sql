@@ -3234,20 +3234,6 @@ UPDATE public.shows
 -- The show-day fixture (section 19) is inserted with online entries on by the
 -- fixture function itself.
 
--- Date-coherence postcondition (MYK9-1281), the file's last statement: every
--- seed-owned show closes entries before it starts and holds its trials inside
--- its dates, and no two share a name and start date. Seed-owned is derived from
--- the seed's 'dededede-' id namespace plus today's show-day fixture, so it must
--- run after section 19. The function (migration 20261022034100, MYK9-1309) is
--- exercised by supabase/tests/myk9_1309_seed_fixture_functions_test.sql.
--- Earlier club demo shows (MYK9-836, ids dededede-0000-0000-0836-<YYYYMMDD>0010 before today's
--- stamp) are preserved history, like the show-day fixture's earlier shows. The function lives in
--- a migration and counts them as seed-owned, so a secretary who moved yesterday's demo to today
--- would trip its duplicate name + start date check and roll back the whole reseed. Its duplicate
--- check is its LAST check, so a failure of that one kind is re-judged here: it is forgiven
--- only when every duplicate pair involves an earlier club demo show; any other pair re-raises.
--- The error is matched by its fixed prefix (a show's own name cannot start the message), and
--- today's show-day fixture stays in the owned set: a pair with it is never forgiven (MYK9-2354).
 -- ---------------------------------------------------------------------------
 -- NO EMAIL FROM A RESEED (MYK9-3377)
 --
@@ -3265,6 +3251,20 @@ WHERE show_id >= 'dededede-0000-0000-0000-000000000000'::uuid
   AND show_id <= 'dededede-ffff-ffff-ffff-ffffffffffff'::uuid
   AND entry_status = 'confirmed';
 
+-- Date-coherence postcondition (MYK9-1281), the file's last statement: every
+-- seed-owned show closes entries before it starts and holds its trials inside
+-- its dates, and no two share a name and start date. Seed-owned is derived from
+-- the seed's 'dededede-' id namespace plus today's show-day fixture, so it must
+-- run after section 19. The function (migration 20261022034100, MYK9-1309) is
+-- exercised by supabase/tests/myk9_1309_seed_fixture_functions_test.sql.
+-- Earlier club demo shows (MYK9-836, ids dededede-0000-0000-0836-<YYYYMMDD>0010 before today's
+-- stamp) are preserved history, like the show-day fixture's earlier shows. The function lives in
+-- a migration and counts them as seed-owned, so a secretary who moved yesterday's demo to today
+-- would trip its duplicate name + start date check and roll back the whole reseed. Its duplicate
+-- check is its LAST check, so a failure of that one kind is re-judged here: it is forgiven
+-- only when every duplicate pair involves an earlier club demo show; any other pair re-raises.
+-- The error is matched by its fixed prefix (a show's own name cannot start the message), and
+-- today's show-day fixture stays in the owned set: a pair with it is never forgiven (MYK9-2354).
 DO $$
 DECLARE
   v_today_floor uuid := ('dededede-0000-0000-0836-' || to_char((now() AT TIME ZONE 'America/Chicago')::date, 'YYYYMMDD') || '0000')::uuid;

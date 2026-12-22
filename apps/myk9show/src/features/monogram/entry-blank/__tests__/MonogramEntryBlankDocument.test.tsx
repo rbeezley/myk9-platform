@@ -113,7 +113,7 @@ describe('MonogramEntryBlankDocument', () => {
     const props = buildEntryBlankProps(BASE_OPTS);
     expect(props.clubName).toBe('Bexar County Kennel Club');
     expect(props.trials.length).toBe(1);
-    expect(props.fees.firstEntryFee).toBeTruthy();
+    expect(props.fees.entryFee).toBeTruthy();
     expect(props.agreementText.length).toBeGreaterThan(20);
   });
 });

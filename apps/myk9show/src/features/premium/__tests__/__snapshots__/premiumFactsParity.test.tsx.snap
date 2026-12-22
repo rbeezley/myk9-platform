@@ -1944,7 +1944,8 @@ exports[`premium PDF facts parity (8 styles) > magazine prints the same facts fo
 "--- page 1 ---
 Style: Magazine
 Test Club
-June 1, 2026 – June 2, 2026
+1 & 2
+June 2026
 AKC Scent Work · Official Premium List
 Spring Scent Trial
 Dates
@@ -2072,7 +2073,8 @@ exports[`premium PDF facts parity (8 styles) > magazine prints the same facts fo
 "--- page 1 ---
 Style: Magazine
 Test Club
-June 1, 2026 – June 2, 2026
+1 & 2
+June 2026
 UKC Scent Work · Official Premium List
 Spring Scent Trial
 Dates
@@ -2183,7 +2185,8 @@ exports[`premium PDF facts parity (8 styles) > magazine prints the same facts fo
 "--- page 1 ---
 Style: Magazine
 the host club
-June 1, 2026
+1
+June 2026
 AKC Scent Work · Official Premium List
 Bare Show
 Dates
@@ -2225,7 +2228,8 @@ exports[`premium PDF facts parity (8 styles) > magazine prints the same facts wi
 "--- page 1 ---
 Style: Magazine
 Test Club
-June 1, 2026 – June 2, 2026
+1 & 2
+June 2026
 AKC Scent Work · Official Premium List
 Spring Scent Trial
 Dates
@@ -2735,7 +2739,9 @@ Spring Scent Trial
 AKC Scent Work · 2 trials
 AKC
 Scent Work
-June 1, 2026 – June 2, 2026
+June
+1 & 2
+2026
 Place
 123 Main St, Tulsa, OK 74101
 Entry
@@ -2831,7 +2837,9 @@ Spring Scent Trial
 UKC Scent Work · 2 trials
 UKC
 Scent Work
-June 1, 2026 – June 2, 2026
+June
+1 & 2
+2026
 Place
 123 Main St, Tulsa, OK 74101
 Entry
@@ -2911,7 +2919,9 @@ Bare Show
 AKC Scent Work
 AKC
 Scent Work
-June 1, 2026
+June
+1
+2026
 Place
 Venue to be announced
 Official Premium List · Enter online at myK9Show.com
@@ -2952,7 +2962,9 @@ Spring Scent Trial
 AKC Scent Work · 2 trials
 AKC
 Scent Work
-June 1, 2026 – June 2, 2026
+June
+1 & 2
+2026
 Place
 123 Main St, Tulsa, OK 74101
 Entry

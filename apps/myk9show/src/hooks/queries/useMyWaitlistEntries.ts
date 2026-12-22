@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { SHOW_NOT_PUBLISHED_LABEL } from '@/lib/showNotPublished';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
@@ -210,14 +210,16 @@ export function useMyWaitlistEntries(
 
   const decline = useMutation({
     mutationFn: async (waitlistEntryId: string) => {
-      const { error } = await supabase.functions.invoke('decline-waitlist-offer', {
+      const { data, error } = await supabase.functions.invoke('decline-waitlist-offer', {
         body: { waitlist_entry_id: waitlistEntryId },
       });
       if (error) throw new Error('We could not decline this offer. Please try again.');
+      return data as { already_closed?: boolean } | null;
     },
-    onSuccess: (_data, waitlistEntryId) => {
+    onSuccess: (data, waitlistEntryId) => {
       // A page filter can hide the place that says so (MYK9-3328).
-      toast.success('You declined this spot.');
+      if (data?.already_closed) toast.info('This offer had already closed.');
+      else toast.success('You declined this spot.');
       invalidateWaitlistOffer(waitlistEntryId);
     },
     onError: (_error, waitlistEntryId) => invalidateWaitlistOffer(waitlistEntryId),
@@ -231,15 +233,13 @@ export function useMyWaitlistEntries(
   // returning from Stripe with `?waitlistOffer=<id>` for an offer that has
   // expired but is still in `offered` state, so it is not in the active list
   // and arrives only through the focused query.
-  // The same row in both reads: the later read is the true one. A notification can
-  // land while the held list still says 'waiting' (MYK9-3328).
-  const focusedIsNewer = focusedOfferQuery.dataUpdatedAt > query.dataUpdatedAt;
-  const combinedEntries = useMemo(() => {
-    if (!focusedOffer) return entries;
-    if (!entries.some(entry => entry.id === focusedOffer.id)) return [focusedOffer, ...entries];
-    if (!focusedIsNewer) return entries;
-    return entries.map(entry => (entry.id === focusedOffer.id ? focusedOffer : entry));
-  }, [entries, focusedOffer, focusedIsNewer]);
+  const combinedEntries = useMemo(
+    () =>
+      focusedOffer && !entries.some(entry => entry.id === focusedOffer.id)
+        ? [focusedOffer, ...entries]
+        : entries,
+    [entries, focusedOffer]
+  );
 
   const { refetch: refetchActiveWaitlistOffers } = query;
   const { refetch: refetchFocusedWaitlistOffer } = focusedOfferQuery;
@@ -247,6 +247,17 @@ export function useMyWaitlistEntries(
     await refetchActiveWaitlistOffers();
     if (focusedOfferId) await refetchFocusedWaitlistOffer();
   }, [focusedOfferId, refetchActiveWaitlistOffers, refetchFocusedWaitlistOffer]);
+
+  // A notification can land while the held list still says 'waiting'. When the
+  // link's own read is later and disagrees, read the list again, and count as
+  // loading until it answers so nothing lands on the old row (MYK9-3328).
+  const heldListIsBehind =
+    !!focusedOffer &&
+    entries.some(entry => entry.id === focusedOffer.id && entry.status !== focusedOffer.status) &&
+    focusedOfferQuery.dataUpdatedAt > Math.max(query.dataUpdatedAt, query.errorUpdatedAt);
+  useEffect(() => {
+    if (heldListIsBehind) void refetchActiveWaitlistOffers();
+  }, [heldListIsBehind, refetchActiveWaitlistOffers]);
 
   return {
     entries: combinedEntries,
@@ -258,7 +269,7 @@ export function useMyWaitlistEntries(
      * would put it on My Shows' Waitlist chip (MYK9-417).
      */
     activePositionCount: entries.length,
-    isLoading: query.isLoading || focusedOfferQuery.isLoading,
+    isLoading: query.isLoading || focusedOfferQuery.isLoading || heldListIsBehind,
     error: query.error?.message ?? focusedOfferQuery.error?.message ?? null,
     withdraw,
     startPayment,

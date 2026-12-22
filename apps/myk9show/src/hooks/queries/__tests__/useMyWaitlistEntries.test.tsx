@@ -67,7 +67,7 @@ vi.mock('@/services/replication/ReplicatedWaitlistEntriesTable', () => ({
   replicatedWaitlistEntriesTable: { delete: replica.deleteLocal },
 }));
 
-const toastSpy = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+const toastSpy = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toastSpy }));
 
 import { useMyWaitlistEntries } from '../useMyWaitlistEntries';
@@ -93,6 +93,7 @@ describe('useMyWaitlistEntries active position count', () => {
     replica.deleteLocal.mockClear();
     toastSpy.error.mockClear();
     toastSpy.success.mockClear();
+    toastSpy.info.mockClear();
   });
 
   it('counts the positions the exhibitor holds', async () => {
@@ -121,7 +122,7 @@ describe('useMyWaitlistEntries active position count', () => {
 
   // MYK9-3328: a notification tapped minutes after the list was read. The held
   // list still says 'waiting'; the row the link just read is the newer answer.
-  it('shows the offer a link just read over an older waiting row in the held list', async () => {
+  it('reads the held list again when a link shows its row has moved on', async () => {
     rows.active = [makeRow('w1', 'waiting', 1)];
     const { result, rerender } = renderHook(
       ({ offerId }: { offerId: string | null }) => useMyWaitlistEntries('exhibitor-1', offerId),
@@ -130,12 +131,64 @@ describe('useMyWaitlistEntries active position count', () => {
     await waitFor(() => expect(result.current.entries).toHaveLength(1));
 
     await new Promise(resolve => setTimeout(resolve, 5));
+    rows.active = [makeRow('w1', 'offered', 1)];
     rows.focused = makeRow('w1', 'offered', 1);
     rerender({ offerId: 'w1' });
 
     await waitFor(() => expect(result.current.entries[0]?.status).toBe('offered'));
     expect(result.current.entries).toHaveLength(1);
     expect(result.current.activePositionCount).toBe(1);
+  });
+
+  it('drops a position the link shows has closed from the count', async () => {
+    rows.active = [makeRow('w1', 'offered', 1)];
+    const { result, rerender } = renderHook(
+      ({ offerId }: { offerId: string | null }) => useMyWaitlistEntries('exhibitor-1', offerId),
+      { wrapper: wrapper(), initialProps: { offerId: null as string | null } }
+    );
+    await waitFor(() => expect(result.current.activePositionCount).toBe(1));
+
+    await new Promise(resolve => setTimeout(resolve, 5));
+    rows.active = [];
+    rows.focused = makeRow('w1', 'expired', 1);
+    rerender({ offerId: 'w1' });
+
+    await waitFor(() => expect(result.current.activePositionCount).toBe(0));
+    expect(result.current.entries.map(entry => entry.status)).toEqual(['expired']);
+  });
+
+  // An effect refetches while an offer is being checked and depends on this array:
+  // a new identity for unchanged rows re-fires it without end.
+  it('keeps the same list when a recheck finds nothing changed', async () => {
+    rows.active = [makeRow('w1', 'offered', 1)];
+    rows.focused = makeRow('w1', 'offered', 1);
+    const { result } = renderHook(() => useMyWaitlistEntries('exhibitor-1', 'w1'), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const before = result.current.entries;
+
+    await new Promise(resolve => setTimeout(resolve, 5));
+    await act(() => result.current.refetchWaitlistOffers());
+
+    expect(result.current.entries).toBe(before);
+  });
+
+  it('does not claim a decline for an offer that had already closed', async () => {
+    vi.mocked(supabaseClientModule.supabase.functions.invoke).mockResolvedValue({
+      data: { status: 'expired', already_closed: true },
+      error: null,
+    });
+    const { result } = renderHook(() => useMyWaitlistEntries('exhibitor-1'), {
+      wrapper: wrapper(),
+    });
+
+    act(() => result.current.decline.mutate('w1'));
+
+    await waitFor(() =>
+      expect(toastSpy.info).toHaveBeenCalledWith('This offer had already closed.')
+    );
+    expect(toastSpy.success).not.toHaveBeenCalled();
   });
 
   // MYK9-3328: under a Completed or Pending filter the place that says so is hidden,

@@ -13,6 +13,7 @@ const read = (relative: string) => readFileSync(new URL(relative, import.meta.ur
 describe('entries surfaces do not refresh from replica notices', () => {
   it.each([
     ['MyEntriesPage/index.tsx', '../../pages/MyEntriesPage/index.tsx'],
+    ['useMyShowsEntries.ts', '../../pages/MyEntriesPage/modules/useMyShowsEntries.ts'],
     ['useMyEntriesData.ts', '../../pages/MyEntriesPage/modules/useMyEntriesData.ts'],
     ['useRefreshOnReturn.ts', '../../hooks/useRefreshOnReturn.ts'],
   ])('%s has no replicated-table subscription', (_name, relative) => {
@@ -23,9 +24,11 @@ describe('entries surfaces do not refresh from replica notices', () => {
     expect(source).not.toMatch(/isMutating|useIsMutating|getMutationCache/);
   });
 
+  // The wiring lives in useMyShowsEntries, which the show page shares.
   it('My Shows wires the shared return hook', () => {
-    expect(read('../../pages/MyEntriesPage/index.tsx')).toMatch(
-      /useRefreshOnReturn\(refreshEntries/
+    expect(read('../../pages/MyEntriesPage/index.tsx')).toMatch(/useMyShowsEntries\(/);
+    expect(read('../../pages/MyEntriesPage/modules/useMyShowsEntries.ts')).toMatch(
+      /useRefreshOnReturn\(entriesData\.refreshEntries/
     );
   });
 });

@@ -8,6 +8,8 @@ Linear: MYK9-3024. Reuses the G9 harness (`apps/myk9show/src/test/load`, `.githu
 
 N exhibitor sessions (steps 50, 100, 200, 300, 400) arrive over a 2 to 3 minute ramp. Each signs in, opens the show page and entry form, picks 1 to 3 dogs and a few classes, reviews fees and pays with Stripe test mode. About 70% enter one or two dogs, 30% larger multi-dog entries, about 10% go back or retry. A few classes have limited slots so the full-class and waitlist paths run.
 
+Variant (MYK9-3203): `arrival: together` has 50 signed-in exhibitors waiting on the show page who all open the entry form at the same second. Same fixture, driver, teardown and targets; see the load README.
+
 ## Does this duplicate an existing surface?
 
 No new app surface. It adds a second scenario to the existing load harness (same run label, sampler, evidence and cleanup gates). It does not build a request-level generator: the README forbids that, and entry plus checkout are writers, which stay on real browsers.

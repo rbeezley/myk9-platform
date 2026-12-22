@@ -59,6 +59,58 @@ const ledgerOf = (exhibitorNumber: number) => ({
   outcome: { kind: 'waitlist_only' as const },
 });
 
+const together = (lateMs: number[], ready = true) =>
+  lateMs.map((late, index) =>
+    shard(index, lateMs.length, {
+      arrival: 'together',
+      rampMs: 0,
+      arrivals: Array.from({ length: 25 }, (_, n) => ({
+        exhibitorNumber: n + 1,
+        plannedAtMs: 1_000,
+        startedAtMs: 1_000 + (n === 0 ? late : 5),
+        ready: n === 0 ? ready : true,
+      })),
+    })
+  );
+
+describe('entry rush arriving together (MYK9-3203)', () => {
+  it('passes when everyone was waiting and left within a second of the start', () => {
+    const set = together([5, 40]);
+    const result = aggregateRushStep(set, report(set), 'Micro', [], '### Database cost\n\n- x');
+    expect(result.evaluation.failures).toEqual([]);
+    expect(result).toMatchObject({
+      arrival: 'together',
+      together: { ready: 50, releaseSpreadMs: 40 },
+    });
+    const evidence = renderRushEvidence(result);
+    expect(evidence).toContain('Arrived together: 50 of 50');
+    expect(evidence).toContain('### Database cost');
+  });
+
+  it('fails when an exhibitor was not waiting, or a release came late', () => {
+    const missing = together([5, 5], false);
+    expect(aggregateRushStep(missing, report(missing), 'Micro').evaluation.failures).toEqual([
+      'Only 48 of 50 exhibitors were signed in and on the show page at the start.',
+    ]);
+    const late = together([1_001, 5]);
+    expect(aggregateRushStep(late, report(late), 'Micro').evaluation.failures[0]).toContain(
+      '1001 ms after the start'
+    );
+  });
+
+  it('never mixes the two arrival patterns', () => {
+    expect(() => assertRushShardSet([shard(0, 2, { arrival: 'together' }), shard(1, 2)])).toThrow(
+      /ramp and together/
+    );
+    const set = together([5, 5]);
+    const first = aggregateRushStep(set, report(set), 'Micro');
+    const ramp = aggregateRushStep(twoShards(), report(twoShards()), 'Micro');
+    expect(() => highestPassingRushStep([first, { ...ramp, step: 100 }])).toThrow(
+      /ramp and together/
+    );
+  });
+});
+
 describe('entry rush shard set', () => {
   it('accepts exactly one of every shard of one run and step', () => {
     expect(() => assertRushShardSet(twoShards())).not.toThrow();
@@ -237,8 +289,9 @@ describe('entry rush capacity and telemetry reports', () => {
       ],
     } as never);
     expect(lines[0]).toBe('Peak CPU 91%');
-    expect(lines[1]).toBe('Peak IO not sampled');
-    expect(lines[3]).toContain('Statement b');
+    expect(lines[1]).toBe('CPU headroom 9% at the peak (goal: at least 20% on Micro at 50)');
+    expect(lines[2]).toBe('Peak IO not sampled');
+    expect(lines[4]).toContain('Statement b');
     const partial = rushPlatformLines({
       peakCpuPercent: 50,
       peakIoPercent: 5,
@@ -246,7 +299,7 @@ describe('entry rush capacity and telemetry reports', () => {
       observedPeakConnections: 88,
       statementDeltas: [],
     } as never);
-    expect(partial[2]).toBe('Peak connections observed 88 (some probes missed)');
+    expect(partial[3]).toBe('Peak connections observed 88 (some probes missed)');
     expect(rushPlatformLines(undefined)).toEqual([
       'Database telemetry unavailable: the sampler artifact was missing or did not match this run.',
     ]);

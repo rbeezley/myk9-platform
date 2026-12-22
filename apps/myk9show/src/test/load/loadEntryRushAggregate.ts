@@ -10,8 +10,10 @@ import type { PlatformObservation } from './loadEvaluation';
 import { rushLedgerFingerprint, type RushReconcileReport } from './loadEntryRushReconcile';
 import type { RushShardArtifact } from './loadEntryRushRun';
 import {
+  RUSH_RELEASE_SPREAD_MAX_MS,
   RUSH_TARGETS,
   evaluateRushStep,
+  type RushArrivalMode,
   type RushStepEvaluation,
   type RushStepObservation,
 } from './loadEntryRushScenario';
@@ -30,6 +32,12 @@ export interface RushStepResult {
   readonly platform: string[];
   /** MYK9-3244: whether the app was built with the class bundle on (absent on older runs). */
   readonly classBundle?: boolean;
+  /** MYK9-3203 (absent on older runs: `ramp`). */
+  readonly arrival?: RushArrivalMode;
+  /** Together only: how many were on the show page at the start, and the latest release after it. */
+  readonly together?: { readonly ready: number; readonly releaseSpreadMs: number };
+  /** MYK9-3200: database time, total and per session, when the sampler recorded it. */
+  readonly databaseCost?: string;
 }
 
 /** Refuses a set of artifacts that is not one complete run of one step. */
@@ -48,6 +56,9 @@ export function assertRushShardSet(artifacts: readonly RushShardArtifact[]): voi
     }
     if ((artifact.classBundle ?? false) !== (first.classBundle ?? false)) {
       throw new Error('Shard artifacts mix class bundle on and off.');
+    }
+    if ((artifact.arrival ?? 'ramp') !== (first.arrival ?? 'ramp')) {
+      throw new Error('Shard artifacts mix ramp and together arrivals.');
     }
   }
   const seen = new Set<number>();
@@ -77,6 +88,16 @@ export function achievedArrivalsPerMinute(artifacts: readonly RushShardArtifact[
   return spanMs <= 0 ? 0 : Math.round((starts.length / spanMs) * 60_000 * 10) / 10;
 }
 
+/** Together arrivals: who was waiting at the start, and how long after it the last one left. */
+function togetherRelease(artifacts: readonly RushShardArtifact[]) {
+  const arrivals = artifacts.flatMap(artifact => artifact.arrivals);
+  const ready = arrivals.filter(arrival => arrival.ready === true);
+  return {
+    ready: ready.length,
+    releaseSpreadMs: Math.max(0, ...ready.map(a => a.startedAtMs - a.plannedAtMs)),
+  };
+}
+
 /** The reconciliation must have checked exactly these shards' ledgers, not another step's or run's. */
 export function assertReconciliationMatches(
   artifacts: readonly RushShardArtifact[],
@@ -97,7 +118,8 @@ export function aggregateRushStep(
   artifacts: readonly RushShardArtifact[],
   reconciliation: RushReconcileReport,
   computeTier: string,
-  platform: readonly string[] = []
+  platform: readonly string[] = [],
+  databaseCost?: string
 ): RushStepResult {
   assertRushShardSet(artifacts);
   const [first] = artifacts;
@@ -119,6 +141,18 @@ export function aggregateRushStep(
       `Shards planned ${observation.sessionsPlanned} exhibitors; step ${first.step} needs exactly ${first.step}.`
     );
   }
+  const arrival = first.arrival ?? 'ramp';
+  const together = arrival === 'together' ? togetherRelease(artifacts) : undefined;
+  if (together && together.ready !== first.step) {
+    failures.push(
+      `Only ${together.ready} of ${first.step} exhibitors were signed in and on the show page at the start.`
+    );
+  }
+  if (together && together.releaseSpreadMs > RUSH_RELEASE_SPREAD_MAX_MS) {
+    failures.push(
+      `The last exhibitor was released ${together.releaseSpreadMs} ms after the start; together means within ${RUSH_RELEASE_SPREAD_MAX_MS} ms.`
+    );
+  }
   const evaluation: RushStepEvaluation = { ...judged, failures, pass: failures.length === 0 };
   return {
     runId: first.runId,
@@ -132,6 +166,9 @@ export function aggregateRushStep(
     evaluation,
     platform: [...platform],
     classBundle: first.classBundle ?? false,
+    arrival,
+    ...(together ? { together } : {}),
+    ...(databaseCost ? { databaseCost } : {}),
   };
 }
 
@@ -151,6 +188,9 @@ export function highestPassingRushStep(results: readonly RushStepResult[]): Rush
   }
   if (new Set(results.map(result => result.classBundle ?? false)).size > 1) {
     throw new Error('Judge one app build at a time: the results mix class bundle on and off.');
+  }
+  if (new Set(results.map(result => result.arrival ?? 'ramp')).size > 1) {
+    throw new Error('Judge one arrival pattern at a time: the results mix ramp and together.');
   }
   let best: RushStep | null = null;
   for (const step of RUSH_STEPS) {
@@ -172,7 +212,9 @@ export function renderRushEvidence(result: RushStepResult): string {
     `## Entry rush: step ${result.step} on ${result.computeTier} (${evaluation.pass ? 'PASS' : 'FAIL'})`,
     '',
     `Run ${result.runId}. ${result.sessionsEnded} of ${result.sessionsPlanned} exhibitor flows ended across ${result.shards} runners.`,
-    `Planned ramp ${Math.round(result.plannedRampMs / 1000)} s; achieved ${result.achievedArrivalsPerMinute} arrivals per minute.`,
+    result.together
+      ? `Arrived together: ${result.together.ready} of ${result.sessionsPlanned} signed in and waiting on the show page; the last was released ${result.together.releaseSpreadMs} ms after the start. Times and errors count from the release.`
+      : `Planned ramp ${Math.round(result.plannedRampMs / 1000)} s; achieved ${result.achievedArrivalsPerMinute} arrivals per minute.`,
     `App build: class bundle ${result.classBundle ? 'on' : 'off'}.`,
     '',
     '| Measure | Observed | Target |',
@@ -191,6 +233,7 @@ export function renderRushEvidence(result: RushStepResult): string {
   if (result.platform.length > 0) {
     lines.push('Database (platform sampler):', ...result.platform.map(line => `- ${line}`), '');
   }
+  if (result.databaseCost) lines.push(result.databaseCost, '');
   return lines.join('\n');
 }
 
@@ -202,6 +245,7 @@ export function renderRushEvidence(result: RushStepResult): string {
 export function renderRushCapacity(results: readonly RushStepResult[]): string {
   const best = highestPassingRushStep(results);
   const tier = results[0]?.computeTier ?? 'unknown';
+  const together = results[0]?.arrival === 'together' ? ', arriving together' : '';
   const byStep = new Map(results.map(result => [result.step, result]));
   const rows = RUSH_STEPS.map(step => {
     const result = byStep.get(step);
@@ -209,7 +253,7 @@ export function renderRushCapacity(results: readonly RushStepResult[]): string {
     return `| ${step} | ${state} |`;
   });
   return [
-    `## Entry rush capacity on ${tier}`,
+    `## Entry rush capacity on ${tier}${together}`,
     '',
     best === null
       ? 'Highest step proven: none (a step is proven only when it and every lower step passed).'
@@ -223,6 +267,22 @@ export function renderRushCapacity(results: readonly RushStepResult[]): string {
 }
 
 const SLOWEST_STATEMENTS = 5;
+
+/** MYK9-3203 asks for this beside the targets; it is reported, never judged. */
+export const RUSH_CPU_HEADROOM_GOAL = 'goal: at least 20% on Micro at 50';
+
+function cpuHeadroomLine(platform: PlatformObservation): string {
+  const percent = (value: number) => Math.round((100 - value) * 10) / 10;
+  if (Number.isFinite(platform.peakCpuPercent)) {
+    return `CPU headroom ${percent(platform.peakCpuPercent)}% at the peak (${RUSH_CPU_HEADROOM_GOAL})`;
+  }
+  const seen = platform.observedPeakCpuPercent;
+  if (seen !== undefined && Number.isFinite(seen)) {
+    // A missed probe can hide a higher peak, so this is a ceiling on the headroom.
+    return `CPU headroom no verdict, at most ${percent(seen)}% (${RUSH_CPU_HEADROOM_GOAL})`;
+  }
+  return `CPU headroom not sampled (${RUSH_CPU_HEADROOM_GOAL})`;
+}
 
 /** Database lines for the evidence; says plainly when the sampler gave nothing usable. */
 export function rushPlatformLines(
@@ -246,6 +306,7 @@ export function rushPlatformLines(
     );
   return [
     `Peak CPU ${peak(platform.peakCpuPercent, platform.observedPeakCpuPercent, '%')}`,
+    cpuHeadroomLine(platform),
     `Peak IO ${peak(platform.peakIoPercent, platform.observedPeakIoPercent, '%')}`,
     `Peak connections ${peak(platform.peakConnections, platform.observedPeakConnections, '')}`,
     ...(slowest.length > 0 ? slowest : ['No statement deltas were captured.']),

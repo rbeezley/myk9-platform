@@ -47,6 +47,11 @@ export interface RushSessionResult {
   /** When the flow was due, and when it actually started (later when the context cap queued it). */
   readonly plannedAtMs: number;
   readonly startedAtMs: number;
+  /**
+   * Together arrivals only (MYK9-3203): whether this exhibitor was signed in and on the show page
+   * when the shared start came.
+   */
+  readonly ready?: boolean;
 }
 
 const STEP_TIMEOUT_MS = 45_000;
@@ -59,7 +64,7 @@ const WIZARD_COMMIT = /^(Pay \$[\d,.]+|Join waitlist)$/;
 const CART_COMMIT = /^(Pay \$[\d,.]+ and confirm entr(y|ies)|Join the waitlist)/;
 const STRIPE_URL = /^https:\/\/checkout\.stripe\.com\//;
 
-class RushRecorder {
+export class RushRecorder {
   readonly timings: RushTiming[] = [];
   readonly operations: RushOperation[] = [];
   /** Set once a failed operation is counted, so a flow's failure is never counted twice. */
@@ -254,17 +259,43 @@ async function confirm(page: Page, rec: RushRecorder, path: string): Promise<num
   return Math.round(performance.now() - started);
 }
 
-/** Runs one exhibitor end to end. Never throws: a failure ends the flow and is in the result. */
-export async function runRushExhibitor(
+function ledgerFor(plan: RushSessionPlan, outcome: RushLedgerEntry['outcome']): RushLedgerEntry {
+  const lines = plan.lines.map(line => ({ dogId: line.dogId, classId: line.classId }));
+  return { exhibitorNumber: plan.exhibitor.number, lines, outcome };
+}
+
+function stopped(plan: RushSessionPlan, stage: string, error: unknown): void {
+  console.warn(
+    `Rush exhibitor ${plan.exhibitor.number} stopped at ${stage}: ${
+      error instanceof Error ? error.message.split('\n')[0] : String(error)
+    }`
+  );
+}
+
+/** A browser signed in as one exhibitor. */
+export interface RushBrowserSession {
+  readonly context: BrowserContext;
+  readonly page: Page;
+}
+
+/** A setup or flow failure, carrying the stage it happened in. */
+export class RushStageError extends Error {
+  constructor(
+    readonly stage: string,
+    cause: unknown
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = 'RushStageError';
+  }
+}
+
+/** Signs the exhibitor in and waits for the show page. Closes its own context when it fails. */
+export async function openRushSession(
   browser: Browser,
   plan: RushSessionPlan,
   options: RushDriverOptions,
-  plannedAtMs: number
-): Promise<RushSessionResult> {
-  const startedAtMs = Date.now();
-  const rec = new RushRecorder();
-  const claimed = plan.lines.map(line => ({ dogId: line.dogId, classId: line.classId }));
-  let outcome: RushLedgerEntry['outcome'] = { kind: 'failed', stage: 'start' };
+  rec: RushRecorder
+): Promise<RushBrowserSession> {
   let context: BrowserContext | undefined;
   let stage = 'context';
   try {
@@ -279,8 +310,27 @@ export async function runRushExhibitor(
         reuseSession: false,
       })
     );
-    stage = 'entry-form';
-    await openEntryFormAfterSignIn(page, rec);
+    stage = 'show-page';
+    await openShowPage(page, rec);
+    return { context, page };
+  } catch (error) {
+    await context?.close().catch(() => undefined);
+    throw new RushStageError(stage, error);
+  }
+}
+
+/** From the show page: opens the entry form, enters and pays. Never throws; closes the context. */
+export async function enterRushShow(
+  session: RushBrowserSession,
+  plan: RushSessionPlan,
+  options: RushDriverOptions,
+  rec: RushRecorder
+): Promise<RushLedgerEntry> {
+  const { context, page } = session;
+  let outcome: RushLedgerEntry['outcome'] = { kind: 'failed', stage: 'start' };
+  let stage = 'entry-form';
+  try {
+    await openEntryForm(page, rec);
     stage = 'dogs';
     await pickDogs(page, rec, plan);
     if (plan.exhibitor.retries) {
@@ -339,29 +389,65 @@ export async function runRushExhibitor(
       });
     }
   } catch (error) {
-    // A stage that failed outside a counted operation (context, dog ticks, payment controls)
-    // still counts once, so an abandoned flow can never leave the error rates at zero.
+    // A stage that failed outside a counted operation (dog ticks, payment controls) still counts
+    // once, so an abandoned flow can never leave the error rates at zero.
     rec.fail(STAGE_KIND[stage] ?? 'read', stage);
     if (outcome.kind === 'failed') outcome = { kind: 'failed', stage };
-    console.warn(
-      `Rush exhibitor ${plan.exhibitor.number} stopped at ${stage}: ${
-        error instanceof Error ? error.message.split('\n')[0] : String(error)
-      }`
-    );
+    stopped(plan, stage, error);
   } finally {
-    await context?.close().catch(() => undefined);
+    await context.close().catch(() => undefined);
   }
+  return ledgerFor(plan, outcome);
+}
+
+/** The result of a flow that never got to the show page. */
+export function failedSetupResult(
+  plan: RushSessionPlan,
+  rec: RushRecorder,
+  error: unknown,
+  plannedAtMs: number,
+  startedAtMs: number
+): RushSessionResult {
+  const stage = error instanceof RushStageError ? error.stage : 'context';
+  rec.fail('read', stage);
+  stopped(plan, stage, error);
   return {
     exhibitorNumber: plan.exhibitor.number,
     timings: rec.timings,
     operations: rec.operations,
-    ledger: { exhibitorNumber: plan.exhibitor.number, lines: claimed, outcome },
+    ledger: ledgerFor(plan, { kind: 'failed', stage }),
     plannedAtMs,
     startedAtMs,
   };
 }
 
-async function openEntryFormAfterSignIn(page: Page, rec: RushRecorder) {
+/** Runs one exhibitor end to end. Never throws: a failure ends the flow and is in the result. */
+export async function runRushExhibitor(
+  browser: Browser,
+  plan: RushSessionPlan,
+  options: RushDriverOptions,
+  plannedAtMs: number
+): Promise<RushSessionResult> {
+  const startedAtMs = Date.now();
+  const rec = new RushRecorder();
+  let session: RushBrowserSession;
+  try {
+    session = await openRushSession(browser, plan, options, rec);
+  } catch (error) {
+    return failedSetupResult(plan, rec, error, plannedAtMs, startedAtMs);
+  }
+  const ledger = await enterRushShow(session, plan, options, rec);
+  return {
+    exhibitorNumber: plan.exhibitor.number,
+    timings: rec.timings,
+    operations: rec.operations,
+    ledger,
+    plannedAtMs,
+    startedAtMs,
+  };
+}
+
+async function openShowPage(page: Page, rec: RushRecorder) {
   const showPath = `/shows/${RUSH_SHOW_ID}`;
   await rec.step('page', 'read', 'show-page', async () => {
     if (new URL(page.url()).pathname !== showPath) await page.goto(showPath);
@@ -370,56 +456,13 @@ async function openEntryFormAfterSignIn(page: Page, rec: RushRecorder) {
       .first()
       .waitFor({ timeout: STEP_TIMEOUT_MS });
   });
+}
+
+async function openEntryForm(page: Page, rec: RushRecorder) {
   await rec.step('page', 'read', 'entry-form', async () => {
-    await page.goto(`${showPath}/register`);
+    await page.goto(`/shows/${RUSH_SHOW_ID}/register`);
     await page
       .getByRole('heading', { name: 'Choose dogs to enter' })
       .waitFor({ timeout: STEP_TIMEOUT_MS });
   });
-}
-
-/** Holds at most `limit` flows open at once; a flow past it waits, and the wait is its lag. */
-export class RushContextGate {
-  private active = 0;
-  private readonly waiting: (() => void)[] = [];
-
-  constructor(private readonly limit: number) {
-    if (!Number.isInteger(limit) || limit < 1) throw new RangeError('Context limit must be >= 1.');
-  }
-
-  async run<T>(work: () => Promise<T>): Promise<T> {
-    if (this.active < this.limit) this.active += 1;
-    // A full gate: the releasing flow hands its slot straight to this one, so `active` never
-    // dips below the limit while someone waits and no newcomer can slip in between.
-    else await new Promise<void>(resolve => this.waiting.push(resolve));
-    try {
-      return await work();
-    } finally {
-      const next = this.waiting.shift();
-      if (next) next();
-      else this.active -= 1;
-    }
-  }
-}
-
-/**
- * Drives one runner's share: each exhibitor waits for its planned arrival (from `startAtMs`),
- * then for a free context, then runs. Results come back in plan order.
- */
-export async function runRushShard(
-  browser: Browser,
-  plans: readonly RushSessionPlan[],
-  options: RushDriverOptions,
-  startAtMs: number,
-  contextLimit: number
-): Promise<RushSessionResult[]> {
-  const gate = new RushContextGate(contextLimit);
-  return Promise.all(
-    plans.map(async plan => {
-      const plannedAt = startAtMs + plan.arrivalOffsetMs;
-      const wait = plannedAt - Date.now();
-      if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
-      return gate.run(() => runRushExhibitor(browser, plan, options, plannedAt));
-    })
-  );
 }

@@ -12,6 +12,7 @@ import type { RushLedgerEntry } from './loadEntryRushReconcile';
 import {
   RUSH_MAX_CONTEXTS_PER_RUNNER,
   RUSH_RAMP_MS,
+  type RushArrivalMode,
   assertRushStep,
   percentile,
   type RushOperation,
@@ -25,6 +26,7 @@ import { loadClassBundleOn } from './loadWorkloadVersion';
 export interface RushRunConfig {
   readonly delivery: RushWebhookDelivery;
   readonly step: RushStep;
+  readonly arrival: RushArrivalMode;
   readonly shard: RushShard;
   readonly runId: string;
   readonly startAtMs: number;
@@ -34,6 +36,9 @@ export interface RushRunConfig {
 
 /** How late a runner may reach the shared start before it refuses (same rule as G9). */
 const MAX_START_LATENESS_MS = 5_000;
+/** A local run's default wait: a together run signs everyone in before the start. */
+const LOCAL_RAMP_LEAD_MS = 5_000;
+const LOCAL_TOGETHER_LEAD_MS = 120_000;
 
 function integer(env: NodeJS.ProcessEnv, key: string, fallback?: number): number {
   const raw = env[key];
@@ -65,7 +70,15 @@ export function rushRunFromEnv(
   }
   const runId = env.RUSH_RUN_ID ?? `local-${nowMs}`;
   if (!/^[A-Za-z0-9._-]{1,100}$/.test(runId)) throw new Error('RUSH_RUN_ID is invalid.');
-  const startAtMs = integer(env, 'RUSH_START_AT', nowMs + 5_000);
+  const arrival = env.RUSH_ARRIVAL || 'ramp';
+  if (arrival !== 'ramp' && arrival !== 'together') {
+    throw new Error('RUSH_ARRIVAL must be "ramp" or "together".');
+  }
+  const startAtMs = integer(
+    env,
+    'RUSH_START_AT',
+    nowMs + (arrival === 'together' ? LOCAL_TOGETHER_LEAD_MS : LOCAL_RAMP_LEAD_MS)
+  );
   if (startAtMs <= 0) throw new Error('RUSH_START_AT must be a Unix time in milliseconds.');
   if (nowMs - startAtMs > MAX_START_LATENESS_MS) {
     throw new Error(`This runner missed the shared start by ${nowMs - startAtMs} ms; refusing.`);
@@ -88,9 +101,15 @@ export function rushRunFromEnv(
   if (!password) throw new Error('RUSH_EXHIBITOR_PASSWORD is required.');
   const contextLimit = integer(env, 'RUSH_CONTEXT_LIMIT', RUSH_MAX_CONTEXTS_PER_RUNNER);
   if (contextLimit < 1) throw new Error('RUSH_CONTEXT_LIMIT must be at least 1.');
+  if (arrival === 'together' && Math.ceil(step / count) > contextLimit) {
+    throw new Error(
+      `Step ${step} cannot arrive together on ${count} runner(s) holding ${contextLimit} each.`
+    );
+  }
   return {
     delivery,
     step,
+    arrival,
     shard: { index, count },
     runId,
     startAtMs,
@@ -103,12 +122,16 @@ export interface RushArrival {
   readonly exhibitorNumber: number;
   readonly plannedAtMs: number;
   readonly startedAtMs: number;
+  /** Together arrivals only: signed in and on the show page when the start came. */
+  readonly ready?: boolean;
 }
 
 export interface RushShardArtifact {
   readonly schemaVersion: 1;
   readonly runId: string;
   readonly step: RushStep;
+  /** Absent means `ramp`. */
+  readonly arrival?: RushArrivalMode;
   readonly shard: RushShard;
   readonly startAtMs: number;
   readonly rampMs: number;
@@ -133,19 +156,21 @@ export function buildRushShardArtifact(
     schemaVersion: 1,
     runId: config.runId,
     step: config.step,
+    arrival: config.arrival,
     shard: config.shard,
     startAtMs: config.startAtMs,
-    rampMs: RUSH_RAMP_MS[config.step],
+    rampMs: config.arrival === 'together' ? 0 : RUSH_RAMP_MS[config.step],
     sessionsPlanned,
     sessionsEnded: results.length,
     startLagP95Ms: percentile(
       results.map(result => result.startedAtMs - result.plannedAtMs),
       95
     ),
-    arrivals: results.map(({ exhibitorNumber, plannedAtMs, startedAtMs }) => ({
+    arrivals: results.map(({ exhibitorNumber, plannedAtMs, startedAtMs, ready }) => ({
       exhibitorNumber,
       plannedAtMs,
       startedAtMs,
+      ...(ready === undefined ? {} : { ready }),
     })),
     timings: results.flatMap(result => result.timings),
     operations: results.flatMap(result => result.operations),

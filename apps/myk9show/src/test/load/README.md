@@ -530,6 +530,20 @@ exhibitor's and there are no desk (cash/check) payments; lifts only the two cart
 show's payment history; restores the triggers; and runs the ordinary cleanup. It then proves both
 triggers are enabled and every count is zero. Nothing is refunded.
 
+### Arriving together (MYK9-3203)
+
+`RUSH_ARRIVAL=together` (workflow input `arrival`, steps 50 and 100 only) models exhibitors waiting
+for entries to open. Each runner signs its exhibitors in ahead of the start (one at a time, runners
+staggered as in the show-day rehearsal, so sign-ins are not part of the test), leaves each on the
+show page, and at the shared start all of them open the entry form at once. Times and error rates
+count from that release; sign-in and the first show-page load are not measured. The step fails if
+any exhibitor was not waiting at the start or was released more than 1 s after it. Spots are held
+at Pay, so Pay clicks arrive as fast as each browser gets through the form, not at one instant. A
+`ramp` result and a `together` result are never compared by the capacity report.
+
+Every run's evidence also reports CPU headroom at the peak (goal: at least 20% on Micro at 50;
+reported, not judged) and database time, total and per session (MYK9-3200).
+
 ### Judging a step (PR 3b)
 
 Set `RUSH_RECONCILE_OUT=<file>` on `reconcile` to also write a report: its violations plus a

@@ -182,6 +182,11 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
       ranCount: cls.classScoredCount,
     });
 
+    // Scored, and nothing about it may be shown yet: say that rather than leave the row blank.
+    if (!resultLine && !resultModel) {
+      return <span className="text-muted-foreground">{CLASS_ROW_TEXT.awaitingResults}</span>;
+    }
+
     return (
       <>
         {resultLine?.isPreliminary && !cls.judgeSignedOffAt && (

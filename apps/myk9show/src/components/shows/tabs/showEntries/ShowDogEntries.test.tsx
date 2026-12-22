@@ -10,6 +10,11 @@ import { withFixtureKind } from '@/test/fixtures/entryClassKind';
 const mocks = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   judges: {} as Record<string, string>,
+  changed: [] as Array<() => void>,
+  subscribe: (callback: () => void) => {
+    mocks.changed.push(callback);
+    return () => {};
+  },
 }));
 
 vi.mock('@/pages/MyEntriesPage/modules/useMyShowsEntries', () => ({
@@ -24,11 +29,21 @@ vi.mock('@/hooks/queries/useSelfCheckinEnabled', () => ({ useSelfCheckinMap: () 
 vi.mock('@/features/at-show/usePaperClaims', () => ({
   usePaperClaims: () => ({ paperClassIds: new Set<string>() }),
 }));
+vi.mock('@/services/replication', async original => ({
+  ...(await original<typeof import('@/services/replication')>()),
+  replicatedEntriesTable: { subscribe: mocks.subscribe },
+  replicatedClassesTable: { subscribe: mocks.subscribe },
+}));
 vi.mock('@/pages/MyEntriesPage/modules/MyEntriesDialogs', () => ({
   MyEntriesDialogGroup: () => null,
 }));
 
+import {
+  buildSubmittedEntryProjection,
+  toSubmittedEntryProjectionRow,
+} from '@/features/exhibitor-entry/submittedEntryProjection';
 import { ShowDogEntries } from './ShowDogEntries';
+import { DOG_DATA_REREAD_MS } from './useShowDogData';
 
 const SATURDAY = new Date('2030-10-26T00:00:00');
 
@@ -105,6 +120,7 @@ describe('ShowDogEntries', () => {
     vi.setSystemTime(new Date('2030-10-01T12:00:00Z'));
     localStorage.clear();
     mocks.judges = {};
+    mocks.changed = [];
   });
 
   afterEach(() => {
@@ -206,6 +222,59 @@ describe('ShowDogEntries', () => {
     renderDogs();
 
     expect(screen.getByText(/outstanding balance\./)).toBeInTheDocument();
+  });
+
+  it('lists as many classes as the tab badge counts, with a withdrawn and a moved row', () => {
+    const listed: Array<[string, string, Partial<EntryClass>]> = [
+      ['a', 'Maggie', {}],
+      ['b', 'Maggie', { status: 'withdrawn', entryStatusKind: 'withdrawn' }],
+      ['c', 'Maggie', { status: 'moved', entryStatusKind: 'moved' }],
+      ['d', 'Maggie', {}],
+      ['e', 'Daisy', {}],
+    ];
+    const statusOf = { b: 'withdrawn', c: 'moved' } as Record<string, string>;
+    const badge = buildSubmittedEntryProjection({
+      rows: listed.flatMap(([id, dogName]) => {
+        const row = toSubmittedEntryProjectionRow({
+          id,
+          show_id: 'show-1',
+          dog_id: `dog-${dogName}`,
+          class_id: `class-${id}`,
+          entry_status: statusOf[id] ?? 'confirmed',
+          payment_status: 'paid',
+        });
+        return row ? [row] : [];
+      }),
+      ownedDogIds: new Set(['dog-Maggie', 'dog-Daisy']),
+      state: 'ready',
+    }).historyCount;
+    setData(
+      listed.map(([id, dogName, overrides]) => makeEntry(id, dogName, [makeClass(id, overrides)]))
+    );
+    renderDogs();
+
+    expect(badge).toBe(4);
+    expect(screen.getAllByRole('button', { name: /open actions/ })).toHaveLength(badge);
+  });
+
+  it('says a withheld result is awaited, without showing it', () => {
+    setData([makeEntry('e1', 'Maggie', [makeClass('a', { isScored: true })])]);
+    renderDogs();
+
+    expect(screen.getByText('Awaiting results')).toBeInTheDocument();
+    expect(screen.queryByText(/Qualified/)).not.toBeInTheDocument();
+  });
+
+  it('reads again when a result or class changes under it', async () => {
+    vi.useFakeTimers();
+    const refreshEntries = vi.fn();
+    setData([makeEntry('e1', 'Maggie', [makeClass('a')])], { refreshEntries });
+    renderDogs();
+
+    mocks.changed.forEach(change => change());
+    await vi.advanceTimersByTimeAsync(DOG_DATA_REREAD_MS);
+
+    expect(refreshEntries).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to My Shows when there is nothing to list', () => {

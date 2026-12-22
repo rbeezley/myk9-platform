@@ -17,7 +17,6 @@ import { usePaperClaims } from '@/features/at-show/usePaperClaims';
 import { AddToCalendarDialog } from '@/features/calendar-subscribe';
 import { formatShortCalendarDate } from '@/lib/format/dates';
 import { leaveClassTarget } from '@/pages/MyEntriesPage/modules/classRowView';
-import { useMyShowsEntries } from '@/pages/MyEntriesPage/modules/useMyShowsEntries';
 import { useMyEntriesDialogs } from '@/pages/MyEntriesPage/modules/useMyEntriesDialogs';
 import { useResultReveal } from '@/pages/MyEntriesPage/modules/useResultReveal';
 import { MyEntriesDialogGroup } from '@/pages/MyEntriesPage/modules/MyEntriesDialogs';
@@ -44,6 +43,7 @@ import {
 } from '@/pages/MyEntriesPage/modules/showMoneyState';
 import { ShowDogCard } from './ShowDogCard';
 import { useShowEntriesViewChoice } from './useShowEntriesViewChoice';
+import { useShowDogData } from './useShowDogData';
 // The class status and money lines are My Shows' own, so are their styles.
 import '@/styles/myk9-my-shows.css';
 
@@ -70,7 +70,7 @@ function withoutMovedSources(dog: MyShowDog): MyShowDog {
 
 export function ShowDogEntries({ showId, byDay, movedUpFromByEntryId }: ShowDogEntriesProps) {
   const { user } = useAuthContext();
-  const data = useMyShowsEntries();
+  const data = useShowDogData(showId);
   const { entries, source, isLoading, isError, refreshing, refreshEntries } = data;
   const orders = useMemo(() => entries.filter(e => e.showId === showId), [entries, showId]);
   const group = useMemo(() => groupEntriesByShow(orders)[0], [orders]);
@@ -173,6 +173,7 @@ export function ShowDogEntries({ showId, byDay, movedUpFromByEntryId }: ShowDogE
             hasEditableOrders={editableOrders.length > 0}
             hasOrders={group.orders.length > 0}
             isPastShow={checkInContext.isPastShow}
+            onShowPage
             onOpenEdit={() => dialogs.openEdit(editableOrders)}
             onOpenReceipts={() => dialogs.openReceipt(group.orders, money.kind)}
             onAddToCalendar={() => setCalendarOpen(true)}

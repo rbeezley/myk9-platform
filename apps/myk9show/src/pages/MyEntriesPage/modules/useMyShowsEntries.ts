@@ -5,10 +5,13 @@
  * @module MyEntriesPage/modules/useMyShowsEntries
  */
 
+import { useCallback } from 'react';
+import { onlineManager } from '@tanstack/react-query';
 import { useCheckInMutation } from '@/hooks/mutations/useCheckInMutation';
 import { useInFlightCount } from '@/hooks/useInFlightCount';
 import { useRefreshOnReturn } from '@/hooks/useRefreshOnReturn';
-import { useMyEntriesData } from './useMyEntriesData';
+import { useMyEntriesData, type PersistCheckInStatusInput } from './useMyEntriesData';
+import { OFFLINE_CHECK_IN } from './myShowsCopy';
 
 export function useMyShowsEntries() {
   const checkInMutation = useCheckInMutation({ writer: 'self-checkin-rpc' });
@@ -16,7 +19,14 @@ export function useMyShowsEntries() {
   const { track: trackCheckIn, inFlight: checkInsInFlight } = useInFlightCount(
     checkInMutation.mutateAsync
   );
-  const entriesData = useMyEntriesData({ persistCheckInStatus: trackCheckIn });
+  // Self check-in is an online-only RPC. React Query would park it while offline with the row
+  // already reading "checked in", and a closed app would lose it, so refuse it up front.
+  const persistCheckInStatus = useCallback(
+    (input: PersistCheckInStatusInput) =>
+      onlineManager.isOnline() ? trackCheckIn(input) : Promise.reject(new Error(OFFLINE_CHECK_IN)),
+    [trackCheckIn]
+  );
+  const entriesData = useMyEntriesData({ persistCheckInStatus });
   // MYK9-1523: coming back to the page re-reads it, held only while a check-in
   // is saving (MYK9-1531: every in-flight check-in, not only the newest).
   // A return during the initial load needs no hold: `loadMyEntries` lets the

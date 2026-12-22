@@ -29,6 +29,9 @@ vi.mock('@/features/admin-system-health/useOperatorAlerts', () => ({
 vi.mock('@/features/admin-system-health/usePresenceSummary', () => ({
   usePresenceSummary: () => ({ data: undefined, isLoading: true, error: null, refetch: vi.fn() }),
 }));
+vi.mock('@/features/admin-system-health/usePresenceDay', () => ({
+  usePresenceDay: () => ({ data: undefined, isLoading: true, error: null, refetch: vi.fn() }),
+}));
 vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
   useRefundRequests: vi.fn(() => ({ data: [], isLoading: false, error: null })),
   useApproveRefundRequest: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),

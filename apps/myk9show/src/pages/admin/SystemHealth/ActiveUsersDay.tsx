@@ -1,0 +1,138 @@
+/**
+ * One day of signed-in accounts (MYK9-3351): the day's peak, the controls and the chart or table.
+ *
+ * INTENT: a failed read says so and shows no numbers. A quiet day reads as zero; a day or stretch
+ * with no count says no count was recorded. The card says what is counted, load-test users included.
+ */
+import { useState } from 'react';
+import {
+  buildSlots,
+  opensDuringDay,
+  peakSlot,
+  rangeWindow,
+  type PresenceRange,
+} from '@/features/admin-system-health/presenceDay';
+import { formatTime, formatWeekdayMonthDay } from '@/lib/format/dates';
+import { usePresenceDay } from '@/features/admin-system-health/usePresenceDay';
+import { ActiveUsersChart, ActiveUsersTable, CountStepper } from './ActiveUsersChart';
+import { ActiveUsersControls } from './ActiveUsersControls';
+
+/** Central, the same zone the daily peaks are grouped by. */
+const clockTime = (at: number | string) => formatTime(new Date(at), 'America/Chicago');
+
+export function ActiveUsersDay({
+  day,
+  showId,
+  shows,
+  onDay,
+  onShow,
+}: {
+  day: string | null;
+  showId: string | null;
+  shows: { show_id: string; name: string }[];
+  onDay: (day: string | null) => void;
+  onShow: (showId: string | null) => void;
+}) {
+  const { data, isLoading, error, refetch, dataUpdatedAt } = usePresenceDay(day, showId);
+  const [picked, setPicked] = useState<PresenceRange>('full');
+  const [asTable, setAsTable] = useState(false);
+
+  if (isLoading) return <p className="text-sm text-muted-foreground">Loading the day chart</p>;
+  if (error || !data) {
+    return (
+      <p className="text-sm text-destructive">
+        Couldn&rsquo;t read this day&rsquo;s counts.{' '}
+        <button
+          type="button"
+          className="underline underline-offset-4"
+          onClick={() => void refetch()}
+        >
+          Try again
+        </button>{' '}
+        {day !== null && (
+          <button
+            type="button"
+            className="underline underline-offset-4"
+            onClick={() => onDay(null)}
+          >
+            Back to today
+          </button>
+        )}
+      </p>
+    );
+  }
+
+  // Judge "not counted yet" against when the counts were read, not against a later render.
+  const now = dataUpdatedAt;
+  const slots = buildSlots(data, now);
+  const peak = peakSlot(slots);
+  const opens = opensDuringDay(data);
+  const opensAt = opens && data.entry_opens_at ? Date.parse(data.entry_opens_at) : null;
+  const ranges: { id: PresenceRange; label: string }[] = [{ id: 'full', label: 'Full day' }];
+  if (opens) ranges.unshift({ id: 'opening', label: 'Around opening' });
+  if (data.day === data.today) ranges.push({ id: 'recent', label: 'Last 2 hours' });
+  const range = ranges.some(r => r.id === picked) ? picked : 'full';
+  const bounds = rangeWindow(data, range, now);
+  const visible = slots.filter(s => s.t >= bounds[0] && s.t <= bounds[1]);
+  const showName = shows.find(s => s.show_id === showId)?.name ?? 'all shows';
+  const startsUnclear =
+    data.zeros_recorded_since === null ||
+    Date.parse(data.day_start) < Date.parse(data.zeros_recorded_since);
+  const summaryText = peak ? `peak ${peak.users} at ${clockTime(peak.t)}` : 'no count was recorded';
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <p className="flex items-baseline gap-2">
+          <span className="font-mono text-3xl font-semibold tabular-nums">
+            {peak ? peak.users : '-'}
+          </span>
+          <span className="text-sm text-muted-foreground">
+            {peak && peak.users > 0
+              ? `peak on ${formatWeekdayMonthDay(data.day)}, at ${clockTime(peak.t)}`
+              : peak
+                ? `nobody was counted on ${formatWeekdayMonthDay(data.day)}`
+                : `no count was recorded on ${formatWeekdayMonthDay(data.day)}`}
+          </span>
+        </p>
+        {data.last_count_at && (
+          <p className="text-xs text-muted-foreground">
+            Last count {clockTime(data.last_count_at)} Central, every 5 minutes
+          </p>
+        )}
+      </div>
+      <ActiveUsersControls
+        day={data.day}
+        today={data.today}
+        onDay={onDay}
+        shows={shows}
+        showId={showId}
+        onShow={onShow}
+        ranges={ranges}
+        range={range}
+        onRange={setPicked}
+        asTable={asTable}
+        onAsTable={setAsTable}
+      />
+      {asTable ? (
+        <ActiveUsersTable slots={slots} opensAt={opensAt} />
+      ) : (
+        <>
+          <ActiveUsersChart
+            slots={visible}
+            bounds={bounds}
+            opensAt={opensAt}
+            label={`Signed-in accounts on ${formatWeekdayMonthDay(data.day)}, ${showName}, Central time: ${summaryText}.`}
+          />
+          <CountStepper slots={visible} />
+        </>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Signed-in accounts that had the app open in the 5 minutes before a count. One account on two
+        devices counts once, and a show counts only devices inside it. Load-test users are included.
+        A spike shorter than 5 minutes can be missed. A shaded gap means no count was recorded.
+        {startsUnclear && ' On this day, a quiet time and a missed count may look the same.'}
+      </p>
+    </div>
+  );
+}

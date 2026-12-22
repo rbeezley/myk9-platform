@@ -84,20 +84,26 @@ begin
   end if;
   raise notice 'PASS: sampler counts only the last 5 minutes';
 
-  -- Nobody active: no sample row, and a day-old presence row is pruned.
+  -- Nobody active: a zero sample row (MYK9-3351), and a day-old presence row is pruned.
   delete from public.app_presence;
   delete from public.presence_samples;
   insert into public.app_presence (user_id, last_seen_at) values (u3, now() - interval '2 days');
-  if public.sample_app_presence() is distinct from 0 or exists (select 1 from public.presence_samples) then
-    raise exception 'FAIL: zero active users must not store a sample';
+  -- Separate statements: a subquery in the same expression would not see the sampler's own insert.
+  n := public.sample_app_presence();
+  if n is distinct from 0
+     or (select count(*) from public.presence_samples where active_users = 0 and zeros_recorded) is distinct from 1 then
+    raise exception 'FAIL: a run with nobody active must store one zero sample';
   end if;
   if exists (select 1 from public.app_presence) then
     raise exception 'FAIL: presence row older than a day must be pruned';
   end if;
-  raise notice 'PASS: zero activity stores nothing; stale rows pruned';
+  raise notice 'PASS: zero activity stores a zero sample; stale rows pruned';
+  -- The next run lands in the same minute, so clear this one before reusing the table.
+  delete from public.presence_samples;
 
   -- Samples older than 90 days are pruned.
-  insert into public.presence_samples values (now() - interval '91 days', 5), (now() - interval '89 days', 7);
+  insert into public.presence_samples (sampled_at, active_users)
+  values (now() - interval '91 days', 5), (now() - interval '89 days', 7);
   perform public.sample_app_presence();
   if exists (select 1 from public.presence_samples where active_users = 5)
      or not exists (select 1 from public.presence_samples where active_users = 7) then
@@ -133,7 +139,7 @@ begin
   create or replace function public.is_site_admin() returns boolean language sql as 'select true';
   delete from public.presence_samples;
   delete from public.presence_show_samples;
-  insert into public.presence_samples values
+  insert into public.presence_samples (sampled_at, active_users) values
     (base - interval '3 hours', 10), (base - interval '2 hours', 40),
     (base - interval '1 hours', 40), (base - interval '9 days', 6);
   -- A deleted show with a huge peak must not appear; two live shows rank by most recent activity.

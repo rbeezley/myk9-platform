@@ -106,3 +106,31 @@ describe('PosterLandingPage — entry CTA count (MYK9-633)', () => {
     }
   });
 });
+
+describe('PosterLandingPage — facts on the bill', () => {
+  const show = {
+    id: 'show-1',
+    name: baseData.showName,
+    startDate: '2099-03-01',
+    preEntryFee: '30',
+    dayOfShowFee: '35',
+    earlyDiscountEndsOn: '2020-01-01',
+  };
+
+  it('prints the price a new entry pays today, not an ended early discount', () => {
+    const { container } = render(
+      <PosterLandingPage show={show as never} trial={null} allTrials={[]} hasEntryClassInventory />
+    );
+
+    expect(container.querySelector('.po-price dd')?.textContent).toContain('$35');
+  });
+
+  it('offers no Classes link when there are no classes to show', () => {
+    const { container } = render(
+      <PosterLandingPage show={show as never} trial={null} allTrials={[]} hasEntryClassInventory />
+    );
+
+    expect(container.querySelector('.po-sticky-nav a[href="#classes"]')).toBeNull();
+    expect(container.querySelector('.po-sticky-nav a[href="#offered-classes"]')).toBeNull();
+  });
+});

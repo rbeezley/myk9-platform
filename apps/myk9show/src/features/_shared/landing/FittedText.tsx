@@ -50,11 +50,9 @@ export function FittedText({
     };
 
     fit();
-    let cancelled = false;
-    // The web font is wider than its fallback: fit again once it has loaded.
-    void document.fonts?.ready.then(() => {
-      if (!cancelled) fit();
-    });
+    // The web font is wider than its fallback: fit again whenever a face finishes loading. The
+    // page adds its stylesheet after this runs, so `fonts.ready` alone resolves too early.
+    document.fonts?.addEventListener?.('loadingdone', fit);
     // A phone's address bar resizes the height alone, which cannot change the fit.
     let width = window.innerWidth;
     const refit = () => {
@@ -64,7 +62,7 @@ export function FittedText({
     };
     window.addEventListener('resize', refit);
     return () => {
-      cancelled = true;
+      document.fonts?.removeEventListener?.('loadingdone', fit);
       window.removeEventListener('resize', refit);
     };
   }, [text, max, phoneMax, min, maxHeight]);

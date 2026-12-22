@@ -9,6 +9,9 @@ import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSect
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
+import { showEntryWindow } from '@/features/_shared/landing/entryWindowContext';
+import { listedEntryFee } from '@/components/shows/overview/quickInfoLabels';
+import { formatFee } from '@/utils/format';
 import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
 import { posterSpacing } from '../tokens';
@@ -83,15 +86,26 @@ export function PosterLandingPage({
     color: pagePalette.ink,
   } as CSSProperties;
 
+  // The price a new entry pays today, as the browse card and the wizard have it (MYK9-3179): an
+  // ended early discount must not stay on the bill.
+  const todayFee = show ? listedEntryFee(show, showEntryWindow(show)) : null;
+  const heroFee =
+    todayFee === null
+      ? data.fees[0]
+      : { label: 'Entry', amount: formatFee(todayFee), sub: 'per dog, per trial' };
+
   // The strip offers Enter only once the hero's button has scrolled off the top.
   const enterRef = useRef<HTMLAnchorElement>(null);
   const [enterScrolledAway, setEnterScrolledAway] = useState(false);
   useEffect(() => {
     const button = enterRef.current;
     if (!button || typeof IntersectionObserver === 'undefined') return undefined;
-    const observer = new IntersectionObserver(([entry]) => {
-      setEnterScrolledAway(!entry!.isIntersecting && entry!.boundingClientRect.top < 0);
-    });
+    // The bottom margin counts everything below the fold as in view, so a jump from above the
+    // button to past it still reports.
+    const observer = new IntersectionObserver(
+      ([entry]) => setEnterScrolledAway(!entry!.isIntersecting),
+      { rootMargin: '0px 0px 1000000px 0px' }
+    );
     observer.observe(button);
     return () => observer.disconnect();
   }, [canEnterOnline]);
@@ -99,7 +113,7 @@ export function PosterLandingPage({
   const navLinks = [
     { href: '#particulars', label: 'Facts' },
     ...(data.judges.length > 0 ? [{ href: '#judges', label: 'Judges' }] : []),
-    { href: '#classes', label: 'Classes' },
+    ...(classesHref ? [{ href: classesHref, label: 'Classes' }] : []),
     ...(data.accommodations.length > 0 ? [{ href: '#plan', label: 'Where to stay' }] : []),
     ...(data.secretaryName || data.officers.length > 0
       ? [{ href: '#who', label: 'Contacts' }]
@@ -138,7 +152,7 @@ export function PosterLandingPage({
         trialEndDate={data.trialEndDate}
         venueCity={data.venueCity}
         venueLine={data.venueName ?? data.venueAddress}
-        fee={data.fees[0]}
+        fee={heroFee}
         entryCloseDate={data.entryCloseDate}
         entryWindow={data.entryWindow}
         timezone={data.timezone}
@@ -199,7 +213,7 @@ export function PosterLandingPage({
           secretaryName={data.secretaryName}
           secretaryEmail={data.secretaryEmail}
         />
-        <div id="classes">
+        <div className="po-classes">
           <OfferedClassesSection show={show} className="po-section" />
         </div>
 

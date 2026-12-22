@@ -44,7 +44,7 @@
   }
 }
 
-[data-poster][data-poster-page] #classes > section {
+[data-poster][data-poster-page] .po-classes > section {
   max-width: 1280px;
   margin: 0 auto;
   padding: 56px 32px;
@@ -456,7 +456,7 @@
     height: 132px;
   }
 
-  [data-poster][data-poster-page] #classes > section {
+  [data-poster][data-poster-page] .po-classes > section {
     padding: 40px 20px;
   }
 

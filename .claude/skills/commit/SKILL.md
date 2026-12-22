@@ -74,7 +74,9 @@ If the change ADDS lines to an existing file, also run `pnpm qa:code-quality-rat
 
 For **micro** follow-ups, run only the focused tests the change touches and let CI provide the broad signal after push.
 
-For **low-risk** and **high-risk** changes, test scope is decided in two passes: **path-based overrides first**, then **count-based fallback**. Overrides exist because file count is a poor proxy for blast radius — a 1-file change to a shared package or RBAC context can break everything, while a 10-file dashboard refactor is well-contained.
+**Never run the whole app suite locally** (owner, 2026-12-22). CI runs all of it, shuffled, on every non-draft PR, so a local run tests the same thing twice. Locally run related tests, typecheck and lint.
+
+For **low-risk** and **high-risk** changes, pick related tests in two passes: **path-based additions first**, then **the related run**. The additions exist because `vitest related` follows imports only.
 
 List changed source files (excluding test files AND prose/data files that have no executable surface):
 
@@ -87,47 +89,27 @@ CHANGED=$(git diff --name-only HEAD | grep -vE "$TESTS" | grep -vE "$PROSE")
 
 If `CHANGED` is empty (the diff is entirely prose, test edits, or low-stakes data), skip Step 1b with a logged note: "docs/data-only diff, no test run needed."
 
-#### Pass 1: Path-based overrides (apply BEFORE counting)
+#### Pass 1: Path-based additions
 
-Walk `$CHANGED` and classify. If any file matches an override, run that scope; multiple overrides combine (union of scopes).
+Walk `$CHANGED`. Every match adds to the run; multiple matches combine.
 
-| Path pattern                                                                                            | Run                                                                           | Why                                                                                                                                                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/*/src/**`                                                                                     | The package's suite AND the myK9Show full suite                               | Shared packages are consumed by the app; consumer-side breakage isn't covered by the package's own tests. Rebuild first (`pnpm --filter @myk9/<pkg> build`) — app tests import the built `dist`; `pnpm qa:dist-fresh` fails if any is stale, and `pnpm test` in the app runs it automatically. |
-| `apps/myk9show/src/{lib,contexts}/**`                                                                   | myK9Show full suite                                                           | Cross-cutting utilities and React contexts ripple through every screen                                                                                                                                                                                                                         |
-| `apps/*/vite.config.*`, `apps/*/tsconfig*.json`, root `tsconfig*.json`, root `*.config.{ts,js,mjs,cjs}` | myK9Show full suite                                                           | Build/type-system config affects every compilation unit                                                                                                                                                                                                                                        |
-| `supabase/migrations/**`                                                                                | `apps/myk9show/src/test/database/` contract suite AND the myK9Show full suite | Schema changes break queries silently. Behavioral SQL tests run only in CI (no local container runtime), so registering one is not the same as having run it.                                                                                                                                  |
-| `supabase/functions/**`                                                                                 | The function's tests AND the myK9Show full suite if client code calls it      | Edge functions are an API boundary. A new edge-function test must be registered in BOTH `vitest.config.ts` `include` and `tsconfig.edge-tests.json`.                                                                                                                                           |
+| Path pattern             | Also run                                                                                    | Why                                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/*/src/**`      | The package's suite AND the app tests that use the changed export (find them by name)       | `related` cannot follow the app into a built `dist`. Rebuild first (`pnpm --filter @myk9/<pkg> build`); `pnpm qa:dist-fresh` fails if any is stale.           |
+| `supabase/migrations/**` | `apps/myk9show/src/test/database/` contract suite AND tests naming the changed table or RPC | Schema changes break queries silently. Behavioral SQL tests run only in CI (no local container runtime), so registering one is not the same as having run it. |
+| `supabase/functions/**`  | The function's tests AND the tests of client code that calls it                             | Edge functions are an API boundary. A new edge-function test must be registered in BOTH `vitest.config.ts` `include` and `tsconfig.edge-tests.json`.          |
 
-If an override fires, log which one and skip Pass 2. Example log line:
+#### Pass 2: Related tests
 
-```
-Test scope: myK9Show full suite (override: apps/myk9show/src/contexts/AuthContext.tsx → contexts override)
-```
-
-#### Pass 2: Count-based fallback (only if no override fired)
-
-Count `$CHANGED` files.
-
-**If >3 source files → run the full app suite**, redirected so the real exit status is visible:
+Give `vitest related` the changed app source files (paths relative to `apps/myk9show`); it runs every test file that imports them, directly or not:
 
 ```bash
 LOGS="$(git rev-parse --show-toplevel)/.logs"; mkdir -p "$LOGS"
-cd apps/myk9show && pnpm vitest run --reporter=default --exclude '**/integration/**' --exclude '**/debug-*.test.*' > "$LOGS/suite.log" 2>&1; echo "EXIT=$?"
-grep -E '^ (Test Files|Tests) ' "$LOGS/suite.log"
+cd apps/myk9show && pnpm vitest related <changed files> --run > "$LOGS/related.log" 2>&1; echo "EXIT=$?"
+grep -E '^ (Test Files|Tests) ' "$LOGS/related.log"
 ```
 
-**If ≤3 source files → run related tests only.** Identify test files related to the modified source files:
-
-- For `src/components/Foo.tsx` → look for `Foo.test.tsx`, `Foo.test.ts`
-- For `src/services/Bar.ts` → look for `Bar.test.ts`
-- For `src/hooks/useBaz.ts` → look for `useBaz.test.ts`
-
-If related test files exist, run them together in one targeted Vitest invocation:
-
-```bash
-cd apps/myk9show && pnpm vitest run <test-file> --reporter=verbose
-```
+Config changes (`vite.config.*`, `tsconfig*.json`, root `*.config.*`) have no importers: typecheck and lint locally and let CI run the suite.
 
 **If no related test files exist** for a changed source file — do NOT silently skip. Log it as a visible coverage gap before proceeding:
 
@@ -144,20 +126,16 @@ For UI/state bugs, prefer extracting pure state helpers and testing those direct
 
 #### Shuffled runs for any test you added or touched
 
-CI runs vitest with `--sequence.shuffle`; local runs do not. Run the **whole** suite shuffled before pushing a new or changed test — a hand-picked subset cannot show a leak between files, and `pnpm test --sequence.shuffle` never reaches vitest (pnpm claims the flag).
+CI runs vitest with `--sequence.shuffle`; local runs do not. Before pushing a new or changed test, shuffle it with the files that share its module. `pnpm test --sequence.shuffle` never reaches vitest (pnpm claims the flag).
 
-**How many times: scope it to the risk.** Detection is `1 - 0.5^n` per ordered file pair, so one run 50%, three 88%, six 98%.
-
-- **1 whole-suite run**, always. Extra whole-suite runs mostly test other people's leaks.
-- **Plus 10 targeted runs** when the change adds or touches a module-scope variable (a memo, cache, singleton, module-scope `let`), and add an O(1) `beforeEach` reset. Vitest gives each file its own module registry, so a leak through that variable can only pass between files that both import the module: shuffle exactly those with `pnpm vitest related <module> --run --sequence.shuffle`, which picks every test file that imports it, directly or not. Ten runs reach `1 - 0.5^10` (99.9%); `related` on `src/providers/syncCadence.ts` (38 files) took about a minute. Six whole-suite runs reached 98% in over an hour (MYK9-1923, 2026-11-13).
-- **6+ whole-suite runs instead** when the change writes state OUTSIDE the module: `window`, `globalThis`, `localStorage`, IndexedDB, `process.env`, the filesystem. That state can reach a file that never imports the module, so `related` does not cover it. `src/test/setup.ts` resets IndexedDB and localStorage before each test, which helps but is not proof. CI will not cover you here: `--shard=i/6` partitions files by `sha1(path)` deterministically, so files in different shards never share a process and CI can never see a leak between them.
+- **1 shuffled related run**, always: `pnpm vitest related <module> --run --sequence.shuffle`.
+- **10 runs** when the change adds or touches a module-scope variable (a memo, cache, singleton, module-scope `let`) or writes state outside the module (`window`, `globalThis`, storage, IndexedDB, `process.env`, files), and add an O(1) `beforeEach` reset. Detection is `1 - 0.5^n` per ordered file pair, so ten runs reach 99.9%.
 
 ```bash
 LOGS="$(git rev-parse --show-toplevel)/.logs"; mkdir -p "$LOGS"
-cd apps/myk9show && pnpm vitest run --sequence.shuffle > "$LOGS/shuffle.log" 2>&1; echo "EXIT=$?"
-# Only when the change adds module-scope mutable state (path relative to apps/myk9show):
-# `related` also exits non-zero when no test imports the module: a gap to fix, not a pass.
-FAILED=0; for i in $(seq 10); do pnpm vitest related src/<module>.ts --run --sequence.shuffle > "$LOGS/shuffle-related-$i.log" 2>&1 || { FAILED=$i; break; }; done; echo "FAILED_RUN=$FAILED"
+# Path relative to apps/myk9show. `related` also exits non-zero when no test
+# imports the module: a gap to fix, not a pass.
+cd apps/myk9show && FAILED=0; for i in $(seq 10); do pnpm vitest related src/<module>.ts --run --sequence.shuffle > "$LOGS/shuffle-related-$i.log" 2>&1 || { FAILED=$i; break; }; done; echo "FAILED_RUN=$FAILED"
 ```
 
 #### Failure handling (both passes)

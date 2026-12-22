@@ -27,6 +27,7 @@ import { logger } from '@/services/LoggingService';
 import '@/styles/myk9-show-details.css';
 
 import DogHero from './DogHero';
+import DogCareer from './DogCareer';
 import DogIdentityRail from './DogIdentityRail';
 import DogDetailsTabs from './DogDetailsTabs';
 import DogDialogs from './DogDialogs';
@@ -373,6 +374,7 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
           onStatusDialogOpen={canEditDog ? openStatusDialog : undefined}
           headingRef={headingRef}
           enterShowHref={enterShowHref}
+          career={<DogCareer dogId={updatedDog.id} seesWholeHistory={isPrimaryOwner} />}
         />
         {/* About sits beside the content where the page has room for both, below it where it
             does not. Measured on this box, so a list's detail pane decides for itself. */}

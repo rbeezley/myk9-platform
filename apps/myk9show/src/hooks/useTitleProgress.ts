@@ -107,6 +107,7 @@ export function useTitleProgress(dogId: string) {
   return {
     progressBySport,
     templates,
+    titles: allTitles,
     isLoading,
     isError,
     refetch,

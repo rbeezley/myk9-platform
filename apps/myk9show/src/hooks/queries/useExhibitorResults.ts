@@ -180,7 +180,14 @@ async function fetchExhibitorResults(dogIds: string[]) {
  * through that many presentational components is more forgettable, not less.
  * Reading it inside the hook means no caller can omit it at all (MYK9-429).
  */
-export function useExhibitorResults(dogId?: string) {
+export function useExhibitorResults(
+  dogId?: string,
+  /**
+   * False for a reader that only shares the cache, so an open dog page keeps one poll timer and
+   * one replica subscription for this costly read however many parts of it show results.
+   */
+  { refreshWhileOpen = true }: { refreshWhileOpen?: boolean } = {}
+) {
   const viewerId = useViewerId();
   const dogsQuery = useDogsQuery();
   const profileQuery = useExhibitorProfile();
@@ -205,7 +212,11 @@ export function useExhibitorResults(dogId?: string) {
   // full career each time: the view has no stable delta key (Phase 4 item 1 of
   // docs/plan-show-day-db-load.md would give one).
   const pollMs = useOpenDogPagePollMs();
-  useExhibitorResultsReplicaRefresh(queryKey, sortedIds, Boolean(dogId) && dogIds.length > 0);
+  useExhibitorResultsReplicaRefresh(
+    queryKey,
+    sortedIds,
+    refreshWhileOpen && Boolean(dogId) && dogIds.length > 0
+  );
 
   const resultsQuery = useQuery({
     queryKey,
@@ -219,7 +230,7 @@ export function useExhibitorResults(dogId?: string) {
     ...(dogId
       ? {
           staleTime: OPEN_DOG_PAGE_STALE_MS,
-          refetchInterval: pollMs,
+          refetchInterval: refreshWhileOpen ? pollMs : false,
           refetchIntervalInBackground: false,
         }
       : {}),

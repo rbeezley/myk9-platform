@@ -1,6 +1,6 @@
 /**
- * TitleProgressSection — a compact Overview orientation summary. The Titles tab
- * owns the individual tracks, progress bars, and earned title detail.
+ * Overview's "Working toward": a ring for each title closest to done. The Titles tab owns the
+ * trails and the runs behind them.
  *
  * Premium-only, mounted by DogDetailsTabs. INTENT: free users see no teaser
  * here — the Titles tab's locked-view treatment is the single upgrade path for Title
@@ -11,22 +11,26 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Award } from 'lucide-react';
 import { useTitleProgress } from '@/hooks/useTitleProgress';
+import ProgressRing from '@/components/dogs/DogDetails/TitleTracking/ProgressRing';
+import { useDogSectionHref } from './useDogDetailsNavigation';
 
 interface TitleProgressSectionProps {
   dogId: string;
 }
 
 const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId }) => {
-  const { progressBySport, earnedAbbreviations, isLoading } = useTitleProgress(dogId);
-  const tracks = Object.values(progressBySport).flat();
-  // Must stay byte-identical to the Titles tab's SportTitleGroup `inProgress` filter:
-  // titleEngine step 6 can mark an UNEARNED title superseded, so adding
-  // `!isSuperseded` here makes Overview under-count what Titles lists.
-  const inProgressCount = tracks.filter(
-    t => !t.isEarned && t.prerequisiteMet && t.earnedLegs > 0
-  ).length;
+  const { progressBySport, isLoading } = useTitleProgress(dogId);
+  const titlesHref = useDogSectionHref('titles');
+  // Champion and level titles count element titles, not runs, so they get no ring here.
+  const closest = Object.values(progressBySport)
+    .flat()
+    .filter(
+      t =>
+        !t.isEarned && t.prerequisiteMet && t.earnedLegs > 0 && t.requiredElementTitles.length === 0
+    )
+    .sort((a, b) => b.percentage - a.percentage)
+    .slice(0, 3);
 
   if (isLoading) {
     return (
@@ -36,25 +40,31 @@ const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId }) =>
       </section>
     );
   }
-  if (inProgressCount === 0 && earnedAbbreviations.length === 0) return null;
+  if (closest.length === 0) return null;
 
   return (
     <section>
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold flex items-center gap-2">
-          <Award className="h-4 w-4 text-primary" aria-hidden />
-          Title progress
-        </h2>
+        <h2 className="text-base font-semibold">Working toward</h2>
         <Link
-          to={`/dogs/${dogId}?section=titles`}
+          to={titlesHref}
+          replace
           className="inline-flex min-h-11 items-center text-sm text-primary hover:underline"
         >
-          See full progress
+          All titles
         </Link>
       </div>
+      <ul className="dog-rings">
+        {closest.map(title => (
+          <li key={title.titleId} className="dog-rings-item">
+            <ProgressRing have={title.earnedLegs} need={title.requiredLegs} />
+            <span className="font-semibold">{title.abbreviation}</span>
+            <span className="text-sm text-muted-foreground">{title.fullName}</span>
+          </li>
+        ))}
+      </ul>
       <p className="mt-2 text-sm text-muted-foreground">
-        {inProgressCount} {inProgressCount === 1 ? 'title' : 'titles'} in progress ·{' '}
-        {earnedAbbreviations.length} {earnedAbbreviations.length === 1 ? 'title' : 'titles'} earned
+        myK9&rsquo;s count of qualifying runs recorded here.
       </p>
     </section>
   );

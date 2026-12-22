@@ -202,8 +202,8 @@ describe('DogDetailsMain — owner resolution', () => {
 
     // Owner name appears in both the property sidebar and the associations sidebar
     expect(screen.getAllByText('Jane Smith').length).toBeGreaterThanOrEqual(1);
-    // Supabase should NOT have been called because the owner was in the store
-    expect(mockFrom).not.toHaveBeenCalled();
+    // The person should not be looked up, because the owner was in the store
+    expect(mockFrom).not.toHaveBeenCalledWith('people');
   });
 
   // The rail's owner name goes to /people/:id, which only SECRETARY and SITE_ADMIN may open.

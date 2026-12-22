@@ -142,6 +142,45 @@ async function settle(page: Page) {
   await page.waitForTimeout(1500);
 }
 
+const FONT_HOSTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+
+/** A fallback face would compare as a false difference, or hide a real one: fail instead. */
+function watchFontRequests(page: Page): string[] {
+  const failed: string[] = [];
+  page.on('requestfailed', request => {
+    if (FONT_HOSTS.test(request.url())) failed.push(request.url());
+  });
+  page.on('response', response => {
+    if (FONT_HOSTS.test(response.url()) && !response.ok()) failed.push(response.url());
+  });
+  return failed;
+}
+
+/** Wait until the faces the style asked Google Fonts for are the ones on screen. */
+async function expectStyleFontsLoaded(page: Page) {
+  await page.waitForFunction(
+    () => {
+      const links = [
+        ...document.querySelectorAll<HTMLLinkElement>('link[href*="fonts.googleapis.com/css"]'),
+      ];
+      const wanted = links.flatMap(link =>
+        new URL(link.href).searchParams.getAll('family').map(family => family.split(':')[0])
+      );
+      const faces = [...document.fonts];
+      return (
+        wanted.length > 0 &&
+        links.every(link => link.sheet) &&
+        faces.every(face => face.status !== 'loading' && face.status !== 'error') &&
+        faces.some(
+          face => face.status === 'loaded' && wanted.includes(face.family.replaceAll('"', ''))
+        )
+      );
+    },
+    undefined,
+    { timeout: 60_000 }
+  );
+}
+
 test.describe('public show page, every style', () => {
   test.skip(!process.env.PUBLIC_STYLE_VISUAL, 'run with scripts/qa/public-style-visual.sh');
   test.use({ reducedMotion: 'reduce', serviceWorkers: 'block' });
@@ -153,12 +192,15 @@ test.describe('public show page, every style', () => {
         await page.clock.setFixedTime(NOW);
         await page.setViewportSize(viewport);
         await routeFixture(page, style);
+        const failedFonts = watchFontRequests(page);
         await page.goto(`/shows/${SHOW_ID}`, { waitUntil: 'domcontentloaded', timeout: 200_000 });
         await expect(page.getByText('Heartland Scent Work Club').first()).toBeVisible({
           timeout: 120_000,
         });
         await expect(page.locator('#offered-classes')).toBeAttached({ timeout: 30_000 });
         await settle(page);
+        await expectStyleFontsLoaded(page);
+        expect(failedFonts, 'every web font request must succeed').toEqual([]);
         await expect(page).toHaveScreenshot(`${style}-${size}.png`, {
           fullPage: true,
           animations: 'disabled',

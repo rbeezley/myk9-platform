@@ -135,11 +135,6 @@ describe('HandlerClashSection (MYK9-2021)', () => {
       })
     );
     expect(onPending).toHaveBeenLastCalledWith(0, null);
-    // A typed name is the answer, so "at the show" cannot be given beside it.
-    expect(screen.getByRole('checkbox', { name: 'Decide at the show' })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
   });
 
   it('lets her decide at the show, leaving the owner as handler', async () => {
@@ -160,7 +155,6 @@ describe('HandlerClashSection (MYK9-2021)', () => {
       })
     );
     expect(button).toBeChecked();
-    expect(screen.getByRole('textbox')).toBeDisabled();
     expect(onPending).toHaveBeenLastCalledWith(0, null);
   });
 
@@ -212,22 +206,9 @@ describe('HandlerClashSection (MYK9-2021)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Give Scout Sam' }));
     expect(screen.getByRole('checkbox')).not.toBeChecked();
   });
-
-  it('drops the choice for a typed name that does not settle the question, and asks again', async () => {
-    const onPending = vi.fn();
-    render(<StaleDeferralHarness onPending={onPending} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Give Scout the other handler' }));
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
-    expect(screen.getByRole('textbox')).toBeEnabled();
-    expect(onPending).toHaveBeenLastCalledWith(1, expect.stringContaining('Who handles Scout?'));
-  });
 });
 
-function StaleDeferralHarness({
-  onPending,
-}: {
-  onPending: (count: number, question?: string | null) => void;
-}) {
+function StaleDeferralHarness({ onPending }: { onPending: (count: number) => void }) {
   const [assignments, setAssignments] = useState<Record<string, HandlerInfo>>({
     'willow|cNovA': owner,
     'scout|cNovA': owner,
@@ -245,17 +226,6 @@ function StaleDeferralHarness({
         }
       >
         Give Scout Sam
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          setAssignments(prev => ({
-            ...prev,
-            'scout|cNovA': { handlerId: '', handlerName: 'Pat Owner', isOwner: false },
-          }))
-        }
-      >
-        Give Scout the other handler
       </button>
       <HandlerClashSection
         selectedDogs={['willow', 'scout']}

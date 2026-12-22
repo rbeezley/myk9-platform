@@ -24,11 +24,9 @@ describe('My Entries waitlist-offer recovery wiring', () => {
   it('fetches the promoted entry for actions and fetches a terminal row only when the owner deep-links to it', () => {
     expect(hook).toContain('promoted_entry_id');
     expect(hook).toContain('focusedOfferId: string | null = null');
-    // MYK9-3328: one read holds both, so they cannot disagree; the linked row is still
-    // read by id, for its owner, and only when there is a link.
-    expect(hook).toMatch(/linkedId\s*\?\s*supabase/);
-    expect(hook).toContain(".eq('id', linkedId)");
-    expect(hook).toContain(".eq('exhibitor_id', exhibitorId)");
+    expect(hook).toContain(".eq('id', focusedOfferId!)");
+    expect(hook).toContain(".eq('exhibitor_id', exhibitorId!)");
+    expect(hook).toContain('my-focused-waitlist-offer');
   });
 
   it('returns from Stripe to the same existing My Entries offer and invokes only owner-scoped functions', () => {

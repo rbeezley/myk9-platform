@@ -75,9 +75,49 @@ function payAtShowDueCents(order: MyEntry): number {
   return order.balance?.payAtShowDueCents ?? Math.round(order.totalFee * 100);
 }
 
-/** Whether this order still owes money, online or at the show, by the order balance. */
-export function orderOwesMoney(order: MyEntry): boolean {
+/** The card-derived receipt's Payment Status badge: its words and its colour. */
+export interface CardReceiptPaymentStatus {
+  label: string;
+  tone: 'paid' | 'pending';
+}
+
+/**
+ * Whether the order still owes anything. The balance's own amounts win when
+ * there is one: a past show's pending row drops out of the pay prompts but
+ * still counts in the balance, and that debt is still owed.
+ */
+function stillOwes(order: MyEntry): boolean {
+  if (order.balance) {
+    return order.balance.onlineDueCents > 0 || order.balance.payAtShowDueCents > 0;
+  }
   return onlineDueCents(order) > 0 || payAtShowDueCents(order) > 0;
+}
+
+/**
+ * The Payment Status badge on the card-derived receipt (MYK9-3325).
+ *
+ *  - A move-up whose money root has not replicated has a balance nobody can
+ *    vouch for, so the badge keeps the order's own status and claims nothing
+ *    settled.
+ *  - Any money still owed reads "Pending", whatever the order's status says.
+ *  - Otherwise the badge prints the show header's words (`settledOrderFacts`),
+ *    so a class waiting on the waitlist with nothing paid reads "Nothing due
+ *    now", never "Pending". Only an open waitlist offer ("Payment needed")
+ *    keeps the pending colour.
+ */
+export function cardReceiptPaymentStatus(
+  order: MyEntry,
+  orderIsPaid: boolean
+): CardReceiptPaymentStatus {
+  if (order.balance?.moneyRootUnresolved) {
+    return orderIsPaid ? { label: 'Paid', tone: 'paid' } : { label: 'Pending', tone: 'pending' };
+  }
+  if (stillOwes(order)) return { label: 'Pending', tone: 'pending' };
+  const facts = settledOrderFacts([order]);
+  return {
+    label: facts.join(' · '),
+    tone: facts.includes('Payment needed') ? 'pending' : 'paid',
+  };
 }
 
 export function describeOrderReceiptMoney(order: MyEntry): string {

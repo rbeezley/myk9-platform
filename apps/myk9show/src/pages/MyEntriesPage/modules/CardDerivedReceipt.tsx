@@ -13,8 +13,8 @@ import React from 'react';
 import { EntryReceipt } from '@/components/entries/EntryReceipt';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { MyEntry, ReceiptDialogState } from './my-entries-types';
-import { orderOwesMoney } from './orderReceiptMoney';
-import { settledOrderFacts, unpaidWaitlistedIds } from './settledMoneyWord';
+import { cardReceiptPaymentStatus } from './orderReceiptMoney';
+import { unpaidWaitlistedIds } from './settledMoneyWord';
 
 /**
  * A receipt built from the replicated card alone. This is the document that
@@ -47,16 +47,10 @@ export const CardDerivedReceipt: React.FC<CardDerivedReceiptProps> = ({
     entry.paymentStatus === PaymentStatus.PAID_BY_CHECK ||
     entry.paymentStatus === PaymentStatus.PAID_BY_CASH;
   // MYK9-3325: a class waiting on the waitlist with nothing paid owes nothing
-  // yet, so its fee stays out of the total. When nothing is owed, the badge
-  // prints the show header's own words (`settledOrderFacts`), never "Pending".
+  // yet, so its fee stays out of the total; the badge says so in the show
+  // header's words (`cardReceiptPaymentStatus`).
   const nothingDueIds = unpaidWaitlistedIds([entry]);
-  const owes = orderOwesMoney(entry);
-  const paymentStatus = owes
-    ? isPaid
-      ? 'Paid'
-      : 'Pending'
-    : settledOrderFacts([entry]).join(' · ');
-  const paymentTone = owes && !isPaid ? 'pending' : 'paid';
+  const payment = cardReceiptPaymentStatus(entry, isPaid);
   const exhibitorName = user?.user_metadata?.full_name || user?.email?.split('@')[0];
   const exhibitorEmail = user?.email;
 
@@ -98,8 +92,8 @@ export const CardDerivedReceipt: React.FC<CardDerivedReceiptProps> = ({
         })),
         totalFee: entry.totalFee,
         submittedAt: entry.submittedAt,
-        paymentStatus,
-        paymentTone,
+        paymentStatus: payment.label,
+        paymentTone: payment.tone,
       }}
       {...(onBack && { onBack })}
       {...(notice && { notice })}

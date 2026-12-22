@@ -62,12 +62,18 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
   // Leaving the Classes step must not leave a stale question holding Next.
   useEffect(() => () => onPendingChange(0, null), [onPendingChange]);
 
-  // A deferral is stale once a handler is typed for the dog asked about (for example in
-  // the per-dog field), so clearing that name later cannot leave it silently bypassing.
+  // A deferral is stale once a handler is named for the dog asked about (for example in
+  // the per-dog field), even one that leaves the question open: the two answers never stand
+  // together, and clearing that name later cannot leave the question silently bypassed.
   useEffect(() => {
     const stale = clashes.filter(
       clash =>
-        deferredPairKeys.includes(clash.pairKey) && isClashAnswered(clash, handlerAssignments, [])
+        deferredPairKeys.includes(clash.pairKey) &&
+        (clash.subjectClassIds.some(classId => {
+          const handler = handlerAssignments[makeHandlerKey(clash.subjectDogId, classId)];
+          return !!handler && !handler.isOwner && !!handler.handlerName.trim();
+        }) ||
+          isClashAnswered(clash, handlerAssignments, []))
     );
     if (stale.length === 0) return;
     const staleKeys = new Set(stale.map(clash => clash.pairKey));

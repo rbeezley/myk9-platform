@@ -212,9 +212,22 @@ describe('HandlerClashSection (MYK9-2021)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Give Scout Sam' }));
     expect(screen.getByRole('checkbox')).not.toBeChecked();
   });
+
+  it('drops the choice for a typed name that does not settle the question, and asks again', async () => {
+    const onPending = vi.fn();
+    render(<StaleDeferralHarness onPending={onPending} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Give Scout the other handler' }));
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(screen.getByRole('textbox')).toBeEnabled();
+    expect(onPending).toHaveBeenLastCalledWith(1, expect.stringContaining('Who handles Scout?'));
+  });
 });
 
-function StaleDeferralHarness({ onPending }: { onPending: (count: number) => void }) {
+function StaleDeferralHarness({
+  onPending,
+}: {
+  onPending: (count: number, question?: string | null) => void;
+}) {
   const [assignments, setAssignments] = useState<Record<string, HandlerInfo>>({
     'willow|cNovA': owner,
     'scout|cNovA': owner,
@@ -232,6 +245,17 @@ function StaleDeferralHarness({ onPending }: { onPending: (count: number) => voi
         }
       >
         Give Scout Sam
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          setAssignments(prev => ({
+            ...prev,
+            'scout|cNovA': { handlerId: '', handlerName: 'Pat Owner', isOwner: false },
+          }))
+        }
+      >
+        Give Scout the other handler
       </button>
       <HandlerClashSection
         selectedDogs={['willow', 'scout']}

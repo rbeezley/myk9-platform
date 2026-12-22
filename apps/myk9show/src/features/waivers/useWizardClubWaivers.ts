@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
 import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
-import { cacheStrategies, queryKeys } from '@/lib/queryClient';
+import { queryKeys } from '@/lib/queryClient';
 import {
-  fetchShowWaivers,
   isSignedNameValid,
   PAPER_WAIVER_LIST_CHANGED_MESSAGE,
   PAPER_WAIVER_OFFLINE_MESSAGE,
   PAPER_WAIVER_RECORD_FAILED_MESSAGE,
+  PaperWaiverUnreachableError,
   recordOwnWaiverAcceptances,
   recordPaperWaiverAcceptances,
   sameWaiverVersions,
@@ -20,8 +20,10 @@ import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
 import {
   deviceIsOffline,
   knownShowRequiresWaivers,
-  rememberShowRequiresWaivers,
+  knownShowWaiverList,
 } from '@/features/waivers/knownShowWaivers';
+import { fetchAndRemember, showWaiversQueryOptions } from '@/features/waivers/showWaiversQuery';
+import type { PaperWaiverFiling } from '@/features/waivers/queuePaperWaivers';
 import { serverUnreachable } from '@/services/database/registrations/serverUnreachable';
 
 export const WAIVERS_LOADING_REASON =
@@ -41,9 +43,9 @@ export const PAPER_WAIVERS_OWNER_UNKNOWN_REASON =
 
 /**
  * 'unread': staff keying an entry before the list could be read (still loading, offline, or the
- * server unreachable). Never blocks keying; Submit refuses a show this device knows requires
- * waivers, and the server refuses an uncovered entry when it files (Richard, 2026-12-15: the
- * desk reconnects for waiver shows, for now).
+ * server unreachable) with no saved copy to tick. Never blocks keying; Submit refuses a show this
+ * device knows requires waivers, and the server refuses an uncovered entry when it files.
+ * A desk that can file offline shows the copy saved on this device instead (MYK9-3109).
  */
 export type ClubWaiversStatus = 'none' | 'loading' | 'unavailable' | 'unread' | 'ready';
 
@@ -69,20 +71,15 @@ export interface WizardClubWaivers {
    * Record the signature right before filing or paying. Reads the show's list fresh first: a
    * waiver the club added or removed since she read the page stops here (name cleared, list
    * reloaded).
-   * Throws a worded `PlainEntryError`.
+   * Throws a worded `PlainEntryError`. Resolves to the paper ticks when they could not be
+   * recorded now and the entry must queue them ahead of itself (MYK9-3109).
    */
-  record: () => Promise<void>;
+  record: () => Promise<PaperWaiverFiling | undefined>;
   /**
    * Reload the list after a refusal. The signature belongs to the exact versions and dogs shown,
    * so a changed list clears it and she signs again; an unchanged list keeps it.
    */
   refresh: () => void;
-}
-
-async function fetchAndRemember(showId: string, signal?: AbortSignal): Promise<ShowWaiver[]> {
-  const list = await fetchShowWaivers(showId, signal);
-  rememberShowRequiresWaivers(showId, list.length > 0);
-  return list;
 }
 
 /** How long Submit waits for the fresh waiver list before treating the server as unreachable. */
@@ -152,6 +149,7 @@ export function useWizardClubWaivers({
   enabled,
   mode = 'online',
   signerPersonId,
+  canFileOffline = false,
 }: {
   showId: string | undefined;
   dogIds: readonly string[];
@@ -159,25 +157,32 @@ export function useWizardClubWaivers({
   mode?: ClubWaiversMode | undefined;
   /** Paper mode: the dogs' owner, who signed the paper copy. */
   signerPersonId?: string | undefined;
+  /** This entry is saved on the device first (the late-entry desk), so its ticks can be too. */
+  canFileOffline?: boolean | undefined;
 }): WizardClubWaivers {
   const queryClient = useQueryClient();
-  const queryKey = queryKeys.showWaivers(showId ?? '');
   const query = useQuery({
-    queryKey,
-    queryFn: () => fetchAndRemember(showId as string),
+    ...showWaiversQueryOptions(showId ?? ''),
     enabled: enabled && !!showId,
-    ...cacheStrategies.moderate,
   });
   const sortedDogIds = useMemo(() => [...dogIds].sort(), [dogIds]);
 
   // A global placeholder can carry another show's answer across a key change; only this
   // show's own answer counts.
   const answered = query.isSuccess && !query.isPlaceholderData;
-  const waivers = useMemo(() => (answered ? (query.data ?? []) : []), [answered, query.data]);
+  const offlinePaper = canFileOffline && mode === 'paper' && enabled && !answered;
+  const savedCopy = useMemo(
+    () => (offlinePaper && showId ? knownShowWaiverList(showId) : null),
+    [offlinePaper, showId]
+  );
+  const waivers = useMemo(
+    () => (answered ? (query.data ?? []) : (savedCopy ?? [])),
+    [answered, query.data, savedCopy]
+  );
 
   let status: ClubWaiversStatus;
   if (!enabled || !showId) status = 'none';
-  else if (answered) status = waivers.length > 0 ? 'ready' : 'none';
+  else if (answered || savedCopy) status = waivers.length > 0 ? 'ready' : 'none';
   // Staff: a list not (yet) read never blocks keying. One rule decides, at submit only: a show
   // this device KNOWS requires waivers refuses until the list is read and ticked; any other
   // show files and the server refuses an uncovered entry (Codex PR 5309 r1-r4, restructured
@@ -233,7 +238,7 @@ export function useWizardClubWaivers({
   }, [reload]);
 
   const record = useCallback(async () => {
-    if (!enabled || !showId) return;
+    if (!enabled || !showId) return undefined;
     // The page may hold an old list (cached, or the club changed it since): read it fresh, and
     // record nothing unless she was shown exactly what the show requires now (Codex PR 5286).
     // Read directly, not through React Query: its online network mode would PAUSE offline and
@@ -243,6 +248,14 @@ export function useWizardClubWaivers({
     if (!paper && deviceIsOffline(onlineManager.isOnline())) {
       throw new PlainEntryError(WAIVER_CHECK_OFFLINE_MESSAGE);
     }
+    // Paper: every version ticked, for the owner shown (Next is off otherwise); checked again here.
+    const paperFiling = (versions: readonly ShowWaiver[]): PaperWaiverFiling => {
+      if (!signerPersonId) throw new PlainEntryError(PAPER_WAIVERS_OWNER_UNKNOWN_REASON);
+      if (!versions.every(waiver => tickedVersionIds.includes(waiver.versionId))) {
+        throw new PlainEntryError(PAPER_WAIVERS_UNTICKED_REASON);
+      }
+      return { waiverVersionIds: versions.map(waiver => waiver.versionId), signerPersonId };
+    };
     let current: ShowWaiver[];
     try {
       if (deviceIsOffline(onlineManager.isOnline())) throw new TypeError('Failed to fetch');
@@ -252,9 +265,11 @@ export function useWizardClubWaivers({
       if (paper && serverUnreachable(error)) {
         // The server cannot be reached (offline, or venue Wi-Fi without an uplink). Staff keep
         // keying entries at a show this device knows has no waivers; the server refuses an
-        // uncovered entry when it files. A show known to need waivers asks the desk to
-        // reconnect (Richard, 2026-12-15).
-        if (waivers.length === 0 && knownShowRequiresWaivers(showId) !== true) return;
+        // uncovered entry when it files. Waivers on screen are saved with the entry and filed
+        // ahead of it (MYK9-3109); a show known to need waivers this device cannot show, or an
+        // entry it cannot save, asks the desk to reconnect.
+        if (waivers.length === 0 && knownShowRequiresWaivers(showId) !== true) return undefined;
+        if (canFileOffline && waivers.length > 0) return paperFiling(waivers);
         throw new PlainEntryError(PAPER_WAIVER_OFFLINE_MESSAGE);
       }
       console.error('Re-reading the club waivers failed:', error);
@@ -270,21 +285,23 @@ export function useWizardClubWaivers({
         paper ? PAPER_WAIVER_LIST_CHANGED_MESSAGE : WAIVER_LIST_CHANGED_MESSAGE
       );
     }
-    if (current.length === 0) return;
+    if (current.length === 0) return undefined;
     if (paper) {
-      // Every version ticked, for the owner shown (Next is off otherwise); checked again here.
-      if (!signerPersonId) throw new PlainEntryError(PAPER_WAIVERS_OWNER_UNKNOWN_REASON);
-      if (!current.every(waiver => tickedVersionIds.includes(waiver.versionId))) {
-        throw new PlainEntryError(PAPER_WAIVERS_UNTICKED_REASON);
+      const filing = paperFiling(current);
+      try {
+        await recordPaperWaiverAcceptances({
+          showId,
+          dogIds: sortedDogIds,
+          waivers: current,
+          signerPersonId: filing.signerPersonId,
+          onChanged: reset,
+        });
+      } catch (error) {
+        // The connection dropped after the re-read: queue it (a resend adds no second row).
+        if (canFileOffline && error instanceof PaperWaiverUnreachableError) return filing;
+        throw error;
       }
-      await recordPaperWaiverAcceptances({
-        showId,
-        dogIds: sortedDogIds,
-        waivers: current,
-        signerPersonId,
-        onChanged: reset,
-      });
-      return;
+      return undefined;
     }
     await recordOwnWaiverAcceptances({
       showId,
@@ -293,7 +310,9 @@ export function useWizardClubWaivers({
       signedName,
       onChanged: reset,
     });
+    return undefined;
   }, [
+    canFileOffline,
     enabled,
     showId,
     mode,

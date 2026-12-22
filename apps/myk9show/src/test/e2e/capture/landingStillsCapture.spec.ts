@@ -56,9 +56,7 @@ type Rect = Clip;
  */
 const CLUBS_WINDOW: Clip = { x: 207, y: 232, width: 600, height: 160 };
 /**
- * Past Results: from just above the Competitions card to the bottom of the phone. The Career view
- * selector sticks under the app header on this page (it names the view the card is already
- * showing), so it would read as a second Competitions heading; the frame starts under it.
+ * Past results: from just above the Results card to the bottom of the phone, under the app header.
  */
 const PAST_RESULTS_WINDOW: Clip = { x: 0, y: 96, width: PHONE.width, height: PHONE.height - 96 };
 /** Find Shows: the size of the window, placed from the entered show's card (see below). */
@@ -283,21 +281,19 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
     });
 
     await stage('Past Results', page, async () => {
-      await page.goto(`/dogs/${WILLOW_ID}?section=career&view=competitions`);
-      const tab = page.getByRole('tab', { name: 'Past Results' });
-      await expect(tab).toBeVisible({ timeout: 30_000 });
-      await tab.click();
+      await page.goto(`/dogs/${WILLOW_ID}?section=shows`);
+      const heading = page.getByRole('heading', { name: 'Results', exact: true });
+      await expect(heading).toBeVisible({ timeout: 30_000 });
       const cards = page.locator('.myk9-record-card');
-      await reloadUntilVisibleAfterTab(page, cards);
+      await reloadUntilVisible(page, cards.first());
       await expect(cards).toHaveCount(3);
       await expectAppFont(page);
       // The dog's Overview, above the picture and out of it, names its owner by account address.
-      const heading = page.getByRole('heading', { name: 'Competitions' });
-      const competitions = page.locator('.myk9-section-card').filter({ has: heading });
-      await expectNothingMisleading(page, competitions);
-      await scrollToTop(competitions, 56);
+      const results = page.locator('.myk9-section-card').filter({ has: heading });
+      await expectNothingMisleading(page, results);
+      await scrollToTop(results, 56);
       await page.waitForTimeout(600);
-      const cardTop = (await competitions.first().boundingBox())?.y ?? 0;
+      const cardTop = (await results.first().boundingBox())?.y ?? 0;
       expect(cardTop).toBeGreaterThan(PAST_RESULTS_WINDOW.y);
       expect(cardTop).toBeLessThan(PAST_RESULTS_WINDOW.y + 24);
       await page.mouse.move(0, 0);
@@ -357,17 +353,3 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
     await deskContext.close();
   }
 });
-
-/** The Past Results tab fills after the dog page loads; reload the page, then the tab, until it does. */
-async function reloadUntilVisibleAfterTab(page: Page, target: Locator, tries = 8) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      await expect(target.first()).toBeVisible({ timeout: 12_000 });
-      return;
-    } catch (error) {
-      if (attempt >= tries) throw error;
-      await page.reload();
-      await page.getByRole('tab', { name: 'Past Results' }).click();
-    }
-  }
-}

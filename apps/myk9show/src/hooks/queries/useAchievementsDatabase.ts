@@ -93,6 +93,8 @@ export function useCreateAchievement(
   const queryClient = useQueryClient();
 
   return useMutation({
+    // Online-only write: fail offline rather than pause, so the form can say so.
+    networkMode: 'always',
     mutationFn: (data: CreateAchievementData) => {
       const errors = achievementMappers.validate(data);
       if (errors.length > 0) {
@@ -118,15 +120,10 @@ export function useUpdateAchievement(
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: UpdateAchievementData) => {
-      const { id, ...updateData } = data;
-      void id; // Mark as used for ESLint
-      const errors = achievementMappers.validate(updateData as CreateAchievementData);
-      if (errors.length > 0) {
-        throw new Error(`Validation failed: ${errors.join(', ')}`);
-      }
-      return updateAchievement(data);
-    },
+    // Online-only write: fail offline rather than pause, so the form can say so.
+    networkMode: 'always',
+    // An edit sends only some fields, so the new-achievement check does not apply.
+    mutationFn: (data: UpdateAchievementData) => updateAchievement(data),
     onSuccess: achievement => {
       // Update the cache
       queryClient.setQueryData(achievementKeys.detail(achievement.id), achievement);
@@ -143,6 +140,8 @@ export function useDeleteAchievement(
   const queryClient = useQueryClient();
 
   return useMutation({
+    // Online-only write: fail offline rather than pause, so the form can say so.
+    networkMode: 'always',
     mutationFn: ({ id }: { id: string; dogId: string }) => deleteAchievement(id),
     onSuccess: (_, { id, dogId }) => {
       // Remove from cache

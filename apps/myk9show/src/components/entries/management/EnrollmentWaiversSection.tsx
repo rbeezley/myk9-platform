@@ -16,8 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { queryKeys } from '@/lib/queryClient';
-import { fetchShowWaivers, namesForWaiver } from '@/features/waivers/clubWaivers';
+import { namesForWaiver } from '@/features/waivers/clubWaivers';
 import {
   acceptanceLine,
   acceptedByLine,
@@ -30,6 +29,7 @@ import {
   type AcceptanceGroup,
   type EntryDog,
 } from '@/features/waivers/acceptancesOnFile';
+import { showWaiversQueryOptions } from '@/features/waivers/showWaiversQuery';
 
 /** Not the secretary (42501), or the read is not live yet (PGRST202): show nothing. */
 function refusedHere(error: unknown): boolean {
@@ -58,8 +58,8 @@ export function EnrollmentWaiversSection({
     retry: (count, error) => !refusedHere(error) && count < 2,
   });
   const required = useQuery({
-    queryKey: queryKeys.showWaivers(showId ?? ''),
-    queryFn: () => fetchShowWaivers(showId!),
+    // The shared read, so a list first fetched here is saved for an offline desk too (MYK9-3109).
+    ...showWaiversQueryOptions(showId ?? ''),
     enabled: !!showId && acceptances.isSuccess,
   });
 

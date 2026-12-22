@@ -13,8 +13,7 @@
  * still see "coming soon" for flagged features.
  */
 export const features = {
-  // Dog Details tabs — hidden until show management is ready
-  competitionsTab: true,
+  // The Statistics button on the dog page's Titles tab
   statisticsTab: true,
 
   // Show management — coming soon for exhibitors

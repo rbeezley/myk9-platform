@@ -12,8 +12,14 @@ vi.mock('@/components/dogs/DogDetails/TrainingJournal/TrainingSection', () => ({
 vi.mock('@/components/dogs/DogDetails/HealthRecords/HealthRecordsSection', () => ({
   default: () => <div>health records section</div>,
 }));
-vi.mock('@/components/dogs/DogDetails/Competitions/CompetitionsTabs', () => ({
-  default: () => <div>competitions section</div>,
+vi.mock('@/components/dogs/DogDetails/Competitions/UpcomingShows/UpcomingShowsSection', () => ({
+  default: () => <div>upcoming shows section</div>,
+}));
+vi.mock('@/components/dogs/DogDetails/Competitions/PastResults/PastResultsSection', () => ({
+  default: () => <div>past results section</div>,
+}));
+vi.mock('@/components/dogs/DogDetails/Competitions/Achievements/AchievementsSection', () => ({
+  default: () => <div>achievements section</div>,
 }));
 vi.mock('@/components/dogs/DogDetails/TitleTracking/TitleProgressSection', () => ({
   default: () => <div>title progress section</div>,
@@ -72,7 +78,6 @@ vi.mock('@/config/features', () => ({
     trainingJournal: true,
     healthRecords: true,
     pedigree: true,
-    competitionsTab: true,
     statisticsTab: true,
     showRegistration: false,
     myEntries: false,
@@ -208,28 +213,36 @@ describe('DogDetailsTabs navigation', () => {
     });
   });
 
-  describe('Career secondary views', () => {
-    it('opens Career with Competitions as the default secondary view', async () => {
-      renderAt('/dogs/dog-1?section=career');
-      expect(screen.getByRole('tab', { name: 'Career' })).toHaveAttribute('aria-selected', 'true');
-      expect(await screen.findByText('competitions section')).toBeInTheDocument();
+  describe('Shows and Titles', () => {
+    it('opens Shows with upcoming shows and results together', async () => {
+      renderAt('/dogs/dog-1?section=shows');
+      expect(screen.getByRole('tab', { name: 'Shows' })).toHaveAttribute('aria-selected', 'true');
+      expect(await screen.findByText('upcoming shows section')).toBeInTheDocument();
+      expect(await screen.findByText('past results section')).toBeInTheDocument();
     });
 
-    it('opens the requested Career secondary view (Title Progress)', () => {
-      renderAt('/dogs/dog-1?section=career&view=titles');
-      expect(screen.getByText('Premium Feature')).toBeInTheDocument();
+    it('opens Titles with title progress and achievements', async () => {
+      setPremium();
+      renderAt('/dogs/dog-1?section=titles');
+      expect(await screen.findByText('title progress section')).toBeInTheDocument();
+      expect(await screen.findByText('achievements section')).toBeInTheDocument();
     });
 
-    it('opens the requested Career secondary view (Statistics)', () => {
-      renderAt('/dogs/dog-1?section=career&view=statistics');
-      expect(screen.getByText('Premium Feature')).toBeInTheDocument();
+    it('opens statistics from a link', async () => {
+      setPremium();
+      renderAt('/dogs/dog-1?section=titles&view=statistics');
+      expect(await screen.findByText('statistics section')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Back to titles' })).toBeInTheDocument();
     });
 
-    it('keeps top-level navigation as Overview, Career, Records', () => {
-      renderAt('/dogs/dog-1?section=career');
-      expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Career' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Records' })).toBeInTheDocument();
+    it('lists the four tabs in order', () => {
+      renderAt('/dogs/dog-1');
+      expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
+        'Overview',
+        'Shows',
+        'Titles',
+        'Records',
+      ]);
     });
   });
 
@@ -263,9 +276,11 @@ describe('DogDetailsTabs navigation', () => {
   describe('legacy tab link mapping', () => {
     it.each([
       ['tab=registrations', 'Overview'],
-      ['tab=competitions', 'Career'],
-      ['tab=title-progress', 'Career'],
-      ['tab=statistics', 'Career'],
+      ['tab=competitions', 'Shows'],
+      ['tab=title-progress', 'Titles'],
+      ['tab=statistics', 'Titles'],
+      ['section=career', 'Shows'],
+      ['section=titles', 'Titles'],
       ['tab=health-records', 'Records'],
       ['tab=training-journal', 'Records'],
       ['tab=pedigree', 'Records'],
@@ -280,11 +295,7 @@ describe('DogDetailsTabs navigation', () => {
     it('maps legacy tab=title-progress to the Title Progress secondary view', () => {
       renderAt('/dogs/dog-1?tab=title-progress');
       expect(screen.getByText('Premium Feature')).toBeInTheDocument();
-      // 'Title Progress' now appears more than once: the secondary-view picker's
-      // trigger renders the selected item's LABEL since F34, where it previously
-      // showed the raw view id. Assert the view is selected rather than that the
-      // string appears exactly once.
-      expect(screen.getAllByText('Title Progress').length).toBeGreaterThan(0);
+      expect(screen.getByRole('heading', { name: 'Title Progress' })).toBeInTheDocument();
     });
   });
 
@@ -301,7 +312,7 @@ describe('DogDetailsTabs navigation', () => {
     // forward() exercise the same popstate path a real Back button does.
     // MYK9-930, owner decision 5: a section change REPLACES the history entry, so
     // Back leaves the dog instead of stepping back through sections.
-    it('moving from Overview to Career adds no history entry, so Back leaves the dog', async () => {
+    it('moving from Overview to Shows adds no history entry, so Back leaves the dog', async () => {
       window.history.pushState({}, '', '/dogs/dog-1');
       const { user } = render(
         <Routes>
@@ -314,9 +325,9 @@ describe('DogDetailsTabs navigation', () => {
       );
       const entriesBefore = window.history.length;
 
-      await user.click(screen.getByRole('tab', { name: 'Career' }));
-      expect(screen.getByRole('tab', { name: 'Career' })).toHaveAttribute('aria-selected', 'true');
-      expect(window.location.search).toContain('section=career');
+      await user.click(screen.getByRole('tab', { name: 'Shows' }));
+      expect(screen.getByRole('tab', { name: 'Shows' })).toHaveAttribute('aria-selected', 'true');
+      expect(window.location.search).toContain('section=shows');
       expect(window.history.length).toBe(entriesBefore);
 
       await user.click(screen.getByRole('tab', { name: 'Overview' }));
@@ -325,18 +336,25 @@ describe('DogDetailsTabs navigation', () => {
   });
 
   describe('lock discovery', () => {
-    it('free user: Competitions stays usable in Career', async () => {
-      renderAt('/dogs/dog-1?section=career');
-      expect(await screen.findByText('competitions section')).toBeInTheDocument();
+    it('free user: Shows stays usable', async () => {
+      renderAt('/dogs/dog-1?section=shows');
+      expect(await screen.findByText('past results section')).toBeInTheDocument();
       expect(screen.queryByText('Premium Feature')).not.toBeInTheDocument();
     });
 
     it('free user: Title Progress and Statistics expose one consistent locked treatment', () => {
-      renderAt('/dogs/dog-1?section=career&view=titles');
+      renderAt('/dogs/dog-1?section=titles');
       expect(screen.getByText('Premium Feature')).toBeInTheDocument();
       expect(
         screen.getByText("Monitor your dog's progress toward titles and certifications.")
       ).toBeInTheDocument();
+    });
+
+    it('free user: a Statistics link lands on the locked treatment too', () => {
+      renderAt('/dogs/dog-1?section=titles&view=statistics');
+      expect(screen.getByText('Premium Feature')).toBeInTheDocument();
+      // BlurGate still draws the section behind its blur, so the lock is what is asserted.
+      expect(screen.getByText(/Visualize your dog's performance trends/)).toBeInTheDocument();
     });
 
     it('free user: Records exposes one coherent locked treatment for Health', async () => {
@@ -347,9 +365,9 @@ describe('DogDetailsTabs navigation', () => {
       expect(await screen.findByText('health records section')).toBeInTheDocument();
     });
 
-    it('premium user: no BlurGate overlay on Career/Title Progress', async () => {
+    it('premium user: no BlurGate overlay on Titles', async () => {
       setPremium();
-      renderAt('/dogs/dog-1?section=career&view=titles');
+      renderAt('/dogs/dog-1?section=titles');
       // Await the section before asserting the overlay is absent: the sections are
       // `lazy()`-loaded, so a synchronous query would run against the Suspense
       // skeleton and pass vacuously (and `getByText` for the section would fail
@@ -391,17 +409,17 @@ describe('DogDetailsTabs navigation', () => {
       // Display and authorization are separate axes — an untrusted read must
       // not slam a blur gate over a view-only Premium panel.
       setUntrustedPremium();
-      renderAt('/dogs/dog-1?section=career&view=titles');
+      renderAt('/dogs/dog-1?section=titles');
       expect(await screen.findByText('title progress section')).toBeInTheDocument();
       expect(screen.queryByText('Premium Feature')).not.toBeInTheDocument();
     });
   });
 
   describe('secretary role', () => {
-    it('renders Registrations and a vaccinations-only Health Records section, no Overview/Career/Records strip', () => {
+    it('renders Registrations and a vaccinations-only Health Records section, no tab strip', () => {
       render(<DogDetailsTabs dog={mockDog} role="secretary" canEditRegistrations={false} />);
       expect(screen.getByRole('heading', { name: 'Health Records' })).toBeInTheDocument();
-      expect(screen.queryByRole('tab', { name: 'Career' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Titles' })).not.toBeInTheDocument();
     });
   });
 });

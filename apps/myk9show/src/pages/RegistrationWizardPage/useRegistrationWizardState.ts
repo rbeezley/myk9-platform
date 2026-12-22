@@ -719,6 +719,8 @@ export function useRegistrationWizardState() {
     showId,
     dogIds: enteredDogIds,
     enabled: true,
+    // MYK9-3109: the late-entry desk saves the entry on the device, so its ticks can wait too.
+    canFileOffline: isOrganizerLateEntryMode(currentWorkflowMode, isLateEntryMode) && !drawEntry,
     // Staff keying an entry hold the owner's signed paper copy (MYK9-3064 part 3b).
     ...clubWaiverSigner(currentWorkflowMode, dogs, enteredDogIds),
   });

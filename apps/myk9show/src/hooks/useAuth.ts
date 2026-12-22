@@ -9,6 +9,7 @@ import { captureAuthEmailRequestFailure } from '@/services/observability/sentry'
 import { clearAppearanceCache } from '@/context/themeClasses';
 import { clearOwnerNameCache } from '@/services/database/dogs/ownerNameCache';
 import { clearJudgeListCopy } from '@/features/judges/judgeListDeviceCopy';
+import { clearShowWaiverCopies } from '@/features/waivers/knownShowWaivers';
 import { replicatedClassesTable } from '@/services/replication';
 import { ringsideClaimMatchesUser } from '@/features/at-show/ringsideClaimCache';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
@@ -214,6 +215,7 @@ export function useAuth() {
         clearAppearanceCache();
         clearOwnerNameCache();
         clearJudgeListCopy();
+        clearShowWaiverCopies();
         // MYK9-2255: phone, email and address leave the saved people; names stay.
         // The marker and generation are set synchronously from a light static module, so a
         // failed chunk load (a deploy mid-session, an uncached offline chunk) still leaves

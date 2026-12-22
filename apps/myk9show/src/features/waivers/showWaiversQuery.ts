@@ -5,14 +5,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import { fetchShowWaivers, type ShowWaiver } from './clubWaivers';
-import { rememberShowWaivers } from './knownShowWaivers';
+import { rememberShowWaivers, showWaiverListKey } from './knownShowWaivers';
 
 export async function fetchAndRemember(
   showId: string,
   signal?: AbortSignal
 ): Promise<ShowWaiver[]> {
+  const key = showWaiverListKey(showId);
   const list = await fetchShowWaivers(showId, signal);
-  rememberShowWaivers(showId, list);
+  rememberShowWaivers(showId, list, key);
   return list;
 }
 

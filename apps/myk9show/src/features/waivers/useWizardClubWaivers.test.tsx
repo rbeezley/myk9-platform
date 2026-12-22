@@ -20,6 +20,11 @@ vi.mock('@/services/database/supabaseClient', () => ({
   },
 }));
 
+// The offline copy is kept per signed-in account.
+vi.mock('@/services/database/persistedAuthUserId', () => ({
+  readPersistedAuthUserId: () => 'secretary-1',
+}));
+
 import {
   clubWaiverSigner,
   PAPER_WAIVERS_OWNER_UNKNOWN_REASON,

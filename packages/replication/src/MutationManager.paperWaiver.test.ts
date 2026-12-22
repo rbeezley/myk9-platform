@@ -116,10 +116,12 @@ describe('MutationManager: an entry waits for its queued paper waiver (MYK9-3109
     expect(failed[0]?.error).toContain('does not ask for that waiver');
     expect(await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS)).toHaveLength(1);
 
+    // No manual upload: Discard itself must send what was waiting.
     await manager.discardFailedMutation(waiverId);
-    await manager.uploadPendingMutations();
 
-    expect(sent).toEqual([RPC, 'entries']);
-    expect(await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS)).toHaveLength(0);
+    await vi.waitFor(async () => {
+      expect(sent).toEqual([RPC, 'entries']);
+      expect(await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS)).toHaveLength(0);
+    });
   });
 });

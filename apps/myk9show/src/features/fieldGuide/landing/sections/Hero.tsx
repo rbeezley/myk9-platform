@@ -92,7 +92,9 @@ export function Hero({
     data.trialEndDate
   );
   const clubName = data.clubKnown === false ? null : data.clubName;
-  const [fee, ...otherFees] = data.fees;
+  // MYK9-3179: once the early price ends it stays listed, but it is not what checkout charges.
+  const fee = data.fees.find(item => item.label !== 'Early entry (ended)') ?? data.fees[0];
+  const otherFees = data.fees.filter(item => item !== fee);
   const close = cancelled ? null : data.entryWindow?.close;
   const trialCount = data.trials.length;
 

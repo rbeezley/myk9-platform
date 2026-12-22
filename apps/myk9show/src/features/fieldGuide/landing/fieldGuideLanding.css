@@ -1,5 +1,6 @@
-/* Field Guide public show page: a park guide. Scoped under [data-field-guide] .fgl so the
-   entry-received screen, which shares the attribute, keeps its own look. */
+/* Field Guide public show page: a park guide. Scoped under .fgl. The page does not carry
+   [data-field-guide]: fieldGuide.css (entry documents) stays loaded once visited and would
+   restyle this page's links. */
 .fgl {
   --fgl-club: #23523a;
   --fgl-on-club: #fbf5e6;
@@ -309,6 +310,8 @@
 /* Sections */
 .fgl main {
   position: relative;
+  /* The margin plates must not hang past a short page onto the footer. */
+  overflow: clip;
 }
 .fgl-plate {
   display: none;

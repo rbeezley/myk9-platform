@@ -27,6 +27,14 @@ describe('public landing accessibility and responsive contracts', () => {
     }
   });
 
+  it('provides a visible focus rule on the Field Guide show page', () => {
+    const css = source('features/fieldGuide/landing/fieldGuideLanding.css');
+
+    expect(css).toContain('.fgl a:focus-visible');
+    expect(css).toContain('outline: 3px solid');
+    expect(css).toContain('outline-offset:');
+  });
+
   it('reduces headline navigation padding at phone width', () => {
     const css = source('features/headline/headline.css');
 

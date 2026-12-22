@@ -5,7 +5,7 @@
  * mobile-only sticky bottom bar reusing the same copy — below 640px.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render } from '@/test/utils/testUtils';
+import { render, screen, within } from '@/test/utils/testUtils';
 import { FieldGuideLandingPage } from '../FieldGuideLandingPage';
 import type { LandingData } from '@/features/_shared/landing/landingData';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
@@ -104,5 +104,19 @@ describe('FieldGuideLandingPage — entry CTA count (MYK9-633)', () => {
     for (const link of Array.from(links)) {
       expect(link.textContent?.trim()).toBe('Enter this show');
     }
+  });
+
+  it('links each section it renders, including a schedule made of notes only', () => {
+    baseData.houseRulesNotes = 'Crate in your car.';
+    render(<FieldGuideLandingPage show={null} trial={null} allTrials={[]} />);
+    const nav = screen.getByRole('navigation', { name: 'Show sections' });
+    const targets = within(nav)
+      .getAllByRole('link')
+      .map(link => link.getAttribute('href'));
+    expect(targets).toEqual(['#schedule', '#venue', '#entry-info']);
+    for (const target of targets) {
+      expect(document.querySelector(target ?? '')).not.toBeNull();
+    }
+    baseData.houseRulesNotes = null;
   });
 });

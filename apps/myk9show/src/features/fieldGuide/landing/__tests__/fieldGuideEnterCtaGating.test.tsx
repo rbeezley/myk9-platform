@@ -45,10 +45,14 @@ describe('FieldGuide Enter CTA gating', () => {
       journeySteps: [],
       entryWizardUrl: ENTRY_URL,
     };
-    const hero = (canEnterOnline: boolean, entryClosed = false) => (
+    const hero = (
+      canEnterOnline: boolean,
+      entryClosed = false,
+      patch: Partial<LandingData> = {}
+    ) => (
       <Hero
         show={null}
-        data={data}
+        data={{ ...data, ...patch }}
         town={null}
         mapsTarget=""
         classElements={[]}
@@ -71,13 +75,26 @@ describe('FieldGuide Enter CTA gating', () => {
       render(
         <PendingEntryCopyProvider value={NO_CLASSES_COPY}>{hero(false)}</PendingEntryCopyProvider>
       );
-      expect(screen.queryByRole('link', { name: 'Enter this show' })).toBeNull();
+      expect(screen.queryByRole('link', { name: /enter/i })).toBeNull();
       expect(screen.getByText('Classes pending')).toBeInTheDocument();
+    });
+
+    it('headlines the price charged now once the early price has ended', () => {
+      render(
+        hero(true, false, {
+          fees: [
+            { label: 'Early entry (ended)', amount: '$25.00' },
+            { label: 'Regular entry', amount: '$35.00' },
+          ],
+        })
+      );
+      expect(screen.getByText('Regular entry, per dog, per trial')).toBeInTheDocument();
+      expect(screen.getByText('Early entry (ended): $25.00')).toBeInTheDocument();
     });
 
     it('says entries are closed', () => {
       render(hero(false, true));
-      expect(screen.queryByRole('link', { name: 'Enter this show' })).toBeNull();
+      expect(screen.queryByRole('link', { name: /enter/i })).toBeNull();
       expect(screen.getByText('Entries closed')).toBeInTheDocument();
       expect(screen.queryByText('Classes pending')).not.toBeInTheDocument();
     });

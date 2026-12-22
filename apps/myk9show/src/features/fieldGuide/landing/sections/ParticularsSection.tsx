@@ -1,3 +1,5 @@
+import type { ReactElement } from 'react';
+import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
 import { Tag } from 'lucide-react';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
@@ -21,10 +23,8 @@ interface ParticularsSectionProps {
   timezone: string;
 }
 
-/** "Friday, December 5, 2026 at 8:00 AM CST": the moment as typed, naming the show's zone. */
-function momentText(moment: LandingEntryMomentLabels | null | undefined): string | null {
-  if (!moment) return null;
-  return moment.zone ? `${moment.long} ${moment.zone}` : moment.long;
+function momentValue(moment: LandingEntryMomentLabels | null | undefined) {
+  return moment ? <EntryMomentText moment={moment} dayStyle="long" /> : null;
 }
 
 export function ParticularsSection({
@@ -47,12 +47,12 @@ export function ParticularsSection({
       value: trialsCount > 0 ? `${trialsCount} trial${trialsCount === 1 ? '' : 's'}` : null,
     },
     { label: 'Entry limit', value: formatEntryLimit(entryLimit) },
-    { label: 'Entries open', value: momentText(entryWindow?.open) ?? day(entryOpenDate) },
-    { label: 'Entries close', value: momentText(entryWindow?.close) ?? day(entryCloseDate) },
+    { label: 'Entries open', value: momentValue(entryWindow?.open) ?? day(entryOpenDate) },
+    { label: 'Entries close', value: momentValue(entryWindow?.close) ?? day(entryCloseDate) },
     { label: 'Confirmations', value: day(confirmationDate) },
     // MYK9-2041: the same pre-entry and day-of fees every other style prints.
     ...fees.map(fee => ({ label: fee.label, value: `${fee.amount} per dog, per trial` })),
-  ].filter((row): row is { label: string; value: string } => Boolean(row.value));
+  ].filter((row): row is { label: string; value: string | ReactElement } => Boolean(row.value));
 
   return (
     <GuideSection id="entry-info" title="Entry information" icon={Tag}>

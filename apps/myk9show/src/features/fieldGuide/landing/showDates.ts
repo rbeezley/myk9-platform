@@ -87,7 +87,7 @@ export function buildDateBlock(
   const names = [...new Set(days.map(day => format(day, { weekday: 'long' })))];
   const weekdays =
     grouped.length > 1
-      ? `${grouped.length} separate dates`
+      ? `${days.length} dates`
       : names.length > 2
         ? `${names[0]} to ${names[names.length - 1]}`
         : names.join(' and ');

@@ -42,7 +42,7 @@ const STYLE_PAGE: Record<ShowStyle, { root: string; section: string; heading?: s
   gazette: { root: '[data-gazette]', section: '[data-gazette] #particulars' },
   magazine: { root: '[data-magazine]', section: '[data-magazine] #particulars' },
   poster: { root: '[data-poster]', section: '[data-poster] #particulars' },
-  fieldGuide: { root: '[data-field-guide]', section: '[data-field-guide] #entry-info' },
+  fieldGuide: { root: '[data-field-guide-page]', section: '[data-field-guide-page] #entry-info' },
 };
 
 test.use({ viewport: PHONE });

@@ -3097,87 +3097,86 @@ Test Club"
 `;
 
 exports[`premium public page facts parity (8 styles) > fieldGuide prints the same facts for a published show 1`] = `
-"TC.2026.SS
-An A.K.C. Licensed Trial
-LIMITS APPLY PER DAY
-§01
-§02
-§03
-§04
-§05
-§06
-§07
-→
-OPEN
-AN A.K.C. LICENSED TRIAL
-1 TRIAL
-FIELD GUIDE · TC.2026.SS · REV 01
-DATES
-JUN 1–2
-OPENS
-Apr 1 at 12:00 AM
-CLOSES
-May 15 at 11:59 PM
-CONFIRM
-To be announced
-CAP
-LIMITS APPLY PER DAY
-§02
-Trial particulars
-REFERENCE DATA
-SANCTIONING
-An A.K.C. Licensed Trial
-FORMAT
-1 trial
-ENTRY LIMIT
-LIMITS APPLY PER DAY
-OPEN — CLOSE
-2026-04-01 00:00 EDT → 2030-05-15 23:59 EDT
-FIRST ENTRY
-$20.00 · PER DOG / PER TRIAL
-DAY-OF ENTRY
-$25.00 · PER DOG / DAY OF SHOW
-Scouting the Trial Location
-It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
-§06
-Show hours
-EACH DAY
-Hospitality
-Lunch on Saturday.
-Awards
-Ribbons 1st through 4th.
-House rules
-Parking is free.
-§07
-Site reference · lodging
-REFERENCE CARDS
-LDG.01
-La Quinta
-100 HOTEL RD
-9181112222
-LDG.02
-Motel 6
-200 INN RD
+"TEST CLUB
+Test Club
+Spring Scent Trial
+An A.K.C. Licensed Trial · 1 trial
+June
+1
+2026
+Monday
+123 Main St, Tulsa, OK 74101
+Directions
+✓
+Entries open
+Limits apply per day
+First entry, per dog, per trial
+$20.00
+Day-of entry: $25.00
+Entries close
+May 15
+11:59 PM EDT
+Enter this show
+See classes
+Classes offered
+Interior
+Container
+See every class
+Classes
+Schedule
+Venue
+Entry info
 Classes offered
 · Mon, Jun 1
 Interior
 Advanced
 Container
 Novice A
-§09 · ENTRY · CLOSES WEDNESDAY, MAY 15, 2030 AT 11:59 PM
-entry
+Monday, June 1, 2026
+Saturday Trial 1
+Hospitality
+Lunch on Saturday.
+Awards
+Ribbons 1st through 4th.
+Show rules
+Parking is free.
+123 Main St, Tulsa, OK 74101
+Get directions
+Places to stay
+La Quinta
+100 Hotel Rd
+9181112222
+Motel 6
+200 Inn Rd
+Nearest veterinary clinic
+Animal ER, 789 Vet Blvd
+9189990000
+Sanctioning
+An A.K.C. Licensed Trial
+Format
+1 trial
+Entry limit
+Limits apply per day
+Entries open
+Wednesday, April 1, 2026 at
+12:00 AM EDT
+Entries close
+Wednesday, May 15, 2030 at
+11:59 PM EDT
+First entry
+$20.00 per dog, per trial
+Day-of entry
+$25.00 per dog, per trial
+Scouting the Trial Location
+It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
+Ready to enter?
+Entries close Wednesday, May 15, 2030 at 11:59 PM.
 First-received basis.
-ONLINE ENTRY URL
-localhost:3000/shows/show-1/register
 See classes first
-~3 MIN · SAVES & RESUMES
+TEST CLUB
 Test Club
 A member club of the American Kennel Club
-123 Main St, Tulsa, OK 74101
-DOCUMENT
-© 2026 Test Club
-TC.2026.SS · An A.K.C. Licensed Trial
-PAGE FIELD-GUIDE.1"
+123 Main St, Tulsa, OK 74101"
 `;
 
 exports[`premium public page facts parity (8 styles) > gazette prints the same facts for a published show 1`] = `

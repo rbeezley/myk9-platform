@@ -86,13 +86,18 @@ export function FieldGuideLandingPage({
   const links: SectionLink[] = [
     ...(classesHref ? [{ id: classesHref.slice(1), label: 'Classes' }] : []),
     ...(data.judges.length ? [{ id: 'judges', label: 'Judges' }] : []),
-    ...(data.trials.some(item => item.date) ? [{ id: 'schedule', label: 'Schedule' }] : []),
+    ...(data.trials.some(item => item.date) ||
+    data.hospitalityNotes ||
+    data.awardsDescription ||
+    data.houseRulesNotes
+      ? [{ id: 'schedule', label: 'Schedule' }]
+      : []),
     { id: 'venue', label: 'Venue' },
     { id: 'entry-info', label: 'Entry info' },
   ];
 
   return (
-    <div data-field-guide className="fgl">
+    <div data-field-guide-page className="fgl">
       <title>
         {data.showName} · {data.clubName}
       </title>

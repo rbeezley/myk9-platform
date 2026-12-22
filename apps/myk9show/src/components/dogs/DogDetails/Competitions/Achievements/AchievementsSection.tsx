@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import SectionCard from '@/components/common/SectionCard';
-import AchievementDialog, { type AchievementValues } from './AchievementDialog';
+import AddAchievementDialog from './AddAchievementDialog';
+import EditAchievementDialog from './EditAchievementDialog';
 import AchievementDetailsDialog from './AchievementDetailsDialog';
 import ThreeDotMenu from '@/components/ui/ThreeDotMenu';
 import { formatDateMMDDYYYY } from '@/utils/dateFormat';
@@ -47,23 +48,27 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({
 
   const achievements = useMemo(() => dbAchievements.map(toSimple), [dbAchievements]);
 
-  const handleAdd = (values: AchievementValues) =>
-    createMutation.mutateAsync({
+  const handleAdd = (data: Omit<SimpleAchievement, 'id'>) => {
+    createMutation.mutate({
       dog_id: dogId,
-      title: values.title,
-      date_earned: values.date,
-      notes: values.description,
+      title: data.title,
+      date_earned: data.date,
+      notes: data.description,
       achievement_type: 'Title',
       organization: 'Other',
     });
+    setAddDialogOpen(false);
+  };
 
-  const handleEdit = (id: string, values: AchievementValues) =>
-    updateMutation.mutateAsync({
+  const handleEdit = (id: string, data: Omit<SimpleAchievement, 'id'>) => {
+    updateMutation.mutate({
       id,
-      title: values.title,
-      date_earned: values.date,
-      notes: values.description,
+      title: data.title,
+      date_earned: data.date,
+      notes: data.description,
     });
+    setEditDialogOpen(false);
+  };
 
   const handleDelete = (id: string) => {
     deleteMutation.mutate({ id, dogId });
@@ -81,17 +86,11 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({
     );
   }
 
-  // Mounted in both branches: a dog's first achievement is added from the empty state.
-  const addDialog = addDialogOpen && (
-    <AchievementDialog onClose={() => setAddDialogOpen(false)} onSave={handleAdd} />
-  );
-
   if (achievements.length === 0) {
     return (
       <div className="bg-card rounded-xl p-6 flex flex-col items-center justify-center py-12 text-muted-foreground gap-3">
         <Trophy className="w-10 h-10 opacity-40" />
         <p className="text-sm">No achievements yet.</p>
-        {addDialog}
       </div>
     );
   }
@@ -142,14 +141,17 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({
           </SectionCard>
         ))}
       </div>
-      {addDialog}
-      {editDialogOpen && selectedAchievement && (
-        <AchievementDialog
-          achievement={selectedAchievement}
-          onClose={() => setEditDialogOpen(false)}
-          onSave={values => handleEdit(selectedAchievement.id, values)}
-        />
-      )}
+      <AddAchievementDialog
+        open={addDialogOpen}
+        onClose={() => setAddDialogOpen(false)}
+        onAdd={handleAdd}
+      />
+      <EditAchievementDialog
+        open={editDialogOpen}
+        onClose={() => setEditDialogOpen(false)}
+        onSave={handleEdit}
+        achievement={selectedAchievement}
+      />
       <AchievementDetailsDialog
         open={viewDialogOpen}
         onClose={() => setViewDialogOpen(false)}

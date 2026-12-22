@@ -2,20 +2,20 @@
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Montserrat:wght@400;500;600&display=swap');
 body{margin:0;padding:24px;background:#e9e4da;color:#181411;font:16px Montserrat,system-ui,sans-serif}
-.row{display:flex;gap:24px;flex-wrap:wrap;justify-content:center}
+.row{display:grid;grid-template-columns:repeat(auto-fit,330px);gap:24px;justify-content:center}
 figure{margin:0} figcaption{font-weight:600;margin:0 0 8px;max-width:330px}
-.phone{box-sizing:border-box;width:330px;height:660px;background:#faf7f2;border:8px solid #181411;border-radius:36px;padding:48px 28px 20px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.phone{box-sizing:border-box;width:330px;height:640px;background:#faf7f2;border:8px solid #181411;border-radius:36px;padding:28px 24px 20px;display:flex;flex-direction:column;align-items:center;text-align:center}
 h1{font:600 26px/1.25 Fraunces,Georgia,serif;margin:20px 0 8px}
 .line{margin:0;min-height:48px;color:#6b6358}
-.bar{width:100%;height:8px;background:#e4dccc;border-radius:8px;margin:20px 0} .bar b{display:block;height:8px;border-radius:8px;background:#a8472d}
+.bar{display:flex;gap:6px;width:100%;margin:20px 0 8px} .bar b{flex:1;height:8px;border-radius:8px;background:#cfc4ae} .bar b.on{background:#a8472d} .step{align-self:flex-start;margin:0 0 4px;font-size:16px;font-weight:600} .why{margin:0;color:#181411} .cute{margin:12px 0 0;min-height:24px;color:#6b6358;font-style:italic}
 ul{list-style:none;padding:0;margin:0;width:100%;text-align:left} li{display:flex;align-items:center;gap:12px;padding:10px 0;font-weight:500} li.later{color:#6b6358;font-weight:400}
-.spin,.wait{box-sizing:border-box;width:20px;height:20px;border-radius:50%;border:3px solid #e4dccc} .spin{border-top-color:#a8472d;animation:s 1s linear infinite}
+.spin,.wait{box-sizing:border-box;width:20px;height:20px;border-radius:50%;border:3px solid #8c8376} .spin{border-top-color:#a8472d;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}} @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 button{margin-top:20px;min-height:48px;width:100%;border-radius:8px;border:1px solid #a8472d;background:transparent;color:#a8472d;font:600 16px Montserrat,system-ui,sans-serif}
-.foot{margin:auto 0 0;font-size:14px;color:#6b6358}
+.foot{margin:auto 0 0;font-size:16px;color:#6b6358}
 </style>
 <div class="row">
-<figure><figcaption>1. First download on this device</figcaption><div class="phone"><div class="mark"><svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 100 100">
+<figure><figcaption>A. Friendly lines, plain steps (my pick)</figcaption><div class="phone"><div class="mark"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
   
   <path
     d="M 77.66488 75.08589 A 40.02568493150685 40.02568493150685 0 1 0 64.54953 85.33272"
@@ -66,8 +66,8 @@ C 52.4 65.1 56.5 61.6 62 62.7
  Q 40.6 18.1 40.4 18.1 Z"
   />
 </svg>
-</div><h1>Getting your show ready</h1><p class="line"><span id="cute">Polishing the trophies...</span></p><div class="bar"><b style="width:45%"></b></div><ul><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Setting up the rings</span></li><li class=""><i class="spin"></i><span>Lining up the dogs</span></li><li class="later"><i class="wait"></i><span>Checking the armbands</span></li></ul><p class="foot">Saving a copy on this device so it works without wifi.</p></div></figure>
-<figure><figcaption>2. Slow connection (after 10 seconds)</figcaption><div class="phone"><div class="mark"><svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 100 100">
+</div><h1>Getting your show ready</h1><p class="why">Saving your show on this device so it works without wifi.</p><p class="cute"><span class="rot">Polishing the trophies...</span></p><div class="bar"><b class="on"></b><b class=""></b><b class=""></b></div><p class="step">Step 2 of 3</p><ul><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Classes and schedule</span></li><li class=""><i class="spin"></i><span>Dogs and entries</span></li><li class="later"><i class="wait"></i><span>Armbands and everything else</span></li></ul><p class="foot"></p></div></figure>
+<figure><figcaption>B. Friendly all over, like myK9Q</figcaption><div class="phone"><div class="mark"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
   
   <path
     d="M 77.66488 75.08589 A 40.02568493150685 40.02568493150685 0 1 0 64.54953 85.33272"
@@ -118,8 +118,8 @@ C 52.4 65.1 56.5 61.6 62 62.7
  Q 40.6 18.1 40.4 18.1 Z"
   />
 </svg>
-</div><h1>Getting your show ready</h1><p class="line">Still going. The signal here is slow.</p><div class="bar"><b style="width:45%"></b></div><ul><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Setting up the rings</span></li><li class=""><i class="spin"></i><span>Lining up the dogs</span></li><li class="later"><i class="wait"></i><span>Checking the armbands</span></li></ul><button>Open now</button><p class="foot">The rest keeps downloading while you work.</p></div></figure>
-<figure><figcaption>3. Done (half a second, then closes)</figcaption><div class="phone"><div class="mark"><svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 100 100">
+</div><h1>Getting your show ready</h1><p class="why">Saving your show on this device so it works without wifi.</p><p class="cute"><span class="rot">Polishing the trophies...</span></p><div class="bar"><b class="on"></b><b class=""></b><b class=""></b></div><p class="step">Step 2 of 3</p><ul><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Setting up the rings</span></li><li class=""><i class="spin"></i><span>Lining up the dogs</span></li><li class="later"><i class="wait"></i><span>Handing out armbands</span></li></ul><p class="foot"></p></div></figure>
+<figure><figcaption>C. Plain (Codex suggestion)</figcaption><div class="phone"><div class="mark"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
   
   <path
     d="M 77.66488 75.08589 A 40.02568493150685 40.02568493150685 0 1 0 64.54953 85.33272"
@@ -170,9 +170,165 @@ C 52.4 65.1 56.5 61.6 62 62.7
  Q 40.6 18.1 40.4 18.1 Z"
   />
 </svg>
-</div><h1>Ready</h1><p class="line">You can now use the app without wifi.</p><div class="bar"><b style="width:100%"></b></div><ul><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Setting up the rings</span></li><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Lining up the dogs</span></li><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Checking the armbands</span></li></ul><p class="foot"></p></div></figure>
+</div><h1>Getting your show ready</h1><p class="why">Saving your show on this device so it works without wifi.</p><p class="cute"></p><div class="bar"><b class="on"></b><b class=""></b><b class=""></b></div><p class="step">Step 2 of 3</p><ul><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Classes and schedule</span></li><li class=""><i class="spin"></i><span>Dogs and entries</span></li><li class="later"><i class="wait"></i><span>Armbands and everything else</span></li></ul><p class="foot"></p></div></figure>
+<figure><figcaption>After 10 seconds</figcaption><div class="phone"><div class="mark"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  
+  <path
+    d="M 77.66488 75.08589 A 40.02568493150685 40.02568493150685 0 1 0 64.54953 85.33272"
+    fill="none"
+    stroke="#a8472d"
+    stroke-width="3.4246575342465753"
+  />
+  <path
+    fill="#a8472d"
+    d="M 40.4 18.1
+ C 39.8 18.1 39.1 21.7 38.5 23.4
+ C 37.9 21.5 37 18.6 36.3 18.6
+ C 35.6 18.6 35.2 23.5 34.4 25.1
+ C 28.8 27.7 30.9 28.6 27.9 30.2
+ L 23.7 32.4
+ C 21.9 33.4 21.8 33.7 22.7 35
+ C 24.9 38.2 26.2 38.5 29.2 38
+ C 32.8 37.4 33.5 37.7 33.1 40
+ C 32.4 44.2 30.6 46.9 30.6 49.7
+ C 30.6 52.7 33.1 56.2 33.1 59.2
+ C 33.1 66.4 33.4 74.7 31.2 75.8
+ C 29.8 76.4 28.7 77.4 28.3 78.7
+ Q 28.1 79.3 28.9 79.3
+ L 33.5 79.3
+ Q 34.5 79.3 34.9 78.4
+ C 37.1 73.5 39.9 61.8 39.1 58.1
+C 43 61.7 42.8 65 42.8 69.7
+ C 42.8 75.7 42.7 76.7 41.1 77.6
+ Q 39.2 78.7 38.9 80.3
+ Q 38.8 81 39.6 81
+ L 43.9 81
+ Q 45 81 45.4 80.1
+ C 47.2 76.9 47.8 72.8 48.5 69.7
+ Q 48.7 68.6 49.4 69.2
+ L 51.5 70.4
+C 52.4 65.1 56.5 61.6 62 62.7
+ C 53.8 63.8 52.4 71.9 58.7 78.2
+ L 56.8 78.3
+ C 54.9 78.4 53.9 79.5 53.2 81.2
+ L 66.5 81.2
+ C 66.6 80.3 66.6 78.1 67 78.1
+ C 67.4 78.1 67.8 80.4 68.6 82
+ C 73.3 92.1 83.5 94.2 94.7 87
+ C 80.3 87 75.5 80.7 73 70.2
+ C 70.2 57.4 59 51 52.1 42.2
+ C 47.8 36.7 48.7 33.4 44.4 28.1
+ C 43.2 26.6 43.6 24.6 40.8 18.5
+ Q 40.6 18.1 40.4 18.1 Z"
+  />
+</svg>
+</div><h1>Getting your show ready</h1><p class="why">This is taking a little longer than usual.</p><p class="cute"></p><div class="bar"><b class="on"></b><b class=""></b><b class=""></b></div><p class="step">Step 2 of 3</p><ul><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Classes and schedule</span></li><li class=""><i class="spin"></i><span>Dogs and entries</span></li><li class="later"><i class="wait"></i><span>Armbands and everything else</span></li></ul><p class="foot">You can open the app now. Some information may be missing until the download finishes.</p><button>Open now</button></div></figure>
+<figure><figcaption>If a download fails</figcaption><div class="phone"><div class="mark"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  
+  <path
+    d="M 77.66488 75.08589 A 40.02568493150685 40.02568493150685 0 1 0 64.54953 85.33272"
+    fill="none"
+    stroke="#a8472d"
+    stroke-width="3.4246575342465753"
+  />
+  <path
+    fill="#a8472d"
+    d="M 40.4 18.1
+ C 39.8 18.1 39.1 21.7 38.5 23.4
+ C 37.9 21.5 37 18.6 36.3 18.6
+ C 35.6 18.6 35.2 23.5 34.4 25.1
+ C 28.8 27.7 30.9 28.6 27.9 30.2
+ L 23.7 32.4
+ C 21.9 33.4 21.8 33.7 22.7 35
+ C 24.9 38.2 26.2 38.5 29.2 38
+ C 32.8 37.4 33.5 37.7 33.1 40
+ C 32.4 44.2 30.6 46.9 30.6 49.7
+ C 30.6 52.7 33.1 56.2 33.1 59.2
+ C 33.1 66.4 33.4 74.7 31.2 75.8
+ C 29.8 76.4 28.7 77.4 28.3 78.7
+ Q 28.1 79.3 28.9 79.3
+ L 33.5 79.3
+ Q 34.5 79.3 34.9 78.4
+ C 37.1 73.5 39.9 61.8 39.1 58.1
+C 43 61.7 42.8 65 42.8 69.7
+ C 42.8 75.7 42.7 76.7 41.1 77.6
+ Q 39.2 78.7 38.9 80.3
+ Q 38.8 81 39.6 81
+ L 43.9 81
+ Q 45 81 45.4 80.1
+ C 47.2 76.9 47.8 72.8 48.5 69.7
+ Q 48.7 68.6 49.4 69.2
+ L 51.5 70.4
+C 52.4 65.1 56.5 61.6 62 62.7
+ C 53.8 63.8 52.4 71.9 58.7 78.2
+ L 56.8 78.3
+ C 54.9 78.4 53.9 79.5 53.2 81.2
+ L 66.5 81.2
+ C 66.6 80.3 66.6 78.1 67 78.1
+ C 67.4 78.1 67.8 80.4 68.6 82
+ C 73.3 92.1 83.5 94.2 94.7 87
+ C 80.3 87 75.5 80.7 73 70.2
+ C 70.2 57.4 59 51 52.1 42.2
+ C 47.8 36.7 48.7 33.4 44.4 28.1
+ C 43.2 26.6 43.6 24.6 40.8 18.5
+ Q 40.6 18.1 40.4 18.1 Z"
+  />
+</svg>
+</div><h1>We could not get everything</h1><p class="why">Check your connection and try again.</p><p class="cute"></p><div class="bar"><b class="on"></b><b class=""></b><b class=""></b></div><p class="step">1 of 3 saved</p><ul><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Classes and schedule</span></li><li class="later"><i class="wait"></i><span>Dogs and entries</span></li><li class="later"><i class="wait"></i><span>Armbands and everything else</span></li></ul><p class="foot"></p><button>Try again</button><button>Open now</button></div></figure>
+<figure><figcaption>Done (about 2 seconds, then closes)</figcaption><div class="phone"><div class="mark"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  
+  <path
+    d="M 77.66488 75.08589 A 40.02568493150685 40.02568493150685 0 1 0 64.54953 85.33272"
+    fill="none"
+    stroke="#a8472d"
+    stroke-width="3.4246575342465753"
+  />
+  <path
+    fill="#a8472d"
+    d="M 40.4 18.1
+ C 39.8 18.1 39.1 21.7 38.5 23.4
+ C 37.9 21.5 37 18.6 36.3 18.6
+ C 35.6 18.6 35.2 23.5 34.4 25.1
+ C 28.8 27.7 30.9 28.6 27.9 30.2
+ L 23.7 32.4
+ C 21.9 33.4 21.8 33.7 22.7 35
+ C 24.9 38.2 26.2 38.5 29.2 38
+ C 32.8 37.4 33.5 37.7 33.1 40
+ C 32.4 44.2 30.6 46.9 30.6 49.7
+ C 30.6 52.7 33.1 56.2 33.1 59.2
+ C 33.1 66.4 33.4 74.7 31.2 75.8
+ C 29.8 76.4 28.7 77.4 28.3 78.7
+ Q 28.1 79.3 28.9 79.3
+ L 33.5 79.3
+ Q 34.5 79.3 34.9 78.4
+ C 37.1 73.5 39.9 61.8 39.1 58.1
+C 43 61.7 42.8 65 42.8 69.7
+ C 42.8 75.7 42.7 76.7 41.1 77.6
+ Q 39.2 78.7 38.9 80.3
+ Q 38.8 81 39.6 81
+ L 43.9 81
+ Q 45 81 45.4 80.1
+ C 47.2 76.9 47.8 72.8 48.5 69.7
+ Q 48.7 68.6 49.4 69.2
+ L 51.5 70.4
+C 52.4 65.1 56.5 61.6 62 62.7
+ C 53.8 63.8 52.4 71.9 58.7 78.2
+ L 56.8 78.3
+ C 54.9 78.4 53.9 79.5 53.2 81.2
+ L 66.5 81.2
+ C 66.6 80.3 66.6 78.1 67 78.1
+ C 67.4 78.1 67.8 80.4 68.6 82
+ C 73.3 92.1 83.5 94.2 94.7 87
+ C 80.3 87 75.5 80.7 73 70.2
+ C 70.2 57.4 59 51 52.1 42.2
+ C 47.8 36.7 48.7 33.4 44.4 28.1
+ C 43.2 26.6 43.6 24.6 40.8 18.5
+ Q 40.6 18.1 40.4 18.1 Z"
+  />
+</svg>
+</div><h1>Ready</h1><p class="why">Show information saved for offline use.</p><p class="cute"></p><div class="bar"><b class="on"></b><b class="on"></b><b class="on"></b></div><p class="step">3 of 3 saved</p><ul><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Classes and schedule</span></li><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Dogs and entries</span></li><li class=""><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#166534"/><path d="M5.5 10.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none"/></svg><span>Armbands and everything else</span></li></ul><p class="foot"></p></div></figure>
 </div>
 <script>
 const L=["Getting your show ready...","Polishing the trophies...","Ensuring this data is Best in Show...","Grooming the database...","Stacking the entries just right...","Preparing the ring...","Checking the armbands...","Warming up the judges..."];
-let i=1;setInterval(()=>{i=(i+1)%L.length;document.getElementById('cute').textContent=L[i]},2500);
+let i=1;setInterval(()=>{i=(i+1)%L.length;document.querySelectorAll('.rot').forEach(e=>e.textContent=L[i])},2500);
 </script>

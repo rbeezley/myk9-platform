@@ -20,6 +20,10 @@
 - [ ] `pnpm lint`
 - [ ] related tests (name them, with the command and its EXIT value)
 
+## What's new entry
+
+<!-- A change people will notice adds its entry to apps/myk9show/src/features/whats-new/entries.ts in this PR; "n/a" otherwise. -->
+
 ## Visual evidence
 
 <!-- Screenshots or a short recording for any user-visible change; "n/a" otherwise. -->

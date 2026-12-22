@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useCurrentUserPerson } from '@/hooks/useProfileForm';
+import { useHasUnseenWhatsNew } from '@/features/whats-new/useHasUnseenWhatsNew';
 import { cn } from '@/lib/utils';
 
 interface AccountMenuProps {
@@ -38,6 +39,8 @@ export function AccountMenu({
   const [signOutWarning, setSignOutWarning] = useState<SignOutWarningContext | null>(null);
   const [devAction, setDevAction] = useState<DevActionRequest | null>(null);
 
+  const hasUnseenNews = useHasUnseenWhatsNew();
+
   const resolvedName = displayName?.trim() || 'Account';
   const fallback =
     resolvedName !== 'Account'
@@ -52,7 +55,7 @@ export function AccountMenu({
           <Button
             variant="ghost"
             className={cn(
-              'text-primary hover:bg-primary/10 min-h-11 rounded-lg',
+              'relative text-primary hover:bg-primary/10 min-h-11 rounded-lg',
               isSidebar
                 ? rail
                   ? 'flex h-auto w-full flex-col items-center gap-1 px-1 py-2'
@@ -110,6 +113,19 @@ export function AccountMenu({
                 className="hidden h-3 w-3 text-muted-foreground sm:block"
                 aria-hidden="true"
               />
+            )}
+            {hasUnseenNews && (
+              <>
+                <span
+                  aria-hidden="true"
+                  data-testid="whats-new-dot"
+                  className={cn(
+                    'absolute top-1 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary',
+                    isSidebar && !rail ? 'left-8' : 'right-1'
+                  )}
+                />
+                <span className="sr-only">, new changes</span>
+              </>
             )}
           </Button>
         </DropdownMenuTrigger>

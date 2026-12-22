@@ -30,8 +30,7 @@ export interface ReleasedResultClass {
  * Only classes whose results are released are returned; withheld ones never appear.
  */
 export function buildShowResults(
-  show: Pick<Show, 'id' | 'startDate' | 'endDate'> &
-    Partial<Pick<Show, 'status'>>,
+  show: Pick<Show, 'id' | 'startDate' | 'endDate'> & Partial<Pick<Show, 'status'>>,
   classes: readonly ClassInfo[]
 ): { released: ReleasedResultClass[] } | null {
   if (!hasShowHappened(show) || classes.length === 0) return null;

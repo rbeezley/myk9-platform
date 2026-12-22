@@ -44,7 +44,7 @@ Package manager: **pnpm** (never `npm` or `npx`). Root scripts (`dev:show`, `bui
 
 ```bash
 # Testing (run from app directories)
-cd apps/myk9show && pnpm test     # myK9Show unit tests (vitest); runs qa:dist-fresh first
+cd apps/myk9show && pnpm vitest related <changed files> --run  # local unit tests; CI runs the full suite
 cd apps/myk9show && pnpm test:e2e # myK9Show E2E tests (playwright)
 
 # Run targeted test files
@@ -53,7 +53,7 @@ cd apps/myk9show && pnpm vitest run src/path/to/first.test.ts src/path/to/second
 cd apps/myk9show && pnpm vitest run -t "pattern"
 ```
 
-Redirect check output to a file and echo the real exit status — a pipe through `tail`/`grep` reports the filter's exit code, not the runner's: `pnpm test > .logs/suite.log 2>&1; echo "EXIT=$?"`. `.logs/` at the worktree root is gitignored and per-worktree, so two sessions never share a log file — never log to `/tmp/<name>.log`, which every session on this Mac shares.
+Redirect check output to a file and echo the real exit status — a pipe through `tail`/`grep` reports the filter's exit code, not the runner's: `pnpm typecheck > .logs/typecheck.log 2>&1; echo "EXIT=$?"`. `.logs/` at the worktree root is gitignored and per-worktree, so two sessions never share a log file — never log to `/tmp/<name>.log`, which every session on this Mac shares.
 
 ## Key Patterns
 
@@ -88,7 +88,9 @@ Use the custom render from `src/test/utils/testUtils.tsx` instead of raw `render
 
 **Assertion-first for value-sensitive bugs.** When a bug involves a specific value going to a specific place (enum string to a DB column, key in a response object, header in an HTTP call), write the `expect(...).toHaveBeenCalledWith(...)` line first and run it red before touching the implementation. A failing test proves the current wrong value; the fix then flips it green. This catches silent overwrites that visual inspection and typechecking miss.
 
-**Shuffled runs.** CI runs vitest with `--sequence.shuffle`; local runs do not. Run the whole app suite shuffled (`pnpm vitest run --sequence.shuffle`, never `pnpm test --sequence.shuffle`, which pnpm swallows) before pushing any test you added or touched, once. When the change adds a module-scope variable, also shuffle every test file that imports that module 10 times (`pnpm vitest related <module> --run --sequence.shuffle`): each file has its own module registry, so a leak through that variable can only pass between two of those files, and ten targeted runs reach 99.9% where six whole-suite runs reached 98% in over an hour. State written outside the module (`window`, storage, IndexedDB, `process.env`, files) can reach any file, so it still takes six or more whole-suite runs. The `/commit` skill carries the arithmetic.
+**CI runs the full app suite; do not run it locally** (owner, 2026-12-22). Before pushing, run related tests (`pnpm vitest related <changed files> --run`), typecheck and lint.
+
+**Shuffled runs.** CI runs vitest with `--sequence.shuffle`; local runs do not. Before pushing any test you added or touched, shuffle the files that import its module (`pnpm vitest related <module> --run --sequence.shuffle`, never `pnpm test --sequence.shuffle`, which pnpm swallows): once, or 10 times when the change adds a module-scope variable or writes state outside the module (`window`, storage, IndexedDB, `process.env`, files). The `/commit` skill carries the detail.
 
 App tests import every package's built `dist`; after editing a package, rebuild it (`pnpm --filter @myk9/<pkg> build`) or `pnpm qa:dist-fresh` will fail. Behavioral SQL tests under `supabase/tests/` run only in CI (no container runtime on the development Mac), so registering one is not the same as having run it.
 
@@ -152,7 +154,7 @@ Full mechanics: [`docs/reference/git-workflow.md`](docs/reference/git-workflow.m
 4. **Leave the local branch.** Claude Code cannot delete it (`git branch -D` is a denied command there) and `-d` refuses squash-merged history. Codex may delete it after the worktree is removed, and only after proving the merge by SHA: `git rev-parse <branch>` must equal the merged PR's `headRefOid` — a PR matching the branch NAME is not proof, commits pushed after the merge are not in `main`.
 5. **Worktree removal is always the final command of the cleanup sequence**, run from a path that still exists.
 6. **Before a destructive history rewrite** (`reset --hard`, rebase drops, force-push), check for uncommitted edits in the working tree first — they get wiped, not carried.
-7. **Own a merge through completion.** When asked to merge or enable auto-merge, re-check against current `main`, resolve or update the branch if needed, run focused verification, and keep monitoring until the PR merges or hits a real blocker. A red check is a verdict on the base it ran against: if its run predates the `main` commit that fixed that failure, merge `origin/main` in and push (a rerun keeps the stale merge ref) — and that push is a new head, so the review gate runs again. Stop for user input only when the failure is unrelated to the PR, risky to fix, or needs a product decision.
+7. **Own a merge through completion.** When asked to merge or enable auto-merge, run focused verification and keep monitoring until the PR merges or hits a real blocker. **Push once per review round**, with that round's fixes batched, and **merge `origin/main` into a PR only when it conflicts** (owner, 2026-12-22): every push reruns every check, so pulling in a `main` that merely moved costs a full run. A clash with newer code then shows on `main`'s own run, after the merge. A red check is a verdict on the base it ran against: if its run predates the `main` commit that fixed that failure, merge `origin/main` in and push (a rerun keeps the stale merge ref) — and that push is a new head, so the review gate runs again. Stop for user input only when the failure is unrelated to the PR, risky to fix, or needs a product decision.
 
 ## Auto Mode — shared-system writes
 

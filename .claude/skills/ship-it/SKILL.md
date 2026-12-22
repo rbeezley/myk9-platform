@@ -73,7 +73,7 @@ Work through todos in order. For each task:
 pnpm typecheck && pnpm lint
 ```
 
-Then run tests scoped to changed files (same logic as `/commit` skill: full suite if >3 source files changed, related tests only if ≤3).
+Then run tests scoped to changed files (same logic as `/commit` skill: related tests only; CI runs the full suite).
 
 Fix failures. Repeat until all pass. **Max 10 iterations** — stop and report if still failing.
 

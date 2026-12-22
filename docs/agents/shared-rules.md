@@ -36,9 +36,9 @@ Pre-launch, **no real users yet**. The old `apps/myk9q` app was absorbed into my
 
 ## Commands
 
-Package manager: **pnpm** (never `npm` or `npx`). Root scripts (`dev:show`, `build`, `typecheck`, `lint`) are in `package.json`; `pnpm dev:show` serves myK9Show at http://localhost:5173. Tests run from `apps/myk9show`: `pnpm test` (vitest; runs `qa:dist-fresh` first), `pnpm test:e2e` (playwright), `pnpm vitest run <files>` or `-t "pattern"` for a targeted run.
+Package manager: **pnpm** (never `npm` or `npx`). Root scripts (`dev:show`, `build`, `typecheck`, `lint`) are in `package.json`; `pnpm dev:show` serves myK9Show at http://localhost:5173. Tests run from `apps/myk9show`: `pnpm vitest related <changed files> --run`, `pnpm vitest run <files>` or `-t "pattern"`, and `pnpm test:e2e` (playwright). `pnpm test` is the full suite, which CI runs.
 
-Redirect check output to a file and echo the real exit status, because a pipe through `tail`/`grep` reports the filter's exit code: `pnpm test > .logs/suite.log 2>&1; echo "EXIT=$?"`. `.logs/` at the worktree root is gitignored and per-worktree; never log to `/tmp/<name>.log`, which every session on this Mac shares.
+Redirect check output to a file and echo the real exit status, because a pipe through `tail`/`grep` reports the filter's exit code: `pnpm typecheck > .logs/typecheck.log 2>&1; echo "EXIT=$?"`. `.logs/` at the worktree root is gitignored and per-worktree; never log to `/tmp/<name>.log`, which every session on this Mac shares.
 
 ## Architecture Decisions
 
@@ -76,7 +76,8 @@ Redirect check output to a file and echo the real exit status, because a pipe th
 - A test runner that hangs for more than 30 seconds: stop and report, never retry in a loop.
 - Use the custom render from `src/test/utils/testUtils.tsx`, not raw `render`.
 - **Assertion-first for value-sensitive bugs.** When a specific value goes to a specific place, write the `expect(...).toHaveBeenCalledWith(...)` line first and run it red before touching the implementation.
-- **Shuffled runs.** CI shuffles, local runs do not. Before pushing a test you added or touched, run the whole app suite once with `pnpm vitest run --sequence.shuffle` (never `pnpm test --sequence.shuffle`). When the change adds a module-scope variable, also run `pnpm vitest related <that module> --run --sequence.shuffle` 10 times; state written outside the module (window, storage, IndexedDB, env) takes six whole-suite runs.
+- **CI runs the full app suite; do not run it locally** (owner, 2026-12-22). Before pushing, run related tests (`pnpm vitest related <changed files> --run`), typecheck and lint.
+- **Shuffled runs.** CI shuffles, local runs do not. Before pushing a test you added or touched, run `pnpm vitest related <its module> --run --sequence.shuffle` once, or 10 times when the change adds a module-scope variable or writes state outside the module (window, storage, IndexedDB, env).
 - App tests import every package's built `dist`; after editing a package, rebuild it (`pnpm --filter @myk9/<pkg> build`) or `pnpm qa:dist-fresh` fails. Behavioral SQL tests under `supabase/tests/` run only in CI, so registering one is not having run it.
 
 ## Workflow
@@ -115,7 +116,7 @@ Mechanics: `docs/reference/git-workflow.md`.
 4. **Leave the local branch.** Claude Code cannot delete it; Codex may, only after `git rev-parse <branch>` equals the merged PR's `headRefOid`.
 5. **Worktree removal is the final command of cleanup**, run from a path that still exists.
 6. **Before a destructive history rewrite** (`reset --hard`, rebase drops, force-push), check for uncommitted edits; they get wiped.
-7. **Own a merge through completion:** re-check against current `main`, verify, and monitor until it merges or hits a real blocker. A red check whose run predates the `main` fix: merge `origin/main` in and push, which is a new head, so the review gate runs again. Stop for the user only on a failure that is unrelated, risky to fix, or a product decision.
+7. **Own a merge through completion:** verify and monitor until it merges or hits a real blocker. **Push once per review round**, fixes batched, and **merge `origin/main` into a PR only on a conflict** (owner, 2026-12-22): every push reruns every check, and a clash with newer code shows on `main`'s own run. One exception: a red check whose run predates the `main` fix needs `main` merged in, which is a new head, so the review gate runs again. Stop for the user only on a failure that is unrelated, risky to fix, or a product decision.
 
 ## Database Migrations
 

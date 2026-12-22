@@ -79,7 +79,7 @@
 }
 .fgl-emblem-ribbon {
   fill: var(--fgl-paper);
-  stroke: var(--fgl-club);
+  stroke: var(--fgl-club-ink);
   stroke-width: 3;
 }
 .fgl-title {
@@ -422,7 +422,7 @@
 }
 .fgl-meter > div {
   height: 100%;
-  background: var(--fgl-club);
+  background: var(--fgl-club-ink);
 }
 .fgl-fern {
   display: flex;

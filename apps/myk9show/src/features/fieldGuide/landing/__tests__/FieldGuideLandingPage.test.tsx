@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@/test/utils/testUtils';
 import { FieldGuideLandingPage } from '../FieldGuideLandingPage';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import type { LandingData } from '@/features/_shared/landing/landingData';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
 
@@ -134,12 +135,16 @@ describe('FieldGuideLandingPage — entry CTA count (MYK9-633)', () => {
     expect(page?.style.getPropertyValue('--fgl-club')).toBe('#f2c200');
     // A light color takes dark text on its fill, and is darkened where it is text on cream.
     expect(page?.style.getPropertyValue('--fgl-on-club')).toBe('#1d2b3a');
-    expect(page?.style.getPropertyValue('--fgl-club-ink')).not.toBe('#f2c200');
+    expect(page?.style.getPropertyValue('--fgl-club-ink')).toBe(
+      clubTheme('#f2c200', '#23523a', '#fbf5e6').ink
+    );
 
-    const [masthead] = screen.getAllByRole('img', { name: 'Field Guide Kennel Club logo' });
-    fireEvent.error(masthead as HTMLElement);
-    expect(
-      screen.getAllByRole('img', { name: 'Emblem for Field Guide Kennel Club' }).length
-    ).toBeGreaterThan(0);
+    const emblem = { name: 'Emblem for Field Guide Kennel Club' };
+    // Masthead and footer both wear the logo, and both fall back.
+    const logos = screen.getAllByRole('img', { name: 'Field Guide Kennel Club logo' });
+    expect(logos).toHaveLength(2);
+    expect(screen.queryAllByRole('img', emblem)).toHaveLength(0);
+    logos.forEach(logo => fireEvent.error(logo));
+    expect(screen.getAllByRole('img', emblem)).toHaveLength(2);
   });
 });

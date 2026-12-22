@@ -14,12 +14,15 @@ import { formatEntryDate } from '@/lib/format/dates';
 import { useCompetitionStore } from '@/store/competitionStore';
 import { useDogActivity } from '@/features/_shared/hooks/useDogActivity';
 import { getEntryDisplayDate } from '@/features/_shared/dogActivity';
+import { coOwnerEntriesNote } from '@/components/dogs/DogDetailsMain/coOwnerEntries';
 import { deriveEntryPresentation } from '@/services/entryDisplay/entryPresentation';
 
 interface UpcomingShowsSectionProps {
   dogId: string;
   /** Whose voice the entry status line speaks in — same contract as ActivityTab. */
   viewer: 'exhibitor' | 'secretary';
+  /** A co-owner cannot read every entry, so an empty list proves nothing. */
+  coOwner?: boolean;
   showAddDialog: boolean;
   onAddDialogClose: () => void;
 }
@@ -35,6 +38,7 @@ function pluralExternal(count: number): string {
 const UpcomingShowsSection: React.FC<UpcomingShowsSectionProps> = ({
   dogId,
   viewer,
+  coOwner = false,
   showAddDialog,
   onAddDialogClose,
 }) => {
@@ -175,7 +179,13 @@ const UpcomingShowsSection: React.FC<UpcomingShowsSectionProps> = ({
       );
     }
 
+    // The generic name: this section has no dog record to take one from.
+    const coOwnerNote = coOwner && upcoming.length === 0 ? coOwnerEntriesNote('the dog') : null;
+
     if (!hasContent) {
+      if (coOwnerNote) {
+        return <p className="text-sm text-muted-foreground">{coOwnerNote}</p>;
+      }
       return (
         <EmptyState
           icon={Calendar}
@@ -206,6 +216,8 @@ const UpcomingShowsSection: React.FC<UpcomingShowsSectionProps> = ({
                 : "You're offline — myK9Show entries may not have loaded. Showing what's saved on this device."}
             </span>
           </div>
+        ) : coOwnerNote ? (
+          <div className="text-xs text-muted-foreground">{coOwnerNote}</div>
         ) : (
           <div className="text-xs text-muted-foreground">
             {pluralEntries(upcoming.length)} upcoming on myK9Show

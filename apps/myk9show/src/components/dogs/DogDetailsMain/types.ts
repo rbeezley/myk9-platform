@@ -72,6 +72,8 @@ export interface DogDetailsTabsProps {
   canEditRegistrations: boolean;
   /** The viewer's own dog, whose entries are on their My Shows page. */
   ownEntry?: boolean;
+  /** The viewer co-owns the dog, so cannot read every entry. */
+  coOwner?: boolean;
   /** What the new-dog welcome may offer this viewer. */
   welcomeActions?: DogWelcomeActions | undefined;
 }

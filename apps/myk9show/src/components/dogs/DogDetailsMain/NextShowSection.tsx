@@ -15,6 +15,7 @@ import { deriveEntryPresentation } from '@/services/entryDisplay/entryPresentati
 import { SELECTED_SHOW_PARAM } from '@/pages/MyEntriesPage/modules/myShowSections';
 import { toLocalDate } from '@/utils/date-format';
 import OverviewHeading from './OverviewHeading';
+import { coOwnerEntriesNote } from './coOwnerEntries';
 import { useDogSectionHref } from './useDogDetailsNavigation';
 
 interface NextShowSectionProps {
@@ -28,6 +29,7 @@ interface NextShowSectionProps {
   paymentVerified: boolean;
   /** The viewer's own dog: its entry is on their My Shows page. */
   ownEntry: boolean;
+  coOwner: boolean;
   onRetry: () => void;
   /** Retired and memorial pages list what is still on the books, not a "next show". */
   title?: string | undefined;
@@ -139,6 +141,7 @@ const NextShowSection: React.FC<NextShowSectionProps> = ({
   isError,
   paymentVerified,
   ownEntry,
+  coOwner,
   onRetry,
   title = 'Next show',
 }) => {
@@ -161,6 +164,10 @@ const NextShowSection: React.FC<NextShowSectionProps> = ({
           <Button variant="outline" className="min-h-11" onClick={onRetry}>
             Try again
           </Button>
+        </div>
+      ) : nextEntries.length === 0 && coOwner ? (
+        <div className="myk9-section-card">
+          <p className="text-sm text-muted-foreground">{coOwnerEntriesNote(dogName)}</p>
         </div>
       ) : nextEntries.length === 0 ? (
         <div className="myk9-section-card flex flex-col items-center gap-3 text-center">

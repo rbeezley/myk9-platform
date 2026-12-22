@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
+import { toast } from 'sonner';
 import SectionCard from '@/components/common/SectionCard';
-import AddAchievementDialog from './AddAchievementDialog';
-import EditAchievementDialog from './EditAchievementDialog';
+import AchievementDialog, { type AchievementValues } from './AchievementDialog';
 import AchievementDetailsDialog from './AchievementDetailsDialog';
 import ThreeDotMenu from '@/components/ui/ThreeDotMenu';
 import { formatDateMMDDYYYY } from '@/utils/dateFormat';
@@ -19,6 +19,8 @@ import { Skeleton } from '@/components/common/SkeletonLoaders';
 
 interface AchievementsSectionProps {
   dogId: string;
+  /** The same write permission that gates Add. */
+  canWrite: boolean;
   addDialogOpen: boolean;
   setAddDialogOpen: (open: boolean) => void;
 }
@@ -35,6 +37,7 @@ function toSimple(a: DbAchievement): SimpleAchievement {
 
 const AchievementsSection: React.FC<AchievementsSectionProps> = ({
   dogId,
+  canWrite,
   addDialogOpen,
   setAddDialogOpen,
 }) => {
@@ -48,30 +51,29 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({
 
   const achievements = useMemo(() => dbAchievements.map(toSimple), [dbAchievements]);
 
-  const handleAdd = (data: Omit<SimpleAchievement, 'id'>) => {
-    createMutation.mutate({
+  const handleAdd = (values: AchievementValues) =>
+    createMutation.mutateAsync({
       dog_id: dogId,
-      title: data.title,
-      date_earned: data.date,
-      notes: data.description,
+      title: values.title,
+      date_earned: values.date,
+      notes: values.description,
       achievement_type: 'Title',
       organization: 'Other',
     });
-    setAddDialogOpen(false);
-  };
 
-  const handleEdit = (id: string, data: Omit<SimpleAchievement, 'id'>) => {
-    updateMutation.mutate({
+  const handleEdit = (id: string, values: AchievementValues) =>
+    updateMutation.mutateAsync({
       id,
-      title: data.title,
-      date_earned: data.date,
-      notes: data.description,
+      title: values.title,
+      date_earned: values.date,
+      notes: values.description,
     });
-    setEditDialogOpen(false);
-  };
 
   const handleDelete = (id: string) => {
-    deleteMutation.mutate({ id, dogId });
+    deleteMutation.mutate(
+      { id, dogId },
+      { onError: () => toast.error("We couldn't delete that achievement. Please try again.") }
+    );
   };
 
   if (isLoading) {
@@ -86,11 +88,17 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({
     );
   }
 
+  // Mounted in both branches: a dog's first achievement is added from the empty state.
+  const addDialog = canWrite && addDialogOpen && (
+    <AchievementDialog onClose={() => setAddDialogOpen(false)} onSave={handleAdd} />
+  );
+
   if (achievements.length === 0) {
     return (
       <div className="bg-card rounded-xl p-6 flex flex-col items-center justify-center py-12 text-muted-foreground gap-3">
         <Trophy className="w-10 h-10 opacity-40" />
         <p className="text-sm">No achievements yet.</p>
+        {addDialog}
       </div>
     );
   }
@@ -111,20 +119,24 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({
                       setViewDialogOpen(true);
                     },
                   },
-                  {
-                    label: 'Edit',
-                    icon: <Pencil className="w-4 h-4 mr-2" />,
-                    onClick: () => {
-                      setSelectedAchievement(ach);
-                      setEditDialogOpen(true);
-                    },
-                  },
-                  {
-                    label: 'Delete',
-                    icon: <Trash2 className="w-4 h-4 mr-2 text-destructive" />,
-                    onClick: () => handleDelete(ach.id),
-                    className: 'text-destructive hover:text-destructive',
-                  },
+                  ...(canWrite
+                    ? [
+                        {
+                          label: 'Edit',
+                          icon: <Pencil className="w-4 h-4 mr-2" />,
+                          onClick: () => {
+                            setSelectedAchievement(ach);
+                            setEditDialogOpen(true);
+                          },
+                        },
+                        {
+                          label: 'Delete',
+                          icon: <Trash2 className="w-4 h-4 mr-2 text-destructive" />,
+                          onClick: () => handleDelete(ach.id),
+                          className: 'text-destructive hover:text-destructive',
+                        },
+                      ]
+                    : []),
                 ]}
               />
             </div>
@@ -141,17 +153,14 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({
           </SectionCard>
         ))}
       </div>
-      <AddAchievementDialog
-        open={addDialogOpen}
-        onClose={() => setAddDialogOpen(false)}
-        onAdd={handleAdd}
-      />
-      <EditAchievementDialog
-        open={editDialogOpen}
-        onClose={() => setEditDialogOpen(false)}
-        onSave={handleEdit}
-        achievement={selectedAchievement}
-      />
+      {addDialog}
+      {canWrite && editDialogOpen && selectedAchievement && (
+        <AchievementDialog
+          achievement={selectedAchievement}
+          onClose={() => setEditDialogOpen(false)}
+          onSave={values => handleEdit(selectedAchievement.id, values)}
+        />
+      )}
       <AchievementDetailsDialog
         open={viewDialogOpen}
         onClose={() => setViewDialogOpen(false)}

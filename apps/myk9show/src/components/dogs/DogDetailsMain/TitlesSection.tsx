@@ -22,7 +22,7 @@ interface TitlesSectionProps {
   ownerId: string;
   view: TitlesView;
   onViewChange: (view: TitlesView) => void;
-  /** Premium AUTHORIZATION (`canAuthorizePremium`): gates adding an achievement. */
+  /** Premium AUTHORIZATION (`canAuthorizePremium`): gates adding, editing and deleting an achievement. */
   isPremium: boolean;
   /** Free-user DISPLAY lock on title progress and statistics. */
   locked: boolean;
@@ -98,6 +98,7 @@ const TitlesSection: React.FC<TitlesSectionProps> = ({
             <Suspense fallback={<TabContentSkeleton />}>
               <AchievementsSection
                 dogId={dogId}
+                canWrite={isPremium}
                 addDialogOpen={addAchievementOpen}
                 setAddDialogOpen={setAddAchievementOpen}
               />

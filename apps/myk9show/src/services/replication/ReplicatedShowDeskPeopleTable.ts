@@ -116,10 +116,15 @@ export class ReplicatedShowDeskPeopleTable extends ReplicatedTable<ReplicatedSho
     const db = await this.init();
     const store = REPLICATION_STORES.REPLICATED_TABLES;
     const table = this.getTableName();
-    const all = (await db.getAll(store)) as ReplicatedRow<ReplicatedShowDeskPerson>[];
+    // People rows only: this also runs at startup for sessions without access.
+    const all = (await db.getAllFromIndex(
+      store,
+      'tableName',
+      table
+    )) as ReplicatedRow<ReplicatedShowDeskPerson>[];
     let changed = false;
     for (const candidate of all) {
-      if (candidate.tableName !== table || !hasContacts(candidate.data)) continue;
+      if (!hasContacts(candidate.data)) continue;
       try {
         const tx = db.transaction(store, 'readwrite');
         const row = (await tx.store.get([table, candidate.id])) as

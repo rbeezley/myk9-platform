@@ -21,12 +21,16 @@ import { UserRole } from '@/types/auth-types';
 /**
  * Roles whose surfaces consume the bulk people directory. Judges/stewards score
  * via ringside surfaces (not the userStore); exhibitors have no consumer at all.
+ *
+ * MYK9-3350: every role here must also pass the database's
+ * `can_read_dog_directory()` (people_select). A chairman does not, so a chairman
+ * session must purge any saved directory instead of waiting on a reload that only
+ * returns their own row.
  */
 export const PEOPLE_DIRECTORY_ROLES: readonly UserRole[] = [
   UserRole.SITE_ADMIN,
   UserRole.SECRETARY,
   UserRole.CLUB_ADMIN,
-  UserRole.CHAIRMAN,
 ];
 
 /**

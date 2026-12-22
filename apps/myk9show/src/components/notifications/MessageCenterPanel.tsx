@@ -23,7 +23,7 @@ import {
   type AnnouncementSort,
 } from './announcementListControls';
 import { AnnouncementListControlsBar } from './AnnouncementListControlsBar';
-import { MessageCenterComposeForm } from './MessageCenterComposeForm';
+import { LazyComposeForm } from './LazyComposeForm';
 import { EmptyPanelState } from './MessageCenterEmptyState';
 import { useMyJudgedShows } from '@/features/messages/hooks/useMyJudgedShows';
 import { readRouteShowId, selectComposeShows } from '@/features/messages/messageComposeShows';
@@ -417,7 +417,8 @@ export function MessageCenterPanel() {
     >
       {isComposing ? (
         <div ref={composeBodyRef} tabIndex={-1} className="outline-none">
-          <MessageCenterComposeForm
+          <LazyComposeForm
+            bodyRef={composeBodyRef}
             onSent={handleCloseCompose}
             options={composeShows}
             routeShowId={readRouteShowId(location.pathname, location.search)}

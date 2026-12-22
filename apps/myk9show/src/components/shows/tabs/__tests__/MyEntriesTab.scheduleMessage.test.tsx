@@ -5,6 +5,10 @@ import { render } from '@/test/utils/testUtils';
 import type { EnrichedShowEntry } from '@/hooks/useShowEntriesForUser';
 import { MyEntriesTab } from '../MyEntriesTab';
 
+vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
+  ShowDogEntries: ({ byDay }: { byDay: React.ReactNode }) => <>{byDay}</>,
+}));
+
 vi.mock('@/hooks/useShowEntriesForUser', () => ({ useShowEntriesForUser: vi.fn() }));
 vi.mock('@/store/entryStore', () => ({ useEntryStore: vi.fn() }));
 

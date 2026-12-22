@@ -19,6 +19,12 @@ vi.mock('@/features/at-show/useMyShowResults', () => ({
   useMyShowResults: () => ownResults.current,
 }));
 
+// The By dog list reads My Shows' own data (its masked results are pinned there). This file
+// is about the schedule this hook feeds, so render the day view alone.
+vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
+  ShowDogEntries: ({ byDay }: { byDay: React.ReactNode }) => <>{byDay}</>,
+}));
+
 import { useEntryStore } from '@/store/entryStore';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';

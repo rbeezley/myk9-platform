@@ -22,7 +22,7 @@ export interface ShowReviewCounts {
   pendingReview: number;
 }
 
-function isWaitlistPlace(cls: EntryClass): boolean {
+export function isWaitlistPlace(cls: EntryClass): boolean {
   return (
     cls.entryStatus === EntryStatus.WAITLIST ||
     cls.entryStatusKind === 'waitlist' ||
@@ -50,21 +50,26 @@ export function isAcceptedExpectedClass(cls: MyEntry['classes'][number]): boolea
   );
 }
 
+/** A live class the secretary has not decided on yet. */
+export function isAwaitingReviewClass(cls: MyEntry['classes'][number]): boolean {
+  // Expected = live by lifecycle, not deleted, and not pulled day-of (the dog card says Pulled).
+  // Read the decision the way the paid strip does: a raw `paid` row is kind `accepted` but
+  // still PENDING (payment is not acceptance), and promotion-expired and move-up-requested
+  // rows still wait on the secretary.
+  return (
+    isExpectedClass(cls) &&
+    !isWaitlistPlace(cls) &&
+    isAwaitingSecretaryDecision(cls.entryStatus, cls.entryStatusKind)
+  );
+}
+
 export function countShowReview(orders: readonly MyEntry[]): ShowReviewCounts {
   let accepted = 0;
   let pendingReview = 0;
   for (const order of orders) {
     for (const cls of order.classes) {
-      // Expected = live by lifecycle, not deleted, and not pulled day-of (the dog card says Pulled).
-      if (!isExpectedClass(cls) || isWaitlistPlace(cls)) continue;
-      // Read the decision the way the paid strip does: a raw `paid` row is kind `accepted` but
-      // still PENDING (payment is not acceptance), and promotion-expired and move-up-requested
-      // rows still wait on the secretary.
-      if (isAwaitingSecretaryDecision(cls.entryStatus, cls.entryStatusKind)) {
-        pendingReview += 1;
-      } else if (ACCEPTED_KINDS.has(cls.entryStatusKind)) {
-        accepted += 1;
-      }
+      if (isAwaitingReviewClass(cls)) pendingReview += 1;
+      else if (isAcceptedExpectedClass(cls)) accepted += 1;
     }
   }
   return { accepted, pendingReview };

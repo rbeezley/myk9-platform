@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3365",
+  "kb": 14,
+  "reason": "The show page lists each dog with its class actions and dialogs: new UI that reuses the My Shows pieces and replaces one smaller section."
+}

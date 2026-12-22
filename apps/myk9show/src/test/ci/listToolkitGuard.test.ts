@@ -60,6 +60,10 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 1,
     reason: 'focus toggle on a schedule row, not a filter',
   },
+  'components/shows/tabs/showEntries/ShowDogEntries.tsx': {
+    count: 1,
+    reason: 'By dog / By day layout of the same entries (MYK9-3365), not a filter',
+  },
   'features/at-show/AtShowScoresheetPage.tsx': { count: 1, reason: 'ringside scoring toggle' },
   'features/show-map/cockpit/FocusedClassScoring.tsx': {
     count: 2,

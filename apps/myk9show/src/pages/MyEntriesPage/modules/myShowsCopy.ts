@@ -37,6 +37,8 @@ export const ENTRIES_LOAD_ERROR =
  * entry's status is "Pending Secretary Approval" — calms the "did this vanish
  * into a void?" anxiety before the exhibitor expands details.
  */
+export const OFFLINE_CHECK_IN =
+  'You are offline, so this check-in was not saved. Try again with a connection, or check in with the secretary.';
 export const PENDING_REVIEW_REASSURANCE = 'The show secretary is reviewing this entry.';
 
 /**

@@ -9,10 +9,8 @@ vi.mock('@/store/entryStore', () => ({ useEntryStore: vi.fn() }));
 vi.mock('@/components/shows/tabs/WhereToBe', () => ({
   WhereToBe: () => <div data-testid="where-to-be" />,
 }));
-vi.mock('@/components/shows/tabs/DogEntriesSection', () => ({
-  DogEntriesSection: ({ group }: { group: { dogName: string } }) => (
-    <div data-testid="dog-section">{group.dogName}</div>
-  ),
+vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
+  ShowDogEntries: ({ byDay }: { byDay: React.ReactNode }) => <>{byDay}</>,
 }));
 
 import { useShowEntriesForUser } from '@/hooks/useShowEntriesForUser';

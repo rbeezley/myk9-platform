@@ -42,6 +42,7 @@ export const STATE_WORDS: Partial<Record<ClassRowKind, { text: string; status: s
 
 /** Literal row copy for the kinds that are not a plain state word. */
 export const CLASS_ROW_TEXT = {
+  awaitingResults: 'Awaiting results',
   checkIn: 'Check in',
   opensLater: 'Check in on the day',
   closedToday: 'check in with the secretary',

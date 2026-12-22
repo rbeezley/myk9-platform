@@ -234,11 +234,12 @@ describe('tv-display database reads', () => {
     // the board renders the same numbers for anon and signed-in viewers alike.
     expect(mockSupabase.from.mock.calls.map(([table]) => table)).toEqual(['shows', 'classes']);
     expect(mockSupabase.rpc.mock.calls).toEqual([
-      ['tv_board_entries', { p_show_id: 'show-1', p_class_ids: ['class-active'] }],
-      ['tv_class_entry_counts', { p_show_id: 'show-1', p_class_ids: ['class-active'] }],
       // MYK9-474: judge names come from a definer RPC rather than a people embed anon cannot
       // see through. Keyed by show, not by class, so it stays one call however many classes.
+      // First: it starts before the class read, so a refresh's two reads share it (MYK9-3331).
       ['get_show_judges', { p_show_id: 'show-1' }],
+      ['tv_board_entries', { p_show_id: 'show-1', p_class_ids: ['class-active'] }],
+      ['tv_class_entry_counts', { p_show_id: 'show-1', p_class_ids: ['class-active'] }],
     ]);
     expect(result.show).toEqual({
       id: 'show-1',

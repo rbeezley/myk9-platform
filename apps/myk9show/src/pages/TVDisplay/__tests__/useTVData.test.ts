@@ -68,7 +68,7 @@ describe('useTVData', () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    expect(getTVDisplayData).toHaveBeenCalledWith('show-1', undefined);
+    expect(getTVDisplayData).toHaveBeenCalledWith('show-1', undefined, expect.any(Function));
     expect(result.current.show).toEqual(mockTVData.show);
     expect(result.current.classes).toEqual(mockTVData.classes);
     expect(result.current.classes[0].entries[0].dog?.callName).toBe('Luna');
@@ -89,6 +89,6 @@ describe('useTVData', () => {
     const { Wrapper } = makeWrapper();
     renderHook(() => useTVData('show-1', 'trial-1'), { wrapper: Wrapper });
 
-    await waitFor(() => expect(getTVDisplayData).toHaveBeenCalledWith('show-1', 'trial-1'));
+    await waitFor(() => expect(getTVDisplayData).toHaveBeenCalledWith('show-1', 'trial-1', expect.any(Function)));
   });
 });

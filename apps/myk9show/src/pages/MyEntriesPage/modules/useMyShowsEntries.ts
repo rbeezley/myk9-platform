@@ -13,7 +13,7 @@ import { useRefreshOnReturn } from '@/hooks/useRefreshOnReturn';
 import { useMyEntriesData, type PersistCheckInStatusInput } from './useMyEntriesData';
 import { OFFLINE_CHECK_IN } from './myShowsCopy';
 
-export function useMyShowsEntries(subscribe?: (onChange: () => void) => () => void) {
+export function useMyShowsEntries(changeKey?: string) {
   const checkInMutation = useCheckInMutation({ writer: 'self-checkin-rpc' });
   // MYK9-1531: `isPending` tracks only the newest mutation; count them all.
   const { track: trackCheckIn, inFlight: checkInsInFlight } = useInFlightCount(
@@ -31,6 +31,6 @@ export function useMyShowsEntries(subscribe?: (onChange: () => void) => () => vo
   // is saving (MYK9-1531: every in-flight check-in, not only the newest).
   // A return during the initial load needs no hold: `loadMyEntries` lets the
   // newer read supersede the older one (`readSeq`).
-  useRefreshOnReturn(entriesData.refreshEntries, true, checkInsInFlight > 0, subscribe);
+  useRefreshOnReturn(entriesData.refreshEntries, true, checkInsInFlight > 0, changeKey);
   return { ...entriesData, isSavingCheckIn: checkInsInFlight > 0 };
 }

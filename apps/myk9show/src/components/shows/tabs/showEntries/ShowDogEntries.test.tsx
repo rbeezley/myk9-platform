@@ -11,18 +11,13 @@ import { withFixtureKind } from '@/test/fixtures/entryClassKind';
 const mocks = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   judges: {} as Record<string, string>,
-  changed: [] as Array<() => void>,
-  subscribe: (callback: () => void) => {
-    mocks.changed.push(callback);
-    return () => {};
-  },
 }));
 
 vi.mock('@/pages/MyEntriesPage/modules/useMyShowsEntries', async () => {
   const { useRefreshOnReturn } = await import('@/hooks/useRefreshOnReturn');
   return {
-    useMyShowsEntries: (subscribe: (onChange: () => void) => () => void) => {
-      useRefreshOnReturn(mocks.data.refreshEntries as () => Promise<void>, true, false, subscribe);
+    useMyShowsEntries: (changeKey?: string) => {
+      useRefreshOnReturn(mocks.data.refreshEntries as () => Promise<void>, true, false, changeKey);
       return mocks.data;
     },
   };
@@ -35,11 +30,6 @@ vi.mock('@/hooks/useDogStoreCompat', () => ({ useDogStoreCompat: () => ({ dogs: 
 vi.mock('@/hooks/queries/useSelfCheckinEnabled', () => ({ useSelfCheckinMap: () => ({}) }));
 vi.mock('@/features/at-show/usePaperClaims', () => ({
   usePaperClaims: () => ({ paperClassIds: new Set<string>() }),
-}));
-vi.mock('@/services/replication', async original => ({
-  ...(await original<typeof import('@/services/replication')>()),
-  replicatedEntriesTable: { subscribe: mocks.subscribe },
-  replicatedClassesTable: { subscribe: mocks.subscribe },
 }));
 vi.mock('@/pages/MyEntriesPage/modules/MyEntriesDialogs', () => ({
   MyEntriesDialogGroup: () => null,
@@ -115,8 +105,17 @@ function setData(entries: MyEntry[], overrides: Record<string, unknown> = {}) {
 }
 
 function renderDogs(movedUpFrom: ReadonlyMap<string, string> = new Map()) {
-  return render(
-    <ShowDogEntries showId="show-1" byDay={<p>day view</p>} movedUpFromByEntryId={movedUpFrom} />
+  return render(dogsView(movedUpFrom));
+}
+
+function dogsView(movedUpFrom: ReadonlyMap<string, string>, pageRevision = 'first') {
+  return (
+    <ShowDogEntries
+      showId="show-1"
+      byDay={<p>day view</p>}
+      movedUpFromByEntryId={movedUpFrom}
+      pageRevision={pageRevision}
+    />
   );
 }
 
@@ -128,7 +127,6 @@ describe('ShowDogEntries', () => {
     vi.setSystemTime(new Date('2030-10-01T12:00:00Z'));
     localStorage.clear();
     mocks.judges = {};
-    mocks.changed = [];
   });
 
   afterEach(() => {
@@ -273,14 +271,15 @@ describe('ShowDogEntries', () => {
     expect(screen.queryByText(/Qualified/)).not.toBeInTheDocument();
   });
 
-  it('reads again when a result or class changes under it, one read at a time', async () => {
+  it("reads again when the page's entries change, one read at a time", async () => {
     let finish = () => {};
     const refreshEntries = vi.fn(() => new Promise<void>(resolve => (finish = resolve)));
     setData([makeEntry('e1', 'Maggie', [makeClass('a')])], { refreshEntries });
-    renderDogs();
+    const { rerender } = renderDogs();
+    expect(refreshEntries).not.toHaveBeenCalled();
 
-    mocks.changed.forEach(change => change());
-    mocks.changed.forEach(change => change());
+    rerender(dogsView(new Map(), 'second'));
+    rerender(dogsView(new Map(), 'third'));
     expect(refreshEntries).toHaveBeenCalledTimes(1);
 
     finish();
@@ -296,7 +295,7 @@ describe('ShowDogEntries', () => {
       </QueryClientProvider>
     );
     function Probe() {
-      useShowDogData('show-1');
+      useShowDogData('show-1', 'first');
       return null;
     }
     setData([makeEntry('e1', 'Maggie', [makeClass('a')])]);
@@ -320,6 +319,21 @@ describe('ShowDogEntries', () => {
 
     const row = within(card('Maggie')).getByRole('listitem');
     expect(within(row).getByText('Pending review')).toBeInTheDocument();
+    expect(within(row).queryByText(/check in with/i)).not.toBeInTheDocument();
+  });
+
+  it('says a wait-listed class is wait-listed, and does not send it to check in', () => {
+    vi.setSystemTime(new Date('2030-10-26T12:00:00Z'));
+    localStorage.setItem('myk9.showEntriesView.show-1', 'dog');
+    setData([
+      makeEntry('e1', 'Maggie', [
+        makeClass('a', { entryStatus: EntryStatus.WAITLIST, entryStatusKind: 'waitlist' }),
+      ]),
+    ]);
+    renderDogs();
+
+    const row = within(card('Maggie')).getByRole('listitem');
+    expect(within(row).getByText('Waitlisted')).toBeInTheDocument();
     expect(within(row).queryByText(/check in with/i)).not.toBeInTheDocument();
   });
 

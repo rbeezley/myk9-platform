@@ -53,6 +53,8 @@ export interface ShowDogEntriesProps {
   byDay: ReactNode;
   /** Set on a move-up destination row, keyed by entry id. */
   movedUpFromByEntryId: ReadonlyMap<string, string>;
+  /** Changes when the page's own entries for this show do. */
+  pageRevision: string;
 }
 
 const VIEW_BUTTON =
@@ -68,9 +70,14 @@ function withoutMovedSources(dog: MyShowDog): MyShowDog {
   return live.length > 0 ? { ...dog, classes: live } : dog;
 }
 
-export function ShowDogEntries({ showId, byDay, movedUpFromByEntryId }: ShowDogEntriesProps) {
+export function ShowDogEntries({
+  showId,
+  byDay,
+  movedUpFromByEntryId,
+  pageRevision,
+}: ShowDogEntriesProps) {
   const { user } = useAuthContext();
-  const data = useShowDogData(showId);
+  const data = useShowDogData(showId, pageRevision);
   const { entries, source, isLoading, isError, refreshing, refreshEntries } = data;
   const orders = useMemo(() => entries.filter(e => e.showId === showId), [entries, showId]);
   const group = useMemo(() => groupEntriesByShow(orders)[0], [orders]);

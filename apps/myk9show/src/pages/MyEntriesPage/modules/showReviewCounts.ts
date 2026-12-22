@@ -22,7 +22,7 @@ export interface ShowReviewCounts {
   pendingReview: number;
 }
 
-function isWaitlistPlace(cls: EntryClass): boolean {
+export function isWaitlistPlace(cls: EntryClass): boolean {
   return (
     cls.entryStatus === EntryStatus.WAITLIST ||
     cls.entryStatusKind === 'waitlist' ||

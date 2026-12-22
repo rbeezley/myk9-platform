@@ -20,6 +20,7 @@ import { runQueueStateNote } from '@myk9/ringside/run-queue';
 import { refundNoteText } from './refundNoteText';
 import { WAITLIST_NOTHING_DUE } from './myShowsCopy';
 import { CLASS_ROW_TEXT } from './classRowStatusText';
+import { isAwaitingReviewClass, isWaitlistPlace } from './showReviewCounts';
 import type { RefundNote } from './showMoneyState';
 import type { ClassRowKind } from './myShowDogState';
 import type { ClassRowActions } from './classRowActions';
@@ -65,6 +66,8 @@ export interface ClassRowStatusProps {
   waitlistNothingDue?: boolean | undefined;
   /** Says the entry still waits on the secretary, where no dog-level line can say which one. */
   pendingReview?: boolean | undefined;
+  /** Says the row holds a wait-list place, on a surface with no wait-list card to say it. */
+  waitlisted?: boolean | undefined;
   seenResultReleaseKeys: Set<string>;
   onResultRevealClick?: ((model: ResultCardModel) => void) | undefined;
   /** The row's own "Check in" control, where the surface puts it beside the status. */
@@ -79,6 +82,7 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
   refundNote,
   waitlistNothingDue = false,
   pendingReview = false,
+  waitlisted = false,
   seenResultReleaseKeys,
   onResultRevealClick,
   checkInControl,
@@ -87,6 +91,8 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
   const word = state.word;
   const passiveText = PASSIVE_TEXT[state.kind];
   const runOrder = runOrderText(state.kind, cls.runOrder);
+  // An entry still pending review, or only wait-listed, is not yet one to check in.
+  const awaitingPlace = isAwaitingReviewClass(cls) || isWaitlistPlace(cls);
   const paperNote = onPaper ? runQueueStateNote({ kind: 'paper' }) : null;
 
   return (
@@ -100,6 +106,9 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
       {pendingReview && !word && state.kind !== 'result' && (
         <span className="font-semibold text-foreground">Pending review</span>
       )}
+      {waitlisted && !word && state.kind !== 'result' && (
+        <span className="font-semibold text-foreground">Waitlisted</span>
+      )}
       {waitlistNothingDue && (
         <span className="block text-sm text-muted-foreground">{WAITLIST_NOTHING_DUE}</span>
       )}
@@ -112,9 +121,8 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
       {/* One muted word, no control. 'not-yet-eligible' has none on purpose: ahead of the trial
         day and not eligible either way (pending review, self check-in off, unresolved class),
         the dog-level status and the row's date already say what is true. 'closed-today' is the
-        trial day with the secretary owning check-in. An entry still pending review says only that:
-        it is not yet one to check in. */}
-      {passiveText && !pendingReview && (
+        trial day with the secretary owning check-in. */}
+      {passiveText && !(state.kind === 'closed-today' && awaitingPlace) && (
         <span className="text-muted-foreground">{passiveText}</span>
       )}
       {/* Settled without a score — absent, excused, withdrawn. The existing

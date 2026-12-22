@@ -20,7 +20,10 @@ import {
 import type { ResultCardModel } from '@/features/result-card';
 import { ClassRowRequirementsDialog } from '@/pages/MyEntriesPage/modules/ClassRowRequirementsDialog';
 import { classRowActions } from '@/pages/MyEntriesPage/modules/classRowActions';
-import { isAwaitingReviewClass } from '@/pages/MyEntriesPage/modules/showReviewCounts';
+import {
+  isAwaitingReviewClass,
+  isWaitlistPlace,
+} from '@/pages/MyEntriesPage/modules/showReviewCounts';
 import { ClassRowStatus } from '@/pages/MyEntriesPage/modules/ClassRowStatus';
 import {
   asDogOrder,
@@ -149,6 +152,9 @@ export function ShowClassRow({
           refundNote={refundNote}
           waitlistNothingDue={waitlistNothingDue}
           pendingReview={!checkInContext.isPastShow && isAwaitingReviewClass(cls)}
+          waitlisted={
+            !checkInContext.isPastShow && isWaitlistPlace(cls) && !cls.isOpenWaitlistOffer
+          }
           seenResultReleaseKeys={seenResultReleaseKeys}
           onResultRevealClick={onResultRevealClick}
           checkInControl={checkInButton}

@@ -116,6 +116,16 @@ export function MyEntriesTab({
 
       <ShowDogEntries
         showId={showId}
+        pageRevision={JSON.stringify(
+          allEntries.map(e => [
+            e.entryId,
+            e.classId,
+            e.entryStatus,
+            e.paymentStatus,
+            e.hasResult,
+            e.result,
+          ])
+        )}
         byDay={<WhereToBe entries={scheduleEntries} showId={showId} />}
         movedUpFromByEntryId={
           new Map(

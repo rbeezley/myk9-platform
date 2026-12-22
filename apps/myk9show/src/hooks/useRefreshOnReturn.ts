@@ -1,8 +1,8 @@
 /**
  * Re-read a page's data when the exhibitor comes back to it (MYK9-1523).
  *
- * A surface that must follow changes while it is on screen passes `subscribe`; those notices
- * run through the same one-at-a-time rule.
+ * A surface that must follow a change while it is on screen passes `changeKey`; a new value
+ * re-reads under the same one-at-a-time rule.
  *
  * INTENT: the exhibitor knows where their dog stands without asking. They
  * glance at the phone between runs: a returning window focus or a tab becoming
@@ -22,12 +22,14 @@ export function useRefreshOnReturn(
   refresh: () => Promise<void> | void,
   enabled = true,
   isWriting = false,
-  subscribe?: (onChange: () => void) => () => void
+  changeKey?: string
 ): void {
   const refreshRef = useRef(refresh);
   const writingRef = useRef(isWriting);
   const syncRef = useRef<() => void>(() => {});
   const overlapRef = useRef<() => void>(() => {});
+  const noticeRef = useRef<() => void>(() => {});
+  const lastKeyRef = useRef(changeKey);
 
   useEffect(() => {
     refreshRef.current = refresh;
@@ -68,14 +70,20 @@ export function useRefreshOnReturn(
     };
     window.addEventListener('focus', onReturn);
     document.addEventListener('visibilitychange', onReturn);
-    const unsubscribe = subscribe?.(onReturn);
+    noticeRef.current = onReturn;
     return () => {
-      unsubscribe?.();
+      noticeRef.current = () => {};
       disposed = true;
       syncRef.current = () => {};
       overlapRef.current = () => {};
       window.removeEventListener('focus', onReturn);
       document.removeEventListener('visibilitychange', onReturn);
     };
-  }, [enabled, subscribe]);
+  }, [enabled]);
+
+  useEffect(() => {
+    if (lastKeyRef.current === changeKey) return;
+    lastKeyRef.current = changeKey;
+    noticeRef.current();
+  }, [changeKey]);
 }

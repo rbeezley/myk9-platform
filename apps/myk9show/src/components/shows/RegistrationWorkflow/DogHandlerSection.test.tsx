@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { render, screen, userEvent } from '@/test/utils/testUtils';
 import { DogHandlerSection } from './DogHandlerSection';
+import { findHandlerClashes } from './handlerClashes';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import { useTrialStore } from '@/store/trialStore';
@@ -73,6 +74,22 @@ function Harness({
   );
 }
 
+/** MYK9-3296: the fields sit behind the one-line summary's Change. */
+const openHandler = () =>
+  userEvent.click(screen.getByRole('button', { name: /change handler for willow/i }));
+
+const findPairKey = (picks: ClassSelectionData[]) =>
+  findHandlerClashes({
+    selectedDogIds: ['willow', 'scout'],
+    classSelections: picks,
+    dogs: [
+      { id: 'willow', ownerId: 'o1', ownerName: 'Pat Owner', name: 'Willow' },
+      { id: 'scout', ownerId: 'o1', ownerName: 'Pat Owner', name: 'Scout' },
+    ],
+    existingEntries: [],
+    getClass: id => classRows.find(c => c.id === id),
+  })[0]!.pairKey;
+
 describe('DogHandlerSection (MYK9-3094)', () => {
   const initialTrials = useTrialStore.getState().trials;
   afterEach(() => {
@@ -87,7 +104,8 @@ describe('DogHandlerSection (MYK9-3094)', () => {
   it('applies one typed handler to all of the dog entries', async () => {
     const onAssign = vi.fn();
     render(<Harness onAssign={onAssign} />);
-    await userEvent.type(screen.getByLabelText(/who handles willow/i), 'Sam');
+    await openHandler();
+    await userEvent.type(screen.getByLabelText(/handler's name for willow/i), 'Sam');
     const last = onAssign.mock.calls.at(-1)![0] as Record<string, HandlerInfo>;
     expect(last['willow|c1']?.handlerName).toBe('Sam');
     expect(last['willow|c2']?.handlerName).toBe('Sam');
@@ -97,7 +115,8 @@ describe('DogHandlerSection (MYK9-3094)', () => {
   it('changes a single entry without touching the others', async () => {
     const onAssign = vi.fn();
     render(<Harness onAssign={onAssign} />);
-    await userEvent.type(screen.getByLabelText(/who handles willow/i), 'Sam');
+    await openHandler();
+    await userEvent.type(screen.getByLabelText(/handler's name for willow/i), 'Sam');
     await userEvent.click(screen.getByRole('button', { name: /different handler for one class/i }));
     const perClass = screen.getByLabelText('Interior Novice A');
     await userEvent.clear(perClass);
@@ -109,6 +128,7 @@ describe('DogHandlerSection (MYK9-3094)', () => {
 
   it('collapses the per-class fields even while entries differ', async () => {
     render(<Harness onAssign={vi.fn()} />);
+    await openHandler();
     await userEvent.click(screen.getByRole('button', { name: /different handler for one class/i }));
     await userEvent.type(screen.getByLabelText('Interior Novice A'), 'Kim');
     await userEvent.click(screen.getByRole('button', { name: /hide per-class handlers/i }));
@@ -128,6 +148,7 @@ describe('DogHandlerSection (MYK9-3094)', () => {
       { dogId: 'willow', trialId: 't1', selectedClasses: [{ classId: 'c1' }, { classId: 'c3' }] },
     ];
     render(<Harness onAssign={vi.fn()} picks={both} />);
+    await openHandler();
     await userEvent.click(screen.getByRole('button', { name: /different handler for one class/i }));
     expect(screen.getByLabelText('Container Novice A (2026-12-19 trial 1)')).toBeInTheDocument();
     expect(screen.getByLabelText('Container Novice A (2026-12-20 trial 2)')).toBeInTheDocument();
@@ -138,6 +159,7 @@ describe('DogHandlerSection (MYK9-3094)', () => {
       { dogId: 'willow', trialId: 't1', selectedClasses: [{ classId: 'c1' }, { classId: 'c5' }] },
     ];
     render(<Harness onAssign={vi.fn()} picks={one} />);
+    await openHandler();
     await userEvent.click(screen.getByRole('button', { name: /different handler for one class/i }));
     expect(screen.getByLabelText('Interior Advanced Preliminary')).toBeInTheDocument();
   });
@@ -153,8 +175,48 @@ describe('DogHandlerSection (MYK9-3094)', () => {
       { dogId: 'willow', trialId: 't1', selectedClasses: [{ classId: 'c1' }, { classId: 'c3' }] },
     ];
     render(<Harness onAssign={vi.fn()} picks={both} />);
+    await openHandler();
     await userEvent.click(screen.getByRole('button', { name: /different handler for one class/i }));
     expect(screen.getByLabelText('Container Novice A (2026-12-19 trial 1 #1)')).toBeInTheDocument();
     expect(screen.getByLabelText('Container Novice A (2026-12-19 trial 1 #2)')).toBeInTheDocument();
+  });
+
+  it('reads as one line until Change, and names who was typed', async () => {
+    render(<Harness onAssign={vi.fn()} />);
+    expect(screen.getByText('the owner')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await openHandler();
+    await userEvent.type(screen.getByLabelText(/handler's name for willow/i), 'Sam');
+    await userEvent.click(screen.getByRole('button', { name: /done handler for willow/i }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByText('Sam')).toBeInTheDocument();
+  });
+
+  it.each([
+    [[], 'not chosen yet'],
+    [['scout|willow'], 'decide at the show'],
+  ])('agrees with the same-class question in its one line (%o)', (deferred, summary) => {
+    vi.mocked(useDogStoreCompat).mockReturnValue(
+      fromPartial({
+        dogs: [...dogs, { ...dogs[0]!, id: 'scout', callName: 'Scout', name: 'Scout' }],
+      })
+    );
+    const picks: ClassSelectionData[] = ['willow', 'scout'].map(dogId => ({
+      dogId,
+      trialId: 't1',
+      selectedClasses: [{ classId: 'c1' }],
+    }));
+    const pairKey = deferred.length ? findPairKey(picks) : null;
+    render(
+      <DogHandlerSection
+        showId="s1"
+        selectedDogs={['willow', 'scout']}
+        classSelections={picks}
+        handlerAssignments={{}}
+        onHandlerAssignmentChange={vi.fn()}
+        deferredPairKeys={pairKey ? [pairKey] : []}
+      />
+    );
+    expect(screen.getByText(summary)).toBeInTheDocument();
   });
 });

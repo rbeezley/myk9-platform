@@ -117,7 +117,7 @@ describe('proceedBlockedReason', () => {
       );
       expect(reason).toBe(CART_OPEN_FAILED_REASON);
       expect(reason).toContain('Try again');
-      expect(reason).not.toContain('Select at least one class');
+      expect(reason).not.toContain('Pick a class');
     });
 
     it('goes back to normal guidance once the cart opens', () => {
@@ -125,13 +125,13 @@ describe('proceedBlockedReason', () => {
         proceedBlockedReason(
           ctx({ stepId: 'class-selection', hasSelectedClasses: false, cartOpenFailed: false })
         )
-      ).toBe('Select at least one class to continue.');
+      ).toBe('Pick a class to continue.');
     });
 
     it('blocks with no classes selected', () => {
       expect(
         proceedBlockedReason(ctx({ stepId: 'class-selection', hasSelectedClasses: false }))
-      ).toBe('Select at least one class to continue.');
+      ).toBe('Pick a class to continue.');
     });
 
     it('blocks when a handler is missing', () => {

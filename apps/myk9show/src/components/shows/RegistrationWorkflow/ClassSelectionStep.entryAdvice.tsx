@@ -46,7 +46,7 @@ export function EntryLevelAdvice({
     <Button
       type="button"
       variant="link"
-      className="h-auto min-h-11 justify-start px-0 text-sm"
+      className="h-auto min-h-11 justify-start whitespace-normal px-0 text-left text-sm"
       aria-expanded={open}
       onClick={() => setOpen(value => !value)}
     >

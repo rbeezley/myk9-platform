@@ -132,7 +132,7 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
       await expect(question).toHaveText(CLASH_QUESTION);
 
       const name = clashes.getByRole('textbox');
-      await expect(name).toHaveAttribute('placeholder', "Handler's name");
+      await expect(name).toHaveAccessibleName(/Handler's name/);
       await name.fill(TYPED_HANDLER);
       await expect(clashes.getByRole('checkbox', { name: 'Decide at the show' })).not.toBeChecked();
 

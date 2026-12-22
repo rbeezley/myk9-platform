@@ -125,7 +125,7 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       // so asking for one hides the real problem (MYK9-2985).
       if (ctx.cartOpenFailed) return CART_OPEN_FAILED_REASON;
       if (ctx.classCopyBusy) return CLASS_COPY_BUSY_REASON;
-      if (!ctx.hasSelectedClasses) return 'Select at least one class to continue.';
+      if (!ctx.hasSelectedClasses) return 'Pick a class to continue.';
       if (ctx.unansweredHandlerClashCount > 0) {
         return handlerClashReason(ctx.unansweredHandlerClashCount, ctx.handlerClashQuestion);
       }

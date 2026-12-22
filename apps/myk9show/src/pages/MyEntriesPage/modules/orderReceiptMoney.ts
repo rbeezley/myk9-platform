@@ -82,23 +82,22 @@ export interface CardReceiptPaymentStatus {
 }
 
 /**
- * Whether the order still owes anything. The balance's own amounts win when
- * there is one: a past show's pending row drops out of the pay prompts but
+ * Whether the order still owes anything, by the balance's own amounts: a past
+ * show's pending row drops out of the pay prompts but
  * still counts in the balance, and that debt is still owed.
  */
-function stillOwes(order: MyEntry): boolean {
-  if (order.balance) {
-    return order.balance.onlineDueCents > 0 || order.balance.payAtShowDueCents > 0;
-  }
-  return onlineDueCents(order) > 0 || payAtShowDueCents(order) > 0;
+function stillOwes(balance: NonNullable<MyEntry['balance']>): boolean {
+  return balance.onlineDueCents > 0 || balance.payAtShowDueCents > 0;
 }
 
 /**
  * The Payment Status badge on the card-derived receipt (MYK9-3325).
  *
  *  - A move-up whose money root has not replicated has a balance nobody can
- *    vouch for, so the badge keeps the order's own status and claims nothing
- *    settled.
+ *    vouch for: either the balance says so, or there is none although class
+ *    rows arrived (every root unresolved). The badge then claims nothing paid
+ *    or settled and reads "Pending". With no class rows at all (the
+ *    documented partial-replication window) it keeps the order's own status.
  *  - Any money still owed reads "Pending", whatever the order's status says.
  *  - Otherwise the badge prints the show header's words (`settledOrderFacts`),
  *    so a class waiting on the waitlist with nothing paid reads "Nothing due
@@ -109,10 +108,12 @@ export function cardReceiptPaymentStatus(
   order: MyEntry,
   orderIsPaid: boolean
 ): CardReceiptPaymentStatus {
-  if (order.balance?.moneyRootUnresolved) {
-    return orderIsPaid ? { label: 'Paid', tone: 'paid' } : { label: 'Pending', tone: 'pending' };
+  const pending: CardReceiptPaymentStatus = { label: 'Pending', tone: 'pending' };
+  if (!order.balance && order.classes.length === 0) {
+    return orderIsPaid ? { label: 'Paid', tone: 'paid' } : pending;
   }
-  if (stillOwes(order)) return { label: 'Pending', tone: 'pending' };
+  if (!order.balance || order.balance.moneyRootUnresolved) return pending;
+  if (stillOwes(order.balance)) return pending;
   const facts = settledOrderFacts([order]);
   return {
     label: facts.join(' · '),

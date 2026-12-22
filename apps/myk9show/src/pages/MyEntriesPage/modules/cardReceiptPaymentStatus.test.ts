@@ -73,11 +73,32 @@ describe('cardReceiptPaymentStatus (MYK9-3325)', () => {
     expect(cardReceiptPaymentStatus(order, false)).toEqual({ label: 'Pending', tone: 'pending' });
   });
 
-  it('claims nothing settled while a move-up money root is unresolved', () => {
-    const order = withBalance(orderOf([waitingClass()], PaymentStatus.PENDING), {
-      moneyRootUnresolved: true,
+  // A move-up destination row whose source row has not replicated: its money
+  // root (the row it moved from) is missing, so nobody can vouch for its fee.
+  function orphanedMoveUp(): EntryClass {
+    return makeClass({
+      id: 'c-moved-to',
+      classId: 'class-moved-to',
+      movedFromEntryId: 'c-not-replicated',
+      paymentStatus: PaymentStatus.PENDING,
+      rawPaymentStatus: PaymentStatus.PENDING,
+      fee: 0,
     });
-    expect(cardReceiptPaymentStatus(order, false)).toEqual({ label: 'Pending', tone: 'pending' });
+  }
+
+  it('claims nothing paid beside a move-up whose money root is missing', () => {
+    const order = orderOf(
+      [makeClass({ rawPaymentStatus: PaymentStatus.PAID_ONLINE }), orphanedMoveUp()],
+      PaymentStatus.PAID_ONLINE
+    );
+    expect(order.balance?.moneyRootUnresolved).toBe(true);
+    expect(cardReceiptPaymentStatus(order, true)).toEqual({ label: 'Pending', tone: 'pending' });
+  });
+
+  it('claims nothing settled when every money root is missing', () => {
+    const order = orderOf([orphanedMoveUp()], PaymentStatus.PAID_ONLINE);
+    expect(order.balance).toBeFalsy();
+    expect(cardReceiptPaymentStatus(order, true)).toEqual({ label: 'Pending', tone: 'pending' });
   });
 
   it('keeps the pending colour for an open waitlist offer', () => {

@@ -21,6 +21,9 @@
   outline: 2px solid #1d5fd1;
 }
 
+/* The blue ring does not read on the navy strip, footer and phone bar. */
+[data-poster][data-poster-page] .po-sticky-nav a:focus-visible,
+[data-poster][data-poster-page] footer a:focus-visible,
 [data-poster][data-poster-page] .landing-sticky-cta a:focus-visible {
   outline-color: #f4e9d2;
 }
@@ -79,12 +82,13 @@
 [data-poster][data-poster-page] .po-sticky-nav a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
   color: #f4e9d2;
 }
 
 [data-poster][data-poster-page] .po-sticky-nav a.po-sticky-nav__enter {
-  min-height: 36px;
   padding: 0 16px;
   background: var(--po-club);
   color: var(--po-on-club);

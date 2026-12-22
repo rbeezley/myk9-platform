@@ -1,5 +1,5 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
@@ -8,6 +8,7 @@ import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPo
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
+import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
@@ -88,21 +89,12 @@ export function PosterLandingPage({
     ? { label: 'Entry', amount: data.feeToday, sub: 'per dog, per class' }
     : data.fees[0];
 
-  // The strip offers Enter only once the hero's button has scrolled off the top.
-  const enterRef = useRef<HTMLAnchorElement>(null);
-  const [enterScrolledAway, setEnterScrolledAway] = useState(false);
-  useEffect(() => {
-    const button = enterRef.current;
-    if (!button || typeof IntersectionObserver === 'undefined') return undefined;
-    // The bottom margin counts everything below the fold as in view, so a jump from above the
-    // button to past it still reports.
-    const observer = new IntersectionObserver(
-      ([entry]) => setEnterScrolledAway(!entry!.isIntersecting),
-      { rootMargin: '0px 0px 1000000px 0px' }
-    );
-    observer.observe(button);
-    return () => observer.disconnect();
-  }, [canEnterOnline]);
+  // The strip offers Enter only once the hero's button has gone under it.
+  const {
+    targetRef: enterRef,
+    barRef: stripRef,
+    under: enterScrolledAway,
+  } = useScrolledUnder<HTMLAnchorElement>(canEnterOnline);
 
   const navLinks = [
     { href: '#particulars', label: 'Facts' },
@@ -135,6 +127,7 @@ export function PosterLandingPage({
         canEnterOnline={canEnterOnline}
         entryClosed={entryClosed}
         showCta={enterScrolledAway}
+        navRef={stripRef}
       />
 
       <HeroBlock

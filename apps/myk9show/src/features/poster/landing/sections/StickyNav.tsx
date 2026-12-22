@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 
 export interface PosterNavLink {
@@ -12,6 +13,7 @@ interface StickyNavProps {
   entryClosed?: boolean;
   /** False while the hero's Enter button is on screen: the page offers one at a time. */
   showCta?: boolean;
+  navRef?: Ref<HTMLElement>;
 }
 
 /**
@@ -24,11 +26,13 @@ export function StickyNav({
   canEnterOnline = true,
   entryClosed = false,
   showCta = true,
+  navRef,
 }: StickyNavProps) {
   const pending = usePendingEntryCopy();
 
   return (
     <nav
+      ref={navRef}
       aria-label="Show navigation"
       className={`po-sticky-nav${canEnterOnline ? '' : ' po-sticky-nav--status'}`}
     >

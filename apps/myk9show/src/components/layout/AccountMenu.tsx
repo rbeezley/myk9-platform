@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useCurrentUserPerson } from '@/hooks/useProfileForm';
+import { UnseenDot } from '@/features/whats-new/UnseenDot';
 import { useHasUnseenWhatsNew } from '@/features/whats-new/useHasUnseenWhatsNew';
 import { cn } from '@/lib/utils';
 
@@ -114,19 +115,7 @@ export function AccountMenu({
                 aria-hidden="true"
               />
             )}
-            {hasUnseenNews && (
-              <>
-                <span
-                  aria-hidden="true"
-                  data-testid="whats-new-dot"
-                  className={cn(
-                    'absolute top-1 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary',
-                    isSidebar && !rail ? 'left-8' : 'right-1'
-                  )}
-                />
-                <span className="sr-only">, new changes</span>
-              </>
-            )}
+            {hasUnseenNews && <UnseenDot className={isSidebar && !rail ? 'left-8' : 'right-1'} />}
           </Button>
         </DropdownMenuTrigger>
         <AccountMenuContent

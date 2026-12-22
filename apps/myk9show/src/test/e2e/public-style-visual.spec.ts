@@ -142,48 +142,70 @@ async function settle(page: Page) {
   await page.waitForTimeout(1500);
 }
 
-const FONT_HOSTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+/** Faces a font stack may name that the machine supplies itself. */
+const SYSTEM_FONTS = [
+  'system-ui',
+  '-apple-system',
+  'ui-monospace',
+  'ui-sans-serif',
+  'ui-serif',
+  'monospace',
+  'sans-serif',
+  'serif',
+  'Georgia',
+  'Times New Roman',
+  'Arial Narrow',
+];
 
-/** A fallback face would compare as a false difference, or hide a real one: fail instead. */
-function watchFontRequests(page: Page): string[] {
-  const failed: string[] = [];
-  page.on('requestfailed', request => {
-    if (FONT_HOSTS.test(request.url())) failed.push(request.url());
-  });
-  page.on('response', response => {
-    if (FONT_HOSTS.test(response.url()) && !response.ok()) failed.push(response.url());
-  });
-  return failed;
+/**
+ * A screenshot proves nothing unless it is of the style asked for, in its own faces: a page that
+ * fell back to another layout or font could match its own baseline. So the style's root must be
+ * on the page, and every face its text asks for first must have loaded.
+ */
+async function expectStyleRendered(page: Page, style: ShowStyle) {
+  const root = `[data-${style.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}]`;
+  await expect(page.locator(root), `the ${style} layout must render`).toBeVisible();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          ([selector, system]) => {
+            const asked = new Set<string>();
+            for (const element of document.querySelectorAll(`${selector} *`)) {
+              const hasText = [...element.childNodes].some(
+                node => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()
+              );
+              if (!hasText || !element.getClientRects().length) continue;
+              const first = getComputedStyle(element).fontFamily.split(',')[0]!;
+              asked.add(first.trim().replace(/^["']|["']$/g, ''));
+            }
+            const loaded = new Set(
+              [...document.fonts]
+                .filter(face => face.status === 'loaded')
+                .map(face => face.family.replace(/^["']|["']$/g, ''))
+            );
+            return [...asked].filter(name => !system.includes(name) && !loaded.has(name));
+          },
+          [root, SYSTEM_FONTS] as const
+        ),
+      { message: `every face the ${style} text asks for must load`, timeout: 60_000 }
+    )
+    .toEqual([]);
 }
 
-/** Wait until the faces the style asked Google Fonts for are the ones on screen. */
-async function expectStyleFontsLoaded(page: Page) {
-  await page.waitForFunction(
-    () => {
-      const links = [
-        ...document.querySelectorAll<HTMLLinkElement>('link[href*="fonts.googleapis.com/css"]'),
-      ];
-      const wanted = links.flatMap(link =>
-        new URL(link.href).searchParams.getAll('family').map(family => family.split(':')[0])
-      );
-      const faces = [...document.fonts];
-      return (
-        wanted.length > 0 &&
-        links.every(link => link.sheet) &&
-        faces.every(face => face.status !== 'loading' && face.status !== 'error') &&
-        faces.some(
-          face => face.status === 'loaded' && wanted.includes(face.family.replaceAll('"', ''))
-        )
-      );
-    },
-    undefined,
-    { timeout: 60_000 }
-  );
-}
+// The comparison is exact on color, so text must rasterize the same way in every run.
+test.use({
+  launchOptions: {
+    args: ['--disable-partial-raster', '--disable-skia-runtime-opts', '--font-render-hinting=none'],
+  },
+});
 
 test.describe('public show page, every style', () => {
   test.skip(!process.env.PUBLIC_STYLE_VISUAL, 'run with scripts/qa/public-style-visual.sh');
-  test.use({ reducedMotion: 'reduce', serviceWorkers: 'block' });
+  test.use({
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+  });
 
   for (const style of STYLES) {
     for (const [size, viewport] of Object.entries(VIEWPORTS)) {
@@ -192,19 +214,19 @@ test.describe('public show page, every style', () => {
         await page.clock.setFixedTime(NOW);
         await page.setViewportSize(viewport);
         await routeFixture(page, style);
-        const failedFonts = watchFontRequests(page);
         await page.goto(`/shows/${SHOW_ID}`, { waitUntil: 'domcontentloaded', timeout: 200_000 });
         await expect(page.getByText('Heartland Scent Work Club').first()).toBeVisible({
           timeout: 120_000,
         });
         await expect(page.locator('#offered-classes')).toBeAttached({ timeout: 30_000 });
         await settle(page);
-        await expectStyleFontsLoaded(page);
-        expect(failedFonts, 'every web font request must succeed').toEqual([]);
+        await expectStyleRendered(page, style);
         await expect(page).toHaveScreenshot(`${style}-${size}.png`, {
           fullPage: true,
           animations: 'disabled',
-          // Repeat runs of the same code differ by a few anti-aliased pixels.
+          // Any color change counts (the config's 0.2 would let a new background through);
+          // repeat runs of the same code still differ by a few anti-aliased pixels.
+          threshold: 0,
           maxDiffPixels: 50,
           timeout: 30_000,
         });

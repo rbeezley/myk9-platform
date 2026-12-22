@@ -173,6 +173,11 @@ export interface SignInOptions {
    * load harness passes false: its shards measure concurrent sign-ins.
    */
   reuseSession?: boolean;
+  /**
+   * Skip the first-download screen (MYK9-3354). Defaults to `reuseSession`: a walk that needs a
+   * fresh session but reads app screens passes true.
+   */
+  skipFirstDownload?: boolean;
 }
 
 /**
@@ -207,7 +212,7 @@ export async function signIn(
 
   // Specs start on an empty device; skip the first-download screen and its pacing (MYK9-3354).
   // The load harness passes reuseSession: false and measures the real thing.
-  if (reuseSession) {
+  if (options.skipFirstDownload ?? reuseSession) {
     await page.addInitScript(() => localStorage.setItem('myk9:first-download-off', '1'));
   }
 

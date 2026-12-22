@@ -2,8 +2,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { RushContextGate, type RushSessionResult } from './loadEntryRushExhibitor';
+import type { RushSessionResult } from './loadEntryRushExhibitor';
 import { buildRushShardArtifact, rushRunFromEnv, writeRushShardArtifact } from './loadEntryRushRun';
+import { RushContextGate } from './loadEntryRushShard';
 
 const NOW = 1_800_000_000_000;
 const BASE = {
@@ -54,6 +55,19 @@ describe('entry-rush run config', () => {
     expect(() => rushRunFromEnv({ ...BASE, RUSH_EXHIBITOR_PASSWORD: '' }, NOW)).toThrow(
       /RUSH_EXHIBITOR_PASSWORD/
     );
+  });
+});
+
+describe('entry-rush together run config', () => {
+  it('signs in ahead of the start, and only where each runner can hold its share', () => {
+    expect(rushRunFromEnv(BASE, NOW).arrival).toBe('ramp');
+    expect(
+      rushRunFromEnv({ ...BASE, RUSH_ARRIVAL: 'together', RUSH_SHARD_COUNT: '16' }, NOW)
+    ).toMatchObject({ arrival: 'together', startAtMs: NOW + 120_000 });
+    expect(() => rushRunFromEnv({ ...BASE, RUSH_ARRIVAL: 'together' }, NOW)).toThrow(
+      /cannot arrive together/
+    );
+    expect(() => rushRunFromEnv({ ...BASE, RUSH_ARRIVAL: 'all' }, NOW)).toThrow(/ramp.*together/);
   });
 });
 

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3350",
+  "kb": 1,
+  "reason": "Stripping saved contacts when directory access ends adds a small startup step; main was already at the cap, and the build measured 0.1 KB over."
+}

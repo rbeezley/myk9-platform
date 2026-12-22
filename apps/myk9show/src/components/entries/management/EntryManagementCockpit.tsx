@@ -17,6 +17,7 @@ import { describeEmptyEntryQueue } from './entryQueueEmptyState';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { getEntryRegistrationRowId } from './showRegistrationProjection';
 import { EntryFocusedRegistration } from './EntryFocusedRegistration';
+import { useRevealOpenedForm } from './useRevealOpenedForm';
 import { cockpitGridClass } from './cockpitGridClass';
 import { useListScrollReturn } from './useListScrollReturn';
 import { WaitlistCountLink } from './WaitlistCountLink';
@@ -253,6 +254,7 @@ export function EntryManagementCockpit({
   const showQueue = !responsive.compact || !responsive.detailOpen;
   const showDetail = !responsive.compact || responsive.detailOpen;
   const listWasRestored = useListScrollReturn(showQueue);
+  const { paneRef, requestReveal } = useRevealOpenedForm(focusedKey);
 
   // "Back to list" on a narrow screen returns focus to the row it came from, once the URL has
   // dropped the form and the list has re-rendered. A focus set in the next frame instead sometimes
@@ -270,31 +272,6 @@ export function EntryManagementCockpit({
 
   return (
     <div ref={ref} className="space-y-4">
-      {/* MYK9-635: "All registrations 514" beside a show page saying 517 entries
-          read as a bucket that excluded Needs review. It never was — All is
-          every queue — the two numbers count registrations and entries. Both
-          come from one pass over the groups the list itself is built from, so
-          the page states the pair rather than showing one and implying the
-          other. Withheld under a scope or a search, where neither number would
-          be true of the rows below -- see `useEntryManagementCockpit`. */}
-      {/* MYK9-3276: the totals and the waitlist line share one row where both fit, instead of two
-          stacked rows, so the entry list and its form start higher on a laptop. */}
-      {!trialScopePending && cockpit.queueTotalsDescribeWholeShow && (
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <p className="text-sm text-muted-foreground" data-testid="registration-totals">
-            {cockpit.queueTotals.registrationCount}
-            {'\u00a0'}
-            {cockpit.queueTotals.registrationCount === 1 ? 'form' : 'forms'} ·{' '}
-            {cockpit.queueTotals.entryCount}
-            {'\u00a0'}
-            {cockpit.queueTotals.entryCount === 1 ? 'entry' : 'entries'}
-          </p>
-          {/* A show-wide fact: shown only where the totals line is (nothing narrows the list), so
-              it can never read as the count for what is on screen. */}
-          <WaitlistCountLink showId={showId} count={waitlistCount} />
-        </div>
-      )}
-
       {cockpit.state.search && (
         <p role="status" className="text-sm text-muted-foreground">
           Search covers the whole show. Clear search to use the view, Trial and Class filters.
@@ -352,50 +329,77 @@ export function EntryManagementCockpit({
           </div>
         )}
 
-        {showQueue && !trialScopePending && namedDogs && (
-          <HandlerClashLanding
-            classes={clashLanding}
-            groupKeyByEntryId={groupKeyByEntryId}
-            focusedKey={focusedKey}
-            onOpenForm={(groupKey, entryId) => {
-              openedFromDog.current = entryId;
-              cockpit.setFocus(groupKey);
-            }}
-            onOpenEditEntry={onOpenEditEntry}
-          />
-        )}
-
-        {showQueue && !trialScopePending && !namedDogs && (
-          <EntryRegistrationQueue
-            groups={cockpit.page.items}
-            focusedKey={focusedKey}
-            selectedKeys={cockpit.selection.selectedIds}
-            allSelected={cockpit.selection.isAllSelected}
-            partiallySelected={cockpit.selection.isPartiallySelected}
-            onFocus={group => {
-              returnFocusToRow.current = null;
-              cockpit.setFocus(group.groupKey);
-              dispatchResponsive({ type: 'open-detail' });
-            }}
-            onToggle={cockpit.selection.toggleItem}
-            onToggleAll={cockpit.selection.toggleAll}
-            rangeStart={cockpit.page.rangeStart}
-            rangeEnd={cockpit.page.rangeEnd}
-            total={cockpit.page.total}
-            showHasNoRegistrations={showHasNoRegistrations}
-            emptyCopy={describeEmptyEntryQueue(
-              cockpit.state,
-              cockpit.queueTotals.registrationCount,
-              cockpit.queueCounts.all
+        {showQueue && !trialScopePending && (
+          <div className="min-w-0 space-y-4">
+            {/* MYK9-635: "All registrations 514" beside a show page saying 517 entries read as a
+                bucket that excluded Needs review. It never was: the two numbers count registrations
+                and entries, both from one pass over the groups the list is built from, so the page
+                states the pair. Withheld under a scope or a search, where neither number would be
+                true of the rows below -- see `useEntryManagementCockpit`. */}
+            {/* MYK9-3276: the totals head the list's own column, not the whole page, so the open
+                form beside it (or in place of it on a phone) starts a line higher. */}
+            {cockpit.queueTotalsDescribeWholeShow && (
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <p className="text-sm text-muted-foreground" data-testid="registration-totals">
+                  {cockpit.queueTotals.registrationCount}
+                  {'\u00a0'}
+                  {cockpit.queueTotals.registrationCount === 1 ? 'form' : 'forms'} ·{' '}
+                  {cockpit.queueTotals.entryCount}
+                  {'\u00a0'}
+                  {cockpit.queueTotals.entryCount === 1 ? 'entry' : 'entries'}
+                </p>
+                {/* A show-wide fact: shown only where the totals line is (nothing narrows the
+                    list), so it can never read as the count for what is on screen. */}
+                <WaitlistCountLink showId={showId} count={waitlistCount} />
+              </div>
             )}
-            pageIndex={cockpit.page.pageIndex}
-            pageCount={cockpit.page.pageCount}
-            onPageChange={cockpit.setPageIndex}
-          />
+            {namedDogs ? (
+              <HandlerClashLanding
+                classes={clashLanding}
+                groupKeyByEntryId={groupKeyByEntryId}
+                focusedKey={focusedKey}
+                onOpenForm={(groupKey, entryId) => {
+                  openedFromDog.current = entryId;
+                  cockpit.setFocus(groupKey);
+                  requestReveal(groupKey);
+                }}
+                onOpenEditEntry={onOpenEditEntry}
+              />
+            ) : (
+              <EntryRegistrationQueue
+                groups={cockpit.page.items}
+                focusedKey={focusedKey}
+                selectedKeys={cockpit.selection.selectedIds}
+                allSelected={cockpit.selection.isAllSelected}
+                partiallySelected={cockpit.selection.isPartiallySelected}
+                onFocus={group => {
+                  returnFocusToRow.current = null;
+                  cockpit.setFocus(group.groupKey);
+                  dispatchResponsive({ type: 'open-detail' });
+                  requestReveal(group.groupKey);
+                }}
+                onToggle={cockpit.selection.toggleItem}
+                onToggleAll={cockpit.selection.toggleAll}
+                rangeStart={cockpit.page.rangeStart}
+                rangeEnd={cockpit.page.rangeEnd}
+                total={cockpit.page.total}
+                showHasNoRegistrations={showHasNoRegistrations}
+                emptyCopy={describeEmptyEntryQueue(
+                  cockpit.state,
+                  cockpit.queueTotals.registrationCount,
+                  cockpit.queueCounts.all
+                )}
+                pageIndex={cockpit.page.pageIndex}
+                pageCount={cockpit.page.pageCount}
+                onPageChange={cockpit.setPageIndex}
+              />
+            )}
+          </div>
         )}
 
         {showDetail && !trialScopePending && cockpit.focusedGroup && (
           <div
+            ref={paneRef}
             className={cn(
               // Under the pinned show header (its measured `--show-header-h`) and the 3rem tab strip;
               // keep in step with `showStickyLayout`. Written out because Tailwind only sees literal class names.

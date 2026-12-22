@@ -105,7 +105,6 @@ unsent work.
 ## Open
 
 - Laura's agreement to the paper fallback, and whether the March venue has Wi-Fi or cell service.
-- Are non-fix merges also held Friday to Sunday on the March weekend? (The rule holds Tuesday to Thursday.)
 - Step down to Micro or Small afterwards? Confirm before stepping down.
 
 ## After

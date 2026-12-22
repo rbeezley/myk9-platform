@@ -30,6 +30,7 @@ import {
 import { startLoadGeneratorSampler, type LoadGeneratorSampler } from './loadGeneratorSampler';
 import { FailurePageStateCollector } from './loadFailurePageState';
 import { LoadMetrics, type LoadMetricSamples } from './loadMetrics';
+import { SHOW_DESK_READY_HEADING } from './loadPageMarkers';
 import {
   readParkedMutationCount,
   readPendingMutationCount,
@@ -640,7 +641,7 @@ async function runPrimaryWorkflow(
 
     case 'operations-read':
       await timedGoto(page, `/shows/${target.showId}/show-day`, metrics);
-      await page.getByRole('heading', { name: 'Show Desk', exact: true }).waitFor();
+      await page.getByRole('heading', { name: SHOW_DESK_READY_HEADING }).waitFor();
       return emptySessionResult();
   }
 }

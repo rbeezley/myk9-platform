@@ -31,26 +31,26 @@ const menuItem = (page: Page, name: string) => page.getByRole('menuitem', { name
 
 /**
  * Opens the first dog row's menu and picks `name`. The desk can re-render as its class data lands
- * and close a menu opened a moment before, so the menu is reopened (up to three tries) until the
- * item shows.
+ * and close a menu at any moment, even between seeing the item and clicking it, so opening and
+ * clicking are retried together.
  */
 async function dogRowMenuItem(page: Page, name: string) {
-  const item = page.getByRole('menuitem', { name });
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    await page
+  const open = () =>
+    page
       .getByRole('button', { name: /^Actions for #/ })
       .first()
       .click();
-    if (
-      await item.waitFor({ timeout: 5_000 }).then(
-        () => true,
-        () => false
-      )
-    )
-      break;
-    await page.keyboard.press('Escape');
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await open();
+    try {
+      await page.getByRole('menuitem', { name }).click({ timeout: 5_000 });
+      return;
+    } catch {
+      await page.keyboard.press('Escape');
+    }
   }
-  await item.click();
+  await open();
+  await page.getByRole('menuitem', { name }).click();
 }
 
 export const SHOW_DESK_SCREENS: readonly ShowDeskScreen[] = [

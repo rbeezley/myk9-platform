@@ -53,7 +53,7 @@ async function runRedaction(): Promise<void> {
   await redactShowDeskRows();
 }
 
-async function redactShowDeskRows(): Promise<void> {
+export async function redactShowDeskRows(): Promise<void> {
   try {
     const { replicatedShowDeskPeopleTable } =
       await import('@/services/replication/ReplicatedShowDeskPeopleTable');

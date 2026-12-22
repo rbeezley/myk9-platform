@@ -53,7 +53,13 @@ describe('shouldLoadPeopleDirectory (SA-008 fetch gate)', () => {
     expect(shouldLoadPeopleDirectory([UserRole.SITE_ADMIN])).toBe(true);
     expect(shouldLoadPeopleDirectory([UserRole.SECRETARY])).toBe(true);
     expect(shouldLoadPeopleDirectory([UserRole.CLUB_ADMIN])).toBe(true);
-    expect(shouldLoadPeopleDirectory([UserRole.CHAIRMAN])).toBe(true);
+  });
+
+  // MYK9-3350: `can_read_dog_directory()` does not admit a chairman, so a former
+  // secretary who is still a chairman must be treated as having no access.
+  it('returns false for a chairman, whom the database does not let read the directory', () => {
+    expect(shouldLoadPeopleDirectory([UserRole.CHAIRMAN])).toBe(false);
+    expect(shouldLoadPeopleDirectory([UserRole.CHAIRMAN, UserRole.EXHIBITOR])).toBe(false);
   });
 
   it('returns true for a mixed exhibitor+secretary session (management role wins)', () => {
@@ -69,6 +75,7 @@ describe('shouldLoadPeopleDirectory (SA-008 fetch gate)', () => {
     expect(PEOPLE_DIRECTORY_ROLES).not.toContain(UserRole.EXHIBITOR);
     expect(PEOPLE_DIRECTORY_ROLES).not.toContain(UserRole.JUDGE);
     expect(PEOPLE_DIRECTORY_ROLES).not.toContain(UserRole.STEWARD);
+    expect(PEOPLE_DIRECTORY_ROLES).not.toContain(UserRole.CHAIRMAN);
   });
 });
 
@@ -149,6 +156,17 @@ describe('keepPeopleDirectoryPurged (SA-008 hydration-safe purge)', () => {
     store.hydrate(7);
     expect(store.clearPeople).not.toHaveBeenCalled();
     expect(store.currentCount()).toBe(7);
+  });
+});
+
+describe('access removed while a chairman role remains (MYK9-3350)', () => {
+  it('removes the saved directory without any reload, so it works offline', () => {
+    const store = makeFakeStore(5);
+    keepPeopleDirectoryPurged(store, {
+      rolesResolved: true,
+      canLoadDirectory: shouldLoadPeopleDirectory([UserRole.CHAIRMAN]),
+    });
+    expect(store.currentCount()).toBe(0);
   });
 });
 

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RUSH_STEPS } from './loadEntryRush';
 import { PLATFORM_DRAIN_GRACE_MS } from './loadPlatformWindow';
-import { RUSH_RAMP_MS } from './loadEntryRushScenario';
+import { RUSH_MAX_CONTEXTS_PER_RUNNER, RUSH_RAMP_MS } from './loadEntryRushScenario';
 
 const workflow = readFileSync(
   resolve(process.cwd(), '../../.github/workflows/entry-rush-rehearsal.yml'),
@@ -69,6 +69,20 @@ describe('entry rush workflow', () => {
     expect(workflow).toContain('shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]');
     expect(workflow).toContain('max-parallel: 16');
     expect(workflow).toContain("RUSH_SHARD_COUNT: '16'");
+  });
+
+  it('offers a together arrival only for steps the runners can hold, and refuses before seeding', () => {
+    const input = workflow.match(/\n {6}arrival:\n([\s\S]*?)\n\npermissions:/)?.[1] ?? '';
+    expect(input).toContain("default: 'ramp'");
+    expect([...input.matchAll(/- '(\w+)'/g)].map(match => match[1])).toEqual(['ramp', 'together']);
+    const fits = RUSH_STEPS.filter(step => Math.ceil(step / 16) <= RUSH_MAX_CONTEXTS_PER_RUNNER);
+    const prepare = job('prepare');
+    expect(prepare).toContain(fits.map(step => `"$STEP" != '${step}'`).join(' && '));
+    expect(prepare.indexOf('Confirm the arrival pattern')).toBeLessThan(
+      prepare.indexOf('Seed the rush fixture')
+    );
+    expect(prepare).toContain('if [[ "$ARRIVAL" == \'together\' ]]; then ramp=0; fi');
+    expect(job('shard')).toContain('RUSH_ARRIVAL: ${{ inputs.arrival }}');
   });
 
   it('uses a Stripe sandbox key only and refuses anything else before seeding', () => {

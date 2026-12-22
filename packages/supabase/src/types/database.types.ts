@@ -9975,6 +9975,7 @@ export type Database = {
           experience_published_at: string | null
           experience_published_content: NonNullable<Json>
           experience_published_style: string | null
+          first_public_at: string | null
           id: string
           is_nationals: boolean
           junior_handler_fee: number | null
@@ -10075,6 +10076,7 @@ export type Database = {
           experience_published_at?: string | null
           experience_published_content?: NonNullable<Json>
           experience_published_style?: string | null
+          first_public_at?: string | null
           id?: string
           is_nationals?: boolean
           junior_handler_fee?: number | null
@@ -10174,6 +10176,7 @@ export type Database = {
           experience_published_at?: string | null
           experience_published_content?: NonNullable<Json>
           experience_published_style?: string | null
+          first_public_at?: string | null
           id?: string
           is_nationals?: boolean
           junior_handler_fee?: number | null

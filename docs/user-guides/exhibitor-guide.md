@@ -108,7 +108,7 @@ Your dog now appears in your list and is ready to enter shows. The confirmation 
 
 _Step 1 — Dogs:_
 
-3. Under **Select Dogs to Enter**, pick the dog or dogs you are entering. Click **Next**.
+3. Under **Choose dogs to enter**, pick the dog or dogs you are entering. Click **Next**.
 
 _Step 2 — Classes:_
 

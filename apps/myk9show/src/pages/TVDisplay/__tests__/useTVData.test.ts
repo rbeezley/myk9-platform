@@ -89,6 +89,8 @@ describe('useTVData', () => {
     const { Wrapper } = makeWrapper();
     renderHook(() => useTVData('show-1', 'trial-1'), { wrapper: Wrapper });
 
-    await waitFor(() => expect(getTVDisplayData).toHaveBeenCalledWith('show-1', 'trial-1', expect.any(Function)));
+    await waitFor(() =>
+      expect(getTVDisplayData).toHaveBeenCalledWith('show-1', 'trial-1', expect.any(Function))
+    );
   });
 });

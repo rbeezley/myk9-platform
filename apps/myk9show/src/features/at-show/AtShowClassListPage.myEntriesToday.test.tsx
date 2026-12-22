@@ -149,7 +149,7 @@ function SearchProbe() {
   return <div data-testid="search">{useLocation().search}</div>;
 }
 
-const renderPage = () =>
+const renderPage = (initialRoute = '/at-show/show-1') =>
   render(
     <ReplicationSyncTestProvider
       value={{ status: settledSyncStatus, triggerSync: vi.fn(), syncTable: vi.fn() }}
@@ -159,7 +159,7 @@ const renderPage = () =>
         <Route path="/at-show/:showId/class/:classId" element={<div>SINGLE PAGE</div>} />
       </Routes>
     </ReplicationSyncTestProvider>,
-    { initialRoute: '/at-show/show-1' }
+    { initialRoute }
   );
 
 describe('AtShowClassListPage — exhibitor "Your dogs today" default', () => {
@@ -270,6 +270,21 @@ describe('AtShowClassListPage — exhibitor "Your dogs today" default', () => {
     // MYK9-1184: the "All classes" heading is for exhibitor-only viewers.
     expect(screen.queryByRole('heading', { name: 'All classes' })).not.toBeInTheDocument();
   });
+
+  // MYK9-3345: "Go to show day" sends `?view=mine` for every account. A judge whose
+  // assignments are unknown must still see their own dog, not a judge-only screen.
+  it.each([[UserRole.EXHIBITOR], [UserRole.SECRETARY], [UserRole.JUDGE]])(
+    'opens "Your dogs today" for %s arriving from Go to show day',
+    async role => {
+      mockAuthState.hasRole = held => held === role;
+      mockAuthState.user = { id: 'user-1' };
+      seedOwnedEntry();
+
+      renderPage('/at-show/show-1?view=mine');
+
+      expect(await screen.findByText('Rex')).toBeInTheDocument();
+    }
+  );
 
   it('offers staff with no dog entered no Your dogs today button', async () => {
     mockAuthState.hasRole = role => role === UserRole.SECRETARY;

@@ -167,7 +167,7 @@ describe('HeadlineLandingPage', () => {
   it('states the entry limit in plain words', () => {
     landingDataState.entryLimit = null;
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
-    expect(screen.getAllByText('No entry limit').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Limits apply per day').length).toBeGreaterThan(0);
     expect(screen.queryByText(/Limit TBD/)).toBeNull();
   });
 
@@ -284,7 +284,7 @@ describe('HeadlineLandingPage', () => {
     expect(screen.queryByText('Limit not posted yet')).toBeNull();
     // The roster and the "Limits at a glance" table make the same statement (MYK9-2612).
     const roster = document.getElementById('roster') as HTMLElement;
-    expect(within(roster).getAllByText('No entry limit')).toHaveLength(2);
+    expect(within(roster).getAllByText('Limits apply per day')).toHaveLength(2);
     expect(screen.queryByText('/TBD')).toBeNull();
     expect(screen.queryByText('0% full')).toBeNull();
   });

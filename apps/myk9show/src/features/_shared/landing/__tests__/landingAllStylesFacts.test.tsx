@@ -89,14 +89,15 @@ describe.each(STYLES)('%s public page facts (MYK9-2610)', (_style, Page) => {
     expect(
       premiumEntryLimitText({ org: 'UKC', show: { maxTotalEntries: 40 } })?.toLowerCase()
     ).toContain('40 entries');
-    expect(text).not.toContain('no entry limit');
+    expect(text).not.toContain('limits apply per day');
     // The limit counts entries everywhere, never runs, and no copy promises a refund over it.
     expect(text).not.toMatch(/\d+ runs|runs claimed|runs received|over-entries/);
   });
 
-  it('says there is no entry limit when the show has none, and cites no limit elsewhere', () => {
+  it('points at the daily limits when the show has no total, and cites no total elsewhere', () => {
     const text = pageText(Page, makeShow({ maxTotalEntries: undefined }));
-    expect(text).toContain('no entry limit');
+    expect(text).toContain('limits apply per day');
+    expect(text).not.toContain('no entry limit');
     expect(text).not.toMatch(/until the limit|published limit|limit is firm|over-entries/);
   });
 });

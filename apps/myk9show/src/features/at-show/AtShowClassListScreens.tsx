@@ -44,10 +44,24 @@ export function AtShowClassListErrorScreen({
   );
 }
 
+/** The judge screens replace the class list, so they keep its way back to the judge's own dogs. */
+function MyDogsButton({ onMyDogs }: { onMyDogs: (() => void) | undefined }) {
+  if (!onMyDogs) return null;
+  return (
+    <Button variant="outline" className="min-h-11" onClick={onMyDogs}>
+      Your dogs today
+    </Button>
+  );
+}
+
 export function AtShowClassListNoAssignmentsScreen({
   readySlot,
   onBack,
-}: Pick<ScreenProps, 'readySlot'> & { onBack: (() => void) | undefined }) {
+  onMyDogs,
+}: Pick<ScreenProps, 'readySlot'> & {
+  onBack: (() => void) | undefined;
+  onMyDogs?: (() => void) | undefined;
+}) {
   return (
     <main className="ringside-root flex min-h-96 flex-col items-center justify-center gap-3 px-4 text-center">
       <AlertCircle className="h-12 w-12 text-muted-foreground" aria-hidden />
@@ -58,6 +72,7 @@ export function AtShowClassListNoAssignmentsScreen({
       </p>
       {readySlot}
       <div className="flex flex-col gap-2 sm:flex-row">
+        <MyDogsButton onMyDogs={onMyDogs} />
         {onBack && (
           <Button className="min-h-11" onClick={onBack}>
             Back to Judge Dashboard
@@ -79,11 +94,13 @@ export function AtShowClassListScopeUnknownScreen({
   onRetry,
   onSeeEveryClass,
   onBack,
+  onMyDogs,
 }: Pick<ScreenProps, 'readySlot'> & {
   isOnline: boolean;
   onRetry: () => void;
   onSeeEveryClass: () => void;
   onBack: (() => void) | undefined;
+  onMyDogs?: (() => void) | undefined;
 }) {
   return (
     <main className="ringside-root flex min-h-96 flex-col items-center justify-center gap-3 px-4 text-center">
@@ -99,6 +116,7 @@ export function AtShowClassListScopeUnknownScreen({
         <Button variant="outline" className="min-h-11" onClick={onRetry}>
           Try again
         </Button>
+        <MyDogsButton onMyDogs={onMyDogs} />
         {onBack && (
           <Button className="min-h-11" onClick={onBack}>
             Back to Judge Dashboard

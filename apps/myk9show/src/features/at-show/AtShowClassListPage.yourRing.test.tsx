@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@/test/utils/te
 import { ReplicationSyncTestProvider } from '@/test/utils/ReplicationSyncTestProvider';
 import type { ReplicationSyncContextValue } from '@/context/ReplicationSyncContext';
 import { UserRole, type UserWithRoles } from '@/types/auth-types';
+import { mockSupabase } from '@/test/mocks/supabase';
 
 const judgeAssignmentSubscription = vi.hoisted(() => ({
   onChange: null as (() => void) | null,
@@ -26,10 +27,26 @@ vi.mock('@/services/replication', () => ({
     sync: vi.fn(),
     subscribe: vi.fn(() => vi.fn()),
   },
-  replicatedShowsTable: { getShowById: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
-  replicatedTrialsTable: { getTrialsByShow: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
-  replicatedClassesTable: { getClassesByTrial: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
-  replicatedEntriesTable: { getEntriesByShow: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
+  replicatedShowsTable: {
+    getShowById: vi.fn(),
+    getAll: vi.fn().mockResolvedValue([]),
+    subscribe: vi.fn(() => vi.fn()),
+  },
+  replicatedTrialsTable: {
+    getTrialsByShow: vi.fn(),
+    getAll: vi.fn().mockResolvedValue([]),
+    subscribe: vi.fn(() => vi.fn()),
+  },
+  replicatedClassesTable: {
+    getClassesByTrial: vi.fn(),
+    getAll: vi.fn().mockResolvedValue([]),
+    subscribe: vi.fn(() => vi.fn()),
+  },
+  replicatedEntriesTable: {
+    getEntriesByShow: vi.fn(),
+    getAll: vi.fn().mockResolvedValue([]),
+    subscribe: vi.fn(() => vi.fn()),
+  },
 }));
 
 vi.mock('@/services/database/judges', () => ({
@@ -40,7 +57,7 @@ vi.mock('@/services/database/judges', () => ({
 const authState = vi.hoisted(() => ({
   hasRole: (_role: unknown): boolean => false,
   userWithRoles: null as UserWithRoles | null,
-  user: null as { is_anonymous?: boolean } | null,
+  user: null as { id?: string; is_anonymous?: boolean } | null,
 }));
 
 // The picker resolves the ringside role (for Class Options gating) the way the
@@ -52,6 +69,10 @@ vi.mock('@/hooks/useAuthContext', () => ({
     getUserRoles: () => [],
   }),
   getPrimaryRole: () => null,
+}));
+
+vi.mock('@/features/offline-readiness/OfflineReadyBadge', () => ({
+  OfflineReadyBadge: () => <button type="button">Save for show day</button>,
 }));
 
 import { AtShowClassListPage } from './AtShowClassListPage';
@@ -124,7 +145,7 @@ function seedClassList() {
   judgeAssignmentData.getActive.mockResolvedValue([]);
 }
 
-function renderPage(syncStatus = settledSyncStatus) {
+function renderPage(syncStatus = settledSyncStatus, initialRoute = '/at-show/show-1') {
   return render(
     <ReplicationSyncTestProvider
       value={{
@@ -137,7 +158,7 @@ function renderPage(syncStatus = settledSyncStatus) {
         <Route path="/at-show/:showId" element={<AtShowClassListPage />} />
       </Routes>
     </ReplicationSyncTestProvider>,
-    { initialRoute: '/at-show/show-1' }
+    { initialRoute }
   );
 }
 
@@ -477,6 +498,74 @@ describe('AtShowClassListPage Your ring', () => {
     expect(await screen.findByText('No classes assigned yet')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Your ring' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Container Novice/)).not.toBeInTheDocument();
+  });
+
+  // MYK9-3345: "Go to show day" sends `?view=mine`. A judge entered at a show they do not
+  // judge must get their own dog, and must be able to come back from "See all classes".
+  it('shows a judge with no assignment their own dog, with a way back from all classes', async () => {
+    authState.hasRole = role => role === UserRole.JUDGE;
+    authState.userWithRoles = { databaseUserId: 'judge-without-assignments' } as UserWithRoles;
+    authState.user = { id: 'user-1', is_anonymous: false };
+    mockSupabase.rpc.mockImplementation(
+      (fn: string) =>
+        Promise.resolve({
+          data:
+            fn === 'get_account_today_entries'
+              ? [{ entry_id: 'entry-own', show_id: 'show-1', show_name: 'Spring Trial' }]
+              : null,
+          error: null,
+        }) as never
+    );
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
+      { id: 'entry-own', showId: 'show-1', classId: 'class-a', dogCallName: 'Rex' },
+    ] as never);
+
+    renderPage(settledSyncStatus, '/at-show/show-1?view=mine');
+
+    expect(await screen.findByText('Rex')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save for show day' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See all classes' }));
+    expect(await screen.findByText('No classes assigned yet')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Your dogs today' }));
+    expect(await screen.findByText('Rex')).toBeInTheDocument();
+  });
+
+  it('keeps the way back to their dog when the judge assignments cannot be read', async () => {
+    authState.hasRole = role => role === UserRole.JUDGE;
+    // No person pairing, so which classes are theirs is unknown.
+    authState.user = { id: 'user-1', is_anonymous: false };
+    mockSupabase.rpc.mockImplementation(
+      (fn: string) =>
+        Promise.resolve({
+          data:
+            fn === 'get_account_today_entries'
+              ? [{ entry_id: 'entry-own', show_id: 'show-1', show_name: 'Spring Trial' }]
+              : null,
+          error: null,
+        }) as never
+    );
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
+      { id: 'entry-own', showId: 'show-1', classId: 'class-a', dogCallName: 'Rex' },
+    ] as never);
+
+    renderPage(settledSyncStatus, '/at-show/show-1?view=all');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Your dogs today' }));
+    expect(await screen.findByText('Rex')).toBeInTheDocument();
+  });
+
+  it('gives staff whose dogs cannot be read the empty view, with all classes one tap away', async () => {
+    authState.hasRole = role => role === UserRole.SECRETARY;
+    authState.user = { id: 'user-1', is_anonymous: false };
+    mockSupabase.rpc.mockImplementation(
+      () => Promise.resolve({ data: null, error: { message: 'offline' } }) as never
+    );
+
+    renderPage(settledSyncStatus, '/at-show/show-1?view=mine');
+
+    expect(await screen.findByText(/haven't loaded yet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See all classes' }));
+    expect(await screen.findByText(/Container Novice/)).toBeInTheDocument();
   });
 
   it('does not guess a judge identity for an anonymous passcode session', async () => {

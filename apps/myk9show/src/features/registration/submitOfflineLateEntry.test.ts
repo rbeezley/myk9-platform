@@ -17,7 +17,9 @@ const {
   getRegistrationsForDogsMock,
   getTrialByIdMock,
   getClassByIdMock,
+  queuePaperWaiversMock,
 } = vi.hoisted(() => ({
+  queuePaperWaiversMock: vi.fn(),
   createEntryMock: vi.fn(),
   getPendingMutationIdsForRowMock: vi.fn(),
   getPendingRegistrationMutationIdsForDogMock: vi.fn(),
@@ -32,6 +34,10 @@ const {
   getRegistrationsForDogsMock: vi.fn(),
   getTrialByIdMock: vi.fn(),
   getClassByIdMock: vi.fn(),
+}));
+
+vi.mock('@/features/waivers/queuePaperWaivers', () => ({
+  queuePaperWaivers: queuePaperWaiversMock,
 }));
 
 // This show has completed a scoped entries sync on this device (MYK9-761).
@@ -164,6 +170,39 @@ describe('submitOfflineLateEntry', () => {
         _localOnly: true,
       })
     );
+  });
+
+  // MYK9-3109: the server's entries check refuses an entry filed ahead of its paper waiver.
+  it('queues paper waivers behind the dog and makes every entry wait for them', async () => {
+    queuePaperWaiversMock.mockResolvedValue(['waiver-mutation-1']);
+
+    await submitOfflineLateEntry({
+      showId: 'show-1',
+      canRecordDeskPayment: true,
+      paymentMethod: 'cash',
+      showFeeInfo: { preEntryFee: '25', dayOfShowFee: '35', startDate: '2026-07-01' },
+      classes: [{ id: 'class-1' }, { id: 'class-2' }],
+      classSelections: [
+        {
+          dogId: 'dog-1',
+          trialId: 'trial-1',
+          selectedClasses: [{ classId: 'class-1' }, { classId: 'class-2' }],
+        },
+      ],
+      handlerAssignments: {},
+      paperWaivers: { waiverVersionIds: ['v-3'], signerPersonId: 'owner-1' },
+    });
+
+    expect(queuePaperWaiversMock).toHaveBeenCalledWith({
+      showId: 'show-1',
+      dogIds: ['dog-1'],
+      filing: { waiverVersionIds: ['v-3'], signerPersonId: 'owner-1' },
+      dependsOn: ['dog-mutation-1', 'registration-mutation-1'],
+    });
+    expect(createEntryMock).toHaveBeenCalledTimes(2);
+    for (const [, dependencyIds] of createEntryMock.mock.calls) {
+      expect(dependencyIds).toContain('waiver-mutation-1');
+    }
   });
 
   it('creates confirmed replicated day-of entries with payment and dog dependency metadata', async () => {

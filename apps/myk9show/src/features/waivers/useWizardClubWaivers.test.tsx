@@ -243,6 +243,124 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
     }
     const second = { ...row, waiver_id: 'w-2', version_id: 'v-9', version: 1, title: 'Parking' };
 
+    // MYK9-3109: the late-entry desk saves the entry on the device, and its ticks with it.
+    describe('offline desk', () => {
+      function setupDesk(client = createTestQueryClient()) {
+        const wrapper = ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        );
+        return renderHook(
+          () =>
+            useWizardClubWaivers({
+              showId: 'show-1',
+              dogIds: ['dog-a'],
+              enabled: true,
+              mode: 'paper',
+              signerPersonId: 'owner-1',
+              canFileOffline: true,
+            }),
+          { wrapper }
+        );
+      }
+
+      /** Reads the list online once, as the desk did before losing signal. */
+      async function readOnlineThenGoOffline(list: unknown[]) {
+        mockRpc.mockResolvedValue({ data: list, error: null });
+        const first = setupDesk();
+        await waitFor(() => expect(first.result.current.status).toBe('ready'));
+        first.unmount();
+        mockRpc.mockClear();
+        onlineManager.setOnline(false);
+      }
+
+      it('shows the saved waivers and hands the ticks to the entry', async () => {
+        await readOnlineThenGoOffline([row, second]);
+        try {
+          const { result } = setupDesk();
+          expect(result.current.status).toBe('ready');
+          expect(result.current.blockedReason).toBe(PAPER_WAIVERS_UNTICKED_REASON);
+          act(() => {
+            result.current.setTicked('v-3', true);
+            result.current.setTicked('v-9', true);
+          });
+          let filing;
+          await act(async () => {
+            filing = await result.current.record();
+          });
+          expect(filing).toEqual({ waiverVersionIds: ['v-3', 'v-9'], signerPersonId: 'owner-1' });
+          expect(mockRpc).not.toHaveBeenCalled();
+        } finally {
+          onlineManager.setOnline(true);
+        }
+      });
+
+      it('files the version the desk saw when the club changed it while offline', async () => {
+        await readOnlineThenGoOffline([row]);
+        // The club has since published version 4; this device cannot know.
+        mockRpc.mockResolvedValue({ data: [{ ...row, version_id: 'v-4', version: 4 }] });
+        try {
+          const { result } = setupDesk();
+          act(() => result.current.setTicked('v-3', true));
+          let filing;
+          await act(async () => {
+            filing = await result.current.record();
+          });
+          expect(filing).toEqual({ waiverVersionIds: ['v-3'], signerPersonId: 'owner-1' });
+        } finally {
+          onlineManager.setOnline(true);
+        }
+      });
+
+      it('a removed waiver seen on reconnect stops the submit and drops it from the desk', async () => {
+        await readOnlineThenGoOffline([row, second]);
+        onlineManager.setOnline(true);
+        mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'Load failed' } });
+        const { result } = setupDesk();
+        await waitFor(() => expect(mockRpc).toHaveBeenCalled());
+        expect(result.current.status).toBe('ready');
+        act(() => {
+          result.current.setTicked('v-3', true);
+          result.current.setTicked('v-9', true);
+        });
+        mockRpc.mockResolvedValue({ data: [row], error: null });
+        await act(async () => {
+          await expect(result.current.record()).rejects.toThrow(/changed the waivers/);
+        });
+        await waitFor(() => expect(result.current.waivers).toHaveLength(1));
+        expect(mockRpc).not.toHaveBeenCalledWith('record_waiver_acceptances', expect.anything());
+      });
+
+      it('queues the ticks when the connection drops between the re-read and the record', async () => {
+        mockRpc.mockImplementation((name: string) =>
+          name === 'record_waiver_acceptances'
+            ? { data: null, error: { message: 'TypeError: Failed to fetch' }, status: 0 }
+            : { data: [row], error: null }
+        );
+        const { result } = setupDesk();
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+        act(() => result.current.setTicked('v-3', true));
+        let filing;
+        await act(async () => {
+          filing = await result.current.record();
+        });
+        expect(filing).toEqual({ waiverVersionIds: ['v-3'], signerPersonId: 'owner-1' });
+      });
+
+      it('with no saved copy of a known waiver show, asks the desk to reconnect', async () => {
+        window.localStorage.setItem('myk9.showWaiversRequired.v1.show-1', '1');
+        onlineManager.setOnline(false);
+        try {
+          const { result } = setupDesk();
+          expect(result.current.status).toBe('unread');
+          await act(async () => {
+            await expect(result.current.record()).rejects.toThrow(/cannot record them offline/);
+          });
+        } finally {
+          onlineManager.setOnline(true);
+        }
+      });
+    });
+
     it('blocks until every waiver is ticked, and a new owner starts unticked', async () => {
       mockRpc.mockResolvedValue({ data: [row, second], error: null });
       const { result, rerender } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
@@ -299,7 +417,7 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       onlineManager.setOnline(false);
       try {
         await act(async () => {
-          await expect(result.current.record()).rejects.toThrow(/can only be recorded online/);
+          await expect(result.current.record()).rejects.toThrow(/cannot record them offline/);
         });
         expect(mockRpc).not.toHaveBeenCalled();
       } finally {
@@ -350,7 +468,7 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
         // Keying is never blocked by an unread list; Submit refuses.
         expect(result.current.blockedReason).toBeNull();
         await act(async () => {
-          await expect(result.current.record()).rejects.toThrow(/can only be recorded online/);
+          await expect(result.current.record()).rejects.toThrow(/cannot record them offline/);
         });
         expect(mockRpc).not.toHaveBeenCalled();
       } finally {
@@ -390,7 +508,7 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       await waitFor(() => expect(result.current.status).toBe('unread'));
       await waitFor(() => expect(mockRpc).toHaveBeenCalled());
       await act(async () => {
-        await expect(result.current.record()).rejects.toThrow(/can only be recorded online/);
+        await expect(result.current.record()).rejects.toThrow(/cannot record them offline/);
       });
     });
 
@@ -427,7 +545,7 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       vi.useFakeTimers();
       try {
         const submit = expect(result.current.record()).rejects.toThrow(
-          /can only be recorded online/
+          /cannot record them offline/
         );
         await vi.advanceTimersByTimeAsync(WAIVER_REREAD_DEADLINE_MS);
         await submit;

@@ -327,9 +327,7 @@ export const AtShowClassListPage: React.FC = () => {
   }
 
   // Ahead of the judge screens: a judge's own dogs do not depend on an assignment here (MYK9-3345).
-  // Staff whose ownership cannot be read keep their class list (the MYK9-2135 rule), not an
-  // empty "Your dogs today"; an exhibitor-only account gets that view's own empty state.
-  if (view === 'mine' && (isExhibitorOnly || ownershipLoading || !ownershipUnknown)) {
+  if (view === 'mine') {
     return (
       <AtShowMyEntriesToday
         showId={showId as string}

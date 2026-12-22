@@ -530,7 +530,31 @@ describe('AtShowClassListPage Your ring', () => {
     expect(await screen.findByText('Rex')).toBeInTheDocument();
   });
 
-  it('keeps staff on their class list when it cannot tell which dogs are theirs', async () => {
+  it('keeps the way back to their dog when the judge assignments cannot be read', async () => {
+    authState.hasRole = role => role === UserRole.JUDGE;
+    // No person pairing, so which classes are theirs is unknown.
+    authState.user = { id: 'user-1', is_anonymous: false };
+    mockSupabase.rpc.mockImplementation(
+      (fn: string) =>
+        Promise.resolve({
+          data:
+            fn === 'get_account_today_entries'
+              ? [{ entry_id: 'entry-own', show_id: 'show-1', show_name: 'Spring Trial' }]
+              : null,
+          error: null,
+        }) as never
+    );
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
+      { id: 'entry-own', showId: 'show-1', classId: 'class-a', dogCallName: 'Rex' },
+    ] as never);
+
+    renderPage(settledSyncStatus, '/at-show/show-1?view=all');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Your dogs today' }));
+    expect(await screen.findByText('Rex')).toBeInTheDocument();
+  });
+
+  it('gives staff whose dogs cannot be read the empty view, with all classes one tap away', async () => {
     authState.hasRole = role => role === UserRole.SECRETARY;
     authState.user = { id: 'user-1', is_anonymous: false };
     mockSupabase.rpc.mockImplementation(
@@ -539,8 +563,9 @@ describe('AtShowClassListPage Your ring', () => {
 
     renderPage(settledSyncStatus, '/at-show/show-1?view=mine');
 
+    expect(await screen.findByText(/haven't loaded yet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See all classes' }));
     expect(await screen.findByText(/Container Novice/)).toBeInTheDocument();
-    expect(screen.queryByTestId('at-show-my-entries-today')).not.toBeInTheDocument();
   });
 
   it('does not guess a judge identity for an anonymous passcode session', async () => {

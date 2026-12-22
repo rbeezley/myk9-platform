@@ -11,7 +11,6 @@ import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useCurrentUserPerson } from '@/hooks/useProfileForm';
 import { UnseenDot } from '@/features/whats-new/UnseenDot';
-import { useHasUnseenWhatsNew } from '@/features/whats-new/useHasUnseenWhatsNew';
 import { cn } from '@/lib/utils';
 
 interface AccountMenuProps {
@@ -39,8 +38,6 @@ export function AccountMenu({
   const [aboutOpen, setAboutOpen] = useState(false);
   const [signOutWarning, setSignOutWarning] = useState<SignOutWarningContext | null>(null);
   const [devAction, setDevAction] = useState<DevActionRequest | null>(null);
-
-  const hasUnseenNews = useHasUnseenWhatsNew();
 
   const resolvedName = displayName?.trim() || 'Account';
   const fallback =
@@ -115,7 +112,7 @@ export function AccountMenu({
                 aria-hidden="true"
               />
             )}
-            {hasUnseenNews && <UnseenDot className={isSidebar && !rail ? 'left-8' : 'right-1'} />}
+            <UnseenDot variant={variant} rail={rail} />
           </Button>
         </DropdownMenuTrigger>
         <AccountMenuContent

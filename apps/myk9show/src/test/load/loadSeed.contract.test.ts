@@ -305,6 +305,24 @@ describe('multi-show seed agrees with the fixture', () => {
     expect(fixture).not.toContain('confirmation_email_sent_at');
   });
 
+  it('sends nothing from a reseed or from the entry-rush show', () => {
+    // MYK9-3377: the rehearsal restores with seed-demo.sql, and the rush accepts hundreds of entries.
+    const code = (file: string) =>
+      readFileSync(resolve(repoRoot, file), 'utf8').replace(/--.*$/gm, '');
+    const stamp =
+      code('supabase/seed-demo.sql')
+        .split(';')
+        .find(sql => sql.includes('UPDATE public.entries') && sql.includes('email_sent_at')) ?? '';
+    for (const column of ['confirmation_email', 'reminder_email']) {
+      expect(stamp).toMatch(new RegExp(`${column}_sent_at\\s*= now\\(\\)`));
+      expect(stamp).toMatch(new RegExp(`${column}_status\\s*= 'sent'`));
+    }
+    expect(stamp).toContain("entry_status = 'confirmed'");
+    expect(code('supabase/seed-entry-rush-fixture.sql')).toMatch(
+      /INSERT INTO public\.show_lifecycle_email_steps[^;]*'accepted', false\)[^;]*DO UPDATE SET is_enabled = false/
+    );
+  });
+
   it('leaves the original show untouched by the multi-show block', () => {
     expect(multiShowBlock).not.toContain(PRIMARY_LOAD_SHOW.showId);
     for (const classId of PRIMARY_LOAD_SHOW.classIds) {

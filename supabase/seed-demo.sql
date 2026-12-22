@@ -3248,6 +3248,23 @@ UPDATE public.shows
 -- only when every duplicate pair involves an earlier club demo show; any other pair re-raises.
 -- The error is matched by its fixed prefix (a show's own name cannot start the message), and
 -- today's show-day fixture stays in the owned set: a pair with it is never forgiven (MYK9-2354).
+-- ---------------------------------------------------------------------------
+-- NO EMAIL FROM A RESEED (MYK9-3377)
+--
+-- A reseed re-inserts accepted entries, and the scheduled confirmation and reminder runs would
+-- email their owners each time (the load rehearsal restores with this file). Resend allows 100
+-- emails a day. Mark every seeded accepted entry as already sent; accepting an entry by hand
+-- afterwards still sends.
+-- ---------------------------------------------------------------------------
+UPDATE public.entries
+SET confirmation_email_status  = 'sent',
+    confirmation_email_sent_at = now(),
+    reminder_email_status      = 'sent',
+    reminder_email_sent_at     = now()
+WHERE show_id >= 'dededede-0000-0000-0000-000000000000'::uuid
+  AND show_id <= 'dededede-ffff-ffff-ffff-ffffffffffff'::uuid
+  AND entry_status = 'confirmed';
+
 DO $$
 DECLARE
   v_today_floor uuid := ('dededede-0000-0000-0836-' || to_char((now() AT TIME ZONE 'America/Chicago')::date, 'YYYYMMDD') || '0000')::uuid;

@@ -24,6 +24,7 @@ const day = (over: Partial<PresenceDayData> = {}): PresenceDayData => ({
   last_count_at: null,
   entry_opens_at: null,
   points: [],
+  shows: [],
   ...over,
 });
 

@@ -19,7 +19,9 @@ export interface PresenceDayData {
   zeros_recorded_since: string | null;
   last_count_at: string | null;
   entry_opens_at: string | null;
-  points: { at: string; users: number }[];
+  /** null or absent on a day from before signed-out devices were counted. */
+  signed_out_since?: string | null;
+  points: { at: string; users: number; signed_out?: number | null }[];
   /** Every show with a count still kept, latest activity first. */
   shows: { show_id: string; name: string }[];
 }
@@ -29,7 +31,11 @@ export interface PresenceSlot {
   t: number;
   /** null when no count was recorded. */
   users: number | null;
+  /** Signed-out devices; null when they were not counted, which is never zero. */
+  signedOut: number | null;
 }
+
+export type PresenceLine = 'users' | 'signedOut';
 
 export type PresenceRange = 'full' | 'recent' | 'opening';
 
@@ -42,7 +48,11 @@ export function buildSlots(data: PresenceDayData, nowMs: number): PresenceSlot[]
   const counted = new Map<number, PresenceSlot>();
   for (const point of data.points) {
     const t = Date.parse(point.at);
-    counted.set(Math.floor((t - start) / SLOT_MS), { t, users: point.users });
+    counted.set(Math.floor((t - start) / SLOT_MS), {
+      t,
+      users: point.users,
+      signedOut: point.signed_out ?? null,
+    });
   }
 
   // The wait for a late count applies only after the newest one: an earlier hole is already missed.
@@ -58,32 +68,41 @@ export function buildSlots(data: PresenceDayData, nowMs: number): PresenceSlot[]
     } else if (i < newest || t + SLOT_MS + LATE_MS <= nowMs) {
       const collecting = firstRecorded !== null && t + SLOT_MS > firstRecorded;
       const beforeZeros = zerosSince === null || t < zerosSince;
-      slots.push({ t, users: collecting && beforeZeros ? 0 : null });
+      slots.push({ t, users: collecting && beforeZeros ? 0 : null, signedOut: null });
     }
   }
   return slots;
 }
 
 /** The highest count, at the first time it was reached. null when nothing was counted. */
-export function peakSlot(slots: PresenceSlot[]): { t: number; users: number } | null {
+export function peakSlot(
+  slots: PresenceSlot[],
+  line: PresenceLine = 'users'
+): { t: number; users: number } | null {
   let best: { t: number; users: number } | null = null;
   for (const slot of slots) {
-    if (slot.users !== null && (best === null || slot.users > best.users)) {
-      best = { t: slot.t, users: slot.users };
+    const count = slot[line];
+    if (count !== null && (best === null || count > best.users)) {
+      best = { t: slot.t, users: count };
     }
   }
   return best;
 }
 
 /** Counts with no counted neighbour: a line draws nothing for them, so they need a dot. */
-export function isolatedSlots(slots: PresenceSlot[]): Set<number> {
+export function isolatedSlots(slots: PresenceSlot[], line: PresenceLine = 'users'): Set<number> {
   const alone = slots.filter(
     (slot, i) =>
-      slot.users !== null &&
-      (slots[i - 1]?.users ?? null) === null &&
-      (slots[i + 1]?.users ?? null) === null
+      slot[line] !== null &&
+      (slots[i - 1]?.[line] ?? null) === null &&
+      (slots[i + 1]?.[line] ?? null) === null
   );
   return new Set(alone.map(slot => slot.t));
+}
+
+/** False for a stretch from before signed-out devices were counted. */
+export function hasSignedOut(slots: PresenceSlot[]): boolean {
+  return slots.some(s => s.signedOut !== null);
 }
 
 /** Runs of uncounted slots, as [from, to] times for shading. */

@@ -57,7 +57,7 @@ describe('ActiveUsersDay', () => {
 
   it('shows the day peak with its Central time', () => {
     renderDay();
-    expect(screen.getByText('peak on Mon, Dec 21, at 12:08 AM')).toBeInTheDocument();
+    expect(screen.getByText('signed-in peak on Mon, Dec 21, at 12:08 AM')).toBeInTheDocument();
     expect(screen.getByText(/Load-test users are included/)).toBeInTheDocument();
   });
 
@@ -71,8 +71,29 @@ describe('ActiveUsersDay', () => {
   it('lists every slot in the table, saying which have no count', () => {
     renderDay();
     fireEvent.click(screen.getByRole('button', { name: 'Show as table' }));
-    expect(screen.getByRole('row', { name: '12:03 AM 0' })).toBeInTheDocument();
-    expect(screen.getByRole('row', { name: '12:10 AM No count recorded' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: '12:03 AM 0 Not counted' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('row', { name: '12:10 AM No count recorded Not counted' })
+    ).toBeInTheDocument();
+  });
+
+  it('shows signed-out devices beside signed-in accounts, never added together', () => {
+    state.value.data = data([
+      { at: '2026-12-21T06:03:00Z', users: 3, signed_out: 0 },
+      { at: '2026-12-21T06:08:00Z', users: 29, signed_out: 44 },
+    ]);
+    renderDay();
+    expect(screen.getByText('signed-out devices at most, at 12:08 AM')).toBeInTheDocument();
+    expect(screen.getByText('44')).toBeInTheDocument();
+    expect(screen.queryByText('73')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show as table' }));
+    expect(screen.getByRole('row', { name: '12:03 AM 3 0' })).toBeInTheDocument();
+  });
+
+  it('says a day from before signed-out counting was not counted, not zero', () => {
+    renderDay();
+    expect(screen.getByText('Signed-out devices (not counted on this day)')).toBeInTheDocument();
+    expect(screen.queryByText(/signed-out devices at most/)).not.toBeInTheDocument();
   });
 
   it('says a day with no counts was not recorded, not that it was zero', () => {

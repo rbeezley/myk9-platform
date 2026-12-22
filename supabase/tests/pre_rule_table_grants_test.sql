@@ -45,6 +45,7 @@ BEGIN
     ('askq_unanswered_questions','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     -- MYK9-3023: see presence_samples.
     ('app_presence','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
+    ('app_signed_out_presence','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('armbands','SELECT,INSERT,UPDATE,DELETE','SELECT','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('calendar_feed_tokens','SELECT','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('cart_checkout_leases','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
@@ -138,6 +139,7 @@ BEGIN
     -- MYK9-3023: active-user telemetry; written and read only through SECURITY DEFINER functions.
     ('presence_samples','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('presence_show_samples','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
+    ('presence_signed_out_show_samples','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('premium_generation_attempts','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('premium_generations','SELECT,INSERT','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('push_notification_queue','SELECT,INSERT,UPDATE,DELETE','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
@@ -276,7 +278,7 @@ BEGIN
     AND c.relkind = 'r'
     AND c.relname NOT IN (
       'access_request_email_jobs','achievements','activity_log','allergies','analytics_events','announcement_reads',
-      'announcements','app_presence','armbands','askq_unanswered_questions','calendar_feed_tokens','cart_checkout_leases','cart_fulfillment_lines','cart_fulfillments','cart_spot_holds',
+      'announcements','app_presence','app_signed_out_presence','armbands','askq_unanswered_questions','calendar_feed_tokens','cart_checkout_leases','cart_fulfillment_lines','cart_fulfillments','cart_spot_holds',
       'chatbot_feedback','chatbot_query_log',
       'class_judge_departures','class_visibility_overrides','classes','club_access_requests','club_committee_members','club_members','club_membership_requests',
       'club_officers','club_premium_templates','club_venue_profiles','club_registry_numbers','club_stripe_accounts','clubs','dog_favorites',
@@ -289,7 +291,7 @@ BEGIN
       'notifications','ofa_screenings','offline_scoring','onboarding_requests','operator_alerts','operator_page_tests',
       'organization_agreements','paperwork_prints','pedigree_ancestors','people','people_private',
       'performance_metrics','permission_audit_log','person_merge_moves','person_merges','permissions','platform_settings',
-      'platform_waitlist','premium_generation_attempts','premium_generations','presence_samples','presence_show_samples',
+      'platform_waitlist','premium_generation_attempts','premium_generations','presence_samples','presence_show_samples','presence_signed_out_show_samples',
       'push_notification_queue','push_subscriptions','query_speed_snapshots','refund_request_attempts','refund_requests','registry_deadline_reminders','result_submissions',
       'ringside_containment','ringside_containment_audit','ringside_refused_scores','ringside_sessions',
       'role_permissions','role_requests','roles','rule_organizations','rule_sports','rulebooks',

@@ -77,12 +77,12 @@ describe('buildSlots', () => {
   it('marks a count with no counted neighbour, which a line cannot draw', () => {
     expect([
       ...isolatedSlots([
-        { t: 1, users: 4 },
-        { t: 2, users: null },
-        { t: 3, users: 5 },
-        { t: 4, users: 6 },
-        { t: 5, users: null },
-        { t: 6, users: 0 },
+        { t: 1, users: 4, signedOut: null },
+        { t: 2, users: null, signedOut: null },
+        { t: 3, users: 5, signedOut: null },
+        { t: 4, users: 6, signedOut: null },
+        { t: 5, users: null, signedOut: null },
+        { t: 6, users: 0, signedOut: null },
       ]),
     ]).toEqual([1, 6]);
   });
@@ -103,12 +103,12 @@ describe('peakSlot, rangeWindow, shiftDay', () => {
   it('takes the first time the peak was reached, and none when nothing was counted', () => {
     expect(
       peakSlot([
-        { t: 1, users: 3 },
-        { t: 2, users: null },
-        { t: 3, users: 3 },
+        { t: 1, users: 3, signedOut: null },
+        { t: 2, users: null, signedOut: null },
+        { t: 3, users: 3, signedOut: null },
       ])
     ).toEqual({ t: 1, users: 3 });
-    expect(peakSlot([{ t: 1, users: null }])).toBeNull();
+    expect(peakSlot([{ t: 1, users: null, signedOut: null }])).toBeNull();
   });
 
   it('centres an hour either side of the entry opening', () => {

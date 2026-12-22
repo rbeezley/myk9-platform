@@ -277,6 +277,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2932_query_speed_snapshots_test.sql"
   "$TEST_DIR/myk9_3023_peak_simultaneous_users_test.sql"
   "$TEST_DIR/myk9_3351_presence_day_test.sql"
+  "$TEST_DIR/myk9_3351_signed_out_devices_test.sql"
   "$TEST_DIR/myk9_2953_calendar_feed_token_authorization_test.sql"
   "$TEST_DIR/myk9_2953_admin_only_rpc_authorization_test.sql"
   "$TEST_DIR/myk9_2953_remaining_function_role_matrix_test.sql"

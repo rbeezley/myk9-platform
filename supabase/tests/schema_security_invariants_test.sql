@@ -309,7 +309,9 @@ BEGIN
     ('public.tv_board_entries(uuid,uuid[])'),
     ('public.tv_class_entry_counts(uuid,uuid[])'),
     -- MYK9-3069: the unsubscribe link in a club-follow email works signed out (random uuid token, deletes one follow):
-    ('public.unfollow_club_by_token(uuid)')
+    ('public.unfollow_club_by_token(uuid)'),
+    -- MYK9-3351: the signed-out presence beat; stores a random id, bounded to 5000 rows:
+    ('public.record_signed_out_heartbeat(uuid,uuid)')
   ),
   allowed_oid AS (
     SELECT sig, pg_catalog.to_regprocedure(sig)::oid AS fn_oid FROM anon_allowed

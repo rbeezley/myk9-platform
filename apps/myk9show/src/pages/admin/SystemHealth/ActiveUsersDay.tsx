@@ -1,5 +1,6 @@
 /**
- * One day of signed-in accounts (MYK9-3351): the day's peak, the controls and the chart or table.
+ * One day of signed-in accounts and signed-out devices (MYK9-3351): the peaks, the controls and the
+ * chart or table.
  *
  * INTENT: a failed read says so and shows no numbers. A quiet day reads as zero; a day or stretch
  * with no count says no count was recorded. The card says what is counted, load-test users included.
@@ -7,6 +8,7 @@
 import { useState } from 'react';
 import {
   buildSlots,
+  hasSignedOut,
   opensDuringDay,
   peakSlot,
   rangeWindow,
@@ -15,7 +17,7 @@ import {
 import { formatTime, formatWeekdayMonthDay } from '@/lib/format/dates';
 import { calendarDateInTimeZone } from '@/utils/calendarDate';
 import { usePresenceDay } from '@/features/admin-system-health/usePresenceDay';
-import { ActiveUsersChart, ActiveUsersTable, CountStepper } from './ActiveUsersChart';
+import { ActiveUsersChart, ActiveUsersTable, ChartLegend, CountStepper } from './ActiveUsersChart';
 import { ActiveUsersControls } from './ActiveUsersControls';
 
 /** Central, the same zone the daily peaks are grouped by. */
@@ -82,6 +84,10 @@ export function ActiveUsersDay({
     data.zeros_recorded_since === null ||
     Date.parse(data.day_start) < Date.parse(data.zeros_recorded_since);
   const summaryText = peak ? `peak ${peak.users} at ${clockTime(peak.t)}` : 'no count was recorded';
+  const signedOutPeak = peakSlot(slots, 'signedOut');
+  const signedOutText = signedOutPeak
+    ? ` Signed-out devices: peak ${signedOutPeak.users} at ${clockTime(signedOutPeak.t)}.`
+    : ' Signed-out devices were not counted.';
 
   return (
     <div className="flex flex-col gap-3">
@@ -92,12 +98,22 @@ export function ActiveUsersDay({
           </span>
           <span className="text-sm text-muted-foreground">
             {peak && peak.users > 0
-              ? `peak on ${formatWeekdayMonthDay(data.day)}, at ${clockTime(peak.t)}`
+              ? `signed-in peak on ${formatWeekdayMonthDay(data.day)}, at ${clockTime(peak.t)}`
               : peak
-                ? `nobody was counted on ${formatWeekdayMonthDay(data.day)}`
+                ? `no signed-in accounts on ${formatWeekdayMonthDay(data.day)}`
                 : `no count was recorded on ${formatWeekdayMonthDay(data.day)}`}
           </span>
         </p>
+        {signedOutPeak && (
+          <p className="flex items-baseline gap-2">
+            <span className="font-mono text-3xl font-semibold tabular-nums">
+              {signedOutPeak.users}
+            </span>
+            <span className="text-sm text-muted-foreground">
+              signed-out devices at most, at {clockTime(signedOutPeak.t)}
+            </span>
+          </p>
+        )}
         {data.last_count_at && (
           <p className="text-xs text-muted-foreground">
             Latest count, all shows: {countDay(data.last_count_at)}, {clockTime(data.last_count_at)}{' '}
@@ -122,11 +138,12 @@ export function ActiveUsersDay({
         <ActiveUsersTable slots={slots} opensAt={opensAt} />
       ) : (
         <>
+          <ChartLegend signedOut={hasSignedOut(slots)} />
           <ActiveUsersChart
             slots={visible}
             bounds={bounds}
             opensAt={opensAt}
-            label={`Signed-in accounts on ${formatWeekdayMonthDay(data.day)}, ${showName}, Central time: ${summaryText}.`}
+            label={`Signed-in accounts on ${formatWeekdayMonthDay(data.day)}, ${showName}, Central time: ${summaryText}.${signedOutText}`}
           />
           <CountStepper slots={visible} />
         </>
@@ -137,6 +154,10 @@ export function ActiveUsersDay({
         Counts run every 5 minutes, so a shorter spike can be missed. A shaded gap means no count
         was recorded.
         {startsUnclear && ' On this day, a quiet time and a missed count may look the same.'}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        Signed-out devices: open devices that are not signed in. Nobody is identified. The two lines
+        are never added together, because one person can be in both.
       </p>
     </div>
   );

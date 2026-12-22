@@ -75,12 +75,16 @@ describe('SecretaryCockpit class selection (show home overview)', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('renders the heading the load runners wait on to call Show Desk ready (MYK9-3352)', () => {
+  // It says "Today's schedule" only with today's day selected; the load runners meet either (MYK9-3352).
+  it.each([
+    ['/shows/show-1', 'Show schedule'],
+    ['/shows/show-1?day=2026-07-20', "Today's schedule"],
+  ])('at %s renders the heading the load runners wait on', (initialRoute, text) => {
     render(<SecretaryCockpit snapshot={snapshot} canManageShow onCommand={vi.fn()} />, {
-      initialRoute: '/shows/show-1',
+      initialRoute,
     });
 
-    expect(screen.getByRole('heading', { name: SHOW_DESK_READY_HEADING })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: SHOW_DESK_READY_HEADING })).toHaveTextContent(text);
   });
 
   it('focuses the selected class without scrolling the page', async () => {

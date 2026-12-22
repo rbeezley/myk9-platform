@@ -115,34 +115,22 @@ describe('PosterLandingPage — facts on the bill', () => {
     );
 
   afterEach(() => {
-    baseData.fees = [];
+    delete baseData.feeToday;
   });
 
-  it('bills the price still on offer, not an ended early discount', () => {
-    baseData.fees = [
-      { label: 'Early entry (ended)', amount: '$30.00', sub: 'per dog, per class' },
-      { label: 'Regular entry', amount: '$35.00', sub: 'per dog, per class' },
-    ];
-    const price = renderPage().container.querySelector('.po-price dd');
-
-    expect(price?.textContent).toContain('$35.00');
-    expect(price?.textContent).not.toContain('$30.00');
-  });
-
-  it('names the day-of price beside the first-entry price', () => {
-    baseData.fees = [
-      { label: 'First entry', amount: '$30.00', sub: 'per dog, per class' },
-      { label: 'Day-of entry', amount: '$35.00', sub: 'per dog, per class, day of show' },
-    ];
+  it('bills what a new entry pays today, not the first fee row', () => {
+    baseData.fees = [{ label: 'First entry', amount: '$30.00', sub: 'per dog, per class' }];
+    baseData.feeToday = '$35.00';
 
     expect(renderPage().container.querySelector('.po-price dd')?.textContent).toBe(
-      '$30.00 per dog, per class; $35.00 day of show'
+      '$35.00 per dog, per class'
     );
+    baseData.fees = [];
   });
 
   it('offers no Classes link when there are no classes to show', () => {
     const { container } = renderPage();
 
-    expect(container.querySelector('.po-sticky-nav a[href="#offered-classes"]')).toBeNull();
+    expect(container.querySelector('.po-sticky-nav a[href*="classes"]')).toBeNull();
   });
 });

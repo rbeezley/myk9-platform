@@ -83,11 +83,10 @@ export function PosterLandingPage({
     color: pagePalette.ink,
   } as CSSProperties;
 
-  // The bill prints the shared rows, already priced for the show's zone (an ended early discount
-  // is labelled there): this page does no fee arithmetic of its own.
-  const [fee, dayOfFee] = data.fees.filter(row => !row.label.endsWith('(ended)'));
-  const heroFee =
-    fee && dayOfFee ? { ...fee, sub: `${fee.sub}; ${dayOfFee.amount} day of show` } : fee;
+  // One price on the bill: what a new entry pays today (the shared rule), else the first row.
+  const heroFee = data.feeToday
+    ? { label: 'Entry', amount: data.feeToday, sub: 'per dog, per class' }
+    : data.fees[0];
 
   // The strip offers Enter only once the hero's button has scrolled off the top.
   const enterRef = useRef<HTMLAnchorElement>(null);

@@ -16,7 +16,7 @@ export function NotificationBell() {
     <button
       aria-label={totalUnread > 0 ? `Message Center ${badgeLabel} unread` : 'Message Center'}
       onClick={openCenter}
-      className="relative flex min-h-11 min-w-11 items-center justify-center rounded-md p-2 hover:bg-muted"
+      className="relative flex min-h-11 min-w-[44px] items-center justify-center rounded-md px-[2px] py-2 hover:bg-muted md:min-w-11 md:px-2"
     >
       <Bell aria-hidden="true" className="h-5 w-5" />
       {totalUnread > 0 && (

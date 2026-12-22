@@ -133,10 +133,12 @@ const AppHeader: React.FC = () => {
 
   return (
     <nav className="fixed top-[var(--pwa-banner-height,0px)] left-0 right-0 z-50 border-b bg-background text-foreground border-border h-[var(--app-header-height,3rem)] shadow-[var(--shadow-header)]">
-      <div className="px-1 min-[400px]:px-4 sm:px-6 h-full">
+      {/* MYK9-3344: below md the header's side spacing is in px, not rem, so enlarged text
+          does not also widen padding and icon targets and push controls off a small phone. */}
+      <div className="px-[4px] min-[400px]:px-[16px] sm:px-6 h-full">
         <div className="flex items-center justify-between h-full">
           {/* Left: Mobile navigation + logo */}
-          <div className="flex min-w-0 flex-1 items-center gap-0 sm:gap-2 md:flex-none">
+          <div className="flex flex-1 items-center gap-0 sm:gap-2 md:min-w-0 md:flex-none">
             {user &&
               !isOnboardingRoute &&
               openMobileNav &&
@@ -146,7 +148,7 @@ const AppHeader: React.FC = () => {
                   variant="ghost"
                   size="sm"
                   onClick={openMobileNav}
-                  className="md:hidden -ml-1 min-[400px]:-ml-2 min-h-11 min-w-11 rounded-lg p-2"
+                  className="md:hidden -ml-[4px] min-[400px]:-ml-[8px] min-h-11 min-w-[44px] rounded-lg px-[6px] py-2"
                   aria-label="Open navigation"
                 >
                   <Menu className="h-5 w-5" />
@@ -155,7 +157,9 @@ const AppHeader: React.FC = () => {
             <Link
               to="/"
               aria-label="myK9Show home"
-              className={`flex min-h-11 min-w-0 items-center gap-2 ${
+              // A size container below md: the wordmark gives way to the mark when this link
+              // is too narrow for it. rem in a container query follows the text size.
+              className={`flex min-h-11 min-w-[28px] flex-1 items-center gap-2 [container-type:inline-size] md:flex-none md:[container-type:normal] ${
                 cartItemCount > 0 ? 'max-[359px]:hidden' : ''
               }`}
             >
@@ -166,9 +170,9 @@ const AppHeader: React.FC = () => {
                 aria-hidden="true"
                 width="28"
                 height="28"
-                className="block min-[360px]:hidden sm:block h-7 w-7 shrink-0 object-contain"
+                className="block min-[360px]:hidden sm:block [@container(max-width:7rem)]:block h-[28px] w-[28px] shrink-0 object-contain"
               />
-              <span className="max-[359px]:hidden truncate text-base sm:text-lg font-bold text-foreground tracking-tight">
+              <span className="max-[359px]:hidden [@container(max-width:7rem)]:hidden truncate text-base sm:text-lg font-bold text-foreground tracking-tight">
                 myK9Show
               </span>
             </Link>
@@ -177,7 +181,7 @@ const AppHeader: React.FC = () => {
           {/* The one launcher trigger (MYK9-2764): centred search-field bar from md up, the
               Actions button beside the bell below it. */}
           {user && !isOnboardingRoute && (
-            <div className="mr-1 flex shrink-0 items-center md:mr-0 md:min-w-0 md:flex-1 md:justify-center md:px-4">
+            <div className="mr-[4px] flex min-w-0 items-center md:mr-0 md:flex-1 md:justify-center md:px-4">
               <HeaderActions
                 onOpen={openCommandPalette}
                 open={commandPaletteOpen}
@@ -188,7 +192,7 @@ const AppHeader: React.FC = () => {
 
           {/* Tighten gaps on small phones so a populated cart still leaves room
               for the wordmark without shrinking the 44px controls. */}
-          <div className="flex items-center gap-0 min-[400px]:gap-1 md:shrink-0 md:gap-2">
+          <div className="flex shrink-0 items-center gap-0 min-[400px]:gap-[4px] md:gap-2">
             {user ? (
               <>
                 {/* Notifications */}
@@ -200,7 +204,7 @@ const AppHeader: React.FC = () => {
                     variant="ghost"
                     size="sm"
                     onClick={() => navigate('/cart')}
-                    className="relative min-h-11 min-w-11 p-2"
+                    className="relative min-h-11 min-w-[44px] px-[6px] py-2"
                     aria-label="Entry in progress"
                   >
                     <ClipboardList className="h-4 w-4" />
@@ -258,7 +262,7 @@ const AppHeader: React.FC = () => {
                   variant="ghost"
                   size="sm"
                   onClick={handleGuestThemeToggle}
-                  className="min-h-11 min-w-11 rounded-lg p-2"
+                  className="min-h-11 min-w-[44px] rounded-lg px-[6px] py-2"
                   aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 >
                   {theme === 'dark' ? (

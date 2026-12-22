@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signInAsExhibitor, signInAsSecretary } from './helpers/testUsers';
 import { installExhibitorFixture } from './helpers/exhibitorFixture';
+import { installSecretaryFixture, SECRETARY_FIXTURE_SHOW_ID } from './helpers/secretaryFixture';
 import { RECOVERABLE_CART_LOOKUP_SELECT_PARAM } from '@/store/cartStore.pickCart.constants';
 
 /**
@@ -102,6 +103,66 @@ async function waitForSettledTriggerWidth(trigger: Locator, viewportWidth: numbe
     .toBe(true);
 }
 
+/**
+ * MYK9-3344: with enlarged text every header control stays on screen, none overlaps another,
+ * and the brand (mark or whole wordmark) is never clipped or covered. Text size is set on the
+ * root element, which is what the browser's text-size setting scales.
+ */
+async function assertHeaderFitsEnlargedText(page: Page, where: string) {
+  for (const width of [NARROW_WIDTH, ...PHONE_WIDTHS]) {
+    await page.setViewportSize({ width, height: 812 });
+    for (const percent of [100, 150, 200]) {
+      await page.evaluate(size => {
+        document.documentElement.style.fontSize = `${size}%`;
+      }, percent);
+      // Poll: the menu button and the header label settle a moment after a resize.
+      await expect
+        .poll(() => headerProblems(page), {
+          message: `${where} @ ${width}px, ${percent}% text`,
+        })
+        .toEqual([]);
+    }
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
+}
+
+function headerProblems(page: Page) {
+  return page.evaluate(() => {
+    const nav = document.querySelector('nav');
+    if (!nav) return ['header nav not found'];
+    const visible = (el: Element) => el.getBoundingClientRect().width > 0;
+    const home = nav.querySelector('[aria-label="myK9Show home"]');
+    const brand = home ? [...home.querySelectorAll('img, span')].filter(visible) : [];
+    const controls = [...nav.querySelectorAll('button, a')].filter(
+      el => el !== home && visible(el)
+    );
+    const name = (el: Element) => el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '?';
+    const problems: string[] = [];
+    if (controls.length === 0) problems.push('no header controls rendered');
+    if (home && visible(home) && brand.length === 0) problems.push('brand link shows nothing');
+    for (const el of brand) {
+      if (el.scrollWidth > el.clientWidth + 1) problems.push('wordmark truncated');
+    }
+    const boxes = [
+      ...controls.map(el => ({ label: name(el), box: el.getBoundingClientRect(), target: true })),
+      ...brand.map(el => ({ label: 'brand', box: el.getBoundingClientRect(), target: false })),
+    ].sort((a, b) => a.box.left - b.box.left);
+    boxes.forEach(({ label, box, target }, index) => {
+      if (box.left < -0.5 || box.right > window.innerWidth + 0.5) {
+        problems.push(`${label} passes the screen edge`);
+      }
+      if (target && (box.width < 43.5 || box.height < 43.5)) {
+        problems.push(`${label} is smaller than 44px`);
+      }
+      const next = boxes[index + 1];
+      if (next && next.box.left < box.right - 0.5) problems.push(`${label} covers ${next.label}`);
+    });
+    return problems;
+  });
+}
+
 function assertWordmarkFits(m: Awaited<ReturnType<typeof measureWordmark>>, where: string) {
   expect(m.rendered, `${where}: wordmark not rendered`).toBe(true);
   expect(m.control, `${where}: the measurement harness itself is broken`).toBe('ok');
@@ -124,6 +185,12 @@ test.describe('header wordmark fits', () => {
       expect(bounds!.width).toBeGreaterThanOrEqual(44);
       expect(bounds!.height).toBeGreaterThanOrEqual(44);
     }
+  });
+
+  test('signed out — enlarged text', async ({ page }) => {
+    await page.goto('/sign-in');
+    await page.getByTestId('credential-input').waitFor();
+    await assertHeaderFitsEnlargedText(page, 'signed out');
   });
 
   test('guest theme choice carries from sign-in to sign-up and reload', async ({ page }) => {
@@ -251,6 +318,7 @@ test.describe('header wordmark fits', () => {
           });
         }
       }
+      await assertHeaderFitsEnlargedText(page, `exhibitor, cart ${cartCount}`);
     });
   }
 
@@ -305,6 +373,8 @@ test.describe('header wordmark fits', () => {
       }
     }
 
+    await assertHeaderFitsEnlargedText(page, 'secretary, Actions');
+
     // From `md` up the trigger is the search-field bar (MYK9-2764), so it widens.
     await page.setViewportSize({ width: 1280, height: 900 });
     // Poll the WIDTH: the bar appears when the media query flips.
@@ -322,6 +392,14 @@ test.describe('header wordmark fits', () => {
       body: await page.locator('nav').first().screenshot(),
       contentType: 'image/png',
     });
+  });
+
+  // MYK9-3344: "Show tools" is the widest header label, so it gets its own walk.
+  test('on a show page — Show tools stays on screen with enlarged text', async ({ page }) => {
+    await installSecretaryFixture(page);
+    await signInAsSecretary(page, `/shows/${SECRETARY_FIXTURE_SHOW_ID}`);
+    await expect(page.getByTestId('header-actions-trigger')).toContainText('Show tools');
+    await assertHeaderFitsEnlargedText(page, 'secretary, Show tools');
   });
 
   test(`below ${NARROW_WIDTH + 40}px the mark carries the brand instead`, async ({ page }) => {

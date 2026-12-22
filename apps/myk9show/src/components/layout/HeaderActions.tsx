@@ -52,11 +52,12 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
       aria-keyshortcuts={isApplePlatform() ? 'Meta+K' : 'Control+K'}
       className={cn(
         // A 14px magnifier and a tight gap keep the phone button under 80px (header-wordmark-fits).
-        'relative min-h-11 min-w-11 gap-0.5 px-1 text-xs sm:min-h-11 sm:gap-1 sm:px-3 sm:text-sm [&_svg]:size-3.5 md:[&_svg]:size-4',
+        // Below md it shrinks and "Show tools" wraps at large text (MYK9-3344).
+        'relative min-h-11 min-w-[44px] gap-[2px] whitespace-normal px-[4px] text-xs leading-tight sm:min-h-11 sm:gap-1 sm:px-3 sm:text-sm [&_svg]:size-3.5 md:min-w-11 md:whitespace-nowrap md:[&_svg]:size-4',
         // The search-field shape from md up: a quiet field with an outlined label. The page keeps its
         // one filled button for the next step (MYK9-2968).
         'md:w-full md:max-w-[32rem] md:justify-start md:gap-3 md:border md:border-border md:bg-muted/50 md:py-0 md:pl-1 md:pr-2 md:text-muted-foreground md:shadow-none md:hover:bg-muted/80 md:hover:opacity-100',
-        !hasActions && 'px-2 md:pl-3'
+        !hasActions && 'px-[8px] md:pl-3'
       )}
       data-testid="header-actions-trigger"
     >

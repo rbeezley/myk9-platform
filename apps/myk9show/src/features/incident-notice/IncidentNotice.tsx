@@ -56,7 +56,11 @@ export function IncidentNotice() {
         ref={setNode}
         role="alert"
         className={`border-b border-warning bg-background text-foreground ${
-          inPage ? 'relative' : 'fixed left-0 right-0 top-[var(--pwa-install-height,0px)] z-[55]'
+          inPage
+            ? // Clear of the fixed install banner, whose own spacer follows this in the page.
+              'relative mt-[var(--pwa-install-height,0px)] mb-[calc(-1*var(--pwa-install-height,0px))]'
+            : // Below the app's dialogs and sheets (z-50), which must never be covered.
+              'fixed left-0 right-0 top-[var(--pwa-install-height,0px)] z-40'
         }`}
       >
         <div className="bg-warning/10 px-4 py-1 text-sm">

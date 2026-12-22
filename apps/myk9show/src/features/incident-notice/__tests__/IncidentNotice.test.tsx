@@ -50,6 +50,11 @@ describe('IncidentNotice', () => {
     expect(heightVar()).toBe('');
   });
 
+  it('stays under dialogs and sheets', () => {
+    render(<IncidentNotice />, { initialRoute: '/shows' });
+    expect(screen.getByRole('alert')).toHaveClass('z-40');
+  });
+
   it('sits in the page on ringside, where there is no app header', () => {
     render(<IncidentNotice />, { initialRoute: '/at-show' });
     expect(screen.getByRole('alert').className).not.toContain('fixed');

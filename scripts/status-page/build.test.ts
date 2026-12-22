@@ -1,8 +1,9 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_MESSAGE_LENGTH, nextStatus } from './build';
+import { MAX_MESSAGE_LENGTH, nextStatus, writeSite } from './build';
 
 const now = new Date('2027-03-06T14:14:00Z');
 const root = resolve(__dirname, '../..');
@@ -31,7 +32,7 @@ describe('status page build', () => {
     const env = { ACTION: 'republish', LIVE_URL: 'https://example.test/s/' };
     const live = { incident: { message: 'Slow lists', postedAt: '2027-03-06T14:00:00Z' } };
     await expect(nextStatus(env, now, reply(200, live))).resolves.toEqual(live);
-    await expect(nextStatus(env, now, reply(404))).resolves.toEqual({ incident: null });
+    await expect(nextStatus(env, now, reply(404))).rejects.toThrow('404');
     await expect(nextStatus(env, now, reply(500))).rejects.toThrow('500');
     await expect(nextStatus(env, now, reply(200, { nope: 1 }))).rejects.toThrow('shape');
   });
@@ -43,8 +44,16 @@ describe('status page build', () => {
     }
   });
 
+  it('builds a site whose script a browser can run', () => {
+    const out = mkdtempSync(join(tmpdir(), 'status-site-'));
+    writeSite(out, { incident: null });
+    expect(() => new Function(readFileSync(join(out, 'status.js'), 'utf8'))).not.toThrow();
+    expect(existsSync(join(out, 'status.ts'))).toBe(false);
+    expect(readFileSync(join(out, 'status.json'), 'utf8')).toBe('{"incident":null}\n');
+  });
+
   it('never renders the message as markup', () => {
-    const script = readFileSync(resolve(root, 'status/status.js'), 'utf8');
+    const script = readFileSync(resolve(root, 'status/status.ts'), 'utf8');
     expect(script).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write/);
   });
 });

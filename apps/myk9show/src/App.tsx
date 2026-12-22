@@ -193,22 +193,26 @@ function App() {
                         // is signed in on the device driving it (MYK9-3303).
                         <Outlet />
                       ) : (
-                        <FirstDownloadGate>
-                          <PWAInstallBanner />
+                        <>
+                          {/* Outside the first-download gate: a download that cannot finish
+                              during an outage is exactly when this must show. */}
                           <IncidentNotice />
-                          <RbacOfflineNotice />
-                          <AppHeader />
-                          <StaleSchemaBanner />
-                          <RingsideReturnBar />
-                          <NotificationCenter />
-                          <ScoresNotSentNotice />
-                          <StepUpReauthHost />
-                          <Outlet />
-                          {/* After the page, not before: the notice sits in flow at the
+                          <FirstDownloadGate>
+                            <PWAInstallBanner />
+                            <RbacOfflineNotice />
+                            <AppHeader />
+                            <StaleSchemaBanner />
+                            <RingsideReturnBar />
+                            <NotificationCenter />
+                            <ScoresNotSentNotice />
+                            <StepUpReauthHost />
+                            <Outlet />
+                            {/* After the page, not before: the notice sits in flow at the
                                 end of the document so it reserves its own room there and
                                 never covers a page's last control (MYK9-1131). */}
-                          <NewRoleStepBanner />
-                        </FirstDownloadGate>
+                            <NewRoleStepBanner />
+                          </FirstDownloadGate>
+                        </>
                       )}
                     </div>
                   </AppShellMobileNavProvider>

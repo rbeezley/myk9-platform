@@ -5,7 +5,8 @@
 //   ACTION=post MESSAGE="..." node --experimental-strip-types scripts/status-page/build.ts <out>
 //   ACTION=clear node --experimental-strip-types scripts/status-page/build.ts <out>
 //   ACTION=republish LIVE_URL=https://... node ... <out>   (page changed, keep what is posted)
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,20 +42,27 @@ export async function nextStatus(
   }
   if (env.ACTION === 'republish') {
     const response = await fetchImpl(`${env.LIVE_URL}status.json?t=${now.getTime()}`);
-    // Never published yet. Any other failure stops the run, so a posted incident is not erased.
-    if (response.status === 404) return { incident: null };
+    // Any failure stops the run, so a posted incident is never erased by guessing. A site
+    // that was never published is started with post or clear.
     if (!response.ok) throw new Error(`Could not read the live status (${response.status}).`);
     return parseStatusFile(await response.json());
   }
   throw new Error('ACTION must be post, clear or republish.');
 }
 
-async function main(outDir: string): Promise<void> {
-  const status = await nextStatus(process.env, new Date());
+/** The page's script is TypeScript; browsers get it with the types removed. */
+export function writeSite(outDir: string, status: StatusFile): void {
   const source = resolve(dirname(fileURLToPath(import.meta.url)), '../../status');
   mkdirSync(outDir, { recursive: true });
-  cpSync(source, outDir, { recursive: true });
+  cpSync(source, outDir, { recursive: true, filter: path => !path.endsWith('.ts') });
+  const script = readFileSync(join(source, 'status.ts'), 'utf8');
+  writeFileSync(join(outDir, 'status.js'), stripTypeScriptTypes(script));
   writeFileSync(join(outDir, 'status.json'), `${JSON.stringify(status)}\n`);
+}
+
+async function main(outDir: string): Promise<void> {
+  const status = await nextStatus(process.env, new Date());
+  writeSite(outDir, status);
   console.log(status.incident ? 'Publishing an incident.' : 'Publishing: no problems reported.');
 }
 

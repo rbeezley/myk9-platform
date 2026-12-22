@@ -8,6 +8,8 @@ name: Publish status page
 #   gh workflow run publish-status.yml -f action=clear
 #   gh workflow run publish-status.yml -f action=republish   # after editing status/
 #
+# The first ever run must be post or clear: republish only copies what is already live.
+#
 # EVERYTHING in the message is public: no names, no show or account details.
 
 on:

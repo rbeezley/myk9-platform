@@ -199,11 +199,10 @@ describe('RegistrationWizardPage — workflowMode derivation', () => {
 
     render(<RegistrationWizardPage />, { initialRoute: '/shows/show-1/register' });
 
-    expect(
-      await screen.findByRole('heading', {
-        name: /this show is no longer accepting normal online entries/i,
-      })
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Entries are closed' })).toBeInTheDocument();
+    expect(screen.getByText(/no longer accepting normal online entries/i)).toBeInTheDocument();
+    // MYK9-3296: nothing to step through, so no progress bar.
+    expect(screen.queryByTestId('progress')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /message the show secretary/i })).toHaveAttribute(
       'href',
       '/messages/show-1'
@@ -217,11 +216,9 @@ describe('RegistrationWizardPage — workflowMode derivation', () => {
     render(<RegistrationWizardPage />, { initialRoute: '/shows/show-1/register' });
 
     expect(
-      await screen.findByRole('heading', {
-        name: /this show is not accepting online entries yet/i,
-      })
+      await screen.findByRole('heading', { name: 'Entries are not open yet' })
     ).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /no longer accepting/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Entries are closed' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('step-content')).not.toBeInTheDocument();
     expect(screen.queryByTestId('nav')).not.toBeInTheDocument();
   });

@@ -247,6 +247,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
       <WizardLeaveGuard submitted={isLastStep} />
       <RegistrationWizardShell
         rootRef={scrollTopRef}
+        flatOnPhone={!entryCloseAvailability.canEnter}
         {...(entriesPanel ? { aside: entriesPanel } : {})}
         header={
           <div className="container mx-auto max-w-7xl px-4 pb-3 pt-1 sm:px-6 sm:pt-3">
@@ -292,21 +293,25 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                 title={sidebarTitle}
                 showName={currentShow?.name}
                 subtitle={workflowSubtitle || undefined}
+                titleHiddenOnPhone={!isStaff}
               />
-              <div className="mt-2">
-                <HorizontalProgressIndicator
-                  variant="compact"
-                  steps={steps}
-                  currentStep={currentStep}
-                  completedSteps={completedSteps}
-                  onStepClick={handleStepClick}
-                  trailing={
-                    entryCloseAvailability.canEnter && !isLastStep && !isStaff ? (
-                      <DraftIndicator hasUnsavedChanges={!!hasUnsavedChanges} />
-                    ) : undefined
-                  }
-                />
-              </div>
+              {/* No steps when entries are closed: there is no wizard to progress through. */}
+              {entryCloseAvailability.canEnter && (
+                <div className="mt-2">
+                  <HorizontalProgressIndicator
+                    variant="compact"
+                    steps={steps}
+                    currentStep={currentStep}
+                    completedSteps={completedSteps}
+                    onStepClick={handleStepClick}
+                    trailing={
+                      !isLastStep && !isStaff ? (
+                        <DraftIndicator hasUnsavedChanges={!!hasUnsavedChanges} />
+                      ) : undefined
+                    }
+                  />
+                </div>
+              )}
             </div>
           </div>
         }

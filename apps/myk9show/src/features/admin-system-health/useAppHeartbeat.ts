@@ -1,6 +1,7 @@
 /**
- * Tells the database this signed-in user has the app open (MYK9-3023), so /admin/health can show
- * how many people use myK9Show at once.
+ * Tells the database the app is open (MYK9-3023), so /admin/health can show how many people use
+ * myK9Show at once. A signed-in user is counted by account; with nobody signed in, the device is
+ * counted under a random id that changes daily (MYK9-3351), so nothing identifies a person.
  *
  * INTENT: telemetry only. It never blocks or slows the user and never shows an error. It writes
  * one tiny upsert about every 2 minutes per open tab, only while the tab is visible and online,
@@ -17,6 +18,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { logger } from '@/services/LoggingService';
 import { startHeartbeatLoop } from '@/utils/heartbeatLoop';
 import { showIdFromPath } from './presenceShow';
+import { signedOutDeviceId } from './signedOutDevice';
 
 export const HEARTBEAT_INTERVAL_MS = 2 * 60_000;
 export const HEARTBEAT_MAX_START_DELAY_MS = 30_000;
@@ -26,11 +28,20 @@ export const HEARTBEAT_STALE_AFTER_MS = 60_000;
 export const HEARTBEAT_MAX_BACKOFF_MS = 8 * 60_000;
 
 /** True for a healthy answer, false for a failure, null when nothing was attempted. */
-async function sendHeartbeat(showId: string | null): Promise<boolean | null> {
+async function sendHeartbeat(signedIn: boolean, showId: string | null): Promise<boolean | null> {
   if (document.visibilityState !== 'visible' || navigator.onLine === false) return null;
+  const deviceId = signedIn ? null : signedOutDeviceId();
+  if (!signedIn && !deviceId) return null;
+  const show = showId ? { p_show_id: showId } : {};
   try {
     const { error } = await asTelemetryRead(
-      supabase.rpc('record_app_heartbeat', showId ? { p_show_id: showId } : {})
+      deviceId
+        ? // Not in the generated types until the migration is applied and they are regenerated.
+          supabase.rpc(
+            'record_signed_out_heartbeat' as never,
+            { p_device_id: deviceId, ...show } as never
+          )
+        : supabase.rpc('record_app_heartbeat', show)
     );
     if (error) logger.debug('App heartbeat failed', 'analytics', { error: error.message });
     return !error;
@@ -41,7 +52,7 @@ async function sendHeartbeat(showId: string | null): Promise<boolean | null> {
 }
 
 export function useAppHeartbeat(random: () => number = Math.random): void {
-  const { user } = useAuthContext();
+  const { user, loading } = useAuthContext();
   const userId = user?.id;
   const showIdRef = useRef<string | null>(null);
   const showId = showIdFromPath(useLocation().pathname);
@@ -50,11 +61,12 @@ export function useAppHeartbeat(random: () => number = Math.random): void {
   }, [showId]);
 
   useEffect(() => {
-    if (!userId) return;
+    // Until the session is restored a signed-in user looks signed out.
+    if (loading) return;
     let lastSentAt = 0;
     const loop = startHeartbeatLoop({
       run: async () => {
-        const outcome = await sendHeartbeat(showIdRef.current);
+        const outcome = await sendHeartbeat(Boolean(userId), showIdRef.current);
         // Only a beat that was really attempted resets the clock, so a hidden tick cannot delay the
         // beat that fires when the tab comes back.
         if (outcome !== null) lastSentAt = Date.now();
@@ -81,5 +93,5 @@ export function useAppHeartbeat(random: () => number = Math.random): void {
       loop.stop();
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [userId, random]);
+  }, [userId, loading, random]);
 }

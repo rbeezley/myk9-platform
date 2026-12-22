@@ -138,5 +138,6 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
 export const BACKGROUND_IDEMPOTENT_RPCS: ReadonlySet<string> = new Set([
   'clear_ringside_session_presence',
   'record_app_heartbeat',
+  'record_signed_out_heartbeat',
   'upsert_ringside_session',
 ]);

@@ -4,9 +4,14 @@ import { createElement, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 
 const rpc = vi.hoisted(() => vi.fn());
-const auth = vi.hoisted(() => ({ user: { id: 'u1' } as { id: string } | null }));
+const auth = vi.hoisted(() => ({
+  user: { id: 'u1' } as { id: string } | null,
+  loading: false,
+}));
 vi.mock('@/services/database/supabaseClient', () => ({ supabase: { rpc } }));
-vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => ({ user: auth.user }) }));
+vi.mock('@/hooks/useAuthContext', () => ({
+  useAuthContext: () => ({ user: auth.user, loading: auth.loading }),
+}));
 
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -30,6 +35,8 @@ describe('useAppHeartbeat', () => {
     vi.useFakeTimers();
     rpc.mockReset().mockResolvedValue({ error: null });
     auth.user = { id: 'u1' };
+    auth.loading = false;
+    window.localStorage.clear();
     setVisibility('visible');
   });
   afterEach(() => {
@@ -54,8 +61,24 @@ describe('useAppHeartbeat', () => {
     expect(rpc).toHaveBeenCalledWith('record_app_heartbeat', { p_show_id: SHOW });
   });
 
-  it('sends nothing for a signed-out visitor', async () => {
+  it('counts a signed-out device under a random id, never as an account', async () => {
     auth.user = null;
+    mount(`/shows/${SHOW}`);
+    await tick(1);
+    await tick(HEARTBEAT_INTERVAL_MS);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    const [[, first], [, second]] = rpc.mock.calls;
+    expect(rpc).toHaveBeenCalledWith('record_signed_out_heartbeat', {
+      p_device_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      p_show_id: SHOW,
+    });
+    expect(second).toEqual(first);
+    expect(rpc).not.toHaveBeenCalledWith('record_app_heartbeat', expect.anything());
+  });
+
+  it('sends nothing until the session is restored', async () => {
+    auth.user = null;
+    auth.loading = true;
     mount();
     await tick(HEARTBEAT_INTERVAL_MS * 3);
     expect(rpc).not.toHaveBeenCalled();

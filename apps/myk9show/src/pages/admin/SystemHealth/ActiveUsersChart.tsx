@@ -1,7 +1,8 @@
 /**
  * The day chart, its table form, and the step-through readout for the "Active users" card
  * (MYK9-3351). Draws what buildSlots decided: a line at zero is a quiet slot, a shaded gap is a slot
- * with no count.
+ * with no count. Signed-in accounts are a solid line and signed-out devices a dashed one, never
+ * added together; a day from before signed-out counting has no dashed line, not one at zero.
  */
 import { useState } from 'react';
 import {
@@ -22,14 +23,51 @@ import {
   missingSpans,
   peakSlot,
   SLOT_MS,
+  type PresenceLine,
   type PresenceSlot,
 } from '@/features/admin-system-health/presenceDay';
 import { formatTime } from '@/lib/format/dates';
 
 const HOUR = 60 * 60_000;
 
-function countText(users: number | null): string {
-  return users === null ? 'No count recorded' : `${users} signed in`;
+function countText({ users, signedOut }: PresenceSlot): string {
+  if (users === null) return 'No count recorded';
+  return signedOut === null ? `${users} signed in` : `${users} signed in, ${signedOut} signed out`;
+}
+
+/** Orange and dashed, so the two lines differ without color too. */
+const SIGNED_OUT_COLOR = 'text-warning';
+
+export function ChartLegend({ signedOut }: { signedOut: boolean }) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <li className="flex items-center gap-2">
+        <span
+          aria-hidden
+          className="w-6 border-t-2 border-current text-[#1f6fb2] dark:text-[#6cb0ea]"
+        />
+        Signed-in accounts
+      </li>
+      <li className="flex items-center gap-2">
+        <span
+          aria-hidden
+          className={`w-6 border-t-2 border-dashed border-current ${SIGNED_OUT_COLOR}`}
+        />
+        {signedOut ? 'Signed-out devices' : 'Signed-out devices (not counted on this day)'}
+      </li>
+    </ul>
+  );
+}
+
+/** A dot only where a count has no neighbour for a line to reach. */
+function loneDot(slots: PresenceSlot[], line: PresenceLine) {
+  const alone = isolatedSlots(slots, line);
+  return ({ cx, cy, payload }: { cx?: number; cy?: number; payload: PresenceSlot }) =>
+    alone.has(payload.t) ? (
+      <circle key={payload.t} cx={cx} cy={cy} r={3} fill="currentColor" />
+    ) : (
+      <g key={payload.t} />
+    );
 }
 
 function ticks([from, to]: [number, number]): number[] {
@@ -55,8 +93,10 @@ export function ActiveUsersChart({
   label: string;
 }) {
   // Four equal steps of a whole number, so the axis never labels 29 next to 24.
-  const step = Math.max(1, Math.ceil(Math.max(0, ...slots.map(s => s.users ?? 0)) / 4));
-  const alone = isolatedSlots(slots);
+  const step = Math.max(
+    1,
+    Math.ceil(Math.max(0, ...slots.map(s => Math.max(s.users ?? 0, s.signedOut ?? 0))) / 4)
+  );
   return (
     <div role="img" aria-label={label} className="h-64 w-full text-[#1f6fb2] dark:text-[#6cb0ea]">
       <ResponsiveContainer width="100%" height="100%">
@@ -97,21 +137,28 @@ export function ActiveUsersChart({
           <Tooltip
             isAnimationActive={false}
             labelFormatter={t => clockTime(Number(t))}
-            formatter={value => [`${value}`, 'Signed in']}
+            formatter={(value, name) => [`${value}`, name]}
             contentStyle={{ borderRadius: 8, color: '#181411' }}
           />
           <Area
             fill="none"
             dataKey="users"
+            name="Signed in"
             stroke="currentColor"
             strokeWidth={2}
-            dot={({ cx, cy, payload }: { cx?: number; cy?: number; payload: PresenceSlot }) =>
-              alone.has(payload.t) ? (
-                <circle key={payload.t} cx={cx} cy={cy} r={3} fill="currentColor" />
-              ) : (
-                <g key={payload.t} />
-              )
-            }
+            dot={loneDot(slots, 'users')}
+            isAnimationActive={false}
+            connectNulls={false}
+          />
+          <Area
+            fill="none"
+            dataKey="signedOut"
+            name="Signed out"
+            className={SIGNED_OUT_COLOR}
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeDasharray="6 4"
+            dot={loneDot(slots, 'signedOut')}
             isAnimationActive={false}
             connectNulls={false}
           />
@@ -149,7 +196,7 @@ export function CountStepper({ slots }: { slots: PresenceSlot[] }) {
       </Button>
       <p aria-live="polite" className="flex-1 text-center text-sm">
         <span className="block font-medium">{clockTime(slot.t)}</span>
-        {countText(slot.users)}
+        {countText(slot)}
       </p>
       <Button
         variant="outline"
@@ -183,6 +230,9 @@ export function ActiveUsersTable({
             <th scope="col" className="py-2 text-right">
               Signed-in accounts
             </th>
+            <th scope="col" className="py-2 text-right">
+              Signed-out devices
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -196,6 +246,9 @@ export function ActiveUsersTable({
               </td>
               <td className="py-1.5 text-right font-mono tabular-nums">
                 {slot.users ?? 'No count recorded'}
+              </td>
+              <td className="py-1.5 text-right font-mono tabular-nums">
+                {slot.signedOut ?? 'Not counted'}
               </td>
             </tr>
           ))}

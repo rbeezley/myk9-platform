@@ -4,9 +4,9 @@ import {
   assertSandboxHasNoSharedWebhookEndpoints,
   listSandboxWebhookEndpoints,
 } from '../e2e/secretary/waitlistStripe';
-import { runRushShard } from './loadEntryRushExhibitor';
 import { buildRushShardArtifact, rushRunFromEnv, writeRushShardArtifact } from './loadEntryRushRun';
 import { planRushShard } from './loadEntryRushScenario';
+import { runRushShard, runRushTogether } from './loadEntryRushShard';
 import { assertRushWebhookEndpoint } from './loadEntryRushHosted';
 import { loadTargetFromEnv } from './loadTarget';
 
@@ -41,13 +41,22 @@ test('entry-opening rush', async ({ browser, baseURL }, testInfo) => {
   const plans = planRushShard(config.step, config.shard);
   test.setTimeout(config.startAtMs - Date.now() + 30 * 60 * 1_000);
 
-  const results = await runRushShard(
-    browser,
-    plans,
-    { baseURL: baseURL ?? target.baseUrl, password: config.password, delivery: config.delivery },
-    config.startAtMs,
-    config.contextLimit
-  );
+  const driver = {
+    baseURL: baseURL ?? target.baseUrl,
+    password: config.password,
+    delivery: config.delivery,
+  };
+  const results =
+    config.arrival === 'together'
+      ? await runRushTogether(
+          browser,
+          plans,
+          driver,
+          config.startAtMs,
+          config.contextLimit,
+          config.shard.index
+        )
+      : await runRushShard(browser, plans, driver, config.startAtMs, config.contextLimit);
 
   const artifact = buildRushShardArtifact(config, plans.length, results);
   const paths = writeRushShardArtifact(artifact);

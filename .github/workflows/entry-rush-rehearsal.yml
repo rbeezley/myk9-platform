@@ -50,6 +50,14 @@ on:
           - '200'
           - '300'
           - '400'
+      arrival:
+        description: 'ramp: arrivals spread over minutes. together (MYK9-3203, step 50 or 100): everyone signs in first, then all open the entry form at the same second'
+        required: true
+        default: 'ramp'
+        type: choice
+        options:
+          - 'ramp'
+          - 'together'
 
 permissions:
   contents: read
@@ -84,6 +92,18 @@ jobs:
       teardown-required: ${{ steps.marker.outputs.required }}
 
     steps:
+      # Sixteen runners hold at most seven signed-in browsers each. Refused before anything is seeded.
+      - name: Confirm the arrival pattern fits the step
+        env:
+          ARRIVAL: ${{ inputs.arrival }}
+          STEP: ${{ inputs.step }}
+        run: |
+          set -euo pipefail
+          if [[ "$ARRIVAL" == 'together' && "$STEP" != '50' && "$STEP" != '100' ]]; then
+            echo "Only steps 50 and 100 can arrive together." >&2
+            exit 1
+          fi
+
       - name: Confirm the approved target
         env:
           CONFIRMATION: ${{ inputs.confirmation }}
@@ -193,6 +213,7 @@ jobs:
         env:
           START_DELAY_MINUTES: ${{ inputs.start_delay_minutes }}
           STEP: ${{ inputs.step }}
+          ARRIVAL: ${{ inputs.arrival }}
         run: |
           set -euo pipefail
           # The ramp for each step (RUSH_RAMP_MS in loadEntryRushScenario.ts; a contract test pins it)
@@ -205,6 +226,8 @@ jobs:
             400) ramp=360000 ;;
             *) echo "Unknown step $STEP" >&2; exit 1 ;;
           esac
+          # Together has no ramp: everyone is already signed in when the window opens.
+          if [[ "$ARRIVAL" == 'together' ]]; then ramp=0; fi
           start_at_ms="$(( ($(date +%s) + START_DELAY_MINUTES * 60) * 1000 ))"
           echo "run-id=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >>"$GITHUB_OUTPUT"
           echo "start-at-ms=$start_at_ms" >>"$GITHUB_OUTPUT"
@@ -326,6 +349,7 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:4173
           PLAYWRIGHT_PORT: '4173'
           RUSH_STEP: ${{ inputs.step }}
+          RUSH_ARRIVAL: ${{ inputs.arrival }}
           RUSH_SHARD_COUNT: '16'
           RUSH_SHARD_INDEX: ${{ matrix.shard }}
           RUSH_RUN_ID: ${{ needs.prepare.outputs.run-id }}

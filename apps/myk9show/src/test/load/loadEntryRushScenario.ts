@@ -47,6 +47,12 @@ export const RUSH_RAMP_MS: Readonly<Record<RushStep, number>> = Object.freeze({
   400: 360_000,
 });
 
+/** `together` (MYK9-3203) releases every signed-in exhibitor at the same instant. */
+export type RushArrivalMode = 'ramp' | 'together';
+
+/** "At the same second": a later release than this is not the run that was asked for. */
+export const RUSH_RELEASE_SPREAD_MAX_MS = 1_000;
+
 /** Browser contexts one runner holds at once; an arrival past it waits and the wait is recorded. */
 export const RUSH_MAX_CONTEXTS_PER_RUNNER = 7;
 

@@ -20,7 +20,7 @@ vi.mock('@/services/database/supabaseClient', () => {
 vi.mock('@/services/replication/ReplicatedWaitlistEntriesTable', () => ({
   replicatedWaitlistEntriesTable: { delete: vi.fn() },
 }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), dismiss: vi.fn() } }));
 
 import { useMyWaitlistEntries } from '../useMyWaitlistEntries';
 import { supabase } from '@/services/database/supabaseClient';

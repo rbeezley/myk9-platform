@@ -18,7 +18,12 @@ const server = vi.hoisted(() => ({
   linkedReads: 0,
 }));
 
-const toastSpy = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
+const toastSpy = vi.hoisted(() => ({
+  error: vi.fn(),
+  success: vi.fn(),
+  info: vi.fn(),
+  dismiss: vi.fn(),
+}));
 vi.mock('sonner', () => ({ toast: toastSpy }));
 
 vi.mock('@/services/database/supabaseClient', () => {
@@ -161,12 +166,23 @@ describe('MYK9-3371 a linked offer the held wait list has not seen', () => {
     expect(result.current.isSettlingLink).toBe(true);
     expect(server.listReads).toBe(2);
 
+    const retry = () =>
+      act(() => toastSpy.error.mock.lastCall![1].action.onClick({ preventDefault: vi.fn() }));
+
+    // A retry that fails too offers Try again again.
+    retry();
+    await waitFor(() => expect(server.listReads).toBe(3));
+    await waitFor(() => expect(toastSpy.error).toHaveBeenCalledTimes(2));
+    expect(result.current.isSettlingLink).toBe(true);
+
+    toastSpy.dismiss.mockClear();
     server.listError = null;
     server.active = [row('w1', 'offered')];
-    act(() => toastSpy.error.mock.calls[0][1].action.onClick());
+    retry();
 
     await waitFor(() => expect(result.current.entries[0].status).toBe('offered'));
     await waitFor(() => expect(result.current.isSettlingLink).toBe(false));
+    expect(toastSpy.dismiss).toHaveBeenCalledWith('waitlist-out-of-date');
   });
 
   it('reads the linked row again when the same link is followed a second time', async () => {

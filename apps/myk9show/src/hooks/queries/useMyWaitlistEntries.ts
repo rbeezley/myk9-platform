@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { SHOW_NOT_PUBLISHED_LABEL } from '@/lib/showNotPublished';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
@@ -9,6 +9,7 @@ import {
   WAITLIST_ENTRY_CHANGED_MESSAGE,
 } from '@/services/database/waitlists/deleteWaitlistEntry';
 import { getTrialTimezone } from '@/features/registries';
+import { useLinkedWaitlistReread } from './useLinkedWaitlistReread';
 import {
   WAITLIST_CARD_PAUSED_MESSAGE,
   isPayoutsOffRefusal,
@@ -47,13 +48,6 @@ interface WaitlistEntryRow {
 
 const MY_WAITLIST_KEY = ['my-waitlist-entries'] as const;
 const MY_FOCUSED_WAITLIST_OFFER_KEY = ['my-focused-waitlist-offer'] as const;
-
-/** Whether the held list and the linked row's own read tell different stories (MYK9-3371). */
-function linkDisagrees(entries: WaitListEntry[], linkId: string, linked: WaitListEntry | null) {
-  const listed = entries.find(entry => entry.id === linkId);
-  if (linked?.status !== 'waiting' && linked?.status !== 'offered') return !!listed;
-  return listed?.status !== linked.status || listed.offerExpiresAt !== linked.offerExpiresAt;
-}
 
 interface StartWaitlistPaymentInput {
   entryId: string;
@@ -251,41 +245,7 @@ export function useMyWaitlistEntries(
   );
 
   const { refetch: refetchActiveWaitlistOffers } = query;
-
-  // The list stays the only source for held rows. When the linked row's fresh read disagrees with
-  // it, read the whole list again, once per linked read, rather than merging the two (MYK9-3371).
-  const [rereadFor, setRereadFor] = useState(0);
-  const linkedReadAt = focusedOfferQuery.dataUpdatedAt;
-  const listIsSettled = query.data !== undefined && !query.isFetching;
-  const needsReread =
-    !!focusedOfferId &&
-    focusedOffer !== undefined &&
-    !focusedOfferQuery.isFetching &&
-    listIsSettled &&
-    rereadFor !== linkedReadAt &&
-    linkDisagrees(entries, focusedOfferId, focusedOffer);
-  useEffect(() => {
-    if (!needsReread) return;
-    void refetchActiveWaitlistOffers().then(result => {
-      setRereadFor(linkedReadAt);
-      if (result.isError) {
-        toast.error('We could not refresh your waitlist.', {
-          action: { label: 'Try again', onClick: () => void refetchActiveWaitlistOffers() },
-        });
-      }
-    });
-  }, [needsReread, linkedReadAt, refetchActiveWaitlistOffers]);
-  // A failed second read leaves a row known to be out of date.
-  const listKnownStale =
-    query.isError &&
-    query.data !== undefined &&
-    focusedOffer !== undefined &&
-    !!focusedOfferId &&
-    linkDisagrees(entries, focusedOfferId, focusedOffer);
-  /** A followed link is not read yet: don't settle on its row. */
-  const isSettlingLink =
-    !!focusedOfferId &&
-    (focusedOfferQuery.isFetching || query.isFetching || needsReread || listKnownStale);
+  const isSettlingLink = useLinkedWaitlistReread(query, focusedOfferQuery, focusedOfferId);
 
   const { refetch: refetchFocusedWaitlistOffer } = focusedOfferQuery;
   const refetchWaitlistOffers = useCallback(async () => {

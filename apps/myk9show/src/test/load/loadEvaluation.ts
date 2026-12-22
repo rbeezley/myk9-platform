@@ -18,7 +18,11 @@ import type { ConnectionSamplingFailure } from './loadPlatformSamplingPlan';
 import { noVerdictReasons, verdictOf, type LoadVerdict } from './loadVerdict';
 import { contractMetricFailures, g9ContractMismatches } from './loadG9Contract';
 import { simultaneousStartReason } from './loadStartDistribution';
-import type { PlatformPressureSample, PlatformPressureSummary } from './loadPlatformPressure';
+import type {
+  PlatformMemoryReading,
+  PlatformPressureSample,
+  PlatformPressureSummary,
+} from './loadPlatformPressure';
 import type { DatabaseActivityObservation } from './loadPlatformDatabase';
 import type { RequestTrafficObservation } from './loadRequestTraffic';
 import type { PlatformResourceSample, PlatformResourceSummary } from './loadPlatformResources';
@@ -80,12 +84,15 @@ export interface PlatformObservation {
     finalSucceeded: boolean;
   };
   resourceSampling?: {
+    /** One-minute slots of the load window, and how many of them were measured. */
     attempts: number;
     succeeded: number;
     /** Rescued transient blips. A trace that the Metrics API was degrading. */
     retried?: number;
-    /** Stale Metrics API answers read once more later in their slot (MYK9-3258). */
-    staleRereads?: number;
+    /** Answers that repeated the last scrape, which is expected when polling (MYK9-3353). */
+    repeatedScrapes?: number;
+    /** Longest the sampler went without new counters. */
+    longestGapMs?: number;
     failures: readonly ResourceSamplingFailure[];
   };
   /**
@@ -111,6 +118,8 @@ export interface PlatformObservation {
   resourceSeries?: readonly PlatformResourceSample[];
   resourceSummary?: PlatformResourceSummary;
   /** Memory, swap, CPU-versus-disk-wait and disk per sample interval (MYK9-3223). */
+  /** Memory and swap read before load began (MYK9-3353). */
+  preLoadMemory?: PlatformMemoryReading;
   /** Postgres-side activity and counter growth (MYK9-3229). */
   databaseActivity?: DatabaseActivityObservation;
   pressureSeries?: readonly PlatformPressureSample[];

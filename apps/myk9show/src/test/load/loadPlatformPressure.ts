@@ -68,6 +68,34 @@ export interface PlatformPressureSample {
   readonly flags: readonly PressureFlag[];
 }
 
+export interface PlatformMemoryReading {
+  readonly atMs: number;
+  readonly memAvailableMb: number | null;
+  readonly memCommittedMb: number | null;
+  readonly swapUsedMb: number | null;
+}
+
+/** The memory gauges at one instant; undefined when the response carried none. */
+export function memoryReading(
+  counters: PressureCounters | undefined,
+  atMs: number
+): PlatformMemoryReading | undefined {
+  if (!counters) return undefined;
+  const { swapTotalBytes, swapFreeBytes } = counters;
+  const reading = {
+    atMs,
+    memAvailableMb: megabytes(counters.memAvailableBytes),
+    memCommittedMb: megabytes(counters.committedBytes),
+    swapUsedMb: megabytes(
+      swapTotalBytes === undefined || swapFreeBytes === undefined
+        ? undefined
+        : swapTotalBytes - swapFreeBytes
+    ),
+  };
+  const gauges = [reading.memAvailableMb, reading.memCommittedMb, reading.swapUsedMb];
+  return gauges.some(value => value !== null) ? reading : undefined;
+}
+
 export interface PlatformPressureSummary {
   readonly samples: number;
   readonly cpuExecutionPeakPercent: number | null;
@@ -393,6 +421,12 @@ export function renderPressureEvidence(
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
   ].join('\n');
+}
+
+/** What the instance already had in use before load, to compare the peaks against. */
+export function renderPreLoadMemory(reading: PlatformMemoryReading | undefined): string {
+  if (!reading) return '- Memory and swap before load: missing';
+  return `- Memory and swap before load: ${cell(reading.memAvailableMb, ' MB')} available, ${cell(reading.memCommittedMb, ' MB')} committed, ${cell(reading.swapUsedMb, ' MB')} swap used`;
 }
 
 /** One step-summary row: whether the instance was executing, waiting on disk, or swapping. */

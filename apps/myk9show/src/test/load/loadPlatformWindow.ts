@@ -11,8 +11,8 @@
 //
 // 28 s, not 15 s (MYK9-3200): run 50230256704 logged Metrics API answers of 6 to 14 s
 // while the database was saturated, and 12 of 25 attempts past 15 s, so CPU coverage fell
-// under 80% in three runs running. Two attempts (56 s) still fit inside the 60 s sample
-// interval, so a retried sample never overlaps the next one.
+// under 80% in three runs running. Two attempts (56 s) still fit inside one 60 s coverage
+// slot; the sampler never runs two reads at once.
 export const METRICS_ATTEMPT_TIMEOUT_MS = 28_000;
 export const PLATFORM_BASELINE_LEAD_MS = 2 * METRICS_ATTEMPT_TIMEOUT_MS + 30_000;
 // Each session's teardown can still be hitting the database for

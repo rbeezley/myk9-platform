@@ -1,24 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import {
-  connectionMissTracker,
-  RESOURCE_INTERVAL_MS,
-  resourceRereadFits,
-  STALE_REREAD_DELAY_MS,
-} from './loadPlatformSamplingPlan';
-import { METRICS_ATTEMPT_TIMEOUT_MS } from './loadPlatformWindow';
+import { connectionMissTracker, measuredSlots, scrapeSeconds } from './loadPlatformSamplingPlan';
 
-describe('stale re-read budget (MYK9-3258)', () => {
-  it('fits a re-read after a quick stale answer', () => {
-    expect(resourceRereadFits(0, 9_000)).toBe(true);
+const cpu = (idle: number) => ({ cpuSecondsByMode: new Map([['idle', idle]]), cpuCount: 2 });
+const minute = (index: number) => ({
+  fromMs: index * 60_000,
+  toMs: (index + 1) * 60_000,
+  seconds: 60,
+});
+
+describe('time between two scrapes (MYK9-3353)', () => {
+  it("uses the instance's own CPU clock, shared across processors", () => {
+    expect(scrapeSeconds(cpu(100), cpu(220), 45)).toBe(60);
   });
 
-  it('never lets a re-read run into the next slot', () => {
-    const latest =
-      RESOURCE_INTERVAL_MS - 2_000 - STALE_REREAD_DELAY_MS - METRICS_ATTEMPT_TIMEOUT_MS;
-    expect(resourceRereadFits(0, latest)).toBe(true);
-    expect(resourceRereadFits(0, latest + 1)).toBe(false);
-    // The Dec 19 slow answer: 20.7 s into its slot, too late to wait and re-read.
-    expect(resourceRereadFits(0, 20_700)).toBe(false);
+  it('falls back to the read times when the CPU clock cannot be right', () => {
+    expect(scrapeSeconds(cpu(100), cpu(5_000), 60)).toBe(60);
+    expect(scrapeSeconds(cpu(100), cpu(90), 60)).toBe(60);
+  });
+});
+
+describe('measured share of the load window (MYK9-3353)', () => {
+  it('counts one-minute slots, rounded down', () => {
+    expect(measuredSlots([minute(0), minute(1)], 0, 180_000)).toEqual({
+      attempts: 3,
+      succeeded: 2,
+      longestGapMs: 60_000,
+    });
+  });
+
+  it('does not count an interval too long to show a peak', () => {
+    const long = { fromMs: 60_000, toMs: 360_000, seconds: 300 };
+    expect(measuredSlots([minute(0), long], 0, 360_000)).toMatchObject({
+      attempts: 6,
+      succeeded: 1,
+      longestGapMs: 300_000,
+    });
+  });
+
+  it('has no window when load never started', () => {
+    expect(measuredSlots([], undefined, 60_000)).toEqual({ attempts: 0, succeeded: 0 });
   });
 });
 

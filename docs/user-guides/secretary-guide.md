@@ -125,7 +125,7 @@ Every published show has its own page and its own link. To open it signed out, a
 1. Open the show and look at **Details**. **Copy link** at the top copies the show's link. To send it by email or post it on Facebook, use **Share** on the **Public page** row under **Publishing and sharing**.
 2. Open a private browser window (a private or incognito window), so you are not signed in, and paste the link.
 
-You should see the dates, classes, fees and how to enter, and nothing that only you can see: no **Show Desk**, no **Entry Forms**, no **Show tools**. **View as exhibitor** on the same card shows you a close version while you stay signed in, but only a private window shows what a stranger gets.
+You should see the dates, classes, fees and how to enter, and nothing that only you can see: no **Show Desk**, no **Entry Forms**, no **Show tools**. **View as exhibitor** at the top of **Details** shows you a close version while you stay signed in, but only a private window shows what a stranger gets.
 
 _A practice show is not on the public list._ **Find Shows** leaves out shows that belong to a test or demo club, so a signed-out visitor will not find a practice show by searching. They can still open it from its link. Use the link, never the list, to check a practice show.
 
@@ -625,7 +625,7 @@ To keep a whole show's results private, turn on **Keep this show's results priva
 
 ## 25 · Registry reports
 
-**Reports**, filtered to your registry. Apart from the Financial Report, they are under **More reports**. The main ones:
+**Reports**, filtered to your registry. The Financial Report and High in Trial are in the everyday list, under **Financials** and **Results**. The others are under **More reports**. The main ones:
 
 | Registry | Reports                                                                                                                                                                |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

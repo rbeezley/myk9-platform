@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CheckCheck, Inbox, MessageSquare, Plus, X } from 'lucide-react';
 import { SlideOverPanel } from '@/components/panels/SlideOverPanel';
@@ -23,7 +23,7 @@ import {
   type AnnouncementSort,
 } from './announcementListControls';
 import { AnnouncementListControlsBar } from './AnnouncementListControlsBar';
-import { lazyWithRetry } from '@/utils/lazyWithRetry';
+import { LazyComposeForm } from './LazyComposeForm';
 import { EmptyPanelState } from './MessageCenterEmptyState';
 import { useMyJudgedShows } from '@/features/messages/hooks/useMyJudgedShows';
 import { readRouteShowId, selectComposeShows } from '@/features/messages/messageComposeShows';
@@ -31,11 +31,6 @@ import type {
   MessageShowDeliveryLane,
   MessageShowRecipientType,
 } from '@/features/show-workbench/messageShow';
-
-// Loaded when someone composes: this panel sits in the app shell, and the form need not.
-const MessageCenterComposeForm = lazyWithRetry(() =>
-  import('./MessageCenterComposeForm').then(m => ({ default: m.MessageCenterComposeForm }))
-);
 
 function NotificationItem({
   entry,
@@ -422,24 +417,17 @@ export function MessageCenterPanel() {
     >
       {isComposing ? (
         <div ref={composeBodyRef} tabIndex={-1} className="outline-none">
-          <Suspense
-            fallback={
-              <p data-testid="compose-loading" className="p-3 text-sm text-muted-foreground">
-                Loading
-              </p>
-            }
-          >
-            <MessageCenterComposeForm
-              onSent={handleCloseCompose}
-              options={composeShows}
-              routeShowId={readRouteShowId(location.pathname, location.search)}
-              pendingMessage={composeListPending}
-              emptyMessage={composeEmptyMessage}
-              manageRecipients={composeAllowedRecipients}
-              manageShowWideLane={composeShowWideDeliveryLane}
-              composeRequest={composeRequest}
-            />
-          </Suspense>
+          <LazyComposeForm
+            bodyRef={composeBodyRef}
+            onSent={handleCloseCompose}
+            options={composeShows}
+            routeShowId={readRouteShowId(location.pathname, location.search)}
+            pendingMessage={composeListPending}
+            emptyMessage={composeEmptyMessage}
+            manageRecipients={composeAllowedRecipients}
+            manageShowWideLane={composeShowWideDeliveryLane}
+            composeRequest={composeRequest}
+          />
         </div>
       ) : (
         <>

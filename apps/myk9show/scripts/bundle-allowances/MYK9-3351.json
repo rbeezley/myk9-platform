@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3351",
   "kb": 7,
-  "reason": "The day chart on the site-admin health page adds 1.7 KB to its lazy route, and loading the message compose form as its own chunk (about 23 KB off the router) adds about 4 KB of chunk overhead to the precache."
+  "reason": "3 KB came with the day chart work (PR 5629). About 4 KB more is chunk overhead from loading the message compose form as its own chunk, which takes about 23 KB off the router."
 }

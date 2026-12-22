@@ -42,10 +42,14 @@ export async function importWithRetry<M>(factory: () => Promise<M>): Promise<M> 
  * A lazy component whose terminal failure is recoverable: `load` runs again after
  * `resetFailedLazyRoutes()`. `load` owns any retry/backoff and must start a NEW attempt
  * on every call. Shared by lazyWithRetry and createEnhancedLazy.
+ *
+ * `autoReload: false` is for panels and dialogs inside a page: reloading there can lose
+ * what is typed underneath, so the failure goes to the caller's boundary instead.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- generic component wrapper
 export function createResettableLazy<T extends ComponentType<any>>(
-  load: () => Promise<{ default: T }>
+  load: () => Promise<{ default: T }>,
+  { autoReload = true }: { autoReload?: boolean } = {}
 ): ComponentType<ComponentProps<T>> {
   let failed = false;
 
@@ -58,7 +62,11 @@ export function createResettableLazy<T extends ComponentType<any>>(
         failed = true;
         // A failed import stays failed for this document (see chunkLoadRecovery). When a guarded
         // reload starts, stay suspended so the boundary never flashes before the page reloads.
-        if (window.location.pathname === startedOn && recoverFromChunkLoadError(error)) {
+        if (
+          autoReload &&
+          window.location.pathname === startedOn &&
+          recoverFromChunkLoadError(error)
+        ) {
           // If the reload never happens (blocked, or cancelled at a leave prompt), fall back to
           // the boundary rather than a spinner that never ends.
           return new Promise<never>((_, reject) => {

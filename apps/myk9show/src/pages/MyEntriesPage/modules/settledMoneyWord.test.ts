@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import { makeClass, makeRow, toOrders } from '@/test/fixtures/myShowsFixtures';
 import type { EntryClass } from './my-entries-types';
+import { describeOrderReceiptMoney } from './orderReceiptMoney';
 import {
   deriveSettledMoneyWord,
   isUnpaidWaitlisted,
+  settledOrderFacts,
   unpaidWaitlistedIds,
 } from './settledMoneyWord';
 
@@ -183,5 +185,92 @@ describe('unpaidWaitlistedIds', () => {
       makeRow({ entryStatus: EntryStatus.WAITLIST, classes: [waitingClass()] }),
     ]);
     expect([...unpaidWaitlistedIds(orders)]).toEqual(['c-wait']);
+  });
+});
+
+/** A class of a cancelled show: refunded as shown, still paid by its own status. */
+function cancelledRefundedClass(overrides: Partial<EntryClass> = {}): EntryClass {
+  return makeClass({
+    id: 'c-cancelled',
+    paymentStatus: PaymentStatus.REFUNDED,
+    rawPaymentStatus: PaymentStatus.PAID_ONLINE,
+    ...overrides,
+  });
+}
+
+function orderOf(id: string, classes: EntryClass[], paymentStatus: PaymentStatus) {
+  return makeRow({
+    id,
+    registrationId: `r-${id}`,
+    confirmationNumber: `HSC-${id}`,
+    paymentStatus,
+    classes,
+  });
+}
+
+describe('settledOrderFacts (MYK9-3324)', () => {
+  it('says Refunded for a cancelled show whose entries were refunded', () => {
+    const orders = toOrders([orderOf('o1', [cancelledRefundedClass()], PaymentStatus.REFUNDED)]);
+    expect(deriveSettledMoneyWord(orders)).toBe('paid');
+    expect(settledOrderFacts(orders)).toEqual(['Refunded']);
+  });
+
+  it('says Refunded when every order of the show was refunded', () => {
+    const orders = toOrders([
+      orderOf('o1', [cancelledRefundedClass({ id: 'c-a' })], PaymentStatus.REFUNDED),
+      orderOf('o2', [cancelledRefundedClass({ id: 'c-b' })], PaymentStatus.REFUNDED),
+    ]);
+    expect(settledOrderFacts(orders)).toEqual(['Refunded']);
+  });
+
+  it("keeps Paid when only one of the show's orders was refunded", () => {
+    const orders = toOrders([
+      orderOf('o1', [cancelledRefundedClass({ id: 'c-a' })], PaymentStatus.REFUNDED),
+      orderOf('o2', [makeClass({ id: 'c-b' })], PaymentStatus.PAID_ONLINE),
+    ]);
+    expect(settledOrderFacts(orders)).toEqual(['Paid']);
+  });
+
+  it('keeps Paid for an order that was only partly refunded', () => {
+    const orders = toOrders([
+      orderOf(
+        'o1',
+        [
+          makeClass({
+            id: 'c-part',
+            paymentStatus: PaymentStatus.PARTIAL_REFUND,
+            rawPaymentStatus: PaymentStatus.PARTIAL_REFUND,
+          }),
+        ],
+        PaymentStatus.PARTIAL_REFUND
+      ),
+    ]);
+    expect(settledOrderFacts(orders)).toEqual(['Paid']);
+  });
+
+  it('keeps a waitlisted class visible beside refunded ones', () => {
+    const orders = toOrders([
+      orderOf(
+        'o1',
+        [
+          waitingClass(),
+          makeClass({
+            id: 'c-refunded',
+            classId: 'class-refunded',
+            status: 'withdrawn',
+            entryStatus: EntryStatus.CANCELLED,
+            paymentStatus: PaymentStatus.REFUNDED,
+            rawPaymentStatus: PaymentStatus.REFUNDED,
+          }),
+        ],
+        PaymentStatus.REFUNDED
+      ),
+    ]);
+    expect(settledOrderFacts(orders)).toEqual(['Waitlisted', 'Nothing due now']);
+  });
+
+  it('says the same words as the receipt chooser for one order', () => {
+    const orders = toOrders([orderOf('o1', [cancelledRefundedClass()], PaymentStatus.REFUNDED)]);
+    expect(settledOrderFacts(orders).join(' · ')).toBe(describeOrderReceiptMoney(orders[0]));
   });
 });

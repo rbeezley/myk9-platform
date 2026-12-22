@@ -158,3 +158,24 @@ export function settledMoneyFacts(word: SettledMoneyWord): string[] {
       return ['Nothing due now'];
   }
 }
+
+/**
+ * The settled words for a set of orders, as the show header and the receipt
+ * chooser print them (MYK9-3324). One function, so the two cannot disagree.
+ *
+ * A cancelled show's refund folds each row's SHOWN status to refunded while
+ * the row's own status (`rawPaymentStatus`) still says paid, so
+ * `deriveSettledMoneyWord` alone reads "Paid". When every order reconciled to
+ * refunded (`reconcileOrderPaymentStatus`), the words say "Refunded" instead.
+ * Only over the plain paid or nothing-due words, so a waitlisted class or an
+ * open offer on the same orders is still said. A show that is only partly
+ * refunded (a partial-refund order, or a paid order beside a refunded one)
+ * keeps its words.
+ */
+export function settledOrderFacts(orders: readonly MyEntry[]): string[] {
+  const word = deriveSettledMoneyWord([...orders]);
+  const allRefunded =
+    orders.length > 0 && orders.every(order => order.paymentStatus === PaymentStatus.REFUNDED);
+  if (allRefunded && (word === 'paid' || word === 'nothing-due')) return ['Refunded'];
+  return settledMoneyFacts(word);
+}

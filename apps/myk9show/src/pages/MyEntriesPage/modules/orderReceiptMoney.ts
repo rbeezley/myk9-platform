@@ -16,9 +16,9 @@
  *
  *  - While anything is owed, the words quote it from the order balance, the
  *    same one the cart and the show header read, beside what was paid.
- *  - A refunded order says "Refunded", unless a class still waits or is offered.
- *  - Otherwise the words are the show header's (`deriveSettledMoneyWord`), so
- *    "Paid" needs a row whose own status shows the money arrived.
+ *  - Otherwise the words are the show header's (`settledOrderFacts`): a
+ *    refunded order says "Refunded", unless a class still waits or is
+ *    offered, and "Paid" needs a row whose own status shows the money arrived.
  *
  * @module MyEntriesPage/modules/orderReceiptMoney
  */
@@ -26,7 +26,7 @@
 import { formatPaymentCents } from '@/features/payments/moneyPresentation';
 import { PaymentStatus } from '@/types/show-registration-types';
 import { getOrderOnlinePrompt, getOrderPayAtShowPrompt } from './myEntryOrderBalance';
-import { deriveSettledMoneyWord, settledMoneyFacts } from './settledMoneyWord';
+import { settledOrderFacts } from './settledMoneyWord';
 import type { MyEntry } from './my-entries-types';
 
 /** Statuses that mean a row's money arrived and none of it went back. */
@@ -90,16 +90,5 @@ export function describeOrderReceiptMoney(order: MyEntry): string {
       .join(' · ');
   }
 
-  const word = deriveSettledMoneyWord([order]);
-  // Checked before the paid word: a cancelled show's refund folds each row's
-  // shown status to refunded while its own status still says paid. Only for
-  // the plain paid or nothing-due words, so a waitlisted class or an open
-  // offer on the same order still gets said.
-  if (
-    order.paymentStatus === PaymentStatus.REFUNDED &&
-    (word === 'paid' || word === 'nothing-due')
-  ) {
-    return 'Refunded';
-  }
-  return settledMoneyFacts(word).join(' · ');
+  return settledOrderFacts([order]).join(' · ');
 }

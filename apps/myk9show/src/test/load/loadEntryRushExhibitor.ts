@@ -400,17 +400,14 @@ export async function enterRushShow(
   return ledgerFor(plan, outcome);
 }
 
-/** The result of a flow that never got to the show page. */
+/** The result of a flow that never got to the show page; counts nothing beyond what `rec` holds. */
 export function failedSetupResult(
   plan: RushSessionPlan,
   rec: RushRecorder,
-  error: unknown,
+  stage: string,
   plannedAtMs: number,
   startedAtMs: number
 ): RushSessionResult {
-  const stage = error instanceof RushStageError ? error.stage : 'context';
-  rec.fail('read', stage);
-  stopped(plan, stage, error);
   return {
     exhibitorNumber: plan.exhibitor.number,
     timings: rec.timings,
@@ -434,7 +431,10 @@ export async function runRushExhibitor(
   try {
     session = await openRushSession(browser, plan, options, rec);
   } catch (error) {
-    return failedSetupResult(plan, rec, error, plannedAtMs, startedAtMs);
+    const stage = error instanceof RushStageError ? error.stage : 'context';
+    rec.fail('read', stage);
+    stopped(plan, stage, error);
+    return failedSetupResult(plan, rec, stage, plannedAtMs, startedAtMs);
   }
   const ledger = await enterRushShow(session, plan, options, rec);
   return {

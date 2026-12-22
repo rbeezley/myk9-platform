@@ -536,7 +536,8 @@ triggers are enabled and every count is zero. Nothing is refunded.
 for entries to open. Each runner signs its exhibitors in ahead of the start (one at a time, runners
 staggered as in the show-day rehearsal, so sign-ins are not part of the test), leaves each on the
 show page, and at the shared start all of them open the entry form at once. Times and error rates
-count from that release; sign-in and the first show-page load are not measured. The step fails if
+count from that release; sign-in and the first show-page load are not measured.
+The release never waits for a slow sign-in: whoever is not on the show page by then does not enter. The step fails if
 any exhibitor was not waiting at the start or was released more than 1 s after it. Spots are held
 at Pay, so Pay clicks arrive as fast as each browser gets through the form, not at one instant. A
 `ramp` result and a `together` result are never compared by the capacity report.

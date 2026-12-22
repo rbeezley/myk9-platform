@@ -68,8 +68,6 @@ export async function runRushShard(
 export interface RushTogetherDeps {
   readonly open: typeof openRushSession;
   readonly enter: typeof enterRushShow;
-  readonly now: () => number;
-  readonly delay: (ms: number) => Promise<void>;
 }
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
@@ -78,6 +76,8 @@ const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
  * Signs every exhibitor in first, then releases them all at `startAtMs`. Sign-ins are paced (one at
  * a time per runner, runners staggered ahead of the start, as in the show-day rehearsal) because
  * signing everyone in at once is what killed runners there, and it is not what is being measured.
+ * The release never waits for a slow sign-in: whoever is not on the show page by then does not
+ * enter and is reported not ready, which fails the step.
  * Every exhibitor holds its own context at the start, so a shard larger than the limit is refused.
  */
 export async function runRushTogether(
@@ -87,46 +87,48 @@ export async function runRushTogether(
   startAtMs: number,
   contextLimit: number,
   shardIndex: number,
-  deps: RushTogetherDeps = {
-    open: openRushSession,
-    enter: enterRushShow,
-    now: Date.now,
-    delay: sleep,
-  }
+  deps: RushTogetherDeps = { open: openRushSession, enter: enterRushShow }
 ): Promise<RushSessionResult[]> {
   if (plans.length > contextLimit) {
     throw new Error(
       `A runner cannot hold ${plans.length} exhibitors at the shared start: its limit is ${contextLimit}.`
     );
   }
-  await deps.delay(startupSlotDelayMs(shardIndex, startAtMs, deps.now()));
-  const waiting: {
-    plan: RushSessionPlan;
-    session?: RushBrowserSession;
-    error?: unknown;
-    readyAtMs: number;
-  }[] = [];
-  for (const plan of plans) {
-    try {
-      // A new recorder for each attempt: nothing before the start is measured.
-      const session = await runSetupWithBoundedRetry(
-        `rush exhibitor ${plan.exhibitor.number}`,
-        () => deps.open(browser, plan, options, new RushRecorder()),
-        { startAtMs, now: deps.now, delay: deps.delay }
-      );
-      waiting.push({ plan, session, readyAtMs: deps.now() });
-    } catch (error) {
-      waiting.push({ plan, error, readyAtMs: deps.now() });
-    }
-  }
-  await deps.delay(Math.max(0, startAtMs - deps.now()));
-  return Promise.all(
-    waiting.map(async ({ plan, session, error, readyAtMs }) => {
-      const startedAtMs = deps.now();
-      const rec = new RushRecorder();
-      if (!session) {
-        return { ...failedSetupResult(plan, rec, error, startAtMs, startedAtMs), ready: false };
+  const waiting = new Map<RushSessionPlan, RushBrowserSession>();
+  let released = false;
+  const signingIn = (async () => {
+    await sleep(startupSlotDelayMs(shardIndex, startAtMs, Date.now()));
+    for (const plan of plans) {
+      // No sign-in starts inside the measured window.
+      if (released) return;
+      try {
+        // A new recorder for each attempt: nothing before the start is measured.
+        const session = await runSetupWithBoundedRetry(
+          `rush exhibitor ${plan.exhibitor.number}`,
+          () => deps.open(browser, plan, options, new RushRecorder()),
+          { startAtMs }
+        );
+        if (released) await session.context.close().catch(() => undefined);
+        else waiting.set(plan, session);
+      } catch {
+        // Logged by the retry helper; the exhibitor is reported not ready below.
       }
+    }
+  })();
+  await sleep(Math.max(0, startAtMs - Date.now()));
+  released = true;
+  const results = await Promise.all(
+    plans.map(async plan => {
+      const startedAtMs = Date.now();
+      const session = waiting.get(plan);
+      if (!session) {
+        // No operation is counted: error rates cover only what happens after the release.
+        return {
+          ...failedSetupResult(plan, new RushRecorder(), 'setup', startAtMs, startedAtMs),
+          ready: false,
+        };
+      }
+      const rec = new RushRecorder();
       const ledger = await deps.enter(session, plan, options, rec);
       return {
         exhibitorNumber: plan.exhibitor.number,
@@ -135,8 +137,10 @@ export async function runRushTogether(
         ledger,
         plannedAtMs: startAtMs,
         startedAtMs,
-        ready: readyAtMs <= startAtMs,
+        ready: true,
       };
     })
   );
+  await signingIn;
+  return results;
 }

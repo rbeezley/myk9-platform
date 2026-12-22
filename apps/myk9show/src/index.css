@@ -577,25 +577,27 @@ select:hover {
        BOTH pinned to the top of the viewport; when the banner shows it sits
        ABOVE the header. These vars let the header, sidebar, and sticky
        sub-headers stack below the banner instead of overlapping it.
-       --pwa-banner-height: 0 unless the banner is mounted (toggled via the
+       --pwa-install-height: 0 unless the install banner is mounted (toggled via the
          .pwa-banner-visible class on <html> by PWAInstallBanner).
-       --app-top-inset: full fixed-chrome height = banner + 3rem header. */
-    --pwa-banner-height: 0px;
-    --app-top-inset: var(--app-header-height);
+       --incident-notice-height: set by IncidentNotice while an incident is posted.
+       --pwa-banner-height: both together, the fixed chrome above the header.
+       --app-top-inset: full fixed-chrome height = that + 3rem header. */
+    --pwa-install-height: 0px;
+    --incident-notice-height: 0px;
+    --pwa-banner-height: calc(var(--pwa-install-height) + var(--incident-notice-height));
+    --app-top-inset: calc(var(--app-header-height) + var(--pwa-banner-height));
   }
 
   /* PWAInstallBanner adds this class to <html> while the banner is visible.
      Heights mirror the banner's own h-[52px] sm:h-[56px] spacer so the header
      drop, the sidebar top, and the content offset never drift apart. */
   html.pwa-banner-visible {
-    --pwa-banner-height: 52px;
-    --app-top-inset: calc(var(--app-header-height) + 52px);
+    --pwa-install-height: 52px;
   }
 
   @media (min-width: 640px) {
     html.pwa-banner-visible {
-      --pwa-banner-height: 56px;
-      --app-top-inset: calc(var(--app-header-height) + 56px);
+      --pwa-install-height: 56px;
     }
   }
 

@@ -42,6 +42,7 @@ import { ExhibitorOnboardingChecker } from './components/exhibitor';
 
 // PWA Install
 import { PWAInstallBanner } from './components/pwa/PWAInstallBanner';
+import { IncidentNotice } from './features/incident-notice/IncidentNotice';
 import { StaleSchemaBanner } from './components/common/StaleSchemaBanner';
 import { RbacOfflineNotice } from './components/common/RbacOfflineNotice';
 import { NewRoleStepBanner } from './components/exhibitor/NewRoleStepBanner';
@@ -194,6 +195,7 @@ function App() {
                       ) : (
                         <FirstDownloadGate>
                           <PWAInstallBanner />
+                          <IncidentNotice />
                           <RbacOfflineNotice />
                           <AppHeader />
                           <StaleSchemaBanner />

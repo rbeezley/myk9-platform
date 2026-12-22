@@ -19,10 +19,12 @@ export interface CartClassCapacity {
 
 /**
  * Why a line cannot be paid now: its class, one judge's day it runs on, or the show's
- * total entry limit (MYK9-3355).
+ * total entry limit (MYK9-3355; `spotsLeft` is the show's spots left when the cart was read).
  */
 export type CartFullReason =
-  { kind: 'class' } | { kind: 'judge-day'; judgeId: string; showDate: string } | { kind: 'show' };
+  | { kind: 'class' }
+  | { kind: 'judge-day'; judgeId: string; showDate: string }
+  | { kind: 'show'; spotsLeft: number };
 
 export interface CartCapacitySplitDecision {
   confirmedItemIds: Set<string>;
@@ -49,7 +51,13 @@ export interface CartCapacitySplitDecision {
  * so checkout's refetch carries a setting changed while the cart was open.
  *
  * MYK9-3355: `showSpots` is the show's spots left under its total entry limit
- * (null = no limit). It is one budget shared by every line, like a judge's day.
+ * (null = no limit). It is one budget shared by every line, like a judge's day,
+ * with one difference: only a show with NO spots left sends a line to a wait
+ * list. Wait-list requests are filed before Pay holds the payable lines, so
+ * while the show still has a spot the server would refuse the request as "a
+ * spot opened". A line past the show's last spots is blocked instead, and
+ * checkout says how many spots are left.
+ *
  * A class missing from the set is "no", so a denied class never becomes a
  * wait-list request.
  */
@@ -60,7 +68,8 @@ export function splitCartItemsByJudgeDayCapacity(
   waitlistClassIds: readonly string[] = [],
   showSpots: number | null = null
 ): CartCapacitySplitDecision {
-  let showLeft = showSpots === null ? null : Math.max(0, showSpots);
+  const showAtStart = showSpots === null ? null : Math.max(0, showSpots);
+  let showLeft = showAtStart;
   const takesWaitlist = new Set(waitlistClassIds);
   const remainingByJudgeDay = new Map<string, number>();
   const remainingByClass = new Map<string, number>();
@@ -103,12 +112,13 @@ export function splitCartItemsByJudgeDayCapacity(
         : fullDay
           ? { kind: 'judge-day', judgeId: fullDay.judgeId, showDate: fullDay.showDate }
           : showLeft !== null && showLeft <= 0
-            ? { kind: 'show' }
+            ? { kind: 'show', spotsLeft: showAtStart ?? 0 }
             : null;
 
     if (reason) {
       fullReasonByItemId.set(item.id, reason);
-      if (!takesWaitlist.has(classId)) {
+      const showStillOpen = reason.kind === 'show' && reason.spotsLeft > 0;
+      if (showStillOpen || !takesWaitlist.has(classId)) {
         blockedItems.push(item);
       } else {
         waitlistItemIds.add(item.id);

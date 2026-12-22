@@ -182,7 +182,24 @@ describe('splitCartItemsByJudgeDayCapacity show total (MYK9-3355)', () => {
     item('third', 'class-c', false),
   ];
 
-  it('pays lines in cart order until the show budget runs out, then says the show is full', () => {
+  it('sends lines to wait lists only when the show has no spots left at all', () => {
+    const result = splitCartItemsByJudgeDayCapacity(
+      lines,
+      [],
+      [],
+      serverWaitlistClassIds(lines),
+      0
+    );
+
+    expect(result.confirmedItemIds).toEqual(new Set());
+    expect(result.waitlistItemIds).toEqual(new Set(['second']));
+    expect(result.blockedItems.map(line => line.id)).toEqual(['first', 'third']);
+    expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'show', spotsLeft: 0 });
+  });
+
+  // Codex round 2: a wait-list request is filed before Pay holds the payable lines, so while the
+  // show still has a spot the server refuses it ("a spot opened"). Past the last spots, block.
+  it('blocks, never wait-lists, the lines past the show budget while it still has a spot', () => {
     const result = splitCartItemsByJudgeDayCapacity(
       lines,
       [],
@@ -192,10 +209,9 @@ describe('splitCartItemsByJudgeDayCapacity show total (MYK9-3355)', () => {
     );
 
     expect(result.confirmedItemIds).toEqual(new Set(['first']));
-    expect(result.waitlistItemIds).toEqual(new Set(['second']));
-    expect(result.blockedItems.map(line => line.id)).toEqual(['third']);
-    expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'show' });
-    expect(result.fullReasonByItemId.get('third')).toEqual({ kind: 'show' });
+    expect(result.waitlistItemIds).toEqual(new Set());
+    expect(result.blockedItems.map(line => line.id)).toEqual(['second', 'third']);
+    expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'show', spotsLeft: 1 });
   });
 
   it('places nothing against the show when it has no limit', () => {

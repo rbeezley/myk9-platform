@@ -19,8 +19,22 @@ describe('describeCartFullReason', () => {
   });
 
   it('says the show when its total entry limit is what is full (MYK9-3355)', () => {
-    expect(describeCartFullReason({ kind: 'show' })).toBe(
+    expect(describeCartFullReason({ kind: 'show', spotsLeft: 0 })).toBe(
       'This show has no entry spots left right now.'
+    );
+  });
+
+  it("says how many of the show's spots are left when the cart has more lines (MYK9-3355)", () => {
+    expect(describeCartFullReason({ kind: 'show', spotsLeft: 2 })).toBe(
+      'This show has only 2 entry spots left right now, and earlier classes in your cart take them.'
+    );
+    const blocked = [{ id: 'b', class: { name: 'Buried' } }] as unknown as Parameters<
+      typeof describeBlockedCheckout
+    >[0];
+    expect(
+      describeBlockedCheckout(blocked, new Map([['b', { kind: 'show', spotsLeft: 1 } as const]]))
+    ).toBe(
+      'Buried: This show has only 1 entry spot left right now, and earlier classes in your cart take it. Remove it to continue.'
     );
   });
 

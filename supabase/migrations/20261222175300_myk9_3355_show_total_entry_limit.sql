@@ -20,15 +20,18 @@
 --      show total is reached. Read under the show lock it already takes first, so two entries
 --      cannot both take the last spot. A move-up marks its source 'moved' before asking, so a
 --      move never counts twice. Copied from its LATEST definition, 20261215043300 (MYK9-3059).
---   3. class_entry_availability reports class_full for every class of a show at its total, so the
---      wizard, the cart and the class list (get_show_class_availability,
---      get_show_class_judge_day_availability, reconcile_cart_closed_classes) stop offering an
---      entry the submit would refuse. Holds follow the caller's own arguments, as for the class
---      count. Return type unchanged. Copied from its LATEST definition, 20261207053300 (MYK9-2846).
---   4. get_show_class_judge_day_availability (the cart's read) adds show_remaining, the show's
---      spots left (NULL = no limit), so the cart can share one show budget across its lines and
---      hold back the lines past it before Pay. A new column, so DROP and CREATE, with its grants
---      and comment restated. Copied from its LATEST definition, 20261005031700 (MYK9-1012).
+--   3. The two client reads report the show's spots left as their own column, show_remaining
+--      (NULL = no limit, the same on every row), beside the class's own figures:
+--      get_show_class_availability (the wizard, the class list and the class-change sheet) and
+--      get_show_class_judge_day_availability (the cart). class_entry_availability is NOT changed:
+--      class_full stays the class's own verdict, so a class change, which keeps the entry's show
+--      spot, is never refused by the show, and the client clamps its spot counts to the show's.
+--      New columns, so DROP and CREATE, with grants and comments restated. Copied from their
+--      LATEST definitions, both 20261005031700 (MYK9-1012).
+--   4. (the cart) The cart never sends a line to a wait list because of a show budget it read
+--      as above 0: add_to_waitlist runs before Pay holds the other lines, so the server would still
+--      see that spot open. Only a show at 0 sends lines to wait lists; a cart larger than the
+--      show's last few spots is stopped with the count.
 --   5. Wait-list offers are serialized with entries on the show lock, in evaluate_entry_capacity's
 --      order (show, then class): promote_waitlist_entry_internal and
 --      promote_waitlist_entry_from_cron take the show's capacity lock before the row and class
@@ -37,16 +40,12 @@
 --      while the show is at its total; the draw and the automatic offer already read those words
 --      as "no seat now". Copied from their LATEST definitions: 20261207053300 (MYK9-2846),
 --      20261004224300 (MYK9-1003) and 20261215195700 (MYK9-3091).
---   6. request_own_entry_class_change judges the target class on its OWN limit (and its judge's
---      day, unchanged): a class change moves an entry that already holds a show spot, so a show
---      at its total does not refuse it. Copied from its LATEST definition, 20261201231700
---      (MYK9-2675).
 --
 -- denial_reason is unchanged (NULL, "full"), so every client message and the cart's
 -- "just filled" path read a show at its total as a full class.
 --
 -- No table, column or table grant changes. Deploy order: this migration, then the site (the cart
--- reads show_remaining; before the migration it is absent and the cart behaves as today).
+-- and the wizard read show_remaining; before the migration it is absent and they behave as today).
 
 BEGIN;
 
@@ -127,7 +126,7 @@ $$;
 
 COMMENT ON FUNCTION public.show_entry_total_reached(uuid, uuid, boolean) IS
   'MYK9-3355: true when the show has a total entry limit and show_entry_total_remaining is 0. '
-  'evaluate_entry_capacity, class_entry_availability and promote_waitlist_entry_internal read it. '
+  'evaluate_entry_capacity and promote_waitlist_entry_internal read it. '
   'SECURITY INVOKER, for the SECURITY DEFINER readers only.';
 
 REVOKE ALL ON FUNCTION public.show_entry_total_reached(uuid, uuid, boolean) FROM PUBLIC, anon, authenticated;
@@ -438,12 +437,12 @@ BEGIN
 END;
 $$;
 
--- Copied from 20261207053300 (MYK9-2846); the change is marked MYK9-3355.
-CREATE OR REPLACE FUNCTION public.class_entry_availability(
-  p_class_ids uuid[],
-  p_exclude_auth_user_id uuid DEFAULT NULL,
-  p_count_holds boolean DEFAULT true
-)
+-- Copied from 20261005031700 (MYK9-1012); the change is marked MYK9-3355. A new column in the
+-- returned table cannot be added by CREATE OR REPLACE, and `a.*` is spelled out so the new column
+-- has a place.
+DROP FUNCTION IF EXISTS public.get_show_class_availability(uuid);
+
+CREATE OR REPLACE FUNCTION public.get_show_class_availability(p_show_id uuid)
 RETURNS TABLE (
   class_id uuid,
   entry_count integer,
@@ -454,114 +453,67 @@ RETURNS TABLE (
   judge_day_available integer,
   judge_day_full boolean,
   allow_waitlist boolean,
-  self_service_block text
+  self_service_block text,
+  show_remaining integer
 )
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  WITH requested AS (
-    SELECT
-      c.id,
-      c.status,
-      c.max_entries,
-      public.class_allows_waitlist(c.id) AS allow_waitlist,
-      t.show_id,
-      t.date AS trial_date
-    FROM public.classes c
-    JOIN public.trials t ON t.id = c.trial_id
-    WHERE c.id = ANY (p_class_ids)
-  ),
-  -- MYK9-3355: whether each requested class's show is at its total entry limit, read once per show.
-  show_total AS (
-    SELECT
-      shows_requested.show_id,
-      public.show_entry_total_reached(
-        shows_requested.show_id, p_exclude_auth_user_id, p_count_holds
-      ) AS reached
-    FROM (SELECT DISTINCT r.show_id FROM requested r) shows_requested
-  ),
-  counted AS (
-    SELECT
-      r.*,
-      (
-        SELECT COUNT(*)::integer
-        FROM public.entries e
-        WHERE e.class_id = r.id
-          AND e.entry_status IN (
-            'submitted', 'paid', 'confirmed', 'checked-in', 'competing', 'in-ring', 'pending-payment', 'move-up-requested',
-            'waitlisted'
-          )
-          AND e.deleted_at IS NULL
-      )
-      -- MYK9-1012: a spot a cart holds at Pay is taken until the hold ends.
-      + CASE
-          WHEN p_count_holds THEN public.held_spot_count(ARRAY[r.id], p_exclude_auth_user_id)
-          ELSE 0
-        END AS entry_count,
-      (
-        SELECT COUNT(*)::integer
-        FROM public.waitlist_entries we
-        WHERE we.class_id = r.id
-          AND we.status = 'waiting'
-      ) AS waitlist_count,
-      EXISTS (
-        SELECT 1
-        FROM public.entries e
-        WHERE e.class_id = r.id
-          AND e.deleted_at IS NULL
-          AND (e.is_in_ring IS TRUE OR e.is_scored IS TRUE)
-      ) AS has_started
-    FROM requested r
-  ),
-  tightest_judge_day AS (
-    SELECT DISTINCT ON (d.class_id)
-      d.class_id,
-      d.judge_id AS person_id,
-      d.day_remaining AS available
-    FROM public.class_judge_day_capacity(p_class_ids, p_exclude_auth_user_id, p_count_holds) d
-    ORDER BY d.class_id, d.day_remaining, d.judge_id
-  ),
-  decided AS (
-    SELECT
-      c.id,
-      c.status,
-      c.entry_count,
-      c.waitlist_count,
-      c.has_started,
-      c.allow_waitlist,
-      -- MYK9-3355: a show at its total entry limit makes every class in it full.
-      (
-        (COALESCE(c.max_entries, 0) > 0 AND c.entry_count >= c.max_entries)
-        OR COALESCE(st.reached, false)
-      ) AS class_full,
-      tj.person_id AS judge_id,
-      tj.available AS judge_day_available,
-      COALESCE(tj.available <= 0, false) AS judge_day_full
-    FROM counted c
-    LEFT JOIN tightest_judge_day tj ON tj.class_id = c.id
-    LEFT JOIN show_total st ON st.show_id = c.show_id
-  )
+  -- The visibility arms are the authenticated SELECT policy on
+  -- judge_assignments / armbands (20260912154500): a publicly visible show, or
+  -- a site admin, a show manager, or a show official. A show the caller cannot
+  -- see returns no rows, which the wizard reports as unreadable, never as open.
   SELECT
-    d.id,
-    d.entry_count,
-    d.waitlist_count,
-    d.has_started,
-    d.class_full,
-    d.judge_id,
-    d.judge_day_available,
-    d.judge_day_full,
-    d.allow_waitlist,
-    CASE
-      WHEN d.status = 'cancelled' THEN 'cancelled'
-      WHEN d.status = 'in_progress' OR d.has_started THEN 'started'
-      WHEN d.status = 'completed' THEN 'finished'
-      WHEN (d.class_full OR d.judge_day_full) AND NOT d.allow_waitlist THEN 'full'
-      ELSE NULL
-    END
-  FROM decided d;
+    a.class_id,
+    a.entry_count,
+    a.waitlist_count,
+    a.has_started,
+    a.class_full,
+    a.judge_id,
+    a.judge_day_available,
+    a.judge_day_full,
+    a.allow_waitlist,
+    a.self_service_block,
+    -- MYK9-3355: the show's entry spots left (NULL when the show has no total limit), shared by
+    -- every class; the same on every row. Kept apart from class_full, which stays the class's
+    -- own verdict, so a class change (which keeps its show spot) is not refused by the show.
+    st.show_remaining
+  FROM public.class_entry_availability(
+    ARRAY(
+      SELECT c.id
+      FROM public.classes c
+      JOIN public.trials t ON t.id = c.trial_id
+      WHERE t.show_id = p_show_id
+    ),
+    auth.uid()
+  ) a
+  CROSS JOIN (
+    SELECT public.show_entry_total_remaining(p_show_id, auth.uid()) AS show_remaining
+  ) st
+  WHERE EXISTS (
+    SELECT 1
+    FROM public.shows s
+    WHERE s.id = p_show_id
+      AND s.deleted_at IS NULL
+      AND (
+        s.status = ANY (ARRAY['published', 'upcoming', 'in_progress', 'completed'])
+        OR public.is_site_admin()
+        OR public.can_manage_show(p_show_id)
+        OR public.is_show_official(p_show_id)
+      )
+  );
 $$;
+
+COMMENT ON FUNCTION public.get_show_class_availability(uuid) IS
+  'MYK9-705: the registration wizard''s class availability, counted over every entry in the '
+  'class rather than the rows the caller''s RLS returns. Counts and flags only. MYK9-1012: held '
+  'spots count as taken, except the caller''s own. MYK9-3355: show_remaining is the show''s '
+  'spots left under its total entry limit (NULL = no limit), the same on every row.';
+
+REVOKE ALL ON FUNCTION public.get_show_class_availability(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_show_class_availability(uuid) TO authenticated, service_role;
 
 -- Copied from 20261005031700 (MYK9-1012); the change is marked MYK9-3355. A new column in the
 -- returned table cannot be added by CREATE OR REPLACE.
@@ -1145,304 +1097,16 @@ BEGIN
 END;
 $$;
 
--- Copied from 20261201231700 (MYK9-2675); the change is marked MYK9-3355.
-CREATE OR REPLACE FUNCTION public.request_own_entry_class_change(
-  p_entry_id uuid,
-  p_target_class_id uuid,
-  p_reason text,
-  p_expected_version integer DEFAULT NULL
-)
-RETURNS integer
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-DECLARE
-  v_caller_person_id uuid;
-  v_show_id uuid;
-  v_dog_id uuid;
-  v_handler_id uuid;
-  v_class_id uuid;
-  v_entry_status text;
-  v_deleted_at timestamptz;
-  v_check_in_status text;
-  v_is_in_ring boolean;
-  v_is_scored boolean;
-  v_current_version integer;
-  v_is_owner boolean;
-  v_reason text;
-  v_show_finished boolean;
-  v_entries_closed boolean;
-  v_allow_after_close boolean;
-  v_allow_same_day boolean;
-  v_source_trial_id uuid;
-  v_source_trial_date date;
-  v_target_trial_id uuid;
-  v_target_trial_date date;
-  v_target_show_id uuid;
-  v_target_class_status text;
-  v_target_max_entries integer;
-  v_avail record;
-  v_judge_day_full boolean;
-  v_updated_id uuid;
-  v_new_version integer;
-  -- A request is made by an ACCEPTED entry that has not been to the ring.
-  -- Pending-acceptance entries are refused the same way move_up_entry refuses
-  -- them (MYK9-980), and 'confirmed' is also what a decline restores, so a
-  -- taken-back or declined request always returns the entry to where it was.
-  v_pre_show_check_in constant text[] := ARRAY['no-status'];
-BEGIN
-  v_reason := nullif(btrim(coalesce(p_reason, '')), '');
-  IF v_reason IS NULL OR v_reason NOT IN ('finished_level', 'wrong_level', 'wrong_section') THEN
-    RAISE EXCEPTION 'request_own_entry_class_change: p_reason must be finished_level, wrong_level or wrong_section'
-      USING errcode = '22023';
-  END IF;
-
-  SELECT e.show_id, e.dog_id, e.handler_id, e.class_id, e.entry_status,
-         e.deleted_at, e.check_in_status, coalesce(e.is_in_ring, false),
-         coalesce(e.is_scored, false), e.version
-    INTO v_show_id, v_dog_id, v_handler_id, v_class_id, v_entry_status,
-         v_deleted_at, v_check_in_status, v_is_in_ring,
-         v_is_scored, v_current_version
-    FROM public.entries e
-   WHERE e.id = p_entry_id
-     FOR UPDATE;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Entry % not found', p_entry_id USING errcode = 'P0002';
-  END IF;
-
-  -- Owner tier only: the same scope entries_select grants an exhibitor over
-  -- their own row (listed handler, dog owner, dog co-owner). A secretary who is
-  -- not also the owner has her own Change class and is refused here, so this
-  -- function can never be used to ask on someone else's behalf. An anon or
-  -- ringside-passcode session resolves to no person and is refused too.
-  SELECT p.id
-    INTO v_caller_person_id
-    FROM public.people p
-   WHERE p.auth_user_id = (SELECT auth.uid())
-   LIMIT 1;
-
-  v_is_owner := v_caller_person_id IS NOT NULL AND (
-    coalesce(v_handler_id = v_caller_person_id, false)
-    OR EXISTS (
-      SELECT 1 FROM public.dogs d
-       WHERE d.id = v_dog_id
-         AND (d.owner_id = v_caller_person_id OR d.co_owner_id = v_caller_person_id)
-    )
-  );
-
-  IF v_is_owner IS NOT TRUE THEN
-    RAISE EXCEPTION 'Not authorized to request a class change for entry %', p_entry_id
-      USING errcode = '42501';
-  END IF;
-
-  IF v_deleted_at IS NOT NULL THEN
-    RAISE EXCEPTION 'Entry % has been removed', p_entry_id USING errcode = '42501';
-  END IF;
-
-  -- Same definition of "finished" as withdraw_own_entry (MYK9-778).
-  SELECT coalesce(
-           s.status = 'completed'
-           OR (now() AT TIME ZONE w.tz)::date
-              > (coalesce(s.end_date, s.start_date) AT TIME ZONE 'UTC')::date,
-           false),
-         -- MYK9-2675: entries are closed once now() has reached the closing moment
-         -- (the closing time on entry_close_date, plus its minute, in the show's
-         -- zone; private.show_entry_window). No close date: not closed.
-         coalesce(w.closes_at IS NOT NULL AND now() >= w.closes_at, false),
-         s.allow_class_changes_after_close,
-         s.allow_same_day_move_ups
-    INTO v_show_finished, v_entries_closed, v_allow_after_close, v_allow_same_day
-    FROM public.shows s
-    LEFT JOIN LATERAL private.show_entry_window(
-           s.id, s.entry_open_date, s.entry_open_time,
-           s.entry_close_date, s.entry_close_time) w ON true
-   WHERE s.id = v_show_id;
-
-  IF coalesce(v_show_finished, false) THEN
-    RAISE EXCEPTION 'Entry % cannot change class: the show has finished', p_entry_id
-      USING errcode = 'MK006';
-  END IF;
-
-  -- The show's switch. Before entries close it does not apply.
-  IF v_entries_closed AND v_allow_after_close IS NOT TRUE THEN
-    RAISE EXCEPTION 'This show does not take class change requests after entries close.'
-      USING errcode = '22023', hint = 'class_changes_not_allowed';
-  END IF;
-
-  IF coalesce(v_entry_status, '') = 'move-up-requested' THEN
-    RAISE EXCEPTION 'This entry already has a class change request. Take it back before asking again.'
-      USING errcode = '22023', hint = 'request_already_open';
-  END IF;
-
-  IF coalesce(v_entry_status, '') <> 'confirmed' THEN
-    RAISE EXCEPTION 'Entry % cannot ask for a class change from status %', p_entry_id, v_entry_status
-      USING errcode = '22023', hint = 'entry_not_accepted';
-  END IF;
-
-  IF v_is_scored
-     OR v_is_in_ring
-     OR (v_check_in_status IS NOT NULL AND NOT (v_check_in_status = ANY (v_pre_show_check_in))) THEN
-    RAISE EXCEPTION 'Entry % has already started at the show and cannot change class', p_entry_id
-      USING errcode = '22023', hint = 'entry_started';
-  END IF;
-
-  -- The class asked for: same show, still there, and not the class the dog is in.
-  SELECT t.show_id, c.status, t.id, t.date
-    INTO v_target_show_id, v_target_class_status, v_target_trial_id, v_target_trial_date
-    FROM public.classes c
-    JOIN public.trials t ON t.id = c.trial_id
-   WHERE c.id = p_target_class_id
-     AND c.deleted_at IS NULL
-     AND t.deleted_at IS NULL;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'That class no longer exists.' USING errcode = 'P0002';
-  END IF;
-
-  IF v_target_show_id IS DISTINCT FROM v_show_id THEN
-    RAISE EXCEPTION 'An entry can only ask for a class in its own show.' USING errcode = '22023';
-  END IF;
-
-  IF p_target_class_id = v_class_id THEN
-    RAISE EXCEPTION 'That entry is already in this class.' USING errcode = '22023';
-  END IF;
-
-  -- MYK9-2425, switch 2. When the show does not allow move-ups between trials on
-  -- the same day, refuse a target class in ANOTHER trial of the entry's current
-  -- trial date, whatever the reason: a lateral or move-down into a second trial the
-  -- same day is rare, and one simple rule is easier for a club to explain than a
-  -- level ranking the server does not have. It applies before and after entries
-  -- close. The secretary's own Change class (move_up_entry) never reads it.
-  IF v_allow_same_day IS NOT TRUE THEN
-    SELECT t.id, t.date
-      INTO v_source_trial_id, v_source_trial_date
-      FROM public.classes c
-      JOIN public.trials t ON t.id = c.trial_id
-     WHERE c.id = v_class_id;
-
-    IF v_source_trial_id IS DISTINCT FROM v_target_trial_id
-       AND v_source_trial_date IS NOT DISTINCT FROM v_target_trial_date
-       AND v_target_trial_date IS NOT NULL THEN
-      RAISE EXCEPTION 'This show does not take requests to move up to another trial on the same day.'
-        USING errcode = '22023', hint = 'same_day_move_ups_not_allowed';
-    END IF;
-  END IF;
-
-  IF EXISTS (
-    SELECT 1
-      FROM public.entries x
-     WHERE x.dog_id = v_dog_id
-       AND x.class_id = p_target_class_id
-       AND x.deleted_at IS NULL
-       AND x.entry_status <> ALL (ARRAY['withdrawn'::text, 'scratched'::text])
-  ) THEN
-    RAISE EXCEPTION 'This dog is already entered in that class.' USING errcode = '22023';
-  END IF;
-
-  -- Full and started are the server's own answers (class_entry_availability,
-  -- the reader the wizard and the submit share), never a client count. A class
-  -- is full when the class or its judge's day is at its limit, WHETHER OR NOT
-  -- it takes a wait list: a class change never joins a wait list, and it never
-  -- adds an entry. The exhibitor's own cart holds are not counted against them.
-  SELECT c.max_entries INTO v_target_max_entries
-    FROM public.classes c
-   WHERE c.id = p_target_class_id;
-
-  SELECT a.*
-    INTO v_avail
-    FROM public.class_entry_availability(
-           ARRAY[p_target_class_id], (SELECT auth.uid()), true) a;
-
-  IF v_avail.self_service_block IN ('cancelled', 'finished')
-     OR lower(coalesce(v_target_class_status, '')) IN ('complete', 'completed', 'cancelled', 'canceled') THEN
-    RAISE EXCEPTION 'That class is finished or cancelled and cannot take a changed entry.'
-      USING errcode = '22023', hint = 'class_closed';
-  END IF;
-
-  IF v_avail.self_service_block = 'started' OR coalesce(v_avail.has_started, false) THEN
-    RAISE EXCEPTION 'That class has already started and cannot take a changed entry.'
-      USING errcode = '22023', hint = 'class_started';
-  END IF;
-
-  -- The judge day is judged NET of the entry being moved: when the source class
-  -- is on the same judge day (same judge, same date), this entry already holds one
-  -- of that day's seats, so the change adds nobody to it and is not refused for a
-  -- day that is exactly full. Raw figures, not the clamped day_remaining, so a day
-  -- already over its limit still reads as full. A missing figure is full.
-  SELECT coalesce(bool_or(
-           coalesce(t.day_capacity - t.day_taken - t.day_mail_in_reserved, 0)
-           + CASE WHEN EXISTS (
-                    SELECT 1
-                      FROM public.class_judge_day_capacity(
-                             ARRAY[v_class_id], (SELECT auth.uid()), true) s
-                     WHERE s.judge_id = t.judge_id
-                       AND s.show_date = t.show_date
-                  ) THEN 1 ELSE 0 END <= 0), false)
-    INTO v_judge_day_full
-    FROM public.class_judge_day_capacity(
-           ARRAY[p_target_class_id], (SELECT auth.uid()), true) t;
-
-  -- MYK9-3355: the class's OWN limit only. class_full also reads full when the show is at its
-  -- total entry limit, but a class change moves an entry that already holds one of the show's
-  -- spots, so it adds nobody to the show total.
-  IF (
-       coalesce(v_target_max_entries, 0) > 0
-       AND coalesce(v_avail.entry_count, 0) >= v_target_max_entries
-     )
-     OR v_judge_day_full THEN
-    RAISE EXCEPTION 'That class is full.' USING errcode = '22023', hint = 'class_full';
-  END IF;
-
-  -- Optimistic concurrency, same contract as withdraw_own_entry.
-  IF p_expected_version IS NOT NULL AND v_current_version IS DISTINCT FROM p_expected_version THEN
-    RAISE EXCEPTION 'Version conflict requesting a class change for entry % (expected %)',
-      p_entry_id, p_expected_version
-      USING errcode = '40001', detail = v_current_version::text;
-  END IF;
-
-  UPDATE public.entries e
-     SET entry_status = 'move-up-requested',
-         move_up_requested = true,
-         class_change_target_class_id = p_target_class_id,
-         class_change_reason = v_reason,
-         class_change_requested_at = now(),
-         updated_at = now()
-   WHERE e.id = p_entry_id
-     AND (p_expected_version IS NULL OR e.version = p_expected_version)
-  RETURNING e.id INTO v_updated_id;
-
-  IF v_updated_id IS NULL THEN
-    SELECT e.version INTO v_current_version FROM public.entries e WHERE e.id = p_entry_id;
-    IF FOUND THEN
-      RAISE EXCEPTION 'Version conflict requesting a class change for entry % (expected %)',
-        p_entry_id, p_expected_version
-        USING errcode = '40001', detail = v_current_version::text;
-    END IF;
-    RAISE EXCEPTION 'Entry % not found', p_entry_id USING errcode = 'P0002';
-  END IF;
-
-  SELECT e.version INTO v_new_version FROM public.entries e WHERE e.id = p_entry_id;
-  RETURN v_new_version;
-END;
-$$;
-
 REVOKE ALL ON FUNCTION public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean, text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean, text)
   TO service_role;
-REVOKE ALL ON FUNCTION public.class_entry_availability(uuid[], uuid, boolean) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.class_entry_availability(uuid[], uuid, boolean) TO service_role;
 REVOKE ALL ON FUNCTION public.promote_waitlist_entry_internal(uuid, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.promote_waitlist_entry_internal(uuid, integer) TO service_role;
 REVOKE ALL ON FUNCTION public.promote_waitlist_entry_from_cron(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.promote_waitlist_entry_from_cron(uuid) TO service_role;
 REVOKE ALL ON FUNCTION private.run_entry_draw_seeded_inner(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.run_entry_draw_seeded_inner(uuid, text) TO service_role;
-REVOKE ALL ON FUNCTION public.request_own_entry_class_change(uuid, uuid, text, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.request_own_entry_class_change(uuid, uuid, text, integer) FROM anon;
-GRANT EXECUTE ON FUNCTION public.request_own_entry_class_change(uuid, uuid, text, integer) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
 

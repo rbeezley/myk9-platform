@@ -227,6 +227,8 @@ type ShowClassAvailability = WithReturnFields<
     judge_day_available: number | null;
     judge_id: string | null;
     self_service_block: string | null;
+    /** MYK9-3355: NULL when the show has no total entry limit; absent before that migration. */
+    show_remaining?: number | null;
   }
 >;
 

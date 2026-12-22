@@ -136,7 +136,9 @@ export function CartItemCard({
                   {fullReason?.kind === 'judge-day'
                     ? 'Judge day full'
                     : fullReason?.kind === 'show'
-                      ? 'Show full'
+                      ? fullReason.spotsLeft > 0
+                        ? 'Show limit reached'
+                        : 'Show full'
                       : 'Class full'}
                 </Badge>
               )}

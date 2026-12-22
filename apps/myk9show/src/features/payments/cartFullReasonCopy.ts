@@ -17,7 +17,12 @@ export function describeCartFullReason(
   judgeNameById: ReadonlyMap<string, string> = new Map()
 ): string {
   if (!reason || reason.kind === 'class') return 'This class has no spots left right now.';
-  if (reason.kind === 'show') return 'This show has no entry spots left right now.';
+  if (reason.kind === 'show') {
+    if (reason.spotsLeft <= 0) return 'This show has no entry spots left right now.';
+    return reason.spotsLeft === 1
+      ? 'This show has only 1 entry spot left right now, and earlier classes in your cart take it.'
+      : `This show has only ${reason.spotsLeft} entry spots left right now, and earlier classes in your cart take them.`;
+  }
 
   const day = formatWeekdayLongMonthDay(reason.showDate);
   const judgeName = judgeNameById.get(reason.judgeId);
@@ -43,8 +48,17 @@ export function describeBlockedCheckout(
         judgeNameById
       )}`
   );
-  const action =
-    blockedItems.length === 1
+  // MYK9-3355: a line past a show's last spots is held back because the show still has room,
+  // not because a wait list is closed.
+  const pastShowSpots = blockedItems.every(item => {
+    const reason = fullReasonByItemId.get(item.id);
+    return reason?.kind === 'show' && reason.spotsLeft > 0;
+  });
+  const action = pastShowSpots
+    ? blockedItems.length === 1
+      ? 'Remove it to continue.'
+      : 'Remove them to continue.'
+    : blockedItems.length === 1
       ? 'It is not accepting waitlist entries. Remove it to continue.'
       : 'They are not accepting waitlist entries. Remove them to continue.';
   return `${lines.join(' ')} ${action}`;

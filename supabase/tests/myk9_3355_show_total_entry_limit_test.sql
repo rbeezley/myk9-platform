@@ -8,14 +8,15 @@
 --   2. At the total (3 of 3): a class with no wait list refuses on every channel (denial_reason NULL,
 --      the full-class refusal); a class with a wait list wait-lists the exhibitor's dog.
 --   3. The show desk may still override, marked as an override.
---   4. class_entry_availability reports every class of the show full; the self-service block is
---      'full' only where there is no wait list.
+--   4. class_entry_availability keeps each class's own verdict (no class reads full because of the
+--      show), and the wizard's read reports the show's spots left as show_remaining = 0.
 --   5. promote_waitlist_entry_internal refuses an offer with the full-class words ('Class is full').
 --   6. A withdrawn entry frees a spot; a pending-payment entry holds one.
 --   7. No limit (NULL or 0) never reaches; entries in a deleted class do not count.
---   8. Wiring: the helpers are not executable by anon or authenticated; the recreated cart read
---      keeps its grants.
---   9. get_show_class_judge_day_availability reports show_remaining (NULL with no limit).
+--   8. Wiring: the helpers are not executable by anon or authenticated; the two recreated reads
+--      keep their grants.
+--   9. get_show_class_judge_day_availability and get_show_class_availability report the same
+--      show_remaining (NULL with no limit).
 --  10. request_own_entry_class_change is not refused because the show is at its total.
 --  11. Every offer path (manual, automatic, draw) takes the show's capacity lock before a class lock.
 --
@@ -50,6 +51,15 @@ CREATE FUNCTION pg_temp.availability() RETURNS text LANGUAGE sql AS $$
       a.class_full::text, coalesce(a.self_service_block, '-')),
     ' ' ORDER BY a.class_id)
   FROM public.class_entry_availability(ARRAY[pg_temp.uid(3, 1), pg_temp.uid(4, 1), pg_temp.uid(5, 1)]) a
+$$;
+
+-- show_remaining from both client reads, as 'wizard|cart' (each the distinct values, 'null' for NULL).
+CREATE FUNCTION pg_temp.show_remaining() RETURNS text LANGUAGE sql AS $$
+  SELECT format('%s|%s',
+    (SELECT string_agg(DISTINCT coalesce(a.show_remaining::text, 'null'), ',')
+       FROM public.get_show_class_availability(pg_temp.uid(1, 1)) a),
+    (SELECT string_agg(DISTINCT coalesce(a.show_remaining::text, 'null'), ',')
+       FROM public.get_show_class_judge_day_availability(pg_temp.uid(1, 1)) a))
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -191,10 +201,13 @@ BEGIN
   END IF;
   RAISE NOTICE 'PASS 3 the show desk may override, marked as an override';
 
-  IF pg_temp.availability() IS DISTINCT FROM '3:true:- 4:true:full 5:true:full' THEN
-    RAISE EXCEPTION 'FAIL 4 availability at the total: %', pg_temp.availability();
+  IF pg_temp.availability() IS DISTINCT FROM '3:false:- 4:false:- 5:false:-' THEN
+    RAISE EXCEPTION 'FAIL 4 class verdicts at the show total: %', pg_temp.availability();
   END IF;
-  RAISE NOTICE 'PASS 4 the readers call every class of the show full';
+  IF pg_temp.show_remaining() IS DISTINCT FROM '0|0' THEN
+    RAISE EXCEPTION 'FAIL 4 show_remaining at the total: %', pg_temp.show_remaining();
+  END IF;
+  RAISE NOTICE 'PASS 4 the classes keep their own verdict; the reads say the show has 0 left';
 
   BEGIN
     PERFORM public.promote_waitlist_entry_internal(v_wl);
@@ -269,11 +282,14 @@ BEGIN
       RAISE EXCEPTION 'FAIL 8 % is executable by a client role', v_fn;
     END IF;
   END LOOP;
-  IF has_function_privilege('anon', 'public.get_show_class_judge_day_availability(uuid)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'public.get_show_class_judge_day_availability(uuid)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'FAIL 8 the recreated cart read lost its grants';
-  END IF;
-  RAISE NOTICE 'PASS 8 the helpers are not client-executable; the cart read keeps its grants';
+  FOREACH v_fn IN ARRAY ARRAY['public.get_show_class_judge_day_availability(uuid)',
+                              'public.get_show_class_availability(uuid)'] LOOP
+    IF has_function_privilege('anon', v_fn, 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', v_fn, 'EXECUTE') THEN
+      RAISE EXCEPTION 'FAIL 8 the recreated read % lost its grants', v_fn;
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'PASS 8 the helpers are not client-executable; the two reads keep their grants';
 END;
 $$;
 
@@ -289,27 +305,20 @@ VALUES (pg_temp.uid(8, 6), pg_temp.uid(1, 1), pg_temp.uid(2, 1), pg_temp.uid(4, 
 
 DO $$
 DECLARE
-  v_rows text;
   v_version integer;
 BEGIN
-  SELECT string_agg(DISTINCT coalesce(a.show_remaining::text, 'null'), ',') INTO v_rows
-  FROM public.get_show_class_judge_day_availability(pg_temp.uid(1, 1)) a;
-  IF v_rows IS DISTINCT FROM '0' THEN
-    RAISE EXCEPTION 'FAIL 9 show_remaining at the total: %', v_rows;
+  IF pg_temp.show_remaining() IS DISTINCT FROM '0|0' THEN
+    RAISE EXCEPTION 'FAIL 9 show_remaining at the total: %', pg_temp.show_remaining();
   END IF;
   UPDATE public.shows SET max_total_entries = 5 WHERE id = pg_temp.uid(1, 1);
-  SELECT string_agg(DISTINCT coalesce(a.show_remaining::text, 'null'), ',') INTO v_rows
-  FROM public.get_show_class_judge_day_availability(pg_temp.uid(1, 1)) a;
-  IF v_rows IS DISTINCT FROM '2' THEN
-    RAISE EXCEPTION 'FAIL 9 show_remaining with two left: %', v_rows;
+  IF pg_temp.show_remaining() IS DISTINCT FROM '2|2' THEN
+    RAISE EXCEPTION 'FAIL 9 show_remaining with two left: %', pg_temp.show_remaining();
   END IF;
   UPDATE public.shows SET max_total_entries = NULL WHERE id = pg_temp.uid(1, 1);
-  SELECT string_agg(DISTINCT coalesce(a.show_remaining::text, 'null'), ',') INTO v_rows
-  FROM public.get_show_class_judge_day_availability(pg_temp.uid(1, 1)) a;
-  IF v_rows IS DISTINCT FROM 'null' THEN
-    RAISE EXCEPTION 'FAIL 9 show_remaining with no limit: %', v_rows;
+  IF pg_temp.show_remaining() IS DISTINCT FROM 'null|null' THEN
+    RAISE EXCEPTION 'FAIL 9 show_remaining with no limit: %', pg_temp.show_remaining();
   END IF;
-  RAISE NOTICE 'PASS 9 the cart read reports the show''s spots left, NULL with no limit';
+  RAISE NOTICE 'PASS 9 both reads report the show''s spots left, NULL with no limit';
 
   -- At the total, the caller asks to move dog 1 from class 4 to class 3: it adds nobody.
   UPDATE public.shows SET max_total_entries = 3 WHERE id = pg_temp.uid(1, 1);

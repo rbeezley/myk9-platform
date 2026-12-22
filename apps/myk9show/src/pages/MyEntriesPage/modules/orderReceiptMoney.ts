@@ -75,6 +75,52 @@ function payAtShowDueCents(order: MyEntry): number {
   return order.balance?.payAtShowDueCents ?? Math.round(order.totalFee * 100);
 }
 
+/** The card-derived receipt's Payment Status badge: its words and its colour. */
+export interface CardReceiptPaymentStatus {
+  label: string;
+  tone: 'paid' | 'pending';
+}
+
+/**
+ * Whether the order still owes anything, by the balance's own amounts: a past
+ * show's pending row drops out of the pay prompts but
+ * still counts in the balance, and that debt is still owed.
+ */
+function stillOwes(balance: NonNullable<MyEntry['balance']>): boolean {
+  return balance.onlineDueCents > 0 || balance.payAtShowDueCents > 0;
+}
+
+/**
+ * The Payment Status badge on the card-derived receipt (MYK9-3325).
+ *
+ *  - A move-up whose money root has not replicated has a balance nobody can
+ *    vouch for: either the balance says so, or there is none although class
+ *    rows arrived (every root unresolved). The badge then claims nothing paid
+ *    or settled and reads "Pending". With no class rows at all (the
+ *    documented partial-replication window) it keeps the order's own status.
+ *  - Any money still owed reads "Pending", whatever the order's status says.
+ *  - Otherwise the badge prints the show header's words (`settledOrderFacts`),
+ *    so a class waiting on the waitlist with nothing paid reads "Nothing due
+ *    now", never "Pending". Only an open waitlist offer ("Payment needed")
+ *    keeps the pending colour.
+ */
+export function cardReceiptPaymentStatus(
+  order: MyEntry,
+  orderIsPaid: boolean
+): CardReceiptPaymentStatus {
+  const pending: CardReceiptPaymentStatus = { label: 'Pending', tone: 'pending' };
+  if (!order.balance && order.classes.length === 0) {
+    return orderIsPaid ? { label: 'Paid', tone: 'paid' } : pending;
+  }
+  if (!order.balance || order.balance.moneyRootUnresolved) return pending;
+  if (stillOwes(order.balance)) return pending;
+  const facts = settledOrderFacts([order]);
+  return {
+    label: facts.join(' · '),
+    tone: facts.includes('Payment needed') ? 'pending' : 'paid',
+  };
+}
+
 export function describeOrderReceiptMoney(order: MyEntry): string {
   const online = onlineDueCents(order);
   const atShow = payAtShowDueCents(order);

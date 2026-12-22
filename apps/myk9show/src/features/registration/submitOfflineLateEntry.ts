@@ -269,12 +269,16 @@ export async function submitOfflineLateEntry({
   }
 
   // MYK9-3109: queued before anything else of this entry, and every entry waits for them.
+  // Only the dogs with a class: the ones the ticks covered and the owner was checked for.
+  const enteredDogIds = [
+    ...new Set(classSelections.filter(s => s.selectedClasses.length > 0).map(s => s.dogId)),
+  ];
   const waiverMutationIds = paperWaivers
     ? await queuePaperWaivers({
         showId,
-        dogIds: [...dependencyIdsByDog.keys()],
+        dogIds: enteredDogIds,
         filing: paperWaivers,
-        dependsOn: [...new Set([...dependencyIdsByDog.values()].flat())],
+        dependsOn: [...new Set(enteredDogIds.flatMap(id => dependencyIdsByDog.get(id) ?? []))],
       })
     : [];
 

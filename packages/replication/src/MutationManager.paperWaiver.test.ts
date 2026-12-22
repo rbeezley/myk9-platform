@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { databaseManager, REPLICATION_STORES } from './core/DatabaseManager';
 import type { Logger } from './dependencies';
 import { MutationManager } from './MutationManager';
+import { remapDogIdReferences } from './mutation-row-sync';
 import { createMutationManagerTestDb } from './test-utils/createMutationManagerTestDb';
 
 const RPC = 'record_waiver_acceptances';
@@ -79,6 +80,11 @@ describe('MutationManager: an entry waits for its queued paper waiver (MYK9-3109
     vi.restoreAllMocks();
   });
 
+  it('follows a dog added offline to the id the server already holds for it', () => {
+    const remapped = remapDogIdReferences({ p_dog_ids: ['local', 'other'] }, 'local', 'server');
+    expect(remapped).toEqual({ data: { p_dog_ids: ['server', 'other'] }, changed: true });
+  });
+
   it('holds the entry behind a refused waiver and sends it once the waiver is discarded', async () => {
     const args = { p_method: 'paper', p_waiver_version_ids: ['v-1'] };
     const waiverId = await manager.queueMutation(
@@ -88,7 +94,7 @@ describe('MutationManager: an entry waits for its queued paper waiver (MYK9-3109
       args,
       undefined,
       undefined,
-      { name: RPC, args },
+      { name: RPC },
       false
     );
     await manager.queueMutation(

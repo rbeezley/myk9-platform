@@ -175,7 +175,11 @@ export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
     detail.mutations.length > 0 &&
     detail.mutations.every(m => m.rpc?.name === RECORD_WAIVER_ACCEPTANCES_RPC)
   ) {
-    return "We couldn't record a paper waiver, so its entry has not been sent and is still saved on this device. Try again, or discard the waiver to send the entry without it. The entry is still refused if the show needs that waiver.";
+    // One write per waiver, and Discard drops every one in this notice.
+    const count = detail.mutations.length;
+    return count > 1
+      ? `We couldn't record ${count} paper waivers, so the entries waiting on them have not been sent and are still saved on this device. Try again, or discard all ${count} waivers to send those entries without them. An entry is still refused if the show needs a waiver it is missing.`
+      : "We couldn't record a paper waiver, so the entries waiting on it have not been sent and are still saved on this device. Try again, or discard the waiver to send them without it. An entry is still refused if the show needs that waiver.";
   }
   if (detail.count === 1 && first) {
     return `We couldn't ${actionLabel(first.operation)} this ${objectLabel(first.tableName)}. Try again or discard this change.`;

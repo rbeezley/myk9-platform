@@ -188,6 +188,8 @@ describe('submitOfflineLateEntry', () => {
           trialId: 'trial-1',
           selectedClasses: [{ classId: 'class-1' }, { classId: 'class-2' }],
         },
+        // Picked but in no class: not entered, so no acceptance is filed for it.
+        { dogId: 'dog-2', trialId: 'trial-1', selectedClasses: [] },
       ],
       handlerAssignments: {},
       paperWaivers: { waiverVersionIds: ['v-3'], signerPersonId: 'owner-1' },

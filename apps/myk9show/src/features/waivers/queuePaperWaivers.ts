@@ -39,7 +39,8 @@ export async function queuePaperWaivers(input: {
         args,
         input.dependsOn.length > 0 ? [...input.dependsOn] : undefined,
         undefined,
-        { name: RECORD_WAIVER_ACCEPTANCES_RPC, args },
+        // No rpc.args: the upload sends `data`, which a reconciled dog's new id is written into.
+        { name: RECORD_WAIVER_ACCEPTANCES_RPC },
         true,
         undefined,
         input.showId

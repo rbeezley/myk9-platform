@@ -110,6 +110,8 @@ async function expectShowToolsClearOfBell(page: Page) {
   const nav = page.locator('nav');
   const tools = nav.getByTestId('header-actions-trigger');
   await expect(tools).toContainText('Show tools', { timeout: 60_000 });
+  // A hidden button has an empty box, which can overlap nothing.
+  await expect(tools).toBeVisible();
   const bell = nav.getByRole('button', { name: /^Message Center \d+\+? unread$/ });
   await expect(bell).toBeVisible({ timeout: 60_000 });
   const badge = bell.locator('span');
@@ -202,6 +204,14 @@ test('375x812: the Check-in desk shows every dog name whole', async ({ page }) =
       const el = [...card.querySelectorAll('p')].find(p => p.textContent === name);
       const problems: string[] = [];
       if (!el) return { name, problems: ['the name is not on the card'] };
+      // A hidden name has an empty box, which would pass every check below.
+      const drawn = el.getBoundingClientRect();
+      if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) {
+        return { name, problems: ['the name is hidden'] };
+      }
+      if (drawn.width === 0 || drawn.height === 0) {
+        return { name, problems: ['the name has no size'] };
+      }
       if (el.scrollWidth > el.clientWidth) problems.push('clipped sideways');
       if (el.scrollHeight > el.clientHeight) problems.push('clipped top or bottom');
       // A squeezed column breaks words apart ("Wil/low"), which clips nothing but is unreadable.

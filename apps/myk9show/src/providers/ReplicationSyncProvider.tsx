@@ -524,8 +524,16 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
               };
             }
           });
+        const publishOutcome = (result: Awaited<ReturnType<typeof download>>) => {
+          if (signal.aborted) return;
+          const { tableStatusUpdates } = classifyTableSyncResults([result], isAbortSyncError);
+          setStatus(prev => ({
+            ...prev,
+            tablesStatus: { ...prev.tablesStatus, ...tableStatusUpdates },
+          }));
+        };
         const syncResults = firstDownload
-          ? await runInBatches(selectedTables, download, signal)
+          ? await runInBatches(selectedTables, download, signal, publishOutcome)
           : await Promise.all(selectedTables.map(download));
 
         if (signal.aborted) {

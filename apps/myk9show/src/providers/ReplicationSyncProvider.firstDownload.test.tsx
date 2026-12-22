@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
     started: [] as string[],
     waiting: [] as Array<() => void>,
     metadata: null as { lastIncrementalSyncAt: number } | null,
+    failing: new Set<string>(),
   };
   const makeTable = (name: string) => ({
     name,
@@ -27,7 +28,7 @@ const mocks = vi.hoisted(() => {
       gate.inFlight--;
       return {
         tableName: name,
-        success: true,
+        success: !gate.failing.has(name),
         operation: 'incremental-sync',
         rowsAffected: 0,
         duration: 0,
@@ -148,6 +149,7 @@ describe('ReplicationSyncProvider first download (MYK9-3354)', () => {
     mocks.gate.started.length = 0;
     mocks.gate.waiting.length = 0;
     mocks.gate.metadata = null;
+    mocks.gate.failing.clear();
     mocks.upload.mockReset().mockResolvedValue([]);
     mocks.entries.getAllLocalIds.mockReset().mockResolvedValue(new Set());
   });
@@ -173,6 +175,18 @@ describe('ReplicationSyncProvider first download (MYK9-3354)', () => {
     });
     await waitFor(() => expect(latest!.status.isSyncing).toBe(false));
     expect(mocks.gate.started).toHaveLength(12);
+  });
+
+  it('publishes a failed table at once, while later batches are still held back', async () => {
+    mocks.gate.failing.add('shows');
+    await startPass();
+    await waitFor(() => expect(mocks.gate.started).toEqual(FIRST_BATCH));
+    await act(async () => {
+      mocks.gate.waiting.shift()!();
+    });
+    await waitFor(() => expect(latest!.status.tablesStatus.shows).toBe('error'));
+    expect(latest!.status.isSyncing).toBe(true);
+    expect(mocks.gate.started).toEqual(FIRST_BATCH);
   });
 
   it('starts a device with saved data in table order with no batching', async () => {

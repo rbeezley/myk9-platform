@@ -132,7 +132,8 @@ export function waitBeforeFirstDownload(signal: AbortSignal): Promise<void> {
 export async function runInBatches<T extends { name: string }, R>(
   items: readonly T[],
   run: (item: T) => Promise<R>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  onSettled?: (result: R) => void
 ): Promise<R[]> {
   const batchOf = (name: string) => {
     const index = FIRST_DOWNLOAD_BATCHES.findIndex(batch =>
@@ -149,7 +150,11 @@ export async function runInBatches<T extends { name: string }, R>(
     const started: Array<Promise<R>> = [];
     items.forEach((item, i) => {
       if (batchOf(item.name) !== batch) return;
-      const result = run(item);
+      // Each outcome is reported as it lands, so a later batch's wait never hides a failure.
+      const result = run(item).then(settled => {
+        onSettled?.(settled);
+        return settled;
+      });
       results[i] = result;
       started.push(result);
     });

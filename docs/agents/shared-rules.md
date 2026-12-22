@@ -116,7 +116,7 @@ Mechanics: `docs/reference/git-workflow.md`.
 4. **Leave the local branch.** Claude Code cannot delete it; Codex may, only after `git rev-parse <branch>` equals the merged PR's `headRefOid`.
 5. **Worktree removal is the final command of cleanup**, run from a path that still exists.
 6. **Before a destructive history rewrite** (`reset --hard`, rebase drops, force-push), check for uncommitted edits; they get wiped.
-7. **Own a merge through completion:** re-check against current `main`, verify, and monitor until it merges or hits a real blocker. A red check whose run predates the `main` fix: merge `origin/main` in and push, which is a new head, so the review gate runs again. Stop for the user only on a failure that is unrelated, risky to fix, or a product decision.
+7. **Own a merge through completion:** verify and monitor until it merges or hits a real blocker. **Push once per review round**, fixes batched, and **merge `origin/main` into a PR only on a conflict** (owner, 2026-12-22): every push reruns every check, and a clash with newer code shows on `main`'s own run. One exception: a red check whose run predates the `main` fix needs `main` merged in, which is a new head, so the review gate runs again. Stop for the user only on a failure that is unrelated, risky to fix, or a product decision.
 
 ## Database Migrations
 

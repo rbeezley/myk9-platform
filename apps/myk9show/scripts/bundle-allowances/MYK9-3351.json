@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3351",
+  "kb": 3,
+  "reason": "The day chart on the site-admin health page, its controls and table add 1.7 KB to the lazy route; recharts was already in the bundle."
+}

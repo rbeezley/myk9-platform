@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import type { PresenceSummary } from '@/features/admin-system-health/usePresenceSummary';
 
@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
 vi.mock('@/features/admin-system-health/usePresenceSummary', () => ({
   usePresenceSummary: () => state.value,
 }));
+// The day chart has its own tests (ActiveUsersDay.test.tsx).
+vi.mock('./ActiveUsersDay', () => ({ ActiveUsersDay: () => null }));
 
 import { ActiveUsersCard } from './ActiveUsersCard';
 
@@ -22,8 +24,12 @@ describe('ActiveUsersCard', () => {
     };
   });
 
+  const openLists = () =>
+    fireEvent.click(screen.getByRole('button', { name: /Compare days and shows/ }));
+
   it('says nothing is recorded yet instead of an empty table', () => {
     render(<ActiveUsersCard />);
+    openLists();
     expect(screen.getByText(/No activity recorded yet/)).toBeInTheDocument();
     expect(screen.getByText(/No show has recorded activity yet/)).toBeInTheDocument();
   });
@@ -52,8 +58,9 @@ describe('ActiveUsersCard', () => {
       ],
     };
     render(<ActiveUsersCard />);
+    openLists();
     expect(screen.getByText('12')).toBeInTheDocument();
-    expect(screen.getByText('2026-12-13')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sun, Dec 13/ })).toBeInTheDocument();
     expect(
       screen.getByText(/100 people entered, up to 50 online at once \(50% of entered\)/)
     ).toBeInTheDocument();

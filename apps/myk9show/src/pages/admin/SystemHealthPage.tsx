@@ -105,7 +105,7 @@ function PageShell({ children }: { children: React.ReactNode }) {
             System health
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Automated checks against the live platform. Times are Eastern.
+            Automated checks against the live platform. Check times are Eastern.
           </p>
         </header>
         {children}
@@ -449,6 +449,8 @@ export default function SystemHealthPage() {
           onRunNow={() => void runHealthCheck.mutateAsync()}
         />
 
+        <ActiveUsersCard />
+
         <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_340px]">
           {/* min-w-0: a grid item defaults to min-width:auto, so without this the
               track refuses to shrink below the widest row and the checks list
@@ -511,7 +513,6 @@ export default function SystemHealthPage() {
             <OperatorAlertsSection />
             <PhoneAlertsCard now={now} confirmation={testConfirmation} />
             <WaitingForApprovalCard />
-            <ActiveUsersCard />
             <QuerySpeedCard />
             <CoverageCard unprovableChecks={unprovableChecks} />
             <EnvironmentCard source={latest?.source ?? ''} migrationsDetail={migrationsDetail} />

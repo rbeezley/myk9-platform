@@ -130,7 +130,7 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
     await expect(page.getByRole('button', { name: /^Next/ })).toBeEnabled();
 
     await page.getByRole('button', { name: /^Next/ }).click();
-    await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
       timeout: 10000,
     });
   });

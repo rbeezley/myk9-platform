@@ -1,7 +1,7 @@
 /**
  * The accessible-name shape of a registration-wizard CLASS chip, in one place.
  *
- * The Select Classes step names each chip `Enter <dog> in <element> <level>`
+ * The class step names each chip `Enter <dog> in <element> <level>`
  * (MYK9-1181), while the Select Dogs rows keep `Select <dog>`. The two shapes
  * must stay disjoint: a class-chip locator that also matched a dog row would
  * click the wrong control. An already-entered chip reads `<dog> is already

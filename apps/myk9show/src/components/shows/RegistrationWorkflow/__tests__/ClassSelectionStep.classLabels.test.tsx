@@ -244,6 +244,13 @@ function renderStep(props: { workflowMode?: WorkflowMode; selectedDogs?: string[
   );
 }
 
+/** The label's text as a screen reader names it: the hidden price is left out. */
+function spokenLabel(checkbox: Element): string | undefined {
+  const label = checkbox.closest('label')?.cloneNode(true) as HTMLElement | undefined;
+  label?.querySelectorAll('[aria-hidden="true"]').forEach(node => node.remove());
+  return label?.textContent?.trim();
+}
+
 describe('ClassSelectionStep — chip labels (MYK9-489)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -264,7 +271,7 @@ describe('ClassSelectionStep — chip labels (MYK9-489)', () => {
     expect(await screen.findByText('Advanced')).toBeInTheDocument();
     const names = screen
       .getAllByRole('checkbox')
-      .map(node => node.getAttribute('aria-label') ?? node.closest('label')?.textContent?.trim());
+      .map(node => node.getAttribute('aria-label') ?? spokenLabel(node));
 
     expect(names).toHaveLength(2);
     expect(new Set(names).size).toBe(2);
@@ -303,7 +310,7 @@ describe('ClassSelectionStep — UKC level order (MYK9-825)', () => {
     await screen.findByText('Novice A');
     const names = screen
       .getAllByRole('checkbox')
-      .map(node => node.getAttribute('aria-label') ?? node.closest('label')?.textContent?.trim());
+      .map(node => node.getAttribute('aria-label') ?? spokenLabel(node));
 
     expect(names).toEqual([
       'Enter Rex in Vehicle Novice A',
@@ -325,9 +332,7 @@ const THREE_NOVICES: SeedClass[] = ['Container', 'Interior', 'Exterior'].map(ele
 
 /** The name a screen reader computes for a checkbox: aria-label, else its label. */
 const accessibleNames = () =>
-  screen
-    .getAllByRole('checkbox')
-    .map(node => node.getAttribute('aria-label') ?? node.closest('label')?.textContent?.trim());
+  screen.getAllByRole('checkbox').map(node => node.getAttribute('aria-label') ?? spokenLabel(node));
 
 describe('ClassSelectionStep — checkbox names carry element, level and dog (MYK9-1181)', () => {
   beforeEach(() => {

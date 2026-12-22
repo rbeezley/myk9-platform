@@ -169,7 +169,7 @@ test.describe('Number-first Add Dog: a held entry is listed, kept off Show Desk 
 
     await test.step('3. the dog is entered in Interior Novice B with the secretary paying', async () => {
       await page.getByRole('button', { name: /next/i }).click();
-      await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+      await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
         timeout: 15_000,
       });
       const chip = page.getByRole('checkbox', {

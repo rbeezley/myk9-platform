@@ -179,7 +179,7 @@ async function searchAndSelectDog(page: Page) {
 }
 
 async function selectFirstContainerClass(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
     timeout: 10000,
   });
 
@@ -192,7 +192,7 @@ async function selectFirstContainerClass(page: Page) {
     .getByRole('checkbox', { name: classChipNameForLevel(CLASS_LEVEL) })
     .first()
     .click();
-  await expect(page.getByText(/1 selected/).first()).toBeVisible();
+  await expect(page.getByText(/^1 new$/).first()).toBeVisible();
 }
 
 test('reaches payment with one selected dog and one selected class', async ({ page }) => {

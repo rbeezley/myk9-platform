@@ -230,7 +230,8 @@ describe('ClassSelectionStep: a class with its own fee (MYK9-3160)', () => {
       />
     );
 
-    expect(await screen.findByText(/\$\d+\/class/)).toBeInTheDocument();
+    const prices = await screen.findAllByText(/^\$\d+$/);
+    expect(new Set(prices.map(node => node.textContent)).size).toBe(1);
     expect(screen.queryByText('$42')).not.toBeInTheDocument();
   });
 });

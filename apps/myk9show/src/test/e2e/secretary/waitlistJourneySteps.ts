@@ -69,9 +69,9 @@ export async function joinFullClassAsWillow(exhibitor: Page, admin: SupabaseClie
   await exhibitor.getByRole('checkbox', { name: /^Select Willow$/ }).click();
   await exhibitor.getByRole('button', { name: /^Next$/ }).click();
 
-  await expect(exhibitor.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible(
-    { timeout: 15_000 }
-  );
+  await expect(exhibitor.getByRole('heading', { name: /^Classes for / })).toBeVisible({
+    timeout: 15_000,
+  });
   const card = exhibitor.locator('.myk9-element-card').filter({ hasText: CLASS_LABEL });
   await expect(card.getByText('Full: join waitlist')).toBeVisible({ timeout: 15_000 });
   const chip = chipById(exhibitor, `chip-${FULL_CLASS_ID}`);

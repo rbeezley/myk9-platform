@@ -30,22 +30,22 @@ describe('TrialSection', () => {
     expect(screen.queryByText('scent_work')).not.toBeInTheDocument();
   });
 
-  it('shows selected count when > 0', () => {
+  it('shows the new count when > 0', () => {
     render(
       <TrialSection {...defaultProps}>
         <div />
       </TrialSection>
     );
-    expect(screen.getByText('3 selected')).toBeInTheDocument();
+    expect(screen.getByText('3 new')).toBeInTheDocument();
   });
 
-  it('shows "0 selected" in muted style when count is 0', () => {
+  it('shows "0 new" in muted style when count is 0', () => {
     render(
       <TrialSection {...defaultProps} selectedCount={0}>
         <div />
       </TrialSection>
     );
-    expect(screen.getByText('0 selected')).toBeInTheDocument();
+    expect(screen.getByText('0 new')).toBeInTheDocument();
   });
 
   it('renders children when expanded', () => {
@@ -138,11 +138,7 @@ describe('TrialSection - day of the week (MYK9-564)', () => {
       );
 
       expect(screen.getByText('Trial 1')).toBeInTheDocument();
-      // The separator lives in the text node, not in CSS, so it reaches the
-      // button's accessible name - and under `flex-wrap` the two halves can
-      // land on separate lines, where proximity alone stops carrying the
-      // relationship between them.
-      expect(screen.getByText('· Friday, Oct 30')).toBeInTheDocument();
+      expect(screen.getByText('Friday, Oct 30')).toBeInTheDocument();
     });
 
     it('reads the written calendar day out of a midnight-UTC round-trip', () => {
@@ -158,7 +154,7 @@ describe('TrialSection - day of the week (MYK9-564)', () => {
         </TrialSection>
       );
 
-      expect(screen.getByText('· Saturday, Oct 31')).toBeInTheDocument();
+      expect(screen.getByText('Saturday, Oct 31')).toBeInTheDocument();
     });
 
     it('renders the trial name alone when the trial has no date', () => {

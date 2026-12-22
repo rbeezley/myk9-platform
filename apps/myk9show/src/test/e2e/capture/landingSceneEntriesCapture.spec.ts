@@ -277,7 +277,7 @@ test('captures the Entries open scene on the exhibitor’s phone and the secreta
     await clickClearOfStickyChrome(page, page.getByRole('button', { name: /^Next$/ }));
 
     await stage('the classes step', page, async () => {
-      await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+      await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
         timeout: 30_000,
       });
       await waitForChipsToSettle(page);
@@ -288,13 +288,13 @@ test('captures the Entries open scene on the exhibitor’s phone and the secreta
           page.locator(`[id="${idSelector}"], label:has([id="${idSelector}"]) [role="checkbox"]`)
         );
       await expect(fullCheckbox, 'the seeded full class must render').toBeVisible();
-      // The chip's wrapper holds the label, the reason and the Full badge as siblings; nested
-      // wrappers match too, so the last in the document is the innermost.
-      const fullChip = page.locator('div.flex.flex-col.gap-1').filter({ has: fullCheckbox }).last();
+      // The class row holds the label, the reason and the Full badge as siblings.
+      const fullChip = page.locator('.myk9-class-row').filter({ has: fullCheckbox });
       await expect(fullChip.getByText('Full', { exact: true })).toBeVisible();
       const describedBy = await fullCheckbox.getAttribute('aria-describedby');
       expect(describedBy, 'a full chip carries its reason').toBeTruthy();
-      await expect(page.locator(`#${describedBy}`)).toContainText(/is full/);
+      // The description is the price, then the reason.
+      await expect(page.locator(`#${describedBy?.split(' ').pop()}`)).toContainText(/is full/);
       await scrollToMiddle(fullChip);
       await page.waitForTimeout(800);
       await shoot('phone', page, phoneShots, 'classes', { chip: fullChip });
@@ -338,7 +338,7 @@ test('captures the Entries open scene on the exhibitor’s phone and the secreta
         .locator('visible=true')
         .first();
       await expect(pay).toBeVisible({ timeout: 30_000 });
-      // The "added to your entry" toasts out of the way, and the chosen card method in view
+      // Any toasts out of the way, and the chosen card method in view
       // above the button, with the sentence that says where it goes.
       for (const close of await page.getByRole('button', { name: 'Close toast' }).all()) {
         await close.click().catch(() => {});

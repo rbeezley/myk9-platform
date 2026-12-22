@@ -86,7 +86,7 @@ async function droppedOnNextLoad(page: Page, fullClassId: string, fullClassName:
   try {
     await signInAsExhibitor(page, `/shows/${SHOW_ID}/register`);
     await selectFirstDogAndContinue(page);
-    await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
       timeout: 30_000,
     });
     await waitForChipsToSettle(page);
@@ -131,7 +131,7 @@ async function droppedOnNextLoad(page: Page, fullClassId: string, fullClassName:
 
     // The next load reconciles the cart on the server, before Payment is reachable.
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
       timeout: 30_000,
     });
     // "it" for one removed line, "them" when the capped day also filled the valid line's class.

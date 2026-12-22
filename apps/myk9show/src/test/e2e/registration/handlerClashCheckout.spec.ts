@@ -117,9 +117,9 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
       await exhibitor.getByRole('checkbox', { name: /^Select Ranger$/ }).click();
       await exhibitor.getByRole('button', { name: /^Next$/ }).click();
 
-      await expect(
-        exhibitor.getByRole('heading', { name: 'Select Classes', exact: true })
-      ).toBeVisible({ timeout: 15_000 });
+      await expect(exhibitor.getByRole('heading', { name: /^Classes for / })).toBeVisible({
+        timeout: 15_000,
+      });
       await selectClassFor(exhibitor, 'Willow');
       await selectClassFor(exhibitor, 'Ranger');
     });

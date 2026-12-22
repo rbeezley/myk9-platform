@@ -14,7 +14,7 @@ const read = (rel: string) => readFileSync(path.join(dir, rel), 'utf8');
 
 const dogStep = read('DogSelectionStep.tsx');
 const classComponents = read('ClassSelectionStep.components.tsx');
-const classStep = read('ClassSelectionStep.tsx');
+const dogSwitcher = read('ClassSelectionStep.dogSwitcher.tsx');
 const confirmation = read('ConfirmationStep.tsx');
 const summary = read('EntriesPanel/EntriesPanel.totals.tsx');
 const css = readFileSync(
@@ -58,13 +58,13 @@ describe('registration steps — mobile responsive guards', () => {
     expect(dogStep).not.toContain('h-[55vh]');
   });
 
-  it('the dog-tab strip can scroll horizontally instead of overflowing', () => {
-    expect(classStep).toContain('overflow-x-auto');
+  it('the dog buttons wrap instead of overflowing', () => {
+    const list = dogSwitcher.slice(dogSwitcher.indexOf('<TabsList'));
+    expect(list.slice(0, list.indexOf('>'))).toContain('flex-wrap');
   });
 
-  it('level chips keep a 44px tap height on phones', () => {
-    // Inside the max-width:480px block, the chip must not shrink below 44px tall.
-    const mobileBlock = css.slice(css.indexOf('max-width: 480px'));
-    expect(mobileBlock).toContain('min-height: 44px');
+  it('class rows keep a tap height of at least 44px at every width', () => {
+    const row = css.slice(css.indexOf('.myk9-level-chip {'));
+    expect(row.slice(0, row.indexOf('}'))).toContain('min-height: 56px');
   });
 });

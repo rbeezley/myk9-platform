@@ -208,7 +208,7 @@ describe('ClassSelectionStep "Add required registration" registry (MYK9-3009)', 
   it('opens the same panel from the readiness note on the dog tab (MYK9-3093)', async () => {
     setupStepMocks({ registryId: 'AKC', held: ['UKC'] });
     const { user } = renderStep({ workflowMode: 'exhibitor' });
-    expect(await screen.findByText('1 step to enter')).toBeInTheDocument();
+    expect(await screen.findByTestId('dog-readiness-note')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Fix registration' }));
     expect(
       await screen.findByRole('combobox', { name: /Registration Organization/ })

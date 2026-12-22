@@ -249,11 +249,12 @@ describe("ClassSelectionStep — the owner's address on AKC classes (MYK9-1010)"
     );
   });
 
-  it('puts a "1 step to enter" chip on the dog tab and a fix button in its panel (MYK9-3093)', async () => {
+  it('names what one dog still needs, with a fix button and no tab bar (MYK9-3093)', async () => {
     setupStepMocks({ owner: NO_STREET_OR_ZIP });
     renderStep({ workflowMode: 'exhibitor' });
 
-    expect(await screen.findByText('1 step to enter')).toBeInTheDocument();
+    expect(await screen.findByTestId('dog-readiness-note')).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByTestId('dog-readiness-note')).toHaveTextContent(/needs your address/i);
     const fix = screen.getByRole('link', { name: 'Fix address' });
     expect(fix).toHaveAttribute('href', '/account?section=profile');
@@ -480,10 +481,15 @@ describe('ClassSelectionStep — wording for a secretary keying in an entry (MYK
     });
   }
 
+  async function openLevelAdvice() {
+    (await screen.findByRole('button', { name: 'Which level should I pick?' })).click();
+  }
+
   it('gives the exhibitor the class-choice advice, and the secretary none', async () => {
     setupStepMocks({ owner: COMPLETE });
     addNoviceClass();
     const { unmount } = renderStep({ workflowMode: 'exhibitor' });
+    await openLevelAdvice();
     expect(await screen.findByText(NOVICE_ADVICE)).toBeInTheDocument();
     unmount();
 
@@ -498,6 +504,7 @@ describe('ClassSelectionStep — wording for a secretary keying in an entry (MYK
     setupStepMocks({ owner: COMPLETE });
     renderStep({ workflowMode: 'exhibitor' });
 
+    await openLevelAdvice();
     expect(await screen.findByText(/does not list a Novice class/)).toBeInTheDocument();
     expect(screen.queryByText(NOVICE_ADVICE)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'show details' })).toHaveAttribute(

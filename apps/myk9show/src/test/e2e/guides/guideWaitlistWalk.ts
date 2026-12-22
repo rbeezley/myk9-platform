@@ -56,9 +56,9 @@ export async function walkWaitlistScreens(
   await exhibitor.goto(`/shows/${SHOW_ID}/register`);
   await exhibitor.getByRole('checkbox', { name: /^Select Willow$/ }).click();
   await exhibitor.getByRole('button', { name: /^Next$/ }).click();
-  await expect(exhibitor.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible(
-    { timeout: 15_000 }
-  );
+  await expect(exhibitor.getByRole('heading', { name: /^Classes for / })).toBeVisible({
+    timeout: 15_000,
+  });
   const card = exhibitor
     .locator('.myk9-element-card')
     .filter({ hasText: /Handler Discrimination/ });
@@ -66,12 +66,8 @@ export async function walkWaitlistScreens(
   await seen('exhibitor: register, full class');
 
   await clickClearOfStickyChrome(exhibitor, chipById(exhibitor, `chip-${FULL_CLASS_ID}`));
-  // The selection toast is transient: it is read right after the click, before the page moves on.
-  await exhibitor
-    .getByText('Added to your entry', { exact: true })
-    .first()
-    .waitFor({ timeout: 10_000 });
-  await seen('exhibitor: register, class selected', '[data-sonner-toast]', false);
+  await expect(card.getByText('On your waitlist request')).toBeVisible({ timeout: 10_000 });
+  await seen('exhibitor: register, class selected');
   await exhibitor.getByRole('button', { name: /^Next$/ }).click();
   await expect(exhibitor.getByRole('heading', { name: 'Payment Information' })).toBeVisible({
     timeout: 15_000,

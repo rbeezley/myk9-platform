@@ -101,7 +101,7 @@ async function removeAddedClass(page: Page, added: { id: string } | null) {
 let walkClass: { id: string; confirmed: boolean } | null = null;
 
 async function selectFirstClass(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
     timeout: 15000,
   });
   // Nothing addable is a legitimate state on shared staging: the walk then
@@ -141,7 +141,7 @@ async function releaseWalkClass(page: Page) {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
   }
-  const classes = page.getByRole('heading', { name: 'Select Classes', exact: true });
+  const classes = page.getByRole('heading', { name: /^Classes for / });
   const dogs = page.getByRole('heading', { name: 'Choose dogs to enter' });
   const dogOptions = page.locator('[role="checkbox"][aria-label^="Select "]');
   for (let hop = 0; hop < 3 && !(await classes.isVisible()); hop += 1) {
@@ -182,7 +182,7 @@ async function releaseWalkClass(page: Page) {
 }
 
 /** One Back on the sticky bar, then proof the wizard reached `heading`. */
-async function backToStep(page: Page, heading: string) {
+async function backToStep(page: Page, heading: string | RegExp) {
   await clickClearOfStickyChrome(page, page.getByRole('button', { name: /^Back$/ }));
   await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible({
     timeout: 15000,
@@ -237,11 +237,11 @@ test('registration wizard covers dog, class, and payment states', async ({ page 
   await assertWizardShell(page, consoleErrors);
 
   await selectFirstDog(page);
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible();
   await selectFirstClass(page);
   await expect(page.getByRole('heading', { name: 'Payment Information' })).toBeVisible();
 
-  await backToStep(page, 'Select Classes');
+  await backToStep(page, /^Classes for /);
   await backToStep(page, 'Choose dogs to enter');
   await expect(page.locator('[role="checkbox"][aria-checked="true"]').first()).toBeVisible();
 
@@ -614,7 +614,7 @@ test('the phone entries bar totals the cart without covering the class list', as
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAsExhibitor(page, `/shows/${SHOW_ID}/register`);
   await selectFirstDog(page);
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
     timeout: 15000,
   });
 
@@ -768,7 +768,7 @@ test('the desktop entries panel is the only place the total appears', async ({ p
   await page.setViewportSize({ width: 1440, height: 900 });
   await signInAsExhibitor(page, `/shows/${SHOW_ID}/register`);
   await selectFirstDog(page);
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
     timeout: 15000,
   });
 
@@ -948,7 +948,7 @@ for (const viewport of [
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await signInAsExhibitor(page, `/shows/${SHOW_ID}/register`);
     await selectFirstDog(page);
-    await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
       timeout: 15000,
     });
 
@@ -967,18 +967,16 @@ for (const viewport of [
       `the seeded full class (${FULL_CLASS_ID}) must render on this page — see the comment above this test`
     ).toBeVisible();
 
-    // The chip's wrapper (`div.flex.flex-col.gap-1`) holds the label, the
-    // reason text and the "Full" badge as SIBLINGS, not nested inside the
-    // label — `label:has(...)` alone times out looking for the badge text
-    // inside it. Scope to the wrapper, which is the closest ancestor that
-    // contains all three.
-    const chip = page.locator('div.flex.flex-col.gap-1').filter({ has: checkbox });
+    // The class row holds the label, the reason text and the "Full" badge as
+    // SIBLINGS, not nested inside the label, so scope to the row.
+    const chip = page.locator('.myk9-class-row').filter({ has: checkbox });
     await expect(chip.getByText('Full', { exact: true })).toBeVisible();
 
     const describedBy = await checkbox.getAttribute('aria-describedby');
     expect(describedBy, 'a full chip must carry an accessible description').toBeTruthy();
 
-    const reason = page.locator(`#${describedBy}`);
+    // The description is the price, then the reason.
+    const reason = page.locator(`#${describedBy?.split(' ').pop()}`);
     await expect(reason).toBeVisible();
     await expect(reason).toContainText(/is full/);
 

@@ -44,9 +44,8 @@ describe('ElementCard — full chip reason (MYK9-515)', () => {
 
   it('attaches the reason to the chip for a screen reader', () => {
     renderCard([{ ...baseLevel, isFull: true, allowsWaitlist: false, fullReason: REASON }]);
-    const describedBy = screen.getByRole('checkbox').getAttribute('aria-describedby');
-    expect(describedBy).toBeTruthy();
-    expect(document.getElementById(describedBy!)?.textContent).toBe(REASON);
+    expect(screen.getByRole('checkbox').getAttribute('aria-describedby')).toContain('chip-reason-');
+    expect(screen.getByRole('checkbox')).toHaveAccessibleDescription(new RegExp(REASON));
   });
 
   it('shows the reason alongside the waitlist badge, which says nothing about why', () => {
@@ -64,10 +63,28 @@ describe('ElementCard — full chip reason (MYK9-515)', () => {
     expect(screen.getByText(waitlistReason)).toBeInTheDocument();
   });
 
+  it.each([
+    [{ allowsWaitlist: true }, 'On your waitlist request'],
+    [{ allowsWaitlist: false }, 'In your entry'],
+    [{ allowsWaitlist: true, isClassClosed: true }, 'In your entry'],
+  ])(
+    'promises a waitlist request on a selected full class only when one exists (%o)',
+    (flags, text) => {
+      renderCard([{ ...baseLevel, isSelected: true, isFull: true, fullReason: REASON, ...flags }]);
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+  );
+
+  it('lets a selected class that filled without a waitlist be unchecked', () => {
+    renderCard([{ ...baseLevel, isSelected: true, isFull: true, allowsWaitlist: false }]);
+    expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('renders nothing extra for a class that is not full', () => {
     renderCard([{ ...baseLevel, isFull: false, fullReason: REASON }]);
     expect(screen.queryByText(REASON)).not.toBeInTheDocument();
-    expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-describedby');
+    // The only description left is the class's price.
+    expect(screen.getByRole('checkbox')).toHaveAccessibleDescription(/^\$\d+$/);
   });
 
   it('suppresses the reason for a class the exhibitor is already entered in', () => {
@@ -108,8 +125,8 @@ describe('ElementCard — full chip reason (MYK9-515)', () => {
       true
     );
     expect(screen.getByText(REASON)).toBeInTheDocument();
-    const describedBy = screen.getByRole('checkbox').getAttribute('aria-describedby');
-    expect(document.getElementById(describedBy!)?.textContent).toBe(REASON);
+    expect(screen.getByRole('checkbox').getAttribute('aria-describedby')).toContain('chip-reason-');
+    expect(screen.getByRole('checkbox')).toHaveAccessibleDescription(new RegExp(REASON));
   });
 });
 

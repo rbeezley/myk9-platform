@@ -31,7 +31,7 @@ test('a cancelled checkout returns to the wizard with the selections intact and 
 }) => {
   await signInAsExhibitor(page, `/shows/${SHOW_ID}/register`);
   await selectFirstDogAndContinue(page);
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
     timeout: 20000,
   });
 
@@ -53,7 +53,7 @@ test('a cancelled checkout returns to the wizard with the selections intact and 
 
   // Back in the wizard for THIS show with the selections restored.
   await expect(page).toHaveURL(new RegExp(`/shows/${SHOW_ID}/register`));
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
     timeout: 30000,
   });
   await expect

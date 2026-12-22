@@ -4,13 +4,12 @@
  * The chip's checked state (`inCart || inSelection`) and the toggle's branch
  * (`findCartItem` alone) used two different predicates, so a chip that rendered
  * selected without a local cart row fell into the ADD path and the insert died
- * on `entry_cart_items_unique_dog_class_idx` (23505), leaving the cart badge
+ * on `entry_cart_items_unique_dog_class_idx` (23505), leaving the cart count
  * undercounting until the next cart reload.
  *
- * The cart badge on the dog tab is the assertion that matters: it is computed
- * from the real `cart.items` list (`getCartCountForDog`), so it moves only when
- * the DB-backed list does — it catches both a duplicate insert and a local list
- * that has fallen short of the DB.
+ * The app header's cart count is the assertion that matters: it is the length of
+ * the real `cart.items` list, so it catches both a duplicate insert and a local
+ * list that has fallen short of the DB.
  *
  * Nothing here opens a Stripe session or submits an entry, and the test
  * releases its own selection through the UI before it ends.
@@ -36,17 +35,11 @@ const SHOW_ID = 'dededede-0000-0000-0000-000000000011';
 
 const EVIDENCE = '../../.logs/evidence-530';
 
-/** The dog tab's cart badge, whose title reads "N class(es) in cart". */
-function cartBadgeCount(page: import('@playwright/test').Page) {
-  return page.locator('[title$="in your entry"], [title$="in your entry"] >> visible=true');
-}
-
+/** Rows in the cart itself, from the app header's badge: never the wizard's own selections. */
 async function cartCount(page: import('@playwright/test').Page): Promise<number> {
-  const badge = cartBadgeCount(page).first();
-  if ((await cartBadgeCount(page).count()) === 0) return 0;
-  const title = (await badge.getAttribute('title')) ?? '';
-  const match = /^(\d+) class/.exec(title);
-  return match ? Number(match[1]) : 0;
+  const badge = page.getByRole('button', { name: 'Entry in progress' });
+  if ((await badge.count()) === 0) return 0;
+  return Number.parseInt((await badge.textContent()) ?? '0', 10);
 }
 
 test('select, re-click to deselect, select again — no error, count correct throughout', async ({
@@ -60,7 +53,7 @@ test('select, re-click to deselect, select again — no error, count correct thr
 
   await signInAsExhibitor(page, `/shows/${SHOW_ID}/register`);
   await selectFirstDogAndContinue(page);
-  await expect(page.getByRole('heading', { name: 'Select Classes', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /^Classes for / })).toBeVisible({
     timeout: 30000,
   });
 
@@ -80,7 +73,7 @@ test('select, re-click to deselect, select again — no error, count correct thr
   ).toBeGreaterThan(0);
 
   // Read AFTER the chips settle, for the same reason: before the cart loads the
-  // badge reports 0 for a cart that is about to arrive holding rows.
+  // count reads 0 for a cart that is about to arrive holding rows.
   const baseline = await cartCount(page);
   await page.screenshot({ path: `${EVIDENCE}/01-before.png`, fullPage: true });
   const classId = await chipClassId(enabledClassChips(page).first());

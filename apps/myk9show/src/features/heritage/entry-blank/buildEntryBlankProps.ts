@@ -135,10 +135,15 @@ function entryFeeLine(show: ShowInput, classes: readonly ClassInput[]): string {
   if (showFee === null) return 'ask the trial secretary';
 
   const perClass = `${formatFee(showFee)} per class`;
-  const lastDay = earlyDiscountLastDay(show.early_discount_ends_on);
   const laterFee = show.day_of_show_fee ?? 0;
-  if (!lastDay || !(laterFee > showFee)) return perClass;
-  return `${perClass} through ${formatShortDate(lastDay)}, then ${formatFee(laterFee)}`;
+  if (!(laterFee > 0) || laterFee === showFee) return perClass;
+  const lastDay = earlyDiscountLastDay(show.early_discount_ends_on);
+  if (lastDay && laterFee > showFee) {
+    return `${perClass} through ${formatShortDate(lastDay)}, then ${formatFee(laterFee)}`;
+  }
+  // Checkout's day-of price also applies to any entry taken after entries close.
+  const from = show.entry_close_date ? 'after entries close' : 'from the first day of the show';
+  return `${perClass}, ${formatFee(laterFee)} ${from}`;
 }
 
 function formatShortDate(isoDate: string): string {

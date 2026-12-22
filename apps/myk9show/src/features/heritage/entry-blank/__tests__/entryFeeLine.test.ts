@@ -28,7 +28,16 @@ describe('buildEntryBlankProps — entry fee (MYK9-3386)', () => {
     }).fees.entryFee;
 
   it('states one per-class fee, with no discount for further entries', () => {
-    expect(entryFee({})).toBe('$25.00 per class');
+    expect(entryFee({ day_of_show_fee: null })).toBe('$25.00 per class');
+    expect(entryFee({ day_of_show_fee: 0 })).toBe('$25.00 per class');
+    expect(entryFee({ day_of_show_fee: 25 })).toBe('$25.00 per class');
+  });
+
+  it('states the day-of price checkout charges once entries close', () => {
+    expect(entryFee({ entry_close_date: '2026-06-03' })).toBe(
+      '$25.00 per class, $28.00 after entries close'
+    );
+    expect(entryFee({})).toBe('$25.00 per class, $28.00 from the first day of the show');
   });
 
   it('states the later price when the show has an early-entry discount date', () => {

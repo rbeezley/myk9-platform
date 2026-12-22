@@ -25,7 +25,8 @@ export interface SecondaryViewDef {
 
 const TOP_LEVEL_SECTIONS: TopLevelSectionDef[] = [
   { id: 'overview', label: 'Overview' },
-  { id: 'career', label: 'Career' },
+  { id: 'shows', label: 'Shows' },
+  { id: 'titles', label: 'Titles' },
   { id: 'records', label: 'Records' },
 ];
 
@@ -36,7 +37,7 @@ interface TopLevelSectionNavProps {
 }
 
 /**
- * Overview / Career / Records — always three short labels, so a fitted
+ * Overview / Shows / Titles / Records — always four short labels, so a fitted
  * segmented control reads cleanly at every audited viewport without needing
  * a narrow-container fallback.
  */
@@ -58,7 +59,7 @@ export const TopLevelSectionNav: React.FC<TopLevelSectionNavProps> = ({
           key={section.id}
           value={section.id}
           className={cn(
-            'inline-flex min-h-[48px] min-w-[92px] flex-1 items-center justify-center gap-1.5 px-2 py-2 text-sm font-medium sm:flex-none sm:min-w-max sm:px-6',
+            'inline-flex min-h-[48px] min-w-0 flex-auto items-center justify-center gap-1.5 px-1 py-2 text-sm font-medium sm:flex-none sm:min-w-max sm:px-6',
             'text-muted-foreground border-b-2 border-transparent rounded-none bg-transparent',
             'aria-selected:text-primary aria-selected:border-primary',
             'hover:text-foreground transition-colors whitespace-nowrap'
@@ -81,7 +82,7 @@ interface SecondaryViewNavProps {
 }
 
 /**
- * Container-aware secondary navigation for Career/Records. Renders a single
+ * Container-aware secondary navigation for Records. Renders a single
  * node that is reshaped by measured container width (via useElementWidth),
  * not viewport media queries and not two parallel CSS-hidden copies: a
  * fitted segmented control when there is room, an accessible <select> when

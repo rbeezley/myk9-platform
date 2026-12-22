@@ -9,7 +9,7 @@ import {
 } from './dogDetailsSections';
 
 /**
- * URL-synced Overview/Career/Records + secondary-view state for Dog Details.
+ * URL-synced tab and secondary-view state for Dog Details.
  * Wraps the pure dogDetailsSections model around react-router search params
  * so legacy `tab=` links, Back/Forward, refresh, and copied deep links all
  * resolve to a valid section/view.

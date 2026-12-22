@@ -27,6 +27,7 @@ import { WithdrawalPolicyDisclosure } from '@/features/payments/WithdrawalPolicy
 import { PlatformFeeSplitLines } from '@/features/payments/PlatformFeeSplitLines';
 import type { CartFulfillmentView } from '@/features/payments/cartFulfillmentView';
 import { CHECKOUT_HOLD_PAY_LINE } from '@/features/payments/checkoutHold';
+import { blockedCartKind } from '@/features/payments/cartFullReasonCopy';
 import { resolveEntryWindow } from '@/features/_shared/entryWindowMoment';
 import { MAX_TIMEOUT_MS } from '@/features/_shared/landing/entryOpenBoundary';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
@@ -132,6 +133,10 @@ export function CartSummary({
   const payableCount = fulfillment ? fulfillment.payableItems.length : itemCount;
   const waitlistCount = fulfillment?.waitlistItems.length ?? 0;
   const blockedCount = fulfillment?.blockedItems.length ?? 0;
+  // MYK9-3355: a line crowded out by earlier entries in this cart is not a closed wait list.
+  const blockedKind = fulfillment
+    ? blockedCartKind(fulfillment.blockedItems, fulfillment.fullReasonByItemId)
+    : 'no-waitlist';
   const subtotal = fulfillment ? fulfillment.payableSubtotalCents : getTotalEntryFees();
   // Recompute fee + total from the live rates (the store bakes the fallback
   // defaults; the server charges the platform_settings rates this hook reads).
@@ -195,8 +200,11 @@ export function CartSummary({
             <AlertCircle className="h-5 w-5 flex-shrink-0" />
             <div className="flex-1">
               <p className="text-sm font-medium">
-                {blockedCount === 1 ? 'A class is' : `${blockedCount} classes are`} full and not
-                accepting waitlist entries
+                {blockedKind === 'no-waitlist'
+                  ? `${blockedCount === 1 ? 'A class is' : `${blockedCount} classes are`} full and not accepting waitlist entries`
+                  : blockedKind === 'taken-by-cart'
+                    ? 'Your entry has more classes than the spots left'
+                    : `${blockedCount === 1 ? 'A class has' : `${blockedCount} classes have`} no spot for this entry`}
               </p>
               <p className="text-xs mt-0.5">
                 Remove {blockedCount === 1 ? 'it' : 'them'} from your entry to continue to payment.
@@ -312,7 +320,8 @@ export function CartSummary({
           ) : blockedCount > 0 ? (
             <>
               <AlertCircle className="h-4 w-4 mr-2" />
-              Remove the full {blockedCount === 1 ? 'class' : 'classes'} to continue
+              Remove the {blockedKind === 'no-waitlist' ? 'full' : 'marked'}{' '}
+              {blockedCount === 1 ? 'class' : 'classes'} to continue
             </>
           ) : waitlistOnly ? (
             <>

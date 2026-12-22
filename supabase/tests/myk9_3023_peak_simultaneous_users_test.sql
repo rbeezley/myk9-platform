@@ -77,6 +77,8 @@ begin
   -- u2 seen 2 minutes ago counts; u3 seen 10 minutes ago does not.
   insert into public.app_presence (user_id, last_seen_at) values
     (u2, now() - interval '2 minutes'), (u3, now() - interval '10 minutes');
+  -- The stack's own cron job also samples; a row it wrote this minute would win the insert.
+  delete from public.presence_samples;
   n := public.sample_app_presence();
   if n is distinct from 2 then raise exception 'FAIL: expected 2 active users, got %', n; end if;
   if (select active_users from public.presence_samples order by sampled_at desc limit 1) is distinct from 2 then

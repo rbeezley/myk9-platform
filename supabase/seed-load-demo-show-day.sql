@@ -45,10 +45,36 @@ WHERE show_id = 'dededede-0000-0000-0000-000000000010'::uuid
 
 ALTER TABLE public.trials ENABLE TRIGGER trg_queue_show_changed_email_trial;
 
+-- ---------------------------------------------------------------------------
+-- 17e. NO EMAIL FROM THE REHEARSAL (MYK9-3377)
+--
+-- The fixture's accepted entries belong to load accounts with no mailbox, and Resend allows 100
+-- emails a day. Mark every entry on the four load shows as already confirmed and reminded, so the
+-- scheduled confirmation and reminder runs find nothing, and switch off the paper packet, so the
+-- nightly packet and its print reminder skip these shows. seed-demo.sql DELETEs and re-inserts
+-- these rows, so the restore step puts the defaults back.
+-- ---------------------------------------------------------------------------
+UPDATE public.entries
+SET confirmation_email_status  = 'sent',
+    confirmation_email_sent_at = now(),
+    reminder_email_status      = 'sent',
+    reminder_email_sent_at     = now()
+WHERE show_id = 'dededede-0000-0000-0000-000000000010'::uuid
+   OR (show_id >= 'a1090000-0000-0000-0010-000000000000'::uuid
+       AND show_id < 'a1090000-0000-0000-0011-000000000000'::uuid);
+
+UPDATE public.shows
+SET uses_paper_packet = false,
+    updated_at        = now()
+WHERE id = 'dededede-0000-0000-0000-000000000010'::uuid
+   OR (id >= 'a1090000-0000-0000-0010-000000000000'::uuid
+       AND id < 'a1090000-0000-0000-0011-000000000000'::uuid);
+
 DO $$
 DECLARE
   v_moved integer;
   v_queued integer;
+  v_unsent integer;
 BEGIN
   SELECT count(*) INTO v_moved
   FROM public.trials t
@@ -67,6 +93,18 @@ BEGIN
     AND j.due_at > now();
   IF v_queued <> 0 THEN
     RAISE EXCEPTION 'MYK9-3026 the date move queued % show-changed email job(s)', v_queued;
+  END IF;
+  SELECT count(*) INTO v_unsent
+  FROM public.entries e
+  JOIN public.shows sh ON sh.id = e.show_id
+  WHERE (sh.id = 'dededede-0000-0000-0000-000000000010'::uuid
+         OR (sh.id >= 'a1090000-0000-0000-0010-000000000000'::uuid
+             AND sh.id < 'a1090000-0000-0000-0011-000000000000'::uuid))
+    AND (sh.uses_paper_packet
+         OR e.confirmation_email_sent_at IS NULL
+         OR e.reminder_email_sent_at IS NULL);
+  IF v_unsent <> 0 THEN
+    RAISE EXCEPTION 'MYK9-3377 % load entries could still be emailed', v_unsent;
   END IF;
 END $$;
 

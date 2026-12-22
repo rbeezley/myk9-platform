@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3109",
+  "kb": 4,
+  "reason": "An offline desk records paper waivers: the saved waiver list, the queued acceptances and the not-sent notice are app logic and text that cannot shrink (CI measured 12834.3 KB against main's 12830.7 KB)."
+}

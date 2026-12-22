@@ -84,7 +84,8 @@ vi.mock('@/hooks/useSubscriptionGate', () => ({
 }));
 vi.mock('../ActivityTab', () => ({ default: () => <div>activity tab</div> }));
 vi.mock('../TitleProgressSection', () => ({ default: () => null }));
-vi.mock('../CareerSection', () => ({ default: () => <div>career section</div> }));
+vi.mock('../ShowsSection', () => ({ default: () => <div>shows section</div> }));
+vi.mock('../TitlesSection', () => ({ default: () => <div>titles section</div> }));
 vi.mock('../RecordsSection', () => ({ default: () => <div>records section</div> }));
 vi.mock('@/components/dogs/DogDetails/Registrations/RegistrationsSection', () => ({
   default: () => <div>registrations section</div>,
@@ -94,7 +95,9 @@ vi.mock('@/components/dogs/DogStatusDialog', () => ({ default: () => null }));
 vi.mock('@/components/common/Breadcrumb', () => ({ default: () => <nav /> }));
 
 const hasFullView = () =>
-  ['Overview', 'Career', 'Records'].every(name => screen.queryByRole('tab', { name }) !== null);
+  ['Overview', 'Shows', 'Titles', 'Records'].every(
+    name => screen.queryByRole('tab', { name }) !== null
+  );
 
 /**
  * The dog as the page really receives it on the warm-replica path: a replicated

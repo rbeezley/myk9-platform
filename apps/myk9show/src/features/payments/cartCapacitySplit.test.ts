@@ -55,15 +55,27 @@ function judgeDay(availableSpots: number, classIds: string[]): JudgeDayCapacity 
 }
 
 describe('splitCartItemsByJudgeDayCapacity', () => {
-  it('consumes judge-day spots with the cart before deciding waitlist lines', () => {
+  // MYK9-3355 (Codex round 3): a wait-list request is filed before Pay holds the earlier lines,
+  // so since MYK9-2685 the server refuses a request for a day that still has a spot. A line
+  // crowded out by earlier lines is blocked, not wait-listed; only a day full before the cart
+  // wait-lists.
+  it('consumes judge-day spots with the cart, blocking the line the cart crowds out', () => {
     const result = split(
       [item('first', 'class-a'), item('second', 'class-b')],
       [judgeDay(1, ['class-a', 'class-b'])]
     );
 
     expect(result.confirmedItemIds).toEqual(new Set(['first']));
-    expect(result.waitlistItemIds).toEqual(new Set(['second']));
-    expect(result.blockedItems).toEqual([]);
+    expect(result.waitlistItemIds).toEqual(new Set());
+    expect(result.blockedItems.map(line => line.id)).toEqual(['second']);
+    expect(result.fullReasonByItemId.get('second')?.takenByCart).toBe(true);
+  });
+
+  it('wait-lists a line whose judge day was full before the cart', () => {
+    const result = split([item('only', 'class-a')], [judgeDay(0, ['class-a'])]);
+
+    expect(result.waitlistItemIds).toEqual(new Set(['only']));
+    expect(result.fullReasonByItemId.get('only')?.takenByCart).toBeUndefined();
   });
 
   it('blocks the cart item that exceeds capacity when its class does not allow waitlist', () => {
@@ -136,6 +148,7 @@ describe('splitCartItemsByJudgeDayCapacity per judge day (MYK9-753)', () => {
       kind: 'judge-day',
       judgeId: 'alma',
       showDate: '2026-10-10',
+      takenByCart: true,
     });
   });
 
@@ -169,7 +182,91 @@ describe('splitCartItemsByJudgeDayCapacity per judge day (MYK9-753)', () => {
     );
 
     expect(result.confirmedItemIds).toEqual(new Set(['first']));
+    expect(result.blockedItems.map(line => line.id)).toEqual(['second']);
+    expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'class', takenByCart: true });
+  });
+
+  // Codex round 3: two dogs share the last class spot and the last show spot. The second is
+  // crowded out by the cart on both limits, so it is blocked, never wait-listed.
+  it('blocks the line crowded out of the last class and show spot', () => {
+    const result = splitCartItemsByJudgeDayCapacity(
+      [item('first', 'buried'), item('second', 'buried')],
+      [],
+      [{ classId: 'buried', availableSpots: 1 }],
+      ['buried'],
+      1
+    );
+
+    expect(result.confirmedItemIds).toEqual(new Set(['first']));
+    expect(result.waitlistItemIds).toEqual(new Set());
+    expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'class', takenByCart: true });
+  });
+});
+
+// MYK9-3355: the show's total entry limit is one budget shared by every line in the cart.
+describe('splitCartItemsByJudgeDayCapacity show total (MYK9-3355)', () => {
+  const lines = [
+    item('first', 'class-a', false),
+    item('second', 'class-b', true),
+    item('third', 'class-c', false),
+  ];
+
+  it('sends lines to wait lists only when the show has no spots left at all', () => {
+    const result = splitCartItemsByJudgeDayCapacity(
+      lines,
+      [],
+      [],
+      serverWaitlistClassIds(lines),
+      0
+    );
+
+    expect(result.confirmedItemIds).toEqual(new Set());
     expect(result.waitlistItemIds).toEqual(new Set(['second']));
-    expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'class' });
+    expect(result.blockedItems.map(line => line.id)).toEqual(['first', 'third']);
+    expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'show', spotsLeft: 0 });
+  });
+
+  // Codex round 2: a wait-list request is filed before Pay holds the payable lines, so while the
+  // show still has a spot the server refuses it ("a spot opened"). Past the last spots, block.
+  it('blocks, never wait-lists, the lines past the show budget while it still has a spot', () => {
+    const result = splitCartItemsByJudgeDayCapacity(
+      lines,
+      [],
+      [],
+      serverWaitlistClassIds(lines),
+      1
+    );
+
+    expect(result.confirmedItemIds).toEqual(new Set(['first']));
+    expect(result.waitlistItemIds).toEqual(new Set());
+    expect(result.blockedItems.map(line => line.id)).toEqual(['second', 'third']);
+    expect(result.fullReasonByItemId.get('second')).toEqual({
+      kind: 'show',
+      spotsLeft: 1,
+      takenByCart: true,
+    });
+  });
+
+  it('places nothing against the show when it has no limit', () => {
+    const result = splitCartItemsByJudgeDayCapacity(
+      lines,
+      [],
+      [],
+      serverWaitlistClassIds(lines),
+      null
+    );
+    expect(result.confirmedItemIds).toEqual(new Set(['first', 'second', 'third']));
+  });
+
+  it('does not spend the show budget on a line its class already holds back', () => {
+    const result = splitCartItemsByJudgeDayCapacity(
+      lines,
+      [],
+      [{ classId: 'class-a', availableSpots: 0 }],
+      serverWaitlistClassIds(lines),
+      1
+    );
+    expect(result.fullReasonByItemId.get('first')).toEqual({ kind: 'class' });
+    expect(result.confirmedItemIds).toEqual(new Set(['second']));
   });
 });

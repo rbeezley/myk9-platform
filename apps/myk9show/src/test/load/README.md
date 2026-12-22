@@ -329,6 +329,10 @@ alone to remove it. It excludes the finalized/released class and aborts unless
 the show total is exactly 517. Before an approved rehearsal run both files and
 verify `517|504|0`; afterwards run `seed-demo.sql` alone and verify `13|0|0`.
 The prepare job of `load-rehearsal.yml` applies both files itself.
+It also applies `supabase/seed-load-demo-show-day.sql`, which dates the demo show on show day and
+marks the four load shows' entries as already emailed with the paper packet off, so a rehearsal sends
+no confirmation, reminder or packet email for them (MYK9-3377). Not covered: the entry-rush test, and
+the restore, which re-inserts the demo show unmarked, so its two demo accounts get a confirmation each.
 
 The browser runner scores deterministic entries through the live scoresheet,
 changes check-in through the live status dialog, samples request/page metrics,

@@ -10,9 +10,10 @@ import NonOwnerDogNote from './NonOwnerDogNote';
 import ActivityTab from './ActivityTab';
 import { useDogDetailsNavigation } from './useDogDetailsNavigation';
 import { TopLevelSectionNav } from './DogDetailsSectionNav';
-import CareerSection from './CareerSection';
+import ShowsSection from './ShowsSection';
+import TitlesSection from './TitlesSection';
 import RecordsSection from './RecordsSection';
-import type { CareerView, RecordsView } from './dogDetailsSections';
+import type { RecordsView, TitlesView } from './dogDetailsSections';
 
 const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
   dog,
@@ -32,7 +33,7 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
 
   // The secretary role keeps its existing narrow surface — Registrations
   // plus a vaccinations-only Health Records view — not the exhibitor
-  // Overview/Career/Records hierarchy this file otherwise implements.
+  // four tabs this file otherwise implements.
   if (isSecretary) {
     return (
       <div className="pt-6 space-y-8">
@@ -72,16 +73,21 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
         </div>
       )}
 
-      {state.section === 'career' && (
+      {state.section === 'shows' && (
         <div className="pt-6">
-          <CareerSection
+          <ShowsSection dogId={dog.id} isPremium={canAuthorizePremium} viewer={role} />
+        </div>
+      )}
+
+      {state.section === 'titles' && (
+        <div className="pt-6">
+          <TitlesSection
             dogId={dog.id}
             ownerId={user?.id ?? ''}
-            view={(state.view as CareerView) ?? 'competitions'}
+            view={(state.view as TitlesView) ?? 'progress'}
             onViewChange={setView}
             isPremium={canAuthorizePremium}
             locked={locked}
-            viewer={role}
           />
         </div>
       )}

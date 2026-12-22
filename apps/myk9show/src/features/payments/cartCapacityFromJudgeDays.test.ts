@@ -74,6 +74,37 @@ describe('cartCapacityFromJudgeDays', () => {
     expect(facts.classSpots).toEqual([{ classId: 'buried', availableSpots: 0 }]);
   });
 
+  // MYK9-3355: the show's spots left, the same on every row; absent (an older database) = no limit.
+  it("reads the show's spots left, and no limit when the server sends none", () => {
+    expect(
+      cartCapacityFromJudgeDays([
+        row({ class_id: 'buried', show_remaining: 2 }),
+        row({ class_id: 'exterior', show_remaining: 2 }),
+      ]).showSpots
+    ).toBe(2);
+    expect(cartCapacityFromJudgeDays([row({ class_id: 'buried' })]).showSpots).toBeNull();
+  });
+
+  // MYK9-3355: the class verdict stays the class's own; a show at its total reaches the cart as
+  // show_remaining 0, so the line is held back with the show named, not the class.
+  it('names the show, not the class, when only the show is at its total', () => {
+    const facts = cartCapacityFromJudgeDays([
+      row({ class_id: 'buried', show_remaining: 0 }),
+      row({ class_id: 'exterior', show_remaining: 0 }),
+    ]);
+    expect(facts.classSpots).toEqual([]);
+
+    const decision = splitCartItemsByJudgeDayCapacity(
+      [line('buried-line', 'buried'), line('exterior-line', 'exterior')],
+      facts.judgeDays,
+      facts.classSpots,
+      facts.waitlistClassIds,
+      facts.showSpots
+    );
+    expect(decision.blockedItems.map(item => item.id)).toEqual(['buried-line', 'exterior-line']);
+    expect(decision.fullReasonByItemId.get('buried-line')).toEqual({ kind: 'show', spotsLeft: 0 });
+  });
+
   it("blocks the class on Alma's full day but still pays Bert's class", () => {
     const facts = cartCapacityFromJudgeDays(serverRows);
     const decision = splitCartItemsByJudgeDayCapacity(

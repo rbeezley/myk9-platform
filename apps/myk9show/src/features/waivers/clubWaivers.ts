@@ -10,7 +10,9 @@
  * exhibitor read it, the call is refused with `waiver_changed` and nothing is recorded, so an
  * acceptance is never attributed to text she did not see (Richard, 2026-12-15).
  */
+import { isTransportFailure, timeoutSignal } from '@/lib/serverReachability';
 import { supabase } from '@/services/database/supabaseClient';
+import { RECORD_WAIVER_ACCEPTANCES_RPC } from '@/services/replication/paperWaiverRpc';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
 import {
   WAIVER_CHANGED_CODE,
@@ -44,9 +46,9 @@ export const WAIVER_CHECK_OFFLINE_MESSAGE =
 export const WAIVER_RECORD_FAILED_MESSAGE =
   'We could not record your waiver acceptance. Nothing was entered or charged. Try again.';
 
-/** Staff keying a paper entry while offline at a waiver show (Richard, 2026-12-15: reconnect for now). */
+/** Staff keying a paper entry offline at a waiver show whose waivers this device cannot show or save. */
 export const PAPER_WAIVER_OFFLINE_MESSAGE =
-  'This show needs club waivers, and paper waivers can only be recorded online. Nothing was entered. Connect, then submit again.';
+  'This show needs club waivers, and this device cannot record them offline. Nothing was entered. Connect, then submit again.';
 
 /** The show's list changed while staff were keying a paper entry. */
 export const PAPER_WAIVER_LIST_CHANGED_MESSAGE =
@@ -122,7 +124,7 @@ export async function recordOwnWaiverAcceptances(input: {
   onChanged?: () => void;
 }): Promise<void> {
   if (input.waivers.length === 0 || input.dogIds.length === 0) return;
-  const { error } = await supabase.rpc('record_waiver_acceptances', {
+  const { error } = await supabase.rpc(RECORD_WAIVER_ACCEPTANCES_RPC, {
     p_show_id: input.showId,
     p_dog_ids: [...input.dogIds],
     p_waiver_version_ids: input.waivers.map(waiver => waiver.versionId),
@@ -145,6 +147,28 @@ export async function recordOwnWaiverAcceptances(input: {
   throw new PlainEntryError(WAIVER_RECORD_FAILED_MESSAGE);
 }
 
+/** The paper record got no answer at all, so a desk that can file offline may save it instead. */
+export class PaperWaiverUnreachableError extends PlainEntryError {}
+
+/** How long the paper record waits before the server counts as unreachable. */
+export const PAPER_WAIVER_RECORD_DEADLINE_MS = 8_000;
+
+/** The one server call for paper waivers, sent at once or queued for later (MYK9-3109). */
+export function paperWaiverRpcArgs(input: {
+  showId: string;
+  dogIds: readonly string[];
+  waiverVersionIds: readonly string[];
+  signerPersonId: string;
+}) {
+  return {
+    p_show_id: input.showId,
+    p_dog_ids: [...input.dogIds],
+    p_waiver_version_ids: [...input.waiverVersionIds],
+    p_method: 'paper',
+    p_signer_person_id: input.signerPersonId,
+  };
+}
+
 /**
  * Record that staff hold the owner's signed paper copy of these versions for these dogs. The
  * signer is the dogs' owner; the server records the staff member as the recorder. Retrying is
@@ -158,14 +182,19 @@ export async function recordPaperWaiverAcceptances(input: {
   onChanged?: () => void;
 }): Promise<void> {
   if (input.waivers.length === 0 || input.dogIds.length === 0) return;
-  const { error } = await supabase.rpc('record_waiver_acceptances', {
-    p_show_id: input.showId,
-    p_dog_ids: [...input.dogIds],
-    p_waiver_version_ids: input.waivers.map(waiver => waiver.versionId),
-    p_method: 'paper',
-    p_signer_person_id: input.signerPersonId,
-  });
+  const { error, status } = await supabase
+    .rpc(
+      RECORD_WAIVER_ACCEPTANCES_RPC,
+      paperWaiverRpcArgs({
+        ...input,
+        waiverVersionIds: input.waivers.map(waiver => waiver.versionId),
+      })
+    )
+    .abortSignal(timeoutSignal(PAPER_WAIVER_RECORD_DEADLINE_MS));
   if (!error) return;
+  if (isTransportFailure({ status })) {
+    throw new PaperWaiverUnreachableError(PAPER_WAIVER_RECORD_FAILED_MESSAGE);
+  }
   if (error.hint === WAIVER_NOT_REQUIRED_CODE) {
     input.onChanged?.();
     throw new PlainEntryError(PAPER_WAIVER_LIST_CHANGED_MESSAGE);

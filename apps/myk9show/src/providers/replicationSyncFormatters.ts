@@ -1,6 +1,7 @@
 import type { PendingMutation } from '@myk9/replication';
 import { PUBLISH_GATE_MESSAGES } from '@/features/payments/onlineEntryGate';
 import { UPDATE_ENTRY_HANDLER_RPC } from '@/services/replication/entryHandlerRpc';
+import { RECORD_WAIVER_ACCEPTANCES_RPC } from '@/services/replication/paperWaiverRpc';
 import { MOVE_UP_ENTRY_RPC } from '@/services/replication/moveUpEntryRpc';
 
 export interface SyncFailedEventDetail {
@@ -114,6 +115,7 @@ const TABLE_LABELS: Record<string, string> = {
   judge_assignments: 'judge assignment',
   armbands: 'armband',
   waitlist_entries: 'waitlist entry',
+  waiver_acceptances: 'paper waiver',
 };
 
 const OPERATION_LABELS: Record<string, string> = {
@@ -167,6 +169,17 @@ export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
     return detail.mutations.length > 1
       ? `We couldn't change the handler on ${detail.mutations.length} entries. Discard to put the old handlers back, or try again.`
       : "We couldn't change this entry's handler. Discard to put the old handler back, or try again.";
+  }
+  // MYK9-3109: the entry waits behind its paper waiver, so the notice says where the entry is.
+  if (
+    detail.mutations.length > 0 &&
+    detail.mutations.every(m => m.rpc?.name === RECORD_WAIVER_ACCEPTANCES_RPC)
+  ) {
+    // One write per waiver, and Discard drops every one in this notice.
+    const count = detail.mutations.length;
+    return count > 1
+      ? `We couldn't record ${count} paper waivers, so the entries waiting on them have not been sent and are still saved on this device. Try again, or discard all ${count} waivers to send those entries without them. An entry is still refused if the show needs a waiver it is missing.`
+      : "We couldn't record a paper waiver, so the entries waiting on it have not been sent and are still saved on this device. Try again, or discard the waiver to send them without it. An entry is still refused if the show needs that waiver.";
   }
   if (detail.count === 1 && first) {
     return `We couldn't ${actionLabel(first.operation)} this ${objectLabel(first.tableName)}. Try again or discard this change.`;

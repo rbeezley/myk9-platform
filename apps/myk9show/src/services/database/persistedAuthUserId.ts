@@ -33,16 +33,19 @@ function userIdOf(stored: unknown): string | null {
   return typeof id === 'string' && id.trim().length > 0 ? id : null;
 }
 
+// Call inside a `try`: a browser that blocks storage throws on the property itself (MYK9-3109).
+function browserStorage(): ReadableStorage | undefined {
+  return typeof window === 'undefined' ? undefined : window.localStorage;
+}
+
 /** The persisted session's user id, or null when there is none to read. */
 export function readPersistedAuthUserId(
-  storage: ReadableStorage | undefined = typeof window === 'undefined'
-    ? undefined
-    : window.localStorage,
+  storage?: ReadableStorage,
   storageKey?: string
 ): string | null {
   try {
     const key = storageKey ?? deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
-    const raw = storage?.getItem(key);
+    const raw = (storage ?? browserStorage())?.getItem(key);
     return raw ? userIdOf(JSON.parse(raw)) : null;
   } catch {
     return null;
@@ -56,14 +59,12 @@ export function readPersistedAuthUserId(
  */
 export function readPersistedAuthIsAnonymous(
   authUserId: string,
-  storage: ReadableStorage | undefined = typeof window === 'undefined'
-    ? undefined
-    : window.localStorage,
+  storage?: ReadableStorage,
   storageKey?: string
 ): boolean {
   try {
     const key = storageKey ?? deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
-    const raw = storage?.getItem(key);
+    const raw = (storage ?? browserStorage())?.getItem(key);
     if (!raw) return false;
     const parsed: unknown = JSON.parse(raw);
     const user =
@@ -82,14 +83,12 @@ export function readPersistedAuthIsAnonymous(
 /** The passcode claim of the persisted session for `authUserId`, or undefined on any doubt. */
 export function readPersistedAuthRingsideClaim(
   authUserId: string,
-  storage: ReadableStorage | undefined = typeof window === 'undefined'
-    ? undefined
-    : window.localStorage,
+  storage?: ReadableStorage,
   storageKey?: string
 ): string | undefined {
   try {
     const key = storageKey ?? deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
-    const raw = storage?.getItem(key);
+    const raw = (storage ?? browserStorage())?.getItem(key);
     if (!raw) return undefined;
     const parsed: unknown = JSON.parse(raw);
     const user =

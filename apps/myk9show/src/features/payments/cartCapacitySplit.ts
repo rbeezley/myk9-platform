@@ -17,9 +17,18 @@ export interface CartClassCapacity {
   availableSpots: number;
 }
 
-/** Why a line cannot be paid now: its class, or one judge's day it runs on. */
-export type CartFullReason =
-  { kind: 'class' } | { kind: 'judge-day'; judgeId: string; showDate: string };
+/**
+ * Why a line cannot be paid now: its class, one judge's day it runs on, or the show's
+ * total entry limit (MYK9-3355; `spotsLeft` is the show's spots left when the cart was read).
+ *
+ * `takenByCart`: the limit still had spots when the cart was read, and earlier lines in this
+ * cart take them. Such a line is never a wait-list request (see the split below).
+ */
+export type CartFullReason = (
+  | { kind: 'class' }
+  | { kind: 'judge-day'; judgeId: string; showDate: string }
+  | { kind: 'show'; spotsLeft: number }
+) & { takenByCart?: true };
 
 export interface CartCapacitySplitDecision {
   confirmedItemIds: Set<string>;
@@ -44,6 +53,16 @@ export interface CartCapacitySplitDecision {
  * taking a wait list (`allow_waitlist`, the EFFECTIVE value: the class's own
  * setting, else the show's, MYK9-1019). The cart never works that out itself,
  * so checkout's refetch carries a setting changed while the cart was open.
+ *
+ * MYK9-3355: `showSpots` is the show's spots left under its total entry limit
+ * (null = no limit). It is one budget shared by every line, like a judge's day.
+ *
+ * Only a limit that was ALREADY full when the cart was read sends a line to a
+ * wait list. Wait-list requests are filed before Pay holds the payable lines, so
+ * a limit that earlier lines in this cart use up still has room on the server,
+ * which would refuse the request as "a spot opened". Such a line is blocked
+ * with `takenByCart`, whatever the limit (class, judge's day or show).
+ *
  * A class missing from the set is "no", so a denied class never becomes a
  * wait-list request.
  */
@@ -51,8 +70,11 @@ export function splitCartItemsByJudgeDayCapacity(
   items: CartItemWithDetails[],
   judgeDays: readonly CartJudgeDayCapacity[],
   classSpots: readonly CartClassCapacity[] = [],
-  waitlistClassIds: readonly string[] = []
+  waitlistClassIds: readonly string[] = [],
+  showSpots: number | null = null
 ): CartCapacitySplitDecision {
+  const showAtStart = showSpots === null ? null : Math.max(0, showSpots);
+  let showLeft = showAtStart;
   const takesWaitlist = new Set(waitlistClassIds);
   const remainingByJudgeDay = new Map<string, number>();
   const remainingByClass = new Map<string, number>();
@@ -63,6 +85,7 @@ export function splitCartItemsByJudgeDayCapacity(
   for (const cls of classSpots) {
     remainingByClass.set(cls.classId, Math.max(0, cls.availableSpots));
   }
+  const classAtStart = new Map(remainingByClass);
 
   const confirmedItemIds = new Set<string>();
   const waitlistItemIds = new Set<string>();
@@ -86,19 +109,24 @@ export function splitCartItemsByJudgeDayCapacity(
 
     const itemJudgeDays = judgeDays.filter(day => day.classIds.includes(classId));
     const classLeft = remainingByClass.get(classId);
-    const fullDay = itemJudgeDays.find(
-      day => (remainingByJudgeDay.get(judgeDayKey(day)) ?? 0) <= 0
+    const exhausted = firstFullLimit(
+      classLeft,
+      itemJudgeDays.map(day => [day, remainingByJudgeDay.get(judgeDayKey(day)) ?? 0] as const),
+      showLeft,
+      showAtStart
     );
-    const reason: CartFullReason | null =
-      classLeft !== undefined && classLeft <= 0
-        ? { kind: 'class' }
-        : fullDay
-          ? { kind: 'judge-day', judgeId: fullDay.judgeId, showDate: fullDay.showDate }
-          : null;
 
-    if (reason) {
+    if (exhausted) {
+      // The same limits as they were when the cart was read: full there means full on the server.
+      const fullAtStart = firstFullLimit(
+        classAtStart.get(classId),
+        itemJudgeDays.map(day => [day, Math.max(0, day.availableSpots)] as const),
+        showAtStart,
+        showAtStart
+      );
+      const reason: CartFullReason = fullAtStart ?? { ...exhausted, takenByCart: true };
       fullReasonByItemId.set(item.id, reason);
-      if (!takesWaitlist.has(classId)) {
+      if (!fullAtStart || !takesWaitlist.has(classId)) {
         blockedItems.push(item);
       } else {
         waitlistItemIds.add(item.id);
@@ -108,6 +136,7 @@ export function splitCartItemsByJudgeDayCapacity(
 
     confirmedItemIds.add(item.id);
     if (classLeft !== undefined) remainingByClass.set(classId, classLeft - 1);
+    if (showLeft !== null) showLeft -= 1;
     for (const day of itemJudgeDays) {
       const key = judgeDayKey(day);
       remainingByJudgeDay.set(key, (remainingByJudgeDay.get(key) ?? 0) - 1);
@@ -115,6 +144,20 @@ export function splitCartItemsByJudgeDayCapacity(
   }
 
   return { confirmedItemIds, waitlistItemIds, blockedItems, fullReasonByItemId };
+}
+
+/** The first limit with no spot left, in the server's order: class, judge's day, show. */
+function firstFullLimit(
+  classLeft: number | undefined,
+  days: readonly (readonly [CartJudgeDayCapacity, number])[],
+  showLeft: number | null,
+  showAtStart: number | null
+): CartFullReason | null {
+  if (classLeft !== undefined && classLeft <= 0) return { kind: 'class' };
+  const fullDay = days.find(([, left]) => left <= 0)?.[0];
+  if (fullDay) return { kind: 'judge-day', judgeId: fullDay.judgeId, showDate: fullDay.showDate };
+  if (showLeft !== null && showLeft <= 0) return { kind: 'show', spotsLeft: showAtStart ?? 0 };
+  return null;
 }
 
 function judgeDayKey(day: CartJudgeDayCapacity): string {

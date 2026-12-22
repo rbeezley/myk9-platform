@@ -6,6 +6,7 @@ import {
   type ShowFeeInfo,
 } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import { currentCalendarDate, isDayOfShowEntry } from '@/features/_shared/isDayOfShowEntry';
+import { queuePaperWaivers, type PaperWaiverFiling } from '@/features/waivers/queuePaperWaivers';
 import { getTrialTimezone } from '@/features/registries';
 import {
   replicatedArmbandsTable,
@@ -62,6 +63,8 @@ export interface SubmitOfflineLateEntryParams {
   showFeeInfo: ShowFeeInfo;
   /** MYK9-2656: only a resolved `true` lets a fee-bearing entry be saved as paid (fails closed). */
   canRecordDeskPayment?: boolean | undefined;
+  /** MYK9-3109: paper waivers not yet recorded on the server; queued ahead of the entries. */
+  paperWaivers?: PaperWaiverFiling | undefined;
 }
 
 export interface SubmitOfflineLateEntryResult {
@@ -150,6 +153,7 @@ export async function submitOfflineLateEntry({
   paymentDetails,
   showFeeInfo,
   canRecordDeskPayment,
+  paperWaivers,
 }: SubmitOfflineLateEntryParams): Promise<SubmitOfflineLateEntryResult> {
   if (!paymentMethod) {
     throw new Error('Payment method is required to save a late entry');
@@ -264,6 +268,20 @@ export async function submitOfflineLateEntry({
     ]);
   }
 
+  // MYK9-3109: queued before anything else of this entry, and every entry waits for them.
+  // Only the dogs with a class: the ones the ticks covered and the owner was checked for.
+  const enteredDogIds = [
+    ...new Set(classSelections.filter(s => s.selectedClasses.length > 0).map(s => s.dogId)),
+  ];
+  const waiverMutationIds = paperWaivers
+    ? await queuePaperWaivers({
+        showId,
+        dogIds: enteredDogIds,
+        filing: paperWaivers,
+        dependsOn: [...new Set(enteredDogIds.flatMap(id => dependencyIdsByDog.get(id) ?? []))],
+      })
+    : [];
+
   for (const selection of classSelections) {
     const dogDependencyIds = dependencyIdsByDog.get(selection.dogId) ?? [];
     let reservation = dogReservations.get(selection.dogId);
@@ -292,7 +310,7 @@ export async function submitOfflineLateEntry({
       }
       dogReservations.set(selection.dogId, reservation);
     }
-    const dependencyIds = [...dogDependencyIds, ...reservation.dependencyIds];
+    const dependencyIds = [...dogDependencyIds, ...reservation.dependencyIds, ...waiverMutationIds];
 
     for (const selectedClass of selection.selectedClasses) {
       const handler = handlerAssignments[makeHandlerKey(selection.dogId, selectedClass.classId)];

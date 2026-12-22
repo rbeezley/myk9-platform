@@ -154,11 +154,11 @@ describe('STYLED_LANDING_BY_STYLE', () => {
     expect(container.querySelector('#offered-classes')).toBeNull();
   });
 
-  it('renders Field Guide with its [data-field-guide] scope attribute', () => {
+  it('renders Field Guide with its [data-field-guide-page] scope attribute', () => {
     const Component = STYLED_LANDING_BY_STYLE.fieldGuide;
     const { container } = render(
       <Component show={MOCK_SHOW} trial={MOCK_TRIAL} allTrials={ALL_TRIALS} />
     );
-    expect(container.querySelector('[data-field-guide]')).not.toBeNull();
+    expect(container.querySelector('[data-field-guide-page]')).not.toBeNull();
   });
 });

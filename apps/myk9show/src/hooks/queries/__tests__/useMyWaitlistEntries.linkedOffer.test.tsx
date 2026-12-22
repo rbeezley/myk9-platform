@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useWaitlistActions } from '@/pages/MyEntriesPage/modules/useWaitlistActions';
 import { waitlistOfferTargetId } from '@/pages/MyEntriesPage/modules/waitlistOfferState';
@@ -13,9 +13,13 @@ import { useMyWaitlistEntries } from '../useMyWaitlistEntries';
 const server = vi.hoisted(() => ({
   active: [] as unknown[],
   linked: null as unknown,
+  listError: null as unknown,
   listReads: 0,
   linkedReads: 0,
 }));
+
+const toastSpy = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
+vi.mock('sonner', () => ({ toast: toastSpy }));
 
 vi.mock('@/services/database/supabaseClient', () => {
   const builder: Record<string, unknown> = {};
@@ -25,7 +29,7 @@ vi.mock('@/services/database/supabaseClient', () => {
   builder.in = vi.fn(chain);
   builder.order = vi.fn(async () => {
     server.listReads += 1;
-    return { data: server.active, error: null };
+    return { data: server.active, error: server.listError };
   });
   builder.maybeSingle = vi.fn(async () => {
     server.linkedReads += 1;
@@ -85,6 +89,8 @@ describe('MYK9-3371 a linked offer the held wait list has not seen', () => {
   beforeEach(() => {
     server.active = [];
     server.linked = null;
+    server.listError = null;
+    toastSpy.error.mockClear();
     server.listReads = 0;
     server.linkedReads = 0;
   });
@@ -139,6 +145,28 @@ describe('MYK9-3371 a linked offer the held wait list has not seen', () => {
     await waitFor(() => expect(result.current.isSettlingLink).toBe(false));
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(server.listReads).toBe(2);
+  });
+
+  it('says so and does not settle on the held row when the second read fails', async () => {
+    const { result } = await openListThenFollowLink([row('w1', 'waiting')], () => {
+      server.listError = { message: 'outage' };
+      server.linked = row('w1', 'offered');
+    });
+
+    await waitFor(() => expect(toastSpy.error).toHaveBeenCalledTimes(1));
+    expect(toastSpy.error).toHaveBeenCalledWith(
+      'We could not refresh your waitlist.',
+      expect.objectContaining({ action: expect.objectContaining({ label: 'Try again' }) })
+    );
+    expect(result.current.isSettlingLink).toBe(true);
+    expect(server.listReads).toBe(2);
+
+    server.listError = null;
+    server.active = [row('w1', 'offered')];
+    act(() => toastSpy.error.mock.calls[0][1].action.onClick());
+
+    await waitFor(() => expect(result.current.entries[0].status).toBe('offered'));
+    await waitFor(() => expect(result.current.isSettlingLink).toBe(false));
   });
 
   it('reads the linked row again when the same link is followed a second time', async () => {

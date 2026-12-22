@@ -266,11 +266,26 @@ export function useMyWaitlistEntries(
     linkDisagrees(entries, focusedOfferId, focusedOffer);
   useEffect(() => {
     if (!needsReread) return;
-    void refetchActiveWaitlistOffers().finally(() => setRereadFor(linkedReadAt));
+    void refetchActiveWaitlistOffers().then(result => {
+      setRereadFor(linkedReadAt);
+      if (result.isError) {
+        toast.error('We could not refresh your waitlist.', {
+          action: { label: 'Try again', onClick: () => void refetchActiveWaitlistOffers() },
+        });
+      }
+    });
   }, [needsReread, linkedReadAt, refetchActiveWaitlistOffers]);
-  /** A followed link is still being read: don't settle on its row yet. */
+  // A failed second read leaves a row known to be out of date.
+  const listKnownStale =
+    query.isError &&
+    query.data !== undefined &&
+    focusedOffer !== undefined &&
+    !!focusedOfferId &&
+    linkDisagrees(entries, focusedOfferId, focusedOffer);
+  /** A followed link is not read yet: don't settle on its row. */
   const isSettlingLink =
-    !!focusedOfferId && (focusedOfferQuery.isFetching || query.isFetching || needsReread);
+    !!focusedOfferId &&
+    (focusedOfferQuery.isFetching || query.isFetching || needsReread || listKnownStale);
 
   const { refetch: refetchFocusedWaitlistOffer } = focusedOfferQuery;
   const refetchWaitlistOffers = useCallback(async () => {

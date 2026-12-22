@@ -36,9 +36,9 @@ Pre-launch, **no real users yet**. The old `apps/myk9q` app was absorbed into my
 
 ## Commands
 
-Package manager: **pnpm** (never `npm` or `npx`). Root scripts (`dev:show`, `build`, `typecheck`, `lint`) are in `package.json`; `pnpm dev:show` serves myK9Show at http://localhost:5173. Tests run from `apps/myk9show`: `pnpm test` (vitest; runs `qa:dist-fresh` first), `pnpm test:e2e` (playwright), `pnpm vitest run <files>` or `-t "pattern"` for a targeted run.
+Package manager: **pnpm** (never `npm` or `npx`). Root scripts (`dev:show`, `build`, `typecheck`, `lint`) are in `package.json`; `pnpm dev:show` serves myK9Show at http://localhost:5173. Tests run from `apps/myk9show`: `pnpm vitest related <changed files> --run`, `pnpm vitest run <files>` or `-t "pattern"`, and `pnpm test:e2e` (playwright). `pnpm test` is the full suite, which CI runs.
 
-Redirect check output to a file and echo the real exit status, because a pipe through `tail`/`grep` reports the filter's exit code: `pnpm test > .logs/suite.log 2>&1; echo "EXIT=$?"`. `.logs/` at the worktree root is gitignored and per-worktree; never log to `/tmp/<name>.log`, which every session on this Mac shares.
+Redirect check output to a file and echo the real exit status, because a pipe through `tail`/`grep` reports the filter's exit code: `pnpm typecheck > .logs/typecheck.log 2>&1; echo "EXIT=$?"`. `.logs/` at the worktree root is gitignored and per-worktree; never log to `/tmp/<name>.log`, which every session on this Mac shares.
 
 ## Architecture Decisions
 

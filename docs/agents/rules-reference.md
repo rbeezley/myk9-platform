@@ -44,7 +44,7 @@ Package manager: **pnpm** (never `npm` or `npx`). Root scripts (`dev:show`, `bui
 
 ```bash
 # Testing (run from app directories)
-cd apps/myk9show && pnpm test     # myK9Show unit tests (vitest); runs qa:dist-fresh first
+cd apps/myk9show && pnpm vitest related <changed files> --run  # local unit tests; CI runs the full suite
 cd apps/myk9show && pnpm test:e2e # myK9Show E2E tests (playwright)
 
 # Run targeted test files
@@ -53,7 +53,7 @@ cd apps/myk9show && pnpm vitest run src/path/to/first.test.ts src/path/to/second
 cd apps/myk9show && pnpm vitest run -t "pattern"
 ```
 
-Redirect check output to a file and echo the real exit status — a pipe through `tail`/`grep` reports the filter's exit code, not the runner's: `pnpm test > .logs/suite.log 2>&1; echo "EXIT=$?"`. `.logs/` at the worktree root is gitignored and per-worktree, so two sessions never share a log file — never log to `/tmp/<name>.log`, which every session on this Mac shares.
+Redirect check output to a file and echo the real exit status — a pipe through `tail`/`grep` reports the filter's exit code, not the runner's: `pnpm typecheck > .logs/typecheck.log 2>&1; echo "EXIT=$?"`. `.logs/` at the worktree root is gitignored and per-worktree, so two sessions never share a log file — never log to `/tmp/<name>.log`, which every session on this Mac shares.
 
 ## Key Patterns
 

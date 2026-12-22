@@ -105,7 +105,7 @@ Give `vitest related` the changed app source files (paths relative to `apps/myk9
 
 ```bash
 LOGS="$(git rev-parse --show-toplevel)/.logs"; mkdir -p "$LOGS"
-cd apps/myk9show && pnpm vitest related <changed files> --run > "$LOGS/related.log" 2>&1; echo "EXIT=$?"
+cd "$(git rev-parse --show-toplevel)/apps/myk9show" && pnpm vitest related <changed files> --run > "$LOGS/related.log" 2>&1; echo "EXIT=$?"
 grep -E '^ (Test Files|Tests) ' "$LOGS/related.log"
 ```
 
@@ -129,13 +129,13 @@ For UI/state bugs, prefer extracting pure state helpers and testing those direct
 CI runs vitest with `--sequence.shuffle`; local runs do not. Before pushing a new or changed test, shuffle it with the files that share its module. `pnpm test --sequence.shuffle` never reaches vitest (pnpm claims the flag).
 
 - **1 shuffled related run**, always: `pnpm vitest related <module> --run --sequence.shuffle`.
-- **10 runs** when the change adds or touches a module-scope variable (a memo, cache, singleton, module-scope `let`) or writes state outside the module (`window`, `globalThis`, storage, IndexedDB, `process.env`, files), and add an O(1) `beforeEach` reset. Detection is `1 - 0.5^n` per ordered file pair, so ten runs reach 99.9%.
+- **10 runs** when the change adds or touches a module-scope variable (a memo, cache, singleton, module-scope `let`) or writes state outside the module (`window`, `globalThis`, storage, IndexedDB, `process.env`, files), and add an O(1) `beforeEach` reset. Between files that import the module, detection is `1 - 0.5^n` per ordered pair, so ten runs reach 99.9%. `related` never runs a file that does not import it, so for state outside the module the cleanup in the test itself is the guard: restore what you wrote in `afterEach`.
 
 ```bash
 LOGS="$(git rev-parse --show-toplevel)/.logs"; mkdir -p "$LOGS"
 # Path relative to apps/myk9show. `related` also exits non-zero when no test
 # imports the module: a gap to fix, not a pass.
-cd apps/myk9show && FAILED=0; for i in $(seq 10); do pnpm vitest related src/<module>.ts --run --sequence.shuffle > "$LOGS/shuffle-related-$i.log" 2>&1 || { FAILED=$i; break; }; done; echo "FAILED_RUN=$FAILED"
+cd "$(git rev-parse --show-toplevel)/apps/myk9show" && { FAILED=0; for i in $(seq 10); do pnpm vitest related src/<module>.ts --run --sequence.shuffle > "$LOGS/shuffle-related-$i.log" 2>&1 || { FAILED=$i; break; }; done; echo "FAILED_RUN=$FAILED"; }
 ```
 
 #### Failure handling (both passes)

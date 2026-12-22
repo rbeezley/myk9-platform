@@ -309,9 +309,10 @@ merge as **one command** from the main checkout, with the PR number and the watc
 characters) written in literally:
 
 ```bash
-set -a; source supabase/.env; set +a; PGPASSWORD="$SUPABASE_DB_PASSWORD" pnpm qa:prelaunch-tripwire --merge --pr <n> && gh pr merge <n> --squash --match-head-commit <sha>
+(set -a; source supabase/.env; set +a; PGPASSWORD="$SUPABASE_DB_PASSWORD" pnpm qa:prelaunch-tripwire --merge --pr <n>) && gh pr merge <n> --squash --match-head-commit <sha>
 ```
 
+The parentheses keep the secrets in `supabase/.env` inside the tripwire: `gh` never sees them.
 A cloud session handing the merge to the Mac puts this exact command in its instructions, not a
 bare `gh pr merge` (MYK9-3382: auto mode refused the bare form). A migration
 PR adds `--accept-migration-hold` to the tripwire. If it is refused, report the exact refusal; do

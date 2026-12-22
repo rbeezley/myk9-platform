@@ -160,7 +160,9 @@ const SYSTEM_FONTS = [
 /**
  * A screenshot proves nothing unless it is of the style asked for, in its own faces: a page that
  * fell back to another layout or font could match its own baseline. So the style's root must be
- * on the page, and every face its text asks for first must have loaded.
+ * on the page, every family its text asks for first must have loaded, and nothing may have fallen
+ * back: a weight or italic that failed shows as a face in `error` (or still `loading`), and a
+ * stylesheet that failed has no `sheet`.
  */
 async function expectStyleRendered(page: Page, style: ShowStyle) {
   const root = `[data-${style.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}]`;
@@ -184,7 +186,16 @@ async function expectStyleRendered(page: Page, style: ShowStyle) {
                 .filter(face => face.status === 'loaded')
                 .map(face => face.family.replace(/^["']|["']$/g, ''))
             );
-            return [...asked].filter(name => !system.includes(name) && !loaded.has(name));
+            const unready = [...document.fonts]
+              .filter(face => face.status === 'error' || face.status === 'loading')
+              .map(face => `${face.family} ${face.weight} ${face.style}: ${face.status}`);
+            const failedSheets = [
+              ...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
+            ]
+              .filter(link => !link.sheet)
+              .map(link => link.href);
+            const missing = [...asked].filter(name => !system.includes(name) && !loaded.has(name));
+            return [...missing, ...unready, ...failedSheets];
           },
           [root, SYSTEM_FONTS] as const
         ),
@@ -224,10 +235,11 @@ test.describe('public show page, every style', () => {
         await expect(page).toHaveScreenshot(`${style}-${size}.png`, {
           fullPage: true,
           animations: 'disabled',
-          // Any color change counts (the config's 0.2 would let a new background through);
-          // repeat runs of the same code still differ by a few anti-aliased pixels.
+          // Exact color (the config's 0.2 would let a new background through), with room for
+          // text rasterization, which differs by up to about 1,100 faint pixels between runs of
+          // the same code. A recolor smaller than that, such as one short label, is not caught.
           threshold: 0,
-          maxDiffPixels: 50,
+          maxDiffPixels: 2000,
           timeout: 30_000,
         });
       });

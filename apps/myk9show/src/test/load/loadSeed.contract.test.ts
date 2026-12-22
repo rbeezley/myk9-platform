@@ -281,11 +281,12 @@ describe('multi-show seed agrees with the fixture', () => {
   it('leaves nothing on the four load shows for the scheduled email runs', () => {
     // MYK9-3377: the load accounts have no mailbox and Resend allows 100 emails a day.
     const dayFile = readFileSync(resolve(repoRoot, 'supabase/seed-load-demo-show-day.sql'), 'utf8');
-    const statements = dayFile.slice(0, dayFile.indexOf('DO $$')).split(';');
+    const code = dayFile.replace(/--.*$/gm, '');
+    const statements = code.slice(0, code.indexOf('DO $$')).split(';');
     const stamp = statements.find(sql => sql.includes('UPDATE public.entries')) ?? '';
     const packet = statements.find(sql => sql.includes('uses_paper_packet = false')) ?? '';
     for (const column of ['confirmation_email', 'reminder_email']) {
-      expect(stamp).toContain(`${column}_sent_at`);
+      expect(stamp).toMatch(new RegExp(`${column}_sent_at\\s*= now\\(\\)`));
       expect(stamp).toMatch(new RegExp(`${column}_status\\s*= 'sent'`));
     }
     for (const sql of [stamp, packet]) {
@@ -293,6 +294,8 @@ describe('multi-show seed agrees with the fixture', () => {
       expect(sql).toContain("'a1090000-0000-0000-0010-000000000000'::uuid");
       expect(sql).toContain("'a1090000-0000-0000-0011-000000000000'::uuid");
     }
+    // The rehearsal itself refuses to run if a load entry could still be emailed.
+    expect(code).toContain("RAISE EXCEPTION 'MYK9-3377");
     // The id range above is the one the other three shows are seeded in.
     for (const show of LOAD_SHOWS.slice(1)) {
       expect(show.showId.startsWith('a1090000-0000-0000-0010-')).toBe(true);

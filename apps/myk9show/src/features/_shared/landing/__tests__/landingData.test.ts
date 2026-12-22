@@ -89,7 +89,7 @@ describe('buildLandingData', () => {
     expect(past).toMatchObject({
       secretaryName: 'Pat Secretary',
       secretaryEmail: 'pat@example.com',
-      showHasHappened: true,
+      rosterIsFinal: true,
     });
 
     const upcoming = buildLandingData(
@@ -105,7 +105,7 @@ describe('buildLandingData', () => {
     expect(upcoming).toMatchObject({
       secretaryName: null,
       secretaryEmail: null,
-      showHasHappened: false,
+      rosterIsFinal: false,
     });
   });
 

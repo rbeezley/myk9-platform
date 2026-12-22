@@ -44,6 +44,7 @@ vi.mock('@/features/_shared/hooks/useEntryCountdown', () => ({
     minutes: 38,
     seconds: 4,
     closed: landingDataState.entryClosed,
+    closeAhead: !landingDataState.entryClosed,
     hasTarget: true,
   }),
 }));

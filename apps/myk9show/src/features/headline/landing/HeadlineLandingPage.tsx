@@ -1,4 +1,5 @@
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
+import { CANCELLED_COPY } from '@/features/_shared/landing/pendingEntryCopy';
 import { HeadlineRosterStatus } from './HeadlineRosterStatus';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
@@ -187,12 +188,12 @@ function Hero({
           <SeeClassesLink href={classesHref} />
           {/* Gate on countdown.closed (not just entryCloseDate presence) so a past
               close date doesn't keep reading as still-pending after close. */}
-          {!countdown.closed && (
+          {countdown.closeAhead && (
             <span className="hd-cta-meta">Closes {entryMomentLabel(data, 'close')}</span>
           )}
         </div>
 
-        {countdown.hasTarget && !countdown.closed && (
+        {countdown.hasTarget && countdown.closeAhead && (
           <div className="hd-ticker" aria-label="Countdown to entries close">
             <div className="pre">Closing in</div>
             {[
@@ -450,10 +451,11 @@ export function HeadlineLandingPage({
       </title>
       <meta
         name="description"
-        content={`${data.showName} — ${data.showSubtitle}. Entries close ${entryMomentLabel(
-          data,
-          'close'
-        )}.`}
+        content={`${data.showName} — ${data.showSubtitle}. ${
+          entryPendingReason === 'cancelled'
+            ? CANCELLED_COPY.sentence
+            : `Entries close ${entryMomentLabel(data, 'close')}.`
+        }`}
       />
       <meta property="og:title" content={`${data.clubName} · ${data.showName}`} />
       <meta property="og:description" content={data.showSubtitle} />

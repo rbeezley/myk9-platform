@@ -182,7 +182,7 @@ export function PosterLandingPage({
         <RosterSection
           entryCount={data.entryCount}
           entryLimit={data.entryLimit}
-          pastShow={data.showHasHappened}
+          pastShow={data.rosterIsFinal}
         />
         <OnTheDaySection
           items={data.onTheDay}

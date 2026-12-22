@@ -107,7 +107,11 @@ export function HeroBlock({
 }: HeroBlockProps) {
   const pending = usePendingEntryCopy();
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>(0.1);
-  const { days, hours, minutes, closed } = useEntryCountdown(entryCloseDate, timezone, entryWindow);
+  const { days, hours, minutes, closed, closeAhead } = useEntryCountdown(
+    entryCloseDate,
+    timezone,
+    entryWindow
+  );
 
   const locationLabel = [venueName, venueCity].filter(Boolean).join(', ');
   const dateLabel = [
@@ -201,7 +205,7 @@ export function HeroBlock({
           </div>
 
           {/* Countdown */}
-          {entryCloseDate && (
+          {entryCloseDate && (closed || closeAhead) && (
             <div className="mt-4 flex flex-col items-center gap-3">
               <CountdownBlock days={days} hours={hours} minutes={minutes} closed={closed} />
               {!closed && (

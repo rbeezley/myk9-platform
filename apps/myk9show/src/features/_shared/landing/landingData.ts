@@ -156,8 +156,8 @@ export interface LandingData<
   clubOfficers?: PremiumOfficerFact[];
   journeySteps: LandingJourneyStep[];
   entryWizardUrl: string;
-  /** True once the show's last day has passed: rosters read as final, not as still filling. */
-  showHasHappened?: boolean;
+  /** The show has passed or was cancelled: rosters read as final, not as still filling. */
+  rosterIsFinal?: boolean;
   /** True only when the officials read succeeded and no secretary is listed. */
   secretaryKnownNone?: boolean;
 }
@@ -468,16 +468,20 @@ export function buildLandingData(
     recordingFee:
       typeof liveExperience?.recordingFee === 'string' ? liveExperience.recordingFee : null,
     clubOfficers: [...buildOfficerFacts(clubOfficers), ...committeeAsOfficerFacts(committee)],
-    journeySteps: buildJourneySteps(
-      show?.entryOpenDate ?? null,
-      entryCloseDate,
-      currentTrial?.confirmationDate ?? null,
-      trialStartDate,
-      trialEndDate,
-      entryWindow
-    ),
+    // MYK9-3349: a cancelled show has no entry journey ahead of it to list.
+    journeySteps:
+      show?.status === 'cancelled'
+        ? []
+        : buildJourneySteps(
+            show?.entryOpenDate ?? null,
+            entryCloseDate,
+            currentTrial?.confirmationDate ?? null,
+            trialStartDate,
+            trialEndDate,
+            entryWindow
+          ),
     entryWizardUrl: show?.id ? `/shows/${show.id}/register` : '/shows',
-    showHasHappened: hasShowHappened(show),
+    rosterIsFinal: hasShowHappened(show) || show?.status === 'cancelled',
     secretaryKnownNone: secretary === null,
   };
 }

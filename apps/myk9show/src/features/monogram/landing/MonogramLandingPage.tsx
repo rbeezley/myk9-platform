@@ -133,7 +133,7 @@ export function MonogramLandingPage({
         <RosterSection
           entryCount={data.entryCount}
           entryLimit={data.entryLimit}
-          pastShow={data.showHasHappened}
+          pastShow={data.rosterIsFinal}
         />
 
         <PlanSection

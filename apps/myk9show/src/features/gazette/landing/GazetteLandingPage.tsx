@@ -151,7 +151,7 @@ export function GazetteLandingPage({
           journeySteps={data.journeySteps}
           timezone={data.timezone}
           volumeRoman={data.volumeRoman}
-          pastShow={data.showHasHappened}
+          pastShow={data.rosterIsFinal}
         />
 
         <ScheduleSection schedule={data.schedule} volumeRoman={data.volumeRoman} />

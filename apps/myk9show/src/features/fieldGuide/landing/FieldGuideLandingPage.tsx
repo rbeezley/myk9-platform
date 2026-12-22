@@ -98,7 +98,10 @@ export function FieldGuideLandingPage({
         showName={data.showName}
         showSubtitle={data.showSubtitle}
         heroChips={[
-          { label: 'OPEN', variant: 'orange' },
+          {
+            label: entryPendingReason === 'cancelled' ? 'CANCELLED' : 'OPEN',
+            variant: 'orange',
+          },
           { label: data.licenseLanguage.toUpperCase() },
           {
             label: `${data.trials.length} TRIAL${data.trials.length === 1 ? '' : 'S'}`,

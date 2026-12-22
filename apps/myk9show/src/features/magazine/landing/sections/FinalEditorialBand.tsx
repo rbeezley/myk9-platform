@@ -41,7 +41,7 @@ export function FinalEditorialBand({
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
   // date doesn't keep reading as still-pending after registration has closed.
   const closesLine =
-    entryCloseDate && !countdown.closed
+    entryCloseDate && countdown.closeAhead
       ? `Closing ${entryWindow?.close?.long ?? formatDateInTimezone(entryCloseDate, timezone, 'long')}`
       : null;
 

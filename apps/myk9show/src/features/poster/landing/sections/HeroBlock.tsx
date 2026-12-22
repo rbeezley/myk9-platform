@@ -76,12 +76,12 @@ export function HeroBlock({
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
   // date doesn't keep reading as still-pending after registration has closed.
   const closesShort =
-    entryCloseDate && !countdown.closed
+    entryCloseDate && countdown.closeAhead
       ? (entryWindow?.close?.day.toUpperCase() ??
         formatDateInTimezone(entryCloseDate, timezone, 'monthDayUpper'))
       : null;
   const closesTime =
-    entryCloseDate && !countdown.closed
+    entryCloseDate && countdown.closeAhead
       ? (entryWindow?.close?.clockWithZone ??
         formatDateInTimezone(entryCloseDate, timezone, 'time'))
       : null;

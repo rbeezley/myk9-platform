@@ -1,0 +1,37 @@
+.first-download-mark {
+  animation: first-download-breathe 2.4s ease-in-out infinite;
+  transform-origin: 50% 85%;
+}
+
+.first-download-paw {
+  opacity: 0;
+  animation: first-download-paw 2.4s ease-in-out infinite;
+}
+
+@keyframes first-download-breathe {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes first-download-paw {
+  0%,
+  80%,
+  100% {
+    opacity: 0;
+  }
+  20%,
+  55% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .first-download-mark {
+    animation: none;
+  }
+
+  .first-download-paws {
+    display: none;
+  }
+}

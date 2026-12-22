@@ -1,5 +1,5 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
@@ -9,9 +9,16 @@ import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSect
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
-import { ensurePosterFontsLoaded, POSTER_DISPLAY_FAMILY } from '../fonts';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
-import { posterColors, posterSpacing } from '../tokens';
+import { posterSpacing } from '../tokens';
+import {
+  DEFAULT_CLUB_COLOR,
+  ensurePosterPageFontsLoaded,
+  PAPER,
+  pagePalette,
+  POSTER_MONO_FAMILY,
+} from './pageTheme';
 import { usePosterLandingData } from './usePosterLandingData';
 import { StickyNav } from './sections/StickyNav';
 import { HeroBlock } from './sections/HeroBlock';
@@ -25,6 +32,7 @@ import { OfficersSection } from './sections/OfficersSection';
 import { FinalCtaSection } from './sections/FinalCtaSection';
 import { PosterFooter } from './sections/PosterFooter';
 import '../poster.css';
+import './posterPage.css';
 
 interface PosterLandingPageProps {
   show: Show | null | undefined;
@@ -36,28 +44,9 @@ interface PosterLandingPageProps {
 }
 
 /**
- * Poster-style public trial landing page. Renders when
- * `getShowStyle(show) === 'poster'`.
- *
- * The Poster identity has no per-club brand-color override — its palette
- * is fixed at the design-system level (cream / ink / red / olive). All
- * customization happens via show data (name, dates, fees, judges).
- *
- * Section order:
- *   StickyNav (top mono strip)
- *   Hero
- *   01 Welcome
- *   02 Particulars
- *   04 Judges
- *   05 Roster
- *   06 On the day (olive band)
- *   07 Plan
- *   08 Committee
- *   09 Final CTA
- *   Footer
- *
- * Section №3 (Fees dark band) was inlined into Particulars to keep the
- * fee data flow simple — see ParticularsSection's red highlight chips.
+ * Poster-style public trial landing page. Renders when `getShowStyle(show) === 'poster'`.
+ * MYK9-3366 Poster D: a framed vintage sporting bill in the club's color (the show's accent,
+ * else the club's), then the show's facts section by section.
  */
 // MYK9-2041: the shared policy and premium sections take the page's column, like
 // the sections around them; the class alone sets padding only on narrow screens.
@@ -75,7 +64,7 @@ export function PosterLandingPage({
   entryPendingReason,
 }: PosterLandingPageProps) {
   useEffect(() => {
-    ensurePosterFontsLoaded();
+    ensurePosterPageFontsLoaded();
   }, []);
 
   const data = usePosterLandingData(show, trial, allTrials);
@@ -86,29 +75,39 @@ export function PosterLandingPage({
   // months from now must not advertise an entry CTA that dead-ends.
   const canEnterOnline = hasEntryClassInventory !== false && !entryClosed && !entryPendingReason;
 
-  // Build the show abbreviation from the first letters of words, e.g.
-  // "Spring Scent Work" → "SSW". Falls back to first 4 chars if too short.
-  const abbreviation = (() => {
-    const tokens = data.showName.split(/\s+/).filter(Boolean);
-    if (tokens.length >= 2) {
-      return tokens
-        .slice(0, 4)
-        .map(t => t[0]!.toUpperCase())
-        .join('');
-    }
-    return data.showName.slice(0, 4).toUpperCase();
-  })();
+  const theme = clubTheme(show?.accentColor, DEFAULT_CLUB_COLOR, PAPER);
+  const themeVars = {
+    '--po-club': theme.fill,
+    '--po-on-club': theme.onFill,
+    '--po-club-ink': theme.ink,
+    color: pagePalette.ink,
+  } as CSSProperties;
 
-  // Masthead license label: we deliberately do NOT synthesize a fake
-  // "AKC LICENSE № YYYY—XXXX" string from the show UUID — that misled
-  // readers into thinking the value was a real registry number. Until the
-  // data model carries an actual license number (e.g., a
-  // `shows.akc_license_number` column), the masthead slot stays empty.
-  // The footer + Particulars table already surface the license language.
-  const licenseLabel: string | null = null;
+  // The strip offers Enter only once the hero's button has scrolled off the top.
+  const enterRef = useRef<HTMLAnchorElement>(null);
+  const [enterScrolledAway, setEnterScrolledAway] = useState(false);
+  useEffect(() => {
+    const button = enterRef.current;
+    if (!button || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      setEnterScrolledAway(!entry!.isIntersecting && entry!.boundingClientRect.top < 0);
+    });
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, [canEnterOnline]);
+
+  const navLinks = [
+    { href: '#particulars', label: 'Facts' },
+    ...(data.judges.length > 0 ? [{ href: '#judges', label: 'Judges' }] : []),
+    { href: '#classes', label: 'Classes' },
+    ...(data.accommodations.length > 0 ? [{ href: '#plan', label: 'Where to stay' }] : []),
+    ...(data.secretaryName || data.officers.length > 0
+      ? [{ href: '#who', label: 'Contacts' }]
+      : []),
+  ];
 
   return (
-    <div data-poster style={{ background: posterColors.cream, color: posterColors.ink }}>
+    <div data-poster data-poster-page style={themeVars}>
       <title>
         {data.showName} · {data.clubName}
       </title>
@@ -123,30 +122,34 @@ export function PosterLandingPage({
       <meta name="twitter:card" content="summary" />
 
       <StickyNav
-        showAbbreviation={abbreviation}
-        trialStartDate={data.trialStartDate}
-        trialEndDate={data.trialEndDate}
-        timezone={data.timezone}
-        venueName={data.venueName}
-        venueCity={data.venueCity}
-        entryCount={data.entryCount}
-        entryLimit={data.entryLimit}
+        links={navLinks}
         entryWizardUrl={data.entryWizardUrl}
         canEnterOnline={canEnterOnline}
         entryClosed={entryClosed}
+        showCta={enterScrolledAway}
       />
 
       <HeroBlock
         clubName={data.clubName}
+        logoUrl={show?.logoUrl}
         showName={data.showName}
         showSubtitle={data.showSubtitle}
         trialStartDate={data.trialStartDate}
+        trialEndDate={data.trialEndDate}
+        venueCity={data.venueCity}
+        venueLine={data.venueName ?? data.venueAddress}
+        fee={data.fees[0]}
         entryCloseDate={data.entryCloseDate}
         entryWindow={data.entryWindow}
-        entryLimit={data.entryLimit}
-        venueName={data.venueName}
         timezone={data.timezone}
-        licenseLabel={licenseLabel}
+        entryCount={data.entryCount}
+        entryLimit={data.entryLimit}
+        coverImageUrl={data.coverImageUrl}
+        entryWizardUrl={data.entryWizardUrl}
+        classesHref={classesHref}
+        canEnterOnline={canEnterOnline}
+        entryClosed={entryClosed}
+        enterRef={enterRef}
       />
 
       <main>
@@ -196,7 +199,9 @@ export function PosterLandingPage({
           secretaryName={data.secretaryName}
           secretaryEmail={data.secretaryEmail}
         />
-        <OfferedClassesSection show={show} className="po-section" />
+        <div id="classes">
+          <OfferedClassesSection show={show} className="po-section" />
+        </div>
 
         <FinalCtaSection
           classesHref={classesHref}
@@ -222,17 +227,14 @@ export function PosterLandingPage({
       <StickyEntryCtaBar
         entryWizardUrl={data.entryWizardUrl}
         canShowEntryCta={canEnterOnline}
-        label="ENTER →"
+        label="Enter this show"
         surface={{
-          // MYK9-633 round 2: red-on-cream measured 4.39:1, under the 4.5:1
-          // text floor. Ink-on-cream is the pair the deleted desktop CTA
-          // used (14.3:1) and reads clearly against the dark ink bar too.
-          background: posterColors.ink,
-          buttonBackground: posterColors.cream,
-          buttonColor: posterColors.ink,
-          fontFamily: POSTER_DISPLAY_FAMILY,
-          fontSize: 16,
-          letterSpacing: '-0.015em',
+          background: pagePalette.ink,
+          buttonBackground: 'var(--po-club)',
+          buttonColor: 'var(--po-on-club)',
+          fontFamily: POSTER_MONO_FAMILY,
+          fontWeight: 600,
+          fontSize: 18,
         }}
       />
     </div>

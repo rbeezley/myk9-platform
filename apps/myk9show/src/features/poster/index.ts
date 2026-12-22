@@ -25,28 +25,12 @@ export {
 
 export { PosterInkBlot, type PosterInkBlotProps } from './components/PosterInkBlot';
 export {
-  PosterRotatingSquare,
-  type PosterRotatingSquareProps,
-} from './components/PosterRotatingSquare';
-export {
-  PosterMonoStrip,
-  type PosterMonoStripProps,
-  type PosterMonoStripItem,
-  type PosterMonoStripCta,
-} from './components/PosterMonoStrip';
-export {
   PosterHeading,
   type PosterHeadingProps,
   type PosterHeadingLevel,
   type PosterHeadingVariant,
 } from './components/PosterHeading';
 export { PosterSectionHead, type PosterSectionHeadProps } from './components/PosterSectionHead';
-export {
-  PosterTitleStack,
-  type PosterTitleStackProps,
-  type PosterTitleWord,
-  type PosterTitleWordVariant,
-} from './components/PosterTitleStack';
 
 export { PosterLandingPage } from './landing/PosterLandingPage';
 export { PosterEntryReceived } from './wizard/PosterEntryReceived';

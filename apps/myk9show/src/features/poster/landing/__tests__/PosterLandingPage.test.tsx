@@ -10,11 +10,6 @@ import { PosterLandingPage } from '../PosterLandingPage';
 import type { PosterLandingData } from '../types';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
 
-vi.mock('../../fonts', async importOriginal => {
-  const actual = await importOriginal<typeof import('../../fonts')>();
-  return { ...actual, ensurePosterFontsLoaded: vi.fn() };
-});
-
 const baseData: PosterLandingData = {
   clubName: 'Poster Kennel Club',
   showName: 'Heartland Scent Work Classic',
@@ -107,7 +102,7 @@ describe('PosterLandingPage — entry CTA count (MYK9-633)', () => {
     const links = container.querySelectorAll(`a[href="${baseData.entryWizardUrl}"]`);
     expect(links).toHaveLength(2);
     for (const link of Array.from(links)) {
-      expect(link.textContent?.trim()).toBe('ENTER →');
+      expect(link.textContent?.trim()).toBe('Enter this show');
     }
   });
 });

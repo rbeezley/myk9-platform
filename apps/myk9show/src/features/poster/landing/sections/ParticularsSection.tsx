@@ -4,11 +4,15 @@ import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { type ReactNode } from 'react';
 import { PosterSectionHead } from '../../components/PosterSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
-import { POSTER_DISPLAY_TIGHT_FAMILY, POSTER_MONO_FAMILY } from '../../fonts';
-import { posterColors, posterSpacing } from '../../tokens';
+import { posterSpacing } from '../../tokens';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { PosterFee } from '../types';
 import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
+import {
+  pagePalette as posterColors,
+  POSTER_DISPLAY_TIGHT_FAMILY,
+  POSTER_MONO_FAMILY,
+} from '../pageTheme';
 
 interface ParticularsSectionProps {
   licenseLanguage: string;

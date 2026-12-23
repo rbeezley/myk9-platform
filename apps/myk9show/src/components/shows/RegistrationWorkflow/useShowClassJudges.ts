@@ -1,0 +1,67 @@
+/**
+ * MYK9-3430: who judges each class, for the class step.
+ *
+ * The server's answer wins when it arrives. Offline, or when the read fails, the replicated class
+ * rows answer (they carry confirmed judge names, MYK9-494), so a desk entry without signal still
+ * shows them. A class neither can answer for is `undefined`: unread, never "no judge".
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryClient';
+import { fetchShowJudgeNameParts } from '@/services/database/_shared/judgeNamesByClass';
+import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
+import type { ClassJudge, ClassJudgeState } from '@/features/_shared/judgePlacement';
+import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
+
+async function readReplicatedJudges(): Promise<Map<string, ClassJudge | null>> {
+  const judges = new Map<string, ClassJudge | null>();
+  const result = await replicatedClassesTable.getAllWithStatus();
+  if (!result.ok) return judges;
+  for (const row of result.rows) {
+    const name = row.judgeName?.trim();
+    if (name && !isUnsetJudgeName(name)) judges.set(row.id, { key: row.judgeId || name, name });
+    else if (row.judgeResolved === true) judges.set(row.id, null);
+  }
+  return judges;
+}
+
+export function useShowClassJudges(showId: string) {
+  const server = useQuery({
+    queryKey: [...queryKeys.showJudges(showId), 'by-class'],
+    queryFn: () => fetchShowJudgeNameParts(showId),
+    enabled: !!showId,
+    // Run while offline too, so the failure is reported and the replica can answer.
+    networkMode: 'always',
+    retry: false,
+  });
+  const [replica, setReplica] = useState<Map<string, ClassJudge | null>>(() => new Map());
+
+  const failed = server.isError || server.data === null;
+  useEffect(() => {
+    let cancelled = false;
+    void readReplicatedJudges().then(judges => {
+      if (!cancelled) setReplica(judges);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [showId, failed]);
+
+  const answered = server.data ?? null;
+  const judgeOf = useCallback(
+    (classId: string): ClassJudgeState => {
+      if (!answered) return replica.get(classId);
+      const parts = answered.get(classId);
+      const name = `${parts?.firstName ?? ''} ${parts?.lastName ?? ''}`.trim();
+      return parts && name ? { key: parts.personId, name } : null;
+    },
+    [answered, replica]
+  );
+
+  return {
+    judgeOf,
+    failed: failed && !server.isFetching,
+    retrying: failed && server.isFetching,
+    retry: () => void server.refetch(),
+  };
+}

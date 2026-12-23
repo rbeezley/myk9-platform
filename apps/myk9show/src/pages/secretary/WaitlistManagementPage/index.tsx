@@ -29,6 +29,7 @@ import { getShowWaitlistSettingsHref } from '@/components/shows/showEditRoutes';
 import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useShowWaitlistState } from '@/hooks/queries/useShowWaitlistState';
 import { RunDrawPanel } from '@/components/shows/RunDrawPanel';
+import { drawStateKey, readDrawState } from '@/components/shows/drawState';
 import { AccessRestrictedState } from './EmptyStates';
 import { JudgeCapacityOverview, judgeDayCardId } from '@/components/waitlist/JudgeCapacityOverview';
 import { Button } from '@/components/ui/button';
@@ -125,6 +126,20 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
 
   // Unread (loading or failed) is its own state: no recommendation and no offer until it is known.
   const autoOffer = waitListSettings ? waitListSettings.autoOffer : null;
+  // MYK9-3410: once the draw has run, a class's queue is in drawn order. Same read as RunDrawPanel.
+  const { data: drawState } = useQuery({
+    queryKey: drawStateKey(showId),
+    queryFn: () => readDrawState(showId),
+    enabled: waitListSettings?.entryMethod === 'random_draw',
+  });
+  // Null until both reads have answered: the table then claims no order.
+  const drawRun = !waitListSettings
+    ? null
+    : waitListSettings.entryMethod !== 'random_draw'
+      ? false
+      : drawState
+        ? !!drawState.run
+        : null;
   const spotByClass = new Map(spots?.classes.map(spot => [spot.classId, spot]));
   const entryById = new Map(waitlistEntries.map(entry => [entry.id, entry]));
 
@@ -320,6 +335,7 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
           selectedClass={cls}
           isLoading={false}
           searchActive={searchTerm !== ''}
+          drawRun={drawRun}
           onSetActionDialog={setActionDialog}
           offline={isOffline}
           spot={spotByClass.get(cls.id)}

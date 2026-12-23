@@ -7,6 +7,8 @@
  * Following patterns from myK9Qv3 entryStore and existing stores in this codebase.
  */
 
+import { queryClient } from '@/lib/queryClient';
+import { MY_WAITLIST_KEY } from '@/hooks/queries/useMyWaitlistEntries';
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 import { supabase } from '@/lib/supabase';
@@ -950,6 +952,11 @@ export const useCartStore = create<CartState>()(
             write({ error: message });
             logger.error('checkoutWithWaitlist failed', 'cartStore', {}, ensureError(error));
             return null;
+          } finally {
+            // New places must show at once, not when the cached wait-list read goes stale.
+            if (savedItemIds.length > 0) {
+              void queryClient.invalidateQueries({ queryKey: MY_WAITLIST_KEY });
+            }
           }
         },
 

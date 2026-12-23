@@ -6,6 +6,7 @@ import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { useEntryStore } from '@/store/entryStore';
 import { useShowEntriesForUser } from '@/hooks/useShowEntriesForUser';
 import { WhereToBe } from './WhereToBe';
+import { isOpenWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
 import { ShowDogEntries } from './showEntries/ShowDogEntries';
 import { ShowWaitlist } from './showEntries/ShowWaitlist';
 import { useShowWaitlist } from './showEntries/useShowWaitlist';
@@ -27,13 +28,30 @@ export function MyEntriesTab({
 }: MyEntriesTabProps) {
   const navigate = useNavigate();
   const loadEntries = useEntryStore(s => s.loadEntries);
-  const { allEntries, scheduleEntries, totalClasses, scheduleDogCount, isLoading, isError } =
-    useShowEntriesForUser(
-      showId,
-      canonicalEntries ? { rows: canonicalEntries, state: entryDataState } : undefined
-    );
+  const own = useShowEntriesForUser(
+    showId,
+    canonicalEntries ? { rows: canonicalEntries, state: entryDataState } : undefined
+  );
+  const { isLoading, isError } = own;
 
-  const { places: waitlistPlaces, isLoading: waitlistLoading } = useShowWaitlist(showId);
+  const {
+    places: waitlistPlaces,
+    isLoading: waitlistLoading,
+    error: waitlistError,
+  } = useShowWaitlist(showId);
+  // As on My Shows (MYK9-2811): an unpaid offer listed with its place is not also an entry or a run.
+  const offeredIds = new Set(waitlistPlaces.map(place => place.promotedEntryId));
+  const isListedAsOffer = (entry: (typeof own.allEntries)[number]) =>
+    isOpenWaitlistOfferEntry(entry.entryStatus) && offeredIds.has(entry.entryId);
+  const allEntries = own.allEntries.filter(entry => !isListedAsOffer(entry));
+  const hiddenRuns = own.scheduleEntries.filter(isListedAsOffer).length;
+  const scheduleEntries = hiddenRuns
+    ? own.scheduleEntries.filter(entry => !isListedAsOffer(entry))
+    : own.scheduleEntries;
+  const totalClasses = own.totalClasses - hiddenRuns;
+  const scheduleDogCount = hiddenRuns
+    ? new Set(scheduleEntries.map(entry => entry.dogId)).size
+    : own.scheduleDogCount;
 
   if (isLoading || (allEntries.length === 0 && waitlistLoading)) {
     return <LoadingSkeleton variant="cards" count={3} />;
@@ -60,7 +78,7 @@ export function MyEntriesTab({
 
   // A place in line is not an entry, but it is why this person is here.
   if (allEntries.length === 0) {
-    if (waitlistPlaces.length > 0) return <ShowWaitlist showId={showId} />;
+    if (waitlistPlaces.length > 0 || waitlistError) return <ShowWaitlist showId={showId} />;
     return (
       <EmptyState
         icon={Search}
@@ -125,7 +143,7 @@ export function MyEntriesTab({
       <ShowDogEntries
         showId={showId}
         // The whole row, so no field the day view can change is left out of the list.
-        pageRevision={JSON.stringify(allEntries)}
+        pageRevision={JSON.stringify(own.allEntries)}
         byDay={<WhereToBe entries={scheduleEntries} showId={showId} />}
         movedUpFromByEntryId={
           new Map(

@@ -20,7 +20,7 @@ describe('summarizeEntries (MYK9-3365)', () => {
   it('never calls a pending class accepted or entered', () => {
     const summary = summarizeEntries(
       [cls(EntryStatus.ACCEPTED), cls(EntryStatus.PENDING)],
-      1,
+      [{ status: 'waiting' }],
       'settled'
     );
 
@@ -35,20 +35,30 @@ describe('summarizeEntries (MYK9-3365)', () => {
   });
 
   it('reports accepted classes once nothing is pending', () => {
-    const summary = summarizeEntries([cls(EntryStatus.ACCEPTED)], 0, 'balance-due');
+    const summary = summarizeEntries([cls(EntryStatus.ACCEPTED)], [], 'balance-due');
 
     expect(summary?.title).toBe('1 class accepted');
     expect(summary?.steps[0]).toMatchObject({ title: 'Payment needed', done: false });
   });
 
+  it('never says nothing is due while an offered spot is unpaid', () => {
+    const summary = summarizeEntries(
+      [cls(EntryStatus.ACCEPTED)],
+      [{ status: 'offered' }],
+      'settled'
+    );
+
+    expect(summary?.steps[0]).toMatchObject({ title: 'Payment needed', done: false });
+  });
+
   it('claims nothing about payment it cannot confirm', () => {
-    const summary = summarizeEntries([cls(EntryStatus.ACCEPTED)], 0, 'unknown');
+    const summary = summarizeEntries([cls(EntryStatus.ACCEPTED)], [], 'unknown');
 
     expect(summary?.steps[0]?.detail).toBe('We cannot confirm payment right now.');
   });
 
   it('says nothing when there is no live class', () => {
-    expect(summarizeEntries([], 2, 'settled')).toBeNull();
+    expect(summarizeEntries([], [], 'settled')).toBeNull();
   });
 });
 

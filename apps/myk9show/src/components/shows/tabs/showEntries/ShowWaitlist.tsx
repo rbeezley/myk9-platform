@@ -5,7 +5,10 @@
  * @module components/shows/tabs/showEntries/ShowWaitlist
  */
 
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryClient';
 import { UnconfirmedReadNotice } from '@/pages/MyEntriesPage/modules/UnconfirmedReadNotice';
 import { NeedsAttentionSection } from '@/pages/MyEntriesPage/modules/NeedsAttentionSection';
 import { WaitListSection } from '@/pages/MyEntriesPage/modules/WaitListSection';
@@ -13,7 +16,13 @@ import { useWaitlistActions } from '@/pages/MyEntriesPage/modules/useWaitlistAct
 import { useShowWaitlist } from './useShowWaitlist';
 
 export function ShowWaitlist({ showId }: { showId: string }) {
-  const { waitlist, places, error } = useShowWaitlist(showId);
+  const { waitlist, places, error, retry } = useShowWaitlist(showId);
+  // A declined offer closes its entry too, so the page's entries are read again.
+  const queryClient = useQueryClient();
+  const declined = waitlist.decline.isSuccess;
+  useEffect(() => {
+    if (declined) void queryClient.invalidateQueries({ queryKey: queryKeys.showEntries(showId) });
+  }, [declined, queryClient, showId]);
   const [searchParams, setSearchParams] = useSearchParams();
   const actions = useWaitlistActions(
     waitlist,
@@ -24,7 +33,7 @@ export function ShowWaitlist({ showId }: { showId: string }) {
 
   if (places.length === 0) {
     return error ? (
-      <UnconfirmedReadNotice detail="We could not load your waitlist places." />
+      <UnconfirmedReadNotice headline="We couldn't load your waitlist places" onRetry={retry} />
     ) : null;
   }
 

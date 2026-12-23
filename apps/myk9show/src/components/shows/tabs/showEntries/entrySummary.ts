@@ -32,7 +32,11 @@ export interface EntrySummaryModel {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function paymentStep(money: ShowMoneyKind): SummaryStep {
+function paymentStep(money: ShowMoneyKind, unpaidOffer: boolean): SummaryStep {
+  // An offered spot's fee is outside the money the orders add up to.
+  if (unpaidOffer) {
+    return { title: 'Payment needed', detail: 'An offered spot is not paid yet.', done: false };
+  }
   if (money === 'settled') {
     return { title: 'Payment', detail: 'Nothing is due online.', done: true };
   }
@@ -60,12 +64,13 @@ export function isBeforeShowDays(
 /** `null` when there is no accepted or pending class to speak of. */
 export function summarizeEntries(
   classes: readonly MyEntry['classes'][number][],
-  waitlistPlaces: number,
+  places: readonly { status: string }[],
   money: ShowMoneyKind
 ): EntrySummaryModel | null {
   const accepted = classes.filter(isAcceptedExpectedClass).length;
   const pending = classes.filter(isAwaitingReviewClass).length;
   if (accepted + pending === 0) return null;
+  const waitlistPlaces = places.length;
 
   const title = pending
     ? `Entries submitted · ${pending} awaiting review`
@@ -84,7 +89,10 @@ export function summarizeEntries(
     title,
     detail,
     steps: [
-      paymentStep(money),
+      paymentStep(
+        money,
+        places.some(place => place.status === 'offered')
+      ),
       {
         title: 'Secretary review',
         detail: pending ? `${count(pending, 'class', 'classes')} still pending.` : 'Done.',

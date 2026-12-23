@@ -46,7 +46,7 @@ interface WaitlistEntryRow {
   } | null;
 }
 
-const MY_WAITLIST_KEY = ['my-waitlist-entries'] as const;
+export const MY_WAITLIST_KEY = ['my-waitlist-entries'] as const;
 const MY_FOCUSED_WAITLIST_OFFER_KEY = ['my-focused-waitlist-offer'] as const;
 
 interface StartWaitlistPaymentInput {

@@ -175,7 +175,7 @@ export function ShowDogEntries({
 
     const summary =
       !group.isShowCancelled && isBeforeShowDays(classes, now)
-        ? summarizeEntries(classes, waitlistPlaces.length, money.kind)
+        ? summarizeEntries(classes, waitlistPlaces, money.kind)
         : null;
 
     return (

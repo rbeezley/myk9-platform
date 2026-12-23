@@ -12,7 +12,10 @@ import { HeritageLandingPage } from '../HeritageLandingPage';
 import type { HeritageLandingData } from '../types';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
 
-vi.mock('../../fonts', () => ({ ensureHeritageFontsLoaded: vi.fn() }));
+vi.mock('../../fonts', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../fonts')>()),
+  ensureHeritageFontsLoaded: vi.fn(),
+}));
 
 const baseData: HeritageLandingData = {
   clubName: 'Heritage Kennel Club',

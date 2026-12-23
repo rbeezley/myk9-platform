@@ -117,6 +117,8 @@ describe('CockpitScheduleRow layout', () => {
     const time = screen.getByTestId('class-time');
     expect(judge).toHaveTextContent(/^Judge to be announced$/);
     expect(time).toHaveTextContent(/^9:00 AM$/);
+    // The time itself never breaks across lines (MYK9-3342).
+    expect(time.querySelector('.whitespace-nowrap')).toHaveTextContent(/^9:00 AM$/);
     expect(judge.parentElement).toContainElement(time);
     expect(judge.parentElement).not.toContainElement(name);
     expect(name.compareDocumentPosition(judge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -189,7 +191,14 @@ describe('CockpitScheduleRow layout', () => {
     renderRow(0, vi.fn(), { ...running, finishedLabel: '11:05 AM' });
     const parts = [...screen.getByTestId('class-ran').children];
     expect(parts.map(part => part.textContent)).toEqual(['Started 9:42 AM', '· Finished 11:05 AM']);
-    parts.forEach(part => expect(part).toHaveClass('whitespace-nowrap'));
+    // Each part is one unit on the line; only a part wider than the whole line (enlarged phone
+    // text, MYK9-3342) wraps inside, and its time never does.
+    parts.forEach(part => {
+      expect(part).toHaveClass('inline-block', 'max-w-full');
+      expect(part.querySelector('.whitespace-nowrap')?.textContent).toMatch(
+        /^\d{1,2}:\d{2} [AP]M$/
+      );
+    });
   });
 
   it('clips the progress bar to the room the card has left', () => {

@@ -1,7 +1,8 @@
 /*
  * MYK9-3342: with enlarged phone text (125-200%) a one-line button or link label can be wider than
  * the screen, and the whole show workbench then scrolls sideways. Inside the workbench a
- * no-wrap button or link may wrap onto a second line instead, and never grows past its row.
+ * no-wrap button or link may wrap onto a second line instead, and never grows past its row: its
+ * icon wraps above the label, and a word longer than the row breaks only as a last resort.
  *
  * At standard text nothing changes: `min-width: fit-content` keeps the label on one line unless
  * the label alone is wider than the row, so a button never shrinks beside its neighbours. Tabs
@@ -11,8 +12,9 @@
  */
 .show-workbench :is(a, button).whitespace-nowrap:not([role='tab'], [role='combobox']) {
   max-width: 100%;
+  flex-wrap: wrap;
   white-space: normal;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* A `min-w-*` utility (for example the 44px width of an icon button) keeps its own floor. */

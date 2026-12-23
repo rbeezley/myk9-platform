@@ -140,11 +140,12 @@ export function FinishListGroup({
                 <span className="min-w-0 flex-1 basis-24">
                   <LineText item={item} />
                 </span>
-                {/* The line's label names the link; the verb beside it is a visual cue only. */}
+                {/* The line's label names the link; the verb beside it is a visual cue only. It may wrap
+                    onto two lines rather than run past a narrow phone at enlarged text. */}
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'inline-flex flex-none items-center gap-1 font-medium',
+                    'inline-flex max-w-full items-center gap-1 font-medium',
                     item.state === 'open' ? 'text-primary' : 'text-muted-foreground'
                   )}
                 >

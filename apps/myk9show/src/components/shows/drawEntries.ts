@@ -16,6 +16,8 @@ export interface DrawEntry {
   dogName: string;
   ownerName: string;
   mailed: boolean;
+  /** False when the draw will skip it: its class or trial is cancelled, started or finished. */
+  drawable: boolean;
 }
 
 export const drawEntriesKey = (showId: string) => ['entry-draw-entries', showId] as const;
@@ -53,7 +55,7 @@ async function readClasses(ids: string[]) {
     chunks(ids).map(async chunk => {
       const { data, error } = await supabase
         .from('classes')
-        .select('id, name, trials(name)')
+        .select('id, name, status, trials(name, status)')
         .in('id', chunk);
       if (error) throw error;
       return data ?? [];
@@ -95,6 +97,10 @@ export async function readDrawEntries(showId: string): Promise<DrawEntry[]> {
         dogName: dog?.call_name || dog?.name || 'A dog',
         ownerName: [dog?.owner?.first_name, dog?.owner?.last_name].filter(Boolean).join(' '),
         mailed: r.joined_via === 'mail_in',
+        // The statuses the draw enters a dog into (private.entry_draw_class_enterable).
+        drawable:
+          cls === undefined ||
+          (['upcoming', 'setup'].includes(cls.status ?? '') && cls.trials?.status === 'upcoming'),
       };
     })
     .sort(

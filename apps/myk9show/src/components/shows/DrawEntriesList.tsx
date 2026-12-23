@@ -9,12 +9,6 @@ import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { useClassAvailability, type ClassAvailability } from '@/hooks/useClassAvailability';
 import type { DrawEntry } from './drawEntries';
 
-/** The statuses the draw will enter a dog into (private.entry_draw_class_enterable). */
-const DRAWABLE = ['upcoming', 'setup'];
-
-const isClosedToDraw = (c: ClassAvailability | undefined) =>
-  c !== undefined && (c.hasStarted || (c.status !== null && !DRAWABLE.includes(c.status)));
-
 /**
  * Open places under the class's own and its judge's day limits; null when it has neither. The show's
  * total is shared by every class, so it is said once for the list instead.
@@ -77,8 +71,8 @@ export function DrawEntriesList({
             <h4 className="text-sm font-semibold">{label}</h4>
             <p className="text-sm text-muted-foreground">
               {plural(rows.length, 'entry', 'entries')}
-              {isClosedToDraw(info)
-                ? '. This class is cancelled or has started, so these will not be drawn.'
+              {!first.drawable || info?.hasStarted
+                ? '. This class is cancelled, started or finished, so these will not be drawn.'
                 : places === null
                   ? ''
                   : `, ${plural(places, 'place', 'places')} open`}
@@ -125,6 +119,7 @@ export function DrawEntriesList({
             : ''
         }
         confirmLabel="Remove"
+        destructive
         onConfirm={() => {
           if (removing) onRemove(removing);
         }}

@@ -10,10 +10,12 @@ import { drawStateKey } from './drawState';
 export function removeDrawErrorMessage(error: unknown, entry: DrawEntry): string {
   const who = `${entry.dogName} (${entry.className}) was not removed.`;
   // The server answers "not found" to anyone who may not remove it, such as a club admin.
-  if ((error as { code?: string }).code === 'P0002') {
+  const { code } = error as { code?: string };
+  if (code === 'P0002') {
     return `${who} Only this show\u2019s secretary can remove a draw entry.`;
   }
-  return `${who} Refresh the list: the draw may already have run.`;
+  if (code === '55000') return `${who} The draw may already have run.`;
+  return `${who} Check your connection, refresh the list and try again.`;
 }
 
 export function useRemoveDrawEntry(showId: string) {

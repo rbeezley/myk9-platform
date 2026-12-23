@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@/test/utils/testUtils';
 
 const { fromMock, rpcMock } = vi.hoisted(() => ({ fromMock: vi.fn(), rpcMock: vi.fn() }));
@@ -278,17 +279,24 @@ describe('RunDrawPanel', () => {
     expect(screen.getByRole('button', { name: 'Run the draw' })).toBeDisabled();
   });
 
-  it('does not run when the list changed while the confirmation was open', async () => {
+  it('closes the confirmation when the list changes behind it', async () => {
     mockState(1, null);
     const user = userEvent.setup();
-    render(<RunDrawPanel showId="show-1" />);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <RunDrawPanel showId="show-1" />
+      </QueryClientProvider>
+    );
 
     await user.click(await screen.findByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Run the draw' }));
     await screen.findByRole('alertdialog');
+    // A refetch (focus, reconnect) brings in an entry keyed on another device.
     mockState(2, null);
-    await user.click(screen.getAllByRole('button', { name: 'Run the draw' }).at(-1)!);
-    expect(await screen.findByText(/The list changed/)).toBeVisible();
+    await client.invalidateQueries();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByText(/The list changed/)).toBeVisible();
     expect(rpcMock).not.toHaveBeenCalledWith('run_entry_draw', expect.anything());
   });
 

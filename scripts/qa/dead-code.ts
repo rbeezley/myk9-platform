@@ -5,7 +5,8 @@
  * (`main.tsx` and `sw-custom.ts`) with the repo's own TypeScript, and lists the
  * app modules neither one reaches, minus the ones already recorded in the
  * committed baseline. Files that tests still import are listed separately.
- * Files that only tooling imports (scripts, configs, `api/`) count as used.
+ * Files that only tooling imports (scripts, configs, `api/`) count as used; what
+ * only test setup or a test config loads counts as test-only.
  *
  * It never fails a build: new entries are a prompt to delete the file or to
  * record why it stays. The baseline is one sorted path per line; an entry whose
@@ -63,6 +64,8 @@ export type DeadCodeReport = DeadCodeScan & {
   /** Baseline entries that are no longer unused (deleted, or imported again). */
   stale: string[];
 };
+
+const TEST_CONFIG_FILE = /(vitest|playwright)[^/]*config[^/]*\.[cm]?ts$/;
 
 function isTest(file: string): boolean {
   return (
@@ -154,12 +157,12 @@ export function scanDeadCode(root: string): DeadCodeScan {
     ])
   );
 
-  const reachableFrom = (roots: readonly string[]) => {
+  const reachableFrom = (roots: readonly string[], stopAt?: (file: string) => boolean) => {
     const seen = new Set(roots);
     const queue = [...roots];
     for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
       for (const target of edges.get(file) ?? []) {
-        if (seen.has(target)) continue;
+        if (seen.has(target) || stopAt?.(target)) continue;
         seen.add(target);
         queue.push(target);
       }
@@ -168,10 +171,15 @@ export function scanDeadCode(root: string): DeadCodeScan {
   };
 
   const app = reachableFrom(APP_ENTRIES);
+  const isTestRoot = (file: string) => isTest(file) || TEST_CONFIG_FILE.test(file);
+  // A build config can name a test setup file; what that loads is not tooling.
   const tooling = reachableFrom(
-    code.filter(file => !isTest(file) && !file.startsWith(SRC) && !file.startsWith('packages/'))
+    code.filter(
+      file => !isTestRoot(file) && !file.startsWith(SRC) && !file.startsWith('packages/')
+    ),
+    isTest
   );
-  const tests = reachableFrom(code.filter(isTest));
+  const tests = reachableFrom(code.filter(isTestRoot));
 
   const unused = code
     .filter(

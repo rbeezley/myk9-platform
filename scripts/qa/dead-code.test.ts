@@ -43,7 +43,11 @@ const FIXTURE = {
   [`${SRC}/setup.ts`]: 'export {};',
   [`${SRC}/globals.d.ts`]: 'declare const x: number;',
   'scripts/tool.ts': `import { scrub } from '../${SRC}/scrubber';`,
-  'apps/myk9show/vite.config.ts': `export default { test: { setupFiles: ['src/setup.ts'] } };`,
+  'apps/myk9show/vite.config.ts': `export default { build: { entry: 'src/setup.ts' } };`,
+  'apps/myk9show/vitest.config.ts': `export default { setupFiles: ['src/test/setup.ts', 'src/polyfill.ts'] };`,
+  [`${SRC}/test/setup.ts`]: `import '../clock';`,
+  [`${SRC}/clock.ts`]: 'export {};',
+  [`${SRC}/polyfill.ts`]: 'export {};',
   '.claude/worktrees/copy/scripts/tool.ts': `import '../../../../${SRC}/orphan';`,
 };
 
@@ -57,7 +61,8 @@ describe('scanDeadCode', () => {
   it('flags orphans and test-only files, and nothing the app or tooling loads', () => {
     expect(scanDeadCode(repo(FIXTURE))).toEqual({
       unreferenced: [`${SRC}/orphan.ts`, `${SRC}/orphanHelper.ts`],
-      testOnly: [`${SRC}/tested.ts`],
+      // Only test setup loads these two, so they are not in use by tooling.
+      testOnly: [`${SRC}/clock.ts`, `${SRC}/polyfill.ts`, `${SRC}/tested.ts`],
     });
   });
 

@@ -430,6 +430,7 @@ jobs:
           pnpm qa:status-page:test
           pnpm qa:code-quality-ratchet:test
           pnpm qa:em-dash-ratchet:test
+          pnpm qa:dead-code:test
           pnpm qa:db-drift:test
           pnpm qa:isolated-e2e:test
           pnpm qa:rls-smoke:test
@@ -444,6 +445,12 @@ jobs:
         run: |
           pnpm qa:code-quality-ratchet
           pnpm qa:em-dash-ratchet
+
+      # MYK9-3394: warns about app files that no entry point imports any more.
+      # Report only; it must never fail the job.
+      - name: Unused app files (report only)
+        continue-on-error: true
+        run: pnpm qa:dead-code
 
       # MYK9-1709: SC2318 only (`local s="$1" n=${#s}` reads the caller's s).
       - name: Shellcheck SC2318 (local self-reference)

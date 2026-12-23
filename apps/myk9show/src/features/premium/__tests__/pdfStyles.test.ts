@@ -30,8 +30,9 @@ describe('STYLE_TOKENS', () => {
     expect(STYLE_TOKENS.fieldGuide.coverStyle).toBe('fieldindex');
   });
 
-  it('exposes a monoFont on the fieldGuide token so callers consume the token system', () => {
-    expect(STYLE_TOKENS.fieldGuide.monoFont).toBe('IBM Plex Mono');
+  it("sets the Field Guide in its public page's faces (MYK9-3399)", () => {
+    expect(STYLE_TOKENS.fieldGuide.displayFont).toBe('National Park');
+    expect(STYLE_TOKENS.fieldGuide.bodyFont).toBe('Public Sans');
   });
 });
 

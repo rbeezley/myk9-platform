@@ -1,3 +1,4 @@
+import { useEntryCtaLabel } from '@/features/_shared/landing/showWaitlistContext';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { CANCELLED_COPY } from '@/features/_shared/landing/pendingEntryCopy';
 import { HeadlineRosterStatus } from './HeadlineRosterStatus';
@@ -77,6 +78,7 @@ function HeadlineNav({
   canEnterOnline?: boolean;
   entryClosed?: boolean;
 }) {
+  const enterLabel = useEntryCtaLabel('Enter this show');
   const pending = usePendingEntryCopy();
   return (
     <>
@@ -100,7 +102,7 @@ function HeadlineNav({
           </div>
           {canEnterOnline ? (
             <a className="hd-nav-cta" href={data.entryWizardUrl}>
-              Enter this show
+              {enterLabel}
             </a>
           ) : (
             <span className="hd-nav-cta">{entryClosed ? 'Entries closed' : pending.nav}</span>

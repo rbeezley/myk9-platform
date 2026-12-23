@@ -1,3 +1,4 @@
+import { useEntryCtaLabel } from '@/features/_shared/landing/showWaitlistContext';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { MonogramEmboss } from '../../components/MonogramEmboss';
 import { MONOGRAM_BODY_FAMILY, MONOGRAM_DISPLAY_FAMILY } from '../../fonts';
@@ -27,6 +28,7 @@ export function StickyNav({
   canEnterOnline = true,
   entryClosed = false,
 }: StickyNavProps) {
+  const enterLabel = useEntryCtaLabel('Enter this show');
   const pending = usePendingEntryCopy();
   return (
     <nav
@@ -88,7 +90,7 @@ export function StickyNav({
             transition: 'all 240ms ease',
           }}
         >
-          Enter this show
+          {enterLabel}
         </a>
       ) : (
         <span

@@ -1,3 +1,4 @@
+import { useEntryCtaLabel } from '@/features/_shared/landing/showWaitlistContext';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -36,6 +37,7 @@ export function StickyNav({
   canEnterOnline = true,
   entryClosed = false,
 }: StickyNavProps) {
+  const enterLabel = useEntryCtaLabel('Enter the trial');
   const pending = usePendingEntryCopy();
   // `null` until the observer locks on to a section. Treated as "no active
   // anchor" so the nav doesn't paint a misleading highlight on shows where
@@ -148,7 +150,7 @@ export function StickyNav({
             fontFamily: 'var(--mz-display)',
           }}
         >
-          Enter the trial
+          {enterLabel}
         </a>
       ) : (
         <span

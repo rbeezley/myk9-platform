@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useShowWaitlist, WAITLIST_CTA_LABEL } from './showWaitlistContext';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRegisterActionBar } from '@/hooks/useRegisterActionBar';
 
@@ -90,13 +91,18 @@ export function StickyEntryCtaBar({
   const [barHeight, setBarHeight] = useState(0);
   const actionBarRef = useRegisterActionBar<HTMLDivElement>({ onHeightChange: setBarHeight });
 
+  const waitlist = useShowWaitlist();
+
   const shouldRender = isMobile && canShowEntryCta;
 
   if (!shouldRender) return null;
 
-  const hasTrailingArrow = TRAILING_ARROW.test(label);
-  const visibleLabel = hasTrailingArrow ? label.replace(TRAILING_ARROW, '') : label;
-  const accessibleName = ariaLabel ?? visibleLabel;
+  // MYK9-3368: a full show's bar joins the wait list, in the same words as the header.
+  const shownLabel = waitlist ? WAITLIST_CTA_LABEL : label;
+  const shownAriaLabel = waitlist ? undefined : ariaLabel;
+  const hasTrailingArrow = TRAILING_ARROW.test(shownLabel);
+  const visibleLabel = hasTrailingArrow ? shownLabel.replace(TRAILING_ARROW, '') : shownLabel;
+  const accessibleName = shownAriaLabel ?? visibleLabel;
 
   return (
     <>
@@ -125,7 +131,7 @@ export function StickyEntryCtaBar({
         <a
           href={entryWizardUrl}
           className="landing-sticky-cta__link"
-          {...(ariaLabel ? { 'aria-label': ariaLabel } : {})}
+          {...(shownAriaLabel ? { 'aria-label': shownAriaLabel } : {})}
           style={{
             display: 'flex',
             alignItems: 'center',

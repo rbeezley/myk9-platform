@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { Show } from '@/types/show-types';
-import { isEntryWindowOpen } from '@/features/_shared/entryWindowMoment';
+import { isEntryWindowOpen, type EntryWindow } from '@/features/_shared/entryWindowMoment';
 import { useEntryOpenBoundaryTick } from '@/hooks/useEntryOpenBoundaryTick';
 import { useLandingEntryWindow } from './entryWindowContext';
 
@@ -57,8 +57,13 @@ async function fetchPublicShowFullness(showId: string): Promise<PublicShowFullne
 }
 
 /** Nothing is stated outside the online entry window: "full" only matters to someone who could enter. */
-export function usePublicShowFullness(show: Show | null | undefined): PublicShowFullness {
-  const entryWindow = useLandingEntryWindow(show);
+export function usePublicShowFullness(
+  show: Show | null | undefined,
+  /** The page that owns the show passes the window it resolved (MYK9-2686). */
+  ownedWindow?: EntryWindow
+): PublicShowFullness {
+  const resolved = useLandingEntryWindow(show);
+  const entryWindow = ownedWindow ?? resolved;
   // Re-renders at the opening and closing moments, so a page left open follows the window.
   useEntryOpenBoundaryTick(show?.entryOpenDate, show?.entryCloseDate, entryWindow.timeZone, {
     entryOpenTime: show?.entryOpenTime,

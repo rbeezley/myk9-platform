@@ -1,3 +1,7 @@
+import {
+  useEntryCtaLabel,
+  useOpenStatusLabel,
+} from '@/features/_shared/landing/showWaitlistContext';
 import { entryFeeToday } from '@/components/shows/overview/quickInfoLabels';
 import type { Show } from '@/types/show-types';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
@@ -52,6 +56,7 @@ function EntryStatus({
   entryClosed: boolean;
   entryLimit: number | null;
 }) {
+  const openStatus = useOpenStatusLabel('Entries open');
   const pending = usePendingEntryCopy();
   const tone = canEnterOnline ? 'open' : entryClosed ? 'closed' : 'pending';
   return (
@@ -61,7 +66,7 @@ function EntryStatus({
       </span>
       <p>
         <strong>
-          {tone === 'open' ? 'Entries open' : tone === 'closed' ? 'Entries closed' : pending.nav}
+          {tone === 'open' ? openStatus : tone === 'closed' ? 'Entries closed' : pending.nav}
         </strong>
         {tone === 'open' ? (
           <span>{formatEntryLimit(entryLimit)}</span>
@@ -86,6 +91,7 @@ export function Hero({
   canEnterOnline,
   entryClosed,
 }: HeroProps) {
+  const enterLabel = useEntryCtaLabel('Enter this show');
   const cancelled = usePendingEntryCopy().kind === 'cancelled';
   const block = buildDateBlock(
     data.trials.map(trial => trial.date),
@@ -184,7 +190,7 @@ export function Hero({
           <div className="fgl-actions">
             {canEnterOnline && (
               <a className="fgl-button fgl-desktop-only" href={data.entryWizardUrl}>
-                Enter this show
+                {enterLabel}
               </a>
             )}
             {classesHref && (

@@ -169,9 +169,14 @@ export const MoveTrialsView: React.FC<{ move: MoveTrials }> = ({ move }) => {
         </div>
       )}
 
-      {preview?.blockers.map(blocker => (
-        <NoticeBox key={blocker.code} notice={blockerNotice(blocker, preview)} tone="stop" />
-      ))}
+      {move.blockerContext &&
+        move.blockers.map(blocker => (
+          <NoticeBox
+            key={blocker.code}
+            notice={blockerNotice(blocker, move.blockerContext!)}
+            tone="stop"
+          />
+        ))}
       {preview?.warnings.map(warning => (
         <NoticeBox key={warning.code} notice={warningNotice(warning)} tone="warn" />
       ))}

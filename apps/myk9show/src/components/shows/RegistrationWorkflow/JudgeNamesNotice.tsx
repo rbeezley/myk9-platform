@@ -15,9 +15,10 @@ export const JudgeNamesNotice: React.FC<{ retrying: boolean; onRetry: () => void
       <Button
         type="button"
         variant="outline"
-        className="min-h-11"
-        disabled={retrying}
-        onClick={onRetry}
+        className="min-h-11 aria-disabled:opacity-50"
+        // Not `disabled`: that would drop the focus of the person who just pressed it.
+        aria-disabled={retrying}
+        onClick={retrying ? undefined : onRetry}
       >
         {retrying ? 'Retrying…' : 'Try again'}
       </Button>

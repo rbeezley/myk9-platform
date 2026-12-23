@@ -948,6 +948,19 @@ BEGIN
 END;
 $$;
 
+-- Restate each re-created public function's EXECUTE decision; these match the grants already in place.
+REVOKE ALL ON FUNCTION public._ringside_judge_in_scope(uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.ringside_update_class(uuid, jsonb, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.ringside_update_class(uuid, jsonb, integer) TO authenticated;
+REVOKE ALL ON FUNCTION public.refresh_class_scoring_state_authorized(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.refresh_class_scoring_state_authorized(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.get_show_class_hide_counts(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_show_class_hide_counts(uuid) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_shows_class_hide_counts(uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_shows_class_hide_counts(uuid[]) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_own_entitlement_context() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_own_entitlement_context() TO authenticated;
+
 -- An entry's class must be in the entry's show, so no check can be asked about one show and
 -- answered from another. Only new class_id/show_id values are checked, and a row with no show_id
 -- names no show: every staff and judge path is reached through one.

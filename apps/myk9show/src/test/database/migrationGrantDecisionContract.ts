@@ -25,6 +25,8 @@ const ANON_EXECUTE_KEEP_LIST: Readonly<Record<string, string>> = {
     'Pre-existing anon grant, untouched by 20260830160000 and its revert 20260830190000, both of which edit the body only. Narrowing it belongs in a deliberate ACL sweep.',
   'get_my_person_id()':
     'Anon-readable RLS policies resolve the current person through this helper.',
+  'get_public_show_fullness(uuid)':
+    'MYK9-3368 (20261223004300) grants anon deliberately: a signed-out visitor to a public show page must see which classes are full. It returns booleans per class of a publicly open show, with no counts, names or entry data.',
   'get_show_committee(uuid)':
     "MYK9-2064 (20261115231300) granted anon deliberately: AKC Ch. 3 §15 requires the Event Committee in the premium list, and the premium's public page and PDF are read signed out. The function's gate is get_show_club_officers', limiting unauthenticated callers to published/upcoming/in-progress/completed shows, and it also refuses a soft-deleted show or club. Its RETURNS TABLE is (name, sort_order) only: no email and no person id, so it exposes nothing beyond what the published premium prints.",
   'get_show_club_officers(uuid)':

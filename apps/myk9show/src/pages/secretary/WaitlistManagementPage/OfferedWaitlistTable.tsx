@@ -107,16 +107,19 @@ function buildColumns(
       cell: ({ row }) =>
         row.original.promoted_entry_paid ? null : (
           <div className="flex flex-wrap items-center gap-2">
-            {/* MYK9-3406: a mailed check is recorded on the entry's form, on Entry Forms. */}
-            {row.original.joined_via === 'mail_in' && row.original.promoted_entry_id && (
-              <Link
-                to={getEntryManagementHref({ showId, entryId: row.original.promoted_entry_id })}
-                className={buttonVariants({ variant: 'default' })}
-              >
-                <Receipt className="mr-1 h-4 w-4" />
-                Record check
-              </Link>
-            )}
+            {/* MYK9-3406: a mailed check is recorded on the entry's form, on Entry Forms. A dog
+                with no owner on record has no form, so there is nowhere to record it. */}
+            {row.original.joined_via === 'mail_in' &&
+              row.original.promoted_entry_id &&
+              row.original.promoted_entry_has_form && (
+                <Link
+                  to={getEntryManagementHref({ showId, entryId: row.original.promoted_entry_id })}
+                  className={buttonVariants({ variant: 'default' })}
+                >
+                  <Receipt className="mr-1 h-4 w-4" />
+                  Record check
+                </Link>
+              )}
             <Button variant="outline" disabled={offline} onClick={() => onWithdraw(row.original)}>
               <Undo2 className="mr-1 h-4 w-4" />
               Withdraw offer

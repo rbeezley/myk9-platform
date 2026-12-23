@@ -7,8 +7,11 @@
 -- F3 the rest of the check pays the form: the entry is confirmed and the offer accepted
 -- F4 an online draw winner is untouched: no fee, no form (checkout prices it)
 -- F5 a first-received show's mail-in wait-list offer is priced onto the owner's existing form
--- F6 withdrawing a mail-in offer takes its entry off the form and clears its fee
+-- F6 withdrawing a mail-in offer clears its fee; the entry stays on the form
 -- F7 a mail-in offer for a dog with no owner on record is priced but stays formless
+-- F8 an offer the owner's form already holds money for is settled and accepted at once
+-- F9 a mail-in offer whose part payment was refunded is withdrawn, freeing its spot; the form
+--    keeps the record
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -200,12 +203,58 @@ SELECT public.withdraw_waitlist_offer_internal(
   pg_temp.id('014'));
 RESET ROLE;
 SELECT pg_temp.expect_eq(
-  (SELECT e.entry_status || '/' || (e.entry_fee IS NULL)::text || '/' || (e.registration_id IS NULL)::text
+  (SELECT e.entry_status || '/' || (e.entry_fee IS NULL)::text || '/'
+          || (e.registration_id = pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('015')))::text
      FROM public.entries e WHERE e.id = pg_temp.offer_entry(pg_temp.id('403'), pg_temp.id('302'))),
-  'promotion-expired/true/true', 'F6a a withdrawn mail-in offer leaves the form with no fee');
+  'promotion-expired/true/true', 'F6a a withdrawn mail-in offer drops its fee and stays on the form');
 SELECT pg_temp.expect_eq(
   (SELECT en.total_amount::text FROM public.enrollments en
     WHERE en.id = pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('015'))),
   '2500', 'F6b the form owes only the class still entered');
+
+-- F8: Pat's form on the first-received show already holds $50 against one $25 class (an
+-- overpayment kept on the form). A mail-in offer for Pat's dog 402 is covered by it.
+INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee, max_entries, allow_waitlist)
+VALUES (pg_temp.id('303'), pg_temp.id('202'), 'Exterior Novice B', 'Exterior', 'Novice', 'upcoming', 'manual', NULL, 5, true),
+       (pg_temp.id('304'), pg_temp.id('202'), 'Container Novice B', 'Container', 'Novice', 'upcoming', 'manual', NULL, 5, true);
+INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
+VALUES (pg_temp.id('406'), 'MYK9-3406 Dog 6', 'Seis', 'Beagle', 'active', pg_temp.id('011'));
+INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
+VALUES (pg_temp.id('406'), 'AKC', 'SR34060006', true);
+INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status, entry_fee, payment_status, payment_method)
+VALUES (pg_temp.id('406'), pg_temp.id('303'), pg_temp.id('102'), pg_temp.id('202'), 'confirmed', 25, 'pending', 'check');
+SELECT public.record_enrollment_payment(
+  pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('011')), 'payment', 50, 'check', NULL, '2001');
+INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
+VALUES (pg_temp.id('303'), pg_temp.profile(), pg_temp.id('402'), 1, 'mail_in');
+SELECT public.promote_waitlist_entry(
+  (SELECT w.id FROM public.waitlist_entries w WHERE w.dog_id = pg_temp.id('402') AND w.class_id = pg_temp.id('303')));
+SELECT pg_temp.expect_eq(
+  (SELECT w.status || '/' || e.entry_status || '/' || e.payment_status FROM public.waitlist_entries w
+     JOIN public.entries e ON e.id = w.promoted_entry_id
+    WHERE w.dog_id = pg_temp.id('402') AND w.class_id = pg_temp.id('303')),
+  'accepted/confirmed/paid', 'F8 money the form already holds settles the offer, and it is accepted');
+
+-- F9: Nora's dog 404 (on her form) is offered class 304, she sends a $10 check, the secretary
+-- hands it back, then withdraws the offer.
+INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
+VALUES (pg_temp.id('304'), NULL, pg_temp.id('404'), 1, 'mail_in');
+SELECT public.promote_waitlist_entry(
+  (SELECT w.id FROM public.waitlist_entries w WHERE w.dog_id = pg_temp.id('404') AND w.class_id = pg_temp.id('304')));
+SELECT public.record_enrollment_payment(
+  pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('015')), 'payment', 10, 'check', NULL, '3001');
+SELECT public.record_enrollment_payment(
+  pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('015')), 'refund', 10, 'check', NULL, '3001');
+SET LOCAL ROLE service_role;
+SELECT public.withdraw_waitlist_offer_internal(
+  (SELECT w.id FROM public.waitlist_entries w WHERE w.dog_id = pg_temp.id('404') AND w.class_id = pg_temp.id('304')),
+  pg_temp.id('014'));
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT w.status || '/' || e.entry_status || '/' || (e.entry_fee IS NULL)::text || '/'
+          || (e.registration_id IS NOT NULL)::text
+     FROM public.waitlist_entries w JOIN public.entries e ON e.id = w.promoted_entry_id
+    WHERE w.dog_id = pg_temp.id('404') AND w.class_id = pg_temp.id('304')),
+  'withdrawn/promotion-expired/true/true', 'F9 a refunded mail-in offer is withdrawn and frees its spot; the form keeps it');
 
 ROLLBACK;

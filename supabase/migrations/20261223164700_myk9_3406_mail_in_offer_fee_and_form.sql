@@ -11,17 +11,19 @@
 --   1. promote_waitlist_entry_internal prices a mail-in offer's entry with the one pricing rule,
 --      private.price_entry_fee (regular pre-entry price; the early-discount rule applies), and
 --      puts it on the dog owner's entry form for the show (private.entry_form_for, the owner rule
---      of every desk entry, MYK9-1930). A dog with no owner on record stays formless, as a desk
---      entry does. The form's total follows through trg_entries_refresh_enrollment_total.
+--      of every desk entry, MYK9-1930) AFTER the offer row names the entry, so money the form
+--      already holds settles it and 2 accepts it. A dog with no owner on record stays formless,
+--      as a desk entry does. The form's total follows through trg_entries_refresh_enrollment_total.
 --      Copied from its LATEST definition, 20261222175300 (MYK9-3355); changes marked MYK9-3406.
 --   2. private.entries_accept_paid_mail_in_offer, AFTER UPDATE OF payment_status on entries: when
 --      a mail-in offer's entry becomes paid (the form's "Record check payment", or held money that
 --      covers it), the entry is confirmed and its offer accepted, as the card path's webhook does
 --      for a paid card offer (payFinishPaymentLine, resolvePaidWaitlistOffers). The offer then
 --      leaves the Offered list.
---   3. withdraw_waitlist_offer_internal: withdrawing a mail-in offer also takes its entry off the
---      form and clears its fee. Money already recorded stays on the form for the secretary to hand
---      back. Copied from its LATEST definition, 20261005152300 (MYK9-1001).
+--   3. withdraw_waitlist_offer_internal: withdrawing a mail-in offer also clears its entry's fee,
+--      so the form stops owing it. The entry stays on the form, so money already recorded is still
+--      on Entry Forms to hand back. A mail-in entry whose part payment was refunded ends too, so
+--      its spot is freed. Copied from its LATEST definition, 20261005152300 (MYK9-1001).
 --   4. Backfill: every open mail-in offer whose entry has no fee and no form gets both, as 1.
 --
 -- MONEY. Nothing here records a payment, creates or queues a refund, calls Stripe, or writes
@@ -180,10 +182,11 @@ BEGIN
 
   -- MYK9-2753: the offered entry carries the typed handler name, as a paid cart line's
   -- entry does (MYK9-2672): only a typed name, never one looked up from handler_id.
+  -- MYK9-3406: priced here; it joins its form only after the offer row names it (below).
   INSERT INTO entries (dog_id, class_id, show_id, trial_id, entry_status, handler_id, handler,
-                       entry_fee, registration_id)
+                       entry_fee)
   VALUES (v_wl.dog_id, v_wl.class_id, v_show_id, v_trial_id, 'pending-payment', v_wl.handler_id,
-          NULLIF(btrim(v_wl.handler_name), ''), v_fee, v_form)
+          NULLIF(btrim(v_wl.handler_name), ''), v_fee)
   RETURNING id INTO v_new_entry_id;
 
   -- MYK9-1988: the expired offer whose spot this one refills, under the class lock.
@@ -202,6 +205,17 @@ BEGIN
     SET refilled_by_offer_id = p_waitlist_entry_id,
         updated_at = now()
     WHERE id = v_refills;
+  END IF;
+
+  -- MYK9-3406: the mail-in entry joins the owner's form only now, after the offer row names
+  -- it. Joining runs private.refresh_enrollment_money, which settles the entry from money the
+  -- form already holds (owner decision 1 of MYK9-1961); trg_entries_accept_paid_mail_in_offer
+  -- then finds this offer and accepts it, so an offer paid by held money never stays open.
+  IF v_form IS NOT NULL THEN
+    UPDATE entries
+    SET registration_id = v_form,
+        updated_at = now()
+    WHERE id = v_new_entry_id;
   END IF;
 
   RETURN v_new_entry_id;
@@ -265,7 +279,7 @@ CREATE TRIGGER trg_entries_accept_paid_mail_in_offer
   EXECUTE FUNCTION private.entries_accept_paid_mail_in_offer();
 
 -- ---------------------------------------------------------------------------
--- 3. Withdrawing a mail-in offer takes its entry off the form.
+-- 3. Withdrawing a mail-in offer clears its entry's fee and frees its spot.
 -- Copied from 20261005152300 (MYK9-1001); the change is marked MYK9-3406.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.withdraw_waitlist_offer_internal(
@@ -337,18 +351,21 @@ BEGIN
   -- The entry the offer created ends the way the expiry path ends it
   -- (expireWaitlistOffer's expirePromotedEntry): promotion-expired, only while
   -- still pending and unpaid.
-  -- MYK9-3406: a mail-in offer's entry also leaves the owner's entry form and drops its fee,
-  -- so the form no longer owes for a class the dog is not entered in. Money already recorded
-  -- on the form stays there for the secretary to hand back.
+  -- MYK9-3406: a mail-in offer's entry also drops its fee, so its form no longer owes for a
+  -- class the dog is not entered in. It STAYS on the form: money already recorded there is
+  -- still on Entry Forms for the secretary to hand back. A mail-in entry whose part payment
+  -- was refunded first ('refunded' / 'partial_refund') ends too, so it frees its spot; only a
+  -- paid one is kept (answered 'paid' above). A card offer keeps the MYK9-1001 rule.
   IF v_wl.promoted_entry_id IS NOT NULL THEN
     UPDATE public.entries
     SET entry_status = 'promotion-expired',
         entry_fee = CASE WHEN v_wl.joined_via = 'mail_in' THEN NULL ELSE entry_fee END,
-        registration_id = CASE WHEN v_wl.joined_via = 'mail_in' THEN NULL ELSE registration_id END,
         updated_at = CASE WHEN v_wl.joined_via = 'mail_in' THEN now() ELSE updated_at END
     WHERE id = v_wl.promoted_entry_id
       AND entry_status = 'pending-payment'
-      AND payment_status = 'pending';
+      AND (payment_status = 'pending'
+           OR (v_wl.joined_via = 'mail_in'
+               AND payment_status IN ('refunded', 'partial_refund')));
   END IF;
 
   -- This call made the transition, so it alone tells the exhibitor. A failed

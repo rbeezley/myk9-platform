@@ -48,13 +48,14 @@ export function coverLogo({ data }: CoverContext): string | null {
 }
 
 /**
- * The club's cover photo, when the PDF can draw it. It decodes PNG and JPEG only, so a WebP
- * upload gets the cover's own artwork rather than an empty panel.
+ * The club's cover photo, when the PDF can draw it. It decodes PNG and JPEG only, so WebP
+ * content gets the cover's own artwork rather than an empty panel. Only a data URL says what
+ * it holds: uploads are stored as `cover.webp` whatever their format, so a name proves nothing.
  */
 export function coverPhoto({ data }: CoverContext): string | null {
   const url = data.supplemental.coverImageUrl?.trim() ?? '';
   if (url.startsWith('data:')) return /^data:image\/(png|jpe?g);/i.test(url) ? url : null;
-  return url && !/\.webp($|[?#])/i.test(url) ? url : null;
+  return url || null;
 }
 
 /** The title's size, shrunk so the longest word of the show name never breaks or runs off. */

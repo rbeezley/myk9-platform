@@ -4,6 +4,7 @@ import { AKCPremiumTemplate } from './pdf/AKCPremiumTemplate';
 import { UKCPremiumTemplate } from './pdf/UKCPremiumTemplate';
 import { ASCAPremiumTemplate } from './pdf/ASCAPremiumTemplate';
 import type { GeneratedPremium } from '@/types/premium-types';
+import { resolvePdfCoverImageSrc } from './coverImageDataUrl';
 import { classifyPremiumPublishError } from './premiumPublishErrors';
 import { appendAkcEntryForm, premiumHasAkcEntryForm } from './akcEntryFormAppendix';
 
@@ -71,7 +72,8 @@ export async function renderPremiumPdf(
 ): Promise<Blob> {
   const Template = PREMIUM_TEMPLATES[premium.org];
   try {
-    const blob = await pdf(<Template premium={premium} inkSaver={inkSaver} />).toBlob();
+    const printable = await withLoadedCover(premium);
+    const blob = await pdf(<Template premium={printable} inkSaver={inkSaver} />).toBlob();
     return premiumHasAkcEntryForm(premium) ? await appendAkcEntryForm(blob, premium) : blob;
   } catch (err) {
     console.error('[premium-publish] PDF render failed', {
@@ -83,6 +85,17 @@ export async function renderPremiumPdf(
     });
     throw classifyPremiumPublishError(err, 'pdf-render');
   }
+}
+
+/**
+ * The cover photo as a data URL, so the covers judge it by what it holds: an upload is stored
+ * as `cover.webp` whatever its format. A photo that will not load leaves the cover's artwork.
+ */
+async function withLoadedCover(premium: GeneratedPremium): Promise<GeneratedPremium> {
+  const url = premium.supplemental?.coverImageUrl?.trim();
+  if (!url) return premium;
+  const coverImageUrl = await resolvePdfCoverImageSrc(url);
+  return { ...premium, supplemental: { ...premium.supplemental, coverImageUrl } };
 }
 
 function isAlreadyStagedError(error: unknown): boolean {

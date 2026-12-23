@@ -12,12 +12,12 @@ const photoFor = (coverImageUrl: string | null) =>
 describe('cover photo', () => {
   it('takes what the PDF can draw', () => {
     expect(photoFor('data:image/png;base64,AA')).toBe('data:image/png;base64,AA');
-    expect(photoFor('https://example.org/dog.jpg')).toBe('https://example.org/dog.jpg');
+    // Uploads are stored under this name whatever they hold.
+    expect(photoFor('https://example.org/cover.webp')).toBe('https://example.org/cover.webp');
   });
 
-  it('refuses WebP, which would leave an empty panel', () => {
+  it('refuses WebP content, which would leave an empty panel', () => {
     expect(photoFor('data:image/webp;base64,AA')).toBeNull();
-    expect(photoFor('https://example.org/dog.webp?v=2')).toBeNull();
     expect(photoFor(null)).toBeNull();
   });
 });

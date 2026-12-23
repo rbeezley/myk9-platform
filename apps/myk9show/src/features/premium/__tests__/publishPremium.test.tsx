@@ -178,4 +178,27 @@ describe('publishPremium', () => {
     expect(el.type).toBe(UKCMock);
     expect(el.props.inkSaver).toBe(true);
   });
+
+  it('hands the covers the photo itself, typed by what it holds', async () => {
+    // An upload is stored as cover.webp whatever its format.
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      blob: async () => new Blob(['jpeg bytes'], { type: 'image/jpeg' }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await publishPremium('show-1', {
+      ...basePremium,
+      supplemental: {
+        ...basePremium.supplemental,
+        coverImageUrl: 'https://example.com/shows/show-1/cover.webp',
+      },
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith('https://example.com/shows/show-1/cover.webp');
+    expect(lastRenderedElement().props.premium?.supplemental.coverImageUrl).toMatch(
+      /^data:image\/jpeg;base64,/
+    );
+    vi.unstubAllGlobals();
+  });
 });

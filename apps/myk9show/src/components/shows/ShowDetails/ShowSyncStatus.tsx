@@ -1,4 +1,5 @@
 import { useGlobalSyncStatus } from '@/hooks/useGlobalSyncStatus';
+import { SYNC_NOTE_CHECKING, SYNC_NOTE_SAVED } from './syncNoteText';
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -38,7 +39,7 @@ export function useSyncNote(): {
     sync.otherChangeCount > 0
       ? `${plural(sync.otherChangeCount, 'change', 'changes')} saved on this device`
       : null;
-  const progress = sync.status === 'pending' ? 'Checking for changes…' : 'All changes saved';
+  const progress = sync.status === 'pending' ? SYNC_NOTE_CHECKING : SYNC_NOTE_SAVED;
   const label =
     sync.status === 'offline'
       ? `Offline · ${scores ?? changes ?? 'scores saved on this device'}`

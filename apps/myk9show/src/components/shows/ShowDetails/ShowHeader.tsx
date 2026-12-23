@@ -92,10 +92,10 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
       ref={headerRef}
       data-testid="show-header"
       className={cn(
-        // Phones: the name (one line, truncated) and facts on top, the device line and presence on one
-        // row under them, so Show Desk starts in the top half of a 375x812 screen (MYK9-1729). From lg
-        // it is one line (name, controls).
-        'flex flex-wrap items-center gap-x-3 gap-y-0 border-b border-border bg-background py-1 lg:gap-y-0 lg:py-1',
+        // Phones: the name (two lines at most) and facts on top, so Show Desk starts in the top half
+        // of a 375x812 screen (MYK9-1729); a device line that needs words takes its own row under
+        // them. From lg it is one line (name, controls).
+        'flex flex-wrap items-center gap-x-3 gap-y-0 max-sm:gap-x-1 border-b border-border bg-background py-1 lg:gap-y-0 lg:py-1',
         // Phones: the breadcrumb row is gone, so the header also gives back most of the page's top gap.
         // One line (name, controls) unless the status line takes its own row below them.
         !statusOnOwnRow && 'lg:flex-nowrap',
@@ -130,15 +130,17 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             title={name}
             style={accent?.title}
             className={cn(
-              'min-w-0 max-w-max grow basis-16 text-lg font-semibold leading-tight',
-              wrapName
-                ? 'break-words'
-                : 'truncate sm:overflow-visible sm:whitespace-normal lg:overflow-hidden lg:whitespace-nowrap'
+              'min-w-0 max-w-max grow basis-16 text-lg font-semibold leading-tight max-sm:text-base',
+              wrapName ? 'break-words' : 'max-sm:line-clamp-2 max-sm:break-words lg:truncate'
             )}
           >
             {name}
           </h1>
-          {organization && <Badge variant="default">{organization}</Badge>}
+          {organization && (
+            <Badge variant="default" className={menu ? 'max-sm:hidden' : undefined}>
+              {organization}
+            </Badge>
+          )}
         </div>
         <p
           className={cn(
@@ -162,6 +164,12 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             ) : (
               <span className={backHref ? 'max-md:hidden' : undefined}>{parent.label}</span>
             ))}
+          {/* A phone's name row holds "Saved" and the menu, so the badge drops here (MYK9-3428). */}
+          {menu && organization && (
+            <Badge variant="default" className="sm:hidden">
+              {organization}
+            </Badge>
+          )}
           {facts.map(fact => (
             <span key={fact}>{fact}</span>
           ))}

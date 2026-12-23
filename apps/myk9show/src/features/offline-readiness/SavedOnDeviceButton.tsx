@@ -10,7 +10,7 @@ export function SavedOnDeviceButton({ detail }: { detail: string }) {
       <Popover>
         <PopoverTrigger
           data-offline-saved
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-2 text-sm text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-2 text-sm text-muted-foreground underline max-sm:px-0 decoration-dotted underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Saved
         </PopoverTrigger>

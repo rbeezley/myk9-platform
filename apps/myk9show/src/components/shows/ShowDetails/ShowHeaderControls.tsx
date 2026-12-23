@@ -3,6 +3,7 @@ import { ShowPresenceStack } from '@/features/show-presence/ShowPresenceStack';
 import { LiveUpdateIndicator } from '@/features/show-live-sync/LiveUpdateIndicator';
 import { OfflineReadyBadge } from '@/features/offline-readiness/OfflineReadyBadge';
 import { useSyncNote } from '@/components/shows/ShowDetails/ShowSyncStatus';
+import { SYNC_NOTE_CHECKING, SYNC_NOTE_SAVED } from '@/components/shows/ShowDetails/syncNoteText';
 import { useShowTrials } from '@/hooks/queries/useShowTrials';
 import { getTrialTimezone } from '@/features/registries';
 import {
@@ -43,7 +44,8 @@ export const ShowHeaderControls: React.FC<{ show: Show }> = ({ show }) => {
         showId={show.id}
         note={note.label}
         noteNeedsAttention={note.needsAttention}
-        allSaved={note.label === 'All changes saved'}
+        // A check in progress counts: nothing is waiting, and the header must not jump on each sync.
+        allSaved={note.label === SYNC_NOTE_SAVED || note.label === SYNC_NOTE_CHECKING}
         quietWhenSaved
         inPromptWindow={inPromptWindow}
         autoSaveKey={autoSaveKey}

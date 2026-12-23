@@ -22,16 +22,25 @@ import { RunDrawPanel } from '../RunDrawPanel';
 
 function chain(result: unknown) {
   const c: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'in', 'order', 'limit', 'gt']) c[m] = () => c;
+  for (const m of ['select', 'eq', 'in', 'order', 'limit', 'gt', 'range', 'is']) c[m] = () => c;
   c.maybeSingle = () => Promise.resolve(result);
   c.then = (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return c;
 }
 
-function mockState(count: number, run: unknown, unplaced: unknown[] = []) {
+const waiting = (n: number, via = 'mail_in') =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `q${i}`,
+    class_id: 'c1',
+    dog_id: 'd1',
+    joined_via: via,
+  }));
+
+function mockState(count: number, run: unknown, unplaced: unknown[] = [], requests?: unknown[]) {
   fromMock.mockImplementation((table: string) => {
     if (table === 'entry_draw_requests') {
-      return chain({ count, data: unplaced.length > 0 ? unplaced : null, error: null });
+      const rows = requests ?? (unplaced.length > 0 ? unplaced : waiting(count));
+      return chain({ count, data: rows, error: null });
     }
     if (table === 'classes') {
       return chain({
@@ -40,7 +49,17 @@ function mockState(count: number, run: unknown, unplaced: unknown[] = []) {
       });
     }
     if (table === 'dogs') {
-      return chain({ data: [{ id: 'd1', call_name: 'Uno', name: 'Uno Dog' }], error: null });
+      return chain({
+        data: [
+          {
+            id: 'd1',
+            call_name: 'Uno',
+            name: 'Uno Dog',
+            owner: { first_name: 'Pat', last_name: 'Moore' },
+          },
+        ],
+        error: null,
+      });
     }
     return chain({ data: run, error: null });
   });
@@ -58,7 +77,8 @@ describe('RunDrawPanel', () => {
     const user = userEvent.setup();
     render(<RunDrawPanel showId="show-1" />);
 
-    expect(await screen.findByText('12 entries are waiting for the draw.')).toBeVisible();
+    expect(await screen.findByText(/12 entries are waiting for the draw\./)).toBeVisible();
+    await user.click(await screen.findByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Run the draw' }));
     expect(rpcMock).not.toHaveBeenCalledWith('run_entry_draw', expect.anything());
     const dialog = await screen.findByRole('alertdialog');
@@ -73,7 +93,7 @@ describe('RunDrawPanel', () => {
     mockState(0, null);
     render(<RunDrawPanel showId="show-1" />);
     expect(await screen.findByText(/No draw entries yet/)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Run the draw' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Run the draw' })).toBeEnabled());
   });
 
   it('says so and offers a retry when the draw state cannot be read', async () => {
@@ -90,7 +110,7 @@ describe('RunDrawPanel', () => {
     });
     const user = userEvent.setup();
     render(<RunDrawPanel showId="show-1" />);
-    await screen.findByText('3 entries are waiting for the draw.');
+    await user.click(await screen.findByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Run the draw' }));
     await user.click(screen.getAllByRole('button', { name: 'Run the draw' }).at(-1)!);
     expect(await screen.findByRole('alert')).toHaveTextContent('Entries are still open');
@@ -210,7 +230,51 @@ describe('RunDrawPanel', () => {
     const phaseCalls = () => rpcMock.mock.calls.filter(c => c[0] === 'show_entry_phase').length;
     await waitFor(() => expect(phaseCalls()).toBeGreaterThan(0));
     const first = phaseCalls();
-    await user.click(await screen.findByRole('button', { name: 'Refresh count' }));
+    await user.click(await screen.findByRole('button', { name: 'Refresh list' }));
     await waitFor(() => expect(phaseCalls()).toBeGreaterThan(first));
+  });
+
+  it('lists each waiting entry and will not run until the secretary ticks that it is complete', async () => {
+    mockState(2, null, [], [...waiting(1), { ...waiting(1, 'online')[0], id: 'q9' }]);
+    const user = userEvent.setup();
+    render(<RunDrawPanel showId="show-1" />);
+
+    const listed = await screen.findByTestId('draw-entries');
+    expect(listed).toHaveTextContent('Interior Novice A (Saturday)');
+    expect(listed).toHaveTextContent('UnoPat MooreMailed');
+    expect(listed).toHaveTextContent('UnoPat MooreOnline');
+    expect(screen.getByText(/1 mailed, 1 online/)).toBeVisible();
+    // Only the mailed entry is the secretary's to remove.
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Run the draw' })).toBeDisabled();
+    await user.click(screen.getByRole('checkbox'));
+    expect(screen.getByRole('button', { name: 'Run the draw' })).toBeEnabled();
+  });
+
+  it('removes a mailed entry after the secretary confirms', async () => {
+    mockState(1, null);
+    const user = userEvent.setup();
+    render(<RunDrawPanel showId="show-1" />);
+
+    await user.click(await screen.findByRole('button', { name: /^Remove Uno from/ }));
+    expect(rpcMock).not.toHaveBeenCalledWith('withdraw_entry_draw_request', expect.anything());
+    await screen.findByRole('alertdialog');
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await waitFor(() =>
+      expect(rpcMock).toHaveBeenCalledWith('withdraw_entry_draw_request', { p_request_id: 'q0' })
+    );
+  });
+
+  it('clears the tick and does not run when an entry arrived after she checked', async () => {
+    mockState(1, null);
+    const user = userEvent.setup();
+    render(<RunDrawPanel showId="show-1" />);
+
+    await user.click(await screen.findByRole('checkbox'));
+    mockState(2, null);
+    await user.click(screen.getByRole('button', { name: 'Run the draw' }));
+    await waitFor(() => expect(screen.getByRole('checkbox')).not.toBeChecked());
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run the draw' })).toBeDisabled();
   });
 });

@@ -33,9 +33,11 @@ AS $$
 DECLARE
   v_person_id uuid;
   v_show_id uuid;
+  v_existing_handler text;
   v_existing_handler_id uuid;
-  v_resolved_handler_id uuid;
   v_is_official boolean;
+  v_owns boolean;
+  v_clear boolean;
   v_version integer;
 BEGIN
   SELECT p.id
@@ -49,117 +51,85 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  SELECT e.show_id, e.handler_id
-    INTO v_show_id, v_existing_handler_id
+  -- Locked until commit: every check below and the write see the same row, so a change made at
+  -- the same moment by someone else cannot slip between them.
+  SELECT e.show_id, e.handler, e.handler_id
+    INTO v_show_id, v_existing_handler, v_existing_handler_id
     FROM public.entries e
-   WHERE e.id = p_entry_id;
+   WHERE e.id = p_entry_id
+     FOR UPDATE;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'entry % not found', p_entry_id
       USING ERRCODE = '22023';
   END IF;
 
-  v_is_official := public.can_manage_show(v_show_id)
-    OR public.is_show_secretary(v_show_id);
+  v_is_official := COALESCE(
+    public.can_manage_show(v_show_id) OR public.is_show_secretary(v_show_id), FALSE);
+  -- Only an official can clear the person link; an exhibitor's request to is ignored.
+  v_clear := v_is_official AND p_handler_id IS NULL AND COALESCE(p_clear_handler_id, FALSE);
+
   IF v_is_official THEN
     IF p_handler_id IS NOT NULL THEN
       IF NOT EXISTS (SELECT 1 FROM public.people WHERE id = p_handler_id) THEN
         RAISE EXCEPTION 'handler % not found', p_handler_id
           USING ERRCODE = '22023';
       END IF;
-      v_resolved_handler_id := p_handler_id;
     END IF;
-
-    UPDATE public.entries
-       SET handler = p_handler,
-           handler_id = CASE
-             WHEN v_resolved_handler_id IS NOT NULL THEN v_resolved_handler_id
-             WHEN p_clear_handler_id THEN NULL
-             ELSE v_existing_handler_id
-           END,
-           updated_at = now()
-     WHERE id = p_entry_id
-       AND (
-         p_expected_handler IS NULL
-         OR (
-           COALESCE(handler, '') IN (p_expected_handler, p_handler)
-           AND (
-             (v_resolved_handler_id IS NULL AND NOT COALESCE(p_clear_handler_id, FALSE))
-             OR handler_id IS NOT DISTINCT FROM p_expected_handler_id
-             OR handler_id IS NOT DISTINCT FROM v_resolved_handler_id
-           )
-         )
-       )
-    RETURNING version INTO v_version;
-
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'handler of entry % was changed since this change was made', p_entry_id
-        USING ERRCODE = '22023';
-    END IF;
-
-    RETURN v_version;
-  END IF;
-
-  IF p_handler_id IS NOT NULL AND NOT EXISTS (
-    SELECT 1
-     FROM public.entries e
+  ELSE
+    SELECT COALESCE(v_existing_handler_id = v_person_id, FALSE)
+           OR COALESCE(d.owner_id = v_person_id, FALSE)
+           OR COALESCE(d.co_owner_id = v_person_id, FALSE)
+      INTO v_owns
+      FROM public.entries e
       JOIN public.dogs d ON d.id = e.dog_id
-     WHERE e.id = p_entry_id
-       AND (
-         p_handler_id IN (v_person_id, d.owner_id, d.co_owner_id)
-         OR p_handler_id = v_existing_handler_id
-       )
-  ) THEN
-    RAISE EXCEPTION 'Not authorized: caller cannot assign handler %', p_handler_id
-      USING ERRCODE = '42501';
-  END IF;
+     WHERE e.id = p_entry_id;
 
-  UPDATE public.entries e
-   SET handler = p_handler,
-         handler_id = CASE
-           WHEN p_handler_id IS NOT NULL THEN p_handler_id
-           ELSE v_existing_handler_id
-         END,
-         updated_at = now()
-    FROM public.dogs d
-   WHERE e.id = p_entry_id
-     AND d.id = e.dog_id
-     AND (
-       e.handler_id = v_person_id
-       OR d.owner_id = v_person_id
-       OR d.co_owner_id = v_person_id
-     )
-     AND (
-       p_expected_handler IS NULL
-       OR (
-         COALESCE(e.handler, '') IN (p_expected_handler, p_handler)
-         AND (
-           p_handler_id IS NULL
-           OR e.handler_id IS NOT DISTINCT FROM p_expected_handler_id
-           OR e.handler_id IS NOT DISTINCT FROM p_handler_id
-         )
-       )
-     )
-  RETURNING e.version INTO v_version;
-
-  IF NOT FOUND THEN
-    IF EXISTS (
+    IF p_handler_id IS NOT NULL AND NOT EXISTS (
       SELECT 1
         FROM public.entries e
         JOIN public.dogs d ON d.id = e.dog_id
        WHERE e.id = p_entry_id
          AND (
-           e.handler_id = v_person_id
-           OR d.owner_id = v_person_id
-           OR d.co_owner_id = v_person_id
+           p_handler_id IN (v_person_id, d.owner_id, d.co_owner_id)
+           OR p_handler_id = v_existing_handler_id
          )
     ) THEN
-      RAISE EXCEPTION 'handler of entry % was changed since this change was made', p_entry_id
-        USING ERRCODE = '22023';
+      RAISE EXCEPTION 'Not authorized: caller cannot assign handler %', p_handler_id
+        USING ERRCODE = '42501';
     END IF;
-    RAISE EXCEPTION 'Not authorized: caller does not own entry %', p_entry_id
-      USING ERRCODE = '42501';
+
+    IF v_owns IS NOT TRUE THEN
+      RAISE EXCEPTION 'Not authorized: caller does not own entry %', p_entry_id
+        USING ERRCODE = '42501';
+    END IF;
   END IF;
+
+  IF p_expected_handler IS NOT NULL AND (
+    (
+      COALESCE(v_existing_handler, '') IS DISTINCT FROM p_expected_handler
+      AND v_existing_handler IS DISTINCT FROM p_handler
+    )
+    OR (
+      (p_handler_id IS NOT NULL OR v_clear)
+      AND v_existing_handler_id IS DISTINCT FROM p_expected_handler_id
+      AND v_existing_handler_id IS DISTINCT FROM p_handler_id
+    )
+  ) THEN
+    RAISE EXCEPTION 'handler of entry % was changed since this change was made', p_entry_id
+      USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.entries
+     SET handler = p_handler,
+         handler_id = CASE
+           WHEN p_handler_id IS NOT NULL THEN p_handler_id
+           WHEN v_clear THEN NULL
+           ELSE v_existing_handler_id
+         END,
+         updated_at = now()
+   WHERE id = p_entry_id
+  RETURNING version INTO v_version;
 
   RETURN v_version;
 END;

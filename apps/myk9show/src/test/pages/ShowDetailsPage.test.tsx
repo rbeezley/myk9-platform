@@ -916,9 +916,10 @@ describe('ShowDetailsPage', () => {
     renderPage();
 
     const secondary = screen.getByTestId('show-header');
-    expect(openShowMenu().getByRole('menuitem', { name: /see classes/i })).toBeInTheDocument();
-    // Still alongside the primary entry action — the deep-link is additive.
-    expect(openShowMenu().getByRole('menuitem', { name: 'Add Entry' })).toBeInTheDocument();
+    const menu = openShowMenu();
+    expect(menu.getByRole('menuitem', { name: /see classes/i })).toBeInTheDocument();
+    // Still alongside the entry action: the deep-link is additive.
+    expect(menu.getByRole('menuitem', { name: 'Add Entry' })).toBeInTheDocument();
   });
 
   it('omits the "See classes" link when the show has no classes assigned', () => {
@@ -936,7 +937,7 @@ describe('ShowDetailsPage', () => {
 
     renderPage();
 
-    expect(screen.queryByRole('button', { name: /see classes/i })).not.toBeInTheDocument();
+    expect(openShowMenu().queryByRole('menuitem', { name: /see classes/i })).toBeNull();
   });
 
   it('shows "Add Entry" button when user has entries and entries are open', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_ROUNDS, canonicalFindings, uiOverrideRefusal } from './agent-override-ui';
+import { MIN_ROUNDS, canonicalFindings, roundChain, uiOverrideRefusal } from './agent-override-ui';
 import type { GateComment } from './review-gate';
 
 const sha = (c: string) => c.repeat(40);
@@ -70,6 +70,7 @@ const input = (over: Partial<Parameters<typeof uiOverrideRefusal>[0]> = {}) => (
   reason: REASON,
   files: UI_FILES,
   comments: [...earlier, ...latestUi],
+  coversPr: (from: string) => from === '1234567aa',
   ...over,
 });
 const withLatest = (lines: string[]) =>
@@ -269,6 +270,33 @@ describe('uiOverrideRefusal (MYK9-3309)', () => {
       throw new Error('node missing');
     };
     expect(() => uiOverrideRefusal(input({ findingsOf }))).toThrow(/node missing/);
+  });
+});
+
+describe('uiOverrideRefusal: gaps from the MYK9-3311 re-review', () => {
+  it('refuses when the latest review started after the PR merge base', () => {
+    expect(uiOverrideRefusal(input({ coversPr: () => false }))).toMatch(/merge base/);
+  });
+
+  it('refuses after any review comment is edited, and keeps posting order', () => {
+    const [first, ...rest] = [...earlier, ...latestUi];
+    const edited = [...rest, { ...first!, updatedAt: '2026-12-20T09:00:00Z' }];
+    expect(uiOverrideRefusal(input({ comments: edited }))).toMatch(/edited/);
+    expect(roundChain(edited)[0]!.head).toBe(sha('1').slice(0, 9));
+  });
+
+  it.each(['- Sensitive: refunds', '> Sensitive: fees', 'Correction, Sensitive: sign-in'])(
+    'counts a second declaration written as %s',
+    line => {
+      expect(uiOverrideRefusal(withLatest(['- [P2][ui] x', SENSITIVE_NONE, line]))).toMatch(
+        /Sensitive: none/
+      );
+    }
+  );
+
+  it('refuses two findings on one line', () => {
+    const two = '- [P2][ui] **Button wraps** — [P1][code] Submission saves twice';
+    expect(uiOverrideRefusal(withLatest([two, SENSITIVE_NONE]))).toMatch(/one per line/);
   });
 });
 

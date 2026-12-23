@@ -62,6 +62,9 @@ function stub(latestFinding: string): { bin: string; calls: string; dir: string 
       'case "$*" in',
       '  *"/files?"*) printf "apps/myk9show/src/pages/secretary/EntryFormsTab.tsx\\t\\n" ;;',
       '  *"--jq .changed_files"*) echo 1 ;;',
+      `  *"--jq .base.sha"*) echo ${'b'.repeat(40)} ;;`,
+      `  *"--jq .merge_base_commit.sha"*) echo ${'c'.repeat(40)} ;;`,
+      `  *"compare/0a2020c7a...${'c'.repeat(40)}"*) echo "$COMPARE_STATUS" ;;`,
       `  *"issues/42/comments"*) cat '${comments}' ;;`,
       'esac',
       '',
@@ -71,7 +74,10 @@ function stub(latestFinding: string): { bin: string; calls: string; dir: string 
   return { bin, calls, dir };
 }
 
-function run(gh: { bin: string; dir: string }): { code: number; out: string } {
+function run(
+  gh: { bin: string; dir: string },
+  compareStatus = 'ahead'
+): { code: number; out: string } {
   try {
     return {
       code: 0,
@@ -92,6 +98,7 @@ function run(gh: { bin: string; dir: string }): { code: number; out: string } {
             OVERRIDE_REASON: 'convergence stop — follow-ups: MYK9-523',
             DEFERRED_REVIEW: 'MYK9-523',
             GH_BIN: gh.bin,
+            COMPARE_STATUS: compareStatus,
           },
           stdio: ['ignore', 'pipe', 'pipe'],
         }

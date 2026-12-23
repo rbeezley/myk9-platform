@@ -173,6 +173,11 @@ unavailable — <why>"` and `DEFERRED_REVIEW=<ISSUE-ID>` for the Codex re-review
   filed follow-ups (`convergence stop — follow-ups: MYK9-1, MYK9-2`: at least one
   distinct issue per finding, `DEFERRED_REVIEW` one of them).
 
+  Both finding-tag routes also refuse when the latest round's coverage starts
+  after the PR's merge base (a review run against a narrow `--base`), when a
+  Codex/agy comment on the PR was edited, or when one line carries two severity
+  tags (MYK9-3311).
+
   Then run:
 
   ```bash

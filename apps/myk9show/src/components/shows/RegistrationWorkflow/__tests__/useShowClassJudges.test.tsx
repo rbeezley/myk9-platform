@@ -41,4 +41,26 @@ describe('useShowClassJudges', () => {
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(result.current.judgeOf('class-1')).toEqual({ key: 'lee', name: 'Lee Ortiz' });
   });
+
+  it('reads the device again when a retry fails too', async () => {
+    mockFetchJudges.mockReset().mockResolvedValue(null);
+    let rows: unknown[] = [];
+    mockReadClasses.mockReset().mockImplementation(async () => ({ ok: true, rows }));
+    const client = new QueryClient();
+    const { result } = renderHook(() => useShowClassJudges('show-1'), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    // Class sync lands after the step has already looked.
+    rows = [{ id: 'class-1', judgeId: 'pat', judgeName: 'Pat Donovan' }];
+
+    await act(async () => result.current.retry());
+
+    await waitFor(() =>
+      expect(result.current.judgeOf('class-1')).toEqual({ key: 'pat', name: 'Pat Donovan' })
+    );
+  });
 });

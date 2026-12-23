@@ -108,10 +108,8 @@ export function changedJudgeNotes(
     const from = judgeOf(sourceClassId);
     const to = judgeOf(classId);
     if (from === undefined || to === undefined || keyOf(from) === keyOf(to)) return [];
-    return [
-      to
-        ? `${where} has a different judge: ${to.name}.`
-        : `${where} does not have a judge announced yet.`,
-    ];
+    if (!to) return [`${where} does not have a judge announced yet.`];
+    // Nobody was named on the class picked, so there is no judge to differ from.
+    return [`${where} ${from ? 'has a different judge:' : 'is judged by'} ${to.name}.`];
   });
 }

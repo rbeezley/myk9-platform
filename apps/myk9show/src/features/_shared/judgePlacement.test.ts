@@ -69,6 +69,12 @@ describe('changedJudgeNotes', () => {
     ]);
   });
 
+  it('does not call it different when the picked class had none', () => {
+    expect(changedJudgeNotes(copied, judges({ a: null, b: lee }))).toEqual([
+      'Container Novice A in Trial 2 is judged by Lee Ortiz.',
+    ]);
+  });
+
   it('says when the copied class has no judge yet', () => {
     expect(changedJudgeNotes(copied, judges({ a: pat, b: null }))).toEqual([
       'Container Novice A in Trial 2 does not have a judge announced yet.',

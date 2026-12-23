@@ -5,7 +5,7 @@
  * rows answer (they carry confirmed judge names, MYK9-494), so a desk entry without signal still
  * shows them. A class neither can answer for is `undefined`: unread, never "no judge".
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
 import { fetchShowJudgeNameParts } from '@/services/database/_shared/judgeNamesByClass';
@@ -38,25 +38,26 @@ export function useShowClassJudges(showId: string) {
     // Run while offline too, so the failure is reported and the replica can answer.
     networkMode: 'always',
     retry: false,
+    // A judge changed since the last visit must not sit behind a five-minute cache.
+    refetchOnMount: 'always',
   });
-  const [replica, setReplica] = useState<Map<string, ClassJudge | null>>(() => new Map());
-
+  // Keyed on the failure count, so every failed read (and retry) looks at the device again.
+  const device = useQuery({
+    queryKey: [...queryKeys.showJudges(showId), 'device', server.errorUpdateCount],
+    queryFn: readReplicatedJudges,
+    enabled: !!showId,
+    networkMode: 'always',
+    retry: false,
+    refetchOnMount: 'always',
+  });
   // A retry with nothing cached reads as pending again, so count past errors too.
   const failed = server.isError || (!server.data && server.errorUpdateCount > 0);
-  useEffect(() => {
-    let cancelled = false;
-    void readReplicatedJudges().then(judges => {
-      if (!cancelled) setReplica(judges);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [showId, failed]);
+  const replica = device.data;
 
   const answered = server.data ?? null;
   const judgeOf = useCallback(
     (classId: string): ClassJudgeState => {
-      if (!answered) return replica.get(classId);
+      if (!answered) return replica?.get(classId);
       const parts = answered.get(classId);
       const name = `${parts?.firstName ?? ''} ${parts?.lastName ?? ''}`.trim();
       return parts && name ? { key: parts.personId, name } : null;

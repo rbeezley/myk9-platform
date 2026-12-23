@@ -238,7 +238,10 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     expect(latest?.draft.judgeOnPaper).toBeUndefined();
   });
 
-  it('drops the box choice when the class finishes and the box goes away', async () => {
+  it.each([
+    ['with the box checked', true],
+    ['with the box unchecked', false],
+  ])('drops the scoring draft when the class finishes %s', async (_how, checkBox) => {
     setShow(true);
     let latest: ClassShowDayDraftApi | undefined;
     const classes = otherJudgeClasses();
@@ -260,7 +263,7 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     );
     const { user, rerender } = render(field(classes[0]!));
     await user.click(screen.getByRole('button', { name: 'On paper' }));
-    await user.click(screen.getByRole('checkbox'));
+    if (checkBox) await user.click(screen.getByRole('checkbox'));
     rerender(field(cls({ id: 'class-1', lifecycle: 'complete' })));
 
     await waitFor(() => expect(latest?.dirty).toBe(false));

@@ -9,6 +9,7 @@ import {
   canSwitchScoring,
   isClassOnPaper,
   judgeScoringModel,
+  scoringOnScreen,
 } from './classScoringModel';
 import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
 import type { ClassShowDayDraftApi } from './useClassShowDayDraft';
@@ -60,14 +61,13 @@ export function FocusedClassScoringField({
   const offered =
     switchable && sameJudge && (model?.targets.some(t => t.id !== sourceClass.id) ?? false);
 
-  // A box that is not on screen must not save: drop its choice and keep this class's own.
-  const { setJudgeOnPaper, setClassOnPaper } = draft;
+  // A control that is not on screen must not save: hold the draft to what is shown.
+  const shown = scoringOnScreen(draft.draft, { switchable, boxOffered: offered, stored });
+  const { setScoringPicks } = draft;
   useEffect(() => {
-    if (offered || judgeOnPaper === undefined) return;
-    const kept = classOnPaper ?? judgeOnPaper;
-    setJudgeOnPaper(undefined);
-    if (switchable && kept !== stored) setClassOnPaper(kept);
-  }, [offered, switchable, stored, classOnPaper, judgeOnPaper, setJudgeOnPaper, setClassOnPaper]);
+    if (shown.classOnPaper === classOnPaper && shown.judgeOnPaper === judgeOnPaper) return;
+    setScoringPicks(shown);
+  }, [shown, classOnPaper, judgeOnPaper, setScoringPicks]);
 
   if (!switchable) {
     return (

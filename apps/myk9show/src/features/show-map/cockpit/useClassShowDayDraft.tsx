@@ -21,7 +21,7 @@ import {
   statusOfLifecycle,
   type ClassShowDayDraft,
 } from './classShowDayDraft';
-import { judgeScoringModel } from './classScoringModel';
+import { judgeScoringModel, type ScoringPicks } from './classScoringModel';
 import { clockTimeToInstant } from './cockpitTime';
 import type {
   FocusedClassModel,
@@ -80,6 +80,8 @@ export function useClassShowDayDraft(showId: string, settings: ClassShowDaySetti
     (classOnPaper: boolean | undefined) => patch({ classOnPaper }),
     [patch]
   );
+  /** Both scoring picks at once, for `scoringOnScreen`. */
+  const setScoringPicks = useCallback((picks: ScoringPicks) => patch(picks), [patch]);
   const setExpectedStart = useCallback(
     (expectedStart: ClassShowDayDraft['expectedStart']) => patch({ expectedStart }),
     [patch]
@@ -284,6 +286,7 @@ export function useClassShowDayDraft(showId: string, settings: ClassShowDaySetti
     setJudge,
     setJudgeOnPaper,
     setClassOnPaper,
+    setScoringPicks,
     setExpectedStart,
     addSteward,
     removeSteward,

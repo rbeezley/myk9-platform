@@ -1,3 +1,4 @@
+import type { ClassShowDayDraft } from './classShowDayDraft';
 import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
 
 /**
@@ -91,4 +92,21 @@ export function judgeScoringModel(
           ? 'paper'
           : 'phone';
   return { targets, skipped, paperCount, phoneCount, state };
+}
+
+export type ScoringPicks = Pick<ClassShowDayDraft, 'classOnPaper' | 'judgeOnPaper'>;
+
+/**
+ * The one rule for what Save may write: only what a control on screen stands for (MYK9-2856). A
+ * class that can no longer be switched has no buttons, so it keeps neither pick. A box that is not
+ * offered drops its choice, and this class keeps its own.
+ */
+export function scoringOnScreen(
+  { classOnPaper, judgeOnPaper }: ScoringPicks,
+  shown: { switchable: boolean; boxOffered: boolean; stored: boolean | null }
+): ScoringPicks {
+  if (!shown.switchable) return { classOnPaper: undefined, judgeOnPaper: undefined };
+  if (shown.boxOffered || judgeOnPaper === undefined) return { classOnPaper, judgeOnPaper };
+  const kept = classOnPaper ?? judgeOnPaper;
+  return { classOnPaper: kept === shown.stored ? undefined : kept, judgeOnPaper: undefined };
 }

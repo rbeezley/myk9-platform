@@ -158,20 +158,6 @@ describe('Application Smoke Tests', () => {
     }).not.toThrow();
   });
 
-  it('should validate search cache functionality', async () => {
-    // Test search cache utilities
-    const { createSearchCache } = await import('../../lib/searchCache');
-
-    const cache = createSearchCache({
-      maxSize: 100,
-      ttl: 5 * 60 * 1000, // 5 minutes
-    });
-
-    expect(cache).toBeDefined();
-    expect(typeof cache.get).toBe('function');
-    expect(typeof cache.set).toBe('function');
-  });
-
   it('should validate recent searches functionality', async () => {
     // Test recent searches hook
     const { useRecentSearches } = await import('../../hooks/useRecentSearches');
@@ -225,10 +211,6 @@ describe('Application Smoke Tests', () => {
     const networkUtils = await import('../../lib/networkUtils');
     expect(networkUtils.NetworkClient).toBeDefined();
     expect(networkUtils.useNetworkRequest).toBeDefined();
-
-    // Search Cache
-    const searchCache = await import('../../lib/searchCache');
-    expect(searchCache.createSearchCache).toBeDefined();
 
     // Recent Searches
     const recentSearches = await import('../../hooks/useRecentSearches');

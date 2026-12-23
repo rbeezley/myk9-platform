@@ -51,7 +51,6 @@
 
     "src/services/performance/RealUserMonitoring.ts",
     "src/components/admin/LoadTestDashboard.tsx",
-    "src/hooks/optimized/usePerformanceMonitor.ts",
     "src/utils/realtimeOptimization.ts",
 
     "src/components/admin/DataLifecycleManagement.tsx",
@@ -65,7 +64,6 @@
     "src/hooks/useRealTimeUpdates.ts",
     "src/hooks/useExistingEntries.ts",
     "src/hooks/useDraftPersistence.ts",
-    "src/hooks/optimized/useSimplifiedHooks.ts",
     "src/hooks/queries/useJudgeDatabase.ts",
 
     "src/services/error/GlobalErrorHandler.ts",

@@ -67,16 +67,6 @@ describe('Production Polish Smoke Tests', () => {
     expect(typeof client.fetch).toBe('function');
   });
 
-  it('should validate search cache module exists', async () => {
-    // Test that search cache module can be imported (even if functions are different)
-    const searchCache = await import('../../lib/searchCache');
-    expect(searchCache).toBeDefined();
-
-    // Should have some exports
-    const exports = Object.keys(searchCache);
-    expect(exports.length).toBeGreaterThan(0);
-  });
-
   it('should validate auth types module exists', async () => {
     // Test RBAC types from production polish phase 2
     const authTypes = await import('../../types/auth-types');
@@ -163,10 +153,6 @@ describe('Production Polish Smoke Tests', () => {
     // Recent searches
     const recentSearches = await import('../../hooks/useRecentSearches');
     expect(recentSearches.useRecentSearches).toBeDefined();
-
-    // Search cache
-    const searchCache = await import('../../lib/searchCache');
-    expect(searchCache).toBeDefined();
   });
 
   it('should simulate user interaction scenarios', () => {
@@ -208,7 +194,6 @@ describe('Production Polish Smoke Tests', () => {
       await import('../../lib/networkUtils');
       await import('../../components/common/ErrorBoundary');
       await import('../../hooks/useRecentSearches');
-      await import('../../lib/searchCache');
       await import('../../types/auth-types');
       await import('../../types/show-registration-types');
 

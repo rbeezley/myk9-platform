@@ -46,6 +46,7 @@ const launchCriticalSqlTests = [
   'myk9_3073_waitlist_cap_bypass_test.sql',
   'myk9_3072_mailed_draw_entries_test.sql',
   'myk9_3406_mail_in_offer_fee_test.sql',
+  'myk9_3412_undo_entry_draw_test.sql',
   'myk9_3091_draw_period_end_test.sql',
   'myk9_3070_draw_window_minimum_test.sql',
   'myk9_3128_club_venue_profiles_test.sql',

@@ -6,7 +6,8 @@
  * random order, dogs that fit are entered and sent their normal payment-link offer, and the rest
  * wait in drawn order. The server refuses before the draw period ends (MYK9-3091) and a second run,
  * and says why.
- * After it runs, the panel states what happened and keeps the record (seed and time).
+ * After it runs, the panel states what happened and keeps the record (seed and time), and offers the one
+ * undo a paper-only draw allows (UndoDraw).
  */
 
 import { useEffect, useState } from 'react';
@@ -16,16 +17,15 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { supabase } from '@/lib/supabase';
-import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
-import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
-import { reconfirmShowPhase, showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
-import { drawPeriodEndedKey } from '@/features/registration/useDrawPeriodGate';
-import { waitListSettingsKey } from './useWaitListSwitch';
+import { reconfirmShowPhase } from '@/features/registration/useShowEntryMethod';
 import { drawStateKey, readDrawState } from './drawState';
 import { DrawEntriesList } from './DrawEntriesList';
 import { drawEntriesKey, drawEntriesSignature, readDrawEntries } from './drawEntries';
 import { removeDrawErrorMessage, useRemoveDrawEntry } from './useRemoveDrawEntry';
 import { UnplacedDrawRequests } from './UnplacedDrawRequests';
+import { UndoDraw } from './UndoDraw';
+import { useDrawUndoStatus } from './drawUndo';
+import { invalidateAfterDraw } from './invalidateAfterDraw';
 
 /** The refusals the draw raises are written for the secretary; anything else gets a fixed line. */
 function drawErrorMessage(error: unknown): string {
@@ -58,6 +58,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
   const [listChanged, setListChanged] = useState(false);
   const remove = useRemoveDrawEntry(showId);
   const [reading, setReading] = useState(false);
+  const { data: undoStatus } = useDrawUndoStatus(showId);
   const entries = list.data;
   const signature = entries ? drawEntriesSignature(entries) : null;
   const checked = signature !== null && checkedList === signature;
@@ -80,26 +81,14 @@ export function RunDrawPanel({ showId }: { showId: string }) {
   const runDraw = useMutation({
     // An irreversible action must not wait in a queue and fire after the secretary has gone.
     networkMode: 'always',
-    mutationFn: async () => {
-      const { error } = await supabase.rpc('run_entry_draw', { p_show_id: showId });
+    mutationFn: async (expected: string[]) => {
+      const { error } = await supabase.rpc('run_entry_draw', {
+        p_show_id: showId,
+        p_expected_request_ids: expected,
+      });
       if (error) throw error;
     },
-    onSuccess: () => void reconfirmShowPhase(showId),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
-      void queryClient.invalidateQueries({ queryKey: drawEntriesKey(showId) });
-      void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
-      // Registration on this device must not keep offering the draw or the pending notice.
-      void queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });
-      void queryClient.invalidateQueries({ queryKey: drawPeriodEndedKey(showId) });
-      // The draw filled places: class availability must not show them open (Codex r11).
-      void queryClient.invalidateQueries({ queryKey: classAvailabilityQueryKey(showId) });
-      // The waitlist, offers and capacity below were all changed by the draw.
-      void queryClient.invalidateQueries({ queryKey: ['waitlist', showId] });
-      void queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });
-      // The waitlist and entries live in the local replica: ask for a pass so they catch up now.
-      window.dispatchEvent(new Event('replication:sync-requested'));
-    },
+    onSettled: () => invalidateAfterDraw(queryClient, showId),
   });
 
   if (isError && !data) {
@@ -123,6 +112,8 @@ export function RunDrawPanel({ showId }: { showId: string }) {
   const { run } = data;
   const waitingCount = entries?.length ?? data.waitingRequests;
   const mailed = entries?.filter(e => e.mailed).length ?? 0;
+  // Only a paper-only draw can be undone, and only once; the server decides again after the draw.
+  const undoable = entries !== undefined && mailed === entries.length && !undoStatus?.undone;
 
   return (
     <Card data-testid="run-draw-panel">
@@ -131,10 +122,17 @@ export function RunDrawPanel({ showId }: { showId: string }) {
         <CardDescription>
           {run
             ? 'The draw has run. Dogs drawn in were offered their place to pay for; the rest wait below in drawn order, as far as the waitlist size allows.'
-            : 'Run the draw once the draw period has ended, which can be before entries close. It can only be run once. Mailed entries are keyed in from the registration wizard and go into the draw with the online ones. After the draw, entries are taken in the order received until entries close.'}
+            : 'Run the draw once the draw period has ended, which can be before entries close. A show has one draw, and only a paper-only draw can be undone, once. Mailed entries are keyed in from the registration wizard and go into the draw with the online ones. After the draw, entries are taken in the order received until entries close.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {undoStatus?.undone && (
+          <p className="text-sm">
+            The draw run {new Date(undoStatus.undone.runAt).toLocaleString()} was undone{' '}
+            {new Date(undoStatus.undone.undoneAt).toLocaleString()}. Reason:{' '}
+            {undoStatus.undone.reason}
+          </p>
+        )}
         {run ? (
           <div className="space-y-1 text-sm">
             <p>
@@ -148,6 +146,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
             <p className="text-muted-foreground">
               Run {new Date(run.runAt).toLocaleString()}. Seed {run.seed}
             </p>
+            {undoStatus && <UndoDraw showId={showId} status={undoStatus} />}
           </div>
         ) : (
           <>
@@ -250,9 +249,9 @@ export function RunDrawPanel({ showId }: { showId: string }) {
         open={confirming}
         onOpenChange={setConfirming}
         title="Run the draw?"
-        description={`${waitingCount === 0 ? 'There are no entries to draw, so this closes the draw.' : `This puts ${waitingCount === 1 ? 'the 1 entry' : `all ${waitingCount} entries`} in a random order and offers places to the dogs that fit.`} It can't be run again or undone.`}
+        description={`${waitingCount === 0 ? 'There are no entries to draw, so this closes the draw.' : `This puts ${waitingCount === 1 ? 'the 1 entry' : `all ${waitingCount} entries`} in a random order and offers places to the dogs that fit.`} ${undoable ? 'You can undo it once, within 48 hours, if no money is recorded and nothing else has changed.' : "It can't be run again or undone."}`}
         confirmLabel="Run the draw"
-        onConfirm={() => runDraw.mutate()}
+        onConfirm={() => runDraw.mutate((entries ?? []).map(e => e.id))}
       />
     </Card>
   );

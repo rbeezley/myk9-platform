@@ -83,10 +83,13 @@ describe('RunDrawPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Run the draw' }));
     expect(rpcMock).not.toHaveBeenCalledWith('run_entry_draw', expect.anything());
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent("It can't be run again");
+    expect(dialog).toHaveTextContent('You can undo it once');
     await user.click(screen.getAllByRole('button', { name: 'Run the draw' }).at(-1)!);
     await waitFor(() =>
-      expect(rpcMock).toHaveBeenCalledWith('run_entry_draw', { p_show_id: 'show-1' })
+      expect(rpcMock).toHaveBeenCalledWith('run_entry_draw', {
+        p_show_id: 'show-1',
+        p_expected_request_ids: Array.from({ length: 12 }, (_, i) => `q${i}`),
+      })
     );
   });
 

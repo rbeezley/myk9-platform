@@ -5,6 +5,7 @@ import { judgeBlockText } from './judgeLine';
 import { Page, Text, View } from '@react-pdf/renderer';
 import type { GeneratedPremium } from '../../../../types/premium-types';
 import { buildStyles, resolveTokens } from '../pdfStyles';
+import { FeeBoxes, RunningHeader } from './inside';
 import { SectionDivider } from '../SectionDivider';
 import { PdfFooter } from '../PdfFooter';
 import { buildPremiumFacts } from '../../premiumFacts';
@@ -68,26 +69,31 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
   return (
     <Page size="LETTER" style={s.page}>
       <PdfFooter style={data.style} color={t.secondaryColor} />
+      {data.style === 'magazine' && <RunningHeader facts={f} tokens={t} />}
       <Text style={s.sectionTitle}>Entry Information</Text>
-      <View style={s.pullQuoteRow}>
-        <View style={s.pullQuoteCell}>
-          <Text style={s.pullQuoteValue}>${f.fees.preEntry ?? '—'}</Text>
-          <Text style={s.pullQuoteLabel}>Pre-Entry Fee</Text>
-        </View>
-        {f.fees.dayOf !== null && (
+      {data.style === 'magazine' ? (
+        <FeeBoxes facts={f} tokens={t} />
+      ) : (
+        <View style={s.pullQuoteRow}>
           <View style={s.pullQuoteCell}>
-            <Text style={s.pullQuoteValue}>${f.fees.dayOf}</Text>
-            <Text style={s.pullQuoteLabel}>Day-Of Fee</Text>
+            <Text style={s.pullQuoteValue}>${f.fees.preEntry ?? '—'}</Text>
+            <Text style={s.pullQuoteLabel}>Pre-Entry Fee</Text>
           </View>
-        )}
-        <View style={s.pullQuoteCell}>
-          {/* Methods are words, not a figure: the display size wraps them over four lines. */}
-          <Text style={{ ...s.pullQuoteValue, fontSize: 12, lineHeight: 1.4, paddingTop: 8 }}>
-            {f.fees.paymentMethods.join(' · ') || '—'}
-          </Text>
-          <Text style={s.pullQuoteLabel}>Accepted Payment</Text>
+          {f.fees.dayOf !== null && (
+            <View style={s.pullQuoteCell}>
+              <Text style={s.pullQuoteValue}>${f.fees.dayOf}</Text>
+              <Text style={s.pullQuoteLabel}>Day-Of Fee</Text>
+            </View>
+          )}
+          <View style={s.pullQuoteCell}>
+            {/* Methods are words, not a figure: the display size wraps them over four lines. */}
+            <Text style={{ ...s.pullQuoteValue, fontSize: 12, lineHeight: 1.4, paddingTop: 8 }}>
+              {f.fees.paymentMethods.join(' · ') || '—'}
+            </Text>
+            <Text style={s.pullQuoteLabel}>Accepted Payment</Text>
+          </View>
         </View>
-      </View>
+      )}
 
       {f.entry.opens && (
         <View style={s.row}>

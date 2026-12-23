@@ -14,7 +14,12 @@ import { PremiumContentEditor } from '@/features/premium/PremiumContentEditor';
 import { getShowPreviewHref } from '@/components/shows/showPreviewRoutes';
 import { getShowEditHref } from '@/components/shows/showEditRoutes';
 import type { ShowExperienceSnapshot } from '@/features/experience/experienceSnapshot';
-import type { GeneratedPremium, PremiumStyle } from '@/types/premium-types';
+import {
+  PREMIUM_STYLE_LABELS,
+  resolvePremiumStyle,
+  type GeneratedPremium,
+  type PremiumStyle,
+} from '@/types/premium-types';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { usePremiumFacts } from '@/features/premium/usePremiumFacts';
@@ -168,8 +173,10 @@ export function ShowEditPremiumTab({
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
                 The current draft style is{' '}
-                <span className="font-medium text-foreground">{data.style || 'monogram'}</span>.
-                Choose and save presentation styles in the show Preview so the live rendering and
+                <span className="font-medium text-foreground">
+                  {PREMIUM_STYLE_LABELS[resolvePremiumStyle(data.style)]}
+                </span>
+                . Choose and save presentation styles in the show Preview so the live rendering and
                 draft stay together.
               </p>
               <Link

@@ -895,3 +895,20 @@ describe('ShowEditPremiumTab ASCA show details (MYK9-2290)', () => {
     expect(show.ascaSanctionStatus).toBeNull();
   });
 });
+
+describe('ShowEditPremiumTab current style', () => {
+  it('names the style as the picker does, not by its stored value', () => {
+    render(
+      <ShowEditPremiumTab
+        data={{ ...baseData, style: 'fieldGuide' }}
+        clubId="c1"
+        showOrg="AKC"
+        isActive
+        handleCheckboxChange={vi.fn(() => vi.fn())}
+        handleValueChange={vi.fn(() => vi.fn())}
+      />
+    );
+    expect(screen.getByText('Field Guide')).toBeInTheDocument();
+    expect(screen.queryByText('fieldGuide')).not.toBeInTheDocument();
+  });
+});

@@ -40,6 +40,7 @@ function mount() {
 
 describe('useShowDraw (MYK9-3423)', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     mocks.rpc.mockReset().mockResolvedValue({ data: true, error: null });
   });
 
@@ -65,5 +66,33 @@ describe('useShowDraw (MYK9-3423)', () => {
     expect(result.current.draw).toBeUndefined();
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(mocks.from).not.toHaveBeenCalledWith('draw_runs');
+  });
+
+  it('does not call a draw show clear when the rest of the read fails', async () => {
+    server(show, []);
+    mocks.rpc.mockResolvedValue({ data: null, error: new Error('offline') });
+    const { result } = mount();
+    await waitFor(() => expect(result.current.unread).toBe(true));
+    expect(result.current.due).toBeNull();
+  });
+
+  it('remembers a draw show for a later visit that cannot reach the server', async () => {
+    server(show, []);
+    const first = mount();
+    await waitFor(() => expect(first.result.current.draw).toEqual({ run: false }));
+    mocks.from.mockImplementation(() => {
+      throw new Error('offline');
+    });
+    const later = mount();
+    await waitFor(() => expect(later.result.current.unread).toBe(true));
+  });
+
+  it('stays quiet about a show it never knew to be a draw show', async () => {
+    mocks.from.mockImplementation(() => {
+      throw new Error('offline');
+    });
+    const { result } = mount();
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    expect(result.current.unread).toBe(false);
   });
 });

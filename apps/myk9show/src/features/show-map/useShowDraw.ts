@@ -7,7 +7,6 @@ import { useQuery } from '@tanstack/react-query';
 
 import { drawStateKey } from '@/components/shows/drawState';
 import { getTrialTimezone } from '@/features/registries';
-import { confirmedShowPhase } from '@/features/registration/useShowEntryMethod';
 import { supabase } from '@/lib/supabase';
 
 import { buildDrawDue, type DrawDue, type ShowDrawFacts } from './showDrawDue';
@@ -15,6 +14,29 @@ import { buildDrawDue, type DrawDue, type ShowDrawFacts } from './showDrawDue';
 interface ShowDraw extends ShowDrawFacts {
   run: boolean;
   timeZone: string;
+}
+
+/**
+ * This device's note that a show has a draw still to run, so a later read that fails is reported as
+ * unchecked rather than as nothing to do. Blocked storage only loses that hint.
+ */
+const awaitingKey = (showId: string) => `myk9.drawAwaiting.v1.${showId}`;
+
+function rememberAwaiting(showId: string, awaiting: boolean): void {
+  try {
+    if (awaiting) window.localStorage.setItem(awaitingKey(showId), '1');
+    else window.localStorage.removeItem(awaitingKey(showId));
+  } catch {
+    // The live read still decides while online.
+  }
+}
+
+function knownAwaiting(showId: string): boolean {
+  try {
+    return window.localStorage.getItem(awaitingKey(showId)) === '1';
+  } catch {
+    return false;
+  }
 }
 
 /** `null` = not a random-draw show. */
@@ -27,11 +49,17 @@ async function readShowDraw(showId: string): Promise<ShowDraw | null> {
     .eq('id', showId)
     .maybeSingle();
   if (error) throw error;
-  if (data?.entry_method !== 'random_draw') return null;
+  if (data?.entry_method !== 'random_draw') {
+    rememberAwaiting(showId, false);
+    return null;
+  }
+  // Noted before the next reads, which can fail on their own.
+  rememberAwaiting(showId, true);
   // draw_runs has no foreign key to shows, so it cannot be embedded above.
   const runs = await supabase.from('draw_runs').select('run_at').eq('show_id', showId).limit(1);
   if (runs.error) throw runs.error;
   const run = runs.data.length > 0;
+  if (run) rememberAwaiting(showId, false);
   let ended = false;
   if (!run) {
     const answer = await supabase.rpc('show_draw_period_ended', { p_show_id: showId });
@@ -81,11 +109,7 @@ export function useShowDraw(showId: string | undefined): ShowDrawView {
     draw: data ? { run: data.run } : undefined,
     due,
     pending: query.isLoading,
-    unread:
-      failed &&
-      !!showId &&
-      (data
-        ? !data.run
-        : query.data === undefined && confirmedShowPhase(showId)?.phase === 'random_draw'),
+    // With an earlier answer in hand, that answer says; without one, this device's note does.
+    unread: failed && !!showId && (data ? !data.run : knownAwaiting(showId)),
   };
 }

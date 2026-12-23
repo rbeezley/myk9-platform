@@ -33,7 +33,8 @@ function instantOf(day: string, time: string | null, timeZone: string): Date {
 
 export function buildDrawDue(facts: ShowDrawFacts, now: Date, timeZone: string): DrawDue | null {
   // An unpublished show cannot take entries yet; publishing is what needs attention there.
-  if (facts.status !== 'published' || !facts.ended) return null;
+  // 'upcoming' is the older name the server's draw functions still accept.
+  if ((facts.status !== 'published' && facts.status !== 'upcoming') || !facts.ended) return null;
 
   const drawDay = entryPickDay(facts.drawCloseDate);
   const closeDay = entryPickDay(facts.entryCloseDate);

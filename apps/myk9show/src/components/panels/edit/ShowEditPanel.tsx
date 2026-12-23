@@ -178,6 +178,7 @@ const ShowEditPanelSession: React.FC<
       // MYK9-3070: the draw settings read the entry window too; refresh them so the draw period field
       // checks against the dates just saved, not the ones from up to five minutes ago.
       void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
       if (!personnelDirty) return;
       const allSaved = await savePersonnelDraft();
       if (allSaved) return;

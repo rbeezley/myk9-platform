@@ -83,6 +83,7 @@ interface ClassSpec {
   element: string;
   level: string;
   section?: string;
+  status?: string;
 }
 
 /** Every trial offers the same classes unless `overrides` says otherwise. */

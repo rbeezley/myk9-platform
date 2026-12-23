@@ -58,7 +58,12 @@ function PaymentItem({ item, first }: { item: AttentionPayment; first: boolean }
         </p>
       </div>
       {item.paymentHref ? (
-        <Button asChild variant={first ? 'default' : 'outline'} className="min-h-[44px] shrink-0">
+        // MYK9-3294: wraps instead of pushing the page sideways at 320 px with 150% text.
+        <Button
+          asChild
+          variant={first ? 'default' : 'outline'}
+          className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 [overflow-wrap:anywhere]"
+        >
           {/* MYK9-2734: the button names no figure; checkout adds the service fee. */}
           <Link to={item.paymentHref} aria-label={`Finish paying for ${item.showName}`}>
             <CreditCard className="mr-1.5 h-5 w-5" aria-hidden="true" />
@@ -68,7 +73,11 @@ function PaymentItem({ item, first }: { item: AttentionPayment; first: boolean }
       ) : (
         // INTENT: an exhibitor who owes money must never face a dead end. An empty showId is the
         // replication window and WILL resolve; anything else needs the secretary.
-        <Button disabled variant="outline" className="min-h-[44px] shrink-0">
+        <Button
+          disabled
+          variant="outline"
+          className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 [overflow-wrap:anywhere]"
+        >
           <CreditCard className="mr-1.5 h-5 w-5" aria-hidden="true" />
           {item.showId ? 'Contact the show secretary to pay' : 'Payment options loading…'}
         </Button>

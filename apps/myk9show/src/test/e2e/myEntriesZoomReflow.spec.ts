@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
+import { expectNoHorizontalScroll } from './shared/horizontalOverflow';
 
 /**
  * MYK9-124 / EUX-2026-07-30-04 — My Shows must reflow, not clip, under browser
@@ -240,3 +241,27 @@ registerZoomReflowChecks(
   PHONE_PHYSICAL,
   PHONE_ZOOM_LEVELS
 );
+
+/**
+ * MYK9-3294: the owner's acceptance walk (2026-12-22) set the root text size to 150% on a
+ * 320x568 phone, which is not the same as zoom: the CSS viewport stays 320 px while every rem
+ * grows. The "Finish paying" button in Needs your attention kept its one-line width and pushed
+ * the page 21 px sideways.
+ */
+test.describe('My Shows reflows with 150% text on a 320 px phone', () => {
+  test.setTimeout(120_000);
+
+  test('320x568 at 150% root text size', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await signInAsExhibitor(page, '/exhibitor/entries');
+    await page.goto('/exhibitor/entries', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { name: 'My Shows', level: 1 })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator('.myk9-entries-dog-card').first()).toBeVisible();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '150%';
+    });
+    await expectNoHorizontalScroll(page, '320 px at 150% text');
+  });
+});

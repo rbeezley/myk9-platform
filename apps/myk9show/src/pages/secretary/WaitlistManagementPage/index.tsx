@@ -132,6 +132,14 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
     queryFn: () => readDrawState(showId),
     enabled: waitListSettings?.entryMethod === 'random_draw',
   });
+  // Null until both reads have answered: the table then claims no order.
+  const drawRun = !waitListSettings
+    ? null
+    : waitListSettings.entryMethod !== 'random_draw'
+      ? false
+      : drawState
+        ? !!drawState.run
+        : null;
   const spotByClass = new Map(spots?.classes.map(spot => [spot.classId, spot]));
   const entryById = new Map(waitlistEntries.map(entry => [entry.id, entry]));
 
@@ -327,7 +335,7 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
           selectedClass={cls}
           isLoading={false}
           searchActive={searchTerm !== ''}
-          drawRun={!!drawState?.run}
+          drawRun={drawRun}
           onSetActionDialog={setActionDialog}
           offline={isOffline}
           spot={spotByClass.get(cls.id)}

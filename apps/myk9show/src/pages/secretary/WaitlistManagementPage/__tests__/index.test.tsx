@@ -218,6 +218,14 @@ describe('WaitlistManagementPage', () => {
     expect(await screen.findAllByText(/first come, first served/)).toHaveLength(3);
   });
 
+  it('claims no order while it cannot tell how the queue was ordered (MYK9-3410)', async () => {
+    state.settingsPending = true;
+    render(<WaitlistManagementPage showId="show-1" />);
+
+    await screen.findByText('Otherjudge');
+    expect(screen.queryByText(/first come|drawn order/i)).not.toBeInTheDocument();
+  });
+
   // MYK9-1004: it used to open only the judge-day's FIRST class and show that class's (unlimited)
   // numbers under a Full 3/3 card.
   it('View Waitlist lists the dogs of every class of the judge-day, grouped, in join order', async () => {

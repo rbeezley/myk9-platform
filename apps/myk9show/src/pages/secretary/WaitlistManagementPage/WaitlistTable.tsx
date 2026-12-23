@@ -20,8 +20,11 @@ interface WaitlistTableProps {
   selectedClass: ClassWithWaitlistCount;
   isLoading: boolean;
   searchActive: boolean;
-  /** The show's random draw has run, so positions came from the draw, not from who asked first. */
-  drawRun?: boolean | undefined;
+  /**
+   * True once the show's random draw has run: positions came from the draw, not from who asked
+   * first. Null (not read, or offline) says nothing about the order.
+   */
+  drawRun?: boolean | null | undefined;
   /** Offer and Remove are online calls: offline they are disabled, with the reason beside them. */
   offline?: boolean;
   /** Whether a spot is open in this class (`findOpenWaitlistSpots`); absent while it is not decided. */
@@ -131,7 +134,7 @@ export function WaitlistTable({
   selectedClass,
   isLoading,
   searchActive,
-  drawRun = false,
+  drawRun = null,
   offline = false,
   spot,
   autoOffer = null,
@@ -191,10 +194,9 @@ export function WaitlistTable({
               </p>
             )}
             <CardDescription>
-              {drawRun
-                ? 'In drawn order, then later requests as they arrived'
-                : 'In join order (first come, first served)'}{' '}
-              &middot; {selectedClass.accepted_count}
+              {drawRun === true && 'In drawn order, then later requests as they arrived · '}
+              {drawRun === false && 'In join order (first come, first served) · '}
+              {selectedClass.accepted_count}
               {selectedClass.max_entries ? ` of ${selectedClass.max_entries}` : ''} entered
             </CardDescription>
           </div>

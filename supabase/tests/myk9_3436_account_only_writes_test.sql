@@ -186,6 +186,23 @@ SELECT pg_temp.refused('offering to volunteer', $q$
 SELECT pg_temp.refused('withdrawing a volunteer offer', $q$
   SELECT public.withdraw_volunteer_offer('00000000-0000-0000-0000-000034360021') $q$);
 
+-- Rows that already exist cannot be changed either.
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '', true);
+INSERT INTO public.notification_preferences (auth_user_id)
+VALUES ('00000000-0000-0000-0000-000034360102')
+ON CONFLICT DO NOTHING;
+INSERT INTO public.calendar_feed_tokens (user_id, show_id, token) VALUES
+  ('00000000-0000-0000-0000-000034360102', '00000000-0000-0000-0000-000034360021',
+   repeat('a', 64));
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
+SELECT pg_temp.refused('revoking an existing calendar token', $q$
+  SELECT public.revoke_calendar_feed_token('00000000-0000-0000-0000-000034360021') $q$);
+SELECT pg_temp.refused('changing existing notification preferences', $q$
+  SELECT public.set_my_notification_preferences(p_push_enabled => false) $q$);
+
 -- B. The ringside flow.
 SELECT pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
 DO $$
@@ -254,7 +271,8 @@ BEGIN
      WHERE p.schemaname IN ('public', 'storage')
        AND p.cmd <> 'SELECT'
        AND p.permissive = 'PERMISSIVE'
-       AND (coalesce(p.qual, 'false') <> 'false' OR coalesce(p.with_check, 'false') <> 'false')
+       AND (coalesce(p.qual, p.with_check, '') <> 'false'
+         OR coalesce(p.with_check, p.qual, '') <> 'false')
        AND p.roles && ARRAY['authenticated', 'public']::name[]
   )
   SELECT string_agg(DISTINCT w.schemaname || '.' || w.tablename || ' ' || w.cmd, ', ')

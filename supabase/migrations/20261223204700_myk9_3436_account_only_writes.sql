@@ -60,7 +60,8 @@ BEGIN
        AND p.cmd <> 'SELECT'
        AND p.permissive = 'PERMISSIVE'
        -- A deny-all policy admits nobody, so there is nothing to narrow.
-       AND (coalesce(p.qual, 'false') <> 'false' OR coalesce(p.with_check, 'false') <> 'false')
+       AND (coalesce(p.qual, p.with_check, '') <> 'false'
+         OR coalesce(p.with_check, p.qual, '') <> 'false')
        AND p.roles && ARRAY['authenticated', 'public']::name[]
        AND p.tablename NOT IN (
          'show_announcement_reads', 'user_preferences', 'analytics_events', 'platform_waitlist'
@@ -82,7 +83,8 @@ $$;
 
 -- 2. Functions that run with their owner's rights skip row policies. These
 --    triggers cover the tables such functions could write for a caller that has
---    no role anywhere. INSERT only, and only on tables no ringside write touches.
+--    no role anywhere, and only tables no ringside write touches. The two keyed on
+--    the auth user alone also guard UPDATE, so a row that already exists is covered.
 CREATE OR REPLACE FUNCTION private.require_account_for_write()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -111,42 +113,97 @@ CREATE TRIGGER require_account_for_write
   FOR EACH ROW EXECUTE FUNCTION private.require_account_for_write();
 
 CREATE TRIGGER require_account_for_write
-  BEFORE INSERT ON public.calendar_feed_tokens
+  BEFORE INSERT OR UPDATE ON public.calendar_feed_tokens
   FOR EACH ROW EXECUTE FUNCTION private.require_account_for_write();
 
 CREATE TRIGGER require_account_for_write
-  BEFORE INSERT ON public.notification_preferences
+  BEFORE INSERT OR UPDATE ON public.notification_preferences
   FOR EACH ROW EXECUTE FUNCTION private.require_account_for_write();
 
--- A passcode session reports problems for its own show, which the function
--- checks. Some reports name no show (a short download of a trial-scoped table):
--- a current staff passcode files those under its own show. Without one, a report
--- that names no show needs an account.
-CREATE OR REPLACE FUNCTION private.scope_showless_problem_report()
-RETURNS trigger
+-- 3. Reports. Recreated from 20261204043900 with one added block.
+CREATE OR REPLACE FUNCTION public.report_show_day_problem(
+  p_kind text,
+  p_show_id uuid DEFAULT NULL
+)
+RETURNS text
 LANGUAGE plpgsql
-SET search_path TO ''
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 DECLARE
-  v_show_id text;
+  v_uid uuid := (SELECT auth.uid());
+  v_tz text;
+  v_dedupe_key text;
+  v_title text;
+  v_alert_id uuid;
 BEGIN
-  IF NOT coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) THEN
-    RETURN NEW;
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Permission denied' USING ERRCODE = '42501';
   END IF;
-  v_show_id := private.get_current_ringside_staff_show_id();
-  IF v_show_id IS NULL THEN
-    RAISE EXCEPTION 'Sign in with an account to do this' USING ERRCODE = '42501';
+
+  IF p_kind IS NULL OR p_kind NOT IN ('score_stuck', 'short_download') THEN
+    RAISE EXCEPTION 'Unknown problem kind' USING ERRCODE = '22023';
   END IF;
-  NEW.page_show_id := v_show_id::uuid;
-  NEW.dedupe_key := replace(NEW.dedupe_key, ':platform:', ':' || v_show_id || ':');
-  RETURN NEW;
+
+  IF p_kind = 'score_stuck' AND p_show_id IS NULL THEN
+    RAISE EXCEPTION 'A stuck score names its show' USING ERRCODE = '22023';
+  END IF;
+
+  -- MYK9-3436: a passcode session never reports for the whole platform. A report
+  -- that names no show is filed under the passcode's own show, resolved here so the
+  -- show-local day and the dedupe key follow that show.
+  IF p_show_id IS NULL AND coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) THEN
+    p_show_id := private.get_current_ringside_staff_show_id()::uuid;
+    IF p_show_id IS NULL THEN
+      RAISE EXCEPTION 'Sign in with an account to do this' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  IF p_show_id IS NOT NULL AND NOT private.caller_has_show_role(p_show_id) THEN
+    RAISE EXCEPTION 'Permission denied' USING ERRCODE = '42501';
+  END IF;
+
+  -- The show-local day: the primary live trial's timezone (a soft-deleted trial never picks
+  -- it), validated against public.timezone_names because trials.timezone has no CHECK and
+  -- AT TIME ZONE raises on a bad name. A show with no live trial, and a platform-level report,
+  -- which has no show, use the platform default.
+  IF p_show_id IS NOT NULL THEN
+    SELECT t.timezone INTO v_tz
+      FROM public.trials t
+     WHERE t.show_id = p_show_id
+       AND t.deleted_at IS NULL
+     ORDER BY t.date NULLS LAST, t.id
+     LIMIT 1;
+  END IF;
+  v_tz := coalesce(
+    (SELECT n.name FROM public.timezone_names n WHERE n.name = v_tz),
+    'America/New_York'
+  );
+
+  v_dedupe_key := p_kind || ':' || coalesce(p_show_id::text, 'platform') || ':'
+    || to_char((now() AT TIME ZONE v_tz)::date, 'YYYY-MM-DD');
+
+  v_title := CASE p_kind
+    WHEN 'score_stuck' THEN 'A score has not saved for 10 minutes'
+    ELSE 'A device downloaded a short copy of the show'
+  END;
+
+  -- operator_alerts_show_day_problem_key_idx holds one row per key, open or resolved, so any
+  -- report after the first is a no-op insert; a no-op fires no AFTER INSERT trigger and never
+  -- pages. The insert of a new row is what pages (trg_notify_operator_page).
+  INSERT INTO public.operator_alerts (
+    source, severity, title, dedupe_key, urgent, page_kind, page_show_id, page_state
+  )
+  VALUES (
+    'report_show_day_problem', 'error', v_title, v_dedupe_key, true, p_kind, p_show_id, 'pending'
+  )
+  ON CONFLICT DO NOTHING
+  RETURNING id INTO v_alert_id;
+
+  RETURN CASE WHEN v_alert_id IS NULL THEN 'already_open' ELSE 'reported' END;
 END;
 $$;
 
-REVOKE ALL ON FUNCTION private.scope_showless_problem_report() FROM PUBLIC, anon, authenticated;
-
-CREATE TRIGGER scope_showless_problem_report
-  BEFORE INSERT ON public.operator_alerts
-  FOR EACH ROW
-  WHEN (NEW.source = 'report_show_day_problem' AND NEW.page_show_id IS NULL)
-  EXECUTE FUNCTION private.scope_showless_problem_report();
+REVOKE ALL ON FUNCTION public.report_show_day_problem(text, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.report_show_day_problem(text, uuid) TO authenticated, service_role;

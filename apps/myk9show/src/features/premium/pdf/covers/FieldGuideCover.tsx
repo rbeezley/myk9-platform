@@ -24,6 +24,7 @@ const LONG_TITLE = 48;
 //
 // MYK9-3399: a park guide's cover like the public Field Guide page: the club's mark on a green
 // masthead, the hills and scent dog (or the show's cover photo), then when, where and what.
+// The ink-saving version drops the artwork and keeps only an uploaded logo.
 export function renderFieldGuideCover(ctx: CoverContext) {
   const { t, data, facts, org } = ctx;
   const ink = ctx.inkSaver;
@@ -61,7 +62,7 @@ export function renderFieldGuideCover(ctx: CoverContext) {
         {logo ? (
           <Image src={logo} style={{ width: 84, height: 84, objectFit: 'contain' }} />
         ) : (
-          <PdfParkEmblem size={92} clubName={facts.club} />
+          !ink && <PdfParkEmblem size={92} clubName={facts.club} />
         )}
         <Text style={{ ...HEAD, fontSize: 15, color: mastText, marginTop: 8, textAlign: 'center' }}>
           {facts.club}
@@ -86,11 +87,12 @@ export function renderFieldGuideCover(ctx: CoverContext) {
         </Text>
       </View>
 
-      {photo ? (
-        <Image src={photo} style={{ width: PAGE_WIDTH, height: artHeight, objectFit: 'cover' }} />
-      ) : (
-        !ink && <PdfLandscape width={PAGE_WIDTH} height={artHeight} />
-      )}
+      {!ink &&
+        (photo ? (
+          <Image src={photo} style={{ width: PAGE_WIDTH, height: artHeight, objectFit: 'cover' }} />
+        ) : (
+          <PdfLandscape width={PAGE_WIDTH} height={artHeight} />
+        ))}
 
       <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 30, paddingTop: 16 }}>
         <View

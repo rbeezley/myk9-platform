@@ -28,7 +28,7 @@ export function buildFieldGuideHtml(data: FieldGuideEmailData): string {
     `bgcolor="${club.fill}"`
   );
   const headline = emailRow(
-    `${data.receiptNumber ? `<div style="font-family:${BODY_FONT};font-size:13px;font-weight:bold;color:${RUST};">Your entry number is ${esc(data.receiptNumber)}</div>` : ''}
+    `${data.receiptNumber ? `<div style="font-family:${BODY_FONT};font-size:13px;font-weight:bold;color:${RUST};">Your confirmation number is ${esc(data.receiptNumber)}</div>` : ''}
 <h1 style="margin:8px 0;font-family:${HEAD_FONT};font-size:34px;line-height:1.15;color:${club.ink};">Your entry is confirmed.</h1>
 <div style="font-family:${BODY_FONT};font-size:16px;">${esc(data.showTitle)} · ${esc(data.dateRange)}</div>`,
     'padding-top:24px;'

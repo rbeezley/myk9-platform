@@ -18,7 +18,17 @@ function oval(cx: number, cy: number, rx: number, ry = rx): string {
 }
 
 /** react-pdf has no textPath, so each letter is placed and turned on its own. */
-function RingText({ text, size, box }: { text: string; size: number; box: number }) {
+function RingText({
+  text,
+  size,
+  box,
+  color,
+}: {
+  text: string;
+  size: number;
+  box: number;
+  color: string;
+}) {
   const letters = [...text];
   const radius = box * 0.385;
   const fontSize = size * (box / 200);
@@ -44,7 +54,7 @@ function RingText({ text, size, box }: { text: string; size: number; box: number
               fontWeight: 800,
               fontSize,
               lineHeight: 1.2,
-              color: CREAM,
+              color,
               transform: `rotate(${angle}deg)`,
             }}
           >
@@ -60,10 +70,13 @@ export function PdfParkEmblem({
   size,
   clubName,
   color = PINE,
+  lettering = CREAM,
 }: {
   size: number;
   clubName: string;
   color?: string;
+  /** Text on the `color` ring, for a club whose color is light. */
+  lettering?: string;
 }) {
   const scene = size * 0.57;
   const inset = (size - scene) / 2;
@@ -90,7 +103,12 @@ export function PdfParkEmblem({
         }}
       />
       {name && name.length <= RING_LIMIT && (
-        <RingText text={name} size={name.length > SHORT_NAME ? 13 : 15} box={size} />
+        <RingText
+          text={name}
+          size={name.length > SHORT_NAME ? 13 : 15}
+          box={size}
+          color={lettering}
+        />
       )}
     </View>
   );

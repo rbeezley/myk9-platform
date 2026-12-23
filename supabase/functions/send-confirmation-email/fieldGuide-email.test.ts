@@ -43,10 +43,10 @@ function makeData(overrides: Partial<FieldGuideEmailData> = {}): FieldGuideEmail
 }
 
 describe('buildFieldGuideHtml', () => {
-  it('prints the entry number, dog, run with its armband and total', () => {
+  it('prints the confirmation number, dog, run with its armband and total', () => {
     const html = buildFieldGuideHtml(makeData());
     for (const text of [
-      'Your entry number is 2027-0137',
+      'Your confirmation number is 2027-0137',
       'Your entry is confirmed.',
       "Heartland's Juniper Trail",
       'Container Novice',
@@ -58,9 +58,9 @@ describe('buildFieldGuideHtml', () => {
     }
   });
 
-  it('leaves the entry number line out when there is none', () => {
+  it('leaves the confirmation number line out when there is none', () => {
     expect(buildFieldGuideHtml(makeData({ receiptNumber: null }))).not.toContain(
-      'Your entry number'
+      'confirmation number'
     );
   });
 
@@ -83,8 +83,42 @@ describe('buildFieldGuideHtml', () => {
     );
   });
 
-  it('escapes what the club and exhibitor typed', () => {
-    const html = buildFieldGuideHtml(makeData({ clubName: '<script>x</script>' }));
+  it('escapes what the club, secretary and exhibitor typed', () => {
+    const html = buildFieldGuideHtml(
+      makeData({
+        clubName: '<script>x</script>',
+        showTitle: '"OnLoad" trial & co.',
+        secretaryEmail: 'a&b@example.org',
+      })
+    );
     expect(html).not.toContain('<script>x');
+    expect(html).toContain('&lt;script&gt;x');
+    expect(html).toContain('&quot;OnLoad&quot; trial &amp; co.');
+    expect(html).toContain('a&amp;b@example.org');
+  });
+
+  it('greets the exhibitor and signs off with the trial chair', () => {
+    const html = buildFieldGuideHtml(makeData());
+    expect(html).toContain('<!doctype html>');
+    expect(html).toContain('Hi <b>Sam</b>');
+    expect(html).toContain('See you on trial day,');
+    expect(html).toContain('Priya Raman');
+  });
+
+  it('marks a run that has no armband yet', () => {
+    const data = makeData();
+    const html = buildFieldGuideHtml({
+      ...data,
+      runs: data.runs.map(run => ({ ...run, armband: null })),
+    });
+    expect(html).toContain('>—</td>');
+    expect(html).not.toContain('armband number');
+  });
+
+  it('uses nothing Outlook drops', () => {
+    const html = buildFieldGuideHtml(makeData());
+    for (const text of ['background-clip', 'color-mix(', 'oklch(']) {
+      expect(html).not.toContain(text);
+    }
   });
 });

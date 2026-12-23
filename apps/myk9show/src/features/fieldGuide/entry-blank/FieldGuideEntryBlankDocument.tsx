@@ -27,7 +27,12 @@ export function FieldGuideEntryBlankDocument(props: FieldGuideEntryBlankProps) {
       {props.logoUrl ? (
         <Image src={props.logoUrl} style={{ width: 46, height: 46, objectFit: 'contain' }} />
       ) : (
-        <PdfParkEmblem size={50} clubName={props.clubName} color={club.fill} />
+        <PdfParkEmblem
+          size={50}
+          clubName={props.clubName}
+          color={club.fill}
+          lettering={club.onFill}
+        />
       )}
       <View style={{ flex: 1 }}>
         <Text style={{ ...HEAD, fontWeight: 700, fontSize: 10, color: INK }}>

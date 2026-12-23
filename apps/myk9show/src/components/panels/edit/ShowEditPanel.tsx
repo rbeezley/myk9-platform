@@ -24,6 +24,9 @@ import { useEditingPresence } from '@/features/show-presence/useEditingPresence'
 import { PREMIUM_PENDING_REASON } from '@/features/premium/premiumPendingCopy';
 import { EditingBadge } from '@/features/show-presence/EditingBadge';
 import { PremiumDraftCacheProvider } from '@/features/premium/premiumDraftCache';
+import { MoveTrialsFooter } from './moveTrials/MoveTrialsFooter';
+import { MoveTrialsView } from './moveTrials/MoveTrialsView';
+import { useMoveTrials } from './moveTrials/useMoveTrials';
 
 // Cast needed: Zod's .optional() outputs `T | undefined` in its _output type,
 // but exactOptionalPropertyTypes treats `field?: T` as "T when present, absent otherwise".
@@ -37,14 +40,31 @@ const showEditSchema = showSchemas.edit as unknown as z.ZodSchema<ShowEditFormDa
 export const ShowEditPanel: React.FC<ShowEditPanelProps> = props => {
   const [prevOpen, setPrevOpen] = useState(props.open);
   const [session, setSession] = useState(0);
+  // MYK9-3282: after the trials move, the form re-opens on the Premium tab from the new dates.
+  const [reopenTab, setReopenTab] = useState<ShowEditTab | undefined>(undefined);
   if (props.open !== prevOpen) {
     setPrevOpen(props.open);
-    if (props.open) setSession(current => current + 1);
+    if (props.open) {
+      setSession(current => current + 1);
+      setReopenTab(undefined);
+    }
   }
-  return <ShowEditPanelSession key={session} {...props} />;
+  return (
+    <ShowEditPanelSession
+      key={session}
+      {...props}
+      {...(reopenTab && { initialTab: reopenTab })}
+      onReopenOn={tab => {
+        setReopenTab(tab);
+        setSession(current => current + 1);
+      }}
+    />
+  );
 };
 
-const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
+const ShowEditPanelSession: React.FC<
+  ShowEditPanelProps & { onReopenOn: (tab: ShowEditTab) => void }
+> = ({
   open,
   onClose,
   showId,
@@ -55,7 +75,9 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
   onDelete,
   onEditTrial,
   enableAutoSave = false,
+  onReopenOn,
 }) => {
+  const moveTrials = useMoveTrials(showId);
   // Phase 3 soft edit-awareness: advertise that this user has the show's edit
   // surface open — but ONLY while the panel is open (closed → undefined clears the
   // advisory). Rides the show presence channel; a clean no-op outside a
@@ -215,28 +237,43 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
           hasUntrackedInput={personnelDirty}
           successMessage={data => savedMessage(data.name || showName)}
           onValidationFail={handleValidationFail}
+          {...(moveTrials.isOpen && {
+            footerOverride: (
+              <MoveTrialsFooter
+                move={moveTrials}
+                onDone={onClose}
+                onPublishPremium={() => onReopenOn('premium')}
+              />
+            ),
+          })}
           {...(premiumPending ? { saveBlockedReason: PREMIUM_PENDING_REASON } : {})}
         >
           {/* Advisory heads-up if another staff member already has this show open. */}
           <EditingBadge entityType="show" entityId={showId} className="mb-3" />
-          <ShowEditForm
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            initialStatus={initialShowData?.status}
-            savedOrganization={initialShowData?.organization}
-            savedFormData={initialFormData}
-            // Close this sheet first, then open the trial's Edit Trial on the same page.
-            onEditTrial={
-              onEditTrial
-                ? trialId => {
-                    onClose();
-                    onEditTrial(trialId);
-                  }
-                : undefined
-            }
-            onPremiumPendingChange={setPremiumPending}
-            onPremiumEditedChange={onPremiumEditedChange}
-          />
+          {moveTrials.isOpen ? (
+            <MoveTrialsView move={moveTrials} />
+          ) : (
+            <ShowEditForm
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              initialStatus={initialShowData?.status}
+              savedOrganization={initialShowData?.organization}
+              savedFormData={initialFormData}
+              // Close this sheet first, then open the trial's Edit Trial on the same page.
+              onEditTrial={
+                onEditTrial
+                  ? trialId => {
+                      onClose();
+                      onEditTrial(trialId);
+                    }
+                  : undefined
+              }
+              onPremiumPendingChange={setPremiumPending}
+              onPremiumEditedChange={onPremiumEditedChange}
+              // Offered where the trial dialogs are: to someone who manages the show.
+              {...(onEditTrial && { onMoveAllTrials: moveTrials.open })}
+            />
+          )}
         </EditPanelWrapper>
       </PersonnelDraftProvider>
       {premiumPromptDialog}

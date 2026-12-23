@@ -15,6 +15,7 @@ import {
   type TitleProgressResult,
 } from '@/services/titleEngine';
 import { levelResolverForTemplate } from '@/features/registries/elementLevels';
+import { resolveConfiguredRegistryId } from '@/features/registries/helpers';
 
 export function useTitleProgress(dogId: string) {
   const {
@@ -80,7 +81,9 @@ export function useTitleProgress(dogId: string) {
       // "Detective" have no level in that flat column, so titles for those elements could
       // never resolve a level and never counted a leg.
       const levels = levelResolverForTemplate(template, template.levels);
-      const progress = computeTitleProgress(sportLegs, sportTitles, levels);
+      const progress = computeTitleProgress(sportLegs, sportTitles, levels, {
+        distinctTrials: resolveConfiguredRegistryId(template.organization) === 'UKC',
+      });
       if (progress.length > 0) {
         result[template.id] = progress;
       }

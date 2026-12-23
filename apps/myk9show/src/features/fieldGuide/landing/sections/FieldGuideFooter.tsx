@@ -1,6 +1,7 @@
 import { Emblem } from './Emblem';
 
 interface FieldGuideFooterProps {
+  logoUrl?: string | null | undefined;
   clubName: string;
   clubKnown: boolean;
   town: string | null;
@@ -9,6 +10,7 @@ interface FieldGuideFooterProps {
 }
 
 export function FieldGuideFooter({
+  logoUrl,
   clubName,
   clubKnown,
   town,
@@ -17,7 +19,12 @@ export function FieldGuideFooter({
 }: FieldGuideFooterProps) {
   return (
     <footer className="fgl-footer">
-      <Emblem clubName={clubKnown ? clubName : null} place={town} className="fgl-emblem-small" />
+      <Emblem
+        logoUrl={logoUrl}
+        clubName={clubKnown ? clubName : null}
+        place={town}
+        className="fgl-emblem-small"
+      />
       <div>
         <p className="fgl-club">{clubName}</p>
         <p>{memberClubLanguage}</p>

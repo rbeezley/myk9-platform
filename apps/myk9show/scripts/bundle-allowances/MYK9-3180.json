@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3180",
-  "kb": 4,
-  "reason": "The Change or leave this class sheet is new UI that replaces three row links; its markup cannot shrink further."
-}

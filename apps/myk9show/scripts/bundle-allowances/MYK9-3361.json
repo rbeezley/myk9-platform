@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3361",
-  "kb": 6,
-  "reason": "The dog page Shows and Titles tabs, plus room for main after MYK9-3361, 3109 and 3370 landed together (CI measured 12898.7 KB against 12898 KB)."
-}

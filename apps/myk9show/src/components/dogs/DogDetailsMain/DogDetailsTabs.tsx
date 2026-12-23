@@ -20,6 +20,7 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
   role = 'exhibitor',
   canEditRegistrations,
   ownEntry,
+  coOwner = false,
   welcomeActions,
 }) => {
   const { isPremium, isLoading, canAuthorizePremium } = useSubscriptionGate();
@@ -57,6 +58,7 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
             dogName={dogName}
             role={role}
             ownEntry={ownEntry}
+            coOwner={coOwner}
             welcomeActions={welcomeActions}
           >
             {isPremium && <TitleProgressSection dogId={dog.id} />}
@@ -66,7 +68,12 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
 
       {state.section === 'shows' && (
         <div className="pt-6">
-          <ShowsSection dogId={dog.id} isPremium={canAuthorizePremium} viewer={role} />
+          <ShowsSection
+            dogId={dog.id}
+            isPremium={canAuthorizePremium}
+            viewer={role}
+            coOwner={coOwner}
+          />
         </div>
       )}
 

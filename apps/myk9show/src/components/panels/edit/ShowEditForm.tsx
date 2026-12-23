@@ -52,6 +52,8 @@ interface ShowEditFormProps {
   savedFormData?: ShowEditFormData | undefined;
   /** Opens a trial's Edit Trial from the Basic Info tab's show dates (MYK9-2375). */
   onEditTrial?: ((trialId: string) => void) | undefined;
+  /** Moves every trial together from the Basic Info tab (MYK9-3282). */
+  onMoveAllTrials?: (() => void) | undefined;
   /** Passed to the Premium tab: true while a Regenerate is pending (MYK9-2144). */
   onPremiumPendingChange?: ((pending: boolean) => void) | undefined;
   onPremiumEditedChange?: ((edited: boolean) => void) | undefined;
@@ -64,6 +66,7 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
   savedOrganization,
   savedFormData,
   onEditTrial,
+  onMoveAllTrials,
   onPremiumPendingChange,
   onPremiumEditedChange,
 }) => {
@@ -216,6 +219,7 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
           handleSelectChange={handleSelectChange}
           initialStatus={initialStatus}
           onEditTrial={onEditTrial}
+          onMoveAllTrials={onMoveAllTrials}
         />
 
         {/* Personnel Tab */}

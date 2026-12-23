@@ -34,6 +34,7 @@ function makeShow(overrides: Partial<Show> = {}): Show {
     entryCloseDate: '2026-06-03',
     preEntryFee: '25',
     dayOfShowFee: '22',
+    acceptsDayOfEntries: true,
     ...overrides,
   } as Show;
 }

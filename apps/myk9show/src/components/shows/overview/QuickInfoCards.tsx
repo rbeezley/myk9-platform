@@ -1,7 +1,7 @@
 import type { Show } from '@/types/show-types';
 import { Badge } from '@/components/ui/badge';
 import { formatFee } from '@/utils/format';
-import { printableDayOfFee } from '@/features/_shared/dayOfFee';
+import { offeredDayOfFee } from '@/features/_shared/dayOfFee';
 import { FactCell } from '@/components/common/FactCell';
 import { ServiceFeeNote } from '@/features/payments/ServiceFeeNote';
 import { acceptsOnlineEntries } from '@/features/payments/onlineEntryGate';
@@ -37,7 +37,7 @@ export function QuickInfoCards({ show, canManageShow, entryCount }: QuickInfoCar
   const entryWindow = useLandingEntryWindow(show);
   // MYK9-3179 (C5): the close carries its clock time and the show's zone, not a bare day.
   const close = entryCloseLabel(entryWindow);
-  const dayOfFee = printableDayOfFee(show.dayOfShowFee);
+  const dayOfFee = offeredDayOfFee(show);
   // While an exhibitor can still enter, they read the price that applies today. The secretary,
   // and anyone once entries have closed, keep the two prices side by side.
   const feeToday =

@@ -24,6 +24,7 @@ describe('useBannerLandingData', () => {
       organization: 'AKC',
       preEntryFee: '25',
       dayOfShowFee: '22',
+      acceptsDayOfEntries: true,
     } as unknown as Show;
     const { result } = renderHook(() => useBannerLandingData(show, null, []), { wrapper });
     expect(result.current.fees.map(fee => fee.sub)).toEqual([

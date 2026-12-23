@@ -5,14 +5,37 @@
  * much to run on every ticket click.
  */
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { supabase } from '@/lib/supabase';
 import { PersonSummary } from '@/features/support/personSummary/PersonSummary';
 import type { SupportTicket } from '@/features/support/supportTickets';
 
+/**
+ * The owner's person record, read here rather than taken from the inbox list: the list drops its
+ * owner details when that lookup fails, and a failed lookup is not "no person record".
+ */
+function useTicketOwnerPerson(ownerId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['support-ticket-owner-person', ownerId],
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('people')
+        .select('id, email')
+        .eq('auth_user_id', ownerId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data ? { id: data.id as string, email: (data.email as string | null) ?? null } : null;
+    },
+  });
+}
+
 export function TicketAccountSummary({ ticket }: { ticket: SupportTicket }) {
   const [open, setOpen] = useState(false);
-  const personId = ticket.ownerPersonId;
+  const owner = useTicketOwnerPerson(ticket.ownerId, open);
   const Icon = open ? ChevronDown : ChevronRight;
 
   return (
@@ -21,30 +44,53 @@ export function TicketAccountSummary({ ticket }: { ticket: SupportTicket }) {
         <div>
           <h4 className="text-sm font-semibold">Account summary</h4>
           <p className="mt-1 text-xs text-muted-foreground">
-            Their entries, waitlist places, carts, payments and emails. Read-only.
+            Their entries, waitlist places, payments and emails. Read-only.
           </p>
         </div>
-        {personId && (
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            aria-expanded={open}
-            onClick={() => setOpen(value => !value)}
-          >
-            <Icon className="mr-2 h-4 w-4" />
-            {open ? 'Hide account summary' : 'Show account summary'}
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          aria-expanded={open}
+          onClick={() => setOpen(value => !value)}
+        >
+          <Icon className="mr-2 h-4 w-4" />
+          {open ? 'Hide account summary' : 'Show account summary'}
+        </Button>
       </div>
-      {!personId && (
-        <p className="mt-3 text-sm text-muted-foreground">
-          This account has no person record yet, so there is nothing to summarize.
-        </p>
-      )}
-      {personId && open && (
+      {open && (
         <div className="mt-4">
-          <PersonSummary personId={personId} email={ticket.ownerEmail ?? null} />
+          {owner.isPending && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Finding their account…
+            </p>
+          )}
+          {owner.isError && (
+            <div role="alert" className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-destructive">
+                Couldn&apos;t look up their account. This is not the same as having none.
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void owner.refetch()}
+              >
+                Try again
+              </Button>
+            </div>
+          )}
+          {owner.isSuccess && !owner.data && (
+            <p className="text-sm text-muted-foreground">
+              This account has no person record yet, so there is nothing to summarize.
+            </p>
+          )}
+          {owner.data && (
+            <PersonSummary
+              personId={owner.data.id}
+              email={owner.data.email ?? ticket.ownerEmail ?? null}
+            />
+          )}
         </div>
       )}
     </section>

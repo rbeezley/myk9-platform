@@ -1,8 +1,32 @@
 import { fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import { TicketAccountSummary } from '../TicketAccountSummary';
 import type { SupportTicket } from '@/features/support/supportTickets';
+
+const lookup = vi.hoisted(() => ({
+  result: { data: null as unknown, error: null as unknown },
+  ownerIds: [] as string[],
+}));
+
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: () => ({
+      select: () => ({
+        eq: (_column: string, value: string) => {
+          lookup.ownerIds.push(value);
+          return { maybeSingle: () => Promise.resolve(lookup.result) };
+        },
+      }),
+    }),
+    auth: {
+      getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
+      onAuthStateChange: vi
+        .fn()
+        .mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } }),
+    },
+  },
+}));
 
 vi.mock('@/features/support/personSummary/PersonSummary', () => ({
   PersonSummary: ({ personId, email }: { personId: string; email: string | null }) => (
@@ -12,28 +36,36 @@ vi.mock('@/features/support/personSummary/PersonSummary', () => ({
   ),
 }));
 
-const ticket = (overrides: Partial<SupportTicket> = {}) =>
-  ({ id: 't1', ownerId: 'u1', ...overrides }) as SupportTicket;
+const ticket = { id: 't1', ownerId: 'u1' } as SupportTicket;
 
 describe('TicketAccountSummary (MYK9-2399)', () => {
-  it('opens the existing person summary for the ticket owner on request', () => {
-    render(
-      <TicketAccountSummary
-        ticket={ticket({ ownerPersonId: 'p1', ownerEmail: 'pat@example.com' })}
-      />
-    );
-    expect(screen.queryByTestId('person-summary')).not.toBeInTheDocument();
+  beforeEach(() => {
+    lookup.ownerIds = [];
+    lookup.result = { data: { id: 'p1', email: 'pat@example.com' }, error: null };
+  });
+
+  it('reads nothing until opened, then shows the summary for the ticket owner', async () => {
+    render(<TicketAccountSummary ticket={ticket} />);
+    expect(lookup.ownerIds).toEqual([]);
     const toggle = screen.getByRole('button', { name: 'Show account summary' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
-    expect(screen.getByTestId('person-summary')).toHaveTextContent('p1:pat@example.com');
-    fireEvent.click(screen.getByRole('button', { name: 'Hide account summary' }));
-    expect(screen.queryByTestId('person-summary')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('person-summary')).toHaveTextContent('p1:pat@example.com');
+    expect(lookup.ownerIds).toEqual(['u1']);
   });
 
-  it('says so when the owner has no person record', () => {
-    render(<TicketAccountSummary ticket={ticket()} />);
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText(/no person record yet/)).toBeInTheDocument();
+  it('says so when the owner has no person record', async () => {
+    lookup.result = { data: null, error: null };
+    render(<TicketAccountSummary ticket={ticket} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show account summary' }));
+    expect(await screen.findByText(/no person record yet/)).toBeInTheDocument();
+  });
+
+  it('does not report "no person record" when the lookup fails', async () => {
+    lookup.result = { data: null, error: { message: 'timeout' } };
+    render(<TicketAccountSummary ticket={ticket} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show account summary' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not the same as having none/);
+    expect(screen.queryByText(/no person record yet/)).not.toBeInTheDocument();
   });
 });

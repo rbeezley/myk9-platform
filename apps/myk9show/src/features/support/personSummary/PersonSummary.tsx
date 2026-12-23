@@ -1,5 +1,5 @@
 /**
- * MYK9-2400: one person's dogs, entries, waitlist places and unpaid carts (MYK9-2399), payments,
+ * MYK9-2400: one person's dogs, entries, waitlist places (MYK9-2399), payments,
  * emails, tickets and errors, for the site admin answering "where is my entry?" or "was I
  * charged?". Each section is a short summary with a link to the page that owns it; nothing here
  * edits, and no section re-implements its page. Rendered only for a site admin: the Support tab
@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 import { formatCurrency } from '@/lib/utils';
 import { formatShortDate } from '@/lib/format/dates';
 import { SummarySection } from './SummarySection';
-import { PersonOpenItems } from './PersonOpenItems';
+import { PersonWaitlist } from './PersonWaitlist';
 import {
   SUMMARY_ROW_CAP,
   usePersonDogs,
@@ -134,7 +134,7 @@ export function PersonSummary({ personId, email }: PersonSummaryTarget) {
         )}
       </SummarySection>
 
-      <PersonOpenItems
+      <PersonWaitlist
         personId={personId}
         dogIds={dogIds}
         dogsError={dogs.error}

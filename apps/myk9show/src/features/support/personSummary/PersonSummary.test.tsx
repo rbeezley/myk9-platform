@@ -4,8 +4,8 @@ import { render } from '@/test/utils/testUtils';
 import { PersonSummary } from './PersonSummary';
 import * as hooks from './usePersonSummary';
 
-// Waitlist places and carts have their own read and test (PersonOpenItems.test.tsx).
-vi.mock('./PersonOpenItems', () => ({ PersonOpenItems: () => null }));
+// Waitlist places have their own read and test (PersonWaitlist.test.tsx).
+vi.mock('./PersonWaitlist', () => ({ PersonWaitlist: () => null }));
 
 vi.mock('./usePersonSummary', async importOriginal => {
   const actual = await importOriginal<typeof import('./usePersonSummary')>();

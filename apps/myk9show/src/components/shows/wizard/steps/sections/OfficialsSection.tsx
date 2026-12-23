@@ -3,6 +3,7 @@ import { UserRole } from '@/types/auth-types';
 import { OfficialPicker } from '../OfficialPicker';
 import { JudgesPicker } from '../JudgesPicker';
 import { SectionHeading } from './SectionHeading';
+import { DirectoryWaitsForApprovalNote } from '@/features/clubs/DirectoryWaitsForApprovalNote';
 
 interface OfficialsSectionProps {
   people: React.ComponentProps<typeof OfficialPicker>['people'];
@@ -49,6 +50,7 @@ export const OfficialsSection: React.FC<OfficialsSectionProps> = ({
 }) => (
   <div>
     <SectionHeading>Show officials</SectionHeading>
+    <DirectoryWaitsForApprovalNote className="mb-4" />
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <OfficialPicker

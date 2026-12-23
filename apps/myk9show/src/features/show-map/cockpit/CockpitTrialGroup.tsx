@@ -149,7 +149,10 @@ export function CockpitTrialGroup({
               onFocusClass={onFocusClass}
             />
             {focused && inlineFocusedContent && (
-              <div className="bg-muted/20 p-3" data-testid="cockpit-inline-focus">
+              <div
+                className="bg-muted/20 p-[min(0.75rem,3.75vw)]"
+                data-testid="cockpit-inline-focus"
+              >
                 {inlineFocusedContent}
               </div>
             )}

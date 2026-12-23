@@ -14,12 +14,6 @@ import cormorant600 from '@fontsource/cormorant-garamond/files/cormorant-garamon
 import ebGaramond400 from '@fontsource/eb-garamond/files/eb-garamond-latin-400-normal.woff?url';
 import ebGaramond400Italic from '@fontsource/eb-garamond/files/eb-garamond-latin-400-italic.woff?url';
 import ebGaramond700 from '@fontsource/eb-garamond/files/eb-garamond-latin-700-normal.woff?url';
-import plexSans400 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff?url';
-import plexSans500 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff?url';
-import plexSans600 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff?url';
-import plexSans700 from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff?url';
-import plexSerif500 from '@fontsource/ibm-plex-serif/files/ibm-plex-serif-latin-500-normal.woff?url';
-import plexSerif700 from '@fontsource/ibm-plex-serif/files/ibm-plex-serif-latin-700-normal.woff?url';
 import inter400 from '@fontsource/inter/files/inter-latin-400-normal.woff?url';
 import inter500 from '@fontsource/inter/files/inter-latin-500-normal.woff?url';
 import inter700 from '@fontsource/inter/files/inter-latin-700-normal.woff?url';
@@ -35,6 +29,11 @@ import lora700 from '@fontsource/lora/files/lora-latin-700-normal.woff?url';
 import playfair400 from '@fontsource/playfair-display/files/playfair-display-latin-400-normal.woff?url';
 import playfair400Italic from '@fontsource/playfair-display/files/playfair-display-latin-400-italic.woff?url';
 import playfair700 from '@fontsource/playfair-display/files/playfair-display-latin-700-normal.woff?url';
+import nationalPark700 from '@fontsource/national-park/files/national-park-latin-700-normal.woff?url';
+import nationalPark800 from '@fontsource/national-park/files/national-park-latin-800-normal.woff?url';
+import publicSans400 from '@fontsource/public-sans/files/public-sans-latin-400-normal.woff?url';
+import publicSans400Italic from '@fontsource/public-sans/files/public-sans-latin-400-italic.woff?url';
+import publicSans700 from '@fontsource/public-sans/files/public-sans-latin-700-normal.woff?url';
 import sourceSerif400 from '@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff?url';
 import sourceSerif400Italic from '@fontsource/source-serif-4/files/source-serif-4-latin-400-italic.woff?url';
 import sourceSerif700 from '@fontsource/source-serif-4/files/source-serif-4-latin-700-normal.woff?url';
@@ -123,26 +122,6 @@ Font.register({
   ],
 });
 
-// Field Guide style needs IBM Plex Sans + IBM Plex Serif, both of which parse
-// cleanly (unlike IBM Plex Mono above). The serif is used in exactly two PDF
-// surfaces: the landing-page welcome prose and the entry-blank agreement block.
-Font.register({
-  family: 'IBM Plex Sans',
-  fonts: [
-    { src: plexSans400, fontWeight: 400 },
-    { src: plexSans500, fontWeight: 500 },
-    { src: plexSans600, fontWeight: 600 },
-    { src: plexSans700, fontWeight: 700 },
-  ],
-});
-Font.register({
-  family: 'IBM Plex Serif',
-  fonts: [
-    { src: plexSerif500, fontWeight: 500 },
-    { src: plexSerif700, fontWeight: 700 },
-  ],
-});
-
 Font.register({
   family: 'Source Serif 4',
   fonts: [
@@ -219,6 +198,25 @@ Font.register({
     { src: sourceSans400, fontWeight: 400 },
     { src: sourceSans400Italic, fontWeight: 400, fontStyle: 'italic' },
     { src: sourceSans700, fontWeight: 700 },
+  ],
+});
+
+// Field Guide premium and entry blank (MYK9-3399): the public page's faces. National Park has no
+// italic cut; the upright stands in so a shared italic never throws.
+Font.register({
+  family: 'National Park',
+  fonts: [
+    { src: nationalPark700, fontWeight: 700 },
+    { src: nationalPark800, fontWeight: 800 },
+    { src: nationalPark700, fontWeight: 700, fontStyle: 'italic' },
+  ],
+});
+Font.register({
+  family: 'Public Sans',
+  fonts: [
+    { src: publicSans400, fontWeight: 400 },
+    { src: publicSans400Italic, fontWeight: 400, fontStyle: 'italic' },
+    { src: publicSans700, fontWeight: 700 },
   ],
 });
 

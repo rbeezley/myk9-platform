@@ -138,7 +138,7 @@ export const ClubHeader: React.FC<ClubHeaderProps> = ({
               to unlock show publishing and the public club directory.
             </>
           ) : (
-            'Waiting for myK9Show approval. A myK9 operator reviews every new club, usually within a day. Meanwhile you can build draft shows and connect the bank account on the Payments tab. Nothing is public until the club is approved.'
+            'Waiting for myK9Show approval. A myK9 operator reviews every new club, usually within a day. Meanwhile you can build draft shows and connect the bank account on the Payments tab. Nothing is public until the club is approved. Searching for people and dogs already on myK9Show opens then too.'
           )}
         </p>
       )}

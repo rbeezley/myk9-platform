@@ -48,6 +48,10 @@ import {
   ListViewToggle,
 } from '@/components/list-toolkit';
 import { resolveCreateGates } from '@/features/actions/createGates';
+import {
+  DIRECTORY_WAITS_FOR_APPROVAL_TEXT,
+  useDirectoryWaitsForApproval,
+} from '@/features/clubs/directoryWaitsForApproval';
 
 const DOG_NOUN = ['dog', 'dogs'] as const;
 
@@ -79,6 +83,7 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
   // and it is NOT the same question as "is this roster only my own dogs" —
   // see `ownDogsOnly` below.
   const isExhibitorOnly = getPrimaryRole(getUserRoles()) === UserRole.EXHIBITOR;
+  const directoryWaits = useDirectoryWaitsForApproval();
   // The predicate `useRoleBasedDogs` itself scopes the roster with, so anything
   // that renders differently because "these are all mine" stays in step with
   // the data instead of re-deriving it from a role (MYK9-219 review).
@@ -312,7 +317,9 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
           description={
             isExhibitorOnly
               ? 'Add your first dog to start tracking titles, training, and health records.'
-              : 'No dogs are visible to you yet. Dogs added by any exhibitor, or by you, will show up here.'
+              : directoryWaits
+                ? DIRECTORY_WAITS_FOR_APPROVAL_TEXT
+                : 'No dogs are visible to you yet. Dogs added by any exhibitor, or by you, will show up here.'
           }
           action={
             canCreateDogs

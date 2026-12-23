@@ -17,6 +17,8 @@ begin;
 
 insert into public.clubs (id, name)
 values ('00000000-0000-0000-0000-000000710001', 'MYK9-710 Club');
+-- MYK9-3411: staff read the shared people/dog directory only for an approved club.
+update public.clubs set authorized_at = now() where id in ('00000000-0000-0000-0000-000000710001');
 insert into public.shows (id, name, organization, start_date, end_date, club_id, status)
 values ('00000000-0000-0000-0000-000000710002', 'MYK9-710 Show', 'AKC',
   current_date, current_date, '00000000-0000-0000-0000-000000710001', 'published');

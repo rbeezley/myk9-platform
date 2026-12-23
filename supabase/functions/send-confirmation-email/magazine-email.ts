@@ -256,7 +256,7 @@ export function buildMagazineHtml(data: MagazineEmailData): string {
         <td style="padding:36px 40px 0;">
           <div style="font-family:${MZ_META};font-weight:500;font-size:11px;letter-spacing:0.32em;text-transform:uppercase;color:${MZ_GOLD3};margin-bottom:8px;">Article iii · If you must withdraw</div>
           <p style="margin:0;font-family:${MZ_BODY};font-size:15px;line-height:1.7;color:${MZ_SOFT};">
-            The draw is set, so refunds are no longer available, but please notify the secretary if you cannot attend so we can release your slot.${withdrawContactPieces.join('')}.
+            Please notify the secretary if you cannot attend so we can release your slot.${withdrawContactPieces.join('')}.
           </p>
         </td>
       </tr>

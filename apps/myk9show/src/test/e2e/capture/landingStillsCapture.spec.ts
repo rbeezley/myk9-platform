@@ -278,6 +278,11 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
       const cards = page.locator('.myk9-record-card');
       await reloadUntilVisible(page, cards.first());
       await expect(cards).toHaveCount(3);
+      // Upcoming shows loads on its own request. Until it is in, it is shorter, and the Results card
+      // under it moves down after the scroll below.
+      await expect(
+        page.getByRole('region', { name: 'Upcoming shows' }).getByText(/upcoming on myK9Show/)
+      ).toBeVisible({ timeout: 30_000 });
       await expectAppFont(page);
       // The dog's Overview, above the picture and out of it, names its owner by account address.
       const results = page.locator('.myk9-section-card').filter({ has: heading });

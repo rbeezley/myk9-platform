@@ -13,8 +13,7 @@
 -- F9 a mail-in offer whose part payment was refunded is withdrawn, freeing its spot
 -- F10 a mail-in offer made free is withdrawn, freeing its spot
 -- F11 a part check on a form whose only entry is the offer keeps the offer: withdraw answers 'paid'
--- F12 money that only covers the form's other entries does not hold the offer: it is withdrawn
---     (also after the offer's part check is refunded on a shared form, which cascades 'refunded')
+-- F12 with another entry on the form, the offer is withdrawn and the form keeps its money
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -303,9 +302,10 @@ SELECT pg_temp.expect_eq(
     WHERE w.dog_id = pg_temp.id('407') AND w.class_id = pg_temp.id('302')),
   'offered/pending-payment/true', 'F11b the offer and its form stand');
 
--- F12: two more forms. Quinn's holds a paid $25 desk entry plus a mail-in offer: money that only
--- covers the other entry does not hold the offer. Olive's (F11) holds $10 for the offer plus a
--- second, paid desk entry: $35 received is more than the $25 the other entry owes, still held.
+-- F12: two more forms, each with another entry beside the offer. Quinn's holds a paid $25 desk
+-- entry plus a mail-in offer. Olive's (F11) holds her $10 part check for the offer plus a second,
+-- paid $25 desk entry. With another entry on the form, the offer is withdrawn and the form keeps
+-- its money (as when a class is taken off a paid form): no per-entry split of the form's money.
 INSERT INTO public.people (id, first_name, last_name, email)
 VALUES (pg_temp.id('017'), 'Quinn', 'PaidF3406', NULL);
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
@@ -332,30 +332,22 @@ SELECT pg_temp.expect_eq(
   (SELECT public.withdraw_waitlist_offer_internal(
      (SELECT w.id FROM public.waitlist_entries w WHERE w.dog_id = pg_temp.id('407') AND w.class_id = pg_temp.id('302')),
      pg_temp.id('014')) ->> 'result'),
-  'paid', 'F12a money beyond the other entry''s fee still holds the offer');
+  'withdrawn', 'F12a with another entry on the form, an offer with a part check is withdrawn');
 SELECT pg_temp.expect_eq(
   (SELECT public.withdraw_waitlist_offer_internal(
      (SELECT w.id FROM public.waitlist_entries w WHERE w.dog_id = pg_temp.id('409') AND w.class_id = pg_temp.id('302')),
      pg_temp.id('014')) ->> 'result'),
-  'withdrawn', 'F12b money that only covers the other entry does not hold the offer');
+  'withdrawn', 'F12b an unpaid offer beside a paid entry is withdrawn');
 RESET ROLE;
 SELECT pg_temp.expect_eq(
   (SELECT en.total_amount || '/' || en.payment_status FROM public.enrollments en
     WHERE en.id = pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('017'))),
   '2500/paid', 'F12c the form keeps its paid entry and its money');
-
--- F12d: the secretary hands Olive's $10 back. The refund cascades 'refunded' to both desk
--- entries on her form, but the other entry's $25 is still what the remaining money is for,
--- so the retry withdraws the offer without refunding the unrelated $25.
-SELECT public.record_enrollment_payment(
-  pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('016')), 'refund', 10, 'check', NULL, '4003');
-SET LOCAL ROLE service_role;
 SELECT pg_temp.expect_eq(
-  (SELECT public.withdraw_waitlist_offer_internal(
-     (SELECT w.id FROM public.waitlist_entries w WHERE w.dog_id = pg_temp.id('407') AND w.class_id = pg_temp.id('302')),
-     pg_temp.id('014')) ->> 'result'),
-  'withdrawn', 'F12d after the offer''s $10 is refunded on a shared form, the withdrawal goes through');
-RESET ROLE;
+  (SELECT en.total_amount || '/' || ((en.paid_amount - COALESCE(en.refund_amount, 0)) * 100)::integer
+     FROM public.enrollments en
+    WHERE en.id = pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('016'))),
+  '2500/3500', 'F12d Olive''s form owes only her other entry and still holds all $35 she sent');
 SELECT pg_temp.expect_eq(
   (SELECT e.entry_status || '/' || (e.registration_id IS NULL)::text
      FROM public.waitlist_entries w JOIN public.entries e ON e.id = w.promoted_entry_id

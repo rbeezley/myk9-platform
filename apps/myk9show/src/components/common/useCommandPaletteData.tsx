@@ -5,6 +5,7 @@ import { useDogsQuery } from '@/hooks/queries/useDogsDatabase';
 import { mapDatabaseDogsArray } from '@/services/mappers/dogMappers';
 import { useUserStore } from '@/store/userStore';
 import { useShowStore } from '@/store/showStore';
+import { useDiscoverableShows } from '@/hooks/useDiscoverableShows';
 import { useClubStore } from '@/store/clubStore';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useDirectoryViewer } from '@/hooks/useDirectoryViewer';
@@ -24,7 +25,7 @@ export function useCommandPaletteData(
   const { data: dogRows } = useDogsQuery({ enabled: loadRoster });
   const dogs = useMemo(() => (dogRows ? mapDatabaseDogsArray(dogRows) : []), [dogRows]);
   const people = useUserStore(state => state.people);
-  const shows = useShowStore(state => state.shows);
+  const shows = useDiscoverableShows(useShowStore(state => state.shows));
   const replicaClubs = useClubStore(state => state.clubs);
   const { userWithRoles } = useAuthContext();
   const { isSignedIn } = useDirectoryViewer();

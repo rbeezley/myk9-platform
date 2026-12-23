@@ -1,3 +1,4 @@
+import { HideShowConfirmDialog } from '@/components/shows/HideShowConfirmDialog';
 import { Download, Eye, Flag, Globe, Pencil, Plus } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -135,6 +136,7 @@ export function ShowHeadingMenu({ show, onEditShow }: { show: Show; onEditShow: 
           if (open && change.canPublish) change.refreshBlockers();
         }}
       />
+      <HideShowConfirmDialog {...change.hideConfirm} />
     </div>
   );
 }

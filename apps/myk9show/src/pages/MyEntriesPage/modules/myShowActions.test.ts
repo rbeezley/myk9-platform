@@ -32,6 +32,12 @@ describe('buildMyShowActions', () => {
     ]);
   });
 
+  it('offers no new entry on a show that is back in draft, and keeps the rest (MYK9-3434)', () => {
+    expect(ids({ ...live, isShowHidden: true })).toEqual(
+      ids(live).filter(id => id !== 'add-classes')
+    );
+  });
+
   it('never offers a payment verb — the money strip keeps its own button', () => {
     // The placement rule from docs/plan-secretary-show-actions.md. Asserted on
     // the LABELS, because an id rename would let a "Finish payment" item back

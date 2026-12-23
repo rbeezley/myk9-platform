@@ -25,7 +25,12 @@ import {
 } from '../../../../hooks/queries/usePremiumTemplates';
 import { useRecentPremiumGenerations } from '../../../../hooks/queries/usePremiumGenerations';
 import { detectFrequentOverrides } from '../../../../features/premium/detectFrequentOverrides';
-import type { ClubPremiumTemplate, PremiumStyle } from '../../../../types/premium-types';
+import {
+  PREMIUM_STYLE_LABELS,
+  resolvePremiumStyle,
+  type ClubPremiumTemplate,
+  type PremiumStyle,
+} from '../../../../types/premium-types';
 import { TemplateHotelsEditor } from './TemplateHotelsEditor';
 import { cleanTemplateHotels } from './templateHotels';
 import { SuggestedWordingButton } from './SuggestedWordingButton';
@@ -156,9 +161,7 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
               </Badge>
             )}
             {t.trialType && <Badge variant="outline">{t.trialType}</Badge>}
-            <Badge variant="outline" className="capitalize">
-              {t.style}
-            </Badge>
+            <Badge variant="outline">{PREMIUM_STYLE_LABELS[resolvePremiumStyle(t.style)]}</Badge>
             <div className="ml-auto flex gap-2">
               <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
                 Edit
@@ -232,13 +235,13 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
                   key={s}
                   type="button"
                   onClick={() => setForm(f => ({ ...f, style: s }))}
-                  className={`flex-1 py-1.5 text-xs rounded border capitalize transition-colors ${
+                  className={`flex-1 py-1.5 text-xs rounded border transition-colors ${
                     form.style === s
                       ? 'border-primary bg-primary/10 text-primary font-medium'
                       : 'border-border text-muted-foreground hover:border-primary/50'
                   }`}
                 >
-                  {s}
+                  {PREMIUM_STYLE_LABELS[s]}
                 </button>
               ))}
             </div>

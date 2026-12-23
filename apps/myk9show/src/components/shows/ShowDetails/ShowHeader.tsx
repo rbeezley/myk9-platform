@@ -109,7 +109,11 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         data-show-style={accent?.style}
         className={cn(
           'min-w-0 flex-1 basis-48 lg:min-w-[14rem]',
-          accent && 'my-1 rounded-lg px-3 py-2'
+          accent && 'my-1 rounded-lg px-3 py-2',
+          // The light papers give way to the app's own surface in dark mode (MYK9-3428 follow-up);
+          // Banner's club color is already dark. `!` because the paper is an inline style.
+          accent && accent.style !== 'banner' && 'dark:!bg-card dark:!text-foreground',
+          accent?.style === 'gazette' && 'dark:!border-foreground/40'
         )}
         style={accent?.block}
       >

@@ -175,7 +175,7 @@ export function ShowExhibitorView({
       />
       {!isManagementSection && showTakesVolunteerOffers(show) && (
         <div className="mt-3">
-          <VolunteerOfferBar showId={show.id} />
+          <VolunteerOfferBar showId={show.id} className="mx-0 max-w-none px-0" />
         </div>
       )}
       {!entryStatus.canEnter && (

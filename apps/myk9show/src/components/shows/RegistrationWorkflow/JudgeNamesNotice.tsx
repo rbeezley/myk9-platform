@@ -18,9 +18,12 @@ export const JudgeNamesNotice: React.FC<JudgeNamesNoticeProps> = ({
   const [retried, setRetried] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const recovered = retried && !unavailable;
-  // The pressed button goes away with the problem; leave the focus where it was.
+  // The pressed button goes away with the problem. Catch the focus it drops, but never pull
+  // someone back who has moved on (or scroll them there).
   useEffect(() => {
-    if (recovered) box.current?.focus();
+    if (recovered && document.activeElement === document.body) {
+      box.current?.focus({ preventScroll: true });
+    }
   }, [recovered]);
 
   if (!unavailable && !recovered) return null;

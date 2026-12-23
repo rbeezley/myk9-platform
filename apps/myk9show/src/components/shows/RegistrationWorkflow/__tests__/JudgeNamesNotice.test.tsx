@@ -30,6 +30,22 @@ describe('JudgeNamesNotice', () => {
     expect(screen.getByText('Judge names are showing now.').closest('[tabindex]')).toHaveFocus();
   });
 
+  it('leaves the focus alone when the person has moved on', async () => {
+    const user = userEvent.setup();
+    const page = (unavailable: boolean) => (
+      <>
+        <JudgeNamesNotice unavailable={unavailable} retrying={false} onRetry={vi.fn()} />
+        <button type="button">A class</button>
+      </>
+    );
+    const { rerender } = render(page(true));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(screen.getByRole('button', { name: 'A class' }));
+    rerender(page(false));
+
+    expect(screen.getByRole('button', { name: 'A class' })).toHaveFocus();
+  });
+
   it('says nothing when names were never missing', () => {
     render(<JudgeNamesNotice unavailable={false} retrying={false} onRetry={vi.fn()} />);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();

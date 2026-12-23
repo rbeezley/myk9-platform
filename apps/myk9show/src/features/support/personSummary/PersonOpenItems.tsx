@@ -20,20 +20,31 @@ function moreLine(total: number, noun: string) {
   return <li className={MUTED}>{`and ${extra} more ${noun}`}</li>;
 }
 
-export function PersonOpenItems({ personId }: { personId: string }) {
-  const items = usePersonOpenItems(personId);
+interface PersonOpenItemsProps {
+  personId: string;
+  /** The summary's dog list; undefined until it loads. */
+  dogIds: readonly string[] | undefined;
+  /** A failed dog list: these sections start from it, so they show its failure. */
+  dogsError: unknown;
+  onRetryDogs: () => void;
+}
+
+export function PersonOpenItems({
+  personId,
+  dogIds,
+  dogsError,
+  onRetryDogs,
+}: PersonOpenItemsProps) {
+  const items = usePersonOpenItems(personId, dogIds);
   const noAccount = items.data?.hasAccount === false;
-  const retry = () => void items.refetch();
+  const blocked = !!dogsError;
+  const isPending = items.isPending && !blocked;
+  const error = items.error ?? (blocked ? dogsError : null);
+  const retry = () => void (blocked ? onRetryDogs() : items.refetch());
 
   return (
     <>
-      <SummarySection
-        title="Waitlist places"
-        isPending={items.isPending}
-        error={items.error}
-        onRetry={retry}
-        notice={noAccount ? 'No sign-in account, so no waitlist places.' : undefined}
-      >
+      <SummarySection title="Waitlist places" isPending={isPending} error={error} onRetry={retry}>
         {items.data && items.data.waitlist.length === 0 && (
           <p className={`text-sm ${MUTED}`}>Not waiting on any class.</p>
         )}
@@ -73,8 +84,8 @@ export function PersonOpenItems({ personId }: { personId: string }) {
 
       <SummarySection
         title="Unpaid carts"
-        isPending={items.isPending}
-        error={items.error}
+        isPending={isPending}
+        error={error}
         onRetry={retry}
         notice={noAccount ? 'No sign-in account, so no carts.' : undefined}
       >

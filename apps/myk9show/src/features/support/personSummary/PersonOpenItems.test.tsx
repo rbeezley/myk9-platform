@@ -31,6 +31,10 @@ const cart = (overrides: Partial<SummaryCart> = {}): SummaryCart => ({
   ...overrides,
 });
 
+const ui = () => (
+  <PersonOpenItems personId="p1" dogIds={['d1']} dogsError={null} onRetryDogs={vi.fn()} />
+);
+
 describe('PersonOpenItems (MYK9-2399)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -69,7 +73,7 @@ describe('PersonOpenItems (MYK9-2399)', () => {
         },
       })
     );
-    render(<PersonOpenItems personId="p1" />);
+    render(ui());
     expect(screen.getByText(/waiting, number 3/)).toBeInTheDocument();
     expect(screen.getByText(/offered a spot, answer by/)).toBeInTheDocument();
     const links = screen.getAllByRole('link', { name: 'Open waitlist' });
@@ -84,26 +88,42 @@ describe('PersonOpenItems (MYK9-2399)', () => {
 
   it('says the read failed instead of showing none', () => {
     vi.mocked(hooks.usePersonOpenItems).mockReturnValue(result({ error: new Error('boom') }));
-    render(<PersonOpenItems personId="p1" />);
+    render(ui());
     expect(screen.getAllByRole('alert')).toHaveLength(2);
     expect(screen.queryByText('Not waiting on any class.')).not.toBeInTheDocument();
     expect(screen.queryByText('No unpaid carts.')).not.toBeInTheDocument();
   });
 
-  it('names the known fact when the person has no sign-in account', () => {
+  it('still lists waitlist places for a person with no sign-in account', () => {
     vi.mocked(hooks.usePersonOpenItems).mockReturnValue(
       result({ data: { hasAccount: false, waitlist: [], carts: [] } })
     );
-    render(<PersonOpenItems personId="p1" />);
-    expect(screen.getByText('No sign-in account, so no waitlist places.')).toBeInTheDocument();
+    render(ui());
+    expect(screen.getByText('Not waiting on any class.')).toBeInTheDocument();
     expect(screen.getByText('No sign-in account, so no carts.')).toBeInTheDocument();
+  });
+
+  it('shows the dog list failure and retries the dog list, not "none"', () => {
+    vi.mocked(hooks.usePersonOpenItems).mockReturnValue(result({ isPending: true }));
+    const onRetryDogs = vi.fn();
+    render(
+      <PersonOpenItems
+        personId="p1"
+        dogIds={undefined}
+        dogsError={new Error('dogs failed')}
+        onRetryDogs={onRetryDogs}
+      />
+    );
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    screen.getAllByRole('button', { name: 'Try again' })[0]?.click();
+    expect(onRetryDogs).toHaveBeenCalled();
   });
 
   it('shows empty sections plainly', () => {
     vi.mocked(hooks.usePersonOpenItems).mockReturnValue(
       result({ data: { hasAccount: true, waitlist: [], carts: [] } })
     );
-    render(<PersonOpenItems personId="p1" />);
+    render(ui());
     expect(screen.getByText('Not waiting on any class.')).toBeInTheDocument();
     expect(screen.getByText('No unpaid carts.')).toBeInTheDocument();
   });
@@ -127,6 +147,22 @@ describe('cartState', () => {
 });
 
 describe('row mappers', () => {
+  it('drops empty carts: an opened class step or a cleared cart is nothing unpaid', () => {
+    const row = {
+      id: 'c',
+      total_cents: 0,
+      expires_at: null,
+      stripe_checkout_session_id: null,
+      updated_at: '2026-12-20T00:00:00Z',
+      show: null,
+    };
+    const carts = hooks.toUnpaidCarts([
+      { ...row, id: 'empty', entry_cart_items: [{ count: 0 }] },
+      { ...row, id: 'none', entry_cart_items: null },
+      { ...row, id: 'full', entry_cart_items: [{ count: 1 }] },
+    ]);
+    expect(carts.map(cart => cart.id)).toEqual(['full']);
+  });
   it('maps a cart row with its item count', () => {
     expect(
       hooks.toCart({

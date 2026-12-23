@@ -38,11 +38,13 @@ that summary, so the user record's Support tab gains them too.
   opens on request (the summary reads each show's Financial Report, too much for every ticket
   click) and renders `PersonSummary` for `ticket.ownerPersonId` and `ticket.ownerEmail`. A ticket
   whose owner has no person record says so.
-- `features/support/personSummary/usePersonOpenItems.ts`: person -> sign-in id -> exhibitor
-  profile, then active `waitlist_entries` (waiting, offered) and `entry_carts` (status active),
-  50 each. Read with the site admin's own row access: `entry_carts_policy` and
-  `exhibitor_profiles_select` admit `is_site_admin()`, and `waitlist_entries_select` admits every
-  show through `entry_enrollment_select_show_ids()`'s site-admin arm (checked on prod 2026-12-23).
+- `features/support/personSummary/usePersonOpenItems.ts`: open `waitlist_entries` (waiting,
+  offered) handled by the person, on their dogs, or joined from their exhibitor profile (a mailed
+  draw entry keyed by a secretary has no profile, MYK9-3072); and their profile's `entry_carts`
+  (active or expired) that hold at least one item, 50 each. Read with the site admin's own row
+  access: `entry_carts_policy` and `exhibitor_profiles_select` admit `is_site_admin()`, and
+  `waitlist_entries_select` admits every show through `entry_enrollment_select_show_ids()`'s
+  site-admin arm (checked on prod 2026-12-23).
 - `PersonOpenItems.tsx`: two summary sections, each with its own failure line ("not the same as
   having none") and a no-account notice. Waitlist rows link to the show's Entry Forms waitlist tab.
   A cart line says "not paid", "checkout started, not paid" or "hold expired, not paid".

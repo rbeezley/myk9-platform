@@ -31,10 +31,8 @@ function more(total: number, shown: number): string | null {
 
 export function PersonSummary({ personId, email }: PersonSummaryTarget) {
   const dogs = usePersonDogs(personId);
-  const entries = usePersonEntries(
-    personId,
-    dogs.data?.dogs.map(dog => dog.id)
-  );
+  const dogIds = dogs.data?.dogs.map(dog => dog.id);
+  const entries = usePersonEntries(personId, dogIds);
   const groups = entries.data?.groups;
   const money = usePersonMoney(personId, groups);
   const emails = usePersonEmails(personId, email, groups);
@@ -136,7 +134,12 @@ export function PersonSummary({ personId, email }: PersonSummaryTarget) {
         )}
       </SummarySection>
 
-      <PersonOpenItems personId={personId} />
+      <PersonOpenItems
+        personId={personId}
+        dogIds={dogIds}
+        dogsError={dogs.error}
+        onRetryDogs={() => void dogs.refetch()}
+      />
 
       <SummarySection
         title="Payments and refunds"

@@ -8,15 +8,11 @@ import { logger } from '@/services/LoggingService';
  * an account and now sees it open, force a full dog and registration sync and reload
  * the people directory.
  *
- * With no answer recorded (a new device, or an account first seen here) the club's
- * approval made nothing on this device stale, and the sync engine's own checks (an
- * empty replica, a scope another account stamped, the periodic full sync) cover what
- * the device held before. Forcing a full sync there pulled the whole roster twice on
- * every fresh staff session and slowed the first load.
- *
- * Losing access (approval revoked) is not handled here: the server stops sending the
- * directory at once, and clearing what a device already saved is the same work as for
- * a removed staff role, tracked in MYK9-3414.
+ * With no answer recorded (a new device, the first run of this code, or an exhibitor
+ * who just became staff), refresh only when the dog replica was last fully synced
+ * before this app session started: that replica may hold only what an earlier, more
+ * limited access allowed. A replica first filled in this session is already complete,
+ * and forcing a second full pull there slowed the first load of every fresh session.
  *
  * The answer is recorded per account only after the refresh succeeded, so a failed
  * refresh is tried again next time.
@@ -27,9 +23,19 @@ const STORAGE_PREFIX = 'myk9-directory-access:';
 
 export function planDirectoryAccessChange(
   previous: boolean | null,
-  current: boolean
+  current: boolean,
+  replicaPredatesSession: boolean
 ): DirectoryAccessChange {
-  return current && previous === false ? 'opened' : 'none';
+  if (!current || previous === true) return 'none';
+  return previous === false || replicaPredatesSession ? 'opened' : 'none';
+}
+
+/** True when the last full dog sync ran before this app session (none at all: false). */
+export function replicaPredatesSession(
+  lastFullSyncAt: number | undefined,
+  sessionStartedAt: number
+): boolean {
+  return !!lastFullSyncAt && lastFullSyncAt > 0 && lastFullSyncAt < sessionStartedAt;
 }
 
 export function readLastDirectoryAccess(userId: string): boolean | null {

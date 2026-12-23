@@ -5,9 +5,24 @@ import {
   applyDirectoryAccessChange,
   planDirectoryAccessChange,
   readLastDirectoryAccess,
+  replicaPredatesSession,
   writeLastDirectoryAccess,
   type DirectoryRefreshers,
 } from './directoryAccessReconcile';
+
+/** When this app session started; a dog replica fully synced before it may be stale. */
+const SESSION_STARTED_AT = Date.now();
+
+async function dogReplicaPredatesSession(): Promise<boolean> {
+  try {
+    const { replicatedDogsTable } = await import('@/services/replication/ReplicatedDogsTable');
+    const metadata = await replicatedDogsTable.getSyncMetadata('');
+    return replicaPredatesSession(metadata?.lastFullSyncAt, SESSION_STARTED_AT);
+  } catch {
+    // Unreadable metadata: refresh, which is safe and only costs one full pull.
+    return true;
+  }
+}
 
 async function loadRefreshers(): Promise<DirectoryRefreshers> {
   const [{ replicatedDogsTable }, { replicatedDogRegistrationsTable }, { useUserStore }] =
@@ -40,9 +55,12 @@ export function DirectoryAccessReconciler(): null {
 
   useEffect(() => {
     if (!userId || canRead === undefined) return;
-    const change = planDirectoryAccessChange(readLastDirectoryAccess(userId), canRead);
+    const previous = readLastDirectoryAccess(userId);
     let cancelled = false;
     const run = async () => {
+      const predates = canRead && previous === null ? await dogReplicaPredatesSession() : false;
+      if (cancelled) return;
+      const change = planDirectoryAccessChange(previous, canRead, predates);
       if (change === 'none') {
         writeLastDirectoryAccess(userId, canRead);
         return;

@@ -3,6 +3,7 @@ import {
   applyDirectoryAccessChange,
   planDirectoryAccessChange,
   readLastDirectoryAccess,
+  replicaPredatesSession,
   writeLastDirectoryAccess,
   type DirectoryRefreshers,
 } from './directoryAccessReconcile';
@@ -17,19 +18,29 @@ function refreshers(overrides: Partial<DirectoryRefreshers> = {}): DirectoryRefr
 }
 
 describe('planDirectoryAccessChange', () => {
-  it('refreshes only when this device saw the directory closed and now sees it open', () => {
-    expect(planDirectoryAccessChange(false, true)).toBe('opened');
-    expect(planDirectoryAccessChange(true, true)).toBe('none');
+  it('refreshes when this device saw the directory closed and now sees it open', () => {
+    expect(planDirectoryAccessChange(false, true, false)).toBe('opened');
+    expect(planDirectoryAccessChange(true, true, true)).toBe('none');
   });
 
-  it('does not refresh with no answer recorded (nothing on the device was made stale)', () => {
-    expect(planDirectoryAccessChange(null, true)).toBe('none');
+  it('with no answer recorded, refreshes only a replica synced before this session', () => {
+    expect(planDirectoryAccessChange(null, true, true)).toBe('opened');
+    expect(planDirectoryAccessChange(null, true, false)).toBe('none');
   });
 
   it('does nothing while the directory is closed', () => {
-    expect(planDirectoryAccessChange(null, false)).toBe('none');
-    expect(planDirectoryAccessChange(true, false)).toBe('none');
-    expect(planDirectoryAccessChange(false, false)).toBe('none');
+    expect(planDirectoryAccessChange(null, false, true)).toBe('none');
+    expect(planDirectoryAccessChange(true, false, true)).toBe('none');
+    expect(planDirectoryAccessChange(false, false, true)).toBe('none');
+  });
+});
+
+describe('replicaPredatesSession', () => {
+  it('is true only for a full sync before the session started', () => {
+    expect(replicaPredatesSession(100, 200)).toBe(true);
+    expect(replicaPredatesSession(300, 200)).toBe(false);
+    expect(replicaPredatesSession(0, 200)).toBe(false);
+    expect(replicaPredatesSession(undefined, 200)).toBe(false);
   });
 });
 

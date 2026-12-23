@@ -43,14 +43,17 @@ export function DirectoryAccessReconciler(): null {
     const change = planDirectoryAccessChange(readLastDirectoryAccess(userId), canRead);
     let cancelled = false;
     const run = async () => {
-      const ok =
-        change === 'none' || (await applyDirectoryAccessChange(change, await loadRefreshers()));
-      if (cancelled || !ok) return;
-      writeLastDirectoryAccess(userId, canRead);
-      if (change === 'opened') {
-        await queryClient.invalidateQueries({ queryKey: ['dogs'] });
-        await queryClient.invalidateQueries({ queryKey: ['users'] });
+      if (change === 'none') {
+        writeLastDirectoryAccess(userId, canRead);
+        return;
       }
+      const ok = await applyDirectoryAccessChange(change, await loadRefreshers());
+      if (cancelled) return;
+      // Show whatever did arrive, even when part of the refresh failed; the answer is
+      // recorded only once everything succeeded, so the rest is tried again next time.
+      await queryClient.invalidateQueries({ queryKey: ['dogs'] });
+      await queryClient.invalidateQueries({ queryKey: ['users'] });
+      if (ok) writeLastDirectoryAccess(userId, canRead);
     };
     void run();
     return () => {

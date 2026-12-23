@@ -4,7 +4,7 @@
  * dirty rows), and the references below still read the whole show, so a fingerprint that moved
  * would turn an existing print "changed since printing".
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   buildPacketClasses,
@@ -17,6 +17,21 @@ import type { DbClass, DbEntry } from '@/types/database-mappings';
 import { buildSheetDescriptorFromPrinted } from '../../../../../../supabase/functions/_shared/paperwork/printedSheet.ts';
 import { buildClassPaperworkMap } from './buildClassPaperworkMap';
 import { buildReportPaperworkDescriptor } from './buildReportPaperworkDescriptor';
+
+// Records what each sheet build is handed: the shared builder sorts and scans all of it.
+vi.mock(
+  '../../../../../../supabase/functions/_shared/paperwork/printedSheet.ts',
+  async importOriginal => {
+    const actual =
+      await importOriginal<
+        typeof import('../../../../../../supabase/functions/_shared/paperwork/printedSheet.ts')
+      >();
+    return {
+      ...actual,
+      buildSheetDescriptorFromPrinted: vi.fn(actual.buildSheetDescriptorFromPrinted),
+    };
+  }
+);
 
 const trials = [
   { id: 'trial-1', trialDate: '2026-12-07' },
@@ -92,11 +107,7 @@ describe('buildClassPaperworkMap, one class against the whole show (MYK9-3452)',
   const wholeShow = {
     trials: buildPacketTrials(printedSheets.trials),
     classes: buildPacketClasses(printedSheets.classes),
-    entries: buildPacketEntries(
-      printedSheets.entries,
-      printedSheets.trials,
-      printedSheets.classes
-    ),
+    entries: buildPacketEntries(printedSheets.entries, printedSheets.trials, printedSheets.classes),
   };
 
   it.each(['check-in-sheet', 'scoresheet', 'results-sheet', 'result-labels'])(
@@ -123,8 +134,7 @@ describe('buildClassPaperworkMap, one class against the whole show (MYK9-3452)',
               });
         const actual = map.get(classItem.id)?.find(item => item.reportId === reportId);
         if (actual?.confirmation) compared += 1;
-        const prints =
-          expected && Object.keys(expected.coverage.subjectFingerprints).length > 0;
+        const prints = expected && Object.keys(expected.coverage.subjectFingerprints).length > 0;
         expect(actual?.confirmation?.fingerprint).toBe(prints ? expected.fingerprint : undefined);
         expect(actual?.confirmation?.coverage).toEqual(prints ? expected.coverage : undefined);
       }
@@ -133,33 +143,45 @@ describe('buildClassPaperworkMap, one class against the whole show (MYK9-3452)',
   );
 
   it('reads each row a fixed number of times, however many classes the show has', () => {
-    function rowReads(classCount: number) {
+    function work(classCount: number) {
       let reads = 0;
-      const counted = makeEntries(240, classCount).map(
-        entry =>
-          new Proxy(entry, {
-            get(target, key, receiver) {
-              reads += 1;
-              return Reflect.get(target, key, receiver);
-            },
-          })
-      );
-      const showClasses = makeClasses(classCount);
+      const counted = <T extends object>(rows: T[]) =>
+        rows.map(
+          row =>
+            new Proxy(row, {
+              get(target, key, receiver) {
+                reads += 1;
+                return Reflect.get(target, key, receiver);
+              },
+            })
+        );
+      const showEntries = counted(makeEntries(240, classCount));
+      const showClasses = counted(makeClasses(classCount));
+      const printedRows = printedSheetRowsOf(showClasses, showEntries);
+      vi.mocked(buildSheetDescriptorFromPrinted).mockClear();
       const result = buildClassPaperworkMap({
         showId: 'show-1',
         classes: showClasses,
         trials,
-        entries: counted,
-        printedSheets: printedSheetRowsOf(showClasses, counted),
+        entries: showEntries,
+        printedSheets: printedRows,
         records: [],
         returnTo: '',
         assignedJudges: [],
       });
       expect(result.size).toBe(classCount);
-      return reads;
+      // The prepared packet rows are fresh objects the proxies cannot see, so count what the
+      // sheet builds are handed instead.
+      const handed = vi
+        .mocked(buildSheetDescriptorFromPrinted)
+        .mock.calls.reduce((sum, [input]) => sum + input.entries.length + input.classes.length, 0);
+      return { reads, handed };
     }
 
-    // Reading every row once per class would be six times the reads.
-    expect(rowReads(48)).toBeLessThan(rowReads(8) * 1.2);
+    const few = work(8);
+    const many = work(48);
+    // Reading the whole show once per class would be about six times the work.
+    expect(many.reads).toBeLessThan(few.reads * 1.5);
+    expect(many.handed).toBeLessThan(few.handed * 1.5);
   });
 });

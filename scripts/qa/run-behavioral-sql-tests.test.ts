@@ -148,6 +148,7 @@ const launchCriticalSqlTests = [
   'myk9_879_junior_declaration_test.sql',
   'myk9_854_dogs_select_show_scoped_secretary_test.sql',
   'myk9_3411_directory_after_club_approval_test.sql',
+  'myk9_3438_judge_assignment_same_show_test.sql',
   'myk9_3434_entrants_read_hidden_shows_test.sql',
   'dogs_update_secretary_created_dogs_test.sql',
   'people_update_secretary_created_people_test.sql',

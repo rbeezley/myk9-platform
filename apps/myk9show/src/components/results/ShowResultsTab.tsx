@@ -288,13 +288,16 @@ const RESULTS_VIEW_PARAM = 'resultsView';
 
 interface ShowResultsTabProps {
   showId: string;
+  /** The status the surrounding page already shows, so the tab never disagrees with its header. */
+  showStatus?: string | undefined;
 }
 
-export function ShowResultsTab({ showId }: ShowResultsTabProps) {
+export function ShowResultsTab({ showId, showStatus }: ShowResultsTabProps) {
   const { data: showEntries } = useShowStats(showId);
   const { data: judges } = useShowJudges(showId);
   const { data: show, isLoading: showLoading } = useShowQuery(showId);
-  const cancelled = show?.status === 'cancelled';
+  const status = showStatus ?? show?.status;
+  const cancelled = status === 'cancelled';
 
   const hasScoredEntries = isShowStatsAvailable(showEntries);
   // Judge Stats says statistics are on the way, so a cancelled (or still loading) show has none.
@@ -320,7 +323,7 @@ export function ShowResultsTab({ showId }: ShowResultsTabProps) {
     <PrimaryTabs tabs={subTabDefs} value={activeSubTab} onValueChange={setActiveSubTab}>
       <PrimaryTabsContent value="podium">
         {/* Wait for the show: its status decides whether results are still to come. */}
-        {showLoading ? (
+        {showLoading && !status ? (
           <LoadingSpinner message="Loading results..." />
         ) : cancelled ? (
           // The public results view drops cancelled shows: no podium, nothing pending.
@@ -331,7 +334,7 @@ export function ShowResultsTab({ showId }: ShowResultsTabProps) {
             action={null}
           />
         ) : (
-          <PodiumContent showId={showId} showEntries={showEntries ?? []} showKnown={!!show} />
+          <PodiumContent showId={showId} showEntries={showEntries ?? []} showKnown={!!status} />
         )}
       </PrimaryTabsContent>
 

@@ -211,7 +211,7 @@ export function ShowExhibitorView({
 
           <TabsContent value="results">
             <SuspenseWrapper>
-              <ShowResultsTab showId={show.id} />
+              <ShowResultsTab showId={show.id} showStatus={show.status} />
             </SuspenseWrapper>
           </TabsContent>
         </PrimaryTabs>

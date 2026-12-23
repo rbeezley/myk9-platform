@@ -171,6 +171,18 @@ describe('ShowResultsTab on a cancelled show', () => {
     expect(screen.queryByText(/will appear/i)).not.toBeInTheDocument();
   });
 
+  it('takes the status from the page when its own show read is unavailable', () => {
+    mockResultsTab([]);
+    vi.mocked(useShowQuery).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useShowQuery>);
+
+    render(<ShowResultsTab showId="show-1" showStatus="cancelled" />);
+
+    expect(screen.getByText('This show was cancelled')).toBeInTheDocument();
+  });
+
   it('says nothing about results until the show has loaded', () => {
     mockResultsTab([]);
     mockShow('cancelled', true);

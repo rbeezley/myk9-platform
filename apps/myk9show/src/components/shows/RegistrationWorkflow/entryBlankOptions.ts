@@ -13,7 +13,6 @@ interface ShowSource {
   entryCloseDate?: string | null;
   preEntryFee?: string | number | null;
   dayOfShowFee?: string | number | null | undefined;
-  earlyDiscountEndsOn?: string | null | undefined;
   juniorHandlerFee?: string | number | null | undefined;
   clubName?: string | null;
   clubEmail?: string | null;
@@ -247,7 +246,6 @@ export function buildRegistrationEntryBlankDownloads(
           entry_close_date: currentShow.entryCloseDate ?? null,
           pre_entry_fee: parseOptionalNumber(currentShow.preEntryFee),
           day_of_show_fee: parseOptionalNumber(currentShow.dayOfShowFee),
-          early_discount_ends_on: currentShow.earlyDiscountEndsOn ?? null,
           junior_handler_fee: parseOptionalNumber(currentShow.juniorHandlerFee),
           organization: currentShow.organization ?? null,
           logo_url: currentShow.logoUrl ?? null,

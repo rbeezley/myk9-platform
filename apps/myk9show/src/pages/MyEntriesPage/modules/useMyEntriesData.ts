@@ -86,8 +86,9 @@ interface UseMyEntriesDataReturn {
   /** Counts the server's answers, so a caller can tell a later read from an earlier one. */
   confirmedReads: number;
   /**
-   * When the server last answered for these entries; null before any such answer. A stale gate
-   * call names this time, never the replication pass time, which advances when downloads fail.
+   * When the server answered with the rows on screen; null when they came from the replica or
+   * belong to no confirmed read for this account. A stale gate call names this time, never the
+   * replication pass time, which advances when downloads fail or only other tables sync.
    */
   lastConfirmedAt: Date | null;
   refreshEntries: () => Promise<void>;
@@ -465,6 +466,7 @@ export function useMyEntriesData({
       setEntries([]);
       setBalanceSummary(UNKNOWN_ENTRY_BALANCE_SUMMARY);
       setSource('replica-after-error');
+      setLastConfirmedAt(null);
       setIsError(false);
       setRefreshing(false);
       stateIdentityRef.current = identity;
@@ -517,9 +519,11 @@ export function useMyEntriesData({
       recordOutcomeRef.current(rowSource);
       // MYK9-601: only the server's own answer says which shows are worth
       // keeping; a replica read is already what the device has.
-      if (rowSource.startsWith('confirmed')) {
+      const confirmed = rowSource.startsWith('confirmed');
+      // The time belongs to the rows on screen: a replica read replacing them has no server time.
+      setLastConfirmedAt(confirmed ? new Date() : null);
+      if (confirmed) {
         setConfirmedReads(count => count + 1);
-        setLastConfirmedAt(new Date());
         saveEnteredShowsOffline(allRows);
       }
     } catch (error) {
@@ -587,6 +591,7 @@ export function useMyEntriesData({
   const visibleEntries = hasCurrentEntries ? entries : EMPTY_MY_ENTRIES;
   const visibleBalanceSummary = hasCurrentEntries ? balanceSummary : UNKNOWN_ENTRY_BALANCE_SUMMARY;
   const visibleSource = hasCurrentEntries ? source : 'replica-after-error';
+  const visibleLastConfirmedAt = hasCurrentEntries ? lastConfirmedAt : null;
   const visibleIsLoading =
     currentIdentity !== null && stateIdentityRef.current !== currentIdentity ? true : isLoading;
   const visibleIsError =
@@ -725,7 +730,7 @@ export function useMyEntriesData({
     isError: visibleIsError,
     refreshing: visibleRefreshing,
     confirmedReads,
-    lastConfirmedAt,
+    lastConfirmedAt: visibleLastConfirmedAt,
     refreshEntries,
     updateEntryCheckIn,
   };

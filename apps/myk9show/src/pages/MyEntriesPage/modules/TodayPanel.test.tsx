@@ -494,8 +494,10 @@ describe('TodayPanel live call (MYK9-3365, MYK9-3433)', () => {
     expect(within(call).getByText('Armband 302 · Running order 4')).toBeInTheDocument();
     expect(within(call).getByText('Scheduled start 9:00 AM')).toBeInTheDocument();
     // The call comes before the scheduled time: the headline is what to do now.
+    expect(within(call).getByText('Juni: go to Ring 1 now')).toBeVisible();
     const text = call.textContent ?? '';
-    expect(text.indexOf('go to Ring 1 now')).toBeLessThan(text.indexOf('Scheduled start'));
+    expect(text.indexOf('Juni: go to Ring 1 now')).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf('Juni: go to Ring 1 now')).toBeLessThan(text.indexOf('Scheduled start'));
     expect(screen.queryByRole('group', { name: 'Next scheduled class' })).not.toBeInTheDocument();
   });
 

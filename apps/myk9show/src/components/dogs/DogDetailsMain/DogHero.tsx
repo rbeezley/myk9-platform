@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { Camera, PawPrint, Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -33,6 +33,8 @@ interface DogHeroProps {
   onStatusDialogOpen?: (() => void) | undefined;
   /** Where "Enter a show" goes; absent for a viewer who does not enter this dog. */
   enterShowHref?: string | undefined;
+  /** Recorded titles and career numbers, under the actions. */
+  career?: ReactNode;
   /** Route-entry focus target (task 3.8): the page's main heading. */
   headingRef?: RefObject<HTMLHeadingElement | null>;
 }
@@ -42,6 +44,7 @@ const DogHero: React.FC<DogHeroProps> = ({
   onPhotoDialogOpen,
   onStatusDialogOpen,
   enterShowHref,
+  career,
   headingRef,
 }) => {
   const showsHref = useDogSectionHref('shows');
@@ -159,6 +162,7 @@ const DogHero: React.FC<DogHeroProps> = ({
               )}
             </div>
           )}
+          {career}
         </>
       }
     />

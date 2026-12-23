@@ -26,12 +26,14 @@ interface AchievementsSectionProps {
 }
 
 /** Map DB Achievement → simple display type for existing dialogs */
-function toSimple(a: DbAchievement): SimpleAchievement {
+function toSimple(a: DbAchievement): SimpleAchievement & { registry: string | null } {
   return {
     id: a.id,
     title: a.title,
     date: a.date_earned,
     description: a.notes ?? '',
+    // The add form files everything under 'Other', which names no registry.
+    registry: a.organization && a.organization !== 'Other' ? a.organization : null,
   };
 }
 
@@ -148,6 +150,7 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({
             </div>
             <p className="text-sm text-muted-foreground line-clamp-2">{ach.description}</p>
             <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+              {ach.registry && <span>{ach.registry}</span>}
               {ach.date ? formatDateMMDDYYYY(ach.date) : 'No date'}
             </div>
           </SectionCard>

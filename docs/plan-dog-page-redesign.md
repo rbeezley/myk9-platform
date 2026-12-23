@@ -56,9 +56,22 @@ MYK9-3360 (a platform qualifying run counts toward AKC, UKC and ASCA titles at o
 - `vaccinations_select`: platform admin, owner or co-owner, or the trial secretary of a show the dog is entered in. `people_select`: own row, or a show manager or secretary.
 - UKC Nosework asks for element passes at two different trials; the title engine counts passes only (noted on MYK9-3360, not verified in the app).
 
-## Open owner decisions
+## Phase 4
 
-1. Where the gold title list comes from: recorded achievements, myK9's own count, or both (phase 4).
+Gold title list: recorded achievements, with registry and date (owner, 2026-12-22). myK9's own count is labelled as its own.
+
+Header numbers. Each shows a dash until its read has answered, never a zero:
+
+- **Qualifying runs:** qualified results of shows run in myK9 that the secretary has posted, plus qualified results added by hand. Full history, not the recent list.
+- **Titles earned:** the number of recorded achievements. Nothing the title engine computes is added.
+- **Shows entered:** distinct shows with an entry that stands (not deleted, withdrawn, scratched or turned down, and not waiting for a spot), upcoming ones included. A dog pulled on show day still entered. Read only from a verified online answer.
+
+Anyone but the primary owner reads "Counts cover only what your account can see": hand-added results are private to whoever added them, and co-owners and show staff read part of the history.
+
+- **Header:** recorded titles as chips under the actions.
+- **Overview:** rings for the three element or elite titles closest to done, from the title engine.
+- **Titles:** one trail per element the dog has something recorded on, with the runs behind a chosen step; elite, level and champion titles listed under it with what is still needed. Only sports with seeded titles can appear.
+- **Counting rules are the engine's** and are not changed here (MYK9-3387, MYK9-3388).
 
 ## Testing
 

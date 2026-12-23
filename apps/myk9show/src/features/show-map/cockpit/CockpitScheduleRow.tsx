@@ -151,8 +151,8 @@ export function CockpitScheduleRow({
         </div>
         {/* The judge and the times on one small grey line, as in the approved mockup (MYK9-2968).
             A narrow rail breaks the line between parts; only a part wider than the whole line
-            (enlarged phone text, MYK9-3342) breaks inside, and never inside a time. Once a class has a recorded start, a missing
-            planned time goes unsaid. */}
+            (enlarged phone text, MYK9-3342) breaks inside, and never inside a time. Once a class
+            has a recorded start, a missing planned time goes unsaid. */}
         <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground">
           <span data-testid="class-judge" className="min-w-0 break-words">
             {judgeNameOrUnsetLabel(classItem.judgeName)}

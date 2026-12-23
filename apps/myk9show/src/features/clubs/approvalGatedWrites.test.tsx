@@ -1,5 +1,6 @@
+import { focusManager } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { act, render, screen, waitFor } from '@/test/utils/testUtils';
 import { UserRole } from '@/types/auth-types';
 
 const rpc = vi.fn();
@@ -63,6 +64,20 @@ describe('approval-gated writes (MYK9-3435)', () => {
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(3));
     expect(screen.getByText('judge held')).toBeInTheDocument();
     expect(screen.getByText('club held')).toBeInTheDocument();
+  });
+
+  it('withdraws a yes when the recheck fails', async () => {
+    roles = [UserRole.SECRETARY];
+    rpc.mockResolvedValue({ data: true, error: null });
+    render(<Judge />);
+    expect(await screen.findByText('judge allowed')).toBeInTheDocument();
+    rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText('judge held')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 
   it('never holds or asks for a site admin', () => {

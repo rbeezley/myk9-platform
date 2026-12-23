@@ -32,7 +32,7 @@ const addClub = async () => {
 function useServerAllows(write: string, question: () => Promise<boolean>): boolean {
   const { userWithRoles } = useAuthContext();
   const enabled = mayWaitForDirectory(userWithRoles?.roles);
-  const { data } = useQuery({
+  const { data, isError, fetchStatus } = useQuery({
     queryKey: ['approval-gated-write', write, userWithRoles?.id ?? null],
     queryFn: question,
     enabled,
@@ -42,7 +42,9 @@ function useServerAllows(write: string, question: () => Promise<boolean>): boole
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
   });
-  return !enabled || data === true;
+  // A yes counts only while it is current: not after a failed recheck, nor while one
+  // cannot run (offline keeps the old answer in the cache).
+  return !enabled || (data === true && !isError && fetchStatus !== 'paused');
 }
 
 export function useMayWriteJudgeQualifications(): boolean {

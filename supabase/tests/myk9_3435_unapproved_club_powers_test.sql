@@ -140,6 +140,16 @@ BEGIN
   IF pg_temp.refused(format(direct, '00000000-0000-0000-0000-000003435b01')) THEN
     RAISE EXCEPTION 'FAIL founder cannot add her own dog';
   END IF;
+  -- Adding the same dog again keeps the further registration numbers she typed.
+  PERFORM public.create_dog_with_registrations(
+    jsonb_build_object('id', gen_random_uuid(), 'owner_id', typed_person, 'call_name', 'Pip', 'breed', 'Beagle'),
+    '[{"organization":"AKC","registration_number":"MYK93435AKC"}]'::jsonb);
+  PERFORM public.create_dog_with_registrations(
+    jsonb_build_object('id', gen_random_uuid(), 'owner_id', typed_person, 'call_name', 'Pip', 'breed', 'Beagle'),
+    '[{"organization":"AKC","registration_number":"MYK93435AKC"},{"organization":"UKC","registration_number":"MYK93435UKC"}]'::jsonb);
+  IF NOT EXISTS (SELECT 1 FROM public.dog_registrations WHERE registration_number = 'MYK93435UKC') THEN
+    RAISE EXCEPTION 'FAIL a waiting secretary lost a typed registration number';
+  END IF;
   -- Moving her dog onto another person.
   INSERT INTO public.dogs (call_name, breed, owner_id)
   VALUES ('Mine', 'Beagle', '00000000-0000-0000-0000-000003435b01');

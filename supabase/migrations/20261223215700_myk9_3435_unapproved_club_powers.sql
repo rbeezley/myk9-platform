@@ -267,6 +267,10 @@ BEGIN
         -- v_owner_id already equals get_my_person_id() (checked above).
         IF public.is_trial_secretary()
           OR public.is_site_admin()
+          -- MYK9-3435: staff still waiting for approval finish the dog of a person they
+          -- added, or the typed registrations would be dropped without a word.
+          OR (NOT public.can_read_dog_directory()
+              AND public.may_write_for_person(v_existing_owner_id))
           OR v_existing_owner_id = public.get_my_person_id()
           OR v_existing_co_owner_id = public.get_my_person_id()
         THEN

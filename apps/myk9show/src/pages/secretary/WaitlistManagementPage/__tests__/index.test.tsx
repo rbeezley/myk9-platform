@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   // MYK9-3410: a random-draw show, before and after its draw has run.
   entryMethod: 'first_received',
   drawRun: false,
+  drawReadFails: false,
 }));
 
 const h = vi.hoisted(() => ({
@@ -152,10 +153,13 @@ vi.mock('@/components/shows/waitListSettingsQuery', () => ({
 vi.mock('@/components/shows/RunDrawPanel', () => ({ RunDrawPanel: () => null }));
 vi.mock('@/components/shows/drawState', () => ({
   drawStateKey: (showId: string) => ['draw-state', showId],
-  readDrawState: async () => ({
-    waitingRequests: 0,
-    run: state.drawRun ? { runAt: '2026-09-02T00:00:00Z' } : null,
-  }),
+  readDrawState: async () => {
+    if (state.drawReadFails) throw new Error('offline');
+    return {
+      waitingRequests: 0,
+      run: state.drawRun ? { runAt: '2026-09-02T00:00:00Z' } : null,
+    };
+  },
 }));
 
 vi.mock('@/services/replication/ReplicatedWaitlistEntriesTable', () => ({
@@ -193,6 +197,7 @@ describe('WaitlistManagementPage', () => {
     state.settingsPending = false;
     state.entryMethod = 'first_received';
     state.drawRun = false;
+    state.drawReadFails = false;
   });
 
   it('shows every waiting dog in the show, grouped by class, before any judge-day is chosen', async () => {
@@ -220,6 +225,15 @@ describe('WaitlistManagementPage', () => {
 
   it('claims no order while it cannot tell how the queue was ordered (MYK9-3410)', async () => {
     state.settingsPending = true;
+    render(<WaitlistManagementPage showId="show-1" />);
+
+    await screen.findByText('Otherjudge');
+    expect(screen.queryByText(/first come|drawn order/i)).not.toBeInTheDocument();
+  });
+
+  it('claims no order on a draw show when the draw record cannot be read (MYK9-3410)', async () => {
+    state.entryMethod = 'random_draw';
+    state.drawReadFails = true;
     render(<WaitlistManagementPage showId="show-1" />);
 
     await screen.findByText('Otherjudge');

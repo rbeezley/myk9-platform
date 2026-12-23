@@ -1,5 +1,6 @@
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import { getTrialTimezone } from '@/features/registries';
+import { ENTRIES_CLOSED_MESSAGE } from '@/features/registration/entrySubmitErrorCopy';
 import {
   entryWindowDay,
   entryWindowPhase,
@@ -91,7 +92,7 @@ function currentPhase(context: EntryCloseSubmitGuardContext): EntryWindowPhase {
 export function getEntryCloseSubmitBlocker(context: EntryCloseSubmitGuardContext): string | null {
   if (context.workflowMode !== 'exhibitor') return null;
   if (currentPhase(context) !== 'closed') return null;
-  return 'Entries are closed for this show. Contact the show secretary for late-entry help.';
+  return ENTRIES_CLOSED_MESSAGE;
 }
 
 /**
@@ -148,13 +149,17 @@ export function getClosedShowSubmitBlocker({
   return getClosedShowEntryBlock(isShowClosedForEntries(showStatus), 'add');
 }
 
-/** A cancelled show takes no self-service entry, whatever its window says (MYK9-3356). */
+/**
+ * A cancelled show (MYK9-3356) or one moved back to draft (MYK9-3434) takes no self-service entry,
+ * whatever its window says.
+ */
 export function getCancelledShowSubmitBlocker({
   showStatus,
   workflowMode,
 }: EntryCloseSubmitGuardContext): string | null {
-  if (workflowMode !== 'exhibitor' || showStatus !== 'cancelled') return null;
-  return 'This show was cancelled.';
+  if (workflowMode !== 'exhibitor') return null;
+  if (showStatus === 'draft') return 'This show is not published right now.';
+  return showStatus === 'cancelled' ? 'This show was cancelled.' : null;
 }
 
 /**

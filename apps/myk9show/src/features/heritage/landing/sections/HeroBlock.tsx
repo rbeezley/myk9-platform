@@ -1,255 +1,159 @@
-import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
+import type { ReactNode, Ref } from 'react';
+import { FittedText } from '@/features/_shared/landing/FittedText';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
-import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
-import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
-import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
-import { HeritageEngravedFrame } from '../../components/HeritageEngravedFrame';
-import { HeritageHeading } from '../../components/HeritageHeading';
-import { useRevealOnScroll } from '../../hooks/useRevealOnScroll';
-import { formatDateInTimezone } from '../utils/dateFormat';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
+import { buildDateBlock } from '@/features/_shared/landing/dateBlock';
+import type { HeroFee } from '@/features/_shared/landing/heroFacts';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
+import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
+import {
+  useEntryCtaLabel,
+  useOpenStatusLabel,
+} from '@/features/_shared/landing/showWaitlistContext';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
+import { HeritageCrest } from '../../components/HeritageCrest';
+import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
+import { formatDateInTimezone } from '../utils/dateFormat';
 
 interface HeroBlockProps {
   clubName: string;
+  logoUrl?: string | null | undefined;
   showName: string;
+  /** The licence line and trial count, e.g. "... Licensed Trial · 4 Trials". */
   showSubtitle: string;
-  entryCloseDate: string | null;
-  entryWindow?: LandingEntryWindow | undefined;
   trialStartDate: string | null;
   trialEndDate: string | null;
-  venueName: string | null;
-  venueCity: string | null;
+  entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
+  fee?: HeroFee | null | undefined;
+  /** "Tulsa, OK" or the typed address's first line. */
+  venue?: string | null | undefined;
+  /** e.g. "Container, Interior" and "Novice to Master". */
+  elementsLabel?: string | undefined;
+  levelsLabel?: string | undefined;
   timezone: string;
   classesHref: string | null;
+  entryWizardUrl?: string;
   canEnterOnline?: boolean;
-  entryClosed?: boolean;
+  enterRef?: Ref<HTMLAnchorElement> | undefined;
+  /** The published premium's download link. */
+  premium?: ReactNode;
 }
 
-function CountdownBlock({
-  days,
-  hours,
-  minutes,
-  closed,
-}: {
-  days: number;
-  hours: number;
-  minutes: number;
-  closed: boolean;
-}) {
-  if (closed) {
-    return (
-      <div
-        className="inline-block border px-6 py-2 text-sm uppercase tracking-widest"
-        style={{
-          borderColor: 'var(--hl-claret)',
-          color: 'var(--hl-claret)',
-          fontFamily: "'EB Garamond', Georgia, serif",
-        }}
-      >
-        Entries closed
-      </div>
-    );
-  }
-
-  const blocks = [
-    { value: days, label: 'Days' },
-    { value: hours, label: 'Hours' },
-    { value: minutes, label: 'Min' },
-  ];
-
-  return (
-    <div className="flex items-end gap-6">
-      {blocks.map(({ value, label }) => (
-        <div key={label} className="flex flex-col items-center">
-          <span
-            className="tabular-nums"
-            style={{
-              fontFamily: "'Cormorant Garamond', Georgia, serif",
-              fontSize: 'clamp(40px, 6vw, 72px)',
-              lineHeight: 1,
-              color: 'var(--hl-ink)',
-            }}
-          >
-            {String(value).padStart(2, '0')}
-          </span>
-          <span
-            className="mt-1 text-xs uppercase tracking-widest"
-            style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
-          >
-            {label}
-          </span>
-        </div>
-      ))}
-      <span
-        className="mb-2 text-sm italic"
-        style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
-      >
-        until close
-      </span>
-    </div>
-  );
-}
-
+/** The Heritage hero: a formal invitation in a double-line frame (MYK9-3401). */
 export function HeroBlock({
   clubName,
+  logoUrl,
   showName,
   showSubtitle,
-  entryCloseDate,
-  entryWindow,
   trialStartDate,
   trialEndDate,
-  venueName,
-  venueCity,
+  entryCloseDate,
+  entryWindow,
+  fee,
+  venue,
+  elementsLabel,
+  levelsLabel,
   timezone,
   classesHref,
+  entryWizardUrl = '',
   canEnterOnline = true,
-  entryClosed = false,
+  enterRef,
+  premium,
 }: HeroBlockProps) {
   const pending = usePendingEntryCopy();
-  const { ref, revealed } = useRevealOnScroll<HTMLDivElement>(0.1);
-  const { days, hours, minutes, closed, closeAhead } = useEntryCountdown(
-    entryCloseDate,
-    timezone,
-    entryWindow
-  );
+  const enterLabel = useEntryCtaLabel('Enter this show');
+  const openStatus = useOpenStatusLabel('Entries are open');
+  const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
+  const entryClosed = countdown.closed;
+  const canShowEntryCta = canEnterOnline && !entryClosed;
 
-  const locationLabel = [venueName, venueCity].filter(Boolean).join(', ');
-  const dateLabel = [
-    trialStartDate ? formatDateInTimezone(trialStartDate, timezone, 'short') : null,
-    trialEndDate && trialEndDate !== trialStartDate
-      ? formatDateInTimezone(trialEndDate, timezone, 'short')
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' – ');
-
+  const date = buildDateBlock(trialStartDate, trialEndDate);
+  const days =
+    date &&
+    (date.cross
+      ? `${date.top} to ${date.middle}`
+      : `${date.top} ${date.middle.replace(' & ', '–')}`);
+  const where = [date?.bottom, venue].filter(Boolean).join(' · ');
+  // A passed or cancelled close never reads as still pending (MYK9-3349).
+  const closeDay =
+    entryCloseDate && countdown.closeAhead
+      ? (entryWindow?.close?.monthDayLong.split(' at ')[0] ??
+        formatDateInTimezone(entryCloseDate, timezone, 'long'))
+      : null;
+  const closes = closeDay
+    ? [closeDay, entryWindow?.close?.clockWithZone].filter(Boolean).join(', ')
+    : null;
   return (
-    <header id="overview" className="px-6 py-16 text-center md:px-18 md:py-24">
-      <HeritageEngravedFrame className="mx-auto max-w-3xl">
-        <div
-          ref={ref}
-          className={`hl-section-head flex flex-col items-center gap-4 py-10 ${revealed ? 'in' : ''}`}
-        >
-          {/* Supra */}
-          <p
-            className="text-sm italic"
-            style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
-          >
-            The Officers &amp; Members do present
-          </p>
+    <header id="overview" className="hl-hero">
+      <div className="hl-frame">
+        <div className="hl-frame__inner">
+          <HeritageCrest clubName={clubName} logoUrl={logoUrl} size={66} />
+          <p className="hl-hero__club">{clubName}</p>
+          <HeritageOrnamentRule variant="gold" className="hl-hero__rule" />
+          <FittedText
+            className="hl-hero__title"
+            text={showName || 'Untitled Trial'}
+            max={52}
+            phoneMax={31}
+            maxHeight={130}
+          />
+          {showSubtitle && <p className="hl-hero__kicker">{showSubtitle}</p>}
 
-          {/* Club name */}
-          <p
-            className="text-lg tracking-[0.18em] uppercase"
-            style={{ color: 'var(--hl-ink)', fontFamily: "'EB Garamond', Georgia, serif" }}
-          >
-            {clubName}
-          </p>
-
-          <HeritageOrnamentRule className="w-full max-w-xs" />
-
-          <p
-            className="text-sm italic"
-            style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
-          >
-            the
-          </p>
-
-          {/* Show name */}
-          <HeritageHeading level={1} italic className="max-w-2xl">
-            {showName}
-          </HeritageHeading>
-
-          {/* Subtitle */}
-          <p
-            className="text-xs uppercase tracking-[0.32em]"
-            style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
-          >
-            {showSubtitle}
-          </p>
-
-          <HeritageOrnamentRule variant="gold" className="w-full max-w-xs" />
-
-          {/* Meta grid */}
-          <div className="flex flex-wrap justify-center gap-8 text-sm">
-            {dateLabel && (
-              <div className="flex flex-col items-center gap-0.5">
-                <span
-                  className="text-xs uppercase tracking-widest"
-                  style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
-                >
-                  Held on
-                </span>
-                <span
-                  style={{ color: 'var(--hl-ink)', fontFamily: "'EB Garamond', Georgia, serif" }}
-                >
-                  {dateLabel}
-                </span>
-              </div>
-            )}
-            {locationLabel && (
-              <div className="flex flex-col items-center gap-0.5">
-                <span
-                  className="text-xs uppercase tracking-widest"
-                  style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
-                >
-                  At the
-                </span>
-                <span
-                  style={{ color: 'var(--hl-ink)', fontFamily: "'EB Garamond', Georgia, serif" }}
-                >
-                  {locationLabel}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Countdown */}
-          {entryCloseDate && (closed || closeAhead) && (
-            <div className="mt-4 flex flex-col items-center gap-3">
-              <CountdownBlock days={days} hours={hours} minutes={minutes} closed={closed} />
-              {!closed && (
-                <p
-                  className="text-xs italic"
-                  style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
-                >
-                  Entries close{' '}
-                  {entryWindow?.close?.long ??
-                    formatDateInTimezone(entryCloseDate, timezone, 'long')}
-                </p>
+          {(days || fee) && (
+            <div className="hl-hero__facts">
+              {days && (
+                <div>
+                  <span className="hl-hero__value">{days}</span>
+                  {where}
+                </div>
+              )}
+              {fee && (
+                <div>
+                  <span className="hl-hero__value">{fee.amount}</span>
+                  {fee.classesDiffer ? 'some classes differ' : 'per dog, per class'}
+                </div>
               )}
             </div>
           )}
 
-          {/* MYK9-633: this hero used to repeat the header (StickyNav) CTA.
-              The header nav CTA is the page's one entry action, so this
-              section never renders one — but the copy explaining WHY entry
-              isn't available yet still belongs here. */}
-          {!canEnterOnline && (
-            <p
-              className="mt-4 max-w-md border px-8 py-3 text-sm leading-relaxed"
-              style={{
-                borderColor: 'var(--hl-quill)',
-                color: 'var(--hl-quill)',
-                fontFamily: "'EB Garamond', Georgia, serif",
-              }}
-            >
-              {entryClosed ? (
-                <>
-                  <LateEntryContact lead="Entries are closed for this show. " />
-                </>
-              ) : (
-                pending.sentence
-              )}
+          <p className="hl-hero__status">
+            {canShowEntryCta ? (
+              <>
+                <strong>{openStatus}.</strong>
+                {closes && ` Closes ${closes}`}
+                {fee?.dayOf && ` · ${fee.dayOf} day of the trial`}
+              </>
+            ) : entryClosed ? (
+              <LateEntryContact lead="Entries are closed for this show. " />
+            ) : (
+              pending.sentence
+            )}
+          </p>
+
+          <div className="hl-hero__actions">
+            {canShowEntryCta && (
+              <a ref={enterRef} className="hl-hero__enter" href={entryWizardUrl}>
+                {enterLabel}
+              </a>
+            )}
+            <SeeClassesLink
+              href={classesHref}
+              label="See classes"
+              className="hl-hero__see"
+              style={{ fontSize: 18, minHeight: 52, opacity: 1, textDecoration: 'none' }}
+            />
+          </div>
+
+          {elementsLabel && (
+            <p className="hl-hero__offered">
+              <strong>{elementsLabel}</strong>
+              {levelsLabel && ` · ${levelsLabel}`}
             </p>
           )}
-          <SeeClassesLink
-            href={classesHref}
-            className="mt-3"
-            style={{ color: 'var(--hl-claret)', fontFamily: "'EB Garamond', Georgia, serif" }}
-          />
+          {premium}
         </div>
-      </HeritageEngravedFrame>
+      </div>
     </header>
   );
 }

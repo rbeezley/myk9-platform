@@ -42,6 +42,16 @@ export function trialCountLabel({ facts }: CoverContext): string {
   return n === 0 ? '' : `${n} ${n === 1 ? 'trial' : 'trials'}`;
 }
 
+/** Elements in the order the trials list them, and every level offered. */
+export function offeredNames({ data }: Pick<CoverContext, 'data'>) {
+  const classes = data.trials.flatMap(trial => trial.classes);
+  const unique = (values: string[]) => [...new Set(values.map(v => v.trim()).filter(Boolean))];
+  return {
+    elements: unique(classes.map(cls => cls.element)),
+    levels: unique(classes.map(cls => cls.level)),
+  };
+}
+
 /** An embedded PNG or JPEG is the only logo a PDF can be sure to draw. */
 export function coverLogo({ data }: Pick<CoverContext, 'data'>): string | null {
   const url = data.club?.logoUrl ?? '';

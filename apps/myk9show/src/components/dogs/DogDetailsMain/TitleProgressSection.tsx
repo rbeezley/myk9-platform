@@ -13,6 +13,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTitleProgress } from '@/hooks/useTitleProgress';
 import ProgressRing from '@/components/dogs/DogDetails/TitleTracking/ProgressRing';
+import UncountedRunsNote from '@/components/dogs/DogDetails/UncountedRunsNote';
 import { useDogSectionHref } from './useDogDetailsNavigation';
 
 interface TitleProgressSectionProps {
@@ -20,7 +21,7 @@ interface TitleProgressSectionProps {
 }
 
 const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId }) => {
-  const { progressBySport, isLoading } = useTitleProgress(dogId);
+  const { progressBySport, uncountedCount, isLoading } = useTitleProgress(dogId);
   const titlesHref = useDogSectionHref('titles');
   // Champion and level titles count element titles, not runs, so they get no ring here.
   const closest = Object.values(progressBySport)
@@ -40,7 +41,7 @@ const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId }) =>
       </section>
     );
   }
-  if (closest.length === 0) return null;
+  if (closest.length === 0 && !(uncountedCount > 0)) return null;
 
   return (
     <section>
@@ -54,18 +55,23 @@ const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId }) =>
           All titles
         </Link>
       </div>
-      <ul className="dog-rings">
-        {closest.map(title => (
-          <li key={title.titleId} className="dog-rings-item">
-            <ProgressRing have={title.earnedLegs} need={title.requiredLegs} />
-            <span className="font-semibold">{title.abbreviation}</span>
-            <span className="text-sm text-muted-foreground">{title.fullName}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-sm text-muted-foreground">
-        myK9&rsquo;s count of the qualifying runs your account can see here.
-      </p>
+      {closest.length > 0 && (
+        <ul className="dog-rings">
+          {closest.map(title => (
+            <li key={title.titleId} className="dog-rings-item">
+              <ProgressRing have={title.earnedLegs} need={title.requiredLegs} />
+              <span className="font-semibold">{title.abbreviation}</span>
+              <span className="text-sm text-muted-foreground">{title.fullName}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {closest.length > 0 && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          myK9&rsquo;s count of the qualifying runs your account can see here.
+        </p>
+      )}
+      <UncountedRunsNote count={uncountedCount} className="mt-2" />
     </section>
   );
 };

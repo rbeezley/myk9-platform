@@ -15,6 +15,8 @@ vi.mock('@/services/LoggingService', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
+import { ENTRIES_CLOSED_MESSAGE } from '@/features/registration/entrySubmitErrorCopy';
+import { waitlistRefusedMessage } from '@/pages/cartErrorCopy';
 import { useCartStore } from './cartStore';
 
 const line = (
@@ -241,6 +243,32 @@ describe('cartStore.checkoutWithWaitlist names a refused handler (MYK9-2903)', (
       .getState()
       .checkoutWithWaitlist('exhibitor-1', new Set(['item-a']));
     expect(result?.waitlistRefused?.savedItemIds).toEqual([]);
+  });
+
+  // MYK9-3415: entries can close while the exhibitor is on Payment.
+  it('says entries are closed, not to try again, when a wait-list join is refused late', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: {
+        code: '42501',
+        message: 'entry period has closed for show 3f0c1d9e-0000-0000-0000-000000000001',
+        hint: null,
+        details: null,
+      },
+    });
+    seedCart([line('item-a', 'class-1', 'person-owner', null)]);
+
+    const result = await useCartStore
+      .getState()
+      .checkoutWithWaitlist('exhibitor-1', new Set(['item-a']));
+
+    expect(result?.waitlistRefused).toEqual({
+      message: ENTRIES_CLOSED_MESSAGE,
+      savedItemIds: [],
+    });
+    expect(waitlistRefusedMessage(ENTRIES_CLOSED_MESSAGE)).toBe(
+      'Entries are closed for this show. Contact the show secretary for late-entry help. Nothing was charged.'
+    );
   });
 
   it('any other add_to_waitlist failure still returns null', async () => {

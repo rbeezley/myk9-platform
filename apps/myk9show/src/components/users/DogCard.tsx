@@ -12,7 +12,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSeparator,
 } from '../ui/dropdown-menu';
-import { MoreVertical, Eye, Edit, Trash2, Camera, FileText, Plus, List } from 'lucide-react';
+import { MoreHorizontal, Eye, Edit, Trash2, Camera, FileText, Plus, List } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { getInitials, cn } from '@/lib/utils';
@@ -56,7 +56,7 @@ const DogCard: React.FC<DogCardProps> = ({
               className="h-8 w-8 p-0"
               aria-label={`Dog actions for ${dog.callName}`}
             >
-              <MoreVertical className="h-4 w-4" aria-hidden="true" />
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

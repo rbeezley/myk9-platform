@@ -19,7 +19,7 @@ function repo(files: Record<string, string>): string {
 }
 
 const FIXTURE = {
-  [`${SRC}/main.tsx`]: `
+  [`${SRC}/start.ts`]: `
     import './sideEffect';
     import { Button } from '@/ui';
     import type { Row } from './types';
@@ -68,7 +68,7 @@ describe('scanDeadCode', () => {
   });
 
   it('refuses to report when an entry point has moved', () => {
-    expect(() => scanDeadCode(repo({ [`${SRC}/main.tsx`]: '' }))).toThrow(/sw-custom\.ts/);
+    expect(() => scanDeadCode(repo({ [`${SRC}/start.ts`]: '' }))).toThrow(/sw-custom\.ts/);
   });
 });
 

@@ -41,7 +41,8 @@ function entry(over: Partial<EnrichedShowEntry>): EnrichedShowEntry {
   } as EnrichedShowEntry;
 }
 
-const renderResults = () => render(<YourShowResults showId="show-1" canonicalEntries={[]} />);
+const renderResults = (showStatus?: string) =>
+  render(<YourShowResults showId="show-1" showStatus={showStatus} canonicalEntries={[]} />);
 
 describe('YourShowResults', () => {
   beforeEach(() => {
@@ -133,5 +134,19 @@ describe('YourShowResults', () => {
     state.isError = true;
     renderResults();
     expect(screen.getByRole('alert')).toHaveTextContent(/could not be loaded/i);
+  });
+
+  it("keeps a cancelled show's released runs but promises no more", () => {
+    state.entries = [entry({ result: { isReleased: true, qualified: true, time: '0:21.40' } })];
+    renderResults('cancelled');
+    expect(screen.getByText(/0:21\.40/)).toBeInTheDocument();
+    expect(screen.queryByText(/once the show releases/)).not.toBeInTheDocument();
+  });
+
+  it('adds nothing on a cancelled show with no released run', () => {
+    state.entries = [entry({})];
+    renderResults('cancelled');
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByText(/once the show releases/)).not.toBeInTheDocument();
   });
 });

@@ -26,6 +26,15 @@ CREATE INDEX IF NOT EXISTS login_attempts_show_success_idx
   ON public.login_attempts (license_key, created_at DESC)
   WHERE success;
 
+-- Lifts are counted per show and per network, on every status check.
+CREATE INDEX IF NOT EXISTS login_attempts_show_lift_idx
+  ON public.login_attempts (cleared_show_id, cleared_at)
+  WHERE cleared_at IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS login_attempts_network_lift_idx
+  ON public.login_attempts (ip_address, cleared_at)
+  WHERE cleared_at IS NOT NULL;
+
 -- Seconds until this network (and device, when given) may try again; 0 when it may now.
 -- Each limit lifts when its limit-th newest counted failure leaves the window.
 CREATE OR REPLACE FUNCTION public._passcode_wait(p_network text, p_device_id text)

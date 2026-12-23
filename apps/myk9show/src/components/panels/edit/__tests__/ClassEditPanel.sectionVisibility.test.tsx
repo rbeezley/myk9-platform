@@ -102,6 +102,20 @@ describe('ClassEditPanel — Section field visibility', () => {
     expect(screen.queryByLabelText('Start Time')).not.toBeInTheDocument();
   });
 
+  // The trial's class list passes only the element, so the title line adds level and section.
+  it('names level and section in the title line when the caller passes only the element', () => {
+    render(
+      <ClassEditPanel
+        open={true}
+        onClose={vi.fn()}
+        classId="cls-1"
+        className="Interior"
+        initialClassData={{ ...makeTrialClass('Novice', 'Interior'), section: 'B' }}
+      />
+    );
+    expect(screen.getByText(/Interior Novice B/)).toBeInTheDocument();
+  });
+
   // MYK9-2856: the title line names the class, so the simple form repeats none of it.
   it('shows no read-only Element, Level or Section fields in the simple form', () => {
     renderPanel('Novice', 'Interior');

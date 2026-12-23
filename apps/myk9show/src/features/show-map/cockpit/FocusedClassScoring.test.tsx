@@ -50,9 +50,15 @@ describe('Show Desk scoring controls (MYK9-1971, MYK9-2856)', () => {
     expect(onChoose).toHaveBeenCalledWith(true);
   });
 
-  it('presses neither half and names no default while the show switch is unknown', () => {
+  it('reports a tap on phone for a class that is on paper now', async () => {
+    const { user } = renderSwitch(true, false);
+    await user.click(screen.getByRole('button', { name: 'On a phone' }));
+    expect(onChoose).toHaveBeenCalledWith(false);
+  });
+
+  it('presses neither half and names no default while the show switch is unknown', async () => {
     // The describe's default argument would turn undefined back into true.
-    render(
+    const { user } = render(
       <ClassScoringSwitch
         className="N"
         onPaper={null}
@@ -64,6 +70,10 @@ describe('Show Desk scoring controls (MYK9-1971, MYK9-2856)', () => {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
     }
     expect(screen.queryByText(/Show default/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'On a phone' }));
+    expect(onChoose).toHaveBeenCalledWith(false);
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    expect(onChoose).toHaveBeenCalledWith(true);
   });
 
   it('lets both halves wrap on a narrow phone and keeps the 44px target (MYK9-2318)', () => {

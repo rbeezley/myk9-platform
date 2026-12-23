@@ -2,6 +2,7 @@ import React from 'react';
 import { EditPanelWrapper } from './EditPanelWrapper';
 import { savedMessage } from './panelSaveErrors';
 import { ClassData } from '@/components/classes/types/classTypes';
+import { formatClassTitle } from '@/components/classes/ClassDetailsMain.helpers';
 import { TrialClass } from '@/components/trials/types/trial.types';
 import { z } from 'zod';
 import { classSchemas } from '@/lib/validation';
@@ -96,8 +97,9 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
   // The facts the form used to repeat in disabled fields (MYK9-2856).
   const entries = useEntriesByClassQuery(classId ?? '', open && Boolean(classId));
   const entryCount = entries.data?.length;
+  // Callers disagree on `className` (the trial's class list passes the element alone).
   const subtitle = [
-    className,
+    formatClassTitle(initialRecord as ClassData) || className,
     initialRecord.trial === 'Unknown Trial' ? undefined : initialRecord.trial,
     entryCount === undefined ? undefined : countLabel(entryCount, 'entry', 'entries'),
   ]

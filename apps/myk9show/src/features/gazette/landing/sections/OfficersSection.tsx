@@ -4,17 +4,9 @@ import type { GazetteOfficer } from '../types';
 interface OfficersSectionProps {
   officers: GazetteOfficer[];
   secretaryName: string | null;
-  volumeRoman: string;
 }
 
-/**
- * Section G · Officers — a 3-column grid of compact entries. Each entry
- * has a 1px ink top border, mono role label, and Playfair name.
- *
- * If no officers (and no secretary), the section omits entirely — Gazette
- * would rather skip a blank page than print empty officer slots.
- */
-export function OfficersSection({ officers, secretaryName, volumeRoman }: OfficersSectionProps) {
+export function OfficersSection({ officers, secretaryName }: OfficersSectionProps) {
   const all: GazetteOfficer[] = [
     ...officers,
     ...(secretaryName ? [{ title: 'Trial Secretary', name: secretaryName }] : []),
@@ -28,11 +20,6 @@ export function OfficersSection({ officers, secretaryName, volumeRoman }: Office
       style={{ borderColor: 'var(--gz-ink)' }}
     >
       <GazetteSectionHead
-        sectionLetter="G"
-        pageRuleTitle="OFFICERS"
-        page={7}
-        volume={volumeRoman}
-        kicker="In whose care"
         title={
           <>
             Officers <em>of the club</em>
@@ -46,16 +33,7 @@ export function OfficersSection({ officers, secretaryName, volumeRoman }: Office
             className="pt-2.5"
             style={{ borderTop: '1px solid var(--gz-ink)' }}
           >
-            <div
-              className="mb-1 text-[10.5px] font-medium uppercase"
-              style={{
-                color: 'var(--gz-brown)',
-                letterSpacing: '0.18em',
-                fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
-              }}
-            >
-              {officer.title}
-            </div>
+            <div className="gz-label mb-1">{officer.title}</div>
             <div
               style={{
                 fontFamily: "'Playfair Display', Georgia, serif",

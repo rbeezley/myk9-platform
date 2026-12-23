@@ -1,128 +1,78 @@
 // Ensure fonts are registered before this module is imported.
-import '../../premium/pdf/pdfFonts';
+import '@/features/premium/pdf/pdfFonts';
 
-import { Document, Page, Text, View } from '@react-pdf/renderer';
+import { Image, Text, View } from '@react-pdf/renderer';
+import { PageMatchedEntryBlank } from '@/features/_shared/entry-blank/PageMatchedEntryBlank';
 import type { EntryBlankProps } from './types';
-import { EntryBlankHeader } from './sections/EntryBlankHeader';
-import { DogParticularsSection } from './sections/DogParticularsSection';
-import { ClassesEnteredSection } from './sections/ClassesEnteredSection';
-import { OwnerHandlerSection } from './sections/OwnerHandlerSection';
-import { FeesSection } from './sections/FeesSection';
-import { AgreementSection } from './sections/AgreementSection';
-import { MailToPanel } from './sections/MailToPanel';
-import {
-  BODY,
-  BROWN,
-  DISPLAY,
-  DoubleRule,
-  INK,
-  META,
-  PAPER,
-  QUILL,
-} from './sections/pdfPrimitives';
 
-/**
- * Gazette mail-in entry blank. US Letter portrait, single page,
- * print-ready. Body font is registered Source Serif 4 (lining figures —
- * see pdfPrimitives.tsx for the @react-pdf font-feature-settings carve-out).
- */
+const DISPLAY = 'Playfair Display';
+const BROWN = '#5e4330';
+
+/** Gazette entry blank: one Letter page under a newspaper masthead (MYK9-3402). */
 export function GazetteEntryBlankDocument(props: EntryBlankProps) {
-  const padH = 36;
-  const padV = 28;
-
-  return (
-    <Document title={`Entry Blank — ${props.showTitle}`} author={props.clubName}>
-      <Page
-        size="LETTER"
+  const trials = props.classGrid.rows.length;
+  const header = (
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        {props.logoUrl && (
+          <Image src={props.logoUrl} style={{ width: 40, height: 40, objectFit: 'contain' }} />
+        )}
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: 700 }}>
+            {props.clubName} · {props.licenseLanguage}
+          </Text>
+          <Text style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 19 }}>
+            {props.showTitle}
+          </Text>
+        </View>
+        <Text
+          style={{
+            width: 80,
+            textAlign: 'right',
+            fontFamily: DISPLAY,
+            fontWeight: 800,
+            fontSize: 13,
+            lineHeight: 1.15,
+          }}
+        >
+          Official{'\n'}Entry Blank
+        </Text>
+      </View>
+      <View
         style={{
-          backgroundColor: PAPER,
-          paddingHorizontal: padH,
-          paddingVertical: padV,
-          fontFamily: BODY,
-          fontSize: 9,
-          color: INK,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          marginTop: 4,
+          paddingVertical: 2,
+          borderTopWidth: 2,
+          borderBottomWidth: 0.75,
+          fontWeight: 700,
         }}
       >
-        <View>
-          <EntryBlankHeader
-            clubName={props.clubName}
-            showTitle={props.showTitle}
-            licenseLanguage={props.licenseLanguage}
-            dateRange={props.dateRange}
-            entryCloseIso={props.entryCloseIso}
-          />
+        <Text>{props.dateRange}</Text>
+        <Text>
+          {trials} {trials === 1 ? 'trial' : 'trials'}
+        </Text>
+      </View>
+    </View>
+  );
 
-          <DogParticularsSection dog={props.dog} />
-          <ClassesEnteredSection trials={props.trials} levelCells={props.levelCells} />
-          <OwnerHandlerSection owner={props.owner} />
-          <FeesSection fees={props.fees} />
-          <AgreementSection agreementText={props.agreementText} />
-          <MailToPanel mailTo={props.mailTo} />
-
-          {/* Foot rule */}
-          <DoubleRule color={INK} marginVertical={6} />
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              paddingTop: 2,
-            }}
-          >
-            {props.closeDate && (
-              <Text
-                style={{
-                  fontFamily: META,
-                  fontWeight: 500,
-                  fontSize: 6.5,
-                  letterSpacing: 1.4,
-                  color: BROWN,
-                }}
-              >
-                CLOSES {props.closeDate.toUpperCase()}
-              </Text>
-            )}
-            {props.onlineEntryUrl && (
-              <Text
-                style={{
-                  fontFamily: META,
-                  fontWeight: 500,
-                  fontSize: 6.5,
-                  letterSpacing: 1.4,
-                  color: BROWN,
-                }}
-              >
-                ONLINE · {props.onlineEntryUrl.toUpperCase()}
-              </Text>
-            )}
-            <Text
-              style={{
-                fontFamily: META,
-                fontWeight: 500,
-                fontSize: 6.5,
-                letterSpacing: 1.4,
-                color: BROWN,
-              }}
-            >
-              PAGE i · CONTINUED ▸
-            </Text>
-          </View>
-
-          {props.confirmationDate && (
-            <Text
-              style={{
-                fontFamily: DISPLAY,
-                fontStyle: 'italic',
-                fontSize: 8,
-                color: QUILL,
-                textAlign: 'center',
-                marginTop: 3,
-              }}
-            >
-              Confirmations posted {props.confirmationDate}.
-            </Text>
-          )}
-        </View>
-      </Page>
-    </Document>
+  return (
+    <PageMatchedEntryBlank
+      {...props}
+      header={header}
+      classNote="Mark one level for each element entered"
+      countedFees
+      theme={{
+        body: 'Source Serif 4',
+        display: DISPLAY,
+        accent: BROWN,
+        headingColor: BROWN,
+        headingWeight: 800,
+        ruleColor: '#000000',
+        ruleWidth: 1.5,
+        panelStyle: { borderTopWidth: 0.75, borderBottomWidth: 0.75, padding: 6 },
+      }}
+    />
   );
 }

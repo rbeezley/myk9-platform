@@ -15,7 +15,6 @@ interface ParticularsSectionProps {
   venueAddress?: string | null;
   fees: GazetteFee[];
   timezone: string;
-  volumeRoman: string;
 }
 
 interface Row {
@@ -24,15 +23,6 @@ interface Row {
   sub?: string | null;
 }
 
-/**
- * Section B · Particulars — a definition-list rendered as two columns under
- * 900px and one column on mobile. Each row is `dt` label + `dd` value with a
- * dotted bottom rule and optional `<sub>`-style sub-line.
- *
- * The "Notice to Exhibitors" kicker matches the design mock verbatim — these
- * editorial copy strings are part of the visual register and shouldn't be
- * data-driven.
- */
 export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
@@ -43,7 +33,6 @@ export function ParticularsSection({
   venueAddress = null,
   fees,
   timezone,
-  volumeRoman,
 }: ParticularsSectionProps) {
   const rows: Row[] = [
     { label: 'Sanctioning', primary: licenseLanguage, sub: null },
@@ -83,17 +72,11 @@ export function ParticularsSection({
       style={{ borderColor: 'var(--gz-ink)' }}
     >
       <GazetteSectionHead
-        sectionLetter="B"
-        pageRuleTitle="PARTICULARS"
-        page={2}
-        volume={volumeRoman}
-        kicker="Notice to Exhibitors"
         title={
           <>
             The trial, <em>in particular</em>
           </>
         }
-        dek="All the facts an entrant requires, set out in the customary manner."
       />
       <dl className="grid grid-cols-1 gap-x-12 md:grid-cols-2" style={{ columnGap: 48 }}>
         {rows.map(row => (
@@ -106,16 +89,7 @@ export function ParticularsSection({
               breakInside: 'avoid-column',
             }}
           >
-            <dt
-              className="text-[10.5px] font-medium uppercase"
-              style={{
-                color: 'var(--gz-brown)',
-                letterSpacing: '0.18em',
-                fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
-              }}
-            >
-              {row.label}
-            </dt>
+            <dt className="gz-label">{row.label}</dt>
             <dd
               className="m-0"
               style={{

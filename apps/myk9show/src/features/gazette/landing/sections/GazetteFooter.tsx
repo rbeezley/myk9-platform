@@ -45,18 +45,16 @@ export function GazetteFooter({
               color: 'var(--gz-soft)',
             }}
           >
-            {memberClubLanguage}. <em>The Gazette</em> is the club&apos;s quarterly newsletter and
-            the official organ of its trial committee.
+            {memberClubLanguage}.
           </p>
         </div>
         {(secretaryName || secretaryEmail || secretaryPhone) && (
           <div>
             <h4
-              className="mb-2 text-[10.5px] font-medium uppercase"
+              className="mb-2 text-[14px] font-medium"
               style={{
                 color: 'var(--gz-brown)',
-                letterSpacing: '0.18em',
-                fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+                fontFamily: "'Source Serif 4', Georgia, serif",
               }}
             >
               Trial Secretary
@@ -103,11 +101,10 @@ export function GazetteFooter({
         )}
         <div>
           <h4
-            className="mb-2 text-[10.5px] font-medium uppercase"
+            className="mb-2 text-[14px] font-medium"
             style={{
               color: 'var(--gz-brown)',
-              letterSpacing: '0.18em',
-              fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+              fontFamily: "'Source Serif 4', Georgia, serif",
             }}
           >
             Published via
@@ -127,11 +124,9 @@ export function GazetteFooter({
         className="mt-6 flex flex-wrap items-center justify-between gap-3 pt-5"
         style={{
           borderTop: '4px double var(--gz-ink)',
-          fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+          fontFamily: "'Source Serif 4', Georgia, serif",
           fontWeight: 500,
-          fontSize: 10.5,
-          letterSpacing: '0.18em',
-          textTransform: 'uppercase',
+          fontSize: 14,
           color: 'var(--gz-brown)',
         }}
       >

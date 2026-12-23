@@ -51,12 +51,6 @@ const baseData: GazetteLandingData = {
   memberClubLanguage: 'A member club of the American Kennel Club.',
   journeySteps: [],
   entryWizardUrl: '/shows/show-1/register',
-  volumeRoman: 'I',
-  edition: 1,
-  motto: 'The Sporting Record',
-  established: null,
-  cityLabel: null,
-  schedule: [],
   officers: [],
 };
 
@@ -111,7 +105,7 @@ describe('GazetteLandingPage — entry CTA count (MYK9-633)', () => {
       />
     );
 
-    const links = screen.getAllByRole('link', { name: /^enter$/i });
+    const links = screen.getAllByRole('link', { name: /^enter this show$/i });
     expect(links).toHaveLength(2);
     for (const link of links) {
       expect(link).toHaveAttribute('href', baseData.entryWizardUrl);

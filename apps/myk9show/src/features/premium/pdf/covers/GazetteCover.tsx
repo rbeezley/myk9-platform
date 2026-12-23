@@ -1,289 +1,237 @@
-import { Image, Page, Text, View } from '@react-pdf/renderer';
-import type { CoverContext } from './coverContext';
-import { formatPremiumDate } from '../pdfStyles';
-import {
-  MIDDOT,
-  buildJudgeStrip,
-  clubAtSentenceStart,
-  composeFallbackArticle,
-  extractCityState,
-} from './gazetteHelpers';
-import { makeClassComparator, compareLevelsByProgression } from '../bodies/classOrder';
-import { PdfFooter } from '../PdfFooter';
-import type { RegistryId } from '@/features/registries';
-import { premiumOrgOf } from '../../premiumOrg';
-
-// ─── Layout constants ────────────────────────────────────────────────────────
-// Hoisted from inline literals so a designer can tune the masthead in one
-// place without grepping for magic numbers.
-
-const MASTHEAD_FONT_SIZE = 36;
-const LETTER_SPACE_TIGHT = 1;
-const LETTER_SPACE_WIDE = 2;
-
 /**
- * Gazette cover — newspaper masthead. Large Playfair club name, thin rule,
- * small-caps meta row, feature article headline + body, sepia-bordered photo
- * placeholder, and a judges strip across the bottom.
- *
- * Org-conditional: AKC mastheads append a "License No." segment when the
- * underlying premium carries an event number on the first trial; UKC omits it.
+ * MYK9-3402: the Gazette cover, set as the public Gazette page is: the club's masthead, the event as
+ * the headline, a lead written from the show, the facts, then the trials and judges.
  */
+import { Image, Page, Text, View } from '@react-pdf/renderer';
+import { getRegistry, getRegistrySportName } from '@/features/registries';
+import { gazetteLead, gazetteShortDates } from '@/features/gazette/lead';
+import type { CoverContext } from './coverContext';
+import { coverLogo, coverPhoto, coverTitleSize, offeredNames } from './coverFacts';
+import { PdfFooter } from '../PdfFooter';
+
+/** Past this many trials the cover names the judges in one line instead of a row per trial. */
+const MAX_TRIAL_ROWS = 6;
+
 export function renderGazetteCover(ctx: CoverContext) {
-  const { t, data, facts, dateRange, club, venue, org } = ctx;
-  const coverImageUrl = data.supplemental.coverImageUrl?.trim() || null;
-
-  // The data shape doesn't carry a dedicated AKC license field. The first
-  // trial's eventNumber is the closest analogue (e.g., "AKC-2026-001"); show
-  // it on AKC mastheads only so the gazette label has parity with sanction
-  // expectations without inventing a new field.
-  const akcLicenseNumber = org === 'AKC' ? (facts.trials[0]?.eventNumber ?? null) : null;
-  // CoverContext.org is a loose `string` (not the narrower GeneratedPremium.org union). Premium
-  // generation is offered for AKC, UKC and ASCA (MYK9-2225); anything else falls back to AKC
-  // rather than let an unrecognized id throw mid-render. ASCA must keep its own level ladder.
-  const registryId: RegistryId = premiumOrgOf(org) ?? 'AKC';
-  const classComparator = makeClassComparator(registryId);
-
-  // Pull a city/state-ish fragment from the venue address. Newspaper
-  // mastheads want a place tag, not a full street address.
-  const cityState = extractCityState(venue);
-
-  const headline =
-    club && facts.showName
-      ? `${clubAtSentenceStart(club)} to Hold ${facts.showName}`
-      : 'Premium Information';
-
-  const welcome =
-    data.narratives &&
-    typeof (data.narratives as Record<string, unknown>).welcomeFromChair === 'string'
-      ? ((data.narratives as Record<string, string>).welcomeFromChair ?? '')
-      : '';
-  const usesWelcome = welcome.trim().length >= 20;
-  const article = usesWelcome
-    ? welcome
-    : composeFallbackArticle(club, facts.showName, venue, dateRange);
-  // The welcome replaces the article, which is where the venue printed, so the dateline carries
-  // it then (MYK9-2245).
-  const dateline = usesWelcome && venue ? `${dateRange} ${MIDDOT} ${venue}` : dateRange;
-
-  // Flatten judges across all trials, dedup by name, take up to JUDGES_STRIP_MAX.
-  const judgeStrip = buildJudgeStrip(data.trials);
-
-  // "At a Glance" lines used by the cover-image fallback panel below.
-  const trials = data.trials ?? [];
-  const allClasses = trials
-    .flatMap(tr => tr.classes ?? [])
-    .slice()
-    .sort(classComparator);
-  const elements = Array.from(new Set(allClasses.map(c => c.element))).filter(Boolean);
-  const levels = Array.from(new Set(allClasses.map(c => c.level)))
-    .filter(Boolean)
-    .sort((a, b) => compareLevelsByProgression(a, b, registryId));
-  const atAGlanceLines: Array<{ label: string; value: string }> = [];
-  if (trials.length > 0) {
-    atAGlanceLines.push({
-      label: 'Trials',
-      value: `${trials.length} ${MIDDOT} ${formatPremiumDate(facts.startDate)}`,
-    });
-  }
-  if (elements.length > 0) {
-    atAGlanceLines.push({ label: 'Elements', value: elements.join(` ${MIDDOT} `) });
-  }
-  if (levels.length > 0) {
-    atAGlanceLines.push({ label: 'Levels', value: levels.join(` ${MIDDOT} `) });
-  }
-  atAGlanceLines.push({ label: 'Sanctioning', value: org });
-  if (facts.entry.closes) {
-    atAGlanceLines.push({ label: 'Entries Close', value: facts.entry.closes });
-  }
+  const { t, data, facts, club, venue, org, inkSaver } = ctx;
+  const logo = coverLogo(ctx);
+  const photo = inkSaver ? null : coverPhoto(ctx);
+  const { elements, levels } = offeredNames(ctx);
+  const { preEntry, dayOf } = facts.fees;
+  const { opens, closes } = facts.entry;
+  const trials = facts.trials;
+  const sport = `${org} ${getRegistrySportName(org)}`;
+  const licence = getRegistry(data.org).licenseLanguage;
+  const lead = gazetteLead({
+    trialCount: trials.length,
+    sport,
+    startDate: data.show.startDate,
+    endDate: data.show.endDate,
+    elements,
+    levelSpan: levels.length > 1 ? `${levels[0]} to ${levels.at(-1)}` : '',
+  });
+  const dates = gazetteShortDates(data.show.startDate, data.show.endDate);
+  // "Friday, March 5, 2027, 8:00 PM Central" sets as "Mar 5" over the rest.
+  const close = closes?.match(/^\w+, (\w+) (\d+), (.+)$/);
+  const judges = [...new Set(trials.flatMap(trial => trial.judges.map(judge => judge.name)))];
+  const classesDiffer = trials.some(trial => trial.classFees);
+  // Long names and a photo take room, so the cover closes up around them.
+  const tight = !!photo || trials.length > 4 || facts.showName.length + club.length > 100;
+  const gap = tight ? 8 : 16;
+  const display = { fontFamily: t.displayFont, fontWeight: 800 } as const;
+  const label = { fontSize: 10, fontWeight: 700, color: t.secondaryColor } as const;
+  const heading = {
+    ...display,
+    fontSize: 14,
+    borderBottomWidth: 0.75,
+    paddingBottom: 2,
+    marginBottom: 4,
+  } as const;
+  const doubleRule = <View style={{ height: 4, borderTopWidth: 2.25, borderBottomWidth: 0.75 }} />;
+  const columns = [
+    dates ? { label: 'Trial dates', value: dates.value, size: 20, detail: [dates.detail] } : null,
+    preEntry !== null && preEntry > 0
+      ? {
+          label: 'Entry fee',
+          value: `$${preEntry}`,
+          size: 20,
+          detail: [
+            classesDiffer ? 'some classes differ' : 'per dog, per class',
+            dayOf !== null && dayOf !== preEntry ? `$${dayOf} day of the trial` : '',
+          ].filter(Boolean),
+        }
+      : null,
+    closes
+      ? {
+          label: 'Entries close',
+          value: close ? `${close[1]!.slice(0, 3)} ${close[2]}` : closes,
+          size: close ? 20 : 13,
+          detail: close ? [close[3]!] : [],
+        }
+      : null,
+  ].filter(column => column !== null);
 
   return (
     <Page
       size="LETTER"
       style={{
         backgroundColor: t.surfaceColor,
-        padding: t.pagePadding,
-        color: t.textColor,
+        paddingHorizontal: 40,
+        paddingTop: tight ? 24 : 34,
+        paddingBottom: 40,
         fontFamily: t.bodyFont,
-        fontSize: t.bodyFontSize,
+        fontSize: 11,
+        color: t.textColor,
       }}
     >
       <PdfFooter style={data.style} color={t.secondaryColor} />
-      {/* Masthead */}
-      <Text
+      <View
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}
+      >
+        {logo && <Image src={logo} style={{ width: 46, height: 46, objectFit: 'contain' }} />}
+        <Text style={{ ...display, fontSize: 21, textAlign: 'center', maxWidth: 440 }}>{club}</Text>
+      </View>
+      <View style={{ marginTop: 8 }}>{doubleRule}</View>
+      <View
         style={{
-          fontFamily: t.displayFont,
-          fontSize: MASTHEAD_FONT_SIZE,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          paddingVertical: 3,
+          borderBottomWidth: 0.75,
           fontWeight: 700,
-          textTransform: 'uppercase',
-          textAlign: 'center',
-          color: t.textColor,
-          letterSpacing: LETTER_SPACE_TIGHT,
+          fontSize: 10,
         }}
       >
-        {club || 'Premium Gazette'}
-      </Text>
-      <View
-        style={{
-          borderBottomWidth: 1,
-          borderBottomColor: t.secondaryColor,
-          marginVertical: 8,
-        }}
-      />
-      <Text
-        style={{
-          fontFamily: t.bodyFont,
-          fontSize: 8,
-          textTransform: 'uppercase',
-          letterSpacing: LETTER_SPACE_WIDE,
-          textAlign: 'center',
-          color: t.secondaryColor,
-          marginBottom: 4,
-        }}
-      >
-        VOL. I {MIDDOT} {formatPremiumDate(facts.startDate)}
-        {cityState ? ` ${MIDDOT} ${cityState}` : ''}
-        {akcLicenseNumber ? ` ${MIDDOT} LICENSE NO. ${akcLicenseNumber}` : ''}
-      </Text>
-      <View
-        style={{
-          borderBottomWidth: 1,
-          borderBottomColor: t.secondaryColor,
-          marginVertical: 8,
-        }}
-      />
+        <Text>{licence}</Text>
+        <Text>{sport}</Text>
+      </View>
 
-      {/* Feature article */}
-      <Text
-        style={{
-          fontFamily: t.displayFont,
-          fontSize: 22,
-          color: t.textColor,
-          marginTop: 16,
-          marginBottom: 6,
-          lineHeight: 1.2,
-        }}
-      >
-        {headline}
+      <Text style={{ ...label, fontSize: 13, textAlign: 'center', marginTop: gap }}>
+        Official Premium List
       </Text>
       <Text
         style={{
-          fontFamily: t.displayFont,
-          fontStyle: 'italic',
-          fontSize: 11,
-          color: t.secondaryColor,
-          marginBottom: 12,
+          ...display,
+          fontSize: coverTitleSize(facts.showName, tight ? 30 : 46, 500),
+          lineHeight: 1.1,
+          textAlign: 'center',
+          marginTop: 4,
         }}
       >
-        {dateline}
+        {facts.showName}
       </Text>
-      <Text
-        style={{
-          fontFamily: t.bodyFont,
-          fontSize: t.bodyFontSize,
-          color: t.textColor,
-          lineHeight: 1.5,
-        }}
-      >
-        {article}
-      </Text>
-
-      {coverImageUrl ? (
-        <View
-          style={{
-            marginVertical: 24,
-            borderWidth: 1,
-            borderColor: t.accentColor,
-            height: 176,
-          }}
-        >
-          <Image
-            src={coverImageUrl}
-            style={{ height: '100%', width: '100%', objectFit: 'cover' }}
-          />
-        </View>
-      ) : (
-        <View
-          style={{
-            borderWidth: 1,
-            borderColor: t.accentColor,
-            borderStyle: 'solid',
-            padding: 16,
-            marginVertical: 24,
-            backgroundColor: t.surfaceColor,
-          }}
-        >
-          <Text
-            style={{
-              fontFamily: t.displayFont,
-              fontSize: 9,
-              color: t.accentColor,
-              textTransform: 'uppercase',
-              letterSpacing: LETTER_SPACE_WIDE,
-              marginBottom: 8,
-            }}
-          >
-            At a Glance
+      {/* The initial is its own column: inside the paragraph it overlaps the next line. */}
+      {lead !== '' && (
+        <View style={{ flexDirection: 'row', gap: 4, marginTop: gap }}>
+          <Text style={{ ...display, fontSize: 34, lineHeight: 1, color: t.secondaryColor }}>
+            {lead[0]}
           </Text>
-          {atAGlanceLines.map((line, i) => (
-            <View key={i} style={{ flexDirection: 'row', marginBottom: 4 }}>
+          <Text style={{ flex: 1, fontSize: 13, lineHeight: 1.45 }}>{lead.slice(1)}</Text>
+        </View>
+      )}
+      {photo && (
+        <Image
+          src={photo}
+          style={{ width: '100%', height: 110, objectFit: 'cover', marginTop: gap }}
+        />
+      )}
+
+      {columns.length > 0 && (
+        <View
+          style={{
+            flexDirection: 'row',
+            marginTop: gap,
+            paddingVertical: 8,
+            borderTopWidth: 2.25,
+            borderBottomWidth: 2.25,
+          }}
+        >
+          {columns.map((column, index) => (
+            <View
+              key={column.label}
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                paddingHorizontal: 6,
+                borderLeftWidth: index === 0 ? 0 : 0.75,
+              }}
+            >
+              <Text style={label}>{column.label}</Text>
               <Text
-                style={{
-                  width: 90,
-                  fontSize: 8,
-                  color: t.secondaryColor,
-                  textTransform: 'uppercase',
-                  letterSpacing: LETTER_SPACE_TIGHT,
-                }}
+                style={{ ...display, fontSize: column.size, textAlign: 'center', marginTop: 3 }}
               >
-                {line.label}
+                {column.value}
               </Text>
-              <Text style={{ flex: 1, fontSize: 10, color: t.textColor }}>{line.value}</Text>
+              {column.detail.map(line => (
+                <Text key={line} style={{ fontSize: 10, textAlign: 'center' }}>
+                  {line}
+                </Text>
+              ))}
             </View>
           ))}
         </View>
       )}
 
-      {/* Judges strip */}
-      {judgeStrip.length > 0 && (
-        <>
-          <View
-            style={{
-              borderTopWidth: 1,
-              borderTopColor: t.secondaryColor,
-              marginTop: 8,
-              paddingTop: 8,
-            }}
-          />
-          <Text
-            style={{
-              fontFamily: t.bodyFont,
-              fontSize: 7,
-              textTransform: 'uppercase',
-              letterSpacing: LETTER_SPACE_WIDE,
-              color: t.secondaryColor,
-              marginBottom: 4,
-            }}
-          >
-            Judging Panel
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            {judgeStrip.map((entry, i) => (
-              <Text
+      {trials.length > 0 && (
+        <View style={{ marginTop: gap }}>
+          <Text style={heading}>Trials and judges</Text>
+          {trials.length > MAX_TRIAL_ROWS ? (
+            <Text style={{ fontSize: 10 }}>
+              {trials.length} trials
+              {judges.length > 0 ? ` · Judges: ${judges.join(', ')}` : ''}
+            </Text>
+          ) : (
+            trials.map((trial, i) => (
+              <View
                 key={i}
                 style={{
-                  fontFamily: t.bodyFont,
-                  fontSize: 9,
-                  color: t.textColor,
-                  marginRight: 12,
+                  flexDirection: 'row',
+                  gap: 8,
+                  paddingVertical: 3,
+                  borderBottomWidth: 0.5,
+                  fontSize: 10,
                 }}
               >
-                {entry}
-              </Text>
-            ))}
-          </View>
-        </>
+                <View style={{ flex: 1.2 }}>
+                  <Text style={{ fontWeight: 700 }}>{trial.name}</Text>
+                  <Text>{trial.date}</Text>
+                </View>
+                <Text style={{ flex: 1 }}>
+                  {[...new Set(data.trials[i]?.classes.map(cls => cls.element))]
+                    .filter(Boolean)
+                    .join(', ')}
+                </Text>
+                <Text style={{ flex: 1, textAlign: 'right', fontStyle: 'italic' }}>
+                  {trial.judges.map(judge => judge.name).join(', ')}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
       )}
+
+      <View style={{ flexDirection: 'row', gap: 20, marginTop: gap }}>
+        {elements.length > 0 && (
+          <View style={{ flex: 1 }}>
+            <Text style={heading}>Classes offered</Text>
+            <Text style={{ fontWeight: 700 }}>{elements.join(', ')}</Text>
+            {levels.length > 0 && <Text>{levels.join(', ')}</Text>}
+          </View>
+        )}
+        {venue !== '' && (
+          <View style={{ flex: 1 }}>
+            <Text style={heading}>Venue</Text>
+            <Text>{venue}</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={{ flexGrow: 1 }} />
+      {opens && <Text style={{ textAlign: 'center' }}>Entries open {opens}</Text>}
+      <View style={{ marginTop: 6 }}>{doubleRule}</View>
+      <Text style={{ textAlign: 'center', fontWeight: 700, fontSize: 12, marginTop: 4 }}>
+        Enter online at myk9show.com
+      </Text>
     </Page>
   );
 }

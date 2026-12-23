@@ -467,10 +467,11 @@ export function buildPremiumFacts(
         classFees: premiumTrialClassFeeText(trial, show, comparator),
       };
     }),
-    vetClinic: supplemental.vetClinic && {
-      ...supplemental.vetClinic,
-      phone: formatPhone(supplemental.vetClinic.phone),
-    },
+    // A clinic the editor cleared field by field prints no heading (MYK9-2229).
+    vetClinic:
+      supplemental.vetClinic && Object.values(supplemental.vetClinic).some(value => value?.trim())
+        ? { ...supplemental.vetClinic, phone: formatPhone(supplemental.vetClinic.phone) }
+        : null,
     accommodations: supplemental.accommodations.map(a => ({ ...a, phone: formatPhone(a.phone) })),
     venueExtras: buildVenueExtraBlocks(data.supplemental?.venueInfo, formatPhone),
     coverImageUrl: supplemental.coverImageUrl,

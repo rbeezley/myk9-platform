@@ -3,16 +3,9 @@ import type { GazetteJudge } from '../types';
 
 interface JudgesSectionProps {
   judges: GazetteJudge[];
-  volumeRoman: string;
 }
 
-/**
- * Section C · The bench. Two judges side-by-side, each with a thick top
- * border, mono trial-list kicker, big Playfair name, italic city, and bio
- * paragraph. Falls back to a single judge with `max-width: 580px` to avoid
- * an awkward half-empty grid.
- */
-export function JudgesSection({ judges, volumeRoman }: JudgesSectionProps) {
+export function JudgesSection({ judges }: JudgesSectionProps) {
   if (!judges.length) return null;
 
   return (
@@ -21,26 +14,7 @@ export function JudgesSection({ judges, volumeRoman }: JudgesSectionProps) {
       className="mx-auto max-w-[1100px] border-b px-6 py-12 md:px-12 md:py-14"
       style={{ borderColor: 'var(--gz-ink)' }}
     >
-      <GazetteSectionHead
-        sectionLetter="C"
-        pageRuleTitle="THE BENCH"
-        page={3}
-        volume={volumeRoman}
-        kicker="The bench"
-        title={
-          judges.length === 1 ? (
-            <>
-              One judge, <em>{romanCountWord(judges[0].trials.length)} trials</em>
-            </>
-          ) : (
-            <>
-              {wordForJudgeCount(judges.length)} judges,{' '}
-              <em>{judges.reduce((s, j) => s + j.trials.length, 0)} trials</em>
-            </>
-          )
-        }
-        dek="Each judging an announced rotation of the trial week."
-      />
+      <GazetteSectionHead title={judges.length === 1 ? 'The judge' : 'The judges'} />
       <div
         className={
           judges.length === 1
@@ -51,14 +25,7 @@ export function JudgesSection({ judges, volumeRoman }: JudgesSectionProps) {
         {judges.map(judge => (
           <article key={judge.id} className="pt-3" style={{ borderTop: '3px solid var(--gz-ink)' }}>
             {judge.trials.length > 0 && (
-              <div
-                className="mb-2 text-[10.5px] font-semibold uppercase"
-                style={{
-                  color: 'var(--gz-brown)',
-                  letterSpacing: '0.18em',
-                  fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
-                }}
-              >
+              <div className="gz-label mb-2">
                 {judge.trials.join(' · ')}
                 {judge.hall && <> · {judge.hall}</>}
               </div>
@@ -106,19 +73,4 @@ export function JudgesSection({ judges, volumeRoman }: JudgesSectionProps) {
       </div>
     </section>
   );
-}
-
-function wordForJudgeCount(n: number): string {
-  if (n === 2) return 'Two';
-  if (n === 3) return 'Three';
-  if (n === 4) return 'Four';
-  return String(n);
-}
-
-function romanCountWord(n: number): string {
-  if (n === 2) return 'two';
-  if (n === 3) return 'three';
-  if (n === 4) return 'four';
-  if (n === 6) return 'six';
-  return String(n);
 }

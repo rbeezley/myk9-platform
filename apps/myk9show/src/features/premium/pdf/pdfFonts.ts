@@ -34,6 +34,7 @@ import nationalPark800 from '@fontsource/national-park/files/national-park-latin
 import publicSans400 from '@fontsource/public-sans/files/public-sans-latin-400-normal.woff?url';
 import publicSans400Italic from '@fontsource/public-sans/files/public-sans-latin-400-italic.woff?url';
 import publicSans700 from '@fontsource/public-sans/files/public-sans-latin-700-normal.woff?url';
+import playfair800 from '@fontsource/playfair-display/files/playfair-display-latin-800-normal.woff?url';
 import sourceSerif400 from '@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff?url';
 import sourceSerif400Italic from '@fontsource/source-serif-4/files/source-serif-4-latin-400-italic.woff?url';
 import sourceSerif700 from '@fontsource/source-serif-4/files/source-serif-4-latin-700-normal.woff?url';
@@ -71,6 +72,7 @@ Font.register({
   fonts: [
     { src: playfair400, fontWeight: 400 },
     { src: playfair700, fontWeight: 700 },
+    { src: playfair800, fontWeight: 800 },
     { src: playfair400Italic, fontWeight: 400, fontStyle: 'italic' },
   ],
 });

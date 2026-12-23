@@ -364,6 +364,8 @@ const PR_SMOKE_SPECS = [
   '**/landing-timeline-end.spec.ts',
   // MYK9-2309: the captured stills and the two-device scenes fit the page at 390 and 1280. Anonymous, no database.
   '**/landing-stills-geometry.spec.ts',
+  // MYK9-3383: hermetic. A cancelled Monogram page's notice box clears the classes link at 375 and 1280.
+  '**/monogram-cancelled-hero.spec.ts',
   '**/theme-light-until-chosen.spec.ts',
   '**/uat/secretary/qa-regression-proof.spec.ts',
   '**/uat/secretary/critical-path.spec.ts',

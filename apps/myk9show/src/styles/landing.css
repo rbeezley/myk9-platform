@@ -430,12 +430,6 @@
   font-weight: 600;
   color: var(--ink-900);
 }
-.landing-v2 .l-onboard .l-onboard-loading {
-  font-size: 14px;
-  color: var(--stone-500);
-  margin: 0;
-  text-align: center;
-}
 /* Gate / status / success states — white card matching the form card,
    but centered to suit the short-copy states. */
 .landing-v2 .l-onboard-card {
@@ -507,9 +501,6 @@
 }
 .landing-v2 .l-foot-grid a:hover {
   color: var(--terracotta-500);
-}
-.landing-v2 .l-foot-grid li.l-dim {
-  color: var(--stone-500);
 }
 .landing-v2 .l-foot-brand {
   font-family: var(--font-serif);

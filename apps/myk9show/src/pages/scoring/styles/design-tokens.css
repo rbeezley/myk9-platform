@@ -395,7 +395,7 @@
   --primary-hover: #c96442;
   --primary-foreground: #faf7f2; /* was #faf9f5 — v2 sync */
   --secondary: #1e1c19; /* was #1e1e1b — v2 sync */
-  --secondary-foreground: #faf7f2; /* was #faf9f5 — v2 sync */
+  --secondary-foreground: #faf7f2;
 
   /* Neutral Grays (Dark Theme) — warm olive-dark tones */
   --surface: #1e1c19; /* was #1e1e1b — v2 sync */
@@ -497,40 +497,6 @@
 }
 
 /* ===== UTILITY CLASSES ===== */
-/* Hover effects */
-.token-hover-lift {
-  transition: var(--token-transition-normal);
-}
-
-.token-hover-lift:hover {
-  transform: var(--token-hover-lift);
-  box-shadow: var(--token-hover-shadow);
-}
-
-.token-hover-scale {
-  transition: var(--token-transition-normal);
-}
-
-.token-hover-scale:hover {
-  transform: var(--token-hover-scale);
-  box-shadow: var(--token-hover-shadow);
-}
-
-/* Status color utilities */
-.token-status-in-ring-hover:hover {
-  transform: var(--token-hover-scale-sm) var(--token-hover-lift);
-  box-shadow:
-    0 var(--token-space-lg) var(--token-space-4xl) rgba(249, 115, 22, 0.2),
-    0 var(--token-space-md) var(--token-space-xl) rgba(0, 0, 0, 0.15);
-  border-color: rgba(249, 115, 22, 0.4);
-}
-
-.theme-dark .token-status-in-ring-hover:hover {
-  box-shadow:
-    0 var(--token-space-lg) var(--token-space-4xl) rgba(249, 115, 22, 0.3),
-    0 var(--token-space-md) var(--token-space-xl) var(--shadow-strong);
-  border-color: rgba(249, 115, 22, 0.5);
-}
 
 /* ===================================================================
    IMAGE RENDERING OPTIMIZATION
@@ -549,13 +515,4 @@ img[src*='logo'] {
 img[src*='screenshot'],
 img[src*='photo'] {
   image-rendering: auto; /* Use default smooth scaling */
-}
-
-/* ===================================================================
-   LOGO COLOR TRANSFORMATION - Green to Teal
-   Shifts the green (#3ea173) logos to teal (#14b8a6) brand color
-   =================================================================== */
-
-.logo-teal-filter {
-  filter: hue-rotate(-55deg) saturate(1.4) brightness(1.05);
 }

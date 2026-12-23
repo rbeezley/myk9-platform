@@ -1,88 +1,6 @@
 /* myK9 People Details Styles */
 
-/* Typography - San Francisco inspired */
-.myk9-people-page {
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif;
-  letter-spacing: -0.01em;
-  background: var(--background);
-  min-height: 100vh;
-}
-
-/* Page Layout with 8px grid system */
-.myk9-people-container {
-  @apply px-6;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding-top: 80px; /* Account for fixed header */
-  padding-bottom: 80px;
-}
-
-/* Enhanced Header with photo and person info */
-.myk9-people-header {
-  background: var(--card);
-  border: 0.5px solid var(--border);
-  border-radius: 20px;
-  padding: 32px;
-  margin-bottom: 32px;
-  backdrop-filter: blur(20px);
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  gap: 32px;
-  align-items: flex-start;
-}
-
-.myk9-people-header::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 20px;
-  padding: 0.5px;
-  background: linear-gradient(135deg, transparent, rgba(0, 122, 255, 0.1), transparent);
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  opacity: 0.3;
-}
-
-.myk9-people-photo-section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  position: relative;
-  z-index: 10;
-  flex-shrink: 0;
-}
-
-.myk9-people-info-section {
-  flex: 1;
-  position: relative;
-  z-index: 10;
-}
-
-.myk9-people-actions {
-  position: relative;
-  z-index: 10;
-  flex-shrink: 0;
-}
-
-/* Profile Photo Container */
-.myk9-people-photo-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-}
-
 /* Title and Info Section */
-.myk9-people-title-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-}
 
 .myk9-people-title {
   font-size: 28px;
@@ -104,76 +22,6 @@
   background: rgba(0, 122, 255, 0.1);
   color: #007aff;
   border: 1px solid rgba(0, 122, 255, 0.2);
-}
-
-.myk9-people-contact-link {
-  color: var(--foreground);
-  text-decoration: none;
-  font-size: 15px;
-  font-weight: 500;
-  transition: color 0.2s ease;
-}
-
-.myk9-people-contact-link:hover {
-  color: #007aff;
-}
-
-.myk9-people-contact-text {
-  color: var(--foreground);
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.myk9-people-photo {
-  width: 120px;
-  height: 120px;
-  border-radius: 28px;
-  object-fit: cover;
-  border: 3px solid var(--border);
-  transition: all 0.3s ease;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  cursor: pointer;
-}
-
-.myk9-people-photo:hover {
-  transform: scale(1.02);
-  border-color: rgba(0, 122, 255, 0.4);
-  box-shadow: 0 12px 40px rgba(0, 122, 255, 0.15);
-}
-
-.myk9-people-photo-placeholder {
-  width: 120px;
-  height: 120px;
-  border-radius: 28px;
-  background: linear-gradient(135deg, #007aff 0%, #5856d6 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 48px;
-  font-weight: 600;
-  border: 3px solid var(--border);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.myk9-people-photo-placeholder:hover {
-  transform: scale(1.02);
-  border-color: rgba(0, 122, 255, 0.4);
-  box-shadow: 0 12px 40px rgba(0, 122, 255, 0.15);
-}
-
-.myk9-people-photo-edit-btn {
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 590;
-  transition: all 0.2s ease;
-}
-
-.myk9-people-photo-edit-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 /* Dropdown Menu Styling */
@@ -210,27 +58,7 @@
   text-align: center;
 }
 
-.myk9-people-role {
-  font-size: 14px;
-  color: var(--muted-foreground);
-  text-align: center;
-  margin-bottom: 16px;
-}
-
 /* Contact Information Grid */
-.myk9-people-contact-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px 32px;
-  align-items: start;
-}
-
-.myk9-people-contact-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 24px;
-}
 
 .myk9-people-contact-label {
   font-size: 14px;
@@ -241,81 +69,10 @@
   opacity: 0.8;
 }
 
-.myk9-people-contact-value {
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--foreground);
-  word-break: break-word;
-}
-
-/* Dark mode support for field values */
-.dark .myk9-people-contact-value {
-  color: white;
-}
-
-.myk9-people-contact-value.email {
-  color: #007aff;
-  text-decoration: none;
-}
-
-.dark .myk9-people-contact-value.email {
-  color: white;
-}
-
-.myk9-people-contact-value.email:hover {
-  text-decoration: underline;
-}
-
-.myk9-people-contact-value.phone {
-  color: #34c759;
-  text-decoration: none;
-}
-
-.dark .myk9-people-contact-value.phone {
-  color: white;
-}
-
-.myk9-people-contact-value.phone:hover {
-  text-decoration: underline;
-}
-
-.myk9-people-contact-link {
-  font-size: 15px;
-  font-weight: 500;
-  color: #007aff;
-  text-decoration: none;
-  transition: all 0.2s ease;
-}
-
-.myk9-people-contact-link:hover {
-  text-decoration: underline;
-  color: #0056cc;
-}
-
-.myk9-people-contact-text {
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--foreground);
-  line-height: 1.3;
-}
-
 /* Address Section */
 .myk9-people-address {
   grid-column: 1 / -1;
   margin-top: 8px;
-}
-
-.myk9-people-address-text {
-  line-height: 1.5;
-}
-
-/* Tabs Card */
-.myk9-people-tabs {
-  flex: 1;
-}
-
-.myk9-people-tabs .myk9-people-card-content {
-  padding: 0;
 }
 
 /* Status Indicators */
@@ -332,85 +89,7 @@
   margin-bottom: 12px;
 }
 
-.myk9-people-status-active {
-  background: rgba(52, 199, 89, 0.1);
-  color: #34c759;
-  border: 1px solid rgba(52, 199, 89, 0.2);
-}
-
-.myk9-people-status-inactive {
-  background: rgba(142, 142, 147, 0.1);
-  color: #8e8e93;
-  border: 1px solid rgba(142, 142, 147, 0.2);
-}
-
-/* Action Buttons */
-.myk9-people-action-button {
-  background: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 12px 20px;
-  font-size: 14px;
-  font-weight: 590;
-  color: var(--foreground);
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.myk9-people-action-button:hover {
-  background: var(--muted);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
-}
-
-.myk9-people-action-button-primary {
-  background: #007aff;
-  color: white;
-  border-color: #007aff;
-}
-
-.myk9-people-action-button-primary:hover {
-  background: #0056cc;
-  border-color: #0056cc;
-  box-shadow: 0 6px 20px rgba(0, 122, 255, 0.3);
-}
-
-/* Dogs Section in Tabs */
-.myk9-people-dogs-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-  padding: 24px;
-}
-
 /* Dog Cards - Keep animations for these */
-.myk9-people-dog-card {
-  background: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 20px;
-  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  cursor: pointer;
-}
-
-.myk9-people-dog-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-  border-color: rgba(0, 122, 255, 0.4);
-}
-
-.myk9-people-dog-photo {
-  width: 60px;
-  height: 60px;
-  border-radius: 12px;
-  object-fit: cover;
-  margin-bottom: 12px;
-  border: 2px solid var(--border);
-}
 
 .myk9-people-dog-name {
   font-size: 16px;
@@ -425,42 +104,7 @@
   margin-bottom: 8px;
 }
 
-.myk9-people-dog-stats {
-  display: flex;
-  gap: 12px;
-  font-size: 14px;
-  color: var(--muted-foreground);
-}
-
 /* Sidebar Styles */
-.myk9-people-sidebar-container {
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--card);
-  border-right: 0.5px solid var(--border);
-  backdrop-filter: blur(40px);
-}
-
-.myk9-people-sidebar-item {
-  padding: 12px 16px;
-  margin: 2px 8px;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  border: 1px solid transparent;
-}
-
-.myk9-people-sidebar-item:hover {
-  background: var(--muted);
-  transform: translateX(2px);
-}
-
-.myk9-people-sidebar-item.selected {
-  background: rgba(0, 122, 255, 0.1);
-  border-color: rgba(0, 122, 255, 0.3);
-  color: #007aff;
-}
 
 .myk9-people-sidebar-name {
   font-size: 14px;
@@ -477,33 +121,7 @@
   opacity: 0.8;
 }
 
-.myk9-people-sidebar-role {
-  font-size: 14px;
-  color: var(--muted-foreground);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  line-height: 1.2;
-  opacity: 0.6;
-}
-
 /* Empty State */
-.myk9-people-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
-  text-align: center;
-  padding: 48px 32px;
-}
-
-.myk9-people-empty-icon {
-  width: 80px;
-  height: 80px;
-  margin-bottom: 24px;
-  color: var(--muted-foreground);
-  opacity: 0.4;
-}
 
 .myk9-people-empty-title {
   font-size: 24px;
@@ -512,121 +130,15 @@
   color: var(--foreground);
 }
 
-.myk9-people-empty-description {
-  font-size: 16px;
-  color: var(--muted-foreground);
-  line-height: 1.5;
-  max-width: 400px;
-  margin-bottom: 32px;
-}
-
-/* Dark mode adjustments */
-.dark .myk9-people-card {
-  backdrop-filter: blur(40px);
-}
-
-.dark .myk9-people-dog-card {
-  background: rgba(30, 30, 30, 0.6);
-}
-
 /* Responsive Design */
-@media (max-width: 1024px) {
-  .myk9-people-container {
-    padding: 24px;
-  }
-
-  .myk9-people-header {
-    flex-direction: column;
-    gap: 24px;
-    text-align: center;
-  }
-
-  .myk9-people-photo-section {
-    align-items: center;
-  }
-
-  .myk9-people-info-section {
-    text-align: center;
-  }
-
-  .myk9-people-actions {
-    align-self: center;
-  }
-
-  .myk9-people-dogs-grid {
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 12px;
-  }
-}
 
 @media (max-width: 768px) {
-  .myk9-people-container {
-    padding: 20px;
-    padding-top: 60px;
-  }
-
-  .myk9-people-header {
-    padding: 24px;
-    gap: 20px;
-  }
-
   .myk9-people-title {
     font-size: 24px;
   }
-
-  .myk9-people-photo {
-    width: 100px;
-    height: 100px;
-  }
-
-  .myk9-people-photo-placeholder {
-    width: 100px;
-    height: 100px;
-    font-size: 40px;
-  }
-
-  .myk9-people-contact-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .myk9-people-contact-item {
-    justify-content: flex-start;
-  }
-
-  .myk9-people-dogs-grid {
-    grid-template-columns: 1fr;
-    padding: 16px;
-  }
-}
-
-/* Focus styles for accessibility */
-.myk9-people-action-button:focus {
-  outline: 2px solid #007aff;
-  outline-offset: 2px;
-}
-
-/* Smooth animations */
-.myk9-people-page {
-  scroll-behavior: smooth;
 }
 
 /* Loading States */
-.myk9-people-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
-}
-
-.myk9-people-loading-spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid var(--muted);
-  border-top: 3px solid #007aff;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
 
 @keyframes spin {
   0% {
@@ -640,11 +152,6 @@
 /* myK9 subtle borders for user details */
 .myk9-subtle-card-border {
   border: 0.5px solid color-mix(in srgb, var(--border) 30%, transparent) !important;
-}
-
-.myk9-subtle-field-separator {
-  border-bottom: 0.5px solid var(--border) !important;
-  opacity: 0.3;
 }
 
 /* Dark mode text color fixes - ONLY for field values, NOT labels */
@@ -681,11 +188,6 @@
   color: white !important;
 }
 
-/* Override any other rules that might affect our labels */
-.dark .max-w-7xl .myk9-subtle-field-separator span.text-xs[class*='muted-foreground'] {
-  color: rgb(156 163 175 / 0.8) !important;
-}
-
 /* Ensure titles and main text use proper foreground colors */
 .dark h1.text-foreground,
 .dark p.text-foreground {
@@ -693,7 +195,6 @@
 }
 
 /* Keep labels properly muted - highest specificity */
-.dark .myk9-subtle-field-separator span[class*='text-muted-foreground'].tracking-wide.uppercase,
 .dark span[class*='text-muted-foreground'].tracking-wide.uppercase,
 .dark span.text-muted-foreground.tracking-wide.uppercase {
   color: rgb(156 163 175 / 0.8) !important;

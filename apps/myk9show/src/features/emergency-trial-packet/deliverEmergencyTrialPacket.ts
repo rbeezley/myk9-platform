@@ -89,7 +89,7 @@ export async function deliverEmergencyTrialPacket(
     });
 
   if (uploadError) {
-    throw new Error('Could not store the emergency packet. Check the connection and try again.');
+    throw new Error('Could not store the before-trial packet. Check the connection and try again.');
   }
 
   const { data, error: deliveryError } = await client.functions.invoke(DELIVERY_FUNCTION, {

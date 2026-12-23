@@ -35,7 +35,7 @@ function rejectCallerRecipients(body: unknown): void {
 
 function validatePayload(body: TrialPacketPayload): void {
   if (!isValidTrialPacketPayload(body)) {
-    throw new HttpError(400, 'Invalid emergency packet metadata.');
+    throw new HttpError(400, 'Invalid before-trial packet metadata.');
   }
 }
 

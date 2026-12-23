@@ -23,13 +23,13 @@ describe('reportRegistry', () => {
   // 37 since F26 added `high-in-trial` (AKC Scent Work Chapter 6 §8) and the
   // UKC Nosework Trial Report was split from the legacy dynamic report id. 39 since
   // MYK9-1078 added the UKC and AKC judge setup cheat sheets. 40 since MYK9-1695 added
-  // the hospitality plan report.
-  it('has 42 total entries', () => {
-    expect(reportRegistry).toHaveLength(42);
+  // the hospitality plan report. 43 since MYK9-3424 listed the before-trial packet.
+  it('has 43 total entries', () => {
+    expect(reportRegistry).toHaveLength(43);
   });
 
-  it('has exactly 42 enabled entries', () => {
-    expect(getEnabledReports()).toHaveLength(42);
+  it('has exactly 43 enabled entries', () => {
+    expect(getEnabledReports()).toHaveLength(43);
   });
 
   // MYK9-661: under the show-phase headings a registry form sits beside generic

@@ -7,6 +7,8 @@ import type { ReportDefinition, ReportScopeKind } from '@/lib/reports/types';
  * new report cannot ship as a card with a blank reason.
  */
 export const REPORT_WHY: Record<string, string> = {
+  'before-trial-packet':
+    'For each judge: a cover sheet, check-in sheets and score sheets. Print it before the trial and keep it in the trial box in case devices or the internet fail.',
   'check-in-sheet': 'Paper list for the check-in table, in run order or armband order.',
   scoresheet: 'The sheet a judge records each dog’s run on.',
   'results-sheet': 'Placements and times for a finished class or trial.',

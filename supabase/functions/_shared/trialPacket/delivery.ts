@@ -179,7 +179,7 @@ export function buildPacketDownloadFilename(input: {
       .slice(0, 60);
   const show = slug(input.showName) || 'show';
   const day = slug(input.trialDate ?? input.generatedAt.slice(0, 10)) || 'packet';
-  return `${show}-${day}-emergency-packet.pdf`;
+  return `${show}-${day}-before-trial-packet.pdf`;
 }
 
 export function buildTrialPacketEmailHtml(input: {
@@ -194,10 +194,10 @@ export function buildTrialPacketEmailHtml(input: {
   const expiresAt = escapeHtml(input.expiresAt);
   const signedUrl = escapeHtml(input.signedUrl);
   return brandedEmail({
-    title: `${showName} emergency trial packet${
+    title: `${showName} before-trial packet${
       input.trialDate ? ` — ${escapeHtml(input.trialDate)}` : ''
     }`,
-    preview: `Print the emergency packet for ${showName}${
+    preview: `Print the before-trial packet for ${showName}${
       input.trialDate ? ` (${escapeHtml(input.trialDate)})` : ''
     } and keep it in the trial box.`,
     body: `<div style="border:2px solid #991b1b;background:#fef2f2;padding:16px;margin:18px 0">
@@ -209,7 +209,7 @@ export function buildTrialPacketEmailHtml(input: {
         ? `\n    <p>This packet covers <strong>${escapeHtml(input.trialDate)}</strong> only. Each trial day has its own packet — print them separately and keep them apart.</p>`
         : ''
     }
-    ${brandedEmailButton(signedUrl, 'Open and print the emergency packet')}
+    ${brandedEmailButton(signedUrl, 'Open and print the before-trial packet')}
     <p>The private link opens without a myK9 session and expires ${expiresAt}. Do not forward it outside the show team.</p>
     <p>After printing, use the existing <strong>Mark printed</strong> action in myK9 so the show team knows the paper is physically ready.</p>`,
   });

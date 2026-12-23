@@ -4,6 +4,14 @@
  * same report for the same word (MYK9-3057). Search-only, never shown.
  */
 export const REPORT_SEARCH_ALIASES = {
+  'before-trial-packet': [
+    'emergency packet',
+    'emergency',
+    'trial box',
+    'trial packet',
+    'judge sheets',
+    'judge packet',
+  ],
   'check-in-sheet': [
     'running order',
     'run order',

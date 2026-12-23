@@ -187,7 +187,7 @@ describe('deliverStoredPacket', () => {
     const { supabase, signedUrlOptions } = makeStub();
     await deliverStoredPacket(supabase, SHOW, PACKET, deps);
     expect(signedUrlOptions[0]).toEqual({
-      download: 'heartland-scent-work-2026-09-19-emergency-packet.pdf',
+      download: 'heartland-scent-work-2026-09-19-before-trial-packet.pdf',
     });
   });
 

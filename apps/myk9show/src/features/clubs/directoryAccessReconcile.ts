@@ -13,6 +13,8 @@ import { logger } from '@/services/LoggingService';
  * before this app session started: that replica may hold only what an earlier, more
  * limited access allowed. A replica first filled in this session is already complete,
  * and forcing a second full pull there slowed the first load of every fresh session.
+ * A promotion to staff while the app stays open is not caught here; the replica-wide
+ * fix (record the access a scope was synced under) is MYK9-3418.
  *
  * The answer is recorded per account only after the refresh succeeded, so a failed
  * refresh is tried again next time.

@@ -16,7 +16,7 @@ const SESSION_STARTED_AT = Date.now();
 async function dogReplicaPredatesSession(): Promise<boolean> {
   try {
     const { replicatedDogsTable } = await import('@/services/replication/ReplicatedDogsTable');
-    const metadata = await replicatedDogsTable.getSyncMetadata('');
+    const metadata = await replicatedDogsTable.getSyncMetadataOrThrow('');
     return replicaPredatesSession(metadata?.lastFullSyncAt, SESSION_STARTED_AT);
   } catch {
     // Unreadable metadata: refresh, which is safe and only costs one full pull.

@@ -18,7 +18,6 @@ type RowActionsProps = UserRowActionHandlers & { user: User };
 export const RowActions: React.FC<RowActionsProps> = ({ user, ...handlers }) => (
   <RowActionMenu
     actions={buildUserRowActions(user, handlers)}
-    icon="horizontal"
     size="sm"
     label={`Actions for ${getUserFullName(user)}`}
     triggerClassName="myk9-table-actions-trigger"

@@ -190,6 +190,25 @@ SELECT pg_temp.refused('withdrawing a volunteer offer', $q$
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub', '', true);
 SELECT set_config('request.jwt.claims', '', true);
+
+-- No writer can give an anonymous user a people row, not even the table owner. With no
+-- claims set, only refuse_anonymous_person_link stands in the way. The controls link the
+-- same way for a real account, then roll back.
+SAVEPOINT person_link;
+INSERT INTO public.people (first_name, last_name, email, auth_user_id)
+VALUES ('New', 'Account', 'myk9-3436-new@example.test', '00000000-0000-0000-0000-000034360104');
+ROLLBACK TO SAVEPOINT person_link;
+UPDATE public.people SET auth_user_id = '00000000-0000-0000-0000-000034360104',
+       email = 'myk9-3436-new@example.test'
+ WHERE id = '00000000-0000-0000-0000-000034360012';
+ROLLBACK TO SAVEPOINT person_link;
+SELECT pg_temp.refused('linking a person to an anonymous user on insert', $q$
+  INSERT INTO public.people (first_name, last_name, auth_user_id)
+  VALUES ('No', 'Account', '00000000-0000-0000-0000-000034360102') $q$);
+SELECT pg_temp.refused('linking a person to an anonymous user on update', $q$
+  UPDATE public.people SET auth_user_id = '00000000-0000-0000-0000-000034360102'
+   WHERE id = '00000000-0000-0000-0000-000034360012' $q$);
+
 INSERT INTO public.notification_preferences (auth_user_id)
 VALUES ('00000000-0000-0000-0000-000034360102')
 ON CONFLICT DO NOTHING;
@@ -286,7 +305,9 @@ BEGIN
           AND r.tablename = w.tablename
           AND r.cmd = w.cmd
           AND r.permissive = 'RESTRICTIVE'
-          AND coalesce(r.with_check, r.qual) LIKE '%is_real_account%');
+          AND r.roles && ARRAY['authenticated', 'public']::name[]
+          AND coalesce(r.with_check, r.qual) LIKE '%is_real_account%'
+          AND coalesce(r.qual, r.with_check) LIKE '%is_real_account%');
   IF v_missing IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL MYK9-3436: unclassified write policies (add account_only_* restrictions, see the migration): %', v_missing;
   END IF;

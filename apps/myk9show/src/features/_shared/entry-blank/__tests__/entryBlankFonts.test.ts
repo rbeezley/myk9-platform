@@ -14,6 +14,7 @@ const FILES = [
     .map(file => join(shared, file)),
   join(FEATURES, 'poster', 'entry-blank', 'PosterEntryBlankDocument.tsx'),
   join(FEATURES, 'magazine', 'entry-blank', 'MagazineEntryBlankDocument.tsx'),
+  join(FEATURES, 'fieldGuide', 'entry-blank', 'FieldGuideEntryBlankDocument.tsx'),
 ];
 
 describe('entry blank PDF fonts', () => {

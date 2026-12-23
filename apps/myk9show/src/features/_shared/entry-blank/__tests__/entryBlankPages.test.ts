@@ -53,17 +53,33 @@ function options(registryId: string, trialCount: number) {
   };
 }
 
-async function render(style: 'poster' | 'magazine', registryId: string, trials: number) {
-  const props = buildEntryBlankProps(options(registryId, trials));
+type Style = 'poster' | 'magazine' | 'fieldGuide';
+
+async function render(style: Style, registryId: string, trials: number, long = false) {
+  const base = options(registryId, trials);
+  const props = buildEntryBlankProps(
+    long
+      ? {
+          ...base,
+          show: { ...base.show, name: LONG_SHOW },
+          club: { name: LONG_CLUB },
+        }
+      : base
+  );
   const pages = await renderDocumentPages(async () => {
     const { createElement } = await import('react');
-    const Blank =
-      style === 'poster'
-        ? (await import('@/features/poster/entry-blank/PosterEntryBlankDocument'))
-            .PosterEntryBlankDocument
-        : (await import('@/features/magazine/entry-blank/MagazineEntryBlankDocument'))
-            .MagazineEntryBlankDocument;
-    return createElement(Blank, props);
+    const Blank = {
+      poster: async () =>
+        (await import('@/features/poster/entry-blank/PosterEntryBlankDocument'))
+          .PosterEntryBlankDocument,
+      magazine: async () =>
+        (await import('@/features/magazine/entry-blank/MagazineEntryBlankDocument'))
+          .MagazineEntryBlankDocument,
+      fieldGuide: async () =>
+        (await import('@/features/fieldGuide/entry-blank/FieldGuideEntryBlankDocument'))
+          .FieldGuideEntryBlankDocument,
+    }[style];
+    return createElement(await Blank(), props);
   });
   return { pages, props };
 }
@@ -71,7 +87,11 @@ async function render(style: 'poster' | 'magazine', registryId: string, trials: 
 const squash = (text: string) => text.replace(/[\s-]+/g, '');
 const textOf = (pages: PdfPage[]) => squash(pages.flatMap(p => p.words.map(w => w.str)).join(''));
 
-describe.each(['poster', 'magazine'] as const)('%s entry blank on paper', style => {
+const LONG_SHOW =
+  'The Twenty-Fifth Anniversary Invitational Winter Scent Work Classic and Versatility Weekend';
+const LONG_CLUB = 'The Greater Northeastern Oklahoma and Southwestern Missouri Scent Work Club';
+
+describe.each(['poster', 'magazine', 'fieldGuide'] as const)('%s entry blank on paper', style => {
   it.each([
     ['AKC', 2],
     ['UKC', 2],
@@ -98,4 +118,15 @@ describe.each(['poster', 'magazine'] as const)('%s entry blank on paper', style 
     },
     30_000
   );
+
+  it('keeps a very long show and club name on the sheet', async () => {
+    const { pages } = await render(style, 'AKC', 4, true);
+    expect(pages.length).toBeLessThanOrEqual(2);
+    for (const page of pages) {
+      for (const word of page.words) {
+        expect(word.x + word.width).toBeLessThanOrEqual(page.width);
+        expect(word.top + word.height).toBeLessThanOrEqual(page.height);
+      }
+    }
+  }, 30_000);
 });

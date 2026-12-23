@@ -32,6 +32,10 @@ export interface PageEmailTheme {
   headingStyle: string;
   cardBorder: string;
   buttonStyle: string;
+  /** Text on `bar`, for a style whose bar is the club's own color. */
+  onBar?: string;
+  /** A style whose headings are not serif. */
+  headFont?: string;
 }
 
 /** Only a hosted image: mail clients block the `data:` URLs uploaded logos are stored as. */
@@ -44,8 +48,10 @@ export function emailRow(inner: string, style = 'padding-top:20px;', attrs = '')
   return `<tr><td class="mk-pad" ${attrs} style="padding-left:32px;padding-right:32px;${style}">${inner}</td></tr>`;
 }
 
+const headFont = (theme: PageEmailTheme) => theme.headFont ?? HEAD_FONT;
+
 function heading(theme: PageEmailTheme, title: string): string {
-  return `<div style="font-family:${HEAD_FONT};font-size:19px;font-weight:bold;padding-bottom:4px;margin-bottom:10px;${theme.headingStyle}">${title}</div>`;
+  return `<div style="font-family:${headFont(theme)};font-size:19px;font-weight:bold;padding-bottom:4px;margin-bottom:10px;${theme.headingStyle}">${title}</div>`;
 }
 
 function runsTable(theme: PageEmailTheme, runs: ConfirmationEmailRunRow[]): string {
@@ -59,11 +65,11 @@ function runsTable(theme: PageEmailTheme, runs: ConfirmationEmailRunRow[]): stri
   const rows = runs
     .map(
       r => `<tr>
-  <td style="${cell}font-family:${HEAD_FONT};font-size:17px;font-weight:bold;color:${theme.accent};">${esc(r.numeral)}</td>
+  <td style="${cell}font-family:${headFont(theme)};font-size:17px;font-weight:bold;color:${theme.accent};">${esc(r.numeral)}</td>
   <td style="${cell}">${esc(r.dayLabel)}</td>
   <td style="${cell}font-weight:bold;">${esc(r.classLabel)}<div class="mk-narrow" style="display:none;mso-hide:all;font-weight:normal;">Judge: ${esc(r.judgeName)}</div></td>
   <td class="mk-wide" style="${cell}">${esc(r.judgeName)}</td>
-  <td align="right" style="${cell}font-family:${HEAD_FONT};font-size:17px;font-weight:bold;">${r.armband ? esc(r.armband) : '—'}</td>
+  <td align="right" style="${cell}font-family:${headFont(theme)};font-size:17px;font-weight:bold;">${r.armband ? esc(r.armband) : '—'}</td>
 </tr>`
     )
     .join('');
@@ -79,12 +85,12 @@ function dogCard(theme: PageEmailTheme, data: ConfirmationEmailBaseData, dogLine
     .join(' · ');
   return emailRow(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${theme.panel};border:${theme.cardBorder};"><tr><td style="padding:14px;">
   ${heading(theme, 'The dog')}
-  <div style="font-family:${HEAD_FONT};font-size:22px;font-weight:bold;line-height:1.2;">${esc(data.dogName)}</div>
+  <div style="font-family:${headFont(theme)};font-size:22px;font-weight:bold;line-height:1.2;">${esc(data.dogName)}</div>
   ${dogLine ? `<div style="font-family:${BODY_FONT};font-size:13px;margin:4px 0 12px;">${esc(dogLine)}</div>` : ''}
   ${runsTable(theme, data.runs)}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
     <td style="padding-top:10px;font-family:${BODY_FONT};font-size:13px;">${esc(count)}</td>
-    <td align="right" style="padding-top:10px;font-family:${HEAD_FONT};font-size:22px;font-weight:bold;color:${theme.accent};">${esc(data.totalFeesFormatted)}</td>
+    <td align="right" style="padding-top:10px;font-family:${headFont(theme)};font-size:22px;font-weight:bold;color:${theme.accent};">${esc(data.totalFeesFormatted)}</td>
   </tr></table>
 </td></tr></table>`);
 }
@@ -148,7 +154,7 @@ export function renderPageMatchedEmail(args: {
   const signoff =
     data.trialChairName || data.trialChairTitle
       ? emailRow(
-          `<div style="font-family:${BODY_FONT};font-size:16px;line-height:1.6;">See you on trial day,${data.trialChairName ? `<br/><b style="font-family:${HEAD_FONT};font-size:19px;">${esc(data.trialChairName)}</b>` : ''}${data.trialChairTitle ? `<br/><b style="color:${theme.accent};">${esc(data.trialChairTitle)}</b>` : ''}</div>`,
+          `<div style="font-family:${BODY_FONT};font-size:16px;line-height:1.6;">See you on trial day,${data.trialChairName ? `<br/><b style="font-family:${headFont(theme)};font-size:19px;">${esc(data.trialChairName)}</b>` : ''}${data.trialChairTitle ? `<br/><b style="color:${theme.accent};">${esc(data.trialChairTitle)}</b>` : ''}</div>`,
           'padding-top:24px;'
         )
       : '';
@@ -183,8 +189,8 @@ ${withdraw(theme, data)}
 ${cta}
 ${signoff}
 <tr><td style="height:24px;line-height:24px;font-size:0;">&nbsp;</td></tr>
-<tr><td class="mk-pad" bgcolor="${theme.bar}" style="padding:22px 32px;background:${theme.bar};color:#f4efe0;">
-  <div style="font-family:${HEAD_FONT};font-size:17px;font-weight:bold;">${esc(data.clubName)}</div>
+<tr><td class="mk-pad" bgcolor="${theme.bar}" style="padding:22px 32px;background:${theme.bar};color:${theme.onBar ?? '#f4efe0'};">
+  <div style="font-family:${headFont(theme)};font-size:17px;font-weight:bold;">${esc(data.clubName)}</div>
   <div style="font-family:${BODY_FONT};font-size:12px;line-height:1.6;margin-top:6px;">${fine}</div>
 </td></tr>
 </table>

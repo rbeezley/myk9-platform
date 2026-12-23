@@ -59,7 +59,7 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
     const element = STYLED_RECEIPT_BY_STYLE.fieldGuide(BASE_PROPS, { brandColor: null });
     const { container } = render(element);
     expect(container.querySelector('[data-field-guide]')).not.toBeNull();
-    expect(container.textContent).toContain('SUBMITTED');
+    expect(container.textContent).toContain('Entry submitted');
   });
 
   it('does not overclaim confirmation/payment across styled receipts', () => {

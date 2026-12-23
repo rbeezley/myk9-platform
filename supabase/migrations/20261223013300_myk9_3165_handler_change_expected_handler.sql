@@ -36,7 +36,9 @@ DECLARE
   v_existing_handler text;
   v_existing_handler_id uuid;
   v_is_official boolean;
-  v_owns boolean;
+  v_dog_id uuid;
+  v_owner_id uuid;
+  v_co_owner_id uuid;
   v_clear boolean;
   v_version integer;
 BEGIN
@@ -53,8 +55,8 @@ BEGIN
 
   -- Locked until commit: every check below and the write see the same row, so a change made at
   -- the same moment by someone else cannot slip between them.
-  SELECT e.show_id, e.handler, e.handler_id
-    INTO v_show_id, v_existing_handler, v_existing_handler_id
+  SELECT e.show_id, e.dog_id, e.handler, e.handler_id
+    INTO v_show_id, v_dog_id, v_existing_handler, v_existing_handler_id
     FROM public.entries e
    WHERE e.id = p_entry_id
      FOR UPDATE;
@@ -77,29 +79,29 @@ BEGIN
       END IF;
     END IF;
   ELSE
-    SELECT COALESCE(v_existing_handler_id = v_person_id, FALSE)
-           OR COALESCE(d.owner_id = v_person_id, FALSE)
-           OR COALESCE(d.co_owner_id = v_person_id, FALSE)
-      INTO v_owns
-      FROM public.entries e
-      JOIN public.dogs d ON d.id = e.dog_id
-     WHERE e.id = p_entry_id;
+    -- One read of the dog, held until commit: who may make the change and who may be named
+    -- are decided from the same owners.
+    SELECT d.owner_id, d.co_owner_id
+      INTO v_owner_id, v_co_owner_id
+      FROM public.dogs d
+     WHERE d.id = v_dog_id
+       FOR SHARE;
 
-    IF p_handler_id IS NOT NULL AND NOT EXISTS (
-      SELECT 1
-        FROM public.entries e
-        JOIN public.dogs d ON d.id = e.dog_id
-       WHERE e.id = p_entry_id
-         AND (
-           p_handler_id IN (v_person_id, d.owner_id, d.co_owner_id)
-           OR p_handler_id = v_existing_handler_id
-         )
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Not authorized: caller does not own entry %', p_entry_id
+        USING ERRCODE = '42501';
+    END IF;
+
+    IF p_handler_id IS NOT NULL AND NOT COALESCE(
+      p_handler_id IN (v_person_id, v_owner_id, v_co_owner_id)
+        OR p_handler_id = v_existing_handler_id,
+      FALSE
     ) THEN
       RAISE EXCEPTION 'Not authorized: caller cannot assign handler %', p_handler_id
         USING ERRCODE = '42501';
     END IF;
 
-    IF v_owns IS NOT TRUE THEN
+    IF NOT COALESCE(v_person_id IN (v_existing_handler_id, v_owner_id, v_co_owner_id), FALSE) THEN
       RAISE EXCEPTION 'Not authorized: caller does not own entry %', p_entry_id
         USING ERRCODE = '42501';
     END IF;

@@ -119,6 +119,44 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
   const savedWrites = () =>
     updateClass.mock.calls.map(call => [call[0], call[1].scoresOnPaper]).sort();
 
+  const expectPressed = (name: 'On paper' | 'On a phone') => {
+    const other = name === 'On paper' ? 'On a phone' : 'On paper';
+    expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: other })).toHaveAttribute('aria-pressed', 'false');
+  };
+  const expectDraftOnly = () => {
+    expect(updateClass).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  };
+
+  // The buttons are the only feedback for an unsaved choice.
+  it('presses the drafted choice in one tap, for this class and with the box checked', async () => {
+    setShow(true);
+    const { user } = renderField(judgeClasses());
+    expectPressed('On a phone');
+
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    expectPressed('On paper');
+    await user.click(screen.getByRole('button', { name: 'On a phone' }));
+    expectPressed('On a phone');
+
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    expectPressed('On paper');
+    await user.click(screen.getByRole('button', { name: 'On a phone' }));
+    expectPressed('On a phone');
+    expectDraftOnly();
+  });
+
+  it('drops the draft when the stored way is picked again', async () => {
+    setShow(true);
+    const { user } = renderField(judgeClasses());
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    await user.click(screen.getByRole('button', { name: 'On a phone' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(updateClass).not.toHaveBeenCalled();
+  });
+
   it("writes the judge's still-open classes, the way the buttons show, when the box is checked", async () => {
     setShow(true);
     const { user } = renderField(judgeClasses());

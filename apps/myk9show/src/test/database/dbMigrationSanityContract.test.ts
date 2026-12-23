@@ -161,7 +161,7 @@ describe('DB migration sanity contracts', () => {
     // read its body from the newest migration that redefines it — otherwise
     // these assertions validate SQL the database no longer runs.
     const { sql: functionSql } = latestMigrationContaining(
-      /CREATE OR REPLACE FUNCTION public\.refresh_class_scoring_state/i
+      /CREATE OR REPLACE FUNCTION public\.refresh_class_scoring_state\(/i
     );
     const refreshFunction = sliceBetween(
       functionSql,
@@ -215,7 +215,7 @@ describe('DB migration sanity contracts', () => {
 
   it('does not issue no-op placement updates for entries that are already clear', () => {
     const { sql } = latestMigrationContaining(
-      /CREATE OR REPLACE FUNCTION public\.refresh_class_scoring_state/i
+      /CREATE OR REPLACE FUNCTION public\.refresh_class_scoring_state\(/i
     );
     const refreshFunction = sliceBetween(
       sql,

@@ -54,7 +54,7 @@ function options(registryId: string, trialCount: number) {
 }
 
 async function render(
-  style: 'poster' | 'magazine' | 'monogram',
+  style: 'poster' | 'magazine' | 'monogram' | 'heritage',
   registryId: string,
   trials: number
 ) {
@@ -68,8 +68,11 @@ async function render(
         : style === 'magazine'
           ? (await import('@/features/magazine/entry-blank/MagazineEntryBlankDocument'))
               .MagazineEntryBlankDocument
-          : (await import('@/features/monogram/entry-blank/MonogramEntryBlankDocument'))
-              .MonogramEntryBlankDocument;
+          : style === 'monogram'
+            ? (await import('@/features/monogram/entry-blank/MonogramEntryBlankDocument'))
+                .MonogramEntryBlankDocument
+            : (await import('@/features/heritage/entry-blank/HeritageEntryBlankDocument'))
+                .HeritageEntryBlankDocument;
     return createElement(Blank, props);
   });
   return { pages, props };
@@ -78,31 +81,34 @@ async function render(
 const squash = (text: string) => text.replace(/[\s-]+/g, '');
 const textOf = (pages: PdfPage[]) => squash(pages.flatMap(p => p.words.map(w => w.str)).join(''));
 
-describe.each(['poster', 'magazine', 'monogram'] as const)('%s entry blank on paper', style => {
-  it.each([
-    ['AKC', 2],
-    ['UKC', 2],
-    ['ASCA', 2],
-    ['AKC', 6],
-    ['ASCA', 6],
-  ])(
-    '%s with %i trials: whole agreement, nothing off the page, at most two pages',
-    async (registryId, trials) => {
-      const { pages, props } = await render(style, registryId, trials);
-      console.log(style, registryId, trials, 'pages', pages.length);
-      expect(pages.length).toBeLessThanOrEqual(2);
-      for (const page of pages) {
-        for (const word of page.words) {
-          expect(word.top + word.height).toBeLessThanOrEqual(page.height);
-          expect(word.top).toBeGreaterThanOrEqual(0);
-          expect(word.x).toBeGreaterThanOrEqual(0);
-          expect(word.x + word.width).toBeLessThanOrEqual(page.width);
+describe.each(['poster', 'magazine', 'monogram', 'heritage'] as const)(
+  '%s entry blank on paper',
+  style => {
+    it.each([
+      ['AKC', 2],
+      ['UKC', 2],
+      ['ASCA', 2],
+      ['AKC', 6],
+      ['ASCA', 6],
+    ])(
+      '%s with %i trials: whole agreement, nothing off the page, at most two pages',
+      async (registryId, trials) => {
+        const { pages, props } = await render(style, registryId, trials);
+        console.log(style, registryId, trials, 'pages', pages.length);
+        expect(pages.length).toBeLessThanOrEqual(2);
+        for (const page of pages) {
+          for (const word of page.words) {
+            expect(word.top + word.height).toBeLessThanOrEqual(page.height);
+            expect(word.top).toBeGreaterThanOrEqual(0);
+            expect(word.x).toBeGreaterThanOrEqual(0);
+            expect(word.x + word.width).toBeLessThanOrEqual(page.width);
+          }
         }
-      }
-      const text = textOf(pages);
-      expect(text).toContain(squash(props.agreementText));
-      expect(text).toContain(squash('Where to send it'));
-    },
-    30_000
-  );
-});
+        const text = textOf(pages);
+        expect(text).toContain(squash(props.agreementText));
+        expect(text).toContain(squash('Where to send it'));
+      },
+      30_000
+    );
+  }
+);

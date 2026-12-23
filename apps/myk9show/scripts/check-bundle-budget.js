@@ -260,6 +260,7 @@ export const PDF_CHUNK_POLICY = {
     /^pdfFonts$/, // font registration the entry-blank documents import
     /^PageMatchedEntryBlank$/, // shared by the Poster and Magazine entry-blank documents
     /^MonogramPdfParts$/, // Monogram mark: its entry blank and the premium chunks, all lazy
+    /^HeritagePdfParts$/, // Heritage crest: its entry blank and the premium chunks, all lazy
     /^publishExperience$/, // premium publish (MYK9-844), dynamic
     /^PremiumPdfDownloadLink$/, // premium editor PDF buttons, React.lazy
     /^(AKC|UKC)PremiumTemplate$/, // templates shared by the two premium chunks above

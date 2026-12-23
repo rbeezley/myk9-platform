@@ -1,6 +1,4 @@
-import { HeritageSectionFolio } from '../../components/HeritageSectionFolio';
-import { HeritageHeading } from '../../components/HeritageHeading';
-import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
+import { HeritageSectionHead } from '../../components/HeritageSectionHead';
 import { useRevealOnScroll } from '../../hooks/useRevealOnScroll';
 import type { HeritageJudge } from '../types';
 
@@ -22,7 +20,7 @@ function JudgeCard({ judge }: { judge: HeritageJudge }) {
           {judge.trials.join(' · ')}
         </p>
       )}
-      <HeritageHeading level={3}>{judge.name}</HeritageHeading>
+      <h3 className="text-2xl">{judge.name}</h3>
       {judge.city && (
         <p
           className="text-sm italic"
@@ -48,16 +46,12 @@ export function JudgesSection({ judges }: JudgesSectionProps) {
   if (!judges.length) return null;
 
   return (
-    <section id="judges" className="mx-auto max-w-4xl px-6 py-16">
+    <section id="judges" className="mx-auto max-w-4xl px-6 py-10">
       <div
         ref={ref}
         className={`hl-section-head flex flex-col items-center gap-8 ${revealed ? 'in' : ''}`}
       >
-        <div className="flex items-center gap-3">
-          <HeritageSectionFolio numeral="II" />
-          <HeritageHeading level={2}>Judges</HeritageHeading>
-        </div>
-        <HeritageOrnamentRule className="w-48" />
+        <HeritageSectionHead title="Judges" />
         <div
           className={`grid w-full gap-6 ${judges.length === 1 ? 'grid-cols-1 max-w-sm mx-auto' : 'grid-cols-1 sm:grid-cols-2'}`}
         >

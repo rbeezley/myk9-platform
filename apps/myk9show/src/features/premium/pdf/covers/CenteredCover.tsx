@@ -5,26 +5,16 @@
 import { Image, Page, Text, View } from '@react-pdf/renderer';
 import { getRegistry } from '@/features/registries';
 import type { CoverContext } from './coverContext';
-import { coverLogo, coverTitleSize } from './coverFacts';
+import { coverLogo, coverTitleSize, offeredNames } from './coverFacts';
 import { PdfFooter } from '../PdfFooter';
 import { MonogramMark, MonogramRule } from '../MonogramPdfParts';
 import { buildMonogram } from '../../../monogram/utils/buildMonogram';
-
-/** Elements in the order the trials list them, and every level offered. */
-function offered(ctx: CoverContext) {
-  const classes = ctx.data.trials.flatMap(trial => trial.classes);
-  const unique = (values: string[]) => [...new Set(values.map(v => v.trim()).filter(Boolean))];
-  return {
-    elements: unique(classes.map(cls => cls.element)),
-    levels: unique(classes.map(cls => cls.level)),
-  };
-}
 
 export function renderCenteredCover(ctx: CoverContext) {
   const { t, data, facts, dateRange, club, venue } = ctx;
   const letters = buildMonogram(facts.clubName ?? facts.showName, 4);
   const logo = coverLogo(ctx);
-  const { elements, levels } = offered(ctx);
+  const { elements, levels } = offeredNames(ctx);
   const { preEntry, dayOf } = facts.fees;
   const closes = facts.entry.closes ?? '';
   const trials = facts.trials.length;

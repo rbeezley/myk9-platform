@@ -18,6 +18,8 @@ vi.mock('@react-pdf/renderer', () => ({
     <span>{children}</span>
   ),
   Image: () => null,
+  Svg: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  Path: () => null,
   StyleSheet: { create: (s: unknown) => s },
   Font: { register: vi.fn(), registerHyphenationCallback: vi.fn() },
   PDFDownloadLink: ({ children }: { children: (p: { loading: boolean }) => React.ReactNode }) =>
@@ -74,28 +76,19 @@ describe('HeritageEntryBlankDocument', () => {
   it('renders club name in the header', () => {
     const props = buildEntryBlankProps(BASE_OPTS);
     render(<HeritageEntryBlankDocument {...props} />);
-    expect(screen.getByText('Bexar County Kennel Club')).toBeTruthy();
+    expect(screen.getAllByText(/Bexar County Kennel Club/).length).toBeGreaterThan(0);
   });
 
-  it('renders §I section folio', () => {
+  it('numbers the sections and asks for one level per element', () => {
     const props = buildEntryBlankProps(BASE_OPTS);
     render(<HeritageEntryBlankDocument {...props} />);
-    expect(screen.getByText('§ I')).toBeTruthy();
+    expect(screen.getByText('1. Particulars of the dog')).toBeTruthy();
+    expect(screen.getByText('2. Classes entered')).toBeTruthy();
+    expect(screen.getByText(/Mark one level for each element entered/)).toBeTruthy();
+    expect(screen.getByText('how many')).toBeTruthy();
   });
 
-  it('renders §II section folio', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<HeritageEntryBlankDocument {...props} />);
-    expect(screen.getByText('§ II')).toBeTruthy();
-  });
-
-  it('renders §III section folio', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<HeritageEntryBlankDocument {...props} />);
-    expect(screen.getByText('§ III')).toBeTruthy();
-  });
-
-  it('renders §V agreement section with certify text', () => {
+  it('renders the agreement section with certify text', () => {
     const props = buildEntryBlankProps(BASE_OPTS);
     render(<HeritageEntryBlankDocument {...props} />);
     // First paragraph of AKC agreement starts with "I certify"
@@ -109,7 +102,7 @@ describe('HeritageEntryBlankDocument', () => {
     expect(screen.getByText('James Nakamura')).toBeTruthy();
   });
 
-  it('renders trial judge name in §II', () => {
+  it('renders trial judge name in the class grid', () => {
     const props = buildEntryBlankProps(BASE_OPTS);
     render(<HeritageEntryBlankDocument {...props} />);
     expect(screen.getByText('C. Beagles')).toBeTruthy();

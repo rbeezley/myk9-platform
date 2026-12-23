@@ -144,15 +144,16 @@ export const STYLE_TOKENS: Record<PremiumStyle, StyleTokens> = {
     bodyLayout: 'fieldguide',
   },
   heritage: {
+    // MYK9-3401: the public Heritage page's faces and colors.
     displayFont: 'Cormorant Garamond',
     bodyFont: 'EB Garamond',
     boldWeight: 700,
-    accentColor: '#29200f', // Ink
-    secondaryColor: '#b08948', // Gold
-    surfaceColor: '#f4ecd8', // Ivory
-    textColor: '#29200f',
-    accentDeep: '#7a1f1f', // Oxblood
-    pagePadding: 64,
+    accentColor: '#1a1612', // Ink
+    secondaryColor: '#6e5130', // Old gold
+    surfaceColor: '#f8f4ea', // Paper
+    textColor: '#1a1612',
+    accentDeep: '#8a1818', // Claret
+    pagePadding: 56,
     bodyFontSize: 11,
     coverStyle: 'engraved',
     bodyLayout: 'standard',
@@ -207,17 +208,13 @@ export function resolveTokens(style: PremiumStyle, opts?: ResolveTokensOptions):
   const canonical = LEGACY_STYLE_MAP[style as string] ?? style;
   const base = STYLE_TOKENS[canonical] ?? MONOGRAM_TOKENS;
   if (!opts?.inkSaver) return base;
-  return { ...base, ...INK_SAVER_PALETTE };
+  return {
+    ...base,
+    ...INK_SAVER_PALETTE,
+    ...(base.accentDeep && { accentDeep: INK_SAVER_PALETTE.accentColor }),
+  };
 }
 
 export interface BuildStylesOptions {
   inkSaver?: boolean;
-}
-
-// Roman numeral helper for cover folios. Only supports 1–10 today; falls back
-// to a decimal string for anything outside the lookup table.
-const ROMAN_NUMERALS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-
-export function numberToRoman(n: number): string {
-  return ROMAN_NUMERALS[n] ?? String(n);
 }

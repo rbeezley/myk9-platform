@@ -12,7 +12,7 @@ const WIZARD_URL = '/shows/show-1/register';
 describe('Heritage entry CTAs', () => {
   describe('StickyNav', () => {
     it('renders the enter link when classes are ready', () => {
-      render(<StickyNav clubName="Heritage Kennel Club" entryWizardUrl={WIZARD_URL} />);
+      render(<StickyNav entryWizardUrl={WIZARD_URL} />);
 
       const link = screen.getByRole('link', { name: /enter this show/i });
       expect(link).toHaveAttribute('href', WIZARD_URL);
@@ -22,11 +22,7 @@ describe('Heritage entry CTAs', () => {
     it('replaces the enter link with a fallback when classes are not ready', () => {
       render(
         <PendingEntryCopyProvider value={NO_CLASSES_COPY}>
-          <StickyNav
-            clubName="Heritage Kennel Club"
-            entryWizardUrl={WIZARD_URL}
-            canEnterOnline={false}
-          />
+          <StickyNav entryWizardUrl={WIZARD_URL} canEnterOnline={false} />
         </PendingEntryCopyProvider>
       );
 
@@ -35,14 +31,7 @@ describe('Heritage entry CTAs', () => {
     });
 
     it('shows closed-entry copy when entries are closed', () => {
-      render(
-        <StickyNav
-          clubName="Heritage Kennel Club"
-          entryWizardUrl={WIZARD_URL}
-          canEnterOnline={false}
-          entryClosed
-        />
-      );
+      render(<StickyNav entryWizardUrl={WIZARD_URL} canEnterOnline={false} entryClosed />);
 
       expect(screen.queryByRole('link', { name: /enter this show/i })).not.toBeInTheDocument();
       expect(screen.getByText(/entries closed/i)).toBeInTheDocument();
@@ -51,11 +40,9 @@ describe('Heritage entry CTAs', () => {
   });
 
   describe('HeroBlock', () => {
-    // MYK9-633: HeroBlock no longer renders its own "Enter this show" link
-    // — it duplicated the header (StickyNav) CTA. The header CTA is the
-    // page's one entry action, so this section only ever shows the "why
-    // entry isn't available yet" copy.
-    it('never renders an enter link, regardless of canEnterOnline', () => {
+    // MYK9-3401: the invitation carries the page's Enter button; the strip offers it only once
+    // that one has scrolled away, so there is still one on screen at a time (MYK9-633).
+    it('renders the enter link while entries are available', () => {
       render(
         <HeroBlock
           clubName="Heritage Kennel Club"
@@ -64,14 +51,17 @@ describe('Heritage entry CTAs', () => {
           entryCloseDate={null}
           trialStartDate="2026-06-12"
           trialEndDate="2026-06-14"
-          venueName="Show Grounds"
-          venueCity="Austin"
+          venue="Austin, TX"
+          entryWizardUrl={WIZARD_URL}
           timezone="America/Chicago"
           classesHref={null}
         />
       );
 
-      expect(screen.queryByRole('link', { name: /enter this show/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /enter this show/i })).toHaveAttribute(
+        'href',
+        WIZARD_URL
+      );
       expect(screen.queryByText(/no classes are assigned yet/i)).not.toBeInTheDocument();
     });
 
@@ -85,8 +75,8 @@ describe('Heritage entry CTAs', () => {
             entryCloseDate={null}
             trialStartDate="2026-06-12"
             trialEndDate="2026-06-14"
-            venueName="Show Grounds"
-            venueCity="Austin"
+            venue="Austin, TX"
+            entryWizardUrl={WIZARD_URL}
             timezone="America/Chicago"
             classesHref={null}
             canEnterOnline={false}
@@ -107,12 +97,11 @@ describe('Heritage entry CTAs', () => {
           entryCloseDate="2020-01-01"
           trialStartDate="2026-06-12"
           trialEndDate="2026-06-14"
-          venueName="Show Grounds"
-          venueCity="Austin"
+          venue="Austin, TX"
+          entryWizardUrl={WIZARD_URL}
           timezone="America/Chicago"
           classesHref={null}
           canEnterOnline={false}
-          entryClosed
         />
       );
 

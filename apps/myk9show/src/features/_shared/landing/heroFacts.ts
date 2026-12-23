@@ -1,11 +1,17 @@
-/** The hero facts the shared landing data does not already carry (MYK9-3400). */
-import type { LandingJudge } from '@/features/_shared/landing/landingData';
-import type { OfferedClassesTrial } from '@/features/_shared/landing/offeredClasses';
+/** The hero facts a style's invitation sets large, beyond the shared landing data (MYK9-3400, 3401). */
+import type { LandingData, LandingJudge } from './landingData';
+import type { OfferedClassesTrial } from './offeredClasses';
 import type { Show } from '@/types/show-types';
 import { formatVenueAddress } from '@/utils/venueMaps';
 import { publicVenueLines } from '../../../../../../supabase/functions/_shared/showPublicFacts.ts';
-import type { MonogramHeroFee } from './sections/HeroBlock';
-import type { MonogramLandingData } from './types';
+
+export interface HeroFee {
+  amount: string;
+  /** The day-of price, when it differs. */
+  dayOf?: string | null;
+  /** Some classes carry their own price. */
+  classesDiffer?: boolean;
+}
 
 /** Lowest to highest, across the registries' scent work levels. */
 const LEVEL_ORDER = ['novice', 'advanced', 'excellent', 'superior', 'master', 'detective', 'elite'];
@@ -32,8 +38,8 @@ function classFeesDiffer(show: Show | null | undefined): boolean {
 
 function heroFee(
   show: Show | null | undefined,
-  data: Pick<MonogramLandingData, 'feeToday' | 'fees'>
-): MonogramHeroFee | null {
+  data: Pick<LandingData, 'feeToday' | 'fees'>
+): HeroFee | null {
   const amount = data.feeToday ?? data.fees[0]?.amount;
   if (!amount) return null;
   const later = data.fees.find(fee => fee.label === 'Day-of entry');
@@ -85,7 +91,7 @@ export function judgesByTrial(judges: LandingJudge[]): Map<string, string> {
 
 export function heroFacts(
   show: Show | null | undefined,
-  data: Pick<MonogramLandingData, 'feeToday' | 'fees'>,
+  data: Pick<LandingData, 'feeToday' | 'fees'>,
   offered: OfferedClassesTrial[]
 ) {
   const elements = offered.flatMap(trial => trial.elements);

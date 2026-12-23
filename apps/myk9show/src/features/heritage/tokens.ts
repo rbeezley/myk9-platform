@@ -1,5 +1,5 @@
 /**
- * Heritage design tokens — colors, spacing, ornaments.
+ * Heritage design tokens — colors, ornaments.
  *
  * Source: docs/design_handoff_heritage/README.md §Design Tokens.
  * The premium PDF Style 8 uses the same palette via features/premium/pdf/pdfTokens.ts;
@@ -11,10 +11,10 @@ export const heritageColors = {
   paper: '#f8f4ea',
   /** Primary text, borders, dark headings. */
   ink: '#1a1612',
-  /** Accent / italic highlights / corner dots / footer headers. */
+  /** Accent / italic highlights / footer headers. */
   claret: '#8a1818',
-  /** Secondary rules, dotted underlines, panel borders. */
-  gold: '#8a6a45',
+  /** Secondary rules, panel borders. */
+  gold: '#6e5130',
   /** Italic muted text, captions, labels. */
   quill: '#6b4f3a',
   /** Lighter gold for accents on the dark ink band — 5.2:1 on ink (AA). */
@@ -32,29 +32,10 @@ export const heritageColors = {
 export type HeritageColorToken = keyof typeof heritageColors;
 
 /**
- * Vertical rhythm. The handoff specifies 48px between sections and 72px page
- * horizontal padding for the desktop layout. Mobile reductions live in the
- * landing page's responsive layer (Phase 2 §13.1).
- */
-export const heritageSpacing = {
-  sectionPaddingY: 48,
-  pageGutterX: 72,
-  /** Engraved double-border outer/inner stroke + gap (1 / 6 / 1 px). */
-  doubleBorderOuter: 1,
-  doubleBorderGap: 6,
-  doubleBorderInner: 1,
-  /** Corner dot radius range used on engraved frames (4–7 px per handoff). */
-  cornerDotMinRadius: 4,
-  cornerDotMaxRadius: 7,
-} as const;
-
-/**
  * Ornament glyphs. The diamond ✦ (U+2726) is the centerpiece of horizontal rules.
- * Section folios use the section-sign § followed by a roman numeral.
  */
 export const heritageOrnaments = {
   diamond: '✦',
-  sectionSign: '§',
 } as const;
 
 /**

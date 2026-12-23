@@ -34,6 +34,10 @@ export interface PageEmailTheme {
   buttonStyle: string;
   /** A light footer in place of the `bar` band. `style` sets its text color and alignment. */
   footer?: { background: string; style: string };
+  /** Words before the total, for a style that names it. */
+  totalPrefix?: string;
+  /** Set when the masthead already states the confirmation number. */
+  hideReceipt?: boolean;
 }
 
 /** Only a hosted image: mail clients block the `data:` URLs uploaded logos are stored as. */
@@ -75,7 +79,7 @@ function runsTable(theme: PageEmailTheme, runs: ConfirmationEmailRunRow[]): stri
 function dogCard(theme: PageEmailTheme, data: ConfirmationEmailBaseData, dogLine: string): string {
   const count = [
     formatRunCountLabel(data.runCount),
-    data.receiptNumber ? `Receipt ${data.receiptNumber}` : null,
+    data.receiptNumber && !theme.hideReceipt ? `Receipt ${data.receiptNumber}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -86,7 +90,7 @@ function dogCard(theme: PageEmailTheme, data: ConfirmationEmailBaseData, dogLine
   ${runsTable(theme, data.runs)}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
     <td style="padding-top:10px;font-family:${BODY_FONT};font-size:13px;">${esc(count)}</td>
-    <td align="right" style="padding-top:10px;font-family:${HEAD_FONT};font-size:22px;font-weight:bold;color:${theme.accent};">${esc(data.totalFeesFormatted)}</td>
+    <td align="right" style="padding-top:10px;font-family:${HEAD_FONT};font-size:22px;font-weight:bold;color:${theme.accent};">${theme.totalPrefix ? `<span style="font-size:13px;color:${theme.ink};">${theme.totalPrefix}</span> ` : ''}${esc(data.totalFeesFormatted)}</td>
   </tr></table>
 </td></tr></table>`);
 }

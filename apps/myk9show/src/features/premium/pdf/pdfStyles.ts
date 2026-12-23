@@ -13,7 +13,6 @@ export {
   STYLE_ORG_SUPPORT,
   INK_SAVER_PALETTE,
   resolveTokens,
-  numberToRoman,
 } from './pdfTokens';
 
 export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
@@ -129,11 +128,15 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
   const magazine = style === 'magazine';
   // MYK9-3400: Monogram inside pages sit on ivory, with italic serif headings over an ink rule.
   const monogram = style === 'monogram';
+  // MYK9-3401: Heritage sits on paper, with claret serif headings over a claret rule.
+  const heritage = style === 'heritage';
+  const claret = t.accentDeep ?? t.accentColor;
   return StyleSheet.create({
     ...sheet,
     page: {
       ...sheet.page,
-      backgroundColor: magazine || monogram ? t.surfaceColor : sheet.page.backgroundColor,
+      backgroundColor:
+        magazine || monogram || heritage ? t.surfaceColor : sheet.page.backgroundColor,
     },
     ...(monogram
       ? {
@@ -141,31 +144,49 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
           trialTitle: { ...sheet.trialTitle, color: t.textColor },
         }
       : {}),
-    sectionTitle: monogram
+    ...(heritage
+      ? {
+          label: { ...sheet.label, color: claret },
+          trialTitle: { ...sheet.trialTitle, color: t.textColor },
+        }
+      : {}),
+    sectionTitle: heritage
       ? {
           fontFamily: t.displayFont,
-          fontStyle: 'italic' as const,
-          fontSize: 15,
-          color: t.textColor,
-          borderBottomWidth: 0.75,
-          borderBottomColor: t.textColor,
+          fontWeight: 700 as const,
+          fontSize: 16,
+          color: claret,
+          borderBottomWidth: 1,
+          borderBottomColor: claret,
           paddingBottom: 3,
           marginBottom: 8,
           marginTop: 4,
         }
-      : magazine
+      : monogram
         ? {
             fontFamily: t.displayFont,
-            fontSize: 14,
-            color: t.accentColor,
+            fontStyle: 'italic' as const,
+            fontSize: 15,
+            color: t.textColor,
             borderBottomWidth: 0.75,
-            borderBottomColor: t.secondaryColor,
-            paddingBottom: 4,
-            marginBottom: 10,
+            borderBottomColor: t.textColor,
+            paddingBottom: 3,
+            marginBottom: 8,
             marginTop: 4,
           }
-        : sheet.sectionTitle,
-    divider: magazine || monogram ? { marginVertical: 8 } : sheet.divider,
+        : magazine
+          ? {
+              fontFamily: t.displayFont,
+              fontSize: 14,
+              color: t.accentColor,
+              borderBottomWidth: 0.75,
+              borderBottomColor: t.secondaryColor,
+              paddingBottom: 4,
+              marginBottom: 10,
+              marginTop: 4,
+            }
+          : sheet.sectionTitle,
+    divider: magazine || monogram || heritage ? { marginVertical: 8 } : sheet.divider,
   });
 }
 

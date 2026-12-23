@@ -1,108 +1,76 @@
 // Ensure fonts are registered before this module is imported.
-import '../../../features/premium/pdf/pdfFonts';
+import '@/features/premium/pdf/pdfFonts';
 
-import { Document, Page, Text, View } from '@react-pdf/renderer';
+import { Image, Text, View } from '@react-pdf/renderer';
+import { PageMatchedEntryBlank } from '@/features/_shared/entry-blank/PageMatchedEntryBlank';
+import { HeritageCrestMark } from '@/features/premium/pdf/HeritagePdfParts';
+import { heritageColors } from '../tokens';
 import type { EntryBlankProps } from './types';
-import { AgreementSection } from './sections/AgreementSection';
-import { ClassesEnteredSection } from './sections/ClassesEnteredSection';
-import { DogParticularsSection } from './sections/DogParticularsSection';
-import { EntryBlankHeader } from './sections/EntryBlankHeader';
-import { FeesSection } from './sections/FeesSection';
-import { MailToPanel } from './sections/MailToPanel';
-import { OrnamentRule } from './sections/pdfPrimitives';
-import { DISPLAY, INK, PAPER, QUILL } from './sections/pdfTokens';
-import { OwnerHandlerSection } from './sections/OwnerHandlerSection';
 
-// Engraved double border — two nested absolute Views matching the EngravedCover pattern.
-function EngravedFrame() {
-  const inset = 18;
-  const inner = 5;
-  return (
-    <>
-      <View
-        style={{
-          position: 'absolute',
-          top: inset,
-          left: inset,
-          right: inset,
-          bottom: inset,
-          borderWidth: 0.75,
-          borderColor: INK,
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          top: inset + inner,
-          left: inset + inner,
-          right: inset + inner,
-          bottom: inset + inner,
-          borderWidth: 0.4,
-          borderColor: INK,
-        }}
-      />
-    </>
-  );
-}
+const DISPLAY = 'Cormorant Garamond';
+const SIDE = 70;
 
+/** Heritage entry blank: one Letter page under a double-framed letterhead (MYK9-3401). */
 export function HeritageEntryBlankDocument(props: EntryBlankProps) {
-  const pad = 38;
-
-  return (
-    <Document title={`Entry Blank — ${props.showTitle}`} author={props.clubName}>
-      <Page
-        size="LETTER"
+  const header = (
+    <View style={{ borderWidth: 0.75, padding: 2.5 }}>
+      <View
         style={{
-          backgroundColor: PAPER,
-          paddingHorizontal: pad,
-          paddingVertical: pad,
-          fontFamily: 'EB Garamond',
-          fontSize: 10,
-          color: INK,
-          position: 'relative',
+          borderWidth: 0.75,
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: 10,
+          paddingVertical: 4,
         }}
       >
-        <EngravedFrame />
-
-        <View style={{ flex: 1, paddingHorizontal: 8, paddingVertical: 6 }}>
-          <EntryBlankHeader
-            clubName={props.clubName}
-            showTitle={props.showTitle}
-            licenseLanguage={props.licenseLanguage}
-            dateRange={props.dateRange}
-            entryCloseIso={props.entryCloseIso}
-          />
-
-          <DogParticularsSection dog={props.dog} />
-          <ClassesEnteredSection trials={props.trials} levelCells={props.levelCells} />
-          <OwnerHandlerSection owner={props.owner} />
-          <FeesSection fees={props.fees} />
-          <AgreementSection agreementText={props.agreementText} />
-          <MailToPanel mailTo={props.mailTo} />
-
-          {/* Footer */}
-          {props.closeDate && (
-            <>
-              <OrnamentRule />
-              <Text
-                style={{
-                  fontFamily: DISPLAY,
-                  fontStyle: 'italic',
-                  fontSize: 8,
-                  color: QUILL,
-                  textAlign: 'center',
-                  marginTop: 3,
-                }}
-              >
-                Entries must be received by{' '}
-                <Text style={{ fontStyle: 'normal', color: INK }}>{props.closeDate}</Text>
-                {props.confirmationDate ? `. Confirmations posted ${props.confirmationDate}.` : '.'}
-                {props.onlineEntryUrl ? ` Online entry available at ${props.onlineEntryUrl}` : ''}
-              </Text>
-            </>
+        <View style={{ width: SIDE }}>
+          {props.logoUrl ? (
+            <Image src={props.logoUrl} style={{ width: 40, height: 40, objectFit: 'contain' }} />
+          ) : (
+            <HeritageCrestMark clubName={props.clubName} size={40} color="#000000" />
           )}
         </View>
-      </Page>
-    </Document>
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ fontStyle: 'italic', fontSize: 9.5, textAlign: 'center' }}>
+            {props.clubName} · {props.licenseLanguage}
+          </Text>
+          <Text style={{ fontFamily: DISPLAY, fontWeight: 600, fontSize: 19, textAlign: 'center' }}>
+            {props.showTitle}
+          </Text>
+          <Text style={{ fontSize: 9 }}>{props.dateRange}</Text>
+        </View>
+        <Text
+          style={{
+            width: SIDE,
+            textAlign: 'right',
+            fontFamily: DISPLAY,
+            fontWeight: 600,
+            fontSize: 13,
+            lineHeight: 1.15,
+            color: heritageColors.claret,
+          }}
+        >
+          Official{'\n'}entry blank
+        </Text>
+      </View>
+    </View>
+  );
+
+  return (
+    <PageMatchedEntryBlank
+      {...props}
+      header={header}
+      classNote="Mark one level for each element entered"
+      countedFees
+      theme={{
+        body: 'EB Garamond',
+        display: DISPLAY,
+        accent: heritageColors.claret,
+        headingColor: heritageColors.claret,
+        ruleColor: '#000000',
+        ruleWidth: 0.75,
+        panelStyle: { borderTopWidth: 0.75, borderBottomWidth: 0.75, padding: 6 },
+      }}
+    />
   );
 }

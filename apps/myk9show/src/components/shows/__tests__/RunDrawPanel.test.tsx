@@ -75,6 +75,13 @@ describe('RunDrawPanel', () => {
 
   it('runs the draw only after the secretary confirms', async () => {
     mockState(12, null);
+    rpcMock.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'entry_draw_undo_status'
+          ? { data: { blocker: 'not run', until: null, undone: null }, error: null }
+          : { error: null }
+      )
+    );
     const user = userEvent.setup();
     render(<RunDrawPanel showId="show-1" />);
 
@@ -83,10 +90,13 @@ describe('RunDrawPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Run the draw' }));
     expect(rpcMock).not.toHaveBeenCalledWith('run_entry_draw', expect.anything());
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent("It can't be run again");
+    expect(dialog).toHaveTextContent('You can undo it once');
     await user.click(screen.getAllByRole('button', { name: 'Run the draw' }).at(-1)!);
     await waitFor(() =>
-      expect(rpcMock).toHaveBeenCalledWith('run_entry_draw', { p_show_id: 'show-1' })
+      expect(rpcMock).toHaveBeenCalledWith('run_entry_draw', {
+        p_show_id: 'show-1',
+        p_expected_request_ids: Array.from({ length: 12 }, (_, i) => `q${i}`),
+      })
     );
   });
 
@@ -212,7 +222,7 @@ describe('RunDrawPanel', () => {
 
   it("drops this device's old confirmation and asks the server again when it loads", async () => {
     window.localStorage.setItem(
-      'myk9.showEntryPhase.v2.show-1',
+      'myk9.showEntryPhase.v3.show-1',
       JSON.stringify({ phase: 'first_received', confirmedAt: '2026-12-15T10:00:00Z' })
     );
     rpcMock.mockResolvedValue({ data: null, error: new Error('offline') });
@@ -221,7 +231,7 @@ describe('RunDrawPanel', () => {
     await waitFor(() =>
       expect(rpcMock).toHaveBeenCalledWith('show_entry_phase', { p_show_id: 'show-1' })
     );
-    expect(window.localStorage.getItem('myk9.showEntryPhase.v2.show-1')).toBeNull();
+    expect(window.localStorage.getItem('myk9.showEntryPhase.v3.show-1')).toBeNull();
   });
 
   it('asks the server for the phase again each time the draw state reads successfully', async () => {
@@ -316,5 +326,21 @@ describe('RunDrawPanel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Uno (Interior Novice A) was not removed. Only this show’s secretary'
     );
+  });
+
+  it('promises no undo while it cannot tell whether one is left', async () => {
+    mockState(2, null);
+    rpcMock.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'entry_draw_undo_status' ? { error: new Error('down') } : { error: null }
+      )
+    );
+    const user = userEvent.setup();
+    render(<RunDrawPanel showId="show-1" />);
+    await user.click(await screen.findByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Run the draw' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent("It can't be run again.");
+    expect(dialog).not.toHaveTextContent('You can undo it');
   });
 });

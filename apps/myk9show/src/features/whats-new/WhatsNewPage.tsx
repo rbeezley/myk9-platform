@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { UserRole } from '@/types/auth-types';
 import { WHATS_NEW_ENTRIES, type WhatsNewEntry } from './entries';
-import { AUDIENCES, formatEntryDate, newEntryIds, visibleEntries } from './listModel';
+import { audiencesFor, formatEntryDate, newEntryIds, visibleEntries } from './listModel';
 import { markSeen, parseSeenIds, readSeenSnapshot } from './seenEntries';
 
 const LINK_CLASS =
@@ -34,7 +34,7 @@ function EntryLink({ link }: { link: NonNullable<WhatsNewEntry['link']> }) {
 }
 
 export default function WhatsNewPage() {
-  const { hasRole } = useAuthContext();
+  const { hasRole, getUserRoles } = useAuthContext();
   // Read once, before this visit is recorded, so New labels stay for the whole visit.
   const [newIds] = useState(() => newEntryIds(WHATS_NEW_ENTRIES, parseSeenIds(readSeenSnapshot())));
   const [showOlder, setShowOlder] = useState(false);
@@ -46,10 +46,12 @@ export default function WhatsNewPage() {
   const isManager = MANAGER_ROLES.some(role => hasRole(role));
   const entries = visibleEntries(WHATS_NEW_ENTRIES, newIds, showOlder);
   const hasOlder = entries.length < WHATS_NEW_ENTRIES.length;
-  const groups = AUDIENCES.map(audience => ({
-    ...audience,
-    entries: entries.filter(entry => entry.audience === audience.id),
-  })).filter(group => group.entries.length > 0);
+  const groups = audiencesFor(getUserRoles())
+    .map(audience => ({
+      ...audience,
+      entries: entries.filter(entry => entry.audience === audience.id),
+    }))
+    .filter(group => group.entries.length > 0);
 
   return (
     <PageShell maxWidth="max-w-3xl">

@@ -58,6 +58,7 @@ export interface MyShowGroup {
   showName: string;
   isShowCancelled: boolean;
   isShowUnreadable: boolean;
+  isShowHidden: boolean;
   showDate?: Date | undefined;
   showEndDate?: Date | undefined;
   location: MyEntry['location'];
@@ -131,6 +132,7 @@ function startGroup(order: MyEntry, key: string): ShowAccum {
       showName: order.showName,
       isShowCancelled: Boolean(order.isShowCancelled),
       isShowUnreadable: Boolean(order.isShowUnreadable),
+      isShowHidden: Boolean(order.isShowHidden),
       showDate: order.showDate,
       showEndDate: order.showEndDate,
       location: order.location,

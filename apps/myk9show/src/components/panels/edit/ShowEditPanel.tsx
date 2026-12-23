@@ -250,7 +250,7 @@ const ShowEditPanelSession: React.FC<
           {...(premiumPending ? { saveBlockedReason: PREMIUM_PENDING_REASON } : {})}
         >
           {/* Advisory heads-up if another staff member already has this show open. */}
-          <EditingBadge entityType="show" entityId={showId} className="mb-3" />
+          <EditingBadge entityType="show" entityId={showId} className="mx-6 mt-4" />
           {moveTrials.isOpen ? (
             <MoveTrialsView move={moveTrials} />
           ) : (

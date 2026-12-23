@@ -71,9 +71,10 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
     <Page size="LETTER" style={s.page}>
       <PdfFooter style={data.style} color={t.secondaryColor} />
       {data.style === 'magazine' && <RunningHeader facts={f} tokens={t} />}
+      {data.style === 'heritage' && <RunningHeader facts={f} tokens={t} ruleWidth={0.75} />}
       {data.style === 'monogram' && <MonogramRunningHeader data={data} facts={f} tokens={t} />}
       <Text style={s.sectionTitle}>Entry Information</Text>
-      {data.style === 'magazine' || data.style === 'monogram' ? (
+      {data.style === 'magazine' || data.style === 'monogram' || data.style === 'heritage' ? (
         <FeeBoxes facts={f} tokens={t} />
       ) : (
         <View style={s.pullQuoteRow}>
@@ -252,7 +253,14 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
               {data.style === 'monogram' && (
                 <Text style={{ fontStyle: 'italic', color: t.secondaryColor }}>{`${i + 1}  `}</Text>
               )}
-              {data.style === 'monogram' ? <Text>{trial.name}</Text> : trial.name}
+              {data.style === 'heritage' && (
+                <Text style={{ color: t.accentDeep ?? t.accentColor }}>{`${i + 1}  `}</Text>
+              )}
+              {data.style === 'monogram' || data.style === 'heritage' ? (
+                <Text>{trial.name}</Text>
+              ) : (
+                trial.name
+              )}
             </Text>
             <View style={s.row}>
               <Text style={s.label}>Date</Text>

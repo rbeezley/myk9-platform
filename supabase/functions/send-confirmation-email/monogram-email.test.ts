@@ -144,6 +144,26 @@ describe('buildMonogramHtml', () => {
     });
   });
 
+  describe('confirmation number and club mark', () => {
+    it('calls the enrollment number a confirmation number, never an entry number', () => {
+      const html = buildMonogramHtml(BASE);
+      expect(html).toContain('Your confirmation number is BCKC-2026-0427');
+      expect(html).not.toMatch(/entry number/i);
+      expect(buildMonogramHtml({ ...BASE, receiptNumber: null })).toContain('Your entry is in');
+    });
+
+    it("shows the club's logo where the initials were", () => {
+      const html = buildMonogramHtml({ ...BASE, clubLogoUrl: 'https://example.org/logo.png' });
+      expect(html).toContain('src="https://example.org/logo.png"');
+      expect(html).not.toContain('3px double');
+    });
+
+    it('darkens a light club color enough to read on the paper', () => {
+      const html = buildMonogramHtml({ ...BASE, accentColor: '#ffff00' });
+      expect(html).toContain('3px double #707000');
+    });
+  });
+
   describe('HTML escaping (XSS prevention)', () => {
     it('escapes HTML in club name', () => {
       const html = buildMonogramHtml({

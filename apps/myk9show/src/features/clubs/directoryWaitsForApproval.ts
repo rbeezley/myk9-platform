@@ -26,6 +26,20 @@ export function mayWaitForDirectory(roles: readonly UserRole[] | null | undefine
 }
 
 /**
+ * What this account's roles let it read, for the device refresh (MYK9-3418): a site
+ * admin reads the directory, staff get the server's answer, and everyone else does
+ * not, which is recorded so a later promotion is seen. `undefined` while unknown.
+ */
+export function deviceDirectoryAccess(
+  roles: readonly UserRole[] | null | undefined,
+  staffAnswer: boolean | undefined
+): boolean | undefined {
+  if (!roles) return undefined;
+  if (roles.includes(UserRole.SITE_ADMIN)) return true;
+  return mayWaitForDirectory(roles) ? staffAnswer : false;
+}
+
+/**
  * The server's answer to "may this staff member read the shared directory?", for a
  * secretary or club admin who is not a site admin. `undefined` while unknown
  * (not staff, offline, loading or failed).

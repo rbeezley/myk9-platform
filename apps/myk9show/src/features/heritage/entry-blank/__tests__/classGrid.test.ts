@@ -107,6 +107,19 @@ describe('buildClassGrid', () => {
     ]);
   });
 
+  it('reads a section written into the level of an older class', () => {
+    const grid = buildClassGrid(
+      akc,
+      TRIALS,
+      [cls('a', 't1', 'Container', 'Novice A'), cls('b', 't1', 'Container', 'Novice B')],
+      { trialId: 't1', classId: 'a' }
+    );
+    expect(grid.rows[0]!.cells[column(grid, 'Containers')]![0]!.sections).toEqual([
+      { label: 'A', checked: true },
+      { label: 'B', checked: false },
+    ]);
+  });
+
   it('marks the entered class when the grid cannot place it', () => {
     const grid = buildClassGrid(akc, TRIALS, [{ id: 'x', trial_id: 't1', name: 'Team Relay' }], {
       trialId: 't1',

@@ -243,6 +243,8 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
   const sortedTrials = entryTrial
     ? allTrials.filter(t => getTrialRegistry(t).id === registry.id)
     : allTrials;
+  const formTrialIds = new Set(sortedTrials.map(t => t.id));
+  const formClasses = entryTrial ? classes.filter(c => formTrialIds.has(c.trial_id)) : classes;
   const trialRows: EntryBlankTrialRow[] = sortedTrials.map(trial => {
     const trialClasses = classes.filter(c => c.trial_id === trial.id);
     const elements = trialClasses
@@ -310,7 +312,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
           ', '
         ) || '—',
     })),
-    classes,
+    formClasses,
     { trialId: entryTrialId, classId: entryClassId }
   );
 
@@ -367,7 +369,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
   };
 
   // §IV — fees. Only what checkout charges, per class (MYK9-3386).
-  const entryFee = entryFeeLine(show, classes);
+  const entryFee = entryFeeLine(show, formClasses);
   const total = entry?.entry_fee != null ? formatFee(entry.entry_fee) : null;
   // Only mail-in payment methods (check/money_order/online) appear on the physical blank.
   // 'paid' and other system statuses map to null (blank checkbox row on the form).

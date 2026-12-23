@@ -31,8 +31,8 @@ interface Box {
 const shortLevel = (b: Box) =>
   `${b.level === 'Elite' ? 'El' : b.level.charAt(0)}${b.section ?? ''}`;
 
-const sectionOf = (cls: GridClass) => {
-  const section = cls.section?.trim() ?? '';
+const sectionOf = (triple: { section?: string | null }) => {
+  const section = triple.section?.trim() ?? '';
   return section === '-' ? '' : section;
 };
 
@@ -58,7 +58,7 @@ export function buildClassGrid(
     });
   }
 
-  const place = (cls: GridClass): { element: string; box: number } | null => {
+  const place = (cls: GridClass): { element: string; box: number; section: string } | null => {
     const raw = {
       element: cls.element ?? '',
       level: cls.level ?? '',
@@ -80,7 +80,7 @@ export function buildClassGrid(
               same(b.level, triple.level) &&
               (b.section ? b.section === triple.section : !continuation.includes(triple.section))
           );
-    return box < 0 ? null : { element: element.label, box };
+    return box < 0 ? null : { element: element.label, box, section: sectionOf(triple) };
   };
 
   const placed = classes.map(cls => ({ cls, at: place(cls) }));
@@ -109,7 +109,7 @@ export function buildClassGrid(
           const entered = (of: typeof matches) =>
             entry.trialId === trial.id && of.some(p => p.cls.id === entry.classId);
           // Two sections of one level (Novice A and B) each need their own box.
-          const sections = [...new Set(matches.map(p => sectionOf(p.cls)))].filter(Boolean).sort();
+          const sections = [...new Set(matches.map(p => p.at!.section))].filter(Boolean).sort();
           return {
             // A trial with no classes recorded yet keeps every box open.
             offered: inTrial.length === 0 || matches.length > 0,
@@ -117,7 +117,7 @@ export function buildClassGrid(
             ...(sections.length > 1 && {
               sections: sections.map(label => ({
                 label,
-                checked: entered(matches.filter(p => sectionOf(p.cls) === label)),
+                checked: entered(matches.filter(p => p.at!.section === label)),
               })),
             }),
           };

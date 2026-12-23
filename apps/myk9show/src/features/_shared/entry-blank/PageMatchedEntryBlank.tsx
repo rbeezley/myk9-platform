@@ -173,7 +173,7 @@ export function PageMatchedEntryBlank({
             </View>
             <View style={{ flex: 1 }}>
               <Text style={bold}>Email a PDF to</Text>
-              <Text>{mailTo.email ?? 'See the premium list for the address'}</Text>
+              <Text>{mailTo.email?.trim() || 'See the premium list for the address'}</Text>
               {mailTo.emailSubject && <Text>Subject: {mailTo.emailSubject}</Text>}
               <Text>Include payment confirmation</Text>
             </View>

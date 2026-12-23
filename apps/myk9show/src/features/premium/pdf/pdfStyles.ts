@@ -8,12 +8,7 @@ import { resolveTokens, type BuildStylesOptions } from './pdfTokens';
 
 // Re-export the token surface so existing import sites keep working.
 export type { StyleTokens, OrgKey, ResolveTokensOptions, BuildStylesOptions } from './pdfTokens';
-export {
-  STYLE_TOKENS,
-  STYLE_ORG_SUPPORT,
-  INK_SAVER_PALETTE,
-  resolveTokens,
-} from './pdfTokens';
+export { STYLE_TOKENS, STYLE_ORG_SUPPORT, INK_SAVER_PALETTE, resolveTokens } from './pdfTokens';
 
 export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
   const t = resolveTokens(style, { inkSaver: opts?.inkSaver ?? false });

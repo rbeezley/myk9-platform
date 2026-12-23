@@ -22,6 +22,7 @@ import { UserRole } from '@/types/auth-types';
 import { useEntryEligibleShows } from './useEntryEligibleShows';
 import { useAddEntryPickerStore } from './addEntryPickerStore';
 import { useShowLifeFacts } from './useShowLifeFacts';
+import { useShowDraw } from '@/features/show-map/useShowDraw';
 
 const SHOW_CATALOGUE_HEADINGS = Object.fromEntries(
   SHOW_CATALOGUE_GROUPS.map(group => [group.id, group.label])
@@ -116,6 +117,9 @@ export function useCurrentActions(): CurrentActions {
   // Where the show is in its life, for close-out (MYK9-1727).
   const { showStatus, showStarted } = useShowLifeFacts(showId, queriedShow);
 
+  const { draw } = useShowDraw(canSeeShowSection ? showId : undefined);
+  const drawRun = draw?.run;
+
   // The detail page on screen, when it registered an Edit it lets this viewer use.
   const pageTarget = usePageEditTargetStore(state => state.target);
   const pageExports = usePageEditTargetStore(state => state.exports);
@@ -168,6 +172,7 @@ export function useCurrentActions(): CurrentActions {
         entryShows,
         showStatus,
         showStarted,
+        draw: drawRun === undefined ? undefined : { run: drawRun },
       }),
     [
       route,
@@ -189,6 +194,7 @@ export function useCurrentActions(): CurrentActions {
       exportIdList,
       showTools,
       hiddenToolIds,
+      drawRun,
     ]
   );
 

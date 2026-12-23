@@ -297,6 +297,17 @@ Whether open spots are offered automatically, the judge's daily capacity, how lo
 
 > **Needs a connection.** Offer Spot, Withdraw offer and Remove need the internet; at the show without it, they read **Online only**.
 
+### Run the random draw
+
+For a show that accepts entries by random draw.
+
+1. Open **Show tools → Random draw**. The Random draw card sits at the top of the Waitlist tab. Once the draw period has ended on a published show, **Needs Attention** also lists it first; before the draw time you announced it reads "Prepare for the random draw", and after that "Run the random draw".
+2. Key in every mailed entry received during the draw period (section 5). They go into the draw with the online ones.
+3. Check the list on the card. Remove a mailed entry that was keyed by mistake, then tick the box that says every entry received in the draw period is on the list.
+4. Choose Run the draw and confirm. It runs once. Dogs drawn in are offered their place, and the rest wait in drawn order as far as the waitlist size allows. The card keeps the time and seed of the draw.
+
+The draw needs the internet.
+
 ## 8 · Handle pulls, withdrawals and refunds
 
 > **Watch:** [How to handle a pull or a withdrawal (2 min 31 s)](https://youtu.be/6CsxLHkM_xo)

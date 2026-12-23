@@ -82,6 +82,13 @@ export const WHATS_NEW_ENTRIES: readonly WhatsNewEntry[] = [
     body: 'If you have typed a name or fees, choosing an old show to copy now asks before changing them.',
   },
   {
+    id: 'random-draw-findable',
+    date: '2026-12-23',
+    audience: 'secretary',
+    title: 'The random draw is easier to find',
+    body: 'Open it from Show tools. Needs Attention also reminds you once the draw period ends.',
+  },
+  {
     id: 'new-dog-page',
     date: '2026-12-22',
     audience: 'exhibitor',

@@ -1,0 +1,69 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createTestQueryClient } from '@/test/utils/testUtils';
+
+import { useShowDraw } from '../useShowDraw';
+
+const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }));
+vi.mock('@/lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc } }));
+
+const show = {
+  entry_method: 'random_draw',
+  status: 'published',
+  draw_close_date: '2020-01-02',
+  entry_close_date: '2099-01-01',
+  draw_held_on: null,
+  draw_held_time: null,
+  trials: [{ id: 't1', timezone: 'America/Chicago' }],
+};
+
+function server(row: unknown, runs: unknown[]) {
+  mocks.from.mockImplementation((table: string) => ({
+    select: () => ({
+      eq: () =>
+        table === 'shows'
+          ? { maybeSingle: async () => ({ data: row, error: null }) }
+          : { limit: async () => ({ data: runs, error: null }) },
+    }),
+  }));
+}
+
+function mount() {
+  const client = createTestQueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client }, children);
+  return renderHook(() => useShowDraw('show-1'), { wrapper });
+}
+
+describe('useShowDraw (MYK9-3423)', () => {
+  beforeEach(() => {
+    mocks.rpc.mockReset().mockResolvedValue({ data: true, error: null });
+  });
+
+  it('reports the draw as due once the server says the draw period ended', async () => {
+    server(show, []);
+    const { result } = mount();
+    await waitFor(() => expect(result.current.due?.label).toBe('Run the random draw'));
+    expect(result.current.draw).toEqual({ run: false });
+    expect(mocks.rpc).toHaveBeenCalledWith('show_draw_period_ended', { p_show_id: 'show-1' });
+  });
+
+  it('keeps the row but drops the reminder once the draw has run', async () => {
+    server(show, [{ run_at: '2020-01-03' }]);
+    const { result } = mount();
+    await waitFor(() => expect(result.current.draw).toEqual({ run: true }));
+    expect(result.current.due).toBeNull();
+  });
+
+  it('asks nothing more about a first-received show', async () => {
+    server({ ...show, entry_method: 'first_received' }, []);
+    const { result } = mount();
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    expect(result.current.draw).toBeUndefined();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.from).not.toHaveBeenCalledWith('draw_runs');
+  });
+});

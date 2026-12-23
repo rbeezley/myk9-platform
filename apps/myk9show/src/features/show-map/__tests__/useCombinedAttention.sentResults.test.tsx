@@ -11,6 +11,11 @@ import { buildShowMapTree } from '../showMapTree';
 import type { ShowMapClassInput } from '../showMapTypes';
 import { useCombinedAttention } from '../useCombinedAttention';
 
+// The draw read is its own online query (showDrawDue.test.ts covers what it adds).
+vi.mock('../useShowDraw', () => ({
+  useShowDraw: () => ({ draw: undefined, due: null, pending: false, unread: false }),
+}));
+
 // MYK9-3346 (Codex round 9/10 on PR 5564): when the sent-results history is unread, a class the
 // judge signed reads as still to close out. Those items must not be counted or listed as work;
 // the count is a floor instead, and independent items stay.

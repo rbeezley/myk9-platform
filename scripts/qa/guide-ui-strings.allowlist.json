@@ -1143,6 +1143,14 @@
       {
         "text": "More options",
         "why": "not-yet-walked"
+      },
+      {
+        "text": "Random draw",
+        "why": "unreachable"
+      },
+      {
+        "text": "Prepare for the random draw",
+        "why": "unreachable"
       }
     ]
   }

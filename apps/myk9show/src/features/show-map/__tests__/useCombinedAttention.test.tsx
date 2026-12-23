@@ -8,6 +8,11 @@ import type { SecretaryCockpitSnapshot } from '../cockpit/secretaryCockpitTypes'
 import { useShowAttentionLabelStore } from '../showAttentionLabelStore';
 import { useCombinedAttention, type AttentionReads } from '../useCombinedAttention';
 
+// The draw read is its own online query (showDrawDue.test.ts covers what it adds).
+vi.mock('../useShowDraw', () => ({
+  useShowDraw: () => ({ draw: undefined, due: null, pending: false, unread: false }),
+}));
+
 vi.mock('../cockpit/secretaryCockpitModel', () => ({
   buildSecretaryCockpitModel: () => ({ attention: { all: [] } }),
 }));

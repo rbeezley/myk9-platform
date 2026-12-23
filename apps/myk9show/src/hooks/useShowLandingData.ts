@@ -46,6 +46,10 @@ export interface ShowLandingData {
    * distinguishable from an unread one.
    */
   publicClassInventoryResolved: boolean;
+  /** The cold/anon trial read has answered without an error. */
+  publicTrialsResolved: boolean;
+  /** A cold/anon trial or class read failed. */
+  publicReadFailed: boolean;
 }
 
 export function useShowLandingData(
@@ -141,5 +145,16 @@ export function useShowLandingData(
   const publicClassInventoryResolved =
     storeTrialsAreAuthoritative || landingTrials.length === 0 ? true : publicClassesLoaded;
 
-  return { landingTrials, publicShowClasses, publicTrialStats, publicClassInventoryResolved };
+  const publicTrialsResolved = !!publicTrialsResult && !publicTrialsResult.error;
+  const publicReadFailed =
+    !storeTrialsAreAuthoritative && (!!publicTrialsResult?.error || classesQuery.isError);
+
+  return {
+    landingTrials,
+    publicShowClasses,
+    publicTrialStats,
+    publicClassInventoryResolved,
+    publicTrialsResolved,
+    publicReadFailed,
+  };
 }

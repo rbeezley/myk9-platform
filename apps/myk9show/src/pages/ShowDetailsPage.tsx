@@ -20,7 +20,10 @@ import { useShowManageGate } from './ShowDetailsPage.viewer';
 import { usePublishPageManagerView } from '@/features/admin-help/pageManagerView';
 import { showBreadcrumbs } from './ShowDetailsPage.breadcrumbs';
 import { useTrialStore } from '@/store/trialStore';
-import { resolveEntryClassInventory } from './ShowDetailsPage.entryInventory';
+import {
+  resolveClassListReadState,
+  resolveEntryClassInventory,
+} from './ShowDetailsPage.entryInventory';
 import type { SyncableTrialClass } from '@/store/trial-store-types';
 import { CLASS_STATUS, normalizeClassStatus } from '@myk9/core';
 import {
@@ -224,13 +227,19 @@ const ShowDetailsPage: React.FC = () => {
   // Anon / cold-store fallback data layer for the public read path: trials,
   // classes, and per-trial stats fetched via anon-safe PostgREST when the
   // replicated store is cold (guest session). See useShowLandingData.
-  const { landingTrials, publicShowClasses, publicTrialStats, publicClassInventoryResolved } =
-    useShowLandingData(
-      showId_,
-      associatedTrials,
-      canReadEntryRows && !showEntriesIsError ? showEntries : null,
-      !canReadEntryRows && !authLoading
-    );
+  const {
+    landingTrials,
+    publicShowClasses,
+    publicTrialStats,
+    publicClassInventoryResolved,
+    publicTrialsResolved,
+    publicReadFailed,
+  } = useShowLandingData(
+    showId_,
+    associatedTrials,
+    canReadEntryRows && !showEntriesIsError ? showEntries : null,
+    !canReadEntryRows && !authLoading
+  );
   // For tabs/counts/derivations, treat landingTrials as the effective trial
   // list: it IS associatedTrials when the store is warm, and the anon-safe
   // public rows when the store is cold. (Lane 3.7)
@@ -427,6 +436,15 @@ const ShowDetailsPage: React.FC = () => {
     publicClassInventoryResolved,
   });
 
+  const classListReadState = resolveClassListReadState({
+    hasClassInventory: hasEntryClassInventory,
+    storeTrialCount: associatedTrials.length,
+    effectiveTrialCount: effectiveTrials.length,
+    trialClassesReadStatus,
+    publicTrialsResolved,
+    publicReadFailed,
+  });
+
   // Redirect if no show ID
   useEffect(() => {
     if (!id) {
@@ -615,6 +633,7 @@ const ShowDetailsPage: React.FC = () => {
     judges: effectiveJudges,
     classes: effectiveShowClasses,
     trials: effectiveTrials,
+    classListReadState,
     trialStats: effectiveTrialStats,
     entryDataState,
     onRetryEntryData: () => void refetchSecretaryEntries(),

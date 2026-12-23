@@ -149,8 +149,8 @@ describe('ShowAboutPage (MYK9-1683)', () => {
 
   it('says a draft show is not published, whatever the premium says', () => {
     harness.outlet = {
-    trials: [],
-    classes: [],
+      trials: [],
+      classes: [],
       show: { ...show, status: 'draft' },
       canManageShow: true,
       judges: [],
@@ -263,8 +263,8 @@ describe('ShowAboutPage (MYK9-1683)', () => {
 
   it('hides the Access codes row when Judges score on devices is off', () => {
     harness.outlet = {
-    trials: [],
-    classes: [],
+      trials: [],
+      classes: [],
       show: { ...show, usesDeviceScoring: false },
       canManageShow: true,
       judges: [],
@@ -285,6 +285,30 @@ describe('ShowAboutPage (MYK9-1683)', () => {
     };
     render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
     expect(screen.queryByRole('link', { name: /access codes/i })).toBeNull();
+  });
+
+  it("lists the outlet's classes under their trial and judge (MYK9-3429)", () => {
+    harness.outlet = {
+      ...(harness.outlet as object),
+      trials: [{ id: 't1', trialNumber: '1', trialDate: '2027-03-13' }],
+      classes: [
+        {
+          id: 'c1',
+          trialId: 't1',
+          name: 'Container Novice',
+          element: 'Container',
+          level: 'Novice',
+          section: '',
+          judgeName: 'Pat Donovan',
+          status: 'Scheduled',
+        },
+      ],
+      classListReadState: 'ready',
+    };
+    render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
+    const section = screen.getByRole('region', { name: 'Classes offered' });
+    expect(within(section).getByText('Container')).toBeInTheDocument();
+    expect(within(section).getByText('Judge Pat Donovan, all classes')).toBeInTheDocument();
   });
 
   it('has nothing editable in place', () => {
@@ -367,8 +391,8 @@ describe('ShowAboutPage (MYK9-1683)', () => {
 
   it('swaps the generated premium card for the own-premium card when the club publishes its own', () => {
     harness.outlet = {
-    trials: [],
-    classes: [],
+      trials: [],
+      classes: [],
       show: { ...show, publishesOwnPremium: true } as Show,
       canManageShow: true,
       judges: [],

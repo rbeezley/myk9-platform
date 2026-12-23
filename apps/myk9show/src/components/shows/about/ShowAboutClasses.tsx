@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { useTrialStore } from '@/store/trialStore';
+import type { ClassListReadState } from '@/pages/ShowDetailsPage.entryInventory';
 import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { judgeLine, UNSET_JUDGE_LABEL } from '@/utils/classJudgeDisplay';
@@ -48,7 +48,7 @@ function TrialClasses({ trial }: { trial: OfferedTrial }) {
             <dt className="w-36 flex-none font-semibold">{element}</dt>
             <dd className="min-w-48 flex-1 space-y-1">
               {groups.map((group, index) => (
-                <div key={group.judge ?? index}>
+                <div key={index}>
                   <div>{levelText(group.levels)}</div>
                   {!oneJudge && (
                     <div className="text-xs text-muted-foreground">{judgeLine(group.judge)}</div>
@@ -66,6 +66,12 @@ function TrialClasses({ trial }: { trial: OfferedTrial }) {
 function FoldedTrial({ trial, startOpen }: { trial: OfferedTrial; startOpen: boolean }) {
   const [open, setOpen] = useState(startOpen);
   const named = trial.judges.filter(Boolean).join(', ');
+  // A name alone would read as "judges everything"; say when some classes have nobody yet.
+  const summary = named
+    ? trial.judges.includes(null)
+      ? `${named}, some to be announced`
+      : named
+    : UNSET_JUDGE_LABEL;
   return (
     <div className="py-1">
       <h4 className="text-sm font-normal">
@@ -78,9 +84,7 @@ function FoldedTrial({ trial, startOpen }: { trial: OfferedTrial; startOpen: boo
           <span>
             <TrialTitle trial={trial} />
             {trial.elements.length > 0 && (
-              <span className="block text-xs text-muted-foreground">
-                {named || UNSET_JUDGE_LABEL}
-              </span>
+              <span className="block text-xs text-muted-foreground">{summary}</span>
             )}
           </span>
           <span className="text-sm font-medium text-primary" aria-hidden="true">
@@ -104,11 +108,12 @@ function FoldedTrial({ trial, startOpen }: { trial: OfferedTrial; startOpen: boo
 export function ShowAboutClasses({
   trials,
   classes,
+  readState = 'loading',
 }: {
   trials: readonly Trial[];
   classes: readonly ClassInfo[];
+  readState?: ClassListReadState | undefined;
 }) {
-  const readStatus = useTrialStore(state => state.trialClassesReadStatus);
   const isPhone = useMediaQuery('(max-width: 639px)');
   const offered = buildClassesOffered(trials, classes);
   const hasClasses = offered.some(trial => trial.elements.length > 0);
@@ -117,8 +122,8 @@ export function ShowAboutClasses({
   // With nothing to list, only a finished read may say there are no classes.
   let notice: string | null = null;
   if (!hasClasses) {
-    if (readStatus === 'error') notice = 'Classes are unavailable right now.';
-    else if (readStatus === 'ready') notice = 'No classes added yet.';
+    if (readState === 'error') notice = 'Classes are unavailable right now.';
+    else if (readState === 'ready') notice = 'No classes added yet.';
   }
 
   return (

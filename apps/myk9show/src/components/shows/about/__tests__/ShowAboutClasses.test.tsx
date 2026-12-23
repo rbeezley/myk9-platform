@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
-import { useTrialStore } from '@/store/trialStore';
 import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { ShowAboutClasses } from '../ShowAboutClasses';
@@ -33,11 +32,9 @@ const cls = (
   ...extra,
 });
 
-const initialStatus = useTrialStore.getState().trialClassesReadStatus;
 const originalMatchMedia = window.matchMedia;
 
 afterEach(() => {
-  useTrialStore.setState({ trialClassesReadStatus: initialStatus });
   Object.defineProperty(window, 'matchMedia', { writable: true, value: originalMatchMedia });
 });
 
@@ -95,8 +92,9 @@ describe('ShowAboutClasses (MYK9-3429)', () => {
         ]}
       />
     );
-    expect(screen.getByText('Judge Pat Donovan')).toBeInTheDocument();
-    expect(screen.getByText('Judge to be announced')).toBeInTheDocument();
+    const row = (element: string) => screen.getByText(element).parentElement!;
+    expect(row('Container')).toHaveTextContent('Judge Pat Donovan');
+    expect(row('Interior')).toHaveTextContent('Judge to be announced');
   });
 
   it.each([
@@ -104,8 +102,7 @@ describe('ShowAboutClasses (MYK9-3429)', () => {
     ['ready', 'No classes added yet.'],
     ['error', 'Classes are unavailable right now.'],
   ] as const)('with no classes and a %s read, claims only what it knows', (status, words) => {
-    useTrialStore.setState({ trialClassesReadStatus: status });
-    render(<ShowAboutClasses trials={[trial('t1', '1')]} classes={[]} />);
+    render(<ShowAboutClasses trials={[trial('t1', '1')]} classes={[]} readState={status} />);
     const section = screen.getByRole('region', { name: 'Classes offered' });
     if (words) expect(within(section).getByText(words)).toBeInTheDocument();
     else expect(within(section).getByLabelText('Loading classes')).toBeInTheDocument();
@@ -125,6 +122,18 @@ describe('ShowAboutClasses (MYK9-3429)', () => {
     fireEvent.click(screen.getAllByRole('button')[1]!);
     expect(screen.getByText('Element of t2')).toBeInTheDocument();
     expect(screen.getByText('Element of t1')).toBeInTheDocument();
+  });
+
+  it('does not let a folded trial read as one judge when a class has none', () => {
+    mockViewportWidth(375);
+    const trials = ['1', '2', '3'].map(n => trial(`t${n}`, n));
+    render(
+      <ShowAboutClasses
+        trials={trials}
+        classes={[cls('t2', 'Container', 'Novice', 'Pat Donovan'), cls('t2', 'Interior', 'Novice')]}
+      />
+    );
+    expect(screen.getByText('Pat Donovan, some to be announced')).toBeInTheDocument();
   });
 
   it('keeps every trial open on a computer', () => {

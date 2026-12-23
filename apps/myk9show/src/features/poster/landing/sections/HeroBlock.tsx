@@ -11,7 +11,7 @@ import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopy
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import type { PosterFee } from '../types';
-import { buildDateBlock } from '../utils/dateBlock';
+import { buildDateBlock } from '@/features/_shared/landing/dateBlock';
 import { formatDateInTimezone } from '../utils/dateFormat';
 
 export interface HeroBlockProps {

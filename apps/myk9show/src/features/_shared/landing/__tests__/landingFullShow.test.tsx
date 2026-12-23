@@ -60,7 +60,7 @@ const show = {
 } as Show;
 
 /** The styles that print an entry status beside their Enter action. */
-const PRINTS_STATUS: PremiumStyle[] = ['banner', 'poster'];
+const PRINTS_STATUS: PremiumStyle[] = ['banner', 'magazine', 'poster'];
 
 /** Every link into the entry wizard, by the name a visitor reads. */
 const enterLinks = (container: HTMLElement) =>

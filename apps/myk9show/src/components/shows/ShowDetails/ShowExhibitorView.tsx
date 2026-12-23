@@ -237,6 +237,7 @@ export function ShowExhibitorView({
                 <div className="mb-3">
                   <YourShowResults
                     showId={show.id}
+                    showStatus={show.status}
                     canonicalEntries={tabs.exhibitorEntryRows}
                     entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}
                   />

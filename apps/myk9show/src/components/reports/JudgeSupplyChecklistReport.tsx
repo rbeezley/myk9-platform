@@ -82,8 +82,8 @@ export const JudgeSupplyChecklistReport: React.FC<ReportProps> = ({
           {showName && <p className="report-subtitle">{showName}</p>}
         </div>
         <p>
-          No judge supplies have been configured for this show yet. Open Actions, then Show
-          logistics, then Judge supplies to set them up.
+          No judge supplies have been configured for this show yet. Open Show tools, then Judge
+          supplies to set them up.
         </p>
       </div>
     );

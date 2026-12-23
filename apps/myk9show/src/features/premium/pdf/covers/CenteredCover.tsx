@@ -49,7 +49,7 @@ export function renderCenteredCover(ctx: CoverContext) {
             alignItems: 'center',
           }}
         >
-          {!logo && (
+          {!logo && !ctx.inkSaver && (
             <Text
               style={{
                 position: 'absolute',

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, MapPin, Eye, ExternalLink, Plus, MoreVertical } from 'lucide-react';
+import { Calendar, MapPin, Eye, ExternalLink, Plus, MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -96,7 +96,7 @@ export const UpcomingShowsTab: React.FC<UpcomingShowsTabProps> = ({
                       className="h-11 w-11 p-0"
                       aria-label={`Actions for ${show.name}`}
                     >
-                      <MoreVertical className="h-4 w-4" />
+                      <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">

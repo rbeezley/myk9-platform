@@ -4,7 +4,10 @@
  * another role would be refused.
  *
  * True for a viewer who never waits (not a secretary or club admin, or a site admin): their
- * own role checks decide. For the rest, unknown (loading, offline, failed) reads as false.
+ * own role checks decide. For the rest it is the server's last answer: nothing is offered
+ * before a first yes, and a recheck that fails or cannot run keeps it, so an open form and
+ * what was typed in it stay. These answers only shape the screen; the server refuses the
+ * write itself.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -32,7 +35,7 @@ const addClub = async () => {
 function useServerAllows(write: string, question: () => Promise<boolean>): boolean {
   const { userWithRoles } = useAuthContext();
   const enabled = mayWaitForDirectory(userWithRoles?.roles);
-  const { data, isError, fetchStatus } = useQuery({
+  const { data } = useQuery({
     queryKey: ['approval-gated-write', write, userWithRoles?.id ?? null],
     queryFn: question,
     enabled,
@@ -42,9 +45,7 @@ function useServerAllows(write: string, question: () => Promise<boolean>): boole
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
   });
-  // A yes counts only while it is current: not after a failed recheck, nor while one
-  // cannot run (offline keeps the old answer in the cache).
-  return !enabled || (data === true && !isError && fetchStatus !== 'paused');
+  return !enabled || data === true;
 }
 
 export function useMayWriteJudgeQualifications(): boolean {

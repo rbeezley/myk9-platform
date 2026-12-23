@@ -66,16 +66,26 @@ describe('approval-gated writes (MYK9-3435)', () => {
     expect(screen.getByText('club held')).toBeInTheDocument();
   });
 
-  it('withdraws a yes when the recheck fails', async () => {
-    roles = [UserRole.SECRETARY];
-    rpc.mockResolvedValue({ data: true, error: null });
-    render(<Judge />);
-    expect(await screen.findByText('judge allowed')).toBeInTheDocument();
-    rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
+  const refocus = () =>
     act(() => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
+
+  it('keeps a yes through a failed recheck, and drops it on a no', async () => {
+    roles = [UserRole.SECRETARY];
+    rpc.mockResolvedValue({ data: true, error: null });
+    render(<Judge />);
+    expect(await screen.findByText('judge allowed')).toBeInTheDocument();
+
+    rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
+    refocus();
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(screen.getByText('judge allowed')).toBeInTheDocument();
+
+    rpc.mockResolvedValue({ data: false, error: null });
+    refocus();
     expect(await screen.findByText('judge held')).toBeInTheDocument();
     focusManager.setFocused(undefined);
   });

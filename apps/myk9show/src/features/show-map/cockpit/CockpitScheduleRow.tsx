@@ -206,8 +206,9 @@ export function CockpitScheduleRow({
               {nextStep}
             </div>
           )}
-          <div className="mt-1 flex items-center gap-2">
-            {/* The badge never wraps or shrinks; the bar is what gives way in a narrow rail. */}
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            {/* The badge never wraps or shrinks; the bar is what gives way in a narrow rail, and at
+                enlarged phone text the count drops under the badge (MYK9-3342). */}
             <span className="shrink-0 whitespace-nowrap">
               <ClassStatusBadge lifecycle={lifecycle} />
             </span>

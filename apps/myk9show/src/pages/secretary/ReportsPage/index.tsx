@@ -365,7 +365,7 @@ export default function ReportsPage() {
       <ShowDeskReturnLink showId={showId} className="mb-2 self-start" />
       {/* No intro line (MYK9-3251): the list and the selected report say what to do, and the
           height goes to the preview. */}
-      <h1 className="mb-4 text-2xl font-bold tracking-tight">Reports</h1>
+      <h1 className="mb-4 text-xl font-bold tracking-tight">Reports</h1>
 
       {/* MYK9-3251: list left (about a third), selected report, actions and preview right. On a
           phone one pane shows at a time; the list stays mounted so its search and spot survive. */}

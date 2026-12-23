@@ -114,7 +114,10 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         )}
         style={accent?.block}
       >
-        <div className="flex min-w-0 items-center gap-2">
+        {/* MYK9-3342: at enlarged phone text the back link, badge and menu alone are wider than the
+            screen, so they wrap under the name instead of squeezing it to nothing. The name grows
+            from a 4rem floor up to its own width, so at standard text the row is unchanged. */}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {backHref && (
             <Link
               to={backHref}
@@ -128,7 +131,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             title={name}
             style={accent?.title}
             className={cn(
-              'min-w-0 text-lg font-semibold leading-tight',
+              'min-w-0 max-w-max grow basis-16 text-lg font-semibold leading-tight',
               wrapName
                 ? 'break-words'
                 : 'truncate sm:overflow-visible sm:whitespace-normal lg:overflow-hidden lg:whitespace-nowrap'

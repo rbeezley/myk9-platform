@@ -106,6 +106,31 @@ describe('UpcomingShowsSection', () => {
   });
 
   describe('platform entries (the MYK9-121 false empty state)', () => {
+    it('never tells a co-owner an empty read means no entries (MYK9-3384)', () => {
+      render(<UpcomingShowsSection {...defaultProps} coOwner />);
+
+      expect(screen.queryByText('No Upcoming Shows')).toBeNull();
+      expect(screen.getByText(/As a co-owner, you may not see every entry/)).toBeInTheDocument();
+    });
+
+    it('does not count only the entries a co-owner can read', () => {
+      useEntriesByDogQueryMock.mockReturnValue(resolved([entryRow()]));
+      render(<UpcomingShowsSection {...defaultProps} coOwner />);
+
+      expect(screen.queryByText(/1 entry upcoming/)).toBeNull();
+      expect(screen.getByText(/As a co-owner, you may not see every entry/)).toBeInTheDocument();
+    });
+
+    it('does not count zero entries for a co-owner who has external shows', () => {
+      useCompetitionStore.setState({
+        competitions: [{ id: 'x1', dogId: DOG_ID, name: 'Club Trial' } as never],
+      });
+      render(<UpcomingShowsSection {...defaultProps} coOwner />);
+
+      expect(screen.queryByText(/0 entries/)).toBeNull();
+      expect(screen.getByText(/As a co-owner, you may not see every entry/)).toBeInTheDocument();
+    });
+
     it.each(
       ['2099-01-09', '2099-01-01', '2099-03-01'].flatMap(date => [
         date,

@@ -45,7 +45,14 @@ function mockState(count: number, run: unknown, unplaced: unknown[] = [], reques
     }
     if (table === 'classes') {
       return chain({
-        data: [{ id: 'c1', name: 'Interior Novice A', trials: { name: 'Saturday' } }],
+        data: [
+          {
+            id: 'c1',
+            name: 'Interior Novice A',
+            status: 'upcoming',
+            trials: { name: 'Saturday', status: 'upcoming' },
+          },
+        ],
         error: null,
       });
     }

@@ -18,6 +18,8 @@ export interface DrawEntry {
   mailed: boolean;
   /** False when the draw will skip it: its class or trial is cancelled, started or finished. */
   drawable: boolean;
+  /** The dog's record was deleted, so the draw will skip this entry. */
+  dogGone: boolean;
 }
 
 export const drawEntriesKey = (showId: string) => ['entry-draw-entries', showId] as const;
@@ -97,10 +99,11 @@ export async function readDrawEntries(showId: string): Promise<DrawEntry[]> {
         dogName: dog?.call_name || dog?.name || 'A dog',
         ownerName: [dog?.owner?.first_name, dog?.owner?.last_name].filter(Boolean).join(' '),
         mailed: r.joined_via === 'mail_in',
-        // The statuses the draw enters a dog into (private.entry_draw_class_enterable).
+        // The statuses the draw enters a dog into (private.entry_draw_class_enterable). A class or dog
+        // that cannot be read has been deleted, and the draw skips those too.
         drawable:
-          cls === undefined ||
-          (['upcoming', 'setup'].includes(cls.status ?? '') && cls.trials?.status === 'upcoming'),
+          ['upcoming', 'setup'].includes(cls?.status ?? '') && cls?.trials?.status === 'upcoming',
+        dogGone: dog === undefined,
       };
     })
     .sort(

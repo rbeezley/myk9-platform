@@ -72,7 +72,7 @@ export function DrawEntriesList({
             <p className="text-sm text-muted-foreground">
               {plural(rows.length, 'entry', 'entries')}
               {!first.drawable || info?.hasStarted
-                ? '. This class is cancelled, started or finished, so these will not be drawn.'
+                ? '. This class is cancelled, started, finished or removed, so these will not be drawn.'
                 : places === null
                   ? ''
                   : `, ${plural(places, 'place', 'places')} open`}
@@ -84,6 +84,7 @@ export function DrawEntriesList({
                   <span className="text-sm">{entry.ownerName}</span>
                   <span className="text-sm text-muted-foreground">
                     {entry.mailed ? 'Mailed' : 'Online'}
+                    {entry.dogGone ? '. Dog record deleted, will not be drawn' : ''}
                   </span>
                   {entry.mailed && (
                     <Button

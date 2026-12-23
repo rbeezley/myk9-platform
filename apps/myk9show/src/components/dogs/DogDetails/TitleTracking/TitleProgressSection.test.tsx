@@ -28,6 +28,7 @@ function mockTitleProgress(overrides: Partial<ReturnType<typeof useTitleProgress
     refetch: vi.fn(),
     earnedAbbreviations: [],
     unreleasedCount: 0,
+    uncountedCount: 0,
     ...overrides,
   });
 }
@@ -51,6 +52,14 @@ describe('TitleProgressSection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /try again/i }));
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says why a qualifying run is missing instead of claiming there is no progress', () => {
+    mockTitleProgress({ uncountedCount: 1 });
+    render(<TitleProgressSection dogId="dog-1" ownerId="owner-1" />);
+
+    expect(screen.getByText(/1 qualifying run is not counted toward titles/i)).toBeInTheDocument();
+    expect(screen.queryByText(/no title progress yet/i)).not.toBeInTheDocument();
   });
 
   it('shows feature-specific empty guidance with no demonstration data when there is no progress', () => {

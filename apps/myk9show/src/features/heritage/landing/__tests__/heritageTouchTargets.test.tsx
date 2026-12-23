@@ -18,7 +18,7 @@ const WIZARD_URL = '/shows/show-1/register';
 
 describe('Heritage landing touch targets (>=44px)', () => {
   it('sticky-nav enter CTA clears the 44px floor', () => {
-    render(<StickyNav clubName="Heritage Kennel Club" entryWizardUrl={WIZARD_URL} />);
+    render(<StickyNav entryWizardUrl={WIZARD_URL} />);
     const link = screen.getByRole('link', { name: /enter this show/i });
     expect(link.className).toContain('min-h-[44px]');
   });

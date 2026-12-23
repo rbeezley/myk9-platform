@@ -208,3 +208,26 @@ describe('UKC element titles count one pass per trial (MYK9-3387)', () => {
     expect(legCounts().UKC).toBe(2);
   });
 });
+
+// The dog's owner reads their result from the view but not an unpublished show's trial or class,
+// so the run arrives with no registry (MYK9-3363).
+describe('runs the dog owner cannot place under a registry', () => {
+  beforeEach(() => {
+    mocks.templates = templates;
+    mocks.titles = titles;
+    mocks.manual = [];
+  });
+
+  it('reports posted qualifying runs it could not count', () => {
+    mocks.results = [
+      platformRow('posted', null),
+      { ...platformRow('nq', null), resultStatus: 'nq' },
+      { ...platformRow('unposted', null), resultStatus: null, resultsReleasedAt: null },
+      platformRow('readable', 'AKC'),
+    ];
+    const { result } = renderHook(() => useTitleProgress('dog-a'), { wrapper });
+
+    expect(result.current.uncountedCount).toBe(1);
+    expect(result.current.unreleasedCount).toBe(1);
+  });
+});

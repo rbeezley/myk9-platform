@@ -54,8 +54,8 @@ export function FocusedClassHeader({
       data-testid="focused-class-header"
       data-compact={compact ? 'true' : undefined}
       className={cn(
-        'rounded-t-xl border-b',
-        compact ? 'px-4 py-1' : 'p-5',
+        'rounded-t-xl border-b [container-type:inline-size]',
+        compact ? 'px-[min(1rem,5vw)] py-1' : 'p-[min(1.25rem,6.25vw)]',
         pinMode === 'panel'
           ? FOCUSED_CLASS_HEADER_CLASS_IN_PANEL
           : pinMode === 'page'
@@ -70,7 +70,7 @@ export function FocusedClassHeader({
               controls, then the status, the judge, the times and the trial in grey. */}
           <div className="flex flex-nowrap items-center gap-x-2">
             <h2
-              className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight"
+              className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight max-sm:[@container(width<12rem)]:whitespace-normal max-sm:[@container(width<12rem)]:break-words"
               title={title}
             >
               {title}
@@ -90,9 +90,11 @@ export function FocusedClassHeader({
           </div>
         </>
       ) : (
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+        <div className="flex items-start justify-between gap-2 max-sm:[@container(width<12rem)]:flex-col">
+          <div className="min-w-0 max-sm:[@container(width<12rem)]:max-w-full">
+            <h2 className="text-2xl font-semibold tracking-tight max-sm:[@container(width<12rem)]:hyphens-auto max-sm:[@container(width<12rem)]:break-words">
+              {title}
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {[eyebrow, facts].filter(Boolean).join(' · ')}
             </p>
@@ -102,7 +104,11 @@ export function FocusedClassHeader({
               <div className="-ml-2.5 mt-1 flex flex-wrap items-center gap-1">{actions}</div>
             )}
           </div>
-          {menu && <div className="-mr-2 -mt-2 flex shrink-0 items-center gap-1">{menu}</div>}
+          {menu && (
+            <div className="-mr-2 -mt-2 flex shrink-0 items-center gap-1 max-sm:[@container(width<12rem)]:mt-0">
+              {menu}
+            </div>
+          )}
         </div>
       )}
       {children}

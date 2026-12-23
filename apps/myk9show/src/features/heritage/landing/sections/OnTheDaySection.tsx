@@ -1,6 +1,4 @@
-import { HeritageSectionFolio } from '../../components/HeritageSectionFolio';
-import { HeritageHeading } from '../../components/HeritageHeading';
-import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
+import { HeritageSectionHead } from '../../components/HeritageSectionHead';
 import { useRevealOnScroll } from '../../hooks/useRevealOnScroll';
 
 interface OnTheDaySectionProps {
@@ -35,13 +33,9 @@ export function OnTheDaySection({
   if (!cards.length) return null;
 
   return (
-    <section id="day" className="mx-auto max-w-4xl px-6 py-16">
+    <section id="day" className="mx-auto max-w-4xl px-6 py-10">
       <div ref={ref} className={`hl-section-head flex flex-col gap-8 ${revealed ? 'in' : ''}`}>
-        <div className="flex items-center gap-3">
-          <HeritageSectionFolio numeral="VI" />
-          <HeritageHeading level={2}>On the Day</HeritageHeading>
-        </div>
-        <HeritageOrnamentRule className="w-48" />
+        <HeritageSectionHead title="The venue and the day" />
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           {cards.map(card => (
             <div
@@ -49,7 +43,7 @@ export function OnTheDaySection({
               className="flex flex-col gap-2 border p-6"
               style={{ borderColor: 'var(--hl-gold)' }}
             >
-              <HeritageHeading level={3}>{card.title}</HeritageHeading>
+              <h3 className="text-2xl">{card.title}</h3>
               <p
                 className="whitespace-pre-line text-sm leading-relaxed"
                 style={{ color: 'var(--hl-ink)', fontFamily: "'EB Garamond', Georgia, serif" }}

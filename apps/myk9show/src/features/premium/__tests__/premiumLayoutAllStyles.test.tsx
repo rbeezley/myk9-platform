@@ -74,6 +74,7 @@ const HEADINGS = new Set(
     'Club Officers',
     'Event Committee',
     'Trials & Judges',
+    'Trials and Judges',
     'Show Hours',
     'Trial Information',
     'Veterinary Services',

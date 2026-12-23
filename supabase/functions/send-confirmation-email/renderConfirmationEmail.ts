@@ -12,7 +12,7 @@ import { buildMagazineHtml } from './magazine-email.ts';
 import { buildPosterHtml } from './poster-email.ts';
 import { buildHeritageHtml, type HeritageEmailData } from './heritage-email.ts';
 import { clubNameForInitials } from '../_shared/showPublicFacts.ts';
-import { deriveGazetteEditionLabel, deriveShowCode } from './dispatch-helpers.ts';
+import { deriveGazetteEditionLabel } from './dispatch-helpers.ts';
 import type { RegistryEmailLanguage } from './registryLanguage.ts';
 
 /** The show columns the style dispatch reads. */
@@ -44,7 +44,7 @@ export function renderConfirmationEmail(
   // Mirrors apps/myk9show/src/features/monogram/utils/buildMonogram.ts (canonical app-side
   // helper) and the older premium/pdf/pdfStyles.ts helper. Inline here because Deno edge
   // functions cannot import from workspace packages. Keep the three copies semantically aligned.
-  // MYK9-2635: initials and the show code come only from a known club name.
+  // MYK9-2635: initials come only from a known club name.
   const clubForInitials = clubNameForInitials(emailData.clubName);
   const monogramLetters =
     clubForInitials
@@ -83,8 +83,9 @@ export function renderConfirmationEmail(
     case 'fieldGuide':
       return buildFieldGuideHtml({
         ...emailData,
-        showCode: deriveShowCode(clubForInitials, emailData.showTitle, show.start_date),
-        armbandNumber: primaryArmband,
+        accentColor: show.accent_color || club?.accent_color || null,
+        clubLogoUrl,
+        licenseLanguage: registry.licenseLanguage,
       });
     case 'gazette':
       return buildGazetteHtml({ ...emailData, editionLabel: deriveGazetteEditionLabel() });
@@ -104,6 +105,11 @@ export function renderConfirmationEmail(
         licenseLanguage: registry.licenseLanguage,
       });
     default:
-      return buildHeritageHtml(emailData);
+      return buildHeritageHtml({
+        ...emailData,
+        armband: primaryArmband,
+        accentColor: show.accent_color || club?.accent_color || null,
+        clubLogoUrl,
+      });
   }
 }

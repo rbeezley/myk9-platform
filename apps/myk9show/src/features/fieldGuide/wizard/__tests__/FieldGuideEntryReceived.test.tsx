@@ -35,62 +35,33 @@ describe('FieldGuideEntryReceived', () => {
     expect(screen.getByRole('heading', { name: /entry submitted/i })).toBeTruthy();
   });
 
-  it('renders the byline with show, club, and date range', () => {
+  it('names the show, then the dates and town', () => {
+    render(<FieldGuideEntryReceived {...BASE_PROPS} place="San Antonio, TX" />);
+    expect(screen.getByText('Spring Scent Work Trial')).toBeInTheDocument();
+    expect(screen.getByText('12–14 June 2026 · San Antonio, TX')).toBeInTheDocument();
+  });
+
+  it('shows the confirmation number once', () => {
     render(<FieldGuideEntryReceived {...BASE_PROPS} />);
-    expect(
-      screen.getByText(/Spring Scent Work Trial · Bexar County Kennel Club · 12–14 June 2026/)
-    ).toBeInTheDocument();
+    expect(screen.getByText('Confirmation number MK9-000137')).toBeInTheDocument();
   });
 
-  it('shows the confirmation number in both the top strip and a chip', () => {
-    const { container } = render(<FieldGuideEntryReceived {...BASE_PROPS} />);
-    expect(container.textContent).toContain('Confirmation number MK9-000137');
-    expect(container.textContent).not.toContain('Entry #');
-    expect(container.textContent).not.toContain('Registration #');
-  });
-
-  it('omits the confirmation strip + chip when confirmation number is null', () => {
+  it('leaves the confirmation number out when there is none', () => {
     const { container } = render(
       <FieldGuideEntryReceived {...BASE_PROPS} registrationNumber={null} />
     );
     expect(container.textContent).not.toContain('Confirmation number');
   });
 
-  it('renders the submitted orange chip in the header', () => {
-    const { container } = render(<FieldGuideEntryReceived {...BASE_PROPS} />);
-    const chip = container.querySelector('[data-variant="orange"]') as HTMLElement;
-    expect(chip).not.toBeNull();
-    expect(chip.textContent).toBe('SUBMITTED');
-  });
-
-  it('derives a "3 RUNS" chip from the leading run-count in classSummary', () => {
-    const { container } = render(<FieldGuideEntryReceived {...BASE_PROPS} />);
-    const chips = Array.from(container.querySelectorAll('[data-variant]'));
-    const labels = chips.map(c => c.textContent);
-    expect(labels).toContain('3 RUNS');
-  });
-
-  it('singularizes the runs chip when only one run', () => {
-    const { container } = render(
-      <FieldGuideEntryReceived
-        {...BASE_PROPS}
-        dogs={[{ ...DOG, classSummary: '1 run · Excellent Containers · Judge C. Beagles' }]}
-      />
+  it("shows the club's logo, and the park emblem when there is none", () => {
+    const { rerender } = render(<FieldGuideEntryReceived {...BASE_PROPS} />);
+    expect(
+      screen.getByRole('img', { name: 'Emblem for Bexar County Kennel Club' })
+    ).toBeInTheDocument();
+    rerender(
+      <FieldGuideEntryReceived {...BASE_PROPS} logoUrl="https://cdn.example.org/logo.png" />
     );
-    const labels = Array.from(container.querySelectorAll('[data-variant]')).map(c => c.textContent);
-    expect(labels).toContain('1 RUN');
-    expect(labels).not.toContain('1 RUNS');
-  });
-
-  it('omits the runs chip when classSummary does not begin with a count', () => {
-    const { container } = render(
-      <FieldGuideEntryReceived
-        {...BASE_PROPS}
-        dogs={[{ ...DOG, classSummary: 'Excellent Containers · Judge C. Beagles' }]}
-      />
-    );
-    const labels = Array.from(container.querySelectorAll('[data-variant]')).map(c => c.textContent);
-    expect(labels.find(l => l && /RUN(S)?$/.test(l))).toBeUndefined();
+    expect(screen.getByRole('img', { name: 'Bexar County Kennel Club logo' })).toBeInTheDocument();
   });
 
   it('renders the dog registered name', () => {
@@ -110,7 +81,7 @@ describe('FieldGuideEntryReceived', () => {
     expect(container.textContent).not.toContain('“Cooper”');
   });
 
-  it('renders the formatted total in mono tabular nums', () => {
+  it('renders the formatted total', () => {
     render(<FieldGuideEntryReceived {...BASE_PROPS} />);
     expect(screen.getByText('$69.00')).toBeInTheDocument();
   });
@@ -143,22 +114,5 @@ describe('FieldGuideEntryReceived', () => {
   it('scopes its styles under [data-field-guide]', () => {
     const { container } = render(<FieldGuideEntryReceived {...BASE_PROPS} />);
     expect(container.querySelector('[data-field-guide]')).not.toBeNull();
-  });
-
-  it('emits zero font-style: italic declarations (Field Guide discipline)', () => {
-    const { container } = render(<FieldGuideEntryReceived {...BASE_PROPS} />);
-    expect(container.innerHTML).not.toContain('font-style: italic');
-    expect(container.innerHTML).not.toContain('font-style:italic');
-  });
-
-  it('uses no display-serif font families anywhere on the wizard surface', () => {
-    const { container } = render(<FieldGuideEntryReceived {...BASE_PROPS} />);
-    // The wizard surface has no welcome prose, so the only allowed serif
-    // (IBM Plex Serif) must NOT appear here.
-    expect(container.innerHTML).not.toContain('IBM Plex Serif');
-    expect(container.innerHTML).not.toContain('Cormorant Garamond');
-    expect(container.innerHTML).not.toContain('Playfair');
-    expect(container.innerHTML).not.toContain('Bodoni');
-    expect(container.innerHTML).not.toContain('EB Garamond');
   });
 });

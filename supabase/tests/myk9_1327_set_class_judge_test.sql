@@ -23,6 +23,8 @@ INSERT INTO public.clubs (id, name)
 VALUES
   ('00000000-0000-0000-0000-000001327001', 'MYK9-1327 Club A'),
   ('00000000-0000-0000-0000-000001327002', 'MYK9-1327 Club B');
+-- MYK9-3411: staff read the shared people/dog directory only for an approved club.
+UPDATE public.clubs SET authorized_at = now() WHERE id IN ('00000000-0000-0000-0000-000001327001', '00000000-0000-0000-0000-000001327002');
 
 -- People first (handle_new_user adopts an existing person by LOWER(email)).
 INSERT INTO public.people (id, first_name, last_name, email, auth_user_id)

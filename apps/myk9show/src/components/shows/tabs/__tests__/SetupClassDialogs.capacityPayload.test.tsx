@@ -95,9 +95,9 @@ describe('Edit class payload at the update layer', () => {
       expect(toggle).toHaveAccessibleDescription(/Follows show: On/);
       expect(screen.queryByRole('button', { name: 'Use the show setting' })).toBeNull();
       // MYK9-1583: the copy names the real path to the waitlist, not a removed tab.
-      expect(toggle).toHaveAccessibleDescription(/Entry Forms: open Actions, then Waitlist/);
+      expect(toggle).toHaveAccessibleDescription(/Entry Forms: open Show tools, then Waitlist/);
       expect(
-        screen.getByText(/Manage the queue from Entry Forms: open Actions, then Waitlist/)
+        screen.getByText(/Manage the queue from Entry Forms: open Show tools, then Waitlist/)
       ).toBeInTheDocument();
 
       await user.click(toggle);

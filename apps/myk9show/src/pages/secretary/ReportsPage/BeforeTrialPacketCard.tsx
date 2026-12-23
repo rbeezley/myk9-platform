@@ -25,12 +25,22 @@ const WAITING_MESSAGE: Partial<Record<ReportDataState, string>> = {
   error: 'The trials could not be loaded.',
 };
 
+/** A row's second line until the class list has arrived: never a count of zero for "not known". */
+const CLASSES_MESSAGE: Partial<Record<ReportDataState, string>> = {
+  unavailable: 'No connection, so the classes could not be loaded.',
+  error: 'The classes could not be loaded.',
+};
+
 /**
  * MYK9-3424: the Reports entry for the before-trial packet. It lists the trials and opens the
  * existing packet panel for one; a show with a single trial opens it straight away.
  */
 export function BeforeTrialPacketCard({ showId }: { showId: string | undefined }) {
-  const { show: currentShow } = useFastShowDetails(showId);
+  const {
+    show: currentShow,
+    isError: showFailed,
+    refetch: refetchShow,
+  } = useFastShowDetails(showId);
   // Its own whole-show read: the page's trial and class picks must not narrow this list.
   const { show, trials, classes, dataState, refetch } = useReportData({
     show: currentShow,
@@ -48,13 +58,19 @@ export function BeforeTrialPacketCard({ showId }: { showId: string | undefined }
       })
   );
   const openTrialId = picked === undefined ? (rows.length === 1 ? rows[0]?.id : null) : picked;
+  // Without the show the report queries never run, so a retry has to start with the show.
+  const retry = () => {
+    if (showFailed) refetchShow();
+    refetch();
+  };
+  const readState: ReportDataState = showFailed ? 'error' : dataState;
 
   if (rows.length === 0) {
-    if (dataState !== 'ready') {
+    if (readState !== 'ready') {
       return (
         <div role="status" className="space-y-2 text-sm text-muted-foreground">
-          <p>{WAITING_MESSAGE[dataState] ?? 'Loading trials.'}</p>
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => refetch()}>
+          <p>{WAITING_MESSAGE[readState] ?? 'Loading trials.'}</p>
+          <Button type="button" variant="outline" className="min-h-11" onClick={retry}>
             Try again
           </Button>
         </div>
@@ -89,9 +105,11 @@ export function BeforeTrialPacketCard({ showId }: { showId: string | undefined }
                   {[label, date].filter(Boolean).join(' · ')}
                 </span>
                 <span className="block text-sm text-muted-foreground">
-                  {[`${live.length} ${live.length === 1 ? 'class' : 'classes'}`, ...judges].join(
-                    ' · '
-                  )}
+                  {classes
+                    ? [`${live.length} ${live.length === 1 ? 'class' : 'classes'}`, ...judges].join(
+                        ' · '
+                      )
+                    : (CLASSES_MESSAGE[readState] ?? 'Loading classes.')}
                 </span>
               </span>
               <Button
@@ -106,6 +124,11 @@ export function BeforeTrialPacketCard({ showId }: { showId: string | undefined }
           );
         })}
       </ul>
+      {!classes && CLASSES_MESSAGE[readState] && (
+        <Button type="button" variant="outline" className="mt-3 min-h-11" onClick={retry}>
+          Try again
+        </Button>
+      )}
       <p className="mt-3 text-sm text-muted-foreground">
         Also in the menu beside each trial on Show Desk.
       </p>

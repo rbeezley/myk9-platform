@@ -9,10 +9,11 @@ const mocks = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   panel: vi.fn(),
   query: vi.fn(),
+  showRead: {} as { isError: boolean; refetch: () => void },
 }));
 
 vi.mock('@/hooks/useFastShowDetails', () => ({
-  useFastShowDetails: () => ({ show: { id: 'show-1' } }),
+  useFastShowDetails: () => ({ show: { id: 'show-1' }, ...mocks.showRead }),
 }));
 vi.mock('@/hooks/queries/useReportData', () => ({
   useReportData: (options: unknown) => {
@@ -55,6 +56,7 @@ describe('BeforeTrialPacketCard', () => {
   beforeEach(() => {
     mocks.panel.mockClear();
     mocks.query.mockClear();
+    mocks.showRead = { isError: false, refetch: vi.fn() };
   });
 
   it('lists the trials in order with their live classes and judges, and reads the whole show', () => {
@@ -109,5 +111,30 @@ describe('BeforeTrialPacketCard', () => {
     setData([]);
     rerender(<BeforeTrialPacketCard showId="show-1" />);
     expect(screen.getByRole('status')).toHaveTextContent('Add a trial before printing the packet.');
+  });
+
+  it('never counts classes it has not read, and offers a retry when the read failed', async () => {
+    setData([trial('t1', '1', '2027-02-06'), trial('t2', '2', '2027-02-07')], [], 'loading');
+    mocks.data.classes = undefined;
+    const { rerender } = render(<BeforeTrialPacketCard showId="show-1" />);
+    expect(screen.getAllByText('Loading classes.')).toHaveLength(2);
+    expect(screen.queryByText(/0 classes/)).not.toBeInTheDocument();
+
+    mocks.data.dataState = 'error';
+    rerender(<BeforeTrialPacketCard showId="show-1" />);
+    expect(screen.getAllByText('The classes could not be loaded.')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.data.refetch).toHaveBeenCalled();
+  });
+
+  it('retries the show itself when the show lookup failed', async () => {
+    setData([], [], 'loading');
+    mocks.showRead.isError = true;
+    render(<BeforeTrialPacketCard showId="show-1" />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('The trials could not be loaded.');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.showRead.refetch).toHaveBeenCalled();
+    expect(mocks.data.refetch).toHaveBeenCalled();
   });
 });

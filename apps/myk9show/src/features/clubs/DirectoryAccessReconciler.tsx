@@ -20,7 +20,12 @@ async function loadRefreshers(): Promise<DirectoryRefreshers> {
     fullDogSync: () => replicatedDogsTable.sync('', { forceFullSync: true }),
     fullRegistrationSync: () =>
       replicatedDogRegistrationsTable.sync(undefined, { forceFullSync: true }),
-    reloadPeople: () => useUserStore.getState().loadUsers({ includeRoleLabels: false }),
+    // loadUsers records a failure or a short load in the store instead of throwing.
+    reloadPeople: async () => {
+      await useUserStore.getState().loadUsers({ includeRoleLabels: false });
+      const { error, directoryIncomplete } = useUserStore.getState();
+      return !error && !directoryIncomplete;
+    },
   };
 }
 

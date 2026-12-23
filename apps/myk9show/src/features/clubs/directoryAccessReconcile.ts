@@ -49,7 +49,8 @@ export function writeLastDirectoryAccess(userId: string, canRead: boolean): void
 export interface DirectoryRefreshers {
   fullDogSync: () => Promise<{ success: boolean }>;
   fullRegistrationSync: () => Promise<{ success: boolean }>;
-  reloadPeople: () => Promise<void>;
+  /** Resolves true only when the people directory loaded completely. */
+  reloadPeople: () => Promise<boolean>;
 }
 
 /** Runs the refresh for `change`; resolves true when it fully succeeded. */
@@ -61,8 +62,8 @@ export async function applyDirectoryAccessChange(
   try {
     const dogs = await refreshers.fullDogSync();
     const registrations = await refreshers.fullRegistrationSync();
-    await refreshers.reloadPeople();
-    return dogs.success && registrations.success;
+    const people = await refreshers.reloadPeople();
+    return dogs.success && registrations.success && people;
   } catch (error) {
     logger.warn('Directory access refresh failed; will retry', 'app', { change }, error as Error);
     return false;

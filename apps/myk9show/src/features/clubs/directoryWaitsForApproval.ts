@@ -46,7 +46,7 @@ export function useDirectoryAccess(): { userId: string | null; canRead: boolean 
     retry: false,
     // While the club waits, ask again on focus and every few minutes, so approval
     // during an open session lifts the note and starts the full refresh.
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: query => (query.state.data === false ? 'always' : false),
     refetchInterval: query => (query.state.data === false ? WAITING_RECHECK_MS : false),
   });
   return { userId, canRead: enabled ? data : undefined };

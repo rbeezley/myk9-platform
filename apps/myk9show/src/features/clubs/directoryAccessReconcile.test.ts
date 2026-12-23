@@ -11,7 +11,7 @@ function refreshers(overrides: Partial<DirectoryRefreshers> = {}): DirectoryRefr
   return {
     fullDogSync: vi.fn().mockResolvedValue({ success: true }),
     fullRegistrationSync: vi.fn().mockResolvedValue({ success: true }),
-    reloadPeople: vi.fn().mockResolvedValue(undefined),
+    reloadPeople: vi.fn().mockResolvedValue(true),
     ...overrides,
   };
 }
@@ -55,6 +55,11 @@ describe('applyDirectoryAccessChange', () => {
 
   it('reports failure when a full sync fails, so it is retried', async () => {
     const r = refreshers({ fullDogSync: vi.fn().mockResolvedValue({ success: false }) });
+    await expect(applyDirectoryAccessChange('opened', r)).resolves.toBe(false);
+  });
+
+  it('reports failure when the people directory did not load completely', async () => {
+    const r = refreshers({ reloadPeople: vi.fn().mockResolvedValue(false) });
     await expect(applyDirectoryAccessChange('opened', r)).resolves.toBe(false);
   });
 

@@ -3,10 +3,12 @@ import { supabase } from '@/lib/supabase';
 import type { Show } from '@/types/show-types';
 import { isEntryWindowOpen, type EntryWindow } from '@/features/_shared/entryWindowMoment';
 import { useEntryOpenBoundaryTick } from '@/hooks/useEntryOpenBoundaryTick';
+import type { EntryPendingReason } from '@/utils/entryStatusUtils';
 import { useLandingEntryWindow } from './entryWindowContext';
+import type { ShowFullState } from './showWaitlistContext';
 
 /**
- * MYK9-3368: which classes of a public show are full, and whether a wait list takes them.
+ * MYK9-3368: which classes of a public show are full, and whether a waitlist takes them.
  *
  * The one client source for these states. It reads `get_public_show_fullness`, which answers with
  * booleans from the same functions the server admits entries with. A class with no entry here is
@@ -20,7 +22,7 @@ export interface PublicShowFullness {
   classes: ReadonlyMap<string, PublicClassState>;
   /** The show's total entry limit is reached, or every class that still takes entries is full. */
   showFull: boolean;
-  /** A full show whose wait list takes at least one class. */
+  /** A full show whose waitlist takes at least one class. */
   showWaitlist: boolean;
 }
 
@@ -30,6 +32,8 @@ export interface PublicFullnessRow {
   waitlist_open: boolean;
   show_full: boolean;
 }
+
+const REFRESH_MS = 60_000;
 
 const NOTHING_FULL: PublicShowFullness = {
   classes: new Map(),
@@ -75,8 +79,36 @@ export function usePublicShowFullness(
     queryKey: ['public-show-fullness', showId],
     queryFn: () => fetchPublicShowFullness(showId),
     enabled: Boolean(showId) && taking,
-    staleTime: 60_000,
+    staleTime: REFRESH_MS,
+    // A page left open follows seats filling, holds expiring and the waitlist closing.
+    refetchInterval: REFRESH_MS,
+    refetchOnWindowFocus: true,
     retry: false,
   });
-  return taking && query.data ? query.data : NOTHING_FULL;
+  // After a failed refresh the cached answer is not current, so nothing is stated.
+  return taking && !query.isError && query.data ? query.data : NOTHING_FULL;
+}
+
+/**
+ * The page's full state and the reason it withholds Enter, if any. A full show with no waitlist
+ * withholds it like any other reason; one whose waitlist takes entries keeps the action.
+ * Asked only of a show that would otherwise offer entry.
+ */
+export function useLandingFullness(
+  show: Show,
+  {
+    statusReason,
+    hasEntryClassInventory,
+    entryWindow,
+  }: {
+    statusReason: EntryPendingReason | undefined;
+    hasEntryClassInventory: boolean | null | undefined;
+    entryWindow: EntryWindow;
+  }
+): { fullState: ShowFullState; entryPendingReason: EntryPendingReason | undefined } {
+  const offersEntry = !statusReason && hasEntryClassInventory !== false;
+  const fullness = usePublicShowFullness(offersEntry ? show : null, entryWindow);
+  if (fullness.showWaitlist) return { fullState: 'waitlist', entryPendingReason: statusReason };
+  if (fullness.showFull) return { fullState: 'full', entryPendingReason: 'show_full' };
+  return { fullState: 'open', entryPendingReason: statusReason };
 }

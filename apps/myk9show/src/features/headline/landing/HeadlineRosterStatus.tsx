@@ -1,3 +1,4 @@
+import { useShowWaitlist } from '@/features/_shared/landing/showWaitlistContext';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 
 /**
@@ -12,6 +13,14 @@ export function HeadlineRosterStatus({
   entryClosed: boolean;
 }) {
   const pending = usePendingEntryCopy();
+  const waitlist = useShowWaitlist();
+  if (canEnterOnline && waitlist) {
+    return (
+      <>
+        <span className="accent">Full</span> · waitlist open
+      </>
+    );
+  }
   if (canEnterOnline) {
     return (
       <>

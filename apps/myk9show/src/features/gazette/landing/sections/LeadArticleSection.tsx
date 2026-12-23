@@ -1,3 +1,4 @@
+import { useShowWaitlist } from '@/features/_shared/landing/showWaitlistContext';
 import { GazetteDropCap } from '../../components/GazetteDropCap';
 import { useReducedMotion } from '@/features/_shared/hooks/useReducedMotion';
 import { formatDateInTimezone } from '../utils/dateFormat';
@@ -39,6 +40,7 @@ export function LeadArticleSection({
   canEnterOnline = true,
 }: LeadArticleSectionProps) {
   const reducedMotion = useReducedMotion();
+  const waitlist = useShowWaitlist();
 
   const dateRange = [
     trialStartDate ? formatDateInTimezone(trialStartDate, timezone, 'short') : null,
@@ -50,7 +52,8 @@ export function LeadArticleSection({
     .join(' – ');
 
   const paragraphs = (welcomeText ?? '').split(/\n\n+/).filter(p => p.trim().length > 0);
-  const lead = paragraphs[0] ?? defaultLeadParagraph(showName, showSubtitle, canEnterOnline);
+  const lead =
+    paragraphs[0] ?? defaultLeadParagraph(showName, showSubtitle, canEnterOnline, waitlist);
   const rest = paragraphs.slice(1);
 
   const riseClass = (delay: 'delay-2' | 'delay-3') => (reducedMotion ? '' : `gz-rise ${delay}`);
@@ -152,7 +155,13 @@ export function LeadArticleSection({
  * has set an entry limit" but a club may legitimately run with no cap; the
  * current copy only restates the show name and subtitle.
  */
-function defaultLeadParagraph(showName: string, subtitle: string, canEnterOnline: boolean): string {
+function defaultLeadParagraph(
+  showName: string,
+  subtitle: string,
+  canEnterOnline: boolean,
+  waitlist: boolean
+): string {
   if (!canEnterOnline) return `${showName}. ${subtitle}.`;
+  if (waitlist) return `${showName} is full, and its waitlist is open. ${subtitle}.`;
   return `${showName} is now open for entries. ${subtitle}.`;
 }

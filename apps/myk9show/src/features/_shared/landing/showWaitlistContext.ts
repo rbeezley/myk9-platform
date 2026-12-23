@@ -1,20 +1,26 @@
 import { createContext, useContext } from 'react';
 
 /**
- * MYK9-3368: true when the show is full and its wait list still takes entries. The page that owns
- * the show provides it; every Enter action and "Entries open" status reads it from here, so the
- * eight styles share one wording. The default states nothing.
+ * MYK9-3368: whether the show is full, and if so whether its waitlist still takes entries. The
+ * page that owns the show provides it; every Enter action, "Entries open" status and roster
+ * heading reads it from here, so the eight styles share one wording. 'open' states nothing.
  */
-export const ShowWaitlistContext = createContext(false);
+export type ShowFullState = 'open' | 'full' | 'waitlist';
 
-export const WAITLIST_CTA_LABEL = 'Join the wait list';
-export const WAITLIST_STATUS_LABEL = 'Full: wait list open';
+export const ShowFullStateContext = createContext<ShowFullState>('open');
+
+export const WAITLIST_CTA_LABEL = 'Join the waitlist';
+export const WAITLIST_STATUS_LABEL = 'Full: waitlist open';
 
 export function useShowWaitlist(): boolean {
-  return useContext(ShowWaitlistContext);
+  return useContext(ShowFullStateContext) === 'waitlist';
 }
 
-/** The Enter action's label: the style's own, or the wait list's when the show is full. */
+/** True with or without a waitlist: nothing on the page may read as still filling. */
+export function useShowFull(): boolean {
+  return useContext(ShowFullStateContext) !== 'open';
+}
+/** The Enter action's label: the style's own, or the waitlist's when the show is full. */
 export function useEntryCtaLabel(label: string): string {
   return useShowWaitlist() ? WAITLIST_CTA_LABEL : label;
 }

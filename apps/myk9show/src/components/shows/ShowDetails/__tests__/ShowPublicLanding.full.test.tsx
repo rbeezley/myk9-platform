@@ -55,21 +55,21 @@ describe('ShowPublicLanding full show (MYK9-3368)', () => {
     rpc.mockReset();
   });
 
-  it('keeps entry open as a wait list, and says so at the top', async () => {
+  it('keeps entry open as a waitlist, and says so at the top', async () => {
     answer(true);
     renderLanding();
 
-    expect(await screen.findByRole('note', { name: 'Full: wait list open' })).toBeInTheDocument();
+    expect(await screen.findByRole('note', { name: 'Full: waitlist open' })).toBeInTheDocument();
     expect(screen.getByTestId('waitlist')).toHaveTextContent('true');
     expect(screen.getByTestId('reason')).toHaveTextContent('enter-open');
   });
 
-  it('withholds entry when nothing takes a wait list', async () => {
+  it('withholds entry when nothing takes a waitlist', async () => {
     answer(false);
     renderLanding();
 
     expect(await screen.findByText('show_full')).toBeInTheDocument();
     expect(screen.getByTestId('waitlist')).toHaveTextContent('false');
-    expect(screen.queryByRole('note', { name: 'Full: wait list open' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('note', { name: 'Full: waitlist open' })).not.toBeInTheDocument();
   });
 });

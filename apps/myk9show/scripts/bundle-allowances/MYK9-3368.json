@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3368",
   "kb": 4,
-  "reason": "The public show pages need the full and wait-list states in all eight landing styles: one shared hook, context and notice plus a line per style. Measured +2.9 KB, and it is new behavior with nothing older to remove."
+  "reason": "The public show pages need the full and waitlist states in all eight landing styles: one shared hook, context and notice plus a line per style. Measured +2.9 KB, and it is new behavior with nothing older to remove."
 }

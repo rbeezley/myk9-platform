@@ -1,7 +1,7 @@
 import { WAITLIST_STATUS_LABEL } from './showWaitlistContext';
 
 /**
- * MYK9-3368: says at the top of every style that the show is full but still takes wait-list
+ * MYK9-3368: says at the top of every style that the show is full but still takes waitlist
  * requests. Several styles print no "entries open" line that could carry it.
  */
 export function FullShowNotice() {
@@ -11,7 +11,7 @@ export function FullShowNotice() {
       role="note"
       aria-label={WAITLIST_STATUS_LABEL}
     >
-      <strong>{WAITLIST_STATUS_LABEL}.</strong> You can still join the wait list.
+      <strong>{WAITLIST_STATUS_LABEL}.</strong> You can still join the waitlist.
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { useShowFull } from '@/features/_shared/landing/showWaitlistContext';
 import { BannerContentRow } from '../../components/BannerContentRow';
 import { BannerSectionHead } from '../../components/BannerSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
@@ -29,6 +30,7 @@ export function RosterSection({
   flagBright,
   pastShow,
 }: RosterSectionProps) {
+  const showFull = useShowFull();
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   const pct = entryCapacityPercent(entryCount, entryLimit);
   const pace =
@@ -47,6 +49,10 @@ export function RosterSection({
         <BannerSectionHead number="04" label="Roster" flagText={flagText}>
           {pastShow ? (
             FINAL_ROSTER_TITLE
+          ) : showFull ? (
+            <>
+              Show <span style={{ color: flagText }}>full</span>
+            </>
           ) : (
             <>
               Filling <span style={{ color: flagText }}>{pace}</span>

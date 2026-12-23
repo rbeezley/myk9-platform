@@ -1,5 +1,5 @@
 /**
- * MYK9-3368: a full show's public page says so in every style. With a wait list every Enter
+ * MYK9-3368: a full show's public page says so in every style. With a waitlist every Enter
  * action joins it; without one there is no Enter action. Renders the REAL pages.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,7 @@ import { STYLED_LANDING_BY_STYLE } from '@/features/_shared/styledLandingRegistr
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
 import { PendingEntryCopyProvider } from '../PendingEntryCopyContext';
 import { NOT_OPEN_NO_DATE, SHOW_FULL_COPY } from '../pendingEntryCopy';
-import { ShowWaitlistContext } from '../showWaitlistContext';
+import { ShowFullStateContext } from '../showWaitlistContext';
 
 vi.mock('@/services/database/club-memberships/officers', () => ({
   fetchShowClubOfficers: vi.fn().mockResolvedValue([]),
@@ -62,6 +62,9 @@ const show = {
 /** The styles that print an entry status beside their Enter action. */
 const PRINTS_STATUS: PremiumStyle[] = ['banner', 'magazine', 'poster'];
 
+/** Copy that offers an ordinary entry, which a full show must not print. */
+const ORDINARY_ENTRY = /filling|accepting entries|open for entries|on the entry list|roster open/i;
+
 /** Every link into the entry wizard, by the name a visitor reads. */
 const enterLinks = (container: HTMLElement) =>
   [...container.querySelectorAll('a[href*="register"]')].map(
@@ -71,7 +74,7 @@ const enterLinks = (container: HTMLElement) =>
 describe.each(STYLES)('%s public page for a full show (MYK9-3368)', (style, Page) => {
   const page = (waitlist: boolean, reason?: EntryPendingReason) => (
     <PendingEntryCopyProvider value={reason ? SHOW_FULL_COPY : NOT_OPEN_NO_DATE}>
-      <ShowWaitlistContext.Provider value={waitlist}>
+      <ShowFullStateContext.Provider value={waitlist ? 'waitlist' : 'full'}>
         <Page
           show={show}
           trial={trial}
@@ -79,7 +82,7 @@ describe.each(STYLES)('%s public page for a full show (MYK9-3368)', (style, Page
           hasEntryClassInventory
           entryPendingReason={reason}
         />
-      </ShowWaitlistContext.Provider>
+      </ShowFullStateContext.Provider>
     </PendingEntryCopyProvider>
   );
 
@@ -87,21 +90,23 @@ describe.each(STYLES)('%s public page for a full show (MYK9-3368)', (style, Page
     mockViewportWidth(375);
   });
 
-  it('names every Enter action, and any status, for the wait list', () => {
+  it('names every Enter action, and any status, for the waitlist', () => {
     const { container } = render(page(true));
 
+    expect(container.textContent).not.toMatch(ORDINARY_ENTRY);
     const names = enterLinks(container);
     expect(names.length).toBeGreaterThan(0);
-    expect(new Set(names)).toEqual(new Set(['Join the wait list']));
+    expect(new Set(names)).toEqual(new Set(['Join the waitlist']));
     if (PRINTS_STATUS.includes(style)) {
-      expect(container.textContent).toContain('Full: wait list open');
+      expect(container.textContent).toContain('Full: waitlist open');
     }
   });
 
-  it('has no Enter action and says full when there is no wait list', () => {
+  it('has no Enter action and says full when there is no waitlist', () => {
     const { container } = render(page(false, 'show_full'));
 
     expect(enterLinks(container)).toEqual([]);
+    expect(container.textContent).not.toMatch(ORDINARY_ENTRY);
     expect(container.textContent).toMatch(/this show is full|\bfull\b/i);
   });
 });

@@ -23,8 +23,8 @@ import {
 } from '@/features/payments/useShowCardEntriesPaused';
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { FullShowNotice } from '@/features/_shared/landing/FullShowNotice';
-import { usePublicShowFullness } from '@/features/_shared/landing/publicFullness';
-import { ShowWaitlistContext } from '@/features/_shared/landing/showWaitlistContext';
+import { useLandingFullness } from '@/features/_shared/landing/publicFullness';
+import { ShowFullStateContext } from '@/features/_shared/landing/showWaitlistContext';
 import { pendingEntryCopy } from '@/features/_shared/landing/pendingEntryCopy';
 import { ShowResultsSection } from '@/features/_shared/landing/ShowResultsSection';
 import { buildShowResults, hasShowHappened } from '@/features/_shared/landing/showResults';
@@ -222,14 +222,11 @@ export function ShowPublicLanding({
   const statusReason =
     entryPendingReason ??
     (onlineEntriesOpen ? cardLanding.pendingReason : 'online_setting_unknown');
-  // MYK9-3368: a full show with no wait list withholds Enter like any other reason; one whose
-  // wait list takes entries keeps the action and renames it.
-  // Asked only of a show that would otherwise offer entry.
-  const offersEntry = !statusReason && hasEntryClassInventory !== false;
-  const fullness = usePublicShowFullness(offersEntry ? show : null, entryWindow);
-  const effectivePendingReason =
-    fullness.showFull && !fullness.showWaitlist ? 'show_full' : statusReason;
-  const joinsWaitlist = fullness.showWaitlist;
+  const { fullState, entryPendingReason: effectivePendingReason } = useLandingFullness(show, {
+    statusReason,
+    hasEntryClassInventory,
+    entryWindow,
+  });
   // The copy follows `entryPendingReason`, which the page re-derives when the opening
   // boundary passes (useEntryOpenBoundaryTick), so the copy, the reason and the Enter action
   // change together.
@@ -315,8 +312,8 @@ export function ShowPublicLanding({
           <ServiceFeeLineContext.Provider value={showServiceFeeNote}>
             <EntryWindowProvider value={entryWindow}>
               <PendingEntryCopyProvider value={pendingCopy}>
-                <ShowWaitlistContext.Provider value={joinsWaitlist}>
-                  {joinsWaitlist && <FullShowNotice />}
+                <ShowFullStateContext.Provider value={fullState}>
+                  {fullState === 'waitlist' && <FullShowNotice />}
                   <StyledLanding
                     show={previewShow}
                     trial={landingTrials[0] ?? null}
@@ -324,7 +321,7 @@ export function ShowPublicLanding({
                     hasEntryClassInventory={hasEntryClassInventory}
                     entryPendingReason={effectivePendingReason}
                   />
-                </ShowWaitlistContext.Provider>
+                </ShowFullStateContext.Provider>
               </PendingEntryCopyProvider>
             </EntryWindowProvider>
           </ServiceFeeLineContext.Provider>

@@ -92,7 +92,7 @@ export const CHECKING_COPY: PendingEntryCopy = {
   sub: 'Online entry appears here once checked.',
 };
 
-/** MYK9-3368: every class is full and no wait list takes another entry. */
+/** MYK9-3368: every class is full and no waitlist takes another entry. */
 export const SHOW_FULL_COPY: PendingEntryCopy = {
   kind: 'full',
   nav: 'Full',

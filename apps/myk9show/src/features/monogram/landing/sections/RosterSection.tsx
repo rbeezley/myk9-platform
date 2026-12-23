@@ -1,3 +1,4 @@
+import { useShowFull } from '@/features/_shared/landing/showWaitlistContext';
 import { MonogramSectionHead } from '../../components/MonogramSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { MONOGRAM_BODY_FAMILY, MONOGRAM_MONOGRAM_FAMILY } from '../../fonts';
@@ -23,6 +24,7 @@ interface RosterSectionProps {
  * count with a quiet "entries received" label.
  */
 export function RosterSection({ entryCount, entryLimit, asOfLabel, pastShow }: RosterSectionProps) {
+  const showFull = useShowFull();
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   const pct = entryCapacityPercent(entryCount, entryLimit);
 
@@ -37,6 +39,10 @@ export function RosterSection({ entryCount, entryLimit, asOfLabel, pastShow }: R
         title={
           pastShow ? (
             FINAL_ROSTER_TITLE
+          ) : showFull ? (
+            <>
+              Show <span style={{ fontStyle: 'italic', color: monogramColors.bronze }}>full</span>
+            </>
           ) : (
             <>
               Filling{' '}

@@ -30,7 +30,7 @@ function formatTrialDay(iso: string | null): string | null {
 
 const STATE_LABEL: Record<PublicClassState, string> = {
   full: 'Full',
-  waitlist: 'Full, wait list',
+  waitlist: 'Full, waitlist',
 };
 
 /** MYK9-3368: inherits the host's colour and font, like the rest of the section. */

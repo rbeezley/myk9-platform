@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fromAny } from '@total-typescript/shoehorn';
 import { render } from '@/test/utils/testUtils';
 import { supabase } from '@/lib/supabase';
 import type { Show } from '@/types/show-types';
 import { OfferedClassesSection } from '../OfferedClassesSection';
-import { summarizeFullness, type PublicFullnessRow } from '../publicFullness';
+import {
+  summarizeFullness,
+  usePublicShowFullness,
+  type PublicFullnessRow,
+} from '../publicFullness';
 
 const rpc = vi.spyOn(supabase, 'rpc') as unknown as ReturnType<typeof vi.fn>;
 
@@ -47,7 +52,7 @@ describe('summarizeFullness', () => {
     });
   });
 
-  it('keeps full classes only, split by whether a wait list takes them', () => {
+  it('keeps full classes only, split by whether a waitlist takes them', () => {
     const summary = summarizeFullness([
       row('a', { full: true, waitlist_open: true }),
       row('b', { full: true }),
@@ -92,7 +97,7 @@ describe('OfferedClassesSection full states', () => {
 
     await waitFor(() => expect(screen.getAllByTestId('offered-class-state')).toHaveLength(2));
     expect(rpc).toHaveBeenCalledWith('get_public_show_fullness', { p_show_id: 'show-1' });
-    expect(element('Interior')).toHaveTextContent('Novice A, BFull, wait list · Advanced');
+    expect(element('Interior')).toHaveTextContent('Novice A, BFull, waitlist · Advanced');
     expect(element('Container')).toHaveTextContent('Novice AFull, B');
   });
 
@@ -113,5 +118,24 @@ describe('OfferedClassesSection full states', () => {
       />
     );
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('usePublicShowFullness refresh', () => {
+  it('states nothing once a refresh fails, rather than the cached answer', async () => {
+    rpc.mockReset();
+    rpc.mockResolvedValueOnce({ data: [row('a', { full: true })], error: null });
+    rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
+    const client = new QueryClient();
+    const { result } = renderHook(() => usePublicShowFullness(SHOW), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    await waitFor(() => expect(result.current.showFull).toBe(true));
+
+    await act(() => client.refetchQueries());
+
+    await waitFor(() => expect(result.current.showFull).toBe(false));
   });
 });

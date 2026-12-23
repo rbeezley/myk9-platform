@@ -97,7 +97,7 @@ export function StickyEntryCtaBar({
 
   if (!shouldRender) return null;
 
-  // MYK9-3368: a full show's bar joins the wait list, in the same words as the header.
+  // MYK9-3368: a full show's bar joins the waitlist, in the same words as the header.
   const shownLabel = waitlist ? WAITLIST_CTA_LABEL : label;
   const shownAriaLabel = waitlist ? undefined : ariaLabel;
   const hasTrailingArrow = TRAILING_ARROW.test(shownLabel);

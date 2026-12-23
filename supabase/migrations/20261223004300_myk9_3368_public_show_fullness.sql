@@ -47,7 +47,8 @@ AS $$
   ),
   -- The caller's own cart holds are left out for a signed-in exhibitor, as in the wizard;
   -- anon has no auth.uid(), so every hold counts.
-  show_wide AS (
+  -- MATERIALIZED so the show-wide counts run once, not once per class.
+  show_wide AS MATERIALIZED (
     SELECT
       public.show_entry_total_reached(v.id, auth.uid()) AS show_full,
       public.show_waitlist_state(v.id) = 'open' AS waitlist_takes_rows

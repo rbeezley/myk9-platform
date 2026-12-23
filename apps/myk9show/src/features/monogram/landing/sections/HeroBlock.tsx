@@ -267,7 +267,9 @@ export function HeroBlock({
         {!canShowEntryCta && (
           <p
             style={{
-              display: 'inline-flex',
+              // MYK9-3383: its own line, or the inline "See classes first" link sits against it.
+              display: 'block',
+              width: 'fit-content',
               maxWidth: 520,
               padding: '16px 28px',
               border: `1px solid ${monogramColors.bronze}`,
@@ -275,7 +277,7 @@ export function HeroBlock({
               fontFamily: MONOGRAM_BODY_FAMILY,
               fontSize: 15,
               lineHeight: 1.5,
-              margin: '0 0 20px',
+              margin: '0 auto 20px',
             }}
           >
             {entryClosed ? (

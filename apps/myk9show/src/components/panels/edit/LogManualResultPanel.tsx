@@ -15,7 +15,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useSportTemplatesQuery } from '@/hooks/queries/useSportTemplates';
 import { useCreateManualResultMutation } from '@/hooks/queries/useManualResultsDatabase';
-import { levelOptionsForTemplate } from './LogManualResultPanel.helpers';
+import { hasSection, levelOptionsForTemplate } from './LogManualResultPanel.helpers';
 import type { ManualResultStatus } from '@/types/manual-result-types';
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -51,7 +51,13 @@ const logResultSchema = z.object({
   trialDate: z.string().min(1, 'Trial date is required'),
   element: z.string().optional(),
   level: z.string().min(1, 'Level is required'),
-  resultStatus: z.enum(['qualified', 'nq', 'absent', 'excused', 'withdrawn']),
+  section: z.string().optional(),
+  // MYK9-3390: nothing is preselected, so a result is only what the owner says happened.
+  resultStatus: z.string().min(1, 'Choose what happened'),
+  placement: z
+    .string()
+    .regex(/^([1-9]\d*)?$/, 'Placement is 1 or higher')
+    .optional(),
   judge: z.string().optional(),
   location: z.string().optional(),
   searchMin: z.string().optional(),
@@ -125,7 +131,7 @@ const LogResultForm: React.FC = () => {
             form.setValue('level', '');
           }}
         >
-          <SelectTrigger>
+          <SelectTrigger id="organization">
             <SelectValue placeholder="Select organization" />
           </SelectTrigger>
           <SelectContent>
@@ -155,7 +161,7 @@ const LogResultForm: React.FC = () => {
               form.setValue('level', '');
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger id="sportTemplateId">
               {selectedSportLabel ? (
                 <span className="text-sm">{selectedSportLabel}</span>
               ) : (
@@ -193,7 +199,7 @@ const LogResultForm: React.FC = () => {
                   }
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger id="element">
                   <SelectValue placeholder="Select element" />
                 </SelectTrigger>
                 <SelectContent>
@@ -209,7 +215,7 @@ const LogResultForm: React.FC = () => {
 
           <FormField label="Level" fieldId="level" required error={form.getError('level')}>
             <Select value={form.data.level} onValueChange={val => form.setValue('level', val)}>
-              <SelectTrigger>
+              <SelectTrigger id="level">
                 <SelectValue placeholder="Select level" />
               </SelectTrigger>
               <SelectContent>
@@ -224,6 +230,28 @@ const LogResultForm: React.FC = () => {
         </div>
       )}
 
+      {/* Section: UKC champion titles count B section passes only (MYK9-3391). */}
+      {hasSection(selectedTemplate, selectedElement) && (
+        <FormField
+          label="Section"
+          fieldId="section"
+          hint="Only B section passes count toward champion titles"
+        >
+          <Select
+            value={form.data.section ?? ''}
+            onValueChange={val => form.setValue('section', val)}
+          >
+            <SelectTrigger id="section">
+              <SelectValue placeholder="Select A or B" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="A">A</SelectItem>
+              <SelectItem value="B">B</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+      )}
+
       {/* Result */}
       <FormField
         label="Result"
@@ -235,7 +263,7 @@ const LogResultForm: React.FC = () => {
           value={form.data.resultStatus}
           onValueChange={val => form.setValue('resultStatus', val as ManualResultStatus)}
         >
-          <SelectTrigger>
+          <SelectTrigger id="resultStatus">
             <SelectValue placeholder="Select result" />
           </SelectTrigger>
           <SelectContent>
@@ -332,6 +360,17 @@ const LogResultForm: React.FC = () => {
         </div>
       </FormField>
 
+      <FormField label="Placement" fieldId="placement" error={form.getError('placement')}>
+        <Input
+          id="placement"
+          type="number"
+          min={1}
+          value={form.data.placement ?? ''}
+          onChange={e => form.setValue('placement', e.target.value)}
+          placeholder="Optional"
+        />
+      </FormField>
+
       {/* Notes */}
       <FormField label="Notes" fieldId="notes" error={form.getError('notes')}>
         <Textarea
@@ -362,7 +401,9 @@ const INITIAL_DATA: LogResultFormData = {
   trialDate: today,
   element: '',
   level: '',
-  resultStatus: 'qualified',
+  section: '',
+  resultStatus: '',
+  placement: '',
   judge: '',
   location: '',
   searchMin: '',
@@ -378,6 +419,7 @@ const LogManualResultPanel: React.FC<LogManualResultPanelProps> = ({
   ownerId,
 }) => {
   const createMutation = useCreateManualResultMutation();
+  const { data: templates = [] } = useSportTemplatesQuery();
 
   const handleSave = async (data: LogResultFormData) => {
     const min = parseInt(data.searchMin || '0') || 0;
@@ -385,6 +427,7 @@ const LogManualResultPanel: React.FC<LogManualResultPanelProps> = ({
     const hs = parseInt(data.searchHs || '0') || 0;
     const hasTime = data.searchMin || data.searchSec || data.searchHs;
     const searchTimeSec = hasTime ? min * 60 + sec + hs / 100 : null;
+    const template = templates.find(t => t.id === data.sportTemplateId) ?? null;
     await createMutation.mutateAsync({
       dog_id: dogId,
       owner_id: ownerId,
@@ -394,10 +437,10 @@ const LogManualResultPanel: React.FC<LogManualResultPanelProps> = ({
       trial_date: data.trialDate,
       element: data.element ?? '',
       level: data.level,
-      section: null,
-      result_status: data.resultStatus,
+      section: hasSection(template, data.element ?? '') ? data.section || null : null,
+      result_status: data.resultStatus as ManualResultStatus,
       search_time_seconds: Number.isFinite(searchTimeSec) ? searchTimeSec : null,
-      placement: null,
+      placement: parseInt(data.placement || '', 10) || null,
       points_earned: 0,
       judge: data.judge || null,
       location: data.location || null,
@@ -410,7 +453,7 @@ const LogManualResultPanel: React.FC<LogManualResultPanelProps> = ({
     <EditPanelWrapper
       open={open}
       onClose={onClose}
-      title="Log Qualifying Result"
+      title="Log Result"
       subtitle="Record a result from a previous trial"
       schema={logResultSchema}
       initialData={INITIAL_DATA}

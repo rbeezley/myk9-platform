@@ -31,6 +31,10 @@ export interface ExhibitorResult {
   className: string;
   classLevel: string | null;
   classElement: string | null;
+  /** `classes.section` (UKC A or B); null when the class has none or could not be read. */
+  classSection?: string | null;
+  /** `trials.trial_number`: the order of two trials on one day. */
+  trialNumber?: string | null;
   /** MYK9-2766: null while the view withholds the result (scored, class not posted yet). */
   resultText: 'Q' | 'NQ' | 'ABS' | 'EX' | 'DQ' | 'WD' | 'pending' | null;
   /** MYK9-2766: null while the view withholds the result (scored, class not posted yet). */
@@ -106,11 +110,14 @@ async function fetchExhibitorResults(dogIds: string[]) {
   const trialIds = [
     ...new Set(rows.map(row => row.trial_id).filter((id): id is string => typeof id === 'string')),
   ];
-  const trialsById = new Map<string, { date: string; registry_id: string }>();
+  const trialsById = new Map<
+    string,
+    { date: string; registry_id: string; trial_number: string | null }
+  >();
   for (let from = 0; from < trialIds.length; from += PAGE_SIZE) {
     const { data, error } = await supabase
       .from('trials')
-      .select('id, date, registry_id')
+      .select('id, date, registry_id, trial_number')
       .in('id', trialIds.slice(from, from + PAGE_SIZE));
     if (error) throw error;
     for (const trial of data ?? []) trialsById.set(trial.id, trial);
@@ -118,17 +125,22 @@ async function fetchExhibitorResults(dogIds: string[]) {
 
   // MYK9-2709: a posted result reads preliminary until the judge initials. The result view does
   // not carry the initials, so read them from the classes; an unreadable class stays preliminary.
+  // The class section comes with them: UKC champion titles count B section legs only.
   const classIds = [
     ...new Set(rows.map(row => row.class_id).filter((id): id is string => typeof id === 'string')),
   ];
   const judgeSignedOff = new Map<string, string | null>();
+  const sections = new Map<string, string | null>();
   for (let from = 0; from < classIds.length; from += IDS_PER_REQUEST) {
     const { data, error } = await supabase
       .from('classes')
-      .select('id, judge_signed_off_at')
+      .select('id, judge_signed_off_at, section')
       .in('id', classIds.slice(from, from + IDS_PER_REQUEST));
     if (error) throw error;
-    for (const cls of data ?? []) judgeSignedOff.set(cls.id, cls.judge_signed_off_at);
+    for (const cls of data ?? []) {
+      judgeSignedOff.set(cls.id, cls.judge_signed_off_at);
+      sections.set(cls.id, cls.section);
+    }
   }
 
   const mapped = rows.map((row: Record<string, unknown>): ExhibitorResult => ({
@@ -143,6 +155,8 @@ async function fetchExhibitorResults(dogIds: string[]) {
     className: (row.class_name as string) || 'Unknown Class',
     classLevel: row.class_level as string | null,
     classElement: row.class_element as string | null,
+    classSection: sections.get(row.class_id as string) ?? null,
+    trialNumber: trialsById.get(row.trial_id as string)?.trial_number ?? null,
     resultText: (row.result_text as ExhibitorResult['resultText']) ?? null,
     resultStatus: (row.result_status as ResultStatus | null) ?? null,
     searchTimeSeconds: row.search_time_seconds as number | null,

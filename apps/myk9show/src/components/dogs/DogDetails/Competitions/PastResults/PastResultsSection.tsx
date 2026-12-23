@@ -4,13 +4,13 @@ import ShowSourceBadge from '../ShowSourceBadge';
 import ThreeDotMenu from '@/components/ui/ThreeDotMenu';
 import PastResultViewDialog from './PastResultViewDialog';
 import PastResultEditDialog from './PastResultEditDialog';
+import LogManualResultPanel from '@/components/panels/edit/LogManualResultPanel';
 import StandardDialog from '@/components/common/StandardDialog';
 import { formatLongDate } from '@/lib/format/dates';
 import type { PastResult } from '@/types/results-types';
 import { Eye, Edit, Trash2 } from 'lucide-react';
 import {
   useManualResultsQuery,
-  useCreateManualResultMutation,
   useUpdateManualResultMutation,
   useDeleteManualResultMutation,
 } from '@/hooks/queries/useManualResultsDatabase';
@@ -62,7 +62,6 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
 
   // Manual/external results — premium only
   const { data: manualResults = [] } = useManualResultsQuery(isPremium ? dogId : '');
-  const createMutation = useCreateManualResultMutation();
   const updateMutation = useUpdateManualResultMutation();
   const deleteMutation = useDeleteManualResultMutation();
 
@@ -78,12 +77,6 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
     [exhibitorResults, dogId]
   );
 
-  const handleAdd = () => {
-    setSelectedResult(null);
-    setSelectedManualId(null);
-    setEditDialogOpen(true);
-  };
-
   const handleView = (result: PastResult) => {
     setSelectedResult(result);
     setViewDialogOpen(true);
@@ -96,8 +89,6 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
   };
 
   const handleSave = (updated: PastResult) => {
-    if (!user?.id) return;
-
     if (selectedManualId) {
       updateMutation.mutate({
         id: selectedManualId,
@@ -110,36 +101,11 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
           points_earned: updated.points || 0,
         },
       });
-    } else {
-      createMutation.mutate({
-        dog_id: dogId,
-        owner_id: user.id,
-        organization: '',
-        sport_template_id: null,
-        show_name: updated.showName,
-        trial_date: updated.date,
-        judge: updated.judge || null,
-        location: null,
-        element: 'General',
-        level: 'Open',
-        section: null,
-        result_status: 'qualified',
-        search_time_seconds: null,
-        placement: updated.placement ? parseInt(updated.placement, 10) || null : null,
-        points_earned: updated.points || 0,
-        notes: updated.notes || null,
-        source: 'manual',
-      });
     }
     setEditDialogOpen(false);
     setSelectedResult(null);
     setSelectedManualId(null);
-    setAddDialogOpen(false);
   };
-
-  React.useEffect(() => {
-    if (addDialogOpen) handleAdd();
-  }, [addDialogOpen]);
 
   return (
     <div className="myk9-section-content">
@@ -293,11 +259,19 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
       />
       {isPremium && (
         <>
+          {/* MYK9-3390: adding uses the same form as the Titles tab's Log Result. */}
+          {user?.id && (
+            <LogManualResultPanel
+              open={addDialogOpen}
+              onClose={() => setAddDialogOpen(false)}
+              dogId={dogId}
+              ownerId={user.id}
+            />
+          )}
           <PastResultEditDialog
-            open={editDialogOpen || addDialogOpen}
+            open={editDialogOpen}
             onClose={() => {
               setEditDialogOpen(false);
-              setAddDialogOpen(false);
               setSelectedResult(null);
               setSelectedManualId(null);
             }}

@@ -201,22 +201,21 @@ describe('MonogramLandingPage — logo, long names and closed entries (MYK9-3400
  */
 describe('MonogramLandingPage — sticky-bar spacer sits at the end of the document', () => {
   function stubHeight(px: number) {
-    Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
-      configurable: true,
-      value: () => ({
-        height: px,
-        width: 375,
-        top: 0,
-        left: 0,
-        right: 375,
-        bottom: px,
-        x: 0,
-        y: 0,
-      }),
-    });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      height: px,
+      width: 375,
+      top: 0,
+      left: 0,
+      right: 375,
+      bottom: px,
+      x: 0,
+      y: 0,
+    } as DOMRect);
   }
 
   afterEach(() => {
+    // Restored, or every later test reads a page already scrolled past its Enter button.
+    vi.restoreAllMocks();
     mockViewport(false);
   });
 

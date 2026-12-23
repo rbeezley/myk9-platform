@@ -14,9 +14,9 @@ const show = (fields: Record<string, unknown>) =>
   ({ preEntryFee: 30, trials: [], ...fields }) as unknown as Show;
 
 describe('Monogram hero facts (MYK9-3400)', () => {
-  it('states the day-of fee only where the club takes day-of entries', () => {
+  it('states the day-of fee from the offered fee list', () => {
     expect(heroFacts(show({}), DATA, []).fee?.dayOf).toBe('$35.00');
-    expect(heroFacts(show({ acceptsDayOfEntries: false }), DATA, []).fee?.dayOf).toBeNull();
+    expect(heroFacts(show({}), { ...DATA, fees: [DATA.fees[0]] }, []).fee?.dayOf).toBeNull();
   });
 
   it('says so when a class is priced apart from the show fee', () => {

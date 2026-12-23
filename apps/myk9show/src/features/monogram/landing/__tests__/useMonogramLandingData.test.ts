@@ -52,6 +52,17 @@ function makeTrial(overrides: TrialOverrides = {}): Trial {
 }
 
 describe('useMonogramLandingData', () => {
+  it('offers no day-of fee anywhere on a pre-entry-only show', () => {
+    const fees = (show: Show) =>
+      renderHook(() => useMonogramLandingData(show, null, []), { wrapper }).result.current.fees.map(
+        fee => fee.label
+      );
+
+    expect(fees(makeShow())).toEqual(['First entry', 'Day-of entry']);
+    expect(fees(makeShow({ acceptsDayOfEntries: false }))).toEqual(['First entry']);
+    expect(fees(makeShow({ acceptsDayOfEntries: false, preEntryFee: '' }))).toEqual([]);
+  });
+
   it('derives monogramLetters from the club name', () => {
     const show = makeShow({ clubName: 'Bexar County Kennel Club' });
     const { result } = renderHook(() => useMonogramLandingData(show, null, []), { wrapper });

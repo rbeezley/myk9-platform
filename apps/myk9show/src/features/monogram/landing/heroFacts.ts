@@ -36,11 +36,7 @@ function heroFee(
 ): MonogramHeroFee | null {
   const amount = data.feeToday ?? data.fees[0]?.amount;
   if (!amount) return null;
-  // MYK9-3183: a pre-entry-only show advertises no day-of price, even a stored one.
-  const later =
-    show?.acceptsDayOfEntries === false
-      ? undefined
-      : data.fees.find(fee => fee.label === 'Day-of entry');
+  const later = data.fees.find(fee => fee.label === 'Day-of entry');
   return {
     amount,
     dayOf: later && later.amount !== amount ? later.amount : null,

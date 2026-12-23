@@ -21,7 +21,12 @@ import { deriveClassRowState, type ClassRowKind } from './myShowDogState';
 import { isExhibitorInEntry } from './statusFilterPredicate';
 import { todayCheckIn } from './todayCheckIn';
 
-/** One class a dog still has to run today. */
+/** The calls that send a person to the ring now. Such a run is next, whatever its posted time. */
+export const LIVE_CALLS: ReadonlySet<ClassRowKind> = new Set<ClassRowKind>([
+  'come-to-gate',
+  'at-gate',
+  'in-ring',
+]);
 
 /** What can tell two same-named classes of one dog apart, in the order a person reads them. */
 const CLASS_DISCRIMINATORS: ReadonlyArray<(cls: MyShowClass) => string | null> = [
@@ -106,7 +111,7 @@ export interface TodayShow {
 export interface TodayPanelModel {
   /** Shows running today for the exhibitor, the next run's show first. Empty: no panel. */
   shows: TodayShow[];
-  /** The soonest timed run, or null when no run left today has a posted time. */
+  /** A run being called now, else the soonest timed run; null when there is neither. */
   next: TodayRun | null;
   /** The other timed runs, soonest first. */
   later: TodayRun[];
@@ -270,7 +275,7 @@ export function buildTodayPanel(
       a.showIndex - b.showIndex
   );
   const runs = timed.map(item => item.run);
-  const next = runs[0] ?? null;
+  const next = [...runs, ...untimed].find(run => LIVE_CALLS.has(run.rowKind)) ?? runs[0] ?? null;
   // The next run's show leads, so its Ringside link is the first one.
   const ordered = next
     ? [
@@ -281,7 +286,15 @@ export function buildTodayPanel(
   const dayCheckInKeys = new Set(
     ordered.flatMap(show => show.dogs.map(dog => `${show.showId}:${dog.dog.dogId}`))
   );
-  return { shows: ordered, next, later: runs.slice(1), untimed, dayLabel, dayCheckInKeys };
+  const rest = (list: TodayRun[]) => list.filter(run => run !== next);
+  return {
+    shows: ordered,
+    next,
+    later: rest(runs),
+    untimed: rest(untimed),
+    dayLabel,
+    dayCheckInKeys,
+  };
 }
 
 const COUNT_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five'];

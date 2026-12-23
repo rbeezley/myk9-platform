@@ -42,6 +42,7 @@ import {
   refundNotesByDog,
 } from '@/pages/MyEntriesPage/modules/showMoneyState';
 import { TodayPanel } from '@/pages/MyEntriesPage/modules/TodayPanel';
+import { isConfirmedRead } from '@/services/database/entries/userEntriesRead';
 import { buildTodayPanel } from '@/pages/MyEntriesPage/modules/myShowsToday';
 import { ShowDogCard } from './ShowDogCard';
 import { useShowEntriesViewChoice } from './useShowEntriesViewChoice';
@@ -263,7 +264,12 @@ export function ShowDogEntries({
 
   return (
     <div className="space-y-4">
-      <TodayPanel model={today} onCheckIn={dialogs.checkInClassesForDay} onShowPage />
+      <TodayPanel
+        model={today}
+        onCheckIn={dialogs.checkInClassesForDay}
+        onShowPage
+        isConfirmed={isConfirmedRead(source, isError)}
+      />
       {intro}
       <div
         role="group"

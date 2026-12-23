@@ -58,6 +58,18 @@ describe('buildTodayPanel (MYK9-3294)', () => {
     expect(model.dayLabel).toBe('Sat, Oct 24');
   });
 
+  it('puts a run being called first, ahead of an earlier class and with no posted time', () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [cls('h1', 'Container 1', '9:15 AM')]),
+      dogRow('bear', 'Bear', [
+        cls('b1', 'Interior 1', undefined, { checkInStatus: 'come-to-gate' }),
+      ]),
+    ]);
+    expect(model.next && summary([model.next])).toEqual(['Bear: Interior 1']);
+    expect(summary(model.later)).toEqual(['Hazel: Container 1']);
+    expect(model.untimed).toEqual([]);
+  });
+
   it('carries only posted facts: ring, armband, running order', () => {
     const model = build([
       dogRow(

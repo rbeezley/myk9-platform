@@ -481,3 +481,8 @@ async function readUserEntriesFromReplica(
   // Unconfirmed by the view, exactly like the empty-view branch above.
   return { ...replica, source: offline ? 'replica-offline' : 'replica-after-error' };
 }
+
+/** The server answered the last read, so what it says is current rather than remembered. */
+export function isConfirmedRead(source: UserEntriesSource, isError: boolean): boolean {
+  return !isError && source.startsWith('confirmed');
+}

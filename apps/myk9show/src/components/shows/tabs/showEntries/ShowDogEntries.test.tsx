@@ -339,11 +339,12 @@ describe('ShowDogEntries', () => {
 
   it('leads with the Today panel on a trial day, with one check-in button, not two', () => {
     vi.setSystemTime(new Date('2030-10-26T12:00:00Z'));
+    localStorage.setItem('myk9.showEntriesView.show-1', 'dog');
     setData([makeEntry('e1', 'Maggie', [makeClass('a', { startTime: '09:00:00' })])]);
     renderDogs();
 
     expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Check in Maggie/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Check in Maggie .* today/ })).toHaveLength(1);
   });
 
   it('falls back to My Shows when there is nothing to list', () => {

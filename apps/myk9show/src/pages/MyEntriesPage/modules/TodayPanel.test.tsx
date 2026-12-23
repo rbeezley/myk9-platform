@@ -98,10 +98,13 @@ function AtShowStub() {
   return <div data-testid="at-show-url">{pathname + search}</div>;
 }
 
-function renderPanel(value: TodayPanelModel) {
+function renderPanel(value: TodayPanelModel, isConfirmed = true) {
   return render(
     <Routes>
-      <Route path="/" element={<TodayPanel model={value} onCheckIn={onCheckIn} />} />
+      <Route
+        path="/"
+        element={<TodayPanel model={value} onCheckIn={onCheckIn} isConfirmed={isConfirmed} />}
+      />
       <Route path="/at-show/:showId" element={<AtShowStub />} />
     </Routes>,
     { initialRoute: '/' }
@@ -469,5 +472,23 @@ describe('TodayPanel live call (MYK9-3365)', () => {
 
     expect(screen.getByText(/^Last known: /)).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Offline');
+  });
+
+  it('calls it last known when online but the last read was not confirmed', () => {
+    renderPanel(model({ next: run({ rowKind: 'come-to-gate' }) }), false);
+
+    expect(screen.getByText(/^Last known: /)).toBeInTheDocument();
+  });
+
+  it('names a second live call on its own row, last known when unconfirmed', () => {
+    renderPanel(
+      model({
+        next: run({ rowKind: 'at-gate' }),
+        later: [run({ key: 'e2', className: 'Interior Novice A', rowKind: 'come-to-gate' })],
+      }),
+      false
+    );
+
+    expect(screen.getAllByText(/^Last known: /)).toHaveLength(2);
   });
 });

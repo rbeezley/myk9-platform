@@ -181,8 +181,8 @@ export function ShowExhibitorView({
           {entryStatus.description}
         </p>
       )}
-      {/* On a trial day an entered exhibitor's next run comes first; these facts are on Details. */}
-      {!isShowDay && (
+      {/* On a trial day an entered exhibitor's next run comes first; these facts stay on Details. */}
+      {(!isShowDay || tabs.activeTab === 'details') && (
         <div className="mt-3 overflow-hidden rounded-xl border border-border/50 bg-muted/30">
           <QuickInfoCards show={show} canManageShow={false} entryCount={catalogEntryCount} />
         </div>

@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { ShowExhibitorView, type ShowExhibitorViewProps } from '../ShowExhibitorView';
 import type { ShowPageTabsProps } from '../showPageTabsProps';
@@ -53,9 +53,19 @@ vi.mock('@/components/shows/tabs/ExhibitorDetailsTab', () => ({
 vi.mock('@/components/shows/tabs/MyEntriesTab', () => ({
   MyEntriesTab: () => <div data-testid="my-entries-tab">my entries</div>,
 }));
-vi.mock('../VolunteerOfferBar', async importOriginal => ({
-  ...(await importOriginal<typeof import('../VolunteerOfferBar')>()),
-  VolunteerOfferBar: () => <div data-testid="volunteer-offer-bar" />,
+const { volunteer } = vi.hoisted(() => ({
+  volunteer: { status: 'none' as string, offer: vi.fn(), withdraw: vi.fn() },
+}));
+vi.mock('@/hooks/useAuth', () => ({
+  useAuth: () => ({ user: { id: 'u1', is_anonymous: false } }),
+}));
+vi.mock('@/hooks/queries/useVolunteerOffer', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/hooks/queries/useVolunteerOffer')>()),
+  useVolunteerOfferStatus: () => ({ data: volunteer.status }),
+  useVolunteerOfferActions: () => ({
+    offer: { mutate: volunteer.offer, isPending: false },
+    withdraw: { mutate: volunteer.withdraw, isPending: false },
+  }),
 }));
 vi.mock('@/components/shows/tabs/showResults/YourShowResults', () => ({
   YourShowResults: ({ showStatus }: { showStatus?: string }) => (
@@ -104,6 +114,11 @@ function makeTabs(overrides: Partial<ShowPageTabsProps> = {}): ShowPageTabsProps
 function LocationProbe() {
   const { search, hash } = useLocation();
   return <span data-testid="location">{`${search}${hash}`}</span>;
+}
+
+/** The header's secondary actions live behind one menu (MYK9-3462). */
+function openMenu() {
+  fireEvent.click(screen.getByRole('button', { name: /^Show actions for/ }));
 }
 
 function renderView(overrides: Partial<ShowExhibitorViewProps> = {}) {
@@ -194,13 +209,15 @@ describe('ShowExhibitorView', () => {
   it('shows the "See classes" deep-link to the Details Classes section when the show has classes', () => {
     const tabs = makeTabs({ classes: [{ id: 'c1' }] as ShowPageTabsProps['classes'] });
     renderView({ tabs });
-    fireEvent.click(screen.getByRole('button', { name: /see classes/i }));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /see classes/i }));
     expect(screen.getByTestId('location')).toHaveTextContent('?tab=details#classes');
   });
 
   it('omits the "See classes" link when the show has no classes', () => {
-    renderView({ tabs: makeTabs({ classes: [] }) });
-    expect(screen.queryByRole('button', { name: /see classes/i })).toBeNull();
+    renderView({ tabs: makeTabs({ classes: [] }), hasUserEntries: true });
+    openMenu();
+    expect(screen.queryByRole('menuitem', { name: /see classes/i })).toBeNull();
   });
 
   it('shows "Enter This Show" when entries are open and the user has none', () => {
@@ -210,7 +227,8 @@ describe('ShowExhibitorView', () => {
 
   it('shows "Add Entry" when entries are open and the user already entered', () => {
     renderView({ entryStatus: makeEntryStatus({ canEnter: true }), hasUserEntries: true });
-    expect(screen.getByRole('button', { name: 'Add Entry' })).toBeInTheDocument();
+    openMenu();
+    expect(screen.getByRole('menuitem', { name: 'Add Entry' })).toBeInTheDocument();
   });
 
   it('shows "View Entry" when entries are closed but the user has entries', () => {
@@ -218,7 +236,8 @@ describe('ShowExhibitorView', () => {
       entryStatus: makeEntryStatus({ canEnter: false, label: 'Closed' }),
       hasUserEntries: true,
     });
-    expect(screen.getByRole('button', { name: 'View Entry' })).toBeInTheDocument();
+    openMenu();
+    expect(screen.getByRole('menuitem', { name: 'View Entry' })).toBeInTheDocument();
   });
 
   it('shows no entry CTA when entries are closed and the user has none', () => {
@@ -306,17 +325,34 @@ describe('ShowExhibitorView', () => {
 });
 
 describe('ShowExhibitorView volunteer offer (MYK9-2331)', () => {
-  it('shows the volunteer button to an exhibitor who already has entries', () => {
-    renderView({
-      hasUserEntries: true,
-      show: { ...makeShow(), status: 'published' } as Show,
-    });
-    expect(screen.getByTestId('volunteer-offer-bar')).toBeInTheDocument();
+  const published = { ...makeShow(), status: 'published' } as Show;
+
+  beforeEach(() => {
+    volunteer.status = 'none';
+    volunteer.offer.mockClear();
+    volunteer.withdraw.mockClear();
+  });
+
+  it('offers from the menu to an exhibitor who already has entries', () => {
+    renderView({ hasUserEntries: true, show: published });
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Volunteer at this show' }));
+    expect(volunteer.offer).toHaveBeenCalledTimes(1);
+  });
+
+  it('says they offered, and takes the offer back from the menu', () => {
+    volunteer.status = 'offered';
+    renderView({ hasUserEntries: true, show: published });
+    expect(screen.getByText(/You offered to volunteer/)).toBeInTheDocument();
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Take back my offer' }));
+    expect(volunteer.withdraw).toHaveBeenCalledTimes(1);
   });
 
   it('hides it once the show is over', () => {
-    renderView({ show: { ...makeShow(), status: 'completed' } as Show });
-    expect(screen.queryByTestId('volunteer-offer-bar')).not.toBeInTheDocument();
+    renderView({ hasUserEntries: true, show: { ...makeShow(), status: 'completed' } as Show });
+    openMenu();
+    expect(screen.queryByRole('menuitem', { name: /volunteer/i })).not.toBeInTheDocument();
   });
 });
 

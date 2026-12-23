@@ -24,7 +24,8 @@ import type { EntryStatus, EntryStatusInfo } from '@/utils/entryStatusUtils';
 import type { Show } from '@/types/show-types';
 import { showHeroParent } from './showHeroParent';
 import { showHeaderAccent } from './showHeaderAccent';
-import { VolunteerOfferBar, showTakesVolunteerOffers } from './VolunteerOfferBar';
+import { showTakesVolunteerOffers } from './VolunteerOfferBar';
+import { ExhibitorHeaderMenu, VolunteerOfferNote } from './ExhibitorHeaderMenu';
 import type { HeroViewer } from '@/components/common/heroParentLink';
 
 // Lazy so the charts library (recharts, via the stats sub-tabs) stays out of the show page's
@@ -89,6 +90,7 @@ export function ShowExhibitorView({
   heroViewer = 'public',
 }: ShowExhibitorViewProps) {
   const hasClasses = tabs.classes.length > 0;
+  const offersVolunteering = !isManagementSection && showTakesVolunteerOffers(show);
   const navigate = useNavigate();
   const { search } = useLocation();
   const now = new Date(useNow(60_000));
@@ -135,49 +137,34 @@ export function ShowExhibitorView({
           </span>
         }
         controls={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {/* INTENT: let an exhibitor confirm their dog fits the offered
-                classes/levels BEFORE committing to registration. Deep-links
-                the Classes section of Details, no new eligibility surface
-                (UX-P2-04). */}
-            {hasClasses && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="min-h-[44px] sm:min-h-8"
-                onClick={seeClasses}
-              >
-                See classes
-              </Button>
-            )}
-            {entryStatus.canEnter ? (
-              // Primary entry CTA: filled so it stays the dominant action and honors the
-              // user's accent and the semantic focus ring.
-              <Button size="sm" className="min-h-[44px] sm:min-h-8" onClick={onRegister}>
-                {/* The label states what the tap does. The wizard is add-only, so "Add Entry"
-                    (not "Manage Entry" or "Add Classes"); rule and the "Enter This Show"
-                    exception: docs/reference/ui-vocabulary.md. */}
-                {hasUserEntries ? 'Add Entry' : 'Enter This Show'}
-              </Button>
-            ) : hasUserEntries && show.status !== 'draft' ? (
-              // Not on a hidden show: the wizard cannot submit, and their entries are on this page.
-              <Button
-                variant="outline"
-                size="sm"
-                className="min-h-[44px] sm:min-h-8"
-                onClick={onRegister}
-              >
-                View Entry
-              </Button>
-            ) : null}
-          </div>
+          // Entering is the one action a newcomer came for, so it stays a button (MYK9-3462).
+          entryStatus.canEnter && !hasUserEntries ? (
+            <Button size="sm" className="min-h-[44px] sm:min-h-8" onClick={onRegister}>
+              Enter This Show
+            </Button>
+          ) : null
+        }
+        menu={
+          <ExhibitorHeaderMenu
+            showId={show.id}
+            showName={show.name || 'this show'}
+            // INTENT: let an exhibitor confirm their dog fits the offered classes/levels
+            // BEFORE committing to registration (UX-P2-04).
+            onSeeClasses={hasClasses ? seeClasses : undefined}
+            entry={
+              // Not on a hidden show once entries are closed: the wizard cannot submit, and their
+              // entries are on this page.
+              hasUserEntries && (entryStatus.canEnter || show.status !== 'draft')
+                ? // The wizard is add-only, so the label is "Add Entry" while entries are open
+                  // (docs/reference/ui-vocabulary.md).
+                  { label: entryStatus.canEnter ? 'Add Entry' : 'View Entry', onSelect: onRegister }
+                : undefined
+            }
+            offersVolunteering={offersVolunteering}
+          />
         }
       />
-      {!isManagementSection && showTakesVolunteerOffers(show) && (
-        <div className="mt-3">
-          <VolunteerOfferBar showId={show.id} className="mx-0 max-w-none px-0" />
-        </div>
-      )}
+      {offersVolunteering && <VolunteerOfferNote showId={show.id} />}
       {!entryStatus.canEnter && (
         <p data-testid="closed-message" className="mt-2 text-sm text-muted-foreground">
           {entryStatus.description}

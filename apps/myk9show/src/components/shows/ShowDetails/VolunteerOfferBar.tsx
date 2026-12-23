@@ -5,7 +5,6 @@ import { HandHeart } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
-import { cn } from '@/lib/utils';
 import {
   VOLUNTEER_OFFER_COPY,
   isOfferHasJobsError,
@@ -40,8 +39,6 @@ export function showTakesVolunteerOffers(
 
 interface VolunteerOfferBarProps {
   showId: string;
-  /** Overrides the centered column, for a page whose own content is wider. */
-  className?: string;
 }
 
 /**
@@ -49,7 +46,7 @@ interface VolunteerOfferBarProps {
  * shows". Signed out it leads to sign-in and back here; signed in, one tap offers and the
  * same button takes the offer back. An offer gives no job and no ringside access.
  */
-export function VolunteerOfferBar({ showId, className }: VolunteerOfferBarProps) {
+export function VolunteerOfferBar({ showId }: VolunteerOfferBarProps) {
   const { user } = useAuth();
   const location = useLocation();
   const signedIn = Boolean(user) && user?.is_anonymous !== true;
@@ -61,7 +58,7 @@ export function VolunteerOfferBar({ showId, className }: VolunteerOfferBarProps)
 
   if (!signedIn) {
     return (
-      <div className={cn('mx-auto w-full max-w-5xl px-4', className)}>
+      <div className="mx-auto w-full max-w-5xl px-4">
         <Button asChild variant="outline" className={buttonClass}>
           <Link to={`/sign-in?returnTo=${returnTo}`}>
             <HandHeart className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -88,7 +85,7 @@ export function VolunteerOfferBar({ showId, className }: VolunteerOfferBarProps)
       : null;
 
   return (
-    <div className={cn('mx-auto w-full max-w-5xl px-4', className)}>
+    <div className="mx-auto w-full max-w-5xl px-4">
       {current === 'listed' ? (
         <p className="text-sm text-muted-foreground">
           You are on this show&apos;s volunteer list. Ask the secretary to change that.

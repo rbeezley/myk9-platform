@@ -1,5 +1,13 @@
 import { useIsPageManagerView } from '@/features/admin-help/pageManagerView';
-import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -397,6 +405,12 @@ function renderPage(showId = 'show-1', subPath = '', query = '') {
   return { ...rendered, queryClient: qc };
 }
 
+/** The exhibitor header's secondary actions live behind one menu (MYK9-3462). */
+function openShowMenu() {
+  fireEvent.click(screen.getByRole('button', { name: /^Show actions for/ }));
+  return screen;
+}
+
 function seedOwnedEntry(overrides: Partial<(typeof mockShowEntries)[number]> = {}): void {
   mockDogs = [{ id: 'dog-1', ownerId: 'person-1' }];
   mockShowEntries = [
@@ -621,7 +635,7 @@ describe('ShowDetailsPage', () => {
       },
     ];
     renderPage();
-    expect(screen.getByRole('button', { name: 'Add Entry' })).toBeInTheDocument();
+    expect(openShowMenu().getByRole('menuitem', { name: 'Add Entry' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /My Entries/ })).toHaveTextContent('1');
   });
 
@@ -902,9 +916,9 @@ describe('ShowDetailsPage', () => {
     renderPage();
 
     const secondary = screen.getByTestId('show-header');
-    expect(within(secondary).getByRole('button', { name: /see classes/i })).toBeInTheDocument();
+    expect(openShowMenu().getByRole('menuitem', { name: /see classes/i })).toBeInTheDocument();
     // Still alongside the primary entry action — the deep-link is additive.
-    expect(within(secondary).getByRole('button', { name: 'Add Entry' })).toBeInTheDocument();
+    expect(openShowMenu().getByRole('menuitem', { name: 'Add Entry' })).toBeInTheDocument();
   });
 
   it('omits the "See classes" link when the show has no classes assigned', () => {
@@ -928,7 +942,7 @@ describe('ShowDetailsPage', () => {
   it('shows "Add Entry" button when user has entries and entries are open', () => {
     seedOwnedEntry();
     renderPage();
-    expect(screen.getByRole('button', { name: 'Add Entry' })).toBeInTheDocument();
+    expect(openShowMenu().getByRole('menuitem', { name: 'Add Entry' })).toBeInTheDocument();
   });
 
   it('shows "View Entry" button when user has entries and entries are closed', () => {
@@ -939,7 +953,7 @@ describe('ShowDetailsPage', () => {
     };
     seedOwnedEntry();
     renderPage();
-    expect(screen.getByRole('button', { name: 'View Entry' })).toBeInTheDocument();
+    expect(openShowMenu().getByRole('menuitem', { name: 'View Entry' })).toBeInTheDocument();
   });
 
   it('shows no action button when entries are closed and user has no entries', () => {

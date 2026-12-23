@@ -58,7 +58,9 @@ vi.mock('../VolunteerOfferBar', async importOriginal => ({
   VolunteerOfferBar: () => <div data-testid="volunteer-offer-bar" />,
 }));
 vi.mock('@/components/shows/tabs/showResults/YourShowResults', () => ({
-  YourShowResults: () => <div data-testid="your-results" />,
+  YourShowResults: ({ showStatus }: { showStatus?: string }) => (
+    <div data-testid="your-results" data-show-status={showStatus} />
+  ),
 }));
 vi.mock('@/components/results/ShowResultsTab', () => ({
   ShowResultsTab: ({ showStatus }: { showStatus?: string }) => (
@@ -280,15 +282,16 @@ describe('ShowExhibitorView', () => {
     expect(screen.getByTestId('my-entries-tab')).toBeInTheDocument();
   });
 
-  it('hands the Results tab the status the header shows', async () => {
+  it("hands the Results tab, and the entrant's own results, the status the header shows", async () => {
     renderView({
       show: { ...makeShow(), status: 'cancelled' } as Show,
-      tabs: makeTabs({ activeTab: 'results' }),
+      tabs: makeTabs({ activeTab: 'results', exhibitorEntryDataState: 'error' }),
     });
     expect(await screen.findByTestId('results-tab')).toHaveAttribute(
       'data-show-status',
       'cancelled'
     );
+    expect(screen.getByTestId('your-results')).toHaveAttribute('data-show-status', 'cancelled');
   });
 
   it('does not render My Entries for a signed-out visitor', () => {

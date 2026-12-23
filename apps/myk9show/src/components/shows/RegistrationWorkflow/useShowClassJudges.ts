@@ -43,7 +43,7 @@ export function useShowClassJudges(showId: string, trialIds: readonly string[]) 
     [queryClient, showId]
   );
 
-  const { data, isPending, refetch } = useQuery({
+  const { data, isFetched, refetch } = useQuery({
     queryKey: [...queryKeys.showJudges(showId), 'by-class', trialIds],
     queryFn: () => readJudges(trialIds),
     enabled: trialIds.length > 0,
@@ -67,5 +67,6 @@ export function useShowClassJudges(showId: string, trialIds: readonly string[]) 
     }
   };
 
-  return { judgeOf, settled: !isPending, retrying, retry: () => void retry() };
+  // Fetched, not "not pending": a retry with nothing cached is pending again, and still unread.
+  return { judgeOf, settled: isFetched, retrying, retry: () => void retry() };
 }

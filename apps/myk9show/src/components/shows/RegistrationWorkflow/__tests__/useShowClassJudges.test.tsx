@@ -87,4 +87,30 @@ describe('useShowClassJudges', () => {
     await waitFor(() => expect(result.current.settled).toBe(true));
     expect(result.current.judgeOf('class-1')).toBeUndefined();
   });
+
+  it('stays settled while a retry reads again after a failed first read', async () => {
+    mockRead.mockRejectedValue(new Error('IndexedDB'));
+    mockSync.mockResolvedValue({ success: false });
+    const seen: boolean[] = [];
+    const { result } = renderHook(
+      () => {
+        const judges = useShowClassJudges('show-1', ['trial-1']);
+        seen.push(judges.settled);
+        return judges;
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      }
+    );
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    seen.length = 0;
+
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.retrying).toBe(false));
+
+    expect(mockRead).toHaveBeenCalledTimes(2);
+    expect(seen).not.toContain(false);
+  });
 });

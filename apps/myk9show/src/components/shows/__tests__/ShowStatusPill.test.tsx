@@ -5,6 +5,7 @@ import { render } from '@/test/utils/testUtils';
 import { ShowStatusPill } from '../ShowStatusPill';
 import { useUpdateShowMutation } from '@/hooks/queries/useShowsDatabase';
 import { toast } from 'sonner';
+import { showMayHaveEntries } from '../showHasEntries';
 
 vi.mock('@/features/publishing/usePublishBlockers', () => ({
   showPublishBlockersQueryKey: (id: string) => ['shows', id, 'publish-blockers'],
@@ -13,6 +14,7 @@ vi.mock('@/features/publishing/usePublishBlockers', () => ({
 vi.mock('@/hooks/queries/useShowsDatabase', () => ({
   useUpdateShowMutation: vi.fn(),
 }));
+vi.mock('../showHasEntries', () => ({ showMayHaveEntries: vi.fn() }));
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
@@ -24,6 +26,7 @@ describe('ShowStatusPill', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(showMayHaveEntries).mockResolvedValue(false);
     mutateAsync = vi.fn().mockResolvedValue({});
     mockedUseMutation.mockReturnValue({
       mutateAsync,
@@ -128,6 +131,28 @@ describe('ShowStatusPill', () => {
       await waitFor(() =>
         expect(mutateAsync).toHaveBeenCalledWith({ id: 'show-1', updates: { status: 'draft' } })
       );
+    });
+
+    it('asks before hiding a show that has entries, and hides only on confirm (MYK9-3434)', async () => {
+      vi.mocked(showMayHaveEntries).mockResolvedValue(true);
+      render(<ShowStatusPill showId="show-1" status="published" clubId="club-1" plain />);
+      fireEvent.click(screen.getByRole('button', { name: 'Hide show from exhibitors' }));
+      expect(await screen.findByText('Hide a show that has entries?')).toBeInTheDocument();
+      expect(mutateAsync).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Hide show' }));
+      await waitFor(() =>
+        expect(mutateAsync).toHaveBeenCalledWith({ id: 'show-1', updates: { status: 'draft' } })
+      );
+    });
+
+    it('asks from the dropdown too, and cancelling hides nothing (MYK9-3434)', async () => {
+      vi.mocked(showMayHaveEntries).mockResolvedValue(true);
+      const user = userEvent.setup();
+      render(<ShowStatusPill showId="show-1" status="published" />);
+      await user.click(screen.getByRole('button', { name: /published/i }));
+      await user.click(await screen.findByText('Move to Draft'));
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+      expect(mutateAsync).not.toHaveBeenCalled();
     });
 
     it('plain variant: a draft offers "Publish show"', () => {

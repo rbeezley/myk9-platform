@@ -18,6 +18,7 @@ const auth = vi.hoisted(() => ({
     user: { id: string; is_anonymous?: boolean } | null;
     userWithRoles: { id: string; roles: string[]; databaseUserId?: string } | null;
     loading: boolean;
+    isAdmin?: boolean;
   },
 }));
 
@@ -202,6 +203,8 @@ describe('useBrowseShowsData for a signed-out guest (MYK9-780)', () => {
 describe('useBrowseShowsData for a signed-in viewer (MYK9-780)', () => {
   it('keeps reading the replica, offline too, and never calls the public read', async () => {
     auth.value = {
+      // A site admin: the viewer who may list a draft (MYK9-3434).
+      isAdmin: true,
       user: { id: 'user-1' },
       userWithRoles: { id: 'user-1', roles: ['secretary'], databaseUserId: 'person-1' },
       loading: false,
@@ -240,6 +243,8 @@ describe('useBrowseShowsData for a signed-in viewer (MYK9-780)', () => {
 describe('useBrowseShowsData when the first shows sync failed (MYK9-1213)', () => {
   beforeEach(() => {
     auth.value = {
+      // A site admin: the viewer who may list a draft (MYK9-3434).
+      isAdmin: true,
       user: { id: 'auth-1' },
       userWithRoles: { id: 'auth-1', roles: ['secretary'] },
       loading: false,
@@ -276,6 +281,8 @@ describe('useBrowseShowsData when the first shows sync failed (MYK9-1213)', () =
 describe('useBrowseShowsData for a ringside passcode session', () => {
   beforeEach(() => {
     auth.value = {
+      // A site admin: the viewer who may list a draft (MYK9-3434).
+      isAdmin: true,
       user: { id: 'anon-1', is_anonymous: true },
       userWithRoles: { id: 'anon-1', roles: [] },
       loading: false,

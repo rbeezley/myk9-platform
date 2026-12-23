@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { drawWindowRefusalMessage } from '@/features/_shared/drawWindowMinimum';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { toast } from 'sonner';
@@ -23,6 +24,7 @@ import {
   PUBLISH_GATE_ERRCODE_UNAUTHORIZED,
   PUBLISH_GATE_ERRCODE_ENTRY_WINDOW,
 } from '@/features/payments/onlineEntryGate';
+import { showMayHaveEntries } from '@/components/shows/showHasEntries';
 import { getShowEditHref } from '@/components/shows/showEditRoutes';
 import { SHOW_ADMIN_COPY } from '@/components/shows/showAdminErrorCopy';
 
@@ -110,7 +112,18 @@ export function useShowStatusChange({
       }
     : undefined;
 
+  // Hiding a show people have entered is asked about first (MYK9-3434).
+  const [confirmingHide, setConfirmingHide] = useState(false);
+
   async function handleTransition(next: string) {
+    if (next === 'draft' && (await showMayHaveEntries(showId))) {
+      setConfirmingHide(true);
+      return;
+    }
+    await applyTransition(next);
+  }
+
+  async function applyTransition(next: string) {
     // Already-published shows are unaffected (the gate only fires on a transition INTO
     // 'published' from a different status; this pill can publish only from draft, upcoming, or
     // in_progress, per MYK9-579 round 6). Nothing here predicts the gate: the show's "Before you
@@ -186,6 +199,14 @@ export function useShowStatusChange({
     blockers,
     isPending,
     handleTransition,
+    hideConfirm: {
+      open: confirmingHide,
+      onCancel: () => setConfirmingHide(false),
+      onConfirm: () => {
+        setConfirmingHide(false);
+        void applyTransition('draft');
+      },
+    },
     refreshBlockers: () =>
       void queryClient.invalidateQueries({ queryKey: showPublishBlockersQueryKey(showId) }),
   };

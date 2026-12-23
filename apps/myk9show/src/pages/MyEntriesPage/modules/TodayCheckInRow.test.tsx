@@ -31,6 +31,7 @@ function show(dogs: TodayDog[]): TodayShow {
     showId: 'show-1',
     showName: 'Heartland Classic',
     place: 'Topeka, KS',
+    directionsUrl: null,
     finishedDogNames: [],
     dogs,
     laterDays: [],

@@ -4,52 +4,51 @@
  */
 
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { useClassAvailability, type ClassAvailability } from '@/hooks/useClassAvailability';
-import { supabase } from '@/lib/supabase';
-import { drawEntriesKey, type DrawEntry } from './drawEntries';
-import { drawStateKey } from './drawState';
+import type { DrawEntry } from './drawEntries';
 
-/** Open places under every limit that applies; null when the class has none. */
+/** The statuses the draw will enter a dog into (private.entry_draw_class_enterable). */
+const DRAWABLE = ['upcoming', 'setup'];
+
+const isClosedToDraw = (c: ClassAvailability | undefined) =>
+  c !== undefined && (c.hasStarted || (c.status !== null && !DRAWABLE.includes(c.status)));
+
+/**
+ * Open places under the class's own and its judge's day limits; null when it has neither. The show's
+ * total is shared by every class, so it is said once for the list instead.
+ */
 function openPlaces(c: ClassAvailability | undefined): number | null {
   if (!c) return null;
-  const limited = c.entryLimit > 0 || c.judgeId !== null || (c.showRemaining ?? null) !== null;
-  return limited || c.isFull ? c.spotsAvailable : null;
+  if (c.classOrJudgeDayFull) return 0;
+  const limits = [
+    ...(c.entryLimit > 0 ? [Math.max(0, c.entryLimit - c.currentEntries)] : []),
+    ...(c.judgeId ? [c.judgeDayAvailable] : []),
+  ];
+  return limits.length > 0 ? Math.min(...limits) : null;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+const groupLabel = (e: DrawEntry) =>
+  e.trialName ? `${e.className} (${e.trialName})` : e.className;
+
 export function DrawEntriesList({
   showId,
   entries,
-  offline,
+  disabled,
+  onRemove,
 }: {
   showId: string;
   entries: DrawEntry[];
-  offline: boolean;
+  disabled: boolean;
+  onRemove: (entry: DrawEntry) => void;
 }) {
-  const queryClient = useQueryClient();
   const [removing, setRemoving] = useState<DrawEntry | null>(null);
   // The places are a help, not part of the check: the list still shows if they cannot be read.
   const { classes } = useClassAvailability(showId);
   const availability = new Map(classes.map(c => [c.classId, c]));
-
-  const remove = useMutation({
-    // Never queued: a removal must not fire after the draw, or after she has gone.
-    networkMode: 'always',
-    mutationFn: async (entry: DrawEntry) => {
-      const { error } = await supabase.rpc('withdraw_entry_draw_request', {
-        p_request_id: entry.id,
-      });
-      if (error) throw error;
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: drawEntriesKey(showId) });
-      void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
-    },
-  });
 
   const groups = new Map<string, DrawEntry[]>();
   for (const entry of entries) {
@@ -58,19 +57,31 @@ export function DrawEntriesList({
     else groups.set(entry.classId, [entry]);
   }
   const judgesShared = [...groups.keys()].some(id => availability.get(id)?.judgeId);
+  const showRemaining = classes.find(c => (c.showRemaining ?? null) !== null)?.showRemaining;
 
   return (
     <div className="space-y-4" data-testid="draw-entries">
+      {showRemaining !== undefined && showRemaining !== null && (
+        <p className="text-sm">
+          The show has room for {plural(showRemaining, 'more entry', 'more entries')} in all, shared
+          by every class.
+        </p>
+      )}
       {[...groups].map(([classId, rows]) => {
         const first = rows[0]!;
-        const places = openPlaces(availability.get(classId));
-        const label = first.trialName ? `${first.className} (${first.trialName})` : first.className;
+        const info = availability.get(classId);
+        const places = openPlaces(info);
+        const label = groupLabel(first);
         return (
           <section key={classId} aria-label={label}>
             <h4 className="text-sm font-semibold">{label}</h4>
             <p className="text-sm text-muted-foreground">
               {plural(rows.length, 'entry', 'entries')}
-              {places === null ? '' : `, ${plural(places, 'place', 'places')} open`}
+              {isClosedToDraw(info)
+                ? '. This class is cancelled or has started, so these will not be drawn.'
+                : places === null
+                  ? ''
+                  : `, ${plural(places, 'place', 'places')} open`}
             </p>
             <ul className="divide-y divide-border">
               {rows.map(entry => (
@@ -85,7 +96,7 @@ export function DrawEntriesList({
                       variant="outline"
                       className="ml-auto min-h-11"
                       aria-label={`Remove ${entry.dogName} from ${label}`}
-                      disabled={offline || remove.isPending}
+                      disabled={disabled}
                       onClick={() => setRemoving(entry)}
                     >
                       Remove
@@ -102,11 +113,6 @@ export function DrawEntriesList({
           Classes under one judge share that day&rsquo;s places.
         </p>
       )}
-      {remove.isError && (
-        <p className="text-sm text-destructive" role="alert">
-          That entry was not removed. Refresh the list and try again.
-        </p>
-      )}
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={open => {
@@ -115,12 +121,12 @@ export function DrawEntriesList({
         title="Remove from the draw?"
         description={
           removing
-            ? `${removing.dogName} will not be drawn for ${removing.className}. To put it back, key the entry again.`
+            ? `${removing.dogName}${removing.ownerName ? ` (${removing.ownerName})` : ''} will not be drawn for ${groupLabel(removing)}. To put it back, key the entry again.`
             : ''
         }
         confirmLabel="Remove"
         onConfirm={() => {
-          if (removing) remove.mutate(removing);
+          if (removing) onRemove(removing);
         }}
       />
     </div>

@@ -24,6 +24,7 @@ import { waitListSettingsKey } from './useWaitListSwitch';
 import { drawStateKey, readDrawState } from './drawState';
 import { DrawEntriesList } from './DrawEntriesList';
 import { drawEntriesKey, drawEntriesSignature, readDrawEntries } from './drawEntries';
+import { removeDrawErrorMessage, useRemoveDrawEntry } from './useRemoveDrawEntry';
 import { UnplacedDrawRequests } from './UnplacedDrawRequests';
 
 /** The refusals the draw raises are written for the secretary; anything else gets a fixed line. */
@@ -54,6 +55,8 @@ export function RunDrawPanel({ showId }: { showId: string }) {
     refetchOnMount: 'always',
   });
   const [checkedList, setCheckedList] = useState<string | null>(null);
+  const [listChanged, setListChanged] = useState(false);
+  const remove = useRemoveDrawEntry(showId);
   const entries = list.data;
   const signature = entries ? drawEntriesSignature(entries) : null;
   const checked = signature !== null && checkedList === signature;
@@ -91,6 +94,16 @@ export function RunDrawPanel({ showId }: { showId: string }) {
       window.dispatchEvent(new Event('replication:sync-requested'));
     },
   });
+
+  /** Read both again: false when the draw ran, a read failed, or the list is not the one ticked. */
+  const stillAsChecked = async () => {
+    const [fresh, freshList] = await Promise.all([refetch(), list.refetch()]);
+    if (fresh.isError || !fresh.data || fresh.data.run) return false;
+    if (freshList.isError || !freshList.data) return false;
+    const same = drawEntriesSignature(freshList.data) === signature;
+    setListChanged(!same);
+    return same;
+  };
 
   if (isError && !data) {
     return (
@@ -150,7 +163,12 @@ export function RunDrawPanel({ showId }: { showId: string }) {
                 : ''}
             </p>
             {entries && entries.length > 0 && (
-              <DrawEntriesList showId={showId} entries={entries} offline={offline} />
+              <DrawEntriesList
+                showId={showId}
+                entries={entries}
+                disabled={offline || remove.isPending}
+                onRemove={entry => remove.mutate(entry)}
+              />
             )}
             {list.isError && (
               <p className="text-sm text-destructive" role="alert">
@@ -161,23 +179,26 @@ export function RunDrawPanel({ showId }: { showId: string }) {
               <label className="flex min-h-11 items-center gap-2 text-sm">
                 <Checkbox
                   checked={checked}
-                  onCheckedChange={value => setCheckedList(value === true ? signature : null)}
+                  onCheckedChange={value => {
+                    setCheckedList(value === true ? signature : null);
+                    setListChanged(false);
+                  }}
                 />
                 Every entry received in the draw period is on this list
               </label>
+            )}
+            {listChanged && (
+              <p className="text-sm text-destructive" role="alert">
+                The list changed, so the draw did not run. Check it again and tick the box.
+              </p>
             )}
             <div className="flex flex-wrap gap-2">
               <Button
                 className="min-h-11"
                 disabled={runDraw.isPending || offline || !readyToRun}
                 onClick={async () => {
-                  // Read again first, so the dialog names the total the draw will process. A failed
-                  // refresh, a list that changed since the tick, or a draw someone else just ran
-                  // must never open the confirmation.
-                  const [fresh, freshList] = await Promise.all([refetch(), list.refetch()]);
-                  if (fresh.isError || !fresh.data || fresh.data.run) return;
-                  if (freshList.isError || !freshList.data) return;
-                  if (drawEntriesSignature(freshList.data) !== signature) return;
+                  // Read again first, so the dialog names the total the draw will process.
+                  if (!(await stillAsChecked())) return;
                   setConfirming(true);
                 }}
               >
@@ -207,6 +228,11 @@ export function RunDrawPanel({ showId }: { showId: string }) {
             Couldn&rsquo;t refresh the count. Check your connection and try again.
           </p>
         )}
+        {remove.isError && (
+          <p className="text-sm text-destructive" role="alert">
+            {removeDrawErrorMessage(remove.error, remove.variables)}
+          </p>
+        )}
         {runDraw.isError && (
           <p className="text-sm text-destructive" role="alert">
             {drawErrorMessage(runDraw.error)}
@@ -219,7 +245,9 @@ export function RunDrawPanel({ showId }: { showId: string }) {
         title="Run the draw?"
         description={`This puts all ${waitingCount} entries in a random order and offers places to the dogs that fit. It can't be run again or undone.`}
         confirmLabel="Run the draw"
-        onConfirm={() => runDraw.mutate()}
+        onConfirm={async () => {
+          if (await stillAsChecked()) runDraw.mutate();
+        }}
       />
     </Card>
   );

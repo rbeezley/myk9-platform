@@ -277,4 +277,36 @@ describe('RunDrawPanel', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run the draw' })).toBeDisabled();
   });
+
+  it('does not run when the list changed while the confirmation was open', async () => {
+    mockState(1, null);
+    const user = userEvent.setup();
+    render(<RunDrawPanel showId="show-1" />);
+
+    await user.click(await screen.findByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Run the draw' }));
+    await screen.findByRole('alertdialog');
+    mockState(2, null);
+    await user.click(screen.getAllByRole('button', { name: 'Run the draw' }).at(-1)!);
+    expect(await screen.findByText(/The list changed/)).toBeVisible();
+    expect(rpcMock).not.toHaveBeenCalledWith('run_entry_draw', expect.anything());
+  });
+
+  it('says which dog was not removed when the server refuses', async () => {
+    mockState(1, null);
+    rpcMock.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'withdraw_entry_draw_request' ? { error: { code: 'P0002' } } : { error: null }
+      )
+    );
+    const user = userEvent.setup();
+    render(<RunDrawPanel showId="show-1" />);
+
+    await user.click(await screen.findByRole('button', { name: /^Remove Uno from/ }));
+    await screen.findByRole('alertdialog');
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Uno (Interior Novice A) was not removed. Only this show’s secretary'
+    );
+  });
 });

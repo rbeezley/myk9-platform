@@ -53,6 +53,9 @@ export function DrawFiledReceipt({ showId, filed }: DrawFiledReceiptProps) {
       </ul>
       <Link
         to={getEntryManagementHref({ showId, tab: 'waitlist' })}
+        // MYK9-1973: every wizard link opens in a new tab, so the receipt stays put.
+        target="_blank"
+        rel="noopener noreferrer"
         className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
       >
         View requests on the Waitlist tab

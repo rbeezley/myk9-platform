@@ -17,9 +17,10 @@ INSERT INTO public.roles (name, description, is_system)
 VALUES ('secretary', 'dogs_update fixture', true), ('exhibitor', 'dogs_update fixture', true)
 ON CONFLICT (name) DO NOTHING;
 
-INSERT INTO public.clubs (id, name) VALUES
-  ('00000000-0000-0000-0000-00000d0e0c01', 'Dog Edit Club One'),
-  ('00000000-0000-0000-0000-00000d0e0c02', 'Dog Edit Club Two');
+-- Approved clubs: the secretary reads the dog directory only for an approved club (MYK9-3411).
+INSERT INTO public.clubs (id, name, authorized_at) VALUES
+  ('00000000-0000-0000-0000-00000d0e0c01', 'Dog Edit Club One', now()),
+  ('00000000-0000-0000-0000-00000d0e0c02', 'Dog Edit Club Two', now());
 
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status) VALUES
   ('00000000-0000-0000-0000-00000d0e0a01', 'Dog Edit Show One', 'AKC', current_date, current_date,

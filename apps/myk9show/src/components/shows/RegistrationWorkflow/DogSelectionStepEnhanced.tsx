@@ -57,6 +57,7 @@ import {
 import { Skeleton } from '@/components/common/SkeletonLoaders';
 import { DogRow, type DogRowData } from './DogTableRow';
 import { NoDogsMatchPeople } from './NoDogsMatchPeople';
+import { DirectoryWaitsForApprovalNote } from '@/features/clubs/DirectoryWaitsForApprovalNote';
 
 type SortColumn = 'callName' | 'breed' | 'owner' | 'regNumber';
 
@@ -634,6 +635,9 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
                       registrationNumberLabel
                     )}
                   </p>
+                )}
+                {workflowConfig.features.advancedSearch && (
+                  <DirectoryWaitsForApprovalNote className="mt-2" />
                 )}
                 {shouldListPeopleMatches({
                   advancedSearch: workflowConfig.features.advancedSearch,

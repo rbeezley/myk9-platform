@@ -182,6 +182,8 @@ export class ReplicatedDogRegistrationsTable extends ReplicatedTable<ReplicatedD
           incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
           ...(options?.signal ? { signal: options.signal } : {}),
           ...(options?.changeProbe ? { changeProbe: options.changeProbe } : {}),
+          // MYK9-3411: a widened read (directory access opened) changes no timestamps.
+          ...(options?.forceFullSync ? { forceFullSync: true } : {}),
         }
       );
 

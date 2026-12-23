@@ -20,6 +20,7 @@ import { NetworkStatusProvider } from './components/common/NetworkStatusProvider
 import { AuthProvider } from './context/AuthContext';
 import { useAppHeartbeat } from './features/admin-system-health/useAppHeartbeat';
 import { UserDataInitializer } from '@/components/auth/UserDataInitializer';
+import { DirectoryAccessReconciler } from '@/features/clubs/DirectoryAccessReconciler';
 import { useAnnouncementSubscription } from '@/hooks/useAnnouncementSubscription';
 import { useMessageSubscription } from '@/hooks/useMessageSubscription';
 import { useNotificationMonitor } from '@/hooks/useNotificationMonitor';
@@ -154,6 +155,7 @@ function App() {
       <ReplicationSyncProvider autoSync={true} syncOnReconnect={true}>
         <AuthProvider>
           <UserDataInitializer />
+          <DirectoryAccessReconciler />
           <PeopleContactCleanupInitializer />
           <AnnouncementSubscriptionInitializer />
           <MessageSubscriptionInitializer />

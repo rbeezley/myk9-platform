@@ -29,6 +29,8 @@ BEGIN;
 INSERT INTO public.clubs (id, name) VALUES
   ('00000000-0000-0000-0000-000002161001', 'MYK9-2161 Club'),
   ('00000000-0000-0000-0000-000002161002', 'MYK9-2161 Other Club');
+-- MYK9-3411: staff read the shared people/dog directory only for an approved club.
+UPDATE public.clubs SET authorized_at = now() WHERE id IN ('00000000-0000-0000-0000-000002161001', '00000000-0000-0000-0000-000002161002');
 
 INSERT INTO public.people (id, first_name, last_name, email) VALUES
   ('00000000-0000-0000-0000-000002161011', 'Sam', 'Secretary', 'myk9-2161-secretary@example.test'),

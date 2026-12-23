@@ -11,7 +11,7 @@
  * Critical PDF caveat: Archivo Black crashes @react-pdf's CFF glyph parser.
  * The PDF code path uses `Inter Tight 800/900` as a substitute and never
  * registers Archivo Black with @react-pdf. Web surfaces can use Archivo
- * Black freely. See `entry-blank/sections/pdfPrimitives.tsx` for the
+ * Black freely. See `features/premium/pdf/pdfFonts.ts` for the
  * substitution comment.
  */
 

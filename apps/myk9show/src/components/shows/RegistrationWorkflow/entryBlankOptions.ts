@@ -16,6 +16,8 @@ interface ShowSource {
   juniorHandlerFee?: string | number | null | undefined;
   clubName?: string | null;
   clubEmail?: string | null;
+  logoUrl?: string | null | undefined;
+  accentColor?: string | null | undefined;
 }
 
 interface TrialSource {
@@ -246,6 +248,8 @@ export function buildRegistrationEntryBlankDownloads(
           day_of_show_fee: parseOptionalNumber(currentShow.dayOfShowFee),
           junior_handler_fee: parseOptionalNumber(currentShow.juniorHandlerFee),
           organization: currentShow.organization ?? null,
+          logo_url: currentShow.logoUrl ?? null,
+          accent_color: currentShow.accentColor ?? null,
         },
         trials: showTrials.map((showTrial, index) => ({
           id: showTrial.id,

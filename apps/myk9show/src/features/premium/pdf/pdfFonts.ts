@@ -36,6 +36,15 @@ import playfair700 from '@fontsource/playfair-display/files/playfair-display-lat
 import sourceSerif400 from '@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff?url';
 import sourceSerif400Italic from '@fontsource/source-serif-4/files/source-serif-4-latin-400-italic.woff?url';
 import sourceSerif700 from '@fontsource/source-serif-4/files/source-serif-4-latin-700-normal.woff?url';
+import alfaSlab400 from '@fontsource/alfa-slab-one/files/alfa-slab-one-latin-400-normal.woff?url';
+import oswald600 from '@fontsource/oswald/files/oswald-latin-600-normal.woff?url';
+import libreFranklin400 from '@fontsource/libre-franklin/files/libre-franklin-latin-400-normal.woff?url';
+import libreFranklin400Italic from '@fontsource/libre-franklin/files/libre-franklin-latin-400-italic.woff?url';
+import libreFranklin700 from '@fontsource/libre-franklin/files/libre-franklin-latin-700-normal.woff?url';
+import fraunces600 from '@fontsource/fraunces/files/fraunces-latin-600-normal.woff?url';
+import fraunces500Italic from '@fontsource/fraunces/files/fraunces-latin-500-italic.woff?url';
+import sourceSans400 from '@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff?url';
+import sourceSans700 from '@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff?url';
 
 // ─── Custom font registration ────────────────────────────────────────────────
 //
@@ -91,8 +100,8 @@ Font.register({
   ],
 });
 
-// Note: Archivo Black and Oswald both use CFF outlines which crash @react-pdf's
-// glyph-metrics parser. The Poster style uses Inter Tight 700 (TrueType, already
+// Note: Archivo Black uses CFF outlines which crash @react-pdf's glyph-metrics
+// parser. The Poster premium still uses Inter Tight 700 (TrueType, already
 // registered above) for its display font — condensed and heavy enough for the
 // poster aesthetic without the CFF rendering issue.
 
@@ -171,6 +180,32 @@ Font.register({
     { src: crimsonPro400, fontWeight: 400 },
     { src: crimsonPro500, fontWeight: 500 },
     { src: crimsonPro400Italic, fontWeight: 400, fontStyle: 'italic' },
+  ],
+});
+
+// Poster and Magazine entry blanks (MYK9-3369): the same faces as their public pages.
+Font.register({ family: 'Alfa Slab One', fonts: [{ src: alfaSlab400, fontWeight: 400 }] });
+Font.register({ family: 'Oswald', fonts: [{ src: oswald600, fontWeight: 600 }] });
+Font.register({
+  family: 'Libre Franklin',
+  fonts: [
+    { src: libreFranklin400, fontWeight: 400 },
+    { src: libreFranklin400Italic, fontWeight: 400, fontStyle: 'italic' },
+    { src: libreFranklin700, fontWeight: 700 },
+  ],
+});
+Font.register({
+  family: 'Fraunces',
+  fonts: [
+    { src: fraunces600, fontWeight: 600 },
+    { src: fraunces500Italic, fontWeight: 500, fontStyle: 'italic' },
+  ],
+});
+Font.register({
+  family: 'Source Sans 3',
+  fonts: [
+    { src: sourceSans400, fontWeight: 400 },
+    { src: sourceSans700, fontWeight: 700 },
   ],
 });
 

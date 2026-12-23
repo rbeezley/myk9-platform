@@ -8,7 +8,7 @@
  *  explicitly endorses this: the entry-blank *data layer* is style-agnostic
  *  — it transforms DB rows into the same props regardless of which
  *  premium style ends up rendering them. Only the *PDF renderers* under
- *  `./sections/` differ between Magazine and Heritage.
+ *  documents differ between Magazine and Heritage.
  *
  * Implications for future refactors:
  *  - Changing the shape of `EntryBlankProps` in Heritage breaks Magazine.

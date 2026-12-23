@@ -42,7 +42,7 @@ export type MagazineColorToken = keyof typeof magazineColors;
 //  - Deno email builder: duplicates the hex values locally (Deno cannot
 //    import workspace packages, see `supabase/functions/.../magazine-email.ts`)
 //  - PDF renderer: duplicates the hex values locally because @react-pdf
-//    cannot read CSS variables (see `entry-blank/sections/pdfPrimitives.tsx`)
+//    cannot read CSS variables (see `entry-blank/MagazineEntryBlankDocument.tsx`)
 //
 // Adding JS bundles here would create a *fourth* source of truth with no
 // reader, and divergence is the failure mode this comment exists to

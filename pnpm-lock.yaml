@@ -108,6 +108,9 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.3.1)
+      '@fontsource/alfa-slab-one':
+        specifier: ^5
+        version: 5.3.1
       '@fontsource/bodoni-moda':
         specifier: ^5.3.1
         version: 5.3.1
@@ -120,6 +123,9 @@ importers:
       '@fontsource/eb-garamond':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/fraunces':
+        specifier: ^5
+        version: 5.3.2
       '@fontsource/ibm-plex-sans':
         specifier: ^5.3.1
         version: 5.3.1
@@ -138,12 +144,21 @@ importers:
       '@fontsource/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/libre-franklin':
+        specifier: ^5
+        version: 5.3.1
       '@fontsource/lora':
         specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/oswald':
+        specifier: ^5
         version: 5.3.1
       '@fontsource/playfair-display':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/source-sans-3':
+        specifier: ^5
+        version: 5.3.2
       '@fontsource/source-serif-4':
         specifier: ^5.3.2
         version: 5.3.2
@@ -2259,6 +2274,9 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
+  '@fontsource/alfa-slab-one@5.3.1':
+    resolution: {integrity: sha512-AlL+zOtjrykuaWlHPSFcyS3ULHhqc4FzoQCCfz/DqJ7gM9VzgGK16jt3jT8aG48nggLgyg+Ve71jXeQjWxdkdg==}
+
   '@fontsource/bodoni-moda@5.3.1':
     resolution: {integrity: sha512-SeCxAaiOJ9/tiuM1RikmadXwyIoVyGP4oy8g9gWVCnbKn7ZPySLa9m1V7WPClFedTllxQcKPo4ZXG/8XOZnj3A==}
 
@@ -2270,6 +2288,9 @@ packages:
 
   '@fontsource/eb-garamond@5.3.1':
     resolution: {integrity: sha512-rKimc2/mIGE1pYiEr9AlORAUh53rpw1xFcbE98BDNnFo8b8J6mofOwxO+fdtTxmCQEX2Kj6JI5vRCMAhLZjdog==}
+
+  '@fontsource/fraunces@5.3.2':
+    resolution: {integrity: sha512-l14CWHpshd4LpLBQKL9EqVq7i7MD3ku3VZHjmSuH5UVaGSA6jl1zEWoNroEuRslzJHOcoP8CIz8zOru+5oWReQ==}
 
   '@fontsource/ibm-plex-sans@5.3.1':
     resolution: {integrity: sha512-hoPG0UApEs3Ih291ylTaf0nRsX8XJOC6xixDJrjyycEUtsNaEG7u4d2YSljBtxfeMtyBJYITGZXq2ssa1J4nQA==}
@@ -2289,11 +2310,20 @@ packages:
   '@fontsource/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==}
 
+  '@fontsource/libre-franklin@5.3.1':
+    resolution: {integrity: sha512-xLKwMuE5vshuav1QVumzBAUIBkwozkZSVLk7H76y3fAre6xVlgQ4h2Ol8+8wI0MQ92IuOERCmmI8P8KLNM/5Tg==}
+
   '@fontsource/lora@5.3.1':
     resolution: {integrity: sha512-0hXt42iaD/kCVHxBi5Txxc09vHsaAvOAaaFkVNmEYRcrccfdbYyJjBts2A6HjTuD+2MkThQM3O7UVAoIBR3nXg==}
 
+  '@fontsource/oswald@5.3.1':
+    resolution: {integrity: sha512-O361rZh0GFNCui7R9o8i2meojQS0u5INNqZdSk5hQ0lRRmoz5Ua4Q8qu2Bl2F97R7rz7oupTsQPeUW4rEwFPSw==}
+
   '@fontsource/playfair-display@5.3.1':
     resolution: {integrity: sha512-PiMKXAJBm2zIICOFnOMVF/RR4i3ebwyrS/YSMq6w1qLEkQchKAJjHuDG73ikB0VPQ5yZk/h2K6tUxX+oFrubiQ==}
+
+  '@fontsource/source-sans-3@5.3.2':
+    resolution: {integrity: sha512-outzgu8IAX3zQ/YI5IxjDQ1Ibg7ksY/2lsqF2IoLWcy7awDHm6SuPVJCoqpLak8RIQbWvzqJqcx0b9tY8PSQKg==}
 
   '@fontsource/source-serif-4@5.3.2':
     resolution: {integrity: sha512-HA1ODuOAOy/gNDqPIqzFA9R6d0zmqtpHVBnhZzDBfvWVodYSy57CD0V5hHdduZ+67YV6w10tZqJ2ngrUAwuWKQ==}
@@ -10052,6 +10082,8 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
+  '@fontsource/alfa-slab-one@5.3.1': {}
+
   '@fontsource/bodoni-moda@5.3.1': {}
 
   '@fontsource/cormorant-garamond@5.3.1': {}
@@ -10059,6 +10091,8 @@ snapshots:
   '@fontsource/crimson-pro@5.3.1': {}
 
   '@fontsource/eb-garamond@5.3.1': {}
+
+  '@fontsource/fraunces@5.3.2': {}
 
   '@fontsource/ibm-plex-sans@5.3.1': {}
 
@@ -10072,9 +10106,15 @@ snapshots:
 
   '@fontsource/jetbrains-mono@5.3.1': {}
 
+  '@fontsource/libre-franklin@5.3.1': {}
+
   '@fontsource/lora@5.3.1': {}
 
+  '@fontsource/oswald@5.3.1': {}
+
   '@fontsource/playfair-display@5.3.1': {}
+
+  '@fontsource/source-sans-3@5.3.2': {}
 
   '@fontsource/source-serif-4@5.3.2': {}
 

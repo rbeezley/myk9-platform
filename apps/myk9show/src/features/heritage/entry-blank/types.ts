@@ -25,6 +25,34 @@ export interface EntryBlankLevelCell {
   checked: boolean;
 }
 
+/** One element column of the class grid, with a letter per level box. */
+export interface EntryBlankGridColumn {
+  title: string;
+  letters: string[];
+}
+
+export interface EntryBlankGridBox {
+  offered: boolean;
+  checked: boolean;
+  /** Set when this trial offers two sections of the level; each prints its own box. */
+  sections?: { label: string; checked: boolean }[];
+}
+
+/** The one trial-by-element-by-level grid (Poster and Magazine, MYK9-3369). */
+export interface EntryBlankClassGrid {
+  columns: EntryBlankGridColumn[];
+  rows: {
+    numeral: string;
+    dateLabel: string;
+    judgeName: string;
+    /** One array of boxes per column. */
+    cells: EntryBlankGridBox[][];
+  }[];
+  legend: string;
+  /** Offered classes the grid has no box for, to be written in. */
+  unlisted: { label: string; checked: boolean }[];
+}
+
 /** Pre-filled dog particulars (§I). All nullable — blank mode leaves them null. */
 export interface EntryBlankDog {
   registeredName: string | null;
@@ -104,6 +132,14 @@ export interface EntryBlankProps {
   // ── §II ──
   trials: EntryBlankTrialRow[];
   levelCells: EntryBlankLevelCell[];
+  classGrid: EntryBlankClassGrid;
+
+  // ── Branding (Poster and Magazine) ──
+  /** e.g. "AKC"; names the registration number field. */
+  registryId: string;
+  /** An embedded PNG or JPEG, the only logo a PDF can be sure to draw. */
+  logoUrl: string | null;
+  accentColor: string | null;
 
   // ── §III ──
   owner: EntryBlankOwner;

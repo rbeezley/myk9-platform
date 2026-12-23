@@ -70,61 +70,62 @@ const BASE_OPTS = {
 };
 
 describe('MagazineEntryBlankDocument', () => {
+  const renderBlank = (opts: Parameters<typeof buildEntryBlankProps>[0] = BASE_OPTS) =>
+    render(<MagazineEntryBlankDocument {...buildEntryBlankProps(opts)} />);
+
   it('renders a pdf-document root', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<MagazineEntryBlankDocument {...props} />);
+    renderBlank();
     expect(screen.getByTestId('pdf-document')).toBeTruthy();
   });
 
-  it('renders the club name in the header', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<MagazineEntryBlankDocument {...props} />);
-    // Club name appears in header dek and again in mail-to panel; getAllByText
-    // tolerates the multiple matches.
-    expect(screen.getAllByText(/Bexar County Kennel Club/).length).toBeGreaterThan(0);
+  it('prints where to mail it', () => {
+    renderBlank();
+    expect(screen.getByText('James Nakamura')).toBeTruthy();
+    expect(screen.getByText('secretary@bckc.org')).toBeTruthy();
   });
 
-  it('renders the i section folio numeral', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<MagazineEntryBlankDocument {...props} />);
-    // "i" appears in the §I folio AND in the "Page i of i" foot rule.
-    expect(screen.getAllByText('i').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('renders the ii section folio numeral', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<MagazineEntryBlankDocument {...props} />);
-    expect(screen.getAllByText('ii').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('renders the v agreement section folio numeral', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<MagazineEntryBlankDocument {...props} />);
-    expect(screen.getAllByText('v').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('renders the AKC agreement first paragraph', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<MagazineEntryBlankDocument {...props} />);
+  it('prints the AKC agreement by default', () => {
+    renderBlank();
     expect(screen.getAllByText(/I certify/i).length).toBeGreaterThan(0);
   });
 
-  it('renders the secretary in the mail-to panel', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<MagazineEntryBlankDocument {...props} />);
-    expect(screen.getByText('James Nakamura')).toBeTruthy();
+  it('heads the blank with the club and show', () => {
+    renderBlank();
+    expect(screen.getAllByText(/Bexar County Kennel Club/).length).toBeGreaterThan(0);
+    expect(screen.getByText(BASE_OPTS.show.name)).toBeTruthy();
   });
 
-  it('renders judge names in §II rows', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<MagazineEntryBlankDocument {...props} />);
+  it('has all six sections', () => {
+    renderBlank();
+    for (const title of [
+      '1. Particulars of the dog',
+      '2. Classes entered',
+      '3. Owner and handler',
+      '4. Fees tendered',
+      '5. Agreement and signature',
+      '6. Where to send it',
+    ]) {
+      expect(screen.getByText(title)).toBeTruthy();
+    }
+  });
+
+  it('prints one class grid with each trial and judge', () => {
+    renderBlank();
+    expect(screen.getByText('Trial and judge')).toBeTruthy();
     expect(screen.getByText('C. Beagles')).toBeTruthy();
     expect(screen.getByText('M. Whitfield')).toBeTruthy();
+    expect(screen.getByText(/N Novice, A Advanced, E Excellent, M Master/)).toBeTruthy();
   });
 
-  it('renders the magazine "Official Entry Blank · Mail-In" header line', () => {
+  it('states only the fee checkout charges', () => {
+    renderBlank();
+    expect(screen.getByText('Entry fee · $25.00 per class')).toBeTruthy();
+    expect(screen.queryByText(/each additional/i)).toBeNull();
+  });
+
+  it('prints the agreement the registry supplies', () => {
     const props = buildEntryBlankProps(BASE_OPTS);
-    render(<MagazineEntryBlankDocument {...props} />);
-    expect(screen.getByText(/Official Entry Blank · Mail-In/i)).toBeTruthy();
+    render(<MagazineEntryBlankDocument {...props} agreementText="First part. Second part." />);
+    expect(screen.getByText('First part. Second part.')).toBeTruthy();
   });
 });

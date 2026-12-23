@@ -114,6 +114,10 @@ BEGIN
         FROM public.trials t
        WHERE cardinality(v_shows) = 0 OR NOT (t.show_id = ANY (v_shows))
           OR t.id = ANY (v_trial_ids)
+       -- Bounds what gets serialised before the cap check. At most cardinality(v_trial_ids)
+       -- of these rows are lookup-only, so a cut set still holds more than p_max_rows listed
+       -- trials, and an answer within the cap is never cut.
+       LIMIT v_max + cardinality(v_trial_ids) + 1
     ) x;
 
   IF v_trial_count > v_max THEN

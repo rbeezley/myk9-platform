@@ -21,6 +21,7 @@
 --       rows and counts.
 --   X4  An excluded show's trial whose class is returned is left out of rows and kept in lookups.
 --   X5  Over p_max_rows trials with no classes is too_large.
+--   X6  A cap exactly at the row counts cuts neither rows nor lookup-only trials.
 --   X2  Over p_max_rows rows the answer is {"too_large": true} and nothing else.
 --   X3  An unknown mode raises 22023.
 --   R2  anon cannot call it (42501).
@@ -533,6 +534,23 @@ BEGIN
     RESET ROLE;
     RAISE NOTICE 'PASS X3 an unknown mode raises 22023';
   END;
+END;
+$$;
+
+-- X6: with an excluded show's trial in the lookups only, a cap set exactly at the row counts cuts
+-- nothing.
+DO $$
+DECLARE
+  v_shows constant uuid[] := ARRAY[pg_temp.fid('101')];
+  v_full jsonb := pg_temp.bundle('021', 'rows', v_shows);
+  v_cap integer := greatest(jsonb_array_length(v_full -> 'classes'),
+                            jsonb_array_length(v_full -> 'trials'));
+  v_capped jsonb := pg_temp.bundle('021', 'rows', v_shows, p_max => v_cap);
+BEGIN
+  PERFORM pg_temp.expect_eq(pg_temp.ids(v_capped -> 'trials'), pg_temp.ids(v_full -> 'trials'),
+    'X6 the rows at the cap are complete');
+  PERFORM pg_temp.expect_eq(pg_temp.ids(v_capped -> 'lookups' -> 'trials'),
+    pg_temp.ids(v_full -> 'lookups' -> 'trials'), 'X6 the trial lookups at the cap are complete');
 END;
 $$;
 

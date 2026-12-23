@@ -22,36 +22,56 @@ describe('useCanEditPerson', () => {
   });
 
   it('does not ask when the caller already knows (own record, site admin, made here)', () => {
-    const { result } = renderHook(() => useCanEditPerson('person-1', true), { wrapper });
+    const { result } = renderHook(() => useCanEditPerson({ id: 'person-1' }, true), { wrapper });
     expect(result.current).toBe(true);
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('withholds editing once the server answers no', async () => {
     rpc.mockResolvedValue({ data: false, error: null });
-    const { result } = renderHook(() => useCanEditPerson('person-1', false), { wrapper });
+    const { result } = renderHook(() => useCanEditPerson({ id: 'person-1' }, false), { wrapper });
     await waitFor(() => expect(result.current).toBe(false));
     expect(rpc).toHaveBeenCalledWith('can_edit_person', { p_person_id: 'person-1' });
   });
 
   it('allows editing when the server answers yes', async () => {
     rpc.mockResolvedValue({ data: true, error: null });
-    const { result } = renderHook(() => useCanEditPerson('person-1', false), { wrapper });
+    const { result } = renderHook(() => useCanEditPerson({ id: 'person-1' }, false), { wrapper });
     await waitFor(() => expect(rpc).toHaveBeenCalled());
     expect(result.current).toBe(true);
   });
 
   it('fails open when the server has no such person yet (made on this device)', async () => {
     rpc.mockResolvedValue({ data: null, error: null });
-    const { result } = renderHook(() => useCanEditPerson('person-1', false), { wrapper });
+    const { result } = renderHook(() => useCanEditPerson({ id: 'person-1' }, false), { wrapper });
     await waitFor(() => expect(rpc).toHaveBeenCalled());
     expect(result.current).toBe(true);
   });
 
   it('fails open when the first check fails', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'JWT expired' } });
-    const { result } = renderHook(() => useCanEditPerson('person-1', false), { wrapper });
+    const { result } = renderHook(() => useCanEditPerson({ id: 'person-1' }, false), { wrapper });
     await waitFor(() => expect(rpc).toHaveBeenCalled());
     expect(result.current).toBe(true);
+  });
+
+  // MYK9-3437: the database refuses staff on a signed-in record, so it is never offered blind.
+  it('does not offer a signed-in person while the check is unanswered', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
+    const { result } = renderHook(
+      () => useCanEditPerson({ id: 'person-1', user_id: 'auth-1' }, false),
+      { wrapper }
+    );
+    await waitFor(() => expect(rpc).toHaveBeenCalled());
+    expect(result.current).toBe(false);
+  });
+
+  it('offers a signed-in person once the server answers yes', async () => {
+    rpc.mockResolvedValue({ data: true, error: null });
+    const { result } = renderHook(
+      () => useCanEditPerson({ id: 'person-1', user_id: 'auth-1' }, false),
+      { wrapper }
+    );
+    await waitFor(() => expect(result.current).toBe(true));
   });
 });

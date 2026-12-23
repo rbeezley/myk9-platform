@@ -179,6 +179,11 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 2. Show staff: positive control, then 42501 from the delete and the preview.
 -- ---------------------------------------------------------------------------
+-- P1 co-owns the entered dog for this section only, so staff really do manage them
+-- (MYK9-3437: a handler link alone no longer does). Undone before the self-delete cases.
+UPDATE public.dogs SET co_owner_id = '00000000-0000-0000-0000-000000934014'
+WHERE id = '00000000-0000-0000-0000-000000934061';
+
 SET LOCAL ROLE authenticated;
 
 DO $$
@@ -189,7 +194,10 @@ BEGIN
   FOREACH v_sub IN ARRAY ARRAY['00000000-0000-0000-0000-000000934101', '00000000-0000-0000-0000-000000934102'] LOOP
     PERFORM pg_temp.act_as(v_sub);
     FOREACH v_person IN ARRAY ARRAY['00000000-0000-0000-0000-000000934014', '00000000-0000-0000-0000-000000934015'] LOOP
-      -- Entered as handler only, which is not a person the caller may edit (MYK9-3437).
+      IF v_person = '00000000-0000-0000-0000-000000934014'
+         AND NOT public.can_manage_show_person(v_person::uuid) THEN
+        RAISE EXCEPTION 'FIXTURE caller % does not manage the entered co-owner %', right(v_sub, 6), right(v_person, 6);
+      END IF;
       IF NOT (public.can_manage_show('00000000-0000-0000-0000-000000934031')
               AND public.can_manage_show_person_for_show('00000000-0000-0000-0000-000000934031', v_person::uuid)) THEN
         RAISE EXCEPTION 'FIXTURE caller % does not manage a show person % is entered in', right(v_sub, 6), right(v_person, 6);
@@ -221,6 +229,8 @@ BEGIN
   RAISE NOTICE 'PASS both people are still live after every show-staff refusal';
 END;
 $$;
+
+UPDATE public.dogs SET co_owner_id = NULL WHERE id = '00000000-0000-0000-0000-000000934061';
 
 -- ---------------------------------------------------------------------------
 -- 3. Self: P1 previews and deletes their own account (people.id <> auth uid).

@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query';
 import { withTimeout } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
 import { queryKeys } from '@/lib/queryClient';
+import type { User } from '@/types/dog-types';
 import { canEditFromCheck } from './useCanEditDog';
 
 /** A stalled venue connection must not hold up an edit for longer than this. */
@@ -31,7 +32,11 @@ async function fetchCanEditPerson(personId: string): Promise<boolean | null> {
   return typeof data === 'boolean' ? data : null;
 }
 
-export function useCanEditPerson(personId: string, knownAllowed: boolean): boolean {
+export function useCanEditPerson(
+  person: Pick<User, 'id' | 'user_id'>,
+  knownAllowed: boolean
+): boolean {
+  const personId = person.id;
   const query = useQuery({
     queryKey: queryKeys.users.canEdit(personId),
     queryFn: () => fetchCanEditPerson(personId),
@@ -39,5 +44,8 @@ export function useCanEditPerson(personId: string, knownAllowed: boolean): boole
     staleTime: 60_000,
     retry: false,
   });
+  // MYK9-3437: someone else's signed-in record is closed unless the server says otherwise,
+  // so it is not offered while the check is unanswered (offline included).
+  if (person.user_id && !knownAllowed) return query.data === true;
   return canEditFromCheck({ knownAllowed, data: query.data });
 }

@@ -19,6 +19,8 @@
 --       can fail.
 --   X1  Exclusions: an excluded show's trials and an excluded trial's classes are left out of
 --       rows and counts.
+--   X4  An excluded show's trial whose class is returned is left out of rows and kept in lookups.
+--   X5  Over p_max_rows trials with no classes is too_large.
 --   X2  Over p_max_rows rows the answer is {"too_large": true} and nothing else.
 --   X3  An unknown mode raises 22023.
 --   R2  anon cannot call it (42501).
@@ -482,6 +484,40 @@ BEGIN
     pg_temp.as_caller('021', format(
       'SELECT count(*)::text FROM public.classes WHERE trial_id NOT IN (%L)', pg_temp.fid('201'))),
     'X1 the class count leaves the excluded trial out');
+END;
+$$;
+
+-- X4: the two exclusion lists are independent. With show 101 excluded but not trial 201, class 301
+-- is still returned, and its trial stays in the lookups while leaving the rows (MYK9-3336: one
+-- read of trials serves both).
+DO $$
+DECLARE
+  v_rows jsonb := pg_temp.bundle('021', 'rows', ARRAY[pg_temp.fid('101')]);
+BEGIN
+  PERFORM pg_temp.expect_eq(
+    (pg_temp.ids(v_rows -> 'classes') LIKE '%' || pg_temp.fid('301')::text || '%')::text,
+    'true', 'X4 the class of an excluded show''s trial is returned');
+  PERFORM pg_temp.expect_eq(
+    (pg_temp.ids(v_rows -> 'trials') LIKE '%' || pg_temp.fid('201')::text || '%')::text,
+    'false', 'X4 that trial is not in the rows');
+  PERFORM pg_temp.expect_eq(
+    (SELECT count(*)::text FROM jsonb_array_elements(v_rows -> 'lookups' -> 'trials') e
+      WHERE e ->> 'id' = pg_temp.fid('201')::text AND e ->> 'show_id' = pg_temp.fid('101')::text),
+    '1', 'X4 that trial is in the lookups');
+  PERFORM pg_temp.expect_eq(
+    (v_rows -> 'lookups' -> 'show_ids' @> to_jsonb(pg_temp.fid('101')::text))::text,
+    'true', 'X4 its show is looked up');
+END;
+$$;
+
+-- X5: the cap also applies to trials alone.
+DO $$
+BEGIN
+  PERFORM pg_temp.expect_eq(
+    pg_temp.bundle('021', 'rows',
+      p_trials => ARRAY(SELECT id FROM public.trials), p_max => 1)::text,
+    '{"too_large": true, "bundle_version": 1}',
+    'X5 too many trials with no classes is too_large');
 END;
 $$;
 

@@ -1,6 +1,7 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, type CSSProperties } from 'react';
 import type { Show } from '@/types/show-types';
-import { buildOfferedClasses, OFFERED_CLASSES_ANCHOR } from './offeredClasses';
+import { buildOfferedClasses, OFFERED_CLASSES_ANCHOR, type OfferedLevel } from './offeredClasses';
+import { usePublicShowFullness, type PublicClassState } from './publicFullness';
 import { resolveDisplayDate } from './calendarDate';
 
 /**
@@ -25,6 +26,49 @@ function formatTrialDay(iso: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+const STATE_LABEL: Record<PublicClassState, string> = {
+  full: 'Full',
+  waitlist: 'Full, wait list',
+};
+
+/** MYK9-3368: inherits the host's colour and font, like the rest of the section. */
+function StateTag({ state }: { state: PublicClassState }) {
+  return (
+    <span
+      data-testid="offered-class-state"
+      style={{
+        border: '1px solid currentColor',
+        borderRadius: '0.25em',
+        padding: '0 0.35em',
+        marginLeft: '0.35em',
+        fontSize: '0.8em',
+        fontWeight: 700,
+        textTransform: 'uppercase',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {STATE_LABEL[state]}
+    </span>
+  );
+}
+
+/** A level with no name renders as the element alone; a split level reads "Novice A, B". */
+function LevelLabel({ level: { level, sections, state, sectionStates } }: { level: OfferedLevel }) {
+  return (
+    <>
+      {level}
+      {sections.map((section, index) => (
+        <Fragment key={section}>
+          {index === 0 ? (level ? ' ' : '') : ', '}
+          {section}
+          {sectionStates?.[section] && <StateTag state={sectionStates[section]} />}
+        </Fragment>
+      ))}
+      {state && <StateTag state={state} />}
+    </>
+  );
 }
 
 interface OfferedClassesSectionProps {
@@ -55,7 +99,8 @@ export function OfferedClassesSection({
   style,
   title = 'Classes offered',
 }: OfferedClassesSectionProps) {
-  const trials = buildOfferedClasses(show);
+  const fullness = usePublicShowFullness(show);
+  const trials = buildOfferedClasses(show, fullness.classes);
   const ref = useRef<HTMLElement>(null);
 
   // A cold load of `/shows/:id#offered-classes` cannot scroll itself: the
@@ -121,14 +166,13 @@ export function OfferedClassesSection({
                 <strong>{element.element}</strong>{' '}
                 <span>
                   {element.levels
-                    .map(({ level, sections }) => {
-                      // A level with no name renders as the element alone; a split
-                      // level reads "Novice A, B" rather than repeating the level.
-                      if (!level) return null;
-                      return sections.length > 0 ? `${level} ${sections.join(', ')}` : level;
-                    })
-                    .filter((label): label is string => label !== null)
-                    .join(' · ')}
+                    .filter(level => level.level || level.sections.length > 0 || level.state)
+                    .map((level, index) => (
+                      <Fragment key={level.level}>
+                        {index > 0 && ' · '}
+                        <LevelLabel level={level} />
+                      </Fragment>
+                    ))}
                 </span>
               </li>
             ))}

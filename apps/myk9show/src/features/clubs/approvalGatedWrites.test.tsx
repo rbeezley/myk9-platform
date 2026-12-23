@@ -1,4 +1,4 @@
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@/test/utils/testUtils';
 import { UserRole } from '@/types/auth-types';
@@ -30,6 +30,19 @@ function Club() {
   return <p>{useMayAddClub() ? 'club allowed' : 'club held'}</p>;
 }
 
+// "held" is also what loading shows, so a refusal is read only once every question is answered.
+async function renderSettled(ui: React.ReactElement, questions: number) {
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  await waitFor(() => {
+    const queries = client.getQueryCache().getAll();
+    expect(queries).toHaveLength(questions);
+    expect(queries.every(q => q.state.status !== 'pending')).toBe(true);
+  });
+  // React Query tells its observers on a timer.
+  await act(() => new Promise<void>(resolve => setTimeout(resolve, 0)));
+}
+
 describe('approval-gated writes (MYK9-3435)', () => {
   beforeEach(() => {
     rpc.mockReset();
@@ -38,8 +51,8 @@ describe('approval-gated writes (MYK9-3435)', () => {
   it('asks the judge write question, not whether the directory is open', async () => {
     roles = [UserRole.SECRETARY, UserRole.CLUB_ADMIN];
     rpc.mockResolvedValue({ data: false, error: null });
-    render(<Judge />);
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith('has_role', { role_name: 'secretary' }));
+    await renderSettled(<Judge />, 1);
+    expect(rpc).toHaveBeenCalledWith('has_role', { role_name: 'secretary' });
     expect(screen.getByText('judge held')).toBeInTheDocument();
   });
 
@@ -55,13 +68,14 @@ describe('approval-gated writes (MYK9-3435)', () => {
   it('holds both while the check fails', async () => {
     roles = [UserRole.SECRETARY];
     rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
-    render(
+    await renderSettled(
       <>
         <Judge />
         <Club />
-      </>
+      </>,
+      2
     );
-    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(3));
+    expect(rpc).toHaveBeenCalledTimes(3);
     expect(screen.getByText('judge held')).toBeInTheDocument();
     expect(screen.getByText('club held')).toBeInTheDocument();
   });

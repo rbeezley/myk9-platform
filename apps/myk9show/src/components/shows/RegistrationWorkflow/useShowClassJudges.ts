@@ -1,13 +1,12 @@
 /**
  * MYK9-3430: who judges each class, for the class step.
  *
- * One read asks the server and the device together. The server's answer wins; offline, or when it
- * cannot be read, the replicated class rows answer (they carry confirmed judge names, MYK9-494), so
- * a desk entry without signal still shows them. A class neither can answer for is `undefined`:
- * unread, never "no judge".
+ * The device's replicated class rows answer at once (they carry confirmed judge names, MYK9-494), so
+ * a desk entry on weak or no signal still shows them; the server's answer wins when it arrives. A
+ * class neither can answer for is `undefined`: unread, never "no judge".
  */
 import { useCallback } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
 import { fetchShowJudgeNameParts } from '@/services/database/_shared/judgeNamesByClass';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
@@ -26,48 +25,49 @@ async function readReplicatedJudges(): Promise<Map<string, ClassJudge | null>> {
   return judges;
 }
 
-interface JudgeRead {
-  /** Null when the server has never answered. */
-  server: Awaited<ReturnType<typeof fetchShowJudgeNameParts>>;
-  device: Map<string, ClassJudge | null>;
-}
+/** Run offline too, and look again on every visit: a judge can change between visits. */
+const ALWAYS_READ = { networkMode: 'always', retry: false, refetchOnMount: 'always' } as const;
 
 export function useShowClassJudges(showId: string) {
-  const client = useQueryClient();
-  const queryKey = [...queryKeys.showJudges(showId), 'by-class'];
-  const { data, isFetching, refetch } = useQuery({
-    queryKey,
-    queryFn: async (): Promise<JudgeRead> => {
-      const [server, device] = await Promise.all([
-        fetchShowJudgeNameParts(showId),
-        readReplicatedJudges(),
-      ]);
-      // A failed re-read keeps the last good answer.
-      return { server: server ?? client.getQueryData<JudgeRead>(queryKey)?.server ?? null, device };
+  const server = useQuery({
+    queryKey: [...queryKeys.showJudges(showId), 'by-class'],
+    // Thrown, so a failed re-read keeps the last good answer.
+    queryFn: async () => {
+      const judges = await fetchShowJudgeNameParts(showId);
+      if (!judges) throw new Error('Judge names could not be read');
+      return judges;
     },
     enabled: !!showId,
-    // Run while offline too, so the failure is reported and the device can answer.
-    networkMode: 'always',
-    retry: false,
-    // A judge changed since the last visit must not sit behind a five-minute cache.
-    refetchOnMount: 'always',
+    ...ALWAYS_READ,
+  });
+  const device = useQuery({
+    queryKey: [...queryKeys.showJudges(showId), 'device'],
+    queryFn: readReplicatedJudges,
+    enabled: !!showId,
+    ...ALWAYS_READ,
   });
 
+  const answered = server.data;
+  const saved = device.data;
   const judgeOf = useCallback(
     (classId: string): ClassJudgeState => {
-      if (!data?.server) return data?.device.get(classId);
-      const parts = data.server.get(classId);
+      if (!answered) return saved?.get(classId);
+      const parts = answered.get(classId);
       const name = `${parts?.firstName ?? ''} ${parts?.lastName ?? ''}`.trim();
       return parts && name ? { key: parts.personId, name } : null;
     },
-    [data]
+    [answered, saved]
   );
 
-  const failed = data?.server === null;
+  // A retry with nothing cached reads as pending again, so count past errors too.
+  const failed = server.isError || (!answered && server.errorUpdateCount > 0);
   return {
     judgeOf,
-    failed: failed && !isFetching,
-    retrying: failed && isFetching,
-    retry: () => void refetch(),
+    failed: failed && !server.isFetching,
+    retrying: failed && server.isFetching,
+    retry: () => {
+      void server.refetch();
+      void device.refetch();
+    },
   };
 }

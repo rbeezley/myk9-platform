@@ -548,10 +548,14 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
             <WaitlistFreeNote />
           )}
 
-        {(judges.failed || judges.retrying) &&
-          hasUnreadJudge(classesByTrialElement, judges.judgeOf) && (
-            <JudgeNamesNotice retrying={judges.retrying} onRetry={judges.retry} />
-          )}
+        <JudgeNamesNotice
+          unavailable={
+            (judges.failed || judges.retrying) &&
+            hasUnreadJudge(classesByTrialElement, judges.judgeOf)
+          }
+          retrying={judges.retrying}
+          onRetry={judges.retry}
+        />
 
         {selectedDogs.map(dogId => {
           const existingEntryCount = getEntriesForDog(dogId).length;

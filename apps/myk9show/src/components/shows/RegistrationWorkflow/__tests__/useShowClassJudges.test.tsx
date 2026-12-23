@@ -94,4 +94,22 @@ describe('useShowClassJudges', () => {
 
     expect(seen).not.toContain(undefined);
   });
+
+  it('shows the saved names while the server is still answering', async () => {
+    mockFetchJudges.mockReset().mockReturnValue(new Promise(() => {}));
+    mockReadClasses.mockReset().mockResolvedValue({
+      ok: true,
+      rows: [{ id: 'class-1', judgeId: 'pat', judgeName: 'Pat Donovan' }],
+    });
+    const client = new QueryClient();
+    const { result } = renderHook(() => useShowClassJudges('show-1'), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() =>
+      expect(result.current.judgeOf('class-1')).toEqual({ key: 'pat', name: 'Pat Donovan' })
+    );
+  });
 });

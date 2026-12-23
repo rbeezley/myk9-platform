@@ -9,7 +9,7 @@ describe('JudgeNamesNotice', () => {
   it('keeps the button focusable while retrying and ignores a second press', async () => {
     const user = userEvent.setup();
     const onRetry = vi.fn();
-    render(<JudgeNamesNotice retrying onRetry={onRetry} />);
+    render(<JudgeNamesNotice unavailable retrying onRetry={onRetry} />);
 
     const button = screen.getByRole('button', { name: 'Retrying…' });
     await user.tab();
@@ -17,5 +17,21 @@ describe('JudgeNamesNotice', () => {
     expect(button).toHaveAttribute('aria-disabled', 'true');
     await user.keyboard('{Enter}');
     expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('keeps the focus on a confirmation once a retry succeeds', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <JudgeNamesNotice unavailable retrying={false} onRetry={vi.fn()} />
+    );
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    rerender(<JudgeNamesNotice unavailable={false} retrying={false} onRetry={vi.fn()} />);
+
+    expect(screen.getByText('Judge names are showing now.').closest('[tabindex]')).toHaveFocus();
+  });
+
+  it('says nothing when names were never missing', () => {
+    render(<JudgeNamesNotice unavailable={false} retrying={false} onRetry={vi.fn()} />);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

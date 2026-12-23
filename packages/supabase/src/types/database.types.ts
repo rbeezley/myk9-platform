@@ -18375,6 +18375,8 @@ export type Database = {
         Args: {
           p_clear_handler_id?: boolean
           p_entry_id: string
+          p_expected_handler?: string
+          p_expected_handler_id?: string
           p_handler: string
           p_handler_id?: string
         }

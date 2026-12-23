@@ -62,7 +62,7 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
               color: tokens.textColor,
             }}
           >
-            ${fee.amount ?? '—'}
+            {fee.amount == null ? 'Not listed' : `$${fee.amount}`}
           </Text>
           <Text style={{ fontSize: 8 }}>per dog, per class</Text>
         </View>
@@ -70,7 +70,7 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
       <View style={box}>
         <Text style={label}>Accepted payment</Text>
         <Text style={{ fontSize: 11, fontWeight: 700, textAlign: 'center', marginTop: 6 }}>
-          {paymentMethods.join(' · ') || '—'}
+          {paymentMethods.join(' · ') || 'Not listed'}
         </Text>
       </View>
     </View>

@@ -312,6 +312,33 @@ describe('buildTodayPanel (MYK9-3294)', () => {
     expect(hazel?.allCheckedIn).toBe(true);
   });
 
+  it('counts the exhibitor’s own classes on each later day of the show, with the earliest posted start', () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container 1', '9:15 AM'),
+        cls('h2', 'Interior 2', '1:30 PM', { trialDate: day('2026-10-25') }),
+        cls('h3', 'Exterior 2', '8:30 AM', { trialDate: day('2026-10-25') }),
+        cls('h4', 'Buried 2', undefined, { trialDate: day('2026-10-26') }),
+      ]),
+      dogRow('bear', 'Bear', [
+        cls('b1', 'Interior 1', '10:00 AM', { trialDate: day('2026-10-25') }),
+        cls('b2', 'Container 1', '9:00 AM', {
+          trialDate: day('2026-10-25'),
+          entryStatus: EntryStatus.CANCELLED,
+        }),
+      ]),
+    ]);
+    expect(model.shows[0]?.laterDays).toEqual([
+      { dayLabel: 'Sun, Oct 25', classCount: 3, firstStart: '8:30 AM' },
+      { dayLabel: 'Mon, Oct 26', classCount: 1, firstStart: undefined },
+    ]);
+  });
+
+  it('has no later days on the show’s last day', () => {
+    const model = build([dogRow('hazel', 'Hazel', [cls('h1', 'Container 1', '9:15 AM')])]);
+    expect(model.shows[0]?.laterDays).toEqual([]);
+  });
+
   it('offers no check-in where self check-in is closed for the class', () => {
     const model = buildTodayPanel(
       groupEntriesByShow(

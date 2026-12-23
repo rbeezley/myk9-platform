@@ -56,15 +56,19 @@ const heartland: TodayShow = {
   showId: 'show-1',
   showName: 'Heartland Classic',
   place: 'Topeka, KS',
+  directionsUrl: null,
   finishedDogNames: [],
   dogs: [],
+  laterDays: [],
 };
 const redbud: TodayShow = {
   showId: 'show-2',
   showName: 'Redbud Ridge',
   place: 'Lawrence, KS',
+  directionsUrl: null,
   finishedDogNames: [],
   dogs: [],
+  laterDays: [],
 };
 
 function run(overrides: Partial<TodayRun>): TodayRun {
@@ -107,6 +111,16 @@ function AtShowStub() {
 const onRefresh = vi.fn();
 
 /** Renders the panel as just answered by the server, unless a test says otherwise. */
+
+/** A run row's facts line, which sets the ring and running order in bold. */
+function factsLine(text: string | RegExp) {
+  return screen.getByText((_, element) => {
+    if (!element?.classList.contains('text-muted-foreground')) return false;
+    const content = element.textContent ?? '';
+    return typeof text === 'string' ? content === text : text.test(content);
+  });
+}
+
 function renderPanel(
   value: TodayPanelModel,
   isConfirmed = true,
@@ -188,7 +202,8 @@ describe('TodayPanel (MYK9-3294)', () => {
         ],
       })
     );
-    expect(screen.getByText('Gym · Armband 215')).toBeInTheDocument();
+    expect(factsLine('Gym · Armband 215')).toBeInTheDocument();
+    expect(screen.getByText('Gym').tagName).toBe('STRONG');
   });
 
   it('leaves out every fact that is not posted', () => {
@@ -232,7 +247,7 @@ describe('TodayPanel (MYK9-3294)', () => {
     expect(
       within(screen.getByRole('group', { name: 'Next scheduled class' })).getByText('Redbud Ridge')
     ).toBeInTheDocument();
-    expect(screen.getByText(/Judge Pat Donovan · Heartland Classic/)).toBeInTheDocument();
+    expect(factsLine(/Judge Pat Donovan · Heartland Classic/)).toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: /Open Ringside for/ }).map(b => b.textContent)
     ).toEqual(['Open Ringside for Redbud Ridge', 'Open Ringside for Heartland Classic']);
@@ -728,5 +743,69 @@ describe('TodayPanel call age (MYK9-3433)', () => {
     expect(within(next).getByText('South Building')).toHaveClass('break-words');
     expect(within(next).getByText('9:00 AM')).toHaveClass('whitespace-nowrap');
     expect(within(next).getByText('4')).toHaveClass('whitespace-nowrap');
+  });
+});
+
+describe('TodayPanel body (MYK9-3433)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
+    vi.mocked(useMyShowJudges).mockReturnValue({});
+    vi.mocked(useIsOnline).mockReturnValue(true);
+  });
+
+  it('lists the later days of the show', () => {
+    renderPanel(
+      model({
+        shows: [
+          {
+            ...heartland,
+            laterDays: [
+              { dayLabel: 'Sun, Dec 27', classCount: 4, firstStart: '8:30 AM' },
+              { dayLabel: 'Mon, Dec 28', classCount: 1, firstStart: undefined },
+            ],
+          },
+        ],
+        next: run({}),
+      })
+    );
+
+    const heading = screen.getByRole('heading', { name: 'Later this show' });
+    const items = within(heading.parentElement!).getAllByRole('listitem');
+    expect(items.map(item => item.textContent)).toEqual([
+      'Sun, Dec 27 · 4 classes from 8:30 AM',
+      'Mon, Dec 28 · 1 class',
+    ]);
+  });
+
+  it('has no Later this show on the last day', () => {
+    renderPanel(model({ next: run({}) }));
+    expect(screen.queryByRole('heading', { name: 'Later this show' })).not.toBeInTheDocument();
+  });
+
+  it('links Directions and the show page, and ends with Ringside', () => {
+    renderPanel(
+      model({
+        shows: [{ ...heartland, directionsUrl: 'https://maps.example/dir' }],
+        next: run({}),
+      })
+    );
+
+    expect(screen.getByRole('link', { name: 'Directions to Heartland Classic' })).toHaveAttribute(
+      'href',
+      'https://maps.example/dir'
+    );
+    expect(screen.getByRole('link', { name: 'Show page' })).toHaveAttribute(
+      'href',
+      '/shows/show-1'
+    );
+    const section = screen.getByRole('region', { name: 'Today' });
+    const buttons = within(section).getAllByRole('button');
+    expect(buttons.at(-1)).toHaveTextContent('Open Ringside');
+  });
+
+  it('offers no Directions link when the show has no address', () => {
+    renderPanel(model({ next: run({}) }));
+    expect(screen.queryByRole('link', { name: /Directions/ })).not.toBeInTheDocument();
   });
 });

@@ -10,7 +10,7 @@ import { DayCheckInActions } from './TodayCheckInControls';
 import type { TodayCheckInState } from './useTodayCheckIn';
 
 function cls(id: string): MyShowClass {
-  return { id, className: `Class ${id}` } as MyShowClass;
+  return { id, name: `Class ${id}` } as unknown as MyShowClass;
 }
 
 function dog(name: string, targets: MyShowClass[], extra: Partial<TodayDog> = {}): TodayDog {
@@ -33,7 +33,8 @@ function show(dogs: TodayDog[]): TodayShow {
     place: 'Topeka, KS',
     finishedDogNames: [],
     dogs,
-  } as TodayShow;
+    laterDays: [],
+  };
 }
 
 function state(overrides: Partial<TodayCheckInState> = {}): TodayCheckInState {

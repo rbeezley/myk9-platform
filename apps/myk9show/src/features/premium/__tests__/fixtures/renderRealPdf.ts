@@ -26,7 +26,10 @@ let fontsPatched = false;
  * `/@fs/C:/x/f.ttf` -> `C:/x/f.ttf` on Windows (a leading `/C:/` would resolve to `C:\C:\`).
  */
 export const stripFsPrefix = (src: string) =>
-  src.replace(/^\/@fs\/(?=[A-Za-z]:[\\/])/, '').replace(/^\/@fs/, '');
+  // Vite percent-encodes the path, so a checkout under "AI Projects" arrives as `%20`.
+  decodeURI(src)
+    .replace(/^\/@fs\/(?=[A-Za-z]:[\\/])/, '')
+    .replace(/^\/@fs/, '');
 
 /** Vite turns each font import into `/@fs/<absolute path>`; react-pdf in node reads files by path. */
 async function patchFontPaths() {
@@ -43,18 +46,26 @@ async function patchFontPaths() {
   fontsPatched = true;
 }
 
+async function bytesOf(element: unknown): Promise<Uint8Array> {
+  const { pdf } = await import('@react-pdf/renderer');
+  const stream = await pdf(element as never).toBuffer();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream as unknown as AsyncIterable<Uint8Array>) {
+    chunks.push(Buffer.from(chunk));
+  }
+  return new Uint8Array(Buffer.concat(chunks));
+}
+
 async function toBytes(premium: GeneratedPremium, inkSaver: boolean): Promise<Uint8Array> {
   await patchFontPaths();
   // Imported after the font patch: the templates register their fonts when first loaded.
   const [
     { createElement },
-    { pdf },
     { AKCPremiumTemplate },
     { UKCPremiumTemplate },
     { ASCAPremiumTemplate },
   ] = await Promise.all([
     import('react'),
-    import('@react-pdf/renderer'),
     import('../../pdf/AKCPremiumTemplate'),
     import('../../pdf/UKCPremiumTemplate'),
     import('../../pdf/ASCAPremiumTemplate'),
@@ -64,19 +75,23 @@ async function toBytes(premium: GeneratedPremium, inkSaver: boolean): Promise<Ui
     UKC: UKCPremiumTemplate,
     ASCA: ASCAPremiumTemplate,
   }[premium.org];
-  const stream = await pdf(createElement(Template, { premium, inkSaver }) as never).toBuffer();
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream as unknown as AsyncIterable<Uint8Array>) {
-    chunks.push(Buffer.from(chunk));
-  }
-  return new Uint8Array(Buffer.concat(chunks));
+  return bytesOf(createElement(Template, { premium, inkSaver }));
 }
 
 export async function renderPremiumPages(
   premium: GeneratedPremium,
   inkSaver = false
 ): Promise<PdfPage[]> {
-  const bytes = await toBytes(premium, inkSaver);
+  return readPages(await toBytes(premium, inkSaver));
+}
+
+/** Any other document. Build it after this is called: fonts register when its module loads. */
+export async function renderDocumentPages(build: () => Promise<unknown>): Promise<PdfPage[]> {
+  await patchFontPaths();
+  return readPages(await bytesOf(await build()));
+}
+
+async function readPages(bytes: Uint8Array): Promise<PdfPage[]> {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task = getDocument({ data: bytes, useSystemFonts: true });
   const doc = await task.promise;

@@ -1,3 +1,4 @@
+import { utcCalendarDate } from '@/features/_shared/isDayOfShowEntry';
 import { getTrialRegistry, getTrialTimezone } from '@/features/registries';
 import {
   resolveDogIdentityForOrganization,
@@ -165,6 +166,9 @@ function formatTrialDate(isoDate: string): string {
   return `${day} ${date} ${month}`;
 }
 
+// Show dates are stored as midnight UTC of the calendar day they name.
+const calendarDay = (value: string) => utcCalendarDate(value) ?? value;
+
 function formatDateRange(startIso: string, endIso: string): string {
   const start = new Date(startIso + 'T00:00:00');
   const end = new Date(endIso + 'T00:00:00');
@@ -214,11 +218,12 @@ export interface BuildEntryBlankOptions {
 // narrow owner/handler contract fix; decomposing it is separate refactor work.
 export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankProps {
   const { show, trials, classes, judges, club, secretary, entry, dog, owner, handler } = opts;
-  // Bind to the trial's registry via the shared selector (trims + defaults to AKC for
-  // blank/missing registry_id; throws in dev / falls back to AKC in prod for unknown ids).
-  // NOTE: this drives the §II grid, which is form-wide and therefore keyed off the first
-  // trial. Dog identity is resolved against the ENTRY'S trial instead — see below.
-  const registry = getTrialRegistry(trials[0]);
+  // One form is mailed to one sanctioning body: the one the entry's trial is bound to, or
+  // the first trial's on a blank. It names the grid, the agreement, the license line and
+  // whose registration the dog fields carry. The selector trims and defaults to AKC (throws
+  // in dev / falls back to AKC in prod for unknown ids).
+  const entryTrial = entry?.trial_id ? trials.find(t => t.id === entry.trial_id) : undefined;
+  const registry = getTrialRegistry(entryTrial ?? trials[0]);
   const sport = getScentWorkSport(registry.id);
   // Older callers supplied only `handler` when the handler was also the owner.
   // Keep that shape compatible while allowing designated handlers to remain
@@ -233,10 +238,14 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
   const entryTrialId = entry?.trial_id ?? null;
 
   // §II — trial rows
-  const sortedTrials = [...trials].sort(
-    (a, b) => (a.display_order ?? 999) - (b.display_order ?? 999)
-  );
-  const trialRows: EntryBlankTrialRow[] = sortedTrials.map((trial, i) => {
+  const allTrials = [...trials].sort((a, b) => (a.display_order ?? 999) - (b.display_order ?? 999));
+  // A filled form lists only its own body's trials, numbered as the show numbers them.
+  const sortedTrials = entryTrial
+    ? allTrials.filter(t => getTrialRegistry(t).id === registry.id)
+    : allTrials;
+  const formTrialIds = new Set(sortedTrials.map(t => t.id));
+  const formClasses = entryTrial ? classes.filter(c => formTrialIds.has(c.trial_id)) : classes;
+  const trialRows: EntryBlankTrialRow[] = sortedTrials.map(trial => {
     const trialClasses = classes.filter(c => c.trial_id === trial.id);
     const elements = trialClasses
       .map(c => c.element ?? c.name ?? '')
@@ -244,7 +253,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
       .join(' · ');
     const judge = judges.find(j => j.trial_id === trial.id);
     return {
-      numeral: resolveNumeral(trial, i),
+      numeral: resolveNumeral(trial, allTrials.indexOf(trial)),
       dateLabel: formatTrialDate(trial.date),
       elementsLabel: elements || '—',
       judgeName: judge?.judgeName ?? '—',
@@ -298,32 +307,22 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
       id: trial.id,
       numeral: trialRows[i]!.numeral,
       dateLabel: trialRows[i]!.dateLabel,
-      judgeName:
-        [...new Set(judges.filter(j => j.trial_id === trial.id).map(j => j.judgeName))].join(
-          ', '
-        ) || '—',
+      // Empty until a judge is assigned.
+      judgeName: [
+        ...new Set(judges.filter(j => j.trial_id === trial.id).map(j => j.judgeName)),
+      ].join(', '),
     })),
-    classes,
+    formClasses,
     { trialId: entryTrialId, classId: entryClassId }
   );
 
   // §I — dog.
   //
-  // Identity comes from the registration held with the sanctioning organization
-  // of the trial THIS ENTRY IS FOR — not `trials[0]`. A show may carry trials
-  // bound to different registries (`trials.registry_id`), so keying off the
-  // first trial would print, say, the dog's AKC registered name and number on a
-  // form for a UKC trial. That is the cross-organization leak this whole
-  // change exists to prevent. In blank mode there is no entry, so the first
-  // trial is the only available answer and the fields print empty regardless.
-  //
-  // No cross-organization fallback: this form is mailed to that body, and a
-  // borrowed registration number or breed is worse than a blank. A dog with no
-  // registration for the organization prints blank and raises
+  // Identity comes from the registration held with this form's sanctioning organization.
+  // No cross-organization fallback: a borrowed registration number or breed is worse than a
+  // blank. A dog with no registration for the organization prints blank and raises
   // `missingRegistration` so the operator sees it before mailing.
-  const entryTrial = entryTrialId ? (trials.find(t => t.id === entryTrialId) ?? null) : null;
-  const identityRegistry = entryTrial ? getTrialRegistry(entryTrial) : registry;
-  const dogIdentity = resolveDogIdentityForOrganization(dog?.registrations, identityRegistry.id);
+  const dogIdentity = resolveDogIdentityForOrganization(dog?.registrations, registry.id);
   const dogProps: EntryBlankDog = {
     registeredName: dogIdentity.registeredName,
     callName: dog?.call_name ?? null,
@@ -370,7 +369,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
   };
 
   // §IV — fees. Only what checkout charges, per class (MYK9-3386).
-  const entryFee = entryFeeLine(show, classes);
+  const entryFee = entryFeeLine(show, formClasses);
   const total = entry?.entry_fee != null ? formatFee(entry.entry_fee) : null;
   // Only mail-in payment methods (check/money_order/online) appear on the physical blank.
   // 'paid' and other system statuses map to null (blank checkbox row on the form).
@@ -409,7 +408,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
     clubName: club.name,
     showTitle: show.name,
     licenseLanguage: registry.licenseLanguage,
-    dateRange: formatDateRange(show.start_date, show.end_date),
+    dateRange: formatDateRange(calendarDay(show.start_date), calendarDay(show.end_date)),
     entryCloseIso: closeIso,
     timezone,
     dog: dogProps,
@@ -423,7 +422,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
     fees: feesProps,
     agreementText: registry.exhibitorAgreement,
     mailTo,
-    closeDate: closeIso ? formatCloseDate(closeIso) : null,
+    closeDate: closeIso ? formatCloseDate(calendarDay(closeIso)) : null,
     confirmationDate: null,
     onlineEntryUrl: null,
   };

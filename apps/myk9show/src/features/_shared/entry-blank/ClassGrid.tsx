@@ -64,7 +64,22 @@ export function ClassGrid({ theme, grid }: { theme: BlankTheme; grid: EntryBlank
                   {offered &&
                     boxes.map((box, i) => (
                       <View key={i} style={boxSlot}>
-                        {box.offered && <Box checked={box.checked} />}
+                        {box.offered &&
+                          (box.sections ? (
+                            <View style={{ gap: 1 }}>
+                              {box.sections.map(section => (
+                                <View
+                                  key={section.label}
+                                  style={{ flexDirection: 'row', alignItems: 'center', gap: 1 }}
+                                >
+                                  <Box checked={section.checked} />
+                                  <Text style={{ fontSize: 6.5 }}>{section.label}</Text>
+                                </View>
+                              ))}
+                            </View>
+                          ) : (
+                            <Box checked={box.checked} />
+                          ))}
                       </View>
                     ))}
                 </View>
@@ -74,7 +89,15 @@ export function ClassGrid({ theme, grid }: { theme: BlankTheme; grid: EntryBlank
         ))}
       </View>
       {grid.unlisted.length > 0 && (
-        <Text style={{ marginTop: 2 }}>Also offered (write in): {grid.unlisted.join('; ')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 }}>
+          <Text>Also offered (write in):</Text>
+          {grid.unlisted.map((line, i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 3 }}>
+              <Box checked={line.checked} />
+              <Text>{line.label}</Text>
+            </View>
+          ))}
+        </View>
       )}
     </View>
   );

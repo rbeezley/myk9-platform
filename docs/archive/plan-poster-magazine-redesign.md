@@ -1,6 +1,6 @@
 # Poster and Magazine public show page redesign (MYK9-3366)
 
-> **Status:** Active
+> **Status:** Complete
 
 Richard approved Poster D and Magazine D on 2026-12-22. Mockups: https://claude.ai/artifact/2b1KdigKZM1SdHzget6LBc
 

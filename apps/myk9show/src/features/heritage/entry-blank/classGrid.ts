@@ -27,6 +27,15 @@ interface Box {
   section?: string | undefined;
 }
 
+// Excellent and Elite share a first letter, and UKC prints both in one legend.
+const shortLevel = (b: Box) =>
+  `${b.level === 'Elite' ? 'El' : b.level.charAt(0)}${b.section ?? ''}`;
+
+const sectionOf = (triple: { section?: string | null }) => {
+  const section = triple.section?.trim() ?? '';
+  return section === '-' ? '' : section;
+};
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export function buildClassGrid(
@@ -49,7 +58,7 @@ export function buildClassGrid(
     });
   }
 
-  const place = (cls: GridClass): { element: string; box: number } | null => {
+  const place = (cls: GridClass): { element: string; box: number; section: string } | null => {
     const raw = {
       element: cls.element ?? '',
       level: cls.level ?? '',
@@ -71,7 +80,7 @@ export function buildClassGrid(
               same(b.level, triple.level) &&
               (b.section ? b.section === triple.section : !continuation.includes(triple.section))
           );
-    return box < 0 ? null : { element: element.label, box };
+    return box < 0 ? null : { element: element.label, box, section: sectionOf(triple) };
   };
 
   const placed = classes.map(cls => ({ cls, at: place(cls) }));
@@ -84,7 +93,7 @@ export function buildClassGrid(
     const { title, boxes } = columnsByElement.get(e.label)!;
     return {
       title,
-      letters: boxes.map(b => `${b.level.charAt(0)}${b.section ?? ''}`),
+      letters: boxes.map(shortLevel),
     };
   });
 
@@ -97,10 +106,20 @@ export function buildClassGrid(
       cells: elements.map(element =>
         columnsByElement.get(element.label)!.boxes.map((_, box) => {
           const matches = inTrial.filter(p => p.at?.element === element.label && p.at.box === box);
+          const entered = (of: typeof matches) =>
+            entry.trialId === trial.id && of.some(p => p.cls.id === entry.classId);
+          // Two sections of one level (Novice A and B) each need their own box.
+          const sections = [...new Set(matches.map(p => p.at!.section))].filter(Boolean).sort();
           return {
             // A trial with no classes recorded yet keeps every box open.
             offered: inTrial.length === 0 || matches.length > 0,
-            checked: entry.trialId === trial.id && matches.some(p => p.cls.id === entry.classId),
+            checked: entered(matches),
+            ...(sections.length > 1 && {
+              sections: sections.map(label => ({
+                label,
+                checked: entered(matches.filter(p => p.at!.section === label)),
+              })),
+            }),
           };
         })
       ),
@@ -111,10 +130,7 @@ export function buildClassGrid(
   const legend = new Map<string, string>();
   for (const element of elements) {
     for (const b of columnsByElement.get(element.label)!.boxes) {
-      legend.set(
-        `${b.level.charAt(0)}${b.section ?? ''}`,
-        b.section ? `${b.level} ${b.section}` : b.level
-      );
+      legend.set(shortLevel(b), b.section ? `${b.level} ${b.section}` : b.level);
     }
   }
 
@@ -123,9 +139,13 @@ export function buildClassGrid(
     .map(p => {
       const trial = trials.find(t => t.id === p.cls.trial_id);
       const name = p.cls.name || [p.cls.element, p.cls.level].filter(Boolean).join(' ');
-      return trial && name ? `Trial ${trial.numeral}: ${name}` : null;
+      if (!trial || !name) return null;
+      return {
+        label: `Trial ${trial.numeral}: ${name}`,
+        checked: entry.trialId === trial.id && entry.classId === p.cls.id,
+      };
     })
-    .filter((line): line is string => line !== null);
+    .filter(line => line !== null);
 
   return {
     columns,

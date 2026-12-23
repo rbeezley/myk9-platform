@@ -34,6 +34,8 @@ export interface EntryBlankGridColumn {
 export interface EntryBlankGridBox {
   offered: boolean;
   checked: boolean;
+  /** Set when this trial offers two sections of the level; each prints its own box. */
+  sections?: { label: string; checked: boolean }[];
 }
 
 /** The one trial-by-element-by-level grid (Poster and Magazine, MYK9-3369). */
@@ -48,7 +50,7 @@ export interface EntryBlankClassGrid {
   }[];
   legend: string;
   /** Offered classes the grid has no box for, to be written in. */
-  unlisted: string[];
+  unlisted: { label: string; checked: boolean }[];
 }
 
 /** Pre-filled dog particulars (§I). All nullable — blank mode leaves them null. */

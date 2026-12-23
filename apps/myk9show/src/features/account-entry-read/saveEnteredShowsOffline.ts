@@ -177,6 +177,12 @@ export const MAX_SHOWS_SAVED_OFFLINE = 6;
  * the farthest-off shows rather than the next event. A show with no end date is
  * kept and ranked as running now, because dropping it would hide entries.
  *
+ * A show the account cannot read (such as a draft or deleted one: null or deleted
+ * `show` embed) is ranked after every readable show, so it only takes a spare slot. It
+ * has no end date to rank by, and counting it as running now let such shows fill
+ * all the slots, leaving the published ones unsaved (MYK9-3357). Among those, a
+ * show with a live entry comes before one whose entry rows are all soft-deleted.
+ *
  * `cutoff` is a `YYYY-MM-DD` day: shows that ended before it are skipped. The
  * caller passes yesterday's UTC date so a show still running on its last local
  * day is kept in every US time zone (UTC midnight comes first); keeping one
@@ -186,7 +192,9 @@ export function pickShowsToSaveOffline(
   rows: ReadonlyArray<Record<string, unknown>>,
   cutoff: string
 ): string[] {
+  const readable = readableShowIds(rows);
   const endByShow = new Map<string, string>();
+  const live = new Set<string>();
   for (const row of rows) {
     const showId = row.show_id;
     if (typeof showId !== 'string' || !showId) continue;
@@ -194,9 +202,11 @@ export function pickShowsToSaveOffline(
     const endDate = typeof show?.end_date === 'string' ? show.end_date : cutoff;
     if (endDate < cutoff) continue;
     endByShow.set(showId, endDate);
+    if (!row.deleted_at) live.add(showId);
   }
+  const rank = (showId: string) => (readable.has(showId) ? 0 : live.has(showId) ? 1 : 2);
   return [...endByShow.entries()]
-    .sort(([, a], [, b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(([idA, a], [idB, b]) => rank(idA) - rank(idB) || (a < b ? -1 : a > b ? 1 : 0))
     .slice(0, MAX_SHOWS_SAVED_OFFLINE)
     .map(([showId]) => showId);
 }

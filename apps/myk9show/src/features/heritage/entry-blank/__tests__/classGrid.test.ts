@@ -91,6 +91,51 @@ describe('buildClassGrid', () => {
       [{ id: 'x', trial_id: 't1', name: 'Team Relay' }],
       NONE
     );
-    expect(grid.unlisted).toEqual(['Trial 1: Team Relay']);
+    expect(grid.unlisted).toEqual([{ label: 'Trial 1: Team Relay', checked: false }]);
+  });
+
+  it('gives each section of a level its own box', () => {
+    const grid = buildClassGrid(
+      akc,
+      TRIALS,
+      [cls('a', 't1', 'Container', 'Novice', 'A'), cls('b', 't1', 'Container', 'Novice', 'B')],
+      { trialId: 't1', classId: 'b' }
+    );
+    expect(grid.rows[0]!.cells[column(grid, 'Containers')]![0]!.sections).toEqual([
+      { label: 'A', checked: false },
+      { label: 'B', checked: true },
+    ]);
+  });
+
+  it('reads a section written into the level of an older class', () => {
+    const grid = buildClassGrid(
+      akc,
+      TRIALS,
+      [cls('a', 't1', 'Container', 'Novice A'), cls('b', 't1', 'Container', 'Novice B')],
+      { trialId: 't1', classId: 'a' }
+    );
+    expect(grid.rows[0]!.cells[column(grid, 'Containers')]![0]!.sections).toEqual([
+      { label: 'A', checked: true },
+      { label: 'B', checked: false },
+    ]);
+  });
+
+  it('marks the entered class when the grid cannot place it', () => {
+    const grid = buildClassGrid(akc, TRIALS, [{ id: 'x', trial_id: 't1', name: 'Team Relay' }], {
+      trialId: 't1',
+      classId: 'x',
+    });
+    expect(grid.unlisted).toEqual([{ label: 'Trial 1: Team Relay', checked: true }]);
+  });
+
+  it('gives UKC Elite and Excellent different letters', () => {
+    const grid = buildClassGrid(
+      getScentWorkSport('UKC'),
+      TRIALS,
+      [cls('h', 't1', 'Handler Discrimination', 'Excellent')],
+      NONE
+    );
+    expect(grid.legend).toContain('E Excellent');
+    expect(grid.legend).toContain('El Elite');
   });
 });

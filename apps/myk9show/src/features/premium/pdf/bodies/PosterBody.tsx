@@ -7,6 +7,7 @@ import type { GeneratedPremium } from '../../../../types/premium-types';
 import type { StyleTokens } from '../pdfStyles';
 import { PdfFooter } from '../PdfFooter';
 import { buildPremiumFacts } from '../../premiumFacts';
+import { FeeBoxes, RunningHeader } from './inside';
 
 interface Props {
   data: GeneratedPremium;
@@ -15,8 +16,8 @@ interface Props {
 
 /**
  * Poster body — inner pages that follow the single-page hero cover. Keeps the
- * Archivo Black eyebrow labels for visual continuity with the cover but
- * switches to readable Inter body copy. The first inner page uses
+ * slab labels for visual continuity with the cover but
+ * switches to readable body copy. The first inner page uses
  * `<View break>` to force a clean page break at the typography shift so
  * @react-pdf doesn't try to interleave the hero with body sections.
  */
@@ -28,18 +29,12 @@ export function PosterBody({ data, tokens }: Props) {
   const { secretary, chair, trials } = f;
   const labelStyle = {
     fontFamily: tokens.displayFont,
-    fontSize: 11,
+    fontSize: 14,
     color: tokens.accentColor,
-    textTransform: 'uppercase' as const,
-    letterSpacing: 1.5,
-    marginBottom: 6,
-  };
-  const eyebrowStyle = {
-    fontFamily: 'IBM Plex Mono',
-    fontSize: 8,
-    color: tokens.secondaryColor,
-    textTransform: 'uppercase' as const,
-    letterSpacing: 2,
+    borderBottomWidth: 1.5,
+    borderBottomColor: tokens.secondaryColor,
+    paddingBottom: 4,
+    marginBottom: 8,
   };
   const bodyStyle = {
     fontFamily: tokens.bodyFont,
@@ -84,33 +79,23 @@ export function PosterBody({ data, tokens }: Props) {
       <PdfFooter style={data.style} color={tokens.secondaryColor} />
       {/* The body is its own Page, so it already starts on a fresh sheet: a `break` here
           made a blank page after the cover. */}
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          marginBottom: 28,
-        }}
-      >
-        <Text style={eyebrowStyle}>{f.clubName}</Text>
-        <Text style={eyebrowStyle}>The Trial</Text>
-      </View>
-
+      <RunningHeader facts={f} tokens={tokens} band />
       <View style={sectionGap}>
-        <Text style={labelStyle}>Entry</Text>
+        <Text style={labelStyle}>Entry Information</Text>
+        <FeeBoxes facts={f} tokens={tokens} />
         {/* INTENT: Online via myK9Show is the primary entry method — bolded
             here so exhibitors don't default to mail-in (which is slower and
             doesn't generate platform revenue). */}
         <Text style={{ ...bodyStyle, fontWeight: 700, marginBottom: 6 }}>
           Online entries via myK9Show
         </Text>
-        <Text style={bodyStyle}>
-          Pre-entry ${f.fees.preEntry ?? '—'}
-          {f.fees.dayOf !== null ? ` · Day-of $${f.fees.dayOf}` : ''} ·{' '}
-          {f.fees.paymentMethods.join(', ') || 'Payment methods to be announced'}.{'\n'}
-          {entryWindowText ? `${entryWindowText}.` : ''}
-          {f.entry.dayOfEntries ? ` ${f.entry.dayOfEntries}` : ''}
-          {f.entry.drawPeriod ? ` ${f.entry.drawPeriod}` : ''}
-        </Text>
+        {[entryWindowText && `${entryWindowText}.`, f.entry.dayOfEntries, f.entry.drawPeriod]
+          .filter(Boolean)
+          .map(line => (
+            <Text key={line} style={{ ...bodyStyle, marginBottom: 4 }}>
+              {line}
+            </Text>
+          ))}
       </View>
 
       {f.recordingFee && <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.recordingFee}</Text>}
@@ -214,7 +199,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.showHours.trim() && (
         <>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={110}>
             <Text style={labelStyle}>Show Hours</Text>
           </View>
           <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.showHours}</Text>
@@ -223,7 +208,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.trialInformation.trim() && (
         <>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={110}>
             <Text style={labelStyle}>About the Trial</Text>
           </View>
           <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.trialInformation}</Text>
@@ -245,7 +230,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {hasAccommodations && (
         <>
-          <View wrap={false} minPresenceAhead={60}>
+          <View wrap={false} minPresenceAhead={110}>
             <Text style={labelStyle}>Accommodations</Text>
           </View>
           {f.accommodations.map((a, i) => (
@@ -264,7 +249,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.venueExtras.map(block => (
         <View key={block.title} style={sectionGap}>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={110}>
             <Text style={labelStyle}>{block.title}</Text>
           </View>
           {block.entries.map((e, i) => (
@@ -277,7 +262,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.hospitalityNotes && (
         <>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={110}>
             <Text style={labelStyle}>Hospitality</Text>
           </View>
           <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.hospitalityNotes}</Text>
@@ -286,7 +271,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.awardsDescription && (
         <>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={110}>
             <Text style={labelStyle}>Awards</Text>
           </View>
           <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.awardsDescription}</Text>
@@ -295,7 +280,7 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.additionalNotes && (
         <>
-          <View wrap={false} minPresenceAhead={50}>
+          <View wrap={false} minPresenceAhead={110}>
             <Text style={labelStyle}>Notes</Text>
           </View>
           <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.additionalNotes}</Text>
@@ -313,7 +298,7 @@ export function PosterBody({ data, tokens }: Props) {
       >
         <Text
           style={{
-            fontFamily: 'IBM Plex Mono',
+            fontFamily: 'Oswald',
             fontSize: 8,
             color: tokens.surfaceColor,
             textTransform: 'uppercase',

@@ -44,6 +44,7 @@ import libreFranklin700 from '@fontsource/libre-franklin/files/libre-franklin-la
 import fraunces600 from '@fontsource/fraunces/files/fraunces-latin-600-normal.woff?url';
 import fraunces500Italic from '@fontsource/fraunces/files/fraunces-latin-500-italic.woff?url';
 import sourceSans400 from '@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff?url';
+import sourceSans400Italic from '@fontsource/source-sans-3/files/source-sans-3-latin-400-italic.woff?url';
 import sourceSans700 from '@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff?url';
 
 // ─── Custom font registration ────────────────────────────────────────────────
@@ -184,7 +185,14 @@ Font.register({
 });
 
 // Poster and Magazine entry blanks (MYK9-3369): the same faces as their public pages.
-Font.register({ family: 'Alfa Slab One', fonts: [{ src: alfaSlab400, fontWeight: 400 }] });
+// Neither display face has an italic cut; the upright stands in so a shared italic never throws.
+Font.register({
+  family: 'Alfa Slab One',
+  fonts: [
+    { src: alfaSlab400, fontWeight: 400 },
+    { src: alfaSlab400, fontWeight: 400, fontStyle: 'italic' },
+  ],
+});
 Font.register({ family: 'Oswald', fonts: [{ src: oswald600, fontWeight: 600 }] });
 Font.register({
   family: 'Libre Franklin',
@@ -205,6 +213,7 @@ Font.register({
   family: 'Source Sans 3',
   fonts: [
     { src: sourceSans400, fontWeight: 400 },
+    { src: sourceSans400Italic, fontWeight: 400, fontStyle: 'italic' },
     { src: sourceSans700, fontWeight: 700 },
   ],
 });

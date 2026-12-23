@@ -1,113 +1,197 @@
 import { Image, Page, Text, View } from '@react-pdf/renderer';
 import type { GeneratedPremium } from '../../../../types/premium-types';
-import { AtAGlancePanel } from '../AtAGlancePanel';
 import { PdfFooter } from '../PdfFooter';
 import type { CoverContext } from './coverContext';
+import {
+  coverDateBlock,
+  coverFactRows,
+  coverLogo,
+  coverPhoto,
+  coverTitleSize,
+  trialCountLabel,
+} from './coverFacts';
+import { getRegistrySportName } from '@/features/registries';
+
+const PANEL = '#ece3c8';
+const GOLD = '#9a7b45';
 
 // ─── Editorial (Magazine) ────────────────────────────────────────────────────
 //
-// Cormorant Garamond display title above a tagline (date · venue) and an
-// At-a-Glance panel filling the lower portion of the page in lieu of a hero
-// image (image upload deferred — panel always renders).
-export function renderEditorialCover({
-  t,
-  data,
-  facts,
-  dateRange,
-  club,
-  venue,
-  org,
-}: CoverContext) {
+// MYK9-3369: the public Magazine page's masthead over the cover photo (or a large date block),
+// the title, and ruled rows of facts.
+export function renderEditorialCover(ctx: CoverContext) {
+  const { t, data, facts, dateRange, org, venue } = ctx;
   const fallback = composeTagline(dateRange, venue);
-  const tagline = pickWelcome(readWelcome(data), fallback);
-  const coverImageUrl = data.supplemental.coverImageUrl?.trim() || null;
+  const welcome = pickWelcome(readWelcome(data), fallback);
+  const coverImageUrl = coverPhoto(ctx);
+  const sport = getRegistrySportName(org);
+  const gold = ctx.inkSaver ? t.secondaryColor : GOLD;
+  const panel = ctx.inkSaver ? '#ffffff' : PANEL;
+  const logo = coverLogo(ctx);
+  const count = trialCountLabel(ctx);
+  const date = coverDateBlock(data.show.startDate, data.show.endDate);
 
   return (
-    <Page size="LETTER" style={{ backgroundColor: t.surfaceColor, padding: 0 }}>
+    <Page
+      size="LETTER"
+      style={{ backgroundColor: t.surfaceColor, padding: 0, fontFamily: t.bodyFont }}
+    >
       <PdfFooter style={data.style} color={t.secondaryColor} />
-      <View style={{ flex: 1, paddingHorizontal: 64, paddingTop: 80, paddingBottom: 56 }}>
+      <View
+        style={{
+          backgroundColor: t.accentColor,
+          borderBottomWidth: 3,
+          borderBottomColor: gold,
+          paddingHorizontal: 36,
+          paddingVertical: 20,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+        }}
+      >
+        {logo && <Image src={logo} style={{ width: 40, height: 40 }} />}
         <Text
           style={{
-            fontFamily: t.bodyFont,
-            fontSize: 8,
-            color: t.secondaryColor,
-            textTransform: 'uppercase',
-            letterSpacing: 4,
-            textAlign: 'center',
-            marginBottom: 8,
-          }}
-        >
-          {org} · Premium List
-        </Text>
-        <Text
-          style={{
-            fontFamily: t.bodyFont,
-            fontSize: 10,
-            color: t.accentColor,
-            textTransform: 'uppercase',
-            letterSpacing: 2,
-            textAlign: 'center',
-            marginBottom: 32,
-          }}
-        >
-          {club}
-        </Text>
-        <Text
-          style={{
+            flex: 1,
             fontFamily: t.displayFont,
-            fontSize: 48,
-            color: t.accentColor,
+            fontSize: 24,
             textAlign: 'center',
-            lineHeight: 1.05,
-            marginBottom: 18,
+            color: t.surfaceColor,
           }}
         >
-          {facts.showName}
+          {facts.club}
         </Text>
-        <Text
+      </View>
+
+      <View style={{ flex: 1, paddingHorizontal: 40, paddingTop: 18, paddingBottom: 40 }}>
+        <View
           style={{
-            fontFamily: t.displayFont,
-            fontStyle: 'italic',
-            fontSize: 13,
-            color: t.secondaryColor,
-            textAlign: 'center',
-            lineHeight: 1.4,
+            height: 240,
+            borderWidth: 1,
+            borderColor: gold,
+            backgroundColor: panel,
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          {tagline}
-        </Text>
-        {/* The welcome replaces the tagline, never the venue (MYK9-2245). */}
-        {tagline !== fallback && venue ? (
-          <Text
-            style={{
-              fontFamily: t.displayFont,
-              fontStyle: 'italic',
-              fontSize: 11,
-              color: t.secondaryColor,
-              textAlign: 'center',
-              lineHeight: 1.4,
-              marginTop: 6,
-            }}
-          >
-            {fallback}
-          </Text>
-        ) : null}
-        {coverImageUrl ? (
-          <View
-            style={{
-              marginTop: 32,
-              height: 280,
-              borderWidth: 1,
-              borderColor: t.secondaryColor,
-            }}
-          >
+          {coverImageUrl ? (
             <Image
               src={coverImageUrl}
               style={{ height: '100%', width: '100%', objectFit: 'cover' }}
             />
-          </View>
-        ) : (
-          <AtAGlancePanel data={data} tokens={t} />
+          ) : date ? (
+            <View style={{ alignItems: 'center' }}>
+              <Text
+                style={{
+                  fontFamily: t.displayFont,
+                  fontStyle: 'italic',
+                  fontSize: 72,
+                  lineHeight: 1.1,
+                  color: t.accentColor,
+                }}
+              >
+                {date.days}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: t.displayFont,
+                  fontSize: 18,
+                  color: t.accentColor,
+                  borderTopWidth: 1,
+                  borderTopColor: t.accentColor,
+                  paddingTop: 6,
+                  paddingHorizontal: 18,
+                }}
+              >
+                {date.month} {date.year}
+              </Text>
+            </View>
+          ) : (
+            <Text
+              style={{
+                fontFamily: t.displayFont,
+                fontSize: 30,
+                color: t.accentColor,
+                textAlign: 'center',
+                paddingHorizontal: 30,
+              }}
+            >
+              {dateRange}
+            </Text>
+          )}
+        </View>
+
+        <Text style={{ fontSize: 9, fontWeight: 700, color: t.secondaryColor, marginTop: 18 }}>
+          {org} {sport} · Official Premium List
+        </Text>
+        <Text
+          style={{
+            fontFamily: t.displayFont,
+            fontSize: coverTitleSize(facts.showName, 36, 520),
+            lineHeight: 1.1,
+            color: t.accentColor,
+            marginTop: 6,
+            marginBottom: 12,
+          }}
+        >
+          {facts.showName}
+        </Text>
+        {/* The welcome adds to the facts below, never replaces the venue (MYK9-2245). */}
+        {welcome !== fallback && (
+          <Text
+            style={{
+              fontFamily: t.displayFont,
+              fontStyle: 'italic',
+              fontSize: 12,
+              lineHeight: 1.4,
+              marginBottom: 10,
+            }}
+          >
+            {welcome}
+          </Text>
+        )}
+        <View style={{ borderTopWidth: 0.75, borderTopColor: gold }}>
+          {coverFactRows(ctx).map(row => (
+            <View
+              key={row.label}
+              style={{
+                flexDirection: 'row',
+                borderBottomWidth: 0.75,
+                borderBottomColor: gold,
+                paddingVertical: 6,
+                gap: 8,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: t.displayFont,
+                  fontStyle: 'italic',
+                  fontSize: 12,
+                  width: 56,
+                  color: t.secondaryColor,
+                }}
+              >
+                {row.label}
+              </Text>
+              <Text style={{ flex: 1, fontSize: 11, fontWeight: 700 }}>{row.value}</Text>
+            </View>
+          ))}
+        </View>
+        <View style={{ flexGrow: 1 }} />
+        {count !== '' && (
+          <Text
+            style={{
+              fontFamily: t.displayFont,
+              fontSize: 11,
+              textAlign: 'center',
+              color: t.accentColor,
+              borderTopWidth: 0.75,
+              borderTopColor: gold,
+              paddingTop: 8,
+            }}
+          >
+            {count}
+          </Text>
         )}
       </View>
     </Page>

@@ -18,7 +18,7 @@ export {
 
 export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
   const t = resolveTokens(style, { inkSaver: opts?.inkSaver ?? false });
-  return StyleSheet.create({
+  const sheet = {
     page: {
       fontFamily: t.bodyFont,
       fontSize: t.bodyFontSize,
@@ -124,6 +124,28 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
     },
     indent: { paddingLeft: 12 },
     boilerplate: { fontSize: 9, color: '#444444', marginBottom: 4 },
+  } as const;
+  // MYK9-3369: the Magazine inside pages sit on its paper, with serif headings over a rule.
+  const magazine = style === 'magazine';
+  return StyleSheet.create({
+    ...sheet,
+    page: {
+      ...sheet.page,
+      backgroundColor: magazine ? t.surfaceColor : sheet.page.backgroundColor,
+    },
+    sectionTitle: magazine
+      ? {
+          fontFamily: t.displayFont,
+          fontSize: 14,
+          color: t.accentColor,
+          borderBottomWidth: 0.75,
+          borderBottomColor: t.secondaryColor,
+          paddingBottom: 4,
+          marginBottom: 10,
+          marginTop: 4,
+        }
+      : sheet.sectionTitle,
+    divider: magazine ? { marginVertical: 8 } : sheet.divider,
   });
 }
 

@@ -1943,30 +1943,35 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > magazine prints the same facts for a full AKC show 1`] = `
 "--- page 1 ---
 Style: Magazine
-AKC · Premium List
 Test Club
+1 & 2
+June 2026
+AKC Scent Work · Official Premium List
 Spring Scent Trial
-June 1, 2026 – June 2, 2026 · 123 Main St, Tulsa, OK 74101
-At a Glance
-Trials
-2 · June 1, 2026, June 2, 2026
-Elements
-Interior · Container · Vehicle
-Levels
-Novice · Advanced · Excellent · Master
-Sanctioning
-AKC
-Entries Close
+Dates
+June 1, 2026 – June 2, 2026
+Place
+123 Main St, Tulsa, OK 74101
+Entry
+$20 pre-entry · $25 day of show
+Closes
 Friday, May 15, 2026, 5:00 PM Central
+Enter
+Online via myK9Show
+2 trials
 --- page 2 ---
 Style: Magazine
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -2071,30 +2076,35 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > magazine prints the same facts for a full UKC show 1`] = `
 "--- page 1 ---
 Style: Magazine
-UKC · Premium List
 Test Club
+1 & 2
+June 2026
+UKC Nosework · Official Premium List
 Spring Scent Trial
-June 1, 2026 – June 2, 2026 · 123 Main St, Tulsa, OK 74101
-At a Glance
-Trials
-2 · June 1, 2026, June 2, 2026
-Elements
-Interior · Container · Vehicle
-Levels
-Novice · Advanced · Excellent · Master
-Sanctioning
-UKC
-Entries Close
+Dates
+June 1, 2026 – June 2, 2026
+Place
+123 Main St, Tulsa, OK 74101
+Entry
+$20 pre-entry · $25 day of show
+Closes
 Friday, May 15, 2026, 5:00 PM Central
+Enter
+Online via myK9Show
+2 trials
 --- page 2 ---
 Style: Magazine
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -2182,19 +2192,27 @@ Parking is free."
 exports[`premium PDF facts parity (8 styles) > magazine prints the same facts for a show with everything empty 1`] = `
 "--- page 1 ---
 Style: Magazine
-AKC · Premium List
 the host club
+1
+June 2026
+AKC Scent Work · Official Premium List
 Bare Show
-June 1, 2026 · Venue to be announced
-At a Glance
-Details coming soon
+Dates
+June 1, 2026
+Place
+Venue to be announced
+Enter
+Online via myK9Show
 --- page 2 ---
 Style: Magazine
+Bare Show
+Premium List · June 1, 2026
 Entry Information
-$—
-Pre-Entry Fee
+Pre-entry fee
+Not listed
+per dog, per class
+Accepted payment
 Credit/Debit Card
-Accepted Payment
 Entry Method
 Online entries via myK9Show
  
@@ -2220,30 +2238,35 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > magazine prints the same facts with ink saver on 1`] = `
 "--- page 1 ---
 Style: Magazine
-AKC · Premium List
 Test Club
+1 & 2
+June 2026
+AKC Scent Work · Official Premium List
 Spring Scent Trial
-June 1, 2026 – June 2, 2026 · 123 Main St, Tulsa, OK 74101
-At a Glance
-Trials
-2 · June 1, 2026, June 2, 2026
-Elements
-Interior · Container · Vehicle
-Levels
-Novice · Advanced · Excellent · Master
-Sanctioning
-AKC
-Entries Close
+Dates
+June 1, 2026 – June 2, 2026
+Place
+123 Main St, Tulsa, OK 74101
+Entry
+$20 pre-entry · $25 day of show
+Closes
 Friday, May 15, 2026, 5:00 PM Central
+Enter
+Online via myK9Show
+2 trials
 --- page 2 ---
 Style: Magazine
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -2726,23 +2749,35 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > poster prints the same facts for a full AKC show 1`] = `
 "--- page 1 ---
 Style: Poster
-Test Club
-AKC · Premium List
-Spring
-Scent
-Trial
-'26
-LICENSE AKC-2026-001 · SECRETARY: JANE SMITH · CLOSING: FRIDAY, MAY 15, 2026, 5:00 PM CENTRAL
-Entries Close
+presents
+Spring Scent Trial
+AKC Scent Work · 2 trials
+AKC
+Scent Work
+June
+1 & 2
+2026
+Place
+123 Main St, Tulsa, OK 74101
+Entry
+$20 pre-entry · $25 day of show
+Closes
 Friday, May 15, 2026, 5:00 PM Central
-June 1, 2026 – June 2, 2026 · 123 Main St, Tulsa, OK 74101
+Official Premium List · Enter online at myK9Show.com
 --- page 2 ---
 Style: Poster
-Test Club
-The Trial
-Entry
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
+Entry Information
+Pre-entry fee
+$20
+per dog, per class
+Day-of fee
+$25
+per dog, per class
+Accepted payment
+Credit/Debit Card · Checks · Cash
 Online entries via myK9Show
-Pre-entry $20 · Day-of $25 · Credit/Debit Card, Checks, Cash.
 Opens Wednesday, April 1, 2026, 8:00 AM Central · Closes Friday, May 15, 2026, 5:00 PM Central.
 AKC recording fee: $4.50 per entry
 Withdrawals and Pulls
@@ -2819,23 +2854,35 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > poster prints the same facts for a full UKC show 1`] = `
 "--- page 1 ---
 Style: Poster
-Test Club
-UKC · Premium List
-Spring
-Scent
-Trial
-'26
-LICENSE UKC-2026-001 · SECRETARY: JANE SMITH · CLOSING: FRIDAY, MAY 15, 2026, 5:00 PM CENTRAL
-Entries Close
+presents
+Spring Scent Trial
+UKC Nosework · 2 trials
+UKC
+Nosework
+June
+1 & 2
+2026
+Place
+123 Main St, Tulsa, OK 74101
+Entry
+$20 pre-entry · $25 day of show
+Closes
 Friday, May 15, 2026, 5:00 PM Central
-June 1, 2026 – June 2, 2026 · 123 Main St, Tulsa, OK 74101
+Official Premium List · Enter online at myK9Show.com
 --- page 2 ---
 Style: Poster
-Test Club
-The Trial
-Entry
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
+Entry Information
+Pre-entry fee
+$20
+per dog, per class
+Day-of fee
+$25
+per dog, per class
+Accepted payment
+Credit/Debit Card · Checks · Cash
 Online entries via myK9Show
-Pre-entry $20 · Day-of $25 · Credit/Debit Card, Checks, Cash.
 Opens Wednesday, April 1, 2026, 8:00 AM Central · Closes Friday, May 15, 2026, 5:00 PM Central.
 Withdrawals and Pulls
 Full refund until May 15.
@@ -2896,13 +2943,17 @@ Friday, May 15, 2026, 5:00 PM Central"
 exports[`premium PDF facts parity (8 styles) > poster prints the same facts for a show with everything empty 1`] = `
 "--- page 1 ---
 Style: Poster
-the host club
-AKC · Premium List
-Bare
-Show
-'26
-AKC PREMIUM LIST
-June 1, 2026 · Venue to be announced
+presents
+Bare Show
+AKC Scent Work
+AKC
+Scent Work
+June
+1
+2026
+Place
+Venue to be announced
+Official Premium List · Enter online at myK9Show.com
 --- page 2 ---
 Style: Poster
 Entry Information
@@ -2935,23 +2986,35 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > poster prints the same facts with ink saver on 1`] = `
 "--- page 1 ---
 Style: Poster
-Test Club
-AKC · Premium List
-Spring
-Scent
-Trial
-'26
-LICENSE AKC-2026-001 · SECRETARY: JANE SMITH · CLOSING: FRIDAY, MAY 15, 2026, 5:00 PM CENTRAL
-Entries Close
+presents
+Spring Scent Trial
+AKC Scent Work · 2 trials
+AKC
+Scent Work
+June
+1 & 2
+2026
+Place
+123 Main St, Tulsa, OK 74101
+Entry
+$20 pre-entry · $25 day of show
+Closes
 Friday, May 15, 2026, 5:00 PM Central
-June 1, 2026 – June 2, 2026 · 123 Main St, Tulsa, OK 74101
+Official Premium List · Enter online at myK9Show.com
 --- page 2 ---
 Style: Poster
-Test Club
-The Trial
-Entry
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
+Entry Information
+Pre-entry fee
+$20
+per dog, per class
+Day-of fee
+$25
+per dog, per class
+Accepted payment
+Credit/Debit Card · Checks · Cash
 Online entries via myK9Show
-Pre-entry $20 · Day-of $25 · Credit/Debit Card, Checks, Cash.
 Opens Wednesday, April 1, 2026, 8:00 AM Central · Closes Friday, May 15, 2026, 5:00 PM Central.
 AKC recording fee: $4.50 per entry
 Withdrawals and Pulls

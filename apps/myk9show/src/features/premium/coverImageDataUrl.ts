@@ -1,3 +1,4 @@
+import type { PremiumStyle } from '@/types/premium-types';
 export async function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -14,6 +15,11 @@ export async function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
+/** The PDF decodes PNG and JPEG only; a WebP photo would leave the cover without it. */
+export function pdfCanDraw(dataUrl: string): boolean {
+  return /^data:image\/(png|jpe?g);/i.test(dataUrl);
+}
+
 export async function resolvePdfCoverImageSrc(url: string | null): Promise<string | null> {
   if (!url) return null;
   if (url.startsWith('data:')) return url;
@@ -27,3 +33,6 @@ export async function resolvePdfCoverImageSrc(url: string | null): Promise<strin
     return null;
   }
 }
+
+/** The styles whose PDF cover draws the club's photo. */
+export const PHOTO_COVER_STYLES: readonly PremiumStyle[] = ['poster', 'magazine', 'gazette'];

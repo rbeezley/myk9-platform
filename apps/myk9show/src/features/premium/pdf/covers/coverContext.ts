@@ -4,6 +4,8 @@ import type { PremiumFacts } from '../../premiumFacts';
 
 export interface CoverContext {
   t: StyleTokens;
+  /** Print-friendly: decorative fills turn white. */
+  inkSaver?: boolean;
   data: GeneratedPremium;
   /** The premium's one list of facts; covers arrange these, they do not recompute them. */
   facts: PremiumFacts;

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3369",
+  "kb": 3,
+  "reason": "Poster and Magazine premium inside pages add a running header and fee boxes; lazy PDF chunk code with nothing left to remove"
+}

@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import { AKCPremiumTemplate } from '../pdf/AKCPremiumTemplate';
-import { AtAGlancePanel } from '../pdf/AtAGlancePanel';
-import { resolveTokens } from '../pdf/pdfStyles';
 import { parseGeneratedPremium } from '../premiumPublishSchema';
 
 /**
@@ -76,26 +74,20 @@ describe('generate-premium response to printed closing time (MYK9-2678)', () => 
     expect(show.entryWindowTimeZone).toBe('America/Chicago');
   });
 
-  it('prints the closing time and zone in the Poster cover closing block', () => {
-    const premium = parseGeneratedPremium(rawGeneratePremiumResponse('poster'));
+  const closingRows = (style: 'poster' | 'magazine', dates?: { open: string; close: string }) => {
+    const premium = parseGeneratedPremium(rawGeneratePremiumResponse(style, dates));
     render(<AKCPremiumTemplate premium={premium} inkSaver={false} />);
-    const closingBlocks = screen
-      .getAllByText('Entries Close')
-      .map(label => label.parentElement?.textContent ?? '');
-    expect(closingBlocks).toContain(`Entries Close${CLOSING}`);
-  });
+    return screen.getAllByText('Closes').map(label => label.parentElement?.textContent ?? '');
+  };
 
-  it('prints the closing time and zone in the At a Glance panel', () => {
-    const premium = parseGeneratedPremium(rawGeneratePremiumResponse('magazine'));
-    render(<AtAGlancePanel data={premium} tokens={resolveTokens('magazine')} />);
-    const row = screen.getByText('Entries Close').parentElement;
-    expect(row?.textContent).toContain(CLOSING);
-  });
+  it.each(['poster', 'magazine'] as const)(
+    'prints the closing time and zone on the %s cover',
+    style => {
+      expect(closingRows(style)).toContain(`Closes${CLOSING}`);
+    }
+  );
 
   it.each(TIMESTAMP_SHAPES)('prints the stored day, not the evening before, for $open', dates => {
-    const premium = parseGeneratedPremium(rawGeneratePremiumResponse('magazine', dates));
-    render(<AtAGlancePanel data={premium} tokens={resolveTokens('magazine')} />);
-    const closes = screen.getByText('Entries Close').parentElement;
-    expect(closes?.textContent).toContain(CLOSING);
+    expect(closingRows('magazine', dates)).toContain(`Closes${CLOSING}`);
   });
 });

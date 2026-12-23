@@ -1,0 +1,82 @@
+/** MYK9-3369: the pieces the Poster and Magazine inside pages share with their covers' look. */
+import { Text, View } from '@react-pdf/renderer';
+import type { StyleTokens } from '../pdfStyles';
+import type { PremiumFacts } from '../../premiumFacts';
+
+/** The line above the first inside page: the show on the left, the dates on the right. */
+export function RunningHeader({
+  facts,
+  tokens,
+  band,
+}: {
+  facts: PremiumFacts;
+  tokens: StyleTokens;
+  /** A solid band (Poster) rather than a ruled line (Magazine). */
+  band?: boolean;
+}) {
+  const color = band ? tokens.surfaceColor : tokens.accentColor;
+  const textStyle = { fontFamily: tokens.displayFont, fontSize: 9, color };
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        gap: 12,
+        marginBottom: 20,
+        ...(band
+          ? { backgroundColor: tokens.secondaryColor, paddingHorizontal: 10, paddingVertical: 7 }
+          : { borderBottomWidth: 2, borderBottomColor: tokens.accentColor, paddingBottom: 6 }),
+      }}
+    >
+      <Text style={{ ...textStyle, flex: 1 }}>{facts.showName}</Text>
+      <Text style={textStyle}>Premium List · {facts.dateRange}</Text>
+    </View>
+  );
+}
+
+/** Pre-entry, day-of and accepted payment, boxed. */
+export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: StyleTokens }) {
+  const { preEntry, dayOf, paymentMethods } = facts.fees;
+  const fees = [
+    { label: 'Pre-entry fee', amount: preEntry },
+    ...(dayOf !== null ? [{ label: 'Day-of fee', amount: dayOf }] : []),
+  ];
+  const box = {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: tokens.secondaryColor,
+    padding: 8,
+    alignItems: 'center' as const,
+  };
+  const label = { fontSize: 8, fontWeight: 700 as const, color: tokens.accentColor };
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }} wrap={false}>
+      {fees.map(fee => (
+        <View key={fee.label} style={box}>
+          <Text style={label}>{fee.label}</Text>
+          <Text
+            style={{
+              fontFamily: tokens.displayFont,
+              fontSize: 22,
+              lineHeight: 1.3,
+              color: tokens.textColor,
+            }}
+          >
+            {fee.amount == null ? 'Not listed' : `$${fee.amount}`}
+          </Text>
+          <Text style={{ fontSize: 8 }}>
+            {facts.trials.some(trial => trial.classFees)
+              ? 'some classes differ'
+              : 'per dog, per class'}
+          </Text>
+        </View>
+      ))}
+      <View style={box}>
+        <Text style={label}>Accepted payment</Text>
+        <Text style={{ fontSize: 11, fontWeight: 700, textAlign: 'center', marginTop: 6 }}>
+          {paymentMethods.join(' · ') || 'Not listed'}
+        </Text>
+      </View>
+    </View>
+  );
+}

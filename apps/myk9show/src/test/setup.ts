@@ -120,6 +120,8 @@ vi.mock('@react-pdf/renderer', async () => {
     View: wrap('div'),
     Text: wrap('span'),
     Image: () => null,
+    Svg: wrap('div'),
+    Path: () => null,
     // Preserve `src` as `href` so URL assertions work without a custom mock.
     Link: ({ src, children }: { src?: string; children?: React.ReactNode }) =>
       React.createElement('a', { href: src }, children),

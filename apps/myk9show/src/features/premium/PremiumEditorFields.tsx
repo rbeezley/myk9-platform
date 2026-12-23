@@ -69,7 +69,7 @@ export function PremiumEditorFields({
               <div>
                 <Label className="text-xs text-muted-foreground">Cover Image</Label>
                 <p className="text-xs text-muted-foreground">
-                  Used on Gazette and Magazine covers.
+                  Used on Poster, Magazine and Gazette covers. The PDF prints JPEG or PNG, not WebP.
                 </p>
               </div>
             </div>
@@ -95,8 +95,8 @@ export function PremiumEditorFields({
           )}
           {supplemental.coverImageUrl && coverImageResolveFailed && (
             <p className="text-xs text-destructive">
-              Saved cover image could not be loaded for the PDF. The cover will use the At a Glance
-              panel until the image is replaced.
+              This cover image will not print in the PDF. Upload a JPEG or PNG; until then the cover
+              prints without it.
             </p>
           )}
           <Label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">

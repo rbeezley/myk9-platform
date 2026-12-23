@@ -5,8 +5,9 @@
 -- 2. Every check that grants access by class also requires the assignment's show to be the
 --    class's show: private.can_judge_score_show (ringside_update_entry and
 --    ringside_complete_stale_class call it), public._ringside_judge_in_scope,
---    ringside_update_class, refresh_class_scoring_state_authorized and
---    private.entry_results_caller_context.
+--    ringside_update_class, refresh_class_scoring_state_authorized,
+--    private.entry_results_caller_context, get_show_class_hide_counts,
+--    get_shows_class_hide_counts and get_own_entitlement_context.
 --
 -- A row with no show_id is left as it was: it names no show, so the class decides. The write
 -- policies require a show_id the caller manages, so staff cannot store such a row.
@@ -653,6 +654,279 @@ BEGIN
   FROM caller_identity ci
   CROSS JOIN role_context rc
   CROSS JOIN judge_context jc;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_show_class_hide_counts(p_show_id uuid)
+RETURNS TABLE(class_id uuid, num_hides integer)
+LANGUAGE plpgsql
+STABLE SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_club_id               uuid;
+  v_caller_person_id      uuid;
+  v_is_manager            boolean;
+  v_is_steward            boolean;
+  v_claim_kind            text;
+  v_claim_show_id         text;
+  v_claim_role            text;
+  v_has_passcode_official boolean;
+BEGIN
+  IF p_show_id IS NULL THEN
+    RAISE EXCEPTION 'p_show_id is required' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT s.club_id INTO v_club_id FROM public.shows s WHERE s.id = p_show_id;
+  IF v_club_id IS NULL THEN
+    RETURN;  -- unknown show: empty, not an error, so existence is not disclosed
+  END IF;
+
+  -- NULL for a passcode/anonymous session, which has no person row.
+  SELECT p.id INTO v_caller_person_id
+    FROM public.people p
+   WHERE p.auth_user_id = (SELECT auth.uid())
+   LIMIT 1;
+
+  v_is_manager :=
+    public.is_site_admin()
+    OR public.is_trial_secretary(v_club_id)
+    OR public.is_club_admin(v_club_id);
+
+  -- Both scopes, same reason as the passcode reader above (MYK9-114).
+  v_is_steward := EXISTS (
+    SELECT 1
+      FROM public.user_roles ur
+      JOIN public.roles r ON r.id = ur.role_id
+     WHERE ur.auth_user_id = (SELECT auth.uid())
+       AND r.name = 'steward'
+       AND ur.is_active
+       AND (ur.expires_at IS NULL OR ur.expires_at > now())
+       AND (
+         ur.show_id = p_show_id
+         OR (ur.show_id IS NULL AND ur.club_id = v_club_id)
+       )
+  );
+
+  v_claim_kind    := (SELECT auth.jwt()) -> 'app_metadata' ->> 'kind';
+  v_claim_show_id := nullif(((SELECT auth.jwt()) -> 'app_metadata' ->> 'show_id'), '');
+  v_claim_role    := (SELECT auth.jwt()) -> 'app_metadata' ->> 'ringside_role';
+
+  v_has_passcode_official :=
+    v_claim_kind = 'ringside_passcode'
+    AND v_claim_show_id IS NOT NULL
+    AND v_claim_show_id = p_show_id::text
+    AND v_claim_role IN ('judge', 'admin', 'steward')
+    AND public.ringside_claim_generation_current() IS NOT DISTINCT FROM true;
+
+  RETURN QUERY
+  SELECT c.id, c.num_hides
+    FROM public.classes c
+    JOIN public.trials t ON t.id = c.trial_id
+   WHERE t.show_id = p_show_id
+     AND c.deleted_at IS NULL
+     AND (
+       v_is_manager
+       OR v_is_steward
+       OR v_has_passcode_official
+       -- An account-holding judge sees only the classes assigned to them.
+       OR (
+         v_caller_person_id IS NOT NULL
+         AND EXISTS (
+           SELECT 1
+             FROM public.judge_assignments ja
+            WHERE ja.person_id = v_caller_person_id
+              AND ja.class_id = c.id
+              AND coalesce(ja.show_id, t.show_id) = t.show_id
+              AND ja.status IN ('confirmed', 'invited')
+         )
+       )
+     );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_shows_class_hide_counts(p_show_ids uuid[])
+RETURNS TABLE(show_id uuid, class_id uuid, num_hides integer)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_uid       uuid := auth.uid();
+  v_person_id uuid;
+  v_claim     jsonb := auth.jwt() -> 'app_metadata';
+  v_claim_show text;
+BEGIN
+  IF coalesce(cardinality(p_show_ids), 0) > 200 THEN
+    RAISE EXCEPTION 'get_shows_class_hide_counts: at most 200 show ids per call (got %)',
+      cardinality(p_show_ids)
+      USING ERRCODE = '22023';
+  END IF;
+
+  -- NULL for a passcode/anonymous session, which has no person row.
+  SELECT p.id INTO v_person_id FROM public.people p WHERE p.auth_user_id = v_uid LIMIT 1;
+
+  -- The show a current judge/admin/steward passcode session is for, else NULL.
+  IF v_claim ->> 'kind' = 'ringside_passcode'
+     AND v_claim ->> 'ringside_role' IN ('judge', 'admin', 'steward')
+     AND public.ringside_claim_generation_current() IS NOT DISTINCT FROM true
+  THEN
+    v_claim_show := nullif(v_claim ->> 'show_id', '');
+  END IF;
+
+  RETURN QUERY
+  WITH asked AS MATERIALIZED (
+    SELECT s.id, s.club_id
+      FROM (SELECT DISTINCT u.id FROM unnest(p_show_ids) AS u(id) WHERE u.id IS NOT NULL) AS ids
+      JOIN public.shows s ON s.id = ids.id
+     WHERE s.club_id IS NOT NULL
+  ),
+  -- the role helpers run once per club, not once per show
+  managed AS MATERIALIZED (
+    SELECT k.club_id,
+           (k.club_id IS NOT NULL AND public.is_trial_secretary(k.club_id))
+             OR (k.club_id IS NOT NULL AND public.is_club_admin(k.club_id)) AS manages
+      FROM (SELECT DISTINCT a.club_id FROM asked a) AS k
+  ),
+  gate AS MATERIALIZED (
+    SELECT a.id AS show_id,
+           (
+             (SELECT public.is_site_admin())
+             OR m.manages
+             OR EXISTS (
+               SELECT 1
+                 FROM public.user_roles ur
+                 JOIN public.roles r ON r.id = ur.role_id
+                WHERE ur.auth_user_id = v_uid
+                  AND r.name = 'steward'
+                  AND ur.is_active
+                  AND (ur.expires_at IS NULL OR ur.expires_at > now())
+                  AND (ur.show_id = a.id OR (ur.show_id IS NULL AND ur.club_id = a.club_id))
+             )
+             OR coalesce(a.id::text = v_claim_show, false)
+           ) AS all_classes
+      FROM asked a
+      JOIN managed m ON m.club_id = a.club_id
+  )
+  SELECT g.show_id, c.id, c.num_hides
+    FROM gate g
+    JOIN public.trials t ON t.show_id = g.show_id
+    JOIN public.classes c ON c.trial_id = t.id
+   WHERE c.deleted_at IS NULL
+     AND (
+       g.all_classes
+       -- An account-holding judge sees only the classes assigned to them.
+       OR (
+         v_person_id IS NOT NULL
+         AND EXISTS (
+           SELECT 1
+             FROM public.judge_assignments ja
+            WHERE ja.person_id = v_person_id
+              AND ja.class_id = c.id
+              AND coalesce(ja.show_id, t.show_id) = t.show_id
+              AND ja.status IN ('confirmed', 'invited')
+         )
+       )
+     );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_own_entitlement_context()
+RETURNS TABLE (
+  evaluated_at timestamptz,
+  paid_tier text,
+  paid_expires_at timestamptz,
+  grant_type text,
+  grant_status text,
+  grant_starts_at timestamptz,
+  grant_ends_at timestamptz,
+  scored_show_count integer
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+STABLE
+SET search_path = ''
+AS $$
+DECLARE
+  v_person_id uuid;
+  v_now timestamptz := now();
+  v_grant public.subscription_entitlement_grants%ROWTYPE;
+  v_status text;
+  v_scored integer := 0;
+  v_paid_tier text;
+  v_paid_expires timestamptz;
+BEGIN
+  SELECT p.id INTO v_person_id
+  FROM public.people p
+  WHERE p.auth_user_id = auth.uid();
+
+  IF v_person_id IS NULL THEN
+    -- No linked person: return a single row of nulls with server time so the
+    -- resolver still has evaluatedAt and can render free.
+    RETURN QUERY SELECT v_now, NULL::text, NULL::timestamptz, NULL::text,
+                        NULL::text, NULL::timestamptz, NULL::timestamptz, 0;
+    RETURN;
+  END IF;
+
+  SELECT ep.subscription_tier, ep.subscription_expires_at
+    INTO v_paid_tier, v_paid_expires
+  FROM public.exhibitor_profiles ep
+  WHERE ep.person_id = v_person_id;
+
+  -- Prefer the currently-active grant; otherwise the most recently created row.
+  SELECT g.* INTO v_grant
+  FROM public.subscription_entitlement_grants g
+  WHERE g.person_id = v_person_id
+  ORDER BY
+    (g.revoked_at IS NULL
+       AND g.superseded_at IS NULL
+       AND g.starts_at <= v_now
+       AND g.ends_at > v_now) DESC,
+    g.created_at DESC
+  LIMIT 1;
+
+  IF v_grant.id IS NOT NULL THEN
+    IF v_grant.revoked_at IS NOT NULL THEN
+      v_status := 'revoked';
+    ELSIF v_grant.superseded_at IS NOT NULL THEN
+      v_status := 'superseded';
+    ELSIF v_grant.ends_at <= v_now THEN
+      v_status := 'expired';
+    ELSIF v_grant.starts_at > v_now THEN
+      -- Future-dated grant (legal: a later non-overlapping gift). NOT yet
+      -- premium; Slice 3B's resolver must treat 'scheduled' as non-premium.
+      v_status := 'scheduled';
+    ELSE
+      v_status := 'active';
+    END IF;
+  END IF;
+
+  SELECT count(DISTINCT e.show_id) INTO v_scored
+  FROM public.entries e
+  JOIN public.dogs d ON d.id = e.dog_id
+  CROSS JOIN LATERAL public.resolve_class_result_visibility(e.class_id) AS vis
+  WHERE (d.owner_id = v_person_id OR d.co_owner_id = v_person_id)
+    AND e.is_scored = true
+    AND e.result_status IN ('qualified', 'nq', 'absent', 'excused', 'disqualified', 'withdrawn')
+    AND (
+      vis.qualification_visible
+      -- can_view_scores path of view_authenticated_entry_results: show manager
+      -- or the class's assigned judge sees result_text before release.
+      OR public.can_manage_show(e.show_id)
+      OR public._ringside_judge_in_scope(e.class_id, v_person_id)
+    );
+
+  RETURN QUERY SELECT
+    v_now,
+    v_paid_tier,
+    v_paid_expires,
+    v_grant.grant_type,
+    v_status,
+    v_grant.starts_at,
+    v_grant.ends_at,
+    COALESCE(v_scored, 0);
 END;
 $$;
 

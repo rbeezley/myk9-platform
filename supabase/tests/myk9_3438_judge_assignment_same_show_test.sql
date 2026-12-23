@@ -30,9 +30,9 @@ insert into public.shows (id, name, organization, start_date, end_date, club_id,
 insert into public.trials (id, show_id, name, date) values
   ('00000000-0000-0000-0000-000003438041', '00000000-0000-0000-0000-000003438031', 'Trial A', current_date),
   ('00000000-0000-0000-0000-000003438042', '00000000-0000-0000-0000-000003438032', 'Trial B', current_date);
-insert into public.classes (id, trial_id, name, status) values
-  ('00000000-0000-0000-0000-000003438051', '00000000-0000-0000-0000-000003438041', 'A Container', 'upcoming'),
-  ('00000000-0000-0000-0000-000003438052', '00000000-0000-0000-0000-000003438042', 'B Interior', 'upcoming');
+insert into public.classes (id, trial_id, name, status, num_hides) values
+  ('00000000-0000-0000-0000-000003438051', '00000000-0000-0000-0000-000003438041', 'A Container', 'upcoming', 1),
+  ('00000000-0000-0000-0000-000003438052', '00000000-0000-0000-0000-000003438042', 'B Interior', 'upcoming', 3);
 
 insert into public.dogs (id, name, call_name, breed, owner_id) values
   ('00000000-0000-0000-0000-000003438061', 'Dog', 'Dog', 'Beagle', '00000000-0000-0000-0000-000003438013');
@@ -154,6 +154,18 @@ select pg_temp.expect('B.7 ringside_complete_stale_class refuses', $q$
 select pg_temp.expect('B.8 refresh_class_scoring_state_authorized refuses', $q$
   select public.refresh_class_scoring_state_authorized('00000000-0000-0000-0000-000003438052')$q$,
   '42501');
+do $$
+begin
+  if exists (select 1 from public.get_show_class_hide_counts('00000000-0000-0000-0000-000003438032')) then
+    raise exception 'FAIL B.9 hide counts returned for a mismatched assignment';
+  end if;
+  if exists (select 1 from public.get_shows_class_hide_counts(
+               array['00000000-0000-0000-0000-000003438032'::uuid])) then
+    raise exception 'FAIL B.10 batched hide counts returned for a mismatched assignment';
+  end if;
+  raise notice 'PASS B.9-B.10';
+end;
+$$;
 reset role;
 
 -- ===========================================================================
@@ -172,6 +184,16 @@ select pg_temp.expect('C.1 assigned judge scores an entry', $q$
 select pg_temp.expect('C.2 assigned judge updates the class', $q$
   select public.ringside_update_class('00000000-0000-0000-0000-000003438052',
     '{"start_time": "09:00"}'::jsonb, null)$q$, 'ok');
+do $$
+begin
+  if (select count(*) from public.get_show_class_hide_counts('00000000-0000-0000-0000-000003438032')) <> 1
+     or (select count(*) from public.get_shows_class_hide_counts(
+           array['00000000-0000-0000-0000-000003438032'::uuid])) <> 1 then
+    raise exception 'FAIL C.6 the assigned judge lost the hide counts';
+  end if;
+  raise notice 'PASS C.6';
+end;
+$$;
 select pg_temp.expect('C.3 assigned judge refreshes scoring state', $q$
   select public.refresh_class_scoring_state_authorized('00000000-0000-0000-0000-000003438052')$q$, 'ok');
 reset role;
@@ -187,6 +209,19 @@ begin
     raise exception 'FAIL C.5 results context omits the judge''s class';
   end if;
   raise notice 'PASS C.4-C.5';
+end;
+$$;
+
+-- The mismatched row also adds nothing to its holder's own scored-show count.
+update public.dogs set co_owner_id = '00000000-0000-0000-0000-000003438011'
+ where id = '00000000-0000-0000-0000-000003438061';
+select pg_temp.as_account('00000000-0000-0000-0000-000003438101');
+do $$
+begin
+  if (select scored_show_count from public.get_own_entitlement_context()) <> 0 then
+    raise exception 'FAIL B.11 a mismatched assignment counted an unreleased result';
+  end if;
+  raise notice 'PASS B.11';
 end;
 $$;
 

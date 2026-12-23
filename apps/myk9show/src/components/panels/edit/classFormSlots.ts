@@ -15,3 +15,6 @@ export interface ClassFormSlots {
 export const ClassFormSlotsContext = createContext<ClassFormSlots>({});
 
 export const useClassFormSlots = () => useContext(ClassFormSlotsContext);
+
+/** Edit class's field labels read like the Show day card's: sentence case, not capitals. */
+export const CLASS_FIELD_LABEL = 'text-sm font-semibold normal-case tracking-normal';

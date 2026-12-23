@@ -49,7 +49,7 @@ export function SortableClassEntryRow({
     >
       <TableCell
         role="cell"
-        className={cn('w-[min(2.75rem,13.75vw)] px-0 py-0.5', gripCellClassName)}
+        className={cn('w-[min(2.75rem,max(44px,13.75vw))] px-0 py-0.5', gripCellClassName)}
       >
         <button
           type="button"
@@ -59,7 +59,7 @@ export function SortableClassEntryRow({
           aria-label={label}
           data-testid="run-order-grip"
           className={cn(
-            'inline-flex h-11 w-[min(2.75rem,13.75vw)] touch-none items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'inline-flex h-11 w-[min(2.75rem,max(44px,13.75vw))] touch-none items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             disabled ? 'cursor-not-allowed opacity-40' : 'cursor-grab active:cursor-grabbing'
           )}
         >

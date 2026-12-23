@@ -85,7 +85,7 @@ const PLACE_COLUMN = 'hidden [@container(min-width:42rem)]:table-cell';
 // The statuses stay on one line only where the section has the room; a phone lets them wrap.
 const WIDE_NOWRAP = '[@container(min-width:42rem)]:whitespace-nowrap';
 /** The grip and menu cells: the control fills the width, the same 4px above and below. */
-const CONTROL_CELL = 'w-[min(2.75rem,13.75vw)] px-0 py-0.5';
+const CONTROL_CELL = 'w-[min(2.75rem,max(44px,13.75vw))] px-0 py-0.5';
 /** "#110 Hazel": how a dog is named in the grip, the announcements and the Undo summary. */
 const dogLabel = dayOfDogLabel;
 const NO_ACTIONS: readonly SecretaryCockpitEntryAction[] = [];

@@ -29,11 +29,11 @@ export const PHONE_TABLE_BODY = 'max-lg:[@container(width<42rem)]:block';
 /** The column headings stay for screen readers; a phone row names its parts by their content. */
 export const PHONE_HEAD = 'max-lg:[@container(width<42rem)]:sr-only';
 export const PHONE_ROW =
-  'max-lg:[@container(width<42rem)]:relative max-lg:[@container(width<42rem)]:grid max-lg:[@container(width<42rem)]:grid-cols-[auto_minmax(0,auto)_minmax(0,auto)_minmax(0,1fr)_min(2.75rem,13.75vw)] max-lg:[@container(width<42rem)]:items-center ' +
-  'max-lg:[@container(width<12rem)]:!grid-cols-[min(2.75rem,13.75vw)_minmax(0,1fr)_min(2.75rem,13.75vw)]';
+  'max-lg:[@container(width<42rem)]:relative max-lg:[@container(width<42rem)]:grid max-lg:[@container(width<42rem)]:grid-cols-[auto_minmax(0,auto)_minmax(0,auto)_minmax(0,1fr)_min(2.75rem,max(44px,13.75vw))] max-lg:[@container(width<42rem)]:items-center ' +
+  'max-lg:[@container(width<12rem)]:!grid-cols-[min(2.75rem,max(44px,13.75vw))_minmax(0,1fr)_min(2.75rem,max(44px,13.75vw))]';
 /** Leaves room at the left for the drag grip, which floats there on a phone. */
 export const PHONE_ROW_WITH_GRIP =
-  'max-lg:[@container(width<42rem)]:pl-[min(2.75rem,13.75vw)] ' +
+  'max-lg:[@container(width<42rem)]:pl-[min(2.75rem,max(44px,13.75vw))] ' +
   'max-lg:[@container(width<12rem)]:!pl-0';
 export const PHONE_GRIP_CELL =
   'max-lg:[@container(width<42rem)]:absolute max-lg:[@container(width<42rem)]:left-0 max-lg:[@container(width<42rem)]:top-1/2 max-lg:[@container(width<42rem)]:-translate-y-1/2 ' +

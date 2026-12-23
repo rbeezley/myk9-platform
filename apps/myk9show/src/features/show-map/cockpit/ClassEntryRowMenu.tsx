@@ -94,7 +94,7 @@ export function ClassEntryRowMenu({
           variant="ghost"
           // Irreversible show-day actions: never below the 44px floor.
           size="touch"
-          className="h-11 min-h-11 w-[min(2.75rem,13.75vw)] px-0 sm:min-h-11"
+          className="h-11 min-h-11 w-[min(2.75rem,max(44px,13.75vw))] px-0 sm:min-h-11"
           aria-label={armband ? `Actions for #${armband} ${dogName}` : `Actions for ${dogName}`}
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />

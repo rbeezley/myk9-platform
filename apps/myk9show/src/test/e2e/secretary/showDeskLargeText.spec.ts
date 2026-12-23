@@ -71,20 +71,31 @@ function cutOff(panel: ReturnType<Page['getByTestId']>) {
   });
 }
 
+/** Where the first row's armband and dog cells sit. */
+async function firstRowBoxes(panel: ReturnType<Page['getByTestId']>) {
+  const cells = panel.getByTestId('class-entry-row').first().getByRole('cell');
+  const armband = await cells.filter({ hasText: /^\d+$/ }).first().boundingBox();
+  const dog = await cells
+    .filter({ hasText: /[A-Za-z]/ })
+    .first()
+    .boundingBox();
+  if (!armband || !dog) throw new Error('The first entry row has no armband or dog cell');
+  return { armband, dog };
+}
+
 test('nothing in the class panel is cut off at 200% text on a 320px phone', async ({ page }) => {
   const panel = await openClassPanel(page, '200%');
   await expect.poll(() => cutOff(panel)).toEqual([]);
+  // The clipping check skips anything with no box, so say outright that the row stacked.
+  const { armband, dog } = await firstRowBoxes(panel);
+  expect(dog.width).toBeGreaterThan(1);
+  expect(dog.height).toBeGreaterThan(1);
+  expect(dog.y).toBeGreaterThanOrEqual(armband.y + armband.height - 1);
 });
 
 test('at normal text the armband and dog name still share a line', async ({ page }) => {
   const panel = await openClassPanel(page, '100%');
-  const row = panel.getByTestId('class-entry-row').first();
-  const armband = await row.getByRole('cell').filter({ hasText: /^\d+$/ }).first().boundingBox();
-  const dog = await row
-    .getByRole('cell')
-    .filter({ hasText: /[A-Za-z]/ })
-    .first()
-    .boundingBox();
-  expect(armband && dog && dog.x >= armband.x + armband.width - 1).toBe(true);
-  expect(armband && dog && dog.y < armband.y + armband.height).toBe(true);
+  const { armband, dog } = await firstRowBoxes(panel);
+  expect(dog.x).toBeGreaterThanOrEqual(armband.x + armband.width - 1);
+  expect(dog.y).toBeLessThan(armband.y + armband.height);
 });

@@ -3,10 +3,13 @@ import { StatusDot } from './StatusDot';
 import { SpineLine } from './SpineLine';
 import { ElementAccordion } from './ElementAccordion';
 import { formatRingLabel } from '@/utils/ringLabel';
+import { pastClassStatusLabel } from '@/utils/pastClassStatus';
 
 interface JudgeSectionProps {
   judge: JudgeTimelineData;
   onNavigateToClass?: (classId: string) => void;
+  trialDate?: string | undefined;
+  trialTimezone?: string | undefined;
 }
 
 function getJudgeInitials(name: string): string {
@@ -27,7 +30,12 @@ const JUDGE_COLORS = [
   'bg-emerald-500',
 ];
 
-export function JudgeSection({ judge, onNavigateToClass }: JudgeSectionProps) {
+export function JudgeSection({
+  judge,
+  onNavigateToClass,
+  trialDate,
+  trialTimezone,
+}: JudgeSectionProps) {
   const colorIndex = judge.judgeId
     ? Math.abs(judge.judgeId.charCodeAt(0) + judge.judgeId.charCodeAt(1)) % JUDGE_COLORS.length
     : 0;
@@ -50,7 +58,10 @@ export function JudgeSection({ judge, onNavigateToClass }: JudgeSectionProps) {
         <div className="flex flex-col items-center pt-2.5">
           {judge.elements.map((el, i) => (
             <div key={el.element} className="flex flex-col items-center">
-              <StatusDot status={el.status} />
+              <StatusDot
+                status={el.status}
+                label={pastClassStatusLabel({ status: el.status, trialDate, trialTimezone })}
+              />
               {i < judge.elements.length - 1 && <SpineLine className="min-h-[2.5rem]" />}
             </div>
           ))}

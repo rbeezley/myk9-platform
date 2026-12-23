@@ -98,7 +98,12 @@ const TrialDetailsMain: React.FC<TrialDetailsMainProps> = ({ trial, statistics }
       {/* Timeline */}
       <div>
         <h3 className="mb-3 text-base font-semibold">Timeline</h3>
-        <TrialTimeline trialId={trial.id} showId={trial.showId} />
+        <TrialTimeline
+          trialId={trial.id}
+          showId={trial.showId}
+          trialDate={trial.trialDate}
+          trialTimezone={getTrialTimezone(trial)}
+        />
       </div>
 
       {/* Classes Section */}

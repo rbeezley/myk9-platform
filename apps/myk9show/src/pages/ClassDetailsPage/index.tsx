@@ -309,7 +309,7 @@ const ClassDetailsPage: React.FC = () => {
           actions={headerActions}
           viewer={heroViewerFromUser(user)}
           statusLabel={
-            isStaff
+            isStaff || canManageClass
               ? undefined
               : pastClassStatusLabel({
                   status: currentClass.status,

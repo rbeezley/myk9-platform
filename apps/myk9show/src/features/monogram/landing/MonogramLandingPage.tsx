@@ -1,5 +1,5 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
@@ -8,8 +8,13 @@ import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPo
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
+import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
+import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { ensureMonogramFontsLoaded } from '../fonts';
+import { MONOGRAM_CLUB_COLOR, monogramColors } from '../tokens';
+import { heroFacts } from './heroFacts';
 import { useMonogramLandingData } from './useMonogramLandingData';
 import { StickyNav } from './sections/StickyNav';
 import { HeroBlock } from './sections/HeroBlock';
@@ -22,6 +27,7 @@ import { OfficersSection } from './sections/OfficersSection';
 import { FinalCtaBand } from './sections/FinalCtaBand';
 import { MonogramFooter } from './sections/MonogramFooter';
 import '../monogram.css';
+import '../monogram-classes.css';
 
 interface MonogramLandingPageProps {
   show: Show | null | undefined;
@@ -61,12 +67,34 @@ export function MonogramLandingPage({
   const canEnterOnline =
     hasEntryClassInventory !== false && !entryCountdown.closed && !entryPendingReason;
 
+  const theme = clubTheme(show?.accentColor, MONOGRAM_CLUB_COLOR, monogramColors.paper);
+  const themeVars = {
+    '--mg-club': theme.fill,
+    '--mg-on-club': theme.onFill,
+    '--mg-club-ink': theme.ink,
+    background: 'var(--mg-paper, #f3eee4)',
+    color: 'var(--mg-ink, #1c1815)',
+  } as CSSProperties;
+
+  // The strip offers Enter only once the hero's button has gone under it.
+  const {
+    targetRef: enterRef,
+    barRef: stripRef,
+    under: enterScrolledAway,
+  } = useScrolledUnder<HTMLAnchorElement>(canEnterOnline);
+
+  const hero = heroFacts(show, data, buildOfferedClasses(show));
+  const navLinks = [
+    { href: '#particulars', label: 'Particulars' },
+    ...(data.judges.length > 0 ? [{ href: '#judges', label: 'Judges' }] : []),
+    ...(classesHref ? [{ href: classesHref, label: 'Classes' }] : []),
+    ...(data.accommodations.length > 0 || data.hospitalityNotes
+      ? [{ href: '#plan', label: 'The venue' }]
+      : []),
+  ];
+
   return (
-    <div
-      data-monogram
-      className="min-h-screen"
-      style={{ background: 'var(--mg-paper, #f3eee4)', color: 'var(--mg-ink, #1c1815)' }}
-    >
+    <div data-monogram className="min-h-screen" style={themeVars}>
       <title>
         {data.showName} · {data.clubName}
       </title>
@@ -83,14 +111,19 @@ export function MonogramLandingPage({
       <StickyNav
         clubName={data.clubName}
         monogramLetters={data.monogramLetters}
+        logoUrl={show?.logoUrl}
+        links={navLinks}
         entryWizardUrl={data.entryWizardUrl}
         canEnterOnline={canEnterOnline}
         entryClosed={entryCountdown.closed}
+        showCta={enterScrolledAway}
+        navRef={stripRef}
       />
 
       <main>
         <HeroBlock
           monogramLetters={data.monogramLetters}
+          logoUrl={show?.logoUrl}
           showName={data.showName}
           showSubtitle={data.showSubtitle}
           trialStartDate={data.trialStartDate}
@@ -103,7 +136,21 @@ export function MonogramLandingPage({
           venueAddress={data.venueAddress}
           timezone={data.timezone}
           classesHref={classesHref}
+          entryWizardUrl={data.entryWizardUrl}
           canEnterOnline={canEnterOnline}
+          enterRef={enterRef}
+          premium={<PremiumDownloadSection show={show} />}
+          {...hero}
+        />
+
+        {/* MYK9-3400: classes and judges sit right under the hero, as numbered rows. */}
+        <OfferedClassesSection
+          show={show}
+          className="mg-section mg-classes"
+          title="Classes and judges"
+          judgeByTrial={
+            new Map(data.trials.flatMap(t => (t.judgeName ? [[t.id, t.judgeName] as const] : [])))
+          }
         />
 
         <WelcomeSection
@@ -126,8 +173,6 @@ export function MonogramLandingPage({
         <WithdrawalPolicySection showId={show?.id} className="mg-section" />
         <RecordingFeeSection statement={data.recordingFee} className="mg-section" />
         <ScoutingStatementSection statement={data.scoutingStatement} className="mg-section" />
-        <PremiumDownloadSection show={show} className="mg-section" />
-
         <JudgesSection judges={data.judges} trialsCount={data.trials.length} />
 
         <RosterSection
@@ -148,8 +193,6 @@ export function MonogramLandingPage({
           secretaryName={data.secretaryName}
           secretaryEmail={data.secretaryEmail}
         />
-
-        <OfferedClassesSection show={show} className="mg-section" />
       </main>
 
       <MonogramFooter
@@ -158,6 +201,7 @@ export function MonogramLandingPage({
         memberClubLanguage={data.memberClubLanguage}
         licenseLanguage={data.licenseLanguage}
         venueAddress={data.venueAddress}
+        logoUrl={show?.logoUrl}
       />
 
       {/* Rendered AFTER the footer, not inside <main> above (round-3 review,

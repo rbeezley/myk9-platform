@@ -1,4 +1,4 @@
-import { MonogramEmboss } from '../../components/MonogramEmboss';
+import { MonogramMark } from '../../components/MonogramMark';
 import { MONOGRAM_BODY_FAMILY, MONOGRAM_DISPLAY_FAMILY } from '../../fonts';
 import { monogramColors, monogramSpacing } from '../../tokens';
 
@@ -8,6 +8,7 @@ interface MonogramFooterProps {
   memberClubLanguage: string;
   licenseLanguage: string;
   venueAddress?: string | null;
+  logoUrl?: string | null | undefined;
 }
 
 /**
@@ -21,6 +22,7 @@ export function MonogramFooter({
   memberClubLanguage,
   licenseLanguage,
   venueAddress,
+  logoUrl,
 }: MonogramFooterProps) {
   return (
     <footer
@@ -35,11 +37,11 @@ export function MonogramFooter({
         alignItems: 'start',
       }}
     >
-      <MonogramEmboss
+      <MonogramMark
         letters={monogramLetters}
+        clubName={clubName}
+        logoUrl={logoUrl}
         size={monogramSpacing.footerMonogramSize}
-        variant="solid"
-        solidColor={monogramColors.ink}
       />
       <div>
         <div
@@ -74,10 +76,8 @@ export function MonogramFooter({
       <div
         style={{
           fontFamily: MONOGRAM_BODY_FAMILY,
-          fontSize: 11,
-          fontWeight: 500,
-          letterSpacing: '0.32em',
-          textTransform: 'uppercase',
+          fontSize: 15,
+          fontWeight: 700,
           color: monogramColors.mute,
           textAlign: 'right',
           lineHeight: 2,

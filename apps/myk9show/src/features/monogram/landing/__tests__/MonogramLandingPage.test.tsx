@@ -135,6 +135,54 @@ describe('MonogramLandingPage — entry CTA count (MYK9-565)', () => {
   });
 });
 
+describe('MonogramLandingPage — logo, long names and closed entries (MYK9-3400)', () => {
+  function renderPage(show: Record<string, unknown> = {}, data: Partial<MonogramLandingData> = {}) {
+    const original = { ...baseData };
+    Object.assign(baseData, data);
+    mockViewport(false);
+    const result = render(
+      <MonogramLandingPage
+        show={{ id: 'show-1', name: baseData.showName, ...show } as never}
+        trial={null}
+        allTrials={[]}
+        hasEntryClassInventory
+        entryPendingReason={undefined}
+      />
+    );
+    Object.assign(baseData, original);
+    return result;
+  }
+
+  it('draws the initials and the watermark when the club has no logo', () => {
+    const { container } = renderPage();
+    expect(screen.getAllByTestId('monogram-ring').length).toBeGreaterThan(0);
+    expect(container.querySelector('.mg-hero__monogram')).toHaveTextContent('MK');
+  });
+
+  it("puts the club's logo where the initials and watermark were", () => {
+    const { container } = renderPage({ logoUrl: 'https://example.org/logo.png' });
+    expect(
+      screen.getAllByRole('img', { name: 'Monogram Kennel Club logo' }).length
+    ).toBeGreaterThan(0);
+    expect(screen.queryByTestId('monogram-ring')).toBeNull();
+    expect(container.querySelector('.mg-hero__monogram')).toBeNull();
+  });
+
+  it('prints a very long show name whole', () => {
+    const showName =
+      'The Greater Northeastern Oklahoma and Southeastern Kansas Spring Invitational Scent Work Trial';
+    renderPage({}, { showName });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(showName);
+  });
+
+  it('offers no way to enter once entries have closed', () => {
+    renderPage({}, { entryCloseDate: '2026-04-02' });
+    expect(screen.queryByRole('link', { name: /enter this show/i })).toBeNull();
+    expect(screen.getByText(/Entries are closed for this show/)).toBeInTheDocument();
+    expect(screen.queryByText('Entries are open')).toBeNull();
+  });
+});
+
 /**
  * Round-3 restructure (MYK9-565): round 2's spacer test rendered a fixture
  * with <footer> BEFORE <FinalCtaBand> and asserted spacer-after-footer --

@@ -20,7 +20,7 @@ export function useMonogramLandingData(
       // No club name known: the show's initials, not those of "the host club".
       monogramLetters: buildMonogram(
         shared.clubKnown === false ? shared.showName : shared.clubName,
-        3
+        4
       ),
       judges: shared.judges.map(judge => ({
         id: judge.id,

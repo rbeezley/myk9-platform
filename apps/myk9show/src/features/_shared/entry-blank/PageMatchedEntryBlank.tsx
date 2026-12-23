@@ -1,5 +1,5 @@
 /**
- * MYK9-3369: the one-page entry blank Poster and Magazine share. Each style supplies its theme
+ * MYK9-3369: the one-page entry blank Monogram, Poster and Magazine share. Each style supplies its theme
  * and its own header; the form below it is the same, so it photocopies the same in both.
  */
 import type { ReactNode } from 'react';

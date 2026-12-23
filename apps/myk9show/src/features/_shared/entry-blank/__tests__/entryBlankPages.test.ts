@@ -53,7 +53,11 @@ function options(registryId: string, trialCount: number) {
   };
 }
 
-async function render(style: 'poster' | 'magazine', registryId: string, trials: number) {
+async function render(
+  style: 'poster' | 'magazine' | 'monogram',
+  registryId: string,
+  trials: number
+) {
   const props = buildEntryBlankProps(options(registryId, trials));
   const pages = await renderDocumentPages(async () => {
     const { createElement } = await import('react');
@@ -61,8 +65,11 @@ async function render(style: 'poster' | 'magazine', registryId: string, trials: 
       style === 'poster'
         ? (await import('@/features/poster/entry-blank/PosterEntryBlankDocument'))
             .PosterEntryBlankDocument
-        : (await import('@/features/magazine/entry-blank/MagazineEntryBlankDocument'))
-            .MagazineEntryBlankDocument;
+        : style === 'magazine'
+          ? (await import('@/features/magazine/entry-blank/MagazineEntryBlankDocument'))
+              .MagazineEntryBlankDocument
+          : (await import('@/features/monogram/entry-blank/MonogramEntryBlankDocument'))
+              .MonogramEntryBlankDocument;
     return createElement(Blank, props);
   });
   return { pages, props };
@@ -71,7 +78,7 @@ async function render(style: 'poster' | 'magazine', registryId: string, trials: 
 const squash = (text: string) => text.replace(/[\s-]+/g, '');
 const textOf = (pages: PdfPage[]) => squash(pages.flatMap(p => p.words.map(w => w.str)).join(''));
 
-describe.each(['poster', 'magazine'] as const)('%s entry blank on paper', style => {
+describe.each(['poster', 'magazine', 'monogram'] as const)('%s entry blank on paper', style => {
   it.each([
     ['AKC', 2],
     ['UKC', 2],

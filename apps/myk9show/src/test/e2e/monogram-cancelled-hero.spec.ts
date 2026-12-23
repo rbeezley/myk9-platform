@@ -3,7 +3,7 @@ import { fulfillRows } from './helpers/postgrestRoute';
 
 /**
  * MYK9-3383: on a cancelled show's Monogram page, the "This show was cancelled." box ran into the
- * "See classes first" link beside it. Each needs its own line. jsdom has no layout, so this is
+ * "See classes" link beside it. Each needs its own line. jsdom has no layout, so this is
  * measured in a real browser. Hermetic: every PostgREST read is answered from the fixture below.
  */
 const SHOW_ID = 'd4d4d4d4-0000-0000-0000-000000000001';

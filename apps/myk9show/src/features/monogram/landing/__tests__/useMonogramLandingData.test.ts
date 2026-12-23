@@ -55,7 +55,7 @@ describe('useMonogramLandingData', () => {
   it('derives monogramLetters from the club name', () => {
     const show = makeShow({ clubName: 'Bexar County Kennel Club' });
     const { result } = renderHook(() => useMonogramLandingData(show, null, []), { wrapper });
-    expect(result.current.monogramLetters).toBe('BCK');
+    expect(result.current.monogramLetters).toBe('BCKC');
   });
 
   it('falls back to the show name when no club name is set', () => {

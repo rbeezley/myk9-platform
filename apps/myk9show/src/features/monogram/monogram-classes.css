@@ -1,0 +1,68 @@
+/* "Classes and judges": the shared offered-classes list, set as numbered ruled rows. */
+[data-monogram] .mg-classes {
+  text-align: center;
+  counter-reset: mg-trial;
+}
+[data-monogram] .mg-classes > h2 {
+  margin: 0;
+  font-family: 'Bodoni Moda', Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(26px, 6vw, 34px);
+}
+[data-monogram] .mg-classes > h2::after {
+  content: '\25C6';
+  display: block;
+  color: var(--mg-bronze);
+  font-size: 10px;
+}
+[data-monogram] .mg-classes [data-testid='offered-classes-trial'] {
+  counter-increment: mg-trial;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: baseline;
+  margin-top: 0 !important;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(28, 24, 21, 0.18);
+  text-align: left;
+}
+[data-monogram] .mg-classes [data-testid='offered-classes-trial']::before {
+  content: counter(mg-trial);
+  font-family: 'Bodoni Moda', Georgia, serif;
+  font-style: italic;
+  font-size: 22px;
+  color: var(--mg-bronze);
+}
+[data-monogram] .mg-classes [data-testid='offered-classes-trial'] > h3 {
+  margin: 0 !important;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 1em !important;
+}
+[data-monogram] .mg-classes [data-testid='offered-classes-judge'] {
+  margin: 0;
+  font-style: italic;
+  grid-column: 4;
+  grid-row: 1;
+}
+[data-monogram] .mg-classes [data-testid='offered-classes-trial'] > ul {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+@media (max-width: 640px) {
+  [data-monogram] .mg-classes [data-testid='offered-classes-trial'] {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 2px 8px;
+  }
+  [data-monogram] .mg-classes [data-testid='offered-classes-trial']::before {
+    grid-row: span 3;
+    align-self: center;
+  }
+  [data-monogram] .mg-classes [data-testid='offered-classes-trial'] > ul,
+  [data-monogram] .mg-classes [data-testid='offered-classes-judge'] {
+    grid-column: 2;
+    grid-row: auto;
+  }
+}

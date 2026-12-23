@@ -81,6 +81,8 @@ BEGIN
     );
   END IF;
 
+  -- Counted per network on purpose. The caller chooses the device id, so this rule is not the
+  -- guessing brake; it keeps one phone's typos from using up what its network shares.
   IF p_device_id IS NOT NULL THEN
     SELECT pg_catalog.max(a.created_at) INTO v_device_since
       FROM public.login_attempts a
@@ -241,19 +243,22 @@ $$;
 REVOKE ALL ON FUNCTION public._passcode_show_networks(uuid, text)
   FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.passcode_pause_status(p_show_id uuid, p_network text)
-RETURNS TABLE (paused boolean, retry_after_seconds int, lifts_left int)
-LANGUAGE plpgsql
+-- What is paused for this show: a whole network (device_id NULL) or one device on it. A network
+-- that has had 3 lifts in 24 hours is paused but no longer liftable.
+CREATE OR REPLACE FUNCTION public._passcode_paused(p_show_id uuid, p_network text)
+RETURNS TABLE (network text, device_id text, seconds int, liftable boolean)
+LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE
-  v_seconds int;
-  v_used int;
-BEGIN
-  SELECT coalesce(pg_catalog.max(greatest(w.network_seconds, w.device_seconds)), 0)
-    INTO v_seconds
+  SELECT n.network,
+         d.device_id,
+         CASE WHEN d.device_id IS NULL THEN w.network_seconds ELSE w.device_seconds END,
+         (SELECT pg_catalog.count(DISTINCT a.cleared_at)
+            FROM public.login_attempts a
+           WHERE a.ip_address = n.network
+             AND a.cleared_at > pg_catalog.now() - interval '24 hours') < 3
     FROM public._passcode_show_networks(p_show_id, p_network) AS n(network)
     CROSS JOIN LATERAL (
       SELECT NULL::text AS device_id
@@ -264,19 +269,40 @@ BEGIN
          AND a.device_id IS NOT NULL
          AND a.created_at > pg_catalog.clock_timestamp() - interval '15 minutes'
     ) d
-    CROSS JOIN LATERAL public._passcode_wait(n.network, d.device_id) w;
+    CROSS JOIN LATERAL public._passcode_wait(n.network, d.device_id) w
+   WHERE CASE WHEN d.device_id IS NULL THEN w.network_seconds ELSE w.device_seconds END > 0
+$$;
 
-  -- A lift counts against the show that made it and against every network it touched.
-  SELECT pg_catalog.count(DISTINCT a.cleared_at)::int INTO v_used
-    FROM public.login_attempts a
-   WHERE a.cleared_at > pg_catalog.now() - interval '24 hours'
-     AND (
-       a.cleared_show_id = p_show_id
-       OR a.ip_address IN (SELECT public._passcode_show_networks(p_show_id, p_network))
-     );
+REVOKE ALL ON FUNCTION public._passcode_paused(uuid, text) FROM PUBLIC, anon, authenticated;
 
-  RETURN QUERY SELECT v_seconds > 0, v_seconds, greatest(3 - v_used, 0);
-END
+CREATE OR REPLACE FUNCTION public.passcode_pause_status(p_show_id uuid, p_network text)
+RETURNS TABLE (paused boolean, scope text, retry_after_seconds int, lifts_left int)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  WITH p AS (
+    SELECT * FROM public._passcode_paused(p_show_id, p_network)
+  ), used AS (
+    SELECT pg_catalog.count(DISTINCT a.cleared_at)::int AS lifts
+      FROM public.login_attempts a
+     WHERE a.cleared_show_id = p_show_id
+       AND a.cleared_at > pg_catalog.now() - interval '24 hours'
+  )
+  SELECT pg_catalog.count(p.network) > 0,
+         CASE
+           WHEN pg_catalog.bool_or(p.network IS NOT NULL AND p.device_id IS NULL) THEN 'network'
+           WHEN pg_catalog.count(p.network) > 0 THEN 'device'
+         END,
+         coalesce(pg_catalog.max(p.seconds), 0),
+         CASE
+           WHEN pg_catalog.count(p.network) > 0 AND NOT pg_catalog.bool_or(p.liftable) THEN 0
+           ELSE greatest(3 - used.lifts, 0)
+         END
+    FROM used
+    LEFT JOIN p ON true
+   GROUP BY used.lifts
 $$;
 
 REVOKE ALL ON FUNCTION public.passcode_pause_status(uuid, text) FROM PUBLIC, anon, authenticated;
@@ -313,12 +339,20 @@ BEGIN
   END IF;
 
   v_at := pg_catalog.clock_timestamp();
+  -- Only what is paused is cleared: every failure on a paused network, or one paused device's.
+  WITH p AS MATERIALIZED (
+    SELECT * FROM public._passcode_paused(p_show_id, p_network) q WHERE q.liftable
+  )
   UPDATE public.login_attempts a
      SET cleared_at = v_at, cleared_by = p_user_id, cleared_show_id = p_show_id
-   WHERE a.ip_address IN (SELECT public._passcode_show_networks(p_show_id, p_network))
-     AND NOT a.success
+   WHERE NOT a.success
      AND a.cleared_at IS NULL
-     AND a.created_at > v_at - interval '24 hours';
+     AND a.created_at > v_at - interval '24 hours'
+     AND EXISTS (
+       SELECT 1 FROM p
+        WHERE p.network = a.ip_address
+          AND (p.device_id IS NULL OR p.device_id = a.device_id)
+     );
 
   RETURN 'lifted';
 END

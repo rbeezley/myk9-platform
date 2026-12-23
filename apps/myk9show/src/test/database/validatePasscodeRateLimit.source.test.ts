@@ -16,6 +16,9 @@ describe('validate-passcode rate-limit integration', () => {
   });
 
   it('does not log submitted passcode material', () => {
-    expect(source).not.toMatch(/console\.\w+\([^\n]*\$\{passcode/);
+    // Neither interpolated nor passed as an argument.
+    expect(source).not.toMatch(
+      /console\.\w+\([^\n]*(?:\$\{|[(,]\s*)(?:body\.)?(?:passcode\w*|body\b)/
+    );
   });
 });

@@ -147,6 +147,46 @@ BEGIN
 END
 $$;
 
+-- A lift touches only what is paused, and the allowance is per show and per network.
+DO $$
+DECLARE
+  v_show constant uuid := '00000000-0000-0000-0000-000000343933';
+  v_user constant uuid := '00000000-0000-0000-0000-000000343921';
+  v_status record;
+  i int;
+BEGIN
+  INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status)
+  VALUES (v_show, 'MYK9-3439 Second Show', 'AKC', current_date, current_date + 1,
+          '00000000-0000-0000-0000-000000343901', 'published');
+  -- A network that signed in to this show and has a few failures, but is not paused.
+  INSERT INTO public.login_attempts (ip_address, success, license_key)
+  VALUES ('net-quiet', true, v_show);
+  PERFORM pg_temp.try_code('nope1', 'net-quiet', 'dev-q');
+  FOR i IN 1..5 LOOP
+    PERFORM pg_temp.try_code('nope1', 'net-f', 'dev-f');
+  END LOOP;
+
+  SELECT * INTO v_status FROM public.passcode_pause_status(v_show, 'net-f');
+  IF v_status.scope IS DISTINCT FROM 'device' OR v_status.lifts_left <> 3 THEN
+    RAISE EXCEPTION 'one paused device, another show''s lifts not counted: got %', v_status;
+  END IF;
+  PERFORM pg_temp.expect('device lift',
+    public.lift_passcode_pause(v_show, 'net-f', v_user), 'lifted');
+  PERFORM pg_temp.expect('device open', pg_temp.try_code('nope1', 'net-f', 'dev-f'), 'invalid');
+  PERFORM pg_temp.expect('unpaused network untouched',
+    (SELECT count(*)::text FROM public.login_attempts
+      WHERE ip_address = 'net-quiet' AND cleared_at IS NOT NULL), '0');
+
+  -- net-e has had its 3 lifts, so no show can lift it again today.
+  SELECT * INTO v_status FROM public.passcode_pause_status(v_show, 'net-e');
+  IF v_status.scope IS DISTINCT FROM 'network' OR v_status.lifts_left <> 0 THEN
+    RAISE EXCEPTION 'a used-up network is not liftable: got %', v_status;
+  END IF;
+  PERFORM pg_temp.expect('used-up network',
+    public.lift_passcode_pause(v_show, 'net-e', v_user), 'limit_reached');
+END
+$$;
+
 -- Who may use the override.
 SELECT set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-000000343921","role":"authenticated"}', true);

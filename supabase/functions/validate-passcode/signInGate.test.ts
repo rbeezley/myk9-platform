@@ -52,9 +52,48 @@ describe('attemptSignIn', () => {
 
   it('passes a checked attempt through', async () => {
     const attempt = { ...row, outcome: 'invalid', blocked_scope: null, retry_after_seconds: 0 };
-    const { gate } = run({ data: [attempt], error: null });
+    const { gate, persistAlert } = run({ data: [attempt], error: null });
 
     expect(await gate).toEqual({ kind: 'attempt', attempt });
+    expect(persistAlert).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the call rejects and the alert cannot be saved', async () => {
+    const logError = vi.fn();
+
+    const result = await attemptSignIn({
+      network: '203.0.113.10',
+      attempt: async () => {
+        throw new Error('connection reset');
+      },
+      persistAlert: async () => {
+        throw new Error('alerts down');
+      },
+      logError,
+    });
+
+    expect(result).toEqual({
+      kind: 'response',
+      status: 503,
+      body: {
+        error: 'rate_limit_unavailable',
+        message: 'Passcode validation is temporarily unavailable. Please try again.',
+      },
+    });
+    expect(logError).toHaveBeenCalledTimes(2);
+  });
+
+  it('alerts with the component and network only, never the code', async () => {
+    const { gate, persistAlert } = run({ data: null, error: { message: 'down' } });
+    await gate;
+
+    expect(persistAlert).toHaveBeenCalledWith({
+      source: 'validate-passcode',
+      severity: 'error',
+      title: 'Passcode sign-in check unavailable',
+      detail: { component: 'attempt_passcode_sign_in', network: '203.0.113.10' },
+      dedupe_key: 'attempt_passcode_sign_in:203.0.113.10',
+    });
   });
 
   it.each([

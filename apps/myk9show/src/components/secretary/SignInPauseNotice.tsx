@@ -10,6 +10,8 @@ const LIFT_FAILED = "Couldn't allow sign-ins. Check your connection and try agai
 
 interface PauseStatus {
   paused: boolean;
+  /** One device, or everyone on a network. */
+  scope: 'network' | 'device' | null;
   retryAfterSeconds: number;
   liftsLeft: number;
   result?: string;
@@ -73,15 +75,20 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
   }
 
   if (!status?.paused) return null;
+  const oneDevice = status.scope === 'device';
+  const wait = waitText(status.retryAfterSeconds);
 
   return (
     <Alert className="mb-3">
       <PauseCircle className="h-4 w-4" />
-      <AlertTitle>Access code sign-in is paused</AlertTitle>
+      <AlertTitle>
+        {oneDevice ? 'A device is paused from signing in' : 'Access code sign-in is paused'}
+      </AlertTitle>
       <AlertDescription className="space-y-2">
         <p>
-          Too many wrong codes were entered. Sign-in opens again in{' '}
-          {waitText(status.retryAfterSeconds)}. People already signed in are not affected.
+          {oneDevice
+            ? `Too many wrong codes were entered on it. It can try again in ${wait}. Others can still sign in.`
+            : `Too many wrong codes were entered. Sign-in opens again in ${wait}. People already signed in are not affected.`}
         </p>
         {status.liftsLeft > 0 ? (
           <Button size="touch" onClick={lift} disabled={lifting}>

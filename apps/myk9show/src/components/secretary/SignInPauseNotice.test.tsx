@@ -32,7 +32,9 @@ describe('SignInPauseNotice', () => {
   });
 
   it('lifts the pause for this show', async () => {
-    invoke.mockResolvedValueOnce(reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 3 }));
+    invoke.mockResolvedValueOnce(
+      reply({ paused: true, scope: 'network', retryAfterSeconds: 600, liftsLeft: 3 })
+    );
     invoke.mockResolvedValueOnce(
       reply({ paused: false, retryAfterSeconds: 0, liftsLeft: 2, result: 'lifted' })
     );
@@ -49,8 +51,21 @@ describe('SignInPauseNotice', () => {
     );
   });
 
+  it('says when only one device is paused', async () => {
+    invoke.mockResolvedValue(
+      reply({ paused: true, scope: 'device', retryAfterSeconds: 600, liftsLeft: 3 })
+    );
+
+    render(<SignInPauseNotice showId="show-1" />);
+
+    expect(await screen.findByText(/Others can still sign in/)).toBeInTheDocument();
+    expect(screen.queryByText('Access code sign-in is paused')).not.toBeInTheDocument();
+  });
+
   it('offers no button once the daily lifts are used', async () => {
-    invoke.mockResolvedValue(reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 0 }));
+    invoke.mockResolvedValue(
+      reply({ paused: true, scope: 'network', retryAfterSeconds: 600, liftsLeft: 0 })
+    );
 
     render(<SignInPauseNotice showId="show-1" />);
 

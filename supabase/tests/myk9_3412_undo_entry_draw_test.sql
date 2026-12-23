@@ -11,7 +11,7 @@
 -- U9 the secretary can add a missed mailed entry and run again
 -- U10 the second draw cannot be undone
 -- U11 refused: an open cart
--- U12 a desk device can ask until when the draw can be undone
+-- U12 the entry phase says whether that draw could still be undone
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -147,9 +147,9 @@ SELECT pg_temp.expect_eq(
   (SELECT d.drawn_in_count || '/' || d.waitlisted_count FROM public.draw_runs d WHERE d.show_id = pg_temp.id('101')),
   '2/1', 'U1b the checked list runs: two places, one waits');
 
--- U12: a desk device is told the draw can still be undone.
+-- U12: the phase says the draw can still be undone.
 SELECT pg_temp.expect_eq(
-  (public.show_draw_reversible_until(pg_temp.id('101')) > now())::text, 'true', 'U12a reversible after the draw');
+  public.show_entry_phase(pg_temp.id('101')), 'first_received_reversible', 'U12a reversible after the draw');
 
 -- U2
 SELECT pg_temp.expect_eq(pg_temp.blocker(), NULL, 'U2a a clean paper draw can be undone');
@@ -175,6 +175,8 @@ SAVEPOINT s;
 UPDATE public.entry_draw_requests SET joined_via = 'online', exhibitor_id = pg_temp.profile()
  WHERE show_id = pg_temp.id('101') AND dog_id = pg_temp.id('404');
 SELECT pg_temp.expect_error(pg_temp.undo_sql(), '55000', '%included online entries%', 'U3 online entry');
+SELECT pg_temp.expect_eq(
+  public.show_entry_phase(pg_temp.id('101')), 'first_received', 'U12c a draw with an online entry is permanent');
 ROLLBACK TO SAVEPOINT s;
 
 -- U4: a part check on an offered entry's form.
@@ -206,6 +208,8 @@ ROLLBACK TO SAVEPOINT s;
 UPDATE public.draw_runs SET run_at = run_at - interval '49 hours' WHERE show_id = pg_temp.id('101');
 UPDATE public.waitlist_entries SET created_at = created_at - interval '49 hours' WHERE class_id = pg_temp.id('301');
 SELECT pg_temp.expect_error(pg_temp.undo_sql(), '55000', '%within 48 hours%', 'U7 too late');
+SELECT pg_temp.expect_eq(
+  public.show_entry_phase(pg_temp.id('101')), 'first_received', 'U12d permanent once the window passed');
 ROLLBACK TO SAVEPOINT s;
 
 -- U8
@@ -236,8 +240,7 @@ SELECT pg_temp.expect_eq(
   '4/2/2', 'U9 the fixed list draws again');
 
 SELECT pg_temp.expect_eq(
-  (public.show_draw_reversible_until(pg_temp.id('101')) IS NULL)::text, 'true',
-  'U12b not reversible once the one undo is used');
+  public.show_entry_phase(pg_temp.id('101')), 'first_received', 'U12b permanent once the one undo is used');
 
 -- U10
 SELECT pg_temp.expect_error(pg_temp.undo_sql(), '55000', '%only once%', 'U10 once only');

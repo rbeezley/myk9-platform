@@ -24,8 +24,6 @@ const DESK_UNCONFIRMED_MESSAGE =
   'This device has not confirmed how this show takes entries, so the desk cannot key one while offline. Connect once to check, then you can keep going offline.';
 
 // MYK9-3072: the desk files a mailed entry into the draw, which needs the server; offline it waits.
-const DESK_REVERSIBLE_MESSAGE =
-  'This show’s draw can still be undone, so the desk cannot key an entry while offline. Connect to the internet and submit again.';
 const DESK_DRAW_OFFLINE_MESSAGE =
   'This show uses a random draw. A mailed entry goes into the draw through myK9Show, so connect to the internet and submit again.';
 
@@ -73,10 +71,6 @@ export async function submitDrawEntryIfRequired(
     const confirmed = confirmedShowPhase(ctx.showId);
     if (!confirmed) throw new PlainEntryError(DESK_UNCONFIRMED_MESSAGE);
     if (confirmed.phase === 'random_draw') throw new PlainEntryError(DESK_DRAW_OFFLINE_MESSAGE);
-    // MYK9-3412: another device may have undone the draw since; the server would reject the entry.
-    if (confirmed.reversibleUntil && Date.now() < Date.parse(confirmed.reversibleUntil)) {
-      throw new PlainEntryError(DESK_REVERSIBLE_MESSAGE);
-    }
     return false;
   }
   if (method !== 'random_draw') {

@@ -10,7 +10,7 @@
 --     "once". No foreign keys to shows: hard_delete_show's reviewed FK manifest refuses unclassified edges.
 --   * private.entry_draw_undo_blocker(show): the ONE rule for whether a draw can be undone, as the sentence the
 --     secretary reads; NULL means it can. Both the status read and the undo use it.
---   * public.show_draw_reversible_until(show): when a desk device may trust "first received" offline.
+--   * public.show_entry_phase(show): also says when "first received" could still be undone.
 --   * public.entry_draw_undo_status(show), public.undo_entry_draw(show, reason): show secretaries and site admins.
 --   * public.run_entry_draw(show, expected request ids): refuses when the waiting entries differ from the list the
 --     secretary ticked. NULL (the default) skips the check, so a client that predates this migration still works.
@@ -211,25 +211,41 @@ $$;
 REVOKE ALL ON FUNCTION public.entry_draw_undo_status(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.entry_draw_undo_status(uuid) TO authenticated, service_role;
 
--- A desk device remembers "first received" after a draw so it can key entries offline. While the draw can
--- still be undone that memory is not safe, so the device asks until when. Anyone signed in may ask: it says
--- only that a recent draw could still be undone.
-CREATE FUNCTION public.show_draw_reversible_until(p_show_id uuid)
-RETURNS timestamptz
+-- A desk device remembers "first received" so it can key entries offline. A draw that can still be undone
+-- makes that answer temporary, so the phase says so in the same read: 'first_received_reversible'. A client that
+-- predates this treats it as first received, as before. A draw with an online entry is never undone, so it is
+-- plain 'first_received' at once. Money or a cart can block an undo for now, so they do not change the answer.
+CREATE OR REPLACE FUNCTION public.show_entry_phase(p_show_id uuid)
+RETURNS text
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT d.run_at + INTERVAL '48 hours'
-  FROM public.draw_runs d
-  WHERE d.show_id = p_show_id
-    AND pg_catalog.now() <= d.run_at + INTERVAL '48 hours'
-    AND NOT EXISTS (SELECT 1 FROM public.draw_run_undos u WHERE u.show_id = d.show_id);
+  SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM public.shows s WHERE s.id = p_show_id AND s.entry_method = 'random_draw')
+         AND NOT EXISTS (SELECT 1 FROM public.draw_runs d WHERE d.show_id = p_show_id)
+      THEN 'random_draw'
+    WHEN EXISTS (
+           SELECT 1 FROM public.draw_runs d
+           WHERE d.show_id = p_show_id
+             AND pg_catalog.now() <= d.run_at + INTERVAL '48 hours'
+             AND NOT EXISTS (SELECT 1 FROM public.draw_run_undos u WHERE u.show_id = d.show_id)
+             AND NOT EXISTS (
+               SELECT 1 FROM public.entry_draw_requests r
+               WHERE r.draw_run_id = d.id AND r.joined_via = 'online'
+             )
+         )
+      THEN 'first_received_reversible'
+    ELSE 'first_received'
+  END;
 $$;
 
-REVOKE ALL ON FUNCTION public.show_draw_reversible_until(uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.show_draw_reversible_until(uuid) TO authenticated, service_role;
+COMMENT ON FUNCTION public.show_entry_phase(uuid) IS
+  'MYK9-3045: random_draw while a draw show has not run its draw, first_received otherwise. MYK9-3412: first_received_reversible while that draw could still be undone.';
+
+REVOKE ALL ON FUNCTION public.show_entry_phase(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.show_entry_phase(uuid) TO authenticated, service_role;
 
 CREATE FUNCTION public.undo_entry_draw(p_show_id uuid, p_reason text)
 RETURNS jsonb

@@ -12,7 +12,10 @@
 -- A row with no show_id is left as it was: it names no show, so the class decides. The write
 -- policies require a show_id the caller manages, so staff cannot store such a row.
 --
--- Each function is re-created from its latest definition; only the assignment check changes.
+-- Also: can_judge_score_show's class check now requires the class to be in the asked show, and
+-- refresh_class_scoring_state_authorized holds a judge passcode to that judge's classes.
+--
+-- Each function is re-created from its latest definition; only the authorization checks change.
 -- CREATE OR REPLACE keeps the existing owners and grants.
 
 BEGIN;
@@ -88,6 +91,7 @@ BEGIN
         JOIN public.classes c ON c.id = ja.class_id
         JOIN public.trials t ON t.id = c.trial_id AND t.show_id = coalesce(ja.show_id, t.show_id)
        WHERE ja.person_id = v_person_id
+         AND t.show_id = p_show_id
          AND ja.class_id = p_class_id
          AND ja.status IN ('confirmed', 'invited')
     );
@@ -488,6 +492,7 @@ DECLARE
   v_claim_kind text;
   v_claim_show_id text;
   v_claim_role text;
+  v_claim_person_id uuid;
   v_has_judge_claim boolean;
 BEGIN
   SELECT c.id, t.show_id, s.club_id
@@ -523,6 +528,7 @@ BEGIN
   v_claim_kind := (SELECT auth.jwt()) -> 'app_metadata' ->> 'kind';
   v_claim_show_id := nullif(((SELECT auth.jwt()) -> 'app_metadata' ->> 'show_id'), '');
   v_claim_role := (SELECT auth.jwt()) -> 'app_metadata' ->> 'ringside_role';
+  v_claim_person_id := nullif(((SELECT auth.jwt()) -> 'app_metadata' ->> 'ringside_person_id'), '')::uuid;
   v_has_judge_claim :=
     v_claim_kind = 'ringside_passcode'
     AND v_claim_show_id IS NOT NULL
@@ -542,6 +548,13 @@ BEGIN
      AND public.ringside_claim_generation_current() IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Passcode has been regenerated; re-enter a new code'
       USING errcode = '42501';
+  END IF;
+
+  -- A judge's passcode reaches only that judge's classes, as in ringside_update_class.
+  IF v_has_judge_claim AND v_claim_role = 'judge'
+     AND NOT (v_is_manager OR v_is_assigned_judge)
+     AND NOT public._ringside_judge_in_scope(v_class_id, v_claim_person_id) THEN
+    PERFORM public._ringside_raise_class_out_of_scope(v_class_id);
   END IF;
 
   PERFORM public.refresh_class_scoring_state(p_class_id);

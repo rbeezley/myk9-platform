@@ -44,9 +44,6 @@
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
 
-    "src/services/sync/**/*",
-    "src/hooks/useBackgroundSync.ts",
-
     "src/store/offlineScoringStore.ts",
 
     "src/services/performance/RealUserMonitoring.ts",

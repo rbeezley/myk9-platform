@@ -12,6 +12,8 @@ import { UserRole } from '@/types/auth-types';
 export const DIRECTORY_WAITS_FOR_APPROVAL_TEXT =
   'Until myK9Show approves your club, search shows only the people and dogs you add yourself.';
 
+const WAITING_RECHECK_MS = 5 * 60_000;
+
 const STAFF_ROLES: readonly UserRole[] = [UserRole.SECRETARY, UserRole.CLUB_ADMIN];
 
 /**
@@ -42,6 +44,10 @@ export function useDirectoryAccess(): { userId: string | null; canRead: boolean 
     enabled,
     staleTime: 5 * 60_000,
     retry: false,
+    // While the club waits, ask again on focus and every few minutes, so approval
+    // during an open session lifts the note and starts the full refresh.
+    refetchOnWindowFocus: true,
+    refetchInterval: query => (query.state.data === false ? WAITING_RECHECK_MS : false),
   });
   return { userId, canRead: enabled ? data : undefined };
 }

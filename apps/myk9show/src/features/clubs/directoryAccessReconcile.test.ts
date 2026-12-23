@@ -11,22 +11,21 @@ function refreshers(overrides: Partial<DirectoryRefreshers> = {}): DirectoryRefr
   return {
     fullDogSync: vi.fn().mockResolvedValue({ success: true }),
     fullRegistrationSync: vi.fn().mockResolvedValue({ success: true }),
-    pruneDogs: vi.fn().mockResolvedValue(0),
     reloadPeople: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
 
 describe('planDirectoryAccessChange', () => {
-  it('opens only after a recorded closed answer', () => {
+  it('refreshes the first time the directory is seen open on this device', () => {
     expect(planDirectoryAccessChange(false, true)).toBe('opened');
+    expect(planDirectoryAccessChange(null, true)).toBe('opened');
     expect(planDirectoryAccessChange(true, true)).toBe('none');
-    expect(planDirectoryAccessChange(null, true)).toBe('none');
   });
 
-  it('closes when first seen closed or after an open answer', () => {
-    expect(planDirectoryAccessChange(null, false)).toBe('closed');
-    expect(planDirectoryAccessChange(true, false)).toBe('closed');
+  it('does nothing while the directory is closed', () => {
+    expect(planDirectoryAccessChange(null, false)).toBe('none');
+    expect(planDirectoryAccessChange(true, false)).toBe('none');
     expect(planDirectoryAccessChange(false, false)).toBe('none');
   });
 });
@@ -52,7 +51,6 @@ describe('applyDirectoryAccessChange', () => {
     expect(r.fullDogSync).toHaveBeenCalledTimes(1);
     expect(r.fullRegistrationSync).toHaveBeenCalledTimes(1);
     expect(r.reloadPeople).toHaveBeenCalledTimes(1);
-    expect(r.pruneDogs).not.toHaveBeenCalled();
   });
 
   it('reports failure when a full sync fails, so it is retried', async () => {
@@ -60,23 +58,14 @@ describe('applyDirectoryAccessChange', () => {
     await expect(applyDirectoryAccessChange('opened', r)).resolves.toBe(false);
   });
 
-  it('prunes dogs and reloads people when closed', async () => {
-    const r = refreshers();
-    await expect(applyDirectoryAccessChange('closed', r)).resolves.toBe(true);
-    expect(r.pruneDogs).toHaveBeenCalledTimes(1);
-    expect(r.reloadPeople).toHaveBeenCalledTimes(1);
-    expect(r.fullDogSync).not.toHaveBeenCalled();
-  });
-
   it('reports failure when a refresher throws', async () => {
     const r = refreshers({ reloadPeople: vi.fn().mockRejectedValue(new Error('offline')) });
-    await expect(applyDirectoryAccessChange('closed', r)).resolves.toBe(false);
+    await expect(applyDirectoryAccessChange('opened', r)).resolves.toBe(false);
   });
 
   it('does nothing for none', async () => {
     const r = refreshers();
     await expect(applyDirectoryAccessChange('none', r)).resolves.toBe(true);
-    expect(r.pruneDogs).not.toHaveBeenCalled();
     expect(r.fullDogSync).not.toHaveBeenCalled();
   });
 });

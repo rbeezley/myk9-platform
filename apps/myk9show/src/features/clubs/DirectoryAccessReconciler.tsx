@@ -20,15 +20,14 @@ async function loadRefreshers(): Promise<DirectoryRefreshers> {
     fullDogSync: () => replicatedDogsTable.sync('', { forceFullSync: true }),
     fullRegistrationSync: () =>
       replicatedDogRegistrationsTable.sync(undefined, { forceFullSync: true }),
-    pruneDogs: () => replicatedDogsTable.reconcileDeleted(),
     reloadPeople: () => useUserStore.getState().loadUsers({ includeRoleLabels: false }),
   };
 }
 
 /**
  * MYK9-3411: keeps this device's saved people and dogs in line with the server's
- * answer to "may this staff member read the shared directory?" (club approved or
- * not). Renders nothing; mount once inside AuthProvider and the query client.
+ * answer to "may this staff member read the shared directory?" once the club is
+ * approved (see directoryAccessReconcile.ts). Renders nothing; mount once inside AuthProvider and the query client.
  */
 export function DirectoryAccessReconciler(): null {
   const { userId, canRead } = useDirectoryAccess();
@@ -43,7 +42,7 @@ export function DirectoryAccessReconciler(): null {
         change === 'none' || (await applyDirectoryAccessChange(change, await loadRefreshers()));
       if (cancelled || !ok) return;
       writeLastDirectoryAccess(userId, canRead);
-      if (change !== 'none') {
+      if (change === 'opened') {
         await queryClient.invalidateQueries({ queryKey: ['dogs'] });
         await queryClient.invalidateQueries({ queryKey: ['users'] });
       }

@@ -2,21 +2,21 @@ import { logger } from '@/services/LoggingService';
 
 /**
  * MYK9-3411: the shared people/dog directory opens for a club's staff only once the
- * club is approved, and closes again if approval is revoked. Neither change touches
- * a dog's or person's timestamps, so this device's saved copies must be brought in
- * line when the server's answer changes:
+ * club is approved. Approval changes no dog's or person's timestamps, and the dog
+ * replica syncs incrementally, so dogs that existed before this device first saw the
+ * directory open would never arrive. The first time a staff account is seen with the
+ * directory open on this device (after a closed answer, or with no answer recorded,
+ * such as an exhibitor who just became staff), force a full dog and registration sync
+ * and reload the people directory.
  *
- * - opened: the dog replica syncs incrementally, so dogs that existed before approval
- *   would never arrive. Force a full dog (and registration) sync and reload the people
- *   directory.
- * - closed (or first seen closed on this device): drop saved dogs the server no longer
- *   shows (pending local writes are kept) and reload the people directory, which
- *   replaces it with what the server still allows.
+ * Losing access (approval revoked) is not handled here: the server stops sending the
+ * directory at once, and clearing what a device already saved is the same work as for
+ * a removed staff role, tracked in MYK9-3414.
  *
- * The last answer is kept per account on the device, and only after the refresh
- * succeeded, so a failed refresh is tried again next time.
+ * The answer is recorded per account only after the refresh succeeded, so a failed
+ * refresh is tried again next time.
  */
-export type DirectoryAccessChange = 'opened' | 'closed' | 'none';
+export type DirectoryAccessChange = 'opened' | 'none';
 
 const STORAGE_PREFIX = 'myk9-directory-access:';
 
@@ -24,8 +24,7 @@ export function planDirectoryAccessChange(
   previous: boolean | null,
   current: boolean
 ): DirectoryAccessChange {
-  if (current) return previous === false ? 'opened' : 'none';
-  return previous === false ? 'none' : 'closed';
+  return current && previous !== true ? 'opened' : 'none';
 }
 
 export function readLastDirectoryAccess(userId: string): boolean | null {
@@ -50,7 +49,6 @@ export function writeLastDirectoryAccess(userId: string, canRead: boolean): void
 export interface DirectoryRefreshers {
   fullDogSync: () => Promise<{ success: boolean }>;
   fullRegistrationSync: () => Promise<{ success: boolean }>;
-  pruneDogs: () => Promise<unknown>;
   reloadPeople: () => Promise<void>;
 }
 
@@ -61,15 +59,10 @@ export async function applyDirectoryAccessChange(
 ): Promise<boolean> {
   if (change === 'none') return true;
   try {
-    if (change === 'opened') {
-      const dogs = await refreshers.fullDogSync();
-      const registrations = await refreshers.fullRegistrationSync();
-      await refreshers.reloadPeople();
-      return dogs.success && registrations.success;
-    }
-    await refreshers.pruneDogs();
+    const dogs = await refreshers.fullDogSync();
+    const registrations = await refreshers.fullRegistrationSync();
     await refreshers.reloadPeople();
-    return true;
+    return dogs.success && registrations.success;
   } catch (error) {
     logger.warn('Directory access refresh failed; will retry', 'app', { change }, error as Error);
     return false;

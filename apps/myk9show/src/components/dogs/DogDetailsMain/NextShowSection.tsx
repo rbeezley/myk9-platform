@@ -15,6 +15,7 @@ import { deriveEntryPresentation } from '@/services/entryDisplay/entryPresentati
 import { SELECTED_SHOW_PARAM } from '@/pages/MyEntriesPage/modules/myShowSections';
 import { toLocalDate } from '@/utils/date-format';
 import OverviewHeading from './OverviewHeading';
+import { coOwnerEntriesNote } from './coOwnerEntries';
 import { useDogSectionHref } from './useDogDetailsNavigation';
 
 interface NextShowSectionProps {
@@ -28,6 +29,7 @@ interface NextShowSectionProps {
   paymentVerified: boolean;
   /** The viewer's own dog: its entry is on their My Shows page. */
   ownEntry: boolean;
+  coOwner: boolean;
   onRetry: () => void;
   /** Retired and memorial pages list what is still on the books, not a "next show". */
   title?: string | undefined;
@@ -139,6 +141,7 @@ const NextShowSection: React.FC<NextShowSectionProps> = ({
   isError,
   paymentVerified,
   ownEntry,
+  coOwner,
   onRetry,
   title = 'Next show',
 }) => {
@@ -163,13 +166,19 @@ const NextShowSection: React.FC<NextShowSectionProps> = ({
           </Button>
         </div>
       ) : nextEntries.length === 0 ? (
-        <div className="myk9-section-card flex flex-col items-center gap-3 text-center">
-          <Clock className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
-          <p className="text-sm text-muted-foreground">No upcoming entries for {dogName}</p>
-          <Button variant="outline" className="min-h-11" asChild>
-            <Link to="/shows">Find a show</Link>
-          </Button>
-        </div>
+        coOwner ? (
+          <p className="myk9-section-card text-sm text-muted-foreground">
+            {coOwnerEntriesNote(dogName)}
+          </p>
+        ) : (
+          <div className="myk9-section-card flex flex-col items-center gap-3 text-center">
+            <Clock className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
+            <p className="text-sm text-muted-foreground">No upcoming entries for {dogName}</p>
+            <Button variant="outline" className="min-h-11" asChild>
+              <Link to="/shows">Find a show</Link>
+            </Button>
+          </div>
+        )
       ) : (
         <>
           <ShowCard
@@ -178,7 +187,10 @@ const NextShowSection: React.FC<NextShowSectionProps> = ({
             paymentVerified={paymentVerified}
             ownEntry={ownEntry}
           />
-          {laterShows > 0 && (
+          {coOwner && (
+            <p className="mt-2 text-sm text-muted-foreground">{coOwnerEntriesNote(dogName)}</p>
+          )}
+          {!coOwner && laterShows > 0 && (
             <p className="mt-2 text-sm text-muted-foreground">
               {laterShows} more upcoming {laterShows === 1 ? 'show' : 'shows'} under All shows.
             </p>

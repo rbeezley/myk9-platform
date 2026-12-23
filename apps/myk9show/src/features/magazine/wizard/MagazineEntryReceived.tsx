@@ -1,17 +1,28 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { magazineColors } from '../tokens';
+import { ClubEmblem } from '@/features/_shared/landing/ClubEmblem';
 import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
 import type { ReceiptDog } from '@/features/_shared/receiptDogs';
+import {
+  BODY,
+  DISPLAY,
+  ensureReceiptFontsLoaded,
+  GOLD,
+  GREEN,
+  INK,
+  PANEL,
+  PAPER,
+  RUST,
+  RUST_DEEP,
+} from './receiptTheme';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 //
 // Reuses the same prop shape as `HeritageEntryReceivedProps` per the
 // reconciliation notes (§"Wizard completion: prop-interface parity"). The
-// Magazine style needs no additional fields — its identity is the gradient +
-// Cormorant Garamond + Source Serif type system, all universal.
+// Magazine style adds only the club logo for its masthead.
 
 export interface MagazineEntryReceivedProps {
   showName: string;
@@ -33,45 +44,37 @@ export interface MagazineEntryReceivedProps {
   onPrintEntryBlank?: (() => void) | undefined;
   /** Staff flows: the wizard footer already carries the exits, so the card hides its own. */
   hideReturnToDashboard?: boolean | undefined;
+  /** The club's logo, as the public page shows it. */
+  logoUrl?: string | null | undefined;
 }
 
-// ─── Style constants ──────────────────────────────────────────────────────────
-//
-// Inlined so this component renders correctly inside the wizard's modal
-// without needing `magazine.css` (the wizard mounts under its own layout).
-// CSS-variable-driven styles would not pick up the wizard's host theme.
+const SERIF_ITALIC = {
+  fontFamily: DISPLAY,
+  fontStyle: 'italic',
+  fontWeight: 500,
+  fontSize: 16,
+  color: RUST_DEEP,
+} as const;
 
-const INK = magazineColors.ink;
-const PAPER = magazineColors.paper;
-const PAPER_DEEP = magazineColors.paperDeep;
-const GOLD_3 = magazineColors.gold3;
-const QUILL = magazineColors.quill;
-const MUTE = magazineColors.mute;
-const GOLD_RULE_GRADIENT = 'linear-gradient(90deg, #c9a87c, #a8814f)';
+const BUTTON = {
+  fontFamily: BODY,
+  fontWeight: 700,
+  fontSize: 16,
+  borderRadius: 0,
+  padding: '14px 18px',
+  height: 'auto',
+} as const;
 
-const DISPLAY = "'Cormorant Garamond', Georgia, serif";
-const BODY = "'Source Serif 4', Georgia, serif";
-const META = "'Inter Tight', system-ui, sans-serif";
+const RULED_ROW = {
+  display: 'grid',
+  gridTemplateColumns: '70px 1fr',
+  gap: 6,
+  alignItems: 'baseline',
+  borderBottom: `1px solid ${GOLD}`,
+  padding: '7px 0',
+} as const;
 
-/**
- * Magazine wizard final-step receipt.
- *
- * Visual contract (from `Magazine Wizard Completion.html`):
- * 1. Smallcaps kicker ("Submitted · Entry 2026-0137") in gold-3
- * 2. Cormorant Garamond heading with italic gold-3 accent on "ready"
- * 3. Italic dek (club + show + date range)
- * 4. 2px gold-gradient rule
- * 5. "Article i · The dog" smallcaps folio + dog particulars card with a
- *    dotted-gold total row at the bottom (the running fees total renders in
- *    italic gold-3 — the editorial signature)
- * 6. Two-button CTA stack (primary `Print my entry blank` on ink, secondary
- *    `Return to dashboard` ghost)
- * 7. Italic caption referencing the confirmation date
- *
- * The CTAs use shadcn `<Button>` with inline style overrides — same trick
- * Heritage uses to maintain the editorial palette without forking the
- * shared button.
- */
+/** Magazine "entry submitted" screen, styled like the public Magazine page (MYK9-3369). */
 export function MagazineEntryReceived({
   showName,
   clubName,
@@ -84,254 +87,163 @@ export function MagazineEntryReceived({
   entryBlankActions,
   onPrintEntryBlank,
   hideReturnToDashboard = false,
+  logoUrl,
 }: MagazineEntryReceivedProps) {
   const navigate = useNavigate();
+  useEffect(() => {
+    ensureReceiptFontsLoaded();
+  }, []);
 
   const kicker = registrationNumber
     ? `Submitted · ${formatConfirmationNumberLabel(registrationNumber)}`
     : 'Submitted';
 
-  // No `data-magazine` attribute here — this component renders inside the
-  // wizard's existing layout shell, which does not import `magazine.css`,
-  // so the scoped CSS selectors would not match. The visual contract is
-  // upheld entirely by inline `style` props below; adding `data-magazine`
-  // would be a misleading signal that scoped rules apply here.
   return (
-    <div
-      style={{
-        background: PAPER,
-        color: INK,
-        fontFamily: BODY,
-      }}
-    >
-      {/* ── Header ── */}
-      <div style={{ padding: '32px 28px 18px' }}>
+    <div style={{ background: PAPER, color: INK, fontFamily: BODY }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          padding: 16,
+          background: GREEN,
+          color: PAPER,
+          borderBottom: `4px double ${GOLD}`,
+        }}
+      >
+        <ClubEmblem className="h-10 w-10 shrink-0" logoUrl={logoUrl} clubName={clubName} />
+        <span style={{ fontFamily: DISPLAY, fontWeight: 600, fontSize: 19, lineHeight: 1.2 }}>
+          {clubName}
+        </span>
+      </div>
+
+      <div style={{ padding: '20px 22px' }}>
         <p
           style={{
-            fontFamily: META,
-            fontWeight: 500,
-            fontSize: '11px',
-            letterSpacing: '0.32em',
-            color: GOLD_3,
-            margin: '0 0 14px',
+            display: 'inline-block',
+            margin: 0,
+            fontWeight: 700,
+            fontSize: 12,
+            color: RUST_DEEP,
+            borderBottom: `2px solid ${RUST}`,
+            paddingBottom: 2,
           }}
         >
           {kicker}
         </p>
-
         <h2
           style={{
+            margin: '10px 0',
             fontFamily: DISPLAY,
-            fontWeight: 500,
-            fontSize: '36px',
-            letterSpacing: '-0.01em',
-            lineHeight: 1.05,
-            margin: '0 0 14px',
-            color: INK,
+            fontWeight: 600,
+            fontSize: 36,
+            lineHeight: 1.1,
+            color: GREEN,
           }}
         >
-          Your entry is <span style={{ fontStyle: 'italic', color: GOLD_3 }}>submitted</span>.
+          Your entry is <span style={{ fontStyle: 'italic', color: RUST_DEEP }}>submitted</span>.
         </h2>
 
-        <p
-          style={{
-            fontFamily: DISPLAY,
-            fontStyle: 'italic',
-            fontSize: '16px',
-            color: QUILL,
-            margin: 0,
-          }}
-        >
-          {clubName} · {showName}, {dateRange}
-        </p>
-      </div>
-
-      {/* Gold rule (full-width inside the card) */}
-      <div
-        aria-hidden="true"
-        style={{
-          height: '2px',
-          background: GOLD_RULE_GRADIENT,
-          margin: '18px 28px 0',
-        }}
-      />
-
-      {/* ── Entry detail card ── */}
-      <div
-        style={{
-          margin: '0 28px',
-          padding: '20px 0',
-          borderBottom: `1px solid ${INK}`,
-        }}
-      >
-        <p
-          style={{
-            fontFamily: META,
-            fontWeight: 500,
-            fontSize: '11px',
-            letterSpacing: '0.32em',
-            textTransform: 'uppercase',
-            color: GOLD_3,
-            margin: '0 0 8px',
-            paddingTop: '18px',
-          }}
-        >
-          Article i · {dogs.length > 1 ? 'The dogs' : 'The dog'}
-        </p>
-
-        {dogs.map(dog => (
-          <Fragment key={dog.id}>
-            <p
-              style={{
-                fontFamily: DISPLAY,
-                fontWeight: 500,
-                fontSize: '26px',
-                letterSpacing: '-0.005em',
-                lineHeight: 1.15,
-                color: INK,
-                margin: '0 0 4px',
-              }}
-            >
-              {dog.registeredName}
-            </p>
-
-            {dog.callName && (
-              <p
-                style={{
-                  fontFamily: DISPLAY,
-                  fontStyle: 'italic',
-                  fontSize: '15px',
-                  color: QUILL,
-                  margin: '0 0 14px',
-                }}
-              >
-                called &ldquo;{dog.callName}&rdquo;
-              </p>
-            )}
-
-            <p
-              style={{
-                fontFamily: BODY,
-                fontSize: '14px',
-                lineHeight: 1.6,
-                color: magazineColors.soft,
-                margin: '0 0 16px',
-              }}
-            >
-              {dog.classSummary}
-            </p>
-          </Fragment>
-        ))}
+        <dl style={{ margin: 0, fontSize: 14, borderTop: `1px solid ${GOLD}` }}>
+          {[
+            ['Show', showName],
+            ['Dates', dateRange],
+          ].map(([term, value]) => (
+            <div key={term} style={RULED_ROW}>
+              <dt style={SERIF_ITALIC}>{term}</dt>
+              <dd style={{ margin: 0, fontWeight: 700 }}>{value}</dd>
+            </div>
+          ))}
+        </dl>
 
         <div
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-            flexWrap: 'wrap',
-            columnGap: 16,
-            borderTop: `1px dotted ${magazineColors.gold2}`,
-            paddingTop: '12px',
+            background: PANEL,
+            border: `1px solid ${GOLD}`,
+            padding: '14px 16px',
+            marginTop: 16,
           }}
         >
-          <span
+          <p style={{ ...SERIF_ITALIC, margin: 0 }}>{dogs.length > 1 ? 'The dogs' : 'The dog'}</p>
+          {dogs.map(dog => (
+            <Fragment key={dog.id}>
+              <p
+                style={{
+                  margin: '2px 0 0',
+                  fontFamily: DISPLAY,
+                  fontWeight: 600,
+                  fontSize: 22,
+                  lineHeight: 1.25,
+                  color: GREEN,
+                }}
+              >
+                {dog.registeredName}
+              </p>
+              {dog.callName && (
+                <p style={{ ...SERIF_ITALIC, fontSize: 15, color: INK, margin: 0 }}>
+                  called &ldquo;{dog.callName}&rdquo;
+                </p>
+              )}
+              <p style={{ margin: '8px 0 12px', fontSize: 14, lineHeight: 1.55 }}>
+                {dog.classSummary}
+              </p>
+            </Fragment>
+          ))}
+          <div
             style={{
-              fontFamily: META,
-              fontWeight: 500,
-              fontSize: '10px',
-              letterSpacing: '0.32em',
-              color: MUTE,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'baseline',
+              flexWrap: 'wrap',
+              columnGap: 16,
+              borderTop: `1px solid ${GOLD}`,
+              paddingTop: 8,
             }}
           >
-            {totalLabel}
-          </span>
-          <span
-            style={{
-              fontFamily: DISPLAY,
-              fontStyle: 'italic',
-              fontWeight: 500,
-              fontSize: '28px',
-              color: GOLD_3,
-            }}
-          >
-            {totalFeesFormatted}
-          </span>
+            <span style={SERIF_ITALIC}>{totalLabel}</span>
+            <span style={{ fontFamily: DISPLAY, fontWeight: 600, fontSize: 30, color: RUST_DEEP }}>
+              {totalFeesFormatted}
+            </span>
+          </div>
         </div>
-      </div>
 
-      {/* ── CTAs ── */}
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '10px',
-          padding: '20px 28px 16px',
-        }}
-      >
-        {entryBlankActions ?? (
-          <Button
-            onClick={onPrintEntryBlank}
-            disabled={!onPrintEntryBlank}
-            style={{
-              background: INK,
-              color: PAPER,
-              fontFamily: DISPLAY,
-              fontStyle: 'italic',
-              fontWeight: 500,
-              fontSize: '16px',
-              border: 'none',
-              padding: '14px 18px',
-              height: 'auto',
-            }}
-            className="w-full"
-            aria-label="Print my entry blank"
-          >
-            <Download className="mr-2 h-4 w-4" />
-            Print my entry blank
-          </Button>
-        )}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 18 }}>
+          {entryBlankActions ?? (
+            <Button
+              onClick={onPrintEntryBlank}
+              disabled={!onPrintEntryBlank}
+              style={{ ...BUTTON, background: RUST, color: '#fff', border: 'none' }}
+              className="w-full"
+              aria-label="Print my entry blank"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Print my entry blank
+            </Button>
+          )}
+          {!hideReturnToDashboard && (
+            <Button
+              variant="outline"
+              onClick={() => navigate('/')}
+              style={{
+                ...BUTTON,
+                background: 'transparent',
+                color: GREEN,
+                border: `1.5px solid ${GREEN}`,
+              }}
+              className="w-full"
+              aria-label="Return to dashboard"
+            >
+              Return to dashboard
+            </Button>
+          )}
+        </div>
 
-        {!hideReturnToDashboard && (
-          <Button
-            variant="outline"
-            onClick={() => navigate('/')}
-            style={{
-              background: 'transparent',
-              color: INK,
-              fontFamily: DISPLAY,
-              fontStyle: 'italic',
-              fontWeight: 500,
-              fontSize: '16px',
-              borderColor: INK,
-              padding: '14px 18px',
-              height: 'auto',
-            }}
-            className="w-full"
-            aria-label="Return to dashboard"
-          >
-            Return to dashboard
-          </Button>
+        {fullConfirmationNote && (
+          <p style={{ margin: '12px 0 0', fontSize: 13, lineHeight: 1.6 }}>
+            {fullConfirmationNote}
+          </p>
         )}
       </div>
-
-      {/* ── Caption ── */}
-      {fullConfirmationNote && (
-        <p
-          style={{
-            textAlign: 'center',
-            padding: '14px 28px 32px',
-            fontFamily: DISPLAY,
-            fontStyle: 'italic',
-            fontSize: '15px',
-            lineHeight: 1.55,
-            color: QUILL,
-            background: PAPER_DEEP,
-            margin: 0,
-          }}
-        >
-          {fullConfirmationNote}
-        </p>
-      )}
     </div>
   );
 }

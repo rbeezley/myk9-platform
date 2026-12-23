@@ -298,3 +298,25 @@ describe('ShowExhibitorView volunteer offer (MYK9-2331)', () => {
     expect(screen.queryByTestId('volunteer-offer-bar')).not.toBeInTheDocument();
   });
 });
+
+describe('ShowExhibitorView style accent (MYK9-3365)', () => {
+  it('carries the show style into an entered exhibitor header', () => {
+    renderView({ hasUserEntries: true });
+    expect(document.querySelector('[data-show-style]')).not.toBeNull();
+  });
+
+  it.each(['monogram', 'banner'] as const)(
+    '%s keeps the entry status on the app ground, so it reads in either theme',
+    style => {
+      renderView({ hasUserEntries: true, show: { ...makeShow(), style } });
+      expect(screen.getByTestId('entry-status').parentElement?.className).toContain(
+        'bg-background'
+      );
+    }
+  );
+
+  it('leaves the header plain for someone with no entry', () => {
+    renderView({ hasUserEntries: false });
+    expect(document.querySelector('[data-show-style]')).toBeNull();
+  });
+});

@@ -11,8 +11,6 @@ import { MagazineLandingPage } from '../MagazineLandingPage';
 import type { MagazineLandingData } from '../types';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
 
-vi.mock('../../fonts', () => ({ ensureMagazineFontsLoaded: vi.fn() }));
-
 const baseData: MagazineLandingData = {
   clubName: 'Magazine Kennel Club',
   showName: 'Heartland Scent Work Classic',
@@ -109,5 +107,54 @@ describe('MagazineLandingPage — entry CTA count (MYK9-633)', () => {
       expect(link).toHaveAttribute('href', baseData.entryWizardUrl);
     }
     expect(container.querySelectorAll(`a[href="${baseData.entryWizardUrl}"]`)).toHaveLength(2);
+  });
+});
+
+describe('MagazineLandingPage, the cover (MYK9-3366)', () => {
+  const page = (city?: string) =>
+    render(
+      <MagazineLandingPage
+        show={{ id: 'show-1', name: baseData.showName, city } as never}
+        trial={null}
+        allTrials={[]}
+        hasEntryClassInventory
+        entryPendingReason={undefined}
+      />
+    );
+
+  it('sets the dates as the cover art when the show has no photograph', () => {
+    const { container } = page('Tulsa');
+
+    expect(container.querySelector('.mz-typeart__days')).toHaveTextContent('1\u20133');
+    expect(container.querySelector('.mz-typeart__month')).toHaveTextContent('August in Tulsa');
+  });
+
+  it('names only the month when the show has no city', () => {
+    const { container } = page();
+
+    expect(container.querySelector('.mz-typeart__month')).toHaveTextContent(/^August$/);
+  });
+
+  it('shows the uploaded photograph and its caption instead of the date artwork', () => {
+    Object.assign(baseData, {
+      coverImageUrl: 'https://example.com/cover.jpg',
+      coverCaption: 'Photograph by the trial committee',
+    });
+    const { container } = page('Tulsa');
+    Object.assign(baseData, { coverImageUrl: null, coverCaption: null });
+
+    const image = container.querySelector('.mz-art img');
+    expect(image).toHaveAttribute('src', 'https://example.com/cover.jpg');
+    expect(image).toHaveAttribute('alt', `${baseData.showName} cover photograph`);
+    expect(container.querySelector('.mz-art figcaption')).toHaveTextContent(
+      'Photograph by the trial committee'
+    );
+    expect(container.querySelector('.mz-typeart')).toBeNull();
+  });
+
+  it('offers no Classes link when the show has no classes to see', () => {
+    const { container } = page();
+
+    expect(container.querySelector('nav a[href*="classes"]')).toBeNull();
   });
 });

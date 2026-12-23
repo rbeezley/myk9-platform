@@ -22,9 +22,9 @@
 --      leaves the Offered list.
 --   3. withdraw_waitlist_offer_internal: withdrawing a mail-in offer ends its entry whatever its
 --      unpaid status (pending, a refunded part check, made free), takes it off the form and clears
---      its fee, so the form neither owes it nor pays it in a later cascade. When the form holds
---      money and this entry is its last, the offer stands (answered 'paid'): leaving would hide
---      the form and its money from Entry Forms, so the secretary hands the money back first.
+--      its fee, so the form neither owes it nor pays it in a later cascade. When the form has
+--      received more than its other entries owe (money recorded for this offer), the offer stands
+--      (answered 'paid'), judged under the form's lock: the secretary hands that money back first.
 --      Copied from its LATEST definition, 20261005152300 (MYK9-1001).
 --   4. Backfill: every open mail-in offer whose entry has no fee and no form gets both, as 1.
 --
@@ -328,26 +328,32 @@ BEGIN
       RETURN jsonb_build_object('result', 'paid', 'status', v_wl.status, 'notified', false);
     END IF;
 
-    -- MYK9-3406: a mail-in offer's entry leaves its form below. When the form still holds money
-    -- (a part check, or card money) and this entry is its last live one, leaving would hide the
-    -- form, and that money, from Entry Forms. So the offer stands, answered as 'paid' (money
-    -- has been recorded for it): the secretary hands the money back on the form first, then
-    -- withdraws.
+    -- MYK9-3406: a mail-in offer's entry leaves its form below. If the form has received more
+    -- money (desk net plus card) than its OTHER live entries owe, some of it was recorded for
+    -- this offer, and taking the entry off would leave that money on a form that no longer
+    -- shows it as owed (or, with no other entry, not on Entry Forms at all). The offer then
+    -- stands, answered 'paid': the secretary hands the money back on the form first. Read
+    -- under the form's lock, so two withdrawals on one form are judged one after the other.
     IF v_wl.joined_via = 'mail_in' THEN
       SELECT e.registration_id INTO v_form
         FROM public.entries e WHERE e.id = v_wl.promoted_entry_id;
-      IF v_form IS NOT NULL
-         AND EXISTS (
-           SELECT 1 FROM public.enrollments en
-            WHERE en.id = v_form
-              AND ((COALESCE(en.paid_amount, 0) - COALESCE(en.refund_amount, 0)) > 0
-                   OR en.card_covered_cents > 0))
-         AND NOT EXISTS (
-           SELECT 1 FROM public.entries o
-            WHERE o.registration_id = v_form
-              AND o.id <> v_wl.promoted_entry_id
-              AND o.deleted_at IS NULL) THEN
-        RETURN jsonb_build_object('result', 'paid', 'status', v_wl.status, 'notified', false);
+      IF v_form IS NOT NULL THEN
+        PERFORM 1 FROM public.enrollments en WHERE en.id = v_form FOR UPDATE;
+        IF (SELECT (COALESCE(en.paid_amount, 0) - COALESCE(en.refund_amount, 0)) * 100
+                   + en.card_covered_cents
+              FROM public.enrollments en WHERE en.id = v_form)
+           > (SELECT COALESCE(round(sum(o.entry_fee) * 100), 0)
+                FROM public.entries o
+               WHERE o.registration_id = v_form
+                 AND o.id <> v_wl.promoted_entry_id
+                 AND o.deleted_at IS NULL
+                 AND o.payment_status IS DISTINCT FROM 'waived'
+                 AND o.payment_status IS DISTINCT FROM 'refunded'
+                 AND o.payment_status IS DISTINCT FROM 'partial_refund'
+                 AND o.comped IS NOT TRUE
+                 AND o.refund_amount IS NULL) THEN
+          RETURN jsonb_build_object('result', 'paid', 'status', v_wl.status, 'notified', false);
+        END IF;
       END IF;
     END IF;
   END IF;

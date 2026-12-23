@@ -51,7 +51,7 @@ export function withdrawOutcomeNotice(outcome: WithdrawOfferOutcome): WithdrawOu
       return {
         tone: 'error',
         message:
-          'Money has already been recorded for this spot, so the offer cannot be withdrawn. To undo it, hand the money back on Entry Forms first.',
+          'Money has already been recorded for this spot, so the offer cannot be withdrawn. Check its entry form on Entry Forms.',
       };
     case 'not_found':
       return { tone: 'error', message: 'This offer was not found. It may have been removed.' };

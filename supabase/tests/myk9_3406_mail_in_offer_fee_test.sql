@@ -13,6 +13,7 @@
 -- F9 a mail-in offer whose part payment was refunded is withdrawn, freeing its spot
 -- F10 a mail-in offer made free is withdrawn, freeing its spot
 -- F11 a part check on a form whose only entry is the offer keeps the offer: withdraw answers 'paid'
+-- F12 money that only covers the form's other entries does not hold the offer: it is withdrawn
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -300,5 +301,46 @@ SELECT pg_temp.expect_eq(
      FROM public.waitlist_entries w JOIN public.entries e ON e.id = w.promoted_entry_id
     WHERE w.dog_id = pg_temp.id('407') AND w.class_id = pg_temp.id('302')),
   'offered/pending-payment/true', 'F11b the offer and its form stand');
+
+-- F12: two more forms. Quinn's holds a paid $25 desk entry plus a mail-in offer: money that only
+-- covers the other entry does not hold the offer. Olive's (F11) holds $10 for the offer plus a
+-- second, paid desk entry: $35 received is more than the $25 the other entry owes, still held.
+INSERT INTO public.people (id, first_name, last_name, email)
+VALUES (pg_temp.id('017'), 'Quinn', 'PaidF3406', NULL);
+INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
+VALUES (pg_temp.id('408'), 'MYK9-3406 Dog 8', 'Ocho', 'Beagle', 'active', pg_temp.id('017')),
+       (pg_temp.id('409'), 'MYK9-3406 Dog 9', 'Nueve', 'Beagle', 'active', pg_temp.id('017')),
+       (pg_temp.id('410'), 'MYK9-3406 Dog 10', 'Diez', 'Beagle', 'active', pg_temp.id('016'));
+INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
+VALUES (pg_temp.id('408'), 'AKC', 'SR34060008', true),
+       (pg_temp.id('409'), 'AKC', 'SR34060009', true),
+       (pg_temp.id('410'), 'AKC', 'SR34060010', true);
+INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status, entry_fee, payment_status, payment_method)
+VALUES (pg_temp.id('408'), pg_temp.id('303'), pg_temp.id('102'), pg_temp.id('202'), 'confirmed', 25, 'pending', 'check'),
+       (pg_temp.id('410'), pg_temp.id('303'), pg_temp.id('102'), pg_temp.id('202'), 'confirmed', 25, 'pending', 'check');
+SELECT public.record_enrollment_payment(
+  pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('017')), 'payment', 25, 'check', NULL, '5001');
+SELECT public.record_enrollment_payment(
+  pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('016')), 'payment', 25, 'check', NULL, '4002');
+INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
+VALUES (pg_temp.id('302'), NULL, pg_temp.id('409'), 4, 'mail_in');
+SELECT public.promote_waitlist_entry(
+  (SELECT w.id FROM public.waitlist_entries w WHERE w.dog_id = pg_temp.id('409') AND w.class_id = pg_temp.id('302')));
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq(
+  (SELECT public.withdraw_waitlist_offer_internal(
+     (SELECT w.id FROM public.waitlist_entries w WHERE w.dog_id = pg_temp.id('407') AND w.class_id = pg_temp.id('302')),
+     pg_temp.id('014')) ->> 'result'),
+  'paid', 'F12a money beyond the other entry''s fee still holds the offer');
+SELECT pg_temp.expect_eq(
+  (SELECT public.withdraw_waitlist_offer_internal(
+     (SELECT w.id FROM public.waitlist_entries w WHERE w.dog_id = pg_temp.id('409') AND w.class_id = pg_temp.id('302')),
+     pg_temp.id('014')) ->> 'result'),
+  'withdrawn', 'F12b money that only covers the other entry does not hold the offer');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT en.total_amount || '/' || en.payment_status FROM public.enrollments en
+    WHERE en.id = pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('017'))),
+  '2500/paid', 'F12c the form keeps its paid entry and its money');
 
 ROLLBACK;

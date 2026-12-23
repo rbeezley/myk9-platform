@@ -173,7 +173,11 @@ export const SlideOverPanel: React.FC<SlideOverPanelProps> = ({
 
   const returnFocus = useCallback(() => {
     const opener = returnFocusRef.current;
-    const usesFallback = !opener || opener === document.body;
+    // A page heading is never the opener: it was focused to announce a step (MYK9-3327).
+    const usesFallback =
+      !opener ||
+      opener === document.body ||
+      (!!fallbackRef.current && /^H[1-6]$/.test(opener.tagName));
     if (usesFallback && !(fallbackArmedRef.current && fallbackRef.current)) return;
 
     // A tick, so focus has settled after the panel's DOM was removed.

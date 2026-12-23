@@ -66,10 +66,9 @@ export interface EntryBlankOwner {
 
 /** Fee line items (§IV). */
 export interface EntryBlankFees {
-  firstEntryFee: string;
-  additionalEntryFee: string;
+  /** What checkout charges, e.g. "$30.00 per class" (MYK9-3386). */
+  entryFee: string;
   juniorHandlerFee: string;
-  mailProcessingFee: string;
   /** Pre-filled total; null in blank mode. */
   totalAmount: string | null;
   /** Pre-filled payment method; null in blank mode. */

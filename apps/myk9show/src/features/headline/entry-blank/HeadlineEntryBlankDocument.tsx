@@ -247,10 +247,8 @@ export function HeadlineEntryBlankDocument(props: EntryBlankProps) {
             <Kicker>§ 04 · Fees</Kicker>
             <Box>
               {[
-                ['First entry', props.fees.firstEntryFee],
-                ['Additional entry', props.fees.additionalEntryFee],
+                ['Entry fee', props.fees.entryFee],
                 ['Junior handler', props.fees.juniorHandlerFee],
-                ['Mail processing', props.fees.mailProcessingFee],
               ].map(([label, value]) => (
                 <View
                   key={label}

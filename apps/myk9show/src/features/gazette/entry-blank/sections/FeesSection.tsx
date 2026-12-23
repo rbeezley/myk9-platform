@@ -60,10 +60,8 @@ export function FeesSection({ fees }: { fees: EntryBlankFees }) {
         }}
       >
         <View style={{ flex: 2 }}>
-          <FeeLineRow label={`First entry — ${fees.firstEntryFee} ×`} value="$" />
-          <FeeLineRow label={`Each additional — ${fees.additionalEntryFee} ×`} value="$" />
+          <FeeLineRow label={`Entry fee — ${fees.entryFee} ×`} value="$" />
           <FeeLineRow label={`Junior handler — ${fees.juniorHandlerFee} ×`} value="$" />
-          <FeeLineRow label={`Mail-in processing — ${fees.mailProcessingFee}`} value="$" />
           <View
             style={{
               flexDirection: 'row',

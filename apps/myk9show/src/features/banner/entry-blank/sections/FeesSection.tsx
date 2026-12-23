@@ -60,18 +60,12 @@ export function FeesSection({
             justifyContent: 'space-between',
           }}
         >
-          <FeeRow label={`First entry · ${fees.firstEntryFee}`} value="$ ______" flag={flag} />
-          <FeeRow
-            label={`Additional · ${fees.additionalEntryFee} each`}
-            value="$ ______"
-            flag={flag}
-          />
+          <FeeRow label={`Entry fee · ${fees.entryFee}`} value="$ ______" flag={flag} />
           <FeeRow
             label={`Junior handler · ${fees.juniorHandlerFee}`}
             value="$ ______"
             flag={flag}
           />
-          <FeeRow label={`Mail-in · ${fees.mailProcessingFee}`} value="$ ______" flag={flag} />
         </View>
 
         <View

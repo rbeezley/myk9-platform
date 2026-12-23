@@ -210,7 +210,11 @@ begin
         from private.entry_results_caller_context() c) is distinct from true then
     raise exception 'FAIL C.5 results context omits the judge''s class';
   end if;
-  raise notice 'PASS C.4-C.5';
+  if private.can_judge_score_show('00000000-0000-0000-0000-000003438031',
+                                  '00000000-0000-0000-0000-000003438052') then
+    raise exception 'FAIL C.7 class check accepted a show the class is not in';
+  end if;
+  raise notice 'PASS C.4-C.5, C.7';
 end;
 $$;
 
@@ -241,15 +245,74 @@ select pg_temp.expect('D.0 an entry cannot name another show''s class', $q$
 select pg_temp.expect('D.0b an entry cannot move to a show its class is not in', $q$
   update public.entries set show_id = '00000000-0000-0000-0000-000003438031'
    where id = '00000000-0000-0000-0000-000003438071'$q$, '23514');
-select pg_temp.expect('D.0c a class with entries cannot move to another show', $q$
+-- Each thing a move could leave behind, alone, so no guard can hide another's absence.
+insert into public.trials (id, show_id, name, date) values
+  ('00000000-0000-0000-0000-000003438043', '00000000-0000-0000-0000-000003438032', 'Entry only', current_date),
+  ('00000000-0000-0000-0000-000003438044', '00000000-0000-0000-0000-000003438032', 'Trial judge only', current_date),
+  ('00000000-0000-0000-0000-000003438045', '00000000-0000-0000-0000-000003438032', 'Class judge only', current_date);
+insert into public.classes (id, trial_id, name, status) values
+  ('00000000-0000-0000-0000-000003438054', '00000000-0000-0000-0000-000003438043', 'Entry only', 'upcoming'),
+  ('00000000-0000-0000-0000-000003438055', '00000000-0000-0000-0000-000003438045', 'Judge only', 'upcoming');
+insert into public.entries (
+  id, dog_id, class_id, show_id, trial_id, handler_id, entry_status, payment_status, entry_fee
+) values
+  ('00000000-0000-0000-0000-000003438073', '00000000-0000-0000-0000-000003438061',
+   '00000000-0000-0000-0000-000003438054', '00000000-0000-0000-0000-000003438032',
+   '00000000-0000-0000-0000-000003438043', '00000000-0000-0000-0000-000003438013',
+   'confirmed', 'paid', 25);
+insert into public.judge_assignments (person_id, show_id, trial_id, class_id, status) values
+  ('00000000-0000-0000-0000-000003438012', '00000000-0000-0000-0000-000003438032',
+   '00000000-0000-0000-0000-000003438044', null, 'confirmed'),
+  ('00000000-0000-0000-0000-000003438012', '00000000-0000-0000-0000-000003438032',
+   null, '00000000-0000-0000-0000-000003438055', 'confirmed');
+
+select pg_temp.expect('D.0c a class with only an entry cannot move to another show', $q$
   update public.classes set trial_id = '00000000-0000-0000-0000-000003438041'
-   where id = '00000000-0000-0000-0000-000003438052'$q$, '23514');
-select pg_temp.expect('D.0d a trial with entries cannot move to another show', $q$
+   where id = '00000000-0000-0000-0000-000003438054'$q$, '23514');
+select pg_temp.expect('D.0d a class with only a judge cannot move to another show', $q$
+  update public.classes set trial_id = '00000000-0000-0000-0000-000003438041'
+   where id = '00000000-0000-0000-0000-000003438055'$q$, '23514');
+select pg_temp.expect('D.0e a trial with only an entry cannot move to another show', $q$
   update public.trials set show_id = '00000000-0000-0000-0000-000003438031'
-   where id = '00000000-0000-0000-0000-000003438042'$q$, '23514');
-select pg_temp.expect('D.0e a class with nothing attached can still move', $q$
+   where id = '00000000-0000-0000-0000-000003438043'$q$, '23514');
+select pg_temp.expect('D.0f a trial with only a trial judge cannot move to another show', $q$
+  update public.trials set show_id = '00000000-0000-0000-0000-000003438031'
+   where id = '00000000-0000-0000-0000-000003438044'$q$, '23514');
+select pg_temp.expect('D.0g a trial with only a class judge cannot move to another show', $q$
+  update public.trials set show_id = '00000000-0000-0000-0000-000003438031'
+   where id = '00000000-0000-0000-0000-000003438045'$q$, '23514');
+
+-- Writers hold the move lock shared and movers hold it exclusive, both until commit.
+create or replace function pg_temp.holds_move_lock(p_mode text) returns boolean language sql as $$
+  select exists (
+    select 1 from pg_locks l, hashtextextended('myk9.show_scope_move', 0) k
+     where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.objsubid = 1
+       and l.classid::bigint = ((k >> 32) & 4294967295)
+       and l.objid::bigint = (k & 4294967295)
+       and l.mode = p_mode);
+$$;
+do $$
+begin
+  if not pg_temp.holds_move_lock('ShareLock') then
+    raise exception 'FAIL D.0h an entry or assignment write took no move lock';
+  end if;
+  if pg_temp.holds_move_lock('ExclusiveLock') then
+    raise exception 'FAIL D.0h the exclusive move lock is held before any move succeeded';
+  end if;
+  raise notice 'PASS D.0h';
+end;
+$$;
+select pg_temp.expect('D.0i a class with nothing attached can still move', $q$
   update public.classes set trial_id = '00000000-0000-0000-0000-000003438041'
    where id = '00000000-0000-0000-0000-000003438053'$q$, 'ok');
+do $$
+begin
+  if not pg_temp.holds_move_lock('ExclusiveLock') then
+    raise exception 'FAIL D.0j a class move took no move lock';
+  end if;
+  raise notice 'PASS D.0j';
+end;
+$$;
 update public.classes set trial_id = '00000000-0000-0000-0000-000003438042'
  where id = '00000000-0000-0000-0000-000003438053';
 

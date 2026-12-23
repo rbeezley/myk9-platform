@@ -12,8 +12,10 @@
 -- A row with no show_id is left as it was: it names no show, so the class decides. The write
 -- policies require a show_id the caller manages, so staff cannot store such a row.
 --
--- Also: an entry refuses a class from another show, a class or trial move cannot leave an entry or
--- assignment behind in another show, and refresh_class_scoring_state_authorized holds a judge passcode to that judge's classes.
+-- 3. An entry refuses a class from another show, and a class or trial move cannot leave an entry or
+--    assignment behind in another show. Writers and movers share one advisory lock, so neither can
+--    check before the other commits.
+-- 4. refresh_class_scoring_state_authorized also holds a judge passcode to that judge's classes.
 --
 -- Each function is re-created from its latest definition; only the authorization checks change.
 -- CREATE OR REPLACE keeps the existing owners and grants.
@@ -29,6 +31,9 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
+  -- Shared with other writers, exclusive against a class or trial move until commit.
+  PERFORM pg_advisory_xact_lock_shared(hashtextextended('myk9.show_scope_move', 0));
+
   IF NEW.show_id IS NOT NULL AND NEW.class_id IS NOT NULL AND NOT EXISTS (
     SELECT 1
       FROM public.classes c
@@ -91,6 +96,7 @@ BEGIN
         JOIN public.classes c ON c.id = ja.class_id
         JOIN public.trials t ON t.id = c.trial_id AND t.show_id = coalesce(ja.show_id, t.show_id)
        WHERE ja.person_id = v_person_id
+         AND t.show_id = p_show_id
          AND ja.class_id = p_class_id
          AND ja.status IN ('confirmed', 'invited')
     );
@@ -952,6 +958,8 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
+  PERFORM pg_advisory_xact_lock_shared(hashtextextended('myk9.show_scope_move', 0));
+
   IF NOT EXISTS (
     SELECT 1
       FROM public.classes c
@@ -983,6 +991,9 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
+  -- Waits for open entry and assignment writes; the check below then sees them.
+  PERFORM pg_advisory_xact_lock(hashtextextended('myk9.show_scope_move', 0));
+
   IF EXISTS (
     SELECT 1 FROM public.entries e
       JOIN public.trials t ON t.id = NEW.trial_id
@@ -1014,6 +1025,9 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
+  -- Waits for open entry and assignment writes; the check below then sees them.
+  PERFORM pg_advisory_xact_lock(hashtextextended('myk9.show_scope_move', 0));
+
   IF EXISTS (
     SELECT 1 FROM public.classes c
       JOIN public.entries e ON e.class_id = c.id

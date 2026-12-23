@@ -334,6 +334,10 @@ BEGIN
     -- shows it as owed (or, with no other entry, not on Entry Forms at all). The offer then
     -- stands, answered 'paid': the secretary hands the money back on the form first. Read
     -- under the form's lock, so two withdrawals on one form are judged one after the other.
+    -- "Other entries owe" counts what enrollment_owed_cents counts plus the entries only the
+    -- form's own refund turned 'refunded' (enrollment_reopen_cents' rule): a desk refund on
+    -- the form cascades 'refunded' to every desk entry on it, so handing back the offer's
+    -- part check must not make the other entries' fees look unowed (Codex round 4).
     IF v_wl.joined_via = 'mail_in' THEN
       SELECT e.registration_id INTO v_form
         FROM public.entries e WHERE e.id = v_wl.promoted_entry_id;
@@ -347,11 +351,13 @@ BEGIN
                WHERE o.registration_id = v_form
                  AND o.id <> v_wl.promoted_entry_id
                  AND o.deleted_at IS NULL
-                 AND o.payment_status IS DISTINCT FROM 'waived'
-                 AND o.payment_status IS DISTINCT FROM 'refunded'
-                 AND o.payment_status IS DISTINCT FROM 'partial_refund'
                  AND o.comped IS NOT TRUE
-                 AND o.refund_amount IS NULL) THEN
+                 AND o.refund_amount IS NULL
+                 AND (COALESCE(o.payment_status, '') NOT IN ('waived', 'refunded', 'partial_refund')
+                      OR (o.payment_status = 'refunded'
+                          AND o.refund_origin = 'enrollment'
+                          AND o.refunded_at IS NULL
+                          AND NOT private.entry_is_card_paid(o.id, o.refund_amount)))) THEN
           RETURN jsonb_build_object('result', 'paid', 'status', v_wl.status, 'notified', false);
         END IF;
       END IF;

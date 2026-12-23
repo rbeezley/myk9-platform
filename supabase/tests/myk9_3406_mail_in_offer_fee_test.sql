@@ -14,6 +14,7 @@
 -- F10 a mail-in offer made free is withdrawn, freeing its spot
 -- F11 a part check on a form whose only entry is the offer keeps the offer: withdraw answers 'paid'
 -- F12 money that only covers the form's other entries does not hold the offer: it is withdrawn
+--     (also after the offer's part check is refunded on a shared form, which cascades 'refunded')
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -342,5 +343,23 @@ SELECT pg_temp.expect_eq(
   (SELECT en.total_amount || '/' || en.payment_status FROM public.enrollments en
     WHERE en.id = pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('017'))),
   '2500/paid', 'F12c the form keeps its paid entry and its money');
+
+-- F12d: the secretary hands Olive's $10 back. The refund cascades 'refunded' to both desk
+-- entries on her form, but the other entry's $25 is still what the remaining money is for,
+-- so the retry withdraws the offer without refunding the unrelated $25.
+SELECT public.record_enrollment_payment(
+  pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('016')), 'refund', 10, 'check', NULL, '4003');
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq(
+  (SELECT public.withdraw_waitlist_offer_internal(
+     (SELECT w.id FROM public.waitlist_entries w WHERE w.dog_id = pg_temp.id('407') AND w.class_id = pg_temp.id('302')),
+     pg_temp.id('014')) ->> 'result'),
+  'withdrawn', 'F12d after the offer''s $10 is refunded on a shared form, the withdrawal goes through');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT e.entry_status || '/' || (e.registration_id IS NULL)::text
+     FROM public.waitlist_entries w JOIN public.entries e ON e.id = w.promoted_entry_id
+    WHERE w.dog_id = pg_temp.id('407') AND w.class_id = pg_temp.id('302')),
+  'promotion-expired/true', 'F12e the withdrawn offer leaves Olive''s form');
 
 ROLLBACK;

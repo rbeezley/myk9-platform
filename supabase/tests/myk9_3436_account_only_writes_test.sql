@@ -50,8 +50,7 @@ GRANT EXECUTE ON FUNCTION pg_temp.act_as(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION pg_temp.act_as_passcode(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION pg_temp.refused(text, text) TO authenticated;
 
--- Users: ...101 a real account, ...102 a passcode session, ...103 an anonymous user that
--- already holds a people row (so the refusal does not rest on the missing row alone).
+-- Users: ...101 a real account, ...102 a passcode session.
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
@@ -61,14 +60,9 @@ INSERT INTO auth.users (
    'authenticated', 'authenticated', 'myk9-3436-real@example.test', '', now(), now(), now(),
    '{}', '{}', false, false, false),
   ('00000000-0000-0000-0000-000034360102', '00000000-0000-0000-0000-000000000000',
-   'authenticated', 'authenticated', NULL, '', NULL, now(), now(), '{}', '{}', false, false, true),
-  ('00000000-0000-0000-0000-000034360103', '00000000-0000-0000-0000-000000000000',
    'authenticated', 'authenticated', NULL, '', NULL, now(), now(), '{}', '{}', false, false, true);
 
 DELETE FROM public.people WHERE auth_user_id = '00000000-0000-0000-0000-000034360101';
-INSERT INTO public.people (id, first_name, last_name, auth_user_id) VALUES
-  ('00000000-0000-0000-0000-000034360013', 'Legacy', 'Anonymous',
-   '00000000-0000-0000-0000-000034360103');
 INSERT INTO public.people (id, first_name, last_name) VALUES
   ('00000000-0000-0000-0000-000034360012', 'Dog', 'Owner');
 
@@ -127,12 +121,72 @@ SELECT pg_temp.refused('issuing a calendar feed token', $q$
 SELECT pg_temp.refused('requesting a club with no people row', $q$
   SELECT public.request_new_club('MYK9-3436 No Row', '{"AKC":"1"}'::jsonb) $q$);
 
-SELECT pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360103');
-SELECT pg_temp.refused('requesting a club with a people row', $q$
-  SELECT public.request_new_club('MYK9-3436 With Row', '{"AKC":"1"}'::jsonb) $q$);
+SELECT pg_temp.refused('setting notification preferences', $q$
+  SELECT public.set_my_notification_preferences(p_push_enabled => true) $q$);
 SELECT pg_temp.refused('creating an exhibitor profile', $q$
   INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
-  VALUES ('00000000-0000-0000-0000-000034360013', '00000000-0000-0000-0000-000034360103') $q$);
+  VALUES ('00000000-0000-0000-0000-000034360012', '00000000-0000-0000-0000-000034360102') $q$);
+
+-- Person-keyed functions find no person for this session. Each must fail.
+DO $$
+DECLARE
+  v_sql text;
+  v_failed boolean;
+BEGIN
+  FOREACH v_sql IN ARRAY ARRAY[
+    $q$SELECT public.submit_role_request('secretary', 'club',
+         '00000000-0000-0000-0000-000034360020', NULL, NULL)$q$,
+    $q$SELECT public.submit_club_membership_request(
+         '00000000-0000-0000-0000-000034360020', NULL)$q$,
+    $q$SELECT public.create_dog_with_registrations('{"name":"x"}'::jsonb, '[]'::jsonb)$q$,
+    $q$SELECT public.update_person_details(
+         '00000000-0000-0000-0000-000034360012', '{"first_name":"x"}'::jsonb, '{}'::jsonb, false)$q$,
+    $q$SELECT public.update_person_details_versioned(
+         '00000000-0000-0000-0000-000034360012', 1, '{"first_name":"x"}'::jsonb, '{}'::jsonb)$q$,
+    $q$SELECT public.follow_club('00000000-0000-0000-0000-000034360020')$q$,
+    $q$SELECT public.offer_to_volunteer('00000000-0000-0000-0000-000034360021')$q$,
+    $q$SELECT public.withdraw_volunteer_offer('00000000-0000-0000-0000-000034360021')$q$,
+    $q$SELECT public.record_club_follow_intent('00000000-0000-0000-0000-000034360021', true)$q$,
+    $q$SELECT public.reserve_askq_query('x')$q$,
+    $q$SELECT public.claim_my_push_subscription('https://example.test/push', 'k', 'a')$q$
+  ] LOOP
+    v_failed := false;
+    BEGIN
+      EXECUTE v_sql;
+    EXCEPTION WHEN raise_exception OR insufficient_privilege OR invalid_parameter_value
+                OR no_data_found THEN
+      v_failed := true;
+      RAISE NOTICE 'PASS MYK9-3436 refused (%): %', SQLSTATE, v_sql;
+    END;
+    IF NOT v_failed THEN
+      RAISE EXCEPTION 'FAIL MYK9-3436: accepted: %', v_sql;
+    END IF;
+  END LOOP;
+  -- submit_signup_role_requests returns quietly for a caller with no person.
+  PERFORM public.submit_signup_role_requests('["secretary"]'::jsonb);
+END;
+$$;
+
+RESET ROLE;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.role_requests
+              WHERE auth_user_id = '00000000-0000-0000-0000-000034360102') THEN
+    RAISE EXCEPTION 'FAIL MYK9-3436: a role request was filed';
+  END IF;
+END;
+$$;
+
+-- No writer can give an anonymous user a people row, not even the table owner.
+SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '', true);
+SELECT pg_temp.refused('linking a person to an anonymous user on insert', $q$
+  INSERT INTO public.people (first_name, last_name, auth_user_id)
+  VALUES ('No', 'Account', '00000000-0000-0000-0000-000034360102') $q$);
+SELECT pg_temp.refused('linking a person to an anonymous user on update', $q$
+  UPDATE public.people SET auth_user_id = '00000000-0000-0000-0000-000034360102'
+   WHERE id = '00000000-0000-0000-0000-000034360012' $q$);
+SET LOCAL ROLE authenticated;
 
 -- B. The ringside flow.
 SELECT pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
@@ -222,8 +276,8 @@ BEGIN
 END;
 $$;
 
--- D2. Every VOLATILE function a signed-in session can call either checks for an anonymous
---     session itself or is listed below.
+-- D2. Every VOLATILE function a signed-in session can call is on exactly one list below,
+--     and no listed name has a second signature.
 DO $$
 DECLARE
   -- A passcode session is meant to call these.
@@ -234,7 +288,8 @@ DECLARE
     'unfollow_club_by_token', 'upsert_ringside_session'
   ];
   -- Closed to a passcode session: each needs a people row or a role, which an anonymous
-  -- user cannot get, or writes only to a table guarded by require_account_for_write.
+  -- user cannot hold, or has nothing of its own to change, or writes to a table guarded
+  -- by require_account_for_write.
   -- Before adding a name, confirm one of those is true.
   v_account CONSTANT text[] := ARRAY[
     'add_club_admin_by_email', 'add_to_waitlist', 'admin_grant_entitlement',
@@ -277,6 +332,11 @@ DECLARE
     'update_show_style', 'withdraw_entry_draw_request', 'withdraw_own_entry',
     'withdraw_result_submission'
   ];
+  -- Refuse an anonymous session in their own body (exercised in section A).
+  v_self CONSTANT text[] := ARRAY[
+    'claim_my_push_subscription', 'follow_club', 'offer_to_volunteer',
+    'record_club_follow_intent', 'reserve_askq_query', 'withdraw_volunteer_offer'
+  ];
   v_unknown text;
 BEGIN
   SELECT string_agg(p.proname, ', ' ORDER BY p.proname)
@@ -289,8 +349,10 @@ BEGIN
      AND pg_catalog.has_function_privilege('authenticated', p.oid, 'execute')
      AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
                       WHERE d.objid = p.oid AND d.deptype = 'e')
-     AND p.prosrc !~* 'is_real_account|is_anonymous'
-     AND p.proname <> ALL (v_passcode || v_account);
+     AND (p.proname <> ALL (v_passcode || v_account || v_self)
+          -- A new overload of a listed name has not been classified.
+          OR (SELECT count(*) FROM pg_catalog.pg_proc o
+               WHERE o.pronamespace = p.pronamespace AND o.proname = p.proname) > 1);
   IF v_unknown IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL MYK9-3436: unclassified functions: %', v_unknown;
   END IF;

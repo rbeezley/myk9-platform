@@ -6,6 +6,41 @@
 -- pinned by supabase/tests/myk9_3436_account_only_writes_test.sql, which fails
 -- when a new write path appears without one.
 
+-- 0. An anonymous user never holds a people row. Everything keyed on a person
+--    (roles, profiles, entries, dogs, requests) rests on this one rule, so it is
+--    enforced on the row itself, whoever writes it.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.people p
+               JOIN auth.users u ON u.id = p.auth_user_id
+              WHERE u.is_anonymous) THEN
+    RAISE EXCEPTION 'MYK9-3436: an anonymous user already holds a people row';
+  END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION private.refuse_anonymous_person_link()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM auth.users u WHERE u.id = NEW.auth_user_id AND u.is_anonymous) THEN
+    RAISE EXCEPTION 'Sign in with an account to do this' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.refuse_anonymous_person_link() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER refuse_anonymous_person_link
+  BEFORE INSERT OR UPDATE OF auth_user_id ON public.people
+  FOR EACH ROW
+  WHEN (NEW.auth_user_id IS NOT NULL)
+  EXECUTE FUNCTION private.refuse_anonymous_person_link();
+
 -- 1. Direct writes. A restrictive policy narrows whatever the permissive ones
 --    allow, on every public table that has a write policy a signed-in session
 --    can reach. SECURITY DEFINER functions are not affected (section 2).
@@ -77,6 +112,10 @@ CREATE TRIGGER require_account_for_write
 
 CREATE TRIGGER require_account_for_write
   BEFORE INSERT ON public.calendar_feed_tokens
+  FOR EACH ROW EXECUTE FUNCTION private.require_account_for_write();
+
+CREATE TRIGGER require_account_for_write
+  BEFORE INSERT ON public.notification_preferences
   FOR EACH ROW EXECUTE FUNCTION private.require_account_for_write();
 
 -- A passcode session reports problems for its own show, which the function

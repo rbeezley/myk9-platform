@@ -54,7 +54,10 @@ const logResultSchema = z.object({
   section: z.string().optional(),
   // MYK9-3390: nothing is preselected, so a result is only what the owner says happened.
   resultStatus: z.string().min(1, 'Choose what happened'),
-  placement: z.string().optional(),
+  placement: z
+    .string()
+    .regex(/^([1-9]\d*)?$/, 'Placement is 1 or higher')
+    .optional(),
   judge: z.string().optional(),
   location: z.string().optional(),
   searchMin: z.string().optional(),
@@ -357,7 +360,7 @@ const LogResultForm: React.FC = () => {
         </div>
       </FormField>
 
-      <FormField label="Placement" fieldId="placement">
+      <FormField label="Placement" fieldId="placement" error={form.getError('placement')}>
         <Input
           id="placement"
           type="number"

@@ -11,6 +11,7 @@ import type { LevelsForElements } from '@/features/registries/elementLevels';
 import { resolveConfiguredRegistryId } from '@/features/registries/helpers';
 import type { RegistryId } from '@/features/registries/types';
 import {
+  byTrialOrder,
   countLegsByElement,
   countsTowardChampion,
   dropRepeatedHandEntries,
@@ -261,7 +262,7 @@ export function computeTitleProgress(
   }
   // Sort each bucket by date
   for (const [, bucket] of legIndex) {
-    bucket.sort((a, b) => a.trial_date.localeCompare(b.trial_date));
+    bucket.sort(byTrialOrder);
   }
 
   // Build a map of titleId → TitleProgressResult for cross-referencing
@@ -389,8 +390,7 @@ export function computeTitleProgress(
     });
   }
 
-  // Step 4: Titles with legs in each of several elements (UKC champions, then grand champions,
-  // which count from the champion title, so sort order matters).
+  // Step 4: multi-element titles. Sort order matters: a grand champion counts from the champion.
   const multiElement = titles
     .filter(t => t.required_legs > 0 && t.required_elements.length > 1)
     .sort((a, b) => a.sort_order - b.sort_order);

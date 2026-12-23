@@ -2,6 +2,7 @@
  * MYK9-3388: UKC champion and grand champion titles need their legs in each element
  * (Nosework rulebook Ch. 5 §5 and §6), not a total across elements.
  */
+import { countLegsByElement, isLaterTrial } from '../titleLegRules';
 import { describe, it, expect } from 'vitest';
 import { computeTitleProgress, type QualifyingLeg } from '../titleEngine';
 import type { SportTitleRow } from '@/types/sport-template-types';
@@ -133,5 +134,52 @@ describe('UKC champion legs are B section passes after the earlier title (MYK9-3
       champion([...numbered, extra({ trial_date: '2026-01-02', trial_number })]).earnedLegs;
     expect(sameDay('2')).toBe(1);
     expect(sameDay('1')).toBe(0);
+  });
+});
+
+describe('same-day trial order, however the legs arrive (MYK9-3391)', () => {
+  const leg = (id: string, element: string, trial_number: string): QualifyingLeg => ({
+    ...legs(element, 1)[0]!,
+    id,
+    trial_id: id,
+    trial_number,
+  });
+
+  // myK9 results are read newest first, so Trial 2 arrives before Trial 1.
+  it('orders two trials of one day by their labelled number', () => {
+    expect(isLaterTrial(leg('b', 'Container', 'Trial 2'), leg('a', 'Container', 'Trial 1'))).toBe(
+      true
+    );
+    const titles: SportTitleRow[] = [
+      {
+        ...NNCH,
+        id: 'NC',
+        abbreviation: 'NC',
+        title_type: 'element',
+        required_legs: 1,
+        required_elements: ['Container'],
+      },
+      {
+        ...NNCH,
+        prerequisite_title_id: 'NC',
+        required_legs: 1,
+        required_elements: ['Container', 'Interior'],
+      },
+    ];
+    const champion = computeTitleProgress(
+      [leg('b', 'Container', 'Trial 2'), leg('a', 'Container', 'Trial 1')],
+      titles,
+      ['Novice'],
+      { distinctTrials: true }
+    ).find(t => t.abbreviation === 'NNCH')!;
+    expect(champion.earnedLegs).toBe(1);
+  });
+
+  it('completes a multi-element title on its latest trial, not its last element', () => {
+    const { matchingLegs } = countLegsByElement(
+      { required_legs: 2, required_elements: ['Container', 'Interior'] },
+      element => [leg(element, element, element === 'Container' ? 'Trial 2' : 'Trial 1')]
+    );
+    expect(matchingLegs.map(l => l.element)).toEqual(['Interior', 'Container']);
   });
 });

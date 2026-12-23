@@ -32,8 +32,16 @@ export function onePerTrial(legs: QualifyingLeg[]): QualifyingLeg[] {
   });
 }
 
+/** `trials.trial_number` is text: "1" or "Trial 1". NaN when there is none. */
 function trialNumberOf(leg: QualifyingLeg): number {
-  return Number.parseInt(leg.trial_number ?? '', 10);
+  return Number.parseInt(leg.trial_number?.match(/\d+/)?.[0] ?? '', 10);
+}
+
+/** Oldest first; myK9 results arrive newest first, so two trials of one day need their number. */
+export function byTrialOrder(a: QualifyingLeg, b: QualifyingLeg): number {
+  return (
+    a.trial_date.localeCompare(b.trial_date) || (trialNumberOf(a) || 0) - (trialNumberOf(b) || 0)
+  );
 }
 
 /**
@@ -81,6 +89,6 @@ export function countLegsByElement(
     matchingLegs.push(...counted);
     return { element, earned: counted.length, required };
   });
-  matchingLegs.sort((a, b) => a.trial_date.localeCompare(b.trial_date));
+  matchingLegs.sort(byTrialOrder);
   return { matchingLegs, elementProgress };
 }

@@ -74,9 +74,9 @@ test.describe('Show presence — live Realtime', () => {
       const showUrl = await openFirstShow(sec);
       await ex.goto(showUrl, { waitUntil: 'domcontentloaded' });
 
-      // Secretary (staff) sees everyone; exhibitor sees staff — so each sees ≥2.
-      // Generous timeout for Realtime convergence.
-      await expect(sec.locator(PLURAL)).toBeVisible({ timeout: 20000 });
+      // The show header leaves the secretary's own badge out (MYK9-3428), so she sees the
+      // exhibitor alone; the exhibitor sees staff and herself. Generous timeout for Realtime.
+      await expect(sec.locator('[aria-label$=" here"]')).toBeVisible({ timeout: 20000 });
       await expect(ex.locator(PLURAL)).toBeVisible({ timeout: 20000 });
     } finally {
       await ctxSec.close();

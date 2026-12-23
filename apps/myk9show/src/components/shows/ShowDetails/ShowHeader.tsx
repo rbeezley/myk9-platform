@@ -142,7 +142,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             </Badge>
           )}
         </div>
-        <p
+        <div
           className={cn(
             'mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs',
             !accent && 'text-muted-foreground'
@@ -182,7 +182,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             ) : (
               status
             ))}
-        </p>
+        </div>
       </div>
       {/* On a phone the device line takes its own row under the status line, unless it is only
           the quiet "Saved" (MYK9-3428), which sits on the name row beside the menu. */}

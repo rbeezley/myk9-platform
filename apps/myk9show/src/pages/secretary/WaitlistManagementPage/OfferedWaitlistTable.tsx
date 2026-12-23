@@ -6,9 +6,11 @@
  */
 
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Dog, Send, Undo2 } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Dog, Receipt, Send, Undo2 } from 'lucide-react';
+import { getEntryManagementHref } from '@/features/entry-operations/entryAttentionRoutes';
 import { DataTable, type ColumnDef } from '@/components/ui/data-table';
 import { formatOfferDeadline } from '@/lib/format/offerDeadline';
 import { waitlistDogName } from './spotEntry';
@@ -16,6 +18,7 @@ import { formatTrialLabel } from './trialLabel';
 import type { ActionDialogState, WaitlistOffer } from './types';
 
 interface OfferedWaitlistTableProps {
+  showId: string;
   offers: WaitlistOffer[];
   onSetActionDialog: (state: ActionDialogState) => void;
   /** Withdraw is online only, like Offer Spot and Remove (MYK9-1005). */
@@ -36,6 +39,7 @@ function describeOfferPayment(offer: WaitlistOffer, now: Date): string {
 }
 
 function buildColumns(
+  showId: string,
   now: Date,
   offline: boolean,
   onWithdraw: (offer: WaitlistOffer) => void
@@ -103,6 +107,16 @@ function buildColumns(
       cell: ({ row }) =>
         row.original.promoted_entry_paid ? null : (
           <div className="flex flex-wrap items-center gap-2">
+            {/* MYK9-3406: a mailed check is recorded on the entry's form, on Entry Forms. */}
+            {row.original.joined_via === 'mail_in' && row.original.promoted_entry_id && (
+              <Link
+                to={getEntryManagementHref({ showId, entryId: row.original.promoted_entry_id })}
+                className={buttonVariants({ variant: 'default' })}
+              >
+                <Receipt className="mr-1 h-4 w-4" />
+                Record check
+              </Link>
+            )}
             <Button variant="outline" disabled={offline} onClick={() => onWithdraw(row.original)}>
               <Undo2 className="mr-1 h-4 w-4" />
               Withdraw offer
@@ -122,6 +136,7 @@ function buildColumns(
 }
 
 export function OfferedWaitlistTable({
+  showId,
   offers,
   onSetActionDialog,
   offline = false,
@@ -133,10 +148,10 @@ export function OfferedWaitlistTable({
   const at = now ?? drawnAt;
   const columns = useMemo(
     () =>
-      buildColumns(at, offline, offer =>
+      buildColumns(showId, at, offline, offer =>
         onSetActionDialog({ open: true, action: 'withdraw', entry: offer })
       ),
-    [at, offline, onSetActionDialog]
+    [showId, at, offline, onSetActionDialog]
   );
 
   return (

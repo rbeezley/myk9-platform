@@ -56,6 +56,7 @@ const h = vi.hoisted(() => {
       updated_at: '2026-10-05T15:00:00Z',
       dog: { id: 'dog-o1', name: 'Bolt', call_name: 'Bolt' },
       class: { id: 'c1', name: 'Novice A', class_number: null, max_entries: null },
+      promoted_entry_id: null,
       promoted_entry_paid: false,
       trial_timezone: 'America/Chicago',
       trial_name: 'Trial 1',
@@ -485,6 +486,26 @@ describe('WaitlistManagementPage offers', () => {
     expect(group.queryByText(/closing/)).not.toBeInTheDocument();
     expect(group.queryByText('Sat, Jan 3, 9:00 AM CST')).not.toBeInTheDocument();
     expect(group.getByText('No automatic deadline')).toBeInTheDocument();
+  });
+
+  // MYK9-3406: a mailed check is recorded on the entry's form, so the row links to it there.
+  it('links a mail-in offer to its entry form to record the check', async () => {
+    h.offers = [h.offer({ joined_via: 'mail_in', promoted_entry_id: 'entry-77' })];
+    render(<WaitlistManagementPage showId="show-1" />);
+    const group = within(await offeredGroup());
+
+    expect(group.getByRole('link', { name: /Record check/ })).toHaveAttribute(
+      'href',
+      '/shows/show-1/entries?entry=entry-77'
+    );
+  });
+
+  it('offers no Record check link on an online offer, which is paid by card', async () => {
+    h.offers = [h.offer({ promoted_entry_id: 'entry-78' })];
+    render(<WaitlistManagementPage showId="show-1" />);
+    const group = within(await offeredGroup());
+
+    expect(group.queryByRole('link', { name: /Record check/ })).not.toBeInTheDocument();
   });
 
   it('keeps the online offer deadline in the Offered table', async () => {

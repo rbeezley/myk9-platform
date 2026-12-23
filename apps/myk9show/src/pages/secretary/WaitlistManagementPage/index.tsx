@@ -306,6 +306,7 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
 
       {offers.length > 0 && (
         <OfferedWaitlistTable
+          showId={showId}
           offers={offers}
           onSetActionDialog={setActionDialog}
           offline={isOffline}

@@ -97,6 +97,8 @@ export interface ClassWithWaitlistCount {
  * resolved.
  */
 export interface WaitlistOffer extends WaitlistEntry {
+  /** The entry the offer created; a mail-in offer's check is recorded on its entry form (MYK9-3406). */
+  promoted_entry_id: string | null;
   promoted_entry_paid: boolean;
   trial_timezone: string | null;
   /** Which trial: shows repeat a class across trials, so the class name alone is ambiguous. */
@@ -175,6 +177,7 @@ export const getWaitlistOffersByClass = async (classId: string) => {
         // The same class name the queue cards show.
         class:
           mapped.class && cls ? { ...mapped.class, name: waitlistClassDisplayName(cls) } : null,
+        promoted_entry_id: offer.promotedEntryId ?? null,
         promoted_entry_paid: promotedEntry?.paymentStatus === 'paid',
         trial_timezone: trial?.timezone ?? null,
         trial_name: trial?.name ?? null,

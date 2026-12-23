@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3217",
-  "kb": 1,
-  "reason": "A separate full-pass timestamp, its provider stamp and the hydration key, so targeted passes stop re-downloading the show; the saving is runtime requests, the bytes are the cost."
-}

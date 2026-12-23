@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3354",
-  "kb": 8,
-  "reason": "The first-download screen and its batching must be precached so a cold device can show them."
-}

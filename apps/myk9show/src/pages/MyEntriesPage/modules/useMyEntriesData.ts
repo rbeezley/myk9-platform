@@ -85,6 +85,11 @@ interface UseMyEntriesDataReturn {
   refreshing: boolean;
   /** Counts the server's answers, so a caller can tell a later read from an earlier one. */
   confirmedReads: number;
+  /**
+   * When the server last answered for these entries; null before any such answer. A stale gate
+   * call names this time, never the replication pass time, which advances when downloads fail.
+   */
+  lastConfirmedAt: Date | null;
   refreshEntries: () => Promise<void>;
   updateEntryCheckIn: (
     entryId: string,
@@ -197,6 +202,7 @@ export function useMyEntriesData({
   const [isError, setIsError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [confirmedReads, setConfirmedReads] = useState(0);
+  const [lastConfirmedAt, setLastConfirmedAt] = useState<Date | null>(null);
   const currentIdentity =
     user?.id && user.is_anonymous !== true && personId ? `${user.id}::${personId}` : null;
   /** Incremented synchronously when the account identity changes. */
@@ -513,6 +519,7 @@ export function useMyEntriesData({
       // keeping; a replica read is already what the device has.
       if (rowSource.startsWith('confirmed')) {
         setConfirmedReads(count => count + 1);
+        setLastConfirmedAt(new Date());
         saveEnteredShowsOffline(allRows);
       }
     } catch (error) {
@@ -718,6 +725,7 @@ export function useMyEntriesData({
     isError: visibleIsError,
     refreshing: visibleRefreshing,
     confirmedReads,
+    lastConfirmedAt,
     refreshEntries,
     updateEntryCheckIn,
   };

@@ -185,6 +185,37 @@ describe('useMyEntriesData — confirming a cached identity re-reads an unconfir
     });
     expect(result.current.source).toBe('confirmed');
   });
+
+  it('dates the last server answer, and leaves it when a later read is only the replica', async () => {
+    const answeredAt = new Date(2026, 11, 26, 10, 28);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(answeredAt);
+      (getUserEntries as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce({ source: 'confirmed', data: [], error: null })
+        .mockResolvedValue({ source: 'replica-after-error', data: [], error: null });
+      const { result } = renderData();
+      await waitFor(() => expect(result.current.lastConfirmedAt).toEqual(answeredAt));
+
+      vi.setSystemTime(new Date(2026, 11, 26, 10, 45));
+      await act(() => result.current.refreshEntries());
+      expect(result.current.source).toBe('replica-after-error');
+      expect(result.current.lastConfirmedAt).toEqual(answeredAt);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('has no answer time while only the replica has answered', async () => {
+    (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValue({
+      source: 'replica-offline',
+      data: [],
+      error: null,
+    });
+    const { result } = renderData();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.lastConfirmedAt).toBeNull();
+  });
 });
 
 type ReadResult = { source: string; data: unknown[]; error: Error | null };

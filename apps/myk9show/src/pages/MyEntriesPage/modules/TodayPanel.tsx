@@ -28,7 +28,6 @@ import {
 } from './myShowsToday';
 import { classRowStatusText } from './classRowStatusText';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
-import { useOptionalReplicationSync } from '@/hooks/useOptionalReplicationSync';
 import { LiveCallCard, NextScheduledCard } from './TodayPriorityCard';
 import { offlineLine } from './todayPriority';
 import { DayCheckInActions, RunCheckInControl, dayButtonCoversOnly } from './TodayCheckInControls';
@@ -105,9 +104,12 @@ export function TodayPanel({
   onCheckIn,
   onShowPage = false,
   isConfirmed,
+  lastConfirmedAt = null,
 }: {
   /** The last read of these entries was the server's, and nothing has failed since. */
   isConfirmed: boolean;
+  /** When the server last answered for these entries; null when this device has no such read. */
+  lastConfirmedAt?: Date | null;
   model: TodayPanelModel;
   onCheckIn: TodayCheckInHandler;
   /** On the show's own page: the show is not renamed, and Ringside sits beside the next run. */
@@ -115,13 +117,18 @@ export function TodayPanel({
 }) {
   const isOnline = useIsOnline();
   const isCurrent = isOnline && isConfirmed;
-  const lastSyncAt = useOptionalReplicationSync()?.status.lastSyncAt ?? null;
   const checkIn = useTodayCheckIn(onCheckIn);
   const preFavoriteShow = usePreFavoriteAccountTodayEntries();
   const openShow = useOpenShowDay(preFavoriteShow);
   const judgeTargets = useMemo(() => {
     const byShow = new Map<string, string[]>();
-    for (const run of [...(model.next ? [model.next] : []), ...model.later, ...model.untimed]) {
+    const runs = [
+      ...(model.next ? [model.next] : []),
+      ...model.calls,
+      ...model.later,
+      ...model.untimed,
+    ];
+    for (const run of new Set(runs)) {
       if (!run.classId) continue;
       byShow.set(run.showId, [...(byShow.get(run.showId) ?? []), run.classId]);
     }
@@ -177,7 +184,7 @@ export function TodayPanel({
 
       {!isOnline && (
         <p role="status" className="text-sm text-foreground">
-          {offlineLine(lastSyncAt)}
+          {offlineLine(lastConfirmedAt)}
         </p>
       )}
 
@@ -187,7 +194,7 @@ export function TodayPanel({
           run={call}
           multi={multi}
           isCurrent={isCurrent}
-          lastSyncAt={lastSyncAt}
+          lastUpdatedAt={lastConfirmedAt}
           judgeByClassId={judgeByClassId}
         />
       ))}

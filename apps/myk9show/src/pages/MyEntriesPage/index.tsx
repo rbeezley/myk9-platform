@@ -304,6 +304,7 @@ const MyEntriesPage: React.FC = () => {
               model={todayPanel}
               onCheckIn={dialogs.checkInClassesForDay}
               isConfirmed={entriesData.isCurrentRead}
+              lastConfirmedAt={entriesData.lastConfirmedAt}
             />
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />

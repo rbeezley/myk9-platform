@@ -13,7 +13,6 @@ import type { MyShowClass, MyShowDog } from './groupEntriesByShow';
 import { TodayPanel } from './TodayPanel';
 import { useMyShowJudges } from './useMyShowJudges';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
-import { useOptionalReplicationSync } from '@/hooks/useOptionalReplicationSync';
 
 vi.mock('@/features/show-today/accountTodayEntries');
 vi.mock('@/hooks/useOptionalReplicationSync', () => ({
@@ -103,12 +102,23 @@ function AtShowStub() {
   return <div data-testid="at-show-url">{pathname + search}</div>;
 }
 
-function renderPanel(value: TodayPanelModel, isConfirmed = true) {
+function renderPanel(
+  value: TodayPanelModel,
+  isConfirmed = true,
+  lastConfirmedAt: Date | null = null
+) {
   return render(
     <Routes>
       <Route
         path="/"
-        element={<TodayPanel model={value} onCheckIn={onCheckIn} isConfirmed={isConfirmed} />}
+        element={
+          <TodayPanel
+            model={value}
+            onCheckIn={onCheckIn}
+            isConfirmed={isConfirmed}
+            lastConfirmedAt={lastConfirmedAt}
+          />
+        }
       />
       <Route path="/at-show/:showId" element={<AtShowStub />} />
     </Routes>,
@@ -465,7 +475,6 @@ describe('TodayPanel live call (MYK9-3365, MYK9-3433)', () => {
     vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
     vi.mocked(useMyShowJudges).mockReturnValue({});
     vi.mocked(useIsOnline).mockReturnValue(true);
-    vi.mocked(useOptionalReplicationSync).mockReturnValue(null);
   });
 
   function callModel(...calls: TodayRun[]): TodayPanelModel {
@@ -483,7 +492,10 @@ describe('TodayPanel live call (MYK9-3365, MYK9-3433)', () => {
     expect(within(call).getByText('Called to the gate')).toBeInTheDocument();
     expect(within(call).getByText('Container Novice A')).toBeInTheDocument();
     expect(within(call).getByText('Armband 302 · Running order 4')).toBeInTheDocument();
-    expect(within(call).getByText('Class started 9:00 AM')).toBeInTheDocument();
+    expect(within(call).getByText('Scheduled start 9:00 AM')).toBeInTheDocument();
+    // The call comes before the scheduled time: the headline is what to do now.
+    const text = call.textContent ?? '';
+    expect(text.indexOf('go to Ring 1 now')).toBeLessThan(text.indexOf('Scheduled start'));
     expect(screen.queryByRole('group', { name: 'Next scheduled class' })).not.toBeInTheDocument();
   });
 
@@ -509,6 +521,30 @@ describe('TodayPanel live call (MYK9-3365, MYK9-3433)', () => {
     expect(cards).toEqual(['Juni: go to Ring 1 now', 'Ranger: in Ring 2 now']);
   });
 
+  it('keeps the posted ring, time and judge on a saved call when offline', () => {
+    vi.mocked(useIsOnline).mockReturnValue(false);
+    vi.mocked(useMyShowJudges).mockReturnValue({ c1: 'Pat Donovan' });
+    renderPanel(callModel(run({ rowKind: 'at-gate', ring: '2', classId: 'c1' })));
+
+    const call = screen.getByRole('group', { name: 'Last saved: Willow was at the gate' });
+    expect(within(call).getByText('Ring 2')).toBeInTheDocument();
+    expect(
+      within(call).getByText('Scheduled start 9:00 AM · Judge Pat Donovan')
+    ).toBeInTheDocument();
+  });
+
+  it('asks for the judge of every dog called at once', () => {
+    renderPanel(
+      callModel(
+        run({ dogName: 'Juni', rowKind: 'come-to-gate', classId: 'c1' }),
+        run({ key: 'e2', dogName: 'Ranger', rowKind: 'in-ring', classId: 'c2' })
+      )
+    );
+
+    const asked = vi.mocked(useMyShowJudges).mock.calls.at(-1)?.[0];
+    expect(asked?.flatMap(target => target.classIds)).toEqual(['c1', 'c2']);
+  });
+
   it('marks a saved call as possibly out of date when offline', () => {
     vi.mocked(useIsOnline).mockReturnValue(false);
     renderPanel(callModel(run({ rowKind: 'at-gate' })));
@@ -521,13 +557,13 @@ describe('TodayPanel live call (MYK9-3365, MYK9-3433)', () => {
     );
   });
 
-  it('names the last update time when the app knows it', () => {
+  it('names the time of the last confirmed read of these entries', () => {
     vi.mocked(useIsOnline).mockReturnValue(false);
-    const lastSyncAt = new Date(2026, 11, 26, 10, 28);
-    vi.mocked(useOptionalReplicationSync).mockReturnValue({
-      status: { lastSyncAt },
-    } as unknown as ReturnType<typeof useOptionalReplicationSync>);
-    renderPanel(callModel(run({ dogName: 'Juni', rowKind: 'come-to-gate' })));
+    renderPanel(
+      callModel(run({ dogName: 'Juni', rowKind: 'come-to-gate' })),
+      true,
+      new Date(2026, 11, 26, 10, 28)
+    );
 
     expect(
       screen.getByText('Last update 10:28 AM: Juni was called to the gate')

@@ -52,10 +52,14 @@ export function formatSyncTime(at: Date): string {
 
 /**
  * "Last update 10:28 AM: Juni was called to the gate", or "Last saved: ..." when the app has no
- * sync time to name (a cold offline start).
+ * confirmed read to name (a cold offline start).
  */
-export function staleCallLine(run: TodayRun, kind: LiveCallKind, lastSyncAt: Date | null): string {
-  const prefix = lastSyncAt ? `Last update ${formatSyncTime(lastSyncAt)}` : 'Last saved';
+export function staleCallLine(
+  run: TodayRun,
+  kind: LiveCallKind,
+  lastUpdatedAt: Date | null
+): string {
+  const prefix = lastUpdatedAt ? `Last update ${formatSyncTime(lastUpdatedAt)}` : 'Last saved';
   return `${prefix}: ${staleClause(run, kind)}`;
 }
 
@@ -70,9 +74,9 @@ export function callFacts(armband: string | null, runOrder: number | undefined):
   return parts.join(' · ');
 }
 
-/** The Today panel's connection line: names the last sync time when the app knows it. */
-export function offlineLine(lastSyncAt: Date | null): string {
-  return lastSyncAt
-    ? `Offline. Last updated ${formatSyncTime(lastSyncAt)}.`
+/** The Today panel's connection line: names the time of the last confirmed read when there is one. */
+export function offlineLine(lastUpdatedAt: Date | null): string {
+  return lastUpdatedAt
+    ? `Offline. Last updated ${formatSyncTime(lastUpdatedAt)}.`
     : 'Offline. Showing what this device last saved.';
 }

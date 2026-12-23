@@ -44,34 +44,39 @@ export function LiveCallCard({
   run,
   multi,
   isCurrent,
-  lastSyncAt,
+  lastUpdatedAt,
   judgeByClassId,
 }: {
   run: TodayRun;
   multi: boolean;
   isCurrent: boolean;
-  lastSyncAt: Date | null;
+  lastUpdatedAt: Date | null;
   judgeByClassId: JudgeByClassId;
 }) {
   const kind = run.rowKind as LiveCallKind;
   const facts = callFacts(armbandOf(run), run.runOrder);
   const judge = run.classId ? judgeByClassId[run.classId] : undefined;
-  const started = run.startTime ? `Class started ${formatClassTime(run.startTime)}` : undefined;
-  const footer = [started, judge ? `Judge ${judge}` : undefined].filter(Boolean).join(' · ');
+  // A posted schedule, never what happened: a dog can be called before it or a class run late.
+  const scheduled = run.startTime ? `Scheduled start ${formatClassTime(run.startTime)}` : undefined;
+  const footer = [scheduled, judge ? `Judge ${judge}` : undefined].filter(Boolean).join(' · ');
+  const ring = formatRingLabel(run.ring ?? null);
 
   if (!isCurrent) {
     return (
       <div
         role="group"
-        aria-label={staleCallLine(run, kind, lastSyncAt)}
+        aria-label={staleCallLine(run, kind, lastUpdatedAt)}
         className="rounded-md border border-border bg-muted px-3 py-3 text-foreground"
       >
-        <p className="break-words font-bold">{staleCallLine(run, kind, lastSyncAt)}</p>
+        <p className="break-words font-bold">{staleCallLine(run, kind, lastUpdatedAt)}</p>
         {multi && <p className="break-words font-semibold">{run.showName}</p>}
         <p className="mt-1 break-words text-lg font-bold leading-snug">
           {run.dogName} · {run.className}
         </p>
+        {/* The posted ring stays readable offline: it is what an exhibitor walking to the gate needs. */}
+        {ring && <p className="break-words font-semibold">{ring}</p>}
         {facts && <p className="break-words font-semibold">{facts}</p>}
+        {footer && <p className="break-words text-sm">{footer}</p>}
         <p className="mt-1 break-words text-sm font-semibold">{STALE_CALL_ADVICE}</p>
       </div>
     );

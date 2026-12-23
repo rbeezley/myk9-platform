@@ -19,6 +19,9 @@
 --       can fail.
 --   X1  Exclusions: an excluded show's trials and an excluded trial's classes are left out of
 --       rows and counts.
+--   X4  An excluded show's trial whose class is returned is left out of rows and kept in lookups.
+--   X5  Over p_max_rows trials with no classes is too_large.
+--   X6  Listed trials exactly at the cap plus two lookup-only trials: nothing is cut.
 --   X2  Over p_max_rows rows the answer is {"too_large": true} and nothing else.
 --   X3  An unknown mode raises 22023.
 --   R2  anon cannot call it (42501).
@@ -485,6 +488,40 @@ BEGIN
 END;
 $$;
 
+-- X4: the two exclusion lists are independent. With show 101 excluded but not trial 201, class 301
+-- is still returned, and its trial stays in the lookups while leaving the rows (MYK9-3336: one
+-- read of trials serves both).
+DO $$
+DECLARE
+  v_rows jsonb := pg_temp.bundle('021', 'rows', ARRAY[pg_temp.fid('101')]);
+BEGIN
+  PERFORM pg_temp.expect_eq(
+    (pg_temp.ids(v_rows -> 'classes') LIKE '%' || pg_temp.fid('301')::text || '%')::text,
+    'true', 'X4 the class of an excluded show''s trial is returned');
+  PERFORM pg_temp.expect_eq(
+    (pg_temp.ids(v_rows -> 'trials') LIKE '%' || pg_temp.fid('201')::text || '%')::text,
+    'false', 'X4 that trial is not in the rows');
+  PERFORM pg_temp.expect_eq(
+    (SELECT count(*)::text FROM jsonb_array_elements(v_rows -> 'lookups' -> 'trials') e
+      WHERE e ->> 'id' = pg_temp.fid('201')::text AND e ->> 'show_id' = pg_temp.fid('101')::text),
+    '1', 'X4 that trial is in the lookups');
+  PERFORM pg_temp.expect_eq(
+    (v_rows -> 'lookups' -> 'show_ids' @> to_jsonb(pg_temp.fid('101')::text))::text,
+    'true', 'X4 its show is looked up');
+END;
+$$;
+
+-- X5: the cap also applies to trials alone.
+DO $$
+BEGIN
+  PERFORM pg_temp.expect_eq(
+    pg_temp.bundle('021', 'rows',
+      p_trials => ARRAY(SELECT id FROM public.trials), p_max => 1)::text,
+    '{"too_large": true, "bundle_version": 1}',
+    'X5 too many trials with no classes is too_large');
+END;
+$$;
+
 -- X2 / X3.
 DO $$
 BEGIN
@@ -497,6 +534,36 @@ BEGIN
     RESET ROLE;
     RAISE NOTICE 'PASS X3 an unknown mode raises 22023';
   END;
+END;
+$$;
+
+-- X6: with two lookup-only trials and the listed trials exactly at the cap, nothing is cut. The
+-- trials read is two rows over p_max_rows, so a bound without the lookup allowance would cut it.
+-- Enough trials with no classes that the listed trials outnumber every class the caller reads.
+INSERT INTO public.shows (id, name, organization, start_date, end_date, status, club_id)
+VALUES (pg_temp.fid('105'), 'MYK9-3244 Many Trials', 'AKC',
+        current_date + 30, current_date + 30, 'draft', pg_temp.fid('001'));
+INSERT INTO public.trials (id, show_id, name, date, registry_id)
+SELECT ('00000000-0000-0000-0004-' || lpad(g::text, 12, '0'))::uuid, pg_temp.fid('105'),
+       'MYK9-3244 Listed Trial', current_date + 30, 'AKC'
+FROM generate_series(1, 100) g;
+
+DO $$
+DECLARE
+  v_shows constant uuid[] := ARRAY[pg_temp.fid('101'), pg_temp.fid('104')];
+  v_full jsonb := pg_temp.bundle('021', 'rows', v_shows);
+  v_cap integer := jsonb_array_length(v_full -> 'trials');
+  v_capped jsonb := pg_temp.bundle('021', 'rows', v_shows, p_max => v_cap);
+BEGIN
+  PERFORM pg_temp.expect_eq(
+    ((SELECT count(*) FROM jsonb_array_elements(v_full -> 'lookups' -> 'trials') e
+       WHERE e ->> 'show_id' IN (v_shows[1]::text, v_shows[2]::text)) >= 2
+      AND jsonb_array_length(v_full -> 'classes') <= v_cap)::text,
+    'true', 'X6 the case has two lookup-only trials and classes within the cap');
+  PERFORM pg_temp.expect_eq(pg_temp.ids(v_capped -> 'trials'), pg_temp.ids(v_full -> 'trials'),
+    'X6 the rows at the cap are complete');
+  PERFORM pg_temp.expect_eq(pg_temp.ids(v_capped -> 'lookups' -> 'trials'),
+    pg_temp.ids(v_full -> 'lookups' -> 'trials'), 'X6 the trial lookups at the cap are complete');
 END;
 $$;
 

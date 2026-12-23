@@ -222,7 +222,7 @@ describe('RunDrawPanel', () => {
 
   it("drops this device's old confirmation and asks the server again when it loads", async () => {
     window.localStorage.setItem(
-      'myk9.showEntryPhase.v2.show-1',
+      'myk9.showEntryPhase.v3.show-1',
       JSON.stringify({ phase: 'first_received', confirmedAt: '2026-12-15T10:00:00Z' })
     );
     rpcMock.mockResolvedValue({ data: null, error: new Error('offline') });
@@ -231,7 +231,7 @@ describe('RunDrawPanel', () => {
     await waitFor(() =>
       expect(rpcMock).toHaveBeenCalledWith('show_entry_phase', { p_show_id: 'show-1' })
     );
-    expect(window.localStorage.getItem('myk9.showEntryPhase.v2.show-1')).toBeNull();
+    expect(window.localStorage.getItem('myk9.showEntryPhase.v3.show-1')).toBeNull();
   });
 
   it('asks the server for the phase again each time the draw state reads successfully', async () => {

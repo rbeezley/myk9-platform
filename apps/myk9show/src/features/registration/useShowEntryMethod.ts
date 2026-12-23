@@ -17,9 +17,10 @@ export const showEntryMethodKey = (showId: string) => ['show-entry-method', show
  *
  * Written ONLY by fetchShowEntryMethod, i.e. by the server's own answer, with the time it arrived.
  * Nothing a local write, a replica row or a cached screen says is stored here, so a stale local belief
- * can never pose as a confirmation. A new key: the earlier unverified hints are ignored.
+ * can never pose as a confirmation. Earlier keys are ignored: v2 kept a "first received" written while a draw
+ * could not be undone, which is no longer safe to trust (MYK9-3412).
  */
-const phaseKey = (showId: string) => `myk9.showEntryPhase.v2.${showId}`;
+const phaseKey = (showId: string) => `myk9.showEntryPhase.v3.${showId}`;
 
 export interface ConfirmedShowPhase {
   phase: ShowEntryMethod;

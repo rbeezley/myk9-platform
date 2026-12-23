@@ -126,6 +126,10 @@ BEGIN
   IF NOT pg_temp.refused(format(direct, other_person)) THEN
     RAISE EXCEPTION 'FAIL a direct insert added a dog under another person';
   END IF;
+  IF NOT pg_temp.refused(format('INSERT INTO public.dogs (call_name, breed, owner_id, co_owner_id) VALUES (''Rex'', ''Beagle'', %L, %L)',
+                               '00000000-0000-0000-0000-000003435b01', other_person)) THEN
+    RAISE EXCEPTION 'FAIL a direct insert named another person as co-owner';
+  END IF;
   -- Positive controls: the person she typed in, and herself.
   IF pg_temp.refused(format(full_create, typed_person)) THEN
     RAISE EXCEPTION 'FAIL founder cannot add a dog for a person she typed in';

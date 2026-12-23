@@ -1,5 +1,6 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 
+import { assertClubApproved } from '../clubApproval.ts';
 import { HttpError } from '../http/responses.ts';
 import { applyActiveRoleValidity } from '../roleValidity.ts';
 import {
@@ -205,6 +206,9 @@ export async function deliverStoredPacket(
   const getEnv = deps.getEnv ?? ((name: string) => Deno.env.get(name));
   const now = deps.now ?? (() => new Date());
   const sendEmail = deps.sendEmail ?? sendTrialPacketEmail;
+
+  // MYK9-3435: covers the scheduled run too, where approval may have been revoked.
+  assertClubApproved(show.clubs);
 
   // Refuse BEFORE sending anything. The audit row's CHECK caps byte_size at
   // 20MiB, so an oversized packet used to mail fine and then fail its insert

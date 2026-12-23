@@ -623,12 +623,16 @@ END;
 $function$;
 
 
--- One rule for the owner. The co_owner_id arm is not restated: the app never writes
--- co_owner_id, and the create function dropped the same arm in MYK9-946.
+-- One rule for both ownership columns. The co_owner_id arm of the old policy is not
+-- restated: the app never writes co_owner_id on create, and naming yourself there did not
+-- make the owner yours to name (MYK9-946).
 DROP POLICY IF EXISTS dogs_insert ON public.dogs;
 CREATE POLICY dogs_insert ON public.dogs
   FOR INSERT TO authenticated
-  WITH CHECK (public.may_write_for_person(owner_id));
+  WITH CHECK (
+    public.may_write_for_person(owner_id)
+    AND (co_owner_id IS NULL OR public.may_write_for_person(co_owner_id))
+  );
 
 NOTIFY pgrst, 'reload schema';
 

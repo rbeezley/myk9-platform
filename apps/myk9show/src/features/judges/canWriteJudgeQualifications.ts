@@ -1,4 +1,4 @@
-import { useDirectoryWaitsForApproval } from '@/features/clubs/directoryWaitsForApproval';
+import { useApprovalAllowsStaffWrites } from '@/features/clubs/directoryWaitsForApproval';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { UserRole } from '@/types/auth-types';
 
@@ -8,8 +8,8 @@ import { UserRole } from '@/types/auth-types';
  * OR has_role('site_admin')`) and `replace_judge_qualifications`
  * (20260903150000). A club admin is NOT in this set, so a surface that creates a
  * judge (person, then qualification) must not offer it to one: the person would be
- * created and the qualification refused. The hook also says no while the caller's club
- * waits for approval, when the server refuses the write (MYK9-3435).
+ * created and the qualification refused. The hook also says no until the server has
+ * said the caller's club is approved, because it refuses the write otherwise (MYK9-3435).
  */
 export function canWriteJudgeQualifications(hasRole: (role: UserRole) => boolean): boolean {
   return hasRole(UserRole.SECRETARY) || hasRole(UserRole.SITE_ADMIN);
@@ -17,6 +17,6 @@ export function canWriteJudgeQualifications(hasRole: (role: UserRole) => boolean
 
 export function useCanWriteJudgeQualifications(): boolean {
   const { hasRole } = useAuthContext();
-  const waiting = useDirectoryWaitsForApproval();
-  return canWriteJudgeQualifications(hasRole) && !waiting;
+  const approved = useApprovalAllowsStaffWrites();
+  return canWriteJudgeQualifications(hasRole) && approved;
 }

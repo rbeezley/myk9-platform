@@ -279,6 +279,7 @@ function makeStub(options: StubOptions = {}) {
             name: 'Heartland Scent Work',
             club_id: CLUB_ID,
             end_date: '2026-09-20',
+            clubs: { authorized_at: '2026-01-01T00:00:00Z' },
           },
           error: null,
         });

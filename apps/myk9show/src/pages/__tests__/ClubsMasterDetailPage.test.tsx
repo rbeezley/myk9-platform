@@ -39,6 +39,7 @@ const detailMounts = { count: 0 };
 const approval = vi.hoisted(() => ({ waiting: false }));
 vi.mock('@/features/clubs/directoryWaitsForApproval', () => ({
   useDirectoryWaitsForApproval: () => approval.waiting,
+  useApprovalAllowsStaffWrites: () => !approval.waiting,
 }));
 
 vi.mock('@/hooks/useBrowseClubsData', async () => {

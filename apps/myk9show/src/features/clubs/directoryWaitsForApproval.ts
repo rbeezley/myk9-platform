@@ -61,3 +61,14 @@ export function useDirectoryAccess(): { userId: string | null; canRead: boolean 
 export function useDirectoryWaitsForApproval(): boolean {
   return useDirectoryAccess().canRead === false;
 }
+
+/**
+ * For offering a write the server allows only to an approved club's staff (MYK9-3435).
+ * Unlike the note above, unknown reads as no: true only for a viewer who never waits
+ * (not staff, or a site admin) or once the server has said yes.
+ */
+export function useApprovalAllowsStaffWrites(): boolean {
+  const { userWithRoles } = useAuthContext();
+  const { canRead } = useDirectoryAccess();
+  return !mayWaitForDirectory(userWithRoles?.roles) || canRead === true;
+}

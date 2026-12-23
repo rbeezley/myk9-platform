@@ -21,6 +21,7 @@ import { useRBAC } from '@/hooks/useRBAC';
 import { useJudgeQualifications, judgeQueryKeys } from '@/hooks/queries/useJudgeDatabase';
 import { getQualificationsReadState } from '@/features/judges/qualificationsReadState';
 import { useCanWriteJudgeQualifications } from '@/features/judges/canWriteJudgeQualifications';
+import { useApprovalAllowsStaffWrites } from '@/features/clubs/directoryWaitsForApproval';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
 import type { JudgeQualification } from '@/types/user-types';
@@ -104,6 +105,7 @@ export const JudgeQualificationPanel: React.FC<JudgeQualificationPanelProps> = (
   const { user: currentUser } = useAuthContext();
   const { hasPermission } = useRBAC();
   const isQualificationWriter = useCanWriteJudgeQualifications();
+  const approved = useApprovalAllowsStaffWrites();
   const queryClient = useQueryClient();
 
   // Fetch qualifications from DB using shared hook (returns a stable [] when
@@ -133,13 +135,15 @@ export const JudgeQualificationPanel: React.FC<JudgeQualificationPanelProps> = (
 
   // Check if current user can edit judge qualifications
   const canEditQualifications = useCallback(() => {
+    // The fallbacks below must not reopen editing the server refuses (MYK9-3435).
+    if (!approved) return false;
     if (isQualificationWriter || hasPermission('admin:manage')) return true;
     if (hasPermission('show:manage')) return true;
     if (userId && currentUser?.id === userId) {
       return hasPermission('judge:manage_qualifications') || hasPermission('user:update');
     }
     return false;
-  }, [isQualificationWriter, hasPermission, userId, currentUser?.id]);
+  }, [approved, isQualificationWriter, hasPermission, userId, currentUser?.id]);
 
   // Sync fetched qualifications into local state when query data changes
   useEffect(() => {

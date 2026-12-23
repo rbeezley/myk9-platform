@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@/test/utils/testUtils';
 import type { Club } from '@/types/club-types';
 vi.mock('@/features/clubs/directoryWaitsForApproval', () => ({
   useDirectoryWaitsForApproval: () => false,
+  useApprovalAllowsStaffWrites: () => true,
 }));
 vi.mock('@/hooks/useValidatedClubContext', () => ({
   useCurrentValidatedClubContext: () => ({ status: 'not-applicable' }),

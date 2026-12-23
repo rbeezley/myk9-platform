@@ -315,6 +315,27 @@ describe('drainAutoEmailJobs', () => {
     expect(fixture.tables.email_log ?? []).toEqual([]);
   });
 
+  it('skips the job, sending nothing, when the club is no longer approved', async () => {
+    const fixture = makeAutoSendSupabase(
+      {
+        shows: [{ ...publishedShow, clubs: { authorized_at: null } }],
+        show_lifecycle_email_jobs: [autoJob()],
+      },
+      { liveEntryPeople: ['person-1'] }
+    );
+    const fetch = okFetch();
+    const result = await drain(fixture, fetch);
+
+    expect(result).toMatchObject({ claimed: 1, skipped: 1, sent: 0 });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(job(fixture)).toMatchObject({
+      status: 'skipped',
+      skipped_at: '2026-11-17T12:00:00.000Z',
+      attempt_id: null,
+    });
+    expect(fixture.tables.email_log ?? []).toEqual([]);
+  });
+
   it('skips the job when the show was deleted during the quiet minutes', async () => {
     const fixture = makeAutoSendSupabase(
       {

@@ -112,7 +112,7 @@ export function Hero({
   return (
     <header className="fgl-hero">
       <div className="fgl-masthead">
-        <Emblem clubName={clubName} place={town} className="fgl-emblem" />
+        <Emblem logoUrl={show?.logoUrl} clubName={clubName} place={town} className="fgl-emblem" />
         <div className="fgl-title">
           <p className="fgl-club">{data.clubName}</p>
           <h1>{data.showName || 'Untitled Trial'}</h1>

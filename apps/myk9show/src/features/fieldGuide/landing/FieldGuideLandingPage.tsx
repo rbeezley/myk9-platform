@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
@@ -29,6 +30,10 @@ import fern from './art/fern.webp';
 import watsonia from './art/watsonia.webp';
 import pomegranate from './art/pomegranate.webp';
 import './fieldGuideLanding.css';
+
+const DEFAULT_CLUB_COLOR = '#23523a';
+/** Matches --fgl-paper in fieldGuideLanding.css. */
+const PAPER = '#fbf5e6';
 
 interface FieldGuideLandingPageProps {
   show: Show | null | undefined;
@@ -81,6 +86,13 @@ export function FieldGuideLandingPage({
   const mapsTarget =
     formatVenueAddress([show?.venueName, show?.address, show?.city, show?.state, show?.zipCode]) ||
     formatVenueAddress([show?.location]);
+  // The club's one accent color, made readable (MYK9-3366's shared rule).
+  const theme = clubTheme(show?.accentColor, DEFAULT_CLUB_COLOR, PAPER);
+  const themeVars = {
+    '--fgl-club': theme.fill,
+    '--fgl-on-club': theme.onFill,
+    '--fgl-club-ink': theme.ink,
+  } as CSSProperties;
   const description = `${data.showName}: ${data.showSubtitle}`;
 
   const links: SectionLink[] = [
@@ -97,7 +109,7 @@ export function FieldGuideLandingPage({
   ];
 
   return (
-    <div data-field-guide-page className="fgl">
+    <div data-field-guide-page className="fgl" style={themeVars}>
       <title>
         {data.showName} · {data.clubName}
       </title>
@@ -183,6 +195,7 @@ export function FieldGuideLandingPage({
         </div>
       )}
       <FieldGuideFooter
+        logoUrl={show?.logoUrl}
         clubName={data.clubName}
         clubKnown={data.clubKnown !== false}
         town={town}

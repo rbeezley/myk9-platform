@@ -88,6 +88,14 @@ SELECT '00000000-0000-0000-0000-000034370a06', roles.id,
        '00000000-0000-0000-0000-000034370a11', true, '00000000-0000-0000-0000-000034370b06'
 FROM public.roles WHERE roles.name = 'secretary';
 
+-- a07: a mail-in person the waiting club's secretary added herself.
+INSERT INTO public.people (id, first_name, last_name, email, created_by) VALUES
+  ('00000000-0000-0000-0000-000034370a07', 'MYK9-3437', 'HerMailIn', 'myk9-3437-mailin3@example.test',
+   '00000000-0000-0000-0000-000034370b06');
+INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id) VALUES
+  ('00000000-0000-0000-0000-000034370c07', 'MYK9-3437 Hers', 'Hers', 'Beagle', 'active',
+   '00000000-0000-0000-0000-000034370a07');
+
 SET LOCAL ROLE authenticated;
 
 DO $$
@@ -140,26 +148,34 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Staff of a club waiting for approval neither fill nor read an account holder's address.
+  -- Staff of a club waiting for approval reach only the people they added: not an
+  -- account holder, and not a mail-in person someone else added.
   PERFORM set_config('request.jwt.claims', jsonb_build_object(
     'sub', '00000000-0000-0000-0000-000034370b06', 'role', 'authenticated')::text, true);
-  BEGIN
-    PERFORM public.fill_entry_owner_address(
-      '00000000-0000-0000-0000-000034370a21', '00000000-0000-0000-0000-000034370c03',
-      '9 Other Rd', 'Elsewhere', 'TX', '75001');
-    RAISE EXCEPTION 'FAIL an unapproved club''s secretary reached an account holder''s address';
-  EXCEPTION WHEN insufficient_privilege THEN
-    IF SQLERRM NOT LIKE 'This owner has their own sign-in%' THEN
-      RAISE EXCEPTION 'FAIL refused for the wrong reason: %', SQLERRM;
-    END IF;
-  END;
-  -- Positive control: the same caller still fills a no-account owner's address.
+  FOR expectation IN
+    SELECT * FROM (VALUES
+      ('00000000-0000-0000-0000-000034370c03'::uuid, 'an account holder'),
+      ('00000000-0000-0000-0000-000034370c04'::uuid, 'another club''s mail-in person')
+    ) AS v(dog_id, label)
+  LOOP
+    BEGIN
+      PERFORM public.fill_entry_owner_address(
+        '00000000-0000-0000-0000-000034370a21', expectation.dog_id,
+        '9 Other Rd', 'Elsewhere', 'TX', '75001');
+      RAISE EXCEPTION 'FAIL an unapproved club''s secretary reached the address of %', expectation.label;
+    EXCEPTION WHEN insufficient_privilege THEN
+      IF SQLERRM NOT LIKE 'Until your club is approved%' THEN
+        RAISE EXCEPTION 'FAIL refused for the wrong reason: %', SQLERRM;
+      END IF;
+    END;
+  END LOOP;
+  -- Positive control: the same caller fills the address of a mail-in person she added.
   SELECT count(*) INTO n FROM public.fill_entry_owner_address(
-    '00000000-0000-0000-0000-000034370a21', '00000000-0000-0000-0000-000034370c04',
+    '00000000-0000-0000-0000-000034370a21', '00000000-0000-0000-0000-000034370c07',
     '2 Oak St', 'Peoria', 'IL', '61601') AS filled
   WHERE filled.street_address = '2 Oak St';
   IF n <> 1 THEN
-    RAISE EXCEPTION 'FAIL the waiting club''s secretary could not fill a mail-in address (% row)', n;
+    RAISE EXCEPTION 'FAIL the waiting club''s secretary could not fill her own mail-in address (% row)', n;
   END IF;
   PERFORM set_config('request.jwt.claims',
     jsonb_build_object('sub', secretary, 'role', 'authenticated')::text, true);

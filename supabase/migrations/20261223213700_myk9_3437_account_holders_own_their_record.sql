@@ -31,6 +31,10 @@ AS $$
   );
 $$;
 
+-- Restates the applied grants.
+REVOKE EXECUTE ON FUNCTION public.can_manage_show_person(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.can_manage_show_person(uuid) TO authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public.person_edit_allowed(
   p_person_id uuid,
   p_auth_user_id uuid,
@@ -70,6 +74,10 @@ AS $function$
       )
     );
 $function$;
+
+-- Restates the applied grants.
+REVOKE EXECUTE ON FUNCTION public.person_edit_allowed(uuid, uuid, uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.person_edit_allowed(uuid, uuid, uuid, uuid) TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.fill_entry_owner_address(
   p_show_id uuid,

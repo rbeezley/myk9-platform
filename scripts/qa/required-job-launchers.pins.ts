@@ -259,6 +259,11 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
   // MYK9-1432: the scripts test-wiring guard and the root suites it found unwired.
   {
     pkgDir: '.',
+    script: 'qa:status-page:test',
+    command: 'vitest run scripts/status-page',
+  },
+  {
+    pkgDir: '.',
     script: 'qa:scripts-test-wiring:test',
     command: 'vitest run scripts/qa/scripts-test-wiring.test.ts',
   },

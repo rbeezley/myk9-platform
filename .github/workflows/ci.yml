@@ -427,6 +427,7 @@ jobs:
       - name: Scripts test wiring guard + unwired root tooling suites
         run: |
           pnpm qa:scripts-test-wiring:test
+          pnpm qa:status-page:test
           pnpm qa:code-quality-ratchet:test
           pnpm qa:em-dash-ratchet:test
           pnpm qa:db-drift:test

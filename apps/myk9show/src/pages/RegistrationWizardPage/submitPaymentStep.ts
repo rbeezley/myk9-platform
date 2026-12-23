@@ -134,6 +134,8 @@ export interface SubmitPaymentStepContext {
   /** Refresh the exhibitor's account-today-entries cache after their own online filing. */
   invalidateOwnTodayEntries: () => void;
   navigate: (path: string) => void;
+  showDeskDrawReceipt: (filed: HandledDraftClass[]) => void;
+  releaseLeaveGuard: () => void;
   discardDraftsWithoutFinalSave: (handledClasses: HandledDraftClass[]) => void;
 }
 

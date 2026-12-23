@@ -58,6 +58,8 @@ export function makeContextAndOrder(overrides: Partial<SubmitPaymentStepContext>
       order.push('triggerSync');
     }),
     navigate: vi.fn(),
+    showDeskDrawReceipt: vi.fn(),
+    releaseLeaveGuard: vi.fn(),
     discardDraftsWithoutFinalSave: vi.fn(),
   };
 

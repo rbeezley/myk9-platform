@@ -186,6 +186,8 @@ function makeContext(overrides: Partial<SubmitPaymentStepContext> = {}): SubmitP
     triggerSync: vi.fn(),
     invalidateOwnTodayEntries: vi.fn(),
     navigate: vi.fn(),
+    showDeskDrawReceipt: vi.fn(),
+    releaseLeaveGuard: vi.fn(),
     discardDraftsWithoutFinalSave: vi.fn(),
     ...overrides,
   };

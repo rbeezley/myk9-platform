@@ -128,7 +128,8 @@ export function createWizardHandlers(state: RegistrationWizardState) {
       const noEntriesMessage = noEntriesAddedMessage(state.entryOutcomes);
       if (noEntriesMessage) {
         notifications.info(noEntriesMessage);
-      } else {
+      } else if (!state.drawFiled) {
+        // MYK9-3408: a draw request is not an entry yet, and its receipt already said so.
         notifications.success(
           isLateEntryMode ? 'Late entry completed successfully' : 'Entry submitted successfully'
         );
@@ -263,6 +264,12 @@ export function createWizardHandlers(state: RegistrationWizardState) {
             void queryClient.invalidateQueries({ queryKey: ['my-waitlist-entries'] });
           },
           navigate: path => navigate(path),
+          showDeskDrawReceipt: filed => {
+            state.setDrawFiled(filed);
+            markStepComplete(currentStep);
+            setCurrentStep(prev => prev + 1);
+          },
+          releaseLeaveGuard: state.releaseLeaveGuard,
           discardDraftsWithoutFinalSave,
         });
       } finally {

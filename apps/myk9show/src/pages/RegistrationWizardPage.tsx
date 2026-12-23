@@ -28,6 +28,7 @@ import { WizardTitleLine } from '@/components/shows/wizard/components/WizardTitl
 import WizardNavigation from '@/components/shows/wizard/components/WizardNavigation';
 import { ReceiptExits } from '@/components/shows/wizard/components/ReceiptExits';
 import { WorkflowStepContent } from '@/components/shows/RegistrationWorkflow/WorkflowStepContent';
+import { DrawFiledReceipt } from '@/components/shows/RegistrationWorkflow/DrawFiledReceipt';
 import { RegistrationWizardShell } from '@/components/shows/RegistrationWorkflow/RegistrationWizardShell';
 import { EntriesPanel } from '@/components/shows/RegistrationWorkflow/EntriesPanel';
 import {
@@ -105,6 +106,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     blockedClassIds,
     waitlistOnly,
     drawEntry,
+    drawFiled,
     armbandAssignments,
     entryOutcomes,
     createdEntryOutcomes,
@@ -413,65 +415,69 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                 gives a screen-reader user the current step by name at the point
                 the step's own content begins. */}
             {/* Step content */}
-            <WorkflowStepContent
-              paymentResolution={paymentResolution}
-              currentStepId={currentStepId}
-              currentWorkflowConfig={currentWorkflowConfig}
-              currentWorkflowMode={currentWorkflowMode}
-              registrationData={registrationData}
-              optimisticState={optimisticState}
-              showId={showId}
-              registrationId={registrationId}
-              registrationNumber={registrationNumber}
-              currentRegistrationTotalFees={liveTotalFees}
-              desk={{ formHeldCents, outcome: deskFormOutcome }}
-              staffCardRequest={staffCardRequest}
-              capacityReady={capacityReady}
-              capacityError={capacityError}
-              capacityUnavailable={capacityUnavailable}
-              onRetryAvailability={refetchClassAvailability}
-              waitlistClassIds={waitlistClassIds}
-              blockedClassIds={blockedClassIds}
-              waitlistOnly={waitlistOnly || drawEntry}
-              drawEntry={drawEntry}
-              armbandAssignments={armbandAssignments}
-              entryOutcomes={entryOutcomes}
-              createdEntryOutcomes={createdEntryOutcomes}
-              onDogSelectionChange={dogIds => {
-                setClearedDogSelection(dogIds.length === 0);
-                handleDogSelectionChange(dogIds);
-              }}
-              onClassSelectionChange={handleClassSelectionChange}
-              onHandlerAssignmentChange={handleHandlerAssignmentChange}
-              handlerClash={{
-                deferredPairKeys: handlerClashDeferred,
-                onDeferredChange: setHandlerClashDeferred,
-                onPendingChange: setHandlerClashPending,
-              }}
-              onCartOpenFailedChange={setCartOpenFailed}
-              onClassCopyBusyChange={setClassCopyBusy}
-              onPaymentMethodChange={(method: PaymentMethod) => handlePaymentMethodChange(method)}
-              onPaymentMethodClear={handlePaymentMethodClear}
-              getPaymentDetails={() => paymentDetailsRef.current}
-              onPaymentDetailsChange={(details: PaymentDetails) =>
-                handlePaymentDetailsChange(details)
-              }
-              onEntryStatusChange={(regId: string, status: EntryStatus, reason?: string) =>
-                handleEntryStatusChange(regId, status, reason)
-              }
-              setEntryStatus={setEntryStatus}
-              dogsLoading={dogsLoading}
-              offlineFirstCreate={isLateEntryMode && currentWorkflowMode !== 'exhibitor'}
-              agreedToEntryAgreement={agreedToEntryAgreement}
-              onAgreementChange={setAgreedToEntryAgreement}
-              clubWaivers={clubWaivers}
-              followClub={followClub}
-              juniorDeclaration={{
-                canDeclare: canDeclareJuniorHandler,
-                dogIds: juniorHandlerDogIds,
-                onChange: setJuniorHandlerDog,
-              }}
-            />
+            {drawFiled && currentStepId === 'confirmation' ? (
+              <DrawFiledReceipt showId={showId} filed={drawFiled} />
+            ) : (
+              <WorkflowStepContent
+                paymentResolution={paymentResolution}
+                currentStepId={currentStepId}
+                currentWorkflowConfig={currentWorkflowConfig}
+                currentWorkflowMode={currentWorkflowMode}
+                registrationData={registrationData}
+                optimisticState={optimisticState}
+                showId={showId}
+                registrationId={registrationId}
+                registrationNumber={registrationNumber}
+                currentRegistrationTotalFees={liveTotalFees}
+                desk={{ formHeldCents, outcome: deskFormOutcome }}
+                staffCardRequest={staffCardRequest}
+                capacityReady={capacityReady}
+                capacityError={capacityError}
+                capacityUnavailable={capacityUnavailable}
+                onRetryAvailability={refetchClassAvailability}
+                waitlistClassIds={waitlistClassIds}
+                blockedClassIds={blockedClassIds}
+                waitlistOnly={waitlistOnly || drawEntry}
+                drawEntry={drawEntry}
+                armbandAssignments={armbandAssignments}
+                entryOutcomes={entryOutcomes}
+                createdEntryOutcomes={createdEntryOutcomes}
+                onDogSelectionChange={dogIds => {
+                  setClearedDogSelection(dogIds.length === 0);
+                  handleDogSelectionChange(dogIds);
+                }}
+                onClassSelectionChange={handleClassSelectionChange}
+                onHandlerAssignmentChange={handleHandlerAssignmentChange}
+                handlerClash={{
+                  deferredPairKeys: handlerClashDeferred,
+                  onDeferredChange: setHandlerClashDeferred,
+                  onPendingChange: setHandlerClashPending,
+                }}
+                onCartOpenFailedChange={setCartOpenFailed}
+                onClassCopyBusyChange={setClassCopyBusy}
+                onPaymentMethodChange={(method: PaymentMethod) => handlePaymentMethodChange(method)}
+                onPaymentMethodClear={handlePaymentMethodClear}
+                getPaymentDetails={() => paymentDetailsRef.current}
+                onPaymentDetailsChange={(details: PaymentDetails) =>
+                  handlePaymentDetailsChange(details)
+                }
+                onEntryStatusChange={(regId: string, status: EntryStatus, reason?: string) =>
+                  handleEntryStatusChange(regId, status, reason)
+                }
+                setEntryStatus={setEntryStatus}
+                dogsLoading={dogsLoading}
+                offlineFirstCreate={isLateEntryMode && currentWorkflowMode !== 'exhibitor'}
+                agreedToEntryAgreement={agreedToEntryAgreement}
+                onAgreementChange={setAgreedToEntryAgreement}
+                clubWaivers={clubWaivers}
+                followClub={followClub}
+                juniorDeclaration={{
+                  canDeclare: canDeclareJuniorHandler,
+                  dogIds: juniorHandlerDogIds,
+                  onChange: setJuniorHandlerDog,
+                }}
+              />
+            )}
           </>
         )}
       </RegistrationWizardShell>

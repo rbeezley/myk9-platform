@@ -26,6 +26,8 @@ function ctx(mode: 'exhibitor' | 'organizer' = 'exhibitor'): DrawSubmitContext {
     invalidateOwnTodayEntries: vi.fn(),
     discardDraftsWithoutFinalSave: vi.fn(),
     navigate: vi.fn(),
+    showDeskDrawReceipt: vi.fn(),
+    releaseLeaveGuard: vi.fn(),
   } as unknown as DrawSubmitContext;
 }
 
@@ -113,7 +115,9 @@ describe('submitDrawEntryIfRequired', () => {
     expect(submitEntryDrawRequests).toHaveBeenCalledWith(
       expect.objectContaining({ exhibitorProfileId: null, joinedVia: 'mail_in' })
     );
-    expect(c.navigate).toHaveBeenCalledWith('/shows/s1/entries?tab=waitlist');
+    // MYK9-3407/3408: the desk ends on the receipt step, never a navigation the leave guard sees.
+    expect(c.showDeskDrawReceipt).toHaveBeenCalledWith([{ dogId: 'd1', classId: 'c1' }]);
+    expect(c.navigate).not.toHaveBeenCalled();
   });
 
   it("never files the organizer's own profile for a desk entry", async () => {
@@ -148,6 +152,11 @@ describe('submitDrawEntryIfRequired', () => {
       { dogId: 'd1', classId: 'c2' },
     ]);
     expect(c.navigate).toHaveBeenCalledWith('/exhibitor/entries');
+    // MYK9-3407: released first, or a dog she created here reads as having no entry.
+    expect(vi.mocked(c.releaseLeaveGuard).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(c.navigate).mock.invocationCallOrder[0]!
+    );
+    expect(c.showDeskDrawReceipt).not.toHaveBeenCalled();
   });
 
   it('keeps already-filed pairs out of the draft when a later one is refused', async () => {

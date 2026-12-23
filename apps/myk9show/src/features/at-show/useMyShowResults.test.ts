@@ -18,7 +18,7 @@ vi.mock('@/services/replication', () => ({
   },
 }));
 
-import { useMyShowResults } from './useMyShowResults';
+import { useMyShowResults, useMyShowResultsRead } from './useMyShowResults';
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -132,5 +132,18 @@ describe('useMyShowResults (MYK9-1026)', () => {
 
     await waitFor(() => expect(getUserEntries).toHaveBeenCalled());
     expect(result.current.size).toBe(0);
+  });
+
+  it.each([
+    ['confirmed', null, true],
+    ['replica-offline', null, false],
+    ['confirmed', new Error('boom'), false],
+  ])('says whether an empty %s read (error %s) was answered', async (source, error, expected) => {
+    getUserEntries.mockResolvedValue({ data: [], error, source });
+
+    const { result } = renderHook(() => useMyShowResultsRead('show-1'), { wrapper });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false), { timeout: 5000 });
+    expect(result.current.isConfirmed).toBe(expected);
   });
 });

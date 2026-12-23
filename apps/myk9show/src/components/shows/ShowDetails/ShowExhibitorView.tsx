@@ -16,6 +16,7 @@ import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageT
 import { PrimaryTabs } from '@/components/common/PrimaryTabs';
 import { TabsContent } from '@/components/ui/tabs';
 import { ExhibitorDetailsTab } from '@/components/shows/tabs/ExhibitorDetailsTab';
+import { YourShowResults } from '@/components/shows/tabs/showResults/YourShowResults';
 import { MyEntriesTab } from '@/components/shows/tabs/MyEntriesTab';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
 import { SuspenseWrapper } from '@/routes/utils/SuspenseWrapper';
@@ -230,6 +231,15 @@ export function ShowExhibitorView({
           )}
 
           <TabsContent value="results">
+            {tabs.isAuthenticated && hasUserEntries && (
+              <div className="mb-3">
+                <YourShowResults
+                  showId={show.id}
+                  canonicalEntries={tabs.exhibitorEntryRows}
+                  entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}
+                />
+              </div>
+            )}
             <SuspenseWrapper>
               <ShowResultsTab showId={show.id} showStatus={show.status} />
             </SuspenseWrapper>

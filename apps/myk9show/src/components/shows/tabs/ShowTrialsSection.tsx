@@ -41,8 +41,7 @@ export function ShowTrialsSection({ trials, showId, trialStats }: ShowTrialsSect
 
   return (
     <section
-      id="trials"
-      className="scroll-mt-24 rounded-lg border bg-card p-4 shadow-sm"
+      className="rounded-lg border bg-card p-4 shadow-sm"
       aria-labelledby="show-trials-heading"
     >
       <h2 id="show-trials-heading" className="text-lg font-semibold text-foreground">

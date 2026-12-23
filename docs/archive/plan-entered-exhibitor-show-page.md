@@ -1,10 +1,10 @@
 # Entered exhibitor show page (MYK9-3365)
 
-> **Status:** Active
+> **Status:** Complete
 
 Redesign of what an entered exhibitor sees at `/shows/:id`. The owner approved the "blend"
-direction with refinements on 2026-12-22. No app code starts until the owner has seen the
-revised mockups and answered the decisions below.
+direction with refinements on 2026-12-22. The owner saw the
+revised mockups and answered the decisions below before any app code was written.
 
 Mockups: https://claude.ai/artifact/88GzXPNDanoSeFsawu2q6s
 

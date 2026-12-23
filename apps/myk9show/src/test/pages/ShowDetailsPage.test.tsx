@@ -320,9 +320,7 @@ vi.mock('@/store/trialStore', () => ({
 }));
 
 // Mock heavy child components
-vi.mock('@/components/shows/tabs/ShowOverviewTab', () => ({
-  ShowOverviewTab: () => <div data-testid="show-overview-tab">ShowOverviewTab</div>,
-}));
+vi.mock('@/components/shows/overview/MoreFromClub', () => ({ MoreFromClub: () => null }));
 vi.mock('@/components/panels/edit/ShowEditPanel', () => ({
   ShowEditPanel: (props: { onSave: (data: Record<string, unknown>) => Promise<void> }) =>
     showEditPanelMock.impl(props),
@@ -1780,7 +1778,8 @@ describe('ShowDetailsPage', () => {
       ];
 
       try {
-        renderPage('show-1', '', '?tab=details');
+        window.HTMLElement.prototype.scrollIntoView = vi.fn();
+        renderPage('show-1', '', '?tab=details#classes');
 
         await screen.findAllByText('Exterior');
         const row = document.querySelector<HTMLElement>('tr[data-row-id="class-ext"]');

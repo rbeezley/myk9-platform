@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import { useEntryCtaLabel } from '@/features/_shared/landing/showWaitlistContext';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 
 export interface MagazineNavLink {
@@ -28,6 +29,7 @@ export function StickyNav({
   showCta = true,
   navRef,
 }: StickyNavProps) {
+  const enterLabel = useEntryCtaLabel('Enter the trial');
   const pending = usePendingEntryCopy();
 
   return (
@@ -48,7 +50,7 @@ export function StickyNav({
       ) : (
         showCta && (
           <a className="mz-strip__enter" href={entryWizardUrl}>
-            Enter the trial
+            {enterLabel}
           </a>
         )
       )}

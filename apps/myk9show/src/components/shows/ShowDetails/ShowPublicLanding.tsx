@@ -22,6 +22,9 @@ import {
   useShowCardEntriesPaused,
 } from '@/features/payments/useShowCardEntriesPaused';
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
+import { FullShowNotice } from '@/features/_shared/landing/FullShowNotice';
+import { useLandingFullness } from '@/features/_shared/landing/publicFullness';
+import { ShowFullStateContext } from '@/features/_shared/landing/showWaitlistContext';
 import { pendingEntryCopy } from '@/features/_shared/landing/pendingEntryCopy';
 import { ShowResultsSection } from '@/features/_shared/landing/ShowResultsSection';
 import { buildShowResults, hasShowHappened } from '@/features/_shared/landing/showResults';
@@ -216,9 +219,14 @@ export function ShowPublicLanding({
 
   // Built once here, not per style page: a style's countdown re-renders every second, and the
   // copy (a date formatted in the trial's zone) only changes with these inputs.
-  const effectivePendingReason =
+  const statusReason =
     entryPendingReason ??
     (onlineEntriesOpen ? cardLanding.pendingReason : 'online_setting_unknown');
+  const { fullState, entryPendingReason: effectivePendingReason } = useLandingFullness(show, {
+    statusReason,
+    hasEntryClassInventory,
+    entryWindow,
+  });
   // The copy follows `entryPendingReason`, which the page re-derives when the opening
   // boundary passes (useEntryOpenBoundaryTick), so the copy, the reason and the Enter action
   // change together.
@@ -304,13 +312,16 @@ export function ShowPublicLanding({
           <ServiceFeeLineContext.Provider value={showServiceFeeNote}>
             <EntryWindowProvider value={entryWindow}>
               <PendingEntryCopyProvider value={pendingCopy}>
-                <StyledLanding
-                  show={previewShow}
-                  trial={landingTrials[0] ?? null}
-                  allTrials={landingTrials}
-                  hasEntryClassInventory={hasEntryClassInventory}
-                  entryPendingReason={effectivePendingReason}
-                />
+                <ShowFullStateContext.Provider value={fullState}>
+                  {fullState === 'waitlist' && <FullShowNotice />}
+                  <StyledLanding
+                    show={previewShow}
+                    trial={landingTrials[0] ?? null}
+                    allTrials={landingTrials}
+                    hasEntryClassInventory={hasEntryClassInventory}
+                    entryPendingReason={effectivePendingReason}
+                  />
+                </ShowFullStateContext.Provider>
               </PendingEntryCopyProvider>
             </EntryWindowProvider>
           </ServiceFeeLineContext.Provider>

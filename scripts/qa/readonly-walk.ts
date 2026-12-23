@@ -111,6 +111,8 @@ export const WALK_READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   // 20261129021900_myk9_1977_judge_record_in_delivery_history.sql (latest of six
   // redefinitions; one overload: uuid, integer, timestamptz, uuid, text)
   'get_show_email_delivery_history',
+  // 20261223004300_myk9_3368_public_show_fullness.sql (STABLE, one overload)
+  'get_public_show_fullness',
   // 20261005163700_myk9_1005_manager_judge_day_capacity.sql
   'get_show_judge_day_capacity_for_manager',
   // 20261027213700_myk9_1450_batched_show_enrichment_rpcs.sql

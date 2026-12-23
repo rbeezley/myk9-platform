@@ -1,3 +1,4 @@
+import { useShowFull } from '@/features/_shared/landing/showWaitlistContext';
 import type { CSSProperties } from 'react';
 import { MagazineHeading } from '../../components/MagazineHeading';
 import { MagazineSectionFolio } from '../../components/MagazineSectionFolio';
@@ -191,6 +192,7 @@ export function RosterSection({
   timezone,
   pastShow,
 }: RosterSectionProps) {
+  const showFull = useShowFull();
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
 
   return (
@@ -207,6 +209,10 @@ export function RosterSection({
         <MagazineHeading level={2}>
           {pastShow ? (
             FINAL_ROSTER_TITLE
+          ) : showFull ? (
+            <>
+              Show <em className="em-gold">full</em>
+            </>
           ) : (
             <>
               Filling <em className="em-gold">quickly</em>

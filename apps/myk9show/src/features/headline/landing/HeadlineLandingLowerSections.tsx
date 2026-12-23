@@ -1,3 +1,4 @@
+import { useShowWaitlist, WAITLIST_SENTENCE } from '@/features/_shared/landing/showWaitlistContext';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import type { HeritageLandingData } from '@/features/heritage/landing/types';
@@ -97,6 +98,7 @@ export function FinalCta({
   entryClosed?: boolean;
 }) {
   const pending = usePendingEntryCopy();
+  const waitlist = useShowWaitlist();
   const countdown = useEntryCountdown(data.entryCloseDate, data.timezone, data.entryWindow);
 
   return (
@@ -113,7 +115,9 @@ export function FinalCta({
               <>
                 Get your dog
                 <br />
-                <span className="accent">on the entry list.</span>
+                <span className="accent">
+                  {waitlist ? 'on the waitlist.' : 'on the entry list.'}
+                </span>
               </>
             ) : entryClosed ? (
               <>
@@ -130,7 +134,9 @@ export function FinalCta({
             )}
           </h2>
           <p className="hd-final-sub">
-            {canEnterOnline ? (
+            {canEnterOnline && waitlist ? (
+              `The show is full. ${WAITLIST_SENTENCE}`
+            ) : canEnterOnline ? (
               <>
                 {data.entryLimit ? `Entry limit: ${formatEntryLimit(data.entryLimit)}. ` : ''}
                 {data.entryLimit

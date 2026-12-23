@@ -200,13 +200,14 @@ export function getEntryStatus(
  * or `undefined` when entries are not pending. Landings use the reason to word
  * the copy: only `not_yet_open` means a dated "opens" claim can be true.
  * `online_setting_unknown`, `card_entries_checking` and `card_entries_paused` (MYK9-2192) are
- * added by the landing caller, not by status.
+ * added by the landing caller, not by status. So is `show_full` (MYK9-3368): full, no waitlist.
  */
 export type EntryPendingReason =
   | Extract<EntryStatus, 'not_yet_open' | 'window_unknown' | 'cancelled'>
   | 'online_setting_unknown'
   | 'card_entries_checking'
-  | 'card_entries_paused';
+  | 'card_entries_paused'
+  | 'show_full';
 
 /**
  * The reason entries are not open YET: the window has not opened, or nobody set

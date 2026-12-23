@@ -1,3 +1,7 @@
+import {
+  useEntryCtaLabel,
+  useOpenStatusLabel,
+} from '@/features/_shared/landing/showWaitlistContext';
 import type { RefObject } from 'react';
 import { ClubEmblem } from '@/features/_shared/landing/ClubEmblem';
 import { FittedText } from '@/features/_shared/landing/FittedText';
@@ -64,6 +68,7 @@ export function HeroBlock({
   entryClosed,
   enterRef,
 }: HeroBlockProps) {
+  const enterLabel = useEntryCtaLabel('Enter this show');
   const pending = usePendingEntryCopy();
   const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
   const date = buildDateBlock(trialStartDate, trialEndDate);
@@ -77,7 +82,8 @@ export function HeroBlock({
           .filter(Boolean)
           .join(', ')
       : null;
-  const status = canEnterOnline ? 'Entries open' : entryClosed ? 'Entries closed' : pending.nav;
+  const openStatus = useOpenStatusLabel('Entries open');
+  const status = canEnterOnline ? openStatus : entryClosed ? 'Entries closed' : pending.nav;
   const capacity = capacityNote(entryCount, entryLimit);
 
   return (
@@ -163,7 +169,7 @@ export function HeroBlock({
             <div className="po-actions">
               {canEnterOnline && (
                 <a ref={enterRef} className="po-enter" href={entryWizardUrl}>
-                  Enter this show
+                  {enterLabel}
                 </a>
               )}
               <SeeClassesLink href={classesHref} label="See classes" />

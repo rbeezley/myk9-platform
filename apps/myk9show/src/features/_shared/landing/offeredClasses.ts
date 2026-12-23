@@ -1,6 +1,7 @@
 import { formatTrialLabel } from '@myk9/core';
 import type { Show, ShowTrial } from '@/types/show-types';
 import { buildClassDisambiguator, type ClassIdentity } from '../classLabel';
+import type { PublicClassState } from './publicFullness';
 
 /**
  * The offered-classes view of a show, grouped trial -> element -> level.
@@ -35,6 +36,10 @@ export interface OfferedLevel {
   level: string;
   /** Section letters when a level is split (A/B). Empty when it is not split. */
   sections: string[];
+  /** MYK9-3368: set when every class behind this label is full in the same way. */
+  state?: PublicClassState;
+  /** MYK9-3368: set, per section letter, when the sections of a split level differ. */
+  sectionStates?: Record<string, PublicClassState>;
 }
 
 export interface OfferedElement {
@@ -51,6 +56,7 @@ export interface OfferedClassesTrial {
 
 /** A class row as it reaches the landing, with only the fields we read. */
 interface ClassLike {
+  id?: string | null | undefined;
   element?: string | null | undefined;
   level?: string | null | undefined;
   section?: string | null | undefined;
@@ -107,7 +113,32 @@ function levelLabel(
   return level ? `${level} ${extra}` : extra;
 }
 
-function groupTrial(trial: ShowTrial): OfferedClassesTrial | null {
+/** The classes behind one level label, by section letter ('' for an unsplit class). */
+type LevelClasses = Array<{ section: string; state: PublicClassState | undefined }>;
+
+function toLevel(level: string, classes: LevelClasses): OfferedLevel {
+  const sections = [...new Set(classes.map(c => c.section).filter(Boolean))].sort();
+  // A label says "full" only when every class it stands for is; a mixed group says nothing.
+  const shared = (group: LevelClasses): PublicClassState | undefined =>
+    group.every(c => c.state === group[0]?.state) ? group[0]?.state : undefined;
+
+  const state = shared(classes);
+  if (state) return { level, sections, state };
+
+  const sectionStates: Record<string, PublicClassState> = {};
+  for (const section of sections) {
+    const own = shared(classes.filter(c => c.section === section));
+    if (own) sectionStates[section] = own;
+  }
+  return Object.keys(sectionStates).length > 0
+    ? { level, sections, sectionStates }
+    : { level, sections };
+}
+
+function groupTrial(
+  trial: ShowTrial,
+  states: ReadonlyMap<string, PublicClassState>
+): OfferedClassesTrial | null {
   const classes = (trial.classes ?? []) as ClassLike[];
 
   // Scoped to this trial: two classes only compete for one label within the
@@ -122,23 +153,24 @@ function groupTrial(trial: ShowTrial): OfferedClassesTrial | null {
     }))
   );
 
-  const byElement = new Map<string, Map<string, Set<string>>>();
+  const byElement = new Map<string, Map<string, LevelClasses>>();
 
   for (const cls of classes) {
     const element = elementLabel(cls);
     if (!element) continue;
 
-    const levels = byElement.get(element) ?? new Map<string, Set<string>>();
+    const levels = byElement.get(element) ?? new Map<string, LevelClasses>();
     byElement.set(element, levels);
 
     // A class with an element but no level still belongs under that element.
     // '' is the "no level stated" bucket and renders as the element alone.
     const level = levelLabel(cls, element, clean(cls.level) ?? '', disambiguate);
-    const sections = levels.get(level) ?? new Set<string>();
-    levels.set(level, sections);
-
-    const section = clean(cls.section);
-    if (section) sections.add(section);
+    const grouped = levels.get(level) ?? [];
+    levels.set(level, grouped);
+    grouped.push({
+      section: clean(cls.section) ?? '',
+      state: cls.id ? states.get(cls.id) : undefined,
+    });
   }
 
   if (byElement.size === 0) return null;
@@ -149,10 +181,7 @@ function groupTrial(trial: ShowTrial): OfferedClassesTrial | null {
     date: clean(trial.date),
     elements: [...byElement.entries()].map(([element, levels]) => ({
       element,
-      levels: [...levels.entries()].map(([level, sections]) => ({
-        level,
-        sections: [...sections].sort(),
-      })),
+      levels: [...levels.entries()].map(([level, grouped]) => toLevel(level, grouped)),
     })),
   };
 }
@@ -163,9 +192,14 @@ function groupTrial(trial: ShowTrial): OfferedClassesTrial | null {
  * noise to an exhibitor, not information. Returns an empty array when the show
  * has nothing to show, and the caller then renders no section at all.
  */
-export function buildOfferedClasses(show: Show | null | undefined): OfferedClassesTrial[] {
+export function buildOfferedClasses(
+  show: Show | null | undefined,
+  states: ReadonlyMap<string, PublicClassState> = new Map()
+): OfferedClassesTrial[] {
   const trials = show?.trials ?? [];
-  return trials.map(groupTrial).filter((trial): trial is OfferedClassesTrial => trial !== null);
+  return trials
+    .map(trial => groupTrial(trial, states))
+    .filter((trial): trial is OfferedClassesTrial => trial !== null);
 }
 
 /** Anchor id for the offered-classes section, shared by the link and section. */

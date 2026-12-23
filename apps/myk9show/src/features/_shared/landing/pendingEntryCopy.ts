@@ -18,7 +18,7 @@ import { formatShowDate, getCalendarDayParts } from './calendarDate';
  * - anything else: a neutral "not open yet", never an invented reason.
  */
 export interface PendingEntryCopy {
-  kind: 'not-open' | 'cancelled' | 'no-classes' | 'card-paused' | 'checking';
+  kind: 'not-open' | 'cancelled' | 'no-classes' | 'card-paused' | 'checking' | 'full';
   /** Short nav / strip label. */
   nav: string;
   /** One full sentence for hero blocks. */
@@ -92,6 +92,16 @@ export const CHECKING_COPY: PendingEntryCopy = {
   sub: 'Online entry appears here once checked.',
 };
 
+/** MYK9-3368: every class is full and no waitlist takes another entry. */
+export const SHOW_FULL_COPY: PendingEntryCopy = {
+  kind: 'full',
+  nav: 'Full',
+  sentence: 'This show is full.',
+  headlineLead: 'This show is',
+  headlineAccent: 'full',
+  sub: 'Online entry is not available.',
+};
+
 /**
  * True when the opening (a calendar day plus its time, or an instant) is still ahead of `now`.
  * A day is compared as the opening MOMENT in the show's zone, so at 7:59 AM on a 9:15 AM
@@ -124,6 +134,7 @@ export function pendingEntryCopy({
   now = new Date(),
 }: PendingEntryCopyInput): PendingEntryCopy {
   if (entryPendingReason === 'cancelled') return CANCELLED_COPY;
+  if (entryPendingReason === 'show_full') return SHOW_FULL_COPY;
   if (entryPendingReason === 'card_entries_paused') return CARD_PAUSED_COPY;
   if (entryPendingReason === 'card_entries_checking') return CHECKING_COPY;
   if (entryPendingReason) {

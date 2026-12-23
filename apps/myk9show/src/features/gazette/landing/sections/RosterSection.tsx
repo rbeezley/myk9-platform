@@ -1,3 +1,4 @@
+import { useShowFull } from '@/features/_shared/landing/showWaitlistContext';
 import { useRevealOnScroll } from '@/features/heritage/hooks/useRevealOnScroll';
 import { GazetteSectionHead } from '../../components/GazetteSectionHead';
 import { formatJourneyDate } from '../utils/dateFormat';
@@ -33,6 +34,7 @@ export function RosterSection({
   volumeRoman,
   pastShow,
 }: RosterSectionProps) {
+  const showFull = useShowFull();
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   const cancelled = usePendingEntryCopy().kind === 'cancelled';
   const pct = entryCapacityPercent(entryCount, entryLimit);
@@ -52,6 +54,10 @@ export function RosterSection({
         title={
           pastShow ? (
             <>{FINAL_ROSTER_TITLE}</>
+          ) : showFull ? (
+            <>
+              Roster <em>full</em>
+            </>
           ) : entryLimit ? (
             <>
               Roster <em>filling</em>

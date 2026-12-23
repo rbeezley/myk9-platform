@@ -301,6 +301,8 @@ BEGIN
     ('public.get_show_club_officers(uuid)'),
     ('public.get_show_committee(uuid)'),
     ('public.get_show_judges(uuid)'),
+    -- MYK9-3368: the public show page's full / wait-list states; booleans only, publicly open shows only:
+    ('public.get_public_show_fullness(uuid)'),
     ('public.get_shows_judges(uuid[])'),
     -- MYK9-3336: set-based, with get_show_class_hide_counts' own gate in the body
     ('public.get_shows_class_hide_counts(uuid[])'),

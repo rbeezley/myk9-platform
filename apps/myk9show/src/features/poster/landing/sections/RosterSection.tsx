@@ -1,3 +1,4 @@
+import { useShowFull } from '@/features/_shared/landing/showWaitlistContext';
 import { PosterSectionHead } from '../../components/PosterSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { posterSpacing } from '../../tokens';
@@ -26,6 +27,7 @@ interface RosterSectionProps {
  * bar fills via the `.po-capacity-bar-fill` keyframe.
  */
 export function RosterSection({ entryCount, entryLimit, pastShow }: RosterSectionProps) {
+  const showFull = useShowFull();
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   const pct = entryCapacityPercent(entryCount, entryLimit);
   const pace =
@@ -45,6 +47,12 @@ export function RosterSection({ entryCount, entryLimit, pastShow }: RosterSectio
       <PosterSectionHead number="05" label="Roster">
         {pastShow ? (
           FINAL_ROSTER_TITLE
+        ) : showFull ? (
+          <>
+            Show
+            <br />
+            <span style={{ color: posterColors.red }}>full</span>
+          </>
         ) : (
           <>
             Filling

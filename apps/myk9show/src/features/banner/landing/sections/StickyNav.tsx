@@ -1,3 +1,7 @@
+import {
+  useEntryCtaLabel,
+  useOpenStatusLabel,
+} from '@/features/_shared/landing/showWaitlistContext';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { BANNER_BODY_FAMILY, BANNER_DISPLAY_FAMILY } from '../../fonts';
 import { bannerColors } from '../../tokens';
@@ -74,6 +78,7 @@ export function StickyNav({
   canEnterOnline = true,
   entryClosed = false,
 }: StickyNavProps) {
+  const enterLabel = useEntryCtaLabel('Enter this show');
   const pending = usePendingEntryCopy();
   // The status follows the same decision as the CTA: never "Entries open" beside a withheld Enter.
   const openLabel =
@@ -82,7 +87,8 @@ export function StickyNav({
       : entryLimit != null
         ? `Entries open · ${formatEntryCount(entryCount)} / ${entryLimit}`
         : `Entries open · ${formatEntryCount(entryCount)}`;
-  const statusLabel = canEnterOnline ? openLabel : entryClosed ? 'Entries closed' : pending.nav;
+  const fullOrOpen = useOpenStatusLabel(openLabel);
+  const statusLabel = canEnterOnline ? fullOrOpen : entryClosed ? 'Entries closed' : pending.nav;
 
   return (
     <nav
@@ -168,7 +174,7 @@ export function StickyNav({
             textDecoration: 'none',
           }}
         >
-          Enter this show
+          {enterLabel}
         </a>
       ) : (
         <span

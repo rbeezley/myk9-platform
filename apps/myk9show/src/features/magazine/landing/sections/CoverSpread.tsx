@@ -1,3 +1,7 @@
+import {
+  useEntryCtaLabel,
+  useOpenStatusLabel,
+} from '@/features/_shared/landing/showWaitlistContext';
 import type { Ref } from 'react';
 import type { Show } from '@/types/show-types';
 import { ClubEmblem } from '@/features/_shared/landing/ClubEmblem';
@@ -69,7 +73,9 @@ export function CoverSpread({
   const pending = usePendingEntryCopy();
   const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
   const date = buildDateBlock(trialStartDate, trialEndDate);
-  const status = canEnterOnline ? 'Entries open' : entryClosed ? 'Entries closed' : pending.nav;
+  const enterLabel = useEntryCtaLabel('Enter the trial');
+  const openStatus = useOpenStatusLabel('Entries open');
+  const status = canEnterOnline ? openStatus : entryClosed ? 'Entries closed' : pending.nav;
   // Neither ahead nor passed means a cancelled show, which has no close to speak of (MYK9-3349).
   const closeDay =
     entryCloseDate && (countdown.closeAhead || countdown.closed)
@@ -146,7 +152,7 @@ export function CoverSpread({
           <div className="mz-actions">
             {canEnterOnline && (
               <a ref={enterRef} className="mz-enter" href={entryWizardUrl}>
-                Enter the trial
+                {enterLabel}
               </a>
             )}
             <SeeClassesLink href={classesHref} label="See classes" />

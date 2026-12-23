@@ -1,3 +1,4 @@
+import { useEntryCtaLabel } from '@/features/_shared/landing/showWaitlistContext';
 import { useState } from 'react';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
@@ -48,6 +49,7 @@ export function FinalCtaBand({
   timezone,
   canEnterOnline = true,
 }: FinalCtaBandProps) {
+  const enterLabel = useEntryCtaLabel('Enter this show');
   const isMobile = useMediaQuery('(max-width: 639px)');
   const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
   const canShowEntryCta = canEnterOnline && !countdown.closed;
@@ -68,7 +70,7 @@ export function FinalCtaBand({
         ref={actionBarRef}
         className="mg-final-sticky"
         role="region"
-        aria-label="Enter this show"
+        aria-label={enterLabel}
         style={{
           position: 'fixed',
           left: 0,
@@ -99,7 +101,7 @@ export function FinalCtaBand({
             textDecoration: 'none',
           }}
         >
-          Enter this show
+          {enterLabel}
         </a>
       </div>
     </>

@@ -29,6 +29,7 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'can_edit_person',
   'class_entry_availability',
   'class_substitute_judge_offer',
+  'get_public_show_fullness',
   'club_first_show_state',
   'club_publish_blockers',
   'club_show_payout_figures',

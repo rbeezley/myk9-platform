@@ -1,3 +1,4 @@
+import { useEntryCtaLabel } from '@/features/_shared/landing/showWaitlistContext';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -31,6 +32,7 @@ export function StickyNav({
   canEnterOnline = true,
   entryClosed = false,
 }: StickyNavProps) {
+  const enterLabel = useEntryCtaLabel('Enter');
   const pending = usePendingEntryCopy();
   const [activeId, setActiveId] = useState<string>('welcome');
 
@@ -122,7 +124,7 @@ export function StickyNav({
               fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
             }}
           >
-            Enter
+            {enterLabel}
           </a>
         ) : (
           <span

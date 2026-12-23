@@ -1,3 +1,4 @@
+import { useEntryCtaLabel } from '@/features/_shared/landing/showWaitlistContext';
 import type { Ref } from 'react';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 
@@ -28,6 +29,7 @@ export function StickyNav({
   showCta = true,
   navRef,
 }: StickyNavProps) {
+  const enterLabel = useEntryCtaLabel('Enter this show');
   const pending = usePendingEntryCopy();
 
   return (
@@ -50,7 +52,7 @@ export function StickyNav({
       ) : (
         showCta && (
           <a className="po-sticky-nav__enter" href={entryWizardUrl}>
-            Enter this show
+            {enterLabel}
           </a>
         )
       )}

@@ -1,3 +1,4 @@
+import { useOpenStatusLabel } from '@/features/_shared/landing/showWaitlistContext';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
@@ -28,6 +29,7 @@ export function FinalCtaSection({
   canEnterOnline = true,
   entryClosed = false,
 }: FinalCtaSectionProps) {
+  const openStatus = useOpenStatusLabel('Entries open');
   const pending = usePendingEntryCopy();
   const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
@@ -63,7 +65,7 @@ export function FinalCtaSection({
               ? ' · Entries closed'
               : pending.kind === 'cancelled'
                 ? ` · ${pending.nav}`
-                : ' · Entries open'}
+                : ` · ${openStatus}`}
         </div>
         <h2
           className="mx-auto mb-5 max-w-[18ch] text-balance"

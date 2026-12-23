@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  deriveGazetteEditionLabel,
-  deriveMagazineEditionLabel,
-  deriveShowAbbreviation,
-  deriveShowCode,
-  initialsOf,
-} from './dispatch-helpers';
+import { deriveGazetteEditionLabel, deriveShowCode, initialsOf } from './dispatch-helpers';
 
 describe('initialsOf', () => {
   it('extracts uppercase first-letter initials from multi-word text', () => {
@@ -69,39 +63,6 @@ describe('deriveShowCode', () => {
     // a literal "undefined" or an unbounded empty string.
     expect(deriveShowCode('', '', '2026-06-12')).toBe('2026');
     expect(deriveShowCode('', '', null)).toMatch(/^\d{4}$/);
-  });
-});
-
-describe('deriveShowAbbreviation', () => {
-  it('produces SS\'26 for "Spring Scent Work Trial" in 2026', () => {
-    expect(deriveShowAbbreviation('Spring Scent Work Trial', '2026-06-12')).toBe("SS'26");
-  });
-
-  it('returns null when show name resolves to no initials', () => {
-    expect(deriveShowAbbreviation('', '2026-06-12')).toBeNull();
-  });
-});
-
-describe('deriveMagazineEditionLabel', () => {
-  it('returns "Spring YYYY" for March–May start dates', () => {
-    expect(deriveMagazineEditionLabel('2026-04-15')).toBe('Spring 2026');
-  });
-
-  it('returns "Summer YYYY" for June–August start dates', () => {
-    expect(deriveMagazineEditionLabel('2026-07-04')).toBe('Summer 2026');
-  });
-
-  it('returns "Autumn YYYY" for September–October', () => {
-    expect(deriveMagazineEditionLabel('2026-10-01')).toBe('Autumn 2026');
-  });
-
-  it('returns "Winter YYYY" for November–February', () => {
-    expect(deriveMagazineEditionLabel('2026-01-15')).toBe('Winter 2026');
-    expect(deriveMagazineEditionLabel('2026-12-20')).toBe('Winter 2026');
-  });
-
-  it('falls back to the current date when start is null', () => {
-    expect(deriveMagazineEditionLabel(null)).toMatch(/^(Winter|Spring|Summer|Autumn) \d{4}$/);
   });
 });
 

@@ -1,7 +1,7 @@
 // Per-style derivation helpers used by the dispatcher in index.ts.
 //
-// Field Guide / Gazette / Magazine / Poster each carry one or two
-// style-specific fields (showCode, editionLabel, showAbbreviation, …)
+// Field Guide and Gazette each carry one or two
+// style-specific fields (showCode, editionLabel)
 // that aren't in the shared emailData shape. These helpers derive them
 // from the inputs the dispatcher already has in scope.
 //
@@ -13,7 +13,7 @@
 
 const NOISE_WORDS = new Set(['the', 'and', 'of', 'at', 'a', 'an', 'for', 'in', 'on', 'to']);
 
-/** Word-initials extractor used by deriveShowCode + deriveShowAbbreviation. */
+/** Word-initials extractor used by deriveShowCode. */
 export function initialsOf(text: string, maxChars: number): string {
   const tokens = text
     .replace(/[^A-Za-z0-9\s]/g, ' ')
@@ -43,39 +43,6 @@ export function deriveShowCode(
     : String(new Date().getFullYear());
   const parts = [club, year, show].filter(Boolean);
   return parts.length > 0 ? parts.join('.') : 'TRIAL';
-}
-
-/** Short show abbreviation for Poster's mono strip, e.g. "SS'26". */
-export function deriveShowAbbreviation(
-  showName: string,
-  startDateIso: string | null
-): string | null {
-  const initials = initialsOf(showName, 2);
-  if (!initials) return null;
-  const year = startDateIso ? new Date(startDateIso).getFullYear() : new Date().getFullYear();
-  return `${initials}'${String(year).slice(-2)}`;
-}
-
-/** Magazine kicker, e.g. "Spring 2026". Derives a season from the start
- *  month and pairs it with the year.
- *
- *  Design intent calls for a fuller "Vol N · Spring 2026" — we deliberately
- *  ship the shorter form here because `clubEstablished` (the source for
- *  Vol N = currentYear - establishedYear) isn't sourced into emailData
- *  yet. Promote to the long form once `shows.organization_established`
- *  (or a clubs-table join) lands. */
-export function deriveMagazineEditionLabel(startDateIso: string | null): string {
-  const date = startDateIso ? new Date(startDateIso) : new Date();
-  const month = date.getMonth(); // 0-11
-  const season =
-    month <= 1 || month === 11
-      ? 'Winter'
-      : month <= 4
-        ? 'Spring'
-        : month <= 7
-          ? 'Summer'
-          : 'Autumn';
-  return `${season} ${date.getFullYear()}`;
 }
 
 /** Gazette edition strip, e.g. "VOL LXXIX · NO 47". Optional — return

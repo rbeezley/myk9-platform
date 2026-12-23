@@ -17,6 +17,11 @@ ALTER TABLE public.login_attempts
   ADD COLUMN IF NOT EXISTS cleared_by uuid,
   ADD COLUMN IF NOT EXISTS cleared_show_id uuid;
 
+-- MYK9-2883: every column naming a sign-in needs a person-merge rule.
+INSERT INTO private.person_merge_column_map (table_name, column_name, refers_to, rule, note)
+VALUES ('login_attempts', 'cleared_by', 'sign_in', 'stays', 'history of who lifted a pause')
+ON CONFLICT DO NOTHING;
+
 CREATE INDEX IF NOT EXISTS login_attempts_show_success_idx
   ON public.login_attempts (license_key, created_at DESC)
   WHERE success;

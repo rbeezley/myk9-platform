@@ -30,7 +30,15 @@ function options(registryId: string, trialCount: number) {
     trials,
     classes: trials.flatMap(t =>
       ELEMENTS.flatMap(element =>
-        LEVELS.map(level => ({ id: `${t.id}-${element}-${level}`, trial_id: t.id, element, level }))
+        LEVELS.flatMap(level =>
+          (level === 'Novice' ? ['A', 'B'] : ['']).map(section => ({
+            id: `${t.id}-${element}-${level}${section}`,
+            trial_id: t.id,
+            element,
+            level,
+            section,
+          }))
+        )
       )
     ),
     judges: [],

@@ -34,6 +34,8 @@ export interface EntryBlankGridColumn {
 export interface EntryBlankGridBox {
   offered: boolean;
   checked: boolean;
+  /** Set when this trial offers two sections of the level; each prints its own box. */
+  sections?: { label: string; checked: boolean }[];
 }
 
 /** The one trial-by-element-by-level grid (Poster and Magazine, MYK9-3369). */
@@ -135,8 +137,6 @@ export interface EntryBlankProps {
   // ── Branding (Poster and Magazine) ──
   /** e.g. "AKC"; names the registration number field. */
   registryId: string;
-  /** The entered trial's registry: whose number and breed the dog fields carry. */
-  dogRegistryId: string;
   /** An embedded PNG or JPEG, the only logo a PDF can be sure to draw. */
   logoUrl: string | null;
   accentColor: string | null;

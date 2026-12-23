@@ -1,3 +1,4 @@
+import { getRegistry } from '@/features/registries';
 import { describe, it, expect } from 'vitest';
 import { buildEntryBlankProps } from '../buildEntryBlankProps';
 
@@ -300,8 +301,9 @@ describe('buildEntryBlankProps — pre-filled mode', () => {
       handler: HANDLER,
     });
 
-    expect(ukcEntry.dogRegistryId).toBe('UKC');
-    expect(ukcEntry.registryId).toBe('AKC');
+    expect(ukcEntry.registryId).toBe('UKC');
+    expect(ukcEntry.agreementText).toBe(getRegistry('UKC').exhibitorAgreement);
+    expect(ukcEntry.trials).toHaveLength(1);
     expect(ukcEntry.dog.registrationNumber).toBe('P-555-222');
     expect(ukcEntry.dog.registeredName).toBe('Quantum Leap Of Riverside');
     // The leak this guards against: trials[0] is AKC, so the old code printed

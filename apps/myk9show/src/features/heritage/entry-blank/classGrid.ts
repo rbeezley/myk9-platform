@@ -31,6 +31,11 @@ interface Box {
 const shortLevel = (b: Box) =>
   `${b.level === 'Elite' ? 'El' : b.level.charAt(0)}${b.section ?? ''}`;
 
+const sectionOf = (cls: GridClass) => {
+  const section = cls.section?.trim() ?? '';
+  return section === '-' ? '' : section;
+};
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export function buildClassGrid(
@@ -101,10 +106,20 @@ export function buildClassGrid(
       cells: elements.map(element =>
         columnsByElement.get(element.label)!.boxes.map((_, box) => {
           const matches = inTrial.filter(p => p.at?.element === element.label && p.at.box === box);
+          const entered = (of: typeof matches) =>
+            entry.trialId === trial.id && of.some(p => p.cls.id === entry.classId);
+          // Two sections of one level (Novice A and B) each need their own box.
+          const sections = [...new Set(matches.map(p => sectionOf(p.cls)))].filter(Boolean).sort();
           return {
             // A trial with no classes recorded yet keeps every box open.
             offered: inTrial.length === 0 || matches.length > 0,
-            checked: entry.trialId === trial.id && matches.some(p => p.cls.id === entry.classId),
+            checked: entered(matches),
+            ...(sections.length > 1 && {
+              sections: sections.map(label => ({
+                label,
+                checked: entered(matches.filter(p => sectionOf(p.cls) === label)),
+              })),
+            }),
           };
         })
       ),

@@ -75,14 +75,15 @@ export function PageMatchedEntryBlank({
             <Field label="Sex (M · F · S · N)" value={dog.sex} width="17%" />
             <Field label="Date of birth" value={dog.dateOfBirth} width="25%" />
             <Field
-              label={`${props.dogRegistryId} reg. no.`}
+              label={`${props.registryId} reg. no.`}
               value={dog.registrationNumber}
               width="25%"
             />
           </View>
           <View style={{ flexDirection: 'row' }}>
-            <Field label="Sire" value={dog.sire} width="50%" />
-            <Field label="Dam" value={dog.dam} width="50%" />
+            <Field label="Sire" value={dog.sire} width="38%" />
+            <Field label="Dam" value={dog.dam} width="38%" />
+            <Field label="Place of birth" value={dog.placeOfBirth} width="24%" />
           </View>
           <View style={{ flexDirection: 'row' }}>
             <Field label="Breeder" value={dog.breeder} width="50%" />
@@ -114,7 +115,7 @@ export function PageMatchedEntryBlank({
           <View style={{ flexDirection: 'row' }}>
             <Field label="Email" value={owner.email} width="50%" />
             <Field label="Phone" value={owner.telephone} width="25%" />
-            <Field label="Junior handler no." value={owner.juniorHandlerAge} width="25%" />
+            <Field label="Junior handler age" value={owner.juniorHandlerAge} width="25%" />
           </View>
         </Section>
 
@@ -166,10 +167,13 @@ export function PageMatchedEntryBlank({
               {mailing.map(line => (
                 <Text key={line}>{line}</Text>
               ))}
+              {!mailTo.poBox && !mailTo.cityStateZip && (
+                <Text>See the premium list for the address</Text>
+              )}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={bold}>Email a PDF to</Text>
-              {mailTo.email && <Text>{mailTo.email}</Text>}
+              <Text>{mailTo.email ?? 'See the premium list for the address'}</Text>
               {mailTo.emailSubject && <Text>Subject: {mailTo.emailSubject}</Text>}
               <Text>Include payment confirmation</Text>
             </View>

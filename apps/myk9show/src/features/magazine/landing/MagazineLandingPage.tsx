@@ -1,5 +1,5 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type CSSProperties } from 'react';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
@@ -7,14 +7,14 @@ import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClasses
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
-import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
+import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
-import { ensureMagazineFontsLoaded } from '../fonts';
+import { DEFAULT_CLUB_COLOR, ensureMagazinePageFontsLoaded, PAPER } from './pageTheme';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
 import { useMagazineLandingData } from './useMagazineLandingData';
 import { StickyNav } from './sections/StickyNav';
-import { HeroSpread } from './sections/HeroSpread';
-import { IssueStrip } from './sections/IssueStrip';
+import { CoverSpread } from './sections/CoverSpread';
 import { WelcomeSection } from './sections/WelcomeSection';
 import { JudgesSection } from './sections/JudgesSection';
 import { ParticularsSection } from './sections/ParticularsSection';
@@ -25,6 +25,7 @@ import { OfficersSection } from './sections/OfficersSection';
 import { FinalEditorialBand } from './sections/FinalEditorialBand';
 import { MagazineFooter } from './sections/MagazineFooter';
 import '../magazine.css';
+import './coverPage.css';
 
 interface MagazineLandingPageProps {
   show: Show | null | undefined;
@@ -54,7 +55,7 @@ export function MagazineLandingPage({
   entryPendingReason,
 }: MagazineLandingPageProps) {
   useEffect(() => {
-    ensureMagazineFontsLoaded();
+    ensureMagazinePageFontsLoaded();
   }, []);
 
   const data = useMagazineLandingData(show, trial, allTrials);
@@ -72,12 +73,31 @@ export function MagazineLandingPage({
     return `Edition · ${year}`;
   }, [data.trialStartDate]);
 
+  const theme = clubTheme(show?.accentColor, DEFAULT_CLUB_COLOR, PAPER);
+  const themeVars = {
+    '--mz-club': theme.fill,
+    '--mz-on-club': theme.onFill,
+    '--mz-club-ink': theme.ink,
+    background: 'var(--mz-paper)',
+    color: 'var(--mz-ink)',
+  } as CSSProperties;
+
+  // The strip offers Enter only once the cover's button has gone under it.
+  const {
+    targetRef: enterRef,
+    barRef: stripRef,
+    under: enterScrolledAway,
+  } = useScrolledUnder<HTMLAnchorElement>(canEnterOnline);
+
+  const navLinks = [
+    ...(classesHref ? [{ href: classesHref, label: 'Classes' }] : []),
+    ...(data.judges.length > 0 ? [{ href: '#judges', label: 'Judges' }] : []),
+    { href: '#particulars', label: 'Fees and limits' },
+    ...(data.accommodations.length > 0 ? [{ href: '#plan', label: 'Where to stay' }] : []),
+  ];
+
   return (
-    <div
-      data-magazine
-      className="min-h-screen"
-      style={{ background: 'var(--mz-paper)', color: 'var(--mz-ink)' }}
-    >
+    <div data-magazine data-magazine-page className="min-h-screen" style={themeVars}>
       <title>
         {data.showName} · {data.clubName}
       </title>
@@ -93,39 +113,44 @@ export function MagazineLandingPage({
       {data.coverImageUrl && <meta property="og:image" content={data.coverImageUrl} />}
 
       <StickyNav
-        clubName={data.clubName}
-        editionLabel={editionLabel}
+        links={navLinks}
         entryWizardUrl={data.entryWizardUrl}
         canEnterOnline={canEnterOnline}
         entryClosed={entryClosed}
+        showCta={enterScrolledAway}
+        navRef={stripRef}
+      />
+
+      <CoverSpread
+        show={show}
+        clubName={data.clubName}
+        showName={data.showName}
+        licenseLanguage={data.licenseLanguage}
+        trialStartDate={data.trialStartDate}
+        trialEndDate={data.trialEndDate}
+        trialsCount={data.trials.length}
+        place={data.venueName ?? data.venueCity ?? data.venueAddress}
+        coverImageUrl={data.coverImageUrl}
+        coverCaption={data.coverCaption}
+        fee={
+          data.feeToday
+            ? { amount: data.feeToday, unit: 'per dog, per class' }
+            : data.fees[0]
+              ? { amount: data.fees[0].amount, unit: data.fees[0].label }
+              : null
+        }
+        entryCloseDate={data.entryCloseDate}
+        entryWindow={data.entryWindow}
+        entryLimit={data.entryLimit}
+        timezone={data.timezone}
+        entryWizardUrl={data.entryWizardUrl}
+        classesHref={classesHref}
+        canEnterOnline={canEnterOnline}
+        entryClosed={entryClosed}
+        enterRef={enterRef}
       />
 
       <main>
-        <HeroSpread
-          clubName={data.clubName}
-          showName={data.showName}
-          showSubtitle={data.showSubtitle}
-          trialStartDate={data.trialStartDate}
-          trialEndDate={data.trialEndDate}
-          venueCity={data.venueCity}
-          venueName={data.venueName}
-          timezone={data.timezone}
-          coverImageUrl={data.coverImageUrl}
-          coverCaption={data.coverCaption}
-          monogramLetters={data.monogramLetters}
-          trialChairName={data.trialChairName}
-        />
-
-        <IssueStrip
-          trialStartDate={data.trialStartDate}
-          trialEndDate={data.trialEndDate}
-          entryCloseDate={data.entryCloseDate}
-          entryWindow={data.entryWindow}
-          entryLimit={data.entryLimit}
-          licenseLanguage={data.licenseLanguage}
-          timezone={data.timezone}
-        />
-
         <WelcomeSection
           welcomeText={data.welcomeText}
           trialChairName={data.trialChairName}
@@ -157,10 +182,6 @@ export function MagazineLandingPage({
           statement={data.scoutingStatement}
           className="mz-section mx-auto w-full max-w-[1280px] px-6 py-16 md:px-16 md:py-24"
         />
-        <PremiumDownloadSection
-          show={show}
-          className="mz-section mx-auto w-full max-w-[1280px] px-6 py-16 md:px-16 md:py-24"
-        />
 
         <RosterSection
           entryCount={data.entryCount}
@@ -189,7 +210,9 @@ export function MagazineLandingPage({
           secretaryEmail={data.secretaryEmail}
         />
 
-        <OfferedClassesSection show={show} className="mz-section" />
+        <div className="mz-classes">
+          <OfferedClassesSection show={show} className="mz-section" />
+        </div>
 
         <FinalEditorialBand
           classesHref={classesHref}

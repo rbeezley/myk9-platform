@@ -4,7 +4,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { CircleHelp, ClipboardList, Menu, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { CommandPalette } from '@/components/common/CommandPalette';
+import { DeferredAskQPanel, DeferredCommandPalette } from '@/components/layout/deferredShellPanels';
 import { shortcutHint } from '@/components/common/shortcutKeyLabels';
 import { KeyboardShortcutsOverlay } from '@/components/common/KeyboardShortcutsOverlay';
 import { useKeyboardShortcuts, getShortcutDisplays } from '@/hooks/useKeyboardShortcuts';
@@ -15,7 +15,6 @@ import { useActiveCartItemCount } from '@/hooks/queries/useActiveCartItemCount';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
 import { AccountMenu } from '@/components/layout/AccountMenu';
 import { AskQIcon } from '@/components/layout/AskQIcon';
-import { AskQPanel } from '@/components/askq/AskQPanel';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { HeaderActions } from '@/components/layout/HeaderActions';
 import { AddEntryShowPicker } from '@/features/actions/AddEntryShowPicker';
@@ -303,7 +302,7 @@ const AppHeader: React.FC = () => {
       </div>
 
       {/* The launcher: the header trigger and Ctrl K open it */}
-      <CommandPalette
+      <DeferredCommandPalette
         open={commandPaletteOpen}
         onOpenChange={setCommandPaletteOpen}
         onShowShortcuts={openShortcutsOverlay}
@@ -319,7 +318,7 @@ const AppHeader: React.FC = () => {
       {/* Opened by Add Entry from the Actions menu or the palette */}
       {user && <AddEntryShowPicker />}
 
-      <AskQPanel />
+      <DeferredAskQPanel />
     </nav>
   );
 };

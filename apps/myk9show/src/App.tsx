@@ -32,7 +32,7 @@ import { UnsavedChangesRouteGuardProvider } from './components/navigation/Unsave
 
 // Notification System
 import { RingsideReturnBar } from '@/features/at-show/menu/RingsideReturnBar';
-import { NotificationCenter } from '@/components/notifications/NotificationCenter';
+import { DeferredMessageCenter } from '@/components/layout/deferredShellPanels';
 import { ToastContainer } from '@/components/notifications/ToastContainer';
 import { AppToaster } from '@/components/layout/AppToaster';
 import { StepUpReauthHost } from '@/features/step-up/StepUpReauthDialog';
@@ -203,7 +203,7 @@ function App() {
                             <AppHeader />
                             <StaleSchemaBanner />
                             <RingsideReturnBar />
-                            <NotificationCenter />
+                            <DeferredMessageCenter />
                             <ScoresNotSentNotice />
                             <StepUpReauthHost />
                             <Outlet />

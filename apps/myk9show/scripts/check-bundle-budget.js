@@ -153,7 +153,9 @@ export const BUDGETS = {
   // 1290 with the launcher alone. Raised 10 KB once for the batch so its PRs do not trip each other.
   // MYK9-3356: the Cancelled badge and labels on the club page and the cancelled-show submit
   // block live in this chunk; CI measured 1300.2 KB against 1300. Raised 2 KB, the same step as above.
-  routerChunkKb: 1302,
+  // MYK9-3359: the launcher, Message Center and Ask Q load on demand (deferredShellPanels.tsx);
+  // measured 1154, ratcheted to 1210 so about 56 KB of room remains.
+  routerChunkKb: 1210,
   // Everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3)
   // with the site-admin pages cached on first use. MYK9-3064: main measured 12543.5, 0.5 KB under,
   // so any new screen tripped it. The club waiver screens and their library load on first use
@@ -300,6 +302,10 @@ export function chunkName(file) {
 
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** Matches a static import or re-export of `file` in a built chunk, never `import("./x.js")`. */
+const staticImportOf = file =>
+  new RegExp(`(?:from|import)\\s*(["'])\\./${escapeRegExp(path.basename(file))}\\1`);
+
 /**
  * Pure: given `{ file, source }` chunks, return every static import of a PDF
  * chunk as `{ importer, imported, kind }`. A static import is `from"./x.js"`,
@@ -315,9 +321,7 @@ export function findPdfStaticImports(chunks) {
   );
   const edges = [];
   for (const pdf of pdfChunks) {
-    const specifier = new RegExp(
-      `(?:from|import)\\s*(["'])\\./${escapeRegExp(path.basename(pdf.file))}\\1`
-    );
+    const specifier = staticImportOf(pdf.file);
     for (const chunk of chunks) {
       if (chunk.file === pdf.file) continue;
       if (specifier.test(chunk.source)) {
@@ -326,6 +330,23 @@ export function findPdfStaticImports(chunks) {
     }
   }
   return edges;
+}
+
+/**
+ * Pure: every static import of an on-demand chunk from a chunk that is precached. The worker
+ * leaves on-demand chunks out of the first download, so such an import makes the precached
+ * chunk fail to load offline. Seen in MYK9-3359: merging small chunks moved shared code into
+ * `clubWaiverLibrary`, and the Actions menu stopped opening without a connection.
+ */
+export function findOnDemandStaticImports(chunks, names = ON_DEMAND_CHUNKS) {
+  const onDemand = chunks.filter(chunk => names.includes(chunkName(chunk.file)));
+  const precached = chunks.filter(chunk => !names.includes(chunkName(chunk.file)));
+  return onDemand.flatMap(target => {
+    const specifier = staticImportOf(target.file);
+    return precached
+      .filter(chunk => specifier.test(chunk.source))
+      .map(chunk => ({ importer: chunk.file, imported: target.file }));
+  });
 }
 
 /** Pure: the static PDF imports that policy does not allow, as violations. */
@@ -440,6 +461,7 @@ export function collectBundleStats(distDir) {
       .map(chunk => chunk.file),
     pdfChunkFiles,
     pdfStaticImports: findPdfStaticImports(scriptChunks),
+    onDemandStaticImports: findOnDemandStaticImports(scriptChunks),
     onDemandMissing,
     ...precache,
     initialJsKb: Math.round(initialJs.reduce((s, f) => s + sizeKb(f), 0) * 10) / 10,
@@ -501,6 +523,16 @@ export function evaluateBudgets(stats, budgets = BUDGETS) {
     });
   }
   violations.push(...evaluatePdfChunkImports(stats.pdfStaticImports ?? []));
+  for (const { importer, imported } of stats.onDemandStaticImports ?? []) {
+    violations.push({
+      metric: 'Precached chunk imports an on-demand chunk',
+      actual: 1,
+      budget: 0,
+      file: importer,
+      imported,
+      message: `${importer} statically imports ${imported}, which is not downloaded up front, so it would fail to load offline.`,
+    });
+  }
   // Precache rules apply only when the stats carry precache facts, so a unit
   // test (or caller) with plain initial-load stats is unaffected.
   if (

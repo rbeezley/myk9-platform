@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3359",
+  "kb": 56,
+  "reason": "The launcher, Message Center and Ask Q became separate files so the shell parses 128 KB less. Splitting adds wrapper code per file; merging the small files back (experimentalMinChunkSize) broke offline loading."
+}

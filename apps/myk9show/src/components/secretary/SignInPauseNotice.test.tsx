@@ -30,7 +30,7 @@ describe('SignInPauseNotice', () => {
 
     await waitFor(() => expect(invoke).toHaveBeenCalled());
     expect(
-      screen.queryByText('Access code sign-in is paused on a connection')
+      screen.queryByText('Access code sign-in is paused for some connections')
     ).not.toBeInTheDocument();
   });
 
@@ -41,7 +41,7 @@ describe('SignInPauseNotice', () => {
     );
 
     render(<SignInPauseNotice showId="show-1" />);
-    expect(await screen.findByText(/sign in again in about 10 minutes/)).toBeInTheDocument();
+    expect(await screen.findByText(/sign in again within about 10 minutes/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Allow sign-ins again' }));
 
     expect(invoke).toHaveBeenLastCalledWith('validate-passcode', {
@@ -49,7 +49,7 @@ describe('SignInPauseNotice', () => {
     });
     await waitFor(() =>
       expect(
-        screen.queryByText('Access code sign-in is paused on a connection')
+        screen.queryByText('Access code sign-in is paused for some connections')
       ).not.toBeInTheDocument()
     );
   });

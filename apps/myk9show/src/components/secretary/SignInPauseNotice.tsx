@@ -81,12 +81,12 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
   return (
     <Alert className="mb-3">
       <PauseCircle className="h-4 w-4" />
-      <AlertTitle>Access code sign-in is paused on a connection</AlertTitle>
+      <AlertTitle>Access code sign-in is paused for some connections</AlertTitle>
       <AlertDescription className="space-y-2">
         <p>
-          Too many wrong codes were entered from one Wi-Fi or mobile connection. Phones on it can
-          sign in again in {waitText(status.retryAfterSeconds)}. Other connections still work, and
-          people already signed in are not affected.
+          Too many wrong codes were entered. Phones on an affected Wi-Fi or mobile connection can
+          sign in again within {waitText(status.retryAfterSeconds)}. Other connections still work,
+          and people already signed in are not affected.
         </p>
         {status.liftsLeft > 0 ? (
           <Button size="touch" onClick={lift} disabled={lifting}>

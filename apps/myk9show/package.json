@@ -77,7 +77,7 @@
     "quality:dashboard": "node scripts/quality-dashboard.js",
     "security:audit": "npm audit && npm run audit:dependencies",
     "performance:check": "npm run test:performance && npm run analyze:size",
-    "budget:check": "node scripts/check-bundle-budget.js",
+    "budget:check": "node scripts/check-bundle-budget.js && node scripts/check-rename-radius.js",
     "maintenance:update-deps": "npm update && npm audit fix",
     "maintenance:clean": "rm -rf node_modules dist coverage .vitest && npm install",
     "audit:dependencies": "node scripts/dependency-audit.js",

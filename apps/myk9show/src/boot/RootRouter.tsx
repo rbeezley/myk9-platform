@@ -14,6 +14,9 @@ const GUEST_PRELOAD_IDLE_TIMEOUT_MS = 4_000;
 /** The same wait where the browser has no idle callback. */
 const GUEST_PRELOAD_FALLBACK_DELAY_MS = 1_000;
 
+/** Loads the full app (`../router`). Passed in from src/start.ts (MYK9-3451). */
+export type LoadRouter = () => Promise<{ router: AppRouter }>;
+
 /**
  * The top of the route tree (MYK9-2140). The full app (`../router`, with the signed-in shell and
  * every route) is its own file. A first-time visitor on `/` (`guestBoot`) gets the light landing
@@ -23,9 +26,11 @@ const GUEST_PRELOAD_FALLBACK_DELAY_MS = 1_000;
  */
 export function RootRouter({
   guestBoot,
+  loadRouter,
   onRouter,
 }: {
   guestBoot: boolean;
+  loadRouter: LoadRouter;
   onRouter: (router: AppRouter) => void;
 }) {
   const [guest, setGuest] = useState(guestBoot);
@@ -37,14 +42,14 @@ export function RootRouter({
   // One fetch at a time, shared by the guest's background fetch and the page's own. A failure
   // is handed to whoever is waiting, and the next call starts a new attempt.
   const loadAppRouter = useCallback((): Promise<AppRouter | { failure: unknown }> => {
-    loading.current ??= importWithRetry(() => import('../router'))
+    loading.current ??= importWithRetry(loadRouter)
       .then(module => module.router)
       .catch((failure: unknown) => {
         loading.current = null;
         return { failure };
       });
     return loading.current;
-  }, []);
+  }, [loadRouter]);
 
   // Not a guest: the full app is the page, so fetch it now and show it.
   // A guest: only fetch it, once the landing page has loaded and the browser is idle.

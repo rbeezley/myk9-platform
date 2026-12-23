@@ -277,6 +277,7 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
     script: 'qa:em-dash-ratchet:test',
     command: 'vitest run scripts/qa/em-dash-ratchet.test.ts',
   },
+  { pkgDir: '.', script: 'qa:dead-code:test', command: 'vitest run scripts/qa/dead-code.test.ts' },
   { pkgDir: '.', script: 'qa:db-drift:test', command: 'vitest run scripts/qa/db-drift/*.test.ts' },
   {
     pkgDir: '.',
@@ -340,6 +341,7 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
     script: 'qa:em-dash-ratchet',
     command: 'tsx scripts/qa/em-dash-ratchet.ts',
   },
+  { pkgDir: '.', script: 'qa:dead-code', command: 'tsx scripts/qa/dead-code.ts' },
   {
     pkgDir: '.',
     script: 'qa:shellcheck',

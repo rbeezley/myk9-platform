@@ -10,6 +10,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { useNow } from '@/hooks/useNow';
 import { useEntriesPersonId } from '@/hooks/useEntriesPersonId';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useSelfCheckinMap } from '@/hooks/queries/useSelfCheckinEnabled';
@@ -98,6 +99,8 @@ export function ShowDogEntries({
   const todayNow = useTodayClock();
   const closeNow = useEntryCloseNow(orders, true);
   const now = closeNow.getTime() > todayNow.getTime() ? closeNow : todayNow;
+  // Claim deadlines turn over on the offer card's 30-second clock, so the summary reads them on it.
+  const offerNow = new Date(useNow(30_000));
 
   const classes = useMemo(() => group?.dogs.flatMap(dog => dog.classes) ?? [], [group]);
   const selfCheckinByClassId = useSelfCheckinMap(
@@ -175,7 +178,7 @@ export function ShowDogEntries({
 
     const summary =
       !group.isShowCancelled && isBeforeShowDays(classes, now)
-        ? summarizeEntries(classes, waitlistPlaces, money.kind, now)
+        ? summarizeEntries(classes, waitlistPlaces, money.kind, offerNow)
         : null;
 
     return (

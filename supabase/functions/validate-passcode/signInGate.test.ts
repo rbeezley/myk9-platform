@@ -26,15 +26,22 @@ function run(result: { data: unknown; error: unknown }) {
   return { gate, persistAlert };
 }
 
+const paused = (scope: 'device' | 'network') => ({
+  kind: 'response',
+  status: 429,
+  body: {
+    error: 'rate_limited',
+    message: blockedMessage(scope, 600),
+    retry_after_seconds: 600,
+    remaining_attempts: 0,
+  },
+});
+
 describe('attemptSignIn', () => {
   it('answers a paused network with the true wait and alerts once a day', async () => {
     const { gate, persistAlert } = run({ data: [row], error: null });
 
-    expect(await gate).toMatchObject({
-      kind: 'response',
-      status: 429,
-      body: { retry_after_seconds: 600, message: blockedMessage('network', 600) },
-    });
+    expect(await gate).toEqual(paused('network'));
     expect(persistAlert).toHaveBeenCalledWith(
       expect.objectContaining({ dedupe_key: 'passcode_network_paused:203.0.113.10:2026-12-23' })
     );
@@ -46,7 +53,7 @@ describe('attemptSignIn', () => {
       error: null,
     });
 
-    expect(await gate).toMatchObject({ status: 429 });
+    expect(await gate).toEqual(paused('device'));
     expect(persistAlert).not.toHaveBeenCalled();
   });
 

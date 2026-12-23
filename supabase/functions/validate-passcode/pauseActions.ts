@@ -64,13 +64,7 @@ export async function handlePauseAction(args: PauseActionArgs): Promise<PauseAct
     p_network: args.network,
   });
   const row = (Array.isArray(status.data) ? status.data[0] : undefined) as
-    | {
-        paused: boolean;
-        scope: 'network' | 'device' | null;
-        retry_after_seconds: number;
-        lifts_left: number;
-      }
-    | undefined;
+    { paused: boolean; retry_after_seconds: number; lifts_left: number } | undefined;
   if (status.error || !row) {
     args.logError('Passcode pause status failed', status.error);
     return UNAVAILABLE;
@@ -80,7 +74,6 @@ export async function handlePauseAction(args: PauseActionArgs): Promise<PauseAct
     status: 200,
     body: {
       paused: row.paused,
-      scope: row.scope,
       retryAfterSeconds: row.retry_after_seconds,
       liftsLeft: row.lifts_left,
       ...(result ? { result } : {}),

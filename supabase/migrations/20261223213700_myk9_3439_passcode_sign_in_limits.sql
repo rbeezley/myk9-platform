@@ -5,7 +5,7 @@
 -- * Device: 5 wrong codes in 15 minutes. A correct code clears that device's count.
 -- * Network: 30 wrong codes in 15 minutes and 150 in 24 hours.
 -- * A secretary of an approved club can lift a pause, 3 times a day per show and per network.
---   A lift restarts the 15-minute counts and raises that network's daily limit by 30.
+--   A lift forgives a paused network's newest 30 wrong codes, so it grants at most 30 more.
 --
 -- check_login_rate_limit / record_login_attempt are unchanged (send-email uses the former).
 
@@ -36,7 +36,7 @@ DECLARE
   v_long constant interval := interval '24 hours';
   v_device_limit constant int := 5;
   v_network_short_limit constant int := 30;
-  v_network_long_limit int := 150;
+  v_network_long_limit constant int := 150;
   v_at timestamptz;
   v_device_since timestamptz;
   v_short_count int;
@@ -45,13 +45,6 @@ BEGIN
   network_seconds := 0;
   device_seconds := 0;
   device_failures := 0;
-
-  SELECT v_network_long_limit
-           + v_network_short_limit * pg_catalog.count(DISTINCT a.cleared_at)::int
-    INTO v_network_long_limit
-    FROM public.login_attempts a
-   WHERE a.ip_address = p_network
-     AND a.cleared_at > v_now - v_long;
 
   SELECT pg_catalog.count(*)::int INTO v_short_count
     FROM public.login_attempts a
@@ -69,10 +62,9 @@ BEGIN
     network_seconds := pg_catalog.ceil(extract(epoch FROM v_at + v_short - v_now))::int;
   END IF;
 
-  -- The daily count includes lifted failures; the raised limit is what a lift grants.
   SELECT pg_catalog.count(*)::int INTO v_day_count
     FROM public.login_attempts a
-   WHERE a.ip_address = p_network AND NOT a.success
+   WHERE a.ip_address = p_network AND NOT a.success AND a.cleared_at IS NULL
      AND a.created_at > v_now - v_long;
   -- Wrong codes this network has left before the nearer of its two limits.
   network_left := greatest(
@@ -81,7 +73,7 @@ BEGIN
 
   SELECT a.created_at INTO v_at
     FROM public.login_attempts a
-   WHERE a.ip_address = p_network AND NOT a.success
+   WHERE a.ip_address = p_network AND NOT a.success AND a.cleared_at IS NULL
      AND a.created_at > v_now - v_long
    ORDER BY a.created_at DESC
   OFFSET v_network_long_limit - 1
@@ -254,40 +246,30 @@ $$;
 REVOKE ALL ON FUNCTION public._passcode_show_networks(uuid, text)
   FROM PUBLIC, anon, authenticated;
 
--- What is paused for this show: a whole network (device_id NULL) or one device on it. A network
--- that has had 3 lifts in 24 hours is paused but no longer liftable.
+-- The paused networks this show's secretary can see. A network that has had 3 lifts in 24 hours is
+-- paused but no longer liftable. A single paused device is not listed: it waits out its 15 minutes.
 CREATE OR REPLACE FUNCTION public._passcode_paused(p_show_id uuid, p_network text)
-RETURNS TABLE (network text, device_id text, seconds int, liftable boolean)
+RETURNS TABLE (network text, seconds int, liftable boolean)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
   SELECT n.network,
-         d.device_id,
-         CASE WHEN d.device_id IS NULL THEN w.network_seconds ELSE w.device_seconds END,
+         w.network_seconds,
          (SELECT pg_catalog.count(DISTINCT a.cleared_at)
             FROM public.login_attempts a
            WHERE a.ip_address = n.network
              AND a.cleared_at > pg_catalog.now() - interval '24 hours') < 3
     FROM public._passcode_show_networks(p_show_id, p_network) AS n(network)
-    CROSS JOIN LATERAL (
-      SELECT NULL::text AS device_id
-      UNION
-      SELECT a.device_id
-        FROM public.login_attempts a
-       WHERE a.ip_address = n.network AND NOT a.success AND a.cleared_at IS NULL
-         AND a.device_id IS NOT NULL
-         AND a.created_at > pg_catalog.clock_timestamp() - interval '15 minutes'
-    ) d
-    CROSS JOIN LATERAL public._passcode_wait(n.network, d.device_id) w
-   WHERE CASE WHEN d.device_id IS NULL THEN w.network_seconds ELSE w.device_seconds END > 0
+    CROSS JOIN LATERAL public._passcode_wait(n.network, NULL) w
+   WHERE w.network_seconds > 0
 $$;
 
 REVOKE ALL ON FUNCTION public._passcode_paused(uuid, text) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.passcode_pause_status(p_show_id uuid, p_network text)
-RETURNS TABLE (paused boolean, scope text, retry_after_seconds int, lifts_left int)
+RETURNS TABLE (paused boolean, retry_after_seconds int, lifts_left int)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
@@ -302,10 +284,6 @@ AS $$
        AND a.cleared_at > pg_catalog.now() - interval '24 hours'
   )
   SELECT pg_catalog.count(p.network) > 0,
-         CASE
-           WHEN pg_catalog.bool_or(p.network IS NOT NULL AND p.device_id IS NULL) THEN 'network'
-           WHEN pg_catalog.count(p.network) > 0 THEN 'device'
-         END,
          coalesce(pg_catalog.max(p.seconds), 0),
          CASE
            WHEN pg_catalog.count(p.network) > 0 AND NOT pg_catalog.bool_or(p.liftable) THEN 0
@@ -350,20 +328,26 @@ BEGIN
   END IF;
 
   v_at := pg_catalog.clock_timestamp();
-  -- Only what is paused is cleared: every failure on a paused network, or one paused device's.
-  WITH p AS MATERIALIZED (
-    SELECT * FROM public._passcode_paused(p_show_id, p_network) q WHERE q.liftable
+  -- Only paused networks, and only their newest 30 wrong codes.
+  WITH forgiven AS (
+    SELECT recent.id
+      FROM public._passcode_paused(p_show_id, p_network) p
+     CROSS JOIN LATERAL (
+       SELECT a.id
+         FROM public.login_attempts a
+        WHERE a.ip_address = p.network
+          AND NOT a.success
+          AND a.cleared_at IS NULL
+          AND a.created_at > v_at - interval '24 hours'
+        ORDER BY a.created_at DESC
+        LIMIT 30
+     ) recent
+     WHERE p.liftable
   )
   UPDATE public.login_attempts a
      SET cleared_at = v_at, cleared_by = p_user_id, cleared_show_id = p_show_id
-   WHERE NOT a.success
-     AND a.cleared_at IS NULL
-     AND a.created_at > v_at - interval '24 hours'
-     AND EXISTS (
-       SELECT 1 FROM p
-        WHERE p.network = a.ip_address
-          AND (p.device_id IS NULL OR p.device_id = a.device_id)
-     );
+    FROM forgiven f
+   WHERE a.id = f.id;
 
   RETURN 'lifted';
 END

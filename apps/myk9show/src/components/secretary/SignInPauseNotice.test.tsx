@@ -29,35 +29,35 @@ describe('SignInPauseNotice', () => {
     render(<SignInPauseNotice showId="show-1" />);
 
     await waitFor(() => expect(invoke).toHaveBeenCalled());
-    expect(screen.queryByText('Access code sign-in is paused')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Access code sign-in is paused on a connection')
+    ).not.toBeInTheDocument();
   });
 
   it('lifts the pause for this show', async () => {
-    invoke.mockResolvedValueOnce(
-      reply({ paused: true, scope: 'network', retryAfterSeconds: 600, liftsLeft: 3 })
-    );
+    invoke.mockResolvedValueOnce(reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 3 }));
     invoke.mockResolvedValueOnce(
       reply({ paused: false, retryAfterSeconds: 0, liftsLeft: 2, result: 'lifted' })
     );
 
     render(<SignInPauseNotice showId="show-1" />);
-    expect(await screen.findByText(/opens again in about 10 minutes/)).toBeInTheDocument();
+    expect(await screen.findByText(/sign in again in about 10 minutes/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Allow sign-ins again' }));
 
     expect(invoke).toHaveBeenLastCalledWith('validate-passcode', {
       body: { action: 'lift-pause', showId: 'show-1' },
     });
     await waitFor(() =>
-      expect(screen.queryByText('Access code sign-in is paused')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('Access code sign-in is paused on a connection')
+      ).not.toBeInTheDocument()
     );
   });
 
   it('does not report full success while something stays paused', async () => {
     const success = vi.spyOn(notifications, 'success');
     const info = vi.spyOn(notifications, 'info');
-    invoke.mockResolvedValueOnce(
-      reply({ paused: true, scope: 'network', retryAfterSeconds: 600, liftsLeft: 2 })
-    );
+    invoke.mockResolvedValueOnce(reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 2 }));
     invoke.mockResolvedValueOnce(
       reply({
         paused: true,
@@ -75,21 +75,8 @@ describe('SignInPauseNotice', () => {
     expect(success).not.toHaveBeenCalled();
   });
 
-  it('says when only one device is paused', async () => {
-    invoke.mockResolvedValue(
-      reply({ paused: true, scope: 'device', retryAfterSeconds: 600, liftsLeft: 3 })
-    );
-
-    render(<SignInPauseNotice showId="show-1" />);
-
-    expect(await screen.findByText(/Others can still sign in/)).toBeInTheDocument();
-    expect(screen.queryByText('Access code sign-in is paused')).not.toBeInTheDocument();
-  });
-
   it('offers no button once the daily lifts are used', async () => {
-    invoke.mockResolvedValue(
-      reply({ paused: true, scope: 'network', retryAfterSeconds: 600, liftsLeft: 0 })
-    );
+    invoke.mockResolvedValue(reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 0 }));
 
     render(<SignInPauseNotice showId="show-1" />);
 

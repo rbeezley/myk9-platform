@@ -133,7 +133,7 @@ BEGIN
   PERFORM pg_temp.expect('nothing to lift',
     public.lift_passcode_pause(v_show, 'net-e', v_user), 'not_paused');
 
-  -- A lift raises the daily limit by 30, not back to a fresh 150.
+  -- A lift grants 30 more, not a fresh 150.
   FOR i IN 1..30 LOOP
     PERFORM pg_temp.expect('after lift ' || i, pg_temp.try_code('nope1', 'net-e', 'x' || i), 'invalid');
   END LOOP;
@@ -154,7 +154,7 @@ BEGIN
 END
 $$;
 
--- A lift touches only what is paused, and the allowance is per show and per network.
+-- A lift touches only paused networks, and the allowance is per show and per network.
 DO $$
 DECLARE
   v_show constant uuid := '00000000-0000-0000-0000-000000343933';
@@ -174,19 +174,25 @@ BEGIN
   END LOOP;
 
   SELECT * INTO v_status FROM public.passcode_pause_status(v_show, 'net-f');
-  IF v_status.scope IS DISTINCT FROM 'device' OR v_status.lifts_left <> 3 THEN
-    RAISE EXCEPTION 'one paused device, another show''s lifts not counted: got %', v_status;
+  IF v_status.paused OR v_status.lifts_left <> 3 THEN
+    RAISE EXCEPTION 'one paused device is no pause, another show''s lifts not counted: got %',
+      v_status;
   END IF;
-  PERFORM pg_temp.expect('device lift',
-    public.lift_passcode_pause(v_show, 'net-f', v_user), 'lifted');
-  PERFORM pg_temp.expect('device open', pg_temp.try_code('nope1', 'net-f', 'dev-f'), 'invalid');
+  PERFORM pg_temp.expect('device only',
+    public.lift_passcode_pause(v_show, 'net-f', v_user), 'not_paused');
+
+  FOR i IN 1..30 LOOP
+    PERFORM pg_temp.try_code('nope1', 'net-h', 'h' || i);
+  END LOOP;
+  PERFORM pg_temp.expect('network lift',
+    public.lift_passcode_pause(v_show, 'net-h', v_user), 'lifted');
   PERFORM pg_temp.expect('unpaused network untouched',
     (SELECT count(*)::text FROM public.login_attempts
       WHERE ip_address = 'net-quiet' AND cleared_at IS NOT NULL), '0');
 
   -- net-e has had its 3 lifts, so no show can lift it again today.
   SELECT * INTO v_status FROM public.passcode_pause_status(v_show, 'net-e');
-  IF v_status.scope IS DISTINCT FROM 'network' OR v_status.lifts_left <> 0 THEN
+  IF NOT v_status.paused OR v_status.lifts_left <> 0 THEN
     RAISE EXCEPTION 'a used-up network is not liftable: got %', v_status;
   END IF;
   PERFORM pg_temp.expect('used-up network',

@@ -23,7 +23,6 @@ export {
   ensurePosterFontsLoaded,
 } from './fonts';
 
-export { PosterInkBlot, type PosterInkBlotProps } from './components/PosterInkBlot';
 export {
   PosterHeading,
   type PosterHeadingProps,

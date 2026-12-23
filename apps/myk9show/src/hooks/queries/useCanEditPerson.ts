@@ -7,14 +7,15 @@
  * person the server would refuse, and the save failed with "Permission denied" (MYK9-1134).
  *
  * The person counterpart of `useCanEditDog`, and decided the same way
- * (`canEditFromCheck`): fail open only before the server has answered. The caller passes
- * `knownAllowed` when it can decide locally (the viewer's own record, a site admin, a
- * person created in this flow), so those viewers never wait on the network.
+ * (`canEditFromCheck`): fail open only before the server has answered. The viewer's own
+ * record and a site admin are decided here, so no caller can forget them and they never
+ * wait on the network. A caller passes `madeHere` for a person created in its own flow.
  */
 import { useQuery } from '@tanstack/react-query';
 import { withTimeout } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
 import { queryKeys } from '@/lib/queryClient';
+import { useAuthContext } from '@/hooks/useAuthContext';
 import type { User } from '@/types/dog-types';
 import { canEditFromCheck } from './useCanEditDog';
 
@@ -32,11 +33,11 @@ async function fetchCanEditPerson(personId: string): Promise<boolean | null> {
   return typeof data === 'boolean' ? data : null;
 }
 
-export function useCanEditPerson(
-  person: Pick<User, 'id' | 'user_id'>,
-  knownAllowed: boolean
-): boolean {
+export function useCanEditPerson(person: Pick<User, 'id' | 'user_id'>, madeHere = false): boolean {
+  const { user, hasPermission } = useAuthContext();
   const personId = person.id;
+  const isSelf = Boolean(user) && (user?.id === person.user_id || user?.id === personId);
+  const knownAllowed = madeHere || isSelf || hasPermission('admin:manage');
   const query = useQuery({
     // The answer depends on whether the record has a sign-in, so claiming it asks again.
     queryKey: [...queryKeys.users.canEdit(personId), person.user_id ?? null],

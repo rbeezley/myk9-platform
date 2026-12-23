@@ -61,10 +61,10 @@ const DogEditButton: React.FC<{ dogId: string; knownAllowed: boolean; onEdit: ()
  */
 const PersonEditButton: React.FC<{
   person: User;
-  knownAllowed: boolean;
+  madeHere: boolean;
   onEdit: () => void;
-}> = ({ person, knownAllowed, onEdit }) => {
-  const canEdit = useCanEditPerson(person, knownAllowed);
+}> = ({ person, madeHere, onEdit }) => {
+  const canEdit = useCanEditPerson(person, madeHere);
   if (!canEdit)
     return <PersonEditRefusedNote hasSignIn={Boolean(person.user_id)} className="mt-2" />;
   return (
@@ -134,7 +134,7 @@ export const QuickCreateSteps: React.FC<QuickCreateStepsProps> = ({
               <p className="text-sm text-muted-foreground">{flowState.exhibitor.email}</p>
               <PersonEditButton
                 person={flowState.exhibitor}
-                knownAllowed={!personIsExisting}
+                madeHere={!personIsExisting}
                 onEdit={onEditPerson}
               />
             </div>

@@ -9,6 +9,15 @@ vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { rpc: (...args: unknown[]) => rpc(...args) },
 }));
 
+let viewerId = 'viewer-auth';
+let isAdmin = false;
+vi.mock('@/hooks/useAuthContext', () => ({
+  useAuthContext: () => ({
+    user: { id: viewerId },
+    hasPermission: (permission: string) => isAdmin && permission === 'admin:manage',
+  }),
+}));
+
 let client: QueryClient;
 function wrapper({ children }: { children: ReactNode }) {
   return createElement(QueryClientProvider, { client }, children);
@@ -19,6 +28,8 @@ function wrapper({ children }: { children: ReactNode }) {
 describe('useCanEditPerson', () => {
   beforeEach(() => {
     rpc.mockReset();
+    viewerId = 'viewer-auth';
+    isAdmin = false;
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   });
 
@@ -87,5 +98,24 @@ describe('useCanEditPerson', () => {
     rerender({ user_id: 'auth-1' });
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
     expect(result.current).toBe(false);
+  });
+
+  // Both callers get these without passing anything, so neither can forget them offline.
+  it.each([
+    ['their own record, matched by sign-in', { id: 'person-1', user_id: 'viewer-auth' }],
+    ['their own record, matched by id', { id: 'viewer-auth', user_id: 'viewer-auth' }],
+  ])('offers %s without asking', (_name, person) => {
+    const { result } = renderHook(() => useCanEditPerson(person), { wrapper });
+    expect(result.current).toBe(true);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('offers a site admin an account holder without asking', () => {
+    isAdmin = true;
+    const { result } = renderHook(() => useCanEditPerson({ id: 'person-1', user_id: 'auth-1' }), {
+      wrapper,
+    });
+    expect(result.current).toBe(true);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

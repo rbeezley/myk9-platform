@@ -1,9 +1,9 @@
 import { cn } from '@/lib/utils';
 
 export const PERSON_HAS_SIGN_IN_TEXT =
-  'This person has their own myK9 sign-in, so only they can change their name, phone and address.';
+  'This person has their own myK9 sign-in, so only they or a myK9 administrator can change their name, phone and address.';
 export const PERSON_NOT_YOURS_TEXT =
-  'Only the person who added them, or staff of a show that added them or includes their dog, can change these details.';
+  'Only staff who added them, staff of a show that added them or includes their dog, or a myK9 administrator can change these details.';
 
 /** Why Edit is not offered, shown where the button would be (MYK9-3437). */
 export function PersonEditRefusedNote({

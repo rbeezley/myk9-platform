@@ -49,6 +49,7 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
   saveVariant = 'default',
   cancelLabel = 'Cancel',
   footerActions,
+  footerOverride,
   headerActions,
   className,
   onDelete,
@@ -389,10 +390,9 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
     });
   };
 
-  // Footer content. The inline shell registers this footer; SlideOverPanel
-  // registers its generic footer container so every slide-out consumer gets
-  // the same toast clearance without each caller remembering the hook.
-  const footer = (
+  // Footer content. Both shells give it the same toast clearance, so no caller
+  // has to remember the hook.
+  const footer = footerOverride ?? (
     <EditPanelFooter
       errors={useSchemaPath && !form.submitted ? [] : errors}
       onDelete={onDelete}

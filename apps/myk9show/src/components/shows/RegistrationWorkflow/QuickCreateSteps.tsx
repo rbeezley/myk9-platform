@@ -13,6 +13,7 @@ import {
 } from './QuickCreateFlow.helpers';
 import type { QuickCreateFlowState } from './QuickCreateFlow.types';
 import { useCanEditDog } from '@/hooks/queries/useCanEditDog';
+import { PersonEditRefusedNote } from '@/components/users/PersonEditRefusedNote';
 import { useCanEditPerson } from '@/hooks/queries/useCanEditPerson';
 
 const ENTRY = { [QUICK_CREATE_ENTRY_ATTR]: '' };
@@ -59,11 +60,12 @@ const DogEditButton: React.FC<{ dogId: string; knownAllowed: boolean; onEdit: ()
  */
 const PersonEditButton: React.FC<{
   personId: string;
+  hasSignIn: boolean;
   knownAllowed: boolean;
   onEdit: () => void;
-}> = ({ personId, knownAllowed, onEdit }) => {
+}> = ({ personId, hasSignIn, knownAllowed, onEdit }) => {
   const canEdit = useCanEditPerson(personId, knownAllowed);
-  if (!canEdit) return null;
+  if (!canEdit) return <PersonEditRefusedNote hasSignIn={hasSignIn} className="mt-2" />;
   return (
     <Button variant="outline" size="sm" className="mt-2" onClick={onEdit} {...ENTRY}>
       Edit Details
@@ -131,6 +133,7 @@ export const QuickCreateSteps: React.FC<QuickCreateStepsProps> = ({
               <p className="text-sm text-muted-foreground">{flowState.exhibitor.email}</p>
               <PersonEditButton
                 personId={flowState.exhibitor.id}
+                hasSignIn={Boolean(flowState.exhibitor.user_id)}
                 knownAllowed={!personIsExisting}
                 onEdit={onEditPerson}
               />

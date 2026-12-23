@@ -189,7 +189,9 @@ BEGIN
   FOREACH v_sub IN ARRAY ARRAY['00000000-0000-0000-0000-000000934101', '00000000-0000-0000-0000-000000934102'] LOOP
     PERFORM pg_temp.act_as(v_sub);
     FOREACH v_person IN ARRAY ARRAY['00000000-0000-0000-0000-000000934014', '00000000-0000-0000-0000-000000934015'] LOOP
-      IF NOT public.can_manage_show_person(v_person::uuid) THEN
+      -- Entered as handler only, which is not a person the caller may edit (MYK9-3437).
+      IF NOT (public.can_manage_show('00000000-0000-0000-0000-000000934031')
+              AND public.can_manage_show_person_for_show('00000000-0000-0000-0000-000000934031', v_person::uuid)) THEN
         RAISE EXCEPTION 'FIXTURE caller % does not manage a show person % is entered in', right(v_sub, 6), right(v_person, 6);
       END IF;
       PERFORM pg_temp.expect_sqlstate(format('SELECT public.delete_preview(%L, %L)', 'person', v_person),

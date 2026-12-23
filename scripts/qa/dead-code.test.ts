@@ -43,7 +43,8 @@ const FIXTURE = {
   [`${SRC}/setup.ts`]: 'export {};',
   [`${SRC}/globals.d.ts`]: 'declare const x: number;',
   'scripts/tool.ts': `import { scrub } from '../${SRC}/scrubber';`,
-  'apps/myk9show/vite.config.ts': `export default { build: { entry: 'src/setup.ts' } };`,
+  // A build config that names the test setup must not drag its imports into use.
+  'apps/myk9show/vite.config.ts': `export default { build: { entry: 'src/setup.ts' }, test: { setupFiles: ['src/test/setup.ts'] } };`,
   'apps/myk9show/vitest.config.ts': `export default { setupFiles: ['src/test/setup.ts', 'src/polyfill.ts'] };`,
   [`${SRC}/test/setup.ts`]: `import '../clock';`,
   [`${SRC}/clock.ts`]: 'export {};',

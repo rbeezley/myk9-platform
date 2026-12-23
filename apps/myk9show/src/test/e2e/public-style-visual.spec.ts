@@ -165,7 +165,9 @@ const SYSTEM_FONTS = [
  * stylesheet that failed has no `sheet`.
  */
 async function expectStyleRendered(page: Page, style: ShowStyle) {
-  const root = `[data-${style.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}]`;
+  // Field Guide's public page (MYK9-3370) marks itself apart from its wizard receipt.
+  const suffix = style === 'fieldGuide' ? '-page' : '';
+  const root = `[data-${style.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}${suffix}]`;
   await expect(page.locator(root), `the ${style} layout must render`).toBeVisible();
   await expect
     .poll(

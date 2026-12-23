@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDateBlock } from '../utils/dateBlock';
+import { buildDateBlock } from '../dateBlock';
 
 describe('buildDateBlock', () => {
   it.each([

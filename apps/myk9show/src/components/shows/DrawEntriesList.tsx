@@ -71,11 +71,7 @@ export function DrawEntriesList({
             <h4 className="text-sm font-semibold">{label}</h4>
             <p className="text-sm text-muted-foreground">
               {plural(rows.length, 'entry', 'entries')}
-              {!first.drawable || info?.hasStarted
-                ? '. This class is cancelled, started, finished or removed, so these will not be drawn.'
-                : places === null
-                  ? ''
-                  : `, ${plural(places, 'place', 'places')} open`}
+              {places === null ? '' : `, ${plural(places, 'place', 'places')} open`}
             </p>
             <ul className="divide-y divide-border">
               {rows.map(entry => (
@@ -84,7 +80,6 @@ export function DrawEntriesList({
                   <span className="text-sm">{entry.ownerName}</span>
                   <span className="text-sm text-muted-foreground">
                     {entry.mailed ? 'Mailed' : 'Online'}
-                    {entry.dogGone ? '. Dog record deleted, will not be drawn' : ''}
                   </span>
                   {entry.mailed && (
                     <Button
@@ -103,6 +98,10 @@ export function DrawEntriesList({
           </section>
         );
       })}
+      <p className="text-sm text-muted-foreground">
+        The draw skips any entry that can no longer be entered, such as one in a cancelled class,
+        and counts it as not eligible.
+      </p>
       {judgesShared && (
         <p className="text-sm text-muted-foreground">
           Classes under one judge share that day&rsquo;s places.

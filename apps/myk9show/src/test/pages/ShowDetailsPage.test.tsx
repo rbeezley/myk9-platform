@@ -915,7 +915,6 @@ describe('ShowDetailsPage', () => {
 
     renderPage();
 
-    const secondary = screen.getByTestId('show-header');
     const menu = openShowMenu();
     expect(menu.getByRole('menuitem', { name: /see classes/i })).toBeInTheDocument();
     // Still alongside the entry action: the deep-link is additive.

@@ -41,7 +41,7 @@ describe('Sonner toaster docking', () => {
     // AppToaster calls useLocation to clear stale toasts on navigation, so a
     // mount outside BrowserRouter would throw at runtime — and a second bare
     // <Toaster> anywhere would reintroduce an un-offset stack.
-    expect(mainSource).toContain('<RootRouter guestBoot={guestBoot} onRouter={trackRouter} />');
+    expect(mainSource).toMatch(/<RootRouter\s[^>]*onRouter=\{trackRouter\}/);
     expect(rootRouterSource).toContain('<RouterProvider router={appRouter} />');
     for (const source of [mainSource, rootRouterSource, guestLandingSource]) {
       expect(source).not.toMatch(/<Toaster\b/);

@@ -17,10 +17,13 @@ function refreshers(overrides: Partial<DirectoryRefreshers> = {}): DirectoryRefr
 }
 
 describe('planDirectoryAccessChange', () => {
-  it('refreshes the first time the directory is seen open on this device', () => {
+  it('refreshes only when this device saw the directory closed and now sees it open', () => {
     expect(planDirectoryAccessChange(false, true)).toBe('opened');
-    expect(planDirectoryAccessChange(null, true)).toBe('opened');
     expect(planDirectoryAccessChange(true, true)).toBe('none');
+  });
+
+  it('does not refresh with no answer recorded (nothing on the device was made stale)', () => {
+    expect(planDirectoryAccessChange(null, true)).toBe('none');
   });
 
   it('does nothing while the directory is closed', () => {

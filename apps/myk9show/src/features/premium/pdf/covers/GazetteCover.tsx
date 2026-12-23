@@ -7,7 +7,7 @@ import { getRegistry, getRegistrySportName } from '@/features/registries';
 import { gazetteLead, gazetteShortDates } from '@/features/gazette/lead';
 import type { CoverContext } from './coverContext';
 import { coverLogo, coverPhoto, coverTitleSize, offeredNames } from './coverFacts';
-import { levelsByRank, levelSpan } from '@/features/_shared/landing/heroFacts';
+import { compareLevelsByProgression, isKnownLevel } from '../bodies/classOrder';
 import { PdfFooter } from '../PdfFooter';
 
 /** Past this many trials the cover names the judges in one line instead of a row per trial. */
@@ -23,7 +23,9 @@ export function renderGazetteCover(ctx: CoverContext) {
     ...new Set(classes.map(cls => cls.element.trim() || cls.name?.trim() || '').filter(Boolean)),
   ];
   const elements = elementsOf(data.trials.flatMap(trial => trial.classes));
-  const levels = levelsByRank(offered.levels);
+  // The registry's own ladder, so ASCA's Open and UKC's levels rank where they belong.
+  const levels = [...offered.levels].sort((x, y) => compareLevelsByProgression(x, y, data.org));
+  const ranked = levels.length > 1 && levels.every(level => isKnownLevel(level, data.org));
   const { preEntry, dayOf } = facts.fees;
   const { opens, closes } = facts.entry;
   const trials = facts.trials;
@@ -35,7 +37,7 @@ export function renderGazetteCover(ctx: CoverContext) {
     startDate: data.show.startDate,
     endDate: data.show.endDate,
     elements,
-    levelSpan: levelSpan(levels),
+    levelSpan: ranked ? `${levels[0]} to ${levels.at(-1)}` : '',
   });
   const dates = gazetteShortDates(data.show.startDate, data.show.endDate);
   // "Friday, March 5, 2027, 8:00 PM Central" sets as "Mar 5" over the rest.

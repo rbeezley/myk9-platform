@@ -16,17 +16,9 @@ export interface HeroFee {
 /** Lowest to highest, across the registries' scent work levels. */
 const LEVEL_ORDER = ['novice', 'advanced', 'excellent', 'superior', 'master', 'detective', 'elite'];
 
-const levelRank = (level: string) => LEVEL_ORDER.indexOf(level.toLowerCase());
-
-/** Lowest first; unranked levels keep their place after the ranked ones. */
-export function levelsByRank(levels: readonly string[]): string[] {
-  const rank = (level: string) => (levelRank(level) < 0 ? LEVEL_ORDER.length : levelRank(level));
-  return [...levels].sort((a, b) => rank(a) - rank(b));
-}
-
 /** "Novice to Master"; '' unless every level is one whose rank is known. */
-export function levelSpan(levels: readonly string[]): string {
-  const ranks = levels.map(levelRank);
+function levelSpan(levels: string[]): string {
+  const ranks = levels.map(level => LEVEL_ORDER.indexOf(level.toLowerCase()));
   if (ranks.length < 2 || ranks.some(rank => rank < 0)) return '';
   const low = levels[ranks.indexOf(Math.min(...ranks))];
   const high = levels[ranks.indexOf(Math.max(...ranks))];

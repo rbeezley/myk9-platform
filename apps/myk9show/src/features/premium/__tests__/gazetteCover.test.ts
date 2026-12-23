@@ -48,6 +48,22 @@ describe('Gazette premium cover (MYK9-3402)', () => {
     expect(cover).toContain('Detective');
   }, 60_000);
 
+  it.each([
+    ['AKC', ['Master', 'Novice A', 'Excellent', 'Novice B'], 'Novice A to Master'],
+    ['ASCA', ['Excellent', 'Open', 'Novice'], 'Novice to Excellent'],
+  ] as const)(
+    'ranks %s levels on its own ladder',
+    async (org, levels, range) => {
+      const premium = threeDayPremium('gazette', org);
+      premium.trials = premium.trials.map(trial => ({
+        ...trial,
+        classes: levels.map(level => ({ element: 'Container', level, section: null })),
+      }));
+      expect(text((await expectOnePageCover(premium))[0]!)).toContain(range);
+    },
+    60_000
+  );
+
   it('names every judge on one page when there are too many trials to list', async () => {
     const premium = threeDayPremium('gazette', 'AKC');
     const base = premium.trials[0]!;

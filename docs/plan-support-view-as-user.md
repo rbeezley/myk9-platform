@@ -1,152 +1,108 @@
-# Support: "see what they see" read-only view (MYK9-2399)
+# Support: read-only account snapshot on the ticket (MYK9-2399)
 
 > **Status:** Active
 
-Tracking: MYK9-2399 (related: MYK9-1208 step-up auth)
+Tracking: MYK9-2399. Later step: MYK9-3417 (full "View as user" screens, post-launch).
 
 ## Goal
 
-When Julieanne, Laura or an exhibitor writes in with "it doesn't look right", the operator opens
-the app as that person sees it, read-only, from their support ticket. No screenshot round-trip.
+When Julieanne, Laura or an exhibitor writes in with "did my entry go through?", the operator
+sees that person's entries, payments, waitlist places and account facts on the support ticket,
+read-only, without asking for a screenshot.
 
-Owner decision already recorded (2026-11-25): yes, read-only, enforced on the server, every
-session logged, and the person told on their ticket ("I looked at your screen to help").
+Owner decisions:
+
+- 2026-11-25: yes to a read-only view, enforced on the server, every look logged, the person
+  told on their ticket.
+- 2026-12-23 (decision card): "Snapshot now, real screens later". Codex's security review of the
+  full viewer said "revise before implementation" (project signing key, isolated memory-only
+  viewer, reviewed read list); that work is MYK9-3417 with Codex's conditions attached.
+- Defaults Codex endorsed and this plan uses: operator (site admin) only, started from a ticket
+  only, the note posted automatically, no copy kept on the operator's device.
 
 ## Non-goals
 
-Acting on the person's behalf, editing their data, seeing card details (the app holds none;
-Stripe does), live screen-sharing of their actual device, and any club-secretary use (operator
-only, see Open choices).
+Showing the person's actual screens or layout, acting for them, changing any of their data, card
+details (the app holds none), club-secretary use, an admin log page (the table is queryable; a page
+can come with MYK9-3417).
 
 ## Duplication question
 
-Does this duplicate an existing page? No: no surface shows another person's view. Entry points
-are links on two existing pages (`SupportTicketThread` on the Support Inbox ticket, and the admin
-user record via `useDeepLinkedUser`), not new pages. The only new screens are the banner and a
-small "start viewing" confirm sheet.
+Does this duplicate an existing page? No. No admin surface lists one person's entries, payments
+and waitlist places across shows: the secretary entry pages are per show, and the admin user
+record shows dogs and roles only. The snapshot links to the user record for dogs and roles
+instead of repeating them in full.
 
-## What exists on main today (checked 2026-12-23, `f254c4b6`)
+## What exists on main (checked 2026-12-23, `f254c4b6`)
 
-- `admin:impersonate_user` is in `app_permissions` and `auth-types.ts`; nothing checks it.
-  `AuditEventType.IMPERSONATE_START/END` exist in `audit-types.ts`, unused.
-- Step-up auth (MYK9-1208/1461): `_shared/stepUpReauth.ts` reads the `amr` reauth time from the
-  caller's JWT, 300 s window; client `StepUpReauthDialog` + `stepUpFetch`. Reuse as-is.
-- `support_tickets(owner_id, show_id, ...)`, `support_ticket_messages(is_from_operator,
-is_private_note, ...)`: the ticket note is an ordinary operator message, not a new table.
-- No audit table fits (`permission_audit_log` is role changes); the old 2025
-  `apps/myk9show/supabase/migrations` impersonation table was never applied to the unified project.
-- Prod is Postgres 17.6. `authenticator` has no `pgrst.db_pre_request` yet. 506 of 576 public
-  functions are SECURITY DEFINER, so grants alone cannot make the view read-only: a definer
-  function writes with its owner's rights.
-- The app reads through `@myk9/replication` into IndexedDB (`DatabaseManager`, `idb`), plus about
-  60 `supabase.auth.getUser/getSession` call sites, two Realtime channels (live signal, show
-  presence) and push registration.
+- `support_tickets(owner_id -> auth.users)`, `support_ticket_messages(is_from_operator,
+is_private_note)`; `trg_notify_support_message` pushes and emails every non-private message to
+  the owner, so the automatic note reaches them the same way a reply does.
+- `view_authenticated_entry_results` (owner `postgres`, `security_invoker=false`) is what My
+  Shows reads; it resolves `is_own_entry` from `auth.uid()` and masks unreleased results.
+- `stripe_orders_select` and `waitlist_entries_select` scope own rows through
+  `get_my_person_id()`, `my_entry_payment_link_session_ids()` and `exhibitor_profiles.auth_user_id`.
+- `is_site_admin()` is the operator check used by 526 policies. The `admin:impersonate_user`
+  permission exists but no role holds it, so it is not used here.
 
 ## Design
 
-### Where the token lives: a server-side read proxy (recommended)
+### One server function, read-only for the person's data
 
-A new edge function `support-view-proxy` holds the session. The operator's browser never receives
-a token for the person. The viewer's Supabase client is pointed at
-`/functions/v1/support-view-proxy` as its base URL and sends the operator's own JWT plus the
-session id. For each request the proxy:
+`public.open_support_account_snapshot(p_ticket_id uuid) returns jsonb`, SECURITY DEFINER,
+`search_path = ''`, EXECUTE to `authenticated` only (and refused inside unless site admin).
 
-1. verifies the operator's JWT and that the session row is theirs, live and unexpired;
-2. allows only `GET`/`HEAD` on `/rest/v1/<table>` and `POST /rest/v1/rpc/<fn>` for functions on a
-   reviewed read allowlist; everything else (auth, storage, functions, realtime, other methods)
-   is refused with 403 `support_view_read_only`;
-3. forwards to PostgREST with a 5-minute token it mints for the person: `sub` = person,
-   `role` = `support_viewer`, `support_view_sid` = session id;
-4. strips `Prefer: return=*`/`tx=commit` style headers that could ask for writes.
+1. Refuse unless `auth.uid()` is a site admin; refuse an unknown ticket and the operator's own
+   ticket.
+2. Take a per-ticket advisory lock. If this ticket has no earlier look, insert the note as an
+   operator reply (not private): "Richard from myK9 viewed your account to help with this
+   question. The view is read-only, so nothing was changed." (operator's first name from
+   `people`).
+3. Append a row to `support_account_views` (operator, viewed user, ticket, time, note id).
+4. Switch `request.jwt.claims` (transaction-local) to the ticket owner, read, and switch back, so
+   the reads resolve "own" exactly as the person's own requests do:
+   - entries from `view_authenticated_entry_results where is_own_entry` (same masking as My
+     Shows), shows starting from 60 days ago, newest first, at most 200 rows;
+   - waitlist places: own `waitlist_entries` (not declined or expired), with class and show names;
+   - payments: own `stripe_orders` by the same predicate as `stripe_orders_select` without its
+     admin branch, last 20;
+   - unfinished carts: own `entry_carts` with status `active`, last 30 days;
+   - account: name, email, dogs owned (call names), active roles, last sign-in.
+5. Return `{ viewed_user, entries, waitlist, payments, carts, account, loaded_at }`.
 
-Why not hand the browser a minted token: GoTrue would accept it on `/auth/v1/user` (email or
-password change), Storage and Realtime do not run PostgREST's pre-request hook, and a leaked token
-is the person's account for its lifetime. The proxy removes those surfaces instead of guarding
-each one. Cost: every read takes one extra hop (about 50-150 ms) and counts as an edge invocation;
-a support session is a few hundred requests.
+Only the note and the log row are written; the person's data is only read. No token for the
+person is ever made, so GoTrue, Storage, Realtime and edge functions are untouched.
 
-### Read-only in the database (second layer, independent of the proxy)
+### The log
 
-Migration (its own PR, `db-push` rules):
+`public.support_account_views(id, ticket_id, operator_id, viewed_user_id, viewed_at,
+note_message_id)`: RLS on with deny-all for `anon`/`authenticated`, no client grants, written only
+by the function. A trigger refuses UPDATE and DELETE (append-only). No foreign keys, so deleting
+a ticket or an account cannot rewrite the log.
 
-- `CREATE ROLE support_viewer NOLOGIN; GRANT authenticated TO support_viewer; GRANT support_viewer
-TO authenticator;` It inherits `authenticated` so every existing `TO authenticated` RLS policy
-  and `auth.uid()` read behaves exactly as for the person.
-- `public.support_view_pre_request()` set as `pgrst.db_pre_request`: when the JWT role is
-  `support_viewer` it (a) checks the `support_view_sid` row is live, else raises, and (b) runs
-  `set transaction_read_only = on`. That stops writes in SECURITY DEFINER functions too. For every
-  other role it returns at once (one `current_setting` read; measure, it runs on every request).
-- Restrictive deny policies `FOR INSERT, UPDATE, DELETE TO support_viewer USING (false)` on
-  `storage.objects` and `realtime.messages`, in case a token ever reaches those services.
-- `support_view_sessions(id, operator_id, viewed_user_id, ticket_id, reason, started_at,
-expires_at, ended_at, end_reason, request_count)`, RLS: site admins read; no client writes
-  (`REVOKE ALL ... FROM anon, authenticated`); rows written only by the edge functions.
+### The panel
 
-### Starting and ending
-
-`support-view-start` (edge function): caller has `admin:impersonate_user`; step-up reauth within
-300 s; ticket id required and the ticket's `owner_id` is the person (see Open choices); creates
-the session (15 min, renewable once with another step-up); posts the ticket note as an operator
-message; returns the session id. `support-view-end` stamps `ended_at`. Expiry is enforced by the
-proxy and by the pre-request hook, not by the client.
-
-### The viewer in the app
-
-A route `/support/view/:sessionId` opens in a new tab and boots the app in viewer mode before any
-provider mounts:
-
-- Supabase client built against the proxy; `auth.getUser/getSession` answered from the session
-  (the person's id, name, roles as read through the proxy), so the ~60 call sites need no edits.
-- Replication opens a per-session IndexedDB name and deletes it on exit or expiry; the operator's
-  own offline store is untouched. `MutationManager` refuses every enqueue with "Read-only view".
-- No Realtime channels, presence, push registration, peak-user heartbeat, preference writes,
-  service-worker install or "last seen" stamps. Data refreshes on a Refresh button.
-- Banner on every screen: "Viewing as <name>, read-only. Ends 3:45 PM. [Exit]". Save/submit
-  buttons stay visible (so the operator sees what the person sees) but show a "Read-only view"
-  toast instead of acting.
-- Hidden: Account security (password, sign-in methods, step-up), Stripe customer portal links.
-
-Nothing touches the person's devices: their IndexedDB, push subscriptions and sessions are never
-read or written.
-
-## Open choices for Richard
-
-1. Who can use it: operator (site admin) only [recommended], or also club secretaries for
-   their own exhibitors.
-2. Where it starts: only from a support ticket [recommended; the note needs a ticket], or also
-   from the admin user record with a typed reason.
-3. The ticket note: posted automatically when viewing starts [recommended], or written by the
-   operator.
-4. Session length: 15 minutes, renew once [recommended].
+On the Support Inbox ticket, a "View account" button opens the snapshot beside the thread
+(desktop) or below it (phone): heading "Julie Morgan's account" with a READ-ONLY tag, "Loaded 9:16
+AM" and Refresh; sections Entries, Waitlist, Payments, Not paid yet, Account; a link to the admin
+user record. Status words come from the app's existing status vocabulary, not new strings. The
+panel keeps the result in React state only; nothing is persisted. Mockup:
+`/mnt/project-files/myk9-2399/mockup-snapshot.png`.
 
 ## PR split
 
-1. **Migration**: role, pre-request hook, restrictive policies, `support_view_sessions`, SQL
-   behavioral tests (writes refused in a definer function, expired sid refused, other roles
-   unaffected). Codex + `security-audit` diff. `db push` needs Richard's typed words.
-2. **Edge functions**: `support-view-start`, `-end`, `-proxy` with method/path/RPC allowlist and
-   tests. Codex + `security-audit`. `functions deploy` needs Richard's typed words.
-3. **Viewer mode in the app**: route, boot flag, auth shim, per-session store, write refusal,
-   banner, ticket and user-record links. Codex review.
+1. **Migration + SQL test**: table, trigger, function, grants; Codex review (migration and
+   security), then Richard's typed "push migration".
+2. **Panel** on the Support Inbox ticket + service wrapper + unit tests; Codex review. Merges after
+   the push.
 
 ## Testing
 
-- SQL tests (CI): as `support_viewer`, INSERT/UPDATE/DELETE on a public table, a SECURITY DEFINER
-  writer RPC, and `storage.objects` all fail; reads match the person's; an ended/expired sid fails;
-  `authenticated` requests unaffected.
-- Edge tests: every non-allowlisted path and method returns 403; operator without permission or
-  without recent step-up refused; another operator's session refused.
-- Unit: viewer boot never opens the operator's IndexedDB; enqueue refused; no channel created.
-- Playwright on staging: open a seeded exhibitor's ticket, start viewing, walk My Shows, the show
-  page and the entry wizard, try Save, exit; then confirm zero rows changed for that person and the
-  ticket note is present.
-- Measure the pre-request hook's cost on an ordinary request before and after.
-
-## Phase 0 checks before code
-
-- Minting: confirm the project's JWT signing setup (legacy secret vs signing keys). If signing
-  keys, import an ES256 key as standby and rotate; the private key lives only as an edge secret.
-- Confirm PostgREST on this project honours `pgrst.db_pre_request` set on `authenticator` and that
-  `set transaction_read_only = on` inside it blocks a definer function's write (staging).
-- List RPCs the exhibitor and secretary home screens call on boot; that list is the proxy
-  allowlist, and any that write (heartbeats) are skipped in viewer mode.
+- Behavioral SQL test (`support_account_snapshot_test.sql`, CI): a non-admin is refused; an
+  unknown or own ticket is refused; the first look posts exactly one non-private note and later
+  looks post none; each look appends one log row; UPDATE/DELETE on the log fail even for the
+  owner role; the snapshot returns the owner's own entry and not another person's entry in the
+  same show; claims are back to the operator after the call; no row of the person's tables changes.
+- Unit tests for the panel: sections render from a fixture, empty states, the refusal message.
+- After deploy: open a test ticket from a seeded exhibitor and compare the snapshot with that
+  exhibitor's My Shows.

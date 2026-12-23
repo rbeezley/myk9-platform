@@ -31,6 +31,8 @@ export function manualChunks(id: string): string | undefined {
   if (pkg && ['react', 'react-dom', 'scheduler'].includes(pkg)) return 'vendor-react-dom';
   if (pkg?.startsWith('@supabase')) return 'vendor-supabase';
   if (ROUTE_TABLE.test(id)) return 'route-table';
+  // src/start.ts and the app both use it; in a chunk of its own, nothing has to import the start.
+  if (id.endsWith('/src/boot/installPromptCapture.ts')) return 'install-prompt';
   // Everything else is split by Vite: each lazy library lands in a chunk loaded with its page.
   return undefined;
 }

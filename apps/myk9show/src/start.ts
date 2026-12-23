@@ -6,4 +6,9 @@
  * than in main.tsx whose code every page shares, stops one page's change renaming the whole app.
  * scripts/check-rename-radius.js holds this on the built output.
  */
+import { startInstallPromptCapture } from './boot/installPromptCapture';
+
+// The browser makes its install offer once per page load, so listen before anything else loads.
+startInstallPromptCapture();
+
 void import('./main').then(({ startApp }) => startApp(() => import('./router')));

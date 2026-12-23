@@ -143,7 +143,9 @@ describe('TrialClassesTable list toolkit', () => {
 describe('TrialClassesTable past trial day (MYK9-3464)', () => {
   const past = { trialDate: '2020-01-01', trialTimezone: 'America/Chicago' };
 
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+  });
 
   it('words the cards and the table as awaiting results, and search finds it', async () => {
     const { user } = renderTable(past);

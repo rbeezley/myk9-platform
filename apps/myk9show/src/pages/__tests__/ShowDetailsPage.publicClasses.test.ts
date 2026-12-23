@@ -39,7 +39,8 @@ function makeClassRow(overrides: Record<string, unknown> = {}): Record<string, u
 
 describe('buildPublicShowClasses', () => {
   it('reshapes PostgREST class rows into ClassInfo with trial display fields', () => {
-    const trials = [makeTrial()];
+    // A zone that is not the fallback, so a dropped zone cannot pass.
+    const trials = [makeTrial({ timezone: 'America/Chicago' })];
     const classesByTrial: TrialClassRows[] = [{ trialId: 'trial-1', rows: [makeClassRow()] }];
 
     const result = buildPublicShowClasses(trials, classesByTrial, []);
@@ -60,7 +61,7 @@ describe('buildPublicShowClasses', () => {
       userHasEntry: false,
       trialDate: '2026-05-01',
       // MYK9-3464: the past-day wording judges the day in this zone.
-      trialTimezone: 'America/New_York',
+      trialTimezone: 'America/Chicago',
       trialNumber: '1',
       trialName: 'Trial 1',
     });

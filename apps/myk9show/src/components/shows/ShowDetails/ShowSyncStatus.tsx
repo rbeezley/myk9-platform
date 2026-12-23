@@ -29,7 +29,7 @@ export function useSyncNote(): {
   label: string;
   needsAttention: boolean;
   unsentScoreCount: number;
-  /** MYK9-3428: a read of this device's work found nothing waiting, refused or in trouble. */
+  /** MYK9-3428: there is nothing to tell. True only when online with a read, empty queue. */
   allSaved: boolean;
 } {
   const sync = useGlobalSyncStatus();
@@ -45,7 +45,12 @@ export function useSyncNote(): {
     sync.status === 'offline'
       ? `Offline · ${scores ?? changes ?? 'scores saved on this device'}`
       : (scores ?? (needsAttention ? 'Some changes need attention' : (changes ?? progress)));
-  // A background sync over a queue known to be empty still counts, so the header does not jump.
-  const allSaved = sync.queueKnown && sync.queueSize === 0 && !needsAttention;
+  // Named states only, so offline or any new status keeps its words. A background sync over a
+  // queue read as empty counts, so the header does not jump on each sync.
+  const allSaved =
+    (sync.status === 'synced' || sync.status === 'pending') &&
+    sync.queueKnown &&
+    sync.queueSize === 0 &&
+    !needsAttention;
   return { label, needsAttention, unsentScoreCount: sync.unsentScoreCount, allSaved };
 }

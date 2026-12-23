@@ -76,12 +76,22 @@ test.describe('Show presence — live Realtime', () => {
       const showUrl = await openFirstShow(sec);
       await ex.goto(showUrl, { waitUntil: 'domcontentloaded' });
 
-      // The secretary's header leaves their own badge out (MYK9-3428), so the one avatar is the
-      // exhibitor; its tooltip says so. The exhibitor's own view shows no stack.
-      const stack = sec.locator('[aria-label="1 person here"]');
-      await expect(stack).toBeVisible({ timeout: 20000 });
-      await stack.locator('span.rounded-full').first().hover();
-      await expect(sec.getByText('exhibitor', { exact: true })).toBeVisible();
+      // The secretary's header leaves their own badge out (MYK9-3428), and others may be on the
+      // show too, so hover each avatar until one is the exhibitor. Their own view shows no stack.
+      await expect(async () => {
+        for (const avatar of await sec.locator('[aria-label$=" here"] span.rounded-full').all()) {
+          await avatar.hover();
+          const role = sec.getByText('exhibitor', { exact: true });
+          if (
+            await role.waitFor({ timeout: 2000 }).then(
+              () => true,
+              () => false
+            )
+          )
+            return;
+        }
+        throw new Error('no exhibitor in the presence stack yet');
+      }).toPass({ timeout: 30000 });
     } finally {
       await ctxSec.close();
       await ctxEx.close();

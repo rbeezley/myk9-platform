@@ -92,7 +92,10 @@ describe('JudgesPicker on a UKC show', () => {
     await user.click(screen.getByRole('button', { name: /add|save/i }));
 
     expect(onCreateJudge).toHaveBeenCalledWith(expect.objectContaining({ organization: 'UKC' }));
-    expect(onAddJudge).toHaveBeenCalledWith('new-id');
+    expect(onAddJudge).toHaveBeenCalledWith('new-id', {
+      name: 'Nia Park',
+      email: 'nia@example.com',
+    });
   });
 
   it('hints on a chip whose judge has no UKC credentials', () => {

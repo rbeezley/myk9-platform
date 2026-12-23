@@ -15,7 +15,10 @@ vi.mock('@/lib/notifications', () => ({
 
 type Outcome = { dogId: string; classId: string; outcome: 'created' | 'waitlisted' | 'denied' };
 
-async function finish(entryOutcomes: Outcome[] | undefined) {
+async function finish(
+  entryOutcomes: Outcome[] | undefined,
+  drawFiled: { dogId: string; classId: string }[] | null = null
+) {
   const state = {
     canProceed: () => true,
     isLastStep: true,
@@ -24,6 +27,7 @@ async function finish(entryOutcomes: Outcome[] | undefined) {
     showId: 'show-1',
     isLateEntryMode: false,
     entryOutcomes,
+    drawFiled,
     ownerResolution: { ok: true, ownerId: 'person-1' },
     markStepComplete: vi.fn(),
     navigate: vi.fn(),
@@ -63,6 +67,12 @@ describe('handleNext last step toast (MYK9-2159)', () => {
     expect(notifications.info).toHaveBeenCalledWith(
       'No entries were added. Some selections joined the waitlist.'
     );
+  });
+
+  it('claims nothing after a desk draw filing: a request is not an entry (MYK9-3408)', async () => {
+    await finish(undefined, [{ dogId: 'dog-1', classId: 'class-1' }]);
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(notifications.info).not.toHaveBeenCalled();
   });
 
   it('still confirms when at least one entry was created', async () => {

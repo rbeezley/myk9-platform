@@ -128,7 +128,8 @@ export function createWizardHandlers(state: RegistrationWizardState) {
       const noEntriesMessage = noEntriesAddedMessage(state.entryOutcomes);
       if (noEntriesMessage) {
         notifications.info(noEntriesMessage);
-      } else {
+      } else if (!state.drawFiled) {
+        // MYK9-3408: a draw request is not an entry yet, and its receipt already said so.
         notifications.success(
           isLateEntryMode ? 'Late entry completed successfully' : 'Entry submitted successfully'
         );

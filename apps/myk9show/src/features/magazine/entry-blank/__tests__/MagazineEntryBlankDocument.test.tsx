@@ -103,9 +103,7 @@ describe('MagazineEntryBlankDocument', () => {
 
   it('states only the fee checkout charges', () => {
     renderBlank();
-    expect(
-      screen.getByText('Entry fee · $25.00 or $22.00 per class by entry date, see the premium list')
-    ).toBeTruthy();
+    expect(screen.getByText('Entry fee · $25.00 per class')).toBeTruthy();
     expect(screen.queryByText(/each additional/i)).toBeNull();
   });
 

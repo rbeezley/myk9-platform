@@ -40,7 +40,8 @@ export function useWaitlistActions(
   searchParams: URLSearchParams,
   setSearchParams: SetURLSearchParams
 ): WaitlistActions {
-  const { entries, withdraw, startPayment, decline, refetchWaitlistOffers } = waitlist;
+  const { entries, withdraw, startPayment, decline, refetchWaitlistOffers, isSettlingLink } =
+    waitlist;
   const [now, setNow] = React.useState(() => new Date());
   // The link value last seen, so a CHANGE of `?waitlistOffer=` is what counts as a link arriving.
   const seenLinkRef = React.useRef<string | null | undefined>(undefined);
@@ -103,7 +104,8 @@ export function useWaitlistActions(
     }
 
     const arrivalId = arrivalRef.current;
-    if (!arrivalId) return;
+    // A held row can be older than the link; land once the link's reads are in (MYK9-3371).
+    if (!arrivalId || isSettlingLink) return;
     // An offer being checked can still leave Needs your attention; land once it settles.
     const arrived = entries.find((item: WaitListEntry) => item.id === arrivalId);
     if (arrived && getOfferDisplayState(arrived, now) === 'checking') return;

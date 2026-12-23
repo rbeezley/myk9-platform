@@ -361,6 +361,7 @@ describe('AccountMenuContent organization', () => {
       'Ask for help',
       'Dark mode',
       'Help & Guides',
+      "What's new",
       'About',
       'Restart the app',
       'Sign out',

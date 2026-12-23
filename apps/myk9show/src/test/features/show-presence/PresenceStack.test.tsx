@@ -35,6 +35,8 @@ describe('PresenceStack', () => {
       />
     );
     expect(screen.getByLabelText('2 people here')).toBeInTheDocument();
+    // The show header gives a stack its own row on a phone by this attribute (MYK9-3428).
+    expect(screen.getByLabelText('2 people here')).toHaveAttribute('data-presence');
     // Tooltips render as portals (not accessible in jsdom without hover); assert
     // on the avatar fallback initials that are always visible instead.
     expect(screen.getByText('M')).toBeInTheDocument();

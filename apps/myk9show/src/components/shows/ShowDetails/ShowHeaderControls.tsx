@@ -43,11 +43,16 @@ export const ShowHeaderControls: React.FC<{ show: Show }> = ({ show }) => {
         showId={show.id}
         note={note.label}
         noteNeedsAttention={note.needsAttention}
+        allSaved={note.allSaved}
+        quietWhenSaved
         inPromptWindow={inPromptWindow}
         autoSaveKey={autoSaveKey}
       />
-      <LiveUpdateIndicator />
-      <ShowPresenceStack />
+      {/* A phone's name row has no room for the freshness line beside "Saved" (MYK9-3428). */}
+      <span className="max-sm:sr-only">
+        <LiveUpdateIndicator />
+      </span>
+      <ShowPresenceStack excludeViewer />
     </>
   );
 };

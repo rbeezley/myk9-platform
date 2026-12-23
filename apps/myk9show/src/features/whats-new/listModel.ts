@@ -1,3 +1,4 @@
+import { USER_ROLE_HIERARCHY, UserRole } from '@/types/auth-types';
 import type { WhatsNewAudience, WhatsNewEntry } from './entries';
 
 /** Entries older than this, counted from the newest one, wait behind "Show older changes". */
@@ -10,6 +11,23 @@ export const AUDIENCES: readonly { id: WhatsNewAudience; heading: string; jump: 
   { id: 'exhibitor', heading: 'For exhibitors', jump: 'Exhibitors' },
   { id: 'judge', heading: 'For judges and stewards', jump: 'Judges and stewards' },
 ];
+
+// Club admins and chairmen have no section of their own.
+const ROLE_AUDIENCE: Partial<Record<UserRole, WhatsNewAudience>> = {
+  [UserRole.SITE_ADMIN]: 'secretary',
+  [UserRole.SECRETARY]: 'secretary',
+  [UserRole.JUDGE]: 'judge',
+  [UserRole.STEWARD]: 'judge',
+  [UserRole.EXHIBITOR]: 'exhibitor',
+};
+
+/** The reader's own section first, taken from their highest role; the others keep their order. */
+export function audiencesFor(roles: readonly UserRole[]): typeof AUDIENCES {
+  const own = USER_ROLE_HIERARCHY.filter(role => roles.includes(role))
+    .map(role => ROLE_AUDIENCE[role])
+    .find(audience => audience !== undefined);
+  return [...AUDIENCES].sort((a, b) => Number(b.id === own) - Number(a.id === own));
+}
 
 const DAY_MS = 86_400_000;
 

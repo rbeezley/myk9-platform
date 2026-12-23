@@ -65,4 +65,23 @@ describe('MYK9-157 continuous health migration contract', () => {
     expect(source).toContain("'0 7 * * *'");
     expect(source).toContain("'x-health-check-mode', 'full'");
   });
+
+  // MYK9-3211. The dispatch bodies were restated to add a timeout, so pin what
+  // production runs now: every POST waits past pg_net's 5 s default.
+  it('redefines all three dispatchers with a 30 second timeout and the same headers', () => {
+    const raw = readFileSync(
+      resolve(
+        process.cwd(),
+        '../../supabase/migrations/20261222231700_myk9_3211_health_check_http_timeout.sql'
+      ),
+      'utf8'
+    );
+    expect(raw.match(/net\.http_post\(/g)).toHaveLength(3);
+    expect(raw.match(/timeout_milliseconds := 30000/g)).toHaveLength(3);
+    expect(raw).toContain(`'${HEALTH_CHECK_MODE_HEADER}', 'continuous'`);
+    expect(raw.split('$daily_health_check$')[1]).toContain(`'${HEALTH_CHECK_MODE_HEADER}', 'full'`);
+    expect(raw.split('$daily_health_check$')[1]).not.toContain(HEALTH_RUN_TOKEN_HEADER);
+    expect(raw).toContain(`'${HEALTH_RUN_TOKEN_HEADER}', run_token::text`);
+    expect(raw).toContain('if not public.is_site_admin() then');
+  });
 });

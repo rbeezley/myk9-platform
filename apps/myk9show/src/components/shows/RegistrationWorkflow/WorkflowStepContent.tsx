@@ -225,7 +225,11 @@ export function WorkflowStepContent({
       // brand_color flows through for Banner shows. May be null on shows
       // that haven't picked one (the DB default is enforced for new rows,
       // so this is mostly defensive against pre-migration rows).
-      brandColor: currentShow?.brand_color ?? null,
+      extras: {
+        brandColor: currentShow?.brand_color ?? null,
+        accentColor: currentShow?.accentColor,
+        logoUrl: currentShow?.logoUrl,
+      },
       showName: currentShow?.name ?? '',
       clubName: currentShow?.clubName ?? currentShow?.name ?? '',
       dateRange: currentShow?.startDate
@@ -314,7 +318,7 @@ export function WorkflowStepContent({
                 filename: `${download.entryId}-entry-blank.pdf`,
                 className: 'min-h-11 w-full',
               },
-              { brandColor: styledReceipt.brandColor }
+              styledReceipt.extras
             )}
           </div>
         ))}
@@ -459,9 +463,7 @@ export function WorkflowStepContent({
         (styledReceipt && styledReceiptProps && hasCreatedCapacityOutcome ? (
           <div className="space-y-6">
             <EntrySubmissionOutcomeAlert outcomes={entryOutcomes} />
-            {STYLED_RECEIPT_BY_STYLE[styledReceipt.style](styledReceiptProps, {
-              brandColor: styledReceipt.brandColor,
-            })}
+            {STYLED_RECEIPT_BY_STYLE[styledReceipt.style](styledReceiptProps, styledReceipt.extras)}
           </div>
         ) : (
           <ConfirmationStep

@@ -1,4 +1,4 @@
-import { formatShowDate, resolveDisplayDate } from '@/features/_shared/landing/calendarDate';
+import { resolveDisplayDate } from '@/features/_shared/landing/calendarDate';
 /**
  * Date formatting helpers for Poster surfaces. Mirrors the Banner /
  * Monogram / Heritage helpers — kept as a sibling rather than imported
@@ -62,37 +62,6 @@ export function formatDateInTimezone(
   } catch {
     return iso;
   }
-}
-
-export function formatDateRange(
-  startIso: string | null,
-  endIso: string | null,
-  timezone: string,
-  uppercase: boolean = false
-): string {
-  if (!startIso) return '';
-  // formatShowDate applies the timezone only to real instants. Building
-  // `new Date(iso)` here and passing `{ timeZone }` unconditionally showed the
-  // previous day west of UTC — the same bug as formatDateInTimezone, in a
-  // second function that the per-variant audit table missed.
-  const startMonth = formatShowDate(startIso, timezone, { month: 'short' });
-  const startDay = formatShowDate(startIso, timezone, { day: 'numeric' });
-  if (!startMonth) return '';
-
-  const end = endIso ? new Date(endIso) : null;
-  const apply = (s: string) => (uppercase ? s.toUpperCase() : s);
-
-  if (!end || isNaN(end.getTime()) || endIso === startIso) {
-    return apply(`${startMonth} ${startDay}`);
-  }
-
-  const endMonth = formatShowDate(endIso, timezone, { month: 'short' });
-  const endDay = formatShowDate(endIso, timezone, { day: 'numeric' });
-
-  if (startMonth === endMonth) {
-    return apply(`${startMonth} ${startDay}—${endDay}`);
-  }
-  return apply(`${startMonth} ${startDay} – ${endMonth} ${endDay}`);
 }
 
 /** Pad a trial number as zero-padded 2-digit "01", "02", … */

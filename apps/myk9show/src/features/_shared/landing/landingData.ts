@@ -20,7 +20,7 @@ import { showPublicFacts } from '../../../../../../supabase/functions/_shared/sh
 import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
 import { showEntryWindow } from './entryWindowContext';
 import { hasShowHappened } from './showResults';
-import { entryFeeToday } from '@/components/shows/overview/quickInfoLabels';
+import { entryFeeToday, listedEntryFee } from '@/components/shows/overview/quickInfoLabels';
 import { buildLandingEntryWindow, type LandingEntryWindow } from './entryWindowLabels';
 
 /**
@@ -126,6 +126,8 @@ export interface LandingData<
   entryCount: number | null;
   entryLimit: number | null;
   fees: TFee[];
+  /** What a new entry pays today, as the browse card prints it; null with no first-entry fee. */
+  feeToday?: string | null;
   accommodations: TAccommodation[];
   vetClinic: { name: string; address: string; phone: string } | null;
   coverImageUrl: string | null;
@@ -424,6 +426,9 @@ export function buildLandingData(
     });
   }
 
+  const todayFee = show ? listedEntryFee(show, entryWindowInput ?? showEntryWindow(show)) : null;
+  const feeToday = todayFee === null ? null : formatFee(todayFee);
+
   return {
     clubName: facts.clubName,
     clubKnown: facts.clubKnown,
@@ -448,6 +453,7 @@ export function buildLandingData(
     entryCount,
     entryLimit,
     fees,
+    feeToday,
     accommodations: supplemental.accommodations.map(canonicalizeAccommodationUrl),
     vetClinic: supplemental.vetClinic,
     coverImageUrl: supplemental.coverImageUrl,

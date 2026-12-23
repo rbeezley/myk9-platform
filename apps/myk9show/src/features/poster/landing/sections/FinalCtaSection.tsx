@@ -1,17 +1,16 @@
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
-import { PosterInkBlot } from '../../components/PosterInkBlot';
-import { PosterRotatingSquare } from '../../components/PosterRotatingSquare';
-import {
-  POSTER_DISPLAY_FAMILY,
-  POSTER_DISPLAY_TIGHT_FAMILY,
-  POSTER_MONO_FAMILY,
-} from '../../fonts';
-import { posterColors, posterSpacing } from '../../tokens';
+import { posterSpacing } from '../../tokens';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
+import {
+  pagePalette as posterColors,
+  POSTER_DISPLAY_FAMILY,
+  POSTER_DISPLAY_TIGHT_FAMILY,
+  POSTER_MONO_FAMILY,
+} from '../pageTheme';
 
 interface FinalCtaSectionProps {
   classesHref: string | null;
@@ -23,11 +22,8 @@ interface FinalCtaSectionProps {
 }
 
 /**
- * The Poster final CTA — section №9. A second hero block at the page
- * bottom: cream background with a giant ink-blot in the upper-right
- * (larger than the hero's), a rotating square in the lower-left (smaller
- * but more rotated), the closing date as a mono kicker, an Archivo Black
- * 168px headline, and the primary CTA button in ink.
+ * The Poster closing block: the closing date as a kicker, the headline and why
+ * entry is or is not available. The entry button lives in the hero and the strip.
  */
 export function FinalCtaSection({
   classesHref,
@@ -62,9 +58,6 @@ export function FinalCtaSection({
         borderTop: `2px solid ${posterColors.ink}`,
       }}
     >
-      <PosterInkBlot size={880} position={{ top: -240, right: -240 }} filter={null} />
-      <PosterRotatingSquare size={400} position={{ bottom: -100, left: -100 }} rotation={12} />
-
       <div
         style={{
           maxWidth: posterSpacing.contentMax,
@@ -93,10 +86,9 @@ export function FinalCtaSection({
           style={{
             fontFamily: POSTER_DISPLAY_FAMILY,
             fontWeight: 400,
-            // 168 on desktop; poster.css shrinks it under 960px (MYK9-2744).
-            fontSize: 'var(--po-final-cta-size, 168px)',
-            letterSpacing: '-0.05em',
-            lineHeight: 0.82,
+            // poster.css shrinks it under 960px (MYK9-2744).
+            fontSize: 'var(--po-final-cta-size, 96px)',
+            lineHeight: 1.05,
             color: posterColors.ink,
             margin: '0 0 24px',
             maxWidth: '14ch',
@@ -108,14 +100,7 @@ export function FinalCtaSection({
               <br />
               your <span style={{ color: posterColors.red }}>dog.</span>
               <br />
-              <span
-                style={{
-                  color: 'transparent',
-                  WebkitTextStroke: `3px ${posterColors.ink}`,
-                }}
-              >
-                Today.
-              </span>
+              Today.
             </>
           ) : entryClosed ? (
             <>

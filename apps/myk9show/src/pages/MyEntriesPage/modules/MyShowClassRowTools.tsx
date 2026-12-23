@@ -50,6 +50,18 @@ export interface MyShowClassRowToolsProps {
   onChangeHandler?: (() => void) | undefined;
   onLeaveClass: (cls: MyShowClass, classWhen: string) => void;
   onClassChanged?: (() => void | Promise<void>) | undefined;
+  /**
+   * Draws the items in place of the Options menu (the show page's class sheet, MYK9-3365).
+   * The dialogs those items open stay here.
+   */
+  renderMenu?: ((items: readonly ClassRowTool[]) => React.ReactNode) | undefined;
+}
+
+export interface ClassRowTool {
+  id: 'check-in' | 'door' | 'requirements';
+  label: string;
+  ariaLabel: string;
+  onSelect: () => void;
 }
 
 export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
@@ -66,6 +78,7 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
   onChangeHandler,
   onLeaveClass,
   onClassChanged,
+  renderMenu,
 }) => {
   const [doorOpen, setDoorOpen] = React.useState(false);
   const [changeOpen, setChangeOpen] = React.useState(false);
@@ -74,6 +87,34 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
   const hasDoor = canChange || canLeave;
   const canChangeCheckIn = actions.changeCheckIn && dogOrder !== undefined;
   const rowName = classWhen ? `${dogName}, ${cls.name}, ${classWhen}` : `${dogName}, ${cls.name}`;
+  const items: ClassRowTool[] = [];
+  if (canChangeCheckIn && dogOrder) {
+    items.push({
+      id: 'check-in',
+      label: 'Change check-in',
+      ariaLabel: `Change check-in for ${dogName}, ${cls.name}`,
+      onSelect: () => onOpenCheckIn(dogOrder, cls),
+    });
+  }
+  // The one destructive door on this page, anchored to the class it acts on. The sheet it opens
+  // is where the consequences are stated.
+  if (hasDoor) {
+    items.push({
+      id: 'door',
+      label: 'Change or leave this class',
+      ariaLabel: `Change or leave this class: ${rowName}`,
+      onSelect: () => setDoorOpen(true),
+    });
+  }
+  // MYK9-2137: the same read-only Requirements view Ringside's class card opens.
+  if (hasRequirements) {
+    items.push({
+      id: 'requirements',
+      label: 'Requirements',
+      ariaLabel: `Requirements for ${cls.name}`,
+      onSelect: onOpenRequirements,
+    });
+  }
   return (
     <>
       <span className="myk9-entries-class-tools">
@@ -94,7 +135,9 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
       </span>
       {/* Its own grid cell: at the right of the row on a wide screen, beside the date on a phone. */}
       <span className="myk9-entries-class-options">
-        {(canChangeCheckIn || hasDoor || hasRequirements) && (
+        {renderMenu ? (
+          renderMenu(items)
+        ) : items.length > 0 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild nativeButton>
               {/* Keeps the door's id: the leave dialog returns focus here (dogCardAnchor). */}
@@ -111,39 +154,19 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-64">
-              {canChangeCheckIn && dogOrder && (
+              {items.map(item => (
                 <DropdownMenuItem
-                  onClick={() => onOpenCheckIn(dogOrder, cls)}
-                  aria-label={`Change check-in for ${dogName}, ${cls.name}`}
+                  key={item.id}
+                  onClick={item.onSelect}
+                  aria-label={item.ariaLabel}
                   className="min-h-[44px] cursor-pointer"
                 >
-                  Change check-in
+                  {item.label}
                 </DropdownMenuItem>
-              )}
-              {/* The one destructive door on this page, anchored to the class it acts on. The
-                sheet it opens is where the consequences are stated. */}
-              {hasDoor && (
-                <DropdownMenuItem
-                  onClick={() => setDoorOpen(true)}
-                  aria-label={`Change or leave this class: ${rowName}`}
-                  className="min-h-[44px] cursor-pointer"
-                >
-                  Change or leave this class
-                </DropdownMenuItem>
-              )}
-              {/* MYK9-2137: the same read-only Requirements view Ringside's class card opens. */}
-              {hasRequirements && (
-                <DropdownMenuItem
-                  onClick={() => onOpenRequirements()}
-                  aria-label={`Requirements for ${cls.name}`}
-                  className="min-h-[44px] cursor-pointer"
-                >
-                  Requirements
-                </DropdownMenuItem>
-              )}
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
+        ) : null}
         {hasDoor && (
           <ClassDoorSheet
             open={doorOpen}

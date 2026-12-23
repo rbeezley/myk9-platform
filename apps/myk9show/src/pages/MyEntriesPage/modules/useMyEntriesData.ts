@@ -100,7 +100,7 @@ interface UseMyEntriesDataReturn {
  */
 const EMPTY_MY_ENTRIES: MyEntry[] = [];
 
-interface PersistCheckInStatusInput {
+export interface PersistCheckInStatusInput {
   entryId: string;
   classId: string;
   newStatus: CheckInStatus;

@@ -11,10 +11,8 @@ vi.mock('@/components/shows/tabs/WhereToBe', () => ({
     <div data-testid="where-to-be">{entries.length} entries</div>
   ),
 }));
-vi.mock('@/components/shows/tabs/DogEntriesSection', () => ({
-  DogEntriesSection: ({ group }: { group: { dogName: string } }) => (
-    <div data-testid="dog-entries-section">{group.dogName}</div>
-  ),
+vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
+  ShowDogEntries: ({ byDay }: { byDay: React.ReactNode }) => <>{byDay}</>,
 }));
 vi.mock('@/components/common/LoadingSkeleton', () => ({
   LoadingSkeleton: () => <div data-testid="loading-skeleton" />,
@@ -73,7 +71,7 @@ describe('MyEntriesTab', () => {
     expect(screen.getByTestId('empty-state')).toBeInTheDocument();
   });
 
-  it('renders WhereToBe and one DogEntriesSection per dog', () => {
+  it('renders the day view inside the entries list', () => {
     vi.mocked(useShowEntriesForUser).mockReturnValue(
       makeHookResult({
         dogGroups: [makeGroup('Maggie'), makeGroup('Daisy')],
@@ -86,8 +84,6 @@ describe('MyEntriesTab', () => {
     render(<MyEntriesTab showId="s1" />);
     expect(screen.getByTestId('where-to-be')).toBeInTheDocument();
     expect(screen.getByText('2 entries')).toBeInTheDocument();
-    expect(screen.getByText('Maggie')).toBeInTheDocument();
-    expect(screen.getByText('Daisy')).toBeInTheDocument();
   });
 
   it('shows summary count line', () => {

@@ -3061,10 +3061,10 @@ Entry limit
 Limits apply per day
 First entry
 $20.00
-per dog, per trial
+per dog, per class
 Day-of entry
 $25.00
-per dog, day of show
+per dog, per class, day of show
 Scouting the Trial Location
 It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
 04 / ROSTER
@@ -3329,10 +3329,10 @@ To be announced
 Entry fees
 First entry
 .00
-per dog, per trial where applicable
+per dog, per class
 Day-of entry
 .00
-per dog, per trial where applicable
+per dog, per class
 Scouting the Trial Location
 It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
 § 03
@@ -3518,27 +3518,26 @@ A member club of the American Kennel Club
 `;
 
 exports[`premium public page facts parity (8 styles) > magazine prints the same facts for a published show 1`] = `
-"Edition · 2026
+"Classes
+Fees and limits
+Where to stay
+T
 Test Club
-Welcome
-Judges
-Particulars
-Plan
-Enter the trial
-Feature · Test Club
-Trial
-An A.K.C. Licensed Trial · 1 Trial
-Jun 1 – Jun 2
-TC
-Cover photograph · Club to supply
-Dates
-Jun 1 – 2
-Closes
-May 15 at 11:59 PM
-Capacity
-Limits apply per day
-License
+The Club Edition · June 2026 · 123 Main St, Tulsa, OK 74101
+1 & 2
+June
 An A.K.C. Licensed Trial
+Spring Scent Trial
+Dates
+June 1 & 2, 2026
+Place
+123 Main St, Tulsa, OK 74101
+Entries open
+Enter the trial
+See classes
+1 trial
+$20.00
+Closes May 15
 The particulars
 facts & figures
 Sanctioning
@@ -3684,20 +3683,27 @@ Test Club"
 `;
 
 exports[`premium public page facts parity (8 styles) > poster prints the same facts for a published show 1`] = `
-"SST
-●
-●
-→
-.
-SPRING
-SCENT
-TRIAL.
-'26
-An A.K.C. Licensed Trial · 1 Trial
-Closing
-MAY 15
-11:59 PM EDT · FIRM
+"Facts
+Classes
+Where to stay
+★ ★ ★
+★ ★ ★
+T
+presents
 Spring Scent Trial
+An A.K.C. Licensed Trial · 1 Trial
+June
+1 & 2
+2026
+Entries open
+Where
+123 Main St, Tulsa, OK 74101
+Entry
+per dog, per class
+Closes
+May 15, 11:59 PM EDT
+Enter this show
+See classes
 № 02 / PARTICULARS
 facts.
 SANCTIONING
@@ -3712,9 +3718,9 @@ MAY 15 · 11:59 PM EDT
 ENTRY LIMIT
 LIMITS APPLY PER DAY
 FIRST ENTRY
-per dog, per trial
+per dog, per class
 DAY-OF ENTRY
-per dog, day of show
+per dog, per class, day of show
 Scouting the Trial Location
 It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
 № 05 / ROSTER
@@ -3746,7 +3752,6 @@ Container
 Novice A
 № 09 / ENTER · CLOSES MAY 15 · 11:59 PM EDT
 dog.
-Today.
 First-received basis.
 See classes first
 .

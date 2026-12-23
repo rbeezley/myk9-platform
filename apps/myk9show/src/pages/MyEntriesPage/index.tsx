@@ -11,8 +11,6 @@ import { BrowseTabs } from '@/components/layout/BrowseTabs';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useEntriesPersonId } from '@/hooks/useEntriesPersonId';
 import { deriveMyEntriesDogState } from './modules/myEntriesDogState';
-import { useRefreshOnReturn } from '@/hooks/useRefreshOnReturn';
-import { useInFlightCount } from '@/hooks/useInFlightCount';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { DrawRequestsCard } from './modules/DrawRequestsCard';
@@ -31,7 +29,6 @@ import { buildRecentResults } from './modules/recentResults';
 import { useWaitlistActions } from './modules/useWaitlistActions';
 import { FirstRunZeroState } from '@/components/exhibitor/FirstRunZeroState';
 import { areReplicationTablesPendingFirstSync } from '@/utils/replicationSyncEmptyState';
-import { useCheckInMutation } from '@/hooks/mutations/useCheckInMutation';
 import { Search as SearchIcon } from 'lucide-react';
 import '@/styles/myk9-show-details.css';
 import '@/styles/myk9-my-shows.css';
@@ -39,7 +36,6 @@ import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
 import { useMyWaitlistEntries } from '@/hooks/queries/useMyWaitlistEntries';
 import { useSelfCheckinMap } from '@/hooks/queries/useSelfCheckinEnabled';
 import {
-  useMyEntriesData,
   useMyEntriesFilters,
   useMyEntriesDialogs,
   useResultReveal,
@@ -60,6 +56,7 @@ import {
 } from './modules';
 import type { MyEntriesPresentation } from './modules/entriesIdentityState';
 import { useMyEntriesPresentation } from './modules/useMyEntriesPresentation';
+import { useMyShowsEntries } from './modules/useMyShowsEntries';
 import { hideOffersShownOnWaitlistCards } from './modules/ownEntryVisibility';
 import {
   countDistinctShows,
@@ -68,17 +65,10 @@ import {
 
 const MyEntriesPage: React.FC = () => {
   const { user } = useAuthContext();
-  const checkInMutation = useCheckInMutation({ writer: 'self-checkin-rpc' });
   const { status: syncStatus } = useReplicationSync();
-  // MYK9-1531: `isPending` tracks only the newest mutation; count them all.
-  const { track: trackCheckIn, inFlight: checkInsInFlight } = useInFlightCount(
-    checkInMutation.mutateAsync
-  );
 
   // Data and filters
-  const entriesData = useMyEntriesData({
-    persistCheckInStatus: trackCheckIn,
-  });
+  const entriesData = useMyShowsEntries();
   const {
     entries: allEntries,
     balanceSummary,
@@ -90,11 +80,6 @@ const MyEntriesPage: React.FC = () => {
     refreshEntries,
     updateEntryCheckIn,
   } = entriesData;
-  // MYK9-1523: coming back to the page re-reads it, held only while a check-in
-  // is saving (MYK9-1531: every in-flight check-in, not only the newest).
-  // A return during the initial load needs no hold: `loadMyEntries` lets the
-  // newer read supersede the older one (`readSeq`).
-  useRefreshOnReturn(refreshEntries, true, checkInsInFlight > 0);
   const entriesPresentation: MyEntriesPresentation = useMyEntriesPresentation(entriesData);
   // MYK9-3075: "you haven't entered any shows yet" is false while draw requests exist or are unconfirmed.
   const drawRequests = useDrawRequests();

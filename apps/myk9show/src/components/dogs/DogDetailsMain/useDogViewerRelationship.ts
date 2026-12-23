@@ -8,6 +8,13 @@ import { resolveDogRelationship, type DogViewerRelationship } from './dogViewerA
 /** Longest the dog page waits for identity or roles before treating the viewer as a non-owner. */
 const IDENTITY_WAIT_MS = 10_000;
 
+/** The viewer's person id (not the auth uid), from the same sources the relationship uses. */
+export function useViewerPersonId(): string | null | undefined {
+  const { userWithRoles, personId } = useAuthContext();
+  const people = useUserStore(state => state.people);
+  return resolveViewerPersonId(userWithRoles, people) ?? personId;
+}
+
 /**
  * The viewer's relationship to `dog`, read from AuthContext's own loading
  * signals (`personIdentityState`, `rbacLoading`, and the cached `personId` that
@@ -23,8 +30,8 @@ const IDENTITY_WAIT_MS = 10_000;
 export function useDogViewerRelationship(
   dog: Pick<Dog, 'ownerId' | 'coOwnerId'>
 ): DogViewerRelationship {
-  const { userWithRoles, personId, personIdentityState, rbacLoading } = useAuthContext();
-  const people = useUserStore(state => state.people);
+  const { userWithRoles, personIdentityState, rbacLoading } = useAuthContext();
+  const viewerPersonId = useViewerPersonId();
   const accountId = userWithRoles?.id ?? null;
   const [resolvedFor, setResolvedFor] = useState<string | null>(null);
   const [timedOutFor, setTimedOutFor] = useState<string | null>(null);
@@ -33,7 +40,7 @@ export function useDogViewerRelationship(
   const gaveUp = offline || resolvedFor === accountId || timedOutFor === accountId;
   const relationship = resolveDogRelationship({
     dog,
-    viewerPersonId: resolveViewerPersonId(userWithRoles, people) ?? personId,
+    viewerPersonId,
     personIdentityState,
     rbacLoading,
     gaveUp,

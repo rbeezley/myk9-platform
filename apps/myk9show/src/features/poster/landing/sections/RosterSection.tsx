@@ -1,12 +1,17 @@
 import { PosterSectionHead } from '../../components/PosterSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
-import { POSTER_BODY_FAMILY, POSTER_DISPLAY_FAMILY, POSTER_MONO_FAMILY } from '../../fonts';
-import { posterColors, posterSpacing } from '../../tokens';
+import { posterSpacing } from '../../tokens';
 import {
   entryCapacityPercent,
   FINAL_ROSTER_TITLE,
   formatEntryCount,
 } from '@/features/_shared/landing/entryCount';
+import {
+  pagePalette as posterColors,
+  POSTER_BODY_FAMILY,
+  POSTER_DISPLAY_FAMILY,
+  POSTER_MONO_FAMILY,
+} from '../pageTheme';
 
 interface RosterSectionProps {
   entryCount: number | null;

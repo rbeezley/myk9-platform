@@ -66,9 +66,10 @@ vi.mock('./components/common/ErrorBoundary', () => ({
 }));
 
 vi.mock('./components/layout/AppHeader', () => ({ default: () => null }));
-vi.mock('@/components/notifications/NotificationCenter', () => ({
-  NotificationCenter: () => null,
+vi.mock('@/components/layout/deferredShellPanels', () => ({
+  DeferredMessageCenter: () => null,
 }));
+
 vi.mock('@/components/notifications/ToastContainer', () => ({ ToastContainer: () => null }));
 vi.mock('@/components/layout/AppToaster', () => ({ AppToaster: () => null }));
 vi.mock('@/features/first-download/FirstDownloadGate', () => ({

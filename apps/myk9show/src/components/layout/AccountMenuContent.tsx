@@ -11,6 +11,7 @@ import {
   LogOut,
   Moon,
   RefreshCw,
+  Sparkles,
   Sun,
   User as UserIcon,
   WifiOff,
@@ -38,6 +39,7 @@ import { UserRole } from '@/types/auth-types';
 import { refreshApp } from '@/services/pwa/refreshApp';
 import { formatRoleLabel } from '@/lib/roleLabel';
 import { AskQIcon } from '@/components/layout/AskQIcon';
+import { useHasUnseenWhatsNew } from '@/features/whats-new/useHasUnseenWhatsNew';
 import { useMockShowTestAccess } from '@/features/mockShow/useMockShowTestAccess';
 
 export interface DevActionRequest {
@@ -83,6 +85,7 @@ export function AccountMenuContent({
   const { theme, toggleTheme } = useTheme();
   // MYK9-2022: temporary, only for managers of a test club.
   const mockShowTest = useMockShowTestAccess();
+  const hasUnseenNews = useHasUnseenWhatsNew();
 
   // MYK9-1291: the Developer group is a site-admin tool, never shown to other
   // roles. Its items are local-state resets that only make sense against a dev
@@ -228,6 +231,18 @@ export function AccountMenuContent({
           <LifeBuoy className="h-4 w-4" />
           Help &amp; Guides
         </a>
+      </DropdownMenuItem>
+      <DropdownMenuItem asChild>
+        <Link to="/whats-new" className="w-full flex items-center gap-2">
+          <Sparkles className="h-4 w-4" />
+          <span className="flex-1">What&apos;s new</span>
+          {hasUnseenNews && (
+            <>
+              <span className="h-2.5 w-2.5 rounded-full bg-primary" aria-hidden="true" />
+              <span className="sr-only">, new changes</span>
+            </>
+          )}
+        </Link>
       </DropdownMenuItem>
       <AccountMenuSeparator />
 

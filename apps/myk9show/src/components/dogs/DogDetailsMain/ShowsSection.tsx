@@ -18,10 +18,11 @@ interface ShowsSectionProps {
   isPremium: boolean;
   /** Whose voice entry status lines speak in — same contract as ActivityTab. */
   viewer: 'exhibitor' | 'secretary';
+  coOwner: boolean;
 }
 
 /** The Shows tab: what this dog is entered in, then what it has run. */
-const ShowsSection: React.FC<ShowsSectionProps> = ({ dogId, isPremium, viewer }) => {
+const ShowsSection: React.FC<ShowsSectionProps> = ({ dogId, isPremium, viewer, coOwner }) => {
   const [addShowOpen, setAddShowOpen] = useState(false);
   const [addResultOpen, setAddResultOpen] = useState(false);
 
@@ -37,6 +38,7 @@ const ShowsSection: React.FC<ShowsSectionProps> = ({ dogId, isPremium, viewer })
           <UpcomingShowsSection
             dogId={dogId}
             viewer={viewer}
+            coOwner={coOwner}
             showAddDialog={addShowOpen}
             onAddDialogClose={() => setAddShowOpen(false)}
           />

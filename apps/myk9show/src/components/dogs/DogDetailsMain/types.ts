@@ -1,6 +1,7 @@
 import type { Dog, DogInput, Owner } from '@/types/dog-types';
 import type { User } from '@/types/user-types';
 import type { UserRole } from '@/types/auth-types';
+import type { DogWelcomeActions } from './DogWelcomeCard';
 import type { DogCardRegistration } from '@/components/dogs/common/dogRegistryModel';
 
 export interface DogDetailsMainProps {
@@ -69,6 +70,12 @@ export interface DogDetailsTabsProps {
   role?: 'exhibitor' | 'secretary';
   /** `canManageDogRegistrations` for this viewer; gates the narrow surface's registration controls. */
   canEditRegistrations: boolean;
+  /** The viewer's own dog, whose entries are on their My Shows page. */
+  ownEntry?: boolean;
+  /** The viewer co-owns the dog, so cannot read every entry. */
+  coOwner?: boolean;
+  /** What the new-dog welcome may offer this viewer. */
+  welcomeActions?: DogWelcomeActions | undefined;
 }
 
 export interface DogDialogsProps {

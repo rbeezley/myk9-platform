@@ -28,10 +28,6 @@ interface RecordsSectionProps {
    */
   canWrite: boolean;
   onViewChange?: (view: RecordsView) => void;
-  /** Secretary surface: Health only, no Premium gate, vaccinations-only content. */
-  vaccinationsOnly?: boolean;
-  /** Hide add/edit/delete in the vaccinations-only view. */
-  readOnly?: boolean;
 }
 
 /**
@@ -45,23 +41,7 @@ const RecordsSection: React.FC<RecordsSectionProps> = ({
   isPremium,
   canWrite,
   onViewChange,
-  vaccinationsOnly = false,
-  readOnly: forceReadOnly = false,
 }) => {
-  if (vaccinationsOnly) {
-    return (
-      <Suspense fallback={<TabContentSkeleton />}>
-        <HealthRecordsSection
-          user={{ isPremium }}
-          dogId={dogId}
-          vaccinationsOnly
-          readOnly={forceReadOnly}
-          canDelete={!forceReadOnly}
-        />
-      </Suspense>
-    );
-  }
-
   const views: SecondaryViewDef[] = [
     { id: 'health', label: 'Health Records' },
     { id: 'training', label: 'Training Journal' },

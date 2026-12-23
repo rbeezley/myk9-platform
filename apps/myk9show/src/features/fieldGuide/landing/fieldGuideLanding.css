@@ -4,6 +4,7 @@
 .fgl {
   --fgl-club: #23523a;
   --fgl-on-club: #fbf5e6;
+  --fgl-club-ink: #23523a;
   --fgl-paper: #fbf5e6;
   --fgl-ink: #1d2a22;
   --fgl-line: #d9c9a2;
@@ -78,7 +79,7 @@
 }
 .fgl-emblem-ribbon {
   fill: var(--fgl-paper);
-  stroke: var(--fgl-club);
+  stroke: var(--fgl-club-ink);
   stroke-width: 3;
 }
 .fgl-title {
@@ -272,7 +273,7 @@
 }
 .fgl .fgl-glance h2 {
   font-size: 1.375rem;
-  color: var(--fgl-club);
+  color: var(--fgl-club-ink);
 }
 .fgl-glance ul {
   display: flex;
@@ -360,7 +361,7 @@
 }
 .fgl .fgl-section h2 {
   margin-bottom: 16px;
-  color: var(--fgl-club);
+  color: var(--fgl-club-ink);
   font-size: 2rem;
   font-weight: 800;
 }
@@ -421,7 +422,7 @@
 }
 .fgl-meter > div {
   height: 100%;
-  background: var(--fgl-club);
+  background: var(--fgl-club-ink);
 }
 .fgl-fern {
   display: flex;
@@ -531,4 +532,13 @@
   .fgl-board > div + div {
     border-left: 1px solid var(--fgl-line);
   }
+}
+
+/* A club's own logo sits on a paper tile, so a dark mark still reads on the masthead. */
+.fgl img.fgl-logo {
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--fgl-paper);
+  object-fit: contain;
 }

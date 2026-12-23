@@ -8,6 +8,9 @@ import type { SportTitleRow } from '@/types/sport-template-types';
 import type { ExhibitorResult } from '@/hooks/queries/useExhibitorResults';
 import type { ManualResult } from '@/types/manual-result-types';
 import type { LevelsForElements } from '@/features/registries/elementLevels';
+import { resolveConfiguredRegistryId } from '@/features/registries/helpers';
+import type { RegistryId } from '@/features/registries/types';
+import { dropRepeatedHandEntries, onePerTrial, type ElementLegProgress } from './titleLegRules';
 
 // ========================================
 // TYPES
@@ -20,7 +23,12 @@ export interface QualifyingLeg {
   level: string;
   trial_date: string;
   show_name: string;
+  /** Platform legs only: the trial the run was scored at. */
+  trial_id?: string | null | undefined;
+  /** Manual legs only: the sport the owner filed the result under. */
   sport_template_id?: string | null;
+  /** Platform legs only: the trial's registry, null when it could not be read. */
+  registry_id?: RegistryId | null;
   judge?: string | null;
   location?: string | null;
   notes?: string | null;
@@ -43,6 +51,8 @@ export interface TitleProgressResult {
   prerequisiteMet: boolean;
   isSuperseded: boolean;
   legs: QualifyingLeg[];
+  /** Titles that need legs in each of several elements (UKC champions): where each stands. */
+  elementProgress?: ElementLegProgress[];
   sortOrder: number;
 }
 
@@ -68,6 +78,8 @@ export function mapExhibitorResultToLeg(result: ExhibitorResult): QualifyingLeg 
     level,
     trial_date: result.showDate,
     show_name: result.showName,
+    trial_id: result.trialId,
+    registry_id: resolveConfiguredRegistryId(result.registryId),
   };
 }
 
@@ -87,6 +99,23 @@ export function mapManualResultToLeg(result: ManualResult): QualifyingLeg | null
     notes: result.notes,
     search_time_seconds: result.search_time_seconds,
   };
+}
+
+/**
+ * MYK9-3360: whether a leg may count toward a sport's titles. A platform run belongs only to
+ * the registry that sanctioned its trial; an unreadable registry counts for none. A manual
+ * result carries its sport template, and one filed without a sport counts for every sport.
+ */
+export function legCountsForTemplate(
+  leg: QualifyingLeg,
+  template: { id: string; organization: string }
+): boolean {
+  if (leg.source === 'manual') {
+    return !leg.sport_template_id || leg.sport_template_id === template.id;
+  }
+  return (
+    !!leg.registry_id && leg.registry_id === resolveConfiguredRegistryId(template.organization)
+  );
 }
 
 // ========================================
@@ -191,7 +220,9 @@ export function inferLevelFromTitle(title: SportTitleRow, lookup: LevelLookup): 
 export function computeTitleProgress(
   legs: QualifyingLeg[],
   titles: SportTitleRow[],
-  levels: LevelLookup
+  levels: LevelLookup,
+  /** UKC: an element title's passes must come from different trials (Ch. 5 §3, Ch. 11 §2). */
+  { distinctTrials = false }: { distinctTrials?: boolean } = {}
 ): TitleProgressResult[] {
   // Memoize by title: `findMatchingSubTitle` re-infers a level for every candidate it scans,
   // so a title's level is otherwise derived many times over.
@@ -230,21 +261,30 @@ export function computeTitleProgress(
     const isMultiElement = title.required_elements.length > 1;
 
     let matchingLegs: QualifyingLeg[] = [];
+    let elementProgress: ElementLegProgress[] | undefined;
 
     if (isMultiElement) {
       // Multi-element titles with legs (UKC champions/grand champions)
-      // Count total Qs across ALL required elements at the inferred level
-      for (const element of title.required_elements) {
-        const key = `${element}::${inferredLevel}`;
-        const bucket = legIndex.get(key) || [];
-        matchingLegs = matchingLegs.concat(bucket);
-      }
+      // MYK9-3388: each element needs its own share of the legs; extras in one element
+      // never make up for another (UKC Nosework Ch. 5 §5 and §6).
+      const perElement = Math.ceil(title.required_legs / title.required_elements.length);
+      elementProgress = title.required_elements.map(element => {
+        let bucket = legIndex.get(`${element}::${inferredLevel}`) || [];
+        if (distinctTrials) bucket = dropRepeatedHandEntries(bucket);
+        const counted = bucket.slice(0, perElement);
+        matchingLegs = matchingLegs.concat(counted);
+        return { element, earned: counted.length, required: perElement };
+      });
       matchingLegs.sort((a, b) => a.trial_date.localeCompare(b.trial_date));
     } else if (title.required_elements.length === 1) {
       // Single-element: element/elite/continuation
       const element = title.required_elements[0];
       const key = `${element}::${inferredLevel}`;
       matchingLegs = legIndex.get(key) || [];
+    }
+
+    if (distinctTrials && title.title_type === 'element') {
+      matchingLegs = onePerTrial(matchingLegs);
     }
 
     const earnedLegs = matchingLegs.length;
@@ -270,6 +310,7 @@ export function computeTitleProgress(
       prerequisiteMet: true, // Will be updated in step 5
       isSuperseded: false, // Will be updated in step 6
       legs: matchingLegs.slice(0, isEarned ? title.required_legs : matchingLegs.length),
+      ...(elementProgress && { elementProgress }),
       sortOrder: title.sort_order,
     });
   }

@@ -1,7 +1,7 @@
 import { renderHook as baseRenderHook } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { usePosterLandingData } from '../usePosterLandingData';
@@ -158,8 +158,8 @@ describe('usePosterLandingData', () => {
     const show = makeShow({ preEntryFee: '25', dayOfShowFee: '22' });
     const { result } = renderHook(() => usePosterLandingData(show, null, []));
     expect(result.current.fees).toEqual([
-      { label: 'First entry', amount: '$25.00', sub: 'per dog, per trial' },
-      { label: 'Day-of entry', amount: '$22.00', sub: 'per dog, day of show' },
+      { label: 'First entry', amount: '$25.00', sub: 'per dog, per class' },
+      { label: 'Day-of entry', amount: '$22.00', sub: 'per dog, per class, day of show' },
     ]);
   });
 
@@ -224,5 +224,30 @@ describe('usePosterLandingData', () => {
     } as unknown as Trial;
     const { result } = renderHook(() => usePosterLandingData(show, trial, []));
     expect(result.current.entryCloseDate).toBe('2026-06-03');
+  });
+});
+
+describe('usePosterLandingData — the price a new entry pays today', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const feeToday = (now: string, overrides: Partial<Show> = {}) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(now));
+    const show = makeShow({ preEntryFee: '30', dayOfShowFee: '35', ...overrides });
+    return renderHook(() => usePosterLandingData(show, null, [])).result.current.feeToday;
+  };
+
+  it('is the first-entry price while entries are open', () => {
+    expect(feeToday('2026-05-01T18:00:00Z')).toBe('$30.00');
+  });
+
+  it('is the higher price once the early discount has ended', () => {
+    expect(feeToday('2026-05-01T18:00:00Z', { earlyDiscountEndsOn: '2026-04-20' })).toBe('$35.00');
+  });
+
+  it('is the day-of price on show day while entries are still open', () => {
+    expect(feeToday('2026-06-12T15:00:00Z', { entryCloseDate: '2026-06-13' })).toBe('$35.00');
   });
 });

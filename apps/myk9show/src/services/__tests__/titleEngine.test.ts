@@ -130,6 +130,7 @@ describe('titleEngine', () => {
         dogCallName: 'Rex',
         showId: 's1',
         classId: 'c1',
+        registryId: 'AKC',
         className: 'Container Novice',
         classLevel: 'Novice',
         classElement: 'Container',
@@ -147,6 +148,7 @@ describe('titleEngine', () => {
       expect(leg).toEqual({
         id: 'r1',
         source: 'platform',
+        registry_id: 'AKC',
         element: 'Container',
         level: 'Novice',
         trial_date: '2025-01-15',
@@ -211,6 +213,7 @@ describe('titleEngine', () => {
         dogCallName: 'Rex',
         showId: 's1',
         classId: 'c1',
+        registryId: 'AKC',
         className: 'Detective',
         classLevel: null,
         classElement: 'Detective',
@@ -227,6 +230,7 @@ describe('titleEngine', () => {
       expect(mapExhibitorResultToLeg(result)).toEqual({
         id: 'r1',
         source: 'platform',
+        registry_id: 'AKC',
         element: 'Detective',
         level: 'Detective',
         trial_date: '2026-05-01',

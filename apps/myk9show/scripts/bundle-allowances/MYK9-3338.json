@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3338",
-  "kb": 2,
-  "reason": "The scoped-read ledger, post-upload pass and armband gap check are sync code in the shell; CI measured 0.2 KB over."
-}

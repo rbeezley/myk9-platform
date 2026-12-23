@@ -11,19 +11,9 @@ export const defaultHealthTimelineFilters: HealthTimelineFilters = {
   filterType: 'all',
 };
 
-/**
- * Whether any filter differs from the baseline (i.e. filtering is active).
- *
- * `filterType`'s "no filter applied" value depends on context: it is `'all'`
- * normally, but `vaccinationsOnly` mode locks the baseline to `'vaccination'`
- * (see HealthTimeline.tsx). Pass that baseline explicitly so the check
- * doesn't treat the locked default as a user-applied filter.
- */
-export function hasActiveHealthTimelineFilters(
-  filters: HealthTimelineFilters,
-  baselineFilterType: string = 'all'
-): boolean {
-  return filters.searchTerm.trim() !== '' || filters.filterType !== baselineFilterType;
+/** Whether any filter is narrowing the list. */
+export function hasActiveHealthTimelineFilters(filters: HealthTimelineFilters): boolean {
+  return filters.searchTerm.trim() !== '' || filters.filterType !== 'all';
 }
 
 /** Search + type filters, ANDed together, applied to the loaded event set. */

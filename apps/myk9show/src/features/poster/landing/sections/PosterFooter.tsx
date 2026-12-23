@@ -1,5 +1,9 @@
-import { POSTER_DISPLAY_FAMILY, POSTER_MONO_FAMILY } from '../../fonts';
-import { posterColors, posterSpacing } from '../../tokens';
+import { posterSpacing } from '../../tokens';
+import {
+  pagePalette as posterColors,
+  POSTER_DISPLAY_FAMILY,
+  POSTER_MONO_FAMILY,
+} from '../pageTheme';
 
 interface PosterFooterProps {
   clubName: string;
@@ -63,7 +67,7 @@ export function PosterFooter({
             }}
           >
             {clubName.toUpperCase()}
-            <span style={{ color: posterColors.red }}>.</span>
+            <span style={{ color: posterColors.gold }}>.</span>
           </div>
           {subline && (
             <p
@@ -88,7 +92,7 @@ export function PosterFooter({
               fontWeight: 600,
               fontSize: 11,
               letterSpacing: '0.04em',
-              color: posterColors.red,
+              color: posterColors.gold,
               margin: '0 0 14px',
             }}
           >
@@ -114,7 +118,7 @@ export function PosterFooter({
               fontWeight: 600,
               fontSize: 11,
               letterSpacing: '0.04em',
-              color: posterColors.red,
+              color: posterColors.gold,
               margin: '0 0 14px',
             }}
           >

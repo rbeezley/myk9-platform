@@ -133,6 +133,12 @@ describe('HeadlineLandingPage', () => {
     );
   });
 
+  it('says each entry fee is charged per class, as checkout does (MYK9-3381)', () => {
+    render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
+    expect(screen.getByText('per dog, per class')).toBeTruthy();
+    expect(screen.queryByText(/per trial/i)).toBeNull();
+  });
+
   it('Format row counts trials and never reads "To be announced trials"', () => {
     const formatRow = () => screen.getByText('Format').closest('tr');
 

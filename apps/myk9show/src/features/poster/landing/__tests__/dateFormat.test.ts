@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateInTimezone, formatDateRange, padTrialNumber } from '../utils/dateFormat';
+import { formatDateInTimezone, padTrialNumber } from '../utils/dateFormat';
 
 describe('formatDateInTimezone', () => {
   it('formats short dates with year', () => {
@@ -49,41 +49,6 @@ describe('formatDateInTimezone', () => {
 
   it('returns the input on parse failure', () => {
     expect(formatDateInTimezone('not-a-date', 'America/Chicago', 'short')).toBe('');
-  });
-});
-
-describe('formatDateRange', () => {
-  it('returns empty string when start is null', () => {
-    expect(formatDateRange(null, null, 'America/Chicago')).toBe('');
-  });
-
-  it('formats same-month range with em dash', () => {
-    const out = formatDateRange('2026-06-12T00:00:00Z', '2026-06-14T00:00:00Z', 'America/Chicago');
-    // Was an either/or alternation, which passed with the date rolled back.
-    expect(out).toBe('Jun 12—14');
-  });
-
-  it('formats cross-month range with en dash and second month', () => {
-    const out = formatDateRange('2026-06-29T00:00:00Z', '2026-07-02T00:00:00Z', 'America/Chicago');
-    expect(out).toContain('Jun');
-    expect(out).toContain('Jul');
-  });
-
-  it('uppercases when uppercase=true', () => {
-    const out = formatDateRange(
-      '2026-06-12T00:00:00Z',
-      '2026-06-14T00:00:00Z',
-      'America/Chicago',
-      true
-    );
-    expect(out).toMatch(/JUN/);
-    expect(out).not.toMatch(/Jun /);
-  });
-
-  it('uses the start date alone when start === end', () => {
-    const out = formatDateRange('2026-06-12T00:00:00Z', '2026-06-12T00:00:00Z', 'America/Chicago');
-    expect(out).toBe('Jun 12');
-    expect(out).not.toContain('—');
   });
 });
 

@@ -38,18 +38,10 @@ vi.mock('@/hooks/useAuthContext', () => ({
 vi.mock('@/components/dogs/DogDetails/HealthRecords/HealthRecordsSection', () => ({
   // `user.isPremium` is surfaced too: it is the `enabled` flag for the
   // Premium-only statistics/alerts reads, a separate axis from `readOnly`.
-  default: ({
-    readOnly,
-    canDelete = true,
-    user,
-  }: {
-    readOnly?: boolean;
-    canDelete?: boolean;
-    user: { isPremium: boolean };
-  }) => (
+  default: ({ readOnly, user }: { readOnly?: boolean; user: { isPremium: boolean } }) => (
     <div data-testid="health-records-section">
       Health records {readOnly ? 'read-only' : 'editable'}{' '}
-      {user.isPremium ? 'premium-reads' : 'free-reads'} {canDelete ? 'delete-ok' : 'delete-blocked'}
+      {user.isPremium ? 'premium-reads' : 'free-reads'}
     </div>
   ),
 }));
@@ -146,23 +138,7 @@ describe('RecordsSection downgrade state', () => {
       />
     );
 
-    expect(await screen.findByTestId('health-records-section')).toHaveTextContent('delete-ok');
-  });
-
-  it('blocks delete on the read-only vaccinations-only surface for non-owners', async () => {
-    render(
-      <RecordsSection
-        dogId="dog-1"
-        view="health"
-        isPremium={false}
-        canWrite={false}
-        vaccinationsOnly
-        readOnly
-        onViewChange={vi.fn()}
-      />
-    );
-
-    expect(await screen.findByTestId('health-records-section')).toHaveTextContent('delete-blocked');
+    expect(await screen.findByTestId('health-records-section')).toHaveTextContent('read-only');
   });
 
   it('keeps Training and Pedigree readable for free users and marks them read-only', async () => {

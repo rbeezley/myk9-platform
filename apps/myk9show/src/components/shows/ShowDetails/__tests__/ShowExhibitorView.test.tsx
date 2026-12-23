@@ -228,7 +228,7 @@ describe('ShowExhibitorView', () => {
   it('shows "Add Entry" when entries are open and the user already entered', () => {
     renderView({ entryStatus: makeEntryStatus({ canEnter: true }), hasUserEntries: true });
     openMenu();
-    expect(screen.getByRole('menuitem', { name: 'Add Entry' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Add entry' })).toBeInTheDocument();
   });
 
   it('shows "View Entry" when entries are closed but the user has entries', () => {
@@ -237,7 +237,7 @@ describe('ShowExhibitorView', () => {
       hasUserEntries: true,
     });
     openMenu();
-    expect(screen.getByRole('menuitem', { name: 'View Entry' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'View entry' })).toBeInTheDocument();
   });
 
   it('shows no entry CTA when entries are closed and the user has none', () => {

@@ -15,8 +15,8 @@ interface ExhibitorHeaderMenuProps {
   showName: string;
   /** Present when the show has classes. */
   onSeeClasses?: (() => void) | undefined;
-  /** Present for someone with an entry: "Add Entry" while entries are open, else "View Entry". */
-  entry?: { label: 'Add Entry' | 'View Entry'; onSelect: () => void } | undefined;
+  /** Present for someone with an entry: "Add entry" while entries are open, else "View entry". */
+  entry?: { label: 'Add entry' | 'View entry'; onSelect: () => void } | undefined;
   /** The show still takes volunteer offers (MYK9-2331). */
   offersVolunteering: boolean;
 }
@@ -49,7 +49,7 @@ export function ExhibitorHeaderMenu({
     {
       id: 'entry',
       label: entry?.label ?? '',
-      icon: entry?.label === 'Add Entry' ? <Plus /> : <Eye />,
+      icon: entry?.label === 'Add entry' ? <Plus /> : <Eye />,
       hidden: !entry,
       onSelect: () => entry?.onSelect(),
     },

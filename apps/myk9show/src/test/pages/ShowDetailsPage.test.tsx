@@ -635,7 +635,7 @@ describe('ShowDetailsPage', () => {
       },
     ];
     renderPage();
-    expect(openShowMenu().getByRole('menuitem', { name: 'Add Entry' })).toBeInTheDocument();
+    expect(openShowMenu().getByRole('menuitem', { name: 'Add entry' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /My Entries/ })).toHaveTextContent('1');
   });
 
@@ -919,7 +919,7 @@ describe('ShowDetailsPage', () => {
     const menu = openShowMenu();
     expect(menu.getByRole('menuitem', { name: /see classes/i })).toBeInTheDocument();
     // Still alongside the entry action: the deep-link is additive.
-    expect(menu.getByRole('menuitem', { name: 'Add Entry' })).toBeInTheDocument();
+    expect(menu.getByRole('menuitem', { name: 'Add entry' })).toBeInTheDocument();
   });
 
   it('omits the "See classes" link when the show has no classes assigned', () => {
@@ -943,7 +943,7 @@ describe('ShowDetailsPage', () => {
   it('shows "Add Entry" button when user has entries and entries are open', () => {
     seedOwnedEntry();
     renderPage();
-    expect(openShowMenu().getByRole('menuitem', { name: 'Add Entry' })).toBeInTheDocument();
+    expect(openShowMenu().getByRole('menuitem', { name: 'Add entry' })).toBeInTheDocument();
   });
 
   it('shows "View Entry" button when user has entries and entries are closed', () => {
@@ -954,7 +954,7 @@ describe('ShowDetailsPage', () => {
     };
     seedOwnedEntry();
     renderPage();
-    expect(openShowMenu().getByRole('menuitem', { name: 'View Entry' })).toBeInTheDocument();
+    expect(openShowMenu().getByRole('menuitem', { name: 'View entry' })).toBeInTheDocument();
   });
 
   it('shows no action button when entries are closed and user has no entries', () => {

@@ -155,9 +155,9 @@ export function ShowExhibitorView({
               // Not on a hidden show once entries are closed: the wizard cannot submit, and their
               // entries are on this page.
               hasUserEntries && (entryStatus.canEnter || show.status !== 'draft')
-                ? // The wizard is add-only, so the label is "Add Entry" while entries are open
+                ? // The wizard is add-only, so the label is "Add entry" while entries are open
                   // (docs/reference/ui-vocabulary.md).
-                  { label: entryStatus.canEnter ? 'Add Entry' : 'View Entry', onSelect: onRegister }
+                  { label: entryStatus.canEnter ? 'Add entry' : 'View entry', onSelect: onRegister }
                 : undefined
             }
             offersVolunteering={offersVolunteering}

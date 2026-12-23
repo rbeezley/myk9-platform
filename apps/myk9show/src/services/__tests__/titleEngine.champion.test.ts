@@ -41,6 +41,7 @@ function legs(element: string, count: number, month = 1): QualifyingLeg[] {
       level: 'Novice',
       trial_date: day,
       show_name: 'Show',
+      section: 'B',
       trial_id: `${element}-${day}`,
     };
   });
@@ -79,5 +80,58 @@ describe('UKC champion titles count each element separately', () => {
     const [scored] = legs('Container', 1);
     const repeat: QualifyingLeg = { ...scored!, id: 'hand', source: 'manual' };
     expect(progressFor(NNCH, [scored!, repeat]).earnedLegs).toBe(1);
+  });
+});
+
+describe('UKC champion legs are B section passes after the earlier title (MYK9-3391)', () => {
+  const element = (name: string): SportTitleRow => ({
+    ...NNCH,
+    id: name,
+    abbreviation: name,
+    full_name: `Novice ${name}`,
+    title_type: 'element',
+    required_legs: 2,
+    required_elements: [name],
+  });
+  const titles: SportTitleRow[] = [
+    ...ELEMENTS.map(element),
+    { ...NNCH, id: 'NN', abbreviation: 'NN', title_type: 'level', required_legs: 0 },
+    { ...NNCH, prerequisite_title_id: 'NN' },
+  ];
+  // Two Saturdays' worth of passes in every element complete NN on 2026-01-02.
+  const toNovice = ELEMENTS.flatMap(name => legs(name, 2));
+  const champion = (all: QualifyingLeg[]) =>
+    computeTitleProgress(all, titles, ['Novice'], { distinctTrials: true }).find(
+      t => t.abbreviation === 'NNCH'
+    )!;
+  const extra = (over: Partial<QualifyingLeg>): QualifyingLeg => ({
+    ...legs('Container', 1, 2)[0]!,
+    id: 'extra',
+    trial_id: 'extra',
+    ...over,
+  });
+
+  it('does not count the passes that earned the earlier title', () => {
+    expect(champion(toNovice).earnedLegs).toBe(0);
+  });
+
+  it.each([
+    ['B', 1],
+    ['A', 0],
+    [null, 0],
+  ])('a later pass in section %s adds %i', (section, added) => {
+    expect(champion([...toNovice, extra({ section })]).earnedLegs).toBe(added);
+  });
+
+  it('counts nothing while the earlier title is unearned', () => {
+    expect(champion([extra({})]).earnedLegs).toBe(0);
+  });
+
+  it('counts a later trial on the completing day, and not the same or an earlier one', () => {
+    const numbered = toNovice.map(leg => ({ ...leg, trial_number: '1' }));
+    const sameDay = (trial_number: string) =>
+      champion([...numbered, extra({ trial_date: '2026-01-02', trial_number })]).earnedLegs;
+    expect(sameDay('2')).toBe(1);
+    expect(sameDay('1')).toBe(0);
   });
 });

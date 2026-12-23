@@ -84,6 +84,7 @@ describe('HeritageEntryBlankDocument', () => {
     render(<HeritageEntryBlankDocument {...props} />);
     expect(screen.getByText('1. Particulars of the dog')).toBeTruthy();
     expect(screen.getByText('2. Classes entered')).toBeTruthy();
+    expect(screen.getByText('3. Owner and handler')).toBeTruthy();
     expect(screen.getByText(/Mark one level for each element entered/)).toBeTruthy();
     expect(screen.getByText('how many')).toBeTruthy();
   });

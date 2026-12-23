@@ -363,7 +363,7 @@
   font-style: italic;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   [data-heritage] .hl-nav {
     display: flex;
     justify-content: center;

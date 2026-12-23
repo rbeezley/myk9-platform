@@ -9,7 +9,6 @@ import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSect
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
 import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
-import { formatVenueAddress } from '@/utils/venueMaps';
 import { heroFacts, judgesByTrial } from '@/features/_shared/landing/heroFacts';
 import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
@@ -139,8 +138,6 @@ export function HeritageLandingPage({
           enterRef={enterRef}
           premium={<PremiumDownloadSection show={show} />}
           {...hero}
-          // The invitation names the town; the venue section below keeps the whole address.
-          venue={formatVenueAddress([show?.city, show?.state]) || hero.venue}
         />
 
         {/* MYK9-3401: classes and judges sit right under the invitation, as numbered rows. */}

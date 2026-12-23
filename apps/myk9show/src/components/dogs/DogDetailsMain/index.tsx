@@ -77,6 +77,12 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
   // Not a co-owner: entry reads and My Shows cover only the owner and the handler.
   const viewerPersonId = useViewerPersonId();
   const isPrimaryOwner = !!viewerPersonId && dog.ownerId === viewerPersonId;
+  // A site admin reads every entry, co-owner or not.
+  const isCoOwner =
+    !hasRole(UserRole.SITE_ADMIN) &&
+    !isPrimaryOwner &&
+    !!viewerPersonId &&
+    dog.coOwnerId === viewerPersonId;
   // Same check as the /people/:id route guard, so the owner is a link only for someone who can open it.
   const canOpenOwnerRecord = hasRole(UserRole.SECRETARY) || hasRole(UserRole.SITE_ADMIN);
   // Mirror the soft_delete_dog RPC gate so the Delete action is hidden (not
@@ -379,6 +385,7 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
                 role={isSecretary ? 'secretary' : 'exhibitor'}
                 canEditRegistrations={canManageRegistrations}
                 ownEntry={isPrimaryOwner}
+                coOwner={isCoOwner}
                 welcomeActions={{
                   onEditDetails: canEditDog ? () => setIsEditPanelOpen(true) : undefined,
                   onAddPhoto: canEditDog ? () => handlePhotoDialogOpen(true) : undefined,

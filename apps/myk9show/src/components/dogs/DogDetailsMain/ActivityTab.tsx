@@ -18,6 +18,7 @@ interface ActivityTabProps {
   dog?: Dog | undefined;
   /** The viewer's own dog, whose entry is on their My Shows page. */
   ownEntry?: boolean | undefined;
+  coOwner?: boolean | undefined;
   welcomeActions?: DogWelcomeActions | undefined;
   /** Sections that follow the activity; the welcome replaces them. */
   children?: React.ReactNode;
@@ -46,6 +47,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
   role,
   dog,
   ownEntry = false,
+  coOwner = false,
   welcomeActions,
   children,
 }) => {
@@ -97,6 +99,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
           isError={isError}
           paymentVerified={canTrustEmpty}
           ownEntry={ownEntry}
+          coOwner={coOwner}
           onRetry={() => void refetch()}
         />
       )}

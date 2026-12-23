@@ -205,6 +205,8 @@ describe('ClassesTab list toolkit', () => {
         section: 'A',
         judgeName: 'Jane Judge',
         status: 'Scheduled',
+        // A day still ahead: a past one reads "Awaiting results" (MYK9-3464).
+        trialDate: '2099-08-01',
         time: '9:00 AM',
         ring: 1,
         entryCount: 4,

@@ -12,7 +12,7 @@ import { compareLevels } from '@/utils/schedule-summary';
 import { DataTable } from '@/components/ui/data-table';
 import { ClassCard } from './ClassCard';
 import { ClassesTabToolbar } from './ClassesTabToolbar';
-import { buildClassesTabColumns, type ClassTableRow } from './classesTabColumns';
+import { buildClassesTabColumns, classStatusText, type ClassTableRow } from './classesTabColumns';
 import { classTrialLabel, type ClassInfo } from './classInfo';
 import { useClassesTabScope } from './useClassesTabScope';
 
@@ -83,7 +83,13 @@ export function ClassesTab({ classes, showId, userHasEntries, hideRing = false }
   const exportClasses = (omit: readonly string[] = []) => {
     const { headers, rows } = dropExportColumns(
       CLASS_EXPORT_HEADERS,
-      classExportRows(filteredClasses.map(cls => ({ ...cls, trialLabel: classTrialLabel(cls) }))),
+      classExportRows(
+        filteredClasses.map(cls => ({
+          ...cls,
+          status: classStatusText(cls),
+          trialLabel: classTrialLabel(cls),
+        }))
+      ),
       omit
     );
     exportRowsCsv('classes', headers, rows);

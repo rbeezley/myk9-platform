@@ -4,6 +4,7 @@ import { Users, Clock, Hash } from 'lucide-react';
 import { type ClassStatusValue } from '@myk9/core';
 import { shouldShowSection } from '@/components/classes/ClassDetailsMain.helpers';
 import { StatusBadge } from '@/components/status';
+import { pastClassStatusLabel } from '@/utils/pastClassStatus';
 
 interface ClassInfo {
   id: string;
@@ -16,6 +17,8 @@ interface ClassInfo {
   status: ClassStatusValue;
   entryCount: number | null;
   userHasEntry?: boolean;
+  trialDate?: string;
+  trialTimezone?: string;
 }
 
 interface ClassCardProps {
@@ -55,6 +58,7 @@ export function ClassCard({ classInfo, hideRing, onClick }: ClassCardProps) {
         <StatusBadge
           family="class"
           status={classInfo.status}
+          label={pastClassStatusLabel(classInfo)}
           className="px-2 py-0.5 rounded text-xs font-medium shrink-0"
           variant="outline"
         />

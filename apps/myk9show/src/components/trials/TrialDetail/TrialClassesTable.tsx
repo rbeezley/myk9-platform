@@ -19,6 +19,7 @@ import { StatusBadge, getStatusDescriptor } from '@/components/status';
 import { NotSet } from '@/components/common/NotSet';
 import { shouldShowLevel, shouldShowSection } from '@/components/classes/ClassDetailsMain.helpers';
 import { compareLevels } from '@/utils/schedule-summary';
+import { pastClassStatusLabel } from '@/utils/pastClassStatus';
 
 const CLASS_NOUN = ['class', 'classes'] as const;
 
@@ -45,9 +46,17 @@ interface TrialClassesTableProps {
   /** The show the trial belongs to; every class row opens the one class-detail URL under it. */
   showId: string;
   trialId?: string;
+  trialDate?: string | undefined;
+  trialTimezone?: string | undefined;
 }
 
-export const TrialClassesTable = ({ classes, showId, trialId }: TrialClassesTableProps) => {
+export const TrialClassesTable = ({
+  classes,
+  showId,
+  trialId,
+  trialDate,
+  trialTimezone,
+}: TrialClassesTableProps) => {
   const navigate = useNavigate();
   // Staff open on the table, a visitor on cards; her own choice is remembered (decision 8).
   const [viewMode, setViewMode] = useViewPreference('trial-classes', defaultListView(false));
@@ -56,8 +65,10 @@ export const TrialClassesTable = ({ classes, showId, trialId }: TrialClassesTabl
   const openClass = (classId: string) =>
     startTransition(() => navigate(getClassDetailHref(showId, trialId ?? '', classId)));
 
-  const columns: ColumnDef<TrialClass, unknown>[] = useMemo(
-    () => [
+  const columns: ColumnDef<TrialClass, unknown>[] = useMemo(() => {
+    const pastLabel = (status: string) =>
+      pastClassStatusLabel({ status, trialDate, trialTimezone });
+    return [
       {
         accessorKey: 'element',
         header: 'Element',
@@ -132,21 +143,23 @@ export const TrialClassesTable = ({ classes, showId, trialId }: TrialClassesTabl
         header: 'Status',
         // Shown as "Not started" for a stored "Scheduled".
         meta: {
-          searchValue: (row: unknown) =>
-            getStatusDescriptor('class', (row as TrialClass).status).label,
+          searchValue: (row: unknown) => {
+            const { status } = row as TrialClass;
+            return pastLabel(status) ?? getStatusDescriptor('class', status).label;
+          },
         },
         cell: ({ row }) => (
           <StatusBadge
             family="class"
             status={row.original.status}
+            label={pastLabel(row.original.status)}
             className="px-3 py-1 text-xs"
             variant="outline"
           />
         ),
       },
-    ],
-    []
-  );
+    ];
+  }, [trialDate, trialTimezone]);
 
   // The one search, read from the columns the table renders (so it finds what the table shows).
   const visibleClasses = useMemo(
@@ -197,7 +210,13 @@ export const TrialClassesTable = ({ classes, showId, trialId }: TrialClassesTabl
           action={null}
         />
       ) : viewMode === 'cards' ? (
-        <TrialClassesCards classes={visibleClasses} showId={showId} trialId={trialId || ''} />
+        <TrialClassesCards
+          classes={visibleClasses}
+          showId={showId}
+          trialId={trialId || ''}
+          trialDate={trialDate}
+          trialTimezone={trialTimezone}
+        />
       ) : (
         <DataTable<TrialClass>
           tableId="trialClasses"

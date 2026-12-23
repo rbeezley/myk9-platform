@@ -43,6 +43,8 @@ export interface ClassCardProps {
   plannedStartTime?: string;
   /** Current class status */
   status: ClassStatus;
+  /** Replaces the status's own words; the icon still follows `status`. */
+  statusLabel?: string | undefined;
   /** Optional time to show with status (e.g., "10:30 AM") */
   statusTime?: string;
   /** Total number of entries */
@@ -91,6 +93,7 @@ export const ClassCard = React.forwardRef<HTMLDivElement, ClassCardProps>(
       judgeName,
       plannedStartTime,
       status,
+      statusLabel,
       statusTime,
       entryCount,
       completedCount,
@@ -164,7 +167,7 @@ export const ClassCard = React.forwardRef<HTMLDivElement, ClassCardProps>(
             >
               <StatusIcon family="class" status={status} size="sm" decorative />
               <span>
-                {statusDescriptor.label}
+                {statusLabel ?? statusDescriptor.label}
                 {statusTime && <span className="ml-1 font-bold">{statusTime}</span>}
               </span>
             </button>
@@ -181,7 +184,7 @@ export const ClassCard = React.forwardRef<HTMLDivElement, ClassCardProps>(
             >
               <StatusIcon family="class" status={status} size="sm" decorative />
               <span>
-                {statusDescriptor.label}
+                {statusLabel ?? statusDescriptor.label}
                 {statusTime && <span className="ml-1 font-bold">{statusTime}</span>}
               </span>
             </div>

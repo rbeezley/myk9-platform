@@ -362,6 +362,7 @@ const ShowDetailsPage: React.FC = () => {
         resultsReleasedAt: cls.resultsReleasedAt ?? null,
         userHasEntry: userEntryClassIds.has(cls.id),
         trialDate: trial.trialDate || '',
+        trialTimezone: timeZone,
         trialNumber: trial.trialNumber || '',
         trialName: trial.name || '',
       }));

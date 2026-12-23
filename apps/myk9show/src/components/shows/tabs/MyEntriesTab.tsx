@@ -7,6 +7,8 @@ import { useEntryStore } from '@/store/entryStore';
 import { useShowEntriesForUser } from '@/hooks/useShowEntriesForUser';
 import { WhereToBe } from './WhereToBe';
 import { ShowDogEntries } from './showEntries/ShowDogEntries';
+import { WaitlistNotice } from './showEntries/WaitlistNotice';
+import { useShowWaitlist } from './showEntries/useShowWaitlist';
 import type {
   SubmittedEntryDbRow,
   SubmittedEntryReadState,
@@ -16,12 +18,15 @@ interface MyEntriesTabProps {
   showId: string;
   canonicalEntries?: readonly SubmittedEntryDbRow[] | undefined;
   entryDataState?: SubmittedEntryReadState;
+  /** The page knows of a place or an offer, even when the wait-list read does not. */
+  holdsWaitlistSpot?: boolean;
 }
 
 export function MyEntriesTab({
   showId,
   canonicalEntries,
   entryDataState = 'ready',
+  holdsWaitlistSpot = false,
 }: MyEntriesTabProps) {
   const navigate = useNavigate();
   const loadEntries = useEntryStore(s => s.loadEntries);
@@ -31,13 +36,20 @@ export function MyEntriesTab({
       canonicalEntries ? { rows: canonicalEntries, state: entryDataState } : undefined
     );
 
-  if (isLoading) {
+  const {
+    places: waitlistPlaces,
+    isLoading: waitlistLoading,
+    error: waitlistError,
+  } = useShowWaitlist(showId);
+
+  if (isLoading || (allEntries.length === 0 && waitlistLoading)) {
     return <LoadingSkeleton variant="cards" count={3} />;
   }
 
   if (isError) {
     return (
       <div className="py-12 text-center space-y-4">
+        <WaitlistNotice showId={showId} holdsSpot={holdsWaitlistSpot} />
         <p className="text-muted-foreground">
           Failed to load your entries. Please check your connection.
         </p>
@@ -54,7 +66,10 @@ export function MyEntriesTab({
   // exact gap between the "My Entries" tab badge and the schedule figure.
   const offScheduleCount = allEntries.length - scheduleEntries.length;
 
+  // A place in line is not an entry, but it is why this person is here.
   if (allEntries.length === 0) {
+    if (holdsWaitlistSpot || waitlistPlaces.length > 0 || waitlistError)
+      return <WaitlistNotice showId={showId} holdsSpot={holdsWaitlistSpot} />;
     return (
       <EmptyState
         icon={Search}
@@ -113,6 +128,8 @@ export function MyEntriesTab({
           All classes
         </Button>
       </div>
+
+      <WaitlistNotice showId={showId} holdsSpot={holdsWaitlistSpot} />
 
       <ShowDogEntries
         showId={showId}

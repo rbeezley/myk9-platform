@@ -44,6 +44,13 @@ import {
 import { ShowDogCard } from './ShowDogCard';
 import { useShowEntriesViewChoice } from './useShowEntriesViewChoice';
 import { useShowDogData } from './useShowDogData';
+import { useShowWaitlist } from './useShowWaitlist';
+import { EntrySummaryPanel } from './EntrySummaryPanel';
+import { isBeforeShowDays, summarizeEntries } from './entrySummary';
+import {
+  hasOpenWaitlistOffer,
+  isOpenOfferOnly,
+} from '@/pages/MyEntriesPage/modules/ownEntryVisibility';
 // The class status and money lines are My Shows' own, so are their styles.
 import '@/styles/myk9-my-shows.css';
 
@@ -79,13 +86,17 @@ export function ShowDogEntries({
   const { user } = useAuthContext();
   const data = useShowDogData(showId, pageRevision);
   const { entries, source, isLoading, isError, refreshing, refreshEntries } = data;
+  const { places: waitlistPlaces, error: waitlistError } = useShowWaitlist(showId);
   const orders = useMemo(() => entries.filter(e => e.showId === showId), [entries, showId]);
-  const group = useMemo(() => groupEntriesByShow(orders)[0], [orders]);
+  // An offer's unpaid row is not a class held (My Shows owns it); money still reads every order.
+  const group = useMemo(
+    () => groupEntriesByShow(orders.filter(order => !isOpenOfferOnly(order.classes)))[0],
+    [orders]
+  );
   // As on My Shows: entry-close wakes, plus a clock that follows the day over (MYK9-2988).
   const todayNow = useTodayClock();
   const closeNow = useEntryCloseNow(orders, true);
   const now = closeNow.getTime() > todayNow.getTime() ? closeNow : todayNow;
-
   const classes = useMemo(() => group?.dogs.flatMap(dog => dog.classes) ?? [], [group]);
   const selfCheckinByClassId = useSelfCheckinMap(
     useMemo(
@@ -160,8 +171,21 @@ export function ShowDogEntries({
       onResultRevealClick: reveal.openResultReveal,
     };
 
+    // An unpaid offer is not a submitted class, and its fee is not in the orders' money.
+    const offerOpen =
+      hasOpenWaitlistOffer(orders) || waitlistPlaces.some(place => place.status === 'offered');
+    const summary =
+      !group.isShowCancelled && isBeforeShowDays(classes, now)
+        ? summarizeEntries(
+            classes,
+            waitlistPlaces.length,
+            offerOpen ? 'offer-open' : waitlistError ? 'unknown' : money.kind
+          )
+        : null;
+
     return (
       <div className="space-y-4">
+        {summary && <EntrySummaryPanel summary={summary} />}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <ShowStatusLine

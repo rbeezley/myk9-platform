@@ -97,4 +97,17 @@ describe('buildSubmittedEntryProjection', () => {
 
     expect(projection.activeEntries.map(entry => entry.id)).toEqual(['handled']);
   });
+
+  it('never lists or counts an unpaid wait-list offer row, and says one is held', () => {
+    const projection = buildSubmittedEntryProjection({
+      rows: [row('entered'), row('offer', { status: 'pending-payment' })],
+      ownedDogIds: new Set(['owned-dog']),
+      state: 'ready',
+    });
+
+    expect(projection.ownedHistory.map(entry => entry.id)).toEqual(['entered']);
+    expect([...projection.activeClassIds]).toEqual(['class-entered']);
+    expect(projection.historyCount).toBe(1);
+    expect(projection.hasOpenWaitlistOffer).toBe(true);
+  });
 });

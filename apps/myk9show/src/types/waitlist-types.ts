@@ -38,6 +38,8 @@ export interface WaitListEntry {
   classId: string;
   className: string;
   showName: string;
+  /** The class's show, so the show page can list only its own places. Exhibitor reads only. */
+  showId?: string | null;
   exhibitorId: string;
   exhibitorName: string;
   dogId: string | null;

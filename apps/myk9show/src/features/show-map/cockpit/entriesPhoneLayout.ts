@@ -18,29 +18,45 @@
  * applies. Every class is spelled out in full (no interpolation) so Tailwind can see it. The
  * table, row and cell roles are set on the elements, because a browser drops a table's semantics
  * once its display changes.
+ *
+ * Large text (MYK9-3397): where the section is under 12rem (a phone at about 125% text and up; a
+ * 320px phone at normal text is about 14rem), the armband cannot share a line with the dog. The
+ * grip, armband and menu take one line and everything else runs full width under them, so no name
+ * or status is cut off. Those classes are marked `!` to win over the 42rem ones above.
  */
 export const PHONE_TABLE = 'max-lg:[@container(width<42rem)]:block';
 export const PHONE_TABLE_BODY = 'max-lg:[@container(width<42rem)]:block';
 /** The column headings stay for screen readers; a phone row names its parts by their content. */
 export const PHONE_HEAD = 'max-lg:[@container(width<42rem)]:sr-only';
 export const PHONE_ROW =
-  'max-lg:[@container(width<42rem)]:relative max-lg:[@container(width<42rem)]:grid max-lg:[@container(width<42rem)]:grid-cols-[auto_minmax(0,auto)_minmax(0,auto)_minmax(0,1fr)_2.75rem] max-lg:[@container(width<42rem)]:items-center';
+  'max-lg:[@container(width<42rem)]:relative max-lg:[@container(width<42rem)]:grid max-lg:[@container(width<42rem)]:grid-cols-[auto_minmax(0,auto)_minmax(0,auto)_minmax(0,1fr)_min(2.75rem,13.75vw)] max-lg:[@container(width<42rem)]:items-center ' +
+  'max-lg:[@container(width<12rem)]:!grid-cols-[min(2.75rem,13.75vw)_minmax(0,1fr)_min(2.75rem,13.75vw)]';
 /** Leaves room at the left for the drag grip, which floats there on a phone. */
-export const PHONE_ROW_WITH_GRIP = 'max-lg:[@container(width<42rem)]:pl-11';
+export const PHONE_ROW_WITH_GRIP =
+  'max-lg:[@container(width<42rem)]:pl-[min(2.75rem,13.75vw)] ' +
+  'max-lg:[@container(width<12rem)]:!pl-0';
 export const PHONE_GRIP_CELL =
-  'max-lg:[@container(width<42rem)]:absolute max-lg:[@container(width<42rem)]:left-0 max-lg:[@container(width<42rem)]:top-1/2 max-lg:[@container(width<42rem)]:-translate-y-1/2';
+  'max-lg:[@container(width<42rem)]:absolute max-lg:[@container(width<42rem)]:left-0 max-lg:[@container(width<42rem)]:top-1/2 max-lg:[@container(width<42rem)]:-translate-y-1/2 ' +
+  'max-lg:[@container(width<12rem)]:!static max-lg:[@container(width<12rem)]:!translate-y-0 max-lg:[@container(width<12rem)]:!col-start-1 max-lg:[@container(width<12rem)]:!row-start-1';
 export const PHONE_ARMBAND =
-  'max-lg:[@container(width<42rem)]:col-start-1 max-lg:[@container(width<42rem)]:row-span-2 max-lg:[@container(width<42rem)]:row-start-1';
+  'max-lg:[@container(width<42rem)]:col-start-1 max-lg:[@container(width<42rem)]:row-span-2 max-lg:[@container(width<42rem)]:row-start-1 ' +
+  'max-lg:[@container(width<12rem)]:!col-start-2 max-lg:[@container(width<12rem)]:!row-start-1 max-lg:[@container(width<12rem)]:!row-span-1';
 export const PHONE_DOG =
-  'max-lg:[@container(width<42rem)]:col-span-3 max-lg:[@container(width<42rem)]:col-start-2 max-lg:[@container(width<42rem)]:row-start-1 max-lg:[@container(width<42rem)]:min-w-0';
+  'max-lg:[@container(width<42rem)]:col-span-3 max-lg:[@container(width<42rem)]:col-start-2 max-lg:[@container(width<42rem)]:row-start-1 max-lg:[@container(width<42rem)]:min-w-0 ' +
+  'max-lg:[@container(width<12rem)]:!col-start-1 max-lg:[@container(width<12rem)]:!col-span-3 max-lg:[@container(width<12rem)]:!row-start-2 max-lg:[@container(width<12rem)]:!px-0 max-lg:[@container(width<12rem)]:!break-words';
 /** Name and "breed · handler" share the first line on a phone. */
 export const PHONE_DOG_LINE =
-  'max-lg:[@container(width<42rem)]:flex max-lg:[@container(width<42rem)]:items-baseline max-lg:[@container(width<42rem)]:gap-2';
+  'max-lg:[@container(width<42rem)]:flex max-lg:[@container(width<42rem)]:items-baseline max-lg:[@container(width<42rem)]:gap-2 ' +
+  'max-lg:[@container(width<12rem)]:!flex-col max-lg:[@container(width<12rem)]:!items-start max-lg:[@container(width<12rem)]:!gap-0 max-lg:[@container(width<12rem)]:[&_div]:!whitespace-normal max-lg:[@container(width<12rem)]:[&_div]:!break-words max-lg:[@container(width<12rem)]:[&_div]:!max-w-full max-lg:[@container(width<12rem)]:[&_div]:!overflow-visible';
 export const PHONE_CHECK_IN =
-  'max-lg:[@container(width<42rem)]:col-span-3 max-lg:[@container(width<42rem)]:col-start-2 max-lg:[@container(width<42rem)]:row-start-2 max-lg:[@container(width<42rem)]:min-w-0 max-lg:[@container(width<42rem)]:[&_span]:min-w-0 max-lg:[@container(width<42rem)]:[&_span]:whitespace-normal';
+  'max-lg:[@container(width<42rem)]:col-span-3 max-lg:[@container(width<42rem)]:col-start-2 max-lg:[@container(width<42rem)]:row-start-2 max-lg:[@container(width<42rem)]:min-w-0 max-lg:[@container(width<42rem)]:[&_span]:min-w-0 max-lg:[@container(width<42rem)]:[&_span]:whitespace-normal ' +
+  'max-lg:[@container(width<12rem)]:!col-start-1 max-lg:[@container(width<12rem)]:!col-span-3 max-lg:[@container(width<12rem)]:!row-start-3 max-lg:[@container(width<12rem)]:!px-0 max-lg:[@container(width<12rem)]:!break-words';
 export const PHONE_RUN_STATUS =
-  'max-lg:[@container(width<42rem)]:col-span-3 max-lg:[@container(width<42rem)]:col-start-2 max-lg:[@container(width<42rem)]:row-start-3 max-lg:[@container(width<42rem)]:min-w-0 max-lg:[@container(width<42rem)]:[&_span]:min-w-0 max-lg:[@container(width<42rem)]:[&_span]:whitespace-normal';
+  'max-lg:[@container(width<42rem)]:col-span-3 max-lg:[@container(width<42rem)]:col-start-2 max-lg:[@container(width<42rem)]:row-start-3 max-lg:[@container(width<42rem)]:min-w-0 max-lg:[@container(width<42rem)]:[&_span]:min-w-0 max-lg:[@container(width<42rem)]:[&_span]:whitespace-normal ' +
+  'max-lg:[@container(width<12rem)]:!col-start-1 max-lg:[@container(width<12rem)]:!col-span-3 max-lg:[@container(width<12rem)]:!row-start-4 max-lg:[@container(width<12rem)]:!px-0 max-lg:[@container(width<12rem)]:!break-words';
 export const PHONE_RESULT =
-  'max-lg:[@container(width<42rem)]:col-span-3 max-lg:[@container(width<42rem)]:col-start-2 max-lg:[@container(width<42rem)]:row-start-4 max-lg:[@container(width<42rem)]:empty:py-0';
+  'max-lg:[@container(width<42rem)]:col-span-3 max-lg:[@container(width<42rem)]:col-start-2 max-lg:[@container(width<42rem)]:row-start-4 max-lg:[@container(width<42rem)]:empty:py-0 ' +
+  'max-lg:[@container(width<12rem)]:!col-start-1 max-lg:[@container(width<12rem)]:!col-span-3 max-lg:[@container(width<12rem)]:!row-start-5 max-lg:[@container(width<12rem)]:!px-0 max-lg:[@container(width<12rem)]:!break-words';
 export const PHONE_MENU =
-  'max-lg:[@container(width<42rem)]:col-start-5 max-lg:[@container(width<42rem)]:row-span-2 max-lg:[@container(width<42rem)]:row-start-1';
+  'max-lg:[@container(width<42rem)]:col-start-5 max-lg:[@container(width<42rem)]:row-span-2 max-lg:[@container(width<42rem)]:row-start-1 ' +
+  'max-lg:[@container(width<12rem)]:!col-start-3 max-lg:[@container(width<12rem)]:!row-start-1 max-lg:[@container(width<12rem)]:!row-span-1';

@@ -39,6 +39,15 @@ Hi [Name] — I have what I need and I'm looking into it now. I'll get back to y
 
 ---
 
+### M-17 — Known problem affecting many people
+
+```
+Hi [Name] — we know about the problem and are working on it. Current status and what still works:
+https://rbeezley.github.io/myk9-platform/
+If you are at the show, scoring already open keeps saving on the device, and the printed trial
+packet has the run order and check-in.
+```
+
 ## Entry and Registration
 
 ### M-03 — Entry not showing after payment

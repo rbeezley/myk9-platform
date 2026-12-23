@@ -10,13 +10,7 @@ const ENTRY_URL = '/shows/show-1/register';
 describe('Magazine landing Enter CTA gating', () => {
   describe('StickyNav', () => {
     it('renders the Enter link when canEnterOnline is omitted (default true)', () => {
-      const { getByRole, queryByText } = render(
-        <StickyNav
-          clubName="Test Kennel Club"
-          editionLabel="Edition · 2026"
-          entryWizardUrl={ENTRY_URL}
-        />
-      );
+      const { getByRole, queryByText } = render(<StickyNav entryWizardUrl={ENTRY_URL} />);
 
       const link = getByRole('link', { name: /enter the trial/i });
       expect(link).toHaveAttribute('href', ENTRY_URL);
@@ -24,14 +18,7 @@ describe('Magazine landing Enter CTA gating', () => {
     });
 
     it('renders the Enter link when canEnterOnline is true', () => {
-      const { getByRole } = render(
-        <StickyNav
-          clubName="Test Kennel Club"
-          editionLabel="Edition · 2026"
-          entryWizardUrl={ENTRY_URL}
-          canEnterOnline={true}
-        />
-      );
+      const { getByRole } = render(<StickyNav entryWizardUrl={ENTRY_URL} canEnterOnline={true} />);
 
       expect(getByRole('link', { name: /enter the trial/i })).toHaveAttribute('href', ENTRY_URL);
     });
@@ -39,12 +26,7 @@ describe('Magazine landing Enter CTA gating', () => {
     it('hides the Enter link and shows the fallback when canEnterOnline is false', () => {
       const { queryByRole, getByText } = render(
         <PendingEntryCopyProvider value={NO_CLASSES_COPY}>
-          <StickyNav
-            clubName="Test Kennel Club"
-            editionLabel="Edition · 2026"
-            entryWizardUrl={ENTRY_URL}
-            canEnterOnline={false}
-          />
+          <StickyNav entryWizardUrl={ENTRY_URL} canEnterOnline={false} />
         </PendingEntryCopyProvider>
       );
 
@@ -54,13 +36,7 @@ describe('Magazine landing Enter CTA gating', () => {
 
     it('shows closed-entry copy when entries are closed', () => {
       const { queryByRole, getByText, queryByText } = render(
-        <StickyNav
-          clubName="Test Kennel Club"
-          editionLabel="Edition · 2026"
-          entryWizardUrl={ENTRY_URL}
-          canEnterOnline={false}
-          entryClosed
-        />
+        <StickyNav entryWizardUrl={ENTRY_URL} canEnterOnline={false} entryClosed />
       );
 
       expect(queryByRole('link', { name: /enter the trial/i })).toBeNull();

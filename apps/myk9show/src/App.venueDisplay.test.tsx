@@ -56,9 +56,10 @@ vi.mock('./components/common/ErrorBoundary', () => ({
 }));
 
 vi.mock('./components/layout/AppHeader', () => ({ default: () => <div>Private header</div> }));
-vi.mock('@/components/notifications/NotificationCenter', () => ({
-  NotificationCenter: () => <div>Private notification center</div>,
+vi.mock('@/components/layout/deferredShellPanels', () => ({
+  DeferredMessageCenter: () => <div>Private notification center</div>,
 }));
+
 vi.mock('@/components/notifications/ToastContainer', () => ({
   ToastContainer: () => <div>Private toast</div>,
 }));

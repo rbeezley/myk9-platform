@@ -32,7 +32,7 @@ import { UnsavedChangesRouteGuardProvider } from './components/navigation/Unsave
 
 // Notification System
 import { RingsideReturnBar } from '@/features/at-show/menu/RingsideReturnBar';
-import { NotificationCenter } from '@/components/notifications/NotificationCenter';
+import { DeferredMessageCenter } from '@/components/layout/deferredShellPanels';
 import { ToastContainer } from '@/components/notifications/ToastContainer';
 import { AppToaster } from '@/components/layout/AppToaster';
 import { StepUpReauthHost } from '@/features/step-up/StepUpReauthDialog';
@@ -42,6 +42,7 @@ import { ExhibitorOnboardingChecker } from './components/exhibitor';
 
 // PWA Install
 import { PWAInstallBanner } from './components/pwa/PWAInstallBanner';
+import { IncidentNotice } from './features/incident-notice/IncidentNotice';
 import { StaleSchemaBanner } from './components/common/StaleSchemaBanner';
 import { RbacOfflineNotice } from './components/common/RbacOfflineNotice';
 import { NewRoleStepBanner } from './components/exhibitor/NewRoleStepBanner';
@@ -192,21 +193,26 @@ function App() {
                         // is signed in on the device driving it (MYK9-3303).
                         <Outlet />
                       ) : (
-                        <FirstDownloadGate>
-                          <PWAInstallBanner />
-                          <RbacOfflineNotice />
-                          <AppHeader />
-                          <StaleSchemaBanner />
-                          <RingsideReturnBar />
-                          <NotificationCenter />
-                          <ScoresNotSentNotice />
-                          <StepUpReauthHost />
-                          <Outlet />
-                          {/* After the page, not before: the notice sits in flow at the
+                        <>
+                          {/* Outside the first-download gate: a download that cannot finish
+                              during an outage is exactly when this must show. */}
+                          <IncidentNotice />
+                          <FirstDownloadGate>
+                            <PWAInstallBanner />
+                            <RbacOfflineNotice />
+                            <AppHeader />
+                            <StaleSchemaBanner />
+                            <RingsideReturnBar />
+                            <DeferredMessageCenter />
+                            <ScoresNotSentNotice />
+                            <StepUpReauthHost />
+                            <Outlet />
+                            {/* After the page, not before: the notice sits in flow at the
                                 end of the document so it reserves its own room there and
                                 never covers a page's last control (MYK9-1131). */}
-                          <NewRoleStepBanner />
-                        </FirstDownloadGate>
+                            <NewRoleStepBanner />
+                          </FirstDownloadGate>
+                        </>
                       )}
                     </div>
                   </AppShellMobileNavProvider>

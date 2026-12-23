@@ -323,7 +323,11 @@ test.describe('header wordmark fits', () => {
         ]) {
           // The bell's name grows a count when unread messages exist ("Message Center 3 unread").
           const accessibleName =
-            name === 'Message Center' ? /^Message Center( \d+\+? unread)?$/ : name;
+            name === 'Message Center'
+              ? /^Message Center( \d+\+? unread)?$/
+              : name === 'Account menu'
+                ? /^Account menu( ?, new changes)?$/
+                : name;
           const bounds = await page
             .locator('nav')
             .getByRole('button', { name: accessibleName, exact: true })

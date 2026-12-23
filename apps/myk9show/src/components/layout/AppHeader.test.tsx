@@ -169,14 +169,15 @@ describe('AppHeader onboarding shell', () => {
 });
 
 describe('AppHeader command palette pointer opening (task 3.2)', () => {
-  it('opens the command palette on a pointer click of the one launcher trigger', () => {
+  it('opens the command palette on a pointer click of the one launcher trigger', async () => {
     render(<AppHeader />);
 
     expect(screen.queryByText('Palette open')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Launcher trigger' }));
 
-    expect(screen.getByText('Palette open')).toBeInTheDocument();
+    // The launcher's code is fetched on demand (MYK9-3359).
+    expect(await screen.findByText('Palette open')).toBeInTheDocument();
   });
 });
 

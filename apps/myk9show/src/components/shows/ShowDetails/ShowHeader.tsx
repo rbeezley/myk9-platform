@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { usePublishedHeightVar } from '@/hooks/usePublishedHeightVar';
 import { SHOW_HEADER_CLASS, SHOW_HEADER_HEIGHT_VAR } from './showStickyLayout';
 import { useClaimShowsPaneToggle } from './showsPaneToggleSlot';
+import { loadShowHeaderFont, type ShowHeaderAccent } from './showHeaderAccent';
 
 interface ShowHeaderProps {
   name: string;
@@ -44,6 +45,8 @@ interface ShowHeaderProps {
   menu?: React.ReactNode;
   /** Let the name wrap on every width, so a long name is readable on a phone (no hover there). */
   wrapName?: boolean;
+  /** The public style's accent behind the name and facts (an entered exhibitor's header). */
+  accent?: ShowHeaderAccent | undefined;
 }
 
 /**
@@ -69,7 +72,12 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   menu,
   backHref,
   backLabel = 'Back to Shows',
+  accent,
 }) => {
+  const font = accent?.font;
+  useEffect(() => {
+    if (font) loadShowHeaderFont(font);
+  }, [font]);
   const headerRef = useRef<HTMLDivElement>(null);
   usePublishedHeightVar(headerRef, SHOW_HEADER_HEIGHT_VAR);
   // The folded Shows list's button sits beside the name instead of on a row above it (MYK9-1989).
@@ -98,7 +106,14 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
     >
       {paneToggle && <div className="shrink-0">{paneToggle}</div>}
       {/* The name keeps a floor; the controls wrap onto a second line before it truncates. */}
-      <div className="min-w-0 flex-1 basis-48 lg:min-w-[14rem]">
+      <div
+        data-show-style={accent?.style}
+        className={cn(
+          'min-w-0 flex-1 basis-48 lg:min-w-[14rem]',
+          accent && 'my-1 rounded-lg px-3 py-2'
+        )}
+        style={accent?.block}
+      >
         <div className="flex min-w-0 items-center gap-2">
           {backHref && (
             <Link
@@ -111,6 +126,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
           )}
           <h1
             title={name}
+            style={accent?.title}
             className={cn(
               'min-w-0 text-lg font-semibold leading-tight',
               wrapName
@@ -123,13 +139,22 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
           {organization && <Badge variant="default">{organization}</Badge>}
           {menu}
         </div>
-        <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+        <p
+          className={cn(
+            'mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs',
+            !accent && 'text-muted-foreground'
+          )}
+        >
           {parent &&
             (linkParent && parent.href ? (
               // 44x44 at every width (docs/INTENT.md).
               <Link
                 to={parent.href}
-                className="inline-flex min-h-11 min-w-11 items-center rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(
+                  'inline-flex min-h-11 min-w-11 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  // The theme's colors are not the paper's, so an accented link keeps its own ink.
+                  accent ? 'focus-visible:ring-current' : 'hover:text-foreground'
+                )}
               >
                 {parent.label}
               </Link>
@@ -139,7 +164,15 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
           {facts.map(fact => (
             <span key={fact}>{fact}</span>
           ))}
-          {!statusOnOwnRow && status}
+          {!statusOnOwnRow &&
+            status &&
+            // A status chip is tinted for the app's own ground, which an accent's paper is not in
+            // both themes, so it keeps that ground under it.
+            (accent ? (
+              <span className="inline-flex rounded-full bg-background">{status}</span>
+            ) : (
+              status
+            ))}
         </p>
       </div>
       {statusOnOwnRow && status && (

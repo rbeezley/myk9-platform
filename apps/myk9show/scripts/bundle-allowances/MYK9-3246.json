@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3246",
-  "kb": 2,
-  "reason": "The entry status card now renders on Entry Forms through a small wrapper (trial association, judge roster read) plus the publish-steps anchor; main measured 12660 KB, this PR 12661.2. App logic that cannot shrink."
-}

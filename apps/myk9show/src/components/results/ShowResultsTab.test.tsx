@@ -51,7 +51,23 @@ const baseStatsEntry: StatsEntry = {
   finalPlacement: null,
 };
 
+function mockShow(status: string, isLoading = false) {
+  vi.mocked(useShowQuery).mockReturnValue({
+    data: isLoading ? undefined : { status },
+    isLoading,
+  } as unknown as ReturnType<typeof useShowQuery>);
+}
+
+function mockClassProgress(data: unknown[]) {
+  vi.mocked(useShowClassProgress).mockReturnValue({
+    data,
+  } as unknown as ReturnType<typeof useShowClassProgress>);
+}
+
 function mockResultsTab(statsEntries: StatsEntry[]) {
+  // clearAllMocks keeps return values, so every mock is set again here.
+  mockShow('published');
+  mockClassProgress([]);
   vi.mocked(useShowResults).mockReturnValue({
     data: [],
     isLoading: false,
@@ -100,11 +116,13 @@ describe('ShowResultsTab empty-state clarity', () => {
 });
 
 describe('ShowResultsTab on a cancelled show', () => {
+  const classes = [
+    { classId: 'a', className: 'Scored Novice', element: 'A', level: 'N', scoredCount: 2 },
+    { classId: 'b', className: 'Unrun Master', element: 'B', level: 'M', scoredCount: 0 },
+  ];
+
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useShowQuery).mockReturnValue({
-      data: { status: 'cancelled' },
-    } as unknown as ReturnType<typeof useShowQuery>);
   });
 
   it.each<[string, StatsEntry[]]>([
@@ -112,26 +130,37 @@ describe('ShowResultsTab on a cancelled show', () => {
     ['unscored entries', [{ ...baseStatsEntry, resultText: 'pending' }]],
   ])('does not promise results with %s', (_label, entries) => {
     mockResultsTab(entries);
+    mockShow('cancelled');
+    mockClassProgress(classes);
+    vi.mocked(useShowJudges).mockReturnValue({
+      data: [{ id: 'judge-1' }],
+    } as unknown as ReturnType<typeof useShowJudges>);
 
     render(<ShowResultsTab showId="show-1" />);
 
     expect(screen.getByText('This show was cancelled')).toBeInTheDocument();
-    expect(screen.getByText('No results have been posted.')).toBeInTheDocument();
+    expect(screen.getByText('No results are available for this show.')).toBeInTheDocument();
     expect(screen.queryByText(/will appear/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Pending classes')).not.toBeInTheDocument();
+    expect(screen.queryByText('Judge Stats')).not.toBeInTheDocument();
   });
 
-  it('lists only classes with scored runs as waiting to be posted', () => {
+  it('keeps the pending list on a show that is not cancelled', () => {
     mockResultsTab([]);
-    vi.mocked(useShowClassProgress).mockReturnValue({
-      data: [
-        { classId: 'a', className: 'Scored Novice', element: 'A', level: 'N', scoredCount: 2 },
-        { classId: 'b', className: 'Unrun Master', element: 'B', level: 'M', scoredCount: 0 },
-      ],
-    } as unknown as ReturnType<typeof useShowClassProgress>);
+    mockClassProgress(classes);
 
     render(<ShowResultsTab showId="show-1" />);
 
-    expect(screen.getByText('Scored Novice')).toBeInTheDocument();
-    expect(screen.queryByText('Unrun Master')).not.toBeInTheDocument();
+    expect(screen.getByText('Unrun Master')).toBeInTheDocument();
+  });
+
+  it('says nothing about results until the show has loaded', () => {
+    mockResultsTab([]);
+    mockShow('cancelled', true);
+
+    render(<ShowResultsTab showId="show-1" />);
+
+    expect(screen.getByText('Loading results...')).toBeInTheDocument();
+    expect(screen.queryByText('No results yet')).not.toBeInTheDocument();
   });
 });

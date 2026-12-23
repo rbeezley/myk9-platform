@@ -120,7 +120,10 @@ function getResultsEmptyStateCopy(
   cancelled: boolean
 ): ResultsEmptyStateCopy {
   if (cancelled) {
-    return { title: 'This show was cancelled', description: 'No results have been posted.' };
+    return {
+      title: 'This show was cancelled',
+      description: 'No results are available for this show.',
+    };
   }
 
   if (showEntries.length === 0) {
@@ -148,16 +151,16 @@ function getResultsEmptyStateCopy(
 interface PodiumContentProps {
   showId: string;
   showEntries?: StatsEntry[];
+  cancelled: boolean;
 }
 
-function PodiumContent({ showId, showEntries = [] }: PodiumContentProps) {
+function PodiumContent({ showId, showEntries = [], cancelled }: PodiumContentProps) {
   const { data: results = [], isLoading, error, refetch } = useShowResults(showId);
   const {
     data: classProgress = [],
     isError: progressError,
     refetch: refetchProgress,
   } = useShowClassProgress(showId);
-  const cancelled = useShowQuery(showId).data?.status === 'cancelled';
   const [search, setSearch] = useState('');
   const { filters, setFilter, clearFilters } = useShowStatsFilters();
 
@@ -175,9 +178,9 @@ function PodiumContent({ showId, showEntries = [] }: PodiumContentProps) {
   }, [queryClient, showId]);
 
   // Narrowing happens here, after useShowResults/useVisibleResultFields own what may be shown.
-  // On a cancelled show an unscored class is not pending: nobody will run it.
+  // Nothing is pending on a cancelled show: the public results view drops cancelled shows.
   const pendingAll = useMemo(
-    () => derivePendingClasses(classProgress).filter(cls => !cancelled || cls.scoredCount > 0),
+    () => (cancelled ? [] : derivePendingClasses(classProgress)),
     [classProgress, cancelled]
   );
   const options = useMemo(
@@ -298,9 +301,12 @@ interface ShowResultsTabProps {
 export function ShowResultsTab({ showId }: ShowResultsTabProps) {
   const { data: showEntries } = useShowStats(showId);
   const { data: judges } = useShowJudges(showId);
+  const { data: show, isLoading: showLoading } = useShowQuery(showId);
+  const cancelled = show?.status === 'cancelled';
 
   const hasScoredEntries = isShowStatsAvailable(showEntries);
-  const hasJudges = (judges || []).length > 0;
+  // Judge Stats with nothing scored says statistics are on the way; on a cancelled show they are not.
+  const hasJudges = (judges || []).length > 0 && (!cancelled || hasScoredEntries);
 
   const subTabDefs: PrimaryTabDef[] = useMemo(
     () => [
@@ -321,7 +327,12 @@ export function ShowResultsTab({ showId }: ShowResultsTabProps) {
   return (
     <PrimaryTabs tabs={subTabDefs} value={activeSubTab} onValueChange={setActiveSubTab}>
       <PrimaryTabsContent value="podium">
-        <PodiumContent showId={showId} showEntries={showEntries ?? []} />
+        {/* Wait for the show: its status decides whether results are still to come. */}
+        {showLoading ? (
+          <LoadingSpinner message="Loading results..." />
+        ) : (
+          <PodiumContent showId={showId} showEntries={showEntries ?? []} cancelled={cancelled} />
+        )}
       </PrimaryTabsContent>
 
       {hasScoredEntries && (

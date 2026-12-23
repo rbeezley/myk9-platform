@@ -1,13 +1,15 @@
 /**
- * MYK9-2400: one person's dogs, entries, payments, emails, tickets and errors, for the site
- * admin answering "where is my entry?" or "was I charged?". Each section is a short summary
- * with a link to the page that owns it; nothing here edits, and no section re-implements its
- * page. Rendered only for a site admin (see the Support tab in UserEditPanel).
+ * MYK9-2400: one person's dogs, entries, waitlist places (MYK9-2399), payments,
+ * emails, tickets and errors, for the site admin answering "where is my entry?" or "was I
+ * charged?". Each section is a short summary with a link to the page that owns it; nothing here
+ * edits, and no section re-implements its page. Rendered only for a site admin: the Support tab
+ * in UserEditPanel, and the ticket in the Support Inbox (MYK9-2399).
  */
 import { Link } from 'react-router-dom';
 import { formatCurrency } from '@/lib/utils';
 import { formatShortDate } from '@/lib/format/dates';
 import { SummarySection } from './SummarySection';
+import { PersonWaitlist } from './PersonWaitlist';
 import {
   SUMMARY_ROW_CAP,
   usePersonDogs,
@@ -29,10 +31,8 @@ function more(total: number, shown: number): string | null {
 
 export function PersonSummary({ personId, email }: PersonSummaryTarget) {
   const dogs = usePersonDogs(personId);
-  const entries = usePersonEntries(
-    personId,
-    dogs.data?.dogs.map(dog => dog.id)
-  );
+  const dogIds = dogs.data?.dogs.map(dog => dog.id);
+  const entries = usePersonEntries(personId, dogIds);
   const groups = entries.data?.groups;
   const money = usePersonMoney(personId, groups);
   const emails = usePersonEmails(personId, email, groups);
@@ -133,6 +133,13 @@ export function PersonSummary({ personId, email }: PersonSummaryTarget) {
           </p>
         )}
       </SummarySection>
+
+      <PersonWaitlist
+        personId={personId}
+        dogIds={dogIds}
+        dogsError={dogs.error}
+        onRetryDogs={() => void dogs.refetch()}
+      />
 
       <SummarySection
         title="Payments and refunds"

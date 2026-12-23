@@ -53,7 +53,7 @@ function options(registryId: string, trialCount: number) {
   };
 }
 
-type Style = 'poster' | 'magazine' | 'monogram' | 'fieldGuide';
+type Style = 'poster' | 'magazine' | 'monogram' | 'fieldGuide' | 'heritage';
 
 async function render(style: Style, registryId: string, trials: number, long = false) {
   const base = options(registryId, trials);
@@ -81,6 +81,9 @@ async function render(style: Style, registryId: string, trials: number, long = f
       fieldGuide: async () =>
         (await import('@/features/fieldGuide/entry-blank/FieldGuideEntryBlankDocument'))
           .FieldGuideEntryBlankDocument,
+      heritage: async () =>
+        (await import('@/features/heritage/entry-blank/HeritageEntryBlankDocument'))
+          .HeritageEntryBlankDocument,
     }[style];
     return createElement(await Blank(), props);
   });
@@ -94,7 +97,7 @@ const LONG_SHOW =
   'The Twenty-Fifth Anniversary Invitational Winter Scent Work Classic and Versatility Weekend';
 const LONG_CLUB = 'The Greater Northeastern Oklahoma and Southwestern Missouri Scent Work Club';
 
-describe.each(['poster', 'magazine', 'monogram', 'fieldGuide'] as const)(
+describe.each(['poster', 'magazine', 'monogram', 'fieldGuide', 'heritage'] as const)(
   '%s entry blank on paper',
   style => {
     it.each([

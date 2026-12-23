@@ -1,9 +1,7 @@
 import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
-import { HeritageSectionFolio } from '../../components/HeritageSectionFolio';
-import { HeritageHeading } from '../../components/HeritageHeading';
-import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
+import { HeritageSectionHead } from '../../components/HeritageSectionHead';
 import { useRevealOnScroll } from '../../hooks/useRevealOnScroll';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { HeritageFee } from '../types';
@@ -92,13 +90,9 @@ export function ParticularsSection({
   ].filter((r): r is NonNullable<typeof r> => r !== null);
 
   return (
-    <section className="mx-auto max-w-3xl px-6 py-16">
+    <section id="particulars" className="mx-auto max-w-3xl px-6 py-10">
       <div ref={ref} className={`hl-section-head flex flex-col gap-8 ${revealed ? 'in' : ''}`}>
-        <div className="flex items-center gap-3">
-          <HeritageSectionFolio numeral="III" />
-          <HeritageHeading level={2}>Trial Particulars</HeritageHeading>
-        </div>
-        <HeritageOrnamentRule className="w-48" />
+        <HeritageSectionHead title="Trial particulars" />
 
         {rows.length > 0 && (
           <dl className="w-full">
@@ -114,7 +108,7 @@ export function ParticularsSection({
               className="mb-4 text-sm uppercase tracking-widest"
               style={{ color: 'var(--hl-ink)', fontFamily: "'EB Garamond', Georgia, serif" }}
             >
-              Of the Fees
+              Fees
             </p>
             <div className="flex flex-wrap gap-6">
               {fees.map(fee => (

@@ -1,7 +1,7 @@
 /**
  * Heritage feature — public API.
  *
- * Phase 1 ships tokens, fonts, motion hooks, and four primitives. Higher-level
+ * Phase 1 ships tokens, fonts, motion hooks, and three primitives. Higher-level
  * surfaces (landing page sections, entry blank PDF, confirmation email,
  * wizard completion) live in sibling subdirectories that import from here.
  *
@@ -12,7 +12,6 @@
 
 export {
   heritageColors,
-  heritageSpacing,
   heritageOrnaments,
   heritageDurations,
   type HeritageColorToken,
@@ -29,6 +28,5 @@ export { useReducedMotion } from '../_shared/hooks/useReducedMotion';
 export { useRevealOnScroll } from './hooks/useRevealOnScroll';
 
 export { HeritageOrnamentRule } from './components/HeritageOrnamentRule';
-export { HeritageSectionFolio } from './components/HeritageSectionFolio';
-export { HeritageEngravedFrame } from './components/HeritageEngravedFrame';
-export { HeritageHeading } from './components/HeritageHeading';
+export { HeritageSectionHead } from './components/HeritageSectionHead';
+export { HeritageCrest } from './components/HeritageCrest';

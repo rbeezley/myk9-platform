@@ -14,6 +14,8 @@ import {
 } from './moveTrialsApi';
 import { OFFLINE_NOTICE, UNSENT_NOTICE, type Notice } from './moveTrialsText';
 
+const STANDING_BLOCKERS = ['trial_started', 'show_closed'];
+
 export function useMoveTrials(showId: string) {
   const [isOpen, setIsOpen] = useState(false);
   const [day, setDay] = useState<Date | undefined>(undefined);
@@ -33,6 +35,23 @@ export function useMoveTrials(showId: string) {
     staleTime: 0,
     retry: false,
     // Never stand one day's preview in for another, or for none (the client default keeps it).
+    placeholderData: (): MoveTrialsResult | undefined => undefined,
+  });
+
+  // What stops any move (a started trial, a closed show) is said on opening, before a day is
+  // picked. The server answers those whichever day it is asked about, so it is asked about today.
+  const opening = useQuery({
+    queryKey: ['shows', showId, 'move-trials', 'opening'],
+    queryFn: () =>
+      callMoveShowTrialDays({
+        showId,
+        newFirstDay: format(new Date(), 'yyyy-MM-dd'),
+        shiftEntryWindow: false,
+      }),
+    enabled: isOpen && isOnline && !moved,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
     placeholderData: (): MoveTrialsResult | undefined => undefined,
   });
 
@@ -102,6 +121,12 @@ export function useMoveTrials(showId: string) {
       setShiftEntryWindow(next);
     },
     preview: preview.data,
+    /** The preview's blockers; before there is one, those that no day would lift. */
+    blockers:
+      preview.data?.blockers ??
+      opening.data?.blockers.filter(blocker => STANDING_BLOCKERS.includes(blocker.code)) ??
+      [],
+    blockerContext: preview.data ?? opening.data,
     isChecking: preview.isFetching,
     notice: offlineNotice ?? (unsent ? UNSENT_NOTICE : null),
     errorMessage: (apply.error ?? preview.error)?.message,

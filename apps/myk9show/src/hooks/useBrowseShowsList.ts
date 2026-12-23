@@ -8,6 +8,7 @@ import {
   resolveGuestRead,
   useQueryOnlineStatus,
 } from '@/hooks/guestServerRead';
+import { useDiscoverableShows } from '@/hooks/useDiscoverableShows';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { useShowStore } from '@/store/showStore';
 import { useTrialStore } from '@/store/trialStore';
@@ -52,9 +53,10 @@ export function useBrowseShowsList(): BrowseShowsList {
   // from the trial store: every Browse surface (cards, table, scrubber, map,
   // filters) judges entry status in the show's own zone (MYK9-714).
   const storeTrials = useTrialStore(s => s.trials);
+  const discoverableShows = useDiscoverableShows(rawStoreShows);
   const storeShows = useMemo(
-    () => withEntryWindowTimeZones(rawStoreShows, storeTrials),
-    [rawStoreShows, storeTrials]
+    () => withEntryWindowTimeZones(discoverableShows, storeTrials),
+    [discoverableShows, storeTrials]
   );
   const showsLoading = useShowStore(s => readsReplica && s.isLoading);
   const loadShows = useShowStore(s => s.loadShows);

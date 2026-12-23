@@ -93,6 +93,17 @@ describe('move all trials', () => {
     );
   });
 
+  it('says on opening that a started trial stops the move, and nothing about the day', async () => {
+    api.call.mockResolvedValue({
+      ...RESULT,
+      blockers: [{ code: 'trial_started', trial: 'Trial 1' }, { code: 'same_day' }],
+    });
+    const { user } = render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    expect(await screen.findByText(/Trial 1 has started/)).toBeVisible();
+    expect(screen.queryByText('Pick a different day')).not.toBeInTheDocument();
+  });
+
   it('previews, then applies with the preview fingerprint and the box off', async () => {
     const user = await openAndPick();
     const button = await screen.findByRole('button', {
@@ -144,7 +155,8 @@ describe('move all trials', () => {
     await waitFor(() => expect(button).toBeEnabled());
     await user.click(button);
     expect(await screen.findByText('Changes are still being sent')).toBeInTheDocument();
-    expect(api.call).toHaveBeenCalledTimes(1);
+    // Previews only: no call carried a fingerprint, so nothing was applied.
+    expect(api.call.mock.calls.filter(call => call[1] !== undefined)).toEqual([]);
   });
 });
 

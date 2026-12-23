@@ -302,7 +302,7 @@ SELECT pg_temp.expect_sqlstate(
 RESET ROLE;
 
 SELECT pg_temp.expect_eq(
-  has_function_privilege('anon', 'public.run_entry_draw(uuid)', 'EXECUTE')::text,
+  has_function_privilege('anon', 'public.run_entry_draw(uuid, uuid[])', 'EXECUTE')::text,
   'false', 'D12c anon cannot execute run_entry_draw');
 SELECT pg_temp.expect_eq(
   (has_function_privilege('authenticated', 'private.run_entry_draw_seeded(uuid, text)', 'EXECUTE')

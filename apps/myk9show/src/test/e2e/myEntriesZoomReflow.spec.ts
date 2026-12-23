@@ -259,9 +259,18 @@ test.describe('My Shows reflows with 150% text on a 320 px phone', () => {
       timeout: 15_000,
     });
     await expect(page.locator('.myk9-entries-dog-card').first()).toBeVisible();
+    // The control that overflowed must be on the page, or this case proves nothing: the seeded
+    // demo exhibitor owes entry fees, so Needs your attention shows Finish paying.
+    const payLink = page
+      .getByTestId('attention-payment')
+      .getByRole('link', { name: /^Finish paying/ })
+      .first();
+    await expect(payLink).toBeVisible();
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '150%';
     });
+    // The fix is that the button wraps inside its item, not that it vanished.
+    await expect(payLink).toBeVisible();
     await expectNoHorizontalScroll(page, '320 px at 150% text');
   });
 });

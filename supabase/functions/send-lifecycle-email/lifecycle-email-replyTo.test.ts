@@ -24,7 +24,16 @@ const sentBody = (fetch: ReturnType<typeof vi.fn>) =>
 describe('the secretary send path', () => {
   async function send(secretaryEmail: string | null) {
     const { supabase } = makeSupabase(
-      baseTables({ shows: [{ id: 'show-1', club_id: 'club-1', secretary_email: secretaryEmail }] })
+      baseTables({
+        shows: [
+          {
+            id: 'show-1',
+            club_id: 'club-1',
+            clubs: { authorized_at: '2026-01-01T00:00:00Z' },
+            secretary_email: secretaryEmail,
+          },
+        ],
+      })
     );
     const fetch = okFetch();
     const handler = createSendLifecycleEmailHandler({

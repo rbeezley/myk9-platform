@@ -22,7 +22,7 @@ function chain<T>(data: T, error: unknown = null) {
 // A `from` mock that answers shows / people. Any user_roles read is a failure: the show rule
 // is the database's (MYK9-2633).
 function makeFrom(opts: {
-  show: { id: string; club_id: string | null; secretary_email: string | null };
+  show: { id: string; club_id: string | null; secretary_email: string | null; clubs?: unknown };
   callerEmail?: string | null;
 }) {
   return vi.fn((table: string) => {
@@ -69,7 +69,13 @@ describe('send-results address derivation', () => {
 });
 
 describe('assertSendResultsAuthorization', () => {
-  const show = { id: 'show-1', club_id: 'club-1', secretary_email: 'sec@club.org' };
+  const approvedClub = { is_demo: false, authorized_at: '2026-01-01T00:00:00Z' };
+  const show = {
+    id: 'show-1',
+    club_id: 'club-1',
+    secretary_email: 'sec@club.org',
+    clubs: approvedClub,
+  };
 
   it.each(SHOW_RULE_CASES)(
     "obeys the server's show rule for $who (allowed: $allowed)",
@@ -108,12 +114,28 @@ describe('assertSendResultsAuthorization', () => {
     spy.mockRestore();
   });
 
+  it.each([
+    ['not approved', { is_demo: false, authorized_at: null }],
+    ['missing', null],
+  ])('refuses a show whose club is %s (MYK9-3435)', async (_label, clubs) => {
+    await expect(
+      assertSendResultsAuthorization({
+        supabase: {
+          from: makeFrom({ show: { ...show, clubs } }),
+        } as unknown as SendResultsSupabaseClient,
+        callerClient: showRuleClient(true),
+        user: { id: 'caller' },
+        showId: 'show-1',
+      })
+    ).rejects.toThrow("myK9Show hasn't approved this club yet");
+  });
+
   it('reads and returns the show club is_demo flag for the test-club refusal', async () => {
     const showQuery = chain({
       id: 'show-1',
       club_id: 'club-1',
       secretary_email: null,
-      clubs: { is_demo: true },
+      clubs: { ...approvedClub, is_demo: true },
     });
     const from = vi.fn((table: string) => (table === 'shows' ? showQuery : chain({ email: null })));
 
@@ -124,8 +146,10 @@ describe('assertSendResultsAuthorization', () => {
       showId: 'show-1',
     });
 
-    expect(showQuery.select).toHaveBeenCalledWith(expect.stringContaining('clubs(is_demo)'));
-    expect(result.show.clubs).toEqual({ is_demo: true });
+    expect(showQuery.select).toHaveBeenCalledWith(
+      expect.stringContaining('clubs(is_demo, authorized_at)')
+    );
+    expect(result.show.clubs).toEqual({ ...approvedClub, is_demo: true });
   });
 
   it('returns 404 for an unknown show without asking the rule', async () => {

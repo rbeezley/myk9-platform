@@ -36,6 +36,11 @@ const data = { clubs, filteredClubs: clubs, isLoading: false, hasError: false };
 const detailMounts = { count: 0 };
 
 // Filters live in the URL, as in the real hook (useUrlFilters).
+const approval = vi.hoisted(() => ({ waiting: false }));
+vi.mock('@/features/clubs/directoryWaitsForApproval', () => ({
+  useDirectoryWaitsForApproval: () => approval.waiting,
+}));
+
 vi.mock('@/hooks/useBrowseClubsData', async () => {
   const { useSearchParams } = await import('react-router-dom');
   return {
@@ -269,6 +274,15 @@ describe('Clubs list with a detail pane', () => {
 
     expect(screen.getByRole('dialog', { name: 'Add Club panel' })).toBeInTheDocument();
     expect(detailMounts.count).toBe(1);
+  });
+
+  it('offers no Add Club while the secretary waits for approval (MYK9-3435)', () => {
+    approval.waiting = true;
+    mockViewportWidth(1440);
+    renderAt('/clubs/c2?create=true');
+
+    expect(screen.queryByRole('dialog', { name: 'Add Club panel' })).not.toBeInTheDocument();
+    approval.waiting = false;
   });
 
   it('lands on the new club after a save, even though the panel closes afterwards', async () => {

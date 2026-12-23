@@ -46,6 +46,7 @@ export interface PacketShow {
   name: string;
   club_id: string | null;
   end_date: string;
+  clubs?: { authorized_at?: string | null } | null;
 }
 
 export interface StoredPacket {
@@ -106,7 +107,7 @@ export async function loadPacketShow(
 ): Promise<PacketShow> {
   const { data: show, error } = await supabase
     .from('shows')
-    .select('id, name, club_id, end_date')
+    .select('id, name, club_id, end_date, clubs(authorized_at)')
     .eq('id', showId)
     .maybeSingle();
   if (error) throw new HttpError(500, 'Failed to load the show.');

@@ -3,6 +3,7 @@ import {
   type SecretaryLookupClient,
 } from '../_shared/resolveSecretaryEmail.ts';
 import { HttpError } from '../_shared/http/responses.ts';
+import { assertClubApproved } from '../_shared/clubApproval.ts';
 import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 import {
   buildShowMessageEmailHtml,
@@ -95,6 +96,7 @@ interface ShowRow {
   club_id: string | null;
   name?: string | null;
   secretary_email?: string | null;
+  clubs?: { authorized_at?: string | null } | null;
 }
 
 interface ClassInfoRow {
@@ -291,7 +293,7 @@ export function createSendTargetedMessageHandler(deps: {
 
     const { data: show } = (await supabase
       .from('shows')
-      .select('id, club_id, name, secretary_email')
+      .select('id, club_id, name, secretary_email, clubs(authorized_at)')
       .eq('id', showId)
       .single()) as SupabaseQueryResult<ShowRow>;
 
@@ -302,6 +304,9 @@ export function createSendTargetedMessageHandler(deps: {
       forbidden: 'Forbidden: secretary or admin role required',
       checkFailed: 'Failed to verify sender role',
     });
+
+    // The in-app message stays inside myK9; only the email waits for approval (MYK9-3435).
+    if (sendEmail && !dryRun) assertClubApproved(show.clubs);
 
     await assertClassBelongsToShow(supabase, payload.class_id, showId);
     const [entries, classInfo] = await Promise.all([

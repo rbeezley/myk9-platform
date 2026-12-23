@@ -2,6 +2,9 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
 import type { Club } from '@/types/club-types';
+vi.mock('@/features/clubs/directoryWaitsForApproval', () => ({
+  useDirectoryWaitsForApproval: () => false,
+}));
 vi.mock('@/hooks/useValidatedClubContext', () => ({
   useCurrentValidatedClubContext: () => ({ status: 'not-applicable' }),
 }));

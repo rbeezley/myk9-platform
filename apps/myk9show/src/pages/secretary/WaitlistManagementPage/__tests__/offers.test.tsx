@@ -276,7 +276,7 @@ describe('WaitlistManagementPage offers', () => {
   it("shows the server's reason when a withdrawal is refused", async () => {
     h.withdraw.mockRejectedValue(
       new h.WaitlistOfferNotWithdrawnError(
-        'This dog has already paid for the spot, so the offer cannot be withdrawn.'
+        'Money has already been recorded for this spot, so the offer cannot be withdrawn. To undo it, hand the money back on Entry Forms first.'
       )
     );
     render(<WaitlistManagementPage showId="show-1" />);
@@ -288,7 +288,7 @@ describe('WaitlistManagementPage offers', () => {
 
     expect(
       await screen.findByText(
-        'This dog has already paid for the spot, so the offer cannot be withdrawn.'
+        'Money has already been recorded for this spot, so the offer cannot be withdrawn. To undo it, hand the money back on Entry Forms first.'
       )
     ).toBeInTheDocument();
   });
@@ -420,7 +420,11 @@ describe('WaitlistManagementPage offers', () => {
     [
       'already paid',
       { result: 'paid' },
-      { error: ['This dog has already paid for the spot, so the offer cannot be withdrawn.'] },
+      {
+        error: [
+          'Money has already been recorded for this spot, so the offer cannot be withdrawn. To undo it, hand the money back on Entry Forms first.',
+        ],
+      },
     ],
     [
       'not found',

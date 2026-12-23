@@ -20,10 +20,12 @@
 --      covers it), the entry is confirmed and its offer accepted, as the card path's webhook does
 --      for a paid card offer (payFinishPaymentLine, resolvePaidWaitlistOffers). The offer then
 --      leaves the Offered list.
---   3. withdraw_waitlist_offer_internal: withdrawing a mail-in offer also clears its entry's fee,
---      so the form stops owing it. The entry stays on the form, so money already recorded is still
---      on Entry Forms to hand back. A mail-in entry whose part payment was refunded ends too, so
---      its spot is freed. Copied from its LATEST definition, 20261005152300 (MYK9-1001).
+--   3. withdraw_waitlist_offer_internal: withdrawing a mail-in offer ends its entry whatever its
+--      unpaid status (pending, a refunded part check, made free), takes it off the form and clears
+--      its fee, so the form neither owes it nor pays it in a later cascade. When the form holds
+--      money and this entry is its last, the offer stands (answered 'paid'): leaving would hide
+--      the form and its money from Entry Forms, so the secretary hands the money back first.
+--      Copied from its LATEST definition, 20261005152300 (MYK9-1001).
 --   4. Backfill: every open mail-in offer whose entry has no fee and no form gets both, as 1.
 --
 -- MONEY. Nothing here records a payment, creates or queues a refund, calls Stripe, or writes
@@ -279,7 +281,7 @@ CREATE TRIGGER trg_entries_accept_paid_mail_in_offer
   EXECUTE FUNCTION private.entries_accept_paid_mail_in_offer();
 
 -- ---------------------------------------------------------------------------
--- 3. Withdrawing a mail-in offer clears its entry's fee and frees its spot.
+-- 3. Withdrawing a mail-in offer ends its entry and takes it off the form.
 -- Copied from 20261005152300 (MYK9-1001); the change is marked MYK9-3406.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.withdraw_waitlist_offer_internal(
@@ -300,6 +302,7 @@ DECLARE
   v_message text;
   v_event_id uuid;
   v_notified boolean := false;
+  v_form uuid;
 BEGIN
   SELECT * INTO v_wl
   FROM public.waitlist_entries
@@ -323,6 +326,29 @@ BEGIN
 
     IF v_payment_status = 'paid' OR v_entry_status = 'confirmed' THEN
       RETURN jsonb_build_object('result', 'paid', 'status', v_wl.status, 'notified', false);
+    END IF;
+
+    -- MYK9-3406: a mail-in offer's entry leaves its form below. When the form still holds money
+    -- (a part check, or card money) and this entry is its last live one, leaving would hide the
+    -- form, and that money, from Entry Forms. So the offer stands, answered as 'paid' (money
+    -- has been recorded for it): the secretary hands the money back on the form first, then
+    -- withdraws.
+    IF v_wl.joined_via = 'mail_in' THEN
+      SELECT e.registration_id INTO v_form
+        FROM public.entries e WHERE e.id = v_wl.promoted_entry_id;
+      IF v_form IS NOT NULL
+         AND EXISTS (
+           SELECT 1 FROM public.enrollments en
+            WHERE en.id = v_form
+              AND ((COALESCE(en.paid_amount, 0) - COALESCE(en.refund_amount, 0)) > 0
+                   OR en.card_covered_cents > 0))
+         AND NOT EXISTS (
+           SELECT 1 FROM public.entries o
+            WHERE o.registration_id = v_form
+              AND o.id <> v_wl.promoted_entry_id
+              AND o.deleted_at IS NULL) THEN
+        RETURN jsonb_build_object('result', 'paid', 'status', v_wl.status, 'notified', false);
+      END IF;
     END IF;
   END IF;
 
@@ -351,21 +377,27 @@ BEGIN
   -- The entry the offer created ends the way the expiry path ends it
   -- (expireWaitlistOffer's expirePromotedEntry): promotion-expired, only while
   -- still pending and unpaid.
-  -- MYK9-3406: a mail-in offer's entry also drops its fee, so its form no longer owes for a
-  -- class the dog is not entered in. It STAYS on the form: money already recorded there is
-  -- still on Entry Forms for the secretary to hand back. A mail-in entry whose part payment
-  -- was refunded first ('refunded' / 'partial_refund') ends too, so it frees its spot; only a
-  -- paid one is kept (answered 'paid' above). A card offer keeps the MYK9-1001 rule.
+  -- MYK9-3406: a mail-in offer's entry also leaves its form and drops its fee, so the form
+  -- neither owes for it nor carries it into a later payment's cascade or settle. Any unpaid
+  -- status ends it (pending, a refunded part check, made free): only a paid one is kept, and
+  -- that was answered 'paid' above. A card offer keeps the MYK9-1001 rule.
   IF v_wl.promoted_entry_id IS NOT NULL THEN
-    UPDATE public.entries
-    SET entry_status = 'promotion-expired',
-        entry_fee = CASE WHEN v_wl.joined_via = 'mail_in' THEN NULL ELSE entry_fee END,
-        updated_at = CASE WHEN v_wl.joined_via = 'mail_in' THEN now() ELSE updated_at END
-    WHERE id = v_wl.promoted_entry_id
-      AND entry_status = 'pending-payment'
-      AND (payment_status = 'pending'
-           OR (v_wl.joined_via = 'mail_in'
-               AND payment_status IN ('refunded', 'partial_refund')));
+    IF v_wl.joined_via = 'mail_in' THEN
+      UPDATE public.entries
+      SET entry_status = 'promotion-expired',
+          entry_fee = NULL,
+          registration_id = NULL,
+          updated_at = now()
+      WHERE id = v_wl.promoted_entry_id
+        AND entry_status = 'pending-payment'
+        AND payment_status IS DISTINCT FROM 'paid';
+    ELSE
+      UPDATE public.entries
+      SET entry_status = 'promotion-expired'
+      WHERE id = v_wl.promoted_entry_id
+        AND entry_status = 'pending-payment'
+        AND payment_status = 'pending';
+    END IF;
   END IF;
 
   -- This call made the transition, so it alone tells the exhibitor. A failed

@@ -183,6 +183,18 @@ describe('ShowResultsTab on a cancelled show', () => {
     expect(screen.getByText('This show was cancelled')).toBeInTheDocument();
   });
 
+  it('does not hold Judge Stats once the page has given the status', () => {
+    mockResultsTab([]);
+    mockShow('published', true);
+    vi.mocked(useShowJudges).mockReturnValue({
+      data: [{ id: 'judge-1' }],
+    } as unknown as ReturnType<typeof useShowJudges>);
+
+    render(<ShowResultsTab showId="show-1" showStatus="published" />);
+
+    expect(screen.getByText('Judge Stats')).toBeInTheDocument();
+  });
+
   it('says nothing about results until the show has loaded', () => {
     mockResultsTab([]);
     mockShow('cancelled', true);

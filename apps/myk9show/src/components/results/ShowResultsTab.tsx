@@ -301,7 +301,7 @@ export function ShowResultsTab({ showId, showStatus }: ShowResultsTabProps) {
 
   const hasScoredEntries = isShowStatsAvailable(showEntries);
   // Judge Stats says statistics are on the way, so a cancelled (or still loading) show has none.
-  const hasJudges = (judges || []).length > 0 && !showLoading && !cancelled;
+  const hasJudges = (judges || []).length > 0 && !(showLoading && !status) && !cancelled;
 
   const subTabDefs: PrimaryTabDef[] = useMemo(
     () => [

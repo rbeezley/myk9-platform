@@ -15,6 +15,8 @@ tmp="$(mktemp -d)"
 trap 'git -C "$root" worktree remove --force "$tmp/base" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
 
 export PUBLIC_STYLE_VISUAL=1
+# Both runs read the same font files; see `fromFontCache` in the spec.
+export PUBLIC_STYLE_FONT_CACHE="$tmp/fonts"
 # Field Guide prints the site address on the page, so both runs serve from one port.
 export PLAYWRIGHT_PORT=5388
 export PLAYWRIGHT_BASE_URL=http://127.0.0.1:5388

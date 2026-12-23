@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { render, screen, waitFor } from '@/test/utils/testUtils';
 import { ShowDayHarness, harnessSettings } from './__tests__/showDayHarness';
+import type { ClassShowDayDraftApi } from './useClassShowDayDraft';
 import { useShowStore } from '@/store/showStore';
 import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
 
@@ -34,10 +35,15 @@ function setShow(usesDeviceScoring: boolean) {
 
 function renderControls(
   classes: SecretaryCockpitClass[],
-  show: (draft: Parameters<typeof FocusedClassScoringField>[0]['draft']) => React.ReactNode
+  show: (draft: Parameters<typeof FocusedClassScoringField>[0]['draft']) => React.ReactNode,
+  onDraft?: (draft: ClassShowDayDraftApi) => void
 ) {
   const settings = harnessSettings({ source: classes[0]!, classes });
-  return render(<ShowDayHarness settings={settings}>{show}</ShowDayHarness>);
+  return render(
+    <ShowDayHarness settings={settings} {...(onDraft && { onDraft })}>
+      {show}
+    </ShowDayHarness>
+  );
 }
 
 describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
@@ -100,16 +106,23 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     );
   });
 
-  const renderField = (classes: SecretaryCockpitClass[]) =>
-    renderControls(classes, draft => (
-      <FocusedClassScoringField
-        showId="show-1"
-        sourceClass={classes[0]!}
-        className="Novice"
-        judgeName="Pat Lee"
-        draft={draft}
-      />
-    ));
+  const renderField = (
+    classes: SecretaryCockpitClass[],
+    onDraft?: (draft: ClassShowDayDraftApi) => void
+  ) =>
+    renderControls(
+      classes,
+      draft => (
+        <FocusedClassScoringField
+          showId="show-1"
+          sourceClass={classes[0]!}
+          className="Novice"
+          judgeName="Pat Lee"
+          draft={draft}
+        />
+      ),
+      onDraft
+    );
   const judgeClasses = () => [
     cls({ id: 'class-1' }),
     cls({ id: 'c2', lifecycle: 'complete' }),
@@ -146,15 +159,6 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     await user.click(screen.getByRole('button', { name: 'On a phone' }));
     expectPressed('On a phone');
     expectDraftOnly();
-  });
-
-  it('drops the draft when the stored way is picked again', async () => {
-    setShow(true);
-    const { user } = renderField(judgeClasses());
-    await user.click(screen.getByRole('button', { name: 'On paper' }));
-    await user.click(screen.getByRole('button', { name: 'On a phone' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
-    expect(updateClass).not.toHaveBeenCalled();
   });
 
   it("writes the judge's still-open classes, the way the buttons show, when the box is checked", async () => {
@@ -197,11 +201,23 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     expect(updateClass).toHaveBeenCalledTimes(1);
   });
 
-  it('writes nothing for a pick put back to what is stored', async () => {
+  // A leftover draft would keep Save enabled and ask "Discard changes?" for nothing.
+  it('clears the draft, and writes nothing, for a pick put back to what is stored', async () => {
     setShow(true);
-    const { user } = renderField(judgeClasses());
+    let latest: ClassShowDayDraftApi | undefined;
+    const { user } = renderField(judgeClasses(), draft => (latest = draft));
+
     await user.click(screen.getByRole('button', { name: 'On paper' }));
+    expect(latest?.dirty).toBe(true);
     await user.click(screen.getByRole('button', { name: 'On a phone' }));
+    expect(latest?.draft.classOnPaper).toBeUndefined();
+    expect(latest?.dirty).toBe(false);
+
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('checkbox'));
+    expect(latest?.draft.judgeOnPaper).toBeUndefined();
+    expect(latest?.dirty).toBe(false);
+
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(updateClass).not.toHaveBeenCalled();
   });

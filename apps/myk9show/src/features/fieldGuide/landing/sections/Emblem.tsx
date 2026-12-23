@@ -1,7 +1,9 @@
+import { ClubEmblem } from '@/features/_shared/landing/ClubEmblem';
 import { useId } from 'react';
 import dogNose from '../art/dog-nose.webp';
 
 interface EmblemProps {
+  logoUrl?: string | null | undefined;
   /** Null when the club's name is not known: the ring then carries no club. */
   clubName: string | null;
   place: string | null;
@@ -11,11 +13,23 @@ interface EmblemProps {
 /** Up to this many characters the name sits on the top arc and the town along the bottom. */
 const SHORT_NAME = 34;
 
+/** The club's own logo; without one, or if it will not load, the park emblem. */
+export function Emblem({ logoUrl, clubName, place, className = '' }: EmblemProps) {
+  return (
+    <ClubEmblem
+      className={`${className} fgl-logo`}
+      logoUrl={logoUrl}
+      clubName={clubName ?? 'Club'}
+      fallback={<ParkEmblem clubName={clubName} place={place} className={className} />}
+    />
+  );
+}
+
 /**
  * The park emblem a club gets without doing anything: its name round the ring, its town, and a
  * scent dog on a rise. Decorative beside the printed club name, so it has its own short label.
  */
-export function Emblem({ clubName, place, className }: EmblemProps) {
+function ParkEmblem({ clubName, place, className }: Omit<EmblemProps, 'logoUrl'>) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const name = (clubName ?? '').toUpperCase();
   const town = (place ?? '').toUpperCase();

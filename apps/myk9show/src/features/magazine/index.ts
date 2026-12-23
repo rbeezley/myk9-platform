@@ -34,5 +34,4 @@ export { MagazineSectionFolio } from './components/MagazineSectionFolio';
 export { MagazineGoldRule } from './components/MagazineGoldRule';
 export { MagazineDropCap } from './components/MagazineDropCap';
 export { MagazinePullQuote } from './components/MagazinePullQuote';
-export { MagazineCover } from './components/MagazineCover';
 export { MagazineJudgePortrait } from './components/MagazineJudgePortrait';

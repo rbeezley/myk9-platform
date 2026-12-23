@@ -197,14 +197,12 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
     show.timezone
   );
 
-  const handleAddJudge = (personId: string) => {
+  const handleAddJudge = (personId: string, created?: { name: string; email: string }) => {
+    // A just-created judge is not in the `people` this render captured (MYK9-3409).
     const p = people.find(x => x.id === personId);
-    if (!p) return;
-    addJudgeToShow(p.id, {
-      name: `${p.firstName} ${p.lastName}`,
-      email: p.email ?? '',
-      phone: '',
-    });
+    const judge = created ?? (p && { name: `${p.firstName} ${p.lastName}`, email: p.email ?? '' });
+    if (!judge) return;
+    addJudgeToShow(personId, { ...judge, phone: '' });
   };
 
   return (

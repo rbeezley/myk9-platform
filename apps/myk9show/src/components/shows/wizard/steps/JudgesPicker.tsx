@@ -27,7 +27,8 @@ export interface JudgesPickerProps {
    * registry's judge number, never another organization's (MYK9-832).
    */
   showOrganization?: string | null | undefined;
-  onAddJudge: (personId: string) => void;
+  /** `created` names a judge made just now, whom `people` does not list yet (MYK9-3409). */
+  onAddJudge: (personId: string, created?: { name: string; email: string }) => void;
   onRemoveJudge: (personId: string) => void;
   /**
    * Omit when the user cannot write judge qualifications: only people who already
@@ -333,7 +334,10 @@ export const JudgesPicker: React.FC<JudgesPickerProps> = ({
           onSubmit={async data => {
             // The wizard picker stays mounted for the whole create, so it may own
             // the assignment itself.
-            onAddJudge(await onCreateJudge(data));
+            onAddJudge(await onCreateJudge(data), {
+              name: `${data.firstName} ${data.lastName}`,
+              email: data.email,
+            });
             resetForm();
           }}
           onCancel={resetForm}

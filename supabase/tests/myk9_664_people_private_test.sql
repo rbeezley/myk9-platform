@@ -513,7 +513,7 @@ select pg_temp.expect('the refused keys changed nothing',
      from public.people where id = '00000000-0000-0000-0000-000000664016'),
   'active null null');
 select pg_temp.expect('MYK9-710 guard still fires inside the definer: no email change on a linked person',
-  pg_temp.q('00000000-0000-0000-0000-000000664101',
+  pg_temp.q('00000000-0000-0000-0000-000000664104',
     $s$select public.update_person_details('00000000-0000-0000-0000-000000664014',
        '{"email":"attacker@example.test"}', '{}') is not null$s$),
   'err:42501');

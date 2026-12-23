@@ -9,8 +9,8 @@ vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { rpc: (...args: unknown[]) => rpc(...args) },
 }));
 
+let client: QueryClient;
 function wrapper({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return createElement(QueryClientProvider, { client }, children);
 }
 
@@ -19,6 +19,7 @@ function wrapper({ children }: { children: ReactNode }) {
 describe('useCanEditPerson', () => {
   beforeEach(() => {
     rpc.mockReset();
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   });
 
   it('does not ask when the caller already knows (own record, site admin, made here)', () => {
@@ -73,5 +74,18 @@ describe('useCanEditPerson', () => {
       { wrapper }
     );
     await waitFor(() => expect(result.current).toBe(true));
+  });
+
+  it('asks again once the person gains a sign-in', async () => {
+    rpc.mockResolvedValueOnce({ data: true, error: null });
+    rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
+    const { result, rerender } = renderHook(
+      ({ user_id }: { user_id?: string }) => useCanEditPerson({ id: 'person-1', user_id }, false),
+      { wrapper, initialProps: {} }
+    );
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    rerender({ user_id: 'auth-1' });
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
+    expect(result.current).toBe(false);
   });
 });

@@ -38,7 +38,8 @@ export function useCanEditPerson(
 ): boolean {
   const personId = person.id;
   const query = useQuery({
-    queryKey: queryKeys.users.canEdit(personId),
+    // The answer depends on whether the record has a sign-in, so claiming it asks again.
+    queryKey: [...queryKeys.users.canEdit(personId), person.user_id ?? null],
     queryFn: () => fetchCanEditPerson(personId),
     enabled: !knownAllowed && Boolean(personId),
     staleTime: 60_000,

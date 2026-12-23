@@ -103,13 +103,8 @@ BEGIN
 
   v_delta := p_new_first_day - v_first;
 
-  SELECT coalesce(
-           (SELECT n.name FROM public.timezone_names n
-             WHERE n.name = (SELECT t.timezone FROM public.trials t
-                              WHERE t.show_id = p_show_id AND t.deleted_at IS NULL
-                              ORDER BY t.date, t.id LIMIT 1)),
-           'America/New_York')
-    INTO v_tz;
+  -- The show's zone, from the same resolution the entry and draw deadlines are enforced in.
+  SELECT w.tz INTO v_tz FROM private.show_entry_window(p_show_id, NULL, NULL, NULL, NULL) w;
   v_today := (now() AT TIME ZONE v_tz)::date;
 
   -- The entry days are stored as midnight UTC of the day meant; read and write them in UTC
@@ -237,7 +232,10 @@ BEGIN
       UPDATE public.shows s
          SET entry_open_date = v_new_open::timestamp AT TIME ZONE 'UTC',
              entry_close_date = v_new_close::timestamp AT TIME ZONE 'UTC',
-             draw_close_date = v_new_draw::timestamp AT TIME ZONE 'UTC'
+             -- A show that does not draw shows no draw date in the preview, so it keeps its own.
+             draw_close_date = CASE WHEN s.entry_method = 'random_draw'
+                                    THEN v_new_draw::timestamp AT TIME ZONE 'UTC'
+                                    ELSE s.draw_close_date END
        WHERE s.id = p_show_id;
     END IF;
 

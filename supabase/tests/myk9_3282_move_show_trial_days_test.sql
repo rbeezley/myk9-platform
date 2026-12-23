@@ -204,6 +204,13 @@ SELECT pg_temp.mk_show(5, pg_temp.d(2, 20));
 UPDATE public.shows SET draw_close_date = pg_temp.d(3, 1)::timestamp AT TIME ZONE 'UTC'
  WHERE id = pg_temp.uid(1, 5);
 SELECT pg_temp.check_eq('10 not a draw show', pg_temp.mv(5, pg_temp.d(3, 10), true, false) ->> 'draw_close', NULL);
+SELECT pg_temp.mk_show(6, pg_temp.d(2, 20));
+UPDATE public.shows SET draw_close_date = pg_temp.d(2, 1)::timestamp AT TIME ZONE 'UTC'
+ WHERE id = pg_temp.uid(1, 6);
+SELECT pg_temp.check_eq('10 applied', pg_temp.mv(6, pg_temp.d(3, 10), true, true) ->> 'applied', 'true');
+SELECT pg_temp.check_eq('10 unused draw date kept',
+  (SELECT (s.draw_close_date AT TIME ZONE 'UTC')::date::text FROM public.shows s WHERE s.id = pg_temp.uid(1, 6)),
+  pg_temp.d(2, 1)::text);
 UPDATE public.shows SET entry_method = 'random_draw' WHERE id = pg_temp.uid(1, 5);
 SELECT pg_temp.check_eq('10 entry close first', pg_temp.mv(5, pg_temp.d(3, 10), true, false) ->> 'draw_close', pg_temp.d(2, 20)::text);
 SELECT pg_temp.check_eq('10 shifted', pg_temp.mv(5, pg_temp.d(3, 10), true, false) ->> 'new_draw_close', (pg_temp.d(2, 20) + 7)::text);

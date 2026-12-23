@@ -236,7 +236,13 @@ export function TodayPanel({
       )}
 
       {model.shows.map(show => (
-        <DayCheckInActions key={show.showId} show={show} multi={multi} state={checkIn} />
+        <DayCheckInActions
+          key={show.showId}
+          show={show}
+          multi={multi}
+          state={checkIn}
+          isOnline={isOnline}
+        />
       ))}
 
       {multi && <p className="break-words text-sm text-foreground">{travelNote(model.shows)}</p>}

@@ -48,6 +48,7 @@ function todayDog(
     targets,
     label: `Check in ${name} for ${count} ${count === 1 ? 'class' : 'classes'} today`,
     confirmation,
+    allCheckedIn: false,
   };
 }
 

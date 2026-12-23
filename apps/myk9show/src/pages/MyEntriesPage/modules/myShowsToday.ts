@@ -94,6 +94,8 @@ export interface TodayDog {
   label: string;
   /** "Checked in for 1 of 2 today", once any class is checked in. */
   confirmation: string | null;
+  /** Every class the dog has today is checked in: the row reads "Willow checked in". */
+  allCheckedIn: boolean;
 }
 
 /** One show running today, with the dogs that have finished there. */
@@ -246,6 +248,7 @@ export function buildTodayPanel(
         targets: day.targets,
         label: day.label,
         confirmation: day.confirmation,
+        allCheckedIn: day.allCheckedIn,
       });
       for (const cls of outstanding) {
         const run: TodayRun = {

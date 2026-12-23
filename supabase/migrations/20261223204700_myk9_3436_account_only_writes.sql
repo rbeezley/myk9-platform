@@ -1,0 +1,88 @@
+-- MYK9-3436: account-only writes require an account.
+--
+-- A ringside passcode session is an anonymous sign-in: it has the `authenticated`
+-- role but no account behind it. It keeps the ringside RPCs and a few writes to
+-- its own device state; every other write is refused. The classification is
+-- pinned by supabase/tests/myk9_3436_account_only_writes_test.sql, which fails
+-- when a new write path appears without one.
+
+-- 1. Direct writes. A restrictive policy narrows whatever the permissive ones
+--    allow, on every public table that has a write policy a signed-in session
+--    can reach. SECURITY DEFINER functions are not affected (section 2).
+--    Kept open for an anonymous session, deliberately:
+--      show_announcement_reads  ringside announcements are marked read
+--      user_preferences         its own device settings
+--      analytics_events         its own install telemetry
+--      platform_waitlist        a public form, open to `anon` as well
+DO $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT DISTINCT p.schemaname, p.tablename
+      FROM pg_catalog.pg_policies p
+     WHERE (p.schemaname = 'public' OR (p.schemaname = 'storage' AND p.tablename = 'objects'))
+       AND p.cmd <> 'SELECT'
+       AND p.permissive = 'PERMISSIVE'
+       -- A deny-all policy admits nobody, so there is nothing to narrow.
+       AND (coalesce(p.qual, 'false') <> 'false' OR coalesce(p.with_check, 'false') <> 'false')
+       AND p.roles && ARRAY['authenticated', 'public']::name[]
+       AND p.tablename NOT IN (
+         'show_announcement_reads', 'user_preferences', 'analytics_events', 'platform_waitlist'
+       )
+  LOOP
+    EXECUTE format(
+      'CREATE POLICY account_only_insert ON %I.%I AS RESTRICTIVE FOR INSERT TO authenticated '
+      'WITH CHECK ((SELECT public.is_real_account()))', r.schemaname, r.tablename);
+    EXECUTE format(
+      'CREATE POLICY account_only_update ON %I.%I AS RESTRICTIVE FOR UPDATE TO authenticated '
+      'USING ((SELECT public.is_real_account())) WITH CHECK ((SELECT public.is_real_account()))',
+      r.schemaname, r.tablename);
+    EXECUTE format(
+      'CREATE POLICY account_only_delete ON %I.%I AS RESTRICTIVE FOR DELETE TO authenticated '
+      'USING ((SELECT public.is_real_account()))', r.schemaname, r.tablename);
+  END LOOP;
+END;
+$$;
+
+-- 2. Functions that run with their owner's rights skip row policies. These
+--    triggers cover the tables such functions could write for a caller that has
+--    no role anywhere. INSERT only, and only on tables no ringside write touches.
+CREATE OR REPLACE FUNCTION private.require_account_for_write()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO ''
+AS $$
+BEGIN
+  IF coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) THEN
+    RAISE EXCEPTION 'Sign in with an account to do this' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.require_account_for_write() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER require_account_for_write
+  BEFORE INSERT ON public.people
+  FOR EACH ROW EXECUTE FUNCTION private.require_account_for_write();
+
+CREATE TRIGGER require_account_for_write
+  BEFORE INSERT ON public.clubs
+  FOR EACH ROW EXECUTE FUNCTION private.require_account_for_write();
+
+CREATE TRIGGER require_account_for_write
+  BEFORE INSERT ON public.support_tickets
+  FOR EACH ROW EXECUTE FUNCTION private.require_account_for_write();
+
+CREATE TRIGGER require_account_for_write
+  BEFORE INSERT ON public.calendar_feed_tokens
+  FOR EACH ROW EXECUTE FUNCTION private.require_account_for_write();
+
+-- A passcode session reports problems for its own show, which the function
+-- checks. A report that names no show needs an account.
+CREATE TRIGGER require_account_for_write
+  BEFORE INSERT ON public.operator_alerts
+  FOR EACH ROW
+  WHEN (NEW.source = 'report_show_day_problem' AND NEW.page_show_id IS NULL)
+  EXECUTE FUNCTION private.require_account_for_write();

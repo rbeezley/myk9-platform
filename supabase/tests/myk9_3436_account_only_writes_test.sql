@@ -1,0 +1,301 @@
+-- MYK9-3436: account-only writes require an account.
+-- Migration: 20261223204700_myk9_3436_account_only_writes.sql.
+--
+--   A. a passcode session (anonymous sign-in) is refused on the account-only paths
+--   B. the same session still scores at its show and reports a problem there
+--   C. a real account passes the paths section A refuses
+--   D. catalog: every write policy and every callable VOLATILE function is classified.
+--      A new one fails here until someone decides whether a passcode session may use it.
+--
+-- Fixtures roll back.
+
+BEGIN;
+
+CREATE FUNCTION pg_temp.act_as(p_uid uuid) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', p_uid::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', p_uid, 'role', 'authenticated', 'is_anonymous', false)::text, true);
+END;
+$$;
+
+CREATE FUNCTION pg_temp.act_as_passcode(p_uid uuid) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', p_uid::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', p_uid, 'role', 'authenticated', 'is_anonymous', true,
+    'app_metadata', jsonb_build_object(
+      'kind', 'ringside_passcode', 'show_id', '00000000-0000-0000-0000-000034360021',
+      'ringside_role', 'admin', 'passcode_generation', '2026-10-10T00:00:00Z'))::text, true);
+END;
+$$;
+
+-- Runs one statement and requires it to be refused for lack of permission.
+CREATE FUNCTION pg_temp.refused(p_label text, p_sql text) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS MYK9-3436 refused: %', p_label;
+    RETURN;
+  END;
+  RAISE EXCEPTION 'FAIL MYK9-3436: % was accepted', p_label;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION pg_temp.act_as(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION pg_temp.act_as_passcode(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION pg_temp.refused(text, text) TO authenticated;
+
+-- Users: ...101 a real account, ...102 a passcode session, ...103 an anonymous user that
+-- already holds a people row (so the refusal does not rest on the missing row alone).
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  is_super_admin, is_sso_user, is_anonymous
+) VALUES
+  ('00000000-0000-0000-0000-000034360101', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'myk9-3436-real@example.test', '', now(), now(), now(),
+   '{}', '{}', false, false, false),
+  ('00000000-0000-0000-0000-000034360102', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', NULL, '', NULL, now(), now(), '{}', '{}', false, false, true),
+  ('00000000-0000-0000-0000-000034360103', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', NULL, '', NULL, now(), now(), '{}', '{}', false, false, true);
+
+DELETE FROM public.people WHERE auth_user_id = '00000000-0000-0000-0000-000034360101';
+INSERT INTO public.people (id, first_name, last_name, auth_user_id) VALUES
+  ('00000000-0000-0000-0000-000034360013', 'Legacy', 'Anonymous',
+   '00000000-0000-0000-0000-000034360103');
+INSERT INTO public.people (id, first_name, last_name) VALUES
+  ('00000000-0000-0000-0000-000034360012', 'Dog', 'Owner');
+
+INSERT INTO public.clubs (id, name) VALUES
+  ('00000000-0000-0000-0000-000034360020', 'MYK9-3436 Club');
+INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status) VALUES
+  ('00000000-0000-0000-0000-000034360021', 'MYK9-3436 Show', 'AKC', current_date, current_date,
+   '00000000-0000-0000-0000-000034360020', 'published');
+INSERT INTO public.trials (id, show_id, name, date) VALUES
+  ('00000000-0000-0000-0000-000034360022', '00000000-0000-0000-0000-000034360021',
+   'MYK9-3436 Trial', current_date);
+INSERT INTO public.classes (id, trial_id, name, status) VALUES
+  ('00000000-0000-0000-0000-000034360023', '00000000-0000-0000-0000-000034360022',
+   'Container Novice', 'upcoming');
+INSERT INTO public.dogs (id, name, call_name, breed, owner_id) VALUES
+  ('00000000-0000-0000-0000-000034360024', 'Ring Dog', 'Ring Dog', 'Beagle',
+   '00000000-0000-0000-0000-000034360012');
+INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
+VALUES ('00000000-0000-0000-0000-000034360024', 'AKC (American Kennel Club)', 'SR34360001', true);
+INSERT INTO public.entries (
+  id, dog_id, class_id, show_id, trial_id, handler_id, entry_status, payment_status, entry_fee
+) VALUES
+  ('00000000-0000-0000-0000-000034360033', '00000000-0000-0000-0000-000034360024',
+   '00000000-0000-0000-0000-000034360023', '00000000-0000-0000-0000-000034360021',
+   '00000000-0000-0000-0000-000034360022', '00000000-0000-0000-0000-000034360012',
+   'confirmed', 'paid', 25);
+INSERT INTO public.show_passcodes (show_id, role, passcode_hash, created_at) VALUES
+  ('00000000-0000-0000-0000-000034360021', 'admin', 'myk9-3436-admin',
+   '2026-10-10T00:00:00Z');
+
+CREATE TEMPORARY TABLE myk9_3436 (version integer) ON COMMIT DROP;
+INSERT INTO myk9_3436 SELECT version FROM public.entries
+ WHERE id = '00000000-0000-0000-0000-000034360033';
+GRANT SELECT ON myk9_3436 TO authenticated;
+
+SET LOCAL ROLE authenticated;
+
+-- A. Refused.
+SELECT pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
+SELECT pg_temp.refused('creating a people row', $q$
+  INSERT INTO public.people (first_name, last_name, auth_user_id)
+  VALUES ('No', 'Account', '00000000-0000-0000-0000-000034360102') $q$);
+SELECT pg_temp.refused('starting a message thread', $q$
+  INSERT INTO public.show_message_threads (show_id, participant_id)
+  VALUES ('00000000-0000-0000-0000-000034360021', '00000000-0000-0000-0000-000034360102') $q$);
+SELECT pg_temp.refused('writing the activity log', $q$
+  INSERT INTO public.activity_log (action_type, description, actor_id)
+  VALUES ('note', 'x', '00000000-0000-0000-0000-000034360102') $q$);
+SELECT pg_temp.refused('opening a support ticket', $q$
+  SELECT public.create_support_ticket('00000000-0000-0000-0000-000034360102', 'x', '{}'::jsonb,
+    NULL, true, 'x') $q$);
+SELECT pg_temp.refused('paging with no show', $q$
+  SELECT public.report_show_day_problem('short_download', NULL) $q$);
+SELECT pg_temp.refused('issuing a calendar feed token', $q$
+  SELECT public.issue_calendar_feed_token('00000000-0000-0000-0000-000034360021') $q$);
+SELECT pg_temp.refused('requesting a club with no people row', $q$
+  SELECT public.request_new_club('MYK9-3436 No Row', '{"AKC":"1"}'::jsonb) $q$);
+
+SELECT pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360103');
+SELECT pg_temp.refused('requesting a club with a people row', $q$
+  SELECT public.request_new_club('MYK9-3436 With Row', '{"AKC":"1"}'::jsonb) $q$);
+SELECT pg_temp.refused('creating an exhibitor profile', $q$
+  INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
+  VALUES ('00000000-0000-0000-0000-000034360013', '00000000-0000-0000-0000-000034360103') $q$);
+
+-- B. The ringside flow.
+SELECT pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
+DO $$
+BEGIN
+  PERFORM public.ringside_update_entry(
+    '00000000-0000-0000-0000-000034360033',
+    jsonb_build_object('result_status', 'nq', 'is_scored', true, 'search_time_seconds', 0,
+      'total_faults', 0, 'scoring_completed_at', now(), 'points_earned', 0),
+    (SELECT version FROM myk9_3436));
+  IF public.report_show_day_problem('score_stuck', '00000000-0000-0000-0000-000034360021')
+     IS DISTINCT FROM 'reported' THEN
+    RAISE EXCEPTION 'FAIL MYK9-3436: a passcode session could not report a stuck score';
+  END IF;
+END;
+$$;
+
+RESET ROLE;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.entries
+                  WHERE id = '00000000-0000-0000-0000-000034360033' AND is_scored) THEN
+    RAISE EXCEPTION 'FAIL MYK9-3436: the passcode score was not saved';
+  END IF;
+  RAISE NOTICE 'PASS MYK9-3436 a passcode session still scores';
+END;
+$$;
+SET LOCAL ROLE authenticated;
+
+-- C. A real account passes.
+SELECT pg_temp.act_as('00000000-0000-0000-0000-000034360101');
+DO $$
+DECLARE
+  v_uid CONSTANT uuid := '00000000-0000-0000-0000-000034360101';
+  v_person uuid;
+BEGIN
+  INSERT INTO public.people (first_name, last_name, email, auth_user_id)
+  VALUES ('Real', 'Account', 'myk9-3436-real@example.test', v_uid);
+  SELECT id INTO STRICT v_person FROM public.people WHERE auth_user_id = v_uid;
+  INSERT INTO public.exhibitor_profiles (person_id, auth_user_id) VALUES (v_person, v_uid);
+  INSERT INTO public.show_message_threads (show_id, participant_id)
+  VALUES ('00000000-0000-0000-0000-000034360021', v_uid);
+  INSERT INTO public.activity_log (action_type, description, actor_id) VALUES ('note', 'x', v_uid);
+  PERFORM public.create_support_ticket(v_uid, 'x', '{}'::jsonb, NULL, false, 'x');
+  PERFORM public.report_show_day_problem('short_download', NULL);
+  PERFORM public.issue_calendar_feed_token('00000000-0000-0000-0000-000034360021');
+  PERFORM public.request_new_club('MYK9-3436 Real Club', '{"AKC":"3436"}'::jsonb);
+  RAISE NOTICE 'PASS MYK9-3436 a real account passes';
+END;
+$$;
+RESET ROLE;
+
+-- D1. Every write policy a signed-in session can reach is paired with a restriction, or
+--     is on the short list of tables a passcode session keeps.
+DO $$
+DECLARE
+  v_missing text;
+BEGIN
+  WITH writes AS (
+    SELECT p.schemaname, p.tablename, c.cmd
+      FROM pg_catalog.pg_policies p
+     CROSS JOIN LATERAL unnest(CASE WHEN p.cmd = 'ALL'
+                                    THEN ARRAY['INSERT', 'UPDATE', 'DELETE']
+                                    ELSE ARRAY[p.cmd] END) AS c(cmd)
+     WHERE p.schemaname IN ('public', 'storage')
+       AND p.cmd <> 'SELECT'
+       AND p.permissive = 'PERMISSIVE'
+       AND (coalesce(p.qual, 'false') <> 'false' OR coalesce(p.with_check, 'false') <> 'false')
+       AND p.roles && ARRAY['authenticated', 'public']::name[]
+  )
+  SELECT string_agg(DISTINCT w.schemaname || '.' || w.tablename || ' ' || w.cmd, ', ')
+    INTO v_missing
+    FROM writes w
+   WHERE w.tablename NOT IN (
+           'show_announcement_reads', 'user_preferences', 'analytics_events', 'platform_waitlist')
+     AND NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_policies r
+        WHERE r.schemaname = w.schemaname
+          AND r.tablename = w.tablename
+          AND r.cmd = w.cmd
+          AND r.permissive = 'RESTRICTIVE'
+          AND coalesce(r.with_check, r.qual) LIKE '%is_real_account%');
+  IF v_missing IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL MYK9-3436: unclassified write policies (add account_only_* restrictions, see the migration): %', v_missing;
+  END IF;
+  RAISE NOTICE 'PASS MYK9-3436 every write policy is classified';
+END;
+$$;
+
+-- D2. Every VOLATILE function a signed-in session can call either checks for an anonymous
+--     session itself or is listed below.
+DO $$
+DECLARE
+  -- A passcode session is meant to call these.
+  v_passcode CONSTANT text[] := ARRAY[
+    'clear_ringside_session_presence', 'merge_user_preferences', 'record_app_heartbeat',
+    'refresh_class_scoring_state_authorized', 'report_refused_score', 'report_show_day_problem',
+    'ringside_complete_stale_class', 'ringside_update_class', 'ringside_update_entry',
+    'unfollow_club_by_token', 'upsert_ringside_session'
+  ];
+  -- Closed to a passcode session: each needs a people row or a role, which an anonymous
+  -- user cannot get, or writes only to a table guarded by require_account_for_write.
+  -- Before adding a name, confirm one of those is true.
+  v_account CONSTANT text[] := ARRAY[
+    'add_club_admin_by_email', 'add_to_waitlist', 'admin_grant_entitlement',
+    'admin_revoke_entitlement', 'approve_club_membership_request', 'approve_club_role_request',
+    'approve_role_request', 'approve_show_payout', 'assign_armband',
+    'begin_or_reconcile_premium_publish', 'cancel_own_entry_class_change',
+    'clear_class_judge_sign_off', 'clear_class_results_verified', 'clear_flagged_pull',
+    'clear_my_sms_consent', 'confirm_operator_page_test', 'copy_club_committee_to_show',
+    'count_blocking_entries_by_dog', 'create_dog_with_registrations', 'create_or_reuse_club',
+    'create_role_with_permissions', 'create_show_managed_dog', 'create_show_managed_person',
+    'create_show_with_children', 'create_support_ticket', 'delete_show_managed_person',
+    'deny_club_membership_request', 'deny_club_role_request', 'deny_role_request',
+    'dismiss_substitute_judge_email_offer', 'fill_entry_owner_address', 'force_delete_dog',
+    'get_judge_day_capacity', 'get_show_access_codes', 'get_show_email_content', 'grant_club_admin',
+    'grant_club_secretary', 'grant_show_official', 'hard_delete_show', 'hold_show_payout',
+    'insert_show_passcodes', 'issue_calendar_feed_token', 'mark_class_results_verified',
+    'mark_classes_judge_signed_off', 'mark_enrollment_paid_online', 'mark_refused_score_handled',
+    'move_show_trial_days', 'move_up_entry', 'promote_waitlist_entry', 'publish_premium_artifact',
+    'queue_substitute_judge_emails', 'recompute_entry_handler_junior_flags',
+    'reconcile_cart_closed_classes', 'record_enrollment_payment', 'record_entry_desk_refund',
+    'record_waiver_acceptances', 'regenerate_judge_passcode', 'regenerate_show_passcodes',
+    'replace_judge_qualifications', 'replace_show_committee', 'request_entry_draw',
+    'request_new_club', 'request_own_entry_class_change', 'reserve_operator_support_query',
+    'resolve_operator_alert', 'restore_class', 'restore_club', 'restore_dog', 'restore_entry',
+    'restore_person', 'restore_show', 'restore_trial', 'retire_club_waiver',
+    'reverse_move_up_entry', 'review_club_access_request', 'revoke_calendar_feed_token',
+    'revoke_club_admin', 'revoke_club_secretary', 'revoke_show_official',
+    'ringside_containment_rearm', 'run_entry_draw', 'run_system_health_check_now',
+    'save_club_waiver', 'self_checkin_entry', 'send_waitlist_offer_message', 'set_class_judge',
+    'set_class_tie_order', 'set_club_authorization', 'set_club_follow_enabled',
+    'set_entry_refund_decision', 'set_judge_affiliation', 'set_judge_day_capacity',
+    'set_my_judge_numbers', 'set_my_notification_preferences', 'set_own_premium',
+    'set_show_exhibitor_note', 'set_show_official_mailing_address', 'set_show_online_entries',
+    'set_show_waivers', 'soft_delete_class', 'soft_delete_club', 'soft_delete_dog',
+    'soft_delete_entry', 'soft_delete_person', 'soft_delete_show', 'soft_delete_trial',
+    'submit_club_membership_request', 'submit_role_request', 'submit_show_entries',
+    'submit_signup_role_requests', 'unfollow_club', 'unpublish_premium', 'update_entry_handler',
+    'update_entry_handler_for_entry_management', 'update_own_entry_jump_height',
+    'update_person_details', 'update_person_details_versioned', 'update_role_with_permissions',
+    'update_show_style', 'withdraw_entry_draw_request', 'withdraw_own_entry',
+    'withdraw_result_submission'
+  ];
+  v_unknown text;
+BEGIN
+  SELECT string_agg(p.proname, ', ' ORDER BY p.proname)
+    INTO v_unknown
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'public'
+     AND p.provolatile = 'v'
+     AND p.prorettype <> 'trigger'::pg_catalog.regtype
+     AND pg_catalog.has_function_privilege('authenticated', p.oid, 'execute')
+     AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
+                      WHERE d.objid = p.oid AND d.deptype = 'e')
+     AND p.prosrc !~* 'is_real_account|is_anonymous'
+     AND p.proname <> ALL (v_passcode || v_account);
+  IF v_unknown IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL MYK9-3436: unclassified functions: %', v_unknown;
+  END IF;
+  RAISE NOTICE 'PASS MYK9-3436 every callable function is classified';
+END;
+$$;
+
+ROLLBACK;

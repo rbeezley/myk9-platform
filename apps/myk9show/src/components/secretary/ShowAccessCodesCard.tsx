@@ -20,6 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { friendlyDbError, isPermissionDbError } from '@/utils/friendlyDbError';
 import { JudgeNewCodeButton } from './JudgeNewCodeButton';
 import { printShowAccessSlip } from './printShowAccessSlip';
+import { SignInPauseNotice } from './SignInPauseNotice';
 import { rowsFromProvidedPasscodes, rowsFromRetrievedCodes } from './accessCodeRows';
 import { useShowAccessCodes } from './useShowAccessCodes';
 
@@ -116,7 +117,12 @@ function RegenerateButton({
 }
 
 export function ShowAccessCodesCard({ showId, ...props }: ShowAccessCodesCardProps) {
-  return <ShowAccessCodesCardForShow key={showId} showId={showId} {...props} />;
+  return (
+    <>
+      {props.canRegenerate && <SignInPauseNotice key={`pause-${showId}`} showId={showId} />}
+      <ShowAccessCodesCardForShow key={showId} showId={showId} {...props} />
+    </>
+  );
 }
 
 function ShowAccessCodesCardForShow({

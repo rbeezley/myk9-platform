@@ -9,19 +9,13 @@ const source = readFileSync(
 );
 
 describe('validate-passcode rate-limit integration', () => {
-  it('runs the fail-closed orchestration seam before passcode validation', () => {
-    expect(source).toContain("from './rateLimitGate.ts'");
-
-    const gate = source.indexOf('enforcePasscodeRateLimit({');
-    const validation = source.indexOf("supabaseClient.rpc('validate_passcode'");
-
-    expect(gate).toBeGreaterThan(-1);
-    expect(validation).toBeGreaterThan(gate);
-    expect(source).not.toContain('Continue without rate limiting');
+  it('checks a passcode only through the limiting database call', () => {
+    expect(source).toContain("from './signInGate.ts'");
+    expect(source).toContain("rpc('attempt_passcode_sign_in'");
+    expect(source).not.toContain("rpc('validate_passcode'");
   });
 
   it('does not log submitted passcode material', () => {
-    expect(source).not.toContain('prefix: ${passcodePrefix}');
-    expect(source).not.toMatch(/console\.(?:log|error|warn)\([^\n]*passcodePrefix/);
+    expect(source).not.toMatch(/console\.\w+\([^\n]*\$\{passcode/);
   });
 });

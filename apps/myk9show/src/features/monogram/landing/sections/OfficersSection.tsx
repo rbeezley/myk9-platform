@@ -40,7 +40,6 @@ export function OfficersSection({ officers, secretaryName, secretaryEmail }: Off
   return (
     <section className="mg-section">
       <MonogramSectionHead
-        numeral="vi"
         eyebrow="The committee"
         title={
           <>
@@ -76,10 +75,8 @@ export function OfficersSection({ officers, secretaryName, secretaryEmail }: Off
             <div
               style={{
                 fontFamily: MONOGRAM_BODY_FAMILY,
-                fontSize: 11,
-                fontWeight: 500,
-                letterSpacing: '0.32em',
-                textTransform: 'uppercase',
+                fontSize: 15,
+                fontWeight: 700,
                 color: monogramColors.bronze,
                 marginBottom: 8,
               }}

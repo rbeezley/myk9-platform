@@ -20,22 +20,23 @@ export const monogramColors = {
   ink: '#1c1815',
   /** Body prose — slightly softer than ink so long copy reads less aggressive. */
   soft: '#3a342c',
-  /** Accent / italic highlights / monogram on paper. 5.11:1 on paper,
-   *  4.71:1 on paperDeep — passes WCAG AA for the 11px small-caps labels and
-   *  credentials it drives (was #8a6938 = 4.37/4.02, sub-AA). */
-  bronze: '#7d5f30',
+  /** Labels, ornaments and italic highlights. Darkened for the approved design (MYK9-3400):
+   *  small labels read on both papers. */
+  bronze: '#664a1f',
   /** Brighter bronze used on hover/active states and gradient stops. */
   bronzeLight: '#b08948',
   /** Warm gold accent used on the dark Final CTA band where bronze loses contrast. */
   leaf: '#c9a14b',
   /** Italic muted text, captions, labels — slightly cooler than bronze. */
   quill: '#5a4f3e',
-  /** Subtle dividers, dotted underlines, small-caps meta labels. 5.03:1 on
-   *  paper, 4.64:1 on paperDeep — passes AA (was #7a6f5e = 4.26/3.92, sub-AA). */
-  mute: '#6e6452',
+  /** Subtle meta text. */
+  mute: '#4a4236',
   /** Off-page background — preview-only. */
   paperDark: '#d4ccba',
 } as const;
+
+/** The club color when neither the show nor the club has one (MYK9-3400). */
+export const MONOGRAM_CLUB_COLOR = '#2b3a55';
 
 export type MonogramColorToken = keyof typeof monogramColors;
 
@@ -49,7 +50,6 @@ export const monogramSpacing = {
   /** Card border stroke. */
   cardBorder: 1,
   /** Hero monogram bleed size (px). */
-  heroMonogramSize: 640,
   /** Welcome aside card monogram size (px). */
   cardMonogramSize: 280,
   /** Footer monogram size (px) — solid, not embossed. */
@@ -57,7 +57,6 @@ export const monogramSpacing = {
   /** Judge card monogram size (px) — solid bronze. */
   judgeMonogramSize: 64,
   /** Inline nav monogram size (px) — solid ink, no emboss. */
-  navMonogramSize: 32,
 } as const;
 
 /**

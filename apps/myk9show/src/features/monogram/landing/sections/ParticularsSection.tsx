@@ -100,9 +100,8 @@ export function ParticularsSection({
   if (rows.length === 0) return null;
 
   return (
-    <section className="mg-section">
+    <section className="mg-section" id="particulars">
       <MonogramSectionHead
-        numeral="ii"
         eyebrow="Trial particulars"
         title={
           <>
@@ -131,10 +130,8 @@ export function ParticularsSection({
             <span
               style={{
                 fontFamily: MONOGRAM_BODY_FAMILY,
-                fontSize: 11,
-                fontWeight: 500,
-                letterSpacing: '0.32em',
-                textTransform: 'uppercase',
+                fontSize: 15,
+                fontWeight: 700,
                 color: monogramColors.bronze,
               }}
             >

@@ -63,23 +63,17 @@ describe('MonogramEntryBlankDocument', () => {
     expect(screen.getByTestId('pdf-document')).toBeTruthy();
   });
 
-  it('renders the embossed-monogram bleed letters derived from the club name', () => {
+  it("sets the club's initials in the lockup when it has no logo", () => {
     const props = buildEntryBlankProps(BASE_OPTS);
     render(<MonogramEntryBlankDocument {...props} />);
-    // Bexar County Kennel Club → "BCK" — appears both in header (56pt) and
-    // bleed (540pt). Both should be present.
-    const matches = screen.getAllByText('BCK');
-    expect(matches.length).toBeGreaterThanOrEqual(2);
+    // Bexar County Kennel Club → "BCKC"
+    expect(screen.getByText('BCKC')).toBeTruthy();
   });
 
-  it('renders lowercase-roman folios (i, ii, iii, iv, v) in section headers', () => {
+  it("prints the club's logo instead of the initials", () => {
     const props = buildEntryBlankProps(BASE_OPTS);
-    render(<MonogramEntryBlankDocument {...props} />);
-    expect(screen.getByText('i')).toBeTruthy();
-    expect(screen.getByText('ii')).toBeTruthy();
-    expect(screen.getByText('iii')).toBeTruthy();
-    expect(screen.getByText('iv')).toBeTruthy();
-    expect(screen.getByText('v')).toBeTruthy();
+    render(<MonogramEntryBlankDocument {...props} logoUrl="data:image/png;base64,AAAA" />);
+    expect(screen.queryByText('BCKC')).toBeNull();
   });
 
   it('renders the show title in the header', () => {

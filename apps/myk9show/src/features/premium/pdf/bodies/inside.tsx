@@ -41,14 +41,20 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
     { label: 'Pre-entry fee', amount: preEntry },
     ...(dayOf !== null ? [{ label: 'Day-of fee', amount: dayOf }] : []),
   ];
+  // MYK9-3400: Monogram rules its boxes above and below only.
+  const monogram = facts.style === 'monogram';
   const box = {
     flex: 1,
-    borderWidth: 1,
+    ...(monogram ? { borderTopWidth: 1, borderBottomWidth: 1 } : { borderWidth: 1 }),
     borderColor: tokens.secondaryColor,
     padding: 8,
     alignItems: 'center' as const,
   };
-  const label = { fontSize: 8, fontWeight: 700 as const, color: tokens.accentColor };
+  const label = {
+    fontSize: 8,
+    fontWeight: 700 as const,
+    color: monogram ? tokens.secondaryColor : tokens.accentColor,
+  };
   return (
     <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }} wrap={false}>
       {fees.map(fee => (

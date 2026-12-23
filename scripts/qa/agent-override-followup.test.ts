@@ -34,6 +34,7 @@ const input = (lines: string[], over: Record<string, unknown> = {}) => ({
   deferredReview: 'MYK9-9001',
   files: FILES,
   comments: [...earlier, ...latest(lines)],
+  coversPr: () => true,
   ...over,
 });
 const TWO = ['- [P2][test] **Weak assertion** — x', '- [P3][edge] **Empty list** — y'];

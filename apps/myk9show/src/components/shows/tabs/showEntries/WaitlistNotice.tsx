@@ -6,6 +6,8 @@
  */
 
 import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { MY_WAITLIST_KEY } from '@/hooks/queries/useMyWaitlistEntries';
 import { Button } from '@/components/ui/button';
 import { UnconfirmedReadNotice } from '@/pages/MyEntriesPage/modules/UnconfirmedReadNotice';
 import { useShowWaitlist } from './useShowWaitlist';
@@ -18,6 +20,9 @@ export function WaitlistNotice({
   holdsSpot?: boolean;
 }) {
   const { places, error, retry } = useShowWaitlist(showId);
+  const queryClient = useQueryClient();
+  // My Shows acts on these rows, so it must not open on a cached copy of them.
+  const rereadWaitlist = () => void queryClient.invalidateQueries({ queryKey: MY_WAITLIST_KEY });
   return (
     <>
       {error && (
@@ -36,7 +41,9 @@ export function WaitlistNotice({
             Your waitlist status for this show is on My Shows.
           </p>
           <Button asChild variant="outline" className="min-h-11">
-            <Link to="/exhibitor/entries">View on My Shows</Link>
+            <Link to="/exhibitor/entries" onClick={rereadWaitlist}>
+              View on My Shows
+            </Link>
           </Button>
         </section>
       )}

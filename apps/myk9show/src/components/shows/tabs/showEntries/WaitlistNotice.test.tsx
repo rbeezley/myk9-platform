@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { MY_WAITLIST_KEY } from '@/hooks/queries/useMyWaitlistEntries';
 import { render } from '@/test/utils/testUtils';
 import { WaitlistNotice } from './WaitlistNotice';
 
@@ -33,6 +35,17 @@ describe('WaitlistNotice (MYK9-3365)', () => {
       '/exhibitor/entries'
     );
     expect(screen.queryByRole('button', { name: /pay|decline/i })).not.toBeInTheDocument();
+  });
+
+  it('makes My Shows read the wait list again, not serve its cache', () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    mocks.places = [{ id: 'w-1', status: 'offered' }];
+    render(<WaitlistNotice showId="show-1" />);
+
+    fireEvent.click(screen.getByRole('link', { name: 'View on My Shows' }));
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: MY_WAITLIST_KEY });
+    invalidate.mockRestore();
   });
 
   it('says so when the wait list could not be read', () => {

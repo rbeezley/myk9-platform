@@ -1,0 +1,193 @@
+-- MYK9-3438: a judge assignment's show must match its class and trial.
+--
+--   A. the table refuses another show's class or trial, on insert and on update, and still
+--      accepts the show's own
+--   B. with a mismatched row already stored, no class-based check treats it as an assignment
+--   C. the correctly assigned judge still writes the class and its entries
+--
+-- Fixtures roll back. Runs only in CI.
+
+begin;
+
+insert into public.people (id, first_name, last_name, auth_user_id) values
+  ('00000000-0000-0000-0000-000003438011', 'Sara', 'SecretaryA', '00000000-0000-0000-0000-000003438101'),
+  ('00000000-0000-0000-0000-000003438012', 'Judy', 'JudgeB', '00000000-0000-0000-0000-000003438102'),
+  ('00000000-0000-0000-0000-000003438013', 'Plain', 'Owner', '00000000-0000-0000-0000-000003438103');
+
+insert into public.clubs (id, name) values
+  ('00000000-0000-0000-0000-000003438021', 'MYK9-3438 Club A'),
+  ('00000000-0000-0000-0000-000003438022', 'MYK9-3438 Club B');
+insert into public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+select '00000000-0000-0000-0000-000003438011', r.id, '00000000-0000-0000-0000-000003438021',
+       true, '00000000-0000-0000-0000-000003438101'
+  from public.roles r where r.name = 'secretary';
+
+insert into public.shows (id, name, organization, start_date, end_date, club_id, status) values
+  ('00000000-0000-0000-0000-000003438031', 'MYK9-3438 Show A', 'AKC', current_date, current_date,
+   '00000000-0000-0000-0000-000003438021', 'published'),
+  ('00000000-0000-0000-0000-000003438032', 'MYK9-3438 Show B', 'AKC', current_date, current_date,
+   '00000000-0000-0000-0000-000003438022', 'published');
+insert into public.trials (id, show_id, name, date) values
+  ('00000000-0000-0000-0000-000003438041', '00000000-0000-0000-0000-000003438031', 'Trial A', current_date),
+  ('00000000-0000-0000-0000-000003438042', '00000000-0000-0000-0000-000003438032', 'Trial B', current_date);
+insert into public.classes (id, trial_id, name, status) values
+  ('00000000-0000-0000-0000-000003438051', '00000000-0000-0000-0000-000003438041', 'A Container', 'upcoming'),
+  ('00000000-0000-0000-0000-000003438052', '00000000-0000-0000-0000-000003438042', 'B Interior', 'upcoming');
+
+insert into public.dogs (id, name, call_name, breed, owner_id) values
+  ('00000000-0000-0000-0000-000003438061', 'Dog', 'Dog', 'Beagle', '00000000-0000-0000-0000-000003438013');
+insert into public.dog_registrations (dog_id, organization, registration_number, is_primary)
+values ('00000000-0000-0000-0000-000003438061', 'AKC (American Kennel Club)', 'SR34380001', true);
+insert into public.entries (
+  id, dog_id, class_id, show_id, trial_id, handler_id, entry_status, payment_status, entry_fee
+) values
+  ('00000000-0000-0000-0000-000003438071', '00000000-0000-0000-0000-000003438061',
+   '00000000-0000-0000-0000-000003438052', '00000000-0000-0000-0000-000003438032',
+   '00000000-0000-0000-0000-000003438042', '00000000-0000-0000-0000-000003438013',
+   'confirmed', 'paid', 25);
+
+create or replace function pg_temp.as_account(p_uid uuid) returns void language sql as $$
+  select set_config('request.jwt.claim.sub', p_uid::text, true),
+         set_config('request.jwt.claims',
+           jsonb_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+$$;
+-- Runs one statement and returns 'ok' or its SQLSTATE.
+create or replace function pg_temp.attempt(p_sql text) returns text language plpgsql as $$
+begin
+  execute p_sql;
+  return 'ok';
+exception when others then
+  return sqlstate;
+end;
+$$;
+create or replace function pg_temp.expect(p_label text, p_sql text, p_state text)
+returns void language plpgsql as $$
+declare
+  v_state text := pg_temp.attempt(p_sql);
+begin
+  if v_state is distinct from p_state then
+    raise exception 'FAIL %: expected %, got %', p_label, p_state, v_state;
+  end if;
+  raise notice 'PASS %', p_label;
+end;
+$$;
+grant execute on function pg_temp.as_account(uuid) to authenticated;
+grant execute on function pg_temp.attempt(text) to authenticated;
+grant execute on function pg_temp.expect(text, text, text) to authenticated;
+
+-- ===========================================================================
+-- A. The table refuses a mismatched row.
+-- ===========================================================================
+set local role authenticated;
+select pg_temp.as_account('00000000-0000-0000-0000-000003438101');
+
+select pg_temp.expect('A.1 another show''s class is refused', $q$
+  insert into public.judge_assignments (person_id, show_id, class_id, status) values
+    ('00000000-0000-0000-0000-000003438011', '00000000-0000-0000-0000-000003438031',
+     '00000000-0000-0000-0000-000003438052', 'invited')$q$, '23514');
+select pg_temp.expect('A.2 another show''s trial is refused', $q$
+  insert into public.judge_assignments (person_id, show_id, trial_id, status) values
+    ('00000000-0000-0000-0000-000003438011', '00000000-0000-0000-0000-000003438031',
+     '00000000-0000-0000-0000-000003438042', 'invited')$q$, '23514');
+select pg_temp.expect('A.3 the show''s own class and trial are accepted', $q$
+  insert into public.judge_assignments (id, person_id, show_id, trial_id, class_id, status) values
+    ('00000000-0000-0000-0000-000003438081', '00000000-0000-0000-0000-000003438011',
+     '00000000-0000-0000-0000-000003438031', '00000000-0000-0000-0000-000003438041',
+     '00000000-0000-0000-0000-000003438051', 'invited')$q$, 'ok');
+select pg_temp.expect('A.4 update to another show''s class is refused', $q$
+  update public.judge_assignments set class_id = '00000000-0000-0000-0000-000003438052'
+   where id = '00000000-0000-0000-0000-000003438081'$q$, '23514');
+select pg_temp.expect('A.5 update to another show''s trial is refused', $q$
+  update public.judge_assignments set trial_id = '00000000-0000-0000-0000-000003438042'
+   where id = '00000000-0000-0000-0000-000003438081'$q$, '23514');
+
+select pg_temp.expect('A.6 staff cannot store a row with no show', $q$
+  insert into public.judge_assignments (person_id, show_id, class_id, status) values
+    ('00000000-0000-0000-0000-000003438011', null,
+     '00000000-0000-0000-0000-000003438052', 'invited')$q$, '42501');
+
+reset role;
+delete from public.judge_assignments where id = '00000000-0000-0000-0000-000003438081';
+
+-- ===========================================================================
+-- B. A row stored before the trigger grants nothing.
+-- ===========================================================================
+alter table public.judge_assignments disable trigger judge_assignments_require_same_show;
+insert into public.judge_assignments (person_id, show_id, class_id, status) values
+  ('00000000-0000-0000-0000-000003438011', '00000000-0000-0000-0000-000003438031',
+   '00000000-0000-0000-0000-000003438052', 'invited');
+alter table public.judge_assignments enable trigger judge_assignments_require_same_show;
+
+select pg_temp.as_account('00000000-0000-0000-0000-000003438101');
+
+do $$
+begin
+  if private.can_judge_score_show('00000000-0000-0000-0000-000003438032',
+                                  '00000000-0000-0000-0000-000003438052') then
+    raise exception 'FAIL B.1 class check accepted a mismatched assignment';
+  end if;
+  if private.can_judge_score_show('00000000-0000-0000-0000-000003438032') then
+    raise exception 'FAIL B.2 show check accepted a mismatched assignment';
+  end if;
+  if public._ringside_judge_in_scope('00000000-0000-0000-0000-000003438052',
+                                     '00000000-0000-0000-0000-000003438011') then
+    raise exception 'FAIL B.3 passcode scope accepted a mismatched assignment';
+  end if;
+  if (select '00000000-0000-0000-0000-000003438052'::uuid = any(c.assigned_class_ids)
+        from private.entry_results_caller_context() c) is distinct from false then
+    raise exception 'FAIL B.4 results context lists a mismatched class';
+  end if;
+  raise notice 'PASS B.1-B.4';
+end;
+$$;
+
+set local role authenticated;
+select pg_temp.expect('B.5 ringside_update_entry refuses', $q$
+  select public.ringside_update_entry('00000000-0000-0000-0000-000003438071',
+    '{"is_scored": true, "result_status": "nq", "search_time_seconds": 42}'::jsonb, null)$q$, '42501');
+select pg_temp.expect('B.6 ringside_update_class refuses', $q$
+  select public.ringside_update_class('00000000-0000-0000-0000-000003438052',
+    '{"start_time": "09:00"}'::jsonb, null)$q$, '42501');
+select pg_temp.expect('B.7 ringside_complete_stale_class refuses', $q$
+  select public.ringside_complete_stale_class('00000000-0000-0000-0000-000003438052', '{}'::uuid[])$q$,
+  '42501');
+select pg_temp.expect('B.8 refresh_class_scoring_state_authorized refuses', $q$
+  select public.refresh_class_scoring_state_authorized('00000000-0000-0000-0000-000003438052')$q$,
+  '42501');
+reset role;
+
+-- ===========================================================================
+-- C. The correctly assigned judge still works.
+-- ===========================================================================
+insert into public.judge_assignments (person_id, show_id, trial_id, class_id, status, confirmed_at) values
+  ('00000000-0000-0000-0000-000003438012', '00000000-0000-0000-0000-000003438032',
+   '00000000-0000-0000-0000-000003438042', '00000000-0000-0000-0000-000003438052', 'confirmed', now());
+
+set local role authenticated;
+select pg_temp.as_account('00000000-0000-0000-0000-000003438102');
+select pg_temp.expect('C.1 assigned judge scores an entry', $q$
+  select public.ringside_update_entry('00000000-0000-0000-0000-000003438071',
+    '{"is_scored": true, "result_status": "nq", "search_time_seconds": 42,
+      "disqualification_reason": "Incorrect Call"}'::jsonb, null)$q$, 'ok');
+select pg_temp.expect('C.2 assigned judge updates the class', $q$
+  select public.ringside_update_class('00000000-0000-0000-0000-000003438052',
+    '{"start_time": "09:00"}'::jsonb, null)$q$, 'ok');
+select pg_temp.expect('C.3 assigned judge refreshes scoring state', $q$
+  select public.refresh_class_scoring_state_authorized('00000000-0000-0000-0000-000003438052')$q$, 'ok');
+reset role;
+
+do $$
+begin
+  if (select result_status from public.entries where id = '00000000-0000-0000-0000-000003438071')
+       is distinct from 'nq' then
+    raise exception 'FAIL C.4 the judge''s score was not saved';
+  end if;
+  if (select '00000000-0000-0000-0000-000003438052'::uuid = any(c.assigned_class_ids)
+        from private.entry_results_caller_context() c) is distinct from true then
+    raise exception 'FAIL C.5 results context omits the judge''s class';
+  end if;
+  raise notice 'PASS C.4-C.5';
+end;
+$$;
+
+rollback;

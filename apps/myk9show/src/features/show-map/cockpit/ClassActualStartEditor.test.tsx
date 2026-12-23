@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { render } from '@/test/utils/testUtils';
@@ -171,7 +171,8 @@ describe('ClassActualStartEditor', () => {
     expect(document.body).toHaveFocus();
     rejectWrite(new Error('device write failed'));
     await screen.findByRole('alert');
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+    // The alert shows before the effect that moves focus has run, so wait for the focus itself.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus());
     await user.keyboard('{Enter}');
     expect(await screen.findByText('Saved on this device')).toBeVisible();
     expect(updateClass).toHaveBeenCalledTimes(2);

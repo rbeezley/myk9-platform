@@ -47,6 +47,16 @@ export function coverLogo({ data }: CoverContext): string | null {
   return /^data:image\/(png|jpe?g);/i.test(url) ? url : null;
 }
 
+/**
+ * The club's cover photo, when the PDF can draw it. It decodes PNG and JPEG only, so a WebP
+ * upload gets the cover's own artwork rather than an empty panel.
+ */
+export function coverPhoto({ data }: CoverContext): string | null {
+  const url = data.supplemental.coverImageUrl?.trim() ?? '';
+  if (url.startsWith('data:')) return /^data:image\/(png|jpe?g);/i.test(url) ? url : null;
+  return url && !/\.webp($|[?#])/i.test(url) ? url : null;
+}
+
 /** The title's size, shrunk so the longest word of the show name never breaks or runs off. */
 export function coverTitleSize(name: string, max: number, columnWidth: number): number {
   const longest = Math.max(1, ...name.split(/\s+/).map(word => word.length));

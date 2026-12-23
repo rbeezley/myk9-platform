@@ -4,6 +4,7 @@ import {
   coverDateBlock,
   coverFactRows,
   coverLogo,
+  coverPhoto,
   coverTitleSize,
   trialCountLabel,
 } from './coverFacts';
@@ -40,7 +41,7 @@ export function renderPosterCover(ctx: CoverContext) {
   const sport = getRegistrySportName(org);
   const paper = ctx.inkSaver ? WHITE : PAPER;
   const logo = coverLogo(ctx);
-  const photo = data.supplemental.coverImageUrl?.trim() || null;
+  const photo = coverPhoto(ctx);
   const count = trialCountLabel(ctx);
   const date = coverDateBlock(data.show.startDate, data.show.endDate);
   const rows = coverFactRows(ctx).filter(row => row.label !== 'Enter' && row.label !== 'Dates');

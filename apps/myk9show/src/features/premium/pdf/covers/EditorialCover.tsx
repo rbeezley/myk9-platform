@@ -6,6 +6,7 @@ import {
   coverDateBlock,
   coverFactRows,
   coverLogo,
+  coverPhoto,
   coverTitleSize,
   trialCountLabel,
 } from './coverFacts';
@@ -22,7 +23,7 @@ export function renderEditorialCover(ctx: CoverContext) {
   const { t, data, facts, dateRange, org, venue } = ctx;
   const fallback = composeTagline(dateRange, venue);
   const welcome = pickWelcome(readWelcome(data), fallback);
-  const coverImageUrl = data.supplemental.coverImageUrl?.trim() || null;
+  const coverImageUrl = coverPhoto(ctx);
   const sport = getRegistrySportName(org);
   const gold = ctx.inkSaver ? t.secondaryColor : GOLD;
   const panel = ctx.inkSaver ? '#ffffff' : PANEL;

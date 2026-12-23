@@ -18,12 +18,15 @@ interface MyEntriesTabProps {
   showId: string;
   canonicalEntries?: readonly SubmittedEntryDbRow[] | undefined;
   entryDataState?: SubmittedEntryReadState;
+  /** The page knows of a place or an offer, even when the wait-list read does not. */
+  holdsWaitlistSpot?: boolean;
 }
 
 export function MyEntriesTab({
   showId,
   canonicalEntries,
   entryDataState = 'ready',
+  holdsWaitlistSpot = false,
 }: MyEntriesTabProps) {
   const navigate = useNavigate();
   const loadEntries = useEntryStore(s => s.loadEntries);
@@ -46,7 +49,7 @@ export function MyEntriesTab({
   if (isError) {
     return (
       <div className="py-12 text-center space-y-4">
-        <WaitlistNotice showId={showId} />
+        <WaitlistNotice showId={showId} holdsSpot={holdsWaitlistSpot} />
         <p className="text-muted-foreground">
           Failed to load your entries. Please check your connection.
         </p>
@@ -65,7 +68,8 @@ export function MyEntriesTab({
 
   // A place in line is not an entry, but it is why this person is here.
   if (allEntries.length === 0) {
-    if (waitlistPlaces.length > 0 || waitlistError) return <WaitlistNotice showId={showId} />;
+    if (holdsWaitlistSpot || waitlistPlaces.length > 0 || waitlistError)
+      return <WaitlistNotice showId={showId} holdsSpot={holdsWaitlistSpot} />;
     return (
       <EmptyState
         icon={Search}
@@ -125,7 +129,7 @@ export function MyEntriesTab({
         </Button>
       </div>
 
-      <WaitlistNotice showId={showId} />
+      <WaitlistNotice showId={showId} holdsSpot={holdsWaitlistSpot} />
 
       <ShowDogEntries
         showId={showId}

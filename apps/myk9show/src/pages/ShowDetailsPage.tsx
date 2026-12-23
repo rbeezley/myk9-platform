@@ -260,7 +260,8 @@ const ShowDetailsPage: React.FC = () => {
     error: waitlistError,
     retry: retryWaitlist,
   } = useShowWaitlist(showId_ ?? '');
-  const hasWaitlistPlace = waitlistPlaces.length > 0;
+  const hasWaitlistPlace =
+    waitlistPlaces.length > 0 || submittedEntryProjection.hasOpenWaitlistOffer;
   const hasRingsideAccess = useHasRingsideStaffAccess(id, actualCurrentShow?.clubId);
   const requestedTab = searchParams.get('tab');
   const entryDogId = readEntryDogId(searchParams);

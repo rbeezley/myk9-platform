@@ -45,7 +45,7 @@ describe('summarizeEntries (MYK9-3365)', () => {
     const summary = summarizeEntries([cls(EntryStatus.ACCEPTED)], 0, 'offer-open');
 
     expect(summary?.steps[0]).toMatchObject({
-      detail: 'See My Shows for your offered spot.',
+      detail: 'See My Shows for your waitlist offer.',
       done: false,
     });
   });

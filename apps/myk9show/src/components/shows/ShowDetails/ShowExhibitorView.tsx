@@ -208,6 +208,7 @@ export function ShowExhibitorView({
                 showId={show.id}
                 canonicalEntries={tabs.exhibitorEntryRows}
                 entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}
+                holdsWaitlistSpot={hasWaitlistPlace}
               />
             </TabsContent>
           )}

@@ -21,7 +21,9 @@ describe('WaitlistNotice (MYK9-3365)', () => {
     mocks.places = [{ id: 'w-1', status: 'offered' }];
     render(<WaitlistNotice showId="show-1" />);
 
-    expect(screen.getByText('You have been offered a spot in this show.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Your waitlist offer for this show is on My Shows.')
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View on My Shows' })).toHaveAttribute(
       'href',
       '/exhibitor/entries?waitlistOffer=w-1'
@@ -35,6 +37,14 @@ describe('WaitlistNotice (MYK9-3365)', () => {
 
     expect(
       screen.getByText('You are on the waitlist for 1 class in this show.')
+    ).toBeInTheDocument();
+  });
+
+  it('still says there is an offer when the wait list has not answered', () => {
+    render(<WaitlistNotice showId="show-1" holdsSpot />);
+
+    expect(
+      screen.getByText('Your waitlist offer for this show is on My Shows.')
     ).toBeInTheDocument();
   });
 

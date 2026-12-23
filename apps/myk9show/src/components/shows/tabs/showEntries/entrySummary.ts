@@ -34,7 +34,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 function paymentStep(money: ShowMoneyKind | 'offer-open'): SummaryStep {
   if (money === 'offer-open') {
-    return { title: 'Payment', detail: 'See My Shows for your offered spot.', done: false };
+    return { title: 'Payment', detail: 'See My Shows for your waitlist offer.', done: false };
   }
   if (money === 'settled') {
     return { title: 'Payment', detail: 'Nothing is due online.', done: true };

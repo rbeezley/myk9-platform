@@ -47,7 +47,10 @@ import { useShowDogData } from './useShowDogData';
 import { useShowWaitlist } from './useShowWaitlist';
 import { EntrySummaryPanel } from './EntrySummaryPanel';
 import { isBeforeShowDays, summarizeEntries } from './entrySummary';
-import { hasOpenWaitlistOffer } from '@/pages/MyEntriesPage/modules/ownEntryVisibility';
+import {
+  hasOpenWaitlistOffer,
+  isOpenOfferOnly,
+} from '@/pages/MyEntriesPage/modules/ownEntryVisibility';
 // The class status and money lines are My Shows' own, so are their styles.
 import '@/styles/myk9-my-shows.css';
 
@@ -85,7 +88,11 @@ export function ShowDogEntries({
   const { entries, source, isLoading, isError, refreshing, refreshEntries } = data;
   const { places: waitlistPlaces, error: waitlistError } = useShowWaitlist(showId);
   const orders = useMemo(() => entries.filter(e => e.showId === showId), [entries, showId]);
-  const group = useMemo(() => groupEntriesByShow(orders)[0], [orders]);
+  // An offer's unpaid row is not a class held (My Shows owns it); money still reads every order.
+  const group = useMemo(
+    () => groupEntriesByShow(orders.filter(order => !isOpenOfferOnly(order.classes)))[0],
+    [orders]
+  );
   // As on My Shows: entry-close wakes, plus a clock that follows the day over (MYK9-2988).
   const todayNow = useTodayClock();
   const closeNow = useEntryCloseNow(orders, true);
@@ -170,7 +177,7 @@ export function ShowDogEntries({
     const summary =
       !group.isShowCancelled && isBeforeShowDays(classes, now)
         ? summarizeEntries(
-            classes.filter(cls => !cls.isOpenWaitlistOffer),
+            classes,
             waitlistPlaces.length,
             offerOpen ? 'offer-open' : waitlistError ? 'unknown' : money.kind
           )

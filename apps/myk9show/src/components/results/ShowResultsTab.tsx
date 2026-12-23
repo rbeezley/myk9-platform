@@ -38,6 +38,7 @@ import { useVisibleResultFields, deriveClassState } from '@/hooks/useVisibleResu
 import { queryKeys } from '@/lib/queryClient';
 import { useShowStats } from '@/hooks/queries/useShowStats';
 import { useShowJudges } from '@/hooks/queries/useShowJudges';
+import { useShowQuery } from '@/hooks/queries/useShowsDatabase';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
 import { SuspenseWrapper } from '@/routes/utils/SuspenseWrapper';
 import { isScored, type StatsEntry } from '@/components/analytics/analytics-utils';
@@ -114,7 +115,14 @@ interface ResultsEmptyStateCopy {
   description: string;
 }
 
-function getResultsEmptyStateCopy(showEntries: StatsEntry[] = []): ResultsEmptyStateCopy {
+function getResultsEmptyStateCopy(
+  showEntries: StatsEntry[],
+  cancelled: boolean
+): ResultsEmptyStateCopy {
+  if (cancelled) {
+    return { title: 'This show was cancelled', description: 'No results have been posted.' };
+  }
+
   if (showEntries.length === 0) {
     return {
       title: 'No results yet',
@@ -149,6 +157,7 @@ function PodiumContent({ showId, showEntries = [] }: PodiumContentProps) {
     isError: progressError,
     refetch: refetchProgress,
   } = useShowClassProgress(showId);
+  const cancelled = useShowQuery(showId).data?.status === 'cancelled';
   const [search, setSearch] = useState('');
   const { filters, setFilter, clearFilters } = useShowStatsFilters();
 
@@ -166,7 +175,11 @@ function PodiumContent({ showId, showEntries = [] }: PodiumContentProps) {
   }, [queryClient, showId]);
 
   // Narrowing happens here, after useShowResults/useVisibleResultFields own what may be shown.
-  const pendingAll = useMemo(() => derivePendingClasses(classProgress), [classProgress]);
+  // On a cancelled show an unscored class is not pending: nobody will run it.
+  const pendingAll = useMemo(
+    () => derivePendingClasses(classProgress).filter(cls => !cancelled || cls.scoredCount > 0),
+    [classProgress, cancelled]
+  );
   const options = useMemo(
     () => deriveClassFilterOptions([...results, ...pendingAll], classProgress),
     [results, pendingAll, classProgress]
@@ -210,7 +223,7 @@ function PodiumContent({ showId, showEntries = [] }: PodiumContentProps) {
     );
   }
 
-  const emptyState = results.length === 0 ? getResultsEmptyStateCopy(showEntries) : null;
+  const emptyState = results.length === 0 ? getResultsEmptyStateCopy(showEntries, cancelled) : null;
 
   return (
     <div className="space-y-4">

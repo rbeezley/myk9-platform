@@ -4,6 +4,8 @@ import { ShowResultsTab } from './ShowResultsTab';
 import { useShowResults } from '@/hooks/queries/useShowResults';
 import { useShowStats } from '@/hooks/queries/useShowStats';
 import { useShowJudges } from '@/hooks/queries/useShowJudges';
+import { useShowClassProgress } from '@/hooks/queries/useShowClassProgress';
+import { useShowQuery } from '@/hooks/queries/useShowsDatabase';
 import type { StatsEntry } from '@/components/analytics/analytics-utils';
 
 vi.mock('@/hooks/queries/useShowResults', async () => {
@@ -26,6 +28,10 @@ vi.mock('@/hooks/queries/useShowStats', () => ({
 
 vi.mock('@/hooks/queries/useShowJudges', () => ({
   useShowJudges: vi.fn(),
+}));
+
+vi.mock('@/hooks/queries/useShowsDatabase', () => ({
+  useShowQuery: vi.fn(() => ({ data: undefined })),
 }));
 
 const baseStatsEntry: StatsEntry = {
@@ -90,5 +96,42 @@ describe('ShowResultsTab empty-state clarity', () => {
 
     expect(screen.getByText('Placements are being reviewed')).toBeInTheDocument();
     expect(screen.getByText(/after the secretary posts them/i)).toBeInTheDocument();
+  });
+});
+
+describe('ShowResultsTab on a cancelled show', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useShowQuery).mockReturnValue({
+      data: { status: 'cancelled' },
+    } as unknown as ReturnType<typeof useShowQuery>);
+  });
+
+  it.each<[string, StatsEntry[]]>([
+    ['no entries', []],
+    ['unscored entries', [{ ...baseStatsEntry, resultText: 'pending' }]],
+  ])('does not promise results with %s', (_label, entries) => {
+    mockResultsTab(entries);
+
+    render(<ShowResultsTab showId="show-1" />);
+
+    expect(screen.getByText('This show was cancelled')).toBeInTheDocument();
+    expect(screen.getByText('No results have been posted.')).toBeInTheDocument();
+    expect(screen.queryByText(/will appear/i)).not.toBeInTheDocument();
+  });
+
+  it('lists only classes with scored runs as waiting to be posted', () => {
+    mockResultsTab([]);
+    vi.mocked(useShowClassProgress).mockReturnValue({
+      data: [
+        { classId: 'a', className: 'Scored Novice', element: 'A', level: 'N', scoredCount: 2 },
+        { classId: 'b', className: 'Unrun Master', element: 'B', level: 'M', scoredCount: 0 },
+      ],
+    } as unknown as ReturnType<typeof useShowClassProgress>);
+
+    render(<ShowResultsTab showId="show-1" />);
+
+    expect(screen.getByText('Scored Novice')).toBeInTheDocument();
+    expect(screen.queryByText('Unrun Master')).not.toBeInTheDocument();
   });
 });

@@ -119,9 +119,34 @@ CREATE TRIGGER require_account_for_write
   FOR EACH ROW EXECUTE FUNCTION private.require_account_for_write();
 
 -- A passcode session reports problems for its own show, which the function
--- checks. A report that names no show needs an account.
-CREATE TRIGGER require_account_for_write
+-- checks. Some reports name no show (a short download of a trial-scoped table):
+-- a current staff passcode files those under its own show. Without one, a report
+-- that names no show needs an account.
+CREATE OR REPLACE FUNCTION private.scope_showless_problem_report()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO ''
+AS $$
+DECLARE
+  v_show_id text;
+BEGIN
+  IF NOT coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) THEN
+    RETURN NEW;
+  END IF;
+  v_show_id := private.get_current_ringside_staff_show_id();
+  IF v_show_id IS NULL THEN
+    RAISE EXCEPTION 'Sign in with an account to do this' USING ERRCODE = '42501';
+  END IF;
+  NEW.page_show_id := v_show_id::uuid;
+  NEW.dedupe_key := replace(NEW.dedupe_key, ':platform:', ':' || v_show_id || ':');
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.scope_showless_problem_report() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER scope_showless_problem_report
   BEFORE INSERT ON public.operator_alerts
   FOR EACH ROW
   WHEN (NEW.source = 'report_show_day_problem' AND NEW.page_show_id IS NULL)
-  EXECUTE FUNCTION private.require_account_for_write();
+  EXECUTE FUNCTION private.scope_showless_problem_report();

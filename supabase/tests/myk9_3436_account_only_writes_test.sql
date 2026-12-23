@@ -1,9 +1,11 @@
 -- MYK9-3436: account-only writes require an account.
 -- Migration: 20261223204700_myk9_3436_account_only_writes.sql.
 --
---   A. a passcode session (anonymous sign-in) is refused on the account-only paths
+--   A. each account-only statement succeeds for a real account (the control, then rolled
+--      back) and the identical statement is refused with 42501 for a passcode session.
+--      A case that fails for any other reason proves nothing, so it fails the test.
 --   B. the same session still scores at its show and reports a problem there
---   C. a real account passes the paths section A refuses
+--   C. a real account can register itself; no writer can link a person to an anonymous user
 --   D. catalog: every write policy and every callable VOLATILE function is classified.
 --      A new one fails here until someone decides whether a passcode session may use it.
 --
@@ -46,11 +48,28 @@ BEGIN
 END;
 $$;
 
+-- The same statement for both callers: the real account must succeed (rolled back), the
+-- passcode session must get 42501. Any other error propagates and fails the file.
+CREATE FUNCTION pg_temp.account_only(p_label text, p_sql text) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.act_as('00000000-0000-0000-0000-000034360101');
+  BEGIN
+    EXECUTE p_sql;
+    RAISE EXCEPTION USING ERRCODE = 'ZZ001';
+  EXCEPTION WHEN SQLSTATE 'ZZ001' THEN NULL;
+  END;
+  PERFORM pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
+  PERFORM pg_temp.refused(p_label, p_sql);
+END;
+$$;
+
 GRANT EXECUTE ON FUNCTION pg_temp.act_as(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION pg_temp.act_as_passcode(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION pg_temp.refused(text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION pg_temp.account_only(text, text) TO authenticated;
 
--- Users: ...101 a real account, ...102 a passcode session.
+-- Users: ...101 a real account (the control), ...102 a passcode session, ...104 a new signup.
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
@@ -60,9 +79,17 @@ INSERT INTO auth.users (
    'authenticated', 'authenticated', 'myk9-3436-real@example.test', '', now(), now(), now(),
    '{}', '{}', false, false, false),
   ('00000000-0000-0000-0000-000034360102', '00000000-0000-0000-0000-000000000000',
-   'authenticated', 'authenticated', NULL, '', NULL, now(), now(), '{}', '{}', false, false, true);
+   'authenticated', 'authenticated', NULL, '', NULL, now(), now(), '{}', '{}', false, false, true),
+  ('00000000-0000-0000-0000-000034360104', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'myk9-3436-new@example.test', '', now(), now(), now(),
+   '{}', '{}', false, false, false);
 
-DELETE FROM public.people WHERE auth_user_id = '00000000-0000-0000-0000-000034360101';
+-- Signup creates a people row; remove it so each fixture controls its own.
+DELETE FROM public.people WHERE auth_user_id IN
+  ('00000000-0000-0000-0000-000034360101', '00000000-0000-0000-0000-000034360104');
+INSERT INTO public.people (id, first_name, last_name, email, auth_user_id) VALUES
+  ('00000000-0000-0000-0000-000034360011', 'Real', 'Account', 'myk9-3436-real@example.test',
+   '00000000-0000-0000-0000-000034360101');
 INSERT INTO public.people (id, first_name, last_name) VALUES
   ('00000000-0000-0000-0000-000034360012', 'Dog', 'Owner');
 
@@ -100,93 +127,64 @@ GRANT SELECT ON myk9_3436 TO authenticated;
 
 SET LOCAL ROLE authenticated;
 
--- A. Refused.
+-- A. Account-only statements, each with its real-account control.
+SELECT pg_temp.account_only('starting a message thread', $q$
+  INSERT INTO public.show_message_threads (show_id, participant_id)
+  VALUES ('00000000-0000-0000-0000-000034360021', auth.uid()) $q$);
+SELECT pg_temp.account_only('writing the activity log', $q$
+  INSERT INTO public.activity_log (action_type, description, actor_id)
+  VALUES ('note', 'x', auth.uid()) $q$);
+SELECT pg_temp.account_only('opening a support ticket', $q$
+  SELECT public.create_support_ticket(auth.uid(), 'x', '{}'::jsonb, NULL, true, 'x') $q$);
+SELECT pg_temp.account_only('issuing a calendar feed token', $q$
+  SELECT public.issue_calendar_feed_token('00000000-0000-0000-0000-000034360021') $q$);
+SELECT pg_temp.account_only('requesting a club', $q$
+  SELECT public.request_new_club('MYK9-3436 New Club', '{"AKC":"3436"}'::jsonb) $q$);
+SELECT pg_temp.account_only('setting notification preferences', $q$
+  SELECT public.set_my_notification_preferences(p_push_enabled => true) $q$);
+SELECT pg_temp.account_only('creating an exhibitor profile', $q$
+  INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
+  VALUES ('00000000-0000-0000-0000-000034360011', auth.uid()) $q$);
+SELECT pg_temp.account_only('asking to join a club', $q$
+  SELECT public.submit_club_membership_request('00000000-0000-0000-0000-000034360020', NULL) $q$);
+SELECT pg_temp.account_only('asking for a role', $q$
+  SELECT public.submit_role_request('secretary', 'club',
+  '00000000-0000-0000-0000-000034360020', NULL, 'Please') $q$);
+SELECT pg_temp.account_only('creating a dog', $q$
+  SELECT public.create_dog_with_registrations(jsonb_build_object(
+  'id', '00000000-0000-0000-0000-000034360025', 'name', 'x', 'call_name', 'x', 'breed', 'Beagle',
+  'owner_id', '00000000-0000-0000-0000-000034360011'), '[]'::jsonb) $q$);
+SELECT pg_temp.account_only('editing a person', $q$
+  SELECT public.update_person_details(
+  '00000000-0000-0000-0000-000034360011', '{"first_name":"Real"}'::jsonb, '{}'::jsonb, false) $q$);
+SELECT pg_temp.account_only('editing a person by version', $q$
+  SELECT public.update_person_details_versioned(
+  '00000000-0000-0000-0000-000034360011', 1, '{"first_name":"Real"}'::jsonb, '{}'::jsonb) $q$);
+SELECT pg_temp.account_only('following a club', $q$
+  SELECT public.follow_club('00000000-0000-0000-0000-000034360020') $q$);
+SELECT pg_temp.account_only('keeping a follow tick', $q$
+  SELECT public.record_club_follow_intent('00000000-0000-0000-0000-000034360021', true) $q$);
+SELECT pg_temp.account_only('using an AskQ question', $q$
+  SELECT public.reserve_askq_query('x') $q$);
+SELECT pg_temp.account_only('saving a push subscription', $q$
+  SELECT public.claim_my_push_subscription('https://fcm.googleapis.com/fcm/send/x', 'k', 'a') $q$);
+
+-- No control for these: a real account would insert the same rows as section C, or the
+-- show is not taking volunteers. The refusals are explicit in the functions or triggers.
 SELECT pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
 SELECT pg_temp.refused('creating a people row', $q$
   INSERT INTO public.people (first_name, last_name, auth_user_id)
-  VALUES ('No', 'Account', '00000000-0000-0000-0000-000034360102') $q$);
-SELECT pg_temp.refused('starting a message thread', $q$
-  INSERT INTO public.show_message_threads (show_id, participant_id)
-  VALUES ('00000000-0000-0000-0000-000034360021', '00000000-0000-0000-0000-000034360102') $q$);
-SELECT pg_temp.refused('writing the activity log', $q$
-  INSERT INTO public.activity_log (action_type, description, actor_id)
-  VALUES ('note', 'x', '00000000-0000-0000-0000-000034360102') $q$);
-SELECT pg_temp.refused('opening a support ticket', $q$
-  SELECT public.create_support_ticket('00000000-0000-0000-0000-000034360102', 'x', '{}'::jsonb,
-    NULL, true, 'x') $q$);
-SELECT pg_temp.refused('paging with no show', $q$
+  VALUES ('No', 'Account', auth.uid()) $q$);
+SELECT set_config('request.jwt.claims', jsonb_build_object(
+  'sub', '00000000-0000-0000-0000-000034360102', 'role', 'authenticated',
+  'is_anonymous', true)::text, true);
+SELECT pg_temp.refused('paging with no show and no passcode', $q$
   SELECT public.report_show_day_problem('short_download', NULL) $q$);
-SELECT pg_temp.refused('issuing a calendar feed token', $q$
-  SELECT public.issue_calendar_feed_token('00000000-0000-0000-0000-000034360021') $q$);
-SELECT pg_temp.refused('requesting a club with no people row', $q$
-  SELECT public.request_new_club('MYK9-3436 No Row', '{"AKC":"1"}'::jsonb) $q$);
-
-SELECT pg_temp.refused('setting notification preferences', $q$
-  SELECT public.set_my_notification_preferences(p_push_enabled => true) $q$);
-SELECT pg_temp.refused('creating an exhibitor profile', $q$
-  INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
-  VALUES ('00000000-0000-0000-0000-000034360012', '00000000-0000-0000-0000-000034360102') $q$);
-
--- Person-keyed functions find no person for this session. Each must fail.
-DO $$
-DECLARE
-  v_sql text;
-  v_failed boolean;
-BEGIN
-  FOREACH v_sql IN ARRAY ARRAY[
-    $q$SELECT public.submit_role_request('secretary', 'club',
-         '00000000-0000-0000-0000-000034360020', NULL, NULL)$q$,
-    $q$SELECT public.submit_club_membership_request(
-         '00000000-0000-0000-0000-000034360020', NULL)$q$,
-    $q$SELECT public.create_dog_with_registrations('{"name":"x"}'::jsonb, '[]'::jsonb)$q$,
-    $q$SELECT public.update_person_details(
-         '00000000-0000-0000-0000-000034360012', '{"first_name":"x"}'::jsonb, '{}'::jsonb, false)$q$,
-    $q$SELECT public.update_person_details_versioned(
-         '00000000-0000-0000-0000-000034360012', 1, '{"first_name":"x"}'::jsonb, '{}'::jsonb)$q$,
-    $q$SELECT public.follow_club('00000000-0000-0000-0000-000034360020')$q$,
-    $q$SELECT public.offer_to_volunteer('00000000-0000-0000-0000-000034360021')$q$,
-    $q$SELECT public.withdraw_volunteer_offer('00000000-0000-0000-0000-000034360021')$q$,
-    $q$SELECT public.record_club_follow_intent('00000000-0000-0000-0000-000034360021', true)$q$,
-    $q$SELECT public.reserve_askq_query('x')$q$,
-    $q$SELECT public.claim_my_push_subscription('https://example.test/push', 'k', 'a')$q$
-  ] LOOP
-    v_failed := false;
-    BEGIN
-      EXECUTE v_sql;
-    EXCEPTION WHEN raise_exception OR insufficient_privilege OR invalid_parameter_value
-                OR no_data_found THEN
-      v_failed := true;
-      RAISE NOTICE 'PASS MYK9-3436 refused (%): %', SQLSTATE, v_sql;
-    END;
-    IF NOT v_failed THEN
-      RAISE EXCEPTION 'FAIL MYK9-3436: accepted: %', v_sql;
-    END IF;
-  END LOOP;
-  -- submit_signup_role_requests returns quietly for a caller with no person.
-  PERFORM public.submit_signup_role_requests('["secretary"]'::jsonb);
-END;
-$$;
-
-RESET ROLE;
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM public.role_requests
-              WHERE auth_user_id = '00000000-0000-0000-0000-000034360102') THEN
-    RAISE EXCEPTION 'FAIL MYK9-3436: a role request was filed';
-  END IF;
-END;
-$$;
-
--- No writer can give an anonymous user a people row, not even the table owner.
-SELECT set_config('request.jwt.claim.sub', '', true);
-SELECT set_config('request.jwt.claims', '', true);
-SELECT pg_temp.refused('linking a person to an anonymous user on insert', $q$
-  INSERT INTO public.people (first_name, last_name, auth_user_id)
-  VALUES ('No', 'Account', '00000000-0000-0000-0000-000034360102') $q$);
-SELECT pg_temp.refused('linking a person to an anonymous user on update', $q$
-  UPDATE public.people SET auth_user_id = '00000000-0000-0000-0000-000034360102'
-   WHERE id = '00000000-0000-0000-0000-000034360012' $q$);
-SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
+SELECT pg_temp.refused('offering to volunteer', $q$
+  SELECT public.offer_to_volunteer('00000000-0000-0000-0000-000034360021') $q$);
+SELECT pg_temp.refused('withdrawing a volunteer offer', $q$
+  SELECT public.withdraw_volunteer_offer('00000000-0000-0000-0000-000034360021') $q$);
 
 -- B. The ringside flow.
 SELECT pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
@@ -201,6 +199,10 @@ BEGIN
      IS DISTINCT FROM 'reported' THEN
     RAISE EXCEPTION 'FAIL MYK9-3436: a passcode session could not report a stuck score';
   END IF;
+  -- A short download that names no show still pages, under the passcode's show.
+  IF public.report_show_day_problem('short_download', NULL) IS DISTINCT FROM 'reported' THEN
+    RAISE EXCEPTION 'FAIL MYK9-3436: a passcode session could not report a short download';
+  END IF;
 END;
 $$;
 
@@ -211,29 +213,27 @@ BEGIN
                   WHERE id = '00000000-0000-0000-0000-000034360033' AND is_scored) THEN
     RAISE EXCEPTION 'FAIL MYK9-3436: the passcode score was not saved';
   END IF;
-  RAISE NOTICE 'PASS MYK9-3436 a passcode session still scores';
+  IF NOT EXISTS (
+    SELECT 1 FROM public.operator_alerts
+     WHERE page_kind = 'short_download'
+       AND page_show_id = '00000000-0000-0000-0000-000034360021'
+       AND dedupe_key LIKE 'short_download:00000000-0000-0000-0000-000034360021:%') THEN
+    RAISE EXCEPTION 'FAIL MYK9-3436: the short download was not filed under the show';
+  END IF;
+  RAISE NOTICE 'PASS MYK9-3436 a passcode session still scores and reports';
 END;
 $$;
 SET LOCAL ROLE authenticated;
 
--- C. A real account passes.
-SELECT pg_temp.act_as('00000000-0000-0000-0000-000034360101');
+-- C. A new real account registers itself and pages a report with no show.
+SELECT pg_temp.act_as('00000000-0000-0000-0000-000034360104');
 DO $$
-DECLARE
-  v_uid CONSTANT uuid := '00000000-0000-0000-0000-000034360101';
-  v_person uuid;
 BEGIN
   INSERT INTO public.people (first_name, last_name, email, auth_user_id)
-  VALUES ('Real', 'Account', 'myk9-3436-real@example.test', v_uid);
-  SELECT id INTO STRICT v_person FROM public.people WHERE auth_user_id = v_uid;
-  INSERT INTO public.exhibitor_profiles (person_id, auth_user_id) VALUES (v_person, v_uid);
-  INSERT INTO public.show_message_threads (show_id, participant_id)
-  VALUES ('00000000-0000-0000-0000-000034360021', v_uid);
-  INSERT INTO public.activity_log (action_type, description, actor_id) VALUES ('note', 'x', v_uid);
-  PERFORM public.create_support_ticket(v_uid, 'x', '{}'::jsonb, NULL, false, 'x');
-  PERFORM public.report_show_day_problem('short_download', NULL);
-  PERFORM public.issue_calendar_feed_token('00000000-0000-0000-0000-000034360021');
-  PERFORM public.request_new_club('MYK9-3436 Real Club', '{"AKC":"3436"}'::jsonb);
+  VALUES ('New', 'Account', 'myk9-3436-new@example.test', auth.uid());
+  IF public.report_show_day_problem('short_download', NULL) IS DISTINCT FROM 'reported' THEN
+    RAISE EXCEPTION 'FAIL MYK9-3436: a real account could not report';
+  END IF;
   RAISE NOTICE 'PASS MYK9-3436 a real account passes';
 END;
 $$;

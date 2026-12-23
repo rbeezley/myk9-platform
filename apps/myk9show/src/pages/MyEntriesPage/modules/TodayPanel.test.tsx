@@ -12,8 +12,13 @@ import {
 import type { MyShowClass, MyShowDog } from './groupEntriesByShow';
 import { TodayPanel } from './TodayPanel';
 import { useMyShowJudges } from './useMyShowJudges';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 
 vi.mock('@/features/show-today/accountTodayEntries');
+vi.mock('@/hooks/useNetworkStatus', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/hooks/useNetworkStatus')>()),
+  useIsOnline: vi.fn(() => true),
+}));
 vi.mock('./useMyShowJudges', async importOriginal => ({
   ...(await importOriginal<typeof import('./useMyShowJudges')>()),
   useMyShowJudges: vi.fn(),
@@ -438,5 +443,31 @@ describe('TodayPanel (MYK9-3294)', () => {
       await waitFor(() => expect(onCheckIn).toHaveBeenCalledTimes(2));
       expect(onCheckIn).toHaveBeenLastCalledWith(ranger.dog, [interior]);
     });
+  });
+});
+
+describe('TodayPanel live call (MYK9-3365)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
+    vi.mocked(useMyShowJudges).mockReturnValue({});
+    vi.mocked(useIsOnline).mockReturnValue(true);
+  });
+
+  it('puts the call above the posted start time', () => {
+    renderPanel(model({ next: run({ rowKind: 'at-gate' }) }));
+
+    const next = screen.getByRole('group', { name: 'Next up' });
+    const text = next.textContent ?? '';
+    expect(text).toMatch(/at gate/i);
+    expect(text.search(/at gate/i)).toBeLessThan(text.indexOf('Class starts'));
+  });
+
+  it('calls a saved call the last known one when offline', () => {
+    vi.mocked(useIsOnline).mockReturnValue(false);
+    renderPanel(model({ next: run({ rowKind: 'at-gate' }) }));
+
+    expect(screen.getByText(/^Last known: /)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Offline');
   });
 });

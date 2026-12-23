@@ -85,14 +85,18 @@ export function MyEntriesTab({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
-            <CalendarDays className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-foreground">My run schedule</h2>
-            {/*
+      <ShowDogEntries
+        showId={showId}
+        intro={
+          <>
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
+                  <CalendarDays className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-semibold text-foreground">My run schedule</h2>
+                  {/*
               MYK9-387: this figure and the "My Entries" tab badge measure
               DIFFERENT sets and must not be read as the same number. The badge
               counts every entry the exhibitor holds in this show (its history,
@@ -103,36 +107,36 @@ export function MyEntriesTab({
               The label now says "scheduled runs", and the sentence below states
               the remainder outright rather than leaving it to be inferred.
             */}
-            <p className="mt-1 text-sm text-muted-foreground">
-              {totalClasses} scheduled {totalClasses === 1 ? 'run' : 'runs'} across{' '}
-              {scheduleDogCount} {scheduleDogCount === 1 ? 'dog' : 'dogs'}. Times, armbands, judges,
-              and results stay together here.
-              {offScheduleCount > 0 && (
-                <>
-                  {' '}
-                  {offScheduleCount} other {offScheduleCount === 1 ? 'entry' : 'entries'}{' '}
-                  (withdrawn, pulled, moved up, or expired) {offScheduleCount === 1 ? 'is' : 'are'}{' '}
-                  listed under By dog but {offScheduleCount === 1 ? 'does' : 'do'} not run.
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-        <Button
-          variant="outline"
-          size="touch"
-          onClick={() => navigate(`/shows/${showId}?tab=details#classes`)}
-          className="mt-4 gap-1.5 sm:mt-0 sm:shrink-0"
-        >
-          <ListChecks className="h-4 w-4" />
-          All classes
-        </Button>
-      </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {totalClasses} scheduled {totalClasses === 1 ? 'run' : 'runs'} across{' '}
+                    {scheduleDogCount} {scheduleDogCount === 1 ? 'dog' : 'dogs'}. Times, armbands,
+                    judges, and results stay together here.
+                    {offScheduleCount > 0 && (
+                      <>
+                        {' '}
+                        {offScheduleCount} other {offScheduleCount === 1 ? 'entry' : 'entries'}{' '}
+                        (withdrawn, pulled, moved up, or expired){' '}
+                        {offScheduleCount === 1 ? 'is' : 'are'} listed under By dog but{' '}
+                        {offScheduleCount === 1 ? 'does' : 'do'} not run.
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="touch"
+                onClick={() => navigate(`/shows/${showId}?tab=details#classes`)}
+                className="mt-4 gap-1.5 sm:mt-0 sm:shrink-0"
+              >
+                <ListChecks className="h-4 w-4" />
+                All classes
+              </Button>
+            </div>
 
-      <WaitlistNotice showId={showId} holdsSpot={holdsWaitlistSpot} />
-
-      <ShowDogEntries
-        showId={showId}
+            <WaitlistNotice showId={showId} holdsSpot={holdsWaitlistSpot} />
+          </>
+        }
         // The whole row, so no field the day view can change is left out of the list.
         pageRevision={JSON.stringify(allEntries)}
         byDay={<WhereToBe entries={scheduleEntries} showId={showId} />}

@@ -25,7 +25,9 @@ import {
   type TodayRun,
   type TodayShow,
 } from './myShowsToday';
-import { classRowStatusText } from './classRowStatusText';
+import { STATE_WORDS, classRowStatusText } from './classRowStatusText';
+import type { ClassRowKind } from './myShowDogState';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { DayCheckInActions, RunCheckInControl, dayButtonCoversOnly } from './TodayCheckInControls';
 import {
   useTodayCheckIn,
@@ -47,18 +49,28 @@ function runFacts(run: TodayRun, judgeByClassId: JudgeByClassId): string[] {
   return facts;
 }
 
+/** The calls that send a person somewhere now; they read above the posted time. */
+const LIVE_CALLS: ReadonlySet<ClassRowKind> = new Set<ClassRowKind>([
+  'come-to-gate',
+  'at-gate',
+  'in-ring',
+]);
+
 function NextUp({
   run,
   multi,
   judgeByClassId,
+  isOnline,
   children,
 }: {
   run: TodayRun;
   multi: boolean;
   judgeByClassId: JudgeByClassId;
+  isOnline: boolean;
   children: React.ReactNode;
 }) {
   const facts = runFacts(run, judgeByClassId);
+  const call = LIVE_CALLS.has(run.rowKind) ? STATE_WORDS[run.rowKind]?.text : undefined;
   return (
     <div aria-label="Next up" role="group" className="rounded-md bg-background px-3 py-3">
       <p className="text-sm font-semibold text-success">Next up</p>
@@ -66,6 +78,12 @@ function NextUp({
       <p className="break-words text-lg font-bold leading-snug text-foreground">
         {run.dogName} · {run.className}
       </p>
+      {/* INTENT: offline, a saved call is never presented as the current one (MYK9-3365). */}
+      {call && (
+        <p className="mt-1 text-xl font-bold text-foreground first-letter:uppercase">
+          {isOnline ? call : `Last known: ${call}`}
+        </p>
+      )}
       <p className="mt-1 font-bold text-foreground">
         Class starts {formatClassTime(run.startTime)}
       </p>
@@ -110,7 +128,7 @@ function RunRow({
           <span className="text-muted-foreground">No time yet</span>
         )}
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 basis-40">
         <span className="block break-words text-foreground">
           <span className="font-semibold">{run.dogName}</span> · {run.className}
         </span>
@@ -132,10 +150,14 @@ function RunRow({
 export function TodayPanel({
   model,
   onCheckIn,
+  onShowPage = false,
 }: {
   model: TodayPanelModel;
   onCheckIn: TodayCheckInHandler;
+  /** On the show's own page: the show is not renamed, and Ringside sits beside the next run. */
+  onShowPage?: boolean;
 }) {
+  const isOnline = useIsOnline();
   const checkIn = useTodayCheckIn(onCheckIn);
   const preFavoriteShow = usePreFavoriteAccountTodayEntries();
   const openShow = useOpenShowDay(preFavoriteShow);
@@ -152,7 +174,9 @@ export function TodayPanel({
   if (model.shows.length === 0) return null;
   const multi = model.shows.length > 1;
   const single = multi ? undefined : model.shows[0];
-  const subtitle = [model.dayLabel, single?.showName].filter(Boolean).join(' · ');
+  const subtitle = [model.dayLabel, onShowPage ? undefined : single?.showName]
+    .filter(Boolean)
+    .join(' · ');
   const finished = model.shows.filter(show => show.finishedDogNames.length > 0);
   const showOf = (run: TodayRun) => model.shows.find(show => show.showId === run.showId);
   const rowProps = (run: TodayRun) => ({
@@ -162,6 +186,24 @@ export function TodayPanel({
     show: showOf(run),
     checkIn,
   });
+
+  const ringside = (
+    <div className="flex flex-wrap gap-2 pt-1">
+      {model.shows.map(show => (
+        <Button
+          key={show.showId}
+          type="button"
+          variant="outline"
+          onClick={() => void openShow(show.showId)}
+          className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-left"
+        >
+          {multi ? `Open Ringside for ${show.showName}` : 'Open Ringside'}
+          <ChevronRight size={16} aria-hidden="true" />
+        </Button>
+      ))}
+    </div>
+  );
+  const ringsideBesideNext = onShowPage && !!model.next;
 
   return (
     <section
@@ -175,9 +217,17 @@ export function TodayPanel({
         {subtitle && <p className="break-words text-sm text-foreground">{subtitle}</p>}
       </div>
 
+      {!isOnline && (
+        <p role="status" className="text-sm text-foreground">
+          Offline. Showing what this device last saved.
+        </p>
+      )}
+
       {model.next && (
-        <NextUp run={model.next} multi={multi} judgeByClassId={judgeByClassId}>
-          {!dayButtonCoversOnly(model.next, showOf(model.next)) &&
+        <NextUp run={model.next} multi={multi} judgeByClassId={judgeByClassId} isOnline={isOnline}>
+          {/* A live call above already says where this class stands. */}
+          {!LIVE_CALLS.has(model.next.rowKind) &&
+            !dayButtonCoversOnly(model.next, showOf(model.next)) &&
             (model.next.rowKind === 'check-in-available' ||
               classRowStatusText(model.next.rowKind)) && (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-foreground">
@@ -190,6 +240,7 @@ export function TodayPanel({
                 />
               </div>
             )}
+          {ringsideBesideNext && ringside}
         </NextUp>
       )}
 
@@ -232,20 +283,7 @@ export function TodayPanel({
         </p>
       ))}
 
-      <div className="flex flex-wrap gap-2 pt-1">
-        {model.shows.map(show => (
-          <Button
-            key={show.showId}
-            type="button"
-            variant="outline"
-            onClick={() => void openShow(show.showId)}
-            className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-left"
-          >
-            {multi ? `Open Ringside for ${show.showName}` : 'Open Ringside'}
-            <ChevronRight size={16} aria-hidden="true" />
-          </Button>
-        ))}
-      </div>
+      {!ringsideBesideNext && ringside}
     </section>
   );
 }

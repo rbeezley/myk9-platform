@@ -12,7 +12,12 @@ vi.mock('@/components/shows/tabs/WhereToBe', () => ({
   ),
 }));
 vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
-  ShowDogEntries: ({ byDay }: { byDay: React.ReactNode }) => <>{byDay}</>,
+  ShowDogEntries: ({ byDay, intro }: { byDay: React.ReactNode; intro: React.ReactNode }) => (
+    <>
+      {intro}
+      {byDay}
+    </>
+  ),
 }));
 vi.mock('@/components/common/LoadingSkeleton', () => ({
   LoadingSkeleton: () => <div data-testid="loading-skeleton" />,

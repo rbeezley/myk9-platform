@@ -337,6 +337,15 @@ describe('ShowDogEntries', () => {
     expect(within(row).queryByText(/check in with/i)).not.toBeInTheDocument();
   });
 
+  it('leads with the Today panel on a trial day, with one check-in button, not two', () => {
+    vi.setSystemTime(new Date('2030-10-26T12:00:00Z'));
+    setData([makeEntry('e1', 'Maggie', [makeClass('a', { startTime: '09:00:00' })])]);
+    renderDogs();
+
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Check in Maggie/ })).toHaveLength(1);
+  });
+
   it('falls back to My Shows when there is nothing to list', () => {
     setData([]);
     renderDogs();

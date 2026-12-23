@@ -107,3 +107,21 @@ describe('title wording', () => {
     );
   });
 });
+
+describe('champion titles', () => {
+  it('say where each element stands', () => {
+    const champion = title('NNCH', 1, {
+      earnedLegs: 3,
+      requiredLegs: 6,
+      prerequisiteMet: true,
+      elementProgress: [
+        { element: 'Container', earned: 3, required: 3 },
+        { element: 'Interior', earned: 0, required: 3 },
+      ],
+    });
+
+    expect(otherTitleLine(champion)).toBe(
+      '3 more qualifying runs to earn NNCH (Container 3/3, Interior 0/3)'
+    );
+  });
+});

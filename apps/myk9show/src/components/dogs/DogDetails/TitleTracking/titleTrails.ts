@@ -82,6 +82,11 @@ export function otherTitleLine(title: TitleProgressResult): string {
   if (title.isEarned) {
     return title.earnedDate ? `Counted ${formatDateMMDDYYYY(title.earnedDate)}` : 'Counted';
   }
-  const need = title.requiredElementTitles.length ? elementTitlesLine(title) : remainingLine(title);
+  let need = title.requiredElementTitles.length ? elementTitlesLine(title) : remainingLine(title);
+  // A champion title needs its share of runs in each element (MYK9-3388): say where each stands.
+  if (title.elementProgress) {
+    const each = title.elementProgress.map(e => `${e.element} ${e.earned}/${e.required}`);
+    need = `${need} (${each.join(', ')})`;
+  }
   return title.prerequisiteMet ? need : `${need}, after the title before it`;
 }

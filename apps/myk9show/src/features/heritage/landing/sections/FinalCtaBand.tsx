@@ -12,7 +12,7 @@ export function FinalCtaBand({ canEnterOnline = true, entryClosed = false }: Fin
   const pending = usePendingEntryCopy();
   return (
     <section
-      className="hl-on-ink px-6 py-20 text-center"
+      className="hl-on-ink px-6 py-12 text-center"
       style={{ background: 'var(--hl-ink)', color: 'var(--hl-paper)' }}
     >
       <div className="mx-auto flex max-w-xl flex-col items-center gap-6">
@@ -54,14 +54,6 @@ export function FinalCtaBand({ canEnterOnline = true, entryClosed = false }: Fin
 
         {canEnterOnline ? (
           <>
-            <p
-              className="text-sm leading-relaxed"
-              style={{ color: 'var(--hl-paper-soft)', fontFamily: "'EB Garamond', Georgia, serif" }}
-            >
-              Join us for this licensed trial and test your partnership against the finest scent
-              work standards.
-            </p>
-
             {/* MYK9-633: the "Enter this show" link here duplicated the
                 header (StickyNav) CTA — the header nav's CTA is the page's
                 one entry action at 640px+; below that it is joined by the

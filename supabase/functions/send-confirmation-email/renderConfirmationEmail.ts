@@ -105,6 +105,11 @@ export function renderConfirmationEmail(
         licenseLanguage: registry.licenseLanguage,
       });
     default:
-      return buildHeritageHtml(emailData);
+      return buildHeritageHtml({
+        ...emailData,
+        armband: primaryArmband,
+        accentColor: show.accent_color || club?.accent_color || null,
+        clubLogoUrl,
+      });
   }
 }

@@ -1,52 +1,38 @@
+import type { Ref } from 'react';
+import { notifications } from '@/lib/notifications';
 import { useEntryCtaLabel } from '@/features/_shared/landing/showWaitlistContext';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
-import { useEffect, useState } from 'react';
-import { cn } from '@/lib/utils';
-import { notifications } from '@/lib/notifications';
 import { heritageOrnaments } from '../../tokens';
 
+export interface HeritageNavLink {
+  href: string;
+  label: string;
+}
+
 interface StickyNavProps {
-  clubName: string;
+  links?: HeritageNavLink[];
   entryWizardUrl: string;
   canEnterOnline?: boolean;
   entryClosed?: boolean;
+  /** False while the hero's Enter button is on screen: the page offers one at a time. */
+  showCta?: boolean;
+  navRef?: Ref<HTMLElement>;
 }
 
-const SECTIONS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'judges', label: 'Judges' },
-  { id: 'plan', label: 'Plan' },
-  { id: 'day', label: 'On the Day' },
-] as const;
-
+/**
+ * The strip under the app header: jumps to the page's sections, then the entry action once the
+ * hero's button has scrolled away, or why there is none.
+ */
 export function StickyNav({
-  clubName,
+  links = [],
   entryWizardUrl,
   canEnterOnline = true,
   entryClosed = false,
+  showCta = true,
+  navRef,
 }: StickyNavProps) {
   const enterLabel = useEntryCtaLabel('Enter this show');
   const pending = usePendingEntryCopy();
-  const [activeId, setActiveId] = useState<string>('overview');
-
-  // Track active section via IntersectionObserver
-  useEffect(() => {
-    const sectionEls = SECTIONS.map(s => document.getElementById(s.id)).filter(
-      Boolean
-    ) as HTMLElement[];
-    if (!sectionEls.length) return;
-
-    const observer = new IntersectionObserver(
-      entries => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) setActiveId(entry.target.id);
-        }
-      },
-      { rootMargin: '-40% 0px -55% 0px', threshold: 0 }
-    );
-    sectionEls.forEach(el => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
 
   const handleShare = () => {
     navigator.clipboard
@@ -60,82 +46,36 @@ export function StickyNav({
   };
 
   return (
-    <>
-      <nav
-        aria-label="Show sections"
-        className="sticky top-[var(--app-top-inset,3rem)] z-50 flex h-16 items-center justify-between border-b px-6"
-        style={{
-          background: 'var(--hl-paper)',
-          borderColor: 'var(--hl-ink)',
-        }}
-      >
-        {/* Left: club identity */}
-        <span
-          className="text-sm font-medium tracking-widest uppercase"
-          style={{ color: 'var(--hl-ink)', fontFamily: "'EB Garamond', Georgia, serif" }}
-        >
-          {clubName}
-        </span>
-
-        {/* Center: section anchors — hidden on mobile */}
-        <div className="hidden items-center gap-6 md:flex">
-          {SECTIONS.map(s => (
-            <a
-              key={s.id}
-              href={`#${s.id}`}
-              className={cn(
-                'inline-flex min-h-[44px] items-center text-xs tracking-widest transition-colors',
-                'font-["EB_Garamond",Georgia,serif] uppercase'
-              )}
-              style={{
-                color: activeId === s.id ? 'var(--hl-claret)' : 'var(--hl-quill)',
-                fontStyle: activeId === s.id ? 'italic' : 'normal',
-              }}
-              onClick={e => {
-                e.preventDefault();
-                document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth' });
-              }}
-            >
-              {s.label}
-            </a>
-          ))}
-        </div>
-
-        {/* Right: share + CTA */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleShare}
-            className="hidden min-h-[44px] items-center text-xs tracking-wide md:inline-flex"
-            style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
-          >
-            share {heritageOrnaments.diamond}
-          </button>
-          {canEnterOnline ? (
+    <nav
+      ref={navRef}
+      aria-label="Show sections"
+      className={`hl-nav ${canEnterOnline ? '' : 'hl-nav--status'}`}
+    >
+      <ul className="hl-nav__links">
+        {links.map(link => (
+          <li key={link.href}>
+            <a href={link.href}>{link.label}</a>
+          </li>
+        ))}
+      </ul>
+      <div className="hl-nav__action">
+        <button type="button" onClick={handleShare} className="hl-nav__share">
+          Share
+        </button>
+        {!canEnterOnline ? (
+          <span>{entryClosed ? 'Entries closed' : pending.nav}</span>
+        ) : (
+          showCta && (
             <a
               href={entryWizardUrl}
-              className="inline-flex min-h-[44px] items-center justify-center border px-4 py-1.5 text-xs uppercase tracking-widest transition-colors hover:bg-[var(--hl-ink)] hover:text-[var(--hl-paper)]"
-              style={{
-                borderColor: 'var(--hl-claret)',
-                color: 'var(--hl-claret)',
-                fontFamily: "'EB Garamond', Georgia, serif",
-              }}
+              className="inline-flex min-h-[44px] items-center border px-4"
+              style={{ borderColor: 'var(--hl-claret)', color: 'var(--hl-claret)' }}
             >
               {enterLabel}
             </a>
-          ) : (
-            <span
-              className="border px-4 py-1.5 text-xs uppercase tracking-widest"
-              style={{
-                borderColor: 'var(--hl-quill)',
-                color: 'var(--hl-quill)',
-                fontFamily: "'EB Garamond', Georgia, serif",
-              }}
-            >
-              {entryClosed ? 'Entries closed' : pending.nav}
-            </span>
-          )}
-        </div>
-      </nav>
-    </>
+          )
+        )}
+      </div>
+    </nav>
   );
 }

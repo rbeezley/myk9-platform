@@ -1529,23 +1529,37 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > heritage prints the same facts for a full AKC show 1`] = `
 "--- page 1 ---
 Style: Heritage
-Premium List
-§
+T
+Test Club
+Official Premium List
 Spring Scent Trial
-§
-By way of Welcome to Test Club
+An A.K.C. Licensed Trial · 2 trials
+Trial dates
 June 1, 2026 – June 2, 2026
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Interior · Container · Vehicle
+Advanced, Novice, Excellent, Master
+Entries open Wednesday, April 1, 2026, 8:00 AM Central
+Enter online at myk9show.com
 123 Main St, Tulsa, OK 74101
-I
 --- page 2 ---
 Style: Heritage
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -1563,7 +1577,6 @@ Pulls are at the club's discretion.
 Service fees are non-refundable.
 Scouting the Trial Location
 It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
-§
 Trial Secretary
 Name
 Jane Smith
@@ -1573,7 +1586,6 @@ Phone
 (918) 555-0000
 Address
 456 Oak Ave
-§
 Trial Chairman
 Name
 Bob Jones
@@ -1581,8 +1593,8 @@ Email
 bob@test.com
 Phone
 (918) 555-0001
-§
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -1607,6 +1619,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -1614,18 +1627,14 @@ Judge
 Alice Judge
 Classes
 Vehicle Master
-§
 Show Hours
 Building opens at 8:00 AM.
-§
 Trial Information
 Novice title required for Advanced.
-§
 Veterinary Services
 Animal ER
 789 Vet Blvd
 (918) 999-0000
-§
 Accommodations
 La Quinta
 100 Hotel Rd
@@ -1633,16 +1642,12 @@ La Quinta
 Motel 6
 200 Inn Rd
 
-§
 Hospitality
 Lunch on Saturday.
-§
 Awards
 Ribbons 1st through 4th.
-§
 Additional Information
 Parking is free.
-§
 Rules & Procedures
 Eligible Dogs and Condition of the Dog
 AKC Scent Work classes are open to dogs at least six months old that are individually registered with the AKC, recorded in the FSS program, have a PAL number, or are enrolled in the AKC Canine Partners program. A dog with an acceptable foreign registration that is not yet registered with the AKC may compete for 30 days under that number. A dog with bandages, sutures or visible wounds is not eligible, and a female in season may not participate. Dogs with physical challenges, and deaf or blind dogs, may enter under the conditions in the Regulations.
@@ -1661,23 +1666,37 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > heritage prints the same facts for a full UKC show 1`] = `
 "--- page 1 ---
 Style: Heritage
-Premium List
-§
+T
+Test Club
+Official Premium List
 Spring Scent Trial
-§
-By way of Welcome to Test Club
+A UKC Licensed Nosework Trial · 2 trials
+Trial dates
 June 1, 2026 – June 2, 2026
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Interior · Container · Vehicle
+Advanced, Novice, Excellent, Master
+Entries open Wednesday, April 1, 2026, 8:00 AM Central
+Enter online at myk9show.com
 123 Main St, Tulsa, OK 74101
-I
 --- page 2 ---
 Style: Heritage
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -1691,7 +1710,6 @@ After May 15 the club keeps $5.
 Pulls are at the club's discretion.
 
 Service fees are non-refundable.
-§
 Trial Secretary
 Name
 Jane Smith
@@ -1701,7 +1719,6 @@ Phone
 (918) 555-0000
 Address
 456 Oak Ave
-§
 Trial Chairman
 Name
 Bob Jones
@@ -1709,8 +1726,8 @@ Email
 bob@test.com
 Phone
 (918) 555-0001
-§
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -1735,6 +1752,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -1742,18 +1760,14 @@ Judge
 Alice Judge
 Classes
 Vehicle Master
-§
 Show Hours
 Building opens at 8:00 AM.
-§
 Trial Information
 Novice title required for Advanced.
-§
 Veterinary Services
 Animal ER
 789 Vet Blvd
 (918) 999-0000
-§
 Accommodations
 La Quinta
 100 Hotel Rd
@@ -1761,13 +1775,10 @@ La Quinta
 Motel 6
 200 Inn Rd
 
-§
 Hospitality
 Lunch on Saturday.
-§
 Awards
 Ribbons 1st through 4th.
-§
 Additional Information
 Parking is free."
 `;
@@ -1775,30 +1786,32 @@ Parking is free."
 exports[`premium PDF facts parity (8 styles) > heritage prints the same facts for a show with everything empty 1`] = `
 "--- page 1 ---
 Style: Heritage
-Premium List
-§
+
+the host club
+Official Premium List
 Bare Show
-§
-By way of Welcome to the host club
+An A.K.C. Licensed Trial
+Trial dates
 June 1, 2026
+Enter online at myk9show.com
 Venue to be announced
-I
 --- page 2 ---
 Style: Heritage
+Bare Show
+Premium List · June 1, 2026
 Entry Information
-$—
-Pre-Entry Fee
+Pre-entry fee
+Not listed
+per dog, per class
+Accepted payment
 Credit/Debit Card
-Accepted Payment
 Entry Method
 Online entries via myK9Show
  
 AKC recording fee: $4.50 per entry
 Scouting the Trial Location
 It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
-§
 Trials & Judges
-§
 Rules & Procedures
 Eligible Dogs and Condition of the Dog
 AKC Scent Work classes are open to dogs at least six months old that are individually registered with the AKC, recorded in the FSS program, have a PAL number, or are enrolled in the AKC Canine Partners program. A dog with an acceptable foreign registration that is not yet registered with the AKC may compete for 30 days under that number. A dog with bandages, sutures or visible wounds is not eligible, and a female in season may not participate. Dogs with physical challenges, and deaf or blind dogs, may enter under the conditions in the Regulations.
@@ -1817,23 +1830,37 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > heritage prints the same facts with ink saver on 1`] = `
 "--- page 1 ---
 Style: Heritage
-Premium List
-§
+T
+Test Club
+Official Premium List
 Spring Scent Trial
-§
-By way of Welcome to Test Club
+An A.K.C. Licensed Trial · 2 trials
+Trial dates
 June 1, 2026 – June 2, 2026
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Interior · Container · Vehicle
+Advanced, Novice, Excellent, Master
+Entries open Wednesday, April 1, 2026, 8:00 AM Central
+Enter online at myk9show.com
 123 Main St, Tulsa, OK 74101
-I
 --- page 2 ---
 Style: Heritage
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -1851,7 +1878,6 @@ Pulls are at the club's discretion.
 Service fees are non-refundable.
 Scouting the Trial Location
 It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
-§
 Trial Secretary
 Name
 Jane Smith
@@ -1861,7 +1887,6 @@ Phone
 (918) 555-0000
 Address
 456 Oak Ave
-§
 Trial Chairman
 Name
 Bob Jones
@@ -1869,8 +1894,8 @@ Email
 bob@test.com
 Phone
 (918) 555-0001
-§
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -1895,6 +1920,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -1902,18 +1928,14 @@ Judge
 Alice Judge
 Classes
 Vehicle Master
-§
 Show Hours
 Building opens at 8:00 AM.
-§
 Trial Information
 Novice title required for Advanced.
-§
 Veterinary Services
 Animal ER
 789 Vet Blvd
 (918) 999-0000
-§
 Accommodations
 La Quinta
 100 Hotel Rd
@@ -1921,16 +1943,12 @@ La Quinta
 Motel 6
 200 Inn Rd
 
-§
 Hospitality
 Lunch on Saturday.
-§
 Awards
 Ribbons 1st through 4th.
-§
 Additional Information
 Parking is free.
-§
 Rules & Procedures
 Eligible Dogs and Condition of the Dog
 AKC Scent Work classes are open to dogs at least six months old that are individually registered with the AKC, recorded in the FSS program, have a PAL number, or are enrolled in the AKC Canine Partners program. A dog with an acceptable foreign registration that is not yet registered with the AKC may compete for 30 days under that number. A dog with bandages, sutures or visible wounds is not eligible, and a female in season may not participate. Dogs with physical challenges, and deaf or blind dogs, may enter under the conditions in the Regulations.
@@ -2685,7 +2703,6 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > monogram prints the same facts with ink saver on 1`] = `
 "--- page 1 ---
 Style: Monogram
-TC
 TC
 Test Club
 Official Premium List
@@ -3551,33 +3568,29 @@ An A.K.C. Licensed Trial"
 `;
 
 exports[`premium public page facts parity (8 styles) > heritage prints the same facts for a published show 1`] = `
-"Test Club
-Overview
-Judges
-Plan
-On the Day
-share ✦
-Enter this show
-The Officers & Members do present
+"Particulars
+Classes
+The venue
+Share
+✦
+T
 Test Club
 ✦
-the
 Spring Scent Trial
 An A.K.C. Licensed Trial · 1 Trial
-✦
-Held on
-Jun 1, 2026 – Jun 2, 2026
-1475
-Days
-16
-Hours
-00
-Min
-until close
-Entries close Wednesday, May 15, 2030 at 11:59 PM
-See classes first
-§ III
-Trial Particulars
+June 1–2
+$20.00
+Entries are open.
+Enter this show
+See classes
+Interior, Container
+Classes and judges
+· Mon, Jun 1
+Interior
+Advanced
+Container
+Novice A
+Trial particulars
 ✦
 Sanctioning
 An A.K.C. Licensed Trial
@@ -3589,18 +3602,17 @@ Wednesday, May 15, 2030 at
 11:59 PM EDT
 Entry limit
 Limits apply per day
-Of the Fees
+Fees
 $20.00
 First entry
 $25.00
 Day-of entry
 Scouting the Trial Location
 It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
-§ IV
-The Roster
+The roster
+✦
 —
 entry count unavailable
-✦
 Apr 1
 Entries open
 Online entry portal opens at 12:00 AM
@@ -3613,8 +3625,7 @@ First runs of the event
 Jun 2
 Trial concludes
 Final runs, awards ceremony
-§ V
-Plan Your Sojourn
+Where to stay
 ✦
 Lunch on Saturday.
 I
@@ -3624,8 +3635,7 @@ La Quinta
 II
 Motel 6
 200 Inn Rd
-§ VI
-On the Day
+The venue and the day
 ✦
 The Venue
 123 Main St, Tulsa, OK 74101
@@ -3635,15 +3645,8 @@ Hospitality
 Lunch on Saturday.
 House Rules
 Parking is free.
-Classes offered
-· Mon, Jun 1
-Interior
-Advanced
-Container
-Novice A
 ✦
 cordially
-Join us for this licensed trial and test your partnership against the finest scent work standards.
 ✦
 Online
 Via the entry portal above

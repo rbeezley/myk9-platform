@@ -13,4 +13,10 @@ describe('stripFsPrefix', () => {
   it('leaves a path with no /@fs prefix alone', () => {
     expect(stripFsPrefix('/fonts/font.ttf')).toBe('/fonts/font.ttf');
   });
+
+  it('decodes a checkout path with a space in it', () => {
+    expect(stripFsPrefix('/@fs/Users/me/AI%20Projects/font.ttf')).toBe(
+      '/Users/me/AI Projects/font.ttf'
+    );
+  });
 });

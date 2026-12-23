@@ -26,7 +26,10 @@ let fontsPatched = false;
  * `/@fs/C:/x/f.ttf` -> `C:/x/f.ttf` on Windows (a leading `/C:/` would resolve to `C:\C:\`).
  */
 export const stripFsPrefix = (src: string) =>
-  src.replace(/^\/@fs\/(?=[A-Za-z]:[\\/])/, '').replace(/^\/@fs/, '');
+  // Vite percent-encodes the path, so a checkout under "AI Projects" arrives as `%20`.
+  decodeURI(src)
+    .replace(/^\/@fs\/(?=[A-Za-z]:[\\/])/, '')
+    .replace(/^\/@fs/, '');
 
 /** Vite turns each font import into `/@fs/<absolute path>`; react-pdf in node reads files by path. */
 async function patchFontPaths() {

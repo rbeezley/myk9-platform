@@ -80,6 +80,8 @@ describe.each(['poster', 'magazine'] as const)('%s entry blank on paper', style 
         for (const word of page.words) {
           expect(word.top + word.height).toBeLessThanOrEqual(page.height);
           expect(word.top).toBeGreaterThanOrEqual(0);
+          expect(word.x).toBeGreaterThanOrEqual(0);
+          expect(word.x + word.width).toBeLessThanOrEqual(page.width);
         }
       }
       const text = textOf(pages);

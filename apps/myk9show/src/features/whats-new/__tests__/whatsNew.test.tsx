@@ -80,6 +80,48 @@ describe("What's new page", () => {
     expect(parseSeenIds(readSeenSnapshot())?.size).toBe(WHATS_NEW_ENTRIES.length);
   });
 
+  it.each([
+    [[], ['secretaries', 'exhibitors', 'judges']],
+    [[UserRole.EXHIBITOR], ['exhibitors', 'secretaries', 'judges']],
+    [
+      [UserRole.SECRETARY, UserRole.EXHIBITOR],
+      ['secretaries', 'exhibitors', 'judges'],
+    ],
+    [
+      [UserRole.EXHIBITOR, UserRole.JUDGE],
+      ['judges', 'secretaries', 'exhibitors'],
+    ],
+    [
+      [UserRole.EXHIBITOR, UserRole.STEWARD],
+      ['judges', 'secretaries', 'exhibitors'],
+    ],
+    // A club admin has no section of their own, so the next role decides.
+    [
+      [UserRole.CLUB_ADMIN, UserRole.EXHIBITOR],
+      ['exhibitors', 'secretaries', 'judges'],
+    ],
+  ])('puts the section for %j first', (roles, order) => {
+    auth.roles = roles;
+    render(<WhatsNewPage />);
+
+    const heading: Record<string, string> = {
+      secretaries: 'For secretaries',
+      exhibitors: 'For exhibitors',
+      judges: 'For judges and stewards',
+    };
+    expect(screen.getAllByRole('heading', { level: 2 }).map(node => node.textContent)).toEqual(
+      order.map(key => heading[key])
+    );
+    const jump = screen.getByRole('navigation', { name: 'Jump to a role' });
+    expect(
+      within(jump)
+        .getAllByRole('link')
+        .map(link => link.getAttribute('href'))
+    ).toEqual(
+      order.map(key => `#whats-new-${key === 'secretaries' ? 'secretary' : key.slice(0, -1)}`)
+    );
+  });
+
   it('offers secretary links only to people who can open them', () => {
     const { unmount } = render(<WhatsNewPage />);
     expect(screen.queryByRole('link', { name: 'Open your shows' })).not.toBeInTheDocument();

@@ -65,9 +65,11 @@ export async function expectOfflineReady(page: Page, timeout: number, primeWhenN
   // Reads that never wait: an auto-waiting read of an absent badge would hold
   // a poll iteration for the whole action timeout, missing a ready badge that
   // appears meanwhile and losing the diagnosis.
+  // Ringside draws the full line; the show header draws the quiet "Saved" (MYK9-3428).
   const ready = page
     .getByRole('status')
     .filter({ hasText: /offline ready|offline copy: saved/i })
+    .or(page.locator('[data-offline-saved]'))
     .first();
   const notReady = page.locator('[data-offline-missing]');
   await expect

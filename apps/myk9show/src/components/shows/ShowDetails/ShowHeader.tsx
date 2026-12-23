@@ -28,10 +28,9 @@ interface ShowHeaderProps {
   /** The show's one status line (status, plus a publishing nudge), under the name. */
   status?: React.ReactNode;
   /**
-   * Give the status line its own row under the name and the device controls (MYK9-3276). Show
-   * Desk's status line carries the publishing nudge and its device line is long, so inline the
-   * 44px change button and the nudge stacked three lines tall in the name's narrow column.
-   * Tabs whose status line is short keep it beside the dates.
+   * Give the status line its own row under the name and the device controls (MYK9-3276): inline,
+   * the 44px change button and the publishing nudge stacked three lines tall in the name's narrow
+   * column. Every management tab sets it, so the header keeps one shape (MYK9-3428).
    */
   statusOnOwnRow?: boolean;
   /**
@@ -140,7 +139,6 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             {name}
           </h1>
           {organization && <Badge variant="default">{organization}</Badge>}
-          {menu}
         </div>
         <p
           className={cn(
@@ -178,14 +176,18 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             ))}
         </p>
       </div>
+      {/* On a phone the device line takes its own row under the status line, unless it is only
+          the quiet "Saved" (MYK9-3428), which sits on the name row beside the menu. */}
+      <div className="order-1 flex w-full min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-0 has-[[data-offline-saved]]:order-none has-[[data-offline-saved]]:w-auto lg:w-auto lg:flex-initial lg:justify-end lg:gap-x-2 lg:gap-y-2 lg:has-[[data-offline-saved]]:order-1">
+        {controls}
+      </div>
+      {/* The show's menu is the far upper right corner of the header (MYK9-3428). */}
+      {menu && <div className="flex shrink-0 justify-end empty:hidden lg:order-2">{menu}</div>}
       {statusOnOwnRow && status && (
-        <div className="w-full min-w-0 text-xs text-muted-foreground lg:order-last lg:basis-full">
+        <div className="w-full min-w-0 text-xs text-muted-foreground lg:order-3 lg:basis-full">
           {status}
         </div>
       )}
-      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-0 lg:w-auto lg:gap-x-2 lg:flex-initial lg:justify-end lg:gap-y-2">
-        {controls}
-      </div>
     </div>
   );
 };

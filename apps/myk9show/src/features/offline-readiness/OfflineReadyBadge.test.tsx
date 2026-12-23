@@ -370,3 +370,69 @@ describe('OfflineReadyBadge', () => {
     });
   });
 });
+
+describe('the show header’s quiet form (MYK9-3428)', () => {
+  beforeEach(() => {
+    network.isOnline = true;
+    held.count = 0;
+    resetAutoSaveAttempts();
+    hookState.readiness = { ready: true, missing: [], asOf: null };
+    hookState.primeFailed = false;
+  });
+
+  const quiet = (note: string, allSaved: boolean, needsAttention = false) => (
+    <OfflineReadyBadge
+      showId="show-1"
+      note={note}
+      allSaved={allSaved}
+      noteNeedsAttention={needsAttention}
+      quietWhenSaved
+    />
+  );
+
+  it('says only "Saved" and opens the detail on tap', async () => {
+    render(quiet('All changes saved', true));
+
+    expect(screen.getByRole('status').textContent).toBe('Saved');
+    const saved = screen.getByRole('button', { name: 'Saved' });
+    expect(saved.className).toContain('min-h-11');
+    await userEvent.click(saved);
+    expect(await screen.findByText('Saved on this device')).toBeInTheDocument();
+    expect(screen.getByText(/All changes saved\. This show and your permissions/)).toBeVisible();
+  });
+
+  it.each([
+    ['1 change saved on this device', false],
+    ['Some changes need attention', true],
+  ])('says "%s" in words instead of "Saved"', (note, needsAttention) => {
+    render(quiet(note, false, needsAttention));
+
+    expect(screen.getByRole('status').textContent).toBe(note);
+    expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeInTheDocument();
+  });
+
+  it('drops "Saved" while a change waits for a choice', () => {
+    held.count = 1;
+    render(quiet('All changes saved', true));
+
+    expect(screen.getByRole('button', { name: '1 change needs your choice' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeInTheDocument();
+  });
+
+  it('draws an amber chip while offline', () => {
+    network.isOnline = false;
+    render(quiet('Offline · 3 changes saved on this device', false));
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Offline · 3 changes saved on this device');
+    expect(status.className).toContain('bg-warning/10');
+  });
+
+  it('does not repeat "All changes saved" beside the not-saved warning', () => {
+    hookState.readiness = { ready: false, missing: ['classes'], asOf: null };
+    render(quiet('All changes saved', true));
+
+    expect(screen.getByText('Offline copy: not saved on this device')).toBeInTheDocument();
+    expect(screen.queryByText('All changes saved')).not.toBeInTheDocument();
+  });
+});

@@ -25,8 +25,8 @@ function ownPremiumLink(show: Show): string | null {
 }
 
 /**
- * The show heading's menu on Show Desk (MYK9-3284; owner, 2026-12-20, relaxing MYK9-1063 for shows
- * only), like the trial and class menus. Every item is a door to an action that already exists:
+ * The show heading's menu on every show tab (MYK9-3284; owner, 2026-12-20, relaxing MYK9-1063 for
+ * shows only; every tab since 2026-12-23, MYK9-3428), like the trial and class menus. Every item is a door to an action that already exists:
  * Edit show details, Add trial and Close the show are the Show tools rows themselves (same wording,
  * links and gates), Publish or Hide is the status line's change, Preview and the premium are the
  * Entry status card's and the public page's. Delete stays in the edit panel's footer, as for trials.

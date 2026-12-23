@@ -62,6 +62,12 @@ begin
 end;
 $$;
 
+-- Same grants as 20260804161000; CREATE OR REPLACE keeps them, restated as the explicit decision.
+revoke all on function public.run_system_health_check_now() from public;
+revoke all on function public.run_system_health_check_now() from anon;
+grant execute on function public.run_system_health_check_now() to authenticated;
+grant execute on function public.run_system_health_check_now() to service_role;
+
 -- cron.alter_job (not unschedule/schedule) so a paused or re-timed job stays that way.
 select cron.alter_job(jobid, command := $daily_health_check$
   do $health_check$

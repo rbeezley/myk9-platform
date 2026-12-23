@@ -174,8 +174,8 @@ export function FocusedClassFields({
   const judge = judgeControl ?? slots.judge;
   return (
     <>
-      <dl className="grid grid-cols-1 items-start gap-4 sm:grid-cols-6">
-        <Field label="Status" className="sm:col-span-2">
+      <dl className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
+        <Field label="Status">
           <StatusField
             focused={focused}
             canManageShow={canManageShow}
@@ -183,7 +183,7 @@ export function FocusedClassFields({
             onSelect={status => draft.setStatus(status === draft.storedStatus ? undefined : status)}
           />
         </Field>
-        <Field label="Expected start" className="sm:col-span-2">
+        <Field label="Expected start">
           <ExpectedStartField
             sourceClass={sourceClass}
             timeZone={timeZone}
@@ -191,31 +191,23 @@ export function FocusedClassFields({
             draft={draft}
           />
         </Field>
-        {slots.ring && (
-          <Field label="Ring" className="sm:col-span-2">
-            {slots.ring}
-          </Field>
-        )}
+        {slots.ring && <Field label="Ring">{slots.ring}</Field>}
         {judge && (
-          <Field label="Judge" className="sm:col-span-4">
+          <Field label="Judge" className="sm:col-span-2">
             {judge}
           </Field>
         )}
-        {slots.timeLimit && (
-          <Field label="Time limit" className="sm:col-span-2">
-            {slots.timeLimit}
-          </Field>
-        )}
+        {slots.timeLimit && <Field label="Time limit">{slots.timeLimit}</Field>}
         {scoringControl && (
           <Field
             label={SCORING_COPY.groupTitle}
-            className="border-t border-border pt-4 sm:col-span-6"
+            className="border-t border-border pt-4 sm:col-span-full"
           >
             {scoringControl}
           </Field>
         )}
         {stewardControl && (
-          <Field label="Stewards" className="border-t border-border pt-4 sm:col-span-6">
+          <Field label="Stewards" className="border-t border-border pt-4 sm:col-span-full">
             {stewardControl}
           </Field>
         )}

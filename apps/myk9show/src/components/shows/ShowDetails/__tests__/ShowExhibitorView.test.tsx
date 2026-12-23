@@ -57,6 +57,9 @@ vi.mock('../VolunteerOfferBar', async importOriginal => ({
   ...(await importOriginal<typeof import('../VolunteerOfferBar')>()),
   VolunteerOfferBar: () => <div data-testid="volunteer-offer-bar" />,
 }));
+vi.mock('@/components/shows/tabs/showResults/YourShowResults', () => ({
+  YourShowResults: () => <div data-testid="your-results" />,
+}));
 vi.mock('@/components/results/ShowResultsTab', () => ({
   ShowResultsTab: ({ showStatus }: { showStatus?: string }) => (
     <div data-testid="results-tab" data-show-status={showStatus}>
@@ -333,5 +336,27 @@ describe('ShowExhibitorView style accent (MYK9-3365)', () => {
   it('leaves the header plain for someone with no entry', () => {
     renderView({ hasUserEntries: false });
     expect(document.querySelector('[data-show-style]')).toBeNull();
+  });
+});
+
+describe('ShowExhibitorView your results (MYK9-3365)', () => {
+  const results = (entries: unknown[]) =>
+    renderView({
+      hasUserEntries: false,
+      tabs: makeTabs({
+        tabs: [{ id: 'results', label: 'Results', icon: LayoutDashboard }],
+        activeTab: 'results',
+        exhibitorEntryRows: entries as never,
+      }),
+    });
+
+  it('stays after the last run, when no entry is active any more', () => {
+    results([{ id: 'e1' }]);
+    expect(screen.getByTestId('your-results')).toBeInTheDocument();
+  });
+
+  it('is left out for someone who never entered', () => {
+    results([]);
+    expect(screen.queryByTestId('your-results')).not.toBeInTheDocument();
   });
 });

@@ -20,7 +20,6 @@ import type {
 } from '@/features/exhibitor-entry/submittedEntryProjection';
 import { DogPortrait } from '../showEntries/DogPortrait';
 import { ResultChip } from '../ResultChip';
-import { isPastTrialDate } from '../entryResultDisplay';
 
 interface YourShowResultsProps {
   showId: string;
@@ -28,10 +27,17 @@ interface YourShowResultsProps {
   entryDataState?: SubmittedEntryReadState;
 }
 
-/** Ran (or its day is over), and so is either released or waiting to be. */
+function isReleased(entry: EnrichedShowEntry): boolean {
+  return !!entry.result?.isReleased;
+}
+
+/**
+ * Released, or known to have run and waiting. A past date alone is not a run: a missed or
+ * never-accepted entry would wait for ever.
+ */
 function hasRun(entry: EnrichedShowEntry): boolean {
   if (entry.checkInStatus === 'pulled') return false;
-  return !!entry.result || entry.queue?.kind === 'done' || isPastTrialDate(entry.trialDate);
+  return isReleased(entry) || entry.queue?.kind === 'done';
 }
 
 function placementOf(entry: EnrichedShowEntry): number | null {
@@ -65,11 +71,13 @@ export function YourShowResults({
 
   const isConfirmed = isOnline && read.isConfirmed;
   // Unconfirmed, a missing result says nothing about release, so only the ones in hand show.
-  const runs = scheduleEntries.filter(entry => (isConfirmed ? hasRun(entry) : !!entry.result));
+  const runs = scheduleEntries.filter(entry => (isConfirmed ? hasRun(entry) : isReleased(entry)));
+  // Nothing of theirs can ever run (all withdrawn, say), so there is nothing to wait for.
+  if (isConfirmed && scheduleEntries.length === 0) return null;
   const dogNames = new Map(runs.map(entry => [entry.dogId, entry.dogName]));
   const selected = dogId && dogNames.has(dogId) ? dogId : null;
   const shown = selected ? runs.filter(entry => entry.dogId === selected) : runs;
-  const released = shown.filter(entry => entry.result);
+  const released = shown.filter(isReleased);
 
   return (
     <div className="space-y-6">
@@ -102,7 +110,7 @@ export function YourShowResults({
         {released.length > 0 && (
           <p className="text-sm text-muted-foreground">
             {released.filter(entry => entry.result?.qualified).length} qualified · {released.length}{' '}
-            posted · {released.filter(placementOf).length} placed
+            posted · {released.filter(entry => placementOf(entry)).length} placed
           </p>
         )}
         {shown.length === 0 && isConfirmed ? (
@@ -112,7 +120,7 @@ export function YourShowResults({
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {shown.map(entry => {
-              const placement = placementOf(entry);
+              const placement = isReleased(entry) ? placementOf(entry) : null;
               return (
                 <li
                   key={entry.entryId}
@@ -130,7 +138,7 @@ export function YourShowResults({
                       {[entry.dayLabel, entry.trialName].filter(Boolean).join(' · ')}
                     </p>
                     <div className="mt-1 flex flex-wrap gap-2">
-                      {entry.result ? (
+                      {isReleased(entry) ? (
                         <ResultChip entry={entry} didNotRun={false} />
                       ) : (
                         <Chip color="stone" size="sm">

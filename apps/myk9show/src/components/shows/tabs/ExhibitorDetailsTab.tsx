@@ -75,7 +75,12 @@ export function ExhibitorDetailsTab({
         {/* Judges and stewards see the codes the server projects for them. */}
         {isAuthenticated && (
           <DetailsSection title="Your show access">
-            <ShowAccessCodesCard showId={show.id} showName={show.name} canLoadCodes />
+            <ShowAccessCodesCard
+              showId={show.id}
+              showName={show.name}
+              canLoadCodes
+              emptyText="There are no access codes for you at this show."
+            />
           </DetailsSection>
         )}
       </div>

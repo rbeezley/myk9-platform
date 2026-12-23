@@ -49,7 +49,9 @@ describe('YourShowResults', () => {
   });
 
   it('shows a released run with its time and placement', () => {
-    state.entries = [entry({ result: { qualified: true, time: '0:21.40', placement: 1 } })];
+    state.entries = [
+      entry({ result: { isReleased: true, qualified: true, time: '0:21.40', placement: 1 } }),
+    ];
     renderResults();
     expect(screen.getByText(/0:21\.40/)).toBeInTheDocument();
     expect(screen.getByText('1st place')).toBeInTheDocument();
@@ -57,23 +59,38 @@ describe('YourShowResults', () => {
   });
 
   it('marks an unsigned result preliminary and gives an NQ no placement', () => {
-    state.entries = [entry({ result: { qualified: false, placement: 2, isPreliminary: true } })];
+    state.entries = [
+      entry({ result: { isReleased: true, qualified: false, placement: 2, isPreliminary: true } }),
+    ];
     renderResults();
     expect(screen.getByText(/NQ · preliminary/)).toBeInTheDocument();
     expect(screen.queryByText('2nd place')).not.toBeInTheDocument();
   });
 
   it('says nothing about an unreleased run beyond that it is not released', () => {
-    state.entries = [entry({})];
+    state.entries = [entry({ queue: { kind: 'done' } })];
     renderResults();
     expect(screen.getByText('Results not released yet')).toBeInTheDocument();
     expect(screen.queryByText(/^Q/)).not.toBeInTheDocument();
   });
 
-  it('leaves out a run that has not happened and a pulled dog', () => {
+  it('withholds a result that arrived before the class was posted', () => {
     state.entries = [
-      entry({ trialDate: '2099-02-06' }),
-      entry({ entryId: 'e2', checkInStatus: 'pulled' }),
+      entry({
+        queue: { kind: 'done' },
+        result: { isReleased: false, qualified: true, time: '0:21.40', placement: 1 },
+      }),
+    ];
+    renderResults();
+    expect(screen.getByText('Results not released yet')).toBeInTheDocument();
+    expect(screen.queryByText(/0:21\.40|1st place/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/posted/)).not.toBeInTheDocument();
+  });
+
+  it('never waits on a dog that did not run or was pulled', () => {
+    state.entries = [
+      entry({ trialDate: '2020-02-06' }),
+      entry({ entryId: 'e2', checkInStatus: 'pulled', queue: { kind: 'done' } }),
     ];
     renderResults();
     expect(screen.getByText(/No results for your dogs yet/)).toBeInTheDocument();
@@ -81,8 +98,13 @@ describe('YourShowResults', () => {
 
   it('filters by dog', async () => {
     state.entries = [
-      entry({ result: { qualified: true } }),
-      entry({ entryId: 'e2', dogId: 'd2', dogName: 'Maple', result: { qualified: false } }),
+      entry({ result: { isReleased: true, qualified: true } }),
+      entry({
+        entryId: 'e2',
+        dogId: 'd2',
+        dogName: 'Maple',
+        result: { isReleased: true, qualified: false },
+      }),
     ];
     renderResults();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Maple' }));
@@ -101,9 +123,15 @@ describe('YourShowResults', () => {
 
   it('says so when the server did not answer the results read', () => {
     state.confirmed = false;
+    state.entries = [entry({ queue: { kind: 'done' } })];
     renderResults();
     expect(screen.getByRole('status')).toHaveTextContent(/couldn't be checked/i);
     expect(screen.queryByText(/No results for your dogs yet/)).not.toBeInTheDocument();
+  });
+
+  it('adds nothing when no entry of theirs can run', () => {
+    renderResults();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
   });
 
   it('says so when the entries could not be loaded', () => {

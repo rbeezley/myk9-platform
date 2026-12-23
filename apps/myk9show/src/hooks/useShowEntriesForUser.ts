@@ -81,6 +81,8 @@ export interface EnrichedShowEntry {
      *  must label the result preliminary the same way My Shows does. Optional
      *  only for hand-built fixtures; the hook always sets it. */
     isPreliminary?: boolean;
+    /** The class's results are posted; a score-authorized own read carries results before that. */
+    isReleased?: boolean;
   };
 }
 

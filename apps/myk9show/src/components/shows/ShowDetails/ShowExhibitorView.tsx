@@ -231,15 +231,17 @@ export function ShowExhibitorView({
           )}
 
           <TabsContent value="results">
-            {tabs.isAuthenticated && hasUserEntries && (
-              <div className="mb-3">
-                <YourShowResults
-                  showId={show.id}
-                  canonicalEntries={tabs.exhibitorEntryRows}
-                  entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}
-                />
-              </div>
-            )}
+            {/* Their history, not `hasUserEntries`: that drops finished runs, when results matter most. */}
+            {tabs.isAuthenticated &&
+              (!!tabs.exhibitorEntryRows?.length || tabs.exhibitorEntryDataState === 'error') && (
+                <div className="mb-3">
+                  <YourShowResults
+                    showId={show.id}
+                    canonicalEntries={tabs.exhibitorEntryRows}
+                    entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}
+                  />
+                </div>
+              )}
             <SuspenseWrapper>
               <ShowResultsTab showId={show.id} showStatus={show.status} />
             </SuspenseWrapper>

@@ -27,8 +27,18 @@ vi.mock('@/components/shows/overview/MoreFromClub', () => ({
   MoreFromClub: () => <div data-testid="more-from-club" />,
 }));
 vi.mock('@/components/secretary/ShowAccessCodesCard', () => ({
-  ShowAccessCodesCard: ({ canLoadCodes }: { canLoadCodes?: boolean }) => (
-    <div data-testid="show-access-codes" data-can-load={String(Boolean(canLoadCodes))} />
+  ShowAccessCodesCard: ({
+    canLoadCodes,
+    canRegenerate,
+  }: {
+    canLoadCodes?: boolean;
+    canRegenerate?: boolean;
+  }) => (
+    <div
+      data-testid="show-access-codes"
+      data-can-load={String(Boolean(canLoadCodes))}
+      data-can-regenerate={String(Boolean(canRegenerate))}
+    />
   ),
 }));
 vi.mock('@/features/_shared/landing/PremiumDownloadSection', () => ({
@@ -102,6 +112,7 @@ describe('ExhibitorDetailsTab', () => {
 
     await open('Your show access');
     expect(screen.getByTestId('show-access-codes')).toHaveAttribute('data-can-load', 'true');
+    expect(screen.getByTestId('show-access-codes')).toHaveAttribute('data-can-regenerate', 'false');
   });
 
   it('offers no access codes to a signed-out visitor', () => {

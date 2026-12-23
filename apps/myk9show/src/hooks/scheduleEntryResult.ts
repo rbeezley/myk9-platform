@@ -31,6 +31,7 @@ function fromDeviceRow(
       ? { placement: parseInt(compData.placement, 10) }
       : {}),
     ...(compData.faults != null ? { faults: compData.faults } : {}),
+    isReleased: !!classState.resultsReleasedAt,
     isPreliminary: deriveResultReleaseDisplay({
       resultsReleasedAt: classState.resultsReleasedAt,
       judgeSignedOffAt: classState.judgeSignedOffAt,
@@ -53,6 +54,7 @@ function fromOwnRead(own: OwnShowResult | undefined): ScheduleResult | undefined
       ? { placement: own.finalPlacement }
       : {}),
     ...(own.totalFaults != null ? { faults: own.totalFaults } : {}),
+    isReleased: !!own.resultsReleasedAt,
     isPreliminary: deriveResultReleaseDisplay({
       resultsReleasedAt: own.resultsReleasedAt,
       judgeSignedOffAt: own.judgeSignedOffAt,

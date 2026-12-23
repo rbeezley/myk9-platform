@@ -41,7 +41,14 @@ const answer = (waitlistOpen: boolean) =>
   );
 
 const renderLanding = () =>
-  render(<ShowPublicLanding show={show} landingTrials={[]} hasEntryClassInventory />);
+  render(
+    <ShowPublicLanding
+      show={show}
+      landingTrials={[]}
+      hasEntryClassInventory
+      entryPendingReason={undefined}
+    />
+  );
 
 describe('ShowPublicLanding full show (MYK9-3368)', () => {
   beforeEach(() => {

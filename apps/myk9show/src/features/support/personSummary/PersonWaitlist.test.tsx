@@ -112,3 +112,13 @@ describe('describeWaitlistPlace: My Shows rules', () => {
     expect(hooks.describeWaitlistPlace(entry, now)).toBe('offer time has passed, being checked');
   });
 });
+
+describe('checkingPollInterval', () => {
+  const now = new Date('2027-02-01T12:00:00Z');
+  it('polls while an online offer is being checked, and stops once settled', () => {
+    const checking = place({ status: 'offered', offerExpiresAt: '2027-01-31T00:00:00Z' });
+    expect(hooks.checkingPollInterval([place(), checking], now)).toBe(30_000);
+    expect(hooks.checkingPollInterval([place()], now)).toBe(false);
+    expect(hooks.checkingPollInterval(undefined, now)).toBe(false);
+  });
+});

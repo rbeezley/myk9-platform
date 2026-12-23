@@ -19,6 +19,17 @@ import { FRESH, fetchPersonAuthUserId, summaryKey } from './usePersonSummary';
 
 /** Open places are few; past this many the section says it shows the first ones. */
 export const WAITLIST_CAP = 50;
+const CHECKING_POLL_MS = 30_000;
+
+/** 30 seconds while any offer's time has passed and the server has not settled it, else off. */
+export function checkingPollInterval(
+  places: readonly WaitListEntry[] | undefined,
+  now: Date
+): number | false {
+  return (places ?? []).some(place => getOfferDisplayState(place, now) === 'checking')
+    ? CHECKING_POLL_MS
+    : false;
+}
 
 /**
  * Where the place stands, by My Shows' own rules: a mail-in offer has no deadline (the club holds
@@ -44,6 +55,9 @@ export function usePersonWaitlist(personId: string, dogIds: readonly string[] | 
     ...FRESH,
     // The dog list comes first: a place on their dog is theirs.
     enabled: dogIds !== undefined,
+    // While an offer's time has passed, read again every 30 seconds until the server says where
+    // it stands, as My Shows does; stop once none is being checked.
+    refetchInterval: query => checkingPollInterval(query.state.data, new Date()),
     queryFn: async (): Promise<WaitListEntry[]> => {
       const authUserId = await fetchPersonAuthUserId(personId);
       let profileId: string | null = null;

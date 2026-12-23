@@ -97,6 +97,19 @@ export function useTitleProgress(dogId: string) {
     [exhibitorResults, dogId]
   );
 
+  // Posted qualifying runs whose trial this viewer cannot read, such as an unpublished show's:
+  // with no registry they count toward no title, and the page has to say so (MYK9-3363).
+  const uncountedCount = useMemo(
+    () =>
+      onlyReleasedResults(exhibitorResults).filter(
+        r =>
+          r.dogId === dogId &&
+          r.resultStatus === 'qualified' &&
+          !resolveConfiguredRegistryId(r.registryId)
+      ).length,
+    [exhibitorResults, dogId]
+  );
+
   const earnedAbbreviations = useMemo(
     () =>
       Object.values(progressBySport)
@@ -116,5 +129,6 @@ export function useTitleProgress(dogId: string) {
     refetch,
     earnedAbbreviations,
     unreleasedCount,
+    uncountedCount,
   };
 }

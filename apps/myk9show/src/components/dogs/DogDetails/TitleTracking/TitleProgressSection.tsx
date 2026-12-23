@@ -14,8 +14,16 @@ interface TitleProgressSectionProps {
 }
 
 const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId, ownerId }) => {
-  const { progressBySport, templates, titles, unreleasedCount, isLoading, isError, refetch } =
-    useTitleProgress(dogId);
+  const {
+    progressBySport,
+    templates,
+    titles,
+    unreleasedCount,
+    uncountedCount,
+    isLoading,
+    isError,
+    refetch,
+  } = useTitleProgress(dogId);
   const [panelOpen, setPanelOpen] = useState(false);
 
   const header = (
@@ -76,16 +84,29 @@ const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId, owne
   // Only sports the dog has something recorded in.
   const sports = templates.filter(template => progressBySport[template.id]?.some(hasSomething));
 
+  const notCounted = (
+    <>
+      <PendingReleaseNote count={unreleasedCount} />
+      {uncountedCount > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {uncountedCount === 1 ? '1 qualifying run is' : `${uncountedCount} qualifying runs are`}{' '}
+          not counted toward titles, because your account can&rsquo;t open the show&rsquo;s details.
+          This happens while a show is unpublished.
+        </p>
+      )}
+    </>
+  );
+
   return (
     <>
       <div className="mb-6">
         <div className="bg-background rounded-xl border p-6">
           {header}
 
-          {sports.length === 0 && unreleasedCount > 0 ? (
+          {sports.length === 0 && unreleasedCount + uncountedCount > 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center gap-3">
               <Trophy className="w-10 h-10 opacity-40" />
-              <PendingReleaseNote count={unreleasedCount} />
+              {notCounted}
             </div>
           ) : sports.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-3">
@@ -102,7 +123,7 @@ const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId, owne
                 hand. Runs not recorded here, or that your account cannot see, are not counted.
                 Titles on record are listed under Achievements.
               </p>
-              <PendingReleaseNote count={unreleasedCount} />
+              {notCounted}
               {sports.map(template => (
                 <SportTrails
                   key={template.id}

@@ -233,11 +233,19 @@ $$;
 -- ===========================================================================
 insert into public.classes (id, trial_id, name, status) values
   ('00000000-0000-0000-0000-000003438053', '00000000-0000-0000-0000-000003438042', 'B Unassigned', 'upcoming');
--- An entry stored under show A that names show B's class.
 insert into public.entries (id, show_id, payment_status) values
   ('00000000-0000-0000-0000-000003438072', '00000000-0000-0000-0000-000003438031', 'pending');
+select pg_temp.expect('D.0 an entry cannot name another show''s class', $q$
+  update public.entries set class_id = '00000000-0000-0000-0000-000003438052'
+   where id = '00000000-0000-0000-0000-000003438072'$q$, '23514');
+select pg_temp.expect('D.0b an entry cannot move to a show its class is not in', $q$
+  update public.entries set show_id = '00000000-0000-0000-0000-000003438031'
+   where id = '00000000-0000-0000-0000-000003438071'$q$, '23514');
+-- A row stored before that guard: the class check still asks for the entry's own show.
+alter table public.entries disable trigger trg_03_entries_require_class_show;
 update public.entries set class_id = '00000000-0000-0000-0000-000003438052'
  where id = '00000000-0000-0000-0000-000003438072';
+alter table public.entries enable trigger trg_03_entries_require_class_show;
 
 create or replace function pg_temp.as_passcode(p_role text, p_person text, p_generation text)
 returns void language sql as $$

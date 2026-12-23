@@ -12,7 +12,7 @@
 -- A row with no show_id is left as it was: it names no show, so the class decides. The write
 -- policies require a show_id the caller manages, so staff cannot store such a row.
 --
--- Also: can_judge_score_show's class check now requires the class to be in the asked show, and
+-- Also: entries refuses a class from another show, and can_judge_score_show's class check now requires the class to be in the asked show, and
 -- refresh_class_scoring_state_authorized holds a judge passcode to that judge's classes.
 --
 -- Each function is re-created from its latest definition; only the authorization checks change.
@@ -942,5 +942,37 @@ BEGIN
     COALESCE(v_scored, 0);
 END;
 $$;
+
+-- An entry's class must be in the entry's show, so no check can be asked about one show and
+-- answered from another. Only new class_id/show_id values are checked, and a row with no show_id
+-- names no show: every staff and judge path is reached through one.
+CREATE OR REPLACE FUNCTION private.entries_require_class_show()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+      FROM public.classes c
+      JOIN public.trials t ON t.id = c.trial_id
+     WHERE c.id = NEW.class_id
+       AND t.show_id = NEW.show_id
+  ) THEN
+    RAISE EXCEPTION 'An entry''s class must belong to its show'
+      USING errcode = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.entries_require_class_show() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_03_entries_require_class_show ON public.entries;
+CREATE TRIGGER trg_03_entries_require_class_show
+  BEFORE INSERT OR UPDATE OF class_id, show_id ON public.entries
+  FOR EACH ROW WHEN (NEW.class_id IS NOT NULL AND NEW.show_id IS NOT NULL)
+  EXECUTE FUNCTION private.entries_require_class_show();
 
 COMMIT;

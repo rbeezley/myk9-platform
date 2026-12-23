@@ -259,6 +259,7 @@ export const PDF_CHUNK_POLICY = {
     /^[A-Za-z]+EntryBlankDocument$/, // loaded by EntryBlankDownloadControl on click
     /^pdfFonts$/, // font registration the entry-blank documents import
     /^PageMatchedEntryBlank$/, // shared by the Poster and Magazine entry-blank documents
+    /^parkArt$/, // Field Guide drawings, shared by its entry blank and premium cover (both lazy)
     /^publishExperience$/, // premium publish (MYK9-844), dynamic
     /^PremiumPdfDownloadLink$/, // premium editor PDF buttons, React.lazy
     /^(AKC|UKC)PremiumTemplate$/, // templates shared by the two premium chunks above

@@ -16478,6 +16478,15 @@ export type Database = {
         Returns: Json
       }
       get_presence_summary: { Args: { p_days?: number }; Returns: Json }
+      get_public_show_fullness: {
+        Args: { p_show_id: string }
+        Returns: {
+          class_id: string
+          full: boolean
+          show_full: boolean
+          waitlist_open: boolean
+        }[]
+      }
       get_secretary_live_entry_count: {
         Args: { p_show_id: string }
         Returns: number
@@ -16992,6 +17001,16 @@ export type Database = {
           p_patch: Json
           p_theme_changed_at?: Json
           p_user_id: string
+        }
+        Returns: Json
+      }
+      move_show_trial_days: {
+        Args: {
+          p_apply?: boolean
+          p_fingerprint?: string
+          p_new_first_day: string
+          p_shift_entry_window?: boolean
+          p_show_id: string
         }
         Returns: Json
       }

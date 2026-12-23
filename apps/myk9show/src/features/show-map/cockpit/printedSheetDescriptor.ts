@@ -22,10 +22,7 @@ export interface PrintedSheetRows {
 
 export { isPrintedSheetReportId };
 
-type PrintedSheetDescriber = (
-  reportId: string,
-  scope: ReportScope
-) => PaperworkDescriptor | null;
+type PrintedSheetDescriber = (reportId: string, scope: ReportScope) => PaperworkDescriptor | null;
 
 /** One pass over `items`; each group keeps the order they came in. */
 export function groupByKey<T, K>(items: readonly T[], keyOf: (item: T) => K): Map<K, T[]> {

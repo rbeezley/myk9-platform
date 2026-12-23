@@ -32,6 +32,17 @@ describe('useDiscoverableShows (MYK9-3434)', () => {
     expect(idsFor([UserRole.SECRETARY], [scope])).toEqual(['live', 'hidden-mine']);
   });
 
+  it('lists no draft while roles are unresolved', () => {
+    vi.mocked(useAuthContext).mockReturnValue({
+      userWithRoles: null,
+      isSecretary: false,
+      isAdmin: false,
+      hasRole: () => false,
+    } as unknown as ReturnType<typeof useAuthContext>);
+    const { result } = renderHook(() => useDiscoverableShows(shows));
+    expect(result.current.map(show => show.id)).toEqual(['live']);
+  });
+
   it('keeps every draft for a site admin', () => {
     expect(idsFor([], [], true)).toEqual(['live', 'hidden-mine', 'hidden-other']);
   });

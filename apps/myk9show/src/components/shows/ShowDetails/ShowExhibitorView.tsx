@@ -159,7 +159,8 @@ export function ShowExhibitorView({
                     exception: docs/reference/ui-vocabulary.md. */}
                 {hasUserEntries ? 'Add Entry' : 'Enter This Show'}
               </Button>
-            ) : hasUserEntries ? (
+            ) : hasUserEntries && show.status !== 'draft' ? (
+              // Not on a hidden show: the wizard cannot submit, and their entries are on this page.
               <Button
                 variant="outline"
                 size="sm"

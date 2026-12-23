@@ -13,9 +13,8 @@ export function useDiscoverableShows<T extends Pick<Show, 'id' | 'clubId' | 'sta
 ): T[] {
   const { userWithRoles, isSecretary, isAdmin, hasRole } = useAuthContext();
   return useMemo(() => {
-    // Roles not resolved yet (a cold offline boot): keep the list, so a secretary's drafts do not
-    // vanish while myK9Show cannot say who they are.
-    if (!userWithRoles || !shows.some(show => show.status === 'draft')) return shows;
+    if (!shows.some(show => show.status === 'draft')) return shows;
+    // A draft is listed only for a viewer known to manage it: unresolved roles list none.
     return shows.filter(
       show =>
         show.status !== 'draft' ||

@@ -19,6 +19,7 @@ const auth = vi.hoisted(() => ({
     userWithRoles: { id: string; roles: string[]; databaseUserId?: string } | null;
     loading: boolean;
     isAdmin?: boolean;
+    hasRole?: () => boolean;
   },
 }));
 
@@ -225,12 +226,18 @@ describe('useBrowseShowsData for a signed-in viewer (MYK9-780)', () => {
   // not loaded (or failed to) has a session user but no userWithRoles. It is
   // not a guest, so offline it keeps its replica list rather than an error.
   it('with roles still unresolved, is not a guest: reads the replica offline', async () => {
-    auth.value = { user: { id: 'user-1' }, userWithRoles: null, loading: false };
+    auth.value = {
+      user: { id: 'user-1' },
+      userWithRoles: null,
+      hasRole: () => false,
+      loading: false,
+    };
     onlineManager.setOnline(false);
 
     const { result } = renderBrowse();
 
-    await waitFor(() => expect(ids(result.current.shows)).toEqual(['show-draft', 'show-del']));
+    // No draft until the roles say this viewer manages it (MYK9-3434).
+    await waitFor(() => expect(ids(result.current.shows)).toEqual(['show-del']));
     expect(result.current.hasError).toBe(false);
     expect(result.current.showsOffline).toBeFalsy();
     expect(getPublicShows).not.toHaveBeenCalled();

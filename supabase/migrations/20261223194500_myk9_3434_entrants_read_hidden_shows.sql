@@ -7,11 +7,14 @@
 --
 -- After: a caller with an entry, wait list place or draw request on a show that is draft NOW and
 -- had been public (first_public_at, 20261222141300) reads that show, its trials and its classes.
+-- The same hidden show takes no new entry, wait list place or draw request from anyone but its
+-- staff, so a registration page opened before the hide cannot submit.
 -- A show never published has no stamp and stays hidden. anon is unchanged. Write policies,
 -- judge assignments, armbands and the public readers are unchanged.
 --
 -- Rollback: ALTER shows_select back to 20261222141300, re-create trials_visible_show_ids() from the
--- same file, DROP FUNCTION private.get_my_entered_hidden_show_ids().
+-- same file, DROP FUNCTION private.get_my_entered_hidden_show_ids(), and DROP FUNCTION
+-- private.refuse_hidden_show_entry() CASCADE (its three triggers).
 --
 -- NO TABLE, so no table grants.
 --
@@ -71,6 +74,8 @@ BEGIN
        OR EXISTS (
          SELECT 1 FROM public.entry_draw_requests r
           WHERE r.show_id = s.id
+            -- A void request with no draw run is the exhibitor's own withdrawal.
+            AND NOT (r.status = 'void' AND r.draw_run_id IS NULL)
             AND (r.handler_id = v_person_id
               OR r.dog_id IN (SELECT md.id FROM my_dogs md)
               OR r.exhibitor_id IN (SELECT mp.id FROM my_profiles mp))
@@ -84,6 +89,62 @@ COMMENT ON FUNCTION private.get_my_entered_hidden_show_ids() IS
 
 REVOKE ALL ON FUNCTION private.get_my_entered_hidden_show_ids() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.get_my_entered_hidden_show_ids() TO authenticated, service_role;
+
+-- No new self-service entries on a hidden show (same shape as refuse_cancelled_show_entry).
+CREATE OR REPLACE FUNCTION private.refuse_hidden_show_entry()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_show_id uuid;
+BEGIN
+  -- Service-role work (payment settlement, promotions, the draw) is not self-service.
+  IF (SELECT auth.uid()) IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT s.id INTO v_show_id
+    FROM public.classes c
+    JOIN public.trials t ON t.id = c.trial_id
+    JOIN public.shows s ON s.id = t.show_id
+   WHERE c.id = NEW.class_id AND s.status = 'draft' AND s.first_public_at IS NOT NULL;
+
+  IF v_show_id IS NULL
+     OR public.is_site_admin()
+     OR public.is_show_secretary(v_show_id)
+     OR public.is_show_club_admin(v_show_id) THEN
+    RETURN NEW;
+  END IF;
+
+  -- BEFORE INSERT also fires for an upsert of an existing entry (a check-in sync), which is an
+  -- update, not a new entry.
+  IF TG_TABLE_NAME = 'entries' AND EXISTS (SELECT 1 FROM public.entries e WHERE e.id = NEW.id) THEN
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'This show is not published right now, so it cannot be entered.'
+    USING ERRCODE = '23514', HINT = 'show_not_published';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.refuse_hidden_show_entry() FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_02_entries_refuse_hidden_show ON public.entries;
+CREATE TRIGGER trg_02_entries_refuse_hidden_show
+  BEFORE INSERT ON public.entries
+  FOR EACH ROW EXECUTE FUNCTION private.refuse_hidden_show_entry();
+
+DROP TRIGGER IF EXISTS trg_waitlist_refuse_hidden_show ON public.waitlist_entries;
+CREATE TRIGGER trg_waitlist_refuse_hidden_show
+  BEFORE INSERT ON public.waitlist_entries
+  FOR EACH ROW EXECUTE FUNCTION private.refuse_hidden_show_entry();
+
+DROP TRIGGER IF EXISTS trg_draw_requests_refuse_hidden_show ON public.entry_draw_requests;
+CREATE TRIGGER trg_draw_requests_refuse_hidden_show
+  BEFORE INSERT ON public.entry_draw_requests
+  FOR EACH ROW EXECUTE FUNCTION private.refuse_hidden_show_entry();
 
 ALTER POLICY shows_select ON public.shows
   USING (

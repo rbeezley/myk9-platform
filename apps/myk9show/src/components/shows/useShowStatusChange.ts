@@ -24,7 +24,6 @@ import {
   PUBLISH_GATE_ERRCODE_UNAUTHORIZED,
   PUBLISH_GATE_ERRCODE_ENTRY_WINDOW,
 } from '@/features/payments/onlineEntryGate';
-import { showMayHaveEntries } from '@/components/shows/showHasEntries';
 import { getShowEditHref } from '@/components/shows/showEditRoutes';
 import { SHOW_ADMIN_COPY } from '@/components/shows/showAdminErrorCopy';
 
@@ -112,11 +111,12 @@ export function useShowStatusChange({
       }
     : undefined;
 
-  // Hiding a show people have entered is asked about first (MYK9-3434).
+  // Hiding is always asked about first: this device cannot say that nobody has entered
+  // (MYK9-3434).
   const [confirmingHide, setConfirmingHide] = useState(false);
 
   async function handleTransition(next: string) {
-    if (next === 'draft' && (await showMayHaveEntries(showId))) {
+    if (next === 'draft') {
       setConfirmingHide(true);
       return;
     }
@@ -158,7 +158,7 @@ export function useShowStatusChange({
       toast.success(
         next === 'published'
           ? 'Show published. Exhibitors can now see it.'
-          : 'Show moved to draft. Exhibitors can no longer see it.'
+          : 'Show moved to draft. It has left Find Shows.'
       );
     } catch (error) {
       // Backstop: the client-side checks above already cover the common

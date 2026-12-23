@@ -123,6 +123,55 @@ END;
 $$;
 RESET ROLE;
 
+-- A withdrawn draw request (void, never drawn) no longer counts.
+UPDATE public.entry_draw_requests SET status = 'void'
+ WHERE show_id = '00000000-0000-0000-0000-000000343411';
+-- No new self-service entry, wait list place or draw request on the hidden show, by an entrant or
+-- anyone else who is not its staff. An upsert of an existing entry is still an update.
+DO $$
+DECLARE
+  attempt record;
+  got_hint text;
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000343205', true);
+  PERFORM set_config('request.jwt.claims',
+    '{"sub":"00000000-0000-0000-0000-000000343205","role":"authenticated"}', true);
+  IF EXISTS (SELECT 1 FROM private.get_my_entered_hidden_show_ids()) THEN
+    RAISE EXCEPTION 'FAIL a withdrawn draw request still opens the hidden show';
+  END IF;
+  RAISE NOTICE 'PASS withdrawn draw request reads nothing';
+
+  FOR attempt IN
+    SELECT * FROM (VALUES
+      ('entry', $q$INSERT INTO public.entries (id, dog_id, class_id, trial_id, show_id, handler_id, entry_status)
+        VALUES ('00000000-0000-0000-0000-000000343609', '00000000-0000-0000-0000-000000343505', '00000000-0000-0000-0000-000000343431', '00000000-0000-0000-0000-000000343421', '00000000-0000-0000-0000-000000343411', '00000000-0000-0000-0000-000000343105', 'submitted')$q$),
+      ('wait list place', $q$INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, status)
+        SELECT '00000000-0000-0000-0000-000000343431', ep.id, '00000000-0000-0000-0000-000000343505', 2, 'waiting'
+          FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = '00000000-0000-0000-0000-000000343205'$q$),
+      ('draw request', $q$INSERT INTO public.entry_draw_requests (show_id, class_id, exhibitor_id, dog_id, joined_via, status)
+        SELECT '00000000-0000-0000-0000-000000343411', '00000000-0000-0000-0000-000000343431', ep.id, '00000000-0000-0000-0000-000000343505', 'online', 'requested'
+          FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = '00000000-0000-0000-0000-000000343205'$q$)
+    ) AS v(what, stmt)
+  LOOP
+    got_hint := NULL;
+    BEGIN
+      EXECUTE attempt.stmt;
+    EXCEPTION WHEN check_violation THEN
+      GET STACKED DIAGNOSTICS got_hint = PG_EXCEPTION_HINT;
+    END;
+    IF got_hint IS DISTINCT FROM 'show_not_published' THEN
+      RAISE EXCEPTION 'FAIL new % on a hidden show was not refused (hint %)', attempt.what, got_hint;
+    END IF;
+    RAISE NOTICE 'PASS new % is refused', attempt.what;
+  END LOOP;
+
+  INSERT INTO public.entries (id, dog_id, class_id, trial_id, show_id, handler_id, entry_status)
+  VALUES ('00000000-0000-0000-0000-000000343601', '00000000-0000-0000-0000-000000343501', '00000000-0000-0000-0000-000000343431', '00000000-0000-0000-0000-000000343421', '00000000-0000-0000-0000-000000343411', '00000000-0000-0000-0000-000000343101', 'confirmed')
+  ON CONFLICT (id) DO NOTHING;
+  RAISE NOTICE 'PASS an upsert of an existing entry is not refused';
+END;
+$$;
+
 SET LOCAL ROLE anon;
 DO $$
 BEGIN

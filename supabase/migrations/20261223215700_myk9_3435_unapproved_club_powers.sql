@@ -811,6 +811,33 @@ GRANT EXECUTE ON FUNCTION public.claim_club_follow_alerts(integer) TO service_ro
 REVOKE ALL ON FUNCTION public.grant_show_official(uuid, text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.grant_show_official(uuid, text, uuid) TO authenticated, service_role;
 
+-- MYK9-3435: an emergency packet is stored to be emailed, so it is refused before the upload
+-- when the show's club is not approved. The rest is 20260822191000_fix_packet_upload_uuid_shape.
+DROP POLICY IF EXISTS "Show managers can upload emergency trial packets" ON storage.objects;
+CREATE POLICY "Show managers can upload emergency trial packets"
+ON storage.objects FOR INSERT
+TO authenticated
+WITH CHECK (
+  bucket_id = 'trial-packets'
+  AND CASE
+    WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN (
+      (
+        (SELECT public.can_manage_show(((storage.foldername(name))[1])::uuid))
+        OR (SELECT public.is_show_secretary(((storage.foldername(name))[1])::uuid))
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM public.shows s
+        JOIN public.clubs c ON c.id = s.club_id
+        WHERE s.id = ((storage.foldername(objects.name))[1])::uuid
+          AND c.authorized_at IS NOT NULL
+      )
+    )
+    ELSE false
+  END
+);
+
 NOTIFY pgrst, 'reload schema';
 
 COMMIT;

@@ -112,6 +112,11 @@ BEGIN
     RAISE EXCEPTION 'FAIL founder of an unapproved club passes a no-club staff test';
   END IF;
 
+  -- No packet is stored for a show that cannot email it.
+  IF NOT pg_temp.refused('INSERT INTO storage.objects (bucket_id, name) VALUES (''trial-packets'', ''00000000-0000-0000-0000-000003435d01/a.pdf'')') THEN
+    RAISE EXCEPTION 'FAIL founder stored an emergency packet for an unapproved club';
+  END IF;
+
   -- Another person's address.
   IF NOT pg_temp.refused(format(fill, '00000000-0000-0000-0000-000003435d01', '00000000-0000-0000-0000-000003435e01')) THEN
     RAISE EXCEPTION 'FAIL founder filled or read another person''s address';
@@ -227,6 +232,9 @@ BEGIN
   IF NOT (public.is_club_admin() AND public.is_trial_secretary() AND public.has_role('secretary')
           AND public.is_any_secretary() AND public.is_show_manager()) THEN
     RAISE EXCEPTION 'FAIL approved secretary fails a no-club staff test';
+  END IF;
+  IF pg_temp.refused('INSERT INTO storage.objects (bucket_id, name) VALUES (''trial-packets'', ''00000000-0000-0000-0000-000003435d02/a.pdf'')') THEN
+    RAISE EXCEPTION 'FAIL approved secretary cannot store an emergency packet';
   END IF;
   IF pg_temp.refused(format(fill, '00000000-0000-0000-0000-000003435d02', '00000000-0000-0000-0000-000003435e01')) THEN
     RAISE EXCEPTION 'FAIL approved secretary cannot fill an owner address';

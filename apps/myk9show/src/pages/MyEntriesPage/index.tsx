@@ -20,7 +20,6 @@ import { useTodayClock } from './modules/useTodayClock';
 import { groupEntriesByShow } from './modules/groupEntriesByShow';
 import { buildTodayPanel } from './modules/myShowsToday';
 import { TodayPanel } from './modules/TodayPanel';
-import { isConfirmedRead } from '@/services/database/entries/userEntriesRead';
 import { FinishSetupLine } from './modules/FinishSetupLine';
 import { NeedsAttentionSection } from './modules/NeedsAttentionSection';
 import { RecentResultsSection } from './modules/RecentResultsSection';
@@ -304,7 +303,7 @@ const MyEntriesPage: React.FC = () => {
             <TodayPanel
               model={todayPanel}
               onCheckIn={dialogs.checkInClassesForDay}
-              isConfirmed={isConfirmedRead(entriesSource, isError)}
+              isConfirmed={entriesData.isCurrentRead}
             />
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />

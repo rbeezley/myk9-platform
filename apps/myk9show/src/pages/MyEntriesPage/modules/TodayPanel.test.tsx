@@ -415,7 +415,8 @@ describe('TodayPanel (MYK9-3294)', () => {
       let release: (ok: boolean) => void = () => undefined;
       onCheckIn.mockImplementationOnce(() => new Promise<boolean>(resolve => (release = resolve)));
       const willow = todayDog('Willow', [container]);
-      const ranger = todayDog('Ranger', [interior]);
+      // Two open classes, so the row's button is not a copy of the dog's day button.
+      const ranger = todayDog('Ranger', [interior, classRow('c9', 'Buried Novice A')]);
       renderPanel(
         model({
           shows: [{ ...heartland, dogs: [willow, ranger] }],
@@ -444,7 +445,7 @@ describe('TodayPanel (MYK9-3294)', () => {
       ).toBeDisabled();
       release(true);
       await waitFor(() => expect(onCheckIn).toHaveBeenCalledTimes(2));
-      expect(onCheckIn).toHaveBeenLastCalledWith(ranger.dog, [interior]);
+      expect(onCheckIn).toHaveBeenLastCalledWith(ranger.dog, ranger.targets);
     });
   });
 });
@@ -472,6 +473,28 @@ describe('TodayPanel live call (MYK9-3365)', () => {
 
     expect(screen.getByText(/^Last known: /)).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Offline');
+  });
+
+  it('offers one button when a later row and the day button would check in the same class', () => {
+    const ranger = todayDog('Ranger', [classRow('c2', 'Interior Novice A')]);
+    renderPanel(
+      model({
+        shows: [{ ...heartland, dogs: [ranger] }],
+        next: run({ rowKind: 'come-to-gate' }),
+        later: [
+          run({
+            key: 'e2',
+            dogName: 'Ranger',
+            dogKey: 'dog-Ranger',
+            className: 'Interior Novice A',
+            rowKind: 'check-in-available',
+            cls: classRow('c2', 'Interior Novice A'),
+          }),
+        ],
+      })
+    );
+
+    expect(screen.getAllByRole('button', { name: /Check in Ranger/ })).toHaveLength(1);
   });
 
   it('calls it last known when online but the last read was not confirmed', () => {

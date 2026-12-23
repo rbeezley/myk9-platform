@@ -5,11 +5,12 @@
  * @module MyEntriesPage/modules/useMyShowsEntries
  */
 
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { onlineManager } from '@tanstack/react-query';
 import { useCheckInMutation } from '@/hooks/mutations/useCheckInMutation';
 import { useInFlightCount } from '@/hooks/useInFlightCount';
 import { useRefreshOnReturn } from '@/hooks/useRefreshOnReturn';
+import { isConfirmedRead } from '@/services/database/entries/userEntriesRead';
 import { useMyEntriesData, type PersistCheckInStatusInput } from './useMyEntriesData';
 import { OFFLINE_CHECK_IN } from './myShowsCopy';
 
@@ -35,5 +36,20 @@ export function useMyShowsEntries(changeKey?: string) {
   // A return during the initial load needs no hold: `loadMyEntries` lets the
   // newer read supersede the older one (`readSeq`).
   useRefreshOnReturn(entriesData.refreshEntries, true, checkInsInFlight > 0, changeKey);
-  return { ...entriesData, isSavingCheckIn: checkInsInFlight > 0 };
+  // INTENT: rows read before the connection dropped are not current again until the server
+  // answers a later read (MYK9-3365).
+  const readsRef = useRef(entriesData.confirmedReads);
+  useEffect(() => {
+    readsRef.current = entriesData.confirmedReads;
+  }, [entriesData.confirmedReads]);
+  const [readsWhenDropped, setReadsWhenDropped] = useState<number | null>(null);
+  useEffect(() => {
+    const onDrop = () => setReadsWhenDropped(readsRef.current);
+    window.addEventListener('offline', onDrop);
+    return () => window.removeEventListener('offline', onDrop);
+  }, []);
+  const isCurrentRead =
+    isConfirmedRead(entriesData.source, entriesData.isError) &&
+    (readsWhenDropped === null || entriesData.confirmedReads > readsWhenDropped);
+  return { ...entriesData, isCurrentRead, isSavingCheckIn: checkInsInFlight > 0 };
 }

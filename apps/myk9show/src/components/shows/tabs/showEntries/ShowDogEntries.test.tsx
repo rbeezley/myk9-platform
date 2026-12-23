@@ -95,6 +95,7 @@ function setData(entries: MyEntry[], overrides: Record<string, unknown> = {}) {
   mocks.data = {
     entries: groupEntriesByOrder(entries, new Date('2030-10-01')),
     source: 'confirmed',
+    isCurrentRead: true,
     isLoading: false,
     isError: false,
     refreshing: false,

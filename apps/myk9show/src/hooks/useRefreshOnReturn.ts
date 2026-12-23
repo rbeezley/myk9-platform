@@ -6,7 +6,7 @@
  *
  * INTENT: the exhibitor knows where their dog stands without asking. They
  * glance at the phone between runs: a returning window focus or a tab becoming
- * visible is that moment, so the page re-reads then instead of listening to
+ * visible is that moment, as is a connection coming back, so the page re-reads then instead of listening to
  * the replica (whose per-show snapshot cannot stand in for the account read).
  *
  * Every return refreshes. A return while a refresh is running coalesces into
@@ -69,6 +69,7 @@ export function useRefreshOnReturn(
       if (reading) owed = true;
     };
     window.addEventListener('focus', onReturn);
+    window.addEventListener('online', onReturn);
     document.addEventListener('visibilitychange', onReturn);
     noticeRef.current = onReturn;
     return () => {
@@ -77,6 +78,7 @@ export function useRefreshOnReturn(
       syncRef.current = () => {};
       overlapRef.current = () => {};
       window.removeEventListener('focus', onReturn);
+      window.removeEventListener('online', onReturn);
       document.removeEventListener('visibilitychange', onReturn);
     };
   }, [enabled]);

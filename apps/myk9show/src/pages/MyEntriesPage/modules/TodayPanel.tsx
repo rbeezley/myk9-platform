@@ -152,7 +152,7 @@ function RunRow({
           </span>
         )}
       </span>
-      {!LIVE_CALLS.has(run.rowKind) && (
+      {!LIVE_CALLS.has(run.rowKind) && !dayButtonCoversOnly(run, show) && (
         <RunCheckInControl
           run={run}
           dog={show?.dogs.find(dog => dog.key === run.dogKey)}

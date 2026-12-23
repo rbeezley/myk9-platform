@@ -74,7 +74,15 @@ export function ClassGrid({ theme, grid }: { theme: BlankTheme; grid: EntryBlank
         ))}
       </View>
       {grid.unlisted.length > 0 && (
-        <Text style={{ marginTop: 2 }}>Also offered (write in): {grid.unlisted.join('; ')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 }}>
+          <Text>Also offered (write in):</Text>
+          {grid.unlisted.map((line, i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 3 }}>
+              <Box checked={line.checked} />
+              <Text>{line.label}</Text>
+            </View>
+          ))}
+        </View>
       )}
     </View>
   );

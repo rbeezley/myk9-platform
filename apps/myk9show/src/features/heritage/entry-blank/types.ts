@@ -48,7 +48,7 @@ export interface EntryBlankClassGrid {
   }[];
   legend: string;
   /** Offered classes the grid has no box for, to be written in. */
-  unlisted: string[];
+  unlisted: { label: string; checked: boolean }[];
 }
 
 /** Pre-filled dog particulars (§I). All nullable — blank mode leaves them null. */
@@ -135,6 +135,8 @@ export interface EntryBlankProps {
   // ── Branding (Poster and Magazine) ──
   /** e.g. "AKC"; names the registration number field. */
   registryId: string;
+  /** The entered trial's registry: whose number and breed the dog fields carry. */
+  dogRegistryId: string;
   /** An embedded PNG or JPEG, the only logo a PDF can be sure to draw. */
   logoUrl: string | null;
   accentColor: string | null;

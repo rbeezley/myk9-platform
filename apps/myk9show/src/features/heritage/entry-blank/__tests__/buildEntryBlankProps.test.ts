@@ -300,6 +300,8 @@ describe('buildEntryBlankProps — pre-filled mode', () => {
       handler: HANDLER,
     });
 
+    expect(ukcEntry.dogRegistryId).toBe('UKC');
+    expect(ukcEntry.registryId).toBe('AKC');
     expect(ukcEntry.dog.registrationNumber).toBe('P-555-222');
     expect(ukcEntry.dog.registeredName).toBe('Quantum Leap Of Riverside');
     // The leak this guards against: trials[0] is AKC, so the old code printed
@@ -482,5 +484,25 @@ describe('buildEntryBlankProps — junior handler fee (MYK9-662)', () => {
       handler: HANDLER,
     });
     expect(props.owner.juniorHandlerAge).toBeNull();
+  });
+});
+
+describe('buildEntryBlankProps — stored show timestamps', () => {
+  it('prints the calendar day a midnight-UTC timestamp names', () => {
+    const props = buildEntryBlankProps({
+      show: {
+        ...SHOW,
+        start_date: '2027-03-20T00:00:00+00:00',
+        end_date: '2027-03-21T00:00:00+00:00',
+        entry_close_date: '2027-03-05T00:00:00+00:00',
+      },
+      trials: TRIALS,
+      classes: CLASSES,
+      judges: JUDGES,
+      club: CLUB,
+      secretary: SECRETARY,
+    });
+    expect(props.closeDate).toBe('5 March 2027');
+    expect(props.dateRange).toBe('20 – 21 March 2027');
   });
 });

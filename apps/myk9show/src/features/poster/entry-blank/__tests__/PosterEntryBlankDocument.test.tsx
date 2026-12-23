@@ -69,6 +69,23 @@ describe('PosterEntryBlankDocument', () => {
   const renderBlank = (opts: Parameters<typeof buildEntryBlankProps>[0] = BASE_OPTS) =>
     render(<PosterEntryBlankDocument {...buildEntryBlankProps(opts)} />);
 
+  it('renders a pdf-document root', () => {
+    renderBlank();
+    expect(screen.getByTestId('pdf-document')).toBeTruthy();
+  });
+
+  it('prints where to mail it', () => {
+    renderBlank();
+    expect(screen.getByText('James Nakamura')).toBeTruthy();
+    expect(screen.getByText('secretary@bckc.org')).toBeTruthy();
+  });
+
+  it('numbers the trials from the data', () => {
+    renderBlank();
+    expect(screen.getByText('I')).toBeTruthy();
+    expect(screen.getByText('II')).toBeTruthy();
+  });
+
   it('heads the blank with the club and show', () => {
     renderBlank();
     expect(screen.getAllByText(/Bexar County Kennel Club/).length).toBeGreaterThan(0);

@@ -1,3 +1,4 @@
+import { utcCalendarDate } from '@/features/_shared/isDayOfShowEntry';
 import { getTrialRegistry, getTrialTimezone } from '@/features/registries';
 import {
   resolveDogIdentityForOrganization,
@@ -164,6 +165,9 @@ function formatTrialDate(isoDate: string): string {
   const date = d.getDate();
   return `${day} ${date} ${month}`;
 }
+
+// Show dates are stored as midnight UTC of the calendar day they name.
+const calendarDay = (value: string) => utcCalendarDate(value) ?? value;
 
 function formatDateRange(startIso: string, endIso: string): string {
   const start = new Date(startIso + 'T00:00:00');
@@ -409,7 +413,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
     clubName: club.name,
     showTitle: show.name,
     licenseLanguage: registry.licenseLanguage,
-    dateRange: formatDateRange(show.start_date, show.end_date),
+    dateRange: formatDateRange(calendarDay(show.start_date), calendarDay(show.end_date)),
     entryCloseIso: closeIso,
     timezone,
     dog: dogProps,
@@ -417,13 +421,14 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
     levelCells,
     classGrid,
     registryId: registry.id,
+    dogRegistryId: identityRegistry.id,
     logoUrl: /^data:image\/(png|jpe?g);/i.test(show.logo_url ?? '') ? show.logo_url! : null,
     accentColor: show.accent_color || null,
     owner: ownerProps,
     fees: feesProps,
     agreementText: registry.exhibitorAgreement,
     mailTo,
-    closeDate: closeIso ? formatCloseDate(closeIso) : null,
+    closeDate: closeIso ? formatCloseDate(calendarDay(closeIso)) : null,
     confirmationDate: null,
     onlineEntryUrl: null,
   };

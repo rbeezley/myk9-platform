@@ -67,11 +67,15 @@ export function PageMatchedEntryBlank({
             <Field label="Call name" value={dog.callName} width="34%" />
           </View>
           <View style={{ flexDirection: 'row' }}>
-            <Field label="Breed / variety" value={dog.breed} width="33%" />
+            <Field
+              label="Breed / variety"
+              value={[dog.breed, dog.variety].filter(Boolean).join(' / ') || null}
+              width="33%"
+            />
             <Field label="Sex (M · F · S · N)" value={dog.sex} width="17%" />
             <Field label="Date of birth" value={dog.dateOfBirth} width="25%" />
             <Field
-              label={`${props.registryId} reg. no.`}
+              label={`${props.dogRegistryId} reg. no.`}
               value={dog.registrationNumber}
               width="25%"
             />

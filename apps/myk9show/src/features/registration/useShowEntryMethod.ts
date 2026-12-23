@@ -17,9 +17,10 @@ export const showEntryMethodKey = (showId: string) => ['show-entry-method', show
  *
  * Written ONLY by fetchShowEntryMethod, i.e. by the server's own answer, with the time it arrived.
  * Nothing a local write, a replica row or a cached screen says is stored here, so a stale local belief
- * can never pose as a confirmation. A new key: the earlier unverified hints are ignored.
+ * can never pose as a confirmation. Earlier keys are ignored: v2 kept a "first received" written while a draw
+ * could not be undone, which is no longer safe to trust (MYK9-3412).
  */
-const phaseKey = (showId: string) => `myk9.showEntryPhase.v2.${showId}`;
+const phaseKey = (showId: string) => `myk9.showEntryPhase.v3.${showId}`;
 
 export interface ConfirmedShowPhase {
   phase: ShowEntryMethod;
@@ -90,7 +91,10 @@ export async function fetchShowEntryMethod(showId: string): Promise<ShowEntryMet
   if (error) throw error;
   const phase = data === 'random_draw' ? 'random_draw' : 'first_received';
   // The caller still gets the answer; it is only stored when nothing invalidated the record meanwhile.
-  if (generationOf(showId) === startedAt) recordConfirmedPhase(showId, phase);
+  // MYK9-3412: while the draw can still be undone, "first received" is not an answer to keep. Nothing is
+  // stored and the old answer goes, so the offline desk stays closed until the server says it is permanent.
+  if (data === 'first_received_reversible') dropConfirmedPhase(showId);
+  else if (generationOf(showId) === startedAt) recordConfirmedPhase(showId, phase);
   return phase;
 }
 
@@ -108,7 +112,7 @@ function dropConfirmedPhase(showId: string): void {
  * `changed: true` means the server just accepted a method change: the old answer is certainly obsolete and
  * is dropped even offline. Otherwise (panel opened) the answer is dropped only when online, then the server
  * is asked, so a failed ask leaves the offline desk closed. Offline and unchanged, the last server answer
- * stays (a draw that already ran cannot be undone).
+ * stays (a "first received" is only ever stored once no undo can reverse it, MYK9-3412).
  */
 export async function reconfirmShowPhase(
   showId: string,

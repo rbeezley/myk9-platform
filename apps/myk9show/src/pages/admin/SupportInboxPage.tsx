@@ -18,6 +18,7 @@ import type { SupportTicket, SupportTicketStatus } from '@/features/support/supp
 import { ListResultLine, ListViewTabs } from '@/components/list-toolkit';
 import { useListUrlParams } from '@/hooks/useListUrlParams';
 import { buildSupportInvestigationModel } from './supportDiagnosticActions';
+import { TicketAccountSummary } from './TicketAccountSummary';
 import {
   buildSupportViews,
   DEFAULT_SUPPORT_FILTER,
@@ -260,6 +261,8 @@ export default function SupportInboxPage() {
                   />
                   <DiagnosticsPanel ticket={selectedTicket} />
                 </div>
+
+                <TicketAccountSummary key={selectedTicket.id} ticket={selectedTicket} />
               </div>
             )}
           </section>

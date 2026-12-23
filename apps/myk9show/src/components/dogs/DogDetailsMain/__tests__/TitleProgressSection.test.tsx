@@ -46,6 +46,14 @@ describe('TitleProgressSection', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('tells the owner why a run is missing even when there is no ring to show', () => {
+    progress.value = { progressBySport: {}, uncountedCount: 1, isLoading: false } as never;
+    render(<TitleProgressSection dogId="dog-1" />);
+
+    expect(screen.getByText(/1 qualifying run is not counted toward titles/i)).toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
   it('rings the three titles closest to done, and links to the Titles view', () => {
     progress.value = {
       progressBySport: {

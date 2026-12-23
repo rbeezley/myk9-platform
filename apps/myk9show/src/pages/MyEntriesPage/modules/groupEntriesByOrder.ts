@@ -88,6 +88,7 @@ interface OrderAccum {
   /** MYK9-778: any row of the order saw the show closed out. */
   isShowClosedOut: boolean;
   isShowUnreadable: boolean;
+  isShowHidden: boolean;
   showDate?: Date | undefined;
   showEndDate?: Date | undefined;
   location: MyEntry['location'];
@@ -188,6 +189,7 @@ export function groupEntriesByOrder(rawEntries: MyEntry[], now: Date = new Date(
         isShowCancelled: Boolean(row.isShowCancelled),
         isShowClosedOut: Boolean(row.isShowClosedOut),
         isShowUnreadable: Boolean(row.isShowUnreadable),
+        isShowHidden: Boolean(row.isShowHidden),
         showDate: row.showDate,
         showEndDate: row.showEndDate,
         location: row.location,
@@ -286,6 +288,7 @@ export function groupEntriesByOrder(rawEntries: MyEntry[], now: Date = new Date(
       isShowCancelled: order.isShowCancelled,
       isShowClosedOut: order.isShowClosedOut,
       isShowUnreadable: order.isShowUnreadable,
+      isShowHidden: order.isShowHidden,
       showDate: order.showDate,
       showEndDate: order.showEndDate,
       location: order.location,

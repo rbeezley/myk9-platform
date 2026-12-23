@@ -2,7 +2,7 @@
  * Report-only check for newly unused app files (MYK9-3394).
  *
  * Builds the import graph of apps/myk9show from its two entry points
- * (`main.tsx` and `sw-custom.ts`) with the repo's own TypeScript, and lists the
+ * (`start.ts` and `sw-custom.ts`) with the repo's own TypeScript, and lists the
  * app modules neither one reaches, minus the ones already recorded in the
  * committed baseline. Files that tests still import are listed separately.
  * Files that only tooling imports (scripts, configs, `api/`) count as used; what
@@ -23,7 +23,7 @@ import ts from 'typescript';
 
 const APP = 'apps/myk9show/';
 const SRC = `${APP}src/`;
-export const APP_ENTRIES: readonly string[] = [`${SRC}main.tsx`, `${SRC}sw-custom.ts`];
+export const APP_ENTRIES: readonly string[] = [`${SRC}start.ts`, `${SRC}sw-custom.ts`];
 export const DEFAULT_BASELINE_PATH = 'scripts/qa/dead-code.baseline.json';
 
 /** Dot directories are skipped too: `.claude/worktrees` holds whole repo copies. */

@@ -7,7 +7,7 @@ import {
 } from './loadScenario';
 import { assessGeneratorShard, type GeneratorShardObservation } from './loadGeneratorSampler';
 import {
-  calculatePeakActiveWorkflows,
+  validLifecycleIntervals,
   type LoadSessionLifecycleObservation,
 } from './loadSessionLifecycle';
 import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
@@ -17,7 +17,7 @@ import type { ApiErrorCount } from './loadErrorCodes';
 import type { ConnectionSamplingFailure } from './loadPlatformSamplingPlan';
 import { noVerdictReasons, verdictOf, type LoadVerdict } from './loadVerdict';
 import { contractMetricFailures, g9ContractMismatches } from './loadG9Contract';
-import { simultaneousStartReason } from './loadStartDistribution';
+import { simultaneousStartReason, type LoadStartMode } from './loadStartDistribution';
 import type {
   PlatformMemoryReading,
   PlatformPressureSample,
@@ -225,7 +225,8 @@ function finite(value: number): boolean {
 
 export function evaluateLoadResult(
   scenario: LoadScenario,
-  observation: LoadObservation
+  observation: LoadObservation,
+  startMode?: LoadStartMode
 ): LoadEvaluation {
   const failures: string[] = [];
   const integrityFailures: string[] = [];
@@ -303,7 +304,7 @@ export function evaluateLoadResult(
   // same run still reads FAIL and the ladder keeps its signal.
   const startReason =
     scenario.gate === 'G9'
-      ? simultaneousStartReason(scenario.rampUpMs, lifecycle?.activityIntervals)
+      ? simultaneousStartReason(scenario.rampUpMs, lifecycle?.activityIntervals, startMode)
       : undefined;
   const notComparableReasons =
     scenario.gate === 'G9'
@@ -385,31 +386,6 @@ export function evaluateLoadResult(
       saturatedGeneratorShards: generatorAssessment.saturatedShardIndexes,
     },
   };
-}
-
-function validLifecycleIntervals(lifecycle: LoadSessionLifecycleObservation | undefined): boolean {
-  if (!lifecycle || !Array.isArray(lifecycle.activityIntervals)) return false;
-  const intervals = lifecycle.activityIntervals;
-  const sequences = new Set(intervals.map(interval => interval.sequence));
-  if (
-    intervals.length !== lifecycle.startedWorkflows ||
-    sequences.size !== intervals.length ||
-    intervals.filter(interval => interval.ringside).length !== lifecycle.startedRingsideWorkflows ||
-    intervals.some(
-      interval =>
-        !Number.isInteger(interval.sequence) ||
-        !finite(interval.startedAtMs) ||
-        !finite(interval.finishedAtMs) ||
-        interval.finishedAtMs < interval.startedAtMs
-    )
-  ) {
-    return false;
-  }
-  const peaks = calculatePeakActiveWorkflows(intervals);
-  return (
-    peaks.total === lifecycle.peakActiveWorkflows &&
-    peaks.ringside === lifecycle.peakActiveRingsideWorkflows
-  );
 }
 
 function analyzeGeneratorEvidence(shards: readonly GeneratorShardObservation[] | undefined): {

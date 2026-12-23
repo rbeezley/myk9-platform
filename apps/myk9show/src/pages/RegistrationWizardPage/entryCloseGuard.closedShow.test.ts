@@ -53,3 +53,12 @@ describe('wizard on a cancelled show (MYK9-3356)', () => {
     expect(getEntrySubmitBlocker({ ...base, showStatus: 'cancelled' })).toBeNull();
   });
 });
+
+describe('wizard on a show moved back to draft (MYK9-3434)', () => {
+  it('holds an exhibitor, and leaves the organizer workflows alone', () => {
+    expect(getEntrySubmitBlocker({ ...base, workflowMode: 'exhibitor', showStatus: 'draft' })).toBe(
+      'This show is not published right now.'
+    );
+    expect(getEntrySubmitBlocker({ ...base, showStatus: 'draft' })).toBeNull();
+  });
+});

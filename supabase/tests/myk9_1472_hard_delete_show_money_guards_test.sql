@@ -104,8 +104,11 @@ VALUES
   ('00000000-0000-0000-0000-000001477022', '00000000-0000-0000-0000-000001472022', 'pending'),
   -- Belongs to show 1472059 but names show 1472023's class: a cross-show link.
   ('00000000-0000-0000-0000-000001477023', '00000000-0000-0000-0000-000001472059', 'pending');
+-- The table now refuses that link (MYK9-3438), so the guard is off for this one row.
+ALTER TABLE public.entries DISABLE TRIGGER trg_03_entries_require_class_show;
 UPDATE public.entries SET class_id = '00000000-0000-0000-0000-000001474023'
 WHERE id = '00000000-0000-0000-0000-000001477023';
+ALTER TABLE public.entries ENABLE TRIGGER trg_03_entries_require_class_show;
 
 -- Money. Carts and fulfillments name an exhibitor profile; linking a person
 -- to an auth user already created one.

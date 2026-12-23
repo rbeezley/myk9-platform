@@ -31,6 +31,8 @@ vi.mock('@react-pdf/renderer', () => {
       <span {...styleAttr(style)}>{children}</span>
     ),
     Image: () => null,
+    Svg: () => null,
+    Path: () => null,
     StyleSheet: { create: (s: unknown) => s },
     Font: { register: vi.fn(), registerHyphenationCallback: vi.fn() },
     PDFDownloadLink: ({ children }: { children: (p: { loading: boolean }) => ReactNode }) =>
@@ -76,73 +78,27 @@ const BASE_OPTS = {
 };
 
 describe('FieldGuideEntryBlankDocument', () => {
-  it('renders the entry-blank shell with real data', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<FieldGuideEntryBlankDocument {...props} />);
+  const blank = (opts: Parameters<typeof buildEntryBlankProps>[0] = BASE_OPTS) =>
+    render(<FieldGuideEntryBlankDocument {...buildEntryBlankProps(opts)} />);
 
-    expect(screen.getByTestId('pdf-document')).toBeTruthy();
+  it('heads the form with the club, show and dates', () => {
+    blank();
     expect(screen.getByText('Spring Scent Work Trial')).toBeTruthy();
-    // Header byline carries the club + date range plus uppercase close date
-    expect(screen.getByText(/Bexar County Kennel Club/)).toBeTruthy();
+    expect(screen.getByText('Official entry blank')).toBeTruthy();
+    expect(screen.getAllByText(/Bexar County Kennel Club/).length).toBeGreaterThan(0);
   });
 
-  it('renders all five §-numbered sections by folio', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<FieldGuideEntryBlankDocument {...props} />);
-    expect(screen.getByText('§01')).toBeTruthy();
-    expect(screen.getByText('§02')).toBeTruthy();
-    expect(screen.getByText('§03')).toBeTruthy();
-    expect(screen.getByText('§04')).toBeTruthy();
-    expect(screen.getByText('§05')).toBeTruthy();
-  });
-
-  it('surfaces the judge name in the classes-entered table', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<FieldGuideEntryBlankDocument {...props} />);
+  it('prints the shared form with the judge and where to send it', () => {
+    blank();
+    expect(screen.getByText('2. Classes entered')).toBeTruthy();
     expect(screen.getByText('C. Beagles')).toBeTruthy();
-  });
-
-  it('surfaces the secretary name in the mail-to panel', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<FieldGuideEntryBlankDocument {...props} />);
     expect(screen.getByText('James Nakamura')).toBeTruthy();
   });
 
-  it('emits zero italic styles anywhere on the rendered tree', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    const { container } = render(<FieldGuideEntryBlankDocument {...props} />);
-    expect(container.innerHTML).not.toContain('font-style: italic');
-    expect(container.innerHTML).not.toContain('font-style:italic');
-    expect(container.innerHTML).not.toContain('"fontStyle":"italic"');
-    expect(container.innerHTML).not.toContain('fontStyle:italic');
-  });
-
-  it('uses IBM Plex Serif only inside the §05 agreement block, never elsewhere', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    const { container } = render(<FieldGuideEntryBlankDocument {...props} />);
-    // The serif is wired via a styled <Text> inside AgreementSection — it
-    // should appear exactly once in the rendered tree.
-    const matches = container.innerHTML.match(/IBM Plex Serif/g) ?? [];
-    expect(matches.length).toBeGreaterThanOrEqual(1);
-    // No display-serif from any other style should leak in.
-    expect(container.innerHTML).not.toContain('Cormorant Garamond');
-    expect(container.innerHTML).not.toContain('Playfair');
-    expect(container.innerHTML).not.toContain('Bodoni');
-    expect(container.innerHTML).not.toContain('EB Garamond');
-    expect(container.innerHTML).not.toContain('Source Serif');
-  });
-
-  it('derives a showCode for the masthead when one is not supplied', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<FieldGuideEntryBlankDocument {...props} />);
-    // BCKC.2026.SS — Bexar County Kennel Club + 2026 + 2-char show initials
-    // (deriveShowCode caps show-initials at 2 to match the design mock).
-    expect(screen.getByText(/BCKC\.2026\.SS/)).toBeTruthy();
-  });
-
-  it('honors a passed-in showCode override', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<FieldGuideEntryBlankDocument {...props} showCode="OVERRIDE.2026" />);
-    expect(screen.getByText('OVERRIDE.2026')).toBeTruthy();
+  it("uses the public page's faces", () => {
+    const { container } = blank();
+    expect(container.innerHTML).toContain('National Park');
+    expect(container.innerHTML).toContain('Public Sans');
+    expect(container.innerHTML).not.toContain('IBM Plex');
   });
 });

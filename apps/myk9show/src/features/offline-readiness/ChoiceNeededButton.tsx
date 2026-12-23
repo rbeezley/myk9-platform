@@ -1,5 +1,4 @@
 import { AlertTriangle } from 'lucide-react';
-import { useHeldConflictCount } from '@/features/replication-conflicts/heldConflictStore';
 import { reopenHeldConflicts } from '@/features/replication-conflicts/heldConflicts';
 
 /**
@@ -7,8 +6,13 @@ import { reopenHeldConflicts } from '@/features/replication-conflicts/heldConfli
  * It sits beside the device status instead of replacing it, so a sync error or a count of changes
  * waiting to send stays visible. Pressing it brings back the existing choice notice.
  */
-export function ChoiceNeededButton({ showId }: { showId: string | undefined }) {
-  const count = useHeldConflictCount(showId);
+export function ChoiceNeededButton({
+  showId,
+  count,
+}: {
+  showId: string | undefined;
+  count: number;
+}) {
   if (!showId || count === 0) return null;
   return (
     <button

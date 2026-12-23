@@ -23,6 +23,8 @@ import { ResultChip } from '../ResultChip';
 
 interface YourShowResultsProps {
   showId: string;
+  /** A cancelled show releases nothing more, so the section promises nothing. */
+  showStatus?: string | undefined;
   canonicalEntries?: readonly SubmittedEntryDbRow[] | undefined;
   entryDataState?: SubmittedEntryReadState;
 }
@@ -42,6 +44,7 @@ function placementOf(entry: EnrichedShowEntry): number | null {
 
 export function YourShowResults({
   showId,
+  showStatus,
   canonicalEntries,
   entryDataState = 'ready',
 }: YourShowResultsProps) {
@@ -68,6 +71,8 @@ export function YourShowResults({
   // Nothing of theirs can ever run (all withdrawn, say), so there is nothing to wait for.
   if (isConfirmed && scheduleEntries.length === 0) return null;
   const runs = scheduleEntries.filter(isPosted);
+  const cancelled = showStatus === 'cancelled';
+  if (cancelled && isConfirmed && runs.length === 0) return null;
   const dogNames = new Map(runs.map(entry => [entry.dogId, entry.dogName]));
   const selected = dogId && dogNames.has(dogId) ? dogId : null;
   const shown = selected ? runs.filter(entry => entry.dogId === selected) : runs;
@@ -106,7 +111,7 @@ export function YourShowResults({
             posted · {shown.filter(entry => placementOf(entry)).length} placed
           </p>
         )}
-        {isConfirmed && (
+        {isConfirmed && !cancelled && (
           <p className="text-sm text-muted-foreground">
             Runs appear here once the show releases their results.
           </p>

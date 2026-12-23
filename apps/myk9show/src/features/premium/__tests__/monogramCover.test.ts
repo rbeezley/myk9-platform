@@ -35,6 +35,16 @@ describe('Monogram premium cover (MYK9-3400)', () => {
     expect(text(pages[0]!)).not.toContain('PHKC');
   }, 60_000);
 
+  it('leaves the watermark off the print-friendly cover', async () => {
+    const premium = threeDayPremium('monogram', 'AKC');
+    premium.club.logoUrl = null;
+    const words = async (inkSaver: boolean) =>
+      (await renderPremiumPages(premium, inkSaver))[0]!.words.map(word => word.str);
+
+    expect(await words(false)).toContain('PH');
+    expect(await words(true)).not.toContain('PH');
+  }, 60_000);
+
   it('still fits one page with very long show, club and venue names', async () => {
     const premium = threeDayPremium('monogram', 'AKC');
     premium.show.name =

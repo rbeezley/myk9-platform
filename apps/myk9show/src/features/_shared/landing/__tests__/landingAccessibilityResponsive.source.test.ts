@@ -13,7 +13,6 @@ describe('public landing accessibility and responsive contracts', () => {
     const styles = [
       ['banner/banner.css', 'banner'],
       ['poster/poster.css', 'poster'],
-      ['fieldGuide/fieldGuide.css', 'field-guide'],
       ['gazette/gazette.css', 'gazette'],
       ['magazine/magazine.css', 'magazine'],
       ['headline/headline.css', 'headline'],

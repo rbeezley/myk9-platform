@@ -193,3 +193,30 @@ function countSequences(
 function highResolutionEpochMs(): number {
   return performance.timeOrigin + performance.now();
 }
+
+export function validLifecycleIntervals(
+  lifecycle: LoadSessionLifecycleObservation | undefined
+): boolean {
+  if (!lifecycle || !Array.isArray(lifecycle.activityIntervals)) return false;
+  const intervals = lifecycle.activityIntervals;
+  const sequences = new Set(intervals.map(interval => interval.sequence));
+  if (
+    intervals.length !== lifecycle.startedWorkflows ||
+    sequences.size !== intervals.length ||
+    intervals.filter(interval => interval.ringside).length !== lifecycle.startedRingsideWorkflows ||
+    intervals.some(
+      interval =>
+        !Number.isInteger(interval.sequence) ||
+        !Number.isFinite(interval.startedAtMs) ||
+        !Number.isFinite(interval.finishedAtMs) ||
+        interval.finishedAtMs < interval.startedAtMs
+    )
+  ) {
+    return false;
+  }
+  const peaks = calculatePeakActiveWorkflows(intervals);
+  return (
+    peaks.total === lifecycle.peakActiveWorkflows &&
+    peaks.ringside === lifecycle.peakActiveRingsideWorkflows
+  );
+}

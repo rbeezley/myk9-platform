@@ -51,6 +51,8 @@ export interface MyShowActionsFacts {
    * refuse it, so those three items are dropped; receipts and messaging stay.
    */
   isShowUnreadable?: boolean | undefined;
+  /** Back in draft (MYK9-3434): its page opens, but the wizard refuses a new entry. */
+  isShowHidden?: boolean | undefined;
 }
 
 /**
@@ -77,7 +79,13 @@ export function buildMyShowActions(facts: MyShowActionsFacts): MyShowAction[] {
   // Id is stable on purpose -- it is the action's identity, not its wording, and
   // myShowActions.test.ts asserts on it. Only the label follows the vocabulary
   // rule (docs/reference/ui-vocabulary.md).
-  if (hasShow && isReadable && facts.hasEditableOrders && !facts.isPastShow) {
+  if (
+    hasShow &&
+    isReadable &&
+    !facts.isShowHidden &&
+    facts.hasEditableOrders &&
+    !facts.isPastShow
+  ) {
     actions.push({
       id: 'add-classes',
       label: 'Add entry',

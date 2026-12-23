@@ -116,7 +116,8 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
 
   it('get_own_entitlement_context counts a DQ as a scored result', () => {
     const fn = definitions.get('get_own_entitlement_context')!;
-    expect(fn.file).toBe('20261011003700_myk9_1011_disqualified_result.sql');
+    // Re-created by MYK9-3438 (judge scope only); the DQ list is unchanged.
+    expect(fn.file).toBe('20261223204300_myk9_3438_judge_assignment_same_show.sql');
     expect(fn.body).toContain(
       "e.result_status IN ('qualified', 'nq', 'absent', 'excused', 'disqualified', 'withdrawn')"
     );

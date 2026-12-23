@@ -1,6 +1,4 @@
-import { HeritageSectionFolio } from '../../components/HeritageSectionFolio';
-import { HeritageHeading } from '../../components/HeritageHeading';
-import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
+import { HeritageSectionHead } from '../../components/HeritageSectionHead';
 import { useRevealOnScroll } from '../../hooks/useRevealOnScroll';
 import type { HeritageAccommodation } from '../types';
 
@@ -19,7 +17,7 @@ function AccommodationCard({ item, index }: { item: HeritageAccommodation; index
       >
         {romans[index] ?? index + 1}
       </span>
-      <HeritageHeading level={3}>{item.name}</HeritageHeading>
+      <h3 className="text-2xl">{item.name}</h3>
       {item.type && (
         <p
           className="text-xs uppercase tracking-widest"
@@ -53,13 +51,9 @@ export function PlanSection({ accommodations, hospitalityNotes }: PlanSectionPro
   if (!accommodations.length && !hospitalityNotes) return null;
 
   return (
-    <section id="plan" className="mx-auto max-w-4xl px-6 py-16">
+    <section id="plan" className="mx-auto max-w-4xl px-6 py-10">
       <div ref={ref} className={`hl-section-head flex flex-col gap-8 ${revealed ? 'in' : ''}`}>
-        <div className="flex items-center gap-3">
-          <HeritageSectionFolio numeral="V" />
-          <HeritageHeading level={2}>Plan Your Sojourn</HeritageHeading>
-        </div>
-        <HeritageOrnamentRule className="w-48" />
+        <HeritageSectionHead title="Where to stay" />
         {hospitalityNotes && (
           <p
             className="text-base leading-relaxed"

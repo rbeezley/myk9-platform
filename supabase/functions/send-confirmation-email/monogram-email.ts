@@ -40,7 +40,7 @@ export function buildMonogramHtml(data: MonogramEmailData): string {
     `align="center" bgcolor="${PAPER_DEEP}"`
   );
   const headline = emailRow(
-    `<div style="font-family:${HEAD_FONT};font-size:13px;font-weight:bold;color:${BRONZE};">${esc(data.receiptNumber ? `Your entry number is ${data.receiptNumber}` : 'Your entry is in')}</div>
+    `<div style="font-family:${HEAD_FONT};font-size:13px;font-weight:bold;color:${BRONZE};">${esc(data.receiptNumber ? `Your confirmation number is ${data.receiptNumber}` : 'Your entry is in')}</div>
 <h1 style="margin:8px 0;font-family:${HEAD_FONT};font-size:34px;font-weight:normal;line-height:1.2;">Your entry is confirmed.</h1>
 <div style="font-family:${HEAD_FONT};font-size:17px;font-style:italic;">${esc(data.showTitle)} · ${esc(data.dateRange)}</div>`,
     'padding-top:24px;',

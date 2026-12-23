@@ -4,6 +4,9 @@ import path from 'path';
 import { execSync } from 'node:child_process';
 import { saveTemplatesPlugin } from './vite-plugins/saveTemplatesPlugin.js';
 import { auditServerIdentityPlugin } from './vite-plugins/auditServerIdentityPlugin.js';
+import { buildStampPlugin } from './vite-plugins/buildStampPlugin.js';
+import { chunkFileName, manualChunks } from './vite-plugins/chunkLayout.js';
+import { preloadStartPlugin } from './vite-plugins/preloadStartPlugin.js';
 import { visualizer } from 'rollup-plugin-visualizer';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -43,13 +46,12 @@ const auditIdentityPlugin = auditServerIdentityPlugin(process.env.VITE_AUDIT_SER
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version || '1.0.0'),
-    __BUILD_TIMESTAMP__: JSON.stringify(new Date().toISOString()),
     __ON_DEMAND_CHUNKS__: JSON.stringify(ON_DEMAND_CHUNKS),
-    __GIT_COMMIT_SHA__: JSON.stringify(gitInfo.sha),
-    __GIT_COMMIT_MESSAGE__: JSON.stringify(gitInfo.message),
   },
   plugins: [
     react(),
+    buildStampPlugin({ time: new Date().toISOString(), ...gitInfo }),
+    preloadStartPlugin(),
     ...(auditIdentityPlugin ? [auditIdentityPlugin] : []),
     saveTemplatesPlugin() as PluginOption,
     // PWA Configuration - injectManifest strategy for custom service worker with push support
@@ -102,6 +104,9 @@ export default defineConfig({
             project: process.env.SENTRY_PROJECT,
             authToken: process.env.SENTRY_AUTH_TOKEN,
             telemetry: false,
+            // The release name is set at runtime (sentry.ts). Injected, it would sit in every
+            // chunk and rename them all on every deploy (MYK9-3451).
+            release: { inject: false },
             sourcemaps: {
               filesToDeleteAfterUpload: ['./dist/**/*.map'],
             },
@@ -149,31 +154,9 @@ export default defineConfig({
         annotations: true,
       },
       output: {
-        manualChunks: (id: string) => {
-          if (!id.includes('node_modules')) return undefined;
-
-          // Resolve the REAL installed package name from the path after the last
-          // `node_modules/`. pnpm encodes peer deps into its virtual-store dir
-          // (e.g. `recharts@2_react-dom@18/`), so a naive `id.includes('react-dom')`
-          // substring match misfiles every React library — which has react-dom as a
-          // peer — into the react-dom chunk and drags it onto the eager critical path.
-          const afterLast = id.split('node_modules/').pop() ?? '';
-          const seg = afterLast.split('/');
-          const pkg = seg[0]?.startsWith('@') ? `${seg[0]}/${seg[1]}` : seg[0];
-
-          // React core — small and legitimately eager (entry depends on it).
-          if (['react', 'react-dom', 'scheduler'].includes(pkg)) return 'vendor-react-dom';
-          if (pkg === '@supabase' || pkg.startsWith('@supabase')) return 'vendor-supabase';
-
-          // Everything else: NO manual chunk. Vite's automatic code-splitting routes
-          // each lazy lib (recharts, react-big-calendar, @dnd-kit, …) into a dynamic
-          // chunk loaded with the route that needs it, and does NOT modulepreload those
-          // onto first paint. Hand-naming them, by contrast, kept giving Rollup a reason
-          // to co-locate + preload the whole blob — so we let Rollup decide.
-          // Statically-reachable UI primitives (@base-ui, framer-motion) correctly stay
-          // eager in the entry chunk.
-          return undefined;
-        },
+        // MYK9-3451: see vite-plugins/chunkLayout.ts.
+        onlyExplicitManualChunks: true,
+        manualChunks,
         assetFileNames: assetInfo => {
           // Organize assets in subfolders for CDN optimization
           if (!assetInfo.name) return 'assets/[name]-[hash][extname]';
@@ -188,7 +171,7 @@ export default defineConfig({
           }
           return `assets/${extType}/[name]-[hash][extname]`;
         },
-        chunkFileNames: 'assets/scripts/[name]-[hash].js',
+        chunkFileNames: chunkFileName,
         entryFileNames: 'assets/scripts/[name]-[hash].js',
       },
     },

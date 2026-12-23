@@ -14,8 +14,10 @@ import { buildPrintedLabelIndex, labelPrintStatus } from '@/lib/labels/armbandPr
 import { getCockpitReportHref } from './cockpitRoutes';
 import { buildReportPaperworkDescriptor } from './buildReportPaperworkDescriptor';
 import {
+  groupByKey,
   isEmptyDescriptor,
   isPrintedSheetReportId,
+  preparePrintedSheets,
   type PrintedSheetRows,
 } from './printedSheetDescriptor';
 import { buildArmbandPaperworkDescriptor, derivePaperworkPrintState } from './paperworkPrintState';
@@ -79,30 +81,37 @@ export function buildClassPaperworkMap(input: {
   const result = new Map<string, SecretaryCockpitPaperwork[]>();
   const printedLabels = buildPrintedLabelIndex(input.records);
   const trialDateById = new Map(input.trials.map(trial => [trial.id, trial.trialDate] as const));
+  // MYK9-3452: everything built from the whole show is built once here, so the work grows with the
+  // entries, not with classes times entries. Each class then reads only its own rows.
+  const entriesByClass = groupByKey(input.entries, entry => entry.class_id);
+  const recordsByReport = groupByKey(input.records, record => record.reportId);
+  const describeSheet = input.printedSheets
+    ? preparePrintedSheets(input.printedSheets, input.assignedJudges)
+    : null;
   for (const classItem of input.classes) {
     const trialId = classItem.trial_id;
     if (!trialId) continue;
     const scope = { kind: 'class' as const, showId: input.showId, trialId, classId: classItem.id };
+    const classEntries = entriesByClass.get(classItem.id) ?? [];
     const paperwork = REPORTS.flatMap((report): SecretaryCockpitPaperwork[] => {
-      const classEntries = input.entries.filter(entry => entry.class_id === classItem.id);
       const printedSheet = isPrintedSheetReportId(report.id);
       const descriptor =
         report.id === 'armband-labels'
           ? buildArmbandDescriptor(scope, classEntries, trialDateById.get(trialId) ?? '')
-          : buildReportPaperworkDescriptor({
-              reportId: report.id,
-              scope,
-              classes: input.classes,
-              entries: input.entries,
-              assignedJudges: input.assignedJudges,
-              printedSheets: input.printedSheets,
-            });
+          : printedSheet
+            ? (describeSheet?.(report.id, scope) ?? null)
+            : buildReportPaperworkDescriptor({
+                reportId: report.id,
+                scope,
+                classes: [classItem],
+                entries: classEntries,
+                assignedJudges: input.assignedJudges,
+              });
       const withhold =
         Boolean(input.withholdConfirmation) ||
         (printedSheet && input.printedSheetsSettled === false) ||
         (report.id === 'scoresheet' && input.registrationsUnknown === true);
-      const history = input.records
-        .filter(record => record.reportId === report.id)
+      const history = (recordsByReport.get(report.id) ?? [])
         .filter(
           record =>
             record.classId === classItem.id ||

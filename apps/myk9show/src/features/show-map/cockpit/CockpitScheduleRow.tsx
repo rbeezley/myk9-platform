@@ -150,8 +150,9 @@ export function CockpitScheduleRow({
           )}
         </div>
         {/* The judge and the times on one small grey line, as in the approved mockup (MYK9-2968).
-            Each part stays whole, so a narrow rail breaks the line between parts, never inside a
-            time. Once a class has a recorded start, a missing planned time goes unsaid. */}
+            A narrow rail breaks the line between parts; only a part wider than the whole line
+            (enlarged phone text, MYK9-3342) breaks inside, and never inside a time. Once a class has a recorded start, a missing
+            planned time goes unsaid. */}
         <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground">
           <span data-testid="class-judge" className="min-w-0 break-words">
             {judgeNameOrUnsetLabel(classItem.judgeName)}
@@ -159,10 +160,17 @@ export function CockpitScheduleRow({
           {(!ran || time || !classItem.startedLabel) && (
             <>
               <span aria-hidden="true">·</span>
-              <span data-testid="class-time" className="whitespace-nowrap">
+              <span data-testid="class-time">
                 {/* Once a class is under way the planned time is labelled, so it is never read as
                     the start. */}
-                {ran ? (time ? `Expected ${time}` : 'No expected time') : (time ?? 'No time')}
+                {ran && time && 'Expected '}
+                {time ? (
+                  <span className="whitespace-nowrap">{time}</span>
+                ) : ran ? (
+                  'No expected time'
+                ) : (
+                  'No time'
+                )}
               </span>
             </>
           )}
@@ -170,15 +178,22 @@ export function CockpitScheduleRow({
             <>
               <span aria-hidden="true">·</span>
               <span data-testid="class-ran">
-                <span className="whitespace-nowrap">
-                  {classItem.startedLabel
-                    ? `Started ${classItem.startedLabel}`
-                    : 'Start not recorded'}
+                <span className="inline-block max-w-full">
+                  {classItem.startedLabel ? (
+                    <>
+                      Started <span className="whitespace-nowrap">{classItem.startedLabel}</span>
+                    </>
+                  ) : (
+                    'Start not recorded'
+                  )}
                 </span>
                 {classItem.finishedLabel && (
                   <>
                     {' '}
-                    <span className="whitespace-nowrap">· Finished {classItem.finishedLabel}</span>
+                    <span className="inline-block max-w-full">
+                      · Finished{' '}
+                      <span className="whitespace-nowrap">{classItem.finishedLabel}</span>
+                    </span>
                   </>
                 )}
               </span>

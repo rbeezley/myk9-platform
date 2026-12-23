@@ -434,7 +434,8 @@ export function EntryRegistrationQueue({
           Showing {rangeStart}&ndash;{rangeEnd} of {total} {total === 1 ? 'form' : 'forms'}
         </p>
         {pageCount > 1 && (
-          <div className="flex items-center gap-2">
+          // Wraps Next under Previous when enlarged phone text leaves no room (MYK9-3342).
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"

@@ -52,10 +52,14 @@ loaded shows no count, never a zero.
 
 - Judge: named once on the element heading; on a class only when it differs. Reuse whatever
   "Show each class's judge to exhibitors" ships rather than a second helper.
-- Ring: from `classes.ring`, only when posted. `ClassInfo.ring` is hard-coded `0` today.
+- Ring: from `classes.ring`, only when posted. `TrialClass.ring` is nullable text, `ClassInfo.ring`
+  is a number hard-coded `0` in `ShowDetailsPage.tsx` and `ShowDetailsPage.publicClasses.ts`; the
+  type and both mappings change.
 - No class on a past trial day reads "Upcoming" (MYK9-3464, fixed separately; reuse its rule).
-- Offline-first: every tab reads what the page already reads through replication. No new direct
-  Supabase reads.
+- Entries, classes and results keep the reads the page has today. The wait list read
+  (`useMyWaitlistEntries`) is online-only; offline or failed, it says so and never reads as empty.
+  No new direct Supabase reads.
+- Kept in Schedule: CSV export (header Actions) and opening a class's detail page.
 - Removed from this page: the Today panel, "My run schedule" intro, the facts strip, the second
   "entries closed" line, the Classes view filter and Cards / Table switch.
 - Deleted when unused: `ClassCard`, `ClassesTabToolbar`, `classesTabColumns`, `classesTabViews`,
@@ -64,15 +68,22 @@ loaded shows no count, never a zero.
 ## Steps (one PR each)
 
 1. **Four tabs.** New ids `schedule` and `info`; `details` and the older `overview`, `trials`,
-   `classes` links redirect (`#trials`, `#classes` to `schedule`). Move today's content into the
-   tabs without redesigning it. Sticky tabs. Remove the facts strip and closed line.
-   Files: `showManagementSections.ts`, `ShowDetailsPage.tabDefs.ts`, `ShowExhibitorView.tsx`,
-   `ExhibitorDetailsTab.tsx` (becomes Schedule and Show Info), `MyEntriesTab.tsx` links.
-2. **Schedule.** New day / trial / element list with search, Mine only, judge and ring rules.
-   Delete the old Classes pieces.
-3. **My Entries.** Drop the Today panel and intro, keep its check-in (`DayCheckInActions`), give
-   By day rows the same class actions as By dog, show armbands.
-4. **Card and Results.** The three-state card, default tab per state, results order.
+   `classes` links redirect. Change the `details` default for viewers with no active entry
+   (completed entries, Ringside-only), and redirect hash-only and `?tab=details#classes` links to
+   `schedule`, or the page opens blank. Move today's content into the tabs without redesigning it,
+   including the facts strip's prices, service fee, payment methods and closing time, into Show
+   Info. Sticky tabs. Then remove the strip and the closed line.
+   Files: `showManagementSections.ts`, `ShowDetailsPage.tsx`, `ShowDetailsPage.tabDefs.ts`,
+   `ShowExhibitorView.tsx`, `ExhibitorDetailsTab.tsx` (becomes Schedule and Show Info),
+   `MyEntriesTab.tsx` links.
+2. **Schedule.** New day / trial / element list with search, Mine only, judge and ring rules, CSV
+   export and class detail links. Then delete the old Classes pieces.
+3. **Card.** The three-state card, including Ringside, and the default tab per state. Results keeps
+   its current order (your results, then Podium, Show stats, Judge stats).
+4. **My Entries.** Only now drop the Today panel and intro. First move what they own: day check-in
+   for every dog with retry of failed classes (`DayCheckInActions`), favorite marking on Ringside
+   open, and the wait list notice (it sits inside the intro). Give By day rows the same class
+   actions as By dog, and show armbands.
 
 Step 1 starts after the header work (MYK9-3462, MYK9-3428) merges, since both edit
 `ShowExhibitorView.tsx`. "Add classes offered to show details" (MYK9-3429) moves with the tabs.
@@ -82,13 +93,17 @@ Step 1 starts after the header work (MYK9-3462, MYK9-3428) merges, since both ed
 Each step: tests first for the value that matters, `pnpm vitest related <changed> --run`
 (shuffled once), typecheck, lint, code-quality ratchet, Codex review.
 
-- Step 1: every old `?tab=` and `#` link lands on the right tab; signed-in and Ringside-only
-  viewers see the right tabs; update e2e specs that click "Details".
+- Step 1: every old `?tab=` and `#` link lands on the right tab; signed-in, completed-entry and
+  Ringside-only viewers never get a blank page; prices, payment methods and closing time show on
+  Show Info; update e2e specs that click "Details".
 - Step 2: grouping and judge-once over a two-day, four-trial fixture; search finds a class on a
-  day and trial that are not selected; past-day classes; cold offline load.
-- Step 3: every action reachable today stays reachable from both views (assert the call);
-  check-in works with the panel gone; a wait list place alone still shows.
-- Step 4: card per state; unresolved reads show no count; unreleased results never counted.
+  day and trial that are not selected; ring posted and missing, on both data paths; export and class
+  links; past-day classes; cold offline load.
+- Step 3: card and default tab per state; unresolved reads show no count; unreleased results never
+  counted; Ringside reachable on show day.
+- Step 4: every action reachable today stays reachable from both views (assert the call); multi-dog
+  check-in and retry; an exhibitor with entries and an offer still sees the notice; a wait list
+  place alone still shows.
 - End to end: phone walk at 320px and 390px, light and dark, over the four tabs.
 
 ## Not included

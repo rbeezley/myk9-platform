@@ -132,6 +132,18 @@ describe('ClassesTab list toolkit', () => {
       resetPageExports();
     });
 
+    it('writes the words on screen for a past unscored class (MYK9-3464)', () => {
+      localStorage.setItem('view-pref-classes', 'table');
+      renderTab(false, [makeClass('c1', { trialDate: '2020-01-01' })]);
+      const download = captureCsvDownload();
+      try {
+        registeredPageExports()[0]!.run();
+        expect(download.csv().split('\n')[1]).toContain('Awaiting results');
+      } finally {
+        download.restore();
+      }
+    });
+
     it('registers one in the table view that exports the whole list, no ticking needed', () => {
       localStorage.setItem('view-pref-classes', 'table');
       renderTab();

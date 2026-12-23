@@ -29,7 +29,7 @@ describe('ClassCard past trial day (MYK9-3464)', () => {
     expect(screen.getByText('Not started')).toBeInTheDocument();
   });
 
-  it('gives the table and the CSV export the same words', () => {
+  it('gives the Status column the same words', () => {
     const cls = { ...classInfo, name: 'Container', trialId: 't1', userHasEntry: false };
     expect(classStatusText({ ...cls, trialDate: '2020-01-01' })).toBe('Awaiting results');
   });

@@ -59,6 +59,8 @@ describe('buildPublicShowClasses', () => {
       entryCount: 0,
       userHasEntry: false,
       trialDate: '2026-05-01',
+      // MYK9-3464: the past-day wording judges the day in this zone.
+      trialTimezone: 'America/New_York',
       trialNumber: '1',
       trialName: 'Trial 1',
     });

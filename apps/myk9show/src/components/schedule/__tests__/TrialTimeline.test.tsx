@@ -109,4 +109,23 @@ describe('TrialTimeline', () => {
     expect(screen.getByText('10 entries')).toBeInTheDocument();
     expect(screen.getByText('8 entries')).toBeInTheDocument();
   });
+
+  it('names a past unscored element "Awaiting results" (MYK9-3464)', () => {
+    const element = mockData[0]!.elements[0]!;
+    const saved = element.status;
+    element.status = CLASS_STATUS.SCHEDULED;
+    try {
+      renderWithRouter(
+        <TrialTimeline
+          trialId="t1"
+          showId="s1"
+          trialDate="2020-01-01"
+          trialTimezone="America/Chicago"
+        />
+      );
+      expect(screen.getByRole('img', { name: 'Awaiting results' })).toBeInTheDocument();
+    } finally {
+      element.status = saved;
+    }
+  });
 });

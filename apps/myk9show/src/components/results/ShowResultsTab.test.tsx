@@ -139,7 +139,7 @@ describe('ShowResultsTab on a cancelled show', () => {
     render(<ShowResultsTab showId="show-1" />);
 
     expect(screen.getByText('This show was cancelled')).toBeInTheDocument();
-    expect(screen.getByText('No results are available for this show.')).toBeInTheDocument();
+    expect(screen.getByText('No placements are available for this show.')).toBeInTheDocument();
     expect(screen.queryByText(/will appear/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Pending classes')).not.toBeInTheDocument();
     expect(screen.queryByText('Judge Stats')).not.toBeInTheDocument();
@@ -157,10 +157,14 @@ describe('ShowResultsTab on a cancelled show', () => {
   it('says nothing about results until the show has loaded', () => {
     mockResultsTab([]);
     mockShow('cancelled', true);
+    vi.mocked(useShowJudges).mockReturnValue({
+      data: [{ id: 'judge-1' }],
+    } as unknown as ReturnType<typeof useShowJudges>);
 
     render(<ShowResultsTab showId="show-1" />);
 
     expect(screen.getByText('Loading results...')).toBeInTheDocument();
     expect(screen.queryByText('No results yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('Judge Stats')).not.toBeInTheDocument();
   });
 });

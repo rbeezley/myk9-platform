@@ -122,7 +122,7 @@ function getResultsEmptyStateCopy(
   if (cancelled) {
     return {
       title: 'This show was cancelled',
-      description: 'No results are available for this show.',
+      description: 'No placements are available for this show.',
     };
   }
 
@@ -306,7 +306,7 @@ export function ShowResultsTab({ showId }: ShowResultsTabProps) {
 
   const hasScoredEntries = isShowStatsAvailable(showEntries);
   // Judge Stats with nothing scored says statistics are on the way; on a cancelled show they are not.
-  const hasJudges = (judges || []).length > 0 && (!cancelled || hasScoredEntries);
+  const hasJudges = (judges || []).length > 0 && !showLoading && (!cancelled || hasScoredEntries);
 
   const subTabDefs: PrimaryTabDef[] = useMemo(
     () => [

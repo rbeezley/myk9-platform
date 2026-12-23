@@ -200,8 +200,8 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
   /**
    * Change an entry's handler with no connection (MYK9-3139): ONE saved write on the entry,
    * carrying the server call, after any earlier saved work on the same row. The server checks
-   * who may edit when it arrives, and that the handler is still the one changed from here
-   * (MYK9-3165); a refusal parks the write, and Discard restores the server's handler.
+   * who may edit when it arrives, and that the handler name and person link are still the ones
+   * changed from here (MYK9-3165); a refusal parks the write, and Discard restores the server's handler.
    */
   async queueHandlerChange(input: {
     entryId: string;
@@ -243,6 +243,7 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
           p_handler_id: handlerId,
           p_clear_handler_id: clearHandlerId,
           p_expected_handler: entry.handler ?? '',
+          p_expected_handler_id: previousHandlerId ?? null,
         },
       },
       ...(earlier?.length ? { dependsOn: earlier.map(mutation => mutation.id) } : {}),

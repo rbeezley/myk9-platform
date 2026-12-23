@@ -5,9 +5,13 @@
 -- refused with 22023, which the replication layer parks at once for Discard. The entry's version
 -- column is not used: a check-in or score also moves it and would refuse a change nobody made.
 --
--- The argument defaults to NULL (no check), so online calls and writes already saved by older
--- app versions behave as before. A blank entry handler is sent as ''. A new argument needs the
--- old signature dropped, so the grants are made again.
+-- A change that also moves the person link (clear, or a chosen person) is refused too when the
+-- link is neither the one it was changing from (p_expected_handler_id, NULL for none) nor the one
+-- it asks for: another official can relink the person without touching the name.
+--
+-- p_expected_handler defaults to NULL (neither check), so online calls and writes already saved
+-- by older app versions behave as before. A blank entry handler is sent as ''. New arguments need
+-- the old signature dropped, so the grants are made again.
 
 BEGIN;
 
@@ -18,7 +22,8 @@ CREATE FUNCTION public.update_entry_handler_for_entry_management(
   p_handler text,
   p_handler_id uuid DEFAULT NULL,
   p_clear_handler_id boolean DEFAULT FALSE,
-  p_expected_handler text DEFAULT NULL
+  p_expected_handler text DEFAULT NULL,
+  p_expected_handler_id uuid DEFAULT NULL
 )
 RETURNS integer
 LANGUAGE plpgsql
@@ -76,7 +81,14 @@ BEGIN
      WHERE id = p_entry_id
        AND (
          p_expected_handler IS NULL
-         OR COALESCE(handler, '') IN (p_expected_handler, p_handler)
+         OR (
+           COALESCE(handler, '') IN (p_expected_handler, p_handler)
+           AND (
+             (v_resolved_handler_id IS NULL AND NOT COALESCE(p_clear_handler_id, FALSE))
+             OR handler_id IS NOT DISTINCT FROM p_expected_handler_id
+             OR handler_id IS NOT DISTINCT FROM v_resolved_handler_id
+           )
+         )
        )
     RETURNING version INTO v_version;
 
@@ -119,7 +131,14 @@ BEGIN
      )
      AND (
        p_expected_handler IS NULL
-       OR COALESCE(e.handler, '') IN (p_expected_handler, p_handler)
+       OR (
+         COALESCE(e.handler, '') IN (p_expected_handler, p_handler)
+         AND (
+           p_handler_id IS NULL
+           OR e.handler_id IS NOT DISTINCT FROM p_expected_handler_id
+           OR e.handler_id IS NOT DISTINCT FROM p_handler_id
+         )
+       )
      )
   RETURNING e.version INTO v_version;
 
@@ -146,9 +165,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.update_entry_handler_for_entry_management(uuid, text, uuid, boolean, text)
+REVOKE ALL ON FUNCTION public.update_entry_handler_for_entry_management(uuid, text, uuid, boolean, text, uuid)
   FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.update_entry_handler_for_entry_management(uuid, text, uuid, boolean, text)
+GRANT EXECUTE ON FUNCTION public.update_entry_handler_for_entry_management(uuid, text, uuid, boolean, text, uuid)
   TO authenticated, service_role;
 
 NOTIFY pgrst, 'reload schema';

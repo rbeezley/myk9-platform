@@ -271,6 +271,46 @@ begin
 end;
 $$;
 
+-- MYK9-3165: an official relinks the person without renaming. A saved clear that expected the
+-- old link is refused; with the current link it applies, and a resend is accepted.
+do $$
+declare
+  actual_error text;
+  entry constant uuid := '00000000-0000-0000-0000-000000665031';
+  old_link constant uuid := '00000000-0000-0000-0000-000000665012';
+  new_link constant uuid := '00000000-0000-0000-0000-000000665014';
+begin
+  update public.entries set handler = 'Same Name', handler_id = new_link where id = entry;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000665105', true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', '00000000-0000-0000-0000-000000665105', 'role', 'authenticated')::text,
+    true);
+  perform set_config('role', 'authenticated', true);
+
+  begin
+    perform public.update_entry_handler_for_entry_management(
+      entry, 'Same Name', null, true, 'Same Name', old_link);
+  exception when invalid_parameter_value then
+    actual_error := sqlerrm;
+  end;
+  if actual_error is null then
+    reset role;
+    raise exception 'FAIL stale identity clear was not refused';
+  end if;
+
+  perform public.update_entry_handler_for_entry_management(
+    entry, 'Same Name', null, true, 'Same Name', new_link);
+  perform public.update_entry_handler_for_entry_management(
+    entry, 'Same Name', null, true, 'Same Name', new_link);
+  reset role;
+
+  if (select handler_id from public.entries where id = entry) is not null then
+    raise exception 'FAIL current identity clear did not apply';
+  end if;
+  raise notice 'PASS stale identity clear refused and current one applied';
+end;
+$$;
+
 -- A non-owner/non-handler cannot use the correction RPC. The original handler
 -- (665102) stopped being the handler when the club admin reassigned the entry
 -- above, owns nothing, and holds no role. (This case used the club secretary,

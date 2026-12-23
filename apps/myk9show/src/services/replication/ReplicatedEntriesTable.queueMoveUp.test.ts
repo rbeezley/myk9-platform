@@ -191,6 +191,7 @@ describe('queueHandlerChange (MYK9-3139)', () => {
     p_handler_id: null,
     p_clear_handler_id: false,
     p_expected_handler: 'Jane Handler',
+    p_expected_handler_id: 'person-1',
   };
 
   it('shows the new handler on the device, keeps the person link, and sends nothing yet', async () => {
@@ -237,6 +238,23 @@ describe('queueHandlerChange (MYK9-3139)', () => {
       ...HANDLER_ARGS,
       p_handler: 'Alex Handler',
       p_expected_handler: 'Sam Handler',
+    });
+  });
+
+  it('a change after a clear expects no linked person', async () => {
+    await table.queueHandlerChange({
+      entryId: SOURCE,
+      handler: 'Sam Handler',
+      clearHandlerId: true,
+    });
+    await table.queueHandlerChange({ entryId: SOURCE, handler: 'Alex Handler' });
+    await manager.uploadPendingMutations();
+
+    expect(rpc).toHaveBeenNthCalledWith(2, 'update_entry_handler_for_entry_management', {
+      ...HANDLER_ARGS,
+      p_handler: 'Alex Handler',
+      p_expected_handler: 'Sam Handler',
+      p_expected_handler_id: null,
     });
   });
 

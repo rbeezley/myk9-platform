@@ -12,8 +12,8 @@
 -- A row with no show_id is left as it was: it names no show, so the class decides. The write
 -- policies require a show_id the caller manages, so staff cannot store such a row.
 --
--- Also: entries refuses a class from another show, and can_judge_score_show's class check now requires the class to be in the asked show, and
--- refresh_class_scoring_state_authorized holds a judge passcode to that judge's classes.
+-- Also: an entry refuses a class from another show, a class or trial move cannot leave an entry or
+-- assignment behind in another show, and refresh_class_scoring_state_authorized holds a judge passcode to that judge's classes.
 --
 -- Each function is re-created from its latest definition; only the authorization checks change.
 -- CREATE OR REPLACE keeps the existing owners and grants.
@@ -91,7 +91,6 @@ BEGIN
         JOIN public.classes c ON c.id = ja.class_id
         JOIN public.trials t ON t.id = c.trial_id AND t.show_id = coalesce(ja.show_id, t.show_id)
        WHERE ja.person_id = v_person_id
-         AND t.show_id = p_show_id
          AND ja.class_id = p_class_id
          AND ja.status IN ('confirmed', 'invited')
     );
@@ -974,5 +973,85 @@ CREATE TRIGGER trg_03_entries_require_class_show
   BEFORE INSERT OR UPDATE OF class_id, show_id ON public.entries
   FOR EACH ROW WHEN (NEW.class_id IS NOT NULL AND NEW.show_id IS NOT NULL)
   EXECUTE FUNCTION private.entries_require_class_show();
+
+-- Nor can a move make a link across shows afterwards. As for volunteer rows (MYK9-2333), a class
+-- or trial move is refused only when it would leave an entry or judge assignment in another show.
+CREATE OR REPLACE FUNCTION private.classes_refuse_cross_show_scoring_move()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.entries e
+      JOIN public.trials t ON t.id = NEW.trial_id
+     WHERE e.class_id = NEW.id AND e.show_id <> t.show_id
+  ) OR EXISTS (
+    SELECT 1 FROM public.judge_assignments ja
+      JOIN public.trials t ON t.id = NEW.trial_id
+     WHERE ja.class_id = NEW.id AND ja.show_id <> t.show_id
+  ) THEN
+    RAISE EXCEPTION 'A class with entries or judges cannot move to another show'
+      USING errcode = '23514';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.classes_refuse_cross_show_scoring_move() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_classes_refuse_cross_show_scoring_move ON public.classes;
+CREATE TRIGGER trg_classes_refuse_cross_show_scoring_move
+  AFTER UPDATE OF trial_id ON public.classes
+  FOR EACH ROW WHEN (OLD.trial_id IS DISTINCT FROM NEW.trial_id)
+  EXECUTE FUNCTION private.classes_refuse_cross_show_scoring_move();
+
+CREATE OR REPLACE FUNCTION private.trials_refuse_cross_show_scoring_move()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.classes c
+      JOIN public.entries e ON e.class_id = c.id
+     WHERE c.trial_id = NEW.id AND e.show_id <> NEW.show_id
+  ) OR EXISTS (
+    SELECT 1 FROM public.judge_assignments ja
+     WHERE ja.show_id <> NEW.show_id
+       AND (ja.trial_id = NEW.id
+            OR ja.class_id IN (SELECT c.id FROM public.classes c WHERE c.trial_id = NEW.id))
+  ) THEN
+    RAISE EXCEPTION 'A trial with entries or judges cannot move to another show'
+      USING errcode = '23514';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.trials_refuse_cross_show_scoring_move() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_trials_refuse_cross_show_scoring_move ON public.trials;
+CREATE TRIGGER trg_trials_refuse_cross_show_scoring_move
+  AFTER UPDATE OF show_id ON public.trials
+  FOR EACH ROW WHEN (OLD.show_id IS DISTINCT FROM NEW.show_id)
+  EXECUTE FUNCTION private.trials_refuse_cross_show_scoring_move();
+
+-- The guards only see new writes, so stop here if a link across shows is already stored.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+      FROM public.entries e
+      JOIN public.classes c ON c.id = e.class_id
+      JOIN public.trials t ON t.id = c.trial_id
+     WHERE e.show_id <> t.show_id
+  ) THEN
+    RAISE EXCEPTION 'MYK9-3438: an entry names a class of another show; correct it first';
+  END IF;
+END;
+$$;
 
 COMMIT;

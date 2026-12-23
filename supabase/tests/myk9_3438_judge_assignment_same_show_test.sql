@@ -4,8 +4,8 @@
 --      accepts the show's own
 --   B. with a mismatched row already stored, no class-based check treats it as an assignment
 --   C. the correctly assigned judge still writes the class and its entries
---   D. the class check also needs the asked show, and a judge passcode refreshes only that
---      judge's classes
+--   D. no entry can be linked across shows, by a write or by a move, and a judge passcode refreshes only
+--      that judge's classes
 --
 -- Fixtures roll back. Runs only in CI.
 
@@ -229,7 +229,7 @@ $$;
 
 
 -- ===========================================================================
--- D. The asked show, and passcode scope on refresh.
+-- D. No link across shows, and passcode scope on refresh.
 -- ===========================================================================
 insert into public.classes (id, trial_id, name, status) values
   ('00000000-0000-0000-0000-000003438053', '00000000-0000-0000-0000-000003438042', 'B Unassigned', 'upcoming');
@@ -241,11 +241,17 @@ select pg_temp.expect('D.0 an entry cannot name another show''s class', $q$
 select pg_temp.expect('D.0b an entry cannot move to a show its class is not in', $q$
   update public.entries set show_id = '00000000-0000-0000-0000-000003438031'
    where id = '00000000-0000-0000-0000-000003438071'$q$, '23514');
--- A row stored before that guard: the class check still asks for the entry's own show.
-alter table public.entries disable trigger trg_03_entries_require_class_show;
-update public.entries set class_id = '00000000-0000-0000-0000-000003438052'
- where id = '00000000-0000-0000-0000-000003438072';
-alter table public.entries enable trigger trg_03_entries_require_class_show;
+select pg_temp.expect('D.0c a class with entries cannot move to another show', $q$
+  update public.classes set trial_id = '00000000-0000-0000-0000-000003438041'
+   where id = '00000000-0000-0000-0000-000003438052'$q$, '23514');
+select pg_temp.expect('D.0d a trial with entries cannot move to another show', $q$
+  update public.trials set show_id = '00000000-0000-0000-0000-000003438031'
+   where id = '00000000-0000-0000-0000-000003438042'$q$, '23514');
+select pg_temp.expect('D.0e a class with nothing attached can still move', $q$
+  update public.classes set trial_id = '00000000-0000-0000-0000-000003438041'
+   where id = '00000000-0000-0000-0000-000003438053'$q$, 'ok');
+update public.classes set trial_id = '00000000-0000-0000-0000-000003438042'
+ where id = '00000000-0000-0000-0000-000003438053';
 
 create or replace function pg_temp.as_passcode(p_role text, p_person text, p_generation text)
 returns void language sql as $$
@@ -268,17 +274,11 @@ select set_config('myk9_3438.judge_gen', created_at::text, true) from public.sho
    and person_id = '00000000-0000-0000-0000-000003438012';
 
 set local role authenticated;
-select pg_temp.as_account('00000000-0000-0000-0000-000003438102');
-select pg_temp.expect('D.1 the class check needs the entry''s show', $q$
-  select public.ringside_update_entry('00000000-0000-0000-0000-000003438072',
-    '{"is_scored": true, "result_status": "nq", "search_time_seconds": 42,
-      "disqualification_reason": "Incorrect Call"}'::jsonb, null)$q$, '42501');
-
 select pg_temp.as_passcode('judge', '00000000-0000-0000-0000-000003438012',
                            current_setting('myk9_3438.judge_gen'));
-select pg_temp.expect('D.2 judge passcode refreshes its own class', $q$
+select pg_temp.expect('D.1 judge passcode refreshes its own class', $q$
   select public.refresh_class_scoring_state_authorized('00000000-0000-0000-0000-000003438052')$q$, 'ok');
-select pg_temp.expect('D.3 judge passcode is refused on another class', $q$
+select pg_temp.expect('D.2 judge passcode is refused on another class', $q$
   select public.refresh_class_scoring_state_authorized('00000000-0000-0000-0000-000003438053')$q$,
   'RS403');
 reset role;

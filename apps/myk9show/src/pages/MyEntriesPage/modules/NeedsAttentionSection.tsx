@@ -30,8 +30,6 @@ interface NeedsAttentionSectionProps {
   /** The exhibitor's wait-list places; offers among them are listed here with their pay button. */
   waitlistEntries?: readonly WaitListEntry[];
   waitlistActions?: WaitlistActions;
-  /** Set away from My Shows: where an offer's pay control leads (see `AttentionOfferItem`). */
-  offerPayHref?: ((offer: WaitListEntry) => string) | undefined;
 }
 
 function PaymentItem({ item, first }: { item: AttentionPayment; first: boolean }) {
@@ -85,7 +83,6 @@ export function NeedsAttentionSection({
   source,
   waitlistEntries = [],
   waitlistActions,
-  offerPayHref,
 }: NeedsAttentionSectionProps) {
   const items = buildAttentionPayments(orders, now, source);
   const offers = waitlistActions ? attentionOffers(waitlistEntries, waitlistActions.now) : [];
@@ -107,7 +104,6 @@ export function NeedsAttentionSection({
               entry={entry}
               actions={waitlistActions}
               first={index === 0}
-              payHref={offerPayHref?.(entry)}
             />
           ))}
         {items.map((item, index) => (

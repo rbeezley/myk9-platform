@@ -41,14 +41,6 @@ vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
   ShowDogEntries: ({ byDay }: { byDay: React.ReactNode }) => <>{byDay}</>,
 }));
 
-let mockPlaces: unknown[] = [];
-vi.mock('@/components/shows/tabs/showEntries/useShowWaitlist', () => ({
-  useShowWaitlist: () => ({ places: mockPlaces, isLoading: false, error: null }),
-}));
-vi.mock('@/components/shows/tabs/showEntries/ShowWaitlist', () => ({
-  ShowWaitlist: () => <div data-testid="show-waitlist" />,
-}));
-
 import { MyEntriesTab } from '../MyEntriesTab';
 import { useEntryStore } from '@/store/entryStore';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
@@ -185,20 +177,5 @@ describe('show page entry counts reconcile (MYK9-387)', () => {
     expect(EXPECTED_SCHEDULED_RUNS + offSchedule).toBe(tabBadgeCount());
     expect(tabBadgeCount()).toBe(EXPECTED_HISTORY_COUNT);
     expect(EXPECTED_HISTORY_COUNT).toBeGreaterThan(EXPECTED_SCHEDULED_RUNS);
-  });
-
-  it('counts an unpaid offer listed with its wait-list place as neither an entry nor a run', () => {
-    mockPlaces = [{ id: 'w-1', promotedEntryId: 'offer-1' }];
-    render(
-      <MyEntriesTab
-        showId={SHOW_ID}
-        canonicalEntries={[row('offer-1', 'dog-1', 'class-1', 'pending-payment')]}
-        entryDataState="ready"
-      />
-    );
-
-    expect(screen.getByTestId('show-waitlist')).toBeInTheDocument();
-    expect(screen.queryByTestId('where-to-be')).toBeNull();
-    mockPlaces = [];
   });
 });

@@ -6,9 +6,8 @@ import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { useEntryStore } from '@/store/entryStore';
 import { useShowEntriesForUser } from '@/hooks/useShowEntriesForUser';
 import { WhereToBe } from './WhereToBe';
-import { listedAsOffer } from './showEntries/showOffers';
 import { ShowDogEntries } from './showEntries/ShowDogEntries';
-import { ShowWaitlist } from './showEntries/ShowWaitlist';
+import { WaitlistNotice } from './showEntries/WaitlistNotice';
 import { useShowWaitlist } from './showEntries/useShowWaitlist';
 import type {
   SubmittedEntryDbRow,
@@ -28,29 +27,17 @@ export function MyEntriesTab({
 }: MyEntriesTabProps) {
   const navigate = useNavigate();
   const loadEntries = useEntryStore(s => s.loadEntries);
-  const own = useShowEntriesForUser(
-    showId,
-    canonicalEntries ? { rows: canonicalEntries, state: entryDataState } : undefined
-  );
-  const { isLoading, isError } = own;
+  const { allEntries, scheduleEntries, totalClasses, scheduleDogCount, isLoading, isError } =
+    useShowEntriesForUser(
+      showId,
+      canonicalEntries ? { rows: canonicalEntries, state: entryDataState } : undefined
+    );
 
   const {
     places: waitlistPlaces,
     isLoading: waitlistLoading,
     error: waitlistError,
   } = useShowWaitlist(showId);
-  const listed = listedAsOffer(waitlistPlaces);
-  const isListedAsOffer = (entry: (typeof own.allEntries)[number]) =>
-    listed(entry.entryId, entry.entryStatus);
-  const allEntries = own.allEntries.filter(entry => !isListedAsOffer(entry));
-  const hiddenRuns = own.scheduleEntries.filter(isListedAsOffer).length;
-  const scheduleEntries = hiddenRuns
-    ? own.scheduleEntries.filter(entry => !isListedAsOffer(entry))
-    : own.scheduleEntries;
-  const totalClasses = own.totalClasses - hiddenRuns;
-  const scheduleDogCount = hiddenRuns
-    ? new Set(scheduleEntries.map(entry => entry.dogId)).size
-    : own.scheduleDogCount;
 
   if (isLoading || (allEntries.length === 0 && waitlistLoading)) {
     return <LoadingSkeleton variant="cards" count={3} />;
@@ -59,6 +46,7 @@ export function MyEntriesTab({
   if (isError) {
     return (
       <div className="py-12 text-center space-y-4">
+        <WaitlistNotice showId={showId} />
         <p className="text-muted-foreground">
           Failed to load your entries. Please check your connection.
         </p>
@@ -77,7 +65,7 @@ export function MyEntriesTab({
 
   // A place in line is not an entry, but it is why this person is here.
   if (allEntries.length === 0) {
-    if (waitlistPlaces.length > 0 || waitlistError) return <ShowWaitlist showId={showId} />;
+    if (waitlistPlaces.length > 0 || waitlistError) return <WaitlistNotice showId={showId} />;
     return (
       <EmptyState
         icon={Search}
@@ -137,12 +125,12 @@ export function MyEntriesTab({
         </Button>
       </div>
 
-      <ShowWaitlist showId={showId} />
+      <WaitlistNotice showId={showId} />
 
       <ShowDogEntries
         showId={showId}
         // The whole row, so no field the day view can change is left out of the list.
-        pageRevision={JSON.stringify(own.allEntries)}
+        pageRevision={JSON.stringify(allEntries)}
         byDay={<WhereToBe entries={scheduleEntries} showId={showId} />}
         movedUpFromByEntryId={
           new Map(

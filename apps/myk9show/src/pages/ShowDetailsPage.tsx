@@ -38,7 +38,6 @@ import { heroViewerFromUser } from '@/components/common/heroParentLink';
 import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
 import { resolveShowAudience } from './ShowDetailsPage.audience';
 import { UnconfirmedReadNotice } from '@/pages/MyEntriesPage/modules/UnconfirmedReadNotice';
-import { listedAsOffer } from '@/components/shows/tabs/showEntries/showOffers';
 import { useShowWaitlist } from '@/components/shows/tabs/showEntries/useShowWaitlist';
 import { useHasRingsideStaffAccess } from '@/features/at-show/useHasRingsideStaffAccess';
 import {
@@ -494,23 +493,21 @@ const ShowDetailsPage: React.FC = () => {
     [canManageShow, actualCurrentShow, id]
   );
 
-  // The My Entries badge counts what the tab lists, so an offer listed as a place is not in it.
-  const myEntriesBadgeCount = useMemo(() => {
-    const listed = listedAsOffer(waitlistPlaces);
-    const offers = submittedEntryProjection.ownedHistory.filter(row => listed(row.id, row.status));
-    return submittedEntryProjection.historyCount - offers.length;
-  }, [waitlistPlaces, submittedEntryProjection]);
-
   // Tab definitions for PrimaryTabs (must be before early returns — rules of hooks)
   const tabDefs: PrimaryTabDef[] = useMemo(
     () =>
       buildShowDetailTabDefs({
         isAuthenticated,
-        submittedEntryHistoryCount: myEntriesBadgeCount,
+        submittedEntryHistoryCount: submittedEntryProjection.historyCount,
         submittedEntryProjectionIsReady: submittedEntryProjection.isReady,
         resultsCount,
       }),
-    [isAuthenticated, myEntriesBadgeCount, submittedEntryProjection.isReady, resultsCount]
+    [
+      isAuthenticated,
+      submittedEntryProjection.historyCount,
+      submittedEntryProjection.isReady,
+      resultsCount,
+    ]
   );
 
   // The secretary's tabs. Built here because every badge reads data this

@@ -10,7 +10,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { useNow } from '@/hooks/useNow';
 import { useEntriesPersonId } from '@/hooks/useEntriesPersonId';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useSelfCheckinMap } from '@/hooks/queries/useSelfCheckinEnabled';
@@ -48,7 +47,7 @@ import { useShowDogData } from './useShowDogData';
 import { useShowWaitlist } from './useShowWaitlist';
 import { EntrySummaryPanel } from './EntrySummaryPanel';
 import { isBeforeShowDays, summarizeEntries } from './entrySummary';
-import { hideOffersShownOnWaitlistCards } from '@/pages/MyEntriesPage/modules/ownEntryVisibility';
+import { hasOpenWaitlistOffer } from '@/pages/MyEntriesPage/modules/ownEntryVisibility';
 // The class status and money lines are My Shows' own, so are their styles.
 import '@/styles/myk9-my-shows.css';
 
@@ -84,24 +83,13 @@ export function ShowDogEntries({
   const { user } = useAuthContext();
   const data = useShowDogData(showId, pageRevision);
   const { entries, source, isLoading, isError, refreshing, refreshEntries } = data;
-  const { places: waitlistPlaces } = useShowWaitlist(showId);
-  // As on My Shows: an offer listed with its wait-list place is not listed again (MYK9-2811).
-  const orders = useMemo(
-    () =>
-      hideOffersShownOnWaitlistCards(
-        entries.filter(e => e.showId === showId),
-        waitlistPlaces
-      ),
-    [entries, showId, waitlistPlaces]
-  );
+  const { places: waitlistPlaces, error: waitlistError } = useShowWaitlist(showId);
+  const orders = useMemo(() => entries.filter(e => e.showId === showId), [entries, showId]);
   const group = useMemo(() => groupEntriesByShow(orders)[0], [orders]);
   // As on My Shows: entry-close wakes, plus a clock that follows the day over (MYK9-2988).
   const todayNow = useTodayClock();
   const closeNow = useEntryCloseNow(orders, true);
   const now = closeNow.getTime() > todayNow.getTime() ? closeNow : todayNow;
-  // Claim deadlines turn over on the offer card's 30-second clock, so the summary reads them on it.
-  const offerNow = new Date(useNow(30_000));
-
   const classes = useMemo(() => group?.dogs.flatMap(dog => dog.classes) ?? [], [group]);
   const selfCheckinByClassId = useSelfCheckinMap(
     useMemo(
@@ -176,9 +164,16 @@ export function ShowDogEntries({
       onResultRevealClick: reveal.openResultReveal,
     };
 
+    // An unpaid offer is not a submitted class, and its fee is not in the orders' money.
+    const offerOpen =
+      hasOpenWaitlistOffer(orders) || waitlistPlaces.some(place => place.status === 'offered');
     const summary =
       !group.isShowCancelled && isBeforeShowDays(classes, now)
-        ? summarizeEntries(classes, waitlistPlaces, money.kind, offerNow)
+        ? summarizeEntries(
+            classes.filter(cls => !cls.isOpenWaitlistOffer),
+            waitlistPlaces.length,
+            offerOpen ? 'offer-open' : waitlistError ? 'unknown' : money.kind
+          )
         : null;
 
     return (

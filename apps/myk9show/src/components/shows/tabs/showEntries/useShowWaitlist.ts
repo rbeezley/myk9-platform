@@ -22,8 +22,6 @@ export function useShowWaitlist(showId: string) {
     [waitlist.entries, showId]
   );
   return {
-    /** The My Shows wait-list object, narrowed to this show. */
-    waitlist: { ...waitlist, entries: places },
     places,
     isLoading: profileLoading || waitlist.isLoading,
     // Either failed read leaves this person's places unknown, which is not "none".

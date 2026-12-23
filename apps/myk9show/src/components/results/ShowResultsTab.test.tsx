@@ -145,13 +145,30 @@ describe('ShowResultsTab on a cancelled show', () => {
     expect(screen.queryByText('Judge Stats')).not.toBeInTheDocument();
   });
 
-  it('keeps the pending list on a show that is not cancelled', () => {
+  it('keeps the pending list and Judge Stats on a show that is not cancelled', () => {
     mockResultsTab([]);
     mockClassProgress(classes);
+    vi.mocked(useShowJudges).mockReturnValue({
+      data: [{ id: 'judge-1' }],
+    } as unknown as ReturnType<typeof useShowJudges>);
 
     render(<ShowResultsTab showId="show-1" />);
 
     expect(screen.getByText('Unrun Master')).toBeInTheDocument();
+    expect(screen.getByText('Judge Stats')).toBeInTheDocument();
+  });
+
+  it('promises nothing when the show cannot be read', () => {
+    mockResultsTab([]);
+    vi.mocked(useShowQuery).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useShowQuery>);
+
+    render(<ShowResultsTab showId="show-1" />);
+
+    expect(screen.getByText('No results yet')).toBeInTheDocument();
+    expect(screen.queryByText(/will appear/i)).not.toBeInTheDocument();
   });
 
   it('says nothing about results until the show has loaded', () => {

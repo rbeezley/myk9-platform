@@ -1,6 +1,10 @@
 import React from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { useNow } from '@/hooks/useNow';
+import { getTrialTimezone } from '@/features/registries';
+import { isTrialDayToday } from '@/pages/MyEntriesPage/modules/dayCheckIn';
+import { parseLocalDateString } from '@/utils/dateLocal';
 import { PageShell } from '@/components/common/PageShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { badgeStyles } from '@/components/common/heroBadgeStyles';
@@ -86,6 +90,15 @@ export function ShowExhibitorView({
   const hasClasses = tabs.classes.length > 0;
   const navigate = useNavigate();
   const { search } = useLocation();
+  const now = new Date(useNow(60_000));
+  const isShowDay =
+    hasUserEntries &&
+    tabs.trials.some(
+      trial =>
+        !!trial.trialDate &&
+        isTrialDayToday(parseLocalDateString(trial.trialDate), getTrialTimezone(trial), now)
+    );
+
   // "See classes" opens Details at its Classes section (phase 1b: Classes is no longer a tab).
   const seeClasses = () => {
     const params = new URLSearchParams(search);
@@ -168,9 +181,12 @@ export function ShowExhibitorView({
           {entryStatus.description}
         </p>
       )}
-      <div className="mt-3 overflow-hidden rounded-xl border border-border/50 bg-muted/30">
-        <QuickInfoCards show={show} canManageShow={false} entryCount={catalogEntryCount} />
-      </div>
+      {/* On a trial day an entered exhibitor's next run comes first; these facts stay on Details. */}
+      {(!isShowDay || tabs.activeTab === 'details') && (
+        <div className="mt-3 overflow-hidden rounded-xl border border-border/50 bg-muted/30">
+          <QuickInfoCards show={show} canManageShow={false} entryCount={catalogEntryCount} />
+        </div>
+      )}
 
       {isManagementSection ? (
         // The `<Outlet/>` must exist here even though no manager renders this

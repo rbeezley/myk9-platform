@@ -41,6 +41,8 @@ import {
   refundNotesByClass,
   refundNotesByDog,
 } from '@/pages/MyEntriesPage/modules/showMoneyState';
+import { TodayPanel } from '@/pages/MyEntriesPage/modules/TodayPanel';
+import { buildTodayPanel } from '@/pages/MyEntriesPage/modules/myShowsToday';
 import { ShowDogCard } from './ShowDogCard';
 import { useShowEntriesViewChoice } from './useShowEntriesViewChoice';
 import { useShowDogData } from './useShowDogData';
@@ -58,6 +60,8 @@ export interface ShowDogEntriesProps {
   showId: string;
   /** The day-by-day view (`WhereToBe`). */
   byDay: ReactNode;
+  /** The tab's own blocks, kept below the Today panel. */
+  intro?: ReactNode;
   /** Set on a move-up destination row, keyed by entry id. */
   movedUpFromByEntryId: ReadonlyMap<string, string>;
   /** Changes when the page's own entries for this show do. */
@@ -80,6 +84,7 @@ function withoutMovedSources(dog: MyShowDog): MyShowDog {
 export function ShowDogEntries({
   showId,
   byDay,
+  intro,
   movedUpFromByEntryId,
   pageRevision,
 }: ShowDogEntriesProps) {
@@ -125,6 +130,11 @@ export function ShowDogEntries({
       cls.status === 'entered' && trialDayState(cls.trialDate, cls.trialTimezone, now) === 'today'
   );
   const [view, chooseView] = useShowEntriesViewChoice(showId, hasClassToday);
+  // The one show-day panel My Shows draws, built from this show alone.
+  const today = useMemo(
+    () => buildTodayPanel(group ? [group] : [], now, selfCheckinByClassId),
+    [group, now, selfCheckinByClassId]
+  );
 
   const renderDogs = () => {
     if (isLoading) return <EntriesLoadingSkeleton />;
@@ -222,6 +232,7 @@ export function ShowDogEntries({
             key={dog.dogId}
             dog={dog}
             imageUrl={photoByDogId.get(dog.dogId)}
+            dayCheckInInPanel={today.dayCheckInKeys.has(`${showId}:${dog.dogId}`)}
             allOrders={orders}
             ordersById={ordersById}
             isShowCancelled={group.isShowCancelled}
@@ -252,6 +263,13 @@ export function ShowDogEntries({
 
   return (
     <div className="space-y-4">
+      <TodayPanel
+        model={today}
+        onCheckIn={dialogs.checkInClassesForDay}
+        onShowPage
+        isConfirmed={data.isCurrentRead}
+      />
+      {intro}
       <div
         role="group"
         aria-label="How to list your entries"

@@ -300,7 +300,11 @@ const MyEntriesPage: React.FC = () => {
             {/* The Today panel: the next run first with its day check-in, then the rest of the day,
               and one "Open Ringside" per show. Renders nothing when no show is today. This is the
               surface an entered exhibitor lands on, since HomeRedirect keeps them off Home. */}
-            <TodayPanel model={todayPanel} onCheckIn={dialogs.checkInClassesForDay} />
+            <TodayPanel
+              model={todayPanel}
+              onCheckIn={dialogs.checkInClassesForDay}
+              isConfirmed={entriesData.isCurrentRead}
+            />
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />
             {/* All orders, never the filtered list, so a filter cannot hide money owed. */}

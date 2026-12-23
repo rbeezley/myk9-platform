@@ -12,8 +12,13 @@ import {
 import type { MyShowClass, MyShowDog } from './groupEntriesByShow';
 import { TodayPanel } from './TodayPanel';
 import { useMyShowJudges } from './useMyShowJudges';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 
 vi.mock('@/features/show-today/accountTodayEntries');
+vi.mock('@/hooks/useNetworkStatus', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/hooks/useNetworkStatus')>()),
+  useIsOnline: vi.fn(() => true),
+}));
 vi.mock('./useMyShowJudges', async importOriginal => ({
   ...(await importOriginal<typeof import('./useMyShowJudges')>()),
   useMyShowJudges: vi.fn(),
@@ -93,10 +98,13 @@ function AtShowStub() {
   return <div data-testid="at-show-url">{pathname + search}</div>;
 }
 
-function renderPanel(value: TodayPanelModel) {
+function renderPanel(value: TodayPanelModel, isConfirmed = true) {
   return render(
     <Routes>
-      <Route path="/" element={<TodayPanel model={value} onCheckIn={onCheckIn} />} />
+      <Route
+        path="/"
+        element={<TodayPanel model={value} onCheckIn={onCheckIn} isConfirmed={isConfirmed} />}
+      />
       <Route path="/at-show/:showId" element={<AtShowStub />} />
     </Routes>,
     { initialRoute: '/' }
@@ -407,7 +415,8 @@ describe('TodayPanel (MYK9-3294)', () => {
       let release: (ok: boolean) => void = () => undefined;
       onCheckIn.mockImplementationOnce(() => new Promise<boolean>(resolve => (release = resolve)));
       const willow = todayDog('Willow', [container]);
-      const ranger = todayDog('Ranger', [interior]);
+      // Two open classes, so the row's button is not a copy of the dog's day button.
+      const ranger = todayDog('Ranger', [interior, classRow('c9', 'Buried Novice A')]);
       renderPanel(
         model({
           shows: [{ ...heartland, dogs: [willow, ranger] }],
@@ -436,7 +445,73 @@ describe('TodayPanel (MYK9-3294)', () => {
       ).toBeDisabled();
       release(true);
       await waitFor(() => expect(onCheckIn).toHaveBeenCalledTimes(2));
-      expect(onCheckIn).toHaveBeenLastCalledWith(ranger.dog, [interior]);
+      expect(onCheckIn).toHaveBeenLastCalledWith(ranger.dog, ranger.targets);
     });
+  });
+});
+
+describe('TodayPanel live call (MYK9-3365)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
+    vi.mocked(useMyShowJudges).mockReturnValue({});
+    vi.mocked(useIsOnline).mockReturnValue(true);
+  });
+
+  it('puts the call above the posted start time', () => {
+    renderPanel(model({ next: run({ rowKind: 'at-gate' }) }));
+
+    const next = screen.getByRole('group', { name: 'Next up' });
+    const text = next.textContent ?? '';
+    expect(text).toMatch(/at gate/i);
+    expect(text.search(/at gate/i)).toBeLessThan(text.indexOf('Class starts'));
+  });
+
+  it('calls a saved call the last known one when offline', () => {
+    vi.mocked(useIsOnline).mockReturnValue(false);
+    renderPanel(model({ next: run({ rowKind: 'at-gate' }) }));
+
+    expect(screen.getByText(/^Last known: /)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Offline');
+  });
+
+  it('offers one button when a later row and the day button would check in the same class', () => {
+    const ranger = todayDog('Ranger', [classRow('c2', 'Interior Novice A')]);
+    renderPanel(
+      model({
+        shows: [{ ...heartland, dogs: [ranger] }],
+        next: run({ rowKind: 'come-to-gate' }),
+        later: [
+          run({
+            key: 'e2',
+            dogName: 'Ranger',
+            dogKey: 'dog-Ranger',
+            className: 'Interior Novice A',
+            rowKind: 'check-in-available',
+            cls: classRow('c2', 'Interior Novice A'),
+          }),
+        ],
+      })
+    );
+
+    expect(screen.getAllByRole('button', { name: /Check in Ranger/ })).toHaveLength(1);
+  });
+
+  it('calls it last known when online but the last read was not confirmed', () => {
+    renderPanel(model({ next: run({ rowKind: 'come-to-gate' }) }), false);
+
+    expect(screen.getByText(/^Last known: /)).toBeInTheDocument();
+  });
+
+  it('names a second live call on its own row, last known when unconfirmed', () => {
+    renderPanel(
+      model({
+        next: run({ rowKind: 'at-gate' }),
+        later: [run({ key: 'e2', className: 'Interior Novice A', rowKind: 'come-to-gate' })],
+      }),
+      false
+    );
+
+    expect(screen.getAllByText(/^Last known: /)).toHaveLength(2);
   });
 });

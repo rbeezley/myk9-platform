@@ -44,6 +44,8 @@ export interface ShowDogCardProps {
   movedUpFromByEntryId: ReadonlyMap<string, string>;
   row: ShowClassRowShared;
   onCheckInDay: (dog: MyShowDog, classes: MyShowClass[]) => void;
+  /** The Today panel above carries this dog's day check-in. */
+  dayCheckInInPanel?: boolean;
   onLeaveClass: (dog: MyShowDog, cls: MyShowClass, classWhen: string) => void;
 }
 
@@ -61,6 +63,7 @@ export function ShowDogCard({
   movedUpFromByEntryId,
   row,
   onCheckInDay,
+  dayCheckInInPanel = false,
   onLeaveClass,
 }: ShowDogCardProps) {
   const { isPastShow } = row.checkInContext;
@@ -117,12 +120,12 @@ export function ShowDogCard({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge family="entry" status={chip.status} label={chip.label} />
-          {confirmation && (
+          {!dayCheckInInPanel && confirmation && (
             <span role="status" className="text-sm font-semibold text-foreground">
               {confirmation}
             </span>
           )}
-          {targets.length > 0 && (
+          {!dayCheckInInPanel && targets.length > 0 && (
             <Button
               type="button"
               size="touch"

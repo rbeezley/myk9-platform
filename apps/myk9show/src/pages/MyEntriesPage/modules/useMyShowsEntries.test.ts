@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onlineManager } from '@tanstack/react-query';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { OFFLINE_CHECK_IN } from './myShowsCopy';
 
 const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(async () => 1),
   persist: undefined as undefined | ((input: unknown) => Promise<unknown>),
+  confirmedReads: 1,
 }));
 
 vi.mock('@/hooks/mutations/useCheckInMutation', () => ({
@@ -15,7 +16,12 @@ vi.mock('@/hooks/useRefreshOnReturn', () => ({ useRefreshOnReturn: vi.fn() }));
 vi.mock('./useMyEntriesData', () => ({
   useMyEntriesData: ({ persistCheckInStatus }: { persistCheckInStatus: typeof mocks.persist }) => {
     mocks.persist = persistCheckInStatus;
-    return { refreshEntries: vi.fn() };
+    return {
+      refreshEntries: vi.fn(),
+      source: 'confirmed',
+      isError: false,
+      confirmedReads: mocks.confirmedReads,
+    };
   },
 }));
 
@@ -51,5 +57,21 @@ describe('useMyShowsEntries check-in', () => {
 
     await mocks.persist!(input);
     expect(mocks.mutateAsync).toHaveBeenCalledWith(input);
+  });
+});
+
+describe('useMyShowsEntries read freshness (MYK9-3365)', () => {
+  it('is not current after a dropped connection until the server answers again', () => {
+    mocks.confirmedReads = 1;
+    const { result, rerender } = renderHook(() => useMyShowsEntries());
+    expect(result.current.isCurrentRead).toBe(true);
+
+    act(() => void window.dispatchEvent(new Event('offline')));
+    act(() => void window.dispatchEvent(new Event('online')));
+    expect(result.current.isCurrentRead).toBe(false);
+
+    mocks.confirmedReads = 2;
+    rerender();
+    expect(result.current.isCurrentRead).toBe(true);
   });
 });

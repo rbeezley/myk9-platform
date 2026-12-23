@@ -83,6 +83,8 @@ interface UseMyEntriesDataReturn {
   isLoading: boolean;
   isError: boolean;
   refreshing: boolean;
+  /** Counts the server's answers, so a caller can tell a later read from an earlier one. */
+  confirmedReads: number;
   refreshEntries: () => Promise<void>;
   updateEntryCheckIn: (
     entryId: string,
@@ -194,6 +196,7 @@ export function useMyEntriesData({
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [confirmedReads, setConfirmedReads] = useState(0);
   const currentIdentity =
     user?.id && user.is_anonymous !== true && personId ? `${user.id}::${personId}` : null;
   /** Incremented synchronously when the account identity changes. */
@@ -508,7 +511,10 @@ export function useMyEntriesData({
       recordOutcomeRef.current(rowSource);
       // MYK9-601: only the server's own answer says which shows are worth
       // keeping; a replica read is already what the device has.
-      if (rowSource.startsWith('confirmed')) saveEnteredShowsOffline(allRows);
+      if (rowSource.startsWith('confirmed')) {
+        setConfirmedReads(count => count + 1);
+        saveEnteredShowsOffline(allRows);
+      }
     } catch (error) {
       if (!isCurrentRequest()) return;
       logger.error('Failed to load entries:', 'pages', {}, error as Error);
@@ -711,6 +717,7 @@ export function useMyEntriesData({
     isLoading: visibleIsLoading,
     isError: visibleIsError,
     refreshing: visibleRefreshing,
+    confirmedReads,
     refreshEntries,
     updateEntryCheckIn,
   };

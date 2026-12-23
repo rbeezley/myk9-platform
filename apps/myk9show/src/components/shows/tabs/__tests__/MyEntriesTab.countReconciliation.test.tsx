@@ -38,7 +38,12 @@ vi.mock('@/components/shows/tabs/WhereToBe', () => ({
   ),
 }));
 vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
-  ShowDogEntries: ({ byDay }: { byDay: React.ReactNode }) => <>{byDay}</>,
+  ShowDogEntries: ({ byDay, intro }: { byDay: React.ReactNode; intro: React.ReactNode }) => (
+    <>
+      {intro}
+      {byDay}
+    </>
+  ),
 }));
 
 import { MyEntriesTab } from '../MyEntriesTab';

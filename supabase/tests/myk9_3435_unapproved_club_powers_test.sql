@@ -165,6 +165,30 @@ BEGIN
   RESET ROLE;
   DELETE FROM public.user_roles
   WHERE user_id = '00000000-0000-0000-0000-000003435b01' AND club_id = '00000000-0000-0000-0000-000003435c02';
+  -- A show secretary of an approved show may write any dog's registrations, so the merge
+  -- keeps them too, on a dog she did not add.
+  PERFORM set_config('request.jwt.claim.sub', approved::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', approved, 'role', 'authenticated')::text, true);
+  INSERT INTO public.dogs (id, call_name, breed, owner_id) VALUES
+    ('00000000-0000-0000-0000-000003435e02', 'MYK9-3435 Kept', 'Beagle', typed_person::uuid);
+  PERFORM set_config('request.jwt.claim.sub', founder::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', founder, 'role', 'authenticated')::text, true);
+  INSERT INTO public.dog_registrations (dog_id, organization, registration_number)
+  VALUES ('00000000-0000-0000-0000-000003435e02', 'AKC', 'MYK93435KEPT');
+  INSERT INTO public.user_roles (user_id, role_id, club_id, show_id, is_active, auth_user_id)
+  SELECT '00000000-0000-0000-0000-000003435b01', r.id, '00000000-0000-0000-0000-000003435c02',
+         '00000000-0000-0000-0000-000003435d02', true, founder
+  FROM public.roles r WHERE r.name = 'secretary';
+  SET LOCAL ROLE authenticated;
+  PERFORM public.create_dog_with_registrations(
+    jsonb_build_object('id', gen_random_uuid(), 'owner_id', typed_person, 'call_name', 'Kept', 'breed', 'Beagle'),
+    '[{"organization":"AKC","registration_number":"MYK93435KEPT"},{"organization":"UKC","registration_number":"MYK93435SHOW"}]'::jsonb);
+  IF NOT EXISTS (SELECT 1 FROM public.dog_registrations WHERE registration_number = 'MYK93435SHOW') THEN
+    RAISE EXCEPTION 'FAIL a show secretary lost a typed registration number';
+  END IF;
+  RESET ROLE;
+  DELETE FROM public.user_roles
+  WHERE user_id = '00000000-0000-0000-0000-000003435b01' AND show_id = '00000000-0000-0000-0000-000003435d02';
   SET LOCAL ROLE authenticated;
   -- Moving her dog onto another person.
   INSERT INTO public.dogs (call_name, breed, owner_id)

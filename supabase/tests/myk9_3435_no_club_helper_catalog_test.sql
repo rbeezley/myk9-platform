@@ -29,7 +29,7 @@ BEGIN
     FROM pg_policies pol
     WHERE coalesce(pol.qual, '') || ' ' || coalesce(pol.with_check, '') ~ helpers
        OR (coalesce(pol.qual, '') || ' ' || coalesce(pol.with_check, '') ~ 'user_roles'
-           AND coalesce(pol.qual, '') || ' ' || coalesce(pol.with_check, '') ~ '''(secretary|club_admin)'''
+           AND coalesce(pol.qual, '') || ' ' || coalesce(pol.with_check, '') ~ '''(secretary|trial_secretary|club_admin)'''
            AND coalesce(pol.qual, '') || ' ' || coalesce(pol.with_check, '') !~ 'club_id')
   )
   SELECT string_agg(caller, E'\n' ORDER BY caller) INTO unexpected

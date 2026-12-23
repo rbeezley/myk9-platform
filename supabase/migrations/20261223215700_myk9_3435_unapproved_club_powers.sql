@@ -260,11 +260,13 @@ BEGIN
         -- The early return admits any staff member; writing onto the matched dog is
         -- limited to whoever may write its registrations. A caller outside that set
         -- silently skips the siblings and still gets the existing dog back.
-        -- MYK9-3435: the siblings are registration rows, so whoever may edit the dog may add
-        -- them (dog_registrations_insert asks the same), as well as a secretary of an approved
-        -- club. can_edit_dog covers the owner, co-owner, site admin and the dog's creator.
-        IF public.is_trial_secretary()
-          OR public.can_edit_dog(v_existing_dog_id)
+        -- MYK9-3435: the siblings are registration rows, so both conditions of
+        -- dog_registrations_insert admit here (can_edit_dog: owner, co-owner, site admin,
+        -- creator, show manager; has_role: an approved club's secretary, show-scoped too).
+        -- is_trial_secretary() stays for an approved club's trial secretary.
+        IF public.can_edit_dog(v_existing_dog_id)
+          OR public.has_role('secretary')
+          OR public.is_trial_secretary()
         THEN
           FOR v_sibling IN SELECT value FROM jsonb_array_elements(p_registrations)
           LOOP

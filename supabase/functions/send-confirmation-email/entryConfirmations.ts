@@ -64,6 +64,12 @@ export interface ConfirmationTrial {
   planned_start_time?: string | null;
 }
 
+interface ConfirmationClub {
+  name: string | null;
+  logo_url?: string | null;
+  accent_color?: string | null;
+}
+
 export interface ConfirmationShow {
   id: string;
   name: string;
@@ -83,7 +89,10 @@ export interface ConfirmationShow {
   longitude: number | null;
   organization: string | null;
   /** The club's record (R2-a): the name every exhibitor email prints. Null when unreadable. */
-  clubs?: { name: string | null } | Array<{ name: string | null }> | null;
+  clubs?: ConfirmationClub | ConfirmationClub[] | null;
+  /** The show's own branding, over the club's (MYK9-3369). */
+  accent_color?: string | null;
+  logo_url?: string | null;
   confirmation_message: string | null;
   style?: string | null;
   brand_color?: string | null;

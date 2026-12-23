@@ -43,6 +43,12 @@ function makeData(overrides: Partial<MagazineEmailData> = {}): MagazineEmailData
 }
 
 describe('buildMagazineHtml', () => {
+  it('asks for a withdrawal notice with no secretary contact, as production emails have none', () => {
+    const html = buildMagazineHtml(makeData({ secretaryEmail: null, secretaryPhone: null }));
+    expect(html).toContain('If you must withdraw');
+    expect(html).toContain('so we can release your place.</div>');
+  });
+
   it('produces an HTML document with the show title', () => {
     const html = buildMagazineHtml(makeData());
     expect(html).toMatch(/<!doctype html>/i);

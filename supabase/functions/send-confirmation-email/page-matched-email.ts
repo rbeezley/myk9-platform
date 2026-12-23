@@ -121,9 +121,9 @@ function withdraw(theme: PageEmailTheme, data: ConfirmationEmailBaseData): strin
   const phone = data.secretaryPhone
     ? `${email ? ' or call' : ' Call'} ${esc(data.secretaryPhone)}`
     : '';
-  if (!email && !phone) return '';
+  // The request stands without a contact: entry emails carry the secretary as reply-to instead.
   return emailRow(`${heading(theme, 'If you must withdraw')}
-  <div style="font-family:${BODY_FONT};font-size:16px;line-height:1.6;">Please tell the secretary as soon as possible if you cannot attend, so we can release your place.${email}${phone}.</div>`);
+  <div style="font-family:${BODY_FONT};font-size:16px;line-height:1.6;">Please tell the secretary as soon as possible if you cannot attend, so we can release your place.${email}${phone}${email || phone ? '.' : ''}</div>`);
 }
 
 export function renderPageMatchedEmail(args: {

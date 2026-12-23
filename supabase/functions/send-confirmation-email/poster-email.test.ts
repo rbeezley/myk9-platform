@@ -76,8 +76,14 @@ describe('buildPosterHtml', () => {
 
   it('renders the armband line in the hero when armband is supplied', () => {
     const html = buildPosterHtml(makeData({ armband: '247' }));
-    expect(html).toContain('Armband');
-    expect(html).toContain('247');
+    // The ticket in the hero, not the runs table's Armband column.
+    expect(html).toMatch(/Armband<br\/><span[^>]*>247<\/span>/);
+  });
+
+  it('asks for a withdrawal notice with no secretary contact to print', () => {
+    const html = buildPosterHtml(makeData({ secretaryEmail: null, secretaryPhone: null }));
+    expect(html).toContain('If you must withdraw');
+    expect(html).toContain('so we can release your place.</div>');
   });
 
   it('omits the armband line when armband is null', () => {
@@ -181,7 +187,9 @@ describe('buildPosterHtml', () => {
   });
 
   it('renders the footer with the club, membership and licence lines', () => {
-    const html = buildPosterHtml(makeData());
+    const page = buildPosterHtml(makeData());
+    // The footer alone: the club name is also in the masthead.
+    const html = page.slice(page.lastIndexOf('class="mk-pad" bgcolor'));
     expect(html).toContain('Bexar County Kennel Club');
     expect(html).toContain('A member club of the American Kennel Club');
     expect(html).toContain('License №2026-2841');

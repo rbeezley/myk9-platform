@@ -64,11 +64,13 @@ interface OfflineReadyBadgeProps {
  * driving the app by voice.
  */
 export function OfflineReadyBadge(props: OfflineReadyBadgeProps) {
+  // Read once: the store rereads every replicated table per subscriber.
+  const heldCount = useHeldConflictCount(props.showId);
   // The choice button is its own element, outside the status line's live region (MYK9-1995).
   return (
     <>
-      <ChoiceNeededButton showId={props.showId} />
-      <OfflineReadyStatus {...props} />
+      <ChoiceNeededButton showId={props.showId} count={heldCount} />
+      <OfflineReadyStatus {...props} heldCount={heldCount} />
       <SaveUnsentCopyButton />
     </>
   );
@@ -83,8 +85,8 @@ function OfflineReadyStatus({
   autoSaveKey,
   quietWhenSaved = false,
   allSaved = false,
-}: OfflineReadyBadgeProps) {
-  const heldCount = useHeldConflictCount(showId);
+  heldCount,
+}: OfflineReadyBadgeProps & { heldCount: number }) {
   const { readiness, priming, primeFailed, prime } = useOfflineReadiness(showId);
   const isOnline = useOnlineStatus();
   const needsCopy = readiness !== null && !readiness.ready;

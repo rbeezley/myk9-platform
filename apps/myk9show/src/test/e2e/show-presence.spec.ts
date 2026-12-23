@@ -59,7 +59,9 @@ test.describe('Show presence — live Realtime', () => {
   // 30s default. Give the live socket room.
   test.describe.configure({ timeout: 120_000 });
 
-  test('staff and exhibitor see each other (cross-role visibility)', async ({ browser }) => {
+  test('staff see the exhibitor who is on the show (cross-role visibility)', async ({
+    browser,
+  }) => {
     test.skip(!RUN, 'Opt-in: VITE_SHOW_PRESENCE=true + RUN_PRESENCE_E2E=1.');
 
     const ctxSec = await browser.newContext();
@@ -74,10 +76,12 @@ test.describe('Show presence — live Realtime', () => {
       const showUrl = await openFirstShow(sec);
       await ex.goto(showUrl, { waitUntil: 'domcontentloaded' });
 
-      // The show header leaves the secretary's own badge out (MYK9-3428), so she sees the
-      // exhibitor alone; the exhibitor sees staff and herself. Generous timeout for Realtime.
-      await expect(sec.locator('[aria-label$=" here"]')).toBeVisible({ timeout: 20000 });
-      await expect(ex.locator(PLURAL)).toBeVisible({ timeout: 20000 });
+      // The secretary's header leaves their own badge out (MYK9-3428), so the one avatar is the
+      // exhibitor; its tooltip says so. The exhibitor's own view shows no stack.
+      const stack = sec.locator('[aria-label="1 person here"]');
+      await expect(stack).toBeVisible({ timeout: 20000 });
+      await stack.locator('span.rounded-full').first().hover();
+      await expect(sec.getByText('exhibitor', { exact: true })).toBeVisible();
     } finally {
       await ctxSec.close();
       await ctxEx.close();

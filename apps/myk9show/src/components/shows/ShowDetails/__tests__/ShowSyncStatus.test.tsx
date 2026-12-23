@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   sync: {
     status: 'synced' as 'synced' | 'pending' | 'offline' | 'error' | 'conflict',
     queueSize: 0,
+    queueKnown: true,
     unsentScoreCount: 0,
     otherChangeCount: 0,
     refusedCount: 0,
@@ -33,6 +34,7 @@ describe('useSyncNote', () => {
   beforeEach(() => {
     mocks.sync.status = 'synced';
     mocks.sync.isOnline = true;
+    mocks.sync.queueKnown = true;
     setUnsent(0, 0);
   });
 
@@ -52,6 +54,7 @@ describe('useSyncNote', () => {
       label: 'Offline · scores saved on this device',
       needsAttention: false,
       unsentScoreCount: 0,
+      allSaved: expect.any(Boolean),
     });
 
     setUnsent(0, 3);
@@ -70,6 +73,7 @@ describe('useSyncNote', () => {
       label: 'Some changes need attention',
       needsAttention: true,
       unsentScoreCount: 0,
+      allSaved: expect.any(Boolean),
     });
 
     mocks.sync.status = 'synced';
@@ -78,6 +82,7 @@ describe('useSyncNote', () => {
       label: 'All changes saved',
       needsAttention: false,
       unsentScoreCount: 0,
+      allSaved: expect.any(Boolean),
     });
   });
 
@@ -101,6 +106,7 @@ describe('useSyncNote', () => {
       label: '1 score not sent yet',
       needsAttention: true,
       unsentScoreCount: 1,
+      allSaved: expect.any(Boolean),
     });
   });
 
@@ -111,5 +117,17 @@ describe('useSyncNote', () => {
       label: 'Some changes need attention',
       needsAttention: true,
     });
+  });
+
+  // MYK9-3428 review: the quiet header says "Saved" only on a real read of an empty queue.
+  it('claims all saved only once a read of this device found nothing', () => {
+    const allSaved = () => renderHook(() => useSyncNote()).result.current.allSaved;
+    mocks.sync.status = 'pending';
+    mocks.sync.queueKnown = false;
+    expect(allSaved()).toBe(false);
+    mocks.sync.queueKnown = true;
+    expect(allSaved()).toBe(true);
+    setUnsent(0, 1);
+    expect(allSaved()).toBe(false);
   });
 });

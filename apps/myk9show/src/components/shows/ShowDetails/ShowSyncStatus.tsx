@@ -1,5 +1,4 @@
 import { useGlobalSyncStatus } from '@/hooks/useGlobalSyncStatus';
-import { SYNC_NOTE_CHECKING, SYNC_NOTE_SAVED } from './syncNoteText';
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -30,6 +29,8 @@ export function useSyncNote(): {
   label: string;
   needsAttention: boolean;
   unsentScoreCount: number;
+  /** MYK9-3428: a read of this device's work found nothing waiting, refused or in trouble. */
+  allSaved: boolean;
 } {
   const sync = useGlobalSyncStatus();
   const needsAttention =
@@ -39,10 +40,12 @@ export function useSyncNote(): {
     sync.otherChangeCount > 0
       ? `${plural(sync.otherChangeCount, 'change', 'changes')} saved on this device`
       : null;
-  const progress = sync.status === 'pending' ? SYNC_NOTE_CHECKING : SYNC_NOTE_SAVED;
+  const progress = sync.status === 'pending' ? 'Checking for changes…' : 'All changes saved';
   const label =
     sync.status === 'offline'
       ? `Offline · ${scores ?? changes ?? 'scores saved on this device'}`
       : (scores ?? (needsAttention ? 'Some changes need attention' : (changes ?? progress)));
-  return { label, needsAttention, unsentScoreCount: sync.unsentScoreCount };
+  // A background sync over a queue known to be empty still counts, so the header does not jump.
+  const allSaved = sync.queueKnown && sync.queueSize === 0 && !needsAttention;
+  return { label, needsAttention, unsentScoreCount: sync.unsentScoreCount, allSaved };
 }

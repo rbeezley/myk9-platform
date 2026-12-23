@@ -297,7 +297,9 @@ export function SecretaryCockpitFocusedClass({
       <div
         className={cn(
           'space-y-5',
-          compact ? 'px-5 pb-5 pt-2' : 'p-5',
+          compact
+            ? 'px-[min(1.25rem,6.25vw)] pb-[min(1.25rem,6.25vw)] pt-2'
+            : 'p-[min(1.25rem,6.25vw)]',
           pinMode === 'panel'
             ? FOCUSED_CLASS_SCROLL_MARGIN_CLASS_IN_PANEL
             : pinMode === 'page'

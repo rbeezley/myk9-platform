@@ -33,7 +33,11 @@ export function FocusedClassRequirements({
   const limit = live === null ? 'Loading…' : time.value;
   const setAt = !time.saved ? null : formatTimeLimitSetAt(cls?.timeLimitSetAt, timeZone);
   return (
-    <section aria-label="Requirements" data-testid="focused-class-requirements">
+    <section
+      aria-label="Requirements"
+      data-testid="focused-class-requirements"
+      className="[container-type:inline-size]"
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -42,10 +46,10 @@ export function FocusedClassRequirements({
         className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
       >
         <span className="min-w-0 text-sm">
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground [@container(width<12rem)]:normal-case [@container(width<12rem)]:tracking-normal">
             Requirements
           </span>
-          <span className="ml-3 font-medium">
+          <span className="ml-3 font-medium [@container(width<12rem)]:ml-0 [@container(width<12rem)]:block">
             Time limit: {limit}
             {setAt && ` · ${setAt}`}
           </span>

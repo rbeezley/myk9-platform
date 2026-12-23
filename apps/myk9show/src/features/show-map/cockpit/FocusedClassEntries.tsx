@@ -85,7 +85,7 @@ const PLACE_COLUMN = 'hidden [@container(min-width:42rem)]:table-cell';
 // The statuses stay on one line only where the section has the room; a phone lets them wrap.
 const WIDE_NOWRAP = '[@container(min-width:42rem)]:whitespace-nowrap';
 /** The grip and menu cells: the control fills the width, the same 4px above and below. */
-const CONTROL_CELL = 'w-11 px-0 py-0.5';
+const CONTROL_CELL = 'w-[min(2.75rem,max(44px,13.75vw))] px-0 py-0.5';
 /** "#110 Hazel": how a dog is named in the grip, the announcements and the Undo summary. */
 const dogLabel = dayOfDogLabel;
 const NO_ACTIONS: readonly SecretaryCockpitEntryAction[] = [];
@@ -285,12 +285,18 @@ export function ClassEntriesTable({
               <TableCell className={cn(CELL, PLACE_COLUMN, 'tabular-nums text-muted-foreground')}>
                 {entry.place ?? ''}
               </TableCell>
-              <TableCell role="cell" className={cn(CELL, PHONE_ARMBAND)}>
+              <TableCell
+                role="cell"
+                data-testid="class-entry-armband"
+                className={cn(CELL, PHONE_ARMBAND)}
+              >
                 <ArmbandBadge armband={entry.armband} plain className="h-8 min-w-8" />
               </TableCell>
               <TableCell role="cell" className={cn(CELL, PHONE_DOG)}>
                 <div className={PHONE_DOG_LINE}>
-                  <div className="font-medium leading-5">{entry.dogName}</div>
+                  <div className="font-medium leading-5" data-testid="class-entry-dog-name">
+                    {entry.dogName}
+                  </div>
                   {(entry.breed || entry.handler) && (
                     // One short line that gives way first, so the Result column keeps its room.
                     <div

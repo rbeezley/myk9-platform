@@ -27,17 +27,12 @@ interface YourShowResultsProps {
   entryDataState?: SubmittedEntryReadState;
 }
 
-function isReleased(entry: EnrichedShowEntry): boolean {
-  return !!entry.result?.isReleased;
-}
-
 /**
- * Released, or known to have run and waiting. A past date alone is not a run: a missed or
- * never-accepted entry would wait for ever.
+ * A posted result of a run that happened. Only what the record says: inferring which unposted
+ * entries ran (date, queue state) has no safe answer, so they are not listed.
  */
-function hasRun(entry: EnrichedShowEntry): boolean {
-  if (entry.checkInStatus === 'pulled') return false;
-  return isReleased(entry) || entry.queue?.kind === 'done';
+function isPosted(entry: EnrichedShowEntry): boolean {
+  return !!entry.result?.isReleased && !entry.didNotCompete && entry.checkInStatus !== 'pulled';
 }
 
 function placementOf(entry: EnrichedShowEntry): number | null {
@@ -70,14 +65,12 @@ export function YourShowResults({
   }
 
   const isConfirmed = isOnline && read.isConfirmed;
-  // Unconfirmed, a missing result says nothing about release, so only the ones in hand show.
-  const runs = scheduleEntries.filter(entry => (isConfirmed ? hasRun(entry) : isReleased(entry)));
   // Nothing of theirs can ever run (all withdrawn, say), so there is nothing to wait for.
   if (isConfirmed && scheduleEntries.length === 0) return null;
+  const runs = scheduleEntries.filter(isPosted);
   const dogNames = new Map(runs.map(entry => [entry.dogId, entry.dogName]));
   const selected = dogId && dogNames.has(dogId) ? dogId : null;
   const shown = selected ? runs.filter(entry => entry.dogId === selected) : runs;
-  const released = shown.filter(isReleased);
 
   return (
     <div className="space-y-6">
@@ -107,20 +100,21 @@ export function YourShowResults({
             ))}
           </div>
         )}
-        {released.length > 0 && (
+        {shown.length > 0 && (
           <p className="text-sm text-muted-foreground">
-            {released.filter(entry => entry.result?.qualified).length} qualified · {released.length}{' '}
-            posted · {released.filter(entry => placementOf(entry)).length} placed
+            {shown.filter(entry => entry.result?.qualified).length} qualified · {shown.length}{' '}
+            posted · {shown.filter(entry => placementOf(entry)).length} placed
           </p>
         )}
-        {shown.length === 0 && isConfirmed ? (
+        {isConfirmed && (
           <p className="text-sm text-muted-foreground">
-            No results for your dogs yet. They show here once the show releases them.
+            Runs appear here once the show releases their results.
           </p>
-        ) : (
+        )}
+        {shown.length > 0 && (
           <ul className="grid gap-3 sm:grid-cols-2">
             {shown.map(entry => {
-              const placement = isReleased(entry) ? placementOf(entry) : null;
+              const placement = placementOf(entry);
               return (
                 <li
                   key={entry.entryId}
@@ -138,13 +132,7 @@ export function YourShowResults({
                       {[entry.dayLabel, entry.trialName].filter(Boolean).join(' · ')}
                     </p>
                     <div className="mt-1 flex flex-wrap gap-2">
-                      {isReleased(entry) ? (
-                        <ResultChip entry={entry} didNotRun={false} />
-                      ) : (
-                        <Chip color="stone" size="sm">
-                          Results not released yet
-                        </Chip>
-                      )}
+                      <ResultChip entry={entry} didNotRun={false} />
                       {placement && (
                         <Chip color={placement === 1 ? 'amber' : 'stone'} size="sm">
                           {formatOrdinal(placement)} place

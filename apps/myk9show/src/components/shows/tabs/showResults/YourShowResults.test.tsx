@@ -67,33 +67,29 @@ describe('YourShowResults', () => {
     expect(screen.queryByText('2nd place')).not.toBeInTheDocument();
   });
 
-  it('says nothing about an unreleased run beyond that it is not released', () => {
-    state.entries = [entry({ queue: { kind: 'done' } })];
-    renderResults();
-    expect(screen.getByText('Results not released yet')).toBeInTheDocument();
-    expect(screen.queryByText(/^Q/)).not.toBeInTheDocument();
-  });
-
-  it('withholds a result that arrived before the class was posted', () => {
+  it('lists no run without a posted result, even one that arrived early', () => {
     state.entries = [
+      entry({ queue: { kind: 'done' } }),
       entry({
-        queue: { kind: 'done' },
+        entryId: 'e2',
         result: { isReleased: false, qualified: true, time: '0:21.40', placement: 1 },
       }),
     ];
     renderResults();
-    expect(screen.getByText('Results not released yet')).toBeInTheDocument();
-    expect(screen.queryByText(/0:21\.40|1st place/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/posted/)).not.toBeInTheDocument();
+    expect(screen.getByText(/once the show releases their results/)).toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+    expect(screen.queryByText(/0:21\.40|1st place|posted/)).not.toBeInTheDocument();
   });
 
-  it('never waits on a dog that did not run or was pulled', () => {
+  it('does not list or count a recorded absence or a pulled dog', () => {
+    const result = { isReleased: true, qualified: false };
     state.entries = [
-      entry({ trialDate: '2020-02-06' }),
-      entry({ entryId: 'e2', checkInStatus: 'pulled', queue: { kind: 'done' } }),
+      entry({ didNotCompete: true, result }),
+      entry({ entryId: 'e2', checkInStatus: 'pulled', result }),
     ];
     renderResults();
-    expect(screen.getByText(/No results for your dogs yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+    expect(screen.queryByText(/NQ|posted/)).not.toBeInTheDocument();
   });
 
   it('filters by dog', async () => {
@@ -117,16 +113,15 @@ describe('YourShowResults', () => {
     state.entries = [entry({})];
     renderResults();
     expect(screen.getByRole('status')).toHaveTextContent(/offline/i);
-    expect(screen.queryByText('Results not released yet')).not.toBeInTheDocument();
-    expect(screen.queryByText(/No results for your dogs yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/once the show releases/)).not.toBeInTheDocument();
   });
 
   it('says so when the server did not answer the results read', () => {
     state.confirmed = false;
-    state.entries = [entry({ queue: { kind: 'done' } })];
+    state.entries = [entry({})];
     renderResults();
     expect(screen.getByRole('status')).toHaveTextContent(/couldn't be checked/i);
-    expect(screen.queryByText(/No results for your dogs yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/once the show releases/)).not.toBeInTheDocument();
   });
 
   it('adds nothing when no entry of theirs can run', () => {

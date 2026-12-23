@@ -14,7 +14,7 @@ import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { ensureMonogramFontsLoaded } from '../fonts';
 import { MONOGRAM_CLUB_COLOR, monogramColors } from '../tokens';
-import { heroFacts } from './heroFacts';
+import { heroFacts, judgesByTrial } from './heroFacts';
 import { useMonogramLandingData } from './useMonogramLandingData';
 import { StickyNav } from './sections/StickyNav';
 import { HeroBlock } from './sections/HeroBlock';
@@ -131,9 +131,6 @@ export function MonogramLandingPage({
           entryCloseDate={data.entryCloseDate}
           entryWindow={data.entryWindow}
           entryLimit={data.entryLimit}
-          venueName={data.venueName}
-          venueCity={data.venueCity}
-          venueAddress={data.venueAddress}
           timezone={data.timezone}
           classesHref={classesHref}
           entryWizardUrl={data.entryWizardUrl}
@@ -148,9 +145,7 @@ export function MonogramLandingPage({
           show={show}
           className="mg-section mg-classes"
           title="Classes and judges"
-          judgeByTrial={
-            new Map(data.trials.flatMap(t => (t.judgeName ? [[t.id, t.judgeName] as const] : [])))
-          }
+          judgeByTrial={judgesByTrial(data.judges)}
         />
 
         <WelcomeSection

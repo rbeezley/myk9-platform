@@ -20,6 +20,8 @@ export interface MonogramHeroFee {
   amount: string;
   /** The day-of price, when it differs. */
   dayOf?: string | null;
+  /** Some classes carry their own price. */
+  classesDiffer?: boolean;
 }
 
 interface HeroBlockProps {
@@ -34,13 +36,9 @@ interface HeroBlockProps {
   entryWindow?: LandingEntryWindow | undefined;
   entryLimit: number | null;
   fee?: MonogramHeroFee | null | undefined;
-  venueName: string | null;
-  venueCity: string | null;
-  /** Full address, shown when no structured venue name or city is set. */
-  venueAddress?: string | null;
-  /** "Tulsa, Oklahoma": set large, with the venue name or street under it. */
-  town?: string | null | undefined;
-  street?: string | null | undefined;
+  /** "Tulsa, OK" or the typed address's first line, set large. */
+  venue?: string | null | undefined;
+  venueDetail?: string[] | undefined;
   /** Empty when the show holds no address: no Directions link is offered then. */
   mapsTarget?: string | undefined;
   /** e.g. "Container, Interior" and "Novice to Master". */
@@ -67,11 +65,8 @@ export function HeroBlock({
   entryWindow,
   entryLimit,
   fee,
-  venueName,
-  venueCity,
-  venueAddress = null,
-  town,
-  street,
+  venue,
+  venueDetail = [],
   mapsTarget,
   elementsLabel,
   levelsLabel,
@@ -103,10 +98,6 @@ export function HeroBlock({
   const closeValue =
     closeDay ??
     (pending.kind === 'cancelled' ? pending.nav : entryClosed ? 'Closed' : TO_BE_ANNOUNCED_LABEL);
-  const venueLabel = [venueName, venueCity].filter(Boolean).join(' · ') || venueAddress || null;
-  const venueValue = town || venueLabel;
-  const venueDetail = town ? [venueName, street].filter(Boolean) : [];
-
   return (
     <header className="mg-hero">
       {!logoUrl && (
@@ -131,7 +122,10 @@ export function HeroBlock({
             <div className="mg-hero__meta-cell">
               <dt>Entry fee</dt>
               <dd className="mg-hero__value">{fee.amount}</dd>
-              <dd>per dog, per class{fee.dayOf ? ` · ${fee.dayOf} day of` : ''}</dd>
+              <dd>
+                {fee.classesDiffer ? 'some classes differ' : 'per dog, per class'}
+                {fee.dayOf ? ` · ${fee.dayOf} day of` : ''}
+              </dd>
             </div>
           )}
           <div className="mg-hero__meta-cell">
@@ -145,7 +139,7 @@ export function HeroBlock({
           </div>
           <div className="mg-hero__meta-cell">
             <dt>Venue</dt>
-            <dd className="mg-hero__value">{venueValue || TO_BE_ANNOUNCED_LABEL}</dd>
+            <dd className="mg-hero__value">{venue || TO_BE_ANNOUNCED_LABEL}</dd>
             {venueDetail.map(line => (
               <dd key={line}>{line}</dd>
             ))}

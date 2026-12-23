@@ -32,7 +32,7 @@ export function MonogramEntryBlankDocument(props: EntryBlankProps) {
       </View>
       <View style={{ flex: 1, alignItems: 'center' }}>
         <Text style={{ ...italic, fontSize: 10.5, textAlign: 'center' }}>
-          {props.clubName} · {props.registryId} License
+          {props.clubName} · {props.licenseLanguage}
         </Text>
         <Text style={{ fontFamily: DISPLAY, fontSize: 19, textAlign: 'center', marginTop: 2 }}>
           {props.showTitle}

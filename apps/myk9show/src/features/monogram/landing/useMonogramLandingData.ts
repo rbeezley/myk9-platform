@@ -27,6 +27,7 @@ export function useMonogramLandingData(
         name: judge.name,
         initials: buildMonogram(judge.name, 2),
         trials: judge.trials,
+        trialIds: judge.trialIds ?? [],
         city: judge.city ?? null,
         elements: judge.elements,
         credential: null,

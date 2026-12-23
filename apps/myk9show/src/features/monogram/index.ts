@@ -23,7 +23,6 @@ export {
 } from './fonts';
 
 export { MonogramEmboss, type MonogramEmbossProps } from './components/MonogramEmboss';
-export { toLowerRoman } from './utils/roman';
 export { MonogramJudgeCard, type MonogramJudgeCardProps } from './components/MonogramJudgeCard';
 export {
   MonogramSectionHead,

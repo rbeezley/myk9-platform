@@ -3,6 +3,7 @@
  * logo (or its initials in a double ring), the title, ruled dates and fees, and the classes.
  */
 import { Image, Page, Text, View } from '@react-pdf/renderer';
+import { getRegistry } from '@/features/registries';
 import type { CoverContext } from './coverContext';
 import { coverLogo, coverTitleSize } from './coverFacts';
 import { PdfFooter } from '../PdfFooter';
@@ -27,6 +28,7 @@ export function renderCenteredCover(ctx: CoverContext) {
   const { preEntry, dayOf } = facts.fees;
   const closes = facts.entry.closes ?? '';
   const trials = facts.trials.length;
+  const classesDiffer = facts.trials.some(trial => trial.classFees);
   // Long names take more lines, so they step down in size and the cover closes up around them.
   const tight = facts.showName.length + (facts.clubName?.length ?? 0) > 100;
   const gap = tight ? 10 : 14;
@@ -109,7 +111,7 @@ export function renderCenteredCover(ctx: CoverContext) {
           </Text>
           <Text style={{ ...display, fontStyle: 'italic', fontSize: 15, color: t.secondaryColor }}>
             {[
-              `${ctx.org} Licensed Trial`,
+              getRegistry(data.org).licenseLanguage,
               trials > 0 ? `${trials} ${trials === 1 ? 'trial' : 'trials'}` : '',
             ]
               .filter(Boolean)
@@ -145,7 +147,9 @@ export function renderCenteredCover(ctx: CoverContext) {
               >
                 <Text style={label}>Entry fee</Text>
                 <Text style={{ ...display, fontSize: 28 }}>${preEntry}</Text>
-                <Text style={{ fontSize: 13 }}>per dog, per class</Text>
+                <Text style={{ fontSize: 13 }}>
+                  {classesDiffer ? 'some classes differ' : 'per dog, per class'}
+                </Text>
                 {dayOf !== null && dayOf !== preEntry && (
                   <Text style={{ fontSize: 11 }}>${dayOf} day of the trial</Text>
                 )}

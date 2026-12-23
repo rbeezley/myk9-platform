@@ -18,9 +18,10 @@ INSERT INTO public.roles (name, description, is_system)
 VALUES ('secretary', 'people_update fixture', true), ('exhibitor', 'people_update fixture', true)
 ON CONFLICT (name) DO NOTHING;
 
-INSERT INTO public.clubs (id, name) VALUES
-  ('00000000-0000-0000-0000-0000e0e0c001', 'Person Edit Club One'),
-  ('00000000-0000-0000-0000-0000e0e0c002', 'Person Edit Club Two');
+-- Approved clubs: the secretary reads the people directory only for an approved club (MYK9-3411).
+INSERT INTO public.clubs (id, name, authorized_at) VALUES
+  ('00000000-0000-0000-0000-0000e0e0c001', 'Person Edit Club One', now()),
+  ('00000000-0000-0000-0000-0000e0e0c002', 'Person Edit Club Two', now());
 
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status) VALUES
   ('00000000-0000-0000-0000-0000e0e0a001', 'Person Edit Show One', 'AKC', current_date, current_date,

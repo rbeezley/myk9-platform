@@ -20,9 +20,10 @@ INSERT INTO public.roles (name, description, is_system)
 VALUES ('club_admin', 'MYK9-2294 fixture', true)
 ON CONFLICT (name) DO NOTHING;
 
-INSERT INTO public.clubs (id, name) VALUES
-  ('00000000-0000-0000-0000-000000229401', 'MYK9-2294 Club A'),
-  ('00000000-0000-0000-0000-000000229402', 'MYK9-2294 Club B');
+-- Approved clubs: a club admin reads the people directory only once approved (MYK9-3411).
+INSERT INTO public.clubs (id, name, authorized_at) VALUES
+  ('00000000-0000-0000-0000-000000229401', 'MYK9-2294 Club A', now()),
+  ('00000000-0000-0000-0000-000000229402', 'MYK9-2294 Club B', now());
 
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status) VALUES
   ('00000000-0000-0000-0000-000000229411', 'MYK9-2294 Show A', 'ASCA', current_date,

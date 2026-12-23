@@ -201,6 +201,8 @@ FROM (VALUES (pg_temp.id('011'), pg_temp.id('012')), (pg_temp.id('021'), pg_temp
 WHERE NOT EXISTS (SELECT 1 FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = p.auth_user_id);
 
 INSERT INTO public.clubs (id, name) VALUES (pg_temp.id('041'), 'MYK9-1012 fixture club');
+-- MYK9-3411: staff read the shared people/dog directory only for an approved club.
+UPDATE public.clubs SET authorized_at = now() WHERE id IN (pg_temp.id('041'));
 
 -- Sam manages the show: club_admin of its club.
 INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)

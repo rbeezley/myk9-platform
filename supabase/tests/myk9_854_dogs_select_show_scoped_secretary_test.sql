@@ -29,8 +29,11 @@ INSERT INTO public.roles (name, description, is_system)
 VALUES ('secretary', 'MYK9-854 fixture', true)
 ON CONFLICT (name) DO NOTHING;
 
-INSERT INTO public.clubs (id, name)
-VALUES ('00000000-0000-0000-0000-000000854001', 'MYK9-854 Club');
+-- MYK9-3411: the directory opens only for staff of an APPROVED club, so the fixture club is
+-- approved (authorized_at set). myk9_3411_directory_after_club_approval_test.sql covers the
+-- unapproved case.
+INSERT INTO public.clubs (id, name, authorized_at)
+VALUES ('00000000-0000-0000-0000-000000854001', 'MYK9-854 Club', now());
 
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status)
 VALUES ('00000000-0000-0000-0000-000000854021', 'MYK9-854 Show', 'AKC', current_date, current_date,

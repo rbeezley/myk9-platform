@@ -242,6 +242,14 @@ const reviewedLaterPolicyDdl: Readonly<Record<string, string>> = {
     'below stays the record of that migration, not of the live state.',
   '20261222141300_myk9_3356_cancelled_shows_public.sql':
     'judge_assignments_select and judge_assignments_anon_select: ALTER only, same roles and command; the public-show arm also admits a cancelled show that had been public (MYK9-3356).',
+  '20261223165300_myk9_3411_directory_after_club_approval.sql':
+    'MYK9-3411. From this inventory it touches dogs (dogs_select) and people (people_select). ' +
+    'can_read_dog_directory() now needs an approved, live club (authorized_at set, deleted_at null) ' +
+    'behind the staff role, so a new club cannot read every person and dog before approval; each ' +
+    'policy gains a read-back arm for rows the caller created while she holds a staff role ' +
+    '(people: unclaimed rows only). Same policy names, same single SELECT command, same TO ' +
+    'authenticated role; the INSERT policies this test pins for dogs are untouched, so the ' +
+    'consolidation counts and overlap groups are unaffected.',
 };
 
 const tableCases: TableCase[] = [

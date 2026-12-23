@@ -1,0 +1,15 @@
+import { createContext, useContext, type ReactNode } from 'react';
+
+/**
+ * Fields the Edit class form owns but the Show day card places (MYK9-2856): the form supplies
+ * them, the cockpit's settings grid renders them beside Status and Judge.
+ */
+export interface ClassFormSlots {
+  judge?: ReactNode;
+  ring?: ReactNode;
+  timeLimit?: ReactNode;
+}
+
+export const ClassFormSlotsContext = createContext<ClassFormSlots>({});
+
+export const useClassFormSlots = () => useContext(ClassFormSlotsContext);

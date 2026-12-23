@@ -1,131 +1,99 @@
+import { useId } from 'react';
+
 import { Button } from '@/components/ui/button';
-import {
-  SCORING_COPY,
-  isClassOnPaper,
-  showUsualWay,
-  type JudgeScoringModel,
-} from './classScoringModel';
+import { Checkbox } from '@/components/ui/checkbox/checkbox';
+import { SCORING_COPY, showUsualWay, type JudgeScoringModel } from './classScoringModel';
 
-/** Long labels ("... (the show's usual way)") wrap on a 375px phone; min-h-11 keeps the 44px target. */
-const SCORING_BUTTON_CLASS = 'h-auto min-h-11 whitespace-normal text-left';
+/** Both halves wrap on a 375px phone; min-h-11 keeps the 44px target (MYK9-2318). */
+const SEGMENT_CLASS = 'h-auto min-h-11 whitespace-normal rounded-none px-5 text-left shadow-none';
 
-/** Two one-tap choices, the current one pressed. Both are 44px targets. */
-function ScoringChoice({
-  label,
-  paper,
-  phone,
-  usualWay,
+/**
+ * How one class is scored (MYK9-1971): two halves of one control, the current one pressed. While
+ * the class has no choice of its own and the show's switch is unknown, neither is pressed; both
+ * still draft. The pick is a draft until Save Changes (MYK9-2805).
+ */
+export function ClassScoringSwitch({
+  className,
+  onPaper,
+  showUsesDeviceScoring,
   onChoose,
 }: {
-  label: string;
-  /** Whether the paper / phone choice is the current state; neither while that is unknown. */
-  paper: boolean;
-  phone: boolean;
-  /** Which choice is only the show's usual way, not the class's own: it says so. */
-  usualWay?: 'paper' | 'phone' | null;
+  className: string;
+  /** What the class will be once saved; null while that is unknown. */
+  onPaper: boolean | null;
+  showUsesDeviceScoring: boolean | null | undefined;
   onChoose: (onPaper: boolean) => void;
 }) {
+  const usual = showUsualWay(showUsesDeviceScoring);
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      <Button
-        type="button"
-        variant={paper ? 'default' : 'outline'}
-        aria-pressed={paper}
-        className={SCORING_BUTTON_CLASS}
-        onClick={() => onChoose(true)}
+    <div className="space-y-1.5">
+      <div
+        role="group"
+        aria-label={`${SCORING_COPY.fieldLabel} for ${className}`}
+        className="inline-flex max-w-full overflow-hidden rounded-md border border-input"
       >
-        {SCORING_COPY.paper}
-        {paper && usualWay === 'paper' && ` ${SCORING_COPY.usualWay}`}
-      </Button>
-      <Button
-        type="button"
-        variant={phone ? 'default' : 'outline'}
-        aria-pressed={phone}
-        className={SCORING_BUTTON_CLASS}
-        onClick={() => onChoose(false)}
-      >
-        {SCORING_COPY.phone}
-        {phone && usualWay === 'phone' && ` ${SCORING_COPY.usualWay}`}
-      </Button>
+        {([true, false] as const).map(paper => (
+          <Button
+            key={String(paper)}
+            type="button"
+            variant={onPaper === paper ? 'default' : 'ghost'}
+            aria-pressed={onPaper === paper}
+            className={SEGMENT_CLASS}
+            onClick={() => onChoose(paper)}
+          >
+            {paper ? SCORING_COPY.paper : SCORING_COPY.phone}
+          </Button>
+        ))}
+      </div>
+      {usual && <p className="text-sm text-muted-foreground">{SCORING_COPY.showDefault(usual)}</p>}
     </div>
   );
 }
 
 /**
- * The Edit class dialog's scoring switch (MYK9-1971): two choices, the pick a draft that Save
- * Changes writes (MYK9-2805) to the class's own `scores_on_paper` through the replicated classes
- * table. The class's claim state follows on this device at once and on others after sync. While the
- * show's switch is unknown and the class has no choice of its own, neither button is pressed; both
- * still draft. `pick` undefined is nothing drafted.
- */
-export function ClassScoringSwitch({
-  className,
-  scoresOnPaper,
-  showUsesDeviceScoring,
-  pick,
-  inherited,
-  onPick,
-}: {
-  className: string;
-  scoresOnPaper: boolean | null | undefined;
-  showUsesDeviceScoring: boolean | null | undefined;
-  pick: boolean | undefined;
-  /** The judge's drafted choice, which reaches this class too until the class gets one of its own. */
-  inherited?: boolean | undefined;
-  onPick: (onPaper: boolean | undefined) => void;
-}) {
-  const stored = isClassOnPaper(scoresOnPaper, showUsesDeviceScoring);
-  const base = inherited ?? stored;
-  const onPaper = pick ?? base;
-  return (
-    <ScoringChoice
-      label={`${SCORING_COPY.fieldLabel} for ${className}`}
-      paper={onPaper === true}
-      phone={onPaper === false}
-      usualWay={
-        pick === undefined && scoresOnPaper == null ? showUsualWay(showUsesDeviceScoring) : null
-      }
-      // Back to what is stored is no change at all.
-      onChoose={next => onPick(next === base ? undefined : next)}
-    />
-  );
-}
-
-/**
- * Where the secretary assigns a judge (the class panel's Judge field), one choice for every class
- * that judge has in the show, on every day (MYK9-1971). Saving it writes each class's
- * `scores_on_paper`; nothing is stored on the judge, so a class assigned later is scored the
- * show's usual way, and the hint says so. The pick is a draft until Save Changes (MYK9-2805).
+ * The same way for every class this judge still has to run, on every day of the show
+ * (MYK9-1971, a checkbox since MYK9-2856). Saving it writes each class's `scores_on_paper`;
+ * nothing is stored on the judge. Unchecked by default, because it reaches past this class.
  */
 export function JudgeScoringChoice({
   judgeName,
   model,
-  showUsesDeviceScoring,
-  pick,
-  onPick,
+  onPaper,
+  checked,
+  onToggle,
 }: {
   judgeName: string;
   model: JudgeScoringModel;
-  showUsesDeviceScoring: boolean | null | undefined;
-  pick: boolean | undefined;
-  onPick: (onPaper: boolean | undefined) => void;
+  /** The way the class is set above; null while unknown, and then there is nothing to copy. */
+  onPaper: boolean | null;
+  checked: boolean;
+  onToggle: (checked: boolean) => void;
 }) {
+  const id = useId();
   const { state, targets, skipped, paperCount, phoneCount } = model;
-  const shown = pick === undefined ? state : pick ? 'paper' : 'phone';
+  const count = targets.length;
   return (
-    <div className="mt-2 space-y-1">
-      <ScoringChoice
-        label={SCORING_COPY.judgeGroupLabel(judgeName)}
-        paper={shown === 'paper'}
-        phone={shown === 'phone'}
-        onChoose={next => onPick(state === (next ? 'paper' : 'phone') ? undefined : next)}
+    <div className="flex items-start gap-3">
+      <Checkbox
+        id={id}
+        className="mt-3 h-5 w-5"
+        checked={checked}
+        disabled={onPaper === null}
+        onCheckedChange={onToggle}
+        aria-describedby={`${id}-help`}
       />
-      <p className="text-xs text-muted-foreground">
-        {SCORING_COPY.judgeReach(targets.length, judgeName)}
-        {state === 'mixed' && ` ${SCORING_COPY.judgeMixed(paperCount, phoneCount)}`}
-        {skipped > 0 && ` ${SCORING_COPY.judgeSkipped(skipped)}`}
-        {` ${SCORING_COPY.judgeLater(showUsualWay(showUsesDeviceScoring))}`}
-      </p>
+      <div className="min-w-0">
+        {/* The label is the checkbox's 44px target (docs/INTENT.md § Accessibility First). */}
+        <label htmlFor={id} className="flex min-h-11 items-center text-sm font-semibold">
+          {SCORING_COPY.judgeAll(count, judgeName, onPaper)}
+        </label>
+        <p id={`${id}-help`} className="text-sm text-muted-foreground">
+          {state === 'mixed' && SCORING_COPY.judgeMixed(paperCount, phoneCount)}
+          {(state === 'paper' || state === 'phone') && SCORING_COPY.judgeNow(count, state)}
+          {checked && ` ${SCORING_COPY.judgeOnSave(count)}`}
+          {skipped > 0 && ` ${SCORING_COPY.judgeSkipped(skipped)}`}
+        </p>
+      </div>
     </div>
   );
 }

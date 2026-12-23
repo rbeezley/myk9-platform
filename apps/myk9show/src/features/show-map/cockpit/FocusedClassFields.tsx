@@ -16,8 +16,10 @@ import {
 import type { ClassStatusValue } from '@myk9/core';
 import type { ClassShowDayDraftApi } from './useClassShowDayDraft';
 import { scheduledClockValue } from './cockpitTime';
+import { cn } from '@/lib/utils';
 import { SCORING_COPY } from './classScoringModel';
 import { expectedStartValue } from './focusedClassTiming';
+import { useClassFormSlots } from '@/components/panels/edit/classFormSlots';
 import type { FocusedClassModel, SecretaryCockpitClass } from './secretaryCockpitTypes';
 
 function Field({
@@ -30,9 +32,9 @@ function Field({
   className?: string;
 }) {
   return (
-    <div className={className ?? 'min-w-0'}>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-sm">{children}</dd>
+    <div className={cn('min-w-0', className)}>
+      <dt className="mb-1 text-sm font-semibold text-muted-foreground">{label}</dt>
+      <dd className="text-sm">{children}</dd>
     </div>
   );
 }
@@ -55,9 +57,9 @@ function StatusField({
       <DropdownMenuTrigger asChild nativeButton>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           aria-label={`Status: ${lifecycle ? STATUS_LABEL[lifecycle] : 'Status unknown'}. Change status of ${focused.name}`}
-          className="h-11 gap-1.5 px-1.5"
+          className="h-11 w-full justify-between gap-1.5 bg-background px-3"
         >
           <ClassStatusBadge lifecycle={lifecycle ?? null} />
           <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -109,10 +111,10 @@ function ExpectedStartField({
           type="button"
           onClick={() => setEditing(true)}
           aria-label={`Expected start: ${effective || 'not set'}. Change expected start`}
-          className="inline-flex min-h-11 items-center gap-1.5 text-left text-sm font-semibold underline-offset-4 hover:underline"
+          className="flex min-h-11 w-full items-center gap-2 rounded-md border border-input bg-background px-3 text-left text-sm font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Clock3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          {effective || 'Set expected start'}
+          {effective || <span className="text-muted-foreground">Set a time</span>}
         </button>
       ) : (
         <ExpectedStartControl
@@ -141,8 +143,9 @@ function ExpectedStartField({
  * The focused class's settings, shown in Edit class opened from Show Desk (MYK9-2379; they sat in
  * the pinned header under Class settings before, MYK9-1867). A manager edits each in place, as a
  * draft that Save Changes writes (MYK9-2805): status (confirmed at Save), expected start through
- * the existing editor. The Judge, Scoring and Stewards stay the cockpit's own controls (MYK9-1323,
- * MYK9-1971, MYK9-2328). Actual timing is the checklist's Class started step. Everyone else sees the values.
+ * the existing editor. The judge picker, Scoring and Stewards are the cockpit's own controls
+ * (MYK9-1323, MYK9-1971, MYK9-2328). Ring, time limit and the fallback judge field belong to the
+ * Edit class form, which hands them in through `useClassFormSlots` (MYK9-2856). Actual timing is the checklist's Class started step. Everyone else sees the values.
  */
 export function FocusedClassFields({
   focused,
@@ -167,10 +170,12 @@ export function FocusedClassFields({
   /** Judge-related actions that stay once the live picker is gone (a started class). */
   judgeExtras?: ReactNode;
 }) {
+  const slots = useClassFormSlots();
+  const judge = judgeControl ?? slots.judge;
   return (
     <>
-      <dl className="flex flex-wrap items-start gap-x-6 gap-y-2">
-        <Field label="Status">
+      <dl className="grid grid-cols-1 items-start gap-4 sm:grid-cols-6">
+        <Field label="Status" className="sm:col-span-2">
           <StatusField
             focused={focused}
             canManageShow={canManageShow}
@@ -178,9 +183,7 @@ export function FocusedClassFields({
             onSelect={status => draft.setStatus(status === draft.storedStatus ? undefined : status)}
           />
         </Field>
-        {judgeControl && <Field label="Judge">{judgeControl}</Field>}
-        {scoringControl && <Field label={SCORING_COPY.fieldLabel}>{scoringControl}</Field>}
-        <Field label="Expected start">
+        <Field label="Expected start" className="sm:col-span-2">
           <ExpectedStartField
             sourceClass={sourceClass}
             timeZone={timeZone}
@@ -188,8 +191,31 @@ export function FocusedClassFields({
             draft={draft}
           />
         </Field>
+        {slots.ring && (
+          <Field label="Ring" className="sm:col-span-2">
+            {slots.ring}
+          </Field>
+        )}
+        {judge && (
+          <Field label="Judge" className="sm:col-span-4">
+            {judge}
+          </Field>
+        )}
+        {slots.timeLimit && (
+          <Field label="Time limit" className="sm:col-span-2">
+            {slots.timeLimit}
+          </Field>
+        )}
+        {scoringControl && (
+          <Field
+            label={SCORING_COPY.groupTitle}
+            className="border-t border-border pt-4 sm:col-span-6"
+          >
+            {scoringControl}
+          </Field>
+        )}
         {stewardControl && (
-          <Field label="Stewards" className="min-w-0 basis-full">
+          <Field label="Stewards" className="border-t border-border pt-4 sm:col-span-6">
             {stewardControl}
           </Field>
         )}

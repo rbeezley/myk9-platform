@@ -14,7 +14,7 @@ vi.mock('@/services/replication', () => ({
   replicatedClassesTable: { getClassById, updateClass },
 }));
 
-import { FocusedClassJudgeScoring, FocusedClassScoringField } from './FocusedClassScoringControls';
+import { FocusedClassScoringField } from './FocusedClassScoringControls';
 
 const cls = (over: Partial<SecretaryCockpitClass>): SecretaryCockpitClass =>
   ({
@@ -54,12 +54,14 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
         showId="show-1"
         sourceClass={cls({ id: 'class-1' })}
         className="Novice"
+        judgeName="Pat Lee"
         draft={draft}
       />
     ));
-    expect(
-      screen.getByRole('button', { name: "Scores on paper (the show's usual way)" })
-    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'On paper' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
 
   it('shows plain words, no buttons, once the class is complete', () => {
@@ -70,11 +72,12 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
         showId="show-1"
         sourceClass={done}
         className="Novice"
+        judgeName="Pat Lee"
         draft={draft}
       />
     ));
-    expect(screen.getByText('Scores on paper')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Scores on paper' })).not.toBeInTheDocument();
+    expect(screen.getByText('Scored on paper')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'On paper' })).not.toBeInTheDocument();
   });
 
   it('writes the class scoring only when Save Changes is pressed', async () => {
@@ -85,10 +88,11 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
         showId="show-1"
         sourceClass={one}
         className="Novice"
+        judgeName="Pat Lee"
         draft={draft}
       />
     ));
-    await user.click(screen.getByRole('button', { name: 'Scores on paper' }));
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
     expect(updateClass).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() =>
@@ -96,31 +100,80 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     );
   });
 
-  it("writes only the judge's classes that are still open, at Save", async () => {
-    setShow(true);
-    const classes = [
-      cls({ id: 'class-1' }),
-      cls({ id: 'c2', lifecycle: 'complete' }),
-      cls({ id: 'c3', judgeId: 'j2' }),
-      cls({ id: 'c4', lifecycle: 'in-progress' }),
-    ];
-    const { user } = renderControls(classes, draft => (
-      <FocusedClassJudgeScoring showId="show-1" judgeName="Pat Lee" draft={draft} />
+  const renderField = (classes: SecretaryCockpitClass[]) =>
+    renderControls(classes, draft => (
+      <FocusedClassScoringField
+        showId="show-1"
+        sourceClass={classes[0]!}
+        className="Novice"
+        judgeName="Pat Lee"
+        draft={draft}
+      />
     ));
-    await user.click(screen.getByRole('button', { name: 'Scores on paper' }));
+  const judgeClasses = () => [
+    cls({ id: 'class-1' }),
+    cls({ id: 'c2', lifecycle: 'complete' }),
+    cls({ id: 'c3', judgeId: 'j2' }),
+    cls({ id: 'c4', lifecycle: 'in-progress' }),
+  ];
+  const savedWrites = () =>
+    updateClass.mock.calls.map(call => [call[0], call[1].scoresOnPaper]).sort();
+
+  it("writes the judge's still-open classes, the way the buttons show, when the box is checked", async () => {
+    setShow(true);
+    const { user } = renderField(judgeClasses());
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    await user.click(screen.getByRole('checkbox'));
     expect(updateClass).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(updateClass).toHaveBeenCalledTimes(2));
-    expect(updateClass.mock.calls.map(call => call[0]).sort()).toEqual(['c4', 'class-1']);
+    expect(savedWrites()).toEqual([
+      ['c4', true],
+      ['class-1', true],
+    ]);
   });
 
-  it('offers nothing for a class with no judge', () => {
+  it('a tap on the buttons while the box is checked moves every class together', async () => {
     setShow(true);
-    renderControls([cls({ id: 'class-1', judgeId: null })], draft => (
-      <div data-testid="slot">
-        <FocusedClassJudgeScoring showId="show-1" judgeName={null} draft={draft} />
-      </div>
-    ));
-    expect(screen.getByTestId('slot')).toBeEmptyDOMElement();
+    const { user } = renderField(judgeClasses());
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(updateClass).toHaveBeenCalledTimes(2));
+    expect(savedWrites()).toEqual([
+      ['c4', true],
+      ['class-1', true],
+    ]);
+  });
+
+  it('unchecking keeps the pick for this class alone', async () => {
+    setShow(true);
+    const { user } = renderField(judgeClasses());
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() =>
+      expect(updateClass).toHaveBeenCalledWith('class-1', { scoresOnPaper: true })
+    );
+    expect(updateClass).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes nothing for a pick put back to what is stored', async () => {
+    setShow(true);
+    const { user } = renderField(judgeClasses());
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    await user.click(screen.getByRole('button', { name: 'On a phone' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(updateClass).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the class has no judge', [cls({ id: 'class-1', judgeId: null })]],
+    ['the judge has no other class to run', [cls({ id: 'class-1' })]],
+  ])('offers no box when %s', (_why, classes) => {
+    setShow(true);
+    renderField(classes);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 });

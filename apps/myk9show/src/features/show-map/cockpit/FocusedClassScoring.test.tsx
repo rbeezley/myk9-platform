@@ -2,15 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { render, screen, within } from '@/test/utils/testUtils';
 
-const { getClassById, updateClass } = vi.hoisted(() => ({
-  getClassById: vi.fn(),
-  updateClass: vi.fn(),
-}));
-
-vi.mock('@/services/replication', () => ({
-  replicatedClassesTable: { getClassById, updateClass },
-}));
-
 import { ClassScoringSwitch, JudgeScoringChoice } from './FocusedClassScoring';
 import { judgeScoringModel } from './classScoringModel';
 import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
@@ -29,183 +20,111 @@ const judgeModel = (
   usesDeviceScoring: boolean | undefined = true
 ) => judgeScoringModel(classes, 'j1', usesDeviceScoring);
 
-const noPick = { pick: undefined, onPick: vi.fn() };
+const onChoose = vi.fn();
+const onToggle = vi.fn();
 
-describe('Show Desk scoring controls (MYK9-1971, drafts MYK9-2805)', () => {
+describe('Show Desk scoring controls (MYK9-1971, MYK9-2856)', () => {
   beforeEach(() => {
-    getClassById.mockReset();
-    updateClass.mockReset();
-    noPick.onPick.mockReset();
+    onChoose.mockReset();
+    onToggle.mockReset();
   });
 
-  it('drafts a switch to paper in one tap and writes nothing itself', async () => {
-    const { user } = render(
+  const renderSwitch = (onPaper: boolean | null, usesDeviceScoring: boolean | undefined = true) =>
+    render(
       <ClassScoringSwitch
         className="Container Novice"
-        scoresOnPaper={null}
-        showUsesDeviceScoring
-        {...noPick}
+        onPaper={onPaper}
+        showUsesDeviceScoring={usesDeviceScoring}
+        onChoose={onChoose}
       />
     );
-    expect(
-      screen.getByRole('button', { name: "Scores on a phone (the show's usual way)" })
-    ).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Scores on paper' }));
-    expect(noPick.onPick).toHaveBeenCalledWith(true);
-    expect(updateClass).not.toHaveBeenCalled();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
 
-  it('presses the drafted choice, and drops the draft when the stored one is picked again', async () => {
-    const { user } = render(
-      <ClassScoringSwitch
-        className="N"
-        scoresOnPaper={null}
-        showUsesDeviceScoring
-        pick
-        onPick={noPick.onPick}
-      />
-    );
-    expect(screen.getByRole('button', { name: 'Scores on paper' })).toHaveAttribute(
+  it('presses the current half, names the show default, and reports a tap on the other', async () => {
+    const { user } = renderSwitch(false);
+    expect(screen.getByRole('button', { name: 'On a phone' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
-    await user.click(screen.getByRole('button', { name: /^Scores on a phone/ }));
-    expect(noPick.onPick).toHaveBeenCalledWith(undefined);
+    expect(screen.getByText('Show default: on a phone.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    expect(onChoose).toHaveBeenCalledWith(true);
   });
 
-  it("shows the judge's drafted choice on the class, and a tap against it is the class's own pick", async () => {
-    const { user } = render(
-      <ClassScoringSwitch
-        className="N"
-        scoresOnPaper={null}
-        showUsesDeviceScoring
-        pick={undefined}
-        inherited
-        onPick={noPick.onPick}
-      />
-    );
-    expect(screen.getByRole('button', { name: 'Scores on paper' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-    await user.click(screen.getByRole('button', { name: 'Scores on a phone' }));
-    expect(noPick.onPick).toHaveBeenCalledWith(false);
-  });
-
-  it('lets both choice buttons wrap on a narrow phone and keeps the 44px target (MYK9-2318)', () => {
+  it('presses neither half and names no default while the show switch is unknown', () => {
+    // The describe's default argument would turn undefined back into true.
     render(
-      <ClassScoringSwitch className="N" scoresOnPaper={null} showUsesDeviceScoring {...noPick} />
+      <ClassScoringSwitch
+        className="N"
+        onPaper={null}
+        showUsesDeviceScoring={undefined}
+        onChoose={onChoose}
+      />
     );
-    const group = screen.getByRole('group');
-    const buttons = within(group).getAllByRole('button');
+    for (const name of ['On paper', 'On a phone']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
+    }
+    expect(screen.queryByText(/Show default/)).not.toBeInTheDocument();
+  });
+
+  it('lets both halves wrap on a narrow phone and keeps the 44px target (MYK9-2318)', () => {
+    renderSwitch(false);
+    const buttons = within(screen.getByRole('group')).getAllByRole('button');
     expect(buttons).toHaveLength(2);
     for (const button of buttons) {
       expect(button).toHaveClass('h-auto', 'min-h-11', 'whitespace-normal', 'text-left');
-      // The merge really replaced the shared Button's fixed height and no-wrap.
       expect(button).not.toHaveClass('h-11');
       expect(button).not.toHaveClass('whitespace-nowrap');
     }
   });
 
-  it('marks a class with its own choice without the usual-way note', () => {
-    render(<ClassScoringSwitch className="N" scoresOnPaper showUsesDeviceScoring {...noPick} />);
-    expect(screen.getByRole('button', { name: 'Scores on paper' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-  });
-
-  it('reads a class that follows a paper show as paper, and a tap on phone drafts false', async () => {
-    const { user } = render(
-      <ClassScoringSwitch
-        className="Container Novice"
-        scoresOnPaper={null}
-        showUsesDeviceScoring={false}
-        {...noPick}
-      />
-    );
-    expect(
-      screen.getByRole('button', { name: "Scores on paper (the show's usual way)" })
-    ).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Scores on a phone' }));
-    expect(noPick.onPick).toHaveBeenCalledWith(false);
-  });
-
-  it('presses neither button while the show switch is unknown, and both still draft', async () => {
-    const { user } = render(
-      <ClassScoringSwitch
-        className="Container Novice"
-        scoresOnPaper={null}
-        showUsesDeviceScoring={undefined}
-        {...noPick}
-      />
-    );
-    for (const name of ['Scores on paper', 'Scores on a phone']) {
-      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
-    }
-    await user.click(screen.getByRole('button', { name: 'Scores on paper' }));
-    expect(noPick.onPick).toHaveBeenCalledWith(true);
-  });
-
-  it('says how far the judge choice reaches and what a later class gets, and drafts one choice', async () => {
-    const classes = [
-      cls({ id: 'c1' }),
-      cls({ id: 'c2' }),
-      cls({ id: 'c3', lifecycle: 'complete' }),
-    ];
-    const { user } = render(
-      <JudgeScoringChoice
-        judgeName="Pat Lee"
-        model={judgeModel(classes)}
-        showUsesDeviceScoring
-        {...noPick}
-      />
-    );
-    expect(screen.getByRole('group', { name: 'Every class Pat Lee judges' })).toBeInTheDocument();
-    expect(
-      screen.getByText(/Applies to 2 classes Pat Lee judges, on every day of this show\./)
-    ).toBeInTheDocument();
-    expect(screen.getByText(/1 finished or cancelled class stays as it is\./)).toBeInTheDocument();
-    expect(screen.getByText(/scored the show's usual way \(on a phone\)\./)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Scores on paper' }));
-    expect(noPick.onPick).toHaveBeenCalledWith(true);
-    expect(updateClass).not.toHaveBeenCalled();
-  });
-
-  it('gives counts when the judge classes are mixed and presses neither', () => {
-    const classes = [
-      cls({ id: 'a', scoresOnPaper: true }),
-      cls({ id: 'b', scoresOnPaper: true }),
-      cls({ id: 'c' }),
-    ];
+  const renderBox = (classes: SecretaryCockpitClass[], onPaper: boolean | null, checked = false) =>
     render(
       <JudgeScoringChoice
         judgeName="Pat Lee"
         model={judgeModel(classes)}
-        showUsesDeviceScoring
-        {...noPick}
+        onPaper={onPaper}
+        checked={checked}
+        onToggle={onToggle}
       />
     );
-    expect(screen.getByText(/2 on paper, 1 on a phone\./)).toBeInTheDocument();
-    for (const name of ['Scores on paper', 'Scores on a phone']) {
-      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
-    }
+
+  it('says how many classes the box reaches and which way, unchecked', async () => {
+    const { user } = renderBox(
+      [cls({ id: 'c1' }), cls({ id: 'c2' }), cls({ id: 'c3', lifecycle: 'complete' })],
+      false
+    );
+    const box = screen.getByRole('checkbox', {
+      name: "Score all 2 of Pat Lee's unfinished classes on a phone",
+    });
+    expect(box).not.toBeChecked();
+    expect(box).toHaveAccessibleDescription(
+      'All 2 are on a phone now. 1 finished or cancelled class does not change.'
+    );
+    await user.click(box);
+    expect(onToggle).toHaveBeenCalledWith(true);
   });
 
-  it('presses neither and names no usual way while the show switch is unknown', () => {
-    render(
-      <JudgeScoringChoice
-        judgeName="Pat Lee"
-        model={judgeModel([cls({ id: 'a' })], undefined)}
-        showUsesDeviceScoring={undefined}
-        {...noPick}
-      />
+  it('gives the counts when the classes are mixed, and what Save will do once checked', () => {
+    renderBox(
+      [
+        cls({ id: 'a', scoresOnPaper: true }),
+        cls({ id: 'b', scoresOnPaper: true }),
+        cls({ id: 'c' }),
+      ],
+      true,
+      true
     );
-    expect(screen.getByRole('button', { name: 'Scores on paper' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
+    expect(
+      screen.getByRole('checkbox', {
+        name: "Score all 3 of Pat Lee's unfinished classes on paper",
+      })
+    ).toHaveAccessibleDescription(
+      'Now 2 are on paper and 1 on a phone. All 3, on every day of this show, change when you save.'
     );
-    expect(screen.getByText(/scored the show's usual way\./)).toBeInTheDocument();
+  });
+
+  it('is disabled while the way to copy is unknown', () => {
+    renderBox([cls({ id: 'a' })], null);
+    expect(screen.getByRole('checkbox')).toHaveAttribute('aria-disabled', 'true');
   });
 });

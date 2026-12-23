@@ -12,7 +12,6 @@ vi.mock('./SubstituteJudgeEmailOffer', () => ({
   SubstituteJudgeEmailOffer: () => <div>substitute email offer</div>,
 }));
 vi.mock('./FocusedClassScoringControls', () => ({
-  FocusedClassJudgeScoring: () => <div>judge scoring choice</div>,
   FocusedClassScoringField: () => <div>class scoring</div>,
 }));
 vi.mock('./FocusedClassStewards', () => ({ FocusedClassStewards: () => <div>stewards</div> }));
@@ -48,18 +47,18 @@ const renderSettings = (showJudge: boolean) =>
   );
 
 describe('FocusedClassSettings once the class has started (MYK9-2379)', () => {
-  it('drops only the live judge picker, and keeps the substitute email offer and the judge scoring choice', () => {
+  it('drops only the live judge picker, and keeps the substitute email offer and the scoring field', () => {
     renderSettings(false);
 
     expect(screen.queryByText('live judge picker')).not.toBeInTheDocument();
     expect(screen.getByText('substitute email offer')).toBeInTheDocument();
-    expect(screen.getByText('judge scoring choice')).toBeInTheDocument();
+    expect(screen.getByText('class scoring')).toBeInTheDocument();
   });
 
   it('before the class starts, the picker is there and the actions are not repeated', () => {
     renderSettings(true);
 
     expect(screen.getByText('live judge picker')).toBeInTheDocument();
-    expect(screen.getAllByText('judge scoring choice')).toHaveLength(1);
+    expect(screen.getAllByText('class scoring')).toHaveLength(1);
   });
 });

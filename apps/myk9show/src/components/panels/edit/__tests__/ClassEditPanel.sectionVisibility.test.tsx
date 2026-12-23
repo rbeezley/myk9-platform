@@ -102,35 +102,13 @@ describe('ClassEditPanel — Section field visibility', () => {
     expect(screen.queryByLabelText('Start Time')).not.toBeInTheDocument();
   });
 
-  it('shows Section field for Novice level', () => {
+  // MYK9-2856: the title line names the class, so the simple form repeats none of it.
+  it('shows no read-only Element, Level or Section fields in the simple form', () => {
     renderPanel('Novice', 'Interior');
-    expect(screen.getByLabelText('Section')).toBeInTheDocument();
-  });
-
-  it('hides Section field for Advanced level', () => {
-    renderPanel('Advanced', 'Interior');
-    expect(screen.queryByLabelText('Section')).not.toBeInTheDocument();
-  });
-
-  it('hides Section field for Excellent level', () => {
-    renderPanel('Excellent', 'Interior');
-    expect(screen.queryByLabelText('Section')).not.toBeInTheDocument();
-  });
-
-  it('hides Section field for Master level', () => {
-    renderPanel('Master', 'Interior');
-    expect(screen.queryByLabelText('Section')).not.toBeInTheDocument();
-  });
-
-  it('hides Section field for Detective element even at Novice level', () => {
-    renderPanel('Novice', 'Detective');
-    expect(screen.queryByLabelText('Section')).not.toBeInTheDocument();
-  });
-
-  it('still shows Element and Level fields for all levels', () => {
-    renderPanel('Advanced', 'Interior');
-    expect(screen.getByLabelText('Element')).toBeInTheDocument();
-    expect(screen.getByLabelText('Level')).toBeInTheDocument();
+    for (const label of ['Element', 'Level', 'Section', 'Number of Entries']) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+    expect(screen.getByText('Interior Novice', { exact: false })).toBeInTheDocument();
   });
 });
 

@@ -66,8 +66,8 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
   },
   'features/at-show/AtShowScoresheetPage.tsx': { count: 1, reason: 'ringside scoring toggle' },
   'features/show-map/cockpit/FocusedClassScoring.tsx': {
-    count: 2,
-    reason: 'paper / phone choice on a class and a judge (MYK9-1971), a setting, not a filter',
+    count: 1,
+    reason: 'paper / phone choice on a class (MYK9-1971), a setting, not a filter',
   },
   'features/at-show/AtShowClassCardFooter.tsx': {
     count: 1,

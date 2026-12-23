@@ -4,21 +4,28 @@ import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
  * Where a class is scored, in the words the Show Desk uses (MYK9-1971). One source for the class
  * switch and the judge-level choice, so the two never drift apart.
  */
+const inWords = (onPaper: boolean) => (onPaper ? 'on paper' : 'on a phone');
+
 export const SCORING_COPY = {
-  paper: 'Scores on paper',
-  phone: 'Scores on a phone',
+  paper: 'On paper',
+  phone: 'On a phone',
+  /** A finished class reads as a sentence, not as a button. */
+  donePaper: 'Scored on paper',
+  donePhone: 'Scored on a phone',
   fieldLabel: 'Scoring',
-  judgeGroupLabel: (judgeName: string) => `Every class ${judgeName} judges`,
-  usualWay: "(the show's usual way)",
-  judgeLater: (usual: 'paper' | 'phone' | null) =>
-    `A class you give this judge later is scored the show's usual way${
-      usual ? ` (${usual === 'paper' ? 'on paper' : 'on a phone'})` : ''
-    }.`,
-  judgeReach: (count: number, judgeName: string) =>
-    `Applies to ${count === 1 ? '1 class' : `${count} classes`} ${judgeName} judges, on every day of this show.`,
-  judgeMixed: (paper: number, phone: number) => `${paper} on paper, ${phone} on a phone.`,
+  groupTitle: 'How this class is scored',
+  showDefault: (usual: 'paper' | 'phone') => `Show default: ${inWords(usual === 'paper')}.`,
+  judgeAll: (count: number, judgeName: string, onPaper: boolean | null) =>
+    `Score all ${count} of ${judgeName}'s unfinished classes ${
+      onPaper === null ? 'the same way' : inWords(onPaper)
+    }`,
+  judgeNow: (count: number, way: 'paper' | 'phone') =>
+    `All ${count} are ${inWords(way === 'paper')} now.`,
+  judgeMixed: (paper: number, phone: number) =>
+    `Now ${paper} ${paper === 1 ? 'is' : 'are'} on paper and ${phone} on a phone.`,
+  judgeOnSave: (count: number) => `All ${count}, on every day of this show, change when you save.`,
   judgeSkipped: (count: number) =>
-    `${count === 1 ? '1 finished or cancelled class stays' : `${count} finished or cancelled classes stay`} as ${count === 1 ? 'it is' : 'they are'}.`,
+    `${count === 1 ? '1 finished or cancelled class does' : `${count} finished or cancelled classes do`} not change.`,
   failed: 'Scoring could not be switched. Try again.',
 } as const;
 

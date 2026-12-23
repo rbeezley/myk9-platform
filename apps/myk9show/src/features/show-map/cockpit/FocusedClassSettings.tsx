@@ -3,7 +3,7 @@ import { FocusedClassJudge } from './FocusedClassJudge';
 import { judgeLockReason } from './focusedClassJudgeModel';
 import { SubstituteJudgeEmailOffer } from './SubstituteJudgeEmailOffer';
 import { FocusedClassStewards } from './FocusedClassStewards';
-import { FocusedClassJudgeScoring, FocusedClassScoringField } from './FocusedClassScoringControls';
+import { FocusedClassScoringField } from './FocusedClassScoringControls';
 import { normalizeJudgeId } from '@/components/classes/useClassJudgeAssignment';
 import type { useClassJudgeAssignment } from '@/components/classes/useClassJudgeAssignment';
 import type { ClassShowDayDraftApi } from './useClassShowDayDraft';
@@ -51,41 +51,35 @@ export function FocusedClassSettings({
       {...(showJudge
         ? {
             judgeControl: (
-              <>
-                <FocusedClassJudge
-                  showId={showId}
-                  classId={sourceClass.id}
-                  classLabel={focused.name}
-                  judgeName={sourceClass.judgeName ?? null}
-                  assignedJudgeId={sourceClass.judgeId ?? null}
-                  selectedJudgeId={draft.effectiveJudgeId}
-                  availableJudges={judges.availableJudges}
-                  organization={judges.showOrganization}
-                  judgeListStatus={judges.judgeListStatus}
-                  lockReason={judgeLockReason(focused)}
-                  classStatus={sourceClass.status ?? null}
-                  offerSubstituteEmails
-                  onJudgeChange={judgeId =>
-                    draft.setJudge(
-                      normalizeJudgeId(judgeId) === draft.storedJudgeId ? undefined : judgeId
-                    )
-                  }
-                />
-                <FocusedClassJudgeScoring showId={showId} judgeName={judgeName} draft={draft} />
-              </>
+              <FocusedClassJudge
+                showId={showId}
+                classId={sourceClass.id}
+                classLabel={focused.name}
+                judgeName={sourceClass.judgeName ?? null}
+                assignedJudgeId={sourceClass.judgeId ?? null}
+                selectedJudgeId={draft.effectiveJudgeId}
+                availableJudges={judges.availableJudges}
+                organization={judges.showOrganization}
+                judgeListStatus={judges.judgeListStatus}
+                lockReason={judgeLockReason(focused)}
+                classStatus={sourceClass.status ?? null}
+                offerSubstituteEmails
+                onJudgeChange={judgeId =>
+                  draft.setJudge(
+                    normalizeJudgeId(judgeId) === draft.storedJudgeId ? undefined : judgeId
+                  )
+                }
+              />
             ),
           }
         : {
             judgeExtras: (
-              <>
-                <SubstituteJudgeEmailOffer
-                  classId={sourceClass.id}
-                  classLabel={focused.name}
-                  assignedJudgeId={sourceClass.judgeId ?? null}
-                  judgeName={sourceClass.judgeName ?? null}
-                />
-                <FocusedClassJudgeScoring showId={showId} judgeName={judgeName} draft={draft} />
-              </>
+              <SubstituteJudgeEmailOffer
+                classId={sourceClass.id}
+                classLabel={focused.name}
+                assignedJudgeId={sourceClass.judgeId ?? null}
+                judgeName={sourceClass.judgeName ?? null}
+              />
             ),
           })}
       scoringControl={
@@ -93,6 +87,7 @@ export function FocusedClassSettings({
           showId={showId}
           sourceClass={sourceClass}
           className={focused.name}
+          judgeName={judgeName}
           draft={draft}
         />
       }

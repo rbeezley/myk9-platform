@@ -1,210 +1,205 @@
-import { Page, Text, View } from '@react-pdf/renderer';
+import { Image, Page, Text, View } from '@react-pdf/renderer';
 import type { CoverContext } from './coverContext';
+import {
+  coverDateBlock,
+  coverFactRows,
+  coverLogo,
+  coverPhoto,
+  coverTitleSize,
+  trialCountLabel,
+} from './coverFacts';
+import { offeredColumns } from './offeredColumns';
+import { getRegistrySportName } from '@/features/registries';
+import { PdfContours, PdfLandscape, PdfParkEmblem } from '@/features/fieldGuide/pdf/parkArt';
 import { PdfFooter } from '../PdfFooter';
 
-/**
- * Field-guide cover — utility/reference treatment. Mono eyebrow, sans title,
- * §-numbered table of contents, and a 4-cell quick-stats grid.
- */
-const SECTIONS: Array<readonly [string, string]> = [
-  ['§00', 'OVERVIEW'],
-  ['§01', 'OFFICIALS'],
-  ['§02', 'JUDGES'],
-  ['§03', 'CLASSES'],
-  ['§04', 'ENTRY'],
-  ['§05', 'SCHEDULE'],
-  ['§06', 'LOCATION'],
-  ['§07', 'NOTICES'],
-];
+const PAGE_WIDTH = 612;
+const MAST_HEIGHT = 250;
+const BAND_HEIGHT = 62;
+const HEAD = { fontFamily: 'National Park', fontWeight: 800 } as const;
+/** A title this long wraps to three lines and needs a shorter landscape under it. */
+const LONG_TITLE = 48;
 
+// ─── Field Guide ─────────────────────────────────────────────────────────────
+//
+// MYK9-3399: a park guide's cover like the public Field Guide page: the club's mark on a green
+// masthead, the hills and scent dog (or the show's cover photo), then when, where and what.
+// The ink-saving version drops the artwork and keeps only an uploaded logo.
 export function renderFieldGuideCover(ctx: CoverContext) {
-  const { t, data, facts, dateRange } = ctx;
-  // MYK9-2611: AKC Ch. 3 section 15 requires the club's name on every premium.
-  // MYK9-2635: the printed club, "the host club" when unknown (as every other style).
-  const clubName = facts.club;
-  const showName = facts.showName || 'Premium Information';
-  const monoFont = t.monoFont ?? 'IBM Plex Mono';
-
-  const trialsCount = data.trials?.length ?? 0;
-  const elements = new Set<string>();
-  const levels = new Set<string>();
-  const judgeNames = new Set<string>();
-  for (const trial of data.trials ?? []) {
-    for (const c of trial.classes ?? []) {
-      if (c?.element) elements.add(c.element);
-      if (c?.level) levels.add(c.level);
-    }
-    for (const j of trial.judges ?? []) {
-      if (j?.name) judgeNames.add(j.name);
-    }
-  }
-  const judgeCount = judgeNames.size;
-
-  const stats: Array<readonly [string, string]> = [
-    ['TRIALS', String(trialsCount)],
-    ['ELEMENTS', String(elements.size)],
-    ['LEVELS', String(levels.size)],
-    ['JUDGES', String(judgeCount)],
-  ];
+  const { t, data, facts, org } = ctx;
+  const ink = ctx.inkSaver;
+  const mastText = ink ? t.textColor : t.surfaceColor;
+  const logo = coverLogo(ctx);
+  const photo = coverPhoto(ctx);
+  const date = coverDateBlock(data.show.startDate, data.show.endDate);
+  const rows = coverFactRows(ctx).filter(row => row.label !== 'Enter' && row.label !== 'Dates');
+  const longTitle = facts.showName.length > LONG_TITLE;
+  const artHeight = longTitle ? 110 : 142;
+  const offered = offeredColumns(data.trials);
 
   return (
     <Page
       size="LETTER"
       style={{
         backgroundColor: t.surfaceColor,
-        padding: t.pagePadding,
-        color: t.textColor,
         fontFamily: t.bodyFont,
         fontSize: t.bodyFontSize,
+        color: t.textColor,
+        paddingBottom: BAND_HEIGHT,
       }}
     >
-      <PdfFooter style={data.style} color={t.secondaryColor} />
-      {/* Eyebrow */}
-      <Text
+      <View
         style={{
-          fontFamily: monoFont,
-          fontSize: 9,
-          color: t.accentColor,
-          textTransform: 'uppercase',
-          letterSpacing: 2,
-          marginBottom: 16,
+          minHeight: MAST_HEIGHT,
+          backgroundColor: ink ? t.surfaceColor : t.secondaryColor,
+          alignItems: 'center',
+          paddingHorizontal: 30,
+          paddingVertical: 14,
+          ...(ink ? { borderBottomWidth: 3, borderBottomColor: t.secondaryColor } : {}),
         }}
       >
-        AT-A-TRIAL REFERENCE
-      </Text>
-
-      {/* Title block */}
-      <Text
-        style={{
-          fontFamily: t.displayFont,
-          fontSize: 24,
-          fontWeight: 700,
-          color: t.textColor,
-          lineHeight: 1.15,
-        }}
-      >
-        {showName}
-      </Text>
-      <Text
-        style={{
-          fontFamily: t.bodyFont,
-          fontSize: 11,
-          color: t.secondaryColor,
-          marginTop: 4,
-        }}
-      >
-        {dateRange}
-      </Text>
-      {clubName ? (
+        {!ink && <PdfContours width={PAGE_WIDTH} height={MAST_HEIGHT} />}
+        {logo ? (
+          <Image src={logo} style={{ width: 84, height: 84, objectFit: 'contain' }} />
+        ) : (
+          !ink && <PdfParkEmblem size={92} clubName={facts.club} />
+        )}
+        <Text style={{ ...HEAD, fontSize: 15, color: mastText, marginTop: 8, textAlign: 'center' }}>
+          {facts.club}
+        </Text>
         <Text
           style={{
-            fontFamily: t.bodyFont,
-            fontSize: 11,
-            color: t.secondaryColor,
-            marginTop: 2,
+            ...HEAD,
+            fontSize: coverTitleSize(facts.showName, longTitle ? 28 : 39, PAGE_WIDTH - 60),
+            lineHeight: 1.1,
+            color: mastText,
+            textAlign: 'center',
+            marginTop: 5,
+            marginBottom: 6,
           }}
         >
-          {clubName}
+          {facts.showName}
         </Text>
-      ) : null}
-
-      {/* Divider */}
-      <View
-        style={{
-          borderTopWidth: 1,
-          borderTopColor: t.accentColor,
-          marginTop: 24,
-          marginBottom: 16,
-        }}
-      />
-
-      {/* Section index — 8 rows, single column */}
-      <Text
-        style={{
-          fontFamily: monoFont,
-          fontSize: 8,
-          color: t.secondaryColor,
-          textTransform: 'uppercase',
-          letterSpacing: 2,
-          marginBottom: 8,
-        }}
-      >
-        CONTENTS
-      </Text>
-      <View style={{ marginBottom: 24 }}>
-        {SECTIONS.map(([num, title]) => (
-          <View
-            key={num}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'baseline',
-              paddingVertical: 4,
-              borderBottomWidth: 0.5,
-              borderBottomColor: t.secondaryColor,
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: monoFont,
-                fontSize: 10,
-                color: t.accentColor,
-                width: 36,
-              }}
-            >
-              {num}
-            </Text>
-            <Text
-              style={{
-                fontFamily: t.bodyFont,
-                fontSize: 11,
-                color: t.textColor,
-                fontWeight: 700,
-                letterSpacing: 1,
-              }}
-            >
-              {title}
-            </Text>
-          </View>
-        ))}
+        <Text style={{ fontSize: 12, fontWeight: 700, color: mastText, textAlign: 'center' }}>
+          {['Official Premium List', `${org} ${getRegistrySportName(org)}`, trialCountLabel(ctx)]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
       </View>
 
-      {/* Quick-stats grid */}
+      {!ink &&
+        (photo ? (
+          <Image src={photo} style={{ width: PAGE_WIDTH, height: artHeight, objectFit: 'cover' }} />
+        ) : (
+          <PdfLandscape width={PAGE_WIDTH} height={artHeight} />
+        ))}
+
+      <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 30, paddingTop: 16 }}>
+        <View
+          style={{
+            width: 150,
+            backgroundColor: ink ? t.surfaceColor : t.secondaryColor,
+            borderWidth: 1.5,
+            borderColor: t.secondaryColor,
+            borderRadius: 7,
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 10,
+          }}
+        >
+          {date ? (
+            <>
+              <Text style={{ ...HEAD, fontSize: 16, color: mastText }}>{date.month}</Text>
+              <Text style={{ ...HEAD, fontSize: 44, lineHeight: 1.15, color: mastText }}>
+                {date.days}
+              </Text>
+              <Text style={{ ...HEAD, fontSize: 16, color: mastText }}>{date.year}</Text>
+            </>
+          ) : (
+            <Text
+              style={{
+                ...HEAD,
+                fontSize: 16,
+                lineHeight: 1.3,
+                color: mastText,
+                textAlign: 'center',
+              }}
+            >
+              {facts.dateRange}
+            </Text>
+          )}
+        </View>
+        <View style={{ flex: 1 }}>
+          {rows.map(row => (
+            <View
+              key={row.label}
+              style={{
+                flexDirection: 'row',
+                gap: 8,
+                paddingVertical: 8,
+                borderBottomWidth: 0.75,
+                borderBottomColor: t.secondaryColor,
+              }}
+            >
+              <Text style={{ width: 48, fontSize: 10, fontWeight: 700, color: t.accentColor }}>
+                {row.label === 'Place' ? 'Where' : row.label}
+              </Text>
+              <Text style={{ flex: 1, fontSize: 11 }}>{row.value}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {offered.columns.length + offered.also.length > 0 && (
+        <View style={{ paddingHorizontal: 30, paddingTop: 14 }}>
+          <Text style={{ ...HEAD, fontSize: 16, color: t.secondaryColor, marginBottom: 4 }}>
+            Classes offered
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
+            {offered.columns.map(column => (
+              <View
+                key={column.element}
+                style={{
+                  width: 132,
+                  borderBottomWidth: 0.75,
+                  borderBottomColor: t.secondaryColor,
+                  paddingBottom: 3,
+                  marginBottom: 3,
+                }}
+              >
+                <Text style={{ ...HEAD, fontSize: 13 }}>{column.element}</Text>
+                {!offered.shared && <Text style={{ fontSize: 8.5 }}>{column.levels}</Text>}
+              </View>
+            ))}
+          </View>
+          {offered.shared && (
+            <Text style={{ fontSize: 10, marginTop: 2 }}>{offered.shared} in every element.</Text>
+          )}
+          {offered.also.length > 0 && (
+            <Text style={{ fontSize: 10, marginTop: 2 }}>
+              Also offered: {offered.also.join(', ')}.
+            </Text>
+          )}
+        </View>
+      )}
+
       <View
         style={{
-          flexDirection: 'row',
-          marginTop: 16,
-          borderTopWidth: 1,
-          borderTopColor: t.accentColor,
-          paddingTop: 12,
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: BAND_HEIGHT,
+          backgroundColor: ink ? t.surfaceColor : t.secondaryColor,
+          borderTopWidth: ink ? 2 : 0,
+          borderTopColor: t.secondaryColor,
+          alignItems: 'center',
+          paddingTop: 14,
         }}
       >
-        {stats.map(([label, value]) => (
-          <View key={label} style={{ flex: 1, paddingHorizontal: 4 }}>
-            <Text
-              style={{
-                fontFamily: monoFont,
-                fontSize: 7,
-                color: t.secondaryColor,
-                textTransform: 'uppercase',
-                letterSpacing: 2,
-                marginBottom: 4,
-              }}
-            >
-              {label}
-            </Text>
-            <Text
-              style={{
-                fontFamily: t.bodyFont,
-                fontSize: 22,
-                color: t.textColor,
-                fontWeight: 700,
-              }}
-            >
-              {value}
-            </Text>
-          </View>
-        ))}
+        <Text style={{ ...HEAD, fontSize: 12, color: mastText }}>Enter online at myk9show.com</Text>
       </View>
+      <PdfFooter style={data.style} color={mastText} />
     </Page>
   );
 }

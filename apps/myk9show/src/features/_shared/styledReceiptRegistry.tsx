@@ -32,9 +32,11 @@ import { PosterEntryReceived } from '@/features/poster/wizard/PosterEntryReceive
 export interface StyledReceiptExtras {
   /** Per-club brand color hex (e.g. "#0d4d4f"). Used by Banner. */
   brandColor: string | null;
-  /** The show's accent color and club logo. Used by Monogram, Poster and Magazine. */
+  /** The show's accent color and club logo. Used by Monogram, Poster, Magazine and Field Guide. */
   accentColor?: string | null | undefined;
   logoUrl?: string | null | undefined;
+  /** "City, ST" where the show is held. Used by Field Guide. */
+  place?: string | null | undefined;
 }
 
 type StyledReceiptRenderer = (
@@ -51,7 +53,14 @@ export const STYLED_RECEIPT_BY_STYLE: Record<ShowStyle, StyledReceiptRenderer> =
   banner: (base, extras) => (
     <BannerEntryReceived {...base} brandColor={extras.brandColor ?? undefined} />
   ),
-  fieldGuide: base => <FieldGuideEntryReceived {...base} />,
+  fieldGuide: (base, extras) => (
+    <FieldGuideEntryReceived
+      {...base}
+      accentColor={extras.accentColor}
+      logoUrl={extras.logoUrl}
+      place={extras.place}
+    />
+  ),
   gazette: base => <GazetteEntryReceived {...base} />,
   magazine: (base, extras) => <MagazineEntryReceived {...base} logoUrl={extras.logoUrl} />,
   poster: (base, extras) => (

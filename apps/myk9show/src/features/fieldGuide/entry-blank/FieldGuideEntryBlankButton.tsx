@@ -13,8 +13,7 @@ interface Props extends BuildEntryBlankOptions {
 /**
  * Field-Guide-styled entry-blank PDF download button. Reuses Heritage's
  * `buildEntryBlankProps` data builder; only the rendered document carries
- * the Field Guide visual register. No per-club color override — Field
- * Guide is fully fixed.
+ * the Field Guide visual register, in the club's accent color.
  */
 export function FieldGuideEntryBlankButton({
   label = 'Download Entry Blank',

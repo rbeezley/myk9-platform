@@ -4,10 +4,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { FormField } from '@/components/common/FormField';
 import { useShowStore } from '@/store/showStore';
 import { classAllowsWaitlist } from '@/utils/classAllowsWaitlist';
 import { useEditPanel } from './useEditPanel';
+import { CLASS_FIELD_LABEL } from './classFormSlots';
 import type { CapacityControl } from './ClassEditPanel.types';
 
 interface ClassWaitlistFormData extends Record<string, unknown> {
@@ -23,7 +25,7 @@ const onOff = (value: boolean) => (value ? 'On' : 'Off');
  * The class's entry limit (`classes.max_entries`) and "Allow waitlist" switch
  * (`classes.allow_waitlist`) inside Edit class (MYK9-998). Shared by the full and the
  * simple form, because which one Edit class renders depends on the shape of the class it was
- * handed. The queue itself is managed from Entry Forms: Actions, then Waitlist (MYK9-1583).
+ * handed. The queue itself is managed from Entry Forms: Show tools, then Waitlist (MYK9-1583).
  *
  * MYK9-1019: the switch shows the class's effective setting. A class with no setting of its own
  * follows the show's "Allow waitlists" (set on the Waitlist list), and says so; flipping the switch makes
@@ -65,6 +67,7 @@ export function ClassWaitlistFields({
             label="Entry limit"
             fieldId="maxEntries"
             optional
+            labelClassName={CLASS_FIELD_LABEL}
             error={maxEntriesError}
             hint="Blank means no limit. The judge's daily limit still applies."
           >
@@ -87,28 +90,34 @@ export function ClassWaitlistFields({
           {feeField}
         </div>
         <div className="flex items-start gap-3">
-          <Switch
-            id="allowsWaitlist"
-            aria-describedby="allowsWaitlist-source allowsWaitlist-help"
-            checked={effective}
-            onCheckedChange={checked => {
-              form?.setValue('allowsWaitlist', checked);
-              markEdited('allowsWaitlist');
-            }}
-          />
+          {/* As tall as the label beside it, so the two centre on one line. */}
+          <div className="flex min-h-11 items-center">
+            <Switch
+              id="allowsWaitlist"
+              aria-describedby="allowsWaitlist-source allowsWaitlist-help"
+              checked={effective}
+              onCheckedChange={checked => {
+                form?.setValue('allowsWaitlist', checked);
+                markEdited('allowsWaitlist');
+              }}
+            />
+          </div>
           <div className="space-y-1">
             {/* The label is the switch's 44px target (docs/INTENT.md § Accessibility First). */}
-            <Label htmlFor="allowsWaitlist" className="flex min-h-11 items-center">
+            <Label
+              htmlFor="allowsWaitlist"
+              className={cn('flex min-h-11 items-center', CLASS_FIELD_LABEL)}
+            >
               Allow waitlist
             </Label>
             <p className="text-sm text-muted-foreground" id="allowsWaitlist-help">
-              When full, new entries wait in line. Manage the queue from Entry Forms: open Actions,
-              then Waitlist.
+              When full, new entries wait in line. Manage the queue from Entry Forms: open Show
+              tools, then Waitlist.
             </p>
             <p className="text-sm" id="allowsWaitlist-source">
               {followsShow
                 ? showAllowsWaitlist === undefined
-                  ? "Follows the show's Allow waitlists setting. Change it from Entry Forms: open Actions, then Waitlist."
+                  ? "Follows the show's Allow waitlists setting. Change it from Entry Forms: open Show tools, then Waitlist."
                   : `Follows show: ${onOff(showAllowsWaitlist)}.`
                 : `Set for this class only. ${showState ?? ''}`.trim()}
             </p>

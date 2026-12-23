@@ -14,6 +14,7 @@ interface FormFieldProps {
   hintClassName?: string | undefined;
   children: React.ReactNode;
   className?: string;
+  labelClassName?: string | undefined;
 }
 
 export function FormField({
@@ -26,13 +27,14 @@ export function FormField({
   hintClassName,
   children,
   className,
+  labelClassName,
 }: FormFieldProps) {
   return (
     <div
       className={cn('form-field space-y-1.5', className)}
       {...(error ? { 'data-error': '' } : {})}
     >
-      <Label htmlFor={fieldId}>
+      <Label htmlFor={fieldId} className={labelClassName}>
         {label}
         {required && <RequiredMark />}
         {!required && optional && <OptionalMark />}

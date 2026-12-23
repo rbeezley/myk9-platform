@@ -7,8 +7,12 @@ export const UNREADABLE_SHOWS = 6;
  * Add entries in shows the account cannot read (deleted or draft: null `show` and `class` embeds)
  * to the My Entries account read, the shape production's demo account has (MYK9-3357). The seed
  * has none, so the offline save never had to choose between them and the published shows.
+ *
+ * Returns a count of the reads that got the extra rows. The caller asserts it is non-zero: a route
+ * that stopped matching would otherwise leave the spec passing without the case it is for.
  */
-export async function addUnreadableShows(context: BrowserContext): Promise<void> {
+export async function addUnreadableShows(context: BrowserContext): Promise<() => number> {
+  let added = 0;
   await context.route(/\/rest\/v1\/view_authenticated_entry_results(\?|$)/, async route => {
     if (route.request().method() !== 'GET') return route.fallback();
     const response = await route.fetch();
@@ -18,7 +22,7 @@ export async function addUnreadableShows(context: BrowserContext): Promise<void>
       return route.fulfill({ response });
     }
     const template = rows[0] as Record<string, unknown>;
-    const added = Array.from({ length: UNREADABLE_SHOWS }, (_, index) => {
+    const extra = Array.from({ length: UNREADABLE_SHOWS }, (_, index) => {
       const id = (group: string) => `00000000-0000-4000-${group}-00000000000${index}`;
       return {
         ...template,
@@ -30,6 +34,8 @@ export async function addUnreadableShows(context: BrowserContext): Promise<void>
         class: null,
       };
     });
-    await route.fulfill({ response, json: [...added, ...rows] });
+    added += 1;
+    await route.fulfill({ response, json: [...extra, ...rows] });
   });
+  return () => added;
 }

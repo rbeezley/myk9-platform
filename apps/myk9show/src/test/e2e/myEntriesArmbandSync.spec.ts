@@ -229,13 +229,14 @@ test('My Entries keeps armband requests low and the own armbands survive a cold 
     }
   });
 
-  await addUnreadableShows(context);
+  const unreadableReads = await addUnreadableShows(context);
   await signInAsExhibitor(page, '/exhibitor/entries');
   await page.waitForURL('**/exhibitor/entries', { timeout: 30_000 });
   const countStatus = page.getByRole('status').filter({ hasText: /class entr/i });
   await expect(countStatus).toBeVisible({ timeout: 45_000 });
   const onlineEntries = Number(/^(\d+) class entr/.exec(await countStatus.innerText())?.[1]);
   expect(onlineEntries).toBeGreaterThan(0);
+  expect(unreadableReads()).toBeGreaterThan(0);
 
   // The offline save runs in the background: wait until the entries it saves reach what the page
   // shows, then until the armband requests stop arriving (the save's refresh is its last request).

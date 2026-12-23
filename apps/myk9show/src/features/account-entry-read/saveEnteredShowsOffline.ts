@@ -177,8 +177,8 @@ export const MAX_SHOWS_SAVED_OFFLINE = 6;
  * the farthest-off shows rather than the next event. A show with no end date is
  * kept and ranked as running now, because dropping it would hide entries.
  *
- * A show the account cannot read (a draft or deleted one: null or deleted `show`
- * embed) is ranked after every readable show, so it only takes a spare slot. It
+ * A show the account cannot read (such as a draft or deleted one: null or deleted
+ * `show` embed) is ranked after every readable show, so it only takes a spare slot. It
  * has no end date to rank by, and counting it as running now let such shows fill
  * all the slots, leaving the published ones unsaved (MYK9-3357). Among those, a
  * show with a live entry comes before one whose entry rows are all soft-deleted.

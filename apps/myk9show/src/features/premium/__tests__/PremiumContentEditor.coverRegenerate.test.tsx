@@ -26,7 +26,8 @@ vi.mock('@/hooks/queries/usePremiumTemplates', () => ({
   useUpdatePremiumTemplate: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock('@/services/imageUploadService', () => ({ uploadShowCover: vi.fn() }));
-vi.mock('../coverImageDataUrl', () => ({
+vi.mock('../coverImageDataUrl', async importOriginal => ({
+  ...(await importOriginal<typeof import('../coverImageDataUrl')>()),
   fileToDataUrl: vi.fn(),
   resolvePdfCoverImageSrc: vi.fn(async (url: string | null) =>
     url ? `data:resolved-${url}` : null

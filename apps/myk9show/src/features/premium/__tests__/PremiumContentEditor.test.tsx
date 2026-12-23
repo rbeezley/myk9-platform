@@ -479,7 +479,62 @@ describe('PremiumContentEditor', () => {
       />
     );
 
-    expect(await screen.findByText(/could not be loaded for the PDF/i)).toBeInTheDocument();
+    expect(await screen.findByText(/will not print in the PDF/i)).toBeInTheDocument();
+  });
+
+  it('warns that a WebP cover will not print, even though it loads', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        blob: async () => new Blob(['webp bytes'], { type: 'image/webp' }),
+      })
+    );
+    const initialPremium = {
+      org: 'AKC' as const,
+      style: 'magazine' as const,
+      templateId: 'template-1',
+      show: {
+        name: 'Test Show',
+        startDate: '2026-05-01',
+        endDate: '2026-05-02',
+        venue: 'Test Venue',
+        entryOpenDate: null,
+        entryCloseDate: null,
+        preEntryFee: 0,
+        dayOfFee: 0,
+        acceptChecks: false,
+        acceptCash: false,
+      },
+      club: { name: 'Test Club', logoUrl: null },
+      secretary: { name: null, email: null, phone: null, mailingAddress: null },
+      officials: { chairman: null },
+      trials: [],
+      supplemental: {
+        vetClinic: null,
+        accommodations: [],
+        coverImageUrl: 'https://example.com/missing-cover.webp',
+        hospitalityNotes: null,
+        awardsDescription: null,
+        additionalNotes: null,
+      },
+      narratives: {
+        showHours: 'Show hours.',
+        trialInformation: 'Trial information.',
+      },
+    };
+
+    render(
+      <PremiumContentEditor
+        showId="show-1"
+        clubId="club-1"
+        showOrg="AKC"
+        active
+        initialPremium={initialPremium}
+      />
+    );
+
+    expect(await screen.findByText(/will not print in the PDF/i)).toBeInTheDocument();
   });
 
   it('blanks legacy placeholder narratives in saved content on load', async () => {

@@ -15,6 +15,11 @@ export async function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
+/** The PDF decodes PNG and JPEG only; a WebP photo would leave the cover without it. */
+export function pdfCanDraw(dataUrl: string): boolean {
+  return /^data:image\/(png|jpe?g);/i.test(dataUrl);
+}
+
 export async function resolvePdfCoverImageSrc(url: string | null): Promise<string | null> {
   if (!url) return null;
   if (url.startsWith('data:')) return url;

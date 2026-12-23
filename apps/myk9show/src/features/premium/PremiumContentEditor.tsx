@@ -14,7 +14,7 @@ import { useLogPremiumGeneration } from '../../hooks/queries/usePremiumGeneratio
 import { useUpdatePremiumTemplate } from '../../hooks/queries/usePremiumTemplates';
 import { uploadShowCover } from '../../services/imageUploadService';
 import { computePremiumDiff } from './logPremiumGeneration';
-import { fileToDataUrl, resolvePdfCoverImageSrc } from './coverImageDataUrl';
+import { fileToDataUrl, pdfCanDraw, resolvePdfCoverImageSrc } from './coverImageDataUrl';
 import { withGenerationTimeout } from './withGenerationTimeout';
 import { stripPlaceholderNarratives } from './premiumNarratives';
 import { PremiumPdfPreviewOverlay } from './PremiumPdfPreviewOverlay';
@@ -419,7 +419,10 @@ export function PremiumContentEditor({
               setSupplemental={setSupplemental}
               setNarratives={setNarratives}
               isUploadingCover={isUploadingCover}
-              coverImageResolveFailed={coverImageResolveFailed}
+              coverImageResolveFailed={
+                coverImageResolveFailed ||
+                (!!pdfCoverImageSrc?.startsWith('data:') && !pdfCanDraw(pdfCoverImageSrc))
+              }
               readOnly={isGenerating}
               narrativeRefresh={{ built, regenerateBlockedReason, unsavedShowInputs }}
               onCoverUpload={file => void handleCoverUpload(file)}

@@ -1,5 +1,6 @@
 /** MYK9-3369: the few lines the Poster and Magazine covers set large, read from the premium facts. */
 import type { CoverContext } from './coverContext';
+import { pdfCanDraw } from '../../coverImageDataUrl';
 
 export interface CoverFact {
   label: string;
@@ -54,7 +55,7 @@ export function coverLogo({ data }: CoverContext): string | null {
  */
 export function coverPhoto({ data }: CoverContext): string | null {
   const url = data.supplemental.coverImageUrl?.trim() ?? '';
-  if (url.startsWith('data:')) return /^data:image\/(png|jpe?g);/i.test(url) ? url : null;
+  if (url.startsWith('data:')) return pdfCanDraw(url) ? url : null;
   return url || null;
 }
 

@@ -98,6 +98,21 @@ describe('dog Overview states', () => {
     expect(screen.queryByRole('heading', { name: /Welcome/ })).toBeNull();
   });
 
+  it('never tells a co-owner an empty read means no entries', () => {
+    read([]);
+    render(<ActivityTab dog={dog} dogId="dog-1" dogName="Scout" role="exhibitor" coOwner />);
+    expect(screen.queryByText(/No upcoming entries/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Find a show' })).toBeNull();
+    expect(screen.getByText(/As a co-owner, you may not see every entry/)).toBeInTheDocument();
+  });
+
+  it('does not present the entries a co-owner handles as the whole list', () => {
+    read([entry('1', 'a', '2099-01-23', 'Container'), entry('2', 'b', '2099-03-01', 'Exterior')]);
+    render(<ActivityTab dog={dog} dogId="dog-1" dogName="Scout" role="exhibitor" coOwner />);
+    expect(screen.queryByText(/more upcoming show/)).toBeNull();
+    expect(screen.getByText(/As a co-owner, you may not see every entry/)).toBeInTheDocument();
+  });
+
   it('keeps the rest of the address when linking to the Shows section', () => {
     read([entry('1', 'a', '2099-01-23', 'Container')]);
     render(<ActivityTab dog={dog} dogId="dog-1" dogName="Scout" role="exhibitor" />, {

@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3344",
-  "kb": 2,
-  "reason": "The header classes that keep small phones with large text on screen add about 1 KB of app CSS."
-}

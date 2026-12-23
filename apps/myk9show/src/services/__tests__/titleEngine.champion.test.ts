@@ -1,0 +1,83 @@
+/**
+ * MYK9-3388: UKC champion and grand champion titles need their legs in each element
+ * (Nosework rulebook Ch. 5 §5 and §6), not a total across elements.
+ */
+import { describe, it, expect } from 'vitest';
+import { computeTitleProgress, type QualifyingLeg } from '../titleEngine';
+import type { SportTitleRow } from '@/types/sport-template-types';
+
+const ELEMENTS = ['Container', 'Interior', 'Exterior', 'Vehicle'];
+
+const champion = (
+  abbreviation: string,
+  full_name: string,
+  title_type: SportTitleRow['title_type'],
+  required_legs: number
+): SportTitleRow => ({
+  id: abbreviation,
+  sport_template_id: 'ukc',
+  abbreviation,
+  full_name,
+  title_type,
+  required_legs,
+  required_elements: ELEMENTS,
+  prerequisite_title_id: null,
+  supersedes_title_ids: [],
+  sort_order: 300,
+  created_at: '2025-01-01',
+  updated_at: '2025-01-01',
+});
+
+const NNCH = champion('NNCH', 'Novice Champion', 'champion', 12);
+const NGC = champion('NGC', 'Novice Grand Champion', 'grand_champion', 20);
+
+function legs(element: string, count: number, month = 1): QualifyingLeg[] {
+  return Array.from({ length: count }, (_, i) => {
+    const day = `2026-${String(month).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+    return {
+      id: `${element}-${day}`,
+      source: 'platform' as const,
+      element,
+      level: 'Novice',
+      trial_date: day,
+      show_name: 'Show',
+      trial_id: `${element}-${day}`,
+    };
+  });
+}
+
+const progressFor = (title: SportTitleRow, all: QualifyingLeg[]) =>
+  computeTitleProgress(all, [title], ['Novice'], { distinctTrials: true })[0]!;
+
+describe('UKC champion titles count each element separately', () => {
+  it('does not earn a champion title from one element alone', () => {
+    const progress = progressFor(NNCH, legs('Container', 12));
+    expect(progress).toMatchObject({ isEarned: false, earnedLegs: 3, percentage: 25 });
+    expect(progress.elementProgress).toEqual(
+      ELEMENTS.map(element => ({ element, earned: element === 'Container' ? 3 : 0, required: 3 }))
+    );
+  });
+
+  it.each([
+    [NNCH, 3],
+    [NGC, 5],
+  ])('earns $abbreviation with its share in every element', (title, perElement) => {
+    const all = ELEMENTS.flatMap((element, i) => legs(element, perElement, i + 1));
+    expect(progressFor(title, all)).toMatchObject({
+      isEarned: true,
+      earnedLegs: perElement * 4,
+      earnedDate: `2026-04-0${perElement}`,
+    });
+  });
+
+  it('is one short when a single element is one short', () => {
+    const all = ELEMENTS.flatMap((element, i) => legs(element, i === 3 ? 2 : 4, i + 1));
+    expect(progressFor(NNCH, all)).toMatchObject({ isEarned: false, earnedLegs: 11 });
+  });
+
+  it('does not count a hand entry that repeats a run scored in myK9', () => {
+    const [scored] = legs('Container', 1);
+    const repeat: QualifyingLeg = { ...scored!, id: 'hand', source: 'manual' };
+    expect(progressFor(NNCH, [scored!, repeat]).earnedLegs).toBe(1);
+  });
+});

@@ -10,6 +10,7 @@ import { createTestQueryClient } from '@/test/utils/testUtils';
 import type { ExhibitorResult } from '@/hooks/queries/useExhibitorResults';
 import type { ManualResult } from '@/types/manual-result-types';
 import type { SportTemplateRow, SportTitleRow } from '@/types/sport-template-types';
+import { computeTitleProgress, mapExhibitorResultToLeg } from '@/services/titleEngine';
 import { useTitleProgress } from './useTitleProgress';
 
 const mocks = vi.hoisted(() => ({
@@ -136,5 +137,74 @@ describe('title progress is per registry (MYK9-3360)', () => {
       }) as ManualResult;
     mocks.manual = [manual('m1', 'tmpl-UKC'), manual('m2', null)];
     expect(legCounts()).toEqual({ AKC: 1, UKC: 2, ASCA: 1 });
+  });
+});
+
+// UKC Nosework rulebook Ch. 5 §3 and Ch. 11 §2: element title passes come from different trials.
+describe('UKC element titles count one pass per trial (MYK9-3387)', () => {
+  beforeEach(() => {
+    mocks.templates = templates;
+    mocks.titles = titles;
+    mocks.results = [];
+    mocks.manual = [];
+  });
+
+  const run = (id: string, registry: string, trialId: string): ExhibitorResult => ({
+    ...platformRow(id, registry),
+    trialId,
+  });
+  const manual = (id: string, showName: string, date = '2026-10-01') =>
+    ({
+      id,
+      result_status: 'qualified',
+      element: 'Container',
+      level: 'Novice',
+      trial_date: date,
+      show_name: showName,
+      sport_template_id: 'tmpl-UKC',
+    }) as ManualResult;
+
+  it('counts two passes from one trial once', () => {
+    mocks.results = [run('r1', 'UKC', 't1'), run('r2', 'UKC', 't1')];
+    expect(legCounts().UKC).toBe(1);
+  });
+
+  it('counts two trials on the same day twice', () => {
+    mocks.results = [run('r1', 'UKC', 't1'), run('r2', 'UKC', 't2')];
+    expect(legCounts().UKC).toBe(2);
+  });
+
+  it.each(['AKC', 'ASCA'])('leaves %s counting every pass', registry => {
+    mocks.results = [run('r1', registry, 't1'), run('r2', registry, 't1')];
+    expect(legCounts()[registry]).toBe(2);
+  });
+
+  it('leaves champion legs from one trial alone: the rule is for element titles', () => {
+    const leg = (id: string) =>
+      mapExhibitorResultToLeg(run(id, 'UKC', 't1')) as NonNullable<
+        ReturnType<typeof mapExhibitorResultToLeg>
+      >;
+    const champion: SportTitleRow = { ...titles[1], title_type: 'champion' };
+    const [progress] = computeTitleProgress([leg('r1'), leg('r2')], [champion], ['Novice'], {
+      distinctTrials: true,
+    });
+    expect(progress?.earnedLegs).toBe(2);
+  });
+
+  it('does not count a hand entry that repeats a run scored in myK9', () => {
+    mocks.results = [run('r1', 'UKC', 't1')];
+    mocks.manual = [manual('m1', '  show ')];
+    expect(legCounts().UKC).toBe(1);
+  });
+
+  it('counts hand entries for another show or day', () => {
+    mocks.results = [run('r1', 'UKC', 't1')];
+    mocks.manual = [manual('m1', 'Away show'), manual('m2', 'Show', '2026-10-02')];
+    expect(legCounts().UKC).toBe(3);
+  });
+
+  it('counts two hand entries from the same day as two trials', () => {
+    mocks.manual = [manual('m1', 'Away show'), manual('m2', 'Away show')];
+    expect(legCounts().UKC).toBe(2);
   });
 });

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useCurrentUserPerson } from '@/hooks/useProfileForm';
+import { UnseenDot } from '@/features/whats-new/UnseenDot';
 import { cn } from '@/lib/utils';
 
 interface AccountMenuProps {
@@ -52,7 +53,7 @@ export function AccountMenu({
           <Button
             variant="ghost"
             className={cn(
-              'text-primary hover:bg-primary/10 min-h-11 rounded-lg',
+              'relative text-primary hover:bg-primary/10 min-h-11 rounded-lg',
               isSidebar
                 ? rail
                   ? 'flex h-auto w-full flex-col items-center gap-1 px-1 py-2'
@@ -111,6 +112,7 @@ export function AccountMenu({
                 aria-hidden="true"
               />
             )}
+            <UnseenDot variant={variant} rail={rail} />
           </Button>
         </DropdownMenuTrigger>
         <AccountMenuContent

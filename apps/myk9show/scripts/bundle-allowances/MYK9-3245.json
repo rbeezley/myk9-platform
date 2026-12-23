@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3245",
-  "kb": 1,
-  "reason": "Sender-name resolver for exhibitor messages (RPC lookup shared by load, live and reconnect paths) adds a few hundred bytes of app code."
-}

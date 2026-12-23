@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3303",
-  "kb": 3,
-  "reason": "Keeping personal shell and alerts off the venue TV board: the route check uses React Router's matchRoutes in the shell and notification delivery, and the toast hosts stay mounted (hidden) on the board."
-}

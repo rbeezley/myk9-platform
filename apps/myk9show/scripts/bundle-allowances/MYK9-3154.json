@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3154",
-  "kb": 1,
-  "reason": "Removing the AKC template placeholder text from the premium entry form needs a small content-stream helper; it cannot shrink further."
-}

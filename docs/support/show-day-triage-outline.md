@@ -24,6 +24,9 @@ Whenever a show-day incident is reported, run this checklist before starting any
 2. **Confirm the show.** Get the show name, date, club, and the person's role (secretary / exhibitor / judge / steward).
 3. **Confirm connectivity.** "Are you at the venue? Is the app showing an offline banner?"
 4. **Check Supabase status.** Open [status.supabase.com](https://status.supabase.com). If there's an active incident, that is likely the root cause — communicate the status page link and estimated resolution.
+   If many people are affected, post a notice from System health (or run **Publish status page**
+   in the GitHub mobile app) and send them <https://rbeezley.github.io/myk9-platform/>. Clear it
+   when the problem is over.
 5. **Confirm other users.** "Is this just you or is everyone at the show seeing this?" One person = device issue. Everyone = server or sync issue.
 6. **Apply the offline rule first.** If they're at a venue with spotty signal, missing data will appear when connection restores. Start there before investigating data bugs.
 

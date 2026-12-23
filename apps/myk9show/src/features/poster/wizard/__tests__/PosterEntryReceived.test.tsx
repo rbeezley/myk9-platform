@@ -35,37 +35,29 @@ describe('PosterEntryReceived', () => {
     expect(screen.getByRole('heading', { name: /entry submitted/i })).toBeTruthy();
   });
 
-  it('renders the byline (uppercased) with show, club, and date range', () => {
+  it('renders the show, club, and date range', () => {
     const { container } = render(<PosterEntryReceived {...BASE_PROPS} />);
-    expect(container.textContent).toContain('SPRING SCENT WORK');
-    expect(container.textContent).toContain('BEXAR COUNTY KENNEL CLUB');
-    expect(container.textContent).toContain('JUN 12–14, 2026');
+    expect(container.textContent).toContain('Spring Scent Work');
+    expect(container.textContent).toContain('Bexar County Kennel Club');
+    expect(container.textContent).toContain('Jun 12–14, 2026');
   });
 
-  it('renders the confirmation number in the kicker when provided', () => {
+  it('renders the confirmation number when provided', () => {
     render(<PosterEntryReceived {...BASE_PROPS} />);
-    expect(
-      screen.getByText(/NO 01 \/ SUBMITTED · Confirmation number MK9-000137/)
-    ).toBeInTheDocument();
+    expect(screen.getByText('Confirmation number MK9-000137')).toBeInTheDocument();
     expect(screen.queryByText(/Entry #/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Registration #/)).not.toBeInTheDocument();
   });
 
-  it('omits the confirmation suffix when confirmation number is null', () => {
+  it('omits the confirmation number when it is null', () => {
     render(<PosterEntryReceived {...BASE_PROPS} registrationNumber={null} />);
     expect(screen.queryByText(/Confirmation number/)).toBeNull();
-    expect(screen.getByText(/NO 01 \/ SUBMITTED/)).toBeInTheDocument();
   });
 
-  it('renders the dog registered name in uppercase', () => {
+  it('renders the dog registered name and call name', () => {
     render(<PosterEntryReceived {...BASE_PROPS} />);
-    expect(screen.getByText("CH CEDARWOOD'S RISEN ON POINTE RN")).toBeInTheDocument();
-  });
-
-  it('renders the dog call name in uppercased curly quotes', () => {
-    render(<PosterEntryReceived {...BASE_PROPS} />);
-    // Curly double-quotes are the rendered form per the component.
-    expect(screen.getByText(/“POINTE”/)).toBeInTheDocument();
+    expect(screen.getByText("CH Cedarwood's Risen on Pointe RN")).toBeInTheDocument();
+    expect(screen.getByText(/“Pointe”/)).toBeInTheDocument();
   });
 
   it('omits the call-name line when dogCallName is null', () => {
@@ -80,7 +72,7 @@ describe('PosterEntryReceived', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders the total fees in the red total slot', () => {
+  it('renders the total fees', () => {
     render(<PosterEntryReceived {...BASE_PROPS} />);
     expect(screen.getByText('$69.00')).toBeInTheDocument();
   });
@@ -118,17 +110,10 @@ describe('PosterEntryReceived', () => {
     expect(screen.getByText(/we will email you a full confirmation/)).toBeInTheDocument();
   });
 
-  it('renders the decorative ink-blot in the upper-right corner', () => {
-    const { getByTestId } = render(<PosterEntryReceived {...BASE_PROPS} />);
-    const blot = getByTestId('poster-ink-blot');
-    expect(blot.style.width).toBe('240px');
-    expect(blot.style.top).toBe('-100px');
-    expect(blot.style.right).toBe('-100px');
-  });
-
-  it('mounts the ink-blot in static mode (no entry animation)', () => {
-    const { getByTestId } = render(<PosterEntryReceived {...BASE_PROPS} />);
-    const blot = getByTestId('poster-ink-blot');
-    expect(blot.className).not.toContain('po-ink-blot--animate');
+  it("shows the club's logo, and its initials when there is none", () => {
+    const { rerender } = render(<PosterEntryReceived {...BASE_PROPS} logoUrl="/logo.png" />);
+    expect(screen.getByAltText('Bexar County Kennel Club logo')).toBeInTheDocument();
+    rerender(<PosterEntryReceived {...BASE_PROPS} />);
+    expect(screen.getByTestId('club-emblem')).toBeInTheDocument();
   });
 });

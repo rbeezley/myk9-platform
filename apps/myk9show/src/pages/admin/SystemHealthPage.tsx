@@ -20,7 +20,7 @@
 // alerts query has not answered, the verdict says nothing about alerts rather
 // than guessing a count.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Clock, LoaderCircle, Play, ShieldAlert } from 'lucide-react';
 import {
   useRunSystemHealthCheck,
@@ -62,6 +62,7 @@ import {
   VerdictChips,
 } from './SystemHealth/HealthBoardPrimitives';
 import { HealthCheckRow } from './SystemHealth/HealthCheckRow';
+import { IncidentNoticeCard } from './SystemHealth/IncidentNoticeCard';
 import { PhoneAlertsCard } from './SystemHealth/PhoneAlertsCard';
 import { QuerySpeedCard } from './SystemHealth/QuerySpeedCard';
 import { ActiveUsersCard } from './SystemHealth/ActiveUsersCard';
@@ -181,6 +182,18 @@ function FreshnessBand({
         {isRunning ? 'Running…' : 'Run now'}
       </button>
     </div>
+  );
+}
+
+/** Shown in the loading, error and loaded states: none of these depends on the health read. */
+function OperatorCards(props: ComponentProps<typeof PhoneAlertsCard>) {
+  return (
+    <>
+      <OperatorAlertsSection />
+      <PhoneAlertsCard {...props} />
+      <WaitingForApprovalCard />
+      <IncidentNoticeCard />
+    </>
   );
 }
 
@@ -320,9 +333,7 @@ export default function SystemHealthPage() {
           {/* OperatorAlertsSection has its own query/loading/error states and
               must not disappear behind a snapshots-query outage (money-path
               alerts are unrelated to the daily health-job pipeline). */}
-          <OperatorAlertsSection />
-          <PhoneAlertsCard now={now} confirmation={testConfirmation} />
-          <WaitingForApprovalCard />
+          <OperatorCards now={now} confirmation={testConfirmation} />
         </div>
       </PageShell>
     );
@@ -340,9 +351,7 @@ export default function SystemHealthPage() {
             }
             onRetry={() => void refetch()}
           />
-          <OperatorAlertsSection />
-          <PhoneAlertsCard now={now} confirmation={testConfirmation} />
-          <WaitingForApprovalCard />
+          <OperatorCards now={now} confirmation={testConfirmation} />
         </div>
       </PageShell>
     );
@@ -510,9 +519,7 @@ export default function SystemHealthPage() {
           </div>
 
           <aside className="flex flex-col gap-[18px]">
-            <OperatorAlertsSection />
-            <PhoneAlertsCard now={now} confirmation={testConfirmation} />
-            <WaitingForApprovalCard />
+            <OperatorCards now={now} confirmation={testConfirmation} />
             <QuerySpeedCard />
             <CoverageCard unprovableChecks={unprovableChecks} />
             <EnvironmentCard source={latest?.source ?? ''} migrationsDetail={migrationsDetail} />

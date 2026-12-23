@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3287",
-  "kb": 3,
-  "reason": "My Shows header reads payment evidence per class row (settledMoneyWord, through the move-up money root) so an unpaid waitlisted entry no longer says Paid; plus the class-row waitlist note."
-}

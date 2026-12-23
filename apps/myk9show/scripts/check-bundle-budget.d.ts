@@ -11,6 +11,8 @@ export interface BundleStats {
   builtWithoutEnvironmentFiles?: string[];
   pdfChunkFiles?: string[];
   pdfStaticImports?: PdfStaticImport[];
+  /** Precached chunks that statically import an on-demand chunk (must be empty). */
+  onDemandStaticImports?: Array<{ importer: string; imported: string }>;
   /** ON_DEMAND_CHUNKS names no built chunk carries (must be empty). */
   onDemandMissing?: string[];
   precacheManifestFound?: boolean;
@@ -57,6 +59,10 @@ export function chunkName(file: string): string;
 export function findPdfStaticImports(
   chunks: Array<{ file: string; source: string }>
 ): PdfStaticImport[];
+export function findOnDemandStaticImports(
+  chunks: Array<{ file: string; source: string }>,
+  names?: string[]
+): Array<{ importer: string; imported: string }>;
 export function evaluatePdfChunkImports(
   edges: PdfStaticImport[],
   policy?: PdfChunkPolicy

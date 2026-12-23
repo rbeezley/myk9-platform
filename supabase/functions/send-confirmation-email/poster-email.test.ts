@@ -140,6 +140,7 @@ describe('buildPosterHtml', () => {
   it('renders the on-the-day section when day data is supplied', () => {
     const html = buildPosterHtml(makeData());
     expect(html).toContain('On the day');
+    expect(html).toContain('Doors');
     expect(html).toContain('7:00 AM');
   });
 

@@ -1,41 +1,41 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { MonogramEmboss } from '../components/MonogramEmboss';
-import { MONOGRAM_BODY_FAMILY, MONOGRAM_DISPLAY_FAMILY } from '../fonts';
-import { monogramColors } from '../tokens';
-import { buildMonogram } from '../utils/buildMonogram';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
 import type { HeritageEntryReceivedProps } from '@/features/heritage/wizard/HeritageEntryReceived';
+import { MonogramGoldRule } from '../components/MonogramGoldRule';
+import { MonogramMark } from '../components/MonogramMark';
+import { ensureMonogramFontsLoaded, MONOGRAM_BODY_FAMILY, MONOGRAM_DISPLAY_FAMILY } from '../fonts';
+import { MONOGRAM_CLUB_COLOR, monogramColors } from '../tokens';
+import { buildMonogram } from '../utils/buildMonogram';
+import '../monogram.css';
 
-/**
- * Monogram wizard completion props extend the Heritage shape 1:1 — only the
- * visual register changes per style, not the contract. Adds an optional
- * `monogramLetters` override; when absent we derive from the club name so
- * existing callers don't need to know about the new prop.
- */
 export interface MonogramEntryReceivedProps extends HeritageEntryReceivedProps {
-  /** Pre-derived initials for the header. Defaults to buildMonogram(clubName). */
-  monogramLetters?: string;
+  /** The club's logo, shown in place of the initials. */
+  logoUrl?: string | null | undefined;
+  /** The show's accent color, for the initials and the main button. */
+  accentColor?: string | null | undefined;
 }
 
 const INK = monogramColors.ink;
 const PAPER = monogramColors.paper;
 const BRONZE = monogramColors.bronze;
-const QUILL = monogramColors.quill;
-const MUTE = monogramColors.mute;
-const SOFT = monogramColors.soft;
 
-/**
- * Monogram-styled entry-summary wizard completion step.
- *
- * Rendered from `RegistrationWorkflow/WorkflowStepContent.tsx` when the show
- * has `style='monogram'` or `'banner'`. The data flow comes from the same
- * `styledReceiptProps` builder Heritage and Headline use — the only visual
- * difference is the embossed monogram in place of an ornament rule, and the
- * Bodoni Moda + Italiana + Crimson Pro type stack.
- */
+const DISPLAY = { fontFamily: MONOGRAM_DISPLAY_FAMILY, fontWeight: 400 } as const;
+const RULE = `1px solid ${INK}`;
+const EYEBROW = { margin: 0, fontWeight: 700, fontSize: 14, color: BRONZE } as const;
+const BUTTON = {
+  fontFamily: MONOGRAM_BODY_FAMILY,
+  fontWeight: 700,
+  fontSize: 16,
+  borderRadius: 0,
+  padding: '14px 18px',
+  height: 'auto',
+} as const;
+
+/** Monogram "entry submitted" screen, styled like the public Monogram page (MYK9-3400). */
 export function MonogramEntryReceived({
   showName,
   clubName,
@@ -47,258 +47,127 @@ export function MonogramEntryReceived({
   fullConfirmationNote,
   entryBlankActions,
   onPrintEntryBlank,
-  monogramLetters,
   hideReturnToDashboard = false,
+  logoUrl,
+  accentColor,
 }: MonogramEntryReceivedProps) {
   const navigate = useNavigate();
-  const letters = monogramLetters ?? buildMonogram(clubName);
+  useEffect(() => ensureMonogramFontsLoaded(), []);
+  const letters = buildMonogram(clubName, 4);
+  const club = clubTheme(accentColor, MONOGRAM_CLUB_COLOR, PAPER);
 
   return (
     <div
       data-monogram
-      style={{ background: PAPER, color: INK, fontFamily: MONOGRAM_BODY_FAMILY }}
       className="rounded-sm"
+      style={{
+        position: 'relative',
+        overflow: 'hidden',
+        background: PAPER,
+        color: INK,
+        fontFamily: MONOGRAM_BODY_FAMILY,
+        textAlign: 'center',
+        padding: '24px 22px 28px',
+      }}
     >
-      {/* ── Header ── */}
-      <header
-        style={{
-          textAlign: 'center',
-          padding: '36px 28px 24px',
-          borderBottom: `1px solid ${INK}`,
-        }}
-      >
-        <div style={{ margin: '0 auto 14px' }}>
-          <MonogramEmboss letters={letters} size={80} variant="solid" solidColor={INK} />
+      {!logoUrl && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            top: 8,
+            left: 0,
+            right: 0,
+            fontFamily: "'Italiana', serif",
+            fontSize: 220,
+            lineHeight: 1,
+            opacity: 0.04,
+            pointerEvents: 'none',
+          }}
+        >
+          {letters.slice(0, 2)}
+        </span>
+      )}
+      <div style={{ position: 'relative' }}>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <MonogramMark
+            letters={letters}
+            clubName={clubName}
+            logoUrl={logoUrl}
+            size={64}
+            color={club.ink}
+          />
         </div>
-        <p
-          style={{
-            fontFamily: MONOGRAM_BODY_FAMILY,
-            fontSize: 11,
-            fontWeight: 500,
-            letterSpacing: '0.32em',
-            textTransform: 'uppercase',
-            color: BRONZE,
-            margin: '0 0 10px',
-          }}
-        >
-          A formal receipt from
-        </p>
-        <p
-          style={{
-            fontFamily: MONOGRAM_DISPLAY_FAMILY,
-            fontStyle: 'italic',
-            fontSize: 14,
-            color: QUILL,
-            margin: 0,
-          }}
-        >
+        <p style={{ ...DISPLAY, fontStyle: 'italic', fontSize: 18, margin: '10px 0 0' }}>
           {clubName}
         </p>
-        <h2
-          style={{
-            fontFamily: MONOGRAM_DISPLAY_FAMILY,
-            fontWeight: 400,
-            fontSize: 30,
-            letterSpacing: '-0.015em',
-            lineHeight: 1.1,
-            margin: '12px 0',
-            color: INK,
-          }}
-        >
-          Your entry is <span style={{ fontStyle: 'italic', color: BRONZE }}>submitted</span>.
+        <h2 style={{ ...DISPLAY, fontSize: 42, lineHeight: 1.05, margin: '18px 0 12px' }}>
+          Entry submitted
         </h2>
-        <p
-          style={{
-            fontFamily: MONOGRAM_BODY_FAMILY,
-            fontSize: 11,
-            letterSpacing: '0.32em',
-            textTransform: 'uppercase',
-            color: MUTE,
-            margin: '8px 0 0',
-          }}
-        >
-          {showName} · {dateRange}
-        </p>
-      </header>
+        <MonogramGoldRule />
+        <div style={{ marginTop: 12, fontSize: 16, lineHeight: 1.45 }}>
+          <p style={{ margin: 0 }}>{showName}</p>
+          <p style={{ margin: 0 }}>{dateRange}</p>
+          {registrationNumber && (
+            <p style={{ margin: 0 }}>{formatConfirmationNumberLabel(registrationNumber)}</p>
+          )}
+        </div>
 
-      {/* ── Entry detail card ── */}
-      <div
-        style={{
-          margin: '20px 28px 0',
-          borderTop: `1px solid ${INK}`,
-          borderBottom: `1px solid ${INK}`,
-          padding: '18px 4px',
-        }}
-      >
-        <p
-          style={{
-            fontFamily: MONOGRAM_BODY_FAMILY,
-            fontSize: 10,
-            fontWeight: 500,
-            letterSpacing: '0.32em',
-            textTransform: 'uppercase',
-            color: BRONZE,
-            margin: '0 0 6px',
-          }}
-        >
-          § i · {dogs.length > 1 ? 'The dogs' : 'The dog'}
-        </p>
-        {dogs.map(dog => (
-          <Fragment key={dog.id}>
-            <p
-              style={{
-                fontFamily: MONOGRAM_DISPLAY_FAMILY,
-                fontWeight: 400,
-                fontSize: 22,
-                letterSpacing: '-0.015em',
-                lineHeight: 1.15,
-                color: INK,
-                margin: '0 0 4px',
-              }}
-            >
-              {dog.registeredName}
-            </p>
-            {dog.callName && (
-              <p
-                style={{
-                  fontFamily: MONOGRAM_DISPLAY_FAMILY,
-                  fontStyle: 'italic',
-                  fontSize: 14,
-                  color: QUILL,
-                  margin: '0 0 12px',
-                }}
-              >
-                called &ldquo;{dog.callName}&rdquo;
+        <div style={{ borderTop: RULE, borderBottom: RULE, margin: '18px 0', padding: '14px 0' }}>
+          <p style={EYEBROW}>{dogs.length > 1 ? 'The dogs' : 'The dog'}</p>
+          {dogs.map(dog => (
+            <Fragment key={dog.id}>
+              <p style={{ ...DISPLAY, fontSize: 24, lineHeight: 1.2, margin: '4px 0 0' }}>
+                {dog.registeredName}
               </p>
-            )}
-            <p
-              style={{
-                fontFamily: MONOGRAM_BODY_FAMILY,
-                fontSize: 14,
-                lineHeight: 1.55,
-                color: SOFT,
-                margin: '0 0 14px',
-              }}
+              {dog.callName && (
+                <p style={{ ...DISPLAY, fontStyle: 'italic', fontSize: 14, margin: 0 }}>
+                  &ldquo;{dog.callName}&rdquo;
+                </p>
+              )}
+              <p style={{ margin: '10px 0 14px', fontSize: 15, lineHeight: 1.5 }}>
+                {dog.classSummary}
+              </p>
+            </Fragment>
+          ))}
+          <p style={EYEBROW}>{totalLabel}</p>
+          <p style={{ ...DISPLAY, fontSize: 34, lineHeight: 1.2, margin: 0 }}>
+            {totalFeesFormatted}
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {entryBlankActions ?? (
+            <Button
+              onClick={onPrintEntryBlank}
+              disabled={!onPrintEntryBlank}
+              style={{ ...BUTTON, background: club.fill, color: club.onFill, border: 'none' }}
+              className="w-full"
+              aria-label="Print my entry blank"
             >
-              {dog.classSummary}
-            </p>
-          </Fragment>
-        ))}
-        {registrationNumber && (
-          <p
-            style={{
-              fontFamily: MONOGRAM_DISPLAY_FAMILY,
-              fontStyle: 'italic',
-              fontSize: 14,
-              color: QUILL,
-              margin: '0 0 6px',
-            }}
-          >
-            {formatConfirmationNumberLabel(registrationNumber)}
+              <Download className="mr-2 h-4 w-4" />
+              Print my entry blank
+            </Button>
+          )}
+          {!hideReturnToDashboard && (
+            <Button
+              variant="outline"
+              onClick={() => navigate('/')}
+              style={{ ...BUTTON, background: 'transparent', color: INK, borderColor: INK }}
+              className="w-full"
+              aria-label="Return to dashboard"
+            >
+              Return to dashboard
+            </Button>
+          )}
+        </div>
+
+        {fullConfirmationNote && (
+          <p style={{ margin: '14px 0 0', fontSize: 14, lineHeight: 1.6 }}>
+            {fullConfirmationNote}
           </p>
         )}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-            flexWrap: 'wrap',
-            columnGap: 16,
-            borderTop: '1px dotted rgba(28, 24, 21, 0.3)',
-            paddingTop: 12,
-          }}
-        >
-          <span
-            style={{
-              fontFamily: MONOGRAM_DISPLAY_FAMILY,
-              fontStyle: 'italic',
-              fontSize: 14,
-              color: QUILL,
-            }}
-          >
-            {totalLabel}
-          </span>
-          <span
-            style={{
-              fontFamily: MONOGRAM_DISPLAY_FAMILY,
-              fontWeight: 400,
-              fontSize: 26,
-              letterSpacing: '-0.02em',
-              color: BRONZE,
-            }}
-          >
-            {totalFeesFormatted}
-          </span>
-        </div>
       </div>
-
-      {/* ── CTAs ── */}
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 10,
-          padding: '22px 28px 16px',
-        }}
-      >
-        {entryBlankActions ?? (
-          <Button
-            onClick={onPrintEntryBlank}
-            disabled={!onPrintEntryBlank}
-            style={{
-              background: INK,
-              color: PAPER,
-              fontFamily: MONOGRAM_DISPLAY_FAMILY,
-              fontStyle: 'italic',
-              letterSpacing: '0.02em',
-              border: 'none',
-              borderRadius: 0,
-            }}
-            className="w-full"
-            aria-label="Print my entry blank"
-          >
-            <Download className="mr-2 h-4 w-4" />
-            Print my entry blank
-          </Button>
-        )}
-        {!hideReturnToDashboard && (
-          <Button
-            variant="outline"
-            onClick={() => navigate('/')}
-            style={{
-              background: 'transparent',
-              color: INK,
-              borderColor: INK,
-              fontFamily: MONOGRAM_DISPLAY_FAMILY,
-              fontStyle: 'italic',
-              letterSpacing: '0.02em',
-              borderRadius: 0,
-            }}
-            className="w-full"
-            aria-label="Return to dashboard"
-          >
-            Return to dashboard
-          </Button>
-        )}
-      </div>
-
-      {/* ── Caption ── */}
-      {fullConfirmationNote && (
-        <p
-          style={{
-            textAlign: 'center',
-            padding: '14px 28px 32px',
-            fontFamily: MONOGRAM_DISPLAY_FAMILY,
-            fontStyle: 'italic',
-            fontSize: 14,
-            lineHeight: 1.6,
-            color: QUILL,
-            margin: 0,
-          }}
-        >
-          {fullConfirmationNote}
-        </p>
-      )}
     </div>
   );
 }

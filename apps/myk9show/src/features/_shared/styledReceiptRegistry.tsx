@@ -6,9 +6,9 @@
  * The registry is keyed by ShowStyle (exhaustive), so any future style
  * value will fail typecheck unless it gains an entry.
  *
- * Two styles need props beyond the base HeritageEntryReceivedProps:
+ * Some styles need props beyond the base HeritageEntryReceivedProps:
  *   - Banner: per-club `brandColor` (from `shows.brand_color`)
- *   - Monogram: pre-computed `monogramLetters` (derived from clubName)
+ *   - Monogram: the show's accent color and club logo
  *
  * Rather than have those leak into the base prop shape, each registry
  * entry is a render function that receives the base props *plus* an
@@ -27,13 +27,12 @@ import { FieldGuideEntryReceived } from '@/features/fieldGuide/wizard/FieldGuide
 import { GazetteEntryReceived } from '@/features/gazette/wizard/GazetteEntryReceived';
 import { MagazineEntryReceived } from '@/features/magazine/wizard/MagazineEntryReceived';
 import { PosterEntryReceived } from '@/features/poster/wizard/PosterEntryReceived';
-import { buildMonogram } from '@/features/monogram/utils/buildMonogram';
 
 /** Style-specific values the dispatcher carries alongside the base props. */
 export interface StyledReceiptExtras {
   /** Per-club brand color hex (e.g. "#0d4d4f"). Used by Banner. */
   brandColor: string | null;
-  /** The show's accent color and club logo. Used by Poster and Magazine. */
+  /** The show's accent color and club logo. Used by Monogram, Poster and Magazine. */
   accentColor?: string | null | undefined;
   logoUrl?: string | null | undefined;
 }
@@ -46,8 +45,8 @@ type StyledReceiptRenderer = (
 export const STYLED_RECEIPT_BY_STYLE: Record<ShowStyle, StyledReceiptRenderer> = {
   heritage: base => <HeritageEntryReceived {...base} />,
   headline: base => <HeadlineEntryReceived {...base} />,
-  monogram: base => (
-    <MonogramEntryReceived {...base} monogramLetters={buildMonogram(base.clubName)} />
+  monogram: (base, extras) => (
+    <MonogramEntryReceived {...base} accentColor={extras.accentColor} logoUrl={extras.logoUrl} />
   ),
   banner: (base, extras) => (
     <BannerEntryReceived {...base} brandColor={extras.brandColor ?? undefined} />

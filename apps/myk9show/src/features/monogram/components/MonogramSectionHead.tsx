@@ -1,75 +1,49 @@
 import { type JSX, type ReactNode } from 'react';
-import { MonogramSectionFolio } from './MonogramSectionFolio';
 import { MONOGRAM_BODY_FAMILY, MONOGRAM_DISPLAY_FAMILY } from '../fonts';
 import { monogramColors } from '../tokens';
+import { MonogramGoldRule } from './MonogramGoldRule';
 
 export interface MonogramSectionHeadProps {
-  /** Folio numeral, lowercase roman (i, ii, iii…viii). Decorative. */
-  numeral: string;
-  /** Bronze small-caps eyebrow above the title (e.g. "Trial particulars"). */
-  eyebrow: string;
-  /** Section title. Wrap accent fragments in `<span className="italic">…</span>`
-   *  to get the bronze italic styling. ReactNode so callers can interpolate
-   *  data into the accent. */
+  /** Bronze label above the title (e.g. "Trial particulars"). */
+  eyebrow?: string;
+  /** Section title. ReactNode so callers can interpolate data into an accent span. */
   title: ReactNode;
 }
 
 /**
- * The two-column section header used by every content section on the
- * Monogram landing: 80px folio numeral on the left, eyebrow + h2 on the
- * right, separated from the section body by a 1px ink rule.
- *
- * Extracted from the inlined heads in WelcomeSection / ParticularsSection /
- * JudgesSection / RosterSection / PlanSection / OfficersSection (PR #187
- * review). Single source of truth for the eyebrow type scale, bronze tone,
- * and h2 weight — design-system updates touch one file.
+ * The centered italic heading over a gold diamond rule, shared by every section of the
+ * Monogram landing so the type scale lives in one place.
  */
-export function MonogramSectionHead({
-  numeral,
-  eyebrow,
-  title,
-}: MonogramSectionHeadProps): JSX.Element {
+export function MonogramSectionHead({ eyebrow, title }: MonogramSectionHeadProps): JSX.Element {
   return (
-    <header
-      className="mg-section__head"
-      style={{
-        display: 'grid',
-        gridTemplateColumns: '80px 1fr',
-        gap: 28,
-        alignItems: 'baseline',
-        marginBottom: 48,
-        paddingBottom: 16,
-        borderBottom: `1px solid ${monogramColors.ink}`,
-      }}
-    >
-      <MonogramSectionFolio numeral={numeral} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <header className="mg-section__head" style={{ textAlign: 'center', marginBottom: 32 }}>
+      {eyebrow && (
         <span
           style={{
+            display: 'block',
             fontFamily: MONOGRAM_BODY_FAMILY,
-            fontSize: 11,
-            fontWeight: 500,
-            letterSpacing: '0.32em',
-            textTransform: 'uppercase',
+            fontSize: 15,
+            fontWeight: 700,
             color: monogramColors.bronze,
           }}
         >
           {eyebrow}
         </span>
-        <h2
-          style={{
-            fontFamily: MONOGRAM_DISPLAY_FAMILY,
-            fontSize: 44,
-            letterSpacing: '-0.015em',
-            color: monogramColors.ink,
-            margin: 0,
-            lineHeight: 1.1,
-            fontWeight: 400,
-          }}
-        >
-          {title}
-        </h2>
-      </div>
+      )}
+      <h2
+        style={{
+          fontFamily: MONOGRAM_DISPLAY_FAMILY,
+          fontStyle: 'italic',
+          fontWeight: 500,
+          fontSize: 'clamp(26px, 6vw, 34px)',
+          color: monogramColors.ink,
+          margin: '4px 0 0',
+          lineHeight: 1.2,
+        }}
+      >
+        {title}
+      </h2>
+      <MonogramGoldRule />
     </header>
   );
 }

@@ -40,9 +40,10 @@ describe('MonogramEntryReceived', () => {
     expect(screen.getByText('Bexar County Kennel Club')).toBeInTheDocument();
   });
 
-  it('displays show name and date range as the byline', () => {
+  it('displays the show name and date range', () => {
     render(<MonogramEntryReceived {...BASE_PROPS} />);
-    expect(screen.getByText(/Spring Scent Work Trial · 12–14 June 2026/)).toBeInTheDocument();
+    expect(screen.getByText('Spring Scent Work Trial')).toBeInTheDocument();
+    expect(screen.getByText('12–14 June 2026')).toBeInTheDocument();
   });
 
   it('renders the dog registered name', () => {
@@ -52,12 +53,12 @@ describe('MonogramEntryReceived', () => {
 
   it('renders the dog call name in quotes when provided', () => {
     render(<MonogramEntryReceived {...BASE_PROPS} />);
-    expect(screen.getByText(/called.+Pointe/)).toBeInTheDocument();
+    expect(screen.getByText(/“Pointe”/)).toBeInTheDocument();
   });
 
   it('omits the call-name line when null', () => {
     render(<MonogramEntryReceived {...BASE_PROPS} dogs={[{ ...DOG, callName: null }]} />);
-    expect(screen.queryByText(/called/)).toBeNull();
+    expect(screen.queryByText(/“/)).toBeNull();
   });
 
   it('renders the class summary line', () => {
@@ -108,15 +109,16 @@ describe('MonogramEntryReceived', () => {
     expect(screen.getByText(/we will email you a full confirmation/)).toBeInTheDocument();
   });
 
-  it('derives initials from the club name when monogramLetters is not supplied', () => {
+  it("sets the club's initials in the ring when it has no logo", () => {
     render(<MonogramEntryReceived {...BASE_PROPS} />);
-    // Bexar County Kennel Club → "BCK"
-    expect(screen.getByText('BCK')).toBeInTheDocument();
+    // Bexar County Kennel Club → "BCKC"
+    expect(screen.getByTestId('monogram-ring')).toHaveTextContent('BCKC');
   });
 
-  it('honors an explicit monogramLetters override', () => {
-    render(<MonogramEntryReceived {...BASE_PROPS} monogramLetters="X" />);
-    expect(screen.getByText('X')).toBeInTheDocument();
+  it("shows the club's logo in place of the initials", () => {
+    render(<MonogramEntryReceived {...BASE_PROPS} logoUrl="https://example.org/logo.png" />);
+    expect(screen.getByRole('img', { name: 'Bexar County Kennel Club logo' })).toBeInTheDocument();
+    expect(screen.queryByTestId('monogram-ring')).toBeNull();
   });
 
   it('scopes its styles under [data-monogram]', () => {

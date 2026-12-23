@@ -10,7 +10,7 @@
  */
 
 export const MONOGRAM_GOOGLE_FONTS_HREF =
-  'https://fonts.googleapis.com/css2?family=Italiana&family=Bodoni+Moda:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Crimson+Pro:ital,wght@0,400;0,500;1,400;1,500&display=swap';
+  'https://fonts.googleapis.com/css2?family=Italiana&family=Bodoni+Moda:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Crimson+Pro:ital,wght@0,400;0,500;0,700;1,400;1,500&display=swap';
 
 /**
  * Monogram display family — used exclusively for the embossed letters and

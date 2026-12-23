@@ -1,10 +1,4 @@
-/**
- * exhibitor-ux-remediation: the Venue meta cell showed "To be announced" even when the
- * show's street address was known and already rendered elsewhere on the same
- * page (MonogramFooter) — venueName/venueCity are separate structured fields
- * that are simply never populated. Falls back to the address instead of
- * contradicting the rest of the page.
- */
+/** The Monogram hero's venue cell and its decorative initials layer. */
 import { describe, it, expect } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
@@ -23,36 +17,17 @@ const baseProps = {
   classesHref: null,
 };
 
-describe('Monogram HeroBlock — venue fallback', () => {
-  it('shows the street address when no structured venue name/city is set', () => {
-    render(
-      <HeroBlock
-        {...baseProps}
-        venueName={null}
-        venueCity={null}
-        venueAddress="100 Dog Show Lane, Tulsa, OK 74101"
-      />
-    );
+describe('Monogram HeroBlock — venue', () => {
+  it('shows the venue with its detail lines', () => {
+    render(<HeroBlock {...baseProps} venue="Tulsa, OK" venueDetail={['Expo Hall']} />);
 
-    expect(screen.getByText('100 Dog Show Lane, Tulsa, OK 74101')).toBeInTheDocument();
+    expect(screen.getByText('Tulsa, OK')).toBeInTheDocument();
+    expect(screen.getByText('Expo Hall')).toBeInTheDocument();
     expect(screen.queryByText('To be announced')).not.toBeInTheDocument();
   });
 
-  it('prefers the structured venue name/city over the address when both are set', () => {
-    render(
-      <HeroBlock
-        {...baseProps}
-        venueName="Expo Hall"
-        venueCity="Tulsa, OK"
-        venueAddress="100 Dog Show Lane, Tulsa, OK 74101"
-      />
-    );
-
-    expect(screen.getByText('Expo Hall · Tulsa, OK')).toBeInTheDocument();
-  });
-
-  it('falls back to To be announced only when neither structured venue nor address is known', () => {
-    render(<HeroBlock {...baseProps} venueName={null} venueCity={null} venueAddress={null} />);
+  it('says To be announced when no venue is known', () => {
+    render(<HeroBlock {...baseProps} venue={null} />);
 
     expect(screen.getByText('To be announced')).toBeInTheDocument();
   });
@@ -65,9 +40,7 @@ describe('Monogram HeroBlock — decorative monogram is out of flow', () => {
   // in normal flow. In flow it pushed the hero to ~1554px and dropped the CTA
   // far below the fold on short landscape tablets.
   it('wraps the monogram in an aria-hidden .mg-hero__monogram layer, not the glyph itself', () => {
-    const { container } = render(
-      <HeroBlock {...baseProps} venueName="Expo Hall" venueCity="Tulsa, OK" />
-    );
+    const { container } = render(<HeroBlock {...baseProps} venue="Tulsa, OK" />);
 
     const monoLayer = container.querySelector('.mg-hero__monogram');
     expect(monoLayer).not.toBeNull();

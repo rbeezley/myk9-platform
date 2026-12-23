@@ -28,7 +28,6 @@ export function JudgesSection({ judges, trialsCount }: JudgesSectionProps) {
   return (
     <section className="mg-section" id="judges">
       <MonogramSectionHead
-        numeral="iii"
         eyebrow="The judges"
         title={
           <>

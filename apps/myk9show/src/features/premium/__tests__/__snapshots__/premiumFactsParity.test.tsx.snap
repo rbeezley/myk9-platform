@@ -2372,20 +2372,39 @@ exports[`premium PDF facts parity (8 styles) > monogram prints the same facts fo
 "--- page 1 ---
 Style: Monogram
 TC
-AKC · Premium List
+TC
 Test Club
+Official Premium List
 Spring Scent Trial
+An A.K.C. Licensed Trial · 2 trials
 June 1, 2026 – June 2, 2026
 123 Main St, Tulsa, OK 74101
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Classes offered
+Interior
+Container
+Vehicle
+Advanced, Novice, Excellent, Master
+Enter online at myk9show.com
 --- page 2 ---
 Style: Monogram
+TC
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -2420,6 +2439,7 @@ bob@test.com
 Phone
 (918) 555-0001
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -2444,6 +2464,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -2491,20 +2512,39 @@ exports[`premium PDF facts parity (8 styles) > monogram prints the same facts fo
 "--- page 1 ---
 Style: Monogram
 TC
-UKC · Premium List
+TC
 Test Club
+Official Premium List
 Spring Scent Trial
+A UKC Licensed Nosework Trial · 2 trials
 June 1, 2026 – June 2, 2026
 123 Main St, Tulsa, OK 74101
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Classes offered
+Interior
+Container
+Vehicle
+Advanced, Novice, Excellent, Master
+Enter online at myk9show.com
 --- page 2 ---
 Style: Monogram
+TC
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -2535,6 +2575,7 @@ bob@test.com
 Phone
 (918) 555-0001
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -2559,6 +2600,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -2593,18 +2635,25 @@ exports[`premium PDF facts parity (8 styles) > monogram prints the same facts fo
 "--- page 1 ---
 Style: Monogram
 BS
-AKC · Premium List
+BS
 the host club
+Official Premium List
 Bare Show
+An A.K.C. Licensed Trial
 June 1, 2026
 Venue to be announced
+Enter online at myk9show.com
 --- page 2 ---
 Style: Monogram
+BS
+Bare Show
+Premium List · June 1, 2026
 Entry Information
-$—
-Pre-Entry Fee
+Pre-entry fee
+Not listed
+per dog, per class
+Accepted payment
 Credit/Debit Card
-Accepted Payment
 Entry Method
 Online entries via myK9Show
  
@@ -2631,20 +2680,39 @@ exports[`premium PDF facts parity (8 styles) > monogram prints the same facts wi
 "--- page 1 ---
 Style: Monogram
 TC
-AKC · Premium List
+TC
 Test Club
+Official Premium List
 Spring Scent Trial
+An A.K.C. Licensed Trial · 2 trials
 June 1, 2026 – June 2, 2026
 123 Main St, Tulsa, OK 74101
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Classes offered
+Interior
+Container
+Vehicle
+Advanced, Novice, Excellent, Master
+Enter online at myk9show.com
 --- page 2 ---
 Style: Monogram
+TC
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -2679,6 +2747,7 @@ bob@test.com
 Phone
 (918) 555-0001
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -2703,6 +2772,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -3679,22 +3749,34 @@ Edition · 2026"
 exports[`premium public page facts parity (8 styles) > monogram prints the same facts for a published show 1`] = `
 "TC
 Test Club
-Enter this show
+Particulars
+Classes
+The venue
 TC
-An A.K.C. Licensed Trial · 1 Trial · Jun 1–2
-Spring Scent Trial
 An A.K.C. Licensed Trial · 1 Trial
-Dates
-Jun 1–2
-Closes
-May 15 at 11:59 PM
-Limit
+Spring Scent Trial
+June 1 & 2, 2026
+Entry fee
+$20.00
+per dog, per class · $25.00 day of
+Entries close
+May 15
+11:59 PM EDT
+Entry limit
 Limits apply per day
 Venue
 123 Main St, Tulsa, OK 74101
-1475
-See classes first
-ii
+Directions
+Enter this show
+See classes
+Interior, Container
+Entries are open
+Classes and judges
+· Mon, Jun 1
+Interior
+Advanced
+Container
+Novice A
 Trial particulars
 facts & figures
 License
@@ -3715,12 +3797,10 @@ Day-of entry
 $25.00
 Scouting the Trial Location
 It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
-iv
 The roster
 slowly
 —
 Entry count unavailable
-v
 Plan your weekend
 &
 day
@@ -3735,12 +3815,6 @@ La Quinta
 100 Hotel Rd · 9181112222
 Motel 6
 200 Inn Rd
-Classes offered
-· Mon, Jun 1
-Interior
-Advanced
-Container
-Novice A
 TC
 Test Club"
 `;

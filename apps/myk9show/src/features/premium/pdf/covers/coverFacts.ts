@@ -43,7 +43,7 @@ export function trialCountLabel({ facts }: CoverContext): string {
 }
 
 /** An embedded PNG or JPEG is the only logo a PDF can be sure to draw. */
-export function coverLogo({ data }: CoverContext): string | null {
+export function coverLogo({ data }: Pick<CoverContext, 'data'>): string | null {
   const url = data.club?.logoUrl ?? '';
   return /^data:image\/(png|jpe?g);/i.test(url) ? url : null;
 }

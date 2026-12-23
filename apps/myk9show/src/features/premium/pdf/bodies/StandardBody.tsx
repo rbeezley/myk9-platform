@@ -6,6 +6,7 @@ import { Page, Text, View } from '@react-pdf/renderer';
 import type { GeneratedPremium } from '../../../../types/premium-types';
 import { buildStyles, resolveTokens } from '../pdfStyles';
 import { FeeBoxes, RunningHeader } from './inside';
+import { MonogramRunningHeader } from './MonogramRunningHeader';
 import { SectionDivider } from '../SectionDivider';
 import { PdfFooter } from '../PdfFooter';
 import { buildPremiumFacts } from '../../premiumFacts';
@@ -70,8 +71,9 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
     <Page size="LETTER" style={s.page}>
       <PdfFooter style={data.style} color={t.secondaryColor} />
       {data.style === 'magazine' && <RunningHeader facts={f} tokens={t} />}
+      {data.style === 'monogram' && <MonogramRunningHeader data={data} facts={f} tokens={t} />}
       <Text style={s.sectionTitle}>Entry Information</Text>
-      {data.style === 'magazine' ? (
+      {data.style === 'magazine' || data.style === 'monogram' ? (
         <FeeBoxes facts={f} tokens={t} />
       ) : (
         <View style={s.pullQuoteRow}>
@@ -246,7 +248,12 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
         <View key={i} style={s.trialBlock}>
           {/* A trial's name, date and event number never sit alone at a page bottom. */}
           <View wrap={false} minPresenceAhead={90}>
-            <Text style={s.trialTitle}>{trial.name}</Text>
+            <Text style={s.trialTitle}>
+              {data.style === 'monogram' && (
+                <Text style={{ fontStyle: 'italic', color: t.secondaryColor }}>{`${i + 1}  `}</Text>
+              )}
+              {data.style === 'monogram' ? <Text>{trial.name}</Text> : trial.name}
+            </Text>
             <View style={s.row}>
               <Text style={s.label}>Date</Text>
               <Text style={s.value}>

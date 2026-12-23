@@ -57,6 +57,8 @@ export interface LandingJudge {
   trials: string[];
   /** Raw trial numbers this judge sits, in trial order (for "TRIALS 01 · 02" chip labels). */
   trialNumbers?: Array<number | string>;
+  /** The same trials by id, for rows keyed on the trial. */
+  trialIds?: string[];
   elements: string[];
 }
 
@@ -397,6 +399,7 @@ export function buildLandingData(
       city,
       trials: judgeTrialLabels([...assigned.values()]),
       trialNumbers: [...assigned.values()].map(trial => trial.trialNumber),
+      trialIds: [...assigned.keys()],
       elements: [],
     })
   );

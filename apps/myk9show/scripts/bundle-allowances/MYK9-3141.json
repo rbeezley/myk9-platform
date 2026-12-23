@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3141",
-  "kb": 8,
-  "reason": "The What's new page is a new screen: a lazy page chunk plus its bundled list, which must be precached to read offline. Measured 12,904.5 KB against a 12,902 KB ceiling on 2026-12-22; the rest is headroom for the next entries."
-}

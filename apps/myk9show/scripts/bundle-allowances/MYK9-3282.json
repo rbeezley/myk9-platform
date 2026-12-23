@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3282",
+  "kb": 8,
+  "reason": "The move-all-trials view in Edit show is new UI (preview tables, blockers and warnings) with no existing screen to reuse; the build measured 5.2 KB over."
+}

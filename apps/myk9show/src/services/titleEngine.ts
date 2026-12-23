@@ -10,6 +10,7 @@ import type { ManualResult } from '@/types/manual-result-types';
 import type { LevelsForElements } from '@/features/registries/elementLevels';
 import { resolveConfiguredRegistryId } from '@/features/registries/helpers';
 import type { RegistryId } from '@/features/registries/types';
+import { dropRepeatedHandEntries, onePerTrial, type ElementLegProgress } from './titleLegRules';
 
 // ========================================
 // TYPES
@@ -50,6 +51,8 @@ export interface TitleProgressResult {
   prerequisiteMet: boolean;
   isSuperseded: boolean;
   legs: QualifyingLeg[];
+  /** Titles that need legs in each of several elements (UKC champions): where each stands. */
+  elementProgress?: ElementLegProgress[];
   sortOrder: number;
 }
 
@@ -113,31 +116,6 @@ export function legCountsForTemplate(
   return (
     !!leg.registry_id && leg.registry_id === resolveConfiguredRegistryId(template.organization)
   );
-}
-
-// ========================================
-// ONE PASS PER TRIAL
-// ========================================
-
-function showDayKey(leg: QualifyingLeg): string {
-  return `${leg.trial_date}::${leg.show_name.trim().toLowerCase()}`;
-}
-
-/**
- * MYK9-3387: keep one pass from each trial. A platform run names its trial. A hand entry does
- * not, so each one stands for its own trial (a dog runs a class once per trial), unless it
- * repeats a run myK9 already scored at that show on that day.
- */
-function onePerTrial(legs: QualifyingLeg[]): QualifyingLeg[] {
-  const scoredDays = new Set(legs.filter(l => l.source === 'platform').map(showDayKey));
-  const seenTrials = new Set<string>();
-  return legs.filter(leg => {
-    if (leg.source === 'manual') return !scoredDays.has(showDayKey(leg));
-    const trial = leg.trial_id ?? leg.id;
-    if (seenTrials.has(trial)) return false;
-    seenTrials.add(trial);
-    return true;
-  });
 }
 
 // ========================================
@@ -283,15 +261,20 @@ export function computeTitleProgress(
     const isMultiElement = title.required_elements.length > 1;
 
     let matchingLegs: QualifyingLeg[] = [];
+    let elementProgress: ElementLegProgress[] | undefined;
 
     if (isMultiElement) {
       // Multi-element titles with legs (UKC champions/grand champions)
-      // Count total Qs across ALL required elements at the inferred level
-      for (const element of title.required_elements) {
-        const key = `${element}::${inferredLevel}`;
-        const bucket = legIndex.get(key) || [];
-        matchingLegs = matchingLegs.concat(bucket);
-      }
+      // MYK9-3388: each element needs its own share of the legs; extras in one element
+      // never make up for another (UKC Nosework Ch. 5 §5 and §6).
+      const perElement = Math.ceil(title.required_legs / title.required_elements.length);
+      elementProgress = title.required_elements.map(element => {
+        let bucket = legIndex.get(`${element}::${inferredLevel}`) || [];
+        if (distinctTrials) bucket = dropRepeatedHandEntries(bucket);
+        const counted = bucket.slice(0, perElement);
+        matchingLegs = matchingLegs.concat(counted);
+        return { element, earned: counted.length, required: perElement };
+      });
       matchingLegs.sort((a, b) => a.trial_date.localeCompare(b.trial_date));
     } else if (title.required_elements.length === 1) {
       // Single-element: element/elite/continuation
@@ -327,6 +310,7 @@ export function computeTitleProgress(
       prerequisiteMet: true, // Will be updated in step 5
       isSuperseded: false, // Will be updated in step 6
       legs: matchingLegs.slice(0, isEarned ? title.required_legs : matchingLegs.length),
+      ...(elementProgress && { elementProgress }),
       sortOrder: title.sort_order,
     });
   }

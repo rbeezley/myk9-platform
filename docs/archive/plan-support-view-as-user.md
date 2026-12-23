@@ -1,6 +1,6 @@
 # Support: the account summary on the ticket (MYK9-2399)
 
-> **Status:** Active
+> **Status:** Complete
 
 Tracking: MYK9-2399. Later step: MYK9-3417 (full "View as user" screens, post-launch).
 

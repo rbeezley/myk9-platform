@@ -1,4 +1,4 @@
-import { useShowWaitlist } from '@/features/_shared/landing/showWaitlistContext';
+import { useShowWaitlist, WAITLIST_SENTENCE } from '@/features/_shared/landing/showWaitlistContext';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import type { HeritageLandingData } from '@/features/heritage/landing/types';
@@ -135,7 +135,7 @@ export function FinalCta({
           </h2>
           <p className="hd-final-sub">
             {canEnterOnline && waitlist ? (
-              'The show is full. You can still join the waitlist through myK9Show until the closing date.'
+              `The show is full. ${WAITLIST_SENTENCE}`
             ) : canEnterOnline ? (
               <>
                 {data.entryLimit ? `Entry limit: ${formatEntryLimit(data.entryLimit)}. ` : ''}

@@ -94,6 +94,8 @@ describe.each(STYLES)('%s public page for a full show (MYK9-3368)', (style, Page
     const { container } = render(page(true));
 
     expect(container.textContent).not.toMatch(ORDINARY_ENTRY);
+    // Only the server knows when the waitlist stops; no copy may promise it until a date.
+    expect(container.textContent).not.toMatch(/join the waitlist[^.]{0,80}closing date/i);
     const names = enterLinks(container);
     expect(names.length).toBeGreaterThan(0);
     expect(new Set(names)).toEqual(new Set(['Join the waitlist']));

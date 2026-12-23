@@ -11,6 +11,8 @@ export const ShowFullStateContext = createContext<ShowFullState>('open');
 
 export const WAITLIST_CTA_LABEL = 'Join the waitlist';
 export const WAITLIST_STATUS_LABEL = 'Full: waitlist open';
+/** Says nothing about how long: the server can close the waitlist before entries close. */
+export const WAITLIST_SENTENCE = 'You can still join the waitlist.';
 
 export function useShowWaitlist(): boolean {
   return useContext(ShowFullStateContext) === 'waitlist';

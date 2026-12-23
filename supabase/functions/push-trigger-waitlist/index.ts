@@ -21,6 +21,7 @@ import {
   type WaitlistDeliveryChannel,
   type WaitlistNotificationEventType,
 } from './waitlistNotification.ts';
+import { isShowClubApproved } from '../_shared/clubApproval.ts';
 
 interface WebhookPayload {
   event_id: string;
@@ -68,7 +69,11 @@ interface ClassContext {
     name: string | null;
     date: string | null;
     timezone: string | null;
-    show: { id: string; name: string | null } | null;
+    show: {
+      id: string;
+      name: string | null;
+      clubs?: { authorized_at?: string | null } | null;
+    } | null;
   } | null;
 }
 
@@ -142,7 +147,8 @@ handle<WebhookPayload>(
       });
 
       const channels: WaitlistDeliveryChannel[] = [];
-      if (!claimed.email_sent_at) {
+      // MYK9-3435: no show mail for a club that is not approved; the push still goes.
+      if (!claimed.email_sent_at && isShowClubApproved(context.entryClass.trial?.show?.clubs)) {
         channels.push({
           name: 'email' as const,
           deliver: () =>
@@ -222,7 +228,9 @@ async function loadContext(supabase: SupabaseClient, waitlistEntryId: string) {
   const [classResult, exhibitorResult, dogResult] = await Promise.all([
     supabase
       .from('classes')
-      .select('name, trial:trial_id(name, date, timezone, show:show_id(id, name))')
+      .select(
+        'name, trial:trial_id(name, date, timezone, show:show_id(id, name, clubs(authorized_at)))'
+      )
       .eq('id', typedWaitlist.class_id)
       .single(),
     supabase

@@ -36,10 +36,11 @@ function useServerAllows(write: string, question: () => Promise<boolean>): boole
     queryKey: ['approval-gated-write', write, userWithRoles?.id ?? null],
     queryFn: question,
     enabled,
-    staleTime: 5 * 60_000,
     retry: false,
-    // Ask again on focus until the answer is yes, so an approval shows without a reload.
-    refetchOnWindowFocus: query => (query.state.data === true ? false : 'always'),
+    // Always ask again: approval can arrive, or be revoked, while the app is open.
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
   });
   return !enabled || data === true;
 }

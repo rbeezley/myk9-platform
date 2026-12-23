@@ -146,6 +146,15 @@ BEGIN
   IF NOT pg_temp.refused(format(move, other_person)) THEN
     RAISE EXCEPTION 'FAIL founder moved a dog onto another person';
   END IF;
+  -- Naming another person as an official would show their contact details.
+  IF NOT pg_temp.refused(format('SELECT public.grant_show_official(%L, ''chairman'', %L)',
+                               other_person, '00000000-0000-0000-0000-000003435d01')) THEN
+    RAISE EXCEPTION 'FAIL founder named another person as an official';
+  END IF;
+  IF pg_temp.refused(format('SELECT public.grant_show_official(%L, ''chairman'', %L)',
+                           typed_person, '00000000-0000-0000-0000-000003435d01')) THEN
+    RAISE EXCEPTION 'FAIL founder cannot name a person she typed in as an official';
+  END IF;
   -- Judge records.
   IF NOT pg_temp.refused(format(judge, typed_person, 'MYK9-3435-F')) THEN
     RAISE EXCEPTION 'FAIL founder wrote a judge qualification';

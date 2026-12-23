@@ -52,7 +52,8 @@ handle<JudgeRecordPayload>(
       )
     );
     if (!authorized) throw new HttpError(403, 'Forbidden: show manager role required.');
-    if (body.action !== 'preview') assertClubApproved(show.clubs);
+    // The preview too: it returns the judge's address and delivery history (MYK9-3435).
+    assertClubApproved(show.clubs);
 
     return body.action === 'preview'
       ? await previewJudgeRecord(supabase, show, body)

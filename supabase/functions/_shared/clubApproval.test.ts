@@ -19,6 +19,7 @@ const SHOW_MAIL_GATES = [
   'send-targeted-message/targeted-message-handler.ts',
   'send-judge-record/index.ts',
   'deliver-trial-packet/index.ts',
+  'push-trigger-waitlist/index.ts',
 ];
 
 describe('club approval before show mail (MYK9-3435)', () => {
@@ -47,7 +48,7 @@ describe('club approval before show mail (MYK9-3435)', () => {
 
   it.each(SHOW_MAIL_GATES)('%s asks', file => {
     const source = readFileSync(resolve(functionsDir, file), 'utf8');
-    expect(source).toMatch(/assert(ClubApproved|ReceiptAllowed)\(/);
+    expect(source).toMatch(/(assert(ClubApproved|ReceiptAllowed)|isShowClubApproved)\(/);
   });
 
   it('the packet show loader, which two of them use, reads the approval', () => {

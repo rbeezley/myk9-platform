@@ -696,6 +696,100 @@ AS $$
     JOIN claimed k ON k.show_id = d.show_id AND k.auth_user_id = d.auth_user_id;
 $$;
 
+CREATE OR REPLACE FUNCTION public.grant_show_official(
+  p_person_id uuid,
+  p_role_name text,
+  p_show_id uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_club_id           uuid;
+  v_existing_id       uuid;
+  v_caller_auth       uuid;
+  v_caller_person_id  uuid;
+BEGIN
+  v_caller_auth := auth.uid();
+  IF v_caller_auth IS NULL THEN
+    RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  IF p_role_name NOT IN ('secretary', 'chairman', 'steward') THEN
+    RAISE EXCEPTION 'role "%" cannot be granted via grant_show_official — only secretary, chairman, steward allowed', p_role_name
+      USING ERRCODE = '22023';
+  END IF;
+
+  SELECT s.club_id INTO v_club_id FROM public.shows s WHERE s.id = p_show_id;
+  IF v_club_id IS NULL THEN
+    RAISE EXCEPTION 'show not found' USING ERRCODE = '22023';
+  END IF;
+
+  -- Unchanged from migration 146, and still the right check even though this now only
+  -- writes a label: who appears on a club's paperwork is the club's business.
+  -- is_show_official() stays excluded — letting an official name others would let a
+  -- steward escalate a third party.
+  IF NOT (
+    public.is_site_admin()
+    OR public.is_club_admin(v_club_id)
+    OR public.is_trial_secretary(v_club_id)
+  ) THEN
+    RAISE EXCEPTION 'not authorized to grant officials on this show' USING ERRCODE = '42501';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM public.people WHERE id = p_person_id) THEN
+    RAISE EXCEPTION 'person not found' USING ERRCODE = '22023';
+  END IF;
+
+  -- MYK9-3435: an official's contact details show on the show, so naming one needs the same
+  -- right as writing for them.
+  IF public.may_write_for_person(p_person_id) IS NOT TRUE THEN
+    RAISE EXCEPTION 'You can only name yourself or a person you added until myK9Show approves your club.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT id INTO v_caller_person_id
+  FROM public.people WHERE auth_user_id = v_caller_auth;
+
+  INSERT INTO public.show_officials (show_id, person_id, role, created_by)
+  VALUES (p_show_id, p_person_id, p_role_name, v_caller_person_id)
+  ON CONFLICT (show_id, person_id, role) DO UPDATE
+    SET created_by = EXCLUDED.created_by
+  RETURNING id INTO v_existing_id;
+
+  -- A steward is the exception, and it is not a paperwork exception: naming
+  -- someone steward of a show is a ring assignment that has always granted
+  -- operational access, MYK9-114 pins it, and both callers of this RPC
+  -- (ShowOfficialsEditor and the creation wizard's grantShowOfficials) offer
+  -- the role. Only secretary and chairman become label-only here.
+  IF p_role_name = 'steward' THEN
+    INSERT INTO public.user_roles (user_id, role_id, show_id, club_id, is_active, granted_by, auth_user_id)
+    SELECT p_person_id, r.id, p_show_id, v_club_id, true, v_caller_person_id, pe.auth_user_id
+    FROM public.roles r
+    CROSS JOIN LATERAL (SELECT auth_user_id FROM public.people WHERE id = p_person_id) pe
+    WHERE r.name = 'steward'
+      AND NOT EXISTS (
+        SELECT 1 FROM public.user_roles ur
+        WHERE ur.user_id = p_person_id
+          AND ur.role_id = r.id
+          AND ur.show_id = p_show_id
+      );
+
+    UPDATE public.user_roles ur
+    SET is_active = true
+    FROM public.roles r
+    WHERE r.id = ur.role_id
+      AND r.name = 'steward'
+      AND ur.user_id = p_person_id
+      AND ur.show_id = p_show_id;
+  END IF;
+
+  RETURN v_existing_id;
+END;
+$$;
+
 -- The grants each replaced function already had, stated again (CREATE OR REPLACE keeps them).
 REVOKE ALL ON FUNCTION public.is_trial_secretary(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.is_trial_secretary(uuid) TO anon, authenticated, service_role;
@@ -715,6 +809,9 @@ REVOKE ALL ON FUNCTION public.add_club_admin_by_email(uuid, text) FROM PUBLIC, a
 GRANT EXECUTE ON FUNCTION public.add_club_admin_by_email(uuid, text) TO authenticated, service_role;
 REVOKE ALL ON FUNCTION public.claim_club_follow_alerts(integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_club_follow_alerts(integer) TO service_role;
+
+REVOKE ALL ON FUNCTION public.grant_show_official(uuid, text, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.grant_show_official(uuid, text, uuid) TO authenticated, service_role;
 
 NOTIFY pgrst, 'reload schema';
 

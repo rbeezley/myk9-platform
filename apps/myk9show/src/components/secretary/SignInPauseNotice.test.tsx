@@ -75,12 +75,12 @@ describe('SignInPauseNotice', () => {
     expect(success).not.toHaveBeenCalled();
   });
 
-  it('offers no button once the daily lifts are used', async () => {
+  it('offers no button when no lifts are available', async () => {
     invoke.mockResolvedValue(reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 0 }));
 
     render(<SignInPauseNotice showId="show-1" />);
 
-    expect(await screen.findByText(/can't be lifted again today/)).toBeInTheDocument();
+    expect(await screen.findByText(/No lifts are available right now/)).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

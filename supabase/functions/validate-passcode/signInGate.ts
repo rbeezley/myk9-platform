@@ -101,6 +101,7 @@ export async function attemptSignIn(args: SignInGateArgs): Promise<SignInGateRes
 
   const scope = row.blocked_scope === 'device' ? 'device' : 'network';
   if (scope === 'network') {
+    // One open alert per network per day. Resolving it lets a pause that goes on alert again.
     const day = (args.now?.() ?? new Date()).toISOString().slice(0, 10);
     await alertOnce(args, {
       source: 'validate-passcode',

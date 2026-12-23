@@ -38,7 +38,7 @@ const paused = (scope: 'device' | 'network') => ({
 });
 
 describe('attemptSignIn', () => {
-  it('answers a paused network with the true wait and alerts once a day', async () => {
+  it('answers a paused network with the true wait and raises an alert keyed by network and day', async () => {
     const { gate, persistAlert } = run({ data: [row], error: null });
 
     expect(await gate).toEqual(paused('network'));

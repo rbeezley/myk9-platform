@@ -93,7 +93,7 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
             {lifting ? 'Allowing…' : 'Allow sign-ins again'}
           </Button>
         ) : (
-          <p>This pause can't be lifted again today. It ends on its own.</p>
+          <p>No lifts are available right now. The pause ends on its own.</p>
         )}
       </AlertDescription>
     </Alert>

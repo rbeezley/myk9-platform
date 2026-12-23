@@ -21,7 +21,7 @@
  * Any doubt refuses (fail closed): an untagged, `[code]`, location-first or JSON
  * finding, a P0 or P1, a missing or non-`none` Sensitive line, an unfinished or
  * missing latest round, fewer than three finished rounds, a latest round whose
- * coverage starts after the PR's merge base, an edited review comment, or an
+ * coverage starts after the PR's merge base, any edited trusted comment, or an
  * unreadable comment list.
  */
 import { execFileSync } from 'node:child_process';
@@ -87,8 +87,6 @@ interface RoundRecord {
   finished: boolean;
   /** Where the finished review's coverage starts (line 2), when it says. */
   from?: string;
-  /** The comment changed after it was posted; the wrappers never edit. */
-  edited: boolean;
   withdrawal: boolean;
   /** The reviewer's verdict text (for a gate line, its <details> block). */
   verdict: string;
@@ -100,11 +98,10 @@ const COVERAGE = /^Coverage: complete from ([0-9a-f]{7,40})$/;
 const WITHDRAWAL = /^\d+ findings?, not addressed$/;
 const DETAILS_VERDICT = /```text\n([\s\S]*?)\n```/;
 
-function roundRecord({ body, createdAt, updatedAt }: GateComment): RoundRecord | undefined {
+function roundRecord({ body }: GateComment): RoundRecord | undefined {
   const lines = body.replace(/\r\n/g, '\n').split('\n');
   const from = COVERAGE.exec(lines[1] ?? '')?.[1];
   const finished = from !== undefined;
-  const edited = updatedAt !== undefined && updatedAt !== createdAt;
   const f = FINDINGS_HEAD.exec(lines[0] ?? '');
   if (f) {
     const verdict = lines.slice(2).join('\n');
@@ -114,7 +111,6 @@ function roundRecord({ body, createdAt, updatedAt }: GateComment): RoundRecord |
       head: f[2]!,
       finished,
       from,
-      edited,
       withdrawal: false,
       verdict,
     };
@@ -128,7 +124,6 @@ function roundRecord({ body, createdAt, updatedAt }: GateComment): RoundRecord |
       head: g[2]!,
       finished,
       from,
-      edited,
       withdrawal: WITHDRAWAL.test(g[3]!.trim()),
       verdict,
     };
@@ -157,7 +152,6 @@ export function roundChain(comments: readonly GateComment[]): RoundRecord[] {
       r.withdrawal &&
       prev?.kind === 'findings' &&
       prev.reviewer === r.reviewer &&
-      !r.edited &&
       sameSha(prev.head, r.head);
     return !paired;
   });
@@ -249,10 +243,14 @@ export function openFindings(
       `the PR touches files outside everyday app source and docs, or money, sign-in, security, ringside or offline-data files (${excluded.slice(0, 5).join(', ') || 'no file list'})`
     );
   }
-  const chain = roundChain(input.comments);
-  if (chain.some(r => r.edited)) {
-    return refuse('a Codex/agy review comment on this PR was edited after it was posted');
+  // ANY edited trusted comment, whatever it looks like now: an edit can turn a
+  // review into a comment no header matches, which would silently drop its round.
+  // The wrappers never edit.
+  const edited = (c: GateComment) => c.updatedAt !== undefined && c.updatedAt !== c.createdAt;
+  if (input.comments.filter(commentTrusted).some(edited)) {
+    return refuse('a comment by the owner or a collaborator on this PR was edited');
   }
+  const chain = roundChain(input.comments);
   const finished = chain.filter(r => r.finished);
   const heads = new Set(finished.map(r => r.head.slice(0, 7)));
   if (heads.size < route.minRounds) {

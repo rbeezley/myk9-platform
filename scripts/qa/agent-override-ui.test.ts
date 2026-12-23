@@ -278,11 +278,23 @@ describe('uiOverrideRefusal: gaps from the MYK9-3311 re-review', () => {
     expect(uiOverrideRefusal(input({ coversPr: () => false }))).toMatch(/merge base/);
   });
 
-  it('refuses after any review comment is edited, and keeps posting order', () => {
+  it('refuses after a comment is edited, and keeps posting order', () => {
     const [first, ...rest] = [...earlier, ...latestUi];
     const edited = [...rest, { ...first!, updatedAt: '2026-12-20T09:00:00Z' }];
     expect(uiOverrideRefusal(input({ comments: edited }))).toMatch(/edited/);
     expect(roundChain(edited)[0]!.head).toBe(sha('1').slice(0, 9));
+  });
+
+  it('refuses when an edit hid a review behind a new first line', () => {
+    const money = findings(sha('3'), ['- [P2][code] x', 'Sensitive: fees'], '2026-12-20T00:30:00Z');
+    const hidden = {
+      ...money,
+      body: `Superseded.\n${money.body}`,
+      updatedAt: '2026-12-20T09:00:00Z',
+    };
+    expect(uiOverrideRefusal(input({ comments: [hidden, ...earlier, ...latestUi] }))).toMatch(
+      /edited/
+    );
   });
 
   it.each(['- Sensitive: refunds', '> Sensitive: fees', 'Correction, Sensitive: sign-in'])(

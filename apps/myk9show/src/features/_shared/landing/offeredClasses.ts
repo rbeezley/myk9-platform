@@ -1,4 +1,5 @@
 import { formatTrialLabel } from '@myk9/core';
+import { resolveDisplayDate } from './calendarDate';
 import type { Show, ShowTrial } from '@/types/show-types';
 import { buildClassDisambiguator, type ClassIdentity } from '../classLabel';
 import type { PublicClassState } from './publicFullness';
@@ -55,7 +56,7 @@ export interface OfferedClassesTrial {
 }
 
 /** A class row as it reaches the landing, with only the fields we read. */
-interface ClassLike {
+export interface ClassLike {
   id?: string | null | undefined;
   element?: string | null | undefined;
   level?: string | null | undefined;
@@ -135,12 +136,18 @@ function toLevel(level: string, classes: LevelClasses): OfferedLevel {
     : { level, sections };
 }
 
-function groupTrial(
-  trial: ShowTrial,
-  states: ReadonlyMap<string, PublicClassState>
-): OfferedClassesTrial | null {
-  const classes = (trial.classes ?? []) as ClassLike[];
+/** The fields of a class that decide what it is called in an offered-classes list. */
+export interface LabelledClass<T> {
+  element: string;
+  /** The exhibitor-facing level label (see `levelLabel`); '' when none is stated. */
+  level: string;
+  /** Section letter, '' for an unsplit class. */
+  section: string;
+  source: T;
+}
 
+/** One trial's classes, each with the words that name it. Classes with no element or name drop. */
+export function labelTrialClasses<T extends ClassLike>(classes: readonly T[]): LabelledClass<T>[] {
   // Scoped to this trial: two classes only compete for one label within the
   // trial an exhibitor is reading. A Saturday and a Sunday "Interior Advanced"
   // are already separated by their trial headings.
@@ -153,24 +160,31 @@ function groupTrial(
     }))
   );
 
-  const byElement = new Map<string, Map<string, LevelClasses>>();
-
-  for (const cls of classes) {
+  return classes.flatMap(cls => {
     const element = elementLabel(cls);
-    if (!element) continue;
-
-    const levels = byElement.get(element) ?? new Map<string, LevelClasses>();
-    byElement.set(element, levels);
-
+    if (!element) return [];
     // A class with an element but no level still belongs under that element.
     // '' is the "no level stated" bucket and renders as the element alone.
     const level = levelLabel(cls, element, clean(cls.level) ?? '', disambiguate);
+    return [{ element, level, section: clean(cls.section) ?? '', source: cls }];
+  });
+}
+
+function groupTrial(
+  trial: ShowTrial,
+  states: ReadonlyMap<string, PublicClassState>
+): OfferedClassesTrial | null {
+  const byElement = new Map<string, Map<string, LevelClasses>>();
+
+  for (const { element, level, section, source } of labelTrialClasses(
+    (trial.classes ?? []) as ClassLike[]
+  )) {
+    const levels = byElement.get(element) ?? new Map<string, LevelClasses>();
+    byElement.set(element, levels);
+
     const grouped = levels.get(level) ?? [];
     levels.set(level, grouped);
-    grouped.push({
-      section: clean(cls.section) ?? '',
-      state: cls.id ? states.get(cls.id) : undefined,
-    });
+    grouped.push({ section, state: source.id ? states.get(source.id) : undefined });
   }
 
   if (byElement.size === 0) return null;
@@ -200,6 +214,30 @@ export function buildOfferedClasses(
   return trials
     .map(trial => groupTrial(trial, states))
     .filter((trial): trial is OfferedClassesTrial => trial !== null);
+}
+
+/**
+ * Weekday + short date, e.g. "Sun, Oct 25".
+ *
+ * Routed through `resolveDisplayDate` rather than `new Date(iso)` on purpose:
+ * these columns are `timestamptz` holding midnight UTC for what is really a
+ * calendar day, so naive formatting renders the previous day everywhere behind
+ * UTC. All eight landings shipped that bug once already; the rule lives in
+ * `calendarDate.ts` and this reuses it instead of adding a ninth copy.
+ */
+export function formatTrialDay(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  try {
+    const { date } = resolveDisplayDate(iso);
+    if (Number.isNaN(date.getTime())) return null;
+    return date.toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+  } catch {
+    return null;
+  }
 }
 
 /** Anchor id for the offered-classes section, shared by the link and section. */

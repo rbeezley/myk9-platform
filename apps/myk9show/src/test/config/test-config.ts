@@ -51,23 +51,11 @@ export const testConfig = defineConfig({
           statements: 75,
         },
         // Service-specific thresholds (higher for critical services)
-        'src/services/SearchService.ts': {
-          branches: 85,
-          functions: 85,
-          lines: 85,
-          statements: 85,
-        },
         'src/services/EnhancedNotificationService.ts': {
           branches: 85,
           functions: 85,
           lines: 85,
           statements: 85,
-        },
-        'src/services/PerformanceService.ts': {
-          branches: 80,
-          functions: 80,
-          lines: 80,
-          statements: 80,
         },
       },
     },

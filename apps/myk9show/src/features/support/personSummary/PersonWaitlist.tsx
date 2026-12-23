@@ -2,9 +2,14 @@
  * MYK9-2399: what a caller often means by "my entry is missing" that the entries section cannot
  * show: a place still on a waitlist. A summary only, like the rest of the person summary.
  */
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useNow } from '@/hooks/useNow';
 import { getEntryManagementHref } from '@/features/entry-operations/entryAttentionRoutes';
-import { trialDayLabel } from '@/pages/MyEntriesPage/modules/waitlistOfferState';
+import {
+  getOfferDisplayState,
+  trialDayLabel,
+} from '@/pages/MyEntriesPage/modules/waitlistOfferState';
 import { SummarySection } from './SummarySection';
 import { WAITLIST_CAP, describeWaitlistPlace, usePersonWaitlist } from './usePersonWaitlist';
 
@@ -24,6 +29,18 @@ export function PersonWaitlist({ personId, dogIds, dogsError, onRetryDogs }: Per
   const places = usePersonWaitlist(personId, dogIds);
   const blocked = !!dogsError;
   const total = places.data?.length ?? 0;
+  // As on My Shows: a clock turns a passed claim-by time into "being checked", and a checked
+  // offer is read again until the server says where it stands.
+  const now = new Date(useNow(30_000));
+  const anyChecking = (places.data ?? []).some(
+    place => getOfferDisplayState(place, now) === 'checking'
+  );
+  const { refetch } = places;
+  useEffect(() => {
+    if (!anyChecking) return;
+    const retry = window.setTimeout(() => void refetch(), 30_000);
+    return () => window.clearTimeout(retry);
+  }, [anyChecking, refetch]);
 
   return (
     <SummarySection
@@ -46,7 +63,7 @@ export function PersonWaitlist({ personId, dogIds, dogsError, onRetryDogs }: Per
                   · {place.showName}
                   {trialDayLabel(place) && ` · ${trialDayLabel(place)}`} ·{' '}
                 </span>
-                {describeWaitlistPlace(place)}
+                {describeWaitlistPlace(place, now)}
               </span>
               {place.showId && (
                 <Link

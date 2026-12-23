@@ -68,4 +68,16 @@ describe('TicketAccountSummary (MYK9-2399)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/not the same as having none/);
     expect(screen.queryByText(/no person record yet/)).not.toBeInTheDocument();
   });
+
+  it('reads the owner again on reopening and hides the summary when that read fails', async () => {
+    render(<TicketAccountSummary ticket={ticket} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show account summary' }));
+    expect(await screen.findByTestId('person-summary')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide account summary' }));
+    lookup.result = { data: null, error: { message: 'timeout' } };
+    fireEvent.click(screen.getByRole('button', { name: 'Show account summary' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByTestId('person-summary')).not.toBeInTheDocument();
+    expect(lookup.ownerIds).toEqual(['u1', 'u1']);
+  });
 });

@@ -10,6 +10,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { PersonSummary } from '@/features/support/personSummary/PersonSummary';
+import { FRESH } from '@/features/support/personSummary/usePersonSummary';
 import type { SupportTicket } from '@/features/support/supportTickets';
 
 /**
@@ -20,7 +21,8 @@ function useTicketOwnerPerson(ownerId: string, enabled: boolean) {
   return useQuery({
     queryKey: ['support-ticket-owner-person', ownerId],
     enabled,
-    retry: false,
+    // Read afresh on every opening, like the summary itself.
+    ...FRESH,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('people')
@@ -85,7 +87,8 @@ export function TicketAccountSummary({ ticket }: { ticket: SupportTicket }) {
               This account has no person record yet, so there is nothing to summarize.
             </p>
           )}
-          {owner.data && (
+          {/* Only a successful read: a failed refetch keeps the last data, which may be stale. */}
+          {owner.isSuccess && owner.data && (
             <PersonSummary
               personId={owner.data.id}
               email={owner.data.email ?? ticket.ownerEmail ?? null}

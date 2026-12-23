@@ -75,10 +75,6 @@ const OFFLINE_EXEMPT_PATHS = [
   'services/cacheClearGate.ts',
   // Developer analytics tooling: no screen renders these strings.
   'services/analytics/',
-  // Not mounted by any screen (no importers outside tests); delete rather than reword.
-  'components/common/SyncStatusIndicator.tsx',
-  'hooks/useBackgroundSync.ts',
-  'services/sync/',
 ];
 /**
  * Visible text that keeps an offline word on purpose. Each entry says why; keep this short.

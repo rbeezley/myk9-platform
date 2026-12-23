@@ -28,13 +28,6 @@ function updateResult(
   return useEntryStore.getState().updateResult(entryId, updates, userId);
 }
 
-// Mock the sync service
-vi.mock('@/services/sync/syncService', () => ({
-  syncService: {
-    addToQueue: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
 // Mock the storage adapter
 vi.mock('@/services/database/storage-adapter', () => ({
   getOptimalStorage: vi.fn(() => localStorage),

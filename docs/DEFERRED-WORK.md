@@ -205,7 +205,7 @@ Audited 2026-02-15. All 3 items were already fully implemented (document was sta
 | ~~`apps/myk9show/src/hooks/useEnhancedAuth.ts`~~                         | Deleted, 7 consumers migrated to useAuthContext      |
 | ~~`apps/myk9show/src/services/templates/templateIntegrationExample.ts`~~ | Deleted                                              |
 | ~~`apps/myk9q/src/hooks/useOneHandedMode.ts`~~                           | Deleted, removed from App.tsx                        |
-| `apps/myk9show/src/services/sync/syncService.ts`                         | Kept - 6 active consumers, needs careful refactoring |
+| `apps/myk9show/src/services/sync/syncService.ts`                         | Deleted in MYK9-3392 (no live consumers left)        |
 
 **Phase 8 exclusion audit (2026-02-14):** Deleted 24 dead code files:
 

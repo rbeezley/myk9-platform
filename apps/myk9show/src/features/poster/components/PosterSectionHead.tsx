@@ -1,6 +1,10 @@
 import { type JSX, type ReactNode } from 'react';
-import { POSTER_DISPLAY_FAMILY, POSTER_MONO_FAMILY } from '../fonts';
-import { posterColors, posterSpacing } from '../tokens';
+import {
+  pagePalette as posterColors,
+  POSTER_DISPLAY_FAMILY,
+  POSTER_MONO_FAMILY,
+} from '../landing/pageTheme';
+import { posterSpacing } from '../tokens';
 
 export interface PosterSectionHeadProps {
   /** Folio numeral as a 2-digit string, e.g. "01". */

@@ -8,12 +8,14 @@ import { useQualifyingManualResultsQuery } from '@/hooks/queries/useManualResult
 import { useSportTemplatesQuery, useAllSportTitlesQuery } from '@/hooks/queries/useSportTemplates';
 import {
   computeTitleProgress,
+  legCountsForTemplate,
   mapExhibitorResultToLeg,
   mapManualResultToLeg,
   type QualifyingLeg,
   type TitleProgressResult,
 } from '@/services/titleEngine';
 import { levelResolverForTemplate } from '@/features/registries/elementLevels';
+import { resolveConfiguredRegistryId } from '@/features/registries/helpers';
 
 export function useTitleProgress(dogId: string) {
   const {
@@ -73,17 +75,15 @@ export function useTitleProgress(dogId: string) {
       const sportTitles = allTitles.filter(t => t.sport_template_id === template.id);
       if (sportTitles.length === 0) continue;
 
-      // Filter to legs belonging to this sport. Manual results carry sport_template_id;
-      // platform results don't (they predate per-sport tagging) and are allowed through.
-      const sportLegs = allLegs.filter(
-        leg => !leg.sport_template_id || leg.sport_template_id === template.id
-      );
+      const sportLegs = allLegs.filter(leg => legCountsForTemplate(leg, template));
       // Levels come from the registry config, per element — NOT from `template.levels`, which
       // is only the grid elements' set. UKC "Excellent Handler Discrimination" and AKC
       // "Detective" have no level in that flat column, so titles for those elements could
       // never resolve a level and never counted a leg.
       const levels = levelResolverForTemplate(template, template.levels);
-      const progress = computeTitleProgress(sportLegs, sportTitles, levels);
+      const progress = computeTitleProgress(sportLegs, sportTitles, levels, {
+        distinctTrials: resolveConfiguredRegistryId(template.organization) === 'UKC',
+      });
       if (progress.length > 0) {
         result[template.id] = progress;
       }

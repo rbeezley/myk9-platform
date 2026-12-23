@@ -30,7 +30,7 @@ export function usePosterLandingData(
     });
     const fees = shared.fees.map(fee => ({
       ...fee,
-      sub: fee.label === 'Day-of entry' ? 'per dog, day of show' : 'per dog, per trial',
+      sub: fee.label === 'Day-of entry' ? 'per dog, per class, day of show' : 'per dog, per class',
     }));
 
     return {

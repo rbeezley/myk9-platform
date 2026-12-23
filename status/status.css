@@ -1,0 +1,37 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  background: #f4f4f5;
+  color: #18181b;
+}
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+h1 {
+  font-size: 1.4rem;
+}
+h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.25rem;
+}
+.card {
+  background: #fff;
+  border: 1px solid #d4d4d8;
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+.card.incident {
+  background: #fffbeb;
+  border-color: #f59e0b;
+}
+.message {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.quiet {
+  color: #52525b;
+  font-size: 0.875rem;
+}

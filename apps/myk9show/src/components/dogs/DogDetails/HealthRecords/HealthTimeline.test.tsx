@@ -306,12 +306,6 @@ describe('HealthTimeline filters via the shared list toolkit', () => {
     expect(screen.queryByRole('combobox', { name: 'Year' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /2025/ })).toBeInTheDocument();
   });
-
-  it('omits Type in vaccinations-only mode', () => {
-    render(<HealthTimeline dogId="dog-123" events={events} vaccinationsOnly />);
-
-    expect(screen.queryByRole('combobox', { name: 'Type' })).not.toBeInTheDocument();
-  });
 });
 
 describe('HealthTimeline unknown event type', () => {

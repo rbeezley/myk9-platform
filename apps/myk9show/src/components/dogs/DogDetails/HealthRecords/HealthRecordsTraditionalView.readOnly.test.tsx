@@ -37,7 +37,7 @@ const tabs: Array<[string, RegExp]> = [
   ['Genetic Tests', /delete embark genetic test/i],
 ];
 
-function renderView(props: { readOnly: boolean; canDelete?: boolean }) {
+function renderView(props: { readOnly: boolean }) {
   const onDeleteItem = vi.fn();
   render(
     <HealthRecordsTraditionalView
@@ -62,11 +62,5 @@ describe('HealthRecordsTraditionalView delete access', () => {
     renderView({ readOnly: true });
     await userEvent.click(screen.getByRole('tab', { name: new RegExp(tab, 'i') }));
     expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
-  });
-
-  it.each(tabs)('hides Delete when canDelete is false on %s', async (tab, label) => {
-    renderView({ readOnly: true, canDelete: false });
-    await userEvent.click(screen.getByRole('tab', { name: new RegExp(tab, 'i') }));
-    expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
   });
 });

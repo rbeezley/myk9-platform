@@ -72,6 +72,12 @@ function ResultOrder() {
   return <p>{data ? `order: ${data.map(r => r.id).join(',')}` : 'loading'}</p>;
 }
 
+function ResultRegistries() {
+  const { data } = useExhibitorResults('dog-a');
+  const registries = data?.map(r => `${r.id}=${r.registryId ?? 'none'}`).sort();
+  return <p>{registries ? `registries: ${registries.join(',')}` : 'loading'}</p>;
+}
+
 function ResultsState() {
   const { isLoading, isError, retry } = useExhibitorResults('dog-a');
   return (
@@ -191,6 +197,22 @@ describe('exhibitor scored-result query scope', () => {
     });
     render(<ResultDate />);
     await screen.findByText('2026-09-26');
+  });
+
+  it("carries each trial's registry, null when the trial cannot be read (MYK9-3360)", async () => {
+    mocks.range.mockResolvedValueOnce({
+      data: [
+        { id: 'a', dog_id: 'dog-a', trial_id: 't-ukc' },
+        { id: 'b', dog_id: 'dog-a', trial_id: 't-hidden' },
+      ],
+      error: null,
+    });
+    mocks.trialDates.mockResolvedValueOnce({
+      data: [{ id: 't-ukc', date: '2026-09-25', registry_id: 'UKC' }],
+      error: null,
+    });
+    render(<ResultRegistries />);
+    await screen.findByText('registries: a=UKC,b=none');
   });
 
   it('stays loading until the owned-dog roster resolves', () => {

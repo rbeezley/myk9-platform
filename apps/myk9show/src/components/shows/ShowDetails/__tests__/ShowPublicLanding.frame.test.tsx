@@ -189,6 +189,23 @@ describe('ShowPublicLanding frame (MYK9-1288)', () => {
       expect(screen.queryByRole('region', { name: 'Results' })).not.toBeInTheDocument();
     });
 
+    it('does not promise results for a cancelled show with none released', () => {
+      renderWithClasses(makeShow({ ...past, status: 'cancelled' }), [
+        released('class-b', 'Withheld Interior Master', null),
+      ]);
+
+      expect(screen.queryByRole('region', { name: 'Results' })).not.toBeInTheDocument();
+    });
+
+    it('keeps released result links for a cancelled show', () => {
+      renderWithClasses(makeShow({ ...past, status: 'cancelled' }), [
+        released('class-a', 'Container Novice A', '2020-10-18T20:00:00Z'),
+      ]);
+
+      const region = screen.getByRole('region', { name: 'Results' });
+      expect(within(region).getByRole('link', { name: /Container Novice A/ })).toBeInTheDocument();
+    });
+
     it('shows no results block for an upcoming show', () => {
       renderWithClasses(makeShow({ startDate: '2999-10-17', endDate: '2999-10-18' }), [
         released('class-a', 'Container Novice A', '2020-10-18T20:00:00Z'),

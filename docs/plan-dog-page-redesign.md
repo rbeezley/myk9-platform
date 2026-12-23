@@ -42,6 +42,13 @@ MYK9-3360 (a platform qualifying run counts toward AKC, UKC and ASCA titles at o
 - **Tabs:** Overview, Shows, Titles, Records. Shows stacks Upcoming shows and Results, each with its own Add external button. Titles shows title progress and achievements, with a Statistics button in place of a second tab row.
 - **Old links:** `section=career` and the `tab=` ids open the same content in its new tab.
 
+## Phase 3
+
+- **Overview:** Next show (one card per show, naming the day when it runs several), then recent results. View entry lands on that show in My Shows.
+- **New dog:** the welcome list appears only after a verified read with no entry rows at all.
+- **Retired and deceased:** a note or memorial, View show history in place of Enter a show, Last results. Entries still on the books stay listed.
+- **Secretary:** read-only vaccinations, newest shot of each vaccine, state in words. The old vaccinations-only mode of the health records is removed.
+
 ## Facts checked, 2026-12-22 (read only)
 
 - Live `sport_titles`: AKC Scent Work 49, UKC Nosework 45, ASCA Scent Detection 40. Nothing for Agility or Rally.

@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { fulfillRows } from './helpers/postgrestRoute';
 
@@ -9,7 +13,8 @@ import { fulfillRows } from './helpers/postgrestRoute';
  * `bash scripts/qa/public-style-visual.sh [base-ref]`, which makes the baselines from the base
  * commit and compares this checkout with them on the same machine. Skipped otherwise.
  *
- * Hermetic: every PostgREST read is answered from the fixture below, and the clock is fixed.
+ * Every PostgREST read is answered from the fixture below, the clock is fixed, and each web font
+ * is fetched once and reused, so the only thing that differs between the two runs is the code.
  */
 const STYLES = [
   'monogram',
@@ -111,10 +116,39 @@ function showRow(style: ShowStyle) {
   };
 }
 
+const FONT_CACHE = process.env.PUBLIC_STYLE_FONT_CACHE ?? join(tmpdir(), 'myk9-public-style-fonts');
+
+/**
+ * Google Fonts does not answer the same URL with the same bytes every time, and a face that differs
+ * by hundredths of a pixel moves whole words. So the first answer is kept and replayed.
+ */
+async function fromFontCache(route: Route) {
+  const key = createHash('sha1').update(route.request().url()).digest('hex');
+  const file = join(FONT_CACHE, key);
+  if (!existsSync(`${file}.json`)) {
+    const response = await route.fetch();
+    // Not kept, and passed through, so `expectStyleRendered` reports the face that failed.
+    if (!response.ok()) return route.fulfill({ response });
+    // The body arrives decompressed, so the headers that describe the wire form no longer hold.
+    const headers = response.headers();
+    delete headers['content-encoding'];
+    delete headers['content-length'];
+    mkdirSync(FONT_CACHE, { recursive: true });
+    writeFileSync(file, await response.body());
+    writeFileSync(`${file}.json`, JSON.stringify(headers));
+  }
+  await route.fulfill({
+    status: 200,
+    headers: JSON.parse(readFileSync(`${file}.json`, 'utf8')) as Record<string, string>,
+    body: readFileSync(file),
+  });
+}
+
 const eq = (route: Route, column: string) =>
   new URL(route.request().url()).searchParams.get(column)?.replace('eq.', '');
 
 async function routeFixture(page: Page, style: ShowStyle) {
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, fromFontCache);
   // Later routes win, so the catch-all goes first.
   await page.route('**/rest/v1/**', route => fulfillRows(route, []));
   await page.route('**/rest/v1/shows?*', route => fulfillRows(route, [showRow(style)]));
@@ -165,7 +199,9 @@ const SYSTEM_FONTS = [
  * stylesheet that failed has no `sheet`.
  */
 async function expectStyleRendered(page: Page, style: ShowStyle) {
-  const root = `[data-${style.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}]`;
+  // Field Guide's public page (MYK9-3370) marks itself apart from its wizard receipt.
+  const suffix = style === 'fieldGuide' ? '-page' : '';
+  const root = `[data-${style.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}${suffix}]`;
   await expect(page.locator(root), `the ${style} layout must render`).toBeVisible();
   await expect
     .poll(
@@ -235,11 +271,9 @@ test.describe('public show page, every style', () => {
         await expect(page).toHaveScreenshot(`${style}-${size}.png`, {
           fullPage: true,
           animations: 'disabled',
-          // Exact color (the config's 0.2 would let a new background through), with room for
-          // text rasterization, which differs by up to about 1,100 faint pixels between runs of
-          // the same code. A recolor smaller than that, such as one short label, is not caught.
+          // No allowance: a pixel of any color that changes is a change, down to a 1px divider.
           threshold: 0,
-          maxDiffPixels: 2000,
+          maxDiffPixels: 0,
           timeout: 30_000,
         });
       });

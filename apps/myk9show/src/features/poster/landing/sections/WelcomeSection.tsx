@@ -1,7 +1,7 @@
 import { PosterSectionHead } from '../../components/PosterSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
-import { POSTER_BODY_FAMILY, POSTER_MONO_FAMILY } from '../../fonts';
-import { posterColors, posterSpacing } from '../../tokens';
+import { posterSpacing } from '../../tokens';
+import { pagePalette as posterColors, POSTER_BODY_FAMILY, POSTER_MONO_FAMILY } from '../pageTheme';
 
 interface WelcomeSectionProps {
   welcomeText: string | null;
@@ -66,7 +66,7 @@ export function WelcomeSection({ welcomeText, trialChairName }: WelcomeSectionPr
               letterSpacing: '0.04em',
             }}
           >
-            <strong style={{ color: posterColors.red, fontWeight: 600 }}>
+            <strong style={{ color: posterColors.gold, fontWeight: 600 }}>
               {trialChairName.toUpperCase()}
             </strong>{' '}
             · TRIAL CHAIR

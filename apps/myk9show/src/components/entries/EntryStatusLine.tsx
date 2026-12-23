@@ -33,7 +33,7 @@ export interface EntryStatusLineProps {
    * 'secretary' | 'exhibitor' union after a grep for viewer="exhibitor"
    * usages of THIS component came up empty (S8.2 cleanup) — the exhibitor
    * voice itself is still live and tested via deriveEntryPresentation
-   * (see ActivityTab.tsx), just not through this wrapper.
+   * (see NextShowSection.tsx), just not through this wrapper.
    */
   viewer: 'secretary';
   className?: string | undefined;

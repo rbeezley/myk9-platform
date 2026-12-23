@@ -38,6 +38,11 @@ export interface PersonnelDraftApi {
 
 const PersonnelDraftContext = createContext<PersonnelDraftApi | null>(null);
 
+/** Unsaved Personnel edits, or false where there is no draft (a tab rendered on its own). */
+export function useHasPersonnelDraft(): boolean {
+  return useContext(PersonnelDraftContext)?.dirty ?? false;
+}
+
 export function usePersonnelDraft(): PersonnelDraftApi {
   const api = useContext(PersonnelDraftContext);
   if (!api) throw new Error('usePersonnelDraft must be used within PersonnelDraftProvider');

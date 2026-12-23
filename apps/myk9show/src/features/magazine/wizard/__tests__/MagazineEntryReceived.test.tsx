@@ -53,11 +53,18 @@ describe('MagazineEntryReceived', () => {
     expect(screen.getByText('Submitted')).toBeTruthy();
   });
 
-  it('renders club + show + date range in the byline', () => {
+  it('renders club, show, and date range', () => {
     render(<MagazineEntryReceived {...BASE_PROPS} />);
-    expect(screen.getByText(/Bexar County Kennel Club/)).toBeTruthy();
-    expect(screen.getByText(/Spring Scent Work Trial/)).toBeTruthy();
-    expect(screen.getByText(/12–14 June 2026/)).toBeTruthy();
+    expect(screen.getByText('Bexar County Kennel Club')).toBeTruthy();
+    expect(screen.getByText('Spring Scent Work Trial')).toBeTruthy();
+    expect(screen.getByText('12–14 June 2026')).toBeTruthy();
+  });
+
+  it("shows the club's logo, and its initials when there is none", () => {
+    const { rerender } = render(<MagazineEntryReceived {...BASE_PROPS} logoUrl="/logo.png" />);
+    expect(screen.getByAltText('Bexar County Kennel Club logo')).toBeTruthy();
+    rerender(<MagazineEntryReceived {...BASE_PROPS} />);
+    expect(screen.getByTestId('club-emblem')).toBeTruthy();
   });
 
   it('renders the dog registered name and call name', () => {

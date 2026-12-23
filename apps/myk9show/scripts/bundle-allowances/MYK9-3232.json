@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3232",
-  "kb": 2,
-  "reason": "Shared window batcher plus class read and enrichment coalescers: bytes are the cost, the saving is gateway requests per browser (secretary first minute 345 to 218)."
-}

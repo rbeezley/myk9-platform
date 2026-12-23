@@ -8,7 +8,7 @@ import { useCanDeleteDog } from '@/hooks/useRoleBasedData';
 import { useCanEditDog } from '@/hooks/queries/useCanEditDog';
 import { UserRole } from '@/types/auth-types';
 import { deriveDogPageGates, type DogPageGates } from './dogViewerAccess';
-import { useDogViewerRelationship } from './useDogViewerRelationship';
+import { useDogViewerRelationship, useViewerPersonId } from './useDogViewerRelationship';
 import { DogPageSkeleton } from './Skeletons';
 import { PageShell } from '@/components/common/PageShell';
 import { CloseDetailLink } from '@/components/layout/CloseDetailLink';
@@ -74,6 +74,15 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
   // MYK9-912 / MYK9-935: narrow surface and registration rights come from the one
   // resolved relationship (dogViewerAccess), never from role or ownership checks here.
   const isSecretary = gates.narrowSurface;
+  // Not a co-owner: entry reads and My Shows cover only the owner and the handler.
+  const viewerPersonId = useViewerPersonId();
+  const isPrimaryOwner = !!viewerPersonId && dog.ownerId === viewerPersonId;
+  // A site admin reads every entry, co-owner or not.
+  const isCoOwner =
+    !hasRole(UserRole.SITE_ADMIN) &&
+    !isPrimaryOwner &&
+    !!viewerPersonId &&
+    dog.coOwnerId === viewerPersonId;
   // Same check as the /people/:id route guard, so the owner is a link only for someone who can open it.
   const canOpenOwnerRecord = hasRole(UserRole.SECRETARY) || hasRole(UserRole.SITE_ADMIN);
   // Mirror the soft_delete_dog RPC gate so the Delete action is hidden (not
@@ -343,6 +352,8 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
     refetch: refetchRegistrations,
   } = useRailRegistrationsQuery(updatedDog.id);
 
+  const enterShowHref = isSecretary ? undefined : withEntryDogContext('/shows', updatedDog.id);
+
   return (
     <>
       <PageShell>
@@ -361,7 +372,7 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
           onPhotoDialogOpen={canEditDog ? () => handlePhotoDialogOpen(true) : undefined}
           onStatusDialogOpen={canEditDog ? openStatusDialog : undefined}
           headingRef={headingRef}
-          enterShowHref={isSecretary ? undefined : withEntryDogContext('/shows', updatedDog.id)}
+          enterShowHref={enterShowHref}
         />
         {/* About sits beside the content where the page has room for both, below it where it
             does not. Measured on this box, so a list's detail pane decides for itself. */}
@@ -373,6 +384,14 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
                 dog={updatedDog}
                 role={isSecretary ? 'secretary' : 'exhibitor'}
                 canEditRegistrations={canManageRegistrations}
+                ownEntry={isPrimaryOwner}
+                coOwner={isCoOwner}
+                welcomeActions={{
+                  onEditDetails: canEditDog ? () => setIsEditPanelOpen(true) : undefined,
+                  onAddPhoto: canEditDog ? () => handlePhotoDialogOpen(true) : undefined,
+                  onAddRegistration: canAddRegistration ? openAddRegistration : undefined,
+                  findShowHref: enterShowHref,
+                }}
               />
             </div>
             <DogIdentityRail

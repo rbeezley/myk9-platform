@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3267",
-  "kb": 2,
-  "reason": "The notification monitor's watched-class look-up and the show reread for a class that newly holds a watched dog add about 1.2 KB of app code."
-}

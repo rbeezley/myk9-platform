@@ -22,6 +22,8 @@ export interface QualifyingLeg {
   level: string;
   trial_date: string;
   show_name: string;
+  /** Platform legs only: the trial the run was scored at. */
+  trial_id?: string | null | undefined;
   /** Manual legs only: the sport the owner filed the result under. */
   sport_template_id?: string | null;
   /** Platform legs only: the trial's registry, null when it could not be read. */
@@ -73,6 +75,7 @@ export function mapExhibitorResultToLeg(result: ExhibitorResult): QualifyingLeg 
     level,
     trial_date: result.showDate,
     show_name: result.showName,
+    trial_id: result.trialId,
     registry_id: resolveConfiguredRegistryId(result.registryId),
   };
 }
@@ -110,6 +113,31 @@ export function legCountsForTemplate(
   return (
     !!leg.registry_id && leg.registry_id === resolveConfiguredRegistryId(template.organization)
   );
+}
+
+// ========================================
+// ONE PASS PER TRIAL
+// ========================================
+
+function showDayKey(leg: QualifyingLeg): string {
+  return `${leg.trial_date}::${leg.show_name.trim().toLowerCase()}`;
+}
+
+/**
+ * MYK9-3387: keep one pass from each trial. A platform run names its trial. A hand entry does
+ * not, so each one stands for its own trial (a dog runs a class once per trial), unless it
+ * repeats a run myK9 already scored at that show on that day.
+ */
+function onePerTrial(legs: QualifyingLeg[]): QualifyingLeg[] {
+  const scoredDays = new Set(legs.filter(l => l.source === 'platform').map(showDayKey));
+  const seenTrials = new Set<string>();
+  return legs.filter(leg => {
+    if (leg.source === 'manual') return !scoredDays.has(showDayKey(leg));
+    const trial = leg.trial_id ?? leg.id;
+    if (seenTrials.has(trial)) return false;
+    seenTrials.add(trial);
+    return true;
+  });
 }
 
 // ========================================
@@ -214,7 +242,9 @@ export function inferLevelFromTitle(title: SportTitleRow, lookup: LevelLookup): 
 export function computeTitleProgress(
   legs: QualifyingLeg[],
   titles: SportTitleRow[],
-  levels: LevelLookup
+  levels: LevelLookup,
+  /** UKC: an element title's passes must come from different trials (Ch. 5 §3, Ch. 11 §2). */
+  { distinctTrials = false }: { distinctTrials?: boolean } = {}
 ): TitleProgressResult[] {
   // Memoize by title: `findMatchingSubTitle` re-infers a level for every candidate it scans,
   // so a title's level is otherwise derived many times over.
@@ -268,6 +298,10 @@ export function computeTitleProgress(
       const element = title.required_elements[0];
       const key = `${element}::${inferredLevel}`;
       matchingLegs = legIndex.get(key) || [];
+    }
+
+    if (distinctTrials && title.title_type === 'element') {
+      matchingLegs = onePerTrial(matchingLegs);
     }
 
     const earnedLegs = matchingLegs.length;

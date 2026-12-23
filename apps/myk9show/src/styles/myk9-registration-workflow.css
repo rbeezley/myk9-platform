@@ -127,6 +127,33 @@
   background: transparent;
 }
 
+/* MYK9-3430: the judge sits under the class name and may run on under the price. */
+.myk9-level-chip.myk9-level-chip-with-judge {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: center;
+  row-gap: 0;
+}
+
+.myk9-class-judge {
+  grid-column: 2 / -1;
+  overflow-wrap: anywhere;
+}
+
+/* MYK9-3430: one judge for an element, named above its classes. */
+.myk9-element-judge {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.myk9-class-list > .myk9-element-card:first-child > .myk9-element-judge {
+  border-top: 0;
+}
+
 /* Status lines sit under the class name, clear of the checkbox. */
 .myk9-class-row-status {
   display: flex;

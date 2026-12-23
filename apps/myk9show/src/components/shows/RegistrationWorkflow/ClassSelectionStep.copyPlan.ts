@@ -14,6 +14,8 @@ export type CopySkipKind =
 
 export interface CopyAddition {
   trialId: string;
+  /** MYK9-3430: the class it was copied from, to compare judges. */
+  sourceClassId: string;
   classId: string;
   fee: number;
   label: string;
@@ -127,7 +129,8 @@ function pickMatch(candidates: Candidate[] | undefined, source: Candidate): Cand
 
 function classify(
   trialId: string,
-  target: Candidate
+  target: Candidate,
+  sourceClassId: string
 ): { addition: CopyAddition } | { skip: CopySkip } | { alreadySelected: true } {
   const { level } = target;
   const label = classCopyLabel(target.element, level);
@@ -154,7 +157,9 @@ function classify(
         : 'Full. Join the waitlist from the class list if you want a spot.'
     );
   }
-  return { addition: { trialId, classId: level.classId, fee: target.fee, label } };
+  return {
+    addition: { trialId, sourceClassId, classId: level.classId, fee: target.fee, label },
+  };
 }
 
 function ambiguityReason(candidates: Candidate[], source: Candidate): string {
@@ -205,7 +210,7 @@ export function planCopy(params: {
         );
         continue;
       }
-      const result = classify(trialId, target);
+      const result = classify(trialId, target, source.level.classId);
       if ('skip' in result) {
         pushSkip(plan, result.skip);
         continue;

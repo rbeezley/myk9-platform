@@ -1,4 +1,13 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { SelfNavigationRef } from '@/components/navigation/UnsavedChangesRouteGuard';
 import type { Dog, User } from '@/types/dog-types';
 import {
   addById,
@@ -16,6 +25,12 @@ interface CreatedInSessionValue {
   /** An edit changed an owner already recorded here: keep the prompt's name current. */
   refreshOwnerCreated: (owner: User) => void;
   refreshDogCreated: (dog: Dog) => void;
+  /**
+   * MYK9-3407: what was created here is now filed, and the wizard is about to navigate away
+   * itself. Takes effect in the same tick, which the `created` state alone cannot.
+   */
+  markFiled: () => void;
+  filedRef: SelfNavigationRef;
 }
 
 const CreatedInSessionContext = createContext<CreatedInSessionValue | null>(null);
@@ -23,6 +38,12 @@ const CreatedInSessionContext = createContext<CreatedInSessionValue | null>(null
 /** Scopes "created in this session" to one mount of the wizard page. */
 export function CreatedInSessionProvider({ children }: { children: ReactNode }) {
   const [created, setCreated] = useState<CreatedInSession>(EMPTY_CREATED_IN_SESSION);
+
+  const filedRef = useRef(0);
+  const markFiled = useCallback(() => {
+    filedRef.current += 1;
+    setCreated(EMPTY_CREATED_IN_SESSION);
+  }, []);
 
   const recordOwnerCreated = useCallback((owner: User) => {
     setCreated(current => ({ ...current, owners: addById(current.owners, toCreatedOwner(owner)) }));
@@ -47,8 +68,17 @@ export function CreatedInSessionProvider({ children }: { children: ReactNode }) 
       recordDogCreated,
       refreshOwnerCreated,
       refreshDogCreated,
+      markFiled,
+      filedRef,
     }),
-    [created, recordOwnerCreated, recordDogCreated, refreshOwnerCreated, refreshDogCreated]
+    [
+      created,
+      recordOwnerCreated,
+      recordDogCreated,
+      refreshOwnerCreated,
+      refreshDogCreated,
+      markFiled,
+    ]
   );
   return (
     <CreatedInSessionContext.Provider value={value}>{children}</CreatedInSessionContext.Provider>

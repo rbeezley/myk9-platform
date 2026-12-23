@@ -45,7 +45,6 @@ export function PlanSection({
   return (
     <section className="mg-section" id="plan">
       <MonogramSectionHead
-        numeral="v"
         eyebrow="Plan your weekend"
         title={
           <>
@@ -129,10 +128,8 @@ function DefinitionList({ items }: { items: DefItem[] }) {
           <span
             style={{
               fontFamily: MONOGRAM_BODY_FAMILY,
-              fontSize: 11,
-              fontWeight: 500,
-              letterSpacing: '0.32em',
-              textTransform: 'uppercase',
+              fontSize: 15,
+              fontWeight: 700,
               color: monogramColors.bronze,
             }}
           >

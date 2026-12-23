@@ -127,25 +127,45 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
   } as const;
   // MYK9-3369: the Magazine inside pages sit on its paper, with serif headings over a rule.
   const magazine = style === 'magazine';
+  // MYK9-3400: Monogram inside pages sit on ivory, with italic serif headings over an ink rule.
+  const monogram = style === 'monogram';
   return StyleSheet.create({
     ...sheet,
     page: {
       ...sheet.page,
-      backgroundColor: magazine ? t.surfaceColor : sheet.page.backgroundColor,
+      backgroundColor: magazine || monogram ? t.surfaceColor : sheet.page.backgroundColor,
     },
-    sectionTitle: magazine
+    ...(monogram
+      ? {
+          label: { ...sheet.label, color: t.secondaryColor },
+          trialTitle: { ...sheet.trialTitle, color: t.textColor },
+        }
+      : {}),
+    sectionTitle: monogram
       ? {
           fontFamily: t.displayFont,
-          fontSize: 14,
-          color: t.accentColor,
+          fontStyle: 'italic' as const,
+          fontSize: 15,
+          color: t.textColor,
           borderBottomWidth: 0.75,
-          borderBottomColor: t.secondaryColor,
-          paddingBottom: 4,
-          marginBottom: 10,
+          borderBottomColor: t.textColor,
+          paddingBottom: 3,
+          marginBottom: 8,
           marginTop: 4,
         }
-      : sheet.sectionTitle,
-    divider: magazine ? { marginVertical: 8 } : sheet.divider,
+      : magazine
+        ? {
+            fontFamily: t.displayFont,
+            fontSize: 14,
+            color: t.accentColor,
+            borderBottomWidth: 0.75,
+            borderBottomColor: t.secondaryColor,
+            paddingBottom: 4,
+            marginBottom: 10,
+            marginTop: 4,
+          }
+        : sheet.sectionTitle,
+    divider: magazine || monogram ? { marginVertical: 8 } : sheet.divider,
   });
 }
 

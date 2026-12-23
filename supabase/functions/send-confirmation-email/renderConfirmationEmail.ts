@@ -50,7 +50,7 @@ export function renderConfirmationEmail(
     clubForInitials
       .split(/\s+/)
       .filter(Boolean)
-      .slice(0, 3)
+      .slice(0, 4)
       .map(w => w[0]!.toUpperCase())
       .join('') || '?';
 
@@ -67,7 +67,12 @@ export function renderConfirmationEmail(
     case 'headline':
       return buildHeadlineHtml(emailData);
     case 'monogram':
-      return buildMonogramHtml({ ...emailData, monogramLetters });
+      return buildMonogramHtml({
+        ...emailData,
+        monogramLetters,
+        accentColor: show.accent_color || club?.accent_color || null,
+        clubLogoUrl,
+      });
     case 'banner':
       // shows.brand_color is NOT NULL with a default (20260515212527); the builder still
       // validates the hex and falls back to deep teal defensively.

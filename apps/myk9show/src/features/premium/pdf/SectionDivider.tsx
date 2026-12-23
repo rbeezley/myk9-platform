@@ -51,8 +51,8 @@ export function SectionDivider({ style, tokens }: Props) {
       </View>
     );
   }
-  // The Magazine headings carry their own rule, so its divider is only space.
-  if (style === 'magazine') return <View style={{ marginVertical: 8 }} />;
+  // The Magazine and Monogram headings carry their own rule, so its divider is only space.
+  if (style === 'magazine' || style === 'monogram') return <View style={{ marginVertical: 8 }} />;
   return (
     <View
       style={{

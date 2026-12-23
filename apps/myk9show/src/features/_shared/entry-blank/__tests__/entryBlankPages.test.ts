@@ -53,7 +53,7 @@ function options(registryId: string, trialCount: number) {
   };
 }
 
-type Style = 'poster' | 'magazine' | 'fieldGuide';
+type Style = 'poster' | 'magazine' | 'monogram' | 'fieldGuide';
 
 async function render(style: Style, registryId: string, trials: number, long = false) {
   const base = options(registryId, trials);
@@ -75,6 +75,9 @@ async function render(style: Style, registryId: string, trials: number, long = f
       magazine: async () =>
         (await import('@/features/magazine/entry-blank/MagazineEntryBlankDocument'))
           .MagazineEntryBlankDocument,
+      monogram: async () =>
+        (await import('@/features/monogram/entry-blank/MonogramEntryBlankDocument'))
+          .MonogramEntryBlankDocument,
       fieldGuide: async () =>
         (await import('@/features/fieldGuide/entry-blank/FieldGuideEntryBlankDocument'))
           .FieldGuideEntryBlankDocument,
@@ -91,42 +94,45 @@ const LONG_SHOW =
   'The Twenty-Fifth Anniversary Invitational Winter Scent Work Classic and Versatility Weekend';
 const LONG_CLUB = 'The Greater Northeastern Oklahoma and Southwestern Missouri Scent Work Club';
 
-describe.each(['poster', 'magazine', 'fieldGuide'] as const)('%s entry blank on paper', style => {
-  it.each([
-    ['AKC', 2],
-    ['UKC', 2],
-    ['ASCA', 2],
-    ['AKC', 6],
-    ['ASCA', 6],
-  ])(
-    '%s with %i trials: whole agreement, nothing off the page, at most two pages',
-    async (registryId, trials) => {
-      const { pages, props } = await render(style, registryId, trials);
-      console.log(style, registryId, trials, 'pages', pages.length);
+describe.each(['poster', 'magazine', 'monogram', 'fieldGuide'] as const)(
+  '%s entry blank on paper',
+  style => {
+    it.each([
+      ['AKC', 2],
+      ['UKC', 2],
+      ['ASCA', 2],
+      ['AKC', 6],
+      ['ASCA', 6],
+    ])(
+      '%s with %i trials: whole agreement, nothing off the page, at most two pages',
+      async (registryId, trials) => {
+        const { pages, props } = await render(style, registryId, trials);
+        console.log(style, registryId, trials, 'pages', pages.length);
+        expect(pages.length).toBeLessThanOrEqual(2);
+        for (const page of pages) {
+          for (const word of page.words) {
+            expect(word.top + word.height).toBeLessThanOrEqual(page.height);
+            expect(word.top).toBeGreaterThanOrEqual(0);
+            expect(word.x).toBeGreaterThanOrEqual(0);
+            expect(word.x + word.width).toBeLessThanOrEqual(page.width);
+          }
+        }
+        const text = textOf(pages);
+        expect(text).toContain(squash(props.agreementText));
+        expect(text).toContain(squash('Where to send it'));
+      },
+      30_000
+    );
+
+    it('keeps a very long show and club name on the sheet', async () => {
+      const { pages } = await render(style, 'AKC', 4, true);
       expect(pages.length).toBeLessThanOrEqual(2);
       for (const page of pages) {
         for (const word of page.words) {
-          expect(word.top + word.height).toBeLessThanOrEqual(page.height);
-          expect(word.top).toBeGreaterThanOrEqual(0);
-          expect(word.x).toBeGreaterThanOrEqual(0);
           expect(word.x + word.width).toBeLessThanOrEqual(page.width);
+          expect(word.top + word.height).toBeLessThanOrEqual(page.height);
         }
       }
-      const text = textOf(pages);
-      expect(text).toContain(squash(props.agreementText));
-      expect(text).toContain(squash('Where to send it'));
-    },
-    30_000
-  );
-
-  it('keeps a very long show and club name on the sheet', async () => {
-    const { pages } = await render(style, 'AKC', 4, true);
-    expect(pages.length).toBeLessThanOrEqual(2);
-    for (const page of pages) {
-      for (const word of page.words) {
-        expect(word.x + word.width).toBeLessThanOrEqual(page.width);
-        expect(word.top + word.height).toBeLessThanOrEqual(page.height);
-      }
-    }
-  }, 30_000);
-});
+    }, 30_000);
+  }
+);

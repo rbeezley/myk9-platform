@@ -34,7 +34,6 @@ export function RosterSection({ entryCount, entryLimit, asOfLabel, pastShow }: R
   return (
     <section className="mg-section">
       <MonogramSectionHead
-        numeral="iv"
         eyebrow="The roster"
         title={
           pastShow ? (
@@ -92,10 +91,8 @@ export function RosterSection({ entryCount, entryLimit, asOfLabel, pastShow }: R
             display: 'block',
             marginTop: 12,
             fontFamily: MONOGRAM_BODY_FAMILY,
-            fontSize: 11,
-            fontWeight: 500,
-            letterSpacing: '0.32em',
-            textTransform: 'uppercase',
+            fontSize: 15,
+            fontWeight: 700,
             color: monogramColors.bronze,
           }}
         >

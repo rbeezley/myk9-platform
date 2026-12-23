@@ -25,10 +25,8 @@ interface WelcomeSectionProps {
 
 const SMALLCAPS_BRONZE: React.CSSProperties = {
   fontFamily: MONOGRAM_BODY_FAMILY,
-  fontSize: 11,
-  fontWeight: 500,
-  letterSpacing: '0.32em',
-  textTransform: 'uppercase',
+  fontSize: 15,
+  fontWeight: 700,
   color: monogramColors.bronze,
 };
 
@@ -73,7 +71,6 @@ export function WelcomeSection({
   return (
     <section className="mg-section mg-welcome-section">
       <MonogramSectionHead
-        numeral="i"
         eyebrow="Letter from the chair"
         title={
           <>

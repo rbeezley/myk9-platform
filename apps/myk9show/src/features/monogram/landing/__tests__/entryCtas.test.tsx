@@ -73,16 +73,9 @@ describe('Monogram entry CTAs', () => {
     expect(screen.getByText(/entries closed/i)).toBeInTheDocument();
   });
 
-  describe('HeroBlock — no CTA, but the "why not" copy stays (round-2 review)', () => {
-    /**
-     * MYK9-565: the hero used to render its own "Enter this show" / "Enter
-     * your dog" CTA — the middle of the three a human tester counted (top /
-     * middle / bottom, inconsistent copy). The sticky nav's CTA is now the
-     * page's one entry action; the hero never renders an entry LINK, in any
-     * gating state. Round-1 review flagged that the deletion took the
-     * explanatory prose with it — the issue asked to remove duplicate CTAs,
-     * not the guidance the other 7 styles keep. That prose is restored below.
-     */
+  describe('HeroBlock — the entry button and the "why not" copy', () => {
+    // MYK9-3400: the approved Monogram mockup puts the button back in the hero. MYK9-565's one
+    // button on a computer still holds: the strip offers it only once this one has scrolled away.
     const heroProps = {
       monogramLetters: 'MKC',
       showName: 'Monogram Trial',
@@ -90,17 +83,21 @@ describe('Monogram entry CTAs', () => {
       trialStartDate: '2026-06-12',
       trialEndDate: '2026-06-14',
       entryLimit: null,
-      venueName: 'Show Grounds',
-      venueCity: 'Austin',
+      venue: 'Austin, TX',
       timezone: 'America/Chicago',
       classesHref: null,
+      entryWizardUrl: '/shows/show-1/register',
     };
 
-    it('never renders an entry CTA link, regardless of gating state', () => {
-      const { rerender } = render(<HeroBlock {...heroProps} entryCloseDate={null} />);
-      expect(screen.queryByRole('link', { name: /enter/i })).not.toBeInTheDocument();
+    it('offers one entry link while entries are open, and none once they close', () => {
+      const { unmount } = render(<HeroBlock {...heroProps} entryCloseDate={null} />);
+      expect(screen.getByRole('link', { name: /enter this show/i })).toHaveAttribute(
+        'href',
+        '/shows/show-1/register'
+      );
 
-      rerender(<HeroBlock {...heroProps} entryCloseDate="2020-01-01" />);
+      unmount();
+      render(<HeroBlock {...heroProps} entryCloseDate="2020-01-01" />);
       expect(screen.queryByRole('link', { name: /enter/i })).not.toBeInTheDocument();
     });
 
@@ -142,10 +139,10 @@ describe('Monogram entry CTAs', () => {
       trialStartDate: '2026-06-12',
       trialEndDate: '2026-06-14',
       entryLimit: null,
-      venueName: 'Show Grounds',
-      venueCity: 'Austin',
+      venue: 'Austin, TX',
       timezone: 'America/Chicago',
       classesHref: null,
+      entryWizardUrl: '/shows/show-1/register',
     };
 
     it('HeroBlock shows "Closed" instead of a stale close date once entryCloseDate is in the past', () => {

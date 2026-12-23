@@ -65,7 +65,7 @@ describe('AKCPremiumTemplate', () => {
 
   it('renders the pre-entry fee', () => {
     render(<AKCPremiumTemplate premium={premium} />);
-    expect(screen.getByText(/\$20/)).toBeTruthy();
+    expect(screen.getAllByText(/\$20/).length).toBeGreaterThan(0);
   });
 
   it('renders the judge name', () => {

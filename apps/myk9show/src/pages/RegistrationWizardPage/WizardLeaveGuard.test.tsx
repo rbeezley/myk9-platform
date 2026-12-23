@@ -36,6 +36,14 @@ function FakeWizard() {
         create second dog
       </button>
       <button onClick={() => setSubmitted(true)}>submit</button>
+      <button
+        onClick={() => {
+          session?.markFiled();
+          navigate('/elsewhere');
+        }}
+      >
+        file and leave
+      </button>
       <button onClick={() => setSubmitted(false)}>go to earlier step</button>
       <button onClick={() => navigate('/secretary/register/s1?dogId=d9', { replace: true })}>
         clear handoff
@@ -157,6 +165,16 @@ describe('WizardLeaveGuard (MYK9-1058)', () => {
     expect(router.state.location.pathname).toBe('/elsewhere');
     expect(screen.queryByText('Cracker has no entry yet.')).not.toBeInTheDocument();
     expect(fireBeforeUnload()).toBe(false);
+  });
+
+  it('lets a submit that files and navigates in one tick leave quietly (MYK9-3407)', async () => {
+    const user = userEvent.setup();
+    const router = renderWizard();
+    await user.click(screen.getByText('create dog'));
+    await user.click(screen.getByText('file and leave'));
+
+    expect(router.state.location.pathname).toBe('/elsewhere');
+    expect(screen.queryByText('Cracker has no entry yet.')).not.toBeInTheDocument();
   });
 
   it('stays quiet after a submit even when she clicks back to an earlier step', async () => {

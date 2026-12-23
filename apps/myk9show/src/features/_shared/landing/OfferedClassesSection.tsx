@@ -78,6 +78,8 @@ interface OfferedClassesSectionProps {
   style?: CSSProperties;
   /** Heading text. Each landing styles its own heads, so this stays plain. */
   title?: string;
+  /** A judge's name per trial id, for a style that lists judges beside the classes. */
+  judgeByTrial?: ReadonlyMap<string, string>;
 }
 
 // INTENT: answer "is this show worth entering?" for a signed-out exhibitor, in the
@@ -98,6 +100,7 @@ export function OfferedClassesSection({
   className,
   style,
   title = 'Classes offered',
+  judgeByTrial,
 }: OfferedClassesSectionProps) {
   const fullness = usePublicShowFullness(show);
   const trials = buildOfferedClasses(show, fullness.classes);
@@ -177,6 +180,9 @@ export function OfferedClassesSection({
               </li>
             ))}
           </ul>
+          {judgeByTrial?.get(trial.trialId) && (
+            <p data-testid="offered-classes-judge">{judgeByTrial.get(trial.trialId)}</p>
+          )}
         </div>
       ))}
     </section>

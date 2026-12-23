@@ -39,16 +39,15 @@ export interface StyleTokens {
   bodyLayout: 'standard' | 'poster' | 'gazette' | 'fieldguide';
 }
 
-// Token bundle for monogram — preserved verbatim so the rename is visually
-// byte-identical to the prior 'classic' style.
+// MYK9-3400: the public Monogram page's faces and colors. Also the fallback for an unknown style.
 export const MONOGRAM_TOKENS: StyleTokens = {
-  displayFont: 'Playfair Display',
-  bodyFont: 'Lora',
+  displayFont: 'Bodoni Moda',
+  bodyFont: 'Crimson Pro',
   boldWeight: 700,
-  accentColor: '#0a2342', // Deep navy
-  secondaryColor: '#b08d57', // Antique gold
-  surfaceColor: '#f7f3ec', // Ivory
-  textColor: '#1a1a1a',
+  accentColor: '#2b3a55', // Club navy
+  secondaryColor: '#664a1f', // Bronze
+  surfaceColor: '#f3eee4', // Ivory
+  textColor: '#1c1815', // Ink
   pagePadding: 56,
   bodyFontSize: 11,
   coverStyle: 'centered',

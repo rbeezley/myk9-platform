@@ -8,6 +8,7 @@ import cormorant400Italic from '@fontsource/cormorant-garamond/files/cormorant-g
 import cormorant700 from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff?url';
 import crimsonPro400 from '@fontsource/crimson-pro/files/crimson-pro-latin-400-normal.woff?url';
 import crimsonPro400Italic from '@fontsource/crimson-pro/files/crimson-pro-latin-400-italic.woff?url';
+import crimsonPro700 from '@fontsource/crimson-pro/files/crimson-pro-latin-700-normal.woff?url';
 import crimsonPro500 from '@fontsource/crimson-pro/files/crimson-pro-latin-500-normal.woff?url';
 import ebGaramond400 from '@fontsource/eb-garamond/files/eb-garamond-latin-400-normal.woff?url';
 import ebGaramond400Italic from '@fontsource/eb-garamond/files/eb-garamond-latin-400-italic.woff?url';
@@ -159,6 +160,7 @@ Font.register({
   fonts: [
     { src: crimsonPro400, fontWeight: 400 },
     { src: crimsonPro500, fontWeight: 500 },
+    { src: crimsonPro700, fontWeight: 700 },
     { src: crimsonPro400Italic, fontWeight: 400, fontStyle: 'italic' },
   ],
 });

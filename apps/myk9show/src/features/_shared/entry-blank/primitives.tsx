@@ -7,6 +7,8 @@ export interface BlankTheme {
   /** Trial numbers, headings and the agreement rule. */
   accent: string;
   headingColor: string;
+  /** Sets the section headings in the display face's italic. */
+  headingItalic?: boolean;
   ruleColor: string;
   ruleWidth: number;
   panelStyle: ComponentProps<typeof View>['style'];
@@ -35,7 +37,14 @@ export function Section({
           paddingBottom: 1,
         }}
       >
-        <Text style={{ fontFamily: theme.display, fontSize: 11.5, color: theme.headingColor }}>
+        <Text
+          style={{
+            fontFamily: theme.display,
+            fontStyle: theme.headingItalic ? 'italic' : 'normal',
+            fontSize: 11.5,
+            color: theme.headingColor,
+          }}
+        >
           {title}
         </Text>
         {note && (

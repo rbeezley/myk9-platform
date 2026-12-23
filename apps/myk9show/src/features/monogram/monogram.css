@@ -15,8 +15,8 @@
   --mg-ink: #1c1815;
   --mg-soft: #3a342c;
   --mg-quill: #5a4f3e;
-  --mg-mute: #6e6452;
-  --mg-bronze: #7d5f30;
+  --mg-mute: #4a4236;
+  --mg-bronze: #664a1f;
   --mg-bronze-light: #b08948;
   --mg-leaf: #c9a14b;
 
@@ -50,45 +50,235 @@
   margin: 0 auto;
 }
 
-/* Hero monogram bleed. Positioned here (not inline) so it stays OUT of the
-   document flow — an absolute, centered, non-interactive layer behind the
-   hero content. Mirrors the inline treatment the other sections give their
-   MonogramEmboss. Without this the 640px glyph rendered in normal flow and
-   pushed the hero to ~1554px, dropping the CTA far below the fold on short
-   landscape tablets. The header is position:relative + overflow:hidden, so
-   the oversized glyph is clipped to the hero box. */
+/* The club's initials, very faint, behind the hero. Positioned here so it stays out of the
+   document flow; the header clips it. */
 [data-monogram] .mg-hero__monogram {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  z-index: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: 'Italiana', 'Bodoni Moda', Georgia, serif;
+  font-size: 460px;
   line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--mg-ink);
+  opacity: 0.025;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 45%, transparent 80%);
+  mask-image: linear-gradient(#000 45%, transparent 80%);
 }
 
-/* Hero fact grid. Lives in CSS (not inline) so the media queries below can
-   collapse the four cells 4 → 2 → 1 as the viewport narrows; an inline
-   grid-template-columns would shadow them and overflow at phone widths. */
+/* Shared sections (withdrawals, scouting, recording fee) take the page's heading face. */
+[data-monogram] .mg-section h2,
+[data-monogram] .mg-section h3 {
+  font-family: 'Bodoni Moda', Georgia, serif;
+  font-weight: 500;
+}
+[data-monogram] .mg-section > h2 {
+  font-style: italic;
+  font-size: clamp(26px, 6vw, 34px);
+  text-align: center;
+}
+
+[data-monogram] .mg-goldrule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 360px;
+  margin: 14px auto 0;
+  color: var(--mg-bronze);
+  font-size: 10px;
+}
+[data-monogram] .mg-goldrule i {
+  flex: 1;
+  height: 1px;
+  background: var(--mg-bronze);
+  opacity: 0.55;
+}
+
+[data-monogram] .mg-mark__logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Masthead strip: emblem and club name, section links, then the entry action once the hero's
+   button has scrolled under it. */
+[data-monogram] .mg-nav {
+  position: sticky;
+  /* Below the fixed app header, not the viewport top. */
+  top: var(--app-top-inset, 3rem);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 70px;
+  padding: 12px 72px;
+  background: var(--mg-paper);
+  border-bottom: 1px solid rgba(28, 24, 21, 0.18);
+}
+[data-monogram] .mg-nav__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-family: 'Bodoni Moda', Georgia, serif;
+  font-style: italic;
+  font-size: 17px;
+  line-height: 1.25;
+}
+[data-monogram] .mg-nav__links {
+  display: flex;
+  gap: 30px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+[data-monogram] .mg-nav__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+[data-monogram] .mg-nav__action {
+  min-width: 160px;
+  text-align: right;
+  font-weight: 700;
+  font-size: 16px;
+}
+[data-monogram] .mg-nav__action a.mg-nav__cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 24px;
+  background: var(--mg-club);
+  color: var(--mg-on-club);
+  text-transform: capitalize;
+}
+
+[data-monogram] .mg-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 72px 28px;
+  text-align: center;
+  border-bottom: 1px solid rgba(28, 24, 21, 0.18);
+}
+[data-monogram] .mg-hero__inner {
+  position: relative;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+[data-monogram] .mg-hero__kicker {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--mg-bronze);
+}
+[data-monogram] .mg-hero__title {
+  margin: 6px 0 4px;
+  font-family: 'Bodoni Moda', Georgia, serif;
+  font-weight: 500;
+  line-height: 1.1;
+}
+[data-monogram] .mg-hero__dates {
+  margin: 0;
+  font-family: 'Bodoni Moda', Georgia, serif;
+  font-style: italic;
+  font-size: 30px;
+  line-height: 1.2;
+}
 [data-monogram] .mg-hero__meta {
-  grid-template-columns: repeat(4, 1fr);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 18px 0 0;
+  border-top: 1px solid var(--mg-ink);
+  border-bottom: 1px solid var(--mg-ink);
 }
-@media (max-width: 768px) {
-  [data-monogram] .mg-hero__meta {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  /* On two rows the right border of the second cell sits at the row edge. */
-  [data-monogram] .mg-hero__meta-cell:nth-child(2n) {
-    border-right: none !important;
-  }
+[data-monogram] .mg-hero__meta-cell {
+  padding: 18px 8px;
+  overflow-wrap: anywhere;
 }
-@media (max-width: 420px) {
-  [data-monogram] .mg-hero__meta {
-    grid-template-columns: 1fr;
-  }
-  [data-monogram] .mg-hero__meta-cell {
-    border-right: none !important;
-  }
+[data-monogram] .mg-hero__meta-cell + .mg-hero__meta-cell {
+  border-left: 1px solid rgba(28, 24, 21, 0.18);
+}
+[data-monogram] .mg-hero__meta dt {
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--mg-bronze);
+}
+[data-monogram] .mg-hero__meta dd {
+  margin: 0;
+  font-size: 16px;
+}
+[data-monogram] .mg-hero__meta dd.mg-hero__value {
+  font-family: 'Bodoni Moda', Georgia, serif;
+  font-size: 26px;
+  line-height: 1.3;
+}
+[data-monogram] .mg-hero__meta a {
+  display: inline-block;
+  padding: 4px 8px;
+  text-decoration: underline;
+}
+[data-monogram] .mg-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+[data-monogram] .mg-hero__actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 230px;
+  min-height: 52px;
+  padding: 8px 34px;
+  font-weight: 700;
+  font-size: 19px;
+  text-transform: capitalize;
+}
+/* Double ring: the gold line inside the club color sets the entry button apart. */
+[data-monogram] .mg-hero__actions a.mg-hero__enter {
+  background: var(--mg-club);
+  color: var(--mg-on-club);
+  box-shadow:
+    inset 0 0 0 3px var(--mg-club),
+    inset 0 0 0 4px var(--mg-leaf);
+}
+[data-monogram] .mg-hero__actions a.mg-hero__see {
+  border: 1px solid var(--mg-ink);
+}
+[data-monogram] .mg-hero__offered {
+  margin: 14px 0 0;
+}
+[data-monogram] .mg-hero__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 8px;
+  margin-top: 4px;
+}
+[data-monogram] .mg-hero__links p {
+  margin: 0;
+}
+/* The shared premium download control reads as an inline link here. */
+[data-monogram] .mg-hero__links [data-testid='landing-premium-download'] > * {
+  border: 0 !important;
+  padding: 0 4px !important;
+  font-weight: 400 !important;
+  text-decoration: underline !important;
+}
+[data-monogram] .mg-hero__notice {
+  width: fit-content;
+  max-width: 520px;
+  margin: 18px auto 0;
+  padding: 16px 28px;
+  border: 1px solid var(--mg-bronze);
 }
 
 /* Visible keyboard focus on the paper surface. The page strips link
@@ -106,10 +296,6 @@
    carried before it was replaced. */
 [data-monogram] .mg-final-sticky a:focus-visible {
   outline-color: var(--mg-paper);
-}
-[data-monogram] .mg-nav__cta:hover {
-  background: var(--mg-ink);
-  color: var(--mg-paper);
 }
 
 /* Section reveal — set opacity on the parent reveal wrapper. Components add
@@ -173,24 +359,36 @@
 }
 
 /* Mobile collapse — under 900px sections stack to single column and lose
-   their internal grid borders. Matches the handoff's responsive block. */
+   their internal grid borders. */
 @media (max-width: 900px) {
   [data-monogram] .mg-nav {
-    padding: 12px 24px !important;
+    padding: 8px 16px;
+    justify-content: center;
+  }
+  [data-monogram] .mg-nav__links,
+  [data-monogram] .mg-nav__action {
+    display: none;
+  }
+  [data-monogram] .mg-nav__action--status,
+  [data-monogram] .mg-nav__action--shown {
+    display: block;
+    min-width: 0;
+    margin-left: auto;
   }
   [data-monogram] .mg-hero {
-    padding: 56px 24px !important;
+    padding: 14px 14px 16px;
   }
-  /* The 88px display title overflows a phone (an eight-character word measured
-     377px in a 327px column and lost its right edge, MYK9-2987). Scale with the
-     viewport so it stays 88px from tablet width up, and let a very long single
-     word wrap instead of clipping. */
-  [data-monogram] .mg-hero__title {
-    font-size: clamp(40px, 16vw, 88px) !important;
-    overflow-wrap: anywhere;
+  [data-monogram] .mg-hero__monogram {
+    font-size: 220px;
+  }
+  [data-monogram] .mg-hero__kicker {
+    font-size: 15px;
+  }
+  [data-monogram] .mg-hero__dates {
+    font-size: 20px;
   }
   [data-monogram] .mg-section {
-    padding: 56px 24px;
+    padding: 40px 16px;
   }
   [data-monogram] .mg-welcome,
   [data-monogram] .mg-twocol,
@@ -206,50 +404,58 @@
     text-align: left !important;
   }
 }
+@media (max-width: 640px) {
+  /* The bottom bar carries the entry action on a phone. */
+  [data-monogram] .mg-nav__action--shown {
+    display: none;
+  }
+  [data-monogram] .mg-hero__meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-monogram] .mg-hero__meta-cell {
+    padding: 8px 6px;
+  }
+  [data-monogram] .mg-hero__meta-cell:nth-child(odd) {
+    border-left: 0;
+  }
+  [data-monogram] .mg-hero__meta-cell:nth-child(n + 3) {
+    border-top: 1px solid rgba(28, 24, 21, 0.18);
+  }
+  [data-monogram] .mg-hero__meta dd {
+    font-size: 14px;
+  }
+  [data-monogram] .mg-hero__meta dd.mg-hero__value {
+    font-size: 19px;
+  }
+  [data-monogram] .mg-hero__actions {
+    gap: 10px;
+    margin-top: 12px;
+  }
+  [data-monogram] .mg-hero__actions a {
+    min-width: 0;
+    padding: 8px 18px;
+  }
+}
 
-/* Placed AFTER the max-width:900px block on purpose: a viewport that is both
-   narrow (<=900px) and short matches BOTH; equal specificity means source
-   order decides, so these short-height caps must come last to win the
-   .mg-hero padding (Codex review catch). */
-/* Short-viewport fold cap. On short landscape tablets/phones the tall hero
-   padding still drops the CTA below the fold even after the monogram leaves
-   the flow. Trim the vertical padding and rein in the monogram bleed so the
-   dates/CTA stay reachable without scrolling. Uses !important to override the
-   inline padding on .mg-hero (same technique as the =900px width query). */
+/* Placed AFTER the max-width block on purpose: a viewport that is both narrow and short matches
+   both, and source order decides, so these short-height caps must come last. */
 @media (max-height: 800px) {
   [data-monogram] .mg-hero {
-    padding-top: 40px !important;
-    padding-bottom: 36px !important;
+    padding-top: 18px;
+    padding-bottom: 18px;
   }
   [data-monogram] .mg-hero__monogram {
-    transform: translate(-50%, -50%) scale(0.6);
-  }
-  [data-monogram] .mg-hero__kicker {
-    margin-bottom: 20px !important;
+    font-size: 320px;
   }
 }
 @media (max-height: 620px) {
   [data-monogram] .mg-hero {
-    padding-top: 28px !important;
-    padding-bottom: 24px !important;
+    padding-top: 10px;
+    padding-bottom: 12px;
   }
-  [data-monogram] .mg-hero__monogram {
-    transform: translate(-50%, -50%) scale(0.42);
-  }
-  /* The oversized display title is the dominant height on a short landscape
-     phone; scale it (and the italic subtitle) so the dates + CTA clear the
-     fold. Still large enough to keep the brand moment. */
-  [data-monogram] .mg-hero__title {
-    font-size: 52px !important;
-    line-height: 1.05 !important;
-  }
-  [data-monogram] .mg-hero__sub {
-    font-size: 18px !important;
-    margin-top: 14px !important;
-    margin-bottom: 20px !important;
-  }
-  [data-monogram] .mg-hero__meta {
-    margin-bottom: 22px !important;
+  [data-monogram] .mg-hero__meta-cell {
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 }
 
@@ -263,61 +469,5 @@
   [data-monogram] .mg-officers {
     opacity: 1 !important;
     transition: none !important;
-  }
-}
-
-[data-monogram] .mg-emboss-paper {
-  font-family: 'Italiana', 'Bodoni Moda', Georgia, serif;
-  color: transparent;
-  background: linear-gradient(180deg, #ece5d4 0%, #f3eee4 50%, #d8cfb8 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  text-shadow:
-    1px 1px 0 rgba(255, 252, 240, 0.95),
-    -1px -1px 0 rgba(28, 24, 21, 0.18),
-    2px 2px 4px rgba(28, 24, 21, 0.12),
-    -2px -2px 4px rgba(255, 252, 240, 0.55);
-  filter: drop-shadow(0 2px 1px rgba(28, 24, 21, 0.08));
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-
-[data-monogram] .mg-emboss-dark {
-  font-family: 'Italiana', 'Bodoni Moda', Georgia, serif;
-  color: transparent;
-  background: linear-gradient(180deg, #2a241e 0%, #1c1815 50%, #0f0c09 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  text-shadow:
-    1px 1px 0 rgba(255, 252, 240, 0.04),
-    -1px -1px 0 rgba(0, 0, 0, 0.6);
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-
-[data-monogram] .mg-emboss-solid {
-  font-family: 'Italiana', 'Bodoni Moda', Georgia, serif;
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-
-/* Reduced-motion: drop the drop-shadow filter (paints can flicker on scroll
-   with reduced-motion users). Leaves the static gradient + text-shadow. */
-@media (prefers-reduced-motion: reduce) {
-  [data-monogram] .mg-emboss-paper {
-    filter: none;
-  }
-}
-
-/* Fallback for browsers without background-clip:text — render solid ink so
-   the letters remain visible. The MonogramEmboss component also detects this
-   at runtime via a feature test (see components/MonogramEmboss.tsx). */
-@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
-  [data-monogram] .mg-emboss-paper,
-  [data-monogram] .mg-emboss-dark {
-    color: #1c1815;
-    background: none;
-    text-shadow: none;
-    filter: none;
   }
 }

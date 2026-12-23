@@ -50,7 +50,8 @@ export function withdrawOutcomeNotice(outcome: WithdrawOfferOutcome): WithdrawOu
     case 'paid':
       return {
         tone: 'error',
-        message: 'This dog has already paid for the spot, so the offer cannot be withdrawn.',
+        message:
+          'Money has already been recorded for this spot, so the offer cannot be withdrawn. Check its entry form on Entry Forms.',
       };
     case 'not_found':
       return { tone: 'error', message: 'This offer was not found. It may have been removed.' };

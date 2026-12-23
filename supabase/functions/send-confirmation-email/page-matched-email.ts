@@ -1,4 +1,4 @@
-// MYK9-3369: the body the Poster and Magazine confirmation emails share. Each style supplies its
+// MYK9-3369: the body the Monogram, Poster and Magazine confirmation emails share. Each style supplies its
 // colors and its own top block. Table layout and Georgia/Arial only, so Gmail and Outlook show the
 // same thing; phones get the judge under the class and tighter side padding.
 
@@ -36,6 +36,8 @@ export interface PageEmailTheme {
   onBar?: string;
   /** A style whose headings are not serif. */
   headFont?: string;
+  /** A light footer in place of the `bar` band. `style` sets its text color and alignment. */
+  footer?: { background: string; style: string };
 }
 
 /** Only a hosted image: mail clients block the `data:` URLs uploaded logos are stored as. */
@@ -189,7 +191,7 @@ ${withdraw(theme, data)}
 ${cta}
 ${signoff}
 <tr><td style="height:24px;line-height:24px;font-size:0;">&nbsp;</td></tr>
-<tr><td class="mk-pad" bgcolor="${theme.bar}" style="padding:22px 32px;background:${theme.bar};color:${theme.onBar ?? '#f4efe0'};">
+<tr><td class="mk-pad" bgcolor="${theme.footer?.background ?? theme.bar}" style="padding:22px 32px;background:${theme.footer?.background ?? theme.bar};${theme.footer?.style ?? `color:${theme.onBar ?? '#f4efe0'};`}">
   <div style="font-family:${headFont(theme)};font-size:17px;font-weight:bold;">${esc(data.clubName)}</div>
   <div style="font-family:${BODY_FONT};font-size:12px;line-height:1.6;margin-top:6px;">${fine}</div>
 </td></tr>

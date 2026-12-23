@@ -915,10 +915,7 @@ export const useCartStore = create<CartState>()(
                   };
                 }
 
-                const entriesClosed = isEntryPeriodClosedRefusal(
-                  rpcError?.code,
-                  rpcError?.message
-                );
+                const entriesClosed = isEntryPeriodClosedRefusal(rpcError?.code, rpcError?.message);
                 if (
                   rpcError &&
                   (entriesClosed ||

@@ -37,15 +37,15 @@ describe('WaitlistNotice (MYK9-3365)', () => {
     expect(screen.queryByRole('button', { name: /pay|decline/i })).not.toBeInTheDocument();
   });
 
-  it('makes My Shows read the wait list again, not serve its cache', () => {
-    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+  it('leaves My Shows no cached wait list to act on', () => {
+    const remove = vi.spyOn(QueryClient.prototype, 'removeQueries');
     mocks.places = [{ id: 'w-1', status: 'offered' }];
     render(<WaitlistNotice showId="show-1" />);
 
     fireEvent.click(screen.getByRole('link', { name: 'View on My Shows' }));
 
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: MY_WAITLIST_KEY });
-    invalidate.mockRestore();
+    expect(remove).toHaveBeenCalledWith({ queryKey: MY_WAITLIST_KEY });
+    remove.mockRestore();
   });
 
   it('says so when the wait list could not be read', () => {

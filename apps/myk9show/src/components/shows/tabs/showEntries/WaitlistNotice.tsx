@@ -21,8 +21,8 @@ export function WaitlistNotice({
 }) {
   const { places, error, retry } = useShowWaitlist(showId);
   const queryClient = useQueryClient();
-  // My Shows acts on these rows, so it must not open on a cached copy of them.
-  const rereadWaitlist = () => void queryClient.invalidateQueries({ queryKey: MY_WAITLIST_KEY });
+  // My Shows acts on these rows. With no cached copy it shows none until a fresh read lands.
+  const dropCachedWaitlist = () => queryClient.removeQueries({ queryKey: MY_WAITLIST_KEY });
   return (
     <>
       {error && (
@@ -41,7 +41,7 @@ export function WaitlistNotice({
             Your waitlist status for this show is on My Shows.
           </p>
           <Button asChild variant="outline" className="min-h-11">
-            <Link to="/exhibitor/entries" onClick={rereadWaitlist}>
+            <Link to="/exhibitor/entries" onClick={dropCachedWaitlist}>
               View on My Shows
             </Link>
           </Button>

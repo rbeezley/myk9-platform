@@ -24,15 +24,16 @@ export function mayWaitForDirectory(roles: readonly UserRole[] | null | undefine
 }
 
 /**
- * True only when the server said this staff member cannot read the directory yet.
- * Unknown (offline, loading, error) reads as false, so the note never claims a wait
- * the server did not confirm.
+ * The server's answer to "may this staff member read the shared directory?", for a
+ * secretary or club admin who is not a site admin. `undefined` while unknown
+ * (not staff, offline, loading or failed).
  */
-export function useDirectoryWaitsForApproval(): boolean {
+export function useDirectoryAccess(): { userId: string | null; canRead: boolean | undefined } {
   const { userWithRoles } = useAuthContext();
+  const userId = userWithRoles?.id ?? null;
   const enabled = mayWaitForDirectory(userWithRoles?.roles);
   const { data } = useQuery({
-    queryKey: ['can-read-dog-directory', userWithRoles?.id ?? null],
+    queryKey: ['can-read-dog-directory', userId],
     queryFn: async () => {
       const { data: canRead, error } = await supabase.rpc('can_read_dog_directory');
       if (error) throw error;
@@ -42,5 +43,14 @@ export function useDirectoryWaitsForApproval(): boolean {
     staleTime: 5 * 60_000,
     retry: false,
   });
-  return enabled && data === false;
+  return { userId, canRead: enabled ? data : undefined };
+}
+
+/**
+ * True only when the server said this staff member cannot read the directory yet.
+ * Unknown (offline, loading, error) reads as false, so the note never claims a wait
+ * the server did not confirm.
+ */
+export function useDirectoryWaitsForApproval(): boolean {
+  return useDirectoryAccess().canRead === false;
 }

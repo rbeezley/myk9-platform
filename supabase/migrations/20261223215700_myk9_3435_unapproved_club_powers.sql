@@ -696,6 +696,26 @@ AS $$
     JOIN claimed k ON k.show_id = d.show_id AND k.auth_user_id = d.auth_user_id;
 $$;
 
+-- The grants each replaced function already had, stated again (CREATE OR REPLACE keeps them).
+REVOKE ALL ON FUNCTION public.is_trial_secretary(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_trial_secretary(uuid) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.is_club_admin(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_club_admin(uuid) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.has_role(text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.has_role(text, uuid) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.is_any_secretary() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_any_secretary() TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.create_dog_with_registrations(jsonb, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_dog_with_registrations(jsonb, jsonb) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.create_show_managed_dog(uuid, uuid, text, text, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_show_managed_dog(uuid, uuid, text, text, text, text, text) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.fill_entry_owner_address(uuid, uuid, text, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.fill_entry_owner_address(uuid, uuid, text, text, text, text) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.add_club_admin_by_email(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.add_club_admin_by_email(uuid, text) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.claim_club_follow_alerts(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_club_follow_alerts(integer) TO service_role;
+
 NOTIFY pgrst, 'reload schema';
 
 COMMIT;

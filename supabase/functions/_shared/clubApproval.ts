@@ -2,10 +2,10 @@
 //
 //   Needs approval: anything about a show that staff send, or a scheduled run sends, to other
 //     people (decisions, results, messages, reminders, confirmations, packets, judge records,
-//     follow alerts, staff sending someone their receipt). The scheduled runs ask too, because
-//     a show stays published when its club's approval is revoked.
-//   Always sent: the receipt for a person's own submission or payment (and the retry of one),
-//     and notices to the club's own staff or from the platform itself.
+//     follow alerts). The scheduled runs ask too, because a show stays published when its
+//     club's approval is revoked.
+//   Receipts: sent for an approved club or a published show, whoever asks.
+//   Always sent: notices to the club's own staff or from the platform itself.
 //
 // `can_manage_show` is true for the founder of an unapproved club, so staff senders ask this as
 // well. Follow alerts ask it in SQL (`claim_club_follow_alerts`).
@@ -34,12 +34,11 @@ export function assertClubApproved(club: ClubApprovalEmbed | null | undefined): 
 }
 
 /**
- * A receipt for the registrant's own submission, and the sweep's retry of one, always go.
- * Staff sending one to somebody else is outside mail.
+ * Receipts follow the show, not the sender: an approved club's, or a published show's
+ * (publishing needs approval, so it keeps sending receipts if that is later revoked).
  */
 export function assertReceiptAllowed(
-  sender: { isSweep: boolean; isOwner: boolean },
-  club: ClubApprovalEmbed | null | undefined
+  show: { status?: string | null; clubs?: ClubApprovalEmbed | null } | null | undefined
 ): void {
-  if (!sender.isSweep && !sender.isOwner) assertClubApproved(club);
+  if (show?.status !== 'published') assertClubApproved(show?.clubs);
 }

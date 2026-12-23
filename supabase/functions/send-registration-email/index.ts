@@ -100,7 +100,7 @@ handle<SendRegistrationEmailPayload>(
     const { data: registration, error: regError } = await supabase
       .from('enrollments')
       .select(
-        '*, show:shows(name, start_date, end_date, location, venue_name, address, city, state, zip_code, club_id, secretary_email, cc_secretary_on_exhibitor_emails, clubs(authorized_at)), person:people(first_name, last_name, email, auth_user_id)'
+        '*, show:shows(name, status, start_date, end_date, location, venue_name, address, city, state, zip_code, club_id, secretary_email, cc_secretary_on_exhibitor_emails, clubs(authorized_at)), person:people(first_name, last_name, email, auth_user_id)'
       )
       .eq('id', registrationId)
       .single();
@@ -130,7 +130,7 @@ handle<SendRegistrationEmailPayload>(
     if (!isSweep && !isOwner && !isManager) {
       throw new HttpError(403, 'Not authorized');
     }
-    assertReceiptAllowed({ isSweep, isOwner }, registration.show?.clubs);
+    assertReceiptAllowed(registration.show);
 
     // Fetch entries: the submission's own entries, or the whole registration for a resend.
     // Live entries only: a dog removed from the form is not on its receipt (MYK9-2506).

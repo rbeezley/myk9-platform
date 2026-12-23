@@ -23,7 +23,7 @@ import { getUserFriendlyError } from '@/utils/errorMessages';
 import { UserRole } from '@/types/auth-types';
 import { User as UserType } from '@/types/user-types';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { useApprovalAllowsStaffWrites } from '@/features/clubs/directoryWaitsForApproval';
+import { useMayWriteJudgeQualifications } from '@/features/clubs/approvalGatedWrites';
 import { canWriteJudgeQualifications } from '@/features/judges/canWriteJudgeQualifications';
 import { useCanEditPerson } from '@/hooks/queries/useCanEditPerson';
 import { useRoleBasedPeople } from '@/hooks/useRoleBasedData';
@@ -194,7 +194,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
   const photoSaveInFlight = useRef(false);
 
   // MYK9-2382: role lists can hide a judge, so writers see the card; a removed person's is read-only.
-  const approved = useApprovalAllowsStaffWrites();
+  const approved = useMayWriteJudgeQualifications();
   const canAddQualifications =
     approved && canWriteJudgeQualifications(role => getUserRoles().includes(role));
   const canManageQualifications = () => {

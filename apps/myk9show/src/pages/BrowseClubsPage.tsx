@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Building2 } from 'lucide-react';
-import { useApprovalAllowsStaffWrites } from '@/features/clubs/directoryWaitsForApproval';
+import { useMayAddClub } from '@/features/clubs/approvalGatedWrites';
 import { ClubEditPanel } from '@/components/panels/edit/ClubEditPanel';
 import type { EditPanelSaveContext } from '@/components/panels/edit/EditPanelWrapper';
 import { useClubStore } from '@/store/clubStore';
@@ -58,7 +58,7 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
   // staff of a club still waiting for approval cannot add another).
   // Secretaries need this complete surface when a host club does not yet exist;
   // the show wizard links here instead of maintaining a partial club creator.
-  const approved = useApprovalAllowsStaffWrites();
+  const approved = useMayAddClub();
   const canCreateClub = resolveCreateGates({ hasRole, hasPermission }).canCreateClubs && approved;
 
   // Staff manage clubs on a table; an exhibitor or visitor browses cards with a "View Club"

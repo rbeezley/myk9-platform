@@ -20,7 +20,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ userWithRoles: { id: 'user-1', roles } }),
 }));
 
-const { DIRECTORY_WAITS_FOR_APPROVAL_TEXT, mayWaitForDirectory, useApprovalAllowsStaffWrites } =
+const { DIRECTORY_WAITS_FOR_APPROVAL_TEXT, mayWaitForDirectory } =
   await import('./directoryWaitsForApproval');
 const { DirectoryWaitsForApprovalNote } = await import('./DirectoryWaitsForApprovalNote');
 
@@ -69,36 +69,5 @@ describe('DirectoryWaitsForApprovalNote', () => {
     roles = [UserRole.SITE_ADMIN, UserRole.SECRETARY];
     render(<DirectoryWaitsForApprovalNote />);
     expect(rpc).not.toHaveBeenCalled();
-  });
-});
-
-describe('useApprovalAllowsStaffWrites (MYK9-3435)', () => {
-  beforeEach(() => {
-    rpc.mockReset();
-  });
-
-  function Probe() {
-    return <p>{useApprovalAllowsStaffWrites() ? 'allowed' : 'held'}</p>;
-  }
-
-  it('holds staff writes when the approval check fails', async () => {
-    roles = [UserRole.SECRETARY];
-    rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
-    render(<Probe />);
-    await waitFor(() => expect(rpc).toHaveBeenCalled());
-    expect(screen.getByText('held')).toBeInTheDocument();
-  });
-
-  it('allows them once the server says the club is approved', async () => {
-    roles = [UserRole.SECRETARY];
-    rpc.mockResolvedValue({ data: true, error: null });
-    render(<Probe />);
-    expect(await screen.findByText('allowed')).toBeInTheDocument();
-  });
-
-  it('never holds a site admin', () => {
-    roles = [UserRole.SITE_ADMIN];
-    render(<Probe />);
-    expect(screen.getByText('allowed')).toBeInTheDocument();
   });
 });

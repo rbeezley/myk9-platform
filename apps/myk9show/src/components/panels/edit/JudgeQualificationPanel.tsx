@@ -21,7 +21,7 @@ import { useRBAC } from '@/hooks/useRBAC';
 import { useJudgeQualifications, judgeQueryKeys } from '@/hooks/queries/useJudgeDatabase';
 import { getQualificationsReadState } from '@/features/judges/qualificationsReadState';
 import { useCanWriteJudgeQualifications } from '@/features/judges/canWriteJudgeQualifications';
-import { useApprovalAllowsStaffWrites } from '@/features/clubs/directoryWaitsForApproval';
+import { useMayWriteJudgeQualifications } from '@/features/clubs/approvalGatedWrites';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
 import type { JudgeQualification } from '@/types/user-types';
@@ -105,7 +105,7 @@ export const JudgeQualificationPanel: React.FC<JudgeQualificationPanelProps> = (
   const { user: currentUser } = useAuthContext();
   const { hasPermission } = useRBAC();
   const isQualificationWriter = useCanWriteJudgeQualifications();
-  const approved = useApprovalAllowsStaffWrites();
+  const approved = useMayWriteJudgeQualifications();
   const queryClient = useQueryClient();
 
   // Fetch qualifications from DB using shared hook (returns a stable [] when

@@ -37,9 +37,11 @@ const detailMounts = { count: 0 };
 
 // Filters live in the URL, as in the real hook (useUrlFilters).
 const approval = vi.hoisted(() => ({ waiting: false }));
+vi.mock('@/features/clubs/approvalGatedWrites', () => ({
+  useMayAddClub: () => !approval.waiting,
+}));
 vi.mock('@/features/clubs/directoryWaitsForApproval', () => ({
   useDirectoryWaitsForApproval: () => approval.waiting,
-  useApprovalAllowsStaffWrites: () => !approval.waiting,
 }));
 
 vi.mock('@/hooks/useBrowseClubsData', async () => {

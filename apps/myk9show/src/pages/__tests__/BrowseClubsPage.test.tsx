@@ -21,9 +21,8 @@ let mockAuthReturn: {
 };
 
 // An approved club's secretary: the approval gate has its own tests (MYK9-3435).
-vi.mock('@/features/clubs/directoryWaitsForApproval', () => ({
-  useDirectoryWaitsForApproval: () => false,
-  useApprovalAllowsStaffWrites: () => true,
+vi.mock('@/features/clubs/approvalGatedWrites', () => ({
+  useMayAddClub: () => true,
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({

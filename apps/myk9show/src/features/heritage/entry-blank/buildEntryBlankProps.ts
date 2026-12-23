@@ -307,10 +307,10 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
       id: trial.id,
       numeral: trialRows[i]!.numeral,
       dateLabel: trialRows[i]!.dateLabel,
-      judgeName:
-        [...new Set(judges.filter(j => j.trial_id === trial.id).map(j => j.judgeName))].join(
-          ', '
-        ) || '—',
+      // Empty until a judge is assigned.
+      judgeName: [
+        ...new Set(judges.filter(j => j.trial_id === trial.id).map(j => j.judgeName)),
+      ].join(', '),
     })),
     formClasses,
     { trialId: entryTrialId, classId: entryClassId }

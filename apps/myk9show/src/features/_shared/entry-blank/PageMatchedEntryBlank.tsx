@@ -44,7 +44,7 @@ export function PageMatchedEntryBlank({
   const { dog, owner, fees, mailTo } = props;
   const mailing = [mailTo.secretaryName, mailTo.poBox, mailTo.cityStateZip].filter(Boolean);
   return (
-    <Document title={`Entry Blank — ${props.showTitle}`} author={props.clubName}>
+    <Document title={`Entry Blank: ${props.showTitle}`} author={props.clubName}>
       <Page
         size="LETTER"
         style={{

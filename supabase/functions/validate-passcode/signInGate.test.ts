@@ -80,7 +80,10 @@ describe('attemptSignIn', () => {
         message: 'Passcode validation is temporarily unavailable. Please try again.',
       },
     });
-    expect(logError).toHaveBeenCalledTimes(2);
+    expect(logError.mock.calls).toEqual([
+      ['Passcode sign-in check unavailable', new Error('connection reset')],
+      ['Failed to persist passcode sign-in alert', new Error('alerts down')],
+    ]);
   });
 
   it('alerts with the component and network only, never the code', async () => {

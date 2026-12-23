@@ -8,6 +8,16 @@ const source = readFileSync(
   'utf8'
 );
 
+const CONSOLE_CALL = /console\.\w+\([\s\S]*?\);/g;
+
+/** Whether a console call passes the code, ignoring the words in its message text. */
+function logsTheCode(call: string) {
+  const code = call
+    .replace(/'[^'\n]*'|"[^"\n]*"/g, '')
+    .replace(/`[^`]*`/g, text => (text.match(/\$\{[^}]*\}/g) ?? []).join(' '));
+  return /\b(passcode\w*|body)\b/.test(code);
+}
+
 describe('validate-passcode rate-limit integration', () => {
   it('checks a passcode only through the limiting database call', () => {
     expect(source).toContain("from './signInGate.ts'");
@@ -16,9 +26,18 @@ describe('validate-passcode rate-limit integration', () => {
   });
 
   it('does not log submitted passcode material', () => {
-    // Neither interpolated nor passed as an argument.
-    expect(source).not.toMatch(
-      /console\.\w+\([^\n]*(?:\$\{|[(,]\s*)(?:body\.)?(?:passcode\w*|body\b)/
-    );
+    expect(source.match(CONSOLE_CALL)?.length).toBeGreaterThan(0);
+    expect((source.match(CONSOLE_CALL) ?? []).filter(logsTheCode)).toEqual([]);
+  });
+
+  it.each([
+    'console.log(passcode);',
+    'console.log(passcodePrefix);',
+    'console.log(body.passcode);',
+    "console.log('code', passcode);",
+    'console.error(`[Auth] ${passcode.charAt(0)}`);',
+    "console.log(\n  'body',\n  body\n);",
+  ])('would catch %s', call => {
+    expect((call.match(CONSOLE_CALL) ?? []).filter(logsTheCode)).toHaveLength(1);
   });
 });

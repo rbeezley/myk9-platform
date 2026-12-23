@@ -1,6 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { notifications } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { SignInPauseNotice } from './SignInPauseNotice';
 
@@ -51,6 +52,29 @@ describe('SignInPauseNotice', () => {
     );
   });
 
+  it('does not report full success while something stays paused', async () => {
+    const success = vi.spyOn(notifications, 'success');
+    const info = vi.spyOn(notifications, 'info');
+    invoke.mockResolvedValueOnce(
+      reply({ paused: true, scope: 'network', retryAfterSeconds: 600, liftsLeft: 2 })
+    );
+    invoke.mockResolvedValueOnce(
+      reply({
+        paused: true,
+        scope: 'network',
+        retryAfterSeconds: 600,
+        liftsLeft: 0,
+        result: 'lifted',
+      })
+    );
+
+    render(<SignInPauseNotice showId="show-1" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Allow sign-ins again' }));
+
+    await waitFor(() => expect(info).toHaveBeenCalled());
+    expect(success).not.toHaveBeenCalled();
+  });
+
   it('says when only one device is paused', async () => {
     invoke.mockResolvedValue(
       reply({ paused: true, scope: 'device', retryAfterSeconds: 600, liftsLeft: 3 })
@@ -69,7 +93,7 @@ describe('SignInPauseNotice', () => {
 
     render(<SignInPauseNotice showId="show-1" />);
 
-    expect(await screen.findByText(/3 times today/)).toBeInTheDocument();
+    expect(await screen.findByText(/can't be lifted again today/)).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

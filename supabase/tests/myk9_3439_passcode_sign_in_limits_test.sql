@@ -103,6 +103,13 @@ BEGIN
   INSERT INTO public.login_attempts (ip_address, success, created_at)
   SELECT 'net-e', false, now() - interval '2 hours' FROM generate_series(1, 150);
   PERFORM pg_temp.expect('daily limit', pg_temp.try_code('s3439', 'net-e', 'fresh'), 'blocked:network');
+
+  -- What is left counts the daily limit too.
+  INSERT INTO public.login_attempts (ip_address, success, created_at)
+  SELECT 'net-g', false, now() - interval '2 hours' FROM generate_series(1, 148);
+  PERFORM pg_temp.expect('left today',
+    (SELECT remaining_attempts::text
+       FROM public.attempt_passcode_sign_in('nope1', 'net-g', 'fresh', 'test')), '1');
 END
 $$;
 

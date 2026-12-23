@@ -62,7 +62,11 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
         return;
       }
       setStatus(next);
-      if (next.result === 'lifted') {
+      if (next.result === 'lifted' && next.paused) {
+        notifications.info(
+          'Some sign-ins are allowed again. The rest end their wait on their own.'
+        );
+      } else if (next.result === 'lifted') {
         notifications.success(
           'Sign-ins are allowed again. If a phone is still paused, join the venue Wi-Fi and open Access codes again.'
         );
@@ -95,7 +99,7 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
             {lifting ? 'Allowing…' : 'Allow sign-ins again'}
           </Button>
         ) : (
-          <p>Sign-ins have already been allowed again 3 times today.</p>
+          <p>This pause can't be lifted again today. It ends on its own.</p>
         )}
       </AlertDescription>
     </Alert>

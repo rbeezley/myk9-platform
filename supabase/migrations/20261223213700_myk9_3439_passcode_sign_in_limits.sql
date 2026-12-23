@@ -24,7 +24,7 @@ CREATE INDEX IF NOT EXISTS login_attempts_show_success_idx
 -- Seconds until this network (and device, when given) may try again; 0 when it may now.
 -- Each limit lifts when its limit-th newest counted failure leaves the window.
 CREATE OR REPLACE FUNCTION public._passcode_wait(p_network text, p_device_id text)
-RETURNS TABLE (network_seconds int, device_seconds int, device_failures int, network_failures int)
+RETURNS TABLE (network_seconds int, device_seconds int, device_failures int, network_left int)
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
@@ -39,6 +39,8 @@ DECLARE
   v_network_long_limit int := 150;
   v_at timestamptz;
   v_device_since timestamptz;
+  v_short_count int;
+  v_day_count int;
 BEGIN
   network_seconds := 0;
   device_seconds := 0;
@@ -51,7 +53,7 @@ BEGIN
    WHERE a.ip_address = p_network
      AND a.cleared_at > v_now - v_long;
 
-  SELECT pg_catalog.count(*)::int INTO network_failures
+  SELECT pg_catalog.count(*)::int INTO v_short_count
     FROM public.login_attempts a
    WHERE a.ip_address = p_network AND NOT a.success AND a.cleared_at IS NULL
      AND a.created_at > v_now - v_short;
@@ -68,6 +70,15 @@ BEGIN
   END IF;
 
   -- The daily count includes lifted failures; the raised limit is what a lift grants.
+  SELECT pg_catalog.count(*)::int INTO v_day_count
+    FROM public.login_attempts a
+   WHERE a.ip_address = p_network AND NOT a.success
+     AND a.created_at > v_now - v_long;
+  -- Wrong codes this network has left before the nearer of its two limits.
+  network_left := greatest(
+    least(v_network_short_limit - v_short_count, v_network_long_limit - v_day_count), 0
+  );
+
   SELECT a.created_at INTO v_at
     FROM public.login_attempts a
    WHERE a.ip_address = p_network AND NOT a.success
@@ -186,7 +197,7 @@ BEGIN
     greatest(
       least(
         CASE WHEN p_device_id IS NULL THEN 30 ELSE 5 - (v_wait.device_failures + 1) END,
-        30 - (v_wait.network_failures + 1)
+        v_wait.network_left - 1
       ),
       0
     );

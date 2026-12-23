@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3286",
-  "kb": 5,
-  "reason": "About 1.1 KB: the Pull/Withdraw chooser names the dog on every step and keeps keyboard focus inside across steps. The rest covers main, which measures over its own ceiling without this branch (12715.2 KB against 12713 KB at 4f079103e), so no PR's Build could pass."
-}

@@ -16,6 +16,7 @@ import {
   evaluateBudgets,
   evaluatePdfChunkImports,
   collectBundleStats,
+  findOnDemandStaticImports,
   findPdfStaticImports,
   parsePrecacheUrls,
 } from '../../../scripts/check-bundle-budget.js';
@@ -441,7 +442,7 @@ describe('check-bundle-budget — initial-load ceilings', () => {
   it('pins the initial-load ceilings', () => {
     expect(BUDGETS.initialJsKb).toBe(1030);
     expect(BUDGETS.maxChunkKb).toBe(1345);
-    expect(BUDGETS.routerChunkKb).toBe(1302);
+    expect(BUDGETS.routerChunkKb).toBe(1210);
   });
 });
 
@@ -469,8 +470,9 @@ describe('check-bundle-budget — precache rules', () => {
   // MYK9-3166: the total is now PRECACHE_BASE_KB plus bundle-allowances/MYK9-<n>.json, one file per
   // PR, so the base is pinned here and a PR that needs room adds its own file instead of editing
   // this number (which made every parallel PR conflict).
+  // Then 12996.2 (MYK9-3396, 2026-12-23: the 384.2 KB of allowances folded in, no room added).
   it('pins the precache ceilings', () => {
-    expect(PRECACHE_BASE_KB).toBe(12612);
+    expect(PRECACHE_BASE_KB).toBe(12996.2);
     expect(BUDGETS.precacheTotalKb).toBe(
       PRECACHE_BASE_KB + readPrecacheAllowances(PRECACHE_ALLOWANCE_DIR).totalKb
     );
@@ -700,5 +702,33 @@ describe('check-bundle-budget — precache allowances', () => {
       put(`MYK9-${i}.json`, entry(`MYK9-${i}`, MAX_ALLOWANCE_KB));
     }
     expect(readPrecacheAllowances(dir).problems.join(' ')).toContain('fold them into');
+  });
+});
+
+describe('check-bundle-budget — on-demand chunks', () => {
+  const chunk = (file: string, source = '') => ({ file: `assets/scripts/${file}`, source });
+  const onDemand = chunk('clubWaiverLibrary-AAAAAAAA.js');
+  const stats = {
+    initialJsKb: 1,
+    initialCssKb: 1,
+    largestChunk: { file: 'assets/scripts/x.js', kb: 1 },
+  };
+
+  it('reports a precached chunk that statically imports an on-demand one (MYK9-3359)', () => {
+    const palette = chunk(
+      'CommandPalette-BBBBBBBB.js',
+      'import{a as b}from"./clubWaiverLibrary-AAAAAAAA.js";'
+    );
+    const edges = findOnDemandStaticImports([onDemand, palette], ['clubWaiverLibrary']);
+    expect(edges).toEqual([{ importer: palette.file, imported: onDemand.file }]);
+    expect(evaluateBudgets({ ...stats, onDemandStaticImports: edges })).toHaveLength(1);
+  });
+
+  it('allows a dynamic import, and an import between on-demand chunks', () => {
+    const page = chunk('Page-CCCCCCCC.js', 'import("./clubWaiverLibrary-AAAAAAAA.js")');
+    const card = chunk('ClubWaiversCard-DDDDDDDD.js', 'from"./clubWaiverLibrary-AAAAAAAA.js"');
+    expect(
+      findOnDemandStaticImports([onDemand, page, card], ['clubWaiverLibrary', 'ClubWaiversCard'])
+    ).toEqual([]);
   });
 });

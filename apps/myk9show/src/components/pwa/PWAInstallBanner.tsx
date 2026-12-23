@@ -24,7 +24,7 @@ export function PWAInstallBanner() {
   const shouldShow = !isInstalled && !isDismissed && (canInstall || isIOSSafari);
 
   // Publish the banner's presence to the rest of the app shell. The fixed
-  // AppHeader, the sidebar, and sticky sub-headers all read --pwa-banner-height
+  // AppHeader, the sidebar, and sticky sub-headers all read --pwa-install-height (part of --pwa-banner-height)
   // / --app-top-inset (index.css) so they stack BELOW this banner instead of
   // hiding behind it. useLayoutEffect runs before paint, avoiding a flash where
   // the header sits at top-0 for one frame.
@@ -91,7 +91,7 @@ export function PWAInstallBanner() {
 
       {/* Spacer to push in-flow content below the fixed banner. Driven by the
           same var the header/sidebar read so the offsets can never drift. */}
-      <div className="h-[var(--pwa-banner-height,0px)]" />
+      <div className="h-[var(--pwa-install-height,0px)]" />
 
       {/* iOS Safari Instructions Dialog */}
       <Dialog open={showIOSInstructions} onOpenChange={setShowIOSInstructions}>

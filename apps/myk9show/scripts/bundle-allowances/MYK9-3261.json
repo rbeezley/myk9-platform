@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3261",
-  "kb": 1,
-  "reason": "The My Entries read gains an owned-dog lookup that narrows the view read to the caller's own entries; the code cannot shrink and the saving is database load."
-}

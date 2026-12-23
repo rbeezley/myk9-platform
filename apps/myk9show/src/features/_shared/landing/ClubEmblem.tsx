@@ -1,5 +1,5 @@
 /** The club's logo on a public show page; an emblem of its initials when there is none. */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 export function clubInitials(clubName: string): string {
   return clubName
@@ -14,9 +14,11 @@ interface ClubEmblemProps {
   logoUrl: string | null | undefined;
   clubName: string;
   className?: string;
+  /** A style's own emblem, shown in place of the initials. */
+  fallback?: ReactNode;
 }
 
-export function ClubEmblem({ logoUrl, clubName, className }: ClubEmblemProps) {
+export function ClubEmblem({ logoUrl, clubName, className, fallback }: ClubEmblemProps) {
   // The URL that failed, not a flag: a corrected logo is tried again.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
@@ -30,6 +32,8 @@ export function ClubEmblem({ logoUrl, clubName, className }: ClubEmblemProps) {
       />
     );
   }
+
+  if (fallback !== undefined) return fallback;
 
   return (
     <svg className={className} viewBox="0 0 64 64" aria-hidden="true" data-testid="club-emblem">

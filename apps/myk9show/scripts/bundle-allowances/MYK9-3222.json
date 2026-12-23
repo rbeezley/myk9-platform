@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3222",
-  "kb": 1,
-  "reason": "Shared heartbeat gate (one request in flight, capped backoff) used by both heartbeats; the saving is runtime gateway requests, the bytes are the cost."
-}

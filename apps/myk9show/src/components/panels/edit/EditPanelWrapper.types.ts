@@ -79,6 +79,8 @@ export interface EditPanelWrapperProps<T = Record<string, unknown>> {
   saveVariant?: 'default' | 'outline';
   cancelLabel?: string;
   footerActions?: React.ReactNode;
+  /** Replaces the whole footer while the body is doing its own task (MYK9-3282). */
+  footerOverride?: React.ReactNode;
   headerActions?: React.ReactNode;
   className?: string;
 

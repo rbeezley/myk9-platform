@@ -60,15 +60,16 @@ vi.mock('@/hooks/useReplicationSync', () => ({
   }),
 }));
 
-const { mockFetchJudges, mockReadClasses } = vi.hoisted(() => ({
-  mockFetchJudges: vi.fn(),
+const { mockReadClasses, mockSync } = vi.hoisted(() => ({
   mockReadClasses: vi.fn(),
-}));
-vi.mock('@/services/database/_shared/judgeNamesByClass', () => ({
-  fetchShowJudgeNameParts: mockFetchJudges,
+  mockSync: vi.fn(),
 }));
 vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
-  replicatedClassesTable: { getAllWithStatus: mockReadClasses },
+  replicatedClassesTable: {
+    getClassesByTrial: mockReadClasses,
+    sync: mockSync,
+    subscribe: () => () => {},
+  },
 }));
 
 import { ClassSelectionStep } from '@/components/shows/RegistrationWorkflow/ClassSelectionStep';
@@ -188,28 +189,44 @@ const TWO_LEVELS = [
 const classId = (trial: string, n: number) =>
   `${trial}-${TWO_LEVELS[n]!.element}-Novice-${TWO_LEVELS[n]!.section}-${n}`;
 
-/** Every class of every trial under Pat, except what `overrides` changes. */
-function judgesBy(overrides: Record<string, typeof PAT | undefined> = {}) {
-  const map = new Map(TRIALS.flatMap(t => [0, 1, 2].map(n => [classId(t, n), PAT] as const)));
-  for (const [id, judge] of Object.entries(overrides)) {
-    if (judge) map.set(id, judge);
-    else map.delete(id);
-  }
-  return map;
+type Judge = typeof PAT | null | undefined;
+
+/**
+ * The saved class rows: every class of every trial under Pat, except what `overrides` changes.
+ * `null` is "no judge"; `undefined` is a row whose judge lookup never ran.
+ */
+function savedJudges(overrides: Record<string, Judge> = {}) {
+  mockReadClasses.mockImplementation(async (trial: string) =>
+    [0, 1, 2].map(n => {
+      const id = classId(trial, n);
+      const judge = id in overrides ? overrides[id] : PAT;
+      if (judge === undefined) return { id, judgeResolved: false };
+      return {
+        id,
+        judgeResolved: true,
+        judgeId: judge?.personId,
+        judgeName: judge ? `${judge.firstName} ${judge.lastName}` : undefined,
+      };
+    })
+  );
 }
+
+/** What is on screen, leaving out the copies only a screen reader gets. */
+const shown = (text: string) =>
+  screen.queryAllByText(text).filter(element => !element.classList.contains('sr-only'));
 
 describe('ClassSelectionStep: judges (MYK9-3430)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockReadClasses.mockResolvedValue({ ok: true, rows: [] });
+    mockSync.mockResolvedValue({ success: true });
     setup(TWO_LEVELS);
   });
 
   it('names one judge once per trial and tells each checkbox', async () => {
-    mockFetchJudges.mockResolvedValue(judgesBy());
+    savedJudges();
     render(<Host />);
 
-    expect(await screen.findAllByText('Judge Pat Donovan, all classes')).not.toHaveLength(0);
+    await waitFor(() => expect(shown('Judge Pat Donovan, all classes')).toHaveLength(3));
     for (const box of screen.getAllByRole('checkbox')) {
       expect(box).toHaveAccessibleDescription(/Judge Pat Donovan/);
     }
@@ -217,9 +234,7 @@ describe('ClassSelectionStep: judges (MYK9-3430)', () => {
   });
 
   it('names each class only where an element has two judges', async () => {
-    mockFetchJudges.mockResolvedValue(
-      judgesBy({ [classId('trial-1', 1)]: LEE, [classId('trial-1', 2)]: undefined })
-    );
+    savedJudges({ [classId('trial-1', 1)]: LEE, [classId('trial-1', 2)]: null });
     render(<Host />);
 
     const first = (await screen.findByText('Trial 1')).closest('.mb-4') as HTMLElement;
@@ -231,10 +246,10 @@ describe('ClassSelectionStep: judges (MYK9-3430)', () => {
 
   it('says when a copied class has a different judge', async () => {
     const user = userEvent.setup();
-    mockFetchJudges.mockResolvedValue(judgesBy({ [classId('trial-2', 0)]: LEE }));
+    savedJudges({ [classId('trial-2', 0)]: LEE });
     render(<Host />);
 
-    await screen.findAllByText('Judge Pat Donovan, all classes');
+    await waitFor(() => expect(shown('Judge Pat Donovan, all classes')).not.toHaveLength(0));
     await user.click(screen.getAllByText('Novice A')[0]!);
     await user.click(screen.getByRole('button', { name: /Apply to all trials/ }));
 
@@ -246,16 +261,16 @@ describe('ClassSelectionStep: judges (MYK9-3430)', () => {
 
   it('leaves a cancelled class out of who judges "all classes"', async () => {
     setup([TWO_LEVELS[0]!, { ...TWO_LEVELS[1]!, status: 'Cancelled' }, TWO_LEVELS[2]!]);
-    mockFetchJudges.mockResolvedValue(judgesBy({ [classId('trial-1', 1)]: LEE }));
+    savedJudges({ [classId('trial-1', 1)]: LEE });
     render(<Host />);
 
-    expect(await screen.findAllByText('Judge Pat Donovan, all classes')).not.toHaveLength(0);
+    await waitFor(() => expect(shown('Judge Pat Donovan, all classes')).toHaveLength(3));
     expect(screen.queryByText(/Lee Ortiz/)).not.toBeInTheDocument();
   });
 
   it('keeps the judges on a closed trial', async () => {
     const user = userEvent.setup();
-    mockFetchJudges.mockResolvedValue(judgesBy({ [classId('trial-1', 1)]: LEE }));
+    savedJudges({ [classId('trial-1', 1)]: LEE });
     render(<Host />);
 
     const trial = await screen.findByText('Trial 1');
@@ -266,42 +281,22 @@ describe('ClassSelectionStep: judges (MYK9-3430)', () => {
 
   it('says once that names are unavailable, keeps entry open, and retries', async () => {
     const user = userEvent.setup();
-    mockFetchJudges.mockResolvedValueOnce(null).mockResolvedValue(judgesBy());
+    savedJudges(
+      Object.fromEntries(TRIALS.flatMap(t => [0, 1, 2].map(n => [classId(t, n), undefined])))
+    );
+    mockSync.mockImplementation(async () => {
+      savedJudges();
+      return { success: true };
+    });
     render(<Host />);
 
     expect(await screen.findByText('Judge names are unavailable right now.')).toBeInTheDocument();
     expect(screen.queryByText(/Judge to be announced/)).not.toBeInTheDocument();
     expect(screen.getAllByRole('checkbox')[0]).toBeEnabled();
 
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findAllByText('Judge Pat Donovan, all classes')).not.toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Try again to load judge names' }));
+    await waitFor(() => expect(shown('Judge Pat Donovan, all classes')).toHaveLength(3));
+    expect(mockSync).toHaveBeenCalledWith('trial-1', { forceFullSync: true });
     expect(screen.queryByText('Judge names are unavailable right now.')).not.toBeInTheDocument();
-  });
-
-  it('uses the names saved on the device when the server cannot be read', async () => {
-    mockFetchJudges.mockResolvedValue(null);
-    mockReadClasses.mockResolvedValue({
-      ok: true,
-      rows: TRIALS.flatMap(t =>
-        [0, 1, 2].map(n => ({ id: classId(t, n), judgeId: 'pat', judgeName: 'Pat Donovan' }))
-      ),
-    });
-    render(<Host />);
-
-    expect(await screen.findAllByText('Judge Pat Donovan, all classes')).not.toHaveLength(0);
-    expect(screen.queryByText('Judge names are unavailable right now.')).not.toBeInTheDocument();
-  });
-
-  it('reads a saved class with no judge as not announced', async () => {
-    mockFetchJudges.mockResolvedValue(null);
-    mockReadClasses.mockResolvedValue({
-      ok: true,
-      rows: TRIALS.flatMap(t =>
-        [0, 1, 2].map(n => ({ id: classId(t, n), judgeName: null, judgeResolved: true }))
-      ),
-    });
-    render(<Host />);
-
-    expect(await screen.findAllByText('Judge to be announced')).not.toHaveLength(0);
   });
 });

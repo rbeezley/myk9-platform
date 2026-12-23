@@ -1,115 +1,90 @@
-/** MYK9-3430 — a later failed read must not replace a good answer with older device names. */
+/** MYK9-3430 — the class step's judge names come from the show's saved class rows only. */
 
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-const { mockFetchJudges, mockReadClasses } = vi.hoisted(() => ({
-  mockFetchJudges: vi.fn(),
-  mockReadClasses: vi.fn(),
-}));
-vi.mock('@/services/database/_shared/judgeNamesByClass', () => ({
-  fetchShowJudgeNameParts: mockFetchJudges,
+const { mockRead, mockSubscribe, mockSync } = vi.hoisted(() => ({
+  mockRead: vi.fn(),
+  mockSubscribe: vi.fn(),
+  mockSync: vi.fn(),
 }));
 vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
-  replicatedClassesTable: { getAllWithStatus: mockReadClasses },
+  replicatedClassesTable: {
+    getClassesByTrial: mockRead,
+    subscribe: mockSubscribe,
+    sync: mockSync,
+  },
 }));
 
 import { useShowClassJudges } from '../useShowClassJudges';
 
-const LEE = { personId: 'lee', firstName: 'Lee', lastName: 'Ortiz' };
+const row = (judgeName: string, judgeId: string) => ({
+  id: 'class-1',
+  judgeId,
+  judgeName,
+  judgeResolved: true,
+});
+const PAT = { key: 'pat', name: 'Pat Donovan' };
+const LEE = { key: 'lee', name: 'Lee Ortiz' };
+
+let changed: () => void;
+let client: QueryClient;
+
+function read() {
+  return renderHook(() => useShowClassJudges('show-1', ['trial-1']), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
 
 describe('useShowClassJudges', () => {
-  it('keeps the server answer when a later read fails', async () => {
-    mockFetchJudges.mockResolvedValueOnce(new Map([['class-1', LEE]])).mockResolvedValue(null);
-    mockReadClasses.mockResolvedValue({
-      ok: true,
-      rows: [{ id: 'class-1', judgeId: 'pat', judgeName: 'Pat Donovan' }],
+  beforeEach(() => {
+    vi.clearAllMocks();
+    client = new QueryClient();
+    mockSubscribe.mockImplementation((listener: () => void) => {
+      changed = listener;
+      return () => {};
     });
-    const client = new QueryClient();
-    const { result } = renderHook(() => useShowClassJudges('show-1'), {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      ),
-    });
-    await waitFor(() => expect(result.current.judgeOf('class-1')).toMatchObject({ key: 'lee' }));
-
-    await act(async () => result.current.retry());
-
-    await waitFor(() => expect(mockFetchJudges).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(result.current.judgeOf('class-1')).toEqual({ key: 'lee', name: 'Lee Ortiz' });
+    mockRead.mockResolvedValue([row('Pat Donovan', 'pat')]);
   });
 
-  it('reads the device again when a retry fails too', async () => {
-    mockFetchJudges.mockReset().mockResolvedValue(null);
-    let rows: unknown[] = [];
-    mockReadClasses.mockReset().mockImplementation(async () => ({ ok: true, rows }));
-    const client = new QueryClient();
-    const { result } = renderHook(() => useShowClassJudges('show-1'), {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      ),
-    });
-    await waitFor(() => expect(result.current.failed).toBe(true));
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    // Class sync lands after the step has already looked.
-    rows = [{ id: 'class-1', judgeId: 'pat', judgeName: 'Pat Donovan' }];
+  it("reads only the show's trials", async () => {
+    const { result } = read();
 
-    await act(async () => result.current.retry());
-
-    await waitFor(() =>
-      expect(result.current.judgeOf('class-1')).toEqual({ key: 'pat', name: 'Pat Donovan' })
-    );
+    await waitFor(() => expect(result.current.judgeOf('class-1')).toEqual(PAT));
+    expect(mockRead).toHaveBeenCalledWith('trial-1');
   });
 
-  it('never blanks the saved names while a retry is failing', async () => {
-    mockFetchJudges.mockReset().mockResolvedValue(null);
-    mockReadClasses.mockReset().mockResolvedValue({
-      ok: true,
-      rows: [{ id: 'class-1', judgeId: 'pat', judgeName: 'Pat Donovan' }],
-    });
-    const client = new QueryClient();
-    const seen: unknown[] = [];
-    const { result } = renderHook(
-      () => {
-        const judges = useShowClassJudges('show-1');
-        seen.push(judges.judgeOf('class-1'));
-        return judges;
-      },
-      {
-        wrapper: ({ children }: { children: ReactNode }) => (
-          <QueryClientProvider client={client}>{children}</QueryClientProvider>
-        ),
-      }
-    );
-    await waitFor(() => expect(result.current.judgeOf('class-1')).toBeTruthy());
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    seen.length = 0;
+  it('follows a judge changed on this device', async () => {
+    const { result } = read();
+    await waitFor(() => expect(result.current.judgeOf('class-1')).toEqual(PAT));
 
-    await act(async () => result.current.retry());
-    await waitFor(() => expect(mockFetchJudges).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(client.isFetching()).toBe(0));
+    mockRead.mockResolvedValue([row('Lee Ortiz', 'lee')]);
+    act(() => changed());
 
-    expect(seen).not.toContain(undefined);
+    await waitFor(() => expect(result.current.judgeOf('class-1')).toEqual(LEE));
   });
 
-  it('shows the saved names while the server is still answering', async () => {
-    mockFetchJudges.mockReset().mockReturnValue(new Promise(() => {}));
-    mockReadClasses.mockReset().mockResolvedValue({
-      ok: true,
-      rows: [{ id: 'class-1', judgeId: 'pat', judgeName: 'Pat Donovan' }],
-    });
-    const client = new QueryClient();
-    const { result } = renderHook(() => useShowClassJudges('show-1'), {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      ),
-    });
+  it('keeps the names on screen when a later read fails', async () => {
+    const { result } = read();
+    await waitFor(() => expect(result.current.judgeOf('class-1')).toEqual(PAT));
 
-    await waitFor(() =>
-      expect(result.current.judgeOf('class-1')).toEqual({ key: 'pat', name: 'Pat Donovan' })
-    );
+    mockRead.mockRejectedValue(new Error('IndexedDB'));
+    act(() => changed());
+
+    await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(result.current.judgeOf('class-1')).toEqual(PAT);
+  });
+
+  it('reads a judge whose name has not arrived as unread, not as none', async () => {
+    mockRead.mockResolvedValue([{ id: 'class-1', judgeId: 'pat', judgeResolved: true }]);
+    const { result } = read();
+
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.judgeOf('class-1')).toBeUndefined();
   });
 });

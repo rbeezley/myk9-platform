@@ -232,7 +232,10 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
       isStaff,
     ]
   );
-  const judges = useShowClassJudges(showId);
+  const judges = useShowClassJudges(
+    showId,
+    showTrials.map(trial => trial.id)
+  );
   const judgesByTrial = useMemo(
     () => placeTrialJudges(classesByTrialElement, judges.judgeOf),
     [classesByTrialElement, judges.judgeOf]
@@ -549,10 +552,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           )}
 
         <JudgeNamesNotice
-          unavailable={
-            (judges.failed || judges.retrying) &&
-            hasUnreadJudge(classesByTrialElement, judges.judgeOf)
-          }
+          unavailable={judges.settled && hasUnreadJudge(classesByTrialElement, judges.judgeOf)}
           retrying={judges.retrying}
           onRetry={judges.retry}
         />

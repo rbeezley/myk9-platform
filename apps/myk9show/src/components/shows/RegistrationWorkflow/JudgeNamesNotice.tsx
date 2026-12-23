@@ -43,6 +43,8 @@ export const JudgeNamesNotice: React.FC<JudgeNamesNoticeProps> = ({
                 className="min-h-11 aria-disabled:opacity-50"
                 // Not `disabled`: that would drop the focus of the person who just pressed it.
                 aria-disabled={retrying}
+                // Named apart from the cart's own "Try again", which can be on screen too.
+                aria-label={retrying ? undefined : 'Try again to load judge names'}
                 onClick={
                   retrying
                     ? undefined

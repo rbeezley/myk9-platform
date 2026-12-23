@@ -24,7 +24,7 @@ describe('JudgeNamesNotice', () => {
     const { rerender } = render(
       <JudgeNamesNotice unavailable retrying={false} onRetry={vi.fn()} />
     );
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(screen.getByRole('button', { name: 'Try again to load judge names' }));
     rerender(<JudgeNamesNotice unavailable={false} retrying={false} onRetry={vi.fn()} />);
 
     expect(screen.getByText('Judge names are showing now.').closest('[tabindex]')).toHaveFocus();
@@ -39,7 +39,7 @@ describe('JudgeNamesNotice', () => {
       </>
     );
     const { rerender } = render(page(true));
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(screen.getByRole('button', { name: 'Try again to load judge names' }));
     await user.click(screen.getByRole('button', { name: 'A class' }));
     rerender(page(false));
 

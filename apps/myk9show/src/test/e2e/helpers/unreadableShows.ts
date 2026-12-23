@@ -1,0 +1,35 @@
+import type { BrowserContext } from '@playwright/test';
+
+/** As many as My Entries saves for offline use at once, so they can fill every slot. */
+export const UNREADABLE_SHOWS = 6;
+
+/**
+ * Add entries in shows the account cannot read (deleted or draft: null `show` and `class` embeds)
+ * to the My Entries account read, the shape production's demo account has (MYK9-3357). The seed
+ * has none, so the offline save never had to choose between them and the published shows.
+ */
+export async function addUnreadableShows(context: BrowserContext): Promise<void> {
+  await context.route(/\/rest\/v1\/view_authenticated_entry_results(\?|$)/, async route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const rows: unknown = await response.json();
+    // Only a short (last) page, and ahead of its rows: the read pages by its last row's cursor.
+    if (!Array.isArray(rows) || rows.length === 0 || rows.length >= 1000) {
+      return route.fulfill({ response });
+    }
+    const template = rows[0] as Record<string, unknown>;
+    const added = Array.from({ length: UNREADABLE_SHOWS }, (_, index) => {
+      const id = (group: string) => `00000000-0000-4000-${group}-00000000000${index}`;
+      return {
+        ...template,
+        id: id('8001'),
+        show_id: id('8002'),
+        class_id: id('8003'),
+        registration_id: null,
+        show: null,
+        class: null,
+      };
+    });
+    await route.fulfill({ response, json: [...added, ...rows] });
+  });
+}

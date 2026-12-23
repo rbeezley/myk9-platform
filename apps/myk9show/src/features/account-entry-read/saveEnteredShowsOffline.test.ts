@@ -59,18 +59,32 @@ describe('pickShowsToSaveOffline', () => {
       row('a', '2026-12-10'),
       row('b', '2026-12-08'),
       row('old', '2026-11-30'),
-      row('nodate'),
+      row('nodate', null),
       row(null, '2027-01-01'),
     ];
     expect(pickShowsToSaveOffline(rows, '2026-12-08')).toEqual(['b', 'nodate', 'a', 'late']);
   });
 
-  it('keeps the nearest shows when the cap bites, whatever order the rows arrive in', () => {
-    const rows = Array.from({ length: 10 }, (_, i) => row(`s${i}`, `2027-01-${20 - i}`));
-    const picked = pickShowsToSaveOffline(rows, '2026-12-08');
+  // MYK9-3357: production's demo exhibitor had 14 deleted or draft shows. Ranked as "running
+  // now", they filled every slot, and no published show was saved.
+  it('never lets a show the account cannot read take a slot from one it can', () => {
+    const unreadable = Array.from({ length: MAX_SHOWS_SAVED_OFFLINE }, (_, i) => row(`gone${i}`));
+    const rows = [...unreadable, row('today', '2026-12-27'), row('next', '2027-02-06')];
+    const picked = pickShowsToSaveOffline(rows, '2026-12-21');
+    expect(picked.slice(0, 2)).toEqual(['today', 'next']);
     expect(picked).toHaveLength(MAX_SHOWS_SAVED_OFFLINE);
-    expect(picked[0]).toBe('s9');
-    expect(picked).not.toContain('s0');
+  });
+
+  it('ranks a deleted or draft show with a live entry ahead of one with only removed entries', () => {
+    const rows = [
+      { show_id: 'removed', show: null, deleted_at: '2026-12-01T00:00:00Z' },
+      { show_id: 'deleted', show: { end_date: '2027-01-01', deleted_at: '2026-12-01' } },
+      row('draft'),
+      row('live', '2027-02-06'),
+    ];
+    const picked = pickShowsToSaveOffline(rows, '2026-12-21');
+    expect(picked[0]).toBe('live');
+    expect(picked[picked.length - 1]).toBe('removed');
   });
 });
 

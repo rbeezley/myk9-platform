@@ -1,7 +1,14 @@
-// MYK9-3435: no mail leaves myK9 for a show whose club myK9Show has not approved. A new club's
-// founder sets up the club and builds drafts; `can_manage_show` is true there, so every
-// function that sends show mail asks this as well. The scheduled runs ask it too: a show
-// stays published when its club's approval is revoked. Payment receipts are not gated.
+// MYK9-3435: which show mail needs an approved club. This is the one statement of the rule.
+//
+//   Needs approval: anything about a show that staff send, or a scheduled run sends, to other
+//     people (decisions, results, messages, reminders, confirmations, packets, judge records,
+//     follow alerts, staff sending someone their receipt). The scheduled runs ask too, because
+//     a show stays published when its club's approval is revoked.
+//   Always sent: the receipt for a person's own submission or payment (and the retry of one),
+//     and notices to the club's own staff or from the platform itself.
+//
+// `can_manage_show` is true for the founder of an unapproved club, so staff senders ask this as
+// well. Follow alerts ask it in SQL (`claim_club_follow_alerts`).
 //
 // Deno-free so the send functions' tests load it.
 
@@ -24,4 +31,15 @@ export function isShowClubApproved(
 
 export function assertClubApproved(club: ClubApprovalEmbed | null | undefined): void {
   if (!isShowClubApproved(club)) throw new HttpError(403, CLUB_NOT_APPROVED_MESSAGE);
+}
+
+/**
+ * A receipt for the registrant's own submission, and the sweep's retry of one, always go.
+ * Staff sending one to somebody else is outside mail.
+ */
+export function assertReceiptAllowed(
+  sender: { isSweep: boolean; isOwner: boolean },
+  club: ClubApprovalEmbed | null | undefined
+): void {
+  if (!sender.isSweep && !sender.isOwner) assertClubApproved(club);
 }

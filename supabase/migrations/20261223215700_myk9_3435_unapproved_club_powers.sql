@@ -634,6 +634,68 @@ CREATE POLICY dogs_insert ON public.dogs
     AND (co_owner_id IS NULL OR public.may_write_for_person(co_owner_id))
   );
 
+-- Outside mail about a show needs an approved club; this is the follow alert's copy of the
+-- rule in supabase/functions/_shared/clubApproval.ts.
+CREATE OR REPLACE FUNCTION public.claim_club_follow_alerts(p_limit integer DEFAULT 100)
+RETURNS TABLE (
+  show_id uuid,
+  show_name text,
+  club_id uuid,
+  club_name text,
+  auth_user_id uuid,
+  unsubscribe_token uuid,
+  opens_at timestamptz,
+  closes_at timestamptz,
+  tz text,
+  start_date date,
+  end_date date
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  WITH due AS (
+    SELECT s.id AS show_id, s.name AS show_name, s.club_id, c.name AS club_name, f.auth_user_id,
+           f.unsubscribe_token, w.opens_at, w.closes_at, w.tz, s.start_date, s.end_date
+      FROM public.shows s
+      JOIN public.club_follow_settings st ON st.club_id = s.club_id AND st.enabled
+      JOIN public.clubs c ON c.id = s.club_id AND c.deleted_at IS NULL
+       AND c.authorized_at IS NOT NULL -- MYK9-3435: approval can be revoked
+      JOIN public.club_follows f ON f.club_id = s.club_id
+      CROSS JOIN LATERAL private.show_entry_window(
+        s.id, s.entry_open_date, s.entry_open_time, s.entry_close_date, s.entry_close_time) w
+      LEFT JOIN public.notification_preferences np ON np.auth_user_id = f.auth_user_id
+     WHERE s.deleted_at IS NULL
+       -- The same statuses entries are taken in (request_entry_draw, submit): a show that is running or finished is
+       -- not "open for entries" even while its configured window still is.
+       AND s.status IN ('published', 'upcoming')
+       AND s.online_entries_enabled IS TRUE
+       AND w.opens_at IS NOT NULL
+       AND w.opens_at <= now()
+       AND w.opens_at > now() - interval '2 days'
+       AND (w.closes_at IS NULL OR w.closes_at > now())
+       AND f.created_at <= w.opens_at
+       AND COALESCE(np.email_enabled, true)
+       -- Already sent, out of retries, or claimed a moment ago: not due, and must not fill the limit below.
+       AND NOT EXISTS (SELECT 1 FROM public.club_follow_alerts a
+                        WHERE a.show_id = s.id AND a.auth_user_id = f.auth_user_id
+                          AND (a.sent_at IS NOT NULL OR a.attempts >= 3
+                               OR a.claimed_at >= now() - interval '15 minutes'))
+     LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 100), 500))
+  ), claimed AS (
+    INSERT INTO public.club_follow_alerts AS a (show_id, auth_user_id, club_id)
+    SELECT d.show_id, d.auth_user_id, d.club_id FROM due d
+    ON CONFLICT (show_id, auth_user_id) DO UPDATE
+      SET claimed_at = now(), attempts = a.attempts + 1
+      WHERE a.sent_at IS NULL AND a.claimed_at < now() - interval '15 minutes' AND a.attempts < 3
+    RETURNING a.show_id, a.auth_user_id
+  )
+  SELECT d.show_id, d.show_name, d.club_id, d.club_name, d.auth_user_id, d.unsubscribe_token,
+         d.opens_at, d.closes_at, d.tz, d.start_date, d.end_date
+    FROM due d
+    JOIN claimed k ON k.show_id = d.show_id AND k.auth_user_id = d.auth_user_id;
+$$;
+
 NOTIFY pgrst, 'reload schema';
 
 COMMIT;

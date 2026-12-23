@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { assertClubApproved, CLUB_NOT_APPROVED_MESSAGE } from './clubApproval.ts';
+import {
+  assertClubApproved,
+  assertReceiptAllowed,
+  CLUB_NOT_APPROVED_MESSAGE,
+} from './clubApproval.ts';
 
 const functionsDir = resolve(__dirname, '..');
 
@@ -26,9 +30,20 @@ describe('club approval before show mail (MYK9-3435)', () => {
     expect(() => assertClubApproved(club)).toThrow(CLUB_NOT_APPROVED_MESSAGE);
   });
 
+  it('always sends the registrant their own receipt, and the sweep its retry', () => {
+    expect(() => assertReceiptAllowed({ isSweep: false, isOwner: true }, null)).not.toThrow();
+    expect(() => assertReceiptAllowed({ isSweep: true, isOwner: false }, null)).not.toThrow();
+  });
+
+  it('holds a receipt staff send to someone else until the club is approved', () => {
+    expect(() =>
+      assertReceiptAllowed({ isSweep: false, isOwner: false }, { authorized_at: null })
+    ).toThrow(CLUB_NOT_APPROVED_MESSAGE);
+  });
+
   it.each(SHOW_MAIL_GATES)('%s asks', file => {
     const source = readFileSync(resolve(functionsDir, file), 'utf8');
-    expect(source).toMatch(/assertClubApproved\(/);
+    expect(source).toMatch(/assert(ClubApproved|ReceiptAllowed)\(/);
   });
 
   it('the packet show loader, which two of them use, reads the approval', () => {

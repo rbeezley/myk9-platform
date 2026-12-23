@@ -1,7 +1,7 @@
 // supabase/functions/send-registration-email/index.ts
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 
-import { assertClubApproved } from '../_shared/clubApproval.ts';
+import { assertReceiptAllowed } from '../_shared/clubApproval.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 import { requireEmailLogWrite } from '../_shared/emailLog.ts';
 import { storeEmailContent } from '../_shared/emailLogContent.ts';
@@ -130,7 +130,7 @@ handle<SendRegistrationEmailPayload>(
     if (!isSweep && !isOwner && !isManager) {
       throw new HttpError(403, 'Not authorized');
     }
-    assertClubApproved(registration.show?.clubs);
+    assertReceiptAllowed({ isSweep, isOwner }, registration.show?.clubs);
 
     // Fetch entries: the submission's own entries, or the whole registration for a resend.
     // Live entries only: a dog removed from the form is not on its receipt (MYK9-2506).

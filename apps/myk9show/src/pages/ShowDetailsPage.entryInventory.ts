@@ -60,32 +60,3 @@ export function resolveEntryClassInventory({
 
   return effectiveClassCount > 0;
 }
-
-export type ClassListReadState = 'ready' | 'loading' | 'error';
-
-/**
- * Whether an empty class list may be read out as "no classes" (MYK9-3429). `'ready'` only once the
- * read that feeds the list has answered: a cold device's replica reads empty and "ready" while the
- * server fallback is still in flight or has failed.
- */
-export function resolveClassListReadState({
-  hasClassInventory,
-  storeTrialCount,
-  trialClassesReadStatus,
-  publicTrialsResolved,
-  publicReadFailed,
-  effectiveTrialCount,
-}: Pick<
-  EntryClassInventoryInput,
-  'storeTrialCount' | 'trialClassesReadStatus' | 'effectiveTrialCount'
-> & {
-  hasClassInventory: boolean | null;
-  publicTrialsResolved: boolean;
-  publicReadFailed: boolean;
-}): ClassListReadState {
-  if (hasClassInventory !== null) return 'ready';
-  if (storeTrialCount > 0) return trialClassesReadStatus === 'error' ? 'error' : 'loading';
-  if (publicReadFailed) return 'error';
-  // A show with no trials has no class inventory to resolve, ever.
-  return publicTrialsResolved && effectiveTrialCount === 0 ? 'ready' : 'loading';
-}

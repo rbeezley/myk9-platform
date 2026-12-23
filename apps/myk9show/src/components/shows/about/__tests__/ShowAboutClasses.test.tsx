@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
 import type { ClassInfo } from '@/components/shows/tabs/classInfo';
@@ -97,15 +97,9 @@ describe('ShowAboutClasses (MYK9-3429)', () => {
     expect(row('Interior')).toHaveTextContent('Judge to be announced');
   });
 
-  it.each([
-    ['loading', null],
-    ['ready', 'No classes added yet.'],
-    ['error', 'Classes are unavailable right now.'],
-  ] as const)('with no classes and a %s read, claims only what it knows', (status, words) => {
-    render(<ShowAboutClasses trials={[trial('t1', '1')]} classes={[]} readState={status} />);
-    const section = screen.getByRole('region', { name: 'Classes offered' });
-    if (words) expect(within(section).getByText(words)).toBeInTheDocument();
-    else expect(within(section).getByLabelText('Loading classes')).toBeInTheDocument();
+  it('with nothing loaded, does not claim the show has no classes', () => {
+    render(<ShowAboutClasses trials={[trial('t1', '1')]} classes={[]} />);
+    expect(screen.getByText('No classes to show yet.')).toBeInTheDocument();
   });
 
   it('folds a big show on a phone, the first trial open and others open on a tap', () => {

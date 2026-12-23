@@ -303,7 +303,6 @@ describe('ShowAboutPage (MYK9-1683)', () => {
           status: 'Scheduled',
         },
       ],
-      classListReadState: 'ready',
     };
     render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
     const section = screen.getByRole('region', { name: 'Classes offered' });

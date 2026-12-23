@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import type { ClassListReadState } from '@/pages/ShowDetailsPage.entryInventory';
 import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { judgeLine, UNSET_JUDGE_LABEL } from '@/utils/classJudgeDisplay';
@@ -10,6 +8,12 @@ import { DETAILS_SUBHEADING } from './detailsStyles';
 
 /** On a phone, a show with more trials than this folds them, the first one open. */
 const MOST_TRIALS_LEFT_OPEN_ON_A_PHONE = 2;
+
+/**
+ * The one line for an empty list. It is true while loading, offline, after a failed read and for a
+ * show with none, so it never claims "no classes" and needs no read status to choose.
+ */
+const NOTHING_TO_SHOW = 'No classes to show yet.';
 
 /** "Novice A, B · Advanced"; a level with no name adds nothing to its element. */
 function levelText(levels: OfferedLevelNames[]): string {
@@ -33,7 +37,7 @@ function TrialClasses({ trial }: { trial: OfferedTrial }) {
   const [only, ...others] = trial.judges;
   const oneJudge = others.length === 0;
   if (trial.elements.length === 0) {
-    return <p className="text-sm text-muted-foreground">No classes added yet.</p>;
+    return <p className="text-sm text-muted-foreground">{NOTHING_TO_SHOW}</p>;
   }
   return (
     <>
@@ -108,33 +112,20 @@ function FoldedTrial({ trial, startOpen }: { trial: OfferedTrial; startOpen: boo
 export function ShowAboutClasses({
   trials,
   classes,
-  readState = 'loading',
 }: {
   trials: readonly Trial[];
   classes: readonly ClassInfo[];
-  readState?: ClassListReadState | undefined;
 }) {
   const isPhone = useMediaQuery('(max-width: 639px)');
   const offered = buildClassesOffered(trials, classes);
   const hasClasses = offered.some(trial => trial.elements.length > 0);
   const fold = isPhone && offered.length > MOST_TRIALS_LEFT_OPEN_ON_A_PHONE;
 
-  // With nothing to list, only a finished read may say there are no classes.
-  let notice: string | null = null;
-  if (!hasClasses) {
-    if (readState === 'error') notice = 'Classes are unavailable right now.';
-    else if (readState === 'ready') notice = 'No classes added yet.';
-  }
-
   return (
     <section aria-label="Classes offered" className="space-y-1 p-4">
       <h3 className={DETAILS_SUBHEADING}>Classes offered</h3>
       {!hasClasses ? (
-        notice ? (
-          <p className="text-sm">{notice}</p>
-        ) : (
-          <Skeleton className="h-5 w-56" aria-label="Loading classes" />
-        )
+        <p className="text-sm">{NOTHING_TO_SHOW}</p>
       ) : fold ? (
         <div className="divide-y divide-border">
           {offered.map((trial, index) => (

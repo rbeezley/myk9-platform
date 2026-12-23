@@ -44,7 +44,7 @@ function detailsAnchorFromHash(hash: string): string | null {
  * shortcut.
  */
 export default function ShowAboutPage() {
-  const { show, trials, classes, classListReadState, canManageShow, judges, managerEntryCount } =
+  const { show, trials, classes, canManageShow, judges, managerEntryCount } =
     useShowManagementOutlet();
   const { hash, navigationKey } = useDetailsAnchorNavigation();
   const anchor = detailsAnchorFromHash(hash);
@@ -113,7 +113,7 @@ export default function ShowAboutPage() {
             <ShowAboutPeople showId={show.id} judges={judges ?? show.assignedJudges} />
           </div>
           <div className={`${DETAILS_PANEL} lg:order-last lg:col-span-2`}>
-            <ShowAboutClasses trials={trials} classes={classes} readState={classListReadState} />
+            <ShowAboutClasses trials={trials} classes={classes} />
           </div>
           <div className={DETAILS_PANEL}>
             <ShowAboutEntries show={show} entryCount={managerEntryCount ?? null} />

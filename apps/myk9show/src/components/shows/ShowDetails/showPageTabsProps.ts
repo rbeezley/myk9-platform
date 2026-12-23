@@ -4,7 +4,6 @@ import type { TrialStats } from '@/components/shows/tabs/trialStats';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
-import type { ClassListReadState } from '@/pages/ShowDetailsPage.entryInventory';
 import type {
   SubmittedEntryDbRow,
   SubmittedEntryReadState,
@@ -26,8 +25,6 @@ export interface ShowPageTabsProps {
   /** Effective trials — store rows when warm, anon public rows when cold. */
   trials: Trial[];
   trialStats: Record<string, TrialStats>;
-  /** Whether an empty `classes` means "none": only `'ready'` does (MYK9-3429). */
-  classListReadState?: ClassListReadState;
   entryDataState?: 'ready' | 'loading' | 'error';
   onRetryEntryData?: (() => void) | undefined;
   exhibitorEntryRows?: readonly SubmittedEntryDbRow[];

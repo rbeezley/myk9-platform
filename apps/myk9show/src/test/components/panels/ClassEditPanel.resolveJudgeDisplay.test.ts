@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveJudgeDisplay } from '@/components/panels/edit/ClassEditPanel';
+import { resolveJudgeDisplay } from '@/components/panels/edit/resolveJudgeDisplay';
 
 /**
  * Regression coverage for the `SelectValue` placeholder fallback. Radix

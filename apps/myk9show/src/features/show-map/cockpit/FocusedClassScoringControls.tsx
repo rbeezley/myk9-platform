@@ -1,3 +1,7 @@
+import { useEffect } from 'react';
+
+import { normalizeJudgeId } from '@/components/classes/useClassJudgeAssignment';
+import { useClassFormSlots } from '@/components/panels/edit/classFormSlots';
 import { useShowStore } from '@/store/showStore';
 import { ClassScoringSwitch, JudgeScoringChoice } from './FocusedClassScoring';
 import {
@@ -5,6 +9,7 @@ import {
   canSwitchScoring,
   isClassOnPaper,
   judgeScoringModel,
+  scoringOnScreen,
 } from './classScoringModel';
 import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
 import type { ClassShowDayDraftApi } from './useClassShowDayDraft';
@@ -17,65 +22,86 @@ function useShowUsesDeviceScoring(showId: string): boolean | undefined {
   return useShowStore(state => state.shows.find(show => show.id === showId)?.usesDeviceScoring);
 }
 
-/** The class panel's Scoring field: the one-tap switch, or plain words once the class is over or off. */
+/**
+ * The class panel's Scoring field: how this class is scored, and, when its judge has other classes
+ * still to run, a box that copies that to all of them (MYK9-2856). Plain words once the class is
+ * over or off. Everything is a draft until Save Changes (MYK9-2805).
+ */
 export function FocusedClassScoringField({
   showId,
   sourceClass,
   className,
+  judgeName,
   draft,
 }: {
   showId: string;
   sourceClass: SecretaryCockpitClass;
   className: string;
-  draft: ClassShowDayDraftApi;
-}) {
-  const usesDeviceScoring = useShowUsesDeviceScoring(showId);
-  if (!canSwitchScoring(sourceClass.lifecycle)) {
-    const onPaper = isClassOnPaper(sourceClass.scoresOnPaper, usesDeviceScoring);
-    return (
-      <span className="font-medium">
-        {onPaper === null ? '' : onPaper ? SCORING_COPY.paper : SCORING_COPY.phone}
-      </span>
-    );
-  }
-  return (
-    <ClassScoringSwitch
-      className={className}
-      scoresOnPaper={sourceClass.scoresOnPaper}
-      showUsesDeviceScoring={usesDeviceScoring}
-      pick={draft.draft.classOnPaper}
-      inherited={draft.draft.judgeOnPaper}
-      onPick={draft.setClassOnPaper}
-    />
-  );
-}
-
-/**
- * Under the class's Judge picker: one choice for every class that judge has, counted with this
- * class under the judge drafted for it. Nothing without a judge or a class to switch.
- */
-export function FocusedClassJudgeScoring({
-  showId,
-  judgeName,
-  draft,
-}: {
-  showId: string;
   /** The name of the judge the class will have once saved. */
   judgeName: string | null | undefined;
   draft: ClassShowDayDraftApi;
 }) {
   const usesDeviceScoring = useShowUsesDeviceScoring(showId);
+  const formJudgeId = useClassFormSlots().judgeId;
+  const stored = isClassOnPaper(sourceClass.scoresOnPaper, usesDeviceScoring);
+  const switchable = canSwitchScoring(sourceClass.lifecycle);
+  const { classOnPaper, judgeOnPaper } = draft.draft;
+  const onPaper = classOnPaper ?? judgeOnPaper ?? stored;
+  const checked = judgeOnPaper !== undefined;
+  // Back to what is stored is no change at all.
+  const draftClass = (next: boolean) => draft.setClassOnPaper(next === stored ? undefined : next);
+
   const judgeId = draft.effectiveJudgeId;
-  if (!judgeId) return null;
-  const model = judgeScoringModel(draft.projectedClasses, judgeId, usesDeviceScoring);
-  if (!model.state) return null;
+  const model = judgeId
+    ? judgeScoringModel(draft.projectedClasses, judgeId, usesDeviceScoring)
+    : null;
+  // A judge changed in the form's own field is not the one this box would reach.
+  const sameJudge = formJudgeId === undefined || normalizeJudgeId(formJudgeId) === judgeId;
+  // With only this class to switch, the box would say nothing the buttons do not.
+  const offered =
+    switchable && sameJudge && (model?.targets.some(t => t.id !== sourceClass.id) ?? false);
+
+  // A control that is not on screen must not save: hold the draft to what is shown.
+  const shown = scoringOnScreen(draft.draft, { switchable, boxOffered: offered, stored });
+  const { setScoringPicks } = draft;
+  useEffect(() => {
+    if (shown.classOnPaper === classOnPaper && shown.judgeOnPaper === judgeOnPaper) return;
+    setScoringPicks(shown);
+  }, [shown, classOnPaper, judgeOnPaper, setScoringPicks]);
+
+  if (!switchable) {
+    return (
+      <span className="font-medium">
+        {stored === null ? '' : stored ? SCORING_COPY.donePaper : SCORING_COPY.donePhone}
+      </span>
+    );
+  }
+
   return (
-    <JudgeScoringChoice
-      judgeName={judgeName || 'this judge'}
-      model={model}
-      showUsesDeviceScoring={usesDeviceScoring}
-      pick={draft.draft.judgeOnPaper}
-      onPick={draft.setJudgeOnPaper}
-    />
+    <div className="space-y-2">
+      <ClassScoringSwitch
+        className={className}
+        onPaper={onPaper}
+        showUsesDeviceScoring={usesDeviceScoring}
+        onChoose={next => {
+          if (checked) draft.setJudgeOnPaper(next);
+          // Kept under the box's choice too, so it outlives a change of judge.
+          draftClass(next);
+        }}
+      />
+      {model && offered && (
+        <JudgeScoringChoice
+          judgeName={judgeName || 'this judge'}
+          model={model}
+          onPaper={onPaper}
+          checked={checked}
+          onToggle={next => {
+            if (onPaper === null) return;
+            draft.setJudgeOnPaper(next ? onPaper : undefined);
+            draftClass(onPaper);
+          }}
+        />
+      )}
+    </div>
   );
 }

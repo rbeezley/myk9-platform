@@ -19,10 +19,39 @@ interface ClassRingFormData extends Record<string, unknown> {
  * ("Ring 2", "Gym"); exhibitors and judges see it once it is posted. Empty means not posted.
  * Shared by the full and the simple form, the same way the entry fee is.
  */
-export function ClassRingField() {
+export function ClassRingField({ compact = false }: { compact?: boolean }) {
   const { data, form } = useEditPanel<ClassRingFormData>();
   if (!data.ringLoaded) return null;
   const error = form?.getError('ring');
+  const input = (
+    <Input
+      id="classRing"
+      value={data.ring ?? ''}
+      maxLength={CLASS_RING_MAX_LENGTH}
+      autoComplete="off"
+      onChange={event => {
+        form?.setValue('ring', event.target.value);
+        form?.setValue('ringEdited', true);
+      }}
+      placeholder="Not posted yet"
+      aria-invalid={!!error}
+      aria-describedby={compact ? undefined : 'classRing-hint'}
+      aria-label={compact ? 'Ring' : undefined}
+    />
+  );
+  // The Show day card labels it like its neighbours (MYK9-2856).
+  if (compact) {
+    return (
+      <>
+        {input}
+        {error && (
+          <p className="text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        )}
+      </>
+    );
+  }
   return (
     <FormField
       label="Ring"
@@ -31,19 +60,7 @@ export function ClassRingField() {
       error={error}
       hint="Where this class runs, for example Ring 2 or Gym. The judge sees it on their class list once you save."
     >
-      <Input
-        id="classRing"
-        value={data.ring ?? ''}
-        maxLength={CLASS_RING_MAX_LENGTH}
-        autoComplete="off"
-        onChange={event => {
-          form?.setValue('ring', event.target.value);
-          form?.setValue('ringEdited', true);
-        }}
-        placeholder="Not posted yet"
-        aria-invalid={!!error}
-        aria-describedby="classRing-hint"
-      />
+      {input}
     </FormField>
   );
 }

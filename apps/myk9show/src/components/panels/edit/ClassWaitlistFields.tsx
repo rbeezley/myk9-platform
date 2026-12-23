@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,7 +30,14 @@ const onOff = (value: boolean) => (value ? 'On' : 'Off');
  * it this class's own exception, which "Use the show setting" clears again. The show's value
  * comes from the replicated show row, so this reads correctly offline.
  */
-export function ClassWaitlistFields({ showId }: { showId?: string | undefined }) {
+export function ClassWaitlistFields({
+  showId,
+  feeField,
+}: {
+  showId?: string | undefined;
+  /** Edit class's one "Entries and fee" card puts the fee beside the limit (MYK9-2856). */
+  feeField?: ReactNode;
+}) {
   const { data, form } = useEditPanel<ClassWaitlistFormData>();
   const { shows } = useShowStore();
   const showAllowsWaitlist = shows.find(show => show.id === showId)?.allowsWaitlist;
@@ -49,36 +57,39 @@ export function ClassWaitlistFields({ showId }: { showId?: string | undefined })
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Entry limit and waitlist</CardTitle>
+        <CardTitle>{feeField ? 'Entries and fee' : 'Entry limit and waitlist'}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <FormField
-          label="Entry limit"
-          fieldId="maxEntries"
-          optional
-          error={maxEntriesError}
-          hint="Blank means no limit for this class. The judge's daily capacity still applies."
-        >
-          <Input
-            id="maxEntries"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            step={1}
-            value={data.maxEntries ?? ''}
-            onChange={e => {
-              const raw = e.target.value.trim();
-              form?.setValue('maxEntries', raw === '' ? null : Number(raw));
-              markEdited('maxEntries');
-            }}
-            placeholder="No limit"
-            aria-invalid={!!maxEntriesError}
-          />
-        </FormField>
+        <div className={feeField ? 'grid grid-cols-1 items-start gap-4 sm:grid-cols-2' : undefined}>
+          <FormField
+            label="Entry limit"
+            fieldId="maxEntries"
+            optional
+            error={maxEntriesError}
+            hint="Blank means no limit. The judge's daily limit still applies."
+          >
+            <Input
+              id="maxEntries"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              value={data.maxEntries ?? ''}
+              onChange={e => {
+                const raw = e.target.value.trim();
+                form?.setValue('maxEntries', raw === '' ? null : Number(raw));
+                markEdited('maxEntries');
+              }}
+              placeholder="No limit"
+              aria-invalid={!!maxEntriesError}
+            />
+          </FormField>
+          {feeField}
+        </div>
         <div className="flex items-start gap-3">
           <Switch
             id="allowsWaitlist"
-            aria-describedby="allowsWaitlist-source"
+            aria-describedby="allowsWaitlist-source allowsWaitlist-help"
             checked={effective}
             onCheckedChange={checked => {
               form?.setValue('allowsWaitlist', checked);
@@ -90,15 +101,15 @@ export function ClassWaitlistFields({ showId }: { showId?: string | undefined })
             <Label htmlFor="allowsWaitlist" className="flex min-h-11 items-center">
               Allow waitlist
             </Label>
-            <p className="text-sm text-muted-foreground">
-              When this class or the judge's day is full, new entries join the waitlist instead of
-              being turned away. Manage the queue from Entry Forms: open Actions, then Waitlist.
+            <p className="text-sm text-muted-foreground" id="allowsWaitlist-help">
+              When full, new entries wait in line. Manage the queue from Entry Forms: open Actions,
+              then Waitlist.
             </p>
             <p className="text-sm" id="allowsWaitlist-source">
               {followsShow
                 ? showAllowsWaitlist === undefined
                   ? "Follows the show's Allow waitlists setting. Change it from Entry Forms: open Actions, then Waitlist."
-                  : `Follows show: ${onOff(showAllowsWaitlist)}. Change it for every class from Entry Forms: open Actions, then Waitlist.`
+                  : `Follows show: ${onOff(showAllowsWaitlist)}.`
                 : `Set for this class only. ${showState ?? ''}`.trim()}
             </p>
             {!followsShow && (

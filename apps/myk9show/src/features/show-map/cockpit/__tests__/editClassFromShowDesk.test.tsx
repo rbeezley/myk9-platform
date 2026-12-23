@@ -75,7 +75,7 @@ describe('Edit class from Show Desk (MYK9-2379)', () => {
     const panel = screen.getByRole('dialog', { name: 'Edit Class' });
     expect(within(panel).getByText('Status')).toBeInTheDocument();
     expect(within(panel).getByText('Judge')).toBeInTheDocument();
-    expect(within(panel).getByText('Scoring')).toBeInTheDocument();
+    expect(within(panel).getByText('How this class is scored')).toBeInTheDocument();
     expect(within(panel).getByText('Expected start')).toBeInTheDocument();
     expect(
       within(panel).getByRole('button', { name: /^Status: Not started\. Change status/ })

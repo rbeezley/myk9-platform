@@ -5,7 +5,7 @@ import { useShowStore } from '@/store/showStore';
 import { useEntriesByClassQuery } from '@/hooks/queries/useClassesDatabase';
 import { formatFeeDollars } from '@/features/_shared/juniorFeeLimit';
 import { useEditPanel } from './useEditPanel';
-import { classEntryFeeHint, existingEntriesFeeNote, parseShowFee } from './classEntryFeeCopy';
+import { classEntryFeeHint, EXISTING_ENTRIES_FEE_NOTE, parseShowFee } from './classEntryFeeCopy';
 
 interface ClassEntryFeeFormData extends Record<string, unknown> {
   /** `classes.entry_fee`; 0 or absent is "no fee of its own" (the show's fee is charged). */
@@ -24,9 +24,12 @@ interface ClassEntryFeeFormData extends Record<string, unknown> {
 export function ClassEntryFeeField({
   showId,
   classId,
+  bare = false,
 }: {
   showId?: string | undefined;
   classId?: string | undefined;
+  /** Just the field, for a card that holds more than the fee (MYK9-2856). */
+  bare?: boolean;
 }) {
   const { data, form } = useEditPanel<ClassEntryFeeFormData>();
   const { shows } = useShowStore();
@@ -35,35 +38,39 @@ export function ClassEntryFeeField({
   const entryCount = entries.data?.length ?? 0;
   const error = form?.getError('entryFee');
 
+  const field = (
+    <div className="space-y-2">
+      <FormField
+        label="Entry fee for this class"
+        fieldId="classEntryFee"
+        optional
+        error={error}
+        hint={classEntryFeeHint(showFee === null ? null : formatFeeDollars(showFee))}
+      >
+        <CurrencyInput
+          id="classEntryFee"
+          value={data.entryFee}
+          onChange={value => {
+            form?.setValue('entryFee', value);
+            form?.setValue('entryFeeEdited', true);
+          }}
+          placeholder="Show's fee"
+          aria-invalid={!!error}
+          aria-describedby="classEntryFee-hint"
+        />
+      </FormField>
+      {entryCount > 0 && (
+        <p className="text-xs text-muted-foreground">{EXISTING_ENTRIES_FEE_NOTE}</p>
+      )}
+    </div>
+  );
+  if (bare) return field;
   return (
     <Card>
       <CardHeader>
         <CardTitle>Entry fee</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
-        <FormField
-          label="Entry fee for this class"
-          fieldId="classEntryFee"
-          optional
-          error={error}
-          hint={classEntryFeeHint(showFee === null ? null : formatFeeDollars(showFee))}
-        >
-          <CurrencyInput
-            id="classEntryFee"
-            value={data.entryFee}
-            onChange={value => {
-              form?.setValue('entryFee', value);
-              form?.setValue('entryFeeEdited', true);
-            }}
-            placeholder="Show's fee"
-            aria-invalid={!!error}
-            aria-describedby="classEntryFee-hint"
-          />
-        </FormField>
-        {entryCount > 0 && (
-          <p className="text-xs text-muted-foreground">{existingEntriesFeeNote(entryCount)}</p>
-        )}
-      </CardContent>
+      <CardContent>{field}</CardContent>
     </Card>
   );
 }

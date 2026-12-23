@@ -257,22 +257,14 @@ BEGIN
         OR v_existing_owner_id = public.get_my_person_id()
         OR v_existing_co_owner_id = public.get_my_person_id()
       THEN
-        -- Authorization parity with dog_registrations_insert RLS: the early
-        -- return admits any club admin, but writing onto the matched dog is
-        -- limited to a secretary, a site admin, or the dog's own owner/co-owner.
-        -- A caller outside that set silently skips the siblings and still gets
-        -- the existing dog back. Ownership is the CALLER's person, never
-        -- v_owner_id: a privileged caller (a club admin) may name any owner in
-        -- p_dog, so the payload cannot vouch for itself. For everyone else
-        -- v_owner_id already equals get_my_person_id() (checked above).
+        -- The early return admits any staff member; writing onto the matched dog is
+        -- limited to whoever may write its registrations. A caller outside that set
+        -- silently skips the siblings and still gets the existing dog back.
+        -- MYK9-3435: the siblings are registration rows, so whoever may edit the dog may add
+        -- them (dog_registrations_insert asks the same), as well as a secretary of an approved
+        -- club. can_edit_dog covers the owner, co-owner, site admin and the dog's creator.
         IF public.is_trial_secretary()
-          OR public.is_site_admin()
-          -- MYK9-3435: staff still waiting for approval finish the dog of a person they
-          -- added, or the typed registrations would be dropped without a word.
-          OR (NOT public.can_read_dog_directory()
-              AND public.may_write_for_person(v_existing_owner_id))
-          OR v_existing_owner_id = public.get_my_person_id()
-          OR v_existing_co_owner_id = public.get_my_person_id()
+          OR public.can_edit_dog(v_existing_dog_id)
         THEN
           FOR v_sibling IN SELECT value FROM jsonb_array_elements(p_registrations)
           LOOP

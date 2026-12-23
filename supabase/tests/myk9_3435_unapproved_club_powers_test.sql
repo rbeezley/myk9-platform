@@ -150,6 +150,22 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.dog_registrations WHERE registration_number = 'MYK93435UKC') THEN
     RAISE EXCEPTION 'FAIL a waiting secretary lost a typed registration number';
   END IF;
+  -- The same while she also administers an approved club.
+  RESET ROLE;
+  INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+  SELECT '00000000-0000-0000-0000-000003435b01', r.id, '00000000-0000-0000-0000-000003435c02', true, founder
+  FROM public.roles r WHERE r.name = 'club_admin';
+  SET LOCAL ROLE authenticated;
+  PERFORM public.create_dog_with_registrations(
+    jsonb_build_object('id', gen_random_uuid(), 'owner_id', typed_person, 'call_name', 'Pip', 'breed', 'Beagle'),
+    '[{"organization":"AKC","registration_number":"MYK93435AKC"},{"organization":"ASCA","registration_number":"MYK93435ASCA"}]'::jsonb);
+  IF NOT EXISTS (SELECT 1 FROM public.dog_registrations WHERE registration_number = 'MYK93435ASCA') THEN
+    RAISE EXCEPTION 'FAIL an approved role elsewhere lost a typed registration number';
+  END IF;
+  RESET ROLE;
+  DELETE FROM public.user_roles
+  WHERE user_id = '00000000-0000-0000-0000-000003435b01' AND club_id = '00000000-0000-0000-0000-000003435c02';
+  SET LOCAL ROLE authenticated;
   -- Moving her dog onto another person.
   INSERT INTO public.dogs (call_name, breed, owner_id)
   VALUES ('Mine', 'Beagle', '00000000-0000-0000-0000-000003435b01');

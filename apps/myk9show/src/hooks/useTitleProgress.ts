@@ -101,12 +101,10 @@ export function useTitleProgress(dogId: string) {
   // with no registry they count toward no title, and the page has to say so (MYK9-3363).
   const uncountedCount = useMemo(
     () =>
-      onlyReleasedResults(exhibitorResults).filter(
-        r =>
-          r.dogId === dogId &&
-          r.resultStatus === 'qualified' &&
-          !resolveConfiguredRegistryId(r.registryId)
-      ).length,
+      onlyReleasedResults(exhibitorResults)
+        .filter(r => r.dogId === dogId)
+        .map(mapExhibitorResultToLeg)
+        .filter(leg => leg !== null && !leg.registry_id).length,
     [exhibitorResults, dogId]
   );
 

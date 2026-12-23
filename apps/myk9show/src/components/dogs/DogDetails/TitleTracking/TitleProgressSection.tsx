@@ -6,6 +6,7 @@ import SportTrails from './SportTrails';
 import { hasSomething } from './titleTrails';
 import LogManualResultPanel from '@/components/panels/edit/LogManualResultPanel';
 import PendingReleaseNote from '../PendingReleaseNote';
+import UncountedRunsNote from '../UncountedRunsNote';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
 
 interface TitleProgressSectionProps {
@@ -87,13 +88,7 @@ const TitleProgressSection: React.FC<TitleProgressSectionProps> = ({ dogId, owne
   const notCounted = (
     <>
       <PendingReleaseNote count={unreleasedCount} />
-      {uncountedCount > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {uncountedCount === 1 ? '1 qualifying run is' : `${uncountedCount} qualifying runs are`}{' '}
-          not counted toward titles, because your account can&rsquo;t open the show&rsquo;s details.
-          This happens while a show is unpublished.
-        </p>
-      )}
+      <UncountedRunsNote count={uncountedCount} />
     </>
   );
 

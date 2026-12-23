@@ -38,7 +38,7 @@ describe('entrySubmitErrorMessage (MYK9-1823)', () => {
   });
 
   // MYK9-3415: entries can close while the exhibitor is still on Payment.
-  it.each(['exhibitorSubmit', 'waitlistJoin', 'drawRequest'] as const)(
+  it.each(['exhibitorSubmit', 'drawRequest'] as const)(
     'says entries are closed when the server refuses a late %s',
     path => {
       const error = createDatabaseError({

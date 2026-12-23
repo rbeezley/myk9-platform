@@ -65,6 +65,12 @@ export const ENTRIES_CLOSED_MESSAGE =
  */
 const ENTRY_PERIOD_CLOSED_REFUSAL = /^entry period has closed for show /;
 
+export function isEntryPeriodClosedRefusal(code: unknown, message: unknown): boolean {
+  return (
+    code === '42501' && typeof message === 'string' && ENTRY_PERIOD_CLOSED_REFUSAL.test(message)
+  );
+}
+
 /**
  * MYK9-2520: `submit_show_entries` refuses money the desk says it already has
  * (secretary_paid, group_payment, cash or check received) from someone who may
@@ -135,7 +141,7 @@ function serverWordedMessage(error: unknown): string | null {
     return message;
   }
   if (code === '42501' && CLASS_CLOSED_REFUSAL.test(message)) return message;
-  if (code === '42501' && ENTRY_PERIOD_CLOSED_REFUSAL.test(message)) return ENTRIES_CLOSED_MESSAGE;
+  if (isEntryPeriodClosedRefusal(code, message)) return ENTRIES_CLOSED_MESSAGE;
   return null;
 }
 

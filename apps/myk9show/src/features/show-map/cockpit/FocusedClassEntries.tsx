@@ -285,12 +285,18 @@ export function ClassEntriesTable({
               <TableCell className={cn(CELL, PLACE_COLUMN, 'tabular-nums text-muted-foreground')}>
                 {entry.place ?? ''}
               </TableCell>
-              <TableCell role="cell" className={cn(CELL, PHONE_ARMBAND)}>
+              <TableCell
+                role="cell"
+                data-testid="class-entry-armband"
+                className={cn(CELL, PHONE_ARMBAND)}
+              >
                 <ArmbandBadge armband={entry.armband} plain className="h-8 min-w-8" />
               </TableCell>
               <TableCell role="cell" className={cn(CELL, PHONE_DOG)}>
                 <div className={PHONE_DOG_LINE}>
-                  <div className="font-medium leading-5">{entry.dogName}</div>
+                  <div className="font-medium leading-5" data-testid="class-entry-dog-name">
+                    {entry.dogName}
+                  </div>
                   {(entry.breed || entry.handler) && (
                     // One short line that gives way first, so the Result column keeps its room.
                     <div

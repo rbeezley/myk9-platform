@@ -71,15 +71,17 @@ function cutOff(panel: ReturnType<Page['getByTestId']>) {
   });
 }
 
-/** Where the first row's armband and dog cells sit. */
+/**
+ * Where the first row's armband cell and dog name sit. Both are named by test id: picking them by
+ * what they say let a later cell stand in for a hidden dog name.
+ */
 async function firstRowBoxes(panel: ReturnType<Page['getByTestId']>) {
-  const cells = panel.getByTestId('class-entry-row').first().getByRole('cell');
-  const armband = await cells.filter({ hasText: /^\d+$/ }).first().boundingBox();
-  const dog = await cells
-    .filter({ hasText: /[A-Za-z]/ })
-    .first()
-    .boundingBox();
-  if (!armband || !dog) throw new Error('The first entry row has no armband or dog cell');
+  const row = panel.getByTestId('class-entry-row').first();
+  const name = row.getByTestId('class-entry-dog-name');
+  await expect(name).toBeVisible();
+  const armband = await row.getByTestId('class-entry-armband').boundingBox();
+  const dog = await name.boundingBox();
+  if (!armband || !dog) throw new Error('The first entry row has no armband or dog name');
   return { armband, dog };
 }
 

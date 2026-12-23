@@ -19,7 +19,7 @@
  */
 
 import * as React from 'react';
-import { MoreVertical, MoreHorizontal, ChevronDown } from 'lucide-react';
+import { MoreHorizontal, ChevronDown } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -64,8 +64,6 @@ export interface RowActionMenuProps {
   align?: 'start' | 'center' | 'end';
   /** Accessible label for the trigger button. Make it specific (e.g. "Actions for Fido"). */
   label?: string;
-  /** Trigger glyph. Vertical dots is the default; horizontal matches admin tables. */
-  icon?: 'vertical' | 'horizontal';
   size?: TriggerSize;
   /**
    * Replaces the bare dots with a named button ("Change status ▾"). Used where the menu is the
@@ -120,7 +118,6 @@ export function RowActionMenu({
   actions,
   align = 'end',
   label = 'Row actions',
-  icon = 'vertical',
   size = 'md',
   triggerLabel,
   triggerClassName,
@@ -134,7 +131,6 @@ export function RowActionMenu({
 
   const firstDestructiveIdx = visible.findIndex(action => action.variant === 'destructive');
   const sections = groupVisibleActions(visible);
-  const Glyph = icon === 'horizontal' ? MoreHorizontal : MoreVertical;
   const glyphSize = size === 'touch' ? 'h-5 w-5' : 'h-4 w-4';
 
   // Controlled vs uncontrolled: only pass open/onOpenChange when provided.
@@ -169,7 +165,7 @@ export function RowActionMenu({
             className={cn(TRIGGER_SIZE[size], 'p-0 shrink-0', triggerClassName)}
           >
             <span className="sr-only">{label}</span>
-            <Glyph className={glyphSize} />
+            <MoreHorizontal className={glyphSize} />
           </Button>
         )}
       </DropdownMenuTrigger>

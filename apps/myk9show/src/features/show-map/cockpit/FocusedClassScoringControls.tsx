@@ -1,3 +1,7 @@
+import { useEffect } from 'react';
+
+import { normalizeJudgeId } from '@/components/classes/useClassJudgeAssignment';
+import { useClassFormSlots } from '@/components/panels/edit/classFormSlots';
 import { useShowStore } from '@/store/showStore';
 import { ClassScoringSwitch, JudgeScoringChoice } from './FocusedClassScoring';
 import {
@@ -37,14 +41,9 @@ export function FocusedClassScoringField({
   draft: ClassShowDayDraftApi;
 }) {
   const usesDeviceScoring = useShowUsesDeviceScoring(showId);
+  const formJudgeId = useClassFormSlots().judgeId;
   const stored = isClassOnPaper(sourceClass.scoresOnPaper, usesDeviceScoring);
-  if (!canSwitchScoring(sourceClass.lifecycle)) {
-    return (
-      <span className="font-medium">
-        {stored === null ? '' : stored ? SCORING_COPY.donePaper : SCORING_COPY.donePhone}
-      </span>
-    );
-  }
+  const switchable = canSwitchScoring(sourceClass.lifecycle);
   const { classOnPaper, judgeOnPaper } = draft.draft;
   const onPaper = classOnPaper ?? judgeOnPaper ?? stored;
   const checked = judgeOnPaper !== undefined;
@@ -55,8 +54,28 @@ export function FocusedClassScoringField({
   const model = judgeId
     ? judgeScoringModel(draft.projectedClasses, judgeId, usesDeviceScoring)
     : null;
+  // A judge changed in the form's own field is not the one this box would reach.
+  const sameJudge = formJudgeId === undefined || normalizeJudgeId(formJudgeId) === judgeId;
   // With only this class to switch, the box would say nothing the buttons do not.
-  const reachesFurther = model?.targets.some(target => target.id !== sourceClass.id) ?? false;
+  const offered =
+    switchable && sameJudge && (model?.targets.some(t => t.id !== sourceClass.id) ?? false);
+
+  // A box that is not on screen must not save: drop its choice and keep this class's own.
+  const { setJudgeOnPaper, setClassOnPaper } = draft;
+  useEffect(() => {
+    if (offered || judgeOnPaper === undefined) return;
+    const kept = classOnPaper ?? judgeOnPaper;
+    setJudgeOnPaper(undefined);
+    if (switchable && kept !== stored) setClassOnPaper(kept);
+  }, [offered, switchable, stored, classOnPaper, judgeOnPaper, setJudgeOnPaper, setClassOnPaper]);
+
+  if (!switchable) {
+    return (
+      <span className="font-medium">
+        {stored === null ? '' : stored ? SCORING_COPY.donePaper : SCORING_COPY.donePhone}
+      </span>
+    );
+  }
 
   return (
     <div className="space-y-2">
@@ -64,9 +83,13 @@ export function FocusedClassScoringField({
         className={className}
         onPaper={onPaper}
         showUsesDeviceScoring={usesDeviceScoring}
-        onChoose={next => (checked ? draft.setJudgeOnPaper(next) : draftClass(next))}
+        onChoose={next => {
+          if (checked) draft.setJudgeOnPaper(next);
+          // Kept under the box's choice too, so it outlives a change of judge.
+          draftClass(next);
+        }}
       />
-      {model && reachesFurther && (
+      {model && offered && (
         <JudgeScoringChoice
           judgeName={judgeName || 'this judge'}
           model={model}
@@ -75,8 +98,7 @@ export function FocusedClassScoringField({
           onToggle={next => {
             if (onPaper === null) return;
             draft.setJudgeOnPaper(next ? onPaper : undefined);
-            // Unchecking keeps what the buttons show for this class.
-            if (!next) draftClass(onPaper);
+            draftClass(onPaper);
           }}
         />
       )}

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { act, render, screen, waitFor } from '@/test/utils/testUtils';
+import { ClassFormSlotsContext } from '@/components/panels/edit/classFormSlots';
 import { ShowDayHarness, harnessSettings } from './__tests__/showDayHarness';
 import type { ClassShowDayDraftApi } from './useClassShowDayDraft';
 import { useShowStore } from '@/store/showStore';
@@ -220,6 +221,90 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(updateClass).not.toHaveBeenCalled();
+  });
+
+  const otherJudgeClasses = () => [cls({ id: 'class-1' }), cls({ id: 'c4' })];
+
+  it("keeps this class's pick when the judge changes, without the old judge's other classes", async () => {
+    setShow(true);
+    let latest: ClassShowDayDraftApi | undefined;
+    const { user } = renderField(otherJudgeClasses(), draft => (latest = draft));
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    await user.click(screen.getByRole('checkbox'));
+    await act(async () => latest?.setJudge('judge-2'));
+
+    expectPressed('On paper');
+    expect(latest?.draft.classOnPaper).toBe(true);
+    expect(latest?.draft.judgeOnPaper).toBeUndefined();
+  });
+
+  it('drops the box choice when the class finishes and the box goes away', async () => {
+    setShow(true);
+    let latest: ClassShowDayDraftApi | undefined;
+    const classes = otherJudgeClasses();
+    const field = (source: SecretaryCockpitClass) => (
+      <ShowDayHarness
+        settings={harnessSettings({ source, classes })}
+        onDraft={draft => (latest = draft)}
+      >
+        {draft => (
+          <FocusedClassScoringField
+            showId="show-1"
+            sourceClass={source}
+            className="Novice"
+            judgeName="Pat Lee"
+            draft={draft}
+          />
+        )}
+      </ShowDayHarness>
+    );
+    const { user, rerender } = render(field(classes[0]!));
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    await user.click(screen.getByRole('checkbox'));
+    rerender(field(cls({ id: 'class-1', lifecycle: 'complete' })));
+
+    await waitFor(() => expect(latest?.dirty).toBe(false));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(updateClass).not.toHaveBeenCalled();
+  });
+
+  // Edit class's own Judge field (a started class) is not part of the Show day draft.
+  it("offers no box, and drops its choice, once the form's judge differs", async () => {
+    setShow(true);
+    let latest: ClassShowDayDraftApi | undefined;
+    const classes = otherJudgeClasses();
+    const field = (judgeId: string) => (
+      <ClassFormSlotsContext.Provider value={{ judgeId }}>
+        <ShowDayHarness
+          settings={harnessSettings({ source: classes[0]!, classes })}
+          onDraft={draft => (latest = draft)}
+        >
+          {draft => (
+            <FocusedClassScoringField
+              showId="show-1"
+              sourceClass={classes[0]!}
+              className="Novice"
+              judgeName="Pat Lee"
+              draft={draft}
+            />
+          )}
+        </ShowDayHarness>
+      </ClassFormSlotsContext.Provider>
+    );
+    const { user, rerender } = render(field('j1'));
+    await user.click(screen.getByRole('button', { name: 'On paper' }));
+    await user.click(screen.getByRole('checkbox'));
+    rerender(field('j2'));
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(latest?.draft.judgeOnPaper).toBeUndefined());
+    expect(latest?.draft.classOnPaper).toBe(true);
+  });
+
+  it("lets the class's own setting win over the opposite show default", () => {
+    setShow(false);
+    renderField([cls({ id: 'class-1', scoresOnPaper: false })]);
+    expectPressed('On a phone');
   });
 
   it.each([

@@ -137,6 +137,7 @@ export const TrialClassEditForm: React.FC<{
         <ClassFormSlotsContext.Provider
           value={{
             judge: judgeField(<span className="sr-only">Judge</span>),
+            ...(!liveJudge && { judgeId: data.judgeId }),
             ring: data.ringLoaded ? <ClassRingField compact /> : null,
             timeLimit: classId ? <ClassTimeLimitButton classId={classId} labelled /> : null,
           }}

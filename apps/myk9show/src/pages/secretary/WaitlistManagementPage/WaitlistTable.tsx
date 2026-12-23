@@ -1,5 +1,5 @@
 /**
- * Waitlist Table component for WaitlistManagementPage: one class's queue, in join order.
+ * Waitlist Table component for WaitlistManagementPage: one class's queue, in position order.
  */
 
 import { useCallback, useMemo } from 'react';
@@ -20,6 +20,8 @@ interface WaitlistTableProps {
   selectedClass: ClassWithWaitlistCount;
   isLoading: boolean;
   searchActive: boolean;
+  /** The show's random draw has run, so positions came from the draw, not from who asked first. */
+  drawRun?: boolean | undefined;
   /** Offer and Remove are online calls: offline they are disabled, with the reason beside them. */
   offline?: boolean;
   /** Whether a spot is open in this class (`findOpenWaitlistSpots`); absent while it is not decided. */
@@ -129,6 +131,7 @@ export function WaitlistTable({
   selectedClass,
   isLoading,
   searchActive,
+  drawRun = false,
   offline = false,
   spot,
   autoOffer = null,
@@ -188,7 +191,10 @@ export function WaitlistTable({
               </p>
             )}
             <CardDescription>
-              In join order (first come, first served) &middot; {selectedClass.accepted_count}
+              {drawRun
+                ? 'In drawn order, then later requests as they arrived'
+                : 'In join order (first come, first served)'}{' '}
+              &middot; {selectedClass.accepted_count}
               {selectedClass.max_entries ? ` of ${selectedClass.max_entries}` : ''} entered
             </CardDescription>
           </div>

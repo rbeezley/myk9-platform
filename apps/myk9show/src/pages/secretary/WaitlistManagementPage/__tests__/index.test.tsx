@@ -20,6 +20,9 @@ const state = vi.hoisted(() => ({
   // Cached judge-day figures that are no longer current, and a settings read that never answers.
   capacityOver: {} as { isPaused?: boolean; error?: string },
   settingsPending: false,
+  // MYK9-3410: a random-draw show, before and after its draw has run.
+  entryMethod: 'first_received',
+  drawRun: false,
 }));
 
 const h = vi.hoisted(() => ({
@@ -140,8 +143,18 @@ vi.mock('@/components/shows/waitListSettingsQuery', () => ({
               entryCloseTime: null,
             },
             autoOffer: false,
+            entryMethod: state.entryMethod,
             drawPeriod: { entryOpenDate: null, entryOpenTime: null },
           }),
+  }),
+}));
+
+vi.mock('@/components/shows/RunDrawPanel', () => ({ RunDrawPanel: () => null }));
+vi.mock('@/components/shows/drawState', () => ({
+  drawStateKey: (showId: string) => ['draw-state', showId],
+  readDrawState: async () => ({
+    waitingRequests: 0,
+    run: state.drawRun ? { runAt: '2026-09-02T00:00:00Z' } : null,
   }),
 }));
 
@@ -178,6 +191,8 @@ describe('WaitlistManagementPage', () => {
     state.replicaListeners = [];
     state.capacityOver = {};
     state.settingsPending = false;
+    state.entryMethod = 'first_received';
+    state.drawRun = false;
   });
 
   it('shows every waiting dog in the show, grouped by class, before any judge-day is chosen', async () => {
@@ -185,6 +200,22 @@ describe('WaitlistManagementPage', () => {
     expect(await screen.findByText('Bella')).toBeInTheDocument();
     expect(screen.getByText('Otherjudge')).toBeInTheDocument();
     expect(screen.getByText('Tera')).toBeInTheDocument();
+  });
+
+  it('says drawn order, not first come first served, once the draw has run (MYK9-3410)', async () => {
+    state.entryMethod = 'random_draw';
+    state.drawRun = true;
+    render(<WaitlistManagementPage showId="show-1" />);
+
+    expect(await screen.findAllByText(/In drawn order, then later requests/)).toHaveLength(3);
+    expect(screen.queryByText(/first come, first served/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the join-order wording on a draw show whose draw has not run', async () => {
+    state.entryMethod = 'random_draw';
+    render(<WaitlistManagementPage showId="show-1" />);
+
+    expect(await screen.findAllByText(/first come, first served/)).toHaveLength(3);
   });
 
   // MYK9-1004: it used to open only the judge-day's FIRST class and show that class's (unlimited)

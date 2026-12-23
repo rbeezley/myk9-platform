@@ -26,11 +26,26 @@ describe('Gazette premium cover (MYK9-3402)', () => {
     expect(text(pages[0]!)).toContain('Trials and judges');
   }, 60_000);
 
-  it('fits one page with cover art, and with it left out of the ink-saver copy', async () => {
+  it('prints cover art on one page, and leaves it out of the ink-saver copy', async () => {
+    const factsTop = (pages: PdfPage[]) =>
+      pages[0]!.words.find(word => word.str.includes('Trial dates'))!.top;
+    const plain = await expectOnePageCover(threeDayPremium('gazette', 'AKC'));
     const premium = threeDayPremium('gazette', 'AKC');
     premium.supplemental.coverImageUrl = PIXEL;
-    await expectOnePageCover(premium);
-    await expectOnePageCover(premium, true);
+    // The art sits above the facts, so it is what pushes them down the page.
+    expect(factsTop(await expectOnePageCover(premium))).toBeGreaterThan(factsTop(plain) + 60);
+    expect(factsTop(await expectOnePageCover(premium, true))).toBe(factsTop(plain));
+  }, 90_000);
+
+  it('ranks the level range and names classes that have no element', async () => {
+    const premium = threeDayPremium('gazette', 'AKC');
+    premium.trials = premium.trials.map(trial => ({
+      ...trial,
+      classes: [...trial.classes].reverse(),
+    }));
+    const cover = text((await expectOnePageCover(premium))[0]!);
+    expect(cover).toContain('Novice to Master');
+    expect(cover).toContain('Detective');
   }, 60_000);
 
   it('names every judge on one page when there are too many trials to list', async () => {

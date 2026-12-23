@@ -7,6 +7,7 @@ import { getRegistry, getRegistrySportName } from '@/features/registries';
 import { gazetteLead, gazetteShortDates } from '@/features/gazette/lead';
 import type { CoverContext } from './coverContext';
 import { coverLogo, coverPhoto, coverTitleSize, offeredNames } from './coverFacts';
+import { levelsByRank, levelSpan } from '@/features/_shared/landing/heroFacts';
 import { PdfFooter } from '../PdfFooter';
 
 /** Past this many trials the cover names the judges in one line instead of a row per trial. */
@@ -16,7 +17,13 @@ export function renderGazetteCover(ctx: CoverContext) {
   const { t, data, facts, club, venue, org, inkSaver } = ctx;
   const logo = coverLogo(ctx);
   const photo = inkSaver ? null : coverPhoto(ctx);
-  const { elements, levels } = offeredNames(ctx);
+  const offered = offeredNames(ctx);
+  // As the public page does: a class with no element goes by its name (Detective).
+  const elementsOf = (classes: (typeof data.trials)[number]['classes']) => [
+    ...new Set(classes.map(cls => cls.element.trim() || cls.name?.trim() || '').filter(Boolean)),
+  ];
+  const elements = elementsOf(data.trials.flatMap(trial => trial.classes));
+  const levels = levelsByRank(offered.levels);
   const { preEntry, dayOf } = facts.fees;
   const { opens, closes } = facts.entry;
   const trials = facts.trials;
@@ -28,7 +35,7 @@ export function renderGazetteCover(ctx: CoverContext) {
     startDate: data.show.startDate,
     endDate: data.show.endDate,
     elements,
-    levelSpan: levels.length > 1 ? `${levels[0]} to ${levels.at(-1)}` : '',
+    levelSpan: levelSpan(levels),
   });
   const dates = gazetteShortDates(data.show.startDate, data.show.endDate);
   // "Friday, March 5, 2027, 8:00 PM Central" sets as "Mar 5" over the rest.
@@ -36,7 +43,11 @@ export function renderGazetteCover(ctx: CoverContext) {
   const judges = [...new Set(trials.flatMap(trial => trial.judges.map(judge => judge.name)))];
   const classesDiffer = trials.some(trial => trial.classFees);
   // Long names and a photo take room, so the cover closes up around them.
-  const tight = !!photo || trials.length > 4 || facts.showName.length + club.length > 100;
+  const tight =
+    !!photo ||
+    trials.length > 4 ||
+    elements.length > 5 ||
+    facts.showName.length + club.length > 100;
   const gap = tight ? 8 : 16;
   const display = { fontFamily: t.displayFont, fontWeight: 800 } as const;
   const label = { fontSize: 10, fontWeight: 700, color: t.secondaryColor } as const;
@@ -132,7 +143,7 @@ export function renderGazetteCover(ctx: CoverContext) {
       {photo && (
         <Image
           src={photo}
-          style={{ width: '100%', height: 110, objectFit: 'cover', marginTop: gap }}
+          style={{ width: '100%', height: 90, objectFit: 'cover', marginTop: gap }}
         />
       )}
 
@@ -192,16 +203,14 @@ export function renderGazetteCover(ctx: CoverContext) {
                   fontSize: 10,
                 }}
               >
-                <View style={{ flex: 1.2 }}>
+                <View style={{ flex: 0.9 }}>
                   <Text style={{ fontWeight: 700 }}>{trial.name}</Text>
                   <Text>{trial.date}</Text>
                 </View>
-                <Text style={{ flex: 1 }}>
-                  {[...new Set(data.trials[i]?.classes.map(cls => cls.element))]
-                    .filter(Boolean)
-                    .join(', ')}
+                <Text style={{ flex: 1.5 }}>
+                  {elementsOf(data.trials[i]?.classes ?? []).join(', ')}
                 </Text>
-                <Text style={{ flex: 1, textAlign: 'right', fontStyle: 'italic' }}>
+                <Text style={{ flex: 1.8, textAlign: 'right', fontStyle: 'italic' }}>
                   {trial.judges.map(judge => judge.name).join(', ')}
                 </Text>
               </View>

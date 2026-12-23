@@ -110,6 +110,27 @@ describe('buildGazetteHtml (MYK9-3402)', () => {
     }
   });
 
+  it('prints the arrival times, escaped', () => {
+    const html = buildGazetteHtml(BASE);
+    expect(html).toContain('7:00 AM');
+    expect(html).toContain('8:30 AM');
+    const typed = buildGazetteHtml({ ...BASE, doorsTime: '<b>7am</b>', firstClassTime: null });
+    expect(typed).toContain('&lt;b&gt;7am&lt;/b&gt;');
+    expect(typed).not.toContain('<b>7am</b>');
+    expect(typed).not.toContain('First class');
+  });
+
+  it('dashes the run that has no armband yet, beside the one that does', () => {
+    const html = buildGazetteHtml({
+      ...BASE,
+      armband: null,
+      runs: [BASE.runs[0]!, { ...BASE.runs[1]!, armband: null }],
+    });
+    expect(html).toContain('>114</td>');
+    expect(html).toContain('>—</td>');
+    expect(html).not.toContain('>Armband 114</span>');
+  });
+
   it('shows the hosted logo when there is one', () => {
     expect(buildGazetteHtml(BASE)).not.toContain('<img');
     const withLogo = buildGazetteHtml({ ...BASE, clubLogoUrl: 'https://x.test/logo.png' });

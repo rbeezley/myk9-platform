@@ -1,3 +1,4 @@
+import type { LoadStartMode } from './loadStartDistribution';
 import { mergeWriteSeries } from './loadWriteSeries';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -35,6 +36,8 @@ export interface LoadShardArtifact {
   scenarioId: LoadScenario['id'];
   /** Total sessions in the scenario this shard was cut from (the `sessions` input). */
   sessionSize?: number;
+  /** Effective browser scheduling mode. Legacy shards omit it. */
+  startMode?: LoadStartMode;
   /** The reader workload the shard ran (MYK9-3244: `+class-bundle` when on); absent on older shards. */
   workloadVersion?: string;
   observation: LoadObservation;
@@ -75,6 +78,7 @@ export function buildLoadShardArtifact(input: {
     target: input.target,
     scenarioId: input.scenario.id,
     sessionSize: scenarioSessionCount(input.scenario),
+    startMode: input.result.startMode,
     workloadVersion: loadWorkloadVersion(),
     observation: input.result.observation,
     samples: input.result.samples,
@@ -141,7 +145,12 @@ export function aggregateLoadShardArtifacts(
   // valid shards is expensive and one-shot against shared staging, so a missing
   // sampler degrades to a recorded FAIL rather than destroying the whole run.
   platformArtifact: LoadPlatformArtifact | undefined
-): { target: LoadEvidenceTarget; observation: LoadObservation; workloadVersion?: string } {
+): {
+  target: LoadEvidenceTarget;
+  observation: LoadObservation;
+  workloadVersion?: string;
+  startMode?: LoadStartMode;
+} {
   validateArtifacts(artifacts, scenario);
   const workloadVersions = new Set(artifacts.map(artifact => artifact.workloadVersion));
   if (workloadVersions.size > 1) {
@@ -254,6 +263,7 @@ export function aggregateLoadShardArtifacts(
 
   return {
     target: artifacts[0].target,
+    startMode: artifacts[0].startMode,
     workloadVersion: artifacts[0].workloadVersion,
     observation: {
       concurrentSessions: sum(observations, observation => observation.concurrentSessions),
@@ -366,6 +376,13 @@ function validateArtifacts(artifacts: readonly LoadShardArtifact[], scenario: Lo
       JSON.stringify(artifact.target) !== JSON.stringify(first.target)
     ) {
       throw new Error('Load shard manifests do not describe one synchronized rehearsal.');
+    }
+    const mode = artifact.startMode;
+    if (mode !== undefined && mode !== 'simultaneous' && mode !== 'ramped') {
+      throw new Error('Invalid load shard start mode.');
+    }
+    if (mode !== first.startMode) {
+      throw new Error('Load shards have different or partially recorded start modes.');
     }
     if (artifact.sessionSize !== undefined && artifact.sessionSize !== expectedSessions) {
       throw new Error(

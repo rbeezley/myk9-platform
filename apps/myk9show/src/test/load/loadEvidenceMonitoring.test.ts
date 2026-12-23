@@ -63,8 +63,12 @@ describe('monitoring in the aggregate evidence (MYK9-3223, MYK9-3229)', () => {
 
   it('the step summary carries the traffic and pressure rows', () => {
     const summary = renderLoadStepSummary(evidence(true));
-    expect(summary).toContain('first minute, median / p95 / max | 1 / 1 / 1 |');
-    expect(summary).toContain('In-flight API requests');
+    expect(summary).toContain(
+      'first minute, median / p95 / max (budget target: under 60): 1 / 1 / 1'
+    );
+    expect(summary).toContain('Peak in-flight API requests');
+    expect(summary.match(/Not measured here/g)).toHaveLength(1);
+    expect(summary.match(/first minute/g)).toHaveLength(1);
     expect(summary).toContain('CPU executing / disk wait peak');
   });
 
@@ -76,4 +80,11 @@ describe('monitoring in the aggregate evidence (MYK9-3223, MYK9-3229)', () => {
     const summary = renderLoadStepSummary(evidence(false));
     expect(summary).toContain('missing |');
   });
+});
+
+it('keeps endpoints expanded in the artifact and collapsible in the summary', () => {
+  const run = evidence(true);
+  const summary = renderLoadStepSummary(run);
+  expect(summary).toMatch(/<details>[\s\S]*\| rest\/dogs \| 1 \| 100% \|[\s\S]*<\/details>/);
+  expect(renderLoadEvidenceMarkdown(run)).not.toContain('<details>');
 });

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { LoadObservation } from './loadEvaluation';
-import { aggregateLoadShardArtifacts, type LoadShardArtifact } from './loadShardAggregation';
+import {
+  buildLoadShardArtifact,
+  aggregateLoadShardArtifacts,
+  type LoadShardArtifact,
+} from './loadShardAggregation';
 import { G9_NORMAL_SCENARIO } from './loadScenario';
 import { scaleScenarioToSessions } from './loadSessionSizing';
 import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
@@ -123,5 +127,39 @@ describe('aggregation at a reduced session size', () => {
         undefined
       )
     ).toThrow(/missing, duplicated, or out of range/);
+  });
+});
+
+describe('recorded shard start modes', () => {
+  it.each(['simultaneous', 'ramped'] as const)('preserves %s from runner to replay', startMode => {
+    const artifacts = allShards().map(part =>
+      buildLoadShardArtifact({
+        shard: { ...part.shard, runId: part.runId, startAtMs: part.startAtMs },
+        target: part.target,
+        scenario,
+        result: { ...part, startMode },
+      })
+    );
+    expect(artifacts[0].startMode).toBe(startMode);
+    expect(aggregateLoadShardArtifacts(artifacts, scenario, undefined).startMode).toBe(startMode);
+  });
+
+  it('keeps legacy artifacts unknown', () => {
+    expect(aggregateLoadShardArtifacts(allShards(), scenario, undefined).startMode).toBeUndefined();
+  });
+
+  it.each(['ramped', undefined] as const)('rejects simultaneous mixed with %s', startMode => {
+    const artifacts = allShards({ startMode: 'simultaneous' });
+    artifacts[2].startMode = startMode;
+    expect(() => aggregateLoadShardArtifacts(artifacts, scenario, undefined)).toThrow(
+      /start mode/i
+    );
+  });
+
+  it('refuses invalid mode values from JSON even when all shards agree', () => {
+    const artifacts = allShards({ startMode: 'unexpected' as LoadShardArtifact['startMode'] });
+    expect(() => aggregateLoadShardArtifacts(artifacts, scenario, undefined)).toThrow(
+      /start mode/i
+    );
   });
 });

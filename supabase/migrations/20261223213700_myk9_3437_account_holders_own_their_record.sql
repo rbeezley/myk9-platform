@@ -8,8 +8,8 @@
 --   20261013143900. people_update, update_person_details(_versioned), can_edit_person()
 --   and person_email_lock_facts() all read this one function.
 -- * fill_entry_owner_address(): still fills blank address parts at the entry desk, but
---   hands back a sign-in holder's stored address only to someone who may read the
---   directory. Copied from 20261008213900.
+--   for a person with a sign-in only for someone who may read the directory (an approved
+--   club), both to write and to read back. Copied from 20261008213900.
 
 BEGIN;
 
@@ -114,6 +114,14 @@ BEGIN
     RAISE EXCEPTION 'Dog % has no live owner on file', p_dog_id USING ERRCODE = '22023';
   END IF;
 
+  IF NOT public.can_read_dog_directory()
+     AND EXISTS (
+       SELECT 1 FROM public.people p WHERE p.id = v_owner_id AND p.auth_user_id IS NOT NULL
+     ) THEN
+    RAISE EXCEPTION 'This owner has their own sign-in. Until your club is approved, they add their own address.'
+      USING ERRCODE = '42501';
+  END IF;
+
   UPDATE public.people p
   SET street_address = coalesce(NULLIF(btrim(p.street_address), ''), v_street, p.street_address),
       city = coalesce(NULLIF(btrim(p.city), ''), v_city, p.city),
@@ -121,6 +129,7 @@ BEGIN
       zip_code = coalesce(NULLIF(btrim(p.zip_code), ''), v_zip, p.zip_code)
   WHERE p.id = v_owner_id
     AND p.deleted_at IS NULL
+    AND (p.auth_user_id IS NULL OR public.can_read_dog_directory())
     AND (
       (NULLIF(btrim(p.street_address), '') IS NULL AND v_street IS NOT NULL)
       OR (NULLIF(btrim(p.city), '') IS NULL AND v_city IS NOT NULL)

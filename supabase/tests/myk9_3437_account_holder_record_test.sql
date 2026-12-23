@@ -65,6 +65,29 @@ INSERT INTO public.entries (id, show_id, dog_id, handler_id, handler) VALUES
   ('00000000-0000-0000-0000-000034370d04', '00000000-0000-0000-0000-000034370a20',
    '00000000-0000-0000-0000-000034370c04', '00000000-0000-0000-0000-000034370a05', 'Named Handler');
 
+-- A secretary of a club still waiting for approval, and her show.
+INSERT INTO public.clubs (id, name) VALUES
+  ('00000000-0000-0000-0000-000034370a11', 'MYK9-3437 Waiting Club');
+INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status)
+VALUES ('00000000-0000-0000-0000-000034370a21', 'MYK9-3437 Waiting Show', 'AKC',
+        current_date + 5, current_date + 6, '00000000-0000-0000-0000-000034370a11', 'draft');
+INSERT INTO public.people (id, first_name, last_name, email) VALUES
+  ('00000000-0000-0000-0000-000034370a06', 'MYK9-3437', 'Waiting', 'myk9-3437-wait@example.test');
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  is_super_admin, is_sso_user, is_anonymous
+)
+VALUES ('00000000-0000-0000-0000-000034370b06', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'myk9-3437-wait@example.test', '', now(), now(), now(),
+  '{}', '{}', false, false, false);
+UPDATE public.people SET auth_user_id = '00000000-0000-0000-0000-000034370b06'
+WHERE id = '00000000-0000-0000-0000-000034370a06';
+INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+SELECT '00000000-0000-0000-0000-000034370a06', roles.id,
+       '00000000-0000-0000-0000-000034370a11', true, '00000000-0000-0000-0000-000034370b06'
+FROM public.roles WHERE roles.name = 'secretary';
+
 SET LOCAL ROLE authenticated;
 
 DO $$
@@ -116,6 +139,30 @@ BEGIN
       RAISE EXCEPTION 'FAIL can_edit_person() on %', expectation.label;
     END IF;
   END LOOP;
+
+  -- Staff of a club waiting for approval neither fill nor read an account holder's address.
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', '00000000-0000-0000-0000-000034370b06', 'role', 'authenticated')::text, true);
+  BEGIN
+    PERFORM public.fill_entry_owner_address(
+      '00000000-0000-0000-0000-000034370a21', '00000000-0000-0000-0000-000034370c03',
+      '9 Other Rd', 'Elsewhere', 'TX', '75001');
+    RAISE EXCEPTION 'FAIL an unapproved club''s secretary reached an account holder''s address';
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM NOT LIKE 'This owner has their own sign-in%' THEN
+      RAISE EXCEPTION 'FAIL refused for the wrong reason: %', SQLERRM;
+    END IF;
+  END;
+  -- Positive control: the same caller still fills a no-account owner's address.
+  SELECT count(*) INTO n FROM public.fill_entry_owner_address(
+    '00000000-0000-0000-0000-000034370a21', '00000000-0000-0000-0000-000034370c04',
+    '2 Oak St', 'Peoria', 'IL', '61601') AS filled
+  WHERE filled.street_address = '2 Oak St';
+  IF n <> 1 THEN
+    RAISE EXCEPTION 'FAIL the waiting club''s secretary could not fill a mail-in address (% row)', n;
+  END IF;
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', secretary, 'role', 'authenticated')::text, true);
 
   -- A missing address may still be filled for an entry, account holder or not.
   SELECT count(*) INTO n FROM public.fill_entry_owner_address(

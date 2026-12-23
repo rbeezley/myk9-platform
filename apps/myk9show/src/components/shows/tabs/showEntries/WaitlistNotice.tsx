@@ -18,13 +18,6 @@ export function WaitlistNotice({
   holdsSpot?: boolean;
 }) {
   const { places, error, retry } = useShowWaitlist(showId);
-  const offered = places.filter(place => place.status === 'offered');
-  // With no places read, a held spot can only be an offer's own entry row.
-  const hasOffer = offered.length > 0 || (holdsSpot && places.length === 0);
-  const href = offered[0]
-    ? `/exhibitor/entries?waitlistOffer=${encodeURIComponent(offered[0].id)}`
-    : '/exhibitor/entries';
-
   return (
     <>
       {error && (
@@ -38,13 +31,12 @@ export function WaitlistNotice({
           aria-label="Your waitlist"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4"
         >
+          {/* One sentence for a place, an offer or a lapsed offer: a cached list cannot tell them apart. */}
           <p className="min-w-0 font-semibold text-foreground">
-            {hasOffer
-              ? 'Your waitlist offer for this show is on My Shows.'
-              : `You are on the waitlist for ${places.length} ${places.length === 1 ? 'class' : 'classes'} in this show.`}
+            Your waitlist status for this show is on My Shows.
           </p>
-          <Button asChild variant={hasOffer ? 'default' : 'outline'} className="min-h-11">
-            <Link to={href}>View on My Shows</Link>
+          <Button asChild variant="outline" className="min-h-11">
+            <Link to="/exhibitor/entries">View on My Shows</Link>
           </Button>
         </section>
       )}

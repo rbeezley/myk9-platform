@@ -17,35 +17,22 @@ describe('WaitlistNotice (MYK9-3365)', () => {
     mocks.error = null;
   });
 
-  it('sends an offered spot to My Shows, on that offer', () => {
-    mocks.places = [{ id: 'w-1', status: 'offered' }];
-    render(<WaitlistNotice showId="show-1" />);
+  it.each([
+    ['a waiting place', [{ id: 'w-1', status: 'waiting' }], false],
+    ['an offered spot', [{ id: 'w-1', status: 'offered' }], true],
+    ['an offer the wait list has not caught up with', [], true],
+  ])('points %s to My Shows without saying which it is', (_case, places, holdsSpot) => {
+    mocks.places = places;
+    render(<WaitlistNotice showId="show-1" holdsSpot={holdsSpot} />);
 
     expect(
-      screen.getByText('Your waitlist offer for this show is on My Shows.')
+      screen.getByText('Your waitlist status for this show is on My Shows.')
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View on My Shows' })).toHaveAttribute(
       'href',
-      '/exhibitor/entries?waitlistOffer=w-1'
+      '/exhibitor/entries'
     );
     expect(screen.queryByRole('button', { name: /pay|decline/i })).not.toBeInTheDocument();
-  });
-
-  it('counts waiting places', () => {
-    mocks.places = [{ id: 'w-1', status: 'waiting' }];
-    render(<WaitlistNotice showId="show-1" />);
-
-    expect(
-      screen.getByText('You are on the waitlist for 1 class in this show.')
-    ).toBeInTheDocument();
-  });
-
-  it('still says there is an offer when the wait list has not answered', () => {
-    render(<WaitlistNotice showId="show-1" holdsSpot />);
-
-    expect(
-      screen.getByText('Your waitlist offer for this show is on My Shows.')
-    ).toBeInTheDocument();
   });
 
   it('says so when the wait list could not be read', () => {

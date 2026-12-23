@@ -278,10 +278,13 @@ describe('ShowExhibitorView', () => {
   });
 
   it('hands the Results tab the status the header shows', async () => {
-    renderView({ tabs: makeTabs({ activeTab: 'results' }) });
+    renderView({
+      show: { ...makeShow(), status: 'cancelled' } as Show,
+      tabs: makeTabs({ activeTab: 'results' }),
+    });
     expect(await screen.findByTestId('results-tab')).toHaveAttribute(
       'data-show-status',
-      'accepting'
+      'cancelled'
     );
   });
 

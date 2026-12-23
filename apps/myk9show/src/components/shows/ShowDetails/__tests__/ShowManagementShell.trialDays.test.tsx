@@ -83,7 +83,6 @@ vi.mock('@/features/offline-readiness/OfflineReadyBadge', () => ({
 vi.mock('@/components/shows/ShowDetails/ShowSyncStatus', () => ({
   useSyncNote: () => ({ label: 'All changes saved', needsAttention: false }),
 }));
-vi.mock('@/components/shows/tabs/ShowOverviewTab', () => ({ ShowOverviewTab: () => null }));
 vi.mock('@/pages/secretary/ShowWorkbenchShowDeskPage', () => ({
   ShowWorkbenchShowDeskPage: () => null,
 }));

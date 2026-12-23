@@ -27,6 +27,15 @@ type OwnRow = {
  * when a staff session on this device left unmasked scores in the show replica.
  */
 export function useMyShowResults(showId: string | undefined): ReadonlyMap<string, OwnShowResult> {
+  return useMyShowResultsRead(showId).results;
+}
+
+/** The same read, plus whether the server answered it: an empty map alone cannot say which. */
+export function useMyShowResultsRead(showId: string | undefined): {
+  results: ReadonlyMap<string, OwnShowResult>;
+  isLoading: boolean;
+  isConfirmed: boolean;
+} {
   const personId = useEntriesPersonId();
   const queryClient = useQueryClient();
   const queryKey = useMemo(() => ['at-show', 'my-results', personId, showId], [personId, showId]);
@@ -44,9 +53,12 @@ export function useMyShowResults(showId: string | undefined): ReadonlyMap<string
     };
   }, [queryClient, queryKey, showId, personId]);
 
-  const { data } = useQuery({
+  const { data, isPending, isError } = useQuery({
     queryKey,
-    queryFn: async (): Promise<ReadonlyMap<string, OwnShowResult>> => {
+    queryFn: async (): Promise<{
+      results: ReadonlyMap<string, OwnShowResult>;
+      serverConfirmed: boolean;
+    }> => {
       const { data: rows, error, source } = await getUserEntries(personId as string);
       if (error) throw error;
       const serverConfirmed =
@@ -69,10 +81,12 @@ export function useMyShowResults(showId: string | undefined): ReadonlyMap<string
           dogCoOwnerId: row.dog?.co_owner_id,
         });
       }
-      return results;
+      return { results, serverConfirmed };
     },
     enabled: !!personId && !!showId,
     retry: 1,
+    // `networkMode: 'always'` turns this off, which would leave an offline fallback standing.
+    refetchOnReconnect: true,
     // Account-scoped rows: never let a previous account's results answer.
     placeholderData: () => undefined,
     // `getUserEntries` has its own offline fallback; the default 'online' mode
@@ -80,5 +94,9 @@ export function useMyShowResults(showId: string | undefined): ReadonlyMap<string
     networkMode: 'always' as const,
   });
 
-  return data ?? NO_OWN_RESULTS;
+  return {
+    results: data?.results ?? NO_OWN_RESULTS,
+    isLoading: isPending,
+    isConfirmed: !isError && data?.serverConfirmed === true,
+  };
 }

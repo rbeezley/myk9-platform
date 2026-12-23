@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromPartial } from '@total-typescript/shoehorn';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, renderHook, screen } from '@/test/utils/testUtils';
 import { MyEntriesTab } from '@/components/shows/tabs/MyEntriesTab';
 import type { SubmittedEntryDbRow } from '@/features/exhibitor-entry/submittedEntryProjection';
 import type { SyncableShowEntry } from '@/store/entry-store-types';
-import { mergeCanonicalEntry, normalizeCanonicalEntry } from './useShowEntriesForUser';
+import {
+  mergeCanonicalEntry,
+  normalizeCanonicalEntry,
+  useShowEntriesForUser,
+} from './useShowEntriesForUser';
 import type { OwnShowResult } from '@/features/at-show/myAtShowEntryDetails.helpers';
 
 vi.mock('@/store/entryStore', () => ({ useEntryStore: vi.fn() }));
@@ -173,6 +177,20 @@ describe('canonical results with existing local entries (MYK9-381)', () => {
     );
     expect(screen.getByText('NQ')).toBeInTheDocument();
     expect(screen.queryByText(/Q ·/)).not.toBeInTheDocument();
+  });
+
+  // MYK9-2770: closing a class records absences as scored; nothing may count them as runs.
+  it.each([
+    ['absent', true],
+    ['qualified', undefined],
+  ])('marks a result recorded %s as didNotCompete=%s', (status, expected) => {
+    const row = { ...released, result_status: status };
+    setStored(storedEntry(row));
+    setOwn(row);
+    const { result } = renderHook(() =>
+      useShowEntriesForUser(SHOW_ID, { rows: [row], state: 'ready' })
+    );
+    expect(result.current.allEntries[0]?.didNotCompete).toBe(expected);
   });
 
   // MYK9-1258: a scored entry the secretary then pulled keeps its result

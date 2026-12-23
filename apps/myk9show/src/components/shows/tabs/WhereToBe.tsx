@@ -3,8 +3,7 @@ import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import { armbandAccessibleName } from '@/utils/armbandUtils';
 import { Link } from 'react-router-dom';
 import { checkInStateLabel } from '@myk9/ui';
-import { ChevronRight, CheckCircle2, Clock, MapPin, XCircle } from 'lucide-react';
-import { Chip } from '@/components/base/Chip';
+import { ChevronRight, Clock, MapPin } from 'lucide-react';
 import { PersonAvatar } from '@/components/common/PersonAvatar';
 import { formatRunQueueState, runQueueStateNote } from '@myk9/ringside/run-queue';
 import type { EnrichedShowEntry } from '@/hooks/useShowEntriesForUser';
@@ -19,18 +18,15 @@ import {
 } from '@/pages/MyEntriesPage/modules/dayCheckIn';
 import { parseLocalDateString } from '@/utils/dateLocal';
 import { isAwaitingServerPlace, withServerPlace } from '@/utils/showEntryRunQueue';
-import { formatFaultCount } from '@/features/_shared/faultLabel';
 import {
-  getPendingResultLabel,
-  getPulledStateLabel,
   hasUnpublishedScheduleDetails,
   UNPUBLISHED_SCHEDULE_DETAILS_MESSAGE,
 } from './entryResultDisplay';
 import { isRunnableScheduleStatus } from '@/services/entryDisplay/entryDisplaySelectors';
 import { getStatusDescriptor } from '@/components/status';
-import { getExhibitorLifecycleReviewLabel } from '@/components/entries/management/reviewStateLabels';
 import { getTrialTimezone } from '@/features/registries';
 import { exhibitorShowDayHref } from '@/utils/exhibitorShowDayLink';
+import { ResultChip } from './ResultChip';
 
 interface WhereToBeProps {
   entries: EnrichedShowEntry[];
@@ -244,62 +240,5 @@ function TimelineRow({ entry, showId, places, trialTimezone }: TimelineRowProps)
 
       <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground shrink-0" />
     </Link>
-  );
-}
-
-function ResultChip({ entry, didNotRun }: { entry: EnrichedShowEntry; didNotRun: boolean }) {
-  const reviewLabel = getExhibitorLifecycleReviewLabel(entry.entryStatus);
-  if (reviewLabel) {
-    return (
-      <Chip color="stone" size="sm">
-        {reviewLabel}
-      </Chip>
-    );
-  }
-
-  // A pulled dog carries no result and is not waiting on one (MYK9-1258).
-  const pulledLabel = getPulledStateLabel(entry);
-  if (pulledLabel) {
-    return (
-      <Chip color="stone" size="sm">
-        {pulledLabel}
-      </Chip>
-    );
-  }
-
-  // A dog that never ran is not waiting on a result (MYK9-1109).
-  const pendingLabel = didNotRun ? null : getPendingResultLabel(entry);
-
-  if (pendingLabel) {
-    return (
-      <Chip color="stone" size="sm">
-        {pendingLabel}
-      </Chip>
-    );
-  }
-
-  const result = entry.result;
-  if (!result) return null;
-
-  const { qualified, time, isPreliminary, faults } = result;
-  // Same rule as the at-show Completed tab: faults only on a qualifying run.
-  const faultLabel = qualified ? formatFaultCount(faults) : null;
-  const faultSuffix = faultLabel ? ` · ${faultLabel}` : '';
-  // MYK9-263/MYK9-805: an unreleased result reads "preliminary" here exactly
-  // as it does on My Shows — the one result the schedule can still change.
-  const preliminarySuffix = isPreliminary ? ' · preliminary' : '';
-  if (qualified) {
-    return (
-      <Chip color="green" size="sm" leadingIcon={<CheckCircle2 className="h-3 w-3" />}>
-        Q{time ? ` · ${time}` : ''}
-        {faultSuffix}
-        {preliminarySuffix}
-      </Chip>
-    );
-  }
-  return (
-    <Chip color="red" size="sm" leadingIcon={<XCircle className="h-3 w-3" />}>
-      NQ{preliminarySuffix}
-    </Chip>
   );
 }

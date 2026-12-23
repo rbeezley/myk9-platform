@@ -6,14 +6,28 @@
 
 import { useState } from 'react';
 import { PawPrint } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-export function DogPortrait({ name, imageUrl }: { name: string; imageUrl?: string | undefined }) {
+export function DogPortrait({
+  name,
+  imageUrl,
+  compact = false,
+}: {
+  name: string;
+  imageUrl?: string | undefined;
+  compact?: boolean;
+}) {
   // A photo that cannot load (offline, deleted) falls back to the paw, never a broken image.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showPhoto = Boolean(imageUrl) && failedUrl !== imageUrl;
 
   return (
-    <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-muted sm:h-28 sm:w-28">
+    <div
+      className={cn(
+        'relative flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-muted',
+        compact ? 'h-14 w-14' : 'h-20 w-20 sm:h-28 sm:w-28'
+      )}
+    >
       {showPhoto ? (
         <img
           src={imageUrl}

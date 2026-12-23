@@ -213,9 +213,6 @@ vi.mock('@/components/panels/edit/ShowEditPanel', () => ({
     ) : null,
 }));
 vi.mock('@/features/delete/DeleteObjectDialog', () => ({ DeleteObjectDialog: () => null }));
-vi.mock('@/components/shows/tabs/ShowOverviewTab', () => ({
-  ShowOverviewTab: () => <div data-testid="show-overview-tab" />,
-}));
 vi.mock('@/pages/secretary/ShowWorkbenchShowDeskPage', () => ({
   ShowWorkbenchShowDeskPage: () => <div data-testid="show-home-cockpit" />,
 }));
@@ -628,7 +625,6 @@ describe('ShowManagementShell', () => {
   it('renders the show home at /shows/:id — Overview is a tab, not a redirect', async () => {
     renderShell();
     expect(await screen.findByTestId('show-home-cockpit')).toBeInTheDocument();
-    expect(screen.queryByTestId('show-overview-tab')).toBeNull();
   });
 
   it('renders the tab page in the Outlet on every other tab', () => {

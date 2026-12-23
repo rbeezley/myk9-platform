@@ -75,6 +75,8 @@ interface ShowAccessCodesCardProps {
    * card's own title for screen readers only, so the panel shows one title.
    */
   inPanel?: boolean;
+  /** Said in place of nothing when a viewer who cannot regenerate has no codes. */
+  emptyText?: string;
 }
 
 type RegenerateRpcRow = {
@@ -127,6 +129,7 @@ function ShowAccessCodesCardForShow({
   canLoadCodes = false,
   canRegenerate = false,
   inPanel = false,
+  emptyText,
 }: ShowAccessCodesCardProps) {
   const title = (
     <CardTitle className={inPanel ? 'sr-only' : undefined}>Show Access Codes</CardTitle>
@@ -344,7 +347,9 @@ function ShowAccessCodesCardForShow({
   }
 
   if (rows.length === 0) {
-    if (!canRegenerate) return null;
+    if (!canRegenerate) {
+      return emptyText ? <p className="text-sm text-muted-foreground">{emptyText}</p> : null;
+    }
     return (
       <Card>
         <CardHeader>

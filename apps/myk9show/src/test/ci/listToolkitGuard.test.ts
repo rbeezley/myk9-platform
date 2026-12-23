@@ -64,6 +64,11 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 1,
     reason: 'By dog / By day layout of the same entries (MYK9-3365), not a filter',
   },
+  'components/shows/tabs/showResults/YourShowResults.tsx': {
+    count: 1,
+    reason:
+      "which of the exhibitor's own dogs to show (MYK9-3365), the owner-approved mockup's buttons",
+  },
   'features/at-show/AtShowScoresheetPage.tsx': { count: 1, reason: 'ringside scoring toggle' },
   'features/show-map/cockpit/FocusedClassScoring.tsx': {
     count: 1,

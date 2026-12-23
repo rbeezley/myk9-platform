@@ -339,8 +339,8 @@ function AuthorizedShowManagementShell({
               ) : (
                 // MYK9-955: the manager Show Desk IS the secretary's home -- the Show Day
                 // cockpit, one consistent view before, during and after the show; Select
-                // classes is a mode of its schedule (MYK9-1324). Exhibitors keep
-                // ShowOverviewTab (the exhibitor view).
+                // classes is a mode of its schedule (MYK9-1324). The exhibitor view is
+                // ShowExhibitorView.
                 <Suspense fallback={<LoadingSkeleton variant="cards" count={2} />}>
                   <ShowHomeCockpit />
                 </Suspense>

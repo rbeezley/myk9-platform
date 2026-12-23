@@ -70,6 +70,8 @@ export interface EnrichedShowEntry {
   entryStatus: EntryStatus;
   paymentStatus: EntryPaymentStatus;
   hasResult: boolean;
+  /** Recorded absent or withdrawn: closing a class marks these scored, but no run happened. */
+  didNotCompete?: boolean;
   /** Set on a move-up destination row: the human name of the class moved up from. */
   movedUpFrom?: string;
   result?: {
@@ -81,6 +83,8 @@ export interface EnrichedShowEntry {
      *  must label the result preliminary the same way My Shows does. Optional
      *  only for hand-built fixtures; the hook always sets it. */
     isPreliminary?: boolean;
+    /** The class's results are posted; a score-authorized own read carries results before that. */
+    isReleased?: boolean;
   };
 }
 
@@ -446,6 +450,10 @@ export function useShowEntriesForUser(
         { checkInStatus, entryStatus: entry.status }
       );
       const hasResult = !!result;
+      const resultStatus = canSeeAll
+        ? canonicalRow?.result_status
+        : ownResults.get(entry.id)?.resultStatus;
+      const didNotCompete = resultStatus === 'absent' || resultStatus === 'withdrawn';
 
       const classTitleBase = cls ? classDisplayName(cls) || fallbackClassTitle : fallbackClassTitle;
       const classExtra = cls
@@ -480,6 +488,7 @@ export function useShowEntriesForUser(
         entryStatus: entry.status,
         paymentStatus: entry.registrationData.paymentStatus,
         hasResult,
+        ...(didNotCompete ? { didNotCompete } : {}),
         ...(movedUpFrom ? { movedUpFrom } : {}),
         ...(result ? { result } : {}),
       });

@@ -75,6 +75,14 @@ describe('pickShowsToSaveOffline', () => {
     expect(picked).toHaveLength(MAX_SHOWS_SAVED_OFFLINE);
   });
 
+  it('keeps the nearest shows when the cap bites, whatever order the rows arrive in', () => {
+    const rows = Array.from({ length: 10 }, (_, i) => row(`s${i}`, `2027-01-${20 - i}`));
+    const picked = pickShowsToSaveOffline(rows, '2026-12-08');
+    expect(picked).toHaveLength(MAX_SHOWS_SAVED_OFFLINE);
+    expect(picked[0]).toBe('s9');
+    expect(picked).not.toContain('s0');
+  });
+
   it('ranks a deleted or draft show with a live entry ahead of one with only removed entries', () => {
     const rows = [
       { show_id: 'removed', show: null, deleted_at: '2026-12-01T00:00:00Z' },

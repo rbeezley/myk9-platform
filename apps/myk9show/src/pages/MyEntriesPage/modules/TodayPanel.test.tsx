@@ -13,8 +13,12 @@ import type { MyShowClass, MyShowDog } from './groupEntriesByShow';
 import { TodayPanel } from './TodayPanel';
 import { useMyShowJudges } from './useMyShowJudges';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { useOptionalReplicationSync } from '@/hooks/useOptionalReplicationSync';
 
 vi.mock('@/features/show-today/accountTodayEntries');
+vi.mock('@/hooks/useOptionalReplicationSync', () => ({
+  useOptionalReplicationSync: vi.fn(() => null),
+}));
 vi.mock('@/hooks/useNetworkStatus', async importOriginal => ({
   ...(await importOriginal<typeof import('@/hooks/useNetworkStatus')>()),
   useIsOnline: vi.fn(() => true),
@@ -85,6 +89,7 @@ function model(overrides: Partial<TodayPanelModel>): TodayPanelModel {
   return {
     shows: [heartland],
     next: null,
+    calls: [],
     later: [],
     untimed: [],
     dayLabel: 'Sat, Oct 24',
@@ -141,12 +146,16 @@ describe('TodayPanel (MYK9-3294)', () => {
     );
     expect(screen.getByRole('heading', { level: 2, name: 'Today' })).toBeInTheDocument();
     expect(screen.getByText('Sat, Oct 24 · Heartland Classic')).toBeInTheDocument();
-    const next = screen.getByRole('group', { name: 'Next up' });
+    const next = screen.getByRole('group', { name: 'Next scheduled class' });
     expect(within(next).getByText('Willow · Container Novice A')).toBeInTheDocument();
-    expect(within(next).getByText('Class starts 9:00 AM')).toBeInTheDocument();
-    for (const fact of ['Ring 2', 'Armband 214', 'Running order 7', 'Judge Pat Donovan']) {
-      expect(within(next).getByText(fact)).toBeInTheDocument();
+    for (const [label, value] of [
+      ['Class starts', '9:00 AM'],
+      ['Ring', '2'],
+      ['Running order', '7'],
+    ]) {
+      expect(within(next).getByText(label).nextElementSibling).toHaveTextContent(value);
     }
+    expect(within(next).getByText('Armband 214 · Judge Pat Donovan')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Later today' })).toBeInTheDocument();
     expect(screen.getByText('Interior Novice A', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('1:00 PM')).toBeInTheDocument();
@@ -168,13 +177,13 @@ describe('TodayPanel (MYK9-3294)', () => {
   it('leaves out every fact that is not posted', () => {
     vi.mocked(useMyShowJudges).mockReturnValue({});
     renderPanel(model({ next: run({}) }));
-    const next = screen.getByRole('group', { name: 'Next up' });
+    const next = screen.getByRole('group', { name: 'Next scheduled class' });
     expect(within(next).queryByText(/Ring|Armband|Running order|Judge/)).not.toBeInTheDocument();
   });
 
   it('puts classes with no posted time in their own group, with no guessed time', () => {
     renderPanel(model({ untimed: [run({ startTime: undefined })] }));
-    expect(screen.queryByRole('group', { name: 'Next up' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Next scheduled class' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Time not posted yet' })).toBeInTheDocument();
     expect(screen.getByText('No time yet')).toBeInTheDocument();
   });
@@ -204,7 +213,7 @@ describe('TodayPanel (MYK9-3294)', () => {
     expect(screen.getByText('Sat, Oct 24')).toBeInTheDocument();
     expect(screen.getByText(travelNote([redbud, heartland]))).toBeInTheDocument();
     expect(
-      within(screen.getByRole('group', { name: 'Next up' })).getByText('Redbud Ridge')
+      within(screen.getByRole('group', { name: 'Next scheduled class' })).getByText('Redbud Ridge')
     ).toBeInTheDocument();
     expect(screen.getByText(/Judge Pat Donovan · Heartland Classic/)).toBeInTheDocument();
     expect(
@@ -295,7 +304,7 @@ describe('TodayPanel (MYK9-3294)', () => {
           next: run({ rowKind: 'checked-in' }),
         })
       );
-      const next = screen.getByRole('group', { name: 'Next up' });
+      const next = screen.getByRole('group', { name: 'Next scheduled class' });
       expect(within(next).getByText('Checked in')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Check in/ })).not.toBeInTheDocument();
     });
@@ -322,7 +331,7 @@ describe('TodayPanel (MYK9-3294)', () => {
       await waitFor(() => expect(order).toEqual(['Willow', 'Ranger']));
     });
 
-    it('checks in just the next run from Next up', async () => {
+    it('checks in just the next run from the next scheduled class', async () => {
       const willow = todayDog('Willow', [container, interior]);
       renderPanel(
         model({
@@ -330,7 +339,7 @@ describe('TodayPanel (MYK9-3294)', () => {
           next: run({ rowKind: 'check-in-available', cls: container }),
         })
       );
-      const next = screen.getByRole('group', { name: 'Next up' });
+      const next = screen.getByRole('group', { name: 'Next scheduled class' });
       fireEvent.click(
         within(next).getByRole('button', {
           name: 'Check in for this class: Willow, Container Novice A',
@@ -348,7 +357,7 @@ describe('TodayPanel (MYK9-3294)', () => {
           next: run({ rowKind: 'check-in-available', cls: container }),
         })
       );
-      const next = screen.getByRole('group', { name: 'Next up' });
+      const next = screen.getByRole('group', { name: 'Next scheduled class' });
       expect(within(next).queryByRole('button')).not.toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: /^Check in/ })).toHaveLength(1);
       fireEvent.click(screen.getByRole('button', { name: 'Check in Willow for 1 class today' }));
@@ -450,37 +459,90 @@ describe('TodayPanel (MYK9-3294)', () => {
   });
 });
 
-describe('TodayPanel live call (MYK9-3365)', () => {
+describe('TodayPanel live call (MYK9-3365, MYK9-3433)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
     vi.mocked(useMyShowJudges).mockReturnValue({});
     vi.mocked(useIsOnline).mockReturnValue(true);
+    vi.mocked(useOptionalReplicationSync).mockReturnValue(null);
   });
 
-  it('puts the call above the posted start time', () => {
-    renderPanel(model({ next: run({ rowKind: 'at-gate' }) }));
+  function callModel(...calls: TodayRun[]): TodayPanelModel {
+    return model({ next: calls[0] ?? null, calls });
+  }
 
-    const next = screen.getByRole('group', { name: 'Next up' });
-    const text = next.textContent ?? '';
-    expect(text).toMatch(/at gate/i);
-    expect(text.search(/at gate/i)).toBeLessThan(text.indexOf('Class starts'));
+  it('makes a gate call the headline, with its ring, armband and running order', () => {
+    renderPanel(
+      callModel(
+        run({ dogName: 'Juni', rowKind: 'come-to-gate', ring: '1', armband: '302', runOrder: 4 })
+      )
+    );
+
+    const call = screen.getByRole('group', { name: 'Juni: go to Ring 1 now' });
+    expect(within(call).getByText('Called to the gate')).toBeInTheDocument();
+    expect(within(call).getByText('Container Novice A')).toBeInTheDocument();
+    expect(within(call).getByText('Armband 302 · Running order 4')).toBeInTheDocument();
+    expect(within(call).getByText('Class started 9:00 AM')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Next scheduled class' })).not.toBeInTheDocument();
   });
 
-  it('calls a saved call the last known one when offline', () => {
+  it('never names a ring that is not posted', () => {
+    renderPanel(callModel(run({ rowKind: 'at-gate' })));
+
+    const call = screen.getByRole('group', { name: 'Willow: at the gate' });
+    expect(call).not.toHaveTextContent(/Ring \d/);
+  });
+
+  it('gives each dog called at once its own card, in the order given', () => {
+    renderPanel(
+      callModel(
+        run({ dogName: 'Juni', rowKind: 'come-to-gate', ring: '1' }),
+        run({ key: 'e2', dogName: 'Ranger', rowKind: 'in-ring', ring: '2' })
+      )
+    );
+
+    const cards = screen
+      .getAllByRole('group')
+      .map(group => group.getAttribute('aria-label'))
+      .filter(name => name?.includes(':'));
+    expect(cards).toEqual(['Juni: go to Ring 1 now', 'Ranger: in Ring 2 now']);
+  });
+
+  it('marks a saved call as possibly out of date when offline', () => {
     vi.mocked(useIsOnline).mockReturnValue(false);
-    renderPanel(model({ next: run({ rowKind: 'at-gate' }) }));
+    renderPanel(callModel(run({ rowKind: 'at-gate' })));
 
-    expect(screen.getByText(/^Last known: /)).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Offline');
+    expect(screen.getByText('Last saved: Willow was at the gate')).toBeInTheDocument();
+    expect(screen.getByText(/This may be out of date/)).toBeInTheDocument();
+    expect(screen.queryByText('At the gate')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Offline. Showing what this device last saved.'
+    );
+  });
+
+  it('names the last update time when the app knows it', () => {
+    vi.mocked(useIsOnline).mockReturnValue(false);
+    const lastSyncAt = new Date(2026, 11, 26, 10, 28);
+    vi.mocked(useOptionalReplicationSync).mockReturnValue({
+      status: { lastSyncAt },
+    } as unknown as ReturnType<typeof useOptionalReplicationSync>);
+    renderPanel(callModel(run({ dogName: 'Juni', rowKind: 'come-to-gate' })));
+
+    expect(
+      screen.getByText('Last update 10:28 AM: Juni was called to the gate')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Offline. Last updated 10:28 AM.');
   });
 
   it('offers one button when a later row and the day button would check in the same class', () => {
     const ranger = todayDog('Ranger', [classRow('c2', 'Interior Novice A')]);
+    const call = run({ rowKind: 'come-to-gate' });
     renderPanel(
       model({
         shows: [{ ...heartland, dogs: [ranger] }],
-        next: run({ rowKind: 'come-to-gate' }),
+        next: call,
+        calls: [call],
         later: [
           run({
             key: 'e2',
@@ -497,21 +559,21 @@ describe('TodayPanel live call (MYK9-3365)', () => {
     expect(screen.getAllByRole('button', { name: /Check in Ranger/ })).toHaveLength(1);
   });
 
-  it('calls it last known when online but the last read was not confirmed', () => {
-    renderPanel(model({ next: run({ rowKind: 'come-to-gate' }) }), false);
+  it('treats a call as out of date when online but the last read was not confirmed', () => {
+    renderPanel(callModel(run({ rowKind: 'come-to-gate' })), false);
 
-    expect(screen.getByText(/^Last known: /)).toBeInTheDocument();
+    expect(screen.getByText('Last saved: Willow was called to the gate')).toBeInTheDocument();
   });
 
-  it('names a second live call on its own row, last known when unconfirmed', () => {
+  it('marks every saved call out of date, each on its own card', () => {
     renderPanel(
-      model({
-        next: run({ rowKind: 'at-gate' }),
-        later: [run({ key: 'e2', className: 'Interior Novice A', rowKind: 'come-to-gate' })],
-      }),
+      callModel(
+        run({ rowKind: 'at-gate' }),
+        run({ key: 'e2', dogName: 'Juni', className: 'Interior Novice A', rowKind: 'come-to-gate' })
+      ),
       false
     );
 
-    expect(screen.getAllByText(/^Last known: /)).toHaveLength(2);
+    expect(screen.getAllByText(/^Last saved: /)).toHaveLength(2);
   });
 });

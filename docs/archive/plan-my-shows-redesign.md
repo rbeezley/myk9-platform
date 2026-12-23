@@ -1,6 +1,6 @@
 # My Shows redesign: one calm home for exhibitors
 
-> **Status:** Active
+> **Status:** Complete
 
 Tracking: MYK9-3294. Approved mockup: `/mnt/project-files/myk9-3294/mockup.html` (Richard, 2026-12-20, after two Codex Astra 6.3 critiques and one owner refinement pass).
 

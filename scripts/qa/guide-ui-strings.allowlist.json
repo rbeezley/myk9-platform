@@ -553,6 +553,10 @@
         "why": "unreachable"
       },
       {
+        "text": "Next scheduled class",
+        "why": "unreachable"
+      },
+      {
         "text": "All results for this show in Ringside",
         "why": "unreachable"
       },

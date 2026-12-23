@@ -64,7 +64,11 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
           >
             {fee.amount == null ? 'Not listed' : `$${fee.amount}`}
           </Text>
-          <Text style={{ fontSize: 8 }}>per dog, per class</Text>
+          <Text style={{ fontSize: 8 }}>
+            {facts.trials.some(trial => trial.classFees)
+              ? 'some classes differ'
+              : 'per dog, per class'}
+          </Text>
         </View>
       ))}
       <View style={box}>

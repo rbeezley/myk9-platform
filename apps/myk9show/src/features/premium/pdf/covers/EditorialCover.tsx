@@ -9,6 +9,7 @@ import {
   coverTitleSize,
   trialCountLabel,
 } from './coverFacts';
+import { getRegistrySportName } from '@/features/registries';
 
 const PANEL = '#ece3c8';
 const GOLD = '#9a7b45';
@@ -22,6 +23,9 @@ export function renderEditorialCover(ctx: CoverContext) {
   const fallback = composeTagline(dateRange, venue);
   const welcome = pickWelcome(readWelcome(data), fallback);
   const coverImageUrl = data.supplemental.coverImageUrl?.trim() || null;
+  const sport = getRegistrySportName(org);
+  const gold = ctx.inkSaver ? t.secondaryColor : GOLD;
+  const panel = ctx.inkSaver ? '#ffffff' : PANEL;
   const logo = coverLogo(ctx);
   const count = trialCountLabel(ctx);
   const date = coverDateBlock(data.show.startDate, data.show.endDate);
@@ -36,7 +40,7 @@ export function renderEditorialCover(ctx: CoverContext) {
         style={{
           backgroundColor: t.accentColor,
           borderBottomWidth: 3,
-          borderBottomColor: GOLD,
+          borderBottomColor: gold,
           paddingHorizontal: 36,
           paddingVertical: 20,
           flexDirection: 'row',
@@ -63,8 +67,8 @@ export function renderEditorialCover(ctx: CoverContext) {
           style={{
             height: 240,
             borderWidth: 1,
-            borderColor: GOLD,
-            backgroundColor: PANEL,
+            borderColor: gold,
+            backgroundColor: panel,
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -117,7 +121,7 @@ export function renderEditorialCover(ctx: CoverContext) {
         </View>
 
         <Text style={{ fontSize: 9, fontWeight: 700, color: t.secondaryColor, marginTop: 18 }}>
-          {org} Scent Work · Official Premium List
+          {org} {sport} · Official Premium List
         </Text>
         <Text
           style={{
@@ -145,14 +149,14 @@ export function renderEditorialCover(ctx: CoverContext) {
             {welcome}
           </Text>
         )}
-        <View style={{ borderTopWidth: 0.75, borderTopColor: GOLD }}>
+        <View style={{ borderTopWidth: 0.75, borderTopColor: gold }}>
           {coverFactRows(ctx).map(row => (
             <View
               key={row.label}
               style={{
                 flexDirection: 'row',
                 borderBottomWidth: 0.75,
-                borderBottomColor: GOLD,
+                borderBottomColor: gold,
                 paddingVertical: 6,
                 gap: 8,
               }}
@@ -181,7 +185,7 @@ export function renderEditorialCover(ctx: CoverContext) {
               textAlign: 'center',
               color: t.accentColor,
               borderTopWidth: 0.75,
-              borderTopColor: GOLD,
+              borderTopColor: gold,
               paddingTop: 8,
             }}
           >

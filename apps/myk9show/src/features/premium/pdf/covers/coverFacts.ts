@@ -6,16 +6,31 @@ export interface CoverFact {
   value: string;
 }
 
+/**
+ * The entry price as the cover states it: the show's pre-entry fee, plus whatever makes that
+ * less than the whole story (another day-of price, classes with their own fee).
+ */
+function entryLine({ fees, trials }: CoverContext['facts']): string {
+  const { preEntry, dayOf } = fees;
+  if (preEntry === null || preEntry <= 0) return '';
+  const hasDayOf = dayOf !== null && dayOf > 0 && dayOf !== preEntry;
+  const classesDiffer = trials.some(trial => trial.classFees);
+  if (!hasDayOf && !classesDiffer) return `$${preEntry} per dog, per class`;
+  return [
+    `$${preEntry} pre-entry`,
+    hasDayOf ? `$${dayOf} day of show` : '',
+    classesDiffer ? 'some classes differ' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 /** Rows with nothing to say are left out, never printed as "TBD". */
 export function coverFactRows({ facts }: CoverContext): CoverFact[] {
-  const { preEntry } = facts.fees;
   return [
     { label: 'Dates', value: facts.dateRange },
     { label: 'Place', value: facts.venue },
-    {
-      label: 'Entry',
-      value: preEntry !== null && preEntry > 0 ? `$${preEntry} per dog, per class` : '',
-    },
+    { label: 'Entry', value: entryLine(facts) },
     { label: 'Closes', value: facts.entry.closes ?? '' },
     { label: 'Enter', value: 'Online via myK9Show' },
   ].filter(row => row.value);

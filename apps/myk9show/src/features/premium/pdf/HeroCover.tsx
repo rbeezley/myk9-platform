@@ -29,7 +29,7 @@ export function HeroCover({ data, inkSaver = false }: HeroCoverProps) {
   const facts = buildPremiumFacts(data);
   const { dateRange, club, venue, org, monogram } = facts;
 
-  const ctx: CoverContext = { t, data, facts, dateRange, club, venue, org, monogram };
+  const ctx: CoverContext = { t, inkSaver, data, facts, dateRange, club, venue, org, monogram };
 
   switch (t.coverStyle) {
     case 'centered':

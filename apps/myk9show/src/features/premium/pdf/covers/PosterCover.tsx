@@ -7,9 +7,11 @@ import {
   coverTitleSize,
   trialCountLabel,
 } from './coverFacts';
+import { getRegistrySportName } from '@/features/registries';
 import { PdfFooter } from '../PdfFooter';
 
 const PAPER = '#f1e4c6';
+const WHITE = '#ffffff';
 const RAY = '#e8c983';
 const LABEL = { fontFamily: 'Oswald', fontWeight: 600 } as const;
 
@@ -35,6 +37,8 @@ function rays(): string {
 // when there is one; otherwise sun rays and the sanctioning body do.
 export function renderPosterCover(ctx: CoverContext) {
   const { t, data, facts, org } = ctx;
+  const sport = getRegistrySportName(org);
+  const paper = ctx.inkSaver ? WHITE : PAPER;
   const logo = coverLogo(ctx);
   const photo = data.supplemental.coverImageUrl?.trim() || null;
   const count = trialCountLabel(ctx);
@@ -45,7 +49,7 @@ export function renderPosterCover(ctx: CoverContext) {
     <Page
       size="LETTER"
       // The bottom margin keeps the frame clear of the page footer.
-      style={{ backgroundColor: PAPER, padding: 22, paddingBottom: 42, fontFamily: t.bodyFont }}
+      style={{ backgroundColor: paper, padding: 22, paddingBottom: 42, fontFamily: t.bodyFont }}
     >
       <PdfFooter style={data.style} color={t.secondaryColor} />
       <View
@@ -88,8 +92,8 @@ export function renderPosterCover(ctx: CoverContext) {
               marginTop: 12,
             }}
           >
-            <Text style={{ ...LABEL, fontSize: 11, color: PAPER }}>
-              {[`${org} Scent Work`, count].filter(Boolean).join(' · ')}
+            <Text style={{ ...LABEL, fontSize: 11, color: paper }}>
+              {[`${org} ${sport}`, count].filter(Boolean).join(' · ')}
             </Text>
           </View>
 
@@ -109,14 +113,16 @@ export function renderPosterCover(ctx: CoverContext) {
               <Image src={photo} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
               <>
-                <Svg
-                  width={PANEL_W}
-                  height={PANEL_H}
-                  viewBox={`0 0 ${PANEL_W} ${PANEL_H}`}
-                  style={{ position: 'absolute', top: 0, left: 0 }}
-                >
-                  <Path d={rays()} fill={RAY} />
-                </Svg>
+                {!ctx.inkSaver && (
+                  <Svg
+                    width={PANEL_W}
+                    height={PANEL_H}
+                    viewBox={`0 0 ${PANEL_W} ${PANEL_H}`}
+                    style={{ position: 'absolute', top: 0, left: 0 }}
+                  >
+                    <Path d={rays()} fill={RAY} />
+                  </Svg>
+                )}
                 <View
                   style={{
                     width: 150,
@@ -133,7 +139,7 @@ export function renderPosterCover(ctx: CoverContext) {
                     {org}
                   </Text>
                   <Text style={{ ...LABEL, fontSize: 11, color: t.secondaryColor, marginTop: 4 }}>
-                    Scent Work
+                    {sport}
                   </Text>
                 </View>
               </>
@@ -152,18 +158,18 @@ export function renderPosterCover(ctx: CoverContext) {
             >
               {date ? (
                 <>
-                  <Text style={{ ...LABEL, fontSize: 13, color: PAPER }}>{date.month}</Text>
+                  <Text style={{ ...LABEL, fontSize: 13, color: paper }}>{date.month}</Text>
                   <Text
                     style={{
                       fontFamily: t.displayFont,
                       fontSize: 30,
                       lineHeight: 1.2,
-                      color: PAPER,
+                      color: paper,
                     }}
                   >
                     {date.days}
                   </Text>
-                  <Text style={{ ...LABEL, fontSize: 11, color: PAPER }}>{date.year}</Text>
+                  <Text style={{ ...LABEL, fontSize: 11, color: paper }}>{date.year}</Text>
                 </>
               ) : (
                 <Text
@@ -171,7 +177,7 @@ export function renderPosterCover(ctx: CoverContext) {
                     fontFamily: t.displayFont,
                     fontSize: 15,
                     lineHeight: 1.35,
-                    color: PAPER,
+                    color: paper,
                     textAlign: 'center',
                   }}
                 >

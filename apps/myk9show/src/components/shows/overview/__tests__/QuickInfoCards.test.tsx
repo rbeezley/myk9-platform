@@ -159,6 +159,13 @@ describe('QuickInfoCards — the price that applies today', () => {
     expect(screen.getByText('Day-of-show price: $20.00')).toBeInTheDocument();
   });
 
+  it('names no day-of price on an open pre-entry-only show (MYK9-3416)', () => {
+    const show = { ...baseShow, ...openWindow, startDate: isoDay(25), acceptsDayOfEntries: false };
+    render(<QuickInfoCards show={show as Show} />);
+    expect(screen.getByText('$15.00')).toBeInTheDocument();
+    expect(screen.queryByText(/Day.of.show/i)).not.toBeInTheDocument();
+  });
+
   it('shows the day-of price, and says so, from the first trial day', () => {
     render(<QuickInfoCards show={{ ...baseShow, ...openWindow, startDate: isoDay(-1) } as Show} />);
     expect(screen.getByText('$20.00')).toBeInTheDocument();

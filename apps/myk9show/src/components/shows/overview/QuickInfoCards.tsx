@@ -15,14 +15,17 @@ function isBlank(value: string | number | null | undefined): boolean {
 }
 
 /** MYK9-3179 (C7): name the price that applies today, so the show page matches the wizard. */
-function feeTodayNote(fee: EntryFeeToday): string | null {
+function feeTodayNote(fee: EntryFeeToday, offeredFee: number | null): string | null {
   if (fee.tier === 'day_of_show') {
     return `Day-of-show price, in effect today. The pre-entry price was ${formatFee(fee.preEntryFee)}.`;
   }
   if (fee.tier === 'early_discount_over') {
     return `Regular price. The early-entry price of ${formatFee(fee.preEntryFee)} has ended.`;
   }
-  return fee.dayOfShowFee !== null ? `Day-of-show price: ${formatFee(fee.dayOfShowFee)}` : null;
+  // MYK9-3416: a day-of price still to come is named only when the show offers one.
+  return offeredFee !== null && fee.dayOfShowFee !== null
+    ? `Day-of-show price: ${formatFee(offeredFee)}`
+    : null;
 }
 
 const PAYMENT_BADGE_CLASS = 'bg-[#e8e6dc] border-[#d1cfc5] text-[#4d4c48] font-normal';
@@ -44,7 +47,7 @@ export function QuickInfoCards({ show, canManageShow, entryCount }: QuickInfoCar
     canManageShow || entryWindowPhase(entryWindow, new Date()) === 'closed'
       ? null
       : entryFeeToday(show, entryWindow.timeZone);
-  const feeNote = feeToday ? feeTodayNote(feeToday) : null;
+  const feeNote = feeToday ? feeTodayNote(feeToday, dayOfFee) : null;
 
   return (
     <div className="flex flex-wrap">

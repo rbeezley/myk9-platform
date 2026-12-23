@@ -225,6 +225,8 @@ Instruct user:
 ### Step 3 — Check Supabase service health **READ**
 
 Go to [status.supabase.com](https://status.supabase.com) — confirm no active incident.
+If many people are affected, post the notice on our
+[status page](https://rbeezley.github.io/myk9-platform/) from System health.
 
 ### Resolution paths
 

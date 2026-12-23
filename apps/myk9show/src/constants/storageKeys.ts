@@ -10,6 +10,9 @@ export const STORAGE_KEYS = {
   // User Preferences
   // ==========================================================================
 
+  /** Last incident notice read from the public status page (MYK9-2401) */
+  INCIDENT_NOTICE: 'myk9:incident-notice',
+
   /** Theme mode: 'light' | 'dark' | 'system' */
   THEME_MODE: 'theme-mode',
 

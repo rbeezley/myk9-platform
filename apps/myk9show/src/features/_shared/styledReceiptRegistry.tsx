@@ -33,6 +33,9 @@ import { buildMonogram } from '@/features/monogram/utils/buildMonogram';
 export interface StyledReceiptExtras {
   /** Per-club brand color hex (e.g. "#0d4d4f"). Used by Banner. */
   brandColor: string | null;
+  /** The show's accent color and club logo. Used by Poster and Magazine. */
+  accentColor?: string | null | undefined;
+  logoUrl?: string | null | undefined;
 }
 
 type StyledReceiptRenderer = (
@@ -51,6 +54,8 @@ export const STYLED_RECEIPT_BY_STYLE: Record<ShowStyle, StyledReceiptRenderer> =
   ),
   fieldGuide: base => <FieldGuideEntryReceived {...base} />,
   gazette: base => <GazetteEntryReceived {...base} />,
-  magazine: base => <MagazineEntryReceived {...base} />,
-  poster: base => <PosterEntryReceived {...base} />,
+  magazine: (base, extras) => <MagazineEntryReceived {...base} logoUrl={extras.logoUrl} />,
+  poster: (base, extras) => (
+    <PosterEntryReceived {...base} accentColor={extras.accentColor} logoUrl={extras.logoUrl} />
+  ),
 };

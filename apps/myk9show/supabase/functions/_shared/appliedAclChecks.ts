@@ -182,8 +182,6 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   stripe_orders: 'SELECT',
   stripe_subscriptions: 'SELECT,INSERT,UPDATE,DELETE',
   subscription_entitlement_grants: 'SELECT',
-  // MYK9-2399: written only by open_support_account_snapshot; no client access.
-  support_account_views: '',
   support_ticket_messages: 'SELECT,INSERT,UPDATE',
   support_tickets: 'SELECT,INSERT,UPDATE',
   sync_conflicts: 'SELECT,INSERT,UPDATE,DELETE',

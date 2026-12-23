@@ -14,7 +14,9 @@ export const UNREADABLE_SHOWS = 6;
 export async function addUnreadableShows(context: BrowserContext): Promise<() => number> {
   let added = 0;
   await context.route(/\/rest\/v1\/view_authenticated_entry_results(\?|$)/, async route => {
-    if (route.request().method() !== 'GET') return route.fallback();
+    // Only the account's own-entries read: other reads of this view must not satisfy the count.
+    const ownRead = new URL(route.request().url()).searchParams.get('is_own_entry') === 'eq.true';
+    if (route.request().method() !== 'GET' || !ownRead) return route.fallback();
     const response = await route.fetch();
     const rows: unknown = await response.json();
     // Only a short (last) page, and ahead of its rows: the read pages by its last row's cursor.

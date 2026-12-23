@@ -6,7 +6,7 @@ import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { useEntryStore } from '@/store/entryStore';
 import { useShowEntriesForUser } from '@/hooks/useShowEntriesForUser';
 import { WhereToBe } from './WhereToBe';
-import { isOpenWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
+import { listedAsOffer } from './showEntries/showOffers';
 import { ShowDogEntries } from './showEntries/ShowDogEntries';
 import { ShowWaitlist } from './showEntries/ShowWaitlist';
 import { useShowWaitlist } from './showEntries/useShowWaitlist';
@@ -39,10 +39,9 @@ export function MyEntriesTab({
     isLoading: waitlistLoading,
     error: waitlistError,
   } = useShowWaitlist(showId);
-  // As on My Shows (MYK9-2811): an unpaid offer listed with its place is not also an entry or a run.
-  const offeredIds = new Set(waitlistPlaces.map(place => place.promotedEntryId));
+  const listed = listedAsOffer(waitlistPlaces);
   const isListedAsOffer = (entry: (typeof own.allEntries)[number]) =>
-    isOpenWaitlistOfferEntry(entry.entryStatus) && offeredIds.has(entry.entryId);
+    listed(entry.entryId, entry.entryStatus);
   const allEntries = own.allEntries.filter(entry => !isListedAsOffer(entry));
   const hiddenRuns = own.scheduleEntries.filter(isListedAsOffer).length;
   const scheduleEntries = hiddenRuns

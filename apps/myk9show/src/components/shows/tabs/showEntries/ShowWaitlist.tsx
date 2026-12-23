@@ -31,14 +31,15 @@ export function ShowWaitlist({ showId }: { showId: string }) {
     setSearchParams
   );
 
-  if (places.length === 0) {
-    return error ? (
-      <UnconfirmedReadNotice headline="We couldn't load your waitlist places" onRetry={retry} />
-    ) : null;
-  }
+  // Saved places stay listed after a failed refresh, and are said to be unconfirmed.
+  const unread = error ? (
+    <UnconfirmedReadNotice headline="We couldn't load your waitlist places" onRetry={retry} />
+  ) : null;
+  if (places.length === 0) return unread;
 
   return (
     <div className="space-y-4">
+      {unread}
       <NeedsAttentionSection
         orders={[]}
         now={actions.now}

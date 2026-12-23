@@ -16,6 +16,8 @@ import {
 } from '@/pages/MyEntriesPage/modules/showPastInZones';
 import { DEFAULT_TIMEZONE } from '@/pages/MyEntriesPage/modules/dayCheckIn';
 import type { ShowMoneyKind } from '@/pages/MyEntriesPage/modules/showMoneyState';
+import type { WaitListEntry } from '@/types/waitlist-types';
+import { offerMoney, type OfferMoney } from './showOffers';
 import type { MyEntry } from '@/pages/MyEntriesPage/modules/my-entries-types';
 
 export interface SummaryStep {
@@ -32,10 +34,13 @@ export interface EntrySummaryModel {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function paymentStep(money: ShowMoneyKind, unpaidOffer: boolean): SummaryStep {
+function paymentStep(money: ShowMoneyKind, offers: OfferMoney): SummaryStep {
   // An offered spot's fee is outside the money the orders add up to.
-  if (unpaidOffer) {
+  if (offers === 'due') {
     return { title: 'Payment needed', detail: 'An offered spot is not paid yet.', done: false };
+  }
+  if (offers === 'checking' && money === 'settled') {
+    return { title: 'Payment', detail: 'An offered spot is being checked.', done: false };
   }
   if (money === 'settled') {
     return { title: 'Payment', detail: 'Nothing is due online.', done: true };
@@ -64,8 +69,9 @@ export function isBeforeShowDays(
 /** `null` when there is no accepted or pending class to speak of. */
 export function summarizeEntries(
   classes: readonly MyEntry['classes'][number][],
-  places: readonly { status: string }[],
-  money: ShowMoneyKind
+  places: readonly WaitListEntry[],
+  money: ShowMoneyKind,
+  now: Date
 ): EntrySummaryModel | null {
   const accepted = classes.filter(isAcceptedExpectedClass).length;
   const pending = classes.filter(isAwaitingReviewClass).length;
@@ -89,10 +95,7 @@ export function summarizeEntries(
     title,
     detail,
     steps: [
-      paymentStep(
-        money,
-        places.some(place => place.status === 'offered')
-      ),
+      paymentStep(money, offerMoney(places, now)),
       {
         title: 'Secretary review',
         detail: pending ? `${count(pending, 'class', 'classes')} still pending.` : 'Done.',

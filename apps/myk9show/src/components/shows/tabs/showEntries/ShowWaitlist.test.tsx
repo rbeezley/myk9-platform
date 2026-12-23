@@ -7,6 +7,7 @@ import type { WaitListEntry } from '@/types/waitlist-types';
 
 const mocks = vi.hoisted(() => ({
   entries: [] as unknown[],
+  error: null as Error | null,
   decline: vi.fn(),
 }));
 
@@ -19,7 +20,7 @@ vi.mock('@/hooks/queries/useMyWaitlistEntries', () => {
     useMyWaitlistEntries: () => ({
       entries: mocks.entries,
       isLoading: false,
-      error: null,
+      error: mocks.error,
       withdraw: idle,
       startPayment: idle,
       decline: { ...idle, mutate: mocks.decline },
@@ -50,6 +51,7 @@ describe('ShowWaitlist (MYK9-3365)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.entries = [];
+    mocks.error = null;
   });
 
   it('sends payment to My Shows and declines here, after asking', async () => {
@@ -80,5 +82,15 @@ describe('ShowWaitlist (MYK9-3365)', () => {
     render(<ShowWaitlist showId="show-1" />);
 
     expect(screen.queryByText('Willow')).not.toBeInTheDocument();
+  });
+
+  it('says saved places are unconfirmed when the refresh fails, and offers a retry', () => {
+    mocks.entries = [place({ status: 'waiting' })];
+    mocks.error = new Error('offline');
+    render(<ShowWaitlist showId="show-1" />);
+
+    expect(screen.getByText("We couldn't load your waitlist places")).toBeInTheDocument();
+    expect(screen.getByText('Willow')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });

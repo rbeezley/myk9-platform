@@ -3,6 +3,7 @@ import { fromPartial } from '@total-typescript/shoehorn';
 import { EntryStatus } from '@/types/show-registration-types';
 import type { EntryClass } from '@/pages/MyEntriesPage/modules/my-entries-types';
 import { withFixtureKind } from '@/test/fixtures/entryClassKind';
+import type { WaitListEntry } from '@/types/waitlist-types';
 import { isBeforeShowDays, summarizeEntries } from './entrySummary';
 
 const cls = (entryStatus: EntryStatus, day = '2030-10-26') =>
@@ -16,12 +17,17 @@ const cls = (entryStatus: EntryStatus, day = '2030-10-26') =>
     })
   );
 
+const NOW = new Date('2030-10-01T12:00:00Z');
+const place = (status: 'waiting' | 'offered') =>
+  fromPartial<WaitListEntry>({ status, joinedVia: 'online' });
+
 describe('summarizeEntries (MYK9-3365)', () => {
   it('never calls a pending class accepted or entered', () => {
     const summary = summarizeEntries(
       [cls(EntryStatus.ACCEPTED), cls(EntryStatus.PENDING)],
-      [{ status: 'waiting' }],
-      'settled'
+      [place('waiting')],
+      'settled',
+      NOW
     );
 
     expect(summary?.title).toBe('Entries submitted · 1 awaiting review');
@@ -35,7 +41,7 @@ describe('summarizeEntries (MYK9-3365)', () => {
   });
 
   it('reports accepted classes once nothing is pending', () => {
-    const summary = summarizeEntries([cls(EntryStatus.ACCEPTED)], [], 'balance-due');
+    const summary = summarizeEntries([cls(EntryStatus.ACCEPTED)], [], 'balance-due', NOW);
 
     expect(summary?.title).toBe('1 class accepted');
     expect(summary?.steps[0]).toMatchObject({ title: 'Payment needed', done: false });
@@ -44,21 +50,22 @@ describe('summarizeEntries (MYK9-3365)', () => {
   it('never says nothing is due while an offered spot is unpaid', () => {
     const summary = summarizeEntries(
       [cls(EntryStatus.ACCEPTED)],
-      [{ status: 'offered' }],
-      'settled'
+      [place('offered')],
+      'settled',
+      NOW
     );
 
     expect(summary?.steps[0]).toMatchObject({ title: 'Payment needed', done: false });
   });
 
   it('claims nothing about payment it cannot confirm', () => {
-    const summary = summarizeEntries([cls(EntryStatus.ACCEPTED)], [], 'unknown');
+    const summary = summarizeEntries([cls(EntryStatus.ACCEPTED)], [], 'unknown', NOW);
 
     expect(summary?.steps[0]?.detail).toBe('We cannot confirm payment right now.');
   });
 
   it('says nothing when there is no live class', () => {
-    expect(summarizeEntries([], [], 'settled')).toBeNull();
+    expect(summarizeEntries([], [], 'settled', NOW)).toBeNull();
   });
 });
 

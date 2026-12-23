@@ -13,6 +13,7 @@ import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar'
 import { useLandingShowData } from '@/features/_shared/landing/useLandingShowData';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { formatVenueAddress } from '@/utils/venueMaps';
+import { publicVenueLines } from '../../../../../../supabase/functions/_shared/showPublicFacts.ts';
 import { ensureFieldGuideParkFontsLoaded } from '../fonts';
 import { Hero } from './sections/Hero';
 import { SectionNav, type SectionLink } from './sections/SectionNav';
@@ -83,9 +84,19 @@ export function FieldGuideLandingPage({
   ];
   const officers = data.clubOfficers ?? [];
   const town = formatVenueAddress([show?.city, show?.state]) || null;
-  const mapsTarget =
-    formatVenueAddress([show?.venueName, show?.address, show?.city, show?.state, show?.zipCode]) ||
-    formatVenueAddress([show?.location]);
+  // The address the page prints: a typed one wins over the town columns (MYK9-3419).
+  const mapsTarget = publicVenueLines(
+    show
+      ? {
+          location: show.location,
+          venue_name: show.venueName,
+          address: show.address,
+          city: show.city,
+          state: show.state,
+          zip_code: show.zipCode,
+        }
+      : null
+  ).join(', ');
   // The club's one accent color, made readable (MYK9-3366's shared rule).
   const theme = clubTheme(show?.accentColor, DEFAULT_CLUB_COLOR, PAPER);
   const themeVars = {

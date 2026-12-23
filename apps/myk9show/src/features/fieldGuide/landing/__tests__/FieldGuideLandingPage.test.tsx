@@ -148,3 +148,37 @@ describe('FieldGuideLandingPage — entry CTA count (MYK9-633)', () => {
     expect(screen.getAllByRole('img', emblem)).toHaveLength(2);
   });
 });
+
+describe('FieldGuideLandingPage — Directions target (MYK9-3419)', () => {
+  const targets = (show: Record<string, string>) => {
+    render(
+      <FieldGuideLandingPage
+        show={{ id: 'show-1', name: baseData.showName, ...show } as never}
+        trial={null}
+        allTrials={[]}
+      />
+    );
+    return screen
+      .getAllByRole('link', { name: /directions/i })
+      .map(link => new URL(link.getAttribute('href') ?? '').searchParams.get('destination'));
+  };
+
+  it('targets the whole typed address, not just the town', () => {
+    const location = '100 Dog Show Lane, Tulsa, OK 74101';
+
+    expect(targets({ location, city: 'Tulsa', state: 'OK' })).toEqual([location, location]);
+  });
+
+  it('targets the separate street fields when nothing is typed in one field', () => {
+    const show = {
+      venueName: 'Expo Hall',
+      address: '100 Dog Show Lane',
+      city: 'Tulsa',
+      state: 'OK',
+      zipCode: '74101',
+    };
+    const full = 'Expo Hall, 100 Dog Show Lane, Tulsa, OK 74101';
+
+    expect(targets(show)).toEqual([full, full]);
+  });
+});

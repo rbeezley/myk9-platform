@@ -1,3 +1,4 @@
+import type { PremiumStyle } from '@/types/premium-types';
 export async function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -27,3 +28,6 @@ export async function resolvePdfCoverImageSrc(url: string | null): Promise<strin
     return null;
   }
 }
+
+/** The styles whose PDF cover draws the club's photo. */
+export const PHOTO_COVER_STYLES: readonly PremiumStyle[] = ['poster', 'magazine', 'gazette'];

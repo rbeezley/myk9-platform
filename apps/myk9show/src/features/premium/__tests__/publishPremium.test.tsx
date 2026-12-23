@@ -187,18 +187,25 @@ describe('publishPremium', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    await publishPremium('show-1', {
+    const withPhoto: GeneratedPremium = {
       ...basePremium,
+      style: 'magazine',
       supplemental: {
         ...basePremium.supplemental,
         coverImageUrl: 'https://example.com/shows/show-1/cover.webp',
       },
-    });
+    };
+    await publishPremium('show-1', withPhoto);
 
     expect(fetchMock).toHaveBeenCalledWith('https://example.com/shows/show-1/cover.webp');
     expect(lastRenderedElement().props.premium?.supplemental.coverImageUrl).toMatch(
       /^data:image\/jpeg;base64,/
     );
+
+    // A cover that draws no photo must not wait on storage for one.
+    fetchMock.mockClear();
+    await publishPremium('show-1', { ...withPhoto, style: 'monogram' });
+    expect(fetchMock).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });

@@ -4,7 +4,7 @@ import { AKCPremiumTemplate } from './pdf/AKCPremiumTemplate';
 import { UKCPremiumTemplate } from './pdf/UKCPremiumTemplate';
 import { ASCAPremiumTemplate } from './pdf/ASCAPremiumTemplate';
 import type { GeneratedPremium } from '@/types/premium-types';
-import { resolvePdfCoverImageSrc } from './coverImageDataUrl';
+import { PHOTO_COVER_STYLES, resolvePdfCoverImageSrc } from './coverImageDataUrl';
 import { classifyPremiumPublishError } from './premiumPublishErrors';
 import { appendAkcEntryForm, premiumHasAkcEntryForm } from './akcEntryFormAppendix';
 
@@ -93,7 +93,7 @@ export async function renderPremiumPdf(
  */
 async function withLoadedCover(premium: GeneratedPremium): Promise<GeneratedPremium> {
   const url = premium.supplemental?.coverImageUrl?.trim();
-  if (!url) return premium;
+  if (!url || !PHOTO_COVER_STYLES.includes(premium.style)) return premium;
   const coverImageUrl = await resolvePdfCoverImageSrc(url);
   return { ...premium, supplemental: { ...premium.supplemental, coverImageUrl } };
 }

@@ -250,7 +250,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
         open={confirming}
         onOpenChange={setConfirming}
         title="Run the draw?"
-        description={`This puts all ${waitingCount} entries in a random order and offers places to the dogs that fit. It can't be run again or undone.`}
+        description={`${waitingCount === 0 ? 'There are no entries to draw, so this closes the draw.' : `This puts ${waitingCount === 1 ? 'the 1 entry' : `all ${waitingCount} entries`} in a random order and offers places to the dogs that fit.`} It can't be run again or undone.`}
         confirmLabel="Run the draw"
         onConfirm={() => runDraw.mutate()}
       />

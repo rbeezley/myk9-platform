@@ -28,7 +28,12 @@ async function readReplicatedJudges(): Promise<Map<string, ClassJudge | null>> {
 export function useShowClassJudges(showId: string) {
   const server = useQuery({
     queryKey: [...queryKeys.showJudges(showId), 'by-class'],
-    queryFn: () => fetchShowJudgeNameParts(showId),
+    // Thrown, so a failed re-read keeps the last good answer.
+    queryFn: async () => {
+      const judges = await fetchShowJudgeNameParts(showId);
+      if (!judges) throw new Error('Judge names could not be read');
+      return judges;
+    },
     enabled: !!showId,
     // Run while offline too, so the failure is reported and the replica can answer.
     networkMode: 'always',
@@ -36,7 +41,8 @@ export function useShowClassJudges(showId: string) {
   });
   const [replica, setReplica] = useState<Map<string, ClassJudge | null>>(() => new Map());
 
-  const failed = server.isError || server.data === null;
+  // A retry with nothing cached reads as pending again, so count past errors too.
+  const failed = server.isError || (!server.data && server.errorUpdateCount > 0);
   useEffect(() => {
     let cancelled = false;
     void readReplicatedJudges().then(judges => {

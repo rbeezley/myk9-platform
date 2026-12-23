@@ -61,7 +61,7 @@ import { enrichElementGroups, type EnrichContext } from './ClassSelectionStep.en
 import { buildClassesByTrialElement } from './ClassSelectionStep.groups';
 import { useShowClassJudges } from './useShowClassJudges';
 import { JudgeNamesNotice } from './JudgeNamesNotice';
-import { copiedJudgeNotes, placeTrialJudges } from './ClassSelectionStep.judges';
+import { copiedJudgeNotes, hasUnreadJudge, placeTrialJudges } from './ClassSelectionStep.judges';
 
 export type { ClassSelectionStepProps } from './ClassSelectionStep.types';
 
@@ -549,7 +549,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           )}
 
         {(judges.failed || judges.retrying) &&
-          [...judgesByTrial.values()].some(placed => placed.classes.size === 0) && (
+          hasUnreadJudge(classesByTrialElement, judges.judgeOf) && (
             <JudgeNamesNotice retrying={judges.retrying} onRetry={judges.retry} />
           )}
 

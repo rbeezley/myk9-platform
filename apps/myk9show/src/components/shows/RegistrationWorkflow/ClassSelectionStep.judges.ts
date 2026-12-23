@@ -44,3 +44,15 @@ export function copiedJudgeNotes(
     judgeOf
   );
 }
+
+/** A class that could still be entered whose judge could not be read. */
+export function hasUnreadJudge(
+  groupsByTrial: Parameters<typeof placeTrialJudges>[0],
+  judgeOf: (classId: string) => ClassJudgeState
+): boolean {
+  return [...groupsByTrial.values()].some(groups =>
+    groups.some(group =>
+      group.levels.some(level => !level.isCancelled && judgeOf(level.classId) === undefined)
+    )
+  );
+}

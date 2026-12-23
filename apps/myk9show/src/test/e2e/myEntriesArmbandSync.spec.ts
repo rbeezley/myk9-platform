@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
 import { goOffline, reportOffline } from './helpers/offlineBackend';
+import { addUnreadableShows, UNREADABLE_SHOWS } from './helpers/unreadableShows';
 import { SHOW_NOT_PUBLISHED_LABEL } from '../../lib/showNotPublished';
 import {
   CLASS_DETAILS_UNAVAILABLE_LABEL,
@@ -23,6 +24,8 @@ import {
  *    reload, rather than falling back to "Show not published yet", "Class not published yet" or
  *    "Class details unavailable" (MYK9-3280: production rendered the fallbacks while the dogs,
  *    entries and armbands all survived).
+ * 4. The account also has entries in shows it can no longer read, as production's demo account
+ *    does, and they do not cost the published shows their place on the device (MYK9-3357).
  */
 const MAX_ARMBAND_GET_REQUESTS = 3;
 /** The show statuses the armband read policy lets an exhibitor see. */
@@ -226,12 +229,14 @@ test('My Entries keeps armband requests low and the own armbands survive a cold 
     }
   });
 
+  const unreadableReads = await addUnreadableShows(context);
   await signInAsExhibitor(page, '/exhibitor/entries');
   await page.waitForURL('**/exhibitor/entries', { timeout: 30_000 });
   const countStatus = page.getByRole('status').filter({ hasText: /class entr/i });
   await expect(countStatus).toBeVisible({ timeout: 45_000 });
   const onlineEntries = Number(/^(\d+) class entr/.exec(await countStatus.innerText())?.[1]);
   expect(onlineEntries).toBeGreaterThan(0);
+  expect(unreadableReads()).toBeGreaterThan(0);
 
   // The offline save runs in the background: wait until the entries it saves reach what the page
   // shows, then until the armband requests stop arriving (the save's refresh is its last request).
@@ -240,7 +245,7 @@ test('My Entries keeps armband requests low and the own armbands survive a cold 
       timeout: 120_000,
       intervals: [3_000],
     })
-    .toBeGreaterThanOrEqual(onlineEntries);
+    .toBeGreaterThanOrEqual(onlineEntries - UNREADABLE_SHOWS);
   let lastCount = -1;
   let stableSince = Date.now();
   await expect

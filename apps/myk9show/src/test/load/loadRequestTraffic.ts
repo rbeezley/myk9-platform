@@ -233,7 +233,10 @@ function spread(values: readonly number[]): string {
 }
 
 /** Markdown for the evidence report. Always present, with what is and is not measured. */
-export function renderRequestTraffic(traffic: RequestTrafficObservation | undefined): string {
+export function renderRequestTraffic(
+  traffic: RequestTrafficObservation | undefined,
+  collapseEndpoints = false
+): string {
   if (!traffic)
     return '- Browser request traffic: missing (one or more shards unavailable). Device, endpoint, preflight, in-flight and cancellation counts are unavailable.';
   const devices = traffic.devices;
@@ -249,11 +252,13 @@ export function renderRequestTraffic(traffic: RequestTrafficObservation | undefi
     `- Peak in-flight API requests across all browsers in one second: at most ${fleetPeak} (upper bound: per-shard peaks within the same second are summed; API readers are not included)`,
     `- Browser cancellations by reason: ${cancels.length === 0 ? 'none' : cancels.map(([reason, count]) => `${reason} ${count}`).join('; ')}`,
     '',
+    ...(collapseEndpoints ? ['<details><summary>Requests by endpoint</summary>', ''] : []),
     '| Endpoint | Requests | Share |',
     '| --- | --- | --- |',
     ...endpoints.map(
       ([name, count]) =>
         `| ${name} | ${count} | ${apiTotal > 0 ? Math.round((count / apiTotal) * 1000) / 10 : 0}% |`
     ),
+    ...(collapseEndpoints ? ['', '</details>'] : []),
   ].join('\n');
 }

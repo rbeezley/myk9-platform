@@ -7,7 +7,7 @@ import {
 } from './loadScenario';
 import { assessGeneratorShard, type GeneratorShardObservation } from './loadGeneratorSampler';
 import {
-  calculatePeakActiveWorkflows,
+  validLifecycleIntervals,
   type LoadSessionLifecycleObservation,
 } from './loadSessionLifecycle';
 import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
@@ -304,9 +304,7 @@ export function evaluateLoadResult(
   // same run still reads FAIL and the ladder keeps its signal.
   const startReason =
     scenario.gate === 'G9'
-      ? startMode === 'simultaneous'
-        ? 'Configured simultaneous start is not comparable with the ramped G9 contract.'
-        : simultaneousStartReason(scenario.rampUpMs, lifecycle?.activityIntervals)
+      ? simultaneousStartReason(scenario.rampUpMs, lifecycle?.activityIntervals, startMode)
       : undefined;
   const notComparableReasons =
     scenario.gate === 'G9'
@@ -388,31 +386,6 @@ export function evaluateLoadResult(
       saturatedGeneratorShards: generatorAssessment.saturatedShardIndexes,
     },
   };
-}
-
-function validLifecycleIntervals(lifecycle: LoadSessionLifecycleObservation | undefined): boolean {
-  if (!lifecycle || !Array.isArray(lifecycle.activityIntervals)) return false;
-  const intervals = lifecycle.activityIntervals;
-  const sequences = new Set(intervals.map(interval => interval.sequence));
-  if (
-    intervals.length !== lifecycle.startedWorkflows ||
-    sequences.size !== intervals.length ||
-    intervals.filter(interval => interval.ringside).length !== lifecycle.startedRingsideWorkflows ||
-    intervals.some(
-      interval =>
-        !Number.isInteger(interval.sequence) ||
-        !finite(interval.startedAtMs) ||
-        !finite(interval.finishedAtMs) ||
-        interval.finishedAtMs < interval.startedAtMs
-    )
-  ) {
-    return false;
-  }
-  const peaks = calculatePeakActiveWorkflows(intervals);
-  return (
-    peaks.total === lifecycle.peakActiveWorkflows &&
-    peaks.ringside === lifecycle.peakActiveRingsideWorkflows
-  );
 }
 
 function analyzeGeneratorEvidence(shards: readonly GeneratorShardObservation[] | undefined): {

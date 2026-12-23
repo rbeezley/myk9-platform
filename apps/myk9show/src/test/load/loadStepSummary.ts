@@ -70,7 +70,7 @@ export function renderLoadStepSummary(evidence: LoadRunEvidence): string {
     '',
     '### Browser request traffic',
     '',
-    renderRequestTraffic(observation.requestTraffic),
+    renderRequestTraffic(observation.requestTraffic, true),
     '',
     '### Database activity',
     '',

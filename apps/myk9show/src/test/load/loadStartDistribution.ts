@@ -21,10 +21,6 @@ export function loadStartMode(env: NodeJS.ProcessEnv): LoadStartMode {
   throw new Error(`LOAD_TEST_START_MODE must be "ramped" or "simultaneous", got "${value}".`);
 }
 
-export function startsSimultaneously(env: NodeJS.ProcessEnv): boolean {
-  return loadStartMode(env) === 'simultaneous';
-}
-
 export interface StartGroupDistribution {
   readonly count: number;
   /** Seconds after the earliest start of any session. */
@@ -86,13 +82,15 @@ export function summarizeStartDistribution(
 
 /**
  * Why a run that started its browsers together cannot claim the ramped contract.
- * Measured from the recorded starts, so it holds in the aggregate job whatever its
- * environment says. Undefined when the starts match the scenario's ramp or are unknown.
+ * The recorded mode wins even when workers start late. Older artifacts use measured starts.
  */
 export function simultaneousStartReason(
   rampUpMs: number,
-  intervals: readonly LoadSessionActivityInterval[] | undefined
+  intervals: readonly LoadSessionActivityInterval[] | undefined,
+  mode?: LoadStartMode
 ): string | undefined {
+  if (mode === 'simultaneous')
+    return 'Configured simultaneous start is not comparable with the ramped G9 contract.';
   const browser = summarizeStartDistribution(intervals)?.browser;
   if (!browser || rampUpMs / 1_000 <= SIMULTANEOUS_START_WINDOW_SECONDS) return undefined;
   const spread = browser.lastOffsetSeconds - browser.firstOffsetSeconds;

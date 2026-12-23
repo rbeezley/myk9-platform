@@ -81,3 +81,10 @@ describe('monitoring in the aggregate evidence (MYK9-3223, MYK9-3229)', () => {
     expect(summary).toContain('missing |');
   });
 });
+
+it('keeps endpoints expanded in the artifact and collapsible in the summary', () => {
+  const run = evidence(true);
+  const summary = renderLoadStepSummary(run);
+  expect(summary).toMatch(/<details>[\s\S]*\| rest\/dogs \| 1 \| 100% \|[\s\S]*<\/details>/);
+  expect(renderLoadEvidenceMarkdown(run)).not.toContain('<details>');
+});

@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { loadStartMode } from './loadStartDistribution';
 import { runBrowserLoad } from './loadBrowserRunner';
 import { buildLoadEvidence, renderLoadEvidenceMarkdown, writeLoadEvidence } from './loadEvidence';
 import { evaluateLoadResult } from './loadEvaluation';
@@ -92,7 +91,7 @@ test('G9 Normal show-day load', async ({ browser }, testInfo) => {
   }
 
   const observation = result.observation;
-  const startMode = loadStartMode(process.env);
+  const { startMode } = result;
   const evaluation = evaluateLoadResult(scenario, observation, startMode);
   const evidence = buildLoadEvidence({
     startMode,

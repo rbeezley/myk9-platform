@@ -407,8 +407,9 @@ warm devices, the same thresholds. The workflow's `start_mode` input is `ramped`
 by default and carries through a step series; `simultaneous` starts every browser
 at the barrier. Both reports show the configured mode alongside measured start
 times. A simultaneous dispatch cannot establish the ramped G9 ceiling, even if
-browser starts spread out. Older records show an unknown configured mode and
-retain the measured comparison.
+browser starts spread out. The report uses the start mode recorded by each
+shard and rejects disagreements or partially recorded modes. Older shards without
+this field show `not recorded` and retain the measured comparison.
 
 After a forced workflow cancellation, verify that the cleanup job completed.
 If GitHub itself prevented cleanup from running, manually restore the approved

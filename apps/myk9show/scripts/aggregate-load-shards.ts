@@ -1,4 +1,3 @@
-import { loadStartMode } from '../src/test/load/loadStartDistribution';
 import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildLoadEvidence, writeLoadEvidence } from '../src/test/load/loadEvidence';
@@ -77,7 +76,7 @@ try {
 } catch (error) {
   throwWithDiagnostics(error);
 }
-const startMode = process.env.LOAD_TEST_START_MODE ? loadStartMode(process.env) : undefined;
+const { startMode } = aggregate;
 const evaluation = evaluateLoadResult(scenario, aggregate.observation, startMode);
 if (diagnostics.length > 0) {
   console.warn(`Load shard failure diagnostics: ${diagnostics.join('; ')}`);

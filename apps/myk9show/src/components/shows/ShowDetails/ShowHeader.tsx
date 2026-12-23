@@ -185,8 +185,9 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         </div>
       </div>
       {/* On a phone the device line takes its own row under the status line, unless it is only
-          the quiet "Saved" (MYK9-3428), which sits on the name row beside the menu. */}
-      <div className="order-1 flex w-full min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-0 has-[[data-offline-saved]]:order-none has-[[data-offline-saved]]:w-auto lg:w-auto lg:flex-initial lg:justify-end lg:gap-x-2 lg:gap-y-2 lg:has-[[data-offline-saved]]:order-1">
+          the quiet "Saved" (MYK9-3428), which sits on the name row beside the menu. With other
+          people's avatars it keeps its own row, so they can never push the menu off its corner. */}
+      <div className="order-1 flex w-full min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-0 has-[[data-offline-saved]]:order-none has-[[data-offline-saved]]:w-auto max-sm:has-[[data-presence]]:!order-1 max-sm:has-[[data-presence]]:!w-full lg:w-auto lg:flex-initial lg:justify-end lg:gap-x-2 lg:gap-y-2 lg:has-[[data-offline-saved]]:order-1">
         {controls}
       </div>
       {/* The show's menu is the far upper right corner of the header (MYK9-3428). */}

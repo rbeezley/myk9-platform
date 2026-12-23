@@ -221,6 +221,56 @@ begin
 end;
 $$;
 
+-- MYK9-3165: a change saved offline names the handler it was changing from. It is refused when
+-- the entry's handler moved meanwhile, and accepted when it did not, or when the entry already
+-- holds the new name (a resend whose first answer was lost). Owner (665101) and official
+-- (665105) take different branches, so both are checked.
+do $$
+declare
+  caller text;
+  actual_error text;
+  stored text;
+begin
+  foreach caller in array array[
+    '00000000-0000-0000-0000-000000665105',
+    '00000000-0000-0000-0000-000000665101'
+  ] loop
+    update public.entries set handler = 'Other Device'
+     where id = '00000000-0000-0000-0000-000000665031';
+    perform set_config('request.jwt.claim.sub', caller, true);
+    perform set_config('request.jwt.claims',
+      jsonb_build_object('sub', caller, 'role', 'authenticated')::text, true);
+    perform set_config('role', 'authenticated', true);
+
+    actual_error := null;
+    begin
+      perform public.update_entry_handler_for_entry_management(
+        '00000000-0000-0000-0000-000000665031', 'Stale Change', null, false, 'Old Name');
+    exception when invalid_parameter_value then
+      actual_error := sqlerrm;
+    end;
+    if actual_error is null or actual_error not like 'handler of entry % was changed%' then
+      reset role;
+      raise exception 'FAIL caller %, stale change not refused: %', caller, actual_error;
+    end if;
+
+    -- Current expected name, then a resend of the same change.
+    perform public.update_entry_handler_for_entry_management(
+      '00000000-0000-0000-0000-000000665031', 'New Name', null, false, 'Other Device');
+    perform public.update_entry_handler_for_entry_management(
+      '00000000-0000-0000-0000-000000665031', 'New Name', null, false, 'Other Device');
+    reset role;
+
+    select handler into stored from public.entries
+     where id = '00000000-0000-0000-0000-000000665031';
+    if stored is distinct from 'New Name' then
+      raise exception 'FAIL caller %, expected New Name, got %', caller, stored;
+    end if;
+    raise notice 'PASS stale handler change refused and current one applied for %', caller;
+  end loop;
+end;
+$$;
+
 -- A non-owner/non-handler cannot use the correction RPC. The original handler
 -- (665102) stopped being the handler when the club admin reassigned the entry
 -- above, owns nothing, and holds no role. (This case used the club secretary,

@@ -190,6 +190,7 @@ describe('queueHandlerChange (MYK9-3139)', () => {
     p_handler: 'Sam Handler',
     p_handler_id: null,
     p_clear_handler_id: false,
+    p_expected_handler: 'Jane Handler',
   };
 
   it('shows the new handler on the device, keeps the person link, and sends nothing yet', async () => {
@@ -220,6 +221,23 @@ describe('queueHandlerChange (MYK9-3139)', () => {
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith('update_entry_handler_for_entry_management', HANDLER_ARGS);
     expect(await manager.getPendingCount()).toBe(0);
+  });
+
+  it('a second saved change expects the first one, not the original name', async () => {
+    await table.queueHandlerChange({ entryId: SOURCE, handler: 'Sam Handler' });
+    await table.queueHandlerChange({ entryId: SOURCE, handler: 'Alex Handler' });
+    await manager.uploadPendingMutations();
+
+    expect(rpc).toHaveBeenNthCalledWith(
+      1,
+      'update_entry_handler_for_entry_management',
+      HANDLER_ARGS
+    );
+    expect(rpc).toHaveBeenNthCalledWith(2, 'update_entry_handler_for_entry_management', {
+      ...HANDLER_ARGS,
+      p_handler: 'Alex Handler',
+      p_expected_handler: 'Sam Handler',
+    });
   });
 
   it('waits for what was already saved on the entry', async () => {

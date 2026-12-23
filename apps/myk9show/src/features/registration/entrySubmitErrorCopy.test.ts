@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DESK_PAYMENT_NOT_ALLOWED_CODE,
+  ENTRIES_CLOSED_MESSAGE,
   ENTRY_SUBMIT_FAILED,
   PlainEntryError,
   entrySubmitErrorMessage,
@@ -35,6 +36,18 @@ describe('entrySubmitErrorMessage (MYK9-1823)', () => {
       'Entries are closed for this show. Contact the show secretary for late-entry help.';
     expect(entrySubmitErrorMessage(new PlainEntryError(message), 'exhibitorSubmit')).toBe(message);
   });
+
+  // MYK9-3415: entries can close while the exhibitor is still on Payment.
+  it.each(['exhibitorSubmit', 'waitlistJoin', 'drawRequest'] as const)(
+    'says entries are closed when the server refuses a late %s',
+    path => {
+      const error = createDatabaseError({
+        message: 'entry period has closed for show 3f0c1d9e-0000-0000-0000-000000000001',
+        code: '42501',
+      });
+      expect(entrySubmitErrorMessage(error, path)).toBe(ENTRIES_CLOSED_MESSAGE);
+    }
+  );
 
   it('shows the owner-address refusal the server wrote for the exhibitor', () => {
     const message =

@@ -1,5 +1,6 @@
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import { getTrialTimezone } from '@/features/registries';
+import { ENTRIES_CLOSED_MESSAGE } from '@/features/registration/entrySubmitErrorCopy';
 import {
   entryWindowDay,
   entryWindowPhase,
@@ -91,7 +92,7 @@ function currentPhase(context: EntryCloseSubmitGuardContext): EntryWindowPhase {
 export function getEntryCloseSubmitBlocker(context: EntryCloseSubmitGuardContext): string | null {
   if (context.workflowMode !== 'exhibitor') return null;
   if (currentPhase(context) !== 'closed') return null;
-  return 'Entries are closed for this show. Contact the show secretary for late-entry help.';
+  return ENTRIES_CLOSED_MESSAGE;
 }
 
 /**

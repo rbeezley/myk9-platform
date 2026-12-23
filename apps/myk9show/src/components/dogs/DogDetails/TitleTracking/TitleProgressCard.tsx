@@ -79,6 +79,10 @@ const TitleProgressCard: React.FC<TitleProgressCardProps> = ({ progress }) => {
         ) : (
           <span>
             {progress.earnedLegs}/{progress.requiredLegs} qualifying legs
+            {progress.elementProgress &&
+              ` (${progress.elementProgress
+                .map(e => `${e.element} ${e.earned}/${e.required}`)
+                .join(', ')})`}
           </span>
         )}
       </div>

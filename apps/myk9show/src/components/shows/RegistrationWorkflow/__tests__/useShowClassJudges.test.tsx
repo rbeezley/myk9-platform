@@ -63,4 +63,35 @@ describe('useShowClassJudges', () => {
       expect(result.current.judgeOf('class-1')).toEqual({ key: 'pat', name: 'Pat Donovan' })
     );
   });
+
+  it('never blanks the saved names while a retry is failing', async () => {
+    mockFetchJudges.mockReset().mockResolvedValue(null);
+    mockReadClasses.mockReset().mockResolvedValue({
+      ok: true,
+      rows: [{ id: 'class-1', judgeId: 'pat', judgeName: 'Pat Donovan' }],
+    });
+    const client = new QueryClient();
+    const seen: unknown[] = [];
+    const { result } = renderHook(
+      () => {
+        const judges = useShowClassJudges('show-1');
+        seen.push(judges.judgeOf('class-1'));
+        return judges;
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      }
+    );
+    await waitFor(() => expect(result.current.judgeOf('class-1')).toBeTruthy());
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    seen.length = 0;
+
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(mockFetchJudges).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    expect(seen).not.toContain(undefined);
+  });
 });

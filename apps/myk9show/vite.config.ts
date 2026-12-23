@@ -61,7 +61,12 @@ export default defineConfig({
       injectManifest: {
         // No `pdf`: registry forms are fetched on demand and cached at runtime by
         // sw-custom.ts (CacheFirst), not precached for every first visit (MYK9-1356).
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
+        // Of the fonts, only the one all working text is set in; sw-custom.ts stores any other the
+        // first time a device uses it (MYK9-3450).
+        globPatterns: [
+          '**/*.{js,css,html,ico,png,svg,webp}',
+          'assets/woff2/montserrat-latin-wght-normal-*.woff2',
+        ],
         // MYK9-2585: the chunks in ON_DEMAND_CHUNKS stay in this manifest so the worker knows their
         // hashed names, and sw-custom.ts (splitManifest) leaves them out of the first download.
         globIgnores: ['landing/**'],

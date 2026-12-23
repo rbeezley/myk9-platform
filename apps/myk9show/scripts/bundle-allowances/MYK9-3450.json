@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3450",
+  "kb": 38,
+  "reason": "The body font (Montserrat, 37.1 KB) is saved with the app instead of fetched from Google at every start; it is one compressed file with nothing left to remove. The other fonts are stored on first use."
+}

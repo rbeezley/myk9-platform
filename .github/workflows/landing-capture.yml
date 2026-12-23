@@ -122,12 +122,6 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=6144
 
-      # While the network is still open: the fonts the page links, so the captures are set
-      # in the app's own type once the browser can no longer fetch them.
-      - name: Download the app's web fonts
-        working-directory: apps/myk9show
-        run: pnpm exec tsx src/test/e2e/capture/downloadFonts.ts "$RUNNER_TEMP/landing-capture/fonts"
-
       # Everything the capture runs is started in the group `landing-capture`, and a process
       # in that group may open connections to this machine only (names are still looked up
       # by the system resolver, and the stack's containers are outside the rule, as in every
@@ -157,7 +151,6 @@ jobs:
         env:
           CI: 'true'
           PLAYWRIGHT_LANDING_CAPTURE: 'true'
-          CAPTURE_FONTS_DIR: ${{ runner.temp }}/landing-capture/fonts
           CAPTURE_OUT_DIR: ${{ runner.temp }}/landing-capture/out
 
       # The spec wrote into an empty folder, laid out as the files sit in the repository, so

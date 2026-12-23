@@ -13,7 +13,8 @@ import { CLASS_AUTHENTICATED_COLUMNS } from './reads';
  */
 const MIGRATIONS_DIR = resolve(__dirname, '../../../../../../supabase/migrations');
 const DEFINES_BUNDLE = /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.replication_class_bundle\s*\(/i;
-const CLASS_COLUMN_LIST = /CROSS\s+JOIN\s+LATERAL\s*\(\s*SELECT\s+([\s\S]*?)\)\s*x/i;
+const CLASS_COLUMN_LIST =
+  /cls\s+AS\s+MATERIALIZED\s*\(\s*SELECT\s+([\s\S]*?)\s+FROM\s+public\.classes\b/i;
 
 function bundleClassColumns(): string[] {
   const latest = readdirSync(MIGRATIONS_DIR)

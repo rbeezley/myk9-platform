@@ -9,6 +9,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { ClassEditPanel } from '../ClassEditPanel';
 import { withoutLiveSettings } from '../ClassEditPanel.helpers';
+import { useClassFormSlots } from '../classFormSlots';
 import type { ShowDayDraftHandle } from '../ClassEditPanel.types';
 import type { ClassData } from '@/components/classes/types/classTypes';
 
@@ -116,6 +117,17 @@ describe('ClassEditPanel with Show Desk class settings', () => {
   });
 });
 
+/** Stands in for the Show day card, which places the Judge field the form hands it (MYK9-2856). */
+function SettingsWithSlots() {
+  const { judge } = useClassFormSlots();
+  return (
+    <>
+      <span>Settings from Show Desk</span>
+      {judge}
+    </>
+  );
+}
+
 describe('ClassEditPanel with Show Desk class settings, simple form', () => {
   const simple = (extra: Record<string, unknown> = {}) =>
     ({ ...simpleClass(), ...extra }) as unknown as Partial<ClassData>;
@@ -131,14 +143,14 @@ describe('ClassEditPanel with Show Desk class settings, simple form', () => {
   });
 
   it('shows one Judge: the form field is hidden while the live control holds it', async () => {
-    renderPanel(<span>Settings from Show Desk</span>, simple(), true);
+    renderPanel(<SettingsWithSlots />, simple(), true);
 
     await screen.findByTestId('class-live-settings');
     expect(screen.queryByText('Judge')).not.toBeInTheDocument();
   });
 
   it('shows the form Judge field when the live control is not offered (a started class)', async () => {
-    renderPanel(<span>Settings from Show Desk</span>, simple(), false);
+    renderPanel(<SettingsWithSlots />, simple(), false);
 
     await screen.findByTestId('class-live-settings');
     expect(screen.getByText('Judge')).toBeInTheDocument();
@@ -297,7 +309,7 @@ describe('ClassEditPanel when the live judge changes while it is open', () => {
       className="Exterior Excellent"
       initialClassData={simple('judge-1', 'Jane Judge')}
       onSave={onSave}
-      liveSettings={<span>Settings</span>}
+      liveSettings={<SettingsWithSlots />}
       liveJudge={false}
       currentJudge={{ id: judge.id, name: judge.name, status: 'in_progress' }}
     />

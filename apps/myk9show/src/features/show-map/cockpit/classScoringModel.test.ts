@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { canSwitchScoring, isClassOnPaper, judgeScoringModel } from './classScoringModel';
+import {
+  canSwitchScoring,
+  isClassOnPaper,
+  judgeScoringModel,
+  scoringOnScreen,
+} from './classScoringModel';
 import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
 
 const cls = (over: Partial<SecretaryCockpitClass>): SecretaryCockpitClass =>
@@ -23,6 +28,38 @@ describe('isClassOnPaper', () => {
   it('is unknown, not a phone, while the show switch is unknown', () => {
     expect(isClassOnPaper(null, undefined)).toBeNull();
     expect(isClassOnPaper(true, undefined)).toBe(true);
+  });
+});
+
+describe('scoringOnScreen', () => {
+  const picks = (classOnPaper?: boolean, judgeOnPaper?: boolean) => ({
+    classOnPaper,
+    judgeOnPaper,
+  });
+  const shown = { switchable: true, boxOffered: true, stored: false };
+
+  it('keeps both picks while their controls are shown', () => {
+    expect(scoringOnScreen(picks(true, true), shown)).toEqual(picks(true, true));
+  });
+
+  it.each([
+    ['both picks', picks(true, true)],
+    ['a class pick alone', picks(true)],
+    ['a box choice alone', picks(undefined, true)],
+  ])('drops %s once the class cannot be switched', (_what, drafted) => {
+    expect(scoringOnScreen(drafted, { ...shown, switchable: false })).toEqual(picks());
+  });
+
+  it("drops a box choice that is not offered, and keeps it as this class's own pick", () => {
+    const noBox = { ...shown, boxOffered: false };
+    expect(scoringOnScreen(picks(undefined, true), noBox)).toEqual(picks(true));
+    expect(scoringOnScreen(picks(true, true), noBox)).toEqual(picks(true));
+    expect(scoringOnScreen(picks(true), noBox)).toEqual(picks(true));
+  });
+
+  it('keeps no class pick that only repeats what is stored', () => {
+    const noBox = { ...shown, boxOffered: false };
+    expect(scoringOnScreen(picks(undefined, false), noBox)).toEqual(picks());
   });
 });
 

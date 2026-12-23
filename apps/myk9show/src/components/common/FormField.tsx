@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { OptionalMark, RequiredMark } from './RequiredMark';
 
 interface FormFieldProps {
-  label: string;
+  label: React.ReactNode;
   fieldId: string;
   required?: boolean;
   /** Marks the field "(optional)" in the one standard spelling. */

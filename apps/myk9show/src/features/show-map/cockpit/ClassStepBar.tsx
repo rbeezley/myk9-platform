@@ -248,7 +248,9 @@ export function ClassStepBar({
           {count}
           {/* The labelled bar replaces the small one while the steps are open: one bar at a time. */}
           {!expanded && <ClassStepSegments groups={groups} total={summary.total} inline />}
-          {next && !nextOpenable && <span className="whitespace-nowrap">Next: {next.label}</span>}
+          {/* On a line of its own before it wraps; it wraps only when that line is too narrow
+              (enlarged phone text, MYK9-3342). */}
+          {next && !nextOpenable && <span>Next: {next.label}</span>}
           {nextControl}
           {aside}
           {toggle}

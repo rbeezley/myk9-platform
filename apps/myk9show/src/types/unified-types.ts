@@ -119,22 +119,6 @@ export type {
   ConflictMetadata,
 } from './conflict-types';
 
-// Performance optimization types (Phase 5.1)
-export type {
-  SelectiveSync,
-  DifferentialSyncConfig,
-  CompressionConfig,
-  BatchProcessingConfig,
-  FieldLevelSyncConfig,
-  PriorityQueueConfig,
-  PerformanceMetrics,
-  DeltaPayload,
-  DeltaOperation,
-  DeltaValidationResult,
-  CompressionResult,
-  BatchResult,
-} from './performance-types';
-
 // ============================================================================
 // Common aliases
 // ============================================================================

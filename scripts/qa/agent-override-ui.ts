@@ -20,8 +20,9 @@
  * line review-verdict.sh counts as a finding must be a tag-first P2/P3 `[ui]`.
  * Any doubt refuses (fail closed): an untagged, `[code]`, location-first or JSON
  * finding, a P0 or P1, a missing or non-`none` Sensitive line, an unfinished or
- * missing latest round, fewer than three finished rounds, or an unreadable
- * comment list.
+ * missing latest round, fewer than three finished rounds, a latest round whose
+ * coverage starts after the PR's merge base, any edited trusted comment, or an
+ * unreadable comment list.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -84,6 +85,8 @@ interface RoundRecord {
   reviewer: string;
   head: string;
   finished: boolean;
+  /** Where the finished review's coverage starts (line 2), when it says. */
+  from?: string;
   withdrawal: boolean;
   /** The reviewer's verdict text (for a gate line, its <details> block). */
   verdict: string;
@@ -91,13 +94,14 @@ interface RoundRecord {
 
 const FINDINGS_HEAD = /^(Codex|Agy) findings for ([0-9a-f]{7,40}) \(not gate evidence\):$/;
 const GATE_HEAD = /^Review gate: (codex|agy) reviewed [0-9a-f]{7,40}\.\.([0-9a-f]{7,40}) — (.*)$/;
-const COVERAGE = /^Coverage: complete from [0-9a-f]{7,40}$/;
+const COVERAGE = /^Coverage: complete from ([0-9a-f]{7,40})$/;
 const WITHDRAWAL = /^\d+ findings?, not addressed$/;
 const DETAILS_VERDICT = /```text\n([\s\S]*?)\n```/;
 
-function roundRecord(body: string): RoundRecord | undefined {
+function roundRecord({ body }: GateComment): RoundRecord | undefined {
   const lines = body.replace(/\r\n/g, '\n').split('\n');
-  const finished = COVERAGE.test(lines[1] ?? '');
+  const from = COVERAGE.exec(lines[1] ?? '')?.[1];
+  const finished = from !== undefined;
   const f = FINDINGS_HEAD.exec(lines[0] ?? '');
   if (f) {
     const verdict = lines.slice(2).join('\n');
@@ -106,6 +110,7 @@ function roundRecord(body: string): RoundRecord | undefined {
       reviewer: f[1]!.toLowerCase(),
       head: f[2]!,
       finished,
+      from,
       withdrawal: false,
       verdict,
     };
@@ -118,6 +123,7 @@ function roundRecord(body: string): RoundRecord | undefined {
       reviewer: g[1]!,
       head: g[2]!,
       finished,
+      from,
       withdrawal: WITHDRAWAL.test(g[3]!.trim()),
       verdict,
     };
@@ -128,16 +134,16 @@ function roundRecord(body: string): RoundRecord | undefined {
 export const sameSha = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
 
 /**
- * The PR's Codex/agy records, oldest first, from trusted comments only, with each
- * wrapper's paired withdrawal (same reviewer and head, right after its findings
- * comment) folded into that findings comment.
+ * The PR's Codex/agy records in the order they were POSTED, from trusted comments
+ * only, with each wrapper's paired withdrawal (same reviewer and head, right after
+ * its findings comment) folded into that findings comment.
  */
 export function roundChain(comments: readonly GateComment[]): RoundRecord[] {
   const records = comments
     .filter(commentTrusted)
     .slice()
-    .sort((x, y) => (x.updatedAt ?? x.createdAt).localeCompare(y.updatedAt ?? y.createdAt))
-    .map(c => roundRecord(c.body))
+    .sort((x, y) => x.createdAt.localeCompare(y.createdAt))
+    .map(roundRecord)
     .filter((r): r is RoundRecord => r !== undefined);
   return records.filter((r, i) => {
     const prev = records[i - 1];
@@ -158,7 +164,9 @@ export function roundChain(comments: readonly GateComment[]): RoundRecord[] {
  * Later rounds read only a fix range, so EVERY finished round must attest it: a
  * money change round 1 flagged keeps the PR off the route for good.
  */
-const SENSITIVE_LINE = /^\s*(?:\*\*)?Sensitive:/i;
+// Anywhere on a line: a second declaration behind a list marker or in prose counts,
+// and only the exact contract line reads as none.
+const SENSITIVE_LINE = /Sensitive[*_`]*\s*:/i;
 const SENSITIVE_NONE = /^\s*(?:\*\*)?Sensitive:(?:\*\*)?\s*none\.?\s*$/i;
 export function attestsNone(verdict: string): boolean {
   const lines = verdict.split('\n').filter(l => SENSITIVE_LINE.test(l));
@@ -174,7 +182,7 @@ export function attestsNone(verdict: string): boolean {
 const UI_FINDING = /^\s*([-*]\s*)*- (\*\*)?\[P[23]\](\*\*)?\[ui\]/;
 
 /** A bare severity tag anywhere on a line; `[pre-existing P1]` and `[unlikely P3]` are not bare. */
-const SEVERITY_TAG = /\[P[0-9]\]/;
+const SEVERITY_TAG = /\[P[0-9]\]/g;
 
 const VERDICT_SH = resolve(import.meta.dirname, 'review-verdict.sh');
 
@@ -202,53 +210,118 @@ export function canonicalFindings(body: string): { lines: string[]; json: number
   return { lines: bullets.split('\n').filter(l => l.trim() !== ''), json: n };
 }
 
-export interface UiOverrideInput {
+export interface OverrideRouteInput {
   /** 7-40 hex: the head the override is for. */
   headSha: string;
   reason: string;
   files: readonly string[];
   comments: readonly GateComment[];
+  /** True when `from` is the PR's merge base or an ancestor of it (see coverageCheck). */
+  coversPr: (from: string) => boolean;
   /** Injectable for tests; defaults to running review-verdict.sh. */
   findingsOf?: (body: string) => { lines: string[]; json: number };
 }
 
-/** A refusal message, or undefined when an agent may post the UI-only override. */
-export function uiOverrideRefusal(input: UiOverrideInput): string | undefined {
+/**
+ * The rules both finding-tag routes share: a convergence stop on everyday files,
+ * enough finished rounds, a latest finished findings round of this head that read
+ * the whole PR, and every open finding matching `finding`, one per line.
+ */
+export function openFindings(
+  input: OverrideRouteInput,
+  route: { name: string; minRounds: number; finding: RegExp; shape: string }
+): { refusal: string } | { count: number } {
+  const refuse = (refusal: string) => ({ refusal });
   const head = input.headSha.toLowerCase();
-  if (!/^[0-9a-f]{7,40}$/.test(head)) return 'the head is not a commit SHA';
+  if (!/^[0-9a-f]{7,40}$/.test(head)) return refuse('the head is not a commit SHA');
   if (!CONVERGENCE_REASON.test(input.reason)) {
-    return 'only a "convergence stop — ..." override can take the UI-only route';
+    return refuse(`only a "convergence stop — ..." override can take the ${route.name} route`);
   }
   const excluded = uiRouteExcludedFiles(input.files);
   if (input.files.length === 0 || excluded.length > 0) {
-    return `the PR touches files outside everyday app source and docs, or money, sign-in, security, ringside or offline-data files (${excluded.slice(0, 5).join(', ') || 'no file list'})`;
+    return refuse(
+      `the PR touches files outside everyday app source and docs, or money, sign-in, security, ringside or offline-data files (${excluded.slice(0, 5).join(', ') || 'no file list'})`
+    );
+  }
+  // ANY edited trusted comment, whatever it looks like now: an edit can turn a
+  // review into a comment no header matches, which would silently drop its round.
+  // The wrappers never edit.
+  const edited = (c: GateComment) => c.updatedAt !== undefined && c.updatedAt !== c.createdAt;
+  if (input.comments.filter(commentTrusted).some(edited)) {
+    return refuse('a comment by the owner or a collaborator on this PR was edited');
   }
   const chain = roundChain(input.comments);
   const finished = chain.filter(r => r.finished);
   const heads = new Set(finished.map(r => r.head.slice(0, 7)));
-  if (heads.size < MIN_ROUNDS) {
-    return `only ${heads.size} finished Codex/agy round(s) on this PR; the UI-only route needs ${MIN_ROUNDS}`;
+  if (heads.size < route.minRounds) {
+    return refuse(
+      `only ${heads.size} finished Codex/agy round(s) on this PR; the ${route.name} route needs ${route.minRounds}`
+    );
   }
   const latest = chain.at(-1)!;
   if (latest.kind !== 'findings' || !latest.finished) {
-    return 'the latest Codex/agy record is not a finished findings round';
+    return refuse('the latest Codex/agy record is not a finished findings round');
   }
   if (!sameSha(head, latest.head)) {
-    return 'the latest Codex/agy review is not of this head; review the head first';
+    return refuse('the latest Codex/agy review is not of this head; review the head first');
+  }
+  // A review run against a narrow --base never read the earlier commits, so its
+  // `Sensitive: none` says nothing about them. Fix-range rounds inherit the start.
+  if (!input.coversPr(latest.from!)) {
+    return refuse("the latest review's coverage does not reach back to the PR's merge base");
   }
   if (!finished.every(r => attestsNone(r.verdict))) {
-    return 'not every finished review on this PR says "Sensitive: none"';
+    return refuse('not every finished review on this PR says "Sensitive: none"');
   }
   const { lines, json } = (input.findingsOf ?? canonicalFindings)(latest.verdict);
-  if (json > 0) return 'the latest review lists findings in JSON, which carry no [ui] tag';
-  if (lines.length === 0) return 'the latest review lists no open findings to override';
+  if (json > 0)
+    return refuse(`the latest review lists findings in JSON, which carry no ${route.shape} tag`);
+  if (lines.length === 0) return refuse('the latest review lists no open findings to override');
   // Any other line carrying a bare severity tag (`* [P1]`, `1. [P2]`, prose) is a
   // finding in a shape the grammar does not count: refuse rather than drop it.
-  const tagged = latest.verdict.split('\n').filter(l => SEVERITY_TAG.test(l));
-  if ([...lines, ...tagged].some(l => !UI_FINDING.test(l))) {
-    return 'the latest review has a finding that is not a P2 or P3 tagged [ui] right after its severity';
+  // So is a second tag on one line, which the first tag's kind would otherwise cover.
+  const tags = (l: string) => l.match(SEVERITY_TAG)?.length ?? 0;
+  const tagged = latest.verdict.split('\n').filter(l => tags(l) > 0);
+  if ([...lines, ...tagged].some(l => !route.finding.test(l) || tags(l) > 1)) {
+    return refuse(
+      `the latest review has a finding that is not a P2 or P3 tagged ${route.shape} right after its severity, one per line`
+    );
   }
-  return undefined;
+  return { count: lines.length };
+}
+
+export type UiOverrideInput = OverrideRouteInput;
+
+/** A refusal message, or undefined when an agent may post the UI-only override. */
+export function uiOverrideRefusal(input: UiOverrideInput): string | undefined {
+  const open = openFindings(input, {
+    name: 'UI-only',
+    minRounds: MIN_ROUNDS,
+    finding: UI_FINDING,
+    shape: '[ui]',
+  });
+  return 'refusal' in open ? open.refusal : undefined;
+}
+
+const ghApi = (args: string[]) =>
+  execFileSync(process.env.GH_BIN ?? 'gh', ['api', ...args], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  }).trim();
+
+/**
+ * Whether a coverage start is at or before the merge base of the PR, asked of
+ * GitHub so the caller's `base` argument is never trusted. Throws (fail closed).
+ */
+export function coverageCheck(pr: string, headSha: string): (from: string) => boolean {
+  return from => {
+    const base = ghApi([`repos/{owner}/{repo}/pulls/${pr}`, '--jq', '.base.sha']);
+    const compare = (a: string, b: string, jq: string) =>
+      ghApi([`repos/{owner}/{repo}/compare/${a}...${b}`, '--jq', jq]);
+    const mergeBase = compare(base, headSha, '.merge_base_commit.sha');
+    if (!/^[0-9a-f]{40}$/.test(mergeBase)) throw new Error('the PR merge base could not be read');
+    return ['ahead', 'identical'].includes(compare(from, mergeBase, '.status'));
+  };
 }
 
 export function fetchComments(pr: string): GateComment[] {
@@ -280,7 +353,13 @@ if (process.argv[1]?.endsWith('agent-override-ui.ts')) {
     if (!pr || !/^\d+$/.test(pr) || !headSha)
       throw new Error('usage: agent-override-ui.ts <pr> <head-sha> <reason>');
     const files = readFileSync(0, 'utf8').split('\n').filter(Boolean);
-    refusal = uiOverrideRefusal({ headSha, reason, files, comments: fetchComments(pr) });
+    refusal = uiOverrideRefusal({
+      headSha,
+      reason,
+      files,
+      comments: fetchComments(pr),
+      coversPr: coverageCheck(pr, headSha),
+    });
   } catch (error) {
     refusal = `could not check the UI-only route: ${error instanceof Error ? error.message : String(error)}`;
   }

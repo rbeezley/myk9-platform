@@ -14,7 +14,11 @@ import { pairedClassOf } from './classTimeLimitPair';
  * applies the registry rule (a rulebook-fixed limit is read-only there) and saves on this device.
  * It shows no limit value here: the dialog is where the current limit and its rule are read.
  */
-export const ClassTimeLimitButton: React.FC<{ classId: string | undefined }> = ({ classId }) => {
+export const ClassTimeLimitButton: React.FC<{
+  classId: string | undefined;
+  /** Under a "Time limit" field label (MYK9-2856) the button says what it does instead. */
+  labelled?: boolean;
+}> = ({ classId, labelled = false }) => {
   const [classData, setClassData] = useState<MaxTimeDialogProps['classData'] | null>(null);
   const [opening, setOpening] = useState(false);
 
@@ -52,9 +56,16 @@ export const ClassTimeLimitButton: React.FC<{ classId: string | undefined }> = (
 
   return (
     <>
-      <Button type="button" variant="outline" disabled={opening} onClick={() => void open()}>
+      <Button
+        type="button"
+        variant="outline"
+        className={labelled ? 'h-11 w-full' : undefined}
+        aria-label={labelled ? 'View or change time limit' : undefined}
+        disabled={opening}
+        onClick={() => void open()}
+      >
         <Clock className="mr-2 h-4 w-4" aria-hidden="true" />
-        Time limit...
+        {labelled ? 'View or change' : 'Time limit...'}
       </Button>
       {classData && (
         <MaxTimeDialog isOpen onClose={() => setClassData(null)} classData={classData} />

@@ -276,6 +276,7 @@ describe('titleEngine', () => {
         notes: null,
         search_time_seconds: 25,
         sport_template_id: TEMPLATE_ID,
+        section: null,
       });
     });
 

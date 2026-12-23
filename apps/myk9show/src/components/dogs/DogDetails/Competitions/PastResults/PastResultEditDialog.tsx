@@ -63,7 +63,6 @@ const PastResultEditDialog: React.FC<PastResultEditDialogProps> = ({
     if (!form.showName) newErrors.showName = 'Please enter a show name';
     if (!form.date) newErrors.date = 'Please select a date';
     if (!form.className) newErrors.className = 'Please enter a class';
-    if (!form.placement) newErrors.placement = 'Please enter a placement';
     return newErrors;
   };
 
@@ -86,12 +85,8 @@ const PastResultEditDialog: React.FC<PastResultEditDialogProps> = ({
           .getElementById('past-result-edit-form')
           ?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
       }
-      title={initialResult ? 'Edit Past Result' : 'Add Past Result'}
-      description={
-        initialResult
-          ? 'Edit the details of this past result.'
-          : 'Enter details for the new past result.'
-      }
+      title="Edit Past Result"
+      description="Edit the details of this past result."
       formId="past-result-edit-form"
     >
       <form id="past-result-edit-form" className="space-y-4" onSubmit={handleSubmit}>
@@ -127,15 +122,8 @@ const PastResultEditDialog: React.FC<PastResultEditDialogProps> = ({
             aria-describedby={errors.className ? 'className-error' : undefined}
           />
         </FormField>
-        <FormField label="Placement" fieldId="placement" required error={errors.placement}>
-          <Input
-            id="placement"
-            name="placement"
-            value={form.placement}
-            onChange={handleChange}
-            aria-invalid={!!errors.placement}
-            aria-describedby={errors.placement ? 'placement-error' : undefined}
-          />
+        <FormField label="Placement" fieldId="placement">
+          <Input id="placement" name="placement" value={form.placement} onChange={handleChange} />
         </FormField>
         <FormField label="Notes" fieldId="notes">
           <Textarea id="notes" name="notes" value={form.notes} onChange={handleChange} rows={3} />

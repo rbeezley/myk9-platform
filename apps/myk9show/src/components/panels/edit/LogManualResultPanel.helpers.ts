@@ -20,3 +20,15 @@ export function levelOptionsForTemplate(
   const scope = element ? [element] : template.elements;
   return levelResolverForTemplate(template, template.levels)(scope);
 }
+
+/** UKC runs its four element classes in A and B sections. */
+export function hasSection(
+  template: Pick<SportTemplateRow, 'sport_code'> | null,
+  element: string
+): boolean {
+  return (
+    template?.sport_code === 'ukc-nosework' &&
+    element !== '' &&
+    element !== 'Handler Discrimination'
+  );
+}

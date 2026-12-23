@@ -10,12 +10,19 @@ vi.mock('@/hooks/useTitleProgress', () => ({
 
 import { useTitleProgress } from '@/hooks/useTitleProgress';
 
+const containerNovice = {
+  id: 'title-1',
+  title_type: 'element',
+  required_elements: ['Container'],
+} as unknown as ReturnType<typeof useTitleProgress>['titles'][number];
+
 const mockedUseTitleProgress = vi.mocked(useTitleProgress);
 
 function mockTitleProgress(overrides: Partial<ReturnType<typeof useTitleProgress>>) {
   mockedUseTitleProgress.mockReturnValue({
     progressBySport: {},
     templates: [],
+    titles: [],
     isLoading: false,
     isError: false,
     refetch: vi.fn(),
@@ -77,22 +84,27 @@ describe('TitleProgressSection', () => {
     };
     mockTitleProgress({
       progressBySport: { 'sport-1': [progress] },
+      titles: [containerNovice],
       templates: [
         {
           id: 'sport-1',
           organization: 'AKC',
           sport_code: 'scent-work',
-          name: 'Scent Work',
+          sport_name: 'Scent Work',
           levels: [],
         } as unknown as ReturnType<typeof useTitleProgress>['templates'][number],
       ],
     });
     render(<TitleProgressSection dogId="dog-1" ownerId="owner-1" />);
 
-    expect(screen.getByText('AKC')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'AKC Scent Work: Container' })).toBeInTheDocument();
+    expect(screen.getByText('1 more qualifying run to earn SCN')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'SCN, Scent Work Container Novice: In progress, 2 of 3' })
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('shows the waiting note above the org groups when progress exists too', () => {
+  it('shows the waiting note above the trails when progress exists too', () => {
     const progress: TitleProgressResult = {
       titleId: 'title-1',
       abbreviation: 'SCN',
@@ -113,12 +125,13 @@ describe('TitleProgressSection', () => {
     };
     mockTitleProgress({
       progressBySport: { 'sport-1': [progress] },
+      titles: [containerNovice],
       templates: [
         {
           id: 'sport-1',
           organization: 'AKC',
           sport_code: 'scent-work',
-          name: 'Scent Work',
+          sport_name: 'Scent Work',
           levels: [],
         } as unknown as ReturnType<typeof useTitleProgress>['templates'][number],
       ],
@@ -127,8 +140,8 @@ describe('TitleProgressSection', () => {
     render(<TitleProgressSection dogId="dog-1" ownerId="owner-1" />);
 
     const note = screen.getByText(/2 results are waiting for the secretary to post them/i);
-    const org = screen.getByText('AKC');
-    expect(note.compareDocumentPosition(org) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const trail = screen.getByRole('heading', { name: 'AKC Scent Work: Container' });
+    expect(note.compareDocumentPosition(trail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('tells the exhibitor preliminary results are waiting instead of "No title progress yet"', () => {

@@ -1,6 +1,7 @@
 import {
   getEntryStatusKind,
   isActiveSubmittedEntryStatus,
+  isOpenWaitlistOfferEntry,
 } from '@/services/entryDisplay/entryDisplaySelectors';
 
 export type SubmittedEntryReadState = 'loading' | 'ready' | 'error';
@@ -35,6 +36,8 @@ export interface SubmittedEntryProjection {
   activeClassIds: Set<string>;
   historyCount: number;
   hasActiveEntries: boolean;
+  /** An unpaid wait-list offer row is held. It is not an entry; My Shows owns it (MYK9-3365). */
+  hasOpenWaitlistOffer: boolean;
 }
 
 function nullableString(value: unknown): string | null {
@@ -78,6 +81,7 @@ export function buildSubmittedEntryProjection({
 }): SubmittedEntryProjection {
   const eligibleRows: SubmittedEntryProjectionRow[] = [];
   const dogsWithSurvivingRows = new Set<string>();
+  let hasOpenWaitlistOffer = false;
 
   for (const row of rows) {
     const isOwnedDog = ownedDogIds.has(row.dogId);
@@ -86,6 +90,11 @@ export function buildSubmittedEntryProjection({
     // exhibitor's own history visible so paid entries remain reconciled with
     // My Payments; unowned tombstones remain excluded.
     if (!isOwnedDog && !isAssignedHandler) continue;
+    // The row only holds the seat while the offer is open, so it is never listed or counted.
+    if (isOpenWaitlistOfferEntry(row.status)) {
+      hasOpenWaitlistOffer ||= !row.deletedAt;
+      continue;
+    }
     eligibleRows.push(row);
     if (getEntryStatusKind(row.status) !== 'moved') {
       dogsWithSurvivingRows.add(row.dogId);
@@ -116,5 +125,6 @@ export function buildSubmittedEntryProjection({
     activeClassIds,
     historyCount: ownedHistory.length,
     hasActiveEntries: activeEntries.length > 0,
+    hasOpenWaitlistOffer,
   };
 }

@@ -25,8 +25,9 @@ describe('show workbench text zoom (MYK9-3342)', () => {
     expect(css.slice(css.indexOf('*/') + 2)).toBe(`
 .show-workbench :is(a, button).whitespace-nowrap:not([role='tab'], [role='combobox']) {
   max-width: 100%;
+  flex-wrap: wrap;
   white-space: normal;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* A \`min-w-*\` utility (for example the 44px width of an icon button) keeps its own floor. */

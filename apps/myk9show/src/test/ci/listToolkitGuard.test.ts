@@ -66,8 +66,8 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
   },
   'features/at-show/AtShowScoresheetPage.tsx': { count: 1, reason: 'ringside scoring toggle' },
   'features/show-map/cockpit/FocusedClassScoring.tsx': {
-    count: 2,
-    reason: 'paper / phone choice on a class and a judge (MYK9-1971), a setting, not a filter',
+    count: 1,
+    reason: 'paper / phone choice on a class (MYK9-1971), a setting, not a filter',
   },
   'features/at-show/AtShowClassCardFooter.tsx': {
     count: 1,
@@ -135,6 +135,10 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
   'pages/admin/SystemHealth/ActiveUsersControls.tsx': {
     count: 1,
     reason: 'time window of the active-users chart (MYK9-3351), not a list filter',
+  },
+  'components/dogs/DogDetails/TitleTracking/TitleTrail.tsx': {
+    count: 1,
+    reason: 'picks which title on a trail shows its qualifying runs (MYK9-3363), not a filter',
   },
   'features/results-tab/CoinFlipDialog.tsx': {
     count: 1,

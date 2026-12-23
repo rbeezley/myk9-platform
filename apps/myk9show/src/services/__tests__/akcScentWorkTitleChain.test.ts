@@ -5,7 +5,7 @@
  * `prerequisite_title_id` edges, while UKC and ASCA both got a chain in the same
  * section. `computeTitleProgress` defaults `prerequisiteMet` to true, so every
  * one of the 49 AKC titles sorted as "next eligible" for a dog that had never
- * trialed — and the dog Overview's "Title progress" card, which takes the first
+ * trialed — and the dog Overview's card of that time, which takes the first
  * three unearned titles by sort order, showed Container Novice / Advanced /
  * Excellent at 0 of 3 to a green dog.
  *

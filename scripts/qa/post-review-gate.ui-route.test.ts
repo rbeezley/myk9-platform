@@ -63,6 +63,9 @@ function stub(latestFinding: string): { bin: string; calls: string; dir: string 
       'case "$*" in',
       '  *"/files?"*) printf "apps/myk9show/src/pages/secretary/EntryFormsTab.tsx\\t\\n" ;;',
       '  *"--jq .changed_files"*) echo 1 ;;',
+      `  *"--jq .base.sha"*) echo ${'b'.repeat(40)} ;;`,
+      `  *"--jq .merge_base_commit.sha"*) echo ${'c'.repeat(40)} ;;`,
+      `  *"compare/0a2020c7a...${'c'.repeat(40)}"*) echo "$COMPARE_STATUS" ;;`,
       `  *"issues/42/comments"*) cat '${comments}' ;;`,
       'esac',
       '',
@@ -72,7 +75,10 @@ function stub(latestFinding: string): { bin: string; calls: string; dir: string 
   return { bin, calls, dir };
 }
 
-function run(gh: { bin: string; dir: string }): { code: number; out: string } {
+function run(
+  gh: { bin: string; dir: string },
+  compareStatus = 'ahead'
+): { code: number; out: string } {
   try {
     return {
       code: 0,
@@ -93,6 +99,7 @@ function run(gh: { bin: string; dir: string }): { code: number; out: string } {
             OVERRIDE_REASON: 'convergence stop — UI-only findings after round 3',
             DEFERRED_REVIEW: 'MYK9-523',
             GH_BIN: gh.bin,
+            COMPARE_STATUS: compareStatus,
           },
           stdio: ['ignore', 'pipe', 'pipe'],
         }
@@ -111,6 +118,14 @@ describe('post-review-gate.sh UI-only agent override (MYK9-3309)', () => {
     expect(r.out).toContain('UI-only route');
     expect(r.code).toBe(0);
     expect(readFileSync(gh.calls, 'utf8')).toContain('Review gate: owner');
+  });
+
+  it('refuses when the latest round started after the PR merge base', () => {
+    const gh = stub('- [P2][ui] **Button wraps** — at 375px');
+    const r = run(gh, 'behind');
+    expect(r.code).toBe(2);
+    expect(r.out).toContain('merge base');
+    expect(readFileSync(gh.calls, 'utf8')).not.toContain('--body');
   });
 
   it('refuses when the latest round has a [code] finding, and posts nothing', () => {

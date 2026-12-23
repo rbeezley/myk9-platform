@@ -213,7 +213,7 @@ Check your dog in so the secretary and stewards know you're at the show.
 
 On show day, a green **Today** panel appears near the top of My Shows. It only shows on the actual day of your show. **Next up** names your next class, its start time, and, once the secretary has posted them, the ring, your armband number, the running order and the judge. **Later today** lists your other classes in time order. A class whose start time is not posted yet is listed under **Time not posted yet**; the app never guesses a time. With two shows on the same day, the panel names both shows and where they are.
 
-![E-13: My Shows — green "Show Day Is Here" banner at top with first-class time, entry count, and "Go to show day"](../screenshots/E-13.png)
+![E-13: My Shows on a phone, with the green Today panel at the top: Next up names the dog, class, start time, armband, running order and judge, then each show has its own check-in buttons](../screenshots/E-13.png)
 
 Tap **Open Ringside** to open that show in Ringside. With two shows, each show has its own button.
 
@@ -419,7 +419,7 @@ All shots from `docs/training/screenshot-shot-list.md`. Status as of 2026-12-07 
 | E-10    | § 5     | My Shows — Accepted entry card                         | captured 2026-12-10 (MYK9-2880) |
 | E-11    | § 5     | My Shows — show card                                   | captured 2026-12-10 (MYK9-2880) |
 | E-12    | § 6     | Class detail — the dog's result card after the class   | captured 2026-12-10 (MYK9-2880) |
-| E-13    | § 7     | Show Today banner                                      | captured 2026-12-10 (MYK9-2880) |
+| E-13    | § 7     | Today panel on My Shows                                | captured 2026-12-23 (MYK9-3294) |
 | E-14    | § 7     | Entry card — "Not Checked In" status pill              | captured 2026-12-10 (MYK9-2880) |
 | E-15    | § 7     | Entry card — Checked In state                          | captured 2026-12-10 (MYK9-2880) |
 | E-16    | § 8     | Entry card — class row with the result and Result card | captured 2026-12-10 (MYK9-2880) |

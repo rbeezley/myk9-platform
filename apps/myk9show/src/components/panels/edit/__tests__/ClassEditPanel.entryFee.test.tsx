@@ -73,7 +73,7 @@ describe('Edit class: entry fee for this class', () => {
     open(setupClass());
     const field = await screen.findByLabelText(/Entry fee for this class/);
     expect(field).toHaveValue('');
-    expect(screen.getByText("Leave empty to charge the show's fee ($25).")).toBeInTheDocument();
+    expect(screen.getByText("Empty charges the show's $25.")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Pre-Entry Fee/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Day-of-Show Fee/)).not.toBeInTheDocument();
   });
@@ -109,21 +109,17 @@ describe('Edit class: entry fee for this class', () => {
     expect(saved).not.toHaveProperty('entryFee');
   });
 
-  it('says existing entries keep the fee they were charged', async () => {
+  it('says a change applies to new entries once the class has some', async () => {
     entriesByClass.data = Array.from({ length: 6 }, (_, index) => ({ id: `e${index}` }));
     open(setupClass({ entryFee: 40 }));
-    expect(
-      await screen.findByText(
-        'This changes the fee for new entries only. 6 existing entries keep the fee they were charged.'
-      )
-    ).toBeInTheDocument();
+    expect(await screen.findByText('A change applies to new entries only.')).toBeInTheDocument();
   });
 
   it('says nothing about existing entries when the class has none', async () => {
     entriesByClass.data = [];
     open(setupClass());
     await screen.findByLabelText(/Entry fee for this class/);
-    expect(screen.queryByText(/existing entr/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/new entries only/)).not.toBeInTheDocument();
   });
 
   it('carries the fee for a class handed over by Trial Details', async () => {

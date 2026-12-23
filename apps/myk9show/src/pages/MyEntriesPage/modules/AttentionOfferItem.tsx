@@ -108,7 +108,7 @@ export function AttentionOfferItem({
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <Button
             variant={first ? 'default' : 'outline'}
-            className="min-h-[44px]"
+            className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 [overflow-wrap:anywhere]"
             disabled={isPaying || isDeclining}
             onClick={() => actions.onStartPayment(entry.promotedEntryId!, entry.id)}
             aria-label={`${payLabel} for ${entry.dogName}, ${entry.className}`}

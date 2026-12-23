@@ -14,7 +14,6 @@ const { progress, resetProgress } = vi.hoisted(() => {
   const defaults = () => ({
     value: {
       progressBySport: {} as Record<string, unknown[]>,
-      earnedAbbreviations: [] as string[],
       isLoading: false,
     },
   });
@@ -29,41 +28,51 @@ vi.mock('@/hooks/useTitleProgress', () => ({
 }));
 
 describe('TitleProgressSection', () => {
-  it('renders nothing when the dog has no tracks and no titles', () => {
-    progress.value = { progressBySport: {}, earnedAbbreviations: [], isLoading: false };
+  const ring = (abbreviation: string, percentage: number, more: object = {}) => ({
+    titleId: abbreviation,
+    abbreviation,
+    fullName: `${abbreviation} full name`,
+    earnedLegs: 2,
+    requiredLegs: 3,
+    percentage,
+    requiredElementTitles: [],
+    isEarned: false,
+    prerequisiteMet: true,
+    ...more,
+  });
+
+  it('renders nothing when the dog has nothing started', () => {
     const { container } = render(<TitleProgressSection dogId="dog-1" />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('summarizes title counts and links to the full Titles view without duplicating tracks', () => {
+  it('rings the three titles closest to done, and links to the Titles view', () => {
     progress.value = {
       progressBySport: {
         'scent-work': [
-          {
-            titleId: 't1',
-            fullName: 'Scent Work Excellent',
-            earnedLegs: 2,
-            requiredLegs: 3,
-            isEarned: false,
-            isSuperseded: false,
-            prerequisiteMet: true,
-          },
+          ring('SCN', 33),
+          ring('SIN', 90),
+          ring('SEN', 66),
+          ring('SBN', 50),
+          ring('SWN', 99, { requiredElementTitles: ['SCN', 'SIN'] }),
         ],
       },
-      earnedAbbreviations: ['SWN', 'SWA'],
       isLoading: false,
     };
     render(<TitleProgressSection dogId="dog-1" />);
-    expect(screen.getByText('1 title in progress · 2 titles earned')).toBeInTheDocument();
-    expect(screen.queryByText('Scent Work Excellent')).not.toBeInTheDocument();
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /see full progress/i })).toHaveAttribute(
+
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual([
+      '2/3SINSIN full name',
+      '2/3SENSEN full name',
+      '2/3SBNSBN full name',
+    ]);
+    expect(screen.getByRole('link', { name: 'All titles' })).toHaveAttribute(
       'href',
-      '/dogs/dog-1?section=titles'
+      '/?section=titles'
     );
   });
 
-  it('does not count untouched or prerequisite-locked catalogue titles', () => {
+  it('does not ring untouched or prerequisite-locked catalogue titles', () => {
     progress.value = {
       progressBySport: {
         'scent-work': [
@@ -71,7 +80,6 @@ describe('TitleProgressSection', () => {
           { isEarned: false, isSuperseded: false, prerequisiteMet: false, earnedLegs: 2 },
         ],
       },
-      earnedAbbreviations: [],
       isLoading: false,
     };
     const { container } = render(<TitleProgressSection dogId="dog-1" />);
@@ -92,19 +100,18 @@ describe('TitleProgressSection', () => {
         progressBySport: {
           'akc-scent-work': computeTitleProgress(legs, buildAkcScentWorkTitles(), akcLevels),
         },
-        earnedAbbreviations: [],
         isLoading: false,
       };
       return render(<TitleProgressSection dogId="dog-1" />);
     }
 
-    it('counts nothing for a dog that has never trialed', () => {
+    it('rings nothing for a dog that has never trialed', () => {
       // 49 seeded titles, 7 of them immediately pursuable — none of them started.
       const { container } = renderWithLegs([]);
       expect(container).toBeEmptyDOMElement();
     });
 
-    it('counts only the title the dog has actually started', () => {
+    it('rings only the title the dog has actually started', () => {
       renderWithLegs([
         {
           id: 'leg-0',
@@ -115,7 +122,9 @@ describe('TitleProgressSection', () => {
           show_name: 'Spring Trial',
         },
       ]);
-      expect(screen.getByText('1 title in progress · 0 titles earned')).toBeInTheDocument();
+      expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual([
+        '1/3SCNScent Work Container Novice',
+      ]);
     });
   });
 });

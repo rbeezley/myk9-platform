@@ -48,6 +48,8 @@ export interface ShowExhibitorViewProps {
   catalogEntryCount: number | null;
   entryStatus: EntryStatusInfo;
   hasUserEntries: boolean;
+  /** On the wait list with or without an entry: the header is theirs too (MYK9-3365). */
+  hasWaitlistPlace?: boolean;
   onRegister: () => void;
   /**
    * True when the URL targets a management section — even a non-staff visitor on
@@ -74,6 +76,7 @@ export function ShowExhibitorView({
   catalogEntryCount,
   entryStatus,
   hasUserEntries,
+  hasWaitlistPlace = false,
   onRegister,
   isManagementSection,
   isWaitingForEntryDefault,
@@ -98,7 +101,7 @@ export function ShowExhibitorView({
           ShowHeader, with the exhibitor's entry status and entry buttons in its slots. */}
       <ShowHeader
         wrapName
-        accent={hasUserEntries ? showHeaderAccent(show) : undefined}
+        accent={hasUserEntries || hasWaitlistPlace ? showHeaderAccent(show) : undefined}
         name={show.name || 'Untitled Show'}
         organization={show.organization}
         startDate={show.startDate}
@@ -205,13 +208,14 @@ export function ShowExhibitorView({
                 showId={show.id}
                 canonicalEntries={tabs.exhibitorEntryRows}
                 entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}
+                holdsWaitlistSpot={hasWaitlistPlace}
               />
             </TabsContent>
           )}
 
           <TabsContent value="results">
             <SuspenseWrapper>
-              <ShowResultsTab showId={show.id} />
+              <ShowResultsTab showId={show.id} showStatus={show.status} />
             </SuspenseWrapper>
           </TabsContent>
         </PrimaryTabs>

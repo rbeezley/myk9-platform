@@ -67,6 +67,10 @@ Step 2 ships as two pull requests. 2a is the dog groups, By dog / By day and the
 which open as a bottom sheet; By day is still the "Where to be & when" list until step 4. 2b is the
 header's style accent.
 
+Owner decision, 2026-12-22 (during phase 3 review): an offered spot or wait-list place is not
+managed on this page. The page says so and links to My Shows, the one place to pay, decline or
+leave. The class sheet's three offer and waitlist rows below do not apply here.
+
 The after-entry confirmation ships with phase 3. Its wording is driven by entry state:
 submitted, accepted, waitlisted, payment needed, or mixed. A pending entry is never called
 entered.

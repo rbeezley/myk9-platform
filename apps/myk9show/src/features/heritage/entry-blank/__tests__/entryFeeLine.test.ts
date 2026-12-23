@@ -1,3 +1,4 @@
+import { getShowEntryFee } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import { describe, it, expect } from 'vitest';
 import { buildEntryBlankProps } from '../buildEntryBlankProps';
 
@@ -47,6 +48,34 @@ describe('buildEntryBlankProps — entry fee (MYK9-3386)', () => {
     expect(entryFee({ day_of_show_fee: 20 }, [])).toBe(
       '$25.00 or $20.00 per class by entry date, see the premium list'
     );
+  });
+
+  it('names the day-of price when it is the only one checkout can charge', () => {
+    expect(entryFee({ pre_entry_fee: null }, [])).toBe('$28.00 per class');
+    expect(entryFee({ pre_entry_fee: 0 }, [])).toBe('$28.00 per class');
+  });
+
+  // Every fee setup: the line names exactly the positive prices checkout can charge.
+  it('matches checkout for every combination of fees', () => {
+    for (const pre of [null, 0, 25]) {
+      for (const day of [null, 0, 20, 28]) {
+        for (const own of [undefined, 25, 40]) {
+          const show = {
+            preEntryFee: pre?.toString() ?? '',
+            dayOfShowFee: day?.toString(),
+            startDate: '2026-06-13',
+          };
+          const charged = [false, true]
+            .map(late => getShowEntryFee(show, own, late))
+            .filter(price => price > 0);
+          const line = entryFee({ pre_entry_fee: pre, day_of_show_fee: day }, [
+            { ...CLASSES[0], entry_fee: own ?? null },
+          ]);
+          const named = [...line.matchAll(/\$(\d+)\.00/g)].map(match => Number(match[1]));
+          expect(named, `pre ${pre}, day ${day}, class ${own}`).toEqual([...new Set(charged)]);
+        }
+      }
+    }
   });
 
   it('does not invent a fee the show has not set', () => {

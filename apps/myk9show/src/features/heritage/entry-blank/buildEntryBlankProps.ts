@@ -138,16 +138,18 @@ function entryFeeLine(show: ShowInput, classes: readonly ClassInput[]): string {
     startDate: show.start_date,
   };
   const classFees = classes.length ? classes.map(c => c.entry_fee ?? undefined) : [undefined];
-  const prices = new Set(
-    classFees.map(fee =>
-      JSON.stringify([getShowEntryFee(feeInfo, fee, false), getShowEntryFee(feeInfo, fee, true)])
-    )
+  // Per class, the prices checkout can actually charge: 0 is never one (it refuses the entry).
+  const priceSets = new Set(
+    classFees.map(fee => {
+      const prices = [false, true].map(late => getShowEntryFee(feeInfo, fee, late));
+      return JSON.stringify([...new Set(prices.filter(price => price > 0))]);
+    })
   );
-  if (prices.size > 1) return 'varies by class, see the premium list';
-  const [early, late] = JSON.parse([...prices][0]!) as [number, number];
-  if (early <= 0) return 'ask the trial secretary';
-  if (late === early) return `${formatFee(early)} per class`;
-  return `${formatFee(early)} or ${formatFee(late)} per class by entry date, see the premium list`;
+  if (priceSets.size > 1) return 'varies by class, see the premium list';
+  const [first, second] = JSON.parse([...priceSets][0]!) as number[];
+  if (first === undefined) return 'ask the trial secretary';
+  if (second === undefined) return `${formatFee(first)} per class`;
+  return `${formatFee(first)} or ${formatFee(second)} per class by entry date, see the premium list`;
 }
 
 // ─── Date formatting ──────────────────────────────────────────────────────────

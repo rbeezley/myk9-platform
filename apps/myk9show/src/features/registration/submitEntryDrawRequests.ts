@@ -15,6 +15,9 @@ import { PlainEntryError } from './entrySubmitErrorCopy';
 export const DRAW_ENTERED_MESSAGE =
   'You are entered in the draw. Nothing was charged. The secretary runs the draw after the draw period ends, and if you are drawn in your place is offered to you to pay for. Watch Waiting for you and your email.';
 
+export const DESK_DRAW_FILED_MESSAGE =
+  'The mailed entry is in the draw. Nothing was recorded as paid. If the dog is drawn in, record the check on the Waitlist tab; if not, it joins the waitlist in the order drawn while it has room, and the draw result lists any that could not join.';
+
 export const DISMISS_ACTION = { label: 'Dismiss', onClick: () => {} };
 
 /** Server refusals worded for the exhibitor, shown as they are (the rest get the fixed sentence). */

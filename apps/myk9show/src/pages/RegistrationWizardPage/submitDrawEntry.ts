@@ -15,7 +15,6 @@ import {
   fetchShowEntryMethod,
   confirmedShowPhase,
 } from '@/features/registration/useShowEntryMethod';
-import { getEntryManagementHref } from '@/features/entry-operations/entryAttentionRoutes';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
@@ -28,9 +27,6 @@ const DESK_UNCONFIRMED_MESSAGE =
 const DESK_DRAW_OFFLINE_MESSAGE =
   'This show uses a random draw. A mailed entry goes into the draw through myK9Show, so connect to the internet and submit again.';
 
-export const DESK_DRAW_FILED_MESSAGE =
-  'The mailed entry is in the draw. Nothing was recorded as paid. If the dog is drawn in, record the check on the Waitlist tab; if not, it joins the waitlist in the order drawn while it has room, and the draw result lists any that could not join.';
-
 export interface DrawSubmitContext {
   showId: string;
   currentWorkflowMode: WorkflowMode;
@@ -39,6 +35,10 @@ export interface DrawSubmitContext {
   invalidateOwnTodayEntries: () => void;
   discardDraftsWithoutFinalSave: (handledClasses: HandledDraftClass[]) => void;
   navigate: (to: string) => void;
+  /** MYK9-3408: a filed desk entry ends on the receipt step, ready for the next paper form. */
+  showDeskDrawReceipt: (filed: HandledDraftClass[]) => void;
+  /** MYK9-3407: call before navigating away with what she created here now filed. */
+  releaseLeaveGuard: () => void;
   /** The screen the exhibitor is looking at says this is a draw show ("Enter the draw"). */
   drawEntry?: boolean | undefined;
 }
@@ -115,14 +115,12 @@ export async function submitDrawEntryIfRequired(
   }
   ctx.invalidateOwnTodayEntries();
   ctx.discardDraftsWithoutFinalSave(filed);
-  notifications.success(exhibitor ? DRAW_ENTERED_MESSAGE : DESK_DRAW_FILED_MESSAGE, {
-    duration: Infinity,
-    action: DISMISS_ACTION,
-  });
-  ctx.navigate(
-    exhibitor
-      ? '/exhibitor/entries'
-      : getEntryManagementHref({ showId: ctx.showId, tab: 'waitlist' })
-  );
+  if (!exhibitor) {
+    ctx.showDeskDrawReceipt(filed);
+    return true;
+  }
+  notifications.success(DRAW_ENTERED_MESSAGE, { duration: Infinity, action: DISMISS_ACTION });
+  ctx.releaseLeaveGuard();
+  ctx.navigate('/exhibitor/entries');
   return true;
 }

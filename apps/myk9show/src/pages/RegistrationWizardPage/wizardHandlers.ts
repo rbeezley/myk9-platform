@@ -263,6 +263,12 @@ export function createWizardHandlers(state: RegistrationWizardState) {
             void queryClient.invalidateQueries({ queryKey: ['my-waitlist-entries'] });
           },
           navigate: path => navigate(path),
+          showDeskDrawReceipt: filed => {
+            state.setDrawFiled(filed);
+            markStepComplete(currentStep);
+            setCurrentStep(prev => prev + 1);
+          },
+          releaseLeaveGuard: state.releaseLeaveGuard,
           discardDraftsWithoutFinalSave,
         });
       } finally {

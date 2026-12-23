@@ -47,6 +47,8 @@ import {
   wizardPaymentMode,
 } from './useWizardJuniorDeclaration';
 import { useDraftPersistence } from '@/hooks/useDraftPersistence';
+import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
+import { useCreatedInSession } from '@/components/shows/RegistrationWorkflow/CreatedInSessionContext';
 import { useAutoTickMarker } from './useAutoTickMarker';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
@@ -84,6 +86,7 @@ import { useShowEntryMethod } from '@/features/registration/useShowEntryMethod';
 import { useDrawPeriodGate } from '@/features/registration/useDrawPeriodGate';
 
 const EMPTY_CLASS_IDS: ReadonlySet<string> = new Set();
+const noop = () => {};
 
 // Exhibitor self-service defaults to online card payment; on-behalf modes
 // (secretary/admin/club) can't use card checkout, so they start unset and must
@@ -368,6 +371,9 @@ export function useRegistrationWizardState() {
   const [staffCardRequest, setStaffCardRequest] = useState<StaffCardRequest | null>(null);
   // MYK9-2149: what a form that held money still owes after submit (the receipt says so).
   const [deskFormOutcome, setDeskFormOutcome] = useState<DeskFormOutcome | null>(null);
+  // MYK9-3408: the dog and class pairs the desk just filed into a draw; the receipt lists them.
+  const [drawFiled, setDrawFiled] = useState<HandledDraftClass[] | null>(null);
+  const releaseLeaveGuard = useCreatedInSession()?.markFiled ?? noop;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [agreedToEntryAgreement, setAgreedToEntryAgreement] = useState(false);
   const submittingRef = useRef(false);
@@ -862,6 +868,9 @@ export function useRegistrationWizardState() {
     setStaffChargesJuniorFee,
     staffCardRequest,
     setStaffCardRequest,
+    drawFiled,
+    setDrawFiled,
+    releaseLeaveGuard,
     isSubmitting,
     setIsSubmitting,
     agreedToEntryAgreement,

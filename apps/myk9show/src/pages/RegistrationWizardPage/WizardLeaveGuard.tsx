@@ -12,8 +12,8 @@ import { useCreatedInSession } from '@/components/shows/RegistrationWorkflow/Cre
  * dialog; closing or reloading the tab gets the browser's own prompt (its text
  * cannot be customised). Nothing is deleted on leaving, and no prompt appears
  * once entries are submitted (`submitted` is the receipt step, reached by the
- * online and the offline late-entry path alike) or when only existing dogs
- * were selected.
+ * online, offline late-entry and desk draw paths; a path that navigates away
+ * without it calls `markFiled` first) or when only existing dogs were selected.
  */
 export function WizardLeaveGuard({ submitted }: { submitted: boolean }) {
   const session = useCreatedInSession();
@@ -47,6 +47,12 @@ export function WizardLeaveGuard({ submitted }: { submitted: boolean }) {
   }, [pending]);
 
   return (
-    <UnsavedChangesRouteGuard isDirty={pending} subject="this entry" dialog={dialog} pathScoped />
+    <UnsavedChangesRouteGuard
+      isDirty={pending}
+      subject="this entry"
+      dialog={dialog}
+      selfNavigationRef={session?.filedRef}
+      pathScoped
+    />
   );
 }

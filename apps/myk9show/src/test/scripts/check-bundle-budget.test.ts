@@ -470,8 +470,9 @@ describe('check-bundle-budget — precache rules', () => {
   // MYK9-3166: the total is now PRECACHE_BASE_KB plus bundle-allowances/MYK9-<n>.json, one file per
   // PR, so the base is pinned here and a PR that needs room adds its own file instead of editing
   // this number (which made every parallel PR conflict).
+  // Then 12996.2 (MYK9-3396, 2026-12-23: the 384.2 KB of allowances folded in, no room added).
   it('pins the precache ceilings', () => {
-    expect(PRECACHE_BASE_KB).toBe(12612);
+    expect(PRECACHE_BASE_KB).toBe(12996.2);
     expect(BUDGETS.precacheTotalKb).toBe(
       PRECACHE_BASE_KB + readPrecacheAllowances(PRECACHE_ALLOWANCE_DIR).totalKb
     );

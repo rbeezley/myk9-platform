@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3276",
-  "kb": 2,
-  "reason": "Bringing an opened entry form into view needs a small hook in the precached secretary page; the precache was at its ceiling."
-}

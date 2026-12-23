@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3252",
-  "kb": 2,
-  "reason": "Shared batch loader for show settings rows and the self check-in refresh signal (about 1 KB with headroom for build variance); each saves several startup requests."
-}

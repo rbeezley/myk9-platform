@@ -126,6 +126,7 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'show_dogs_limited_view',
   'show_draw_period_ended',
   'entry_draw_undo_status',
+  'show_draw_reversible_until',
   'show_entry_phase',
   'show_publish_blockers',
   'shows_card_entries_paused',

@@ -13,6 +13,8 @@ export function invalidateAfterDraw(queryClient: QueryClient, showId: string): v
   void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
   void queryClient.invalidateQueries({ queryKey: drawEntriesKey(showId) });
   void queryClient.invalidateQueries({ queryKey: drawUndoKey(showId) });
+  // Removed, not marked stale: a second draw leaves different dogs unplaced.
+  queryClient.removeQueries({ queryKey: ['entry-draw-unplaced', showId] });
   void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
   // Registration on this device must not keep offering the draw or the pending notice.
   void queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });

@@ -75,6 +75,13 @@ describe('RunDrawPanel', () => {
 
   it('runs the draw only after the secretary confirms', async () => {
     mockState(12, null);
+    rpcMock.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'entry_draw_undo_status'
+          ? { data: { blocker: 'not run', until: null, undone: null }, error: null }
+          : { error: null }
+      )
+    );
     const user = userEvent.setup();
     render(<RunDrawPanel showId="show-1" />);
 
@@ -319,5 +326,21 @@ describe('RunDrawPanel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Uno (Interior Novice A) was not removed. Only this show’s secretary'
     );
+  });
+
+  it('promises no undo while it cannot tell whether one is left', async () => {
+    mockState(2, null);
+    rpcMock.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'entry_draw_undo_status' ? { error: new Error('down') } : { error: null }
+      )
+    );
+    const user = userEvent.setup();
+    render(<RunDrawPanel showId="show-1" />);
+    await user.click(await screen.findByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Run the draw' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent("It can't be run again.");
+    expect(dialog).not.toHaveTextContent('You can undo it');
   });
 });

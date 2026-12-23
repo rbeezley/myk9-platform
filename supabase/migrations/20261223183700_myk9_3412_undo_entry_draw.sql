@@ -10,6 +10,7 @@
 --     "once". No foreign keys to shows: hard_delete_show's reviewed FK manifest refuses unclassified edges.
 --   * private.entry_draw_undo_blocker(show): the ONE rule for whether a draw can be undone, as the sentence the
 --     secretary reads; NULL means it can. Both the status read and the undo use it.
+--   * public.show_draw_reversible_until(show): when a desk device may trust "first received" offline.
 --   * public.entry_draw_undo_status(show), public.undo_entry_draw(show, reason): show secretaries and site admins.
 --   * public.run_entry_draw(show, expected request ids): refuses when the waiting entries differ from the list the
 --     secretary ticked. NULL (the default) skips the check, so a client that predates this migration still works.
@@ -113,6 +114,14 @@ BEGIN
     RETURN 'Money has been recorded for this show, so the draw cannot be undone.';
   END IF;
 
+  -- A live cart could be paid after the undo closed admission again, and fulfilment would refuse the entry
+  -- after the money was taken. The rule guard_entry_method_change already applies.
+  IF EXISTS (
+    SELECT 1 FROM public.entry_carts k WHERE k.show_id = p_show_id AND k.status IN ('active', 'fulfilling')
+  ) THEN
+    RETURN 'An exhibitor has an open cart for this show, so the draw cannot be undone.';
+  END IF;
+
   -- Every placed request is still as the draw left it.
   IF EXISTS (
     SELECT 1
@@ -201,6 +210,26 @@ $$;
 
 REVOKE ALL ON FUNCTION public.entry_draw_undo_status(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.entry_draw_undo_status(uuid) TO authenticated, service_role;
+
+-- A desk device remembers "first received" after a draw so it can key entries offline. While the draw can
+-- still be undone that memory is not safe, so the device asks until when. Anyone signed in may ask: it says
+-- only that a recent draw could still be undone.
+CREATE FUNCTION public.show_draw_reversible_until(p_show_id uuid)
+RETURNS timestamptz
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT d.run_at + INTERVAL '48 hours'
+  FROM public.draw_runs d
+  WHERE d.show_id = p_show_id
+    AND pg_catalog.now() <= d.run_at + INTERVAL '48 hours'
+    AND NOT EXISTS (SELECT 1 FROM public.draw_run_undos u WHERE u.show_id = d.show_id);
+$$;
+
+REVOKE ALL ON FUNCTION public.show_draw_reversible_until(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.show_draw_reversible_until(uuid) TO authenticated, service_role;
 
 CREATE FUNCTION public.undo_entry_draw(p_show_id uuid, p_reason text)
 RETURNS jsonb

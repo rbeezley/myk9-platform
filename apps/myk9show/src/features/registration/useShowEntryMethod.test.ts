@@ -9,6 +9,8 @@ describe('confirmed show phase', () => {
   beforeEach(() => {
     window.localStorage.clear();
     rpc.mockReset();
+    // After a test's one-off answer: the draw is not reversible.
+    rpc.mockResolvedValue({ data: null, error: null });
   });
 
   it('knows nothing until the server has answered', () => {
@@ -103,5 +105,30 @@ describe('confirmed show phase', () => {
     await reconfirmShowPhase('s1', { changed: true });
     vi.restoreAllMocks();
     expect(Number(window.localStorage.getItem('myk9.showEntryPhaseGen.v2.s1'))).toBeGreaterThan(0);
+  });
+
+  it('records that a first-received answer can still be undone', async () => {
+    rpc.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'show_draw_reversible_until'
+          ? { data: '2026-12-25T00:00:00Z', error: null }
+          : { data: 'first_received', error: null }
+      )
+    );
+    await fetchShowEntryMethod('s1');
+    expect(rpc).toHaveBeenCalledWith('show_draw_reversible_until', { p_show_id: 's1' });
+    expect(confirmedShowPhase('s1')?.reversibleUntil).toBe('2026-12-25T00:00:00Z');
+  });
+
+  it('records nothing when it cannot learn whether the draw can be undone', async () => {
+    rpc.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'show_draw_reversible_until'
+          ? { data: null, error: new Error('down') }
+          : { data: 'first_received', error: null }
+      )
+    );
+    await expect(fetchShowEntryMethod('s1')).resolves.toBe('first_received');
+    expect(confirmedShowPhase('s1')).toBeNull();
   });
 });

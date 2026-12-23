@@ -58,7 +58,8 @@ export function RunDrawPanel({ showId }: { showId: string }) {
   const [listChanged, setListChanged] = useState(false);
   const remove = useRemoveDrawEntry(showId);
   const [reading, setReading] = useState(false);
-  const { data: undoStatus } = useDrawUndoStatus(showId);
+  const undo = useDrawUndoStatus(showId);
+  const undoStatus = undo.data;
   const entries = list.data;
   const signature = entries ? drawEntriesSignature(entries) : null;
   const checked = signature !== null && checkedList === signature;
@@ -113,7 +114,10 @@ export function RunDrawPanel({ showId }: { showId: string }) {
   const waitingCount = entries?.length ?? data.waitingRequests;
   const mailed = entries?.filter(e => e.mailed).length ?? 0;
   // Only a paper-only draw can be undone, and only once; the server decides again after the draw.
-  const undoable = entries !== undefined && mailed === entries.length && !undoStatus?.undone;
+  const paperOnly = entries !== undefined && mailed === entries.length;
+  // Promised only on a current answer from the server: not knowing is not "one undo left".
+  const undoKnown = undo.isSuccess && !undo.isError && !!undoStatus;
+  const undoable = paperOnly && undoKnown && !undoStatus.undone;
 
   return (
     <Card data-testid="run-draw-panel">
@@ -199,7 +203,11 @@ export function RunDrawPanel({ showId }: { showId: string }) {
                   // refresh, a list that changed since the tick, or a draw someone else just ran
                   // must never open the confirmation.
                   setReading(true);
-                  const [fresh, freshList] = await Promise.all([refetch(), list.refetch()]);
+                  const [fresh, freshList] = await Promise.all([
+                    refetch(),
+                    list.refetch(),
+                    undo.refetch(),
+                  ]);
                   setReading(false);
                   if (fresh.isError || !fresh.data || fresh.data.run) return;
                   if (freshList.isError || !freshList.data) return;
@@ -249,7 +257,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
         open={confirming}
         onOpenChange={setConfirming}
         title="Run the draw?"
-        description={`${waitingCount === 0 ? 'There are no entries to draw, so this closes the draw.' : `This puts ${waitingCount === 1 ? 'the 1 entry' : `all ${waitingCount} entries`} in a random order and offers places to the dogs that fit.`} ${undoable ? 'You can undo it once, within 48 hours, if no money is recorded and nothing else has changed.' : "It can't be run again or undone."}`}
+        description={`${waitingCount === 0 ? 'There are no entries to draw, so this closes the draw.' : `This puts ${waitingCount === 1 ? 'the 1 entry' : `all ${waitingCount} entries`} in a random order and offers places to the dogs that fit.`} ${undoable ? 'You can undo it once, within 48 hours, if no money is recorded and nothing else has changed.' : paperOnly && !undoKnown ? "It can't be run again." : "It can't be run again or undone."}`}
         confirmLabel="Run the draw"
         onConfirm={() => runDraw.mutate((entries ?? []).map(e => e.id))}
       />

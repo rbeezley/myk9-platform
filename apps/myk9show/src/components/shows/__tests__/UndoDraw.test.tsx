@@ -17,6 +17,7 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UndoDraw } from '../UndoDraw';
 
 const allowed = { blocker: null, until: '2026-12-22T15:00:00Z', undone: null };
@@ -77,5 +78,20 @@ describe('UndoDraw', () => {
     render(<UndoDraw showId="show-1" status={allowed} />);
     await confirmUndo(user, 'Missed one');
     expect(await screen.findByRole('alert')).toHaveTextContent('Money has been recorded');
+  });
+
+  it("drops the first draw's unplaced list, so a second draw never shows it", async () => {
+    const client = new QueryClient();
+    client.setQueryData(['entry-draw-unplaced', 'show-1'], { pages: [] });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={client}>
+        <UndoDraw showId="show-1" status={allowed} />
+      </QueryClientProvider>
+    );
+    await confirmUndo(user, 'Missed one');
+    await waitFor(() =>
+      expect(client.getQueryData(['entry-draw-unplaced', 'show-1'])).toBeUndefined()
+    );
   });
 });

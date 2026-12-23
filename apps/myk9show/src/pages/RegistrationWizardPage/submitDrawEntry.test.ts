@@ -86,6 +86,30 @@ describe('submitDrawEntryIfRequired', () => {
     );
   });
 
+  it('refuses the offline desk while the draw it last saw can still be undone', async () => {
+    fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
+    confirmedShowPhase.mockReturnValue({
+      phase: 'first_received',
+      confirmedAt: new Date().toISOString(),
+      reversibleUntil: new Date(Date.now() + 60_000).toISOString(),
+    });
+    await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).rejects.toThrow(
+      /can still be undone/
+    );
+  });
+
+  it('lets the offline desk carry on once the undo window has passed', async () => {
+    fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
+    confirmedShowPhase.mockReturnValue({
+      phase: 'first_received',
+      confirmedAt: '2026-12-15T10:00:00Z',
+      reversibleUntil: new Date(Date.now() - 60_000).toISOString(),
+    });
+    await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).resolves.toBe(
+      false
+    );
+  });
+
   it('refuses an offline desk submit from a draw screen even if the last answer says first-received', async () => {
     fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
     confirmedShowPhase.mockReturnValue({

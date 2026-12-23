@@ -10,6 +10,8 @@
 -- U8 undo puts every request back to waiting, leaves no offer, live entry or amount owed, and keeps the run
 -- U9 the secretary can add a missed mailed entry and run again
 -- U10 the second draw cannot be undone
+-- U11 refused: an open cart
+-- U12 a desk device can ask until when the draw can be undone
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -145,6 +147,10 @@ SELECT pg_temp.expect_eq(
   (SELECT d.drawn_in_count || '/' || d.waitlisted_count FROM public.draw_runs d WHERE d.show_id = pg_temp.id('101')),
   '2/1', 'U1b the checked list runs: two places, one waits');
 
+-- U12: a desk device is told the draw can still be undone.
+SELECT pg_temp.expect_eq(
+  (public.show_draw_reversible_until(pg_temp.id('101')) > now())::text, 'true', 'U12a reversible after the draw');
+
 -- U2
 SELECT pg_temp.expect_eq(pg_temp.blocker(), NULL, 'U2a a clean paper draw can be undone');
 SELECT pg_temp.expect_error(
@@ -175,6 +181,12 @@ ROLLBACK TO SAVEPOINT s;
 SELECT public.record_enrollment_payment(
   (SELECT en.id FROM public.enrollments en WHERE en.show_id = pg_temp.id('101')), 'payment', 10, 'check', NULL, '1001');
 SELECT pg_temp.expect_error(pg_temp.undo_sql(), '55000', 'Money has been recorded%', 'U4 money');
+ROLLBACK TO SAVEPOINT s;
+
+-- U11: an exhibitor's open cart.
+INSERT INTO public.entry_carts (show_id, exhibitor_id, status)
+VALUES (pg_temp.id('101'), pg_temp.profile(), 'active');
+SELECT pg_temp.expect_error(pg_temp.undo_sql(), '55000', '%open cart%', 'U11 open cart');
 ROLLBACK TO SAVEPOINT s;
 
 -- U5
@@ -222,6 +234,10 @@ SELECT pg_temp.expect_eq(
   (SELECT d.request_count || '/' || d.drawn_in_count || '/' || d.waitlisted_count
      FROM public.draw_runs d WHERE d.show_id = pg_temp.id('101')),
   '4/2/2', 'U9 the fixed list draws again');
+
+SELECT pg_temp.expect_eq(
+  (public.show_draw_reversible_until(pg_temp.id('101')) IS NULL)::text, 'true',
+  'U12b not reversible once the one undo is used');
 
 -- U10
 SELECT pg_temp.expect_error(pg_temp.undo_sql(), '55000', '%only once%', 'U10 once only');

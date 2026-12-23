@@ -18237,6 +18237,7 @@ export type Database = {
         }[]
       }
       show_draw_period_ended: { Args: { p_show_id: string }; Returns: boolean }
+      show_draw_reversible_until: { Args: { p_show_id: string }; Returns: string }
       show_entry_phase: { Args: { p_show_id: string }; Returns: string }
       show_entry_total_reached: {
         Args: {

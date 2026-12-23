@@ -24,6 +24,8 @@ const phaseKey = (showId: string) => `myk9.showEntryPhase.v2.${showId}`;
 export interface ConfirmedShowPhase {
   phase: ShowEntryMethod;
   confirmedAt: string;
+  /** MYK9-3412: set when the draw had run but could still be undone until this time. */
+  reversibleUntil?: string | undefined;
 }
 
 export function confirmedShowPhase(showId: string): ConfirmedShowPhase | null {
@@ -35,7 +37,13 @@ export function confirmedShowPhase(showId: string): ConfirmedShowPhase | null {
       (parsed?.phase === 'random_draw' || parsed?.phase === 'first_received') &&
       typeof parsed.confirmedAt === 'string'
     ) {
-      return { phase: parsed.phase, confirmedAt: parsed.confirmedAt };
+      return {
+        phase: parsed.phase,
+        confirmedAt: parsed.confirmedAt,
+        ...(typeof parsed.reversibleUntil === 'string'
+          ? { reversibleUntil: parsed.reversibleUntil }
+          : {}),
+      };
     }
     return null;
   } catch {
@@ -74,9 +82,17 @@ function advanceGeneration(showId: string): void {
   }
 }
 
-function recordConfirmedPhase(showId: string, phase: ShowEntryMethod): void {
+function recordConfirmedPhase(
+  showId: string,
+  phase: ShowEntryMethod,
+  reversibleUntil: string | null
+): void {
   try {
-    const record: ConfirmedShowPhase = { phase, confirmedAt: new Date().toISOString() };
+    const record: ConfirmedShowPhase = {
+      phase,
+      confirmedAt: new Date().toISOString(),
+      ...(reversibleUntil ? { reversibleUntil } : {}),
+    };
     window.localStorage.setItem(phaseKey(showId), JSON.stringify(record));
   } catch {
     // Storage full or blocked: the live read still decides when online, and the desk fails closed.
@@ -89,8 +105,16 @@ export async function fetchShowEntryMethod(showId: string): Promise<ShowEntryMet
   const { data, error } = await supabase.rpc('show_entry_phase', { p_show_id: showId });
   if (error) throw error;
   const phase = data === 'random_draw' ? 'random_draw' : 'first_received';
+  // MYK9-3412: a draw that has run can be undone for a while, which makes "first received" temporary.
+  let reversibleUntil: string | null = null;
+  if (phase === 'first_received') {
+    const reversible = await supabase.rpc('show_draw_reversible_until', { p_show_id: showId });
+    // Not knowing is not "permanent": store nothing, so the offline desk stays closed.
+    if (reversible.error) return phase;
+    reversibleUntil = typeof reversible.data === 'string' ? reversible.data : null;
+  }
   // The caller still gets the answer; it is only stored when nothing invalidated the record meanwhile.
-  if (generationOf(showId) === startedAt) recordConfirmedPhase(showId, phase);
+  if (generationOf(showId) === startedAt) recordConfirmedPhase(showId, phase, reversibleUntil);
   return phase;
 }
 
@@ -108,7 +132,7 @@ function dropConfirmedPhase(showId: string): void {
  * `changed: true` means the server just accepted a method change: the old answer is certainly obsolete and
  * is dropped even offline. Otherwise (panel opened) the answer is dropped only when online, then the server
  * is asked, so a failed ask leaves the offline desk closed. Offline and unchanged, the last server answer
- * stays (a draw that already ran cannot be undone).
+ * stays (the offline desk does not trust it while the draw it saw can still be undone, MYK9-3412).
  */
 export async function reconfirmShowPhase(
   showId: string,

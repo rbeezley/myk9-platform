@@ -2,6 +2,7 @@ import {
   useRefreshOnAttendedShowLoaded,
   useSyncAccountRegistration,
 } from '@/hooks/useSyncAccountRegistration';
+import { useDropSignedOutDevicePush } from '@/hooks/useDropSignedOutDevicePush';
 import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { isVenueDisplayPath } from '@/utils/venueDisplayRoutes';
@@ -86,6 +87,11 @@ function PeopleContactCleanupInitializer() {
   return null;
 }
 
+function SignedOutPushInitializer() {
+  useDropSignedOutDevicePush();
+  return null;
+}
+
 function AnnouncementSubscriptionInitializer() {
   useAnnouncementSubscription();
   return null;
@@ -157,6 +163,7 @@ function App() {
           <UserDataInitializer />
           <DirectoryAccessReconciler />
           <PeopleContactCleanupInitializer />
+          <SignedOutPushInitializer />
           <AnnouncementSubscriptionInitializer />
           <MessageSubscriptionInitializer />
           <NotificationMonitorInitializer />

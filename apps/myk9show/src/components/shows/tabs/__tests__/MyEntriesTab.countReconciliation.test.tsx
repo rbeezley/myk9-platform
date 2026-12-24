@@ -160,7 +160,7 @@ describe('show page entry counts reconcile (MYK9-387)', () => {
     renderTab();
 
     // The badge's history set is these runs plus the withdrawn and the promotion-expired row.
-    expect(screen.getByTestId('where-to-be')).toHaveTextContent(SCHEDULED_IDS.join(','));
-    expect(screen.getByTestId('history-count')).toHaveTextContent(String(tabBadgeCount()));
+    expect(screen.getByTestId('where-to-be').textContent).toBe(SCHEDULED_IDS.join(','));
+    expect(screen.getByTestId('history-count').textContent).toBe(String(tabBadgeCount()));
   });
 });

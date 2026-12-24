@@ -12,6 +12,8 @@ import { withFixtureKind } from '@/test/fixtures/entryClassKind';
 const mocks = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   judges: {} as Record<string, string>,
+  revealed: null as unknown,
+  dayRow: 'a',
 }));
 
 vi.mock('@/pages/MyEntriesPage/modules/useMyShowsEntries', async () => {
@@ -33,7 +35,10 @@ vi.mock('@/features/at-show/usePaperClaims', () => ({
   usePaperClaims: () => ({ paperClassIds: new Set<string>() }),
 }));
 vi.mock('@/pages/MyEntriesPage/modules/MyEntriesDialogs', () => ({
-  MyEntriesDialogGroup: () => null,
+  MyEntriesDialogGroup: ({ resultRevealModel }: { resultRevealModel: unknown }) => {
+    mocks.revealed = resultRevealModel;
+    return null;
+  },
 }));
 
 import {
@@ -118,7 +123,7 @@ function dogsView(movedUpFrom: ReadonlyMap<string, string>, pageRevision = 'firs
       byDay={renderActions => (
         <>
           <p>day view</p>
-          {renderActions('a')}
+          {renderActions(mocks.dayRow)}
         </>
       )}
       movedUpFromByEntryId={movedUpFrom}
@@ -135,6 +140,8 @@ describe('ShowDogEntries', () => {
     vi.setSystemTime(new Date('2030-10-01T12:00:00Z'));
     localStorage.clear();
     mocks.judges = {};
+    mocks.revealed = null;
+    mocks.dayRow = 'a';
   });
 
   afterEach(() => {
@@ -178,6 +185,55 @@ describe('ShowDogEntries', () => {
     await user.click(screen.getByRole('button', { name: /^Class a, Maggie.*open actions$/ }));
     expect(names()).toEqual(byDog);
     expect(byDog).toContain('Payment and receipt');
+  });
+
+  it.each(['By dog', 'By day'])('checks in the class and dog of the row tapped, %s', async view => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.setSystemTime(new Date('2030-10-26T12:00:00Z'));
+    mocks.dayRow = 'b';
+    const updateEntryCheckIn = vi.fn().mockResolvedValue(undefined);
+    setData(
+      [makeEntry('e1', 'Maggie', [makeClass('a')]), makeEntry('e2', 'Daisy', [makeClass('b')])],
+      { updateEntryCheckIn }
+    );
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: view }));
+    await user.click(screen.getByRole('button', { name: 'Check in Daisy for Class b' }));
+    expect(updateEntryCheckIn).toHaveBeenCalledTimes(1);
+    expect(updateEntryCheckIn).toHaveBeenCalledWith('e2', 'b', 'checked-in');
+  });
+
+  it.each(['By dog', 'By day'])('opens the result card of the row tapped, %s', async view => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    mocks.dayRow = 'b';
+    const scored = {
+      isScored: true,
+      resultStatus: 'qualified',
+      searchTimeSeconds: 38.5,
+      resultsReleasedAt: '2030-10-01T00:00:00Z',
+    } as Partial<EntryClass>;
+    setData([
+      makeEntry('e1', 'Maggie', [makeClass('a', scored)]),
+      makeEntry('e2', 'Daisy', [makeClass('b', scored)]),
+    ]);
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: view }));
+    const scope = view === 'By dog' ? within(card('Daisy')) : screen;
+    await user.click(scope.getByRole('button', { name: /result/i }));
+    expect(mocks.revealed).toMatchObject({ dogName: 'Daisy' });
+  });
+
+  it.each(['By dog', 'By day'])('reads again from the retry button, %s', async view => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const refreshEntries = vi.fn().mockResolvedValue(undefined);
+    setData([makeEntry('e1', 'Maggie', [makeClass('a')])], { isError: true, refreshEntries });
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: view }));
+    await user.click(screen.getByRole('button', { name: /try again/i }));
+    expect(refreshEntries).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the schedule and offers a retry under By day when the account read fails', async () => {

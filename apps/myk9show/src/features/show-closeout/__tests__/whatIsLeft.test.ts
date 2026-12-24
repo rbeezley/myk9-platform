@@ -265,7 +265,29 @@ describe('calculateWhatIsLeft: a show with more than one registry', () => {
     const left = calc([], { trials, submissions: [undone] });
 
     expect(line(left, 'akc-results-file')?.open).toBe(true);
-    expect(left.concerns).toContain('No result submission has been recorded for this show.');
+    expect(left.concerns).toContain(
+      'No AKC or UKC result submission has been recorded for this show.'
+    );
+  });
+
+  it('warns at close about the registry still unsent when another was sent (MYK9-3471)', () => {
+    const left = calc([], { trials, submissions: [{ status: 'sent', organization: 'AKC' }] });
+
+    expect(left.concernItems.filter(item => item.kind === 'no-submission')).toEqual([
+      { kind: 'no-submission', text: 'No UKC result submission has been recorded for this show.' },
+    ]);
+  });
+
+  it('says nothing at close once every registry was sent', () => {
+    const left = calc([], {
+      trials,
+      submissions: [
+        { status: 'sent', organization: 'AKC' },
+        { status: 'submitted', organization: 'UKC' },
+      ],
+    });
+
+    expect(left.concernItems.some(item => item.kind === 'no-submission')).toBe(false);
   });
 
   it('lets a submission that names no registry cover them all', () => {

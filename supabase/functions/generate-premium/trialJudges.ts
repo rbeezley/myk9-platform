@@ -73,7 +73,9 @@ export function formatResidence(
  * or level (such as "Detective") prints its name (MYK9-2248). Mirrors the app's
  * `formatPremiumClassLabel`, which this Deno function cannot import.
  */
-export function formatClassLabel(cls: PremiumTrialClassRow): string | null {
+export function formatClassLabel(
+  cls: Pick<PremiumTrialClassRow, 'name' | 'element' | 'level' | 'section'>
+): string | null {
   const base = [cls.element, cls.level].map(part => part?.trim()).filter(Boolean);
   const label = base.length === 2 ? base.join(' ') : cls.name?.trim() || base.join(' ');
   return label ? `${label}${cls.section ? ` ${cls.section}` : ''}` : null;

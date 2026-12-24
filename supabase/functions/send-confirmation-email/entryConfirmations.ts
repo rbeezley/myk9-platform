@@ -25,6 +25,7 @@
 // The quiet period: an entry is gathered only once it has gone CONFIRMATION_QUIET_MS without a
 // change, so an Accept the secretary undoes (or keeps editing) is not emailed.
 
+import { formatClassLabel } from '../generate-premium/trialJudges.ts';
 import { myShowsUrl } from '../_shared/exhibitorEmailDetails.ts';
 import { showPublicFacts } from '../_shared/showPublicFacts.ts';
 import { entryOwnerId } from '../_shared/exhibitorRecipient.ts';
@@ -131,8 +132,16 @@ export interface ConfirmationEntry {
     /** MYK9-2506: the email goes to this person, the dog's owner. */
     owner_id?: string | null;
   } | null;
-  class: { name: string | null; level: string | null; element: string | null } | null;
+  class: {
+    name: string | null;
+    level: string | null;
+    element: string | null;
+    section: string | null;
+  } | null;
 }
+
+/** The class embed both entry reads select (confirmation and reminder). */
+export const ENTRY_CLASS_EMBED = 'class:classes(name, level, element, section)';
 
 export interface ConfirmationRecipient {
   email: string | null;
@@ -301,6 +310,11 @@ function formatDateRange(start: string, end: string): string {
     : `${s.getUTCDate()} ${month(s)} to ${e.getUTCDate()} ${month(e)} ${e.getUTCFullYear()}`;
 }
 
+/** Numeric-aware, so "Trial 2" comes before "Trial 10". */
+function compareText(a: string | null | undefined, b: string | null | undefined): number {
+  return (a ?? '').localeCompare(b ?? '', 'en-US', { numeric: true });
+}
+
 function dogLabel(entry: ConfirmationEntry): string {
   return entry.dog?.call_name?.trim() || entry.dog?.name?.trim() || 'Your dog';
 }
@@ -337,9 +351,7 @@ export function buildConfirmationEmailData(args: {
 
   const keyed = args.entries.map(entry => {
     const trial = entry.trial_id ? trialById.get(entry.trial_id) : undefined;
-    const classLabel =
-      [entry.class?.level, entry.class?.element ?? entry.class?.name].filter(Boolean).join(' · ') ||
-      'Class';
+    const classLabel = (entry.class && formatClassLabel(entry.class)) || 'Class';
     const startTime = args.includeStartTimes ? trial?.planned_start_time?.trim() : '';
     const day = formatTrialDay(trial?.date ?? null);
     const run: ConfirmationEmailRunRow = {
@@ -349,9 +361,17 @@ export function buildConfirmationEmailData(args: {
       judgeName: (entry.class_id && judgeByClass.get(entry.class_id)) || 'To be announced',
       armband: entry.armband,
     };
-    return { run, sortKey: `${trial?.date ?? ''}|${dogLabel(entry)}|${classLabel}` };
+    return { run, trial, dog: dogLabel(entry), classLabel };
   });
-  keyed.sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
+  // By day, then trial order, then dog and class.
+  keyed.sort(
+    (a, b) =>
+      compareText(a.trial?.date, b.trial?.date) ||
+      compareText(a.trial?.trial_number, b.trial?.trial_number) ||
+      compareText(a.trial?.id, b.trial?.id) ||
+      compareText(a.dog, b.dog) ||
+      compareText(a.classLabel, b.classLabel)
+  );
   const runs = keyed.map(item => item.run);
 
   // MYK9-2635: the same club and venue the public page, the premium and the calendar print.

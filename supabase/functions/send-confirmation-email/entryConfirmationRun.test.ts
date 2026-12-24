@@ -36,7 +36,9 @@ describe('runEntryConfirmations (MYK9-1999)', () => {
   it('sends one email per exhibitor per show, not one per dog or class, and only once', async () => {
     const entries = [
       entry(),
-      entry({ class: { name: 'Novice Exterior', level: 'Novice', element: 'Exterior' } }),
+      entry({
+        class: { name: 'Novice Exterior', level: 'Novice', element: 'Exterior', section: null },
+      }),
       entry({
         dog_id: 'dog-juno',
         armband: '102',
@@ -364,7 +366,7 @@ describe('runEntryConfirmations (MYK9-1999)', () => {
       updated_at: '2026-11-20T10:02:00Z',
     });
     const ada2 = entry({
-      class: { name: 'Novice Exterior', level: 'Novice', element: 'Exterior' },
+      class: { name: 'Novice Exterior', level: 'Novice', element: 'Exterior', section: null },
       updated_at: '2026-11-20T10:03:00Z',
     });
     const entries = [ada1, bea1, bea2, ada2];

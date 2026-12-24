@@ -45,6 +45,7 @@ import {
   latestAcceptanceGenerations,
   type AcceptanceHistoryRow,
   showRegistry,
+  ENTRY_CLASS_EMBED,
   type ConfirmationEntry,
   type ConfirmationRecipient,
   type ConfirmationShow,
@@ -67,8 +68,7 @@ const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
 
 const SHOW_SELECT =
   'id, name, status, secretary_email, start_date, end_date, location, venue_name, address, city, state, zip_code, latitude, longitude, organization, clubs(name, logo_url, accent_color, authorized_at), confirmation_message, style, brand_color, accent_color, logo_url, experience_is_published, experience_published_style, experience_published_content, trials(id, name, trial_number, display_order, date, timezone, registry_id, planned_start_time, deleted_at)';
-const ENTRY_SELECT =
-  'id, show_id, trial_id, class_id, registration_id, handler_id, dog_id, armband, entry_fee, confirmation_email_status, dog:dogs(name, call_name, breed, sex, owner_id), class:classes(name, level, element)';
+const ENTRY_SELECT = `id, show_id, trial_id, class_id, registration_id, handler_id, dog_id, armband, entry_fee, confirmation_email_status, dog:dogs(name, call_name, breed, sex, owner_id), ${ENTRY_CLASS_EMBED}`;
 
 /** Asks send-registration-email to re-send a failed receipt, as the sweep caller (same secret). */
 async function resendReceipt(

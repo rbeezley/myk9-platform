@@ -125,7 +125,7 @@ export function readPrecacheAllowances(dir = PRECACHE_ALLOWANCE_DIR) {
 const ALLOWANCES = readPrecacheAllowances();
 
 export const BUDGETS = {
-  initialJsKb: 1030, // entry + eager (modulepreload) vendor chunks; MYK9-2584 measured 938.5 (was 1180.7) with the database client out of the landing page
+  initialJsKb: 820, // entry + eager (modulepreload) vendor chunks; MYK9-3455 measured 742 (was 938.9) with react-dom/server out of the React chunk
   initialCssKb: 325, // stylesheets linked from index.html
   maxChunkKb: 1345, // ceiling for any single JS chunk (today react-pdf, 1222.8 KB; router 1109.6 KB)
   // The router file holds the signed-in shell every signed-in page loads. It has its own ceiling,
@@ -192,6 +192,13 @@ export const BUDGETS = {
  * `check-bundle-budget.test.ts` fails if supabaseClient.ts stops using this wording.
  */
 export const ENV_MISSING_MARKER = 'Missing environment variable: VITE_';
+
+/**
+ * React's HTML renderer (`react-dom/server`, about 200 KB) keeps this export name in a built file.
+ * Only reports, labels, the setup sheet and the packets use it, so no file every visitor loads at
+ * startup, and not the signed-in shell, may carry it (MYK9-3455; vite-plugins/chunkLayout.ts).
+ */
+export const SERVER_RENDER_MARKER = 'renderToStaticMarkup';
 
 /**
  * Chunks the service worker does NOT download on a first visit (MYK9-2585): the site-admin pages.
@@ -460,7 +467,14 @@ export function collectBundleStats(distDir) {
   const builtNames = new Set(scriptChunks.map(chunk => chunkName(chunk.file)));
   const onDemandMissing = ON_DEMAND_CHUNKS.filter(name => !builtNames.has(name));
 
+  const routerChunk =
+    allChunks.find(c => /(^|[\\/])router-[^\\/]*\.js$/.test(c.file)) ?? null;
+  const startupFiles = [...initialJs, ...(routerChunk ? [routerChunk.file] : [])];
+
   return {
+    serverRenderStartupFiles: startupFiles.filter(file =>
+      fs.readFileSync(path.join(distDir, file), 'utf8').includes(SERVER_RENDER_MARKER)
+    ),
     builtWithoutEnvironmentFiles: scriptChunks
       .filter(chunk => chunk.source.includes(ENV_MISSING_MARKER))
       .map(chunk => chunk.file),
@@ -474,7 +488,7 @@ export function collectBundleStats(distDir) {
     initialJsFiles: initialJs.map(f => ({ file: f, kb: sizeKb(f) })),
     initialCssFiles: initialCss.map(f => ({ file: f, kb: sizeKb(f) })),
     largestChunk: allChunks[0] ?? { file: '(none)', kb: 0 },
-    routerChunk: allChunks.find(c => /(^|[\\/])router-[^\\/]*\.js$/.test(c.file)) ?? null,
+    routerChunk,
     chunkCount: allChunks.length,
   };
 }
@@ -525,6 +539,15 @@ export function evaluateBudgets(stats, budgets = BUDGETS) {
       metric: `Router chunk (${stats.routerChunk.file})`,
       actual: stats.routerChunk.kb,
       budget: budgets.routerChunkKb,
+    });
+  }
+  for (const file of stats.serverRenderStartupFiles ?? []) {
+    violations.push({
+      metric: 'HTML renderer in a startup file',
+      actual: 1,
+      budget: 0,
+      file,
+      message: `${file} carries react-dom/server, which only reports and printing need. Keep it out of the vendor rule in vite-plugins/chunkLayout.ts and import it only from pages that load on demand.`,
     });
   }
   violations.push(...evaluatePdfChunkImports(stats.pdfStaticImports ?? []));

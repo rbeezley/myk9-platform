@@ -7,6 +7,8 @@ export interface BundleStats {
   initialJsFiles?: Array<{ file: string; kb: number }>;
   initialCssFiles?: Array<{ file: string; kb: number }>;
   chunkCount?: number;
+  /** Startup files (and the router) carrying react-dom/server (must be empty). */
+  serverRenderStartupFiles?: string[];
   /** Chunks carrying the missing-variable throw; any entry means the build is not the app. */
   builtWithoutEnvironmentFiles?: string[];
   pdfChunkFiles?: string[];
@@ -52,6 +54,7 @@ export interface BudgetViolation {
 
 export const BUDGETS: BundleBudgets;
 export const ENV_MISSING_MARKER: string;
+export const SERVER_RENDER_MARKER: string;
 export const ON_DEMAND_CHUNKS: string[];
 export const PDF_CHUNK_MARKERS: Array<{ kind: string; marker: string }>;
 export const PDF_CHUNK_POLICY: PdfChunkPolicy;

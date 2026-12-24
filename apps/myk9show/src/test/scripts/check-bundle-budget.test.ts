@@ -12,6 +12,7 @@ import {
   readPrecacheAllowances,
   ON_DEMAND_CHUNKS,
   PDF_CHUNK_POLICY,
+  SERVER_RENDER_MARKER,
   chunkName,
   evaluateBudgets,
   evaluatePdfChunkImports,
@@ -23,7 +24,7 @@ import {
 
 describe('check-bundle-budget — evaluateBudgets', () => {
   const within = {
-    initialJsKb: 1000,
+    initialJsKb: 700,
     initialCssKb: 290,
     largestChunk: { file: 'vendor.js', kb: 1200 },
   };
@@ -360,7 +361,7 @@ describe('check-bundle-budget — PDF renderer chunks stay off the static path',
 // while production shipped 2,240 KB), so a build that carries the throw must fail outright.
 describe('check-bundle-budget — the build measured must be the app', () => {
   const within = {
-    initialJsKb: 1000,
+    initialJsKb: 700,
     initialCssKb: 290,
     largestChunk: { file: 'vendor.js', kb: 1200 },
   };
@@ -440,7 +441,7 @@ describe('check-bundle-budget — initial-load ceilings', () => {
   // MYK9-2140 moved the signed-in app out of the startup file. A change that puts it back
   // has to raise these on purpose, here, where a reviewer sees it.
   it('pins the initial-load ceilings', () => {
-    expect(BUDGETS.initialJsKb).toBe(1030);
+    expect(BUDGETS.initialJsKb).toBe(820);
     expect(BUDGETS.maxChunkKb).toBe(1345);
     expect(BUDGETS.routerChunkKb).toBe(1210);
   });
@@ -448,7 +449,7 @@ describe('check-bundle-budget — initial-load ceilings', () => {
 
 describe('check-bundle-budget — precache rules', () => {
   const within = {
-    initialJsKb: 1000,
+    initialJsKb: 700,
     initialCssKb: 290,
     largestChunk: { file: 'vendor.js', kb: 1200 },
     precacheTotalKb: 9000,
@@ -730,5 +731,43 @@ describe('check-bundle-budget — on-demand chunks', () => {
     expect(
       findOnDemandStaticImports([onDemand, page, card], ['clubWaiverLibrary', 'ClubWaiversCard'])
     ).toEqual([]);
+  });
+});
+
+// MYK9-3455: React's HTML renderer is for reports and labels, which load on demand. A rule that
+// files it with react-dom puts about 200 KB back on every visitor's first load.
+describe('check-bundle-budget — the HTML renderer stays out of startup', () => {
+  const build = (holder: string) => {
+    const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-ssr-'));
+    fs.mkdirSync(path.join(dist, 'assets/scripts'), { recursive: true });
+    for (const name of ['index-A.js', 'vendor-react-dom-B.js', 'router-C.js', 'ReportsPage-D.js']) {
+      const source = name === holder ? `e.${SERVER_RENDER_MARKER}=t` : 'export {}';
+      fs.writeFileSync(path.join(dist, 'assets/scripts', name), source);
+    }
+    fs.writeFileSync(
+      path.join(dist, 'index.html'),
+      `<script type="module" src="/assets/scripts/index-A.js"></script>
+       <link rel="modulepreload" href="/assets/scripts/vendor-react-dom-B.js">`
+    );
+    return dist;
+  };
+
+  const violationsFor = (holder: string) => {
+    const dist = build(holder);
+    try {
+      return evaluateBudgets(collectBundleStats(dist), BUDGETS).filter(
+        v => v.metric === 'HTML renderer in a startup file'
+      );
+    } finally {
+      fs.rmSync(dist, { recursive: true, force: true });
+    }
+  };
+
+  it.each(['vendor-react-dom-B.js', 'router-C.js'])('fails when %s carries it', holder => {
+    expect(violationsFor(holder).map(v => v.file)).toEqual([`assets/scripts/${holder}`]);
+  });
+
+  it('allows it in a page that loads on demand', () => {
+    expect(violationsFor('ReportsPage-D.js')).toEqual([]);
   });
 });

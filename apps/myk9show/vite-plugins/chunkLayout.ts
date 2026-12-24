@@ -22,11 +22,19 @@ function packageName(id: string): string | null {
   return scope?.startsWith('@') ? `${scope}/${name}` : (scope ?? null);
 }
 
+/**
+ * MYK9-3455: React's HTML renderer ships inside the react-dom package but only reports, labels,
+ * the setup sheet and the packets use it, so it must not travel with React on every first load.
+ * scripts/check-bundle-budget.js holds this on the built output.
+ */
+const HTML_RENDERER = /\/node_modules\/react-dom\/(server[.\w-]*\.js|cjs\/react-dom-server)/;
+
 export function manualChunks(id: string): string | undefined {
   // Both are needed by vendor and app chunks alike, so they cannot live in either.
   if (id.includes('vite/preload-helper') || id.includes('commonjsHelpers')) {
     return 'runtime-helpers';
   }
+  if (HTML_RENDERER.test(id)) return undefined;
   const pkg = packageName(id);
   if (pkg && ['react', 'react-dom', 'scheduler'].includes(pkg)) return 'vendor-react-dom';
   if (pkg?.startsWith('@supabase')) return 'vendor-supabase';

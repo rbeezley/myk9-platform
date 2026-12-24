@@ -310,6 +310,17 @@ describe('buildShowResults, classes that did not run (MYK9-3433 step 6)', () => 
     ]);
   });
 
+  it('carries the recorded faults, and none when there were none', () => {
+    const rows =
+      build([
+        dogRow('hazel', 'Hazel', [
+          makeClass({ id: 'f1', classId: 'f1', ...released, totalFaults: 2 }),
+          makeClass({ id: 'f2', classId: 'f2', ...released, totalFaults: 0 }),
+        ]),
+      ])?.dogs[0]?.rows ?? [];
+    expect(rows.map(row => row.faults)).toEqual([2, undefined]);
+  });
+
   it('keeps an opened result card on the row', () => {
     const rows = [dogRow('hazel', 'Hazel', [makeClass(released)])];
     const unseen = build(rows, AFTER, new Set(), true)?.dogs[0]?.rows[0]?.state;

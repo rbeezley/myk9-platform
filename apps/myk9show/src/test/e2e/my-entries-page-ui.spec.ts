@@ -152,6 +152,8 @@ test.describe('My Shows Page - No filter strip (MYK9-3433)', () => {
     }
     const past = pastShowsToggle(page);
     await expect(past).toBeVisible();
+    // The fixture has exactly one finished show.
+    await expect(past).toHaveAccessibleName(/^1 show\b/);
     if ((await past.getAttribute('aria-expanded')) !== 'true') await past.click();
     await expect(list.getByText(FIXTURE_PAST_SHOW_NAME, { exact: true }).first()).toBeVisible();
   });

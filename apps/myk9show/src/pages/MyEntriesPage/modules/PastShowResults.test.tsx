@@ -152,4 +152,31 @@ describe('PastShowResults (MYK9-3433 step 6)', () => {
     expect(rows[1]).toHaveTextContent('Refunded');
     expect(screen.getAllByText(/^Refunded/)).toHaveLength(2);
   });
+
+  it('shows the faults beside a result, as the class row did', () => {
+    const base = model();
+    const hazel = base.dogs[0]!;
+    render(
+      <PastShowResults
+        results={{
+          ...base,
+          dogs: [
+            {
+              ...hazel,
+              rows: [
+                { ...hazel.rows[1]!, faults: 2 },
+                { ...hazel.rows[0]!, faults: 1 },
+              ],
+            },
+          ],
+        }}
+        onResultRevealClick={vi.fn()}
+        refunds={{}}
+        classRefunds={{}}
+      />
+    );
+    const rows = screen.getAllByTestId('past-result-row');
+    expect(rows[0]).toHaveTextContent('Did not qualifyPreliminary2 faults');
+    expect(rows[1]).toHaveTextContent('1 fault');
+  });
 });

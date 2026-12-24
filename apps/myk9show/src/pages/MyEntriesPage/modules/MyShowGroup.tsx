@@ -36,6 +36,7 @@ import { MyShowRowTrigger } from './MyShowRowTrigger';
 import { MyShowRowLinks } from './MyShowRowLinks';
 import { MyShowDogCard } from './MyShowDogCard';
 import { MyShowRowDogs } from './MyShowRowDogs';
+import { PastShowLinks } from './PastShowResults';
 import { findResultsPromptTarget } from './firstResultsPromptClass';
 import { isOpenOfferOnly } from './ownEntryVisibility';
 import { ShowStatusLine } from './ShowStatusLine';
@@ -360,8 +361,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
           />
         )}
 
-        {/* An opened row: each dog in one line, or a past show's results; class tools live on the
-            show page. A show whose page cannot open keeps the full cards. */}
+        {/* Opened: one line per dog or a past show's results; else full cards (and past links). */}
         {compactDogs ? (
           <MyShowRowDogs
             group={group}
@@ -373,45 +373,48 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
             onResultRevealClick={onResultRevealClick}
           />
         ) : (
-          <ul className="space-y-4">
-            {dogs.map(dog => (
-              <li key={dog.dogId}>
-                <MyShowDogCard
-                  dog={dog}
-                  allOrders={allOrders}
-                  judgeByClassId={judgeByClassId}
-                  paperClassIds={paperClassIds}
-                  ordersById={ordersById}
-                  checkInContext={checkInContext}
-                  isShowCancelled={group.isShowCancelled}
-                  showTrialNumber={showTrialNumber}
-                  showId={group.showId}
-                  refundNote={refunds[dog.dogId]}
-                  classRefunds={classRefunds}
-                  moneyUnknown={moneyUnknown}
-                  isPendingReview={
-                    !isPastShow &&
-                    !isOpenOfferOnly(dog.classes) &&
-                    dog.entryStatus === EntryStatus.PENDING &&
-                    (dog.entryStatusKind ?? 'pending') === 'pending'
-                  }
-                  seenResultReleaseKeys={seenResultReleaseKeys}
-                  dayCheckInInPanel={dayCheckInInPanel}
-                  onCheckInDay={onCheckInDay}
-                  onOpenCheckIn={onOpenCheckIn}
-                  editableOrderIds={editableOrderIds}
-                  onEditEntry={order => onOpenEdit([order])}
-                  // The show id lives on the GROUP, not the class row, so the target is assembled
-                  // here, rather than threading a showId prop through every card and row.
-                  onLeaveClass={(leavingDog, cls, classWhen) =>
-                    onLeaveClass(leaveClassTarget(leavingDog, cls, classWhen, group.showId))
-                  }
-                  onClassChanged={onClassChanged}
-                  onResultRevealClick={onResultRevealClick}
-                />
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="space-y-4">
+              {dogs.map(dog => (
+                <li key={dog.dogId}>
+                  <MyShowDogCard
+                    dog={dog}
+                    allOrders={allOrders}
+                    judgeByClassId={judgeByClassId}
+                    paperClassIds={paperClassIds}
+                    ordersById={ordersById}
+                    checkInContext={checkInContext}
+                    isShowCancelled={group.isShowCancelled}
+                    showTrialNumber={showTrialNumber}
+                    showId={group.showId}
+                    refundNote={refunds[dog.dogId]}
+                    classRefunds={classRefunds}
+                    moneyUnknown={moneyUnknown}
+                    isPendingReview={
+                      !isPastShow &&
+                      !isOpenOfferOnly(dog.classes) &&
+                      dog.entryStatus === EntryStatus.PENDING &&
+                      (dog.entryStatusKind ?? 'pending') === 'pending'
+                    }
+                    seenResultReleaseKeys={seenResultReleaseKeys}
+                    dayCheckInInPanel={dayCheckInInPanel}
+                    onCheckInDay={onCheckInDay}
+                    onOpenCheckIn={onOpenCheckIn}
+                    editableOrderIds={editableOrderIds}
+                    onEditEntry={order => onOpenEdit([order])}
+                    // The show id lives on the GROUP, not the class row, so the target is assembled
+                    // here, rather than threading a showId prop through every card and row.
+                    onLeaveClass={(leavingDog, cls, classWhen) =>
+                      onLeaveClass(leaveClassTarget(leavingDog, cls, classWhen, group.showId))
+                    }
+                    onClassChanged={onClassChanged}
+                    onResultRevealClick={onResultRevealClick}
+                  />
+                </li>
+              ))}
+            </ul>
+            {isPastShow && <PastShowLinks showId={group.showId} dogs={dogs} />}
+          </>
         )}
       </div>
     </>

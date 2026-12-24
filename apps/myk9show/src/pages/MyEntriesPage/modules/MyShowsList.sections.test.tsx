@@ -228,6 +228,25 @@ describe('MyShowsList sections', () => {
     expect(screen.getByRole('button', { name: /^Options for Biscuit/ })).toBeInTheDocument();
   });
 
+  it('keeps result links beside the full cards of a past show for a viewer who manages shows', () => {
+    renderList('/exhibitor/entries', {
+      filteredEntries: toOrders([
+        showRow('past', 'Prairie Past Trial', 'Pepper', '2026-09-12', '2026-09-13'),
+      ]),
+      viewerManagesShows: true,
+    });
+
+    expect(screen.queryByTestId('past-show-results')).not.toBeInTheDocument();
+    const links = screen.getByTestId('past-show-links');
+    expect(within(links).getByRole('link', { name: 'Pepper\u2019s record' })).toHaveAttribute(
+      'href',
+      '/dogs/dog-Pepper'
+    );
+    expect(
+      within(links).getByRole('link', { name: 'All results for this show in Ringside' })
+    ).toHaveAttribute('href', '/at-show/show-past');
+  });
+
   it('keeps the full card when a class already runs today in its trial zone', () => {
     // 17:00 UTC is already the next morning on Kiritimati (UTC+14): the browser still files the
     // show as upcoming, but its class runs today where the trial is.

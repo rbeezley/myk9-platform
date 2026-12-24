@@ -40,6 +40,8 @@ export interface ShowResultRow {
   when: string;
   /** The class's own status ("qualified", "nq"), for the Past shows count. */
   resultStatus: string | null;
+  /** Faults the judge recorded, when any, shown beside the result as the class row did. */
+  faults?: number | undefined;
   state: ShowResultState;
 }
 
@@ -139,6 +141,7 @@ function buildDogs(
           .filter(Boolean)
           .join(' · '),
         resultStatus: cls.resultStatus ?? null,
+        faults: cls.totalFaults != null && cls.totalFaults > 0 ? cls.totalFaults : undefined,
         state: rowState(cls, ctx, () =>
           classResultState(
             cls,

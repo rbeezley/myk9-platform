@@ -408,6 +408,10 @@ export function useAuth() {
     }
     await dropSignedOutDevicePush();
     await replicatedClassesTable.clearCachedHideCounts();
+    // MYK9-3511: a failure here must not block sign-out; the wizard also checks the owner.
+    await import('@/store/wizardStore.owner')
+      .then(m => m.clearWizardDraft())
+      .catch(error => console.error('Could not clear the unfinished show draft:', error));
     // Appearance cache holds the signed-out user's per-user preferences;
     // clear it so the next user on this browser doesn't inherit them.
     clearAppearanceCache();

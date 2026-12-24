@@ -20,6 +20,11 @@ let capturedOnCreated:
     ) => void)
   | undefined;
 
+// These tests are about the wizard itself; draft ownership is ShowCreationWizardPage.draftOwner.
+vi.mock('@/pages/secretary/ShowCreationWizard/useOwnedWizardDraft', () => ({
+  useOwnedWizardDraft: () => true,
+}));
+
 vi.mock('@/pages/secretary/ShowCreationWizard/useShowCreationWizardActions', () => ({
   useShowCreationWizardActions: (opts: {
     onCreated?: (

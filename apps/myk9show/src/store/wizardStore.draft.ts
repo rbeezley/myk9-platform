@@ -4,6 +4,7 @@ import type { WizardState } from './wizardStore';
 /** The part of the wizard that is written to this device: the resumable draft. */
 export type PersistedWizardDraft = Pick<
   WizardState,
+  | 'ownerId'
   | 'currentStep'
   | 'completedSteps'
   | 'lastSaved'
@@ -21,6 +22,7 @@ export type PersistedWizardDraft = Pick<
 
 export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
   return {
+    ownerId: state.ownerId ?? null,
     currentStep: state.currentStep,
     completedSteps: state.completedSteps,
     lastSaved: state.lastSaved,

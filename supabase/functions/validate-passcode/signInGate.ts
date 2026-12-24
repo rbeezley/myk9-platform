@@ -39,7 +39,15 @@ export function parseDeviceId(value: unknown): string | null {
 function describeWait(seconds: number): string {
   const minutes = Math.max(1, Math.ceil(seconds / 60));
   if (minutes < 90) return minutes === 1 ? '1 minute' : `${minutes} minutes`;
-  return `${Math.ceil(minutes / 60)} hours`;
+  return hoursAndMinutes(minutes);
+}
+
+function hoursAndMinutes(total: number): string {
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  const whole = hours === 1 ? '1 hour' : `${hours} hours`;
+  if (minutes === 0) return whole;
+  return `${whole} ${minutes === 1 ? '1 minute' : `${minutes} minutes`}`;
 }
 
 export function blockedMessage(scope: 'device' | 'network', seconds: number): string {

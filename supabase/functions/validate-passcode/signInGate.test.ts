@@ -123,6 +123,7 @@ describe('blockedMessage', () => {
     [30, '1 minute'],
     [600, '10 minutes'],
     [23 * 3600, '23 hours'],
+    [121 * 60, '2 hours 1 minute'],
   ])('states a wait of %i seconds as %s', (seconds, wait) => {
     expect(blockedMessage('device', seconds)).toContain(wait);
   });

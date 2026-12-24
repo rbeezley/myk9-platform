@@ -75,6 +75,13 @@ describe('SignInPauseNotice', () => {
     expect(success).not.toHaveBeenCalled();
   });
 
+  it('states a long pause to the minute', async () => {
+    invoke.mockResolvedValue(reply({ paused: true, retryAfterSeconds: 121 * 60, liftsLeft: 3 }));
+    render(<SignInPauseNotice showId="show-1" />);
+
+    expect(await screen.findByText(/about 2 hours 1 minute\b/)).toBeInTheDocument();
+  });
+
   it('offers no button when no lifts are available', async () => {
     invoke.mockResolvedValue(reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 0 }));
 

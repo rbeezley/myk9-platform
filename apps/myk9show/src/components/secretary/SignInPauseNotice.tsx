@@ -25,8 +25,12 @@ async function callPause(action: 'pause-status' | 'lift-pause', showId: string) 
 
 function waitText(seconds: number) {
   const minutes = Math.max(1, Math.ceil(seconds / 60));
-  if (minutes >= 90) return `about ${Math.ceil(minutes / 60)} hours`;
-  return minutes === 1 ? 'about 1 minute' : `about ${minutes} minutes`;
+  if (minutes < 90) return minutes === 1 ? 'about 1 minute' : `about ${minutes} minutes`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const whole = hours === 1 ? '1 hour' : `${hours} hours`;
+  if (rest === 0) return `about ${whole}`;
+  return `about ${whole} ${rest === 1 ? '1 minute' : `${rest} minutes`}`;
 }
 
 /**

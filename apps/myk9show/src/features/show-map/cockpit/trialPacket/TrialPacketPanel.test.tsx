@@ -141,7 +141,7 @@ describe('TrialPacketPanel', () => {
     ['off on the show', false, undefined, false],
     ['turned off in Edit show, ahead of the show snapshot', true, false, false],
   ])(
-    'the Saved copy section follows the Paper fallback packet switch: %s',
+    'the Saved copy section follows the Emailed before-trial packet switch: %s',
     async (_, snap, live, shown) => {
       mocks.show = { ...SHOW, usesPaperPacket: snap };
       if (live !== undefined) {

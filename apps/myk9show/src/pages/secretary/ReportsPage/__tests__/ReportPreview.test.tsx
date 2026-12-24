@@ -487,7 +487,7 @@ describe('ReportPreview', () => {
 
     it('shows an inline error with a retry when the PDF renderer throws', async () => {
       const buildPdf = vi.fn(() => {
-        throw new Error('Emergency packet is too large to upload.');
+        throw new Error('Before-trial packet is too large to upload.');
       });
       getReportById('check-in-sheet')!.buildPdf = buildPdf;
 
@@ -509,7 +509,7 @@ describe('ReportPreview', () => {
       );
 
       const alert = await screen.findByRole('alert');
-      expect(alert).toHaveTextContent('Emergency packet is too large to upload.');
+      expect(alert).toHaveTextContent('Before-trial packet is too large to upload.');
       expect(buildPdf).toHaveBeenCalledTimes(1);
 
       const retry = screen.getByRole('button', { name: 'Try again' });

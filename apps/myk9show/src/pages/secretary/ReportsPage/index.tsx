@@ -3,11 +3,14 @@ import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useReportData } from '@/hooks/queries/useReportData';
 import { getReportById } from '@/lib/reports/reportRegistry';
+import { BEFORE_TRIAL_PACKET_REPORT_ID } from '@/lib/reports/beforeTrialPacketReport';
+import { resolveInitialReportId, resolveInitialReportScope } from './initialReport';
+import { BeforeTrialPacketCard } from './BeforeTrialPacketCard';
 import { useFollowReportNavigation } from './useFollowReportNavigation';
 import { ReportControlsBar } from './ReportControlsBar';
 import { ReportPicker } from './ReportPicker';
 import { SelectedReportHeader } from './SelectedReportHeader';
-import { nonEmptyParam, requestedReportParam, useFinancialView } from './useFinancialView';
+import { requestedReportParam, useFinancialView } from './useFinancialView';
 import { useReportFavorites } from './useReportFavorites';
 import { useReportPane } from './useReportPane';
 import { useReportPrintAction } from './useReportPrintAction';
@@ -43,31 +46,10 @@ import { TrialFinancialsCard } from './TrialFinancialsCard';
 import { isReportForeignToScope } from './reportScopedRegistries';
 import { officialFormJudgeBlock } from './reportJudgeGate';
 
-const DEFAULT_REPORT_ID = 'check-in-sheet';
-
-export interface InitialReportScope {
-  trialId: string;
-  classId: string;
-  dogId: string;
-}
-
-// Exported for unit testing — keeps the deep-link logic verifiable without
-// asserting against shadcn SelectValue render internals.
+// Exported for unit testing; they live in initialReport.ts.
 // eslint-disable-next-line react-refresh/only-export-components
-export function resolveInitialReportId(queryParam: string | null): string {
-  if (!queryParam) return DEFAULT_REPORT_ID;
-  const candidate = getReportById(queryParam);
-  return candidate?.enabled ? queryParam : DEFAULT_REPORT_ID;
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function resolveInitialReportScope(params: URLSearchParams): InitialReportScope {
-  return {
-    trialId: nonEmptyParam(params, 'trialId') ?? 'all',
-    classId: nonEmptyParam(params, 'classId') ?? 'all',
-    dogId: nonEmptyParam(params, 'dogId') ?? 'all',
-  };
-}
+export { resolveInitialReportId, resolveInitialReportScope };
+export type { InitialReportScope } from './initialReport';
 
 export default function ReportsPage() {
   const params = useParams<{ showId?: string; id?: string }>();
@@ -89,6 +71,7 @@ export default function ReportsPage() {
   const { financialView, setFinancialView, financialsTrialId, setFinancialsTrialId, ...financial } =
     useFinancialView(searchParams);
   const isTrialFeesView = reportType === 'financial-report' && financialView === 'trial';
+  const isPacketView = reportType === BEFORE_TRIAL_PACKET_REPORT_ID;
   const { user } = useAuthContext();
   const favorites = useReportFavorites(user?.id);
   const isDesktop = useMediaQuery('(min-width: 1024px)');
@@ -336,6 +319,7 @@ export default function ReportsPage() {
   const scopeParts =
     report &&
     !isTrialFeesView &&
+    !isPacketView &&
     reportType !== 'armband-labels' &&
     !isForeignReport &&
     !hasNoTrialsToPrint &&
@@ -418,8 +402,17 @@ export default function ReportsPage() {
               onPickTrial={setFinancialsTrialId}
             />
           )}
+          {isPacketView && (
+            <BeforeTrialPacketCard
+              showId={linkShowId}
+              visible={isDesktop || pane.showing === 'report'}
+            />
+          )}
           {/* Hidden, not unmounted, behind the trial view: switching back keeps the built preview. */}
-          <div className={cn(isTrialFeesView && 'hidden')} data-testid="report-workspace">
+          <div
+            className={cn((isTrialFeesView || isPacketView) && 'hidden')}
+            data-testid="report-workspace"
+          >
             <ReportPrintStatus
               hasDescriptor={Boolean(paperworkDescriptor)}
               isChecking={printStatusChecking}

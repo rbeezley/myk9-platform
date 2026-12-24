@@ -23,7 +23,13 @@ export const EVERYDAY_GROUPS: readonly EverydayGroupSpec[] = [
     id: 'before',
     label: 'Before',
     nowPhase: 'before',
-    reportIds: ['show-catalog', 'armband-labels', 'judges-schedule', 'show-flyer'],
+    reportIds: [
+      'before-trial-packet',
+      'show-catalog',
+      'armband-labels',
+      'judges-schedule',
+      'show-flyer',
+    ],
   },
   {
     id: 'during',

@@ -8932,7 +8932,7 @@
         "Officials",
         "OpenStreetMap",
         "Override this show’s withdrawal refund policy. Leave blank to inherit the club default. Shown to exhibitors before they pay.",
-        "Paper fallback packet",
+        "Emailed before-trial packet",
         "Password",
         "Pin confirmed — this show appears on the Find Shows map.",
         "Policy notes (optional)",

@@ -91,7 +91,7 @@ export async function deliverEmergencyTrialPacket(
   if (uploadError) {
     // The bucket also refuses a club myK9Show has not approved (MYK9-3435).
     throw new Error(
-      'Could not store the emergency packet. Check the connection, and that myK9Show has approved this club, then try again.'
+      'Could not store the before-trial packet. Check the connection, and that myK9Show has approved this club, then try again.'
     );
   }
 

@@ -7,12 +7,7 @@ import {
   ALLOW_PRODUCTION_FIXTURE_SIGN_IN,
   bundleFilesNamingProduction,
 } from '../../productionFixtureGuard';
-import {
-  OUTBOUND_PROBE,
-  captureStartProblem,
-  probeOutbound,
-  serveFontsFrom,
-} from '../helpers/landingCapture';
+import { OUTBOUND_PROBE, captureStartProblem, probeOutbound } from '../helpers/landingCapture';
 import { signIn } from '../helpers/testUsers';
 import { signInAsSecretary } from '../uat/shared/auth';
 import { holdWebSockets, proveSocketHold } from './captureKit';
@@ -133,7 +128,7 @@ async function reloadUntilVisible(page: Page, target: Locator, tries = 8) {
   }
 }
 
-/** The captures are set in the app's own fonts, served from the job's downloaded copy. */
+/** The captures are set in the app's own fonts, which the build carries. */
 async function expectAppFont(page: Page) {
   // `document.fonts.check` is true when no face is registered at all, so ask for a face of
   // the app's body font that has really loaded.
@@ -167,8 +162,6 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
   baseURL,
 }) => {
   test.setTimeout(420_000);
-  const fontsDir = process.env.CAPTURE_FONTS_DIR;
-  if (!fontsDir) throw new Error('CAPTURE_FONTS_DIR is not set');
   if (!process.env.CAPTURE_OUT_DIR) throw new Error('CAPTURE_OUT_DIR is not set');
   if (existsSync(IMG_DIR)) {
     throw new Error(`${IMG_DIR} already exists; the capture writes to an empty folder`);
@@ -183,7 +176,6 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
     stdio: ['ignore', 'ignore', 'inherit'],
   });
 
-  await serveFontsFrom(context, fontsDir);
   const heldPhoneSockets = await holdWebSockets(context);
   // The secretary's desktop is a second browser context, so everything the first one is
   // given is given to it as well, before it opens a page.
@@ -193,7 +185,6 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
     deviceScaleFactor: SCALE,
     serviceWorkers: 'block',
   });
-  await serveFontsFrom(deskContext, fontsDir);
   const heldDeskSockets = await holdWebSockets(deskContext);
   const desk = await deskContext.newPage();
 
@@ -287,6 +278,11 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
       const cards = page.locator('.myk9-record-card');
       await reloadUntilVisible(page, cards.first());
       await expect(cards).toHaveCount(3);
+      // Upcoming shows loads on its own request. Until it is in, it is shorter, and the Results card
+      // under it moves down after the scroll below.
+      await expect(
+        page.getByRole('region', { name: 'Upcoming shows' }).getByText(/upcoming on myK9Show/)
+      ).toBeVisible({ timeout: 30_000 });
       await expectAppFont(page);
       // The dog's Overview, above the picture and out of it, names its owner by account address.
       const results = page.locator('.myk9-section-card').filter({ has: heading });

@@ -19,6 +19,7 @@ import type { EntryStatus, EntryStatusInfo } from '@/utils/entryStatusUtils';
 import type { Show } from '@/types/show-types';
 import { showHeroParent } from './showHeroParent';
 import { showHeaderAccent } from './showHeaderAccent';
+import { ExhibitorStateCard } from './ExhibitorStateCard';
 import { ExhibitorTabs } from './ExhibitorTabs';
 import { showTakesVolunteerOffers } from './VolunteerOfferBar';
 import { ExhibitorHeaderMenu, VolunteerOfferNote } from './ExhibitorHeaderMenu';
@@ -159,6 +160,10 @@ export function ShowExhibitorView({
         <p data-testid="closed-message" className="mt-2 text-sm text-muted-foreground">
           {entryStatus.description}
         </p>
+      )}
+
+      {!isManagementSection && !isWaitingForEntryDefault && tabs.isAuthenticated && (
+        <ExhibitorStateCard show={show} trials={tabs.trials} canEnter={entryStatus.canEnter} />
       )}
 
       {isManagementSection ? (

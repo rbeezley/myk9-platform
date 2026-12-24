@@ -16,6 +16,7 @@ import {
 } from './swOnDemandChunks';
 import { OFFLINE_SHELL_ALLOWLIST, loadRingsideNavigation } from './ringsideNavigation';
 import { VENUE_DISPLAY_HELD_TAG, presentPush } from './swVenueDisplay';
+import { APP_FONT_CACHE, cacheableFontResponse, isAppFontRequest } from './swFonts';
 
 type ChunkCachePlugin = NonNullable<
   NonNullable<ConstructorParameters<typeof CacheFirst>[0]>['plugins']
@@ -38,6 +39,16 @@ precacheAndRoute(precacheManifest);
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/pdf/'),
   new CacheFirst({ cacheName: 'registry-form-pdfs' })
+);
+
+// The body font is precached. The app's other fonts (numbers, headings, accented letters) are stored
+// on first use, so a page a device has shown before looks the same with no signal (MYK9-3450).
+registerRoute(
+  ({ url, sameOrigin }) => isAppFontRequest(url, sameOrigin),
+  new CacheFirst({
+    cacheName: APP_FONT_CACHE,
+    plugins: [{ cacheWillUpdate: async ({ response }) => cacheableFontResponse(response) }],
+  })
 );
 
 // Script chunks that are not precached (the site-admin pages, MYK9-2585) are stored the first time a

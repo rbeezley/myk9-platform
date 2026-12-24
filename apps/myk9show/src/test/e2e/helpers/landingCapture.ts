@@ -1,13 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
-import { join } from 'node:path';
-import type { BrowserContext } from '@playwright/test';
 
 // What the landing capture (capture/landingRingCapture.spec.ts, MYK9-2181) needs besides the
 // e2e suite's own helpers. The capture is safe by where it runs, not by sorting its requests:
 // the database is the job's own and is thrown away, and the job closes the outbound network
-// for the capture's processes. These helpers prove that closure and stand in for the one
-// thing a closed network takes away from the page, its web fonts.
+// for the capture's processes. These helpers prove that closure.
 
 /**
  * A host the runner can reach when its network is open, so "refused" means the network is
@@ -104,54 +100,4 @@ export function captureStartProblem(start: CaptureStart): string | null {
     return `The served bundle was built against the production project (${start.bundleFilesNamingProduction} file(s) name it). Rebuild against the isolated stack.`;
   }
   return outboundProblem('refused', start.outbound);
-}
-
-// --- Fonts ---------------------------------------------------------------------------------
-
-const FONT_CSS_HOST = 'fonts.googleapis.com';
-const FONT_FILE_HOST = 'fonts.gstatic.com';
-export const FONT_STYLESHEET_FILE = 'fonts.css';
-export const FONT_MANIFEST_FILE = 'manifest.json';
-
-/** The Google Fonts stylesheet index.html links, with HTML entities undone. */
-export function fontStylesheetUrl(indexHtml: string): string {
-  const href = indexHtml.match(/href="(https:\/\/fonts\.googleapis\.com\/css2[^"]+)"/)?.[1];
-  if (!href) throw new Error('index.html links no fonts.googleapis.com stylesheet');
-  return href.replaceAll('&amp;', '&');
-}
-
-/** Every font file a Google Fonts stylesheet names, once each. */
-export function fontFileUrls(css: string): string[] {
-  const urls = [...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g)].map(
-    match => match[1] ?? ''
-  );
-  return [...new Set(urls)];
-}
-
-/**
- * Answer the page's font requests from files the job downloaded before it closed the
- * network (capture/downloadFonts.ts), so the captures are set in the app's own
- * fonts. A font file the stylesheet did not name is refused, not fetched.
- */
-export async function serveFontsFrom(context: BrowserContext, dir: string): Promise<void> {
-  const cssFile = join(dir, FONT_STYLESHEET_FILE);
-  const manifestFile = join(dir, FONT_MANIFEST_FILE);
-  if (!existsSync(cssFile) || !existsSync(manifestFile)) {
-    throw new Error(`No downloaded fonts in ${dir}; run capture/downloadFonts.ts first`);
-  }
-  const css = readFileSync(cssFile, 'utf8');
-  const files = JSON.parse(readFileSync(manifestFile, 'utf8')) as Record<string, string>;
-  await context.route(`https://${FONT_CSS_HOST}/**`, route =>
-    route.fulfill({ status: 200, contentType: 'text/css', body: css })
-  );
-  await context.route(`https://${FONT_FILE_HOST}/**`, route => {
-    const file = files[route.request().url()];
-    if (!file) return route.abort('failed');
-    return route.fulfill({
-      status: 200,
-      contentType: 'font/woff2',
-      headers: { 'access-control-allow-origin': '*' },
-      body: readFileSync(join(dir, file)),
-    });
-  });
 }

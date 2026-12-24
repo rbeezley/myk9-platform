@@ -5,12 +5,7 @@ import {
   ALLOW_PRODUCTION_FIXTURE_SIGN_IN,
   bundleFilesNamingProduction,
 } from '../../productionFixtureGuard';
-import {
-  OUTBOUND_PROBE,
-  captureStartProblem,
-  probeOutbound,
-  serveFontsFrom,
-} from '../helpers/landingCapture';
+import { OUTBOUND_PROBE, captureStartProblem, probeOutbound } from '../helpers/landingCapture';
 import { supabaseRouteGlob } from '../helpers/offlineBackend';
 import { signInAsJudge } from '../uat/shared/auth';
 import { box, holdWebSockets, proveSocketHold, type Box } from './captureKit';
@@ -97,9 +92,6 @@ test('no WebSocket the capture opens reaches a server', async ({ browser, baseUR
 
 test('captures the ring scene on the judge’s phone', async ({ page, context }) => {
   test.setTimeout(240_000);
-  const fontsDir = process.env.CAPTURE_FONTS_DIR;
-  if (!fontsDir) throw new Error('CAPTURE_FONTS_DIR is not set');
-  await serveFontsFrom(context, fontsDir);
   const heldSockets = await holdWebSockets(context);
 
   // "No signal" is staged for the backend only, so the page keeps the code it has loaded:
@@ -153,7 +145,7 @@ test('captures the ring scene on the judge’s phone', async ({ page, context })
   const card = page.locator('li[data-class-id]').filter({ hasText: CLASS_NAME }).first();
   await card.scrollIntoViewIfNeeded();
   await expect(card.getByText('0 of 1 scored')).toBeAttached();
-  // The captures are set in the app's own fonts, served from the job's downloaded copy.
+  // The captures are set in the app's own fonts, which the build carries.
   // `document.fonts.check` is true when no face is registered at all, so ask for a face of
   // the app's body font that has really loaded.
   await page.evaluate(() => document.fonts.ready);

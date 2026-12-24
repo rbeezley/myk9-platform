@@ -130,6 +130,22 @@ describe('buildClassGrid', () => {
     expect(grid.unlisted).toEqual([{ label: 'Trial 1: Team Relay', checked: true }]);
   });
 
+  it('leaves an unplaced class the dog did not enter unmarked', () => {
+    const grid = buildClassGrid(
+      akc,
+      TRIALS,
+      [
+        { id: 'x', trial_id: 't1', name: 'Team Relay' },
+        { id: 'y', trial_id: 't1', name: 'Puppy Fun' },
+      ],
+      new Set(['x'])
+    );
+    expect(grid.unlisted).toEqual([
+      { label: 'Trial 1: Team Relay', checked: true },
+      { label: 'Trial 1: Puppy Fun', checked: false },
+    ]);
+  });
+
   it('gives UKC Elite and Excellent different letters', () => {
     const grid = buildClassGrid(
       getScentWorkSport('UKC'),

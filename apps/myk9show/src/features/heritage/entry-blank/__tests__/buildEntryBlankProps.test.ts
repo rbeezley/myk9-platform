@@ -584,3 +584,40 @@ describe('buildEntryBlankProps — two elements and two levels in one trial', ()
     ]);
   });
 });
+
+describe('buildEntryBlankProps — a level-less element beside a grid class', () => {
+  const base = CLASSES[0]!;
+  const props = buildEntryBlankProps({
+    show: SHOW,
+    trials: TRIALS,
+    classes: [
+      base,
+      { ...base, id: 'cls-det', element: 'Detective', level: null, section: null },
+      { ...base, id: 'cls-two', trial_id: 'trial-2', element: 'Interior' },
+      { id: 'cls-named', trial_id: 'trial-1', name: 'Team Relay' },
+    ],
+    judges: JUDGES,
+    club: CLUB,
+    secretary: SECRETARY,
+    entry: {
+      selections: ['cls-1', 'cls-det', 'cls-named'].map(class_id => ({
+        trial_id: 'trial-1',
+        class_id,
+      })),
+    },
+  });
+
+  it('ticks the special element even when it is not the first class', () => {
+    expect(props.levelCells.filter(c => c.checked).map(c => c.element)).toContain('Detective');
+  });
+
+  it('names a level-less element and a named class cleanly', () => {
+    expect(props.trials[0]!.elementsLabel).toBe(
+      'Entered: Novice A Container; Detective, Team Relay'
+    );
+  });
+
+  it('still lists what an unentered trial offers', () => {
+    expect(props.trials[1]!.elementsLabel).toBe('Interior');
+  });
+});

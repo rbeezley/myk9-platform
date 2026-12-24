@@ -268,7 +268,8 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
     handlerAssignments: Parameters<
       typeof buildRegistrationEntryBlankDownloads
     >[0]['handlerAssignments'] = {},
-    judgeOfB?: string
+    judgeOfB?: string,
+    alsoRex: string[] = []
   ) =>
     buildRegistrationEntryBlankDownloads({
       show: { id: 'show-1', name: 'Show', startDate: '2026-08-08', endDate: '2026-08-09' },
@@ -283,8 +284,14 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
         { id: 'c', trialId: 'akc-2', className: 'Novice Containers', judge: 'Judge Two' },
         { id: 'u', trialId: 'ukc-1', className: 'Novice Vehicle' },
       ],
-      dogs: [{ id: 'dog-1', name: 'Tera', callName: 'Tera', ownerId: 'p1', ownerName: 'Pat Doe' }],
-      outcomes: classIds.map(id => created(id)),
+      dogs: [
+        { id: 'dog-1', name: 'Tera', callName: 'Tera', ownerId: 'p1', ownerName: 'Pat Doe' },
+        { id: 'dog-2', name: 'Rex', callName: 'Rex', ownerId: 'p1', ownerName: 'Pat Doe' },
+      ],
+      outcomes: [
+        ...classIds.map(id => created(id)),
+        ...alsoRex.map(id => ({ ...created(id, 2_000), dogId: 'dog-2' })),
+      ],
       people: [],
       handlerAssignments,
       paymentMethod: 'check',
@@ -348,6 +355,53 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
       { trial_id: 'akc-1', judgeName: 'Judge One / Judge Three' },
       { trial_id: 'akc-2', judgeName: 'Judge Two' },
     ]);
+  });
+
+  it('keeps two dogs apart, each with its own classes and total', () => {
+    const { downloads } = build(['a'], {}, undefined, ['b', 'c']);
+
+    expect(
+      downloads.map(d => [
+        d.label,
+        d.options.entry?.selections?.map(x => x.class_id),
+        d.options.entry?.entry_fee,
+      ])
+    ).toEqual([
+      ['Tera entry blank', ['a'], 30],
+      ['Rex entry blank', ['b', 'c'], 40],
+    ]);
+  });
+
+  it('keeps one blank when a class names the owner as its handler', () => {
+    const { downloads } = build(['a', 'b'], {
+      'dog-1|a': { handlerId: 'p1', handlerName: 'Pat Doe', isOwner: true },
+    });
+
+    expect(downloads).toHaveLength(1);
+    expect(downloads[0]?.options.handler).toBeUndefined();
+  });
+
+  it('treats a padded handler name as the same person', () => {
+    const jamie = { handlerId: 'h', handlerName: 'Jamie Smith', isOwner: false };
+    const { downloads } = build(['a', 'b'], {
+      'dog-1|a': jamie,
+      'dog-1|b': { ...jamie, handlerName: ' Jamie Smith ' },
+    });
+
+    expect(downloads).toHaveLength(1);
+  });
+
+  it('names the trial’s judge on a trial the dog did not enter', () => {
+    const { downloads } = build(['a']);
+
+    expect(downloads[0]?.options.judges).toContainEqual({
+      trial_id: 'akc-2',
+      judgeName: 'Judge Two',
+    });
+  });
+
+  it('says once that a dog’s blank cannot be assembled', () => {
+    expect(build(['gone', 'also-gone']).unavailable).toHaveLength(1);
   });
 
   it('offers no partial blank when one of the dog’s classes cannot be assembled', () => {

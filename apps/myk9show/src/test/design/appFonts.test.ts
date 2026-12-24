@@ -51,6 +51,22 @@ describe('app fonts', () => {
     expect(faces.filter(face => !/font-display:\s*swap/.test(face))).toEqual([]);
   });
 
+  it('covers Vietnamese names in every face, and lets the everyday files win an overlap', () => {
+    const subsets = fontFiles.map(
+      file => /-(vietnamese|latin-ext|latin)-(?:wght|opsz)-/.exec(file)?.[1]
+    );
+    const faceCount = subsets.filter(subset => subset === 'latin').length;
+    expect(faceCount).toBe(6);
+    expect(subsets).toEqual(
+      Array.from({ length: faceCount }, () => ['vietnamese', 'latin-ext', 'latin']).flat()
+    );
+  });
+
+  it('loads the font declarations with the app styles', () => {
+    const indexCss = readFileSync(join(appRoot, 'src/index.css'), 'utf8');
+    expect(indexCss).toMatch(/^@import '\.\/styles\/fonts\.css';/m);
+  });
+
   it('saves the font of all working text with the app, for a cold offline start', () => {
     const config = readFileSync(join(appRoot, 'vite.config.ts'), 'utf8');
     const saved = [...config.matchAll(/'assets\/woff2\/([\w-]+)-\*\.woff2'/g)].map(

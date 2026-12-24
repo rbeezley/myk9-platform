@@ -23,10 +23,8 @@ import { buildTodayPanel } from './modules/myShowsToday';
 import { TodayPanel } from './modules/TodayPanel';
 import { FinishSetupLine } from './modules/FinishSetupLine';
 import { NeedsAttentionSection } from './modules/NeedsAttentionSection';
-import { RecentResultsSection } from './modules/RecentResultsSection';
 import { NoUpcomingEntriesSection } from './modules/NoUpcomingEntriesSection';
 import { isDiscoveryAllowed } from './modules/followedClubShows';
-import { buildRecentResults } from './modules/recentResults';
 import { useWaitlistActions } from './modules/useWaitlistActions';
 import { FirstRunZeroState } from '@/components/exhibitor/FirstRunZeroState';
 import { areReplicationTablesPendingFirstSync } from '@/utils/replicationSyncEmptyState';
@@ -188,10 +186,6 @@ const MyEntriesPage: React.FC = () => {
     mayHaveDrawRequests: drawRequests.mayHaveRequests,
   });
   // The show that just ended, with each dog's results, below anything still owed.
-  const recentResults = useMemo(
-    () => buildRecentResults(showGroups, todayNow, reveal.seenResultReleaseKeys, true),
-    [showGroups, todayNow, reveal.seenResultReleaseKeys]
-  );
 
   // INTENT: the dialogs below are siblings of the page body, never children of
   // it. `isInitialEntriesSyncing` flips on replication sync ticks the exhibitor
@@ -272,10 +266,6 @@ const MyEntriesPage: React.FC = () => {
               source={entriesSource}
               waitlistEntries={waitlistEntries}
               waitlistActions={waitlistActions}
-            />
-            <RecentResultsSection
-              model={recentResults}
-              onResultRevealClick={reveal.openResultReveal}
             />
             {/* A confirmed read, no wait-list place or draw request. */}
             {entriesPresentation === 'known-rows' && discoveryAllowed && (

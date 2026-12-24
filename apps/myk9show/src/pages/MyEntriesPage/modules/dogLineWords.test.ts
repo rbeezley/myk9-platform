@@ -15,6 +15,25 @@ function dogWith(classes: EntryClass[], entryStatus = EntryStatus.ACCEPTED): MyS
 }
 
 describe('buildDogLine', () => {
+  it('reads a finished show the way its card did: an unresolved entry is "Review incomplete"', () => {
+    const dog = dogWith(
+      [
+        makeClass({
+          id: 'a',
+          classId: 'ca',
+          name: 'Container Novice A',
+          entryStatus: EntryStatus.PENDING,
+        }),
+      ],
+      EntryStatus.PENDING
+    );
+    const past = buildDogLine(dog, false, true);
+    expect(past.status).toBe('Review incomplete');
+    // The dog's word says it once; the class does not repeat "pending review" beside it.
+    expect(dogLineClassText(past)).toBe('Container Novice A');
+    expect(buildDogLine(dog, false).status).not.toBe('Review incomplete');
+  });
+
   it('lists the classes once, with no per-class word when they all agree', () => {
     const line = buildDogLine(
       dogWith([

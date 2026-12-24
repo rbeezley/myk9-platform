@@ -55,8 +55,11 @@ export function dogLineClassText(line: Pick<MyShowDogLine, 'classes'>): string {
     .join(', ');
 }
 
-/** The word a class says for itself, or `undefined` for an ordinary entered class. */
-export function dogLineClassWord(cls: MyShowClass): string | undefined {
+/**
+ * The word a class says for itself, or `undefined` for an ordinary entered class. On a finished
+ * show an unresolved entry is "review incomplete", as the dog's status says.
+ */
+export function dogLineClassWord(cls: MyShowClass, isPastShow = false): string | undefined {
   const settled = settledLifecycleKind(cls);
   if (settled === 'absent') return 'absent';
   if (settled === 'not_accepted') return STATE_WORDS['not-accepted']?.text;
@@ -71,13 +74,17 @@ export function dogLineClassWord(cls: MyShowClass): string | undefined {
     return 'class change declined';
   }
   if (isWaitlistPlace(cls)) return 'waitlisted';
-  if (isAwaitingReviewClass(cls)) return 'pending review';
+  if (isAwaitingReviewClass(cls)) return isPastShow ? 'review incomplete' : 'pending review';
   return undefined;
 }
 
-export function buildDogLine(dog: MyShowDog, isShowCancelled: boolean): MyShowDogLine {
-  const status = deriveDogChip(dog, { isPastShow: false, isShowCancelled }).label;
-  const words = dog.classes.map(dogLineClassWord);
+export function buildDogLine(
+  dog: MyShowDog,
+  isShowCancelled: boolean,
+  isPastShow = false
+): MyShowDogLine {
+  const status = deriveDogChip(dog, { isPastShow, isShowCancelled }).label;
+  const words = dog.classes.map(cls => dogLineClassWord(cls, isPastShow));
   // One word for every class says it once, but only when the dog's status already says it.
   const first = words[0];
   const saidByStatus =

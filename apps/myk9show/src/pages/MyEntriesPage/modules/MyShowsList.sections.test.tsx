@@ -114,7 +114,7 @@ describe('MyShowsList sections', () => {
 
     const today = screen.getByRole('heading', { name: 'Today' });
     const upcoming = screen.getByRole('heading', { name: 'Upcoming shows' });
-    const pastToggle = screen.getByRole('button', { name: /Past shows/ });
+    const pastToggle = screen.getByRole('heading', { name: 'Past shows' });
     const [heartland, early, later] = SHOW_NAMES.slice(0, 3).map(name =>
       screen.getByRole('heading', { name })
     );
@@ -129,7 +129,8 @@ describe('MyShowsList sections', () => {
   it('keeps Past shows collapsed until opened', async () => {
     const user = userEvent.setup();
     renderList();
-    const toggle = screen.getByRole('button', { name: 'Past shows (1)' });
+    // Collapsed, it still says how many and the latest result (MYK9-3433 step 6).
+    const toggle = screen.getByRole('button', { name: /^1 show\b/ });
 
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('heading', { name: 'Prairie Past Trial' })).not.toBeInTheDocument();
@@ -227,6 +228,25 @@ describe('MyShowsList sections', () => {
     expect(screen.getByRole('button', { name: /^Options for Biscuit/ })).toBeInTheDocument();
   });
 
+  it('keeps result links beside the full cards of a past show for a viewer who manages shows', () => {
+    renderList('/exhibitor/entries', {
+      filteredEntries: toOrders([
+        showRow('past', 'Prairie Past Trial', 'Pepper', '2026-09-12', '2026-09-13'),
+      ]),
+      viewerManagesShows: true,
+    });
+
+    expect(screen.queryByTestId('past-show-results')).not.toBeInTheDocument();
+    const links = screen.getByTestId('past-show-links');
+    expect(within(links).getByRole('link', { name: 'Pepper\u2019s record' })).toHaveAttribute(
+      'href',
+      '/dogs/dog-Pepper'
+    );
+    expect(
+      within(links).getByRole('link', { name: 'All results for this show in Ringside' })
+    ).toHaveAttribute('href', '/at-show/show-past');
+  });
+
   it('keeps the full card when a class already runs today in its trial zone', () => {
     // 17:00 UTC is already the next morning on Kiritimati (UTC+14): the browser still files the
     // show as upcoming, but its class runs today where the trial is.
@@ -302,6 +322,35 @@ describe('MyShowsList sections', () => {
     });
 
     expect(screen.getByRole('heading', { name: 'Prairie Past Trial' })).toBeInTheDocument();
+    // The only past show opens by itself, to its results rather than dog cards (step 6).
+    const results = screen.getByTestId('past-show-results');
+    expect(within(results).getByText('Pepper')).toBeInTheDocument();
+    expect(within(results).getAllByText('not run').length).toBeGreaterThan(0);
+    // Nothing was scored there, so the folded line claims no result.
+    expect(screen.getByRole('button', { name: '1 show' })).toBeInTheDocument();
+  });
+
+  it('names the latest show and its result on the folded Past shows line', () => {
+    const scored = showRow('past', 'Prairie Past Trial', 'Pepper', '2026-09-12', '2026-09-13');
+    scored.classes = scored.classes.map(cls => ({
+      ...cls,
+      isScored: true,
+      resultStatus: 'qualified',
+      searchTimeSeconds: 52.4,
+      finalPlacement: 2,
+      classScoredCount: 14,
+      resultsReleasedAt: '2026-09-13T22:00:00Z',
+      judgeSignedOffAt: '2026-09-13T21:00:00Z',
+    }));
+    renderList('/exhibitor/entries', {
+      filteredEntries: toOrders([...heartlandRows(), scored]),
+    });
+
+    const toggle = screen.getByRole('button', { name: /^1 show\b/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAccessibleName(
+      '1 show · latest: Prairie Past Trial, Pepper qualified in 1 of 1'
+    );
   });
 });
 

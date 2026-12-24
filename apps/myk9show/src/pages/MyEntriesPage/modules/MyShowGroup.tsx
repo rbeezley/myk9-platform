@@ -35,7 +35,8 @@ import { MyShowActionsMenu } from './MyShowActionsMenu';
 import { MyShowRowTrigger } from './MyShowRowTrigger';
 import { MyShowRowLinks } from './MyShowRowLinks';
 import { MyShowDogCard } from './MyShowDogCard';
-import { MyShowDogLines } from './MyShowDogLines';
+import { MyShowRowDogs } from './MyShowRowDogs';
+import { PastShowLinks } from './PastShowResults';
 import { findResultsPromptTarget } from './firstResultsPromptClass';
 import { isOpenOfferOnly } from './ownEntryVisibility';
 import { ShowStatusLine } from './ShowStatusLine';
@@ -108,8 +109,8 @@ export interface MyShowGroupProps {
   /** The show's wait-list places and draw entries, under its dogs, and their row facts (step 5). */
   standing?: { node: React.ReactNode; notes: readonly string[] } | undefined;
   /**
-   * An upcoming row that opens in place. `compact` lists one line per dog; off keeps the full
-   * cards (a viewer who manages shows, MYK9-3433 step 4b).
+   * A row that opens in place. `compact` lists one line per dog, or a past show's results; off
+   * keeps the full cards (a viewer who manages shows, MYK9-3433 steps 4b and 6).
    */
   disclosure?:
     | { open: boolean; onOpenChange: (open: boolean) => void; compact?: boolean | undefined }
@@ -360,55 +361,60 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
           />
         )}
 
-        {/* An opened upcoming row says each dog in one line; its class tools live on the show page.
-            A show whose page cannot open keeps the full cards, so leaving a class stays possible. */}
+        {/* Opened: one line per dog or a past show's results; else full cards (and past links). */}
         {compactDogs ? (
-          <MyShowDogLines
+          <MyShowRowDogs
+            group={group}
             dogs={dogs}
-            isShowCancelled={group.isShowCancelled}
+            isPastShow={isPastShow}
             refunds={refunds}
             classRefunds={classRefunds}
+            seenResultReleaseKeys={seenResultReleaseKeys}
+            onResultRevealClick={onResultRevealClick}
           />
         ) : (
-          <ul className="space-y-4">
-            {dogs.map(dog => (
-              <li key={dog.dogId}>
-                <MyShowDogCard
-                  dog={dog}
-                  allOrders={allOrders}
-                  judgeByClassId={judgeByClassId}
-                  paperClassIds={paperClassIds}
-                  ordersById={ordersById}
-                  checkInContext={checkInContext}
-                  isShowCancelled={group.isShowCancelled}
-                  showTrialNumber={showTrialNumber}
-                  showId={group.showId}
-                  refundNote={refunds[dog.dogId]}
-                  classRefunds={classRefunds}
-                  moneyUnknown={moneyUnknown}
-                  isPendingReview={
-                    !isPastShow &&
-                    !isOpenOfferOnly(dog.classes) &&
-                    dog.entryStatus === EntryStatus.PENDING &&
-                    (dog.entryStatusKind ?? 'pending') === 'pending'
-                  }
-                  seenResultReleaseKeys={seenResultReleaseKeys}
-                  dayCheckInInPanel={dayCheckInInPanel}
-                  onCheckInDay={onCheckInDay}
-                  onOpenCheckIn={onOpenCheckIn}
-                  editableOrderIds={editableOrderIds}
-                  onEditEntry={order => onOpenEdit([order])}
-                  // The show id lives on the GROUP, not the class row, so the target is assembled
-                  // here, rather than threading a showId prop through every card and row.
-                  onLeaveClass={(leavingDog, cls, classWhen) =>
-                    onLeaveClass(leaveClassTarget(leavingDog, cls, classWhen, group.showId))
-                  }
-                  onClassChanged={onClassChanged}
-                  onResultRevealClick={onResultRevealClick}
-                />
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="space-y-4">
+              {dogs.map(dog => (
+                <li key={dog.dogId}>
+                  <MyShowDogCard
+                    dog={dog}
+                    allOrders={allOrders}
+                    judgeByClassId={judgeByClassId}
+                    paperClassIds={paperClassIds}
+                    ordersById={ordersById}
+                    checkInContext={checkInContext}
+                    isShowCancelled={group.isShowCancelled}
+                    showTrialNumber={showTrialNumber}
+                    showId={group.showId}
+                    refundNote={refunds[dog.dogId]}
+                    classRefunds={classRefunds}
+                    moneyUnknown={moneyUnknown}
+                    isPendingReview={
+                      !isPastShow &&
+                      !isOpenOfferOnly(dog.classes) &&
+                      dog.entryStatus === EntryStatus.PENDING &&
+                      (dog.entryStatusKind ?? 'pending') === 'pending'
+                    }
+                    seenResultReleaseKeys={seenResultReleaseKeys}
+                    dayCheckInInPanel={dayCheckInInPanel}
+                    onCheckInDay={onCheckInDay}
+                    onOpenCheckIn={onOpenCheckIn}
+                    editableOrderIds={editableOrderIds}
+                    onEditEntry={order => onOpenEdit([order])}
+                    // The show id lives on the GROUP, not the class row, so the target is assembled
+                    // here, rather than threading a showId prop through every card and row.
+                    onLeaveClass={(leavingDog, cls, classWhen) =>
+                      onLeaveClass(leaveClassTarget(leavingDog, cls, classWhen, group.showId))
+                    }
+                    onClassChanged={onClassChanged}
+                    onResultRevealClick={onResultRevealClick}
+                  />
+                </li>
+              ))}
+            </ul>
+            {isPastShow && <PastShowLinks showId={group.showId} dogs={dogs} />}
+          </>
         )}
       </div>
     </>
@@ -480,13 +486,8 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
           {street && <MyShowAddressLine street={street} />}
         </div>
 
-        {/* MYK9-631 AC2: ONE trigger, where four links used to sit. Every item
-            behind it is a link or a dialog that already existed — the menu
-            collapses the surface, it does not reimplement anything. What is
-            NOT here is deliberate: Finish payment stays on the money strip
-            below (a status banner keeps its own verb), Dismiss stays on the
-            strip it dismisses, and leaving a class is a row verb on the class
-            it acts on. */}
+        {/* MYK9-631 AC2: ONE trigger for links and dialogs that already existed. Finish payment,
+            Dismiss and leaving a class stay on what they act on. */}
         <div className="myk9-entries-show-actions shrink-0">{actionsMenu}</div>
       </div>
       {statusLine}

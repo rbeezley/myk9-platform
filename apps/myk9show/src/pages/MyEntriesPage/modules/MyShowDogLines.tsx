@@ -16,6 +16,8 @@ import type { RefundNote } from './showMoneyState';
 export interface MyShowDogLinesProps {
   dogs: readonly MyShowDog[];
   isShowCancelled: boolean;
+  /** A finished show: a dog's status reads as the past show card's did ("Review incomplete"). */
+  isPastShow?: boolean | undefined;
   /** dogId -> the refund recorded against that dog's order: a money fact stays on the line. */
   refunds: Readonly<Record<string, RefundNote>>;
   /** class row id -> the refund for that withdrawn or pulled class, printed against it. */
@@ -25,12 +27,13 @@ export interface MyShowDogLinesProps {
 export const MyShowDogLines: React.FC<MyShowDogLinesProps> = ({
   dogs,
   isShowCancelled,
+  isPastShow = false,
   refunds,
   classRefunds,
 }) => (
   <ul className="divide-y divide-border" data-testid="my-show-dog-lines">
     {dogs.map(dog => {
-      const line = buildDogLine(dog, isShowCancelled);
+      const line = buildDogLine(dog, isShowCancelled, isPastShow);
       const refund = refunds[dog.dogId];
       return (
         <li key={line.dogId} className="py-2" data-testid="my-show-dog-line">

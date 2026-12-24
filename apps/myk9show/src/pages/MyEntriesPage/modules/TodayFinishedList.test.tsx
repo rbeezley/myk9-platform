@@ -3,10 +3,10 @@ import { fireEvent, render, screen, within } from '@/test/utils/testUtils';
 import type { ResultCardModel } from '@/features/result-card';
 import type { MyShowClass } from './groupEntriesByShow';
 import type { TodayFinishedRun, TodayShow } from './myShowsToday';
-import { classResultState } from './recentResults';
+import { classResultState } from './showResults';
 import { TodayFinishedList } from './TodayFinishedList';
 
-vi.mock('./recentResults', () => ({ classResultState: vi.fn() }));
+vi.mock('./showResults', () => ({ classResultState: vi.fn() }));
 
 const reveal = { releaseKey: 'k1' } as unknown as ResultCardModel;
 const onResultRevealClick = vi.fn();

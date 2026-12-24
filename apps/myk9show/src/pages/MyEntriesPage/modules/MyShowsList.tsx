@@ -1,7 +1,7 @@
 /**
  * The My Shows list: one column at every width. Today's show first, then upcoming shows soonest
- * first, each with its dog cards inline, then one collapsed "Past shows" section. `?show=` scrolls
- * to that show's section (`useShowAnchor`).
+ * first as rows that open in place, then "Past shows", collapsed to its count and latest result,
+ * opening to past show rows with their results. `?show=` scrolls to that show (`useShowAnchor`).
  *
  * Lives here rather than in `index.tsx` because that file is at the 500-line
  * cap and CI's quality ratchet fails any regression (D10). The page hands this
@@ -36,6 +36,7 @@ import { showSectionId, useShowAnchor } from './useShowAnchor';
 import type { WaitListEntry } from '@/types/waitlist-types';
 import type { WaitlistActions } from './useWaitlistActions';
 import { ShowStandings } from './ShowStandings';
+import { latestResultSummary } from './showResults';
 import { StandingOnlyShowRow } from './StandingOnlyShowRow';
 import {
   groupStandingsByShow,
@@ -217,6 +218,10 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
     searchParams.has('showId') ||
     (sections.today.length === 0 && sections.upcoming.length === 0 && waitOnlyShows.length === 0);
   const [pastOpen, setPastOpen] = React.useState(wantsPast);
+  const latestResult = React.useMemo(
+    () => latestResultSummary(sections.past, seenResultReleaseKeys, onResultRevealClick != null),
+    [sections, seenResultReleaseKeys, onResultRevealClick]
+  );
   React.useEffect(() => {
     if (wantsPast) setPastOpen(true);
   }, [wantsPast]);
@@ -228,9 +233,14 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
     sections.upcoming.length + waitOnlyShows.length === 1 ||
     searchParams.has('entryIds') ||
     searchParams.has('showId');
-  const isRowOpen = (key: string, showKey?: string) =>
+  // A past row opens by itself for a receipt scope, or when it is the only past show.
+  const openAllPast =
+    sections.past.length + standingOnly.past.length === 1 ||
+    searchParams.has('entryIds') ||
+    searchParams.has('showId');
+  const isRowOpen = (key: string, showKey?: string, past = false) =>
     rowToggles.get(key) ??
-    (openAllUpcoming ||
+    ((past ? openAllPast : openAllUpcoming) ||
       key === requested ||
       (showKey !== undefined && showKey === linkedPlaceShow));
   const setRowOpen = (key: string, open: boolean) =>
@@ -263,19 +273,19 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
         }
       : undefined;
   };
-  const renderStandingOnly = (show: StandingShow) => (
+  const renderStandingOnly = (show: StandingShow, past = false) => (
     <li key={`standing:${show.key}`}>
       <StandingOnlyShowRow
         show={show}
         waitlistActions={waitlistActions}
         exhibitorId={exhibitorId}
-        open={isRowOpen(`standing:${show.key}`, show.key)}
+        open={isRowOpen(`standing:${show.key}`, show.key, past)}
         onOpenChange={open => setRowOpen(`standing:${show.key}`, open)}
       />
     </li>
   );
 
-  const renderGroup = (group: MyShowGroup, asRow = false) => (
+  const renderGroup = (group: MyShowGroup, asRow = false, past = false) => (
     <li
       key={group.key}
       id={showSectionId(group.key)}
@@ -308,7 +318,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
         disclosure={
           asRow
             ? {
-                open: isRowOpen(group.key, group.showId),
+                open: isRowOpen(group.key, group.showId, past),
                 onOpenChange: open => setRowOpen(group.key, open),
                 compact: !viewerManagesShows,
               }
@@ -332,10 +342,13 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
 
   // Past shows, most recent first, whether entered or only waited or drawn for.
   const pastRows = [
-    ...sections.past.map(group => ({ at: group.showDate?.getTime(), node: renderGroup(group) })),
+    ...sections.past.map(group => ({
+      at: group.showDate?.getTime(),
+      node: renderGroup(group, true, true),
+    })),
     ...standingOnly.past.map(show => ({
       at: show.showDate?.getTime(),
-      node: renderStandingOnly(show),
+      node: renderStandingOnly(show, true),
     })),
   ].sort((a, b) => (b.at ?? Number.MIN_SAFE_INTEGER) - (a.at ?? Number.MIN_SAFE_INTEGER));
   const pastCount = pastRows.length;
@@ -365,15 +378,31 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
         </section>
       ))}
       {pastCount > 0 && (
-        <Collapsible open={pastOpen} onOpenChange={setPastOpen}>
-          <CollapsibleTrigger className="min-h-[44px] py-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground hover:no-underline">
-            <span>Past shows ({pastCount})</span>
-            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <ul className="space-y-8 pt-2">{pastRows.map(row => row.node)}</ul>
-          </CollapsibleContent>
-        </Collapsible>
+        <section aria-labelledby="my-shows-past" className="space-y-2">
+          <h3
+            id="my-shows-past"
+            className="text-sm font-semibold uppercase tracking-wide text-muted-foreground"
+          >
+            Past shows
+          </h3>
+          <Collapsible open={pastOpen} onOpenChange={setPastOpen}>
+            {/* Collapsed, it still answers "how did we do": the count and the latest result. */}
+            <CollapsibleTrigger className="min-h-[44px] gap-3 rounded-lg border border-border px-4 py-2 text-left text-base font-normal text-foreground hover:no-underline">
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <strong>
+                  {pastCount} {pastCount === 1 ? 'show' : 'shows'}
+                </strong>
+                {latestResult && ` · latest: ${latestResult}`}
+              </span>
+              <ChevronDown className="h-5 w-5 shrink-0" aria-hidden="true" />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ul className="mt-2 divide-y divide-border border-y border-border">
+                {pastRows.map(row => row.node)}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        </section>
       )}
     </div>
   );

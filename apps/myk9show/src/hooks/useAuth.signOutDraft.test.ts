@@ -2,7 +2,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-const auth = vi.hoisted(() => ({ signOut: vi.fn() }));
+const auth = vi.hoisted(() => ({
+  signOut: vi.fn(),
+  listener: undefined as ((event: string, session: unknown) => void) | undefined,
+}));
 const draft = vi.hoisted(() => ({ clearWizardDraft: vi.fn() }));
 
 vi.mock('@/store/wizardStore.owner', () => draft);
@@ -10,7 +13,10 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     auth: {
       getSession: vi.fn().mockResolvedValue({ data: { session: { user: { id: 'user-a' } } } }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+      onAuthStateChange: (cb: (event: string, session: unknown) => void) => {
+        auth.listener = cb;
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      },
       signOut: auth.signOut,
     },
   },
@@ -43,6 +49,13 @@ describe('useAuth sign-out and the unfinished show draft', () => {
     await act(() => result.current.signOut());
 
     expect(draft.clearWizardDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the draft on a sign-out this tab did not ask for', async () => {
+    await signedIn();
+    act(() => auth.listener?.('SIGNED_OUT', null));
+
+    await waitFor(() => expect(draft.clearWizardDraft).toHaveBeenCalledTimes(1));
   });
 
   it('keeps the draft when the sign-out fails', async () => {

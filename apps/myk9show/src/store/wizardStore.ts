@@ -370,6 +370,7 @@ export const useWizardStore = create<WizardState & WizardActions>()(
           const show = { ...initialState.show, ...snapshot.show };
           return {
             ...initialState,
+            draftReadFailed: state.draftReadFailed,
             cloneGeneration: generation,
             cloneHydration: {
               status: 'ready',

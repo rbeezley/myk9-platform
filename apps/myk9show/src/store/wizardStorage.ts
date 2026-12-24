@@ -100,7 +100,12 @@ export function createDebouncedPersistStorage<S>(
  */
 function ownerIsSignedIn<S>({ state }: StorageValue<S>): boolean {
   const ownerId = (state as { ownerId?: string | null } | null)?.ownerId;
-  return !ownerId || readPersistedAuthUser()?.id === ownerId;
+  if (!ownerId) return true;
+  try {
+    return readPersistedAuthUser()?.id === ownerId;
+  } catch {
+    return false; // Storage the browser blocks: nobody can be shown to be the owner.
+  }
 }
 
 /** The wizard store's persist storage: optimal backend (IndexedDB/localStorage), debounced writes. */

@@ -43,6 +43,13 @@ import {
 
 const SIGN_IN_TIMEOUT_MS = 15_000;
 
+/** A failure must not block sign-out; the wizard also checks who owns the draft (MYK9-3511). */
+function clearShowDraft(): Promise<void> {
+  return import('@/store/wizardStore.owner')
+    .then(m => m.clearWizardDraft())
+    .catch(error => console.error('Could not clear the unfinished show draft:', error));
+}
+
 function buildAuthCallbackUrl(redirectTo?: string): string {
   const callbackUrl = new URL('/auth/callback', window.location.origin);
   if (redirectTo) callbackUrl.searchParams.set('redirectTo', redirectTo);
@@ -230,6 +237,8 @@ export function useAuth() {
         void import('@/services/database/users/signOutPeopleRedaction')
           .then(m => m.redactPeopleContactsOnDevice())
           .catch(error => console.error('Could not remove saved contact details:', error));
+        // MYK9-3511: every sign-out, including an expired session or another tab's.
+        void clearShowDraft();
         clearAllRbacWarmTokens();
         useRingsideGrantStore.getState().clearGrant();
       }
@@ -408,10 +417,8 @@ export function useAuth() {
     }
     await dropSignedOutDevicePush();
     await replicatedClassesTable.clearCachedHideCounts();
-    // MYK9-3511: a failure here must not block sign-out; the wizard also checks the owner.
-    await import('@/store/wizardStore.owner')
-      .then(m => m.clearWizardDraft())
-      .catch(error => console.error('Could not clear the unfinished show draft:', error));
+    // Awaited here too: the navigation below can beat the SIGNED_OUT listener.
+    await clearShowDraft();
     // Appearance cache holds the signed-out user's per-user preferences;
     // clear it so the next user on this browser doesn't inherit them.
     clearAppearanceCache();

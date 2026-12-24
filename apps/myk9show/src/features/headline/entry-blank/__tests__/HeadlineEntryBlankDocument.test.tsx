@@ -57,27 +57,24 @@ const BASE_OPTS = {
 };
 
 describe('HeadlineEntryBlankDocument', () => {
-  it('renders the Headline entry blank shell with real data', () => {
+  it('renders the Headline masthead over the shared blank with real data', () => {
     const props = buildEntryBlankProps(BASE_OPTS);
     render(<HeadlineEntryBlankDocument {...props} />);
 
     expect(screen.getByTestId('pdf-document')).toBeTruthy();
-    expect(screen.getByText('Entry Blank')).toBeTruthy();
-    expect(screen.getByText('Spring Scent Work Trial')).toBeTruthy();
-    expect(screen.getByText('Bexar County Kennel Club · 12 – 14 June 2026')).toBeTruthy();
-    expect(screen.getByText('§ 01 · The dog')).toBeTruthy();
+    expect(screen.getByText('1. Particulars of the dog')).toBeTruthy();
     expect(screen.getByText('C. Beagles')).toBeTruthy();
     expect(screen.getByText('James Nakamura')).toBeTruthy();
+    expect(screen.getByTestId('pdf-document').textContent).toContain('Spring Scent Work Trial');
   });
 
-  it('upper-cases the close-date fallback to match the ENTRIES CLOSE footer line', () => {
+  it('says so when the close date is not set', () => {
     const props = buildEntryBlankProps({
       ...BASE_OPTS,
       show: { ...BASE_OPTS.show, entry_close_date: null },
     });
     render(<HeadlineEntryBlankDocument {...props} />);
 
-    expect(screen.getByText('ENTRIES CLOSE TO BE ANNOUNCED')).toBeTruthy();
-    expect(screen.queryByText(/To be announced/)).toBeNull();
+    expect(screen.getByText('See the premium list')).toBeTruthy();
   });
 });

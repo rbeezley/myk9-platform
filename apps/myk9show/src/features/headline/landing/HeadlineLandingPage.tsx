@@ -1,3 +1,9 @@
+import { HeadlineHero } from './HeadlineHero';
+import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
+import { heroFacts } from '@/features/_shared/landing/heroFacts';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
+import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
+import { headlineColors } from '../tokens';
 import { useEntryCtaLabel } from '@/features/_shared/landing/showWaitlistContext';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { CANCELLED_COPY } from '@/features/_shared/landing/pendingEntryCopy';
@@ -5,14 +11,13 @@ import { HeadlineRosterStatus } from './HeadlineRosterStatus';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties, type Ref } from 'react';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { useHeritageLandingData } from '@/features/heritage/landing/useHeritageLandingData';
 import type { HeritageLandingData } from '@/features/heritage/landing/types';
 import { formatJourneyDate } from '@/features/heritage/landing/utils/dateFormat';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
-import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
@@ -25,10 +30,9 @@ import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar'
 import { ensureHeadlineFontsLoaded } from '../fonts';
 import { FinalCta, Footer, Officers, ScheduleAndPlan } from './HeadlineLandingLowerSections';
 import { SectionHead } from './HeadlineLandingPrimitives';
-import { entryMomentLabel, formatDateRange, shortDate } from './headlineLandingDates';
+import { entryMomentLabel, shortDate } from './headlineLandingDates';
 import '../headline.css';
 import '../headline-detail.css';
-import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 
 interface HeadlineLandingPageProps {
   show: Show | null | undefined;
@@ -61,158 +65,45 @@ function joinOrFallback(items: string[], fallback: string): string {
   return present.length > 0 ? present.join(' · ') : fallback;
 }
 
-function getHeroTitleParts(showName: string | null | undefined): {
-  base: string;
-  suffix: string | null;
-} {
-  const base = showName?.trim() || 'Scent Work';
-  return /\btrial\b/i.test(base) ? { base, suffix: null } : { base, suffix: 'Trial' };
-}
-
 function HeadlineNav({
   data,
-  canEnterOnline = true,
-  entryClosed = false,
+  canEnterOnline,
+  entryClosed,
+  showCta,
+  navRef,
 }: {
   data: HeritageLandingData;
-  canEnterOnline?: boolean;
-  entryClosed?: boolean;
+  canEnterOnline: boolean;
+  entryClosed: boolean;
+  /** False while the front page's Enter button is on screen: the page offers one at a time. */
+  showCta: boolean;
+  navRef: Ref<HTMLElement>;
 }) {
-  const enterLabel = useEntryCtaLabel('Enter this show');
+  const enterLabel = useEntryCtaLabel('Enter This Show');
   const pending = usePendingEntryCopy();
   return (
     <>
       <div className="hd-topbar" />
-      <nav className="hd-nav" aria-label="Show sections">
+      <nav ref={navRef} className="hd-nav" aria-label="Show sections">
         <div className="hd-nav-inner">
-          <a className="hd-nav-mark" href="#overview">
-            {data.clubName}
-            <span className="mono">{data.showName}</span>
-          </a>
-          {/* MYK9-633 round 2: dropped the "Enter" section-anchor — it
-              scrolled to the final band, which is now informational-only
-              (its CTA button was the duplicate this issue removed), so the
-              link sat right next to the real "Enter this show" CTA and
-              promised an action the target no longer has. */}
           <div className="hd-nav-links">
-            <a href="#judges">Judges</a>
             <a href="#particulars">Details</a>
+            <a href="#judges">Judges</a>
             <a href="#roster">Entry status</a>
             <a href="#schedule">Schedule</a>
           </div>
-          {canEnterOnline ? (
-            <a className="hd-nav-cta" href={data.entryWizardUrl}>
-              {enterLabel}
-            </a>
-          ) : (
+          {!canEnterOnline ? (
             <span className="hd-nav-cta">{entryClosed ? 'Entries closed' : pending.nav}</span>
+          ) : (
+            showCta && (
+              <a className="hd-nav-cta" href={data.entryWizardUrl}>
+                {enterLabel}
+              </a>
+            )
           )}
         </div>
       </nav>
     </>
-  );
-}
-
-function Hero({
-  data,
-  classesHref,
-  canEnterOnline = true,
-  entryClosed = false,
-}: {
-  data: HeritageLandingData;
-  classesHref: string | null;
-  canEnterOnline?: boolean;
-  entryClosed?: boolean;
-}) {
-  const pending = usePendingEntryCopy();
-  const countdown = useEntryCountdown(data.entryCloseDate, data.timezone, data.entryWindow);
-  const totalRuns = formatEntryLimit(data.entryLimit);
-  const title = getHeroTitleParts(data.showName);
-
-  return (
-    <header className="hd-hero" id="overview">
-      <div className="hd-hero-tag">{data.licenseLanguage}</div>
-      <div className="hd-club-line">{data.clubName}</div>
-      <h1 className="hd-title">
-        {title.base}
-        {title.suffix && (
-          <>
-            {' '}
-            <span className="accent">{title.suffix}</span>
-          </>
-        )}
-        <span className="mark">.</span>
-      </h1>
-      <p className="hd-subtitle">
-        {data.welcomeText ??
-          `${data.showSubtitle}. Dates, judges, fees, schedule, venue notes, and entry details in one place.`}
-      </p>
-
-      <div className="hd-hero-grid">
-        <div>
-          <div className="l">When</div>
-          <div className="v">{formatDateRange(data)}</div>
-        </div>
-        <div>
-          <div className="l">Where</div>
-          <div className="v">{data.venueName ?? data.venueAddress}</div>
-        </div>
-        <div>
-          <div className="l">Trials</div>
-          <div className="v">{data.trials.length || TO_BE_ANNOUNCED_LABEL}</div>
-        </div>
-        <div>
-          <div className="l">Capacity</div>
-          <div className="v">{totalRuns}</div>
-        </div>
-      </div>
-
-      <div className="hd-hero-bottom">
-        <div className="hd-cta-stack">
-          {/* MYK9-633: this hero used to repeat the header nav's "Enter this
-              show" CTA. The header CTA is the page's one entry action, so
-              this section never renders one — the copy explaining WHY entry
-              isn't available yet still belongs here. */}
-          {!canEnterOnline && (
-            <span className="hd-cta hd-cta-disabled">
-              {entryClosed ? (
-                <>
-                  <LateEntryContact lead="Entries are closed for this show. " />
-                </>
-              ) : (
-                pending.sentence
-              )}
-            </span>
-          )}
-          <a className="hd-cta ghost" href="#particulars">
-            Review details
-          </a>
-          <SeeClassesLink href={entryClosed || pending.kind === 'cancelled' ? null : classesHref} />
-          {/* Gate on countdown.closed (not just entryCloseDate presence) so a past
-              close date doesn't keep reading as still-pending after close. */}
-          {countdown.closeAhead && (
-            <span className="hd-cta-meta">Closes {entryMomentLabel(data, 'close')}</span>
-          )}
-        </div>
-
-        {countdown.hasTarget && countdown.closeAhead && (
-          <div className="hd-ticker" aria-label="Countdown to entries close">
-            <div className="pre">Closing in</div>
-            {[
-              ['d', countdown.days],
-              ['h', countdown.hours],
-              ['m', countdown.minutes],
-              ['s', countdown.seconds],
-            ].map(([label, value]) => (
-              <div className="b" key={label}>
-                <span className="n">{String(value).padStart(2, '0')}</span>
-                <span className="l">{label}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </header>
   );
 }
 
@@ -257,7 +148,7 @@ function Particulars({ data }: { data: HeritageLandingData }) {
   return (
     <section className="hd-section" id="particulars">
       <SectionHead index={2} kicker="Before you enter" title="Entry details.">
-        <p className="hd-prose">{data.showSubtitle}</p>
+        <p className="hd-prose">{data.welcomeText ?? data.showSubtitle}</p>
       </SectionHead>
       <div
         className="landing-table-scroll"
@@ -453,8 +344,23 @@ export function HeadlineLandingPage({
   // months from now must not advertise an entry CTA that dead-ends.
   const canEnterOnline = hasEntryClassInventory !== false && !entryClosed && !entryPendingReason;
 
+  // The strip offers Enter only once the front page's button has gone under it.
+  const {
+    targetRef: enterRef,
+    barRef: stripRef,
+    under: enterScrolledAway,
+  } = useScrolledUnder<HTMLAnchorElement>(canEnterOnline);
+  const hero = heroFacts(show, data, buildOfferedClasses(show));
+  const accent = clubTheme(show?.accentColor, headlineColors.accent, headlineColors.paper);
+  const themeVars = {
+    '--hd-accent': accent.ink,
+    '--hd-fill': accent.fill,
+    '--hd-on-fill': accent.onFill,
+    '--hd-accent-rule': show?.accentColor ? accent.fill : headlineColors.rule,
+  } as CSSProperties;
+
   return (
-    <div data-headline className="hd-shell">
+    <div data-headline className="hd-shell" style={themeVars}>
       <title>
         {data.clubName} · {data.showName}
       </title>
@@ -470,23 +376,36 @@ export function HeadlineLandingPage({
       <meta property="og:description" content={data.showSubtitle} />
       <meta property="og:type" content="event" />
 
-      <HeadlineNav data={data} canEnterOnline={canEnterOnline} entryClosed={entryClosed} />
+      <HeadlineNav
+        data={data}
+        canEnterOnline={canEnterOnline}
+        entryClosed={entryClosed}
+        showCta={enterScrolledAway}
+        navRef={stripRef}
+      />
       <main>
-        <Hero
+        <HeadlineHero
           data={data}
+          logoUrl={show?.logoUrl}
+          fee={hero.fee}
+          venue={hero.venue}
+          venueDetail={hero.venueDetail}
+          elementsLabel={hero.elementsLabel}
+          levelsLabel={hero.levelsLabel}
           classesHref={classesHref}
           canEnterOnline={canEnterOnline}
-          entryClosed={entryClosed}
+          countdown={entryCountdown}
+          enterRef={enterRef}
+          premium={<PremiumDownloadSection show={show} />}
         />
+        <OfferedClassesSection show={show} className="hd-section" title="Trials and judges" />
         <Judges data={data} />
         <Particulars data={data} />
         <WithdrawalPolicySection showId={show?.id} className="hd-section" />
         <ScoutingStatementSection statement={data.scoutingStatement} className="hd-section" />
-        <PremiumDownloadSection show={show} className="hd-section" />
         <Roster data={data} canEnterOnline={canEnterOnline} entryClosed={entryClosed} />
         <ScheduleAndPlan data={data} />
         <Officers data={data} />
-        <OfferedClassesSection show={show} className="hd-section" />
         <FinalCta data={data} canEnterOnline={canEnterOnline} entryClosed={entryClosed} />
       </main>
       <Footer data={data} />
@@ -497,8 +416,8 @@ export function HeadlineLandingPage({
         canShowEntryCta={canEnterOnline}
         surface={{
           background: 'var(--hd-ink)',
-          buttonBackground: 'var(--hd-accent)',
-          buttonColor: 'var(--hd-paper)',
+          buttonBackground: 'var(--hd-fill)',
+          buttonColor: 'var(--hd-on-fill)',
           fontWeight: 700,
           fontSize: 15,
         }}

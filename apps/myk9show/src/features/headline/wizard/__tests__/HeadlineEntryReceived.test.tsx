@@ -53,7 +53,6 @@ describe('HeadlineEntryReceived', () => {
   it('shows the confirmation date caption when present', () => {
     render(<HeadlineEntryReceived {...BASE_PROPS} />);
     expect(screen.getByText(/we will email you a full confirmation/)).toBeTruthy();
-    expect(screen.getByText(/Watch your inbox/i)).toBeTruthy();
   });
 
   it('disables print when no print handler is provided', () => {

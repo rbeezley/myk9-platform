@@ -1291,21 +1291,47 @@ exports[`premium PDF facts parity (8 styles) > headline prints the same facts fo
 "--- page 1 ---
 Style: Headline
 Test Club
-AKC Premium List
-Spring Scent Trial
-Dates
-June 1, 2026 – June 2, 2026
+Official Premium List
+An A.K.C. Licensed Trial · Scent Work · 2 trials
+.
+Two trials, with Interior, Container, Vehicle classes, Novice to Master.
+Trial dates
+Jun 1–2
+Monday and Tuesday, 2026
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
 Venue
 123 Main St, Tulsa, OK 74101
+Entries open
+Wednesday, April 1, 2026, 8:00 AM Central
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Trials and judges
+Saturday Trial 1
+June 1, 2026
+Interior, Container
+Alice Judge, Carl Judge
+Sunday Trial 2
+June 2, 2026
+Vehicle
+Alice Judge
+Building opens at 8:00 AM.
+Enter online at myk9show.com
 --- page 2 ---
 Style: Headline
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -1340,6 +1366,7 @@ bob@test.com
 Phone
 (918) 555-0001
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -1364,6 +1391,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -1407,21 +1435,47 @@ exports[`premium PDF facts parity (8 styles) > headline prints the same facts fo
 "--- page 1 ---
 Style: Headline
 Test Club
-UKC Premium List
-Spring Scent Trial
-Dates
-June 1, 2026 – June 2, 2026
+Official Premium List
+A UKC Licensed Nosework Trial · Nosework · 2 trials
+.
+Two trials, with Interior, Container, Vehicle classes, Novice to Master.
+Trial dates
+Jun 1–2
+Monday and Tuesday, 2026
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
 Venue
 123 Main St, Tulsa, OK 74101
+Entries open
+Wednesday, April 1, 2026, 8:00 AM Central
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Trials and judges
+Saturday Trial 1
+June 1, 2026
+Interior, Container
+Alice Judge, Carl Judge
+Sunday Trial 2
+June 2, 2026
+Vehicle
+Alice Judge
+Building opens at 8:00 AM.
+Enter online at myk9show.com
 --- page 2 ---
 Style: Headline
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -1452,6 +1506,7 @@ bob@test.com
 Phone
 (918) 555-0001
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -1476,6 +1531,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -1506,19 +1562,25 @@ exports[`premium PDF facts parity (8 styles) > headline prints the same facts fo
 "--- page 1 ---
 Style: Headline
 the host club
-AKC Premium List
-Bare Show
-Dates
-June 1, 2026
+Official Premium List
+An A.K.C. Licensed Trial · Scent Work
+.
+Trial dates
+Jun 1
+Monday, 2026
 Venue
 Venue to be announced
+Enter online at myk9show.com
 --- page 2 ---
 Style: Headline
+Bare Show
+Premium List · June 1, 2026
 Entry Information
-$—
-Pre-Entry Fee
+Pre-entry fee
+Not listed
+per dog, per class
+Accepted payment
 Credit/Debit Card
-Accepted Payment
 Entry Method
 Online entries via myK9Show
  
@@ -1545,21 +1607,47 @@ exports[`premium PDF facts parity (8 styles) > headline prints the same facts wi
 "--- page 1 ---
 Style: Headline
 Test Club
-AKC Premium List
-Spring Scent Trial
-Dates
-June 1, 2026 – June 2, 2026
+Official Premium List
+An A.K.C. Licensed Trial · Scent Work · 2 trials
+.
+Two trials, with Interior, Container, Vehicle classes, Novice to Master.
+Trial dates
+Jun 1–2
+Monday and Tuesday, 2026
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
 Venue
 123 Main St, Tulsa, OK 74101
+Entries open
+Wednesday, April 1, 2026, 8:00 AM Central
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Trials and judges
+Saturday Trial 1
+June 1, 2026
+Interior, Container
+Alice Judge, Carl Judge
+Sunday Trial 2
+June 2, 2026
+Vehicle
+Alice Judge
+Building opens at 8:00 AM.
+Enter online at myk9show.com
 --- page 2 ---
 Style: Headline
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -1594,6 +1682,7 @@ bob@test.com
 Phone
 (918) 555-0001
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -1618,6 +1707,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -3517,36 +3607,37 @@ Published via myK9Show"
 `;
 
 exports[`premium public page facts parity (8 styles) > headline prints the same facts for a published show 1`] = `
-"Spring Scent Trial
+"Details
 Judges
-Details
 Entry status
 Schedule
-Enter this show
-An A.K.C. Licensed Trial
+T
 Test Club
+Entries are open · closes in 1475 days
+Trial
 .
-An A.K.C. Licensed Trial · 1 Trial. Dates, judges, fees, schedule, venue notes, and entry details in one place.
+An A.K.C. Licensed Trial · 1 trial
+Interior, Container · Novice to Advanced
 When
-Jun 1, 2026 – Jun 2, 2026
+Jun 1–2
+2026
 Where
 123 Main St, Tulsa, OK 74101
-Trials
-1
-Capacity
-Limits apply per day
-Review details
-See classes first
-Closes May 15, 2030 at 11:59 PM
-Closing in
-1475
-d
-16
-h
-00
-m
-00
-s
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
+Closes
+May 15
+11:59 PM EDT
+Enter This Show
+See Classes
+Trials and judges
+· Mon, Jun 1
+Interior
+Advanced
+Container
+Novice A
 § 02
 Before you enter
 Entry details.
@@ -3627,12 +3718,6 @@ Venue
 Trial venue
 123 Main St, Tulsa, OK 74101
 Check-in and crating details will be posted by the club.
-Classes offered
-· Mon, Jun 1
-Interior
-Advanced
-Container
-Novice A
 Closing May 15, 2030 at 11:59 PM
 on the entry list.
 Entries are accepted through myK9Show until the closing date.

@@ -154,13 +154,15 @@ describe('STYLED_LANDING_BY_STYLE', () => {
     const open = render(
       <Component show={SHOW_WITH_CLASSES} trial={MOCK_TRIAL} allTrials={ALL_TRIALS} />
     );
-    expect(open.container.textContent).toContain('See classes first');
+    // Headline's button reads "See Classes", as its approved picture does (MYK9-3404).
+    const linkText = style === 'headline' ? 'See Classes' : 'See classes first';
+    expect(open.container.textContent).toContain(linkText);
     open.unmount();
 
     const closed = { ...SHOW_WITH_CLASSES, entryCloseDate: isoDay(-YEAR_MS / 12) };
     const after = render(<Component show={closed} trial={MOCK_TRIAL} allTrials={ALL_TRIALS} />);
     expect(after.container.querySelector('#offered-classes')).not.toBeNull();
-    expect(after.container.textContent).not.toContain('See classes first');
+    expect(after.container.textContent).not.toContain(linkText);
   });
 
   it.each(ALL_STYLES)('renders no offered-classes section in %s when the show has none', style => {

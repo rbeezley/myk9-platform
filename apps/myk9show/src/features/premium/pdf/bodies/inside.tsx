@@ -49,8 +49,10 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
   ];
   // MYK9-3400/3401: Monogram, Heritage and Gazette rule their boxes above and below only.
   const monogram = facts.style === 'monogram';
-  // Gazette (MYK9-3402) labels and rules them as Heritage does.
-  const heritage = facts.style === 'heritage' || facts.style === 'gazette';
+  // Gazette (MYK9-3402) and Headline (MYK9-3404) label and rule them as Heritage does.
+  const heritage = ['heritage', 'gazette', 'headline'].includes(facts.style);
+  // Headline shades its boxes and tops them with a heavy ink rule, set flush left.
+  const headline = facts.style === 'headline';
   const labelColor = monogram
     ? tokens.secondaryColor
     : heritage
@@ -62,6 +64,15 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
     borderColor: tokens.secondaryColor,
     padding: 8,
     alignItems: 'center' as const,
+    ...(headline
+      ? {
+          borderTopWidth: 2,
+          borderBottomWidth: 0,
+          borderColor: tokens.textColor,
+          backgroundColor: '#e9e7df',
+          alignItems: 'flex-start' as const,
+        }
+      : {}),
   };
   const label = {
     fontSize: 8,
@@ -92,7 +103,14 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
       ))}
       <View style={box}>
         <Text style={label}>Accepted payment</Text>
-        <Text style={{ fontSize: 11, fontWeight: 700, textAlign: 'center', marginTop: 6 }}>
+        <Text
+          style={{
+            fontSize: 11,
+            fontWeight: 700,
+            textAlign: headline ? 'left' : 'center',
+            marginTop: 6,
+          }}
+        >
           {paymentMethods.join(' · ') || 'Not listed'}
         </Text>
       </View>

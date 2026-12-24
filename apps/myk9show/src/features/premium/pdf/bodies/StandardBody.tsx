@@ -72,10 +72,12 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
       <PdfFooter style={data.style} color={t.secondaryColor} />
       {data.style === 'magazine' && <RunningHeader facts={f} tokens={t} />}
       {data.style === 'heritage' && <RunningHeader facts={f} tokens={t} ruleWidth={0.75} />}
-      {data.style === 'gazette' && <RunningHeader facts={f} tokens={t} />}
+      {(data.style === 'gazette' || data.style === 'headline') && (
+        <RunningHeader facts={f} tokens={t} />
+      )}
       {data.style === 'monogram' && <MonogramRunningHeader data={data} facts={f} tokens={t} />}
       <Text style={s.sectionTitle}>Entry Information</Text>
-      {['magazine', 'monogram', 'heritage', 'gazette'].includes(data.style) ? (
+      {['magazine', 'monogram', 'heritage', 'gazette', 'headline'].includes(data.style) ? (
         <FeeBoxes facts={f} tokens={t} />
       ) : (
         <View style={s.pullQuoteRow}>
@@ -254,10 +256,10 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
               {data.style === 'monogram' && (
                 <Text style={{ fontStyle: 'italic', color: t.secondaryColor }}>{`${i + 1}  `}</Text>
               )}
-              {(data.style === 'heritage' || data.style === 'gazette') && (
+              {['heritage', 'gazette', 'headline'].includes(data.style) && (
                 <Text style={{ color: t.accentDeep ?? t.accentColor }}>{`${i + 1}  `}</Text>
               )}
-              {['monogram', 'heritage', 'gazette'].includes(data.style) ? (
+              {['monogram', 'heritage', 'gazette', 'headline'].includes(data.style) ? (
                 <Text>{trial.name}</Text>
               ) : (
                 trial.name

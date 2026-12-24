@@ -1,18 +1,16 @@
 /**
- * Headline design tokens — modern newspaper-front identity.
- *
- * Source: design_handoff_headline/README.md and
- * `Headline Wizard Completion.html`.
+ * Headline design tokens: modern newspaper-front identity (MYK9-3404).
  */
 
 export const headlineColors = {
   paper: '#f5f4ed',
   ink: '#141413',
-  soft: '#3d3d3a',
-  mute: '#5e5d59',
-  hair: '#e8e6dc',
-  accent: '#c96442',
-  marker: '#e8e6dc',
+  hair: '#d8d5c8',
+  /** Terracotta for text and buttons; readable on `paper`. */
+  accent: '#a4482a',
+  /** The lighter terracotta, for rules and the full stop only. */
+  rule: '#c96442',
+  marker: '#e2dfd0',
 } as const;
 
 export const headlineTypography = {

@@ -125,7 +125,7 @@ describe('HeadlineLandingPage', () => {
     expect(screen.getByRole('heading', { name: /Spring Scent Work Trial/i })).toBeTruthy();
     expect(screen.getAllByText('Bexar County Kennel Club').length).toBeGreaterThan(0);
     expect(screen.getByText('Cynthia Beagles')).toBeTruthy();
-    expect(screen.getByText('$25')).toBeTruthy();
+    expect(screen.getAllByText('$25')).toHaveLength(2);
     expect(screen.getByText('137')).toBeTruthy();
     expect(screen.getAllByRole('link', { name: /enter this show/i })[0]).toHaveAttribute(
       'href',
@@ -135,7 +135,7 @@ describe('HeadlineLandingPage', () => {
 
   it('says each entry fee is charged per class, as checkout does (MYK9-3381)', () => {
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
-    expect(screen.getByText('per dog, per class')).toBeTruthy();
+    expect(screen.getAllByText('per dog, per class')).toHaveLength(2);
     expect(screen.queryByText(/per trial/i)).toBeNull();
   });
 
@@ -190,34 +190,29 @@ describe('HeadlineLandingPage', () => {
     );
   });
 
-  it('renders heritage countdown content without requiring desktop-only layout', () => {
+  it('says on the front page how long entries stay open (MYK9-3404)', () => {
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 
-    const countdown = screen.getByLabelText(/countdown to entries close/i);
-    expect(countdown).toHaveTextContent(/closing in/i);
-    expect(countdown).toHaveTextContent('12');
-    expect(countdown).toHaveTextContent('06');
-    expect(countdown).toHaveTextContent('38');
-    expect(countdown).toHaveTextContent('04');
-    expect(screen.getByRole('heading', { name: /Spring Scent Work Trial/i })).toBeTruthy();
+    expect(screen.getByText('Entries are open · closes in 12 days')).toBeTruthy();
   });
 
-  it('renders date-only show dates as Jun 12-14 in the hero and footer', () => {
+  it('keeps date-only show dates on their own day east of Greenwich', () => {
     process.env.TZ = 'Asia/Tokyo';
 
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 
-    expect(screen.getAllByText('Jun 12, 2026 – Jun 14, 2026')).toHaveLength(2);
+    expect(screen.getByText('Jun 12–14')).toBeTruthy();
+    expect(screen.getByText('Jun 12, 2026 – Jun 14, 2026')).toBeTruthy();
   });
 
-  it('keeps Trial in the hero title when the show name omits it', () => {
+  it('prints the show name as the club wrote it', () => {
     landingDataState.showName = 'Pacific Northwest Scent Work';
 
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 
-    expect(
-      screen.getByRole('heading', { name: /Pacific Northwest Scent Work Trial/i })
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Pacific Northwest Scent Work.'
+    );
   });
 
   it('renders entry links when hasEntryClassInventory is true', () => {
@@ -320,14 +315,14 @@ describe('HeadlineLandingPage — entry CTA count (MYK9-633)', () => {
     expect(screen.getAllByRole('link', { name: /enter this show/i })).toHaveLength(1);
   });
 
-  it('renders exactly two entry CTAs (header + sticky bar) at 375px', () => {
+  it('renders exactly two entry CTAs (hero + sticky bar) at 375px', () => {
     mockViewportWidth(375);
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 
     expect(screen.getAllByRole('link', { name: /enter this show/i })).toHaveLength(2);
   });
 
-  it('uses identical copy and href for the header and mobile sticky CTAs', () => {
+  it('uses identical copy and href for the hero and mobile sticky CTAs', () => {
     mockViewportWidth(375);
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 

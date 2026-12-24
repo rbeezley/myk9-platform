@@ -154,8 +154,9 @@ export function FinalCta({
           <div className="l">Online entry</div>
           <div className="v">{data.showName}</div>
           {/* MYK9-633 round 2: the button here duplicated the header nav's
-              "Enter this show" CTA, which is the page's one entry action at
-              640px+ (below that, the mobile-only sticky bar joins it).
+              "Enter this show" link; the page's entry actions are the front
+              page's button, the nav's once that scrolls away, and the
+              mobile-only sticky bar.
               MYK9-1438: the "why entry isn't available" helper card that
               followed repeated the .hd-final-sub sentence above, so it is
               gone; this card is information-only. */}

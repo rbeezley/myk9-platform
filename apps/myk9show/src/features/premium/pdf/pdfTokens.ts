@@ -28,7 +28,7 @@ export interface StyleTokens {
   coverStyle:
     | 'centered'
     | 'topblock'
-    | 'lowerthird'
+    | 'headline'
     | 'editorial'
     | 'poster'
     | 'masthead'
@@ -70,16 +70,17 @@ export const STYLE_TOKENS: Record<PremiumStyle, StyleTokens> = {
     bodyLayout: 'standard',
   },
   headline: {
-    displayFont: 'Cormorant Garamond',
+    // MYK9-3404: the public Headline page's faces and colors.
+    displayFont: 'Inter Tight',
     bodyFont: 'Inter',
     boldWeight: 700,
-    accentColor: '#0a0a0a',
-    secondaryColor: '#737373',
-    surfaceColor: '#fdfcf9',
-    textColor: '#1a1a1a',
-    pagePadding: 72,
-    bodyFontSize: 9,
-    coverStyle: 'lowerthird',
+    accentColor: '#141413', // Ink
+    secondaryColor: '#a4482a', // Terracotta
+    surfaceColor: '#f5f4ed', // Paper
+    textColor: '#141413',
+    pagePadding: 56,
+    bodyFontSize: 10,
+    coverStyle: 'headline',
     bodyLayout: 'standard',
   },
   magazine: {

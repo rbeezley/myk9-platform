@@ -58,15 +58,21 @@ export function renderConfirmationEmail(
   // The public page's rule: the show's own branding, else the club's.
   const club = Array.isArray(show.clubs) ? show.clubs[0] : show.clubs;
   const clubLogoUrl = show.logo_url || club?.logo_url || null;
+  const accentColor = show.accent_color || club?.accent_color || null;
 
   switch (emailBuilder) {
     case 'headline':
-      return buildHeadlineHtml(emailData);
+      return buildHeadlineHtml({
+        ...emailData,
+        armband: primaryArmband,
+        accentColor,
+        clubLogoUrl,
+      });
     case 'monogram':
       return buildMonogramHtml({
         ...emailData,
         monogramLetters,
-        accentColor: show.accent_color || club?.accent_color || null,
+        accentColor,
         clubLogoUrl,
       });
     case 'banner':
@@ -79,14 +85,14 @@ export function renderConfirmationEmail(
     case 'fieldGuide':
       return buildFieldGuideHtml({
         ...emailData,
-        accentColor: show.accent_color || club?.accent_color || null,
+        accentColor,
         clubLogoUrl,
       });
     case 'gazette':
       return buildGazetteHtml({
         ...emailData,
         armband: primaryArmband,
-        accentColor: show.accent_color || club?.accent_color || null,
+        accentColor,
         clubLogoUrl,
       });
     case 'magazine':
@@ -98,14 +104,14 @@ export function renderConfirmationEmail(
       return buildPosterHtml({
         ...emailData,
         armband: primaryArmband,
-        accentColor: show.accent_color || club?.accent_color || null,
+        accentColor,
         clubLogoUrl,
       });
     default:
       return buildHeritageHtml({
         ...emailData,
         armband: primaryArmband,
-        accentColor: show.accent_color || club?.accent_color || null,
+        accentColor,
         clubLogoUrl,
       });
   }

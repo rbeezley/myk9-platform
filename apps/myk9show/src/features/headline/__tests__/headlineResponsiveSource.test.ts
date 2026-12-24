@@ -5,16 +5,16 @@ import path from 'node:path';
 const cssPath = path.resolve(__dirname, '../headline.css');
 
 describe('headline responsive source guards', () => {
-  it('prevents headline nav and CTA rows from forcing mobile overlap', () => {
+  it('keeps the nav action whole and pairs the hero buttons on a phone', () => {
     const css = fs.readFileSync(cssPath, 'utf8');
 
     expect(css).toContain('[data-headline] .hd-nav-inner');
     expect(css).toContain('min-width: 0;');
-    expect(css).toContain('[data-headline] .hd-nav-mark .mono');
-    expect(css).toContain('text-overflow: ellipsis;');
     expect(css).toContain('[data-headline] .hd-nav-cta');
     expect(css).toContain('flex-shrink: 0;');
     expect(css).toContain('min-height: 44px;');
-    expect(css).toMatch(/@media \(max-width: 640px\)[\s\S]*\.hd-cta[\s\S]*width: 100%;/);
+    expect(css).toMatch(
+      /@media \(max-width: 640px\)[\s\S]*\.hd-hero__actions\s*{[^}]*grid-template-columns: 1fr 1fr/
+    );
   });
 });

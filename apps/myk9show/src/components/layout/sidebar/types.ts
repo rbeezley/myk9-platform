@@ -19,8 +19,14 @@ export interface NavItem {
   railTitle?: string;
   /** Hover text for the rail link, set only where the visible label is shortened. */
   tooltip?: string;
-  /** Muted second line under the title where titles can repeat (a show's date range). */
-  subtitle?: string;
+  /** Rail only: muted word above the label, saying why a show is listed ("Next Show"). */
+  caption?: string;
+  /** Rail only: muted short date under the label, to tell similar show names apart. */
+  meta?: string;
+  /** Draws this heading above the item, once for a run of items (the pinned shows). */
+  heading?: { title: string; icon: React.ComponentType<{ className?: string }> };
+  /** Rail only: no icon, because the heading above carries it. */
+  compact?: boolean;
 }
 
 /**
@@ -34,19 +40,14 @@ export interface NavRailMenu {
 }
 
 /**
- * Folds a group into one rail link that opens the item used last (Browse: Shows, Dogs, People,
- * Clubs). Unlike `railMenu` there is no panel: the destination page carries the switch between
- * the group's items (`BrowseTabs`).
+ * Folds a group into one rail link to a fixed page, current on any of the group's items
+ * (My Club: the club page).
  */
 export interface NavRailLink {
-  id: 'browse' | 'my-club';
+  id: 'my-club';
   title: string;
   icon: React.ComponentType<{ className?: string }>;
-  /**
-   * Where the link goes. Absent means the item used last (Browse's rule); set, the link always
-   * opens this page and is current on any of the group's items (My Club: the club page).
-   */
-  href?: string;
+  href: string;
 }
 
 export interface NavGroup {
@@ -61,8 +62,4 @@ export interface SidebarConfig {
   groups: NavGroup[];
   /** The dashboard route for this role (used for exact-match active detection) */
   dashboardHref: string;
-  /** User name shown in the desktop account footer */
-  accountName: string;
-  /** Primary role shown below the user name; additional roles are summarized */
-  accountRoleLabel: string;
 }

@@ -26,7 +26,6 @@ import { refreshScopesAfterClubUpload } from '@/components/clubs/refreshScopesAf
 
 // Shared primitives
 import { PageShell } from '@/components/common/PageShell';
-import { BrowseTabs } from '@/components/layout/BrowseTabs';
 import {
   ListEmptyState,
   ListFilterBar,
@@ -294,7 +293,7 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
     ) : null;
 
   return (
-    <PageShell ContentWrapper={BrowseTabs} {...(splitOpen ? { maxWidth: 'max-w-[110rem]' } : {})}>
+    <PageShell {...(splitOpen ? { maxWidth: 'max-w-[110rem]' } : {})}>
       {splitOpen ? (
         <>
           <MasterDetailLayout

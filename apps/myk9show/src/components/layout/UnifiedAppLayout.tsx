@@ -22,7 +22,6 @@ import { useRegisterAppShellMobileNav } from './useAppShellMobileNav';
 import { buildUnifiedSidebarConfig } from './sidebar/unifiedSidebarConfig';
 import { useWaitingClubs } from '@/pages/admin/useWaitingClubs';
 import { useCurrentShow } from './sidebar/useCurrentShow';
-import { useRememberBrowseList } from './sidebar/useRememberBrowseList';
 import type { ClubContext } from './sidebar/unifiedSidebarConfig';
 import { useCurrentValidatedClubContext } from '@/hooks/useValidatedClubContext';
 
@@ -36,7 +35,7 @@ const RAIL_WIDTH = '6rem';
 const DRAWER_WIDTH_PX = 240;
 
 export const UnifiedAppLayout: React.FC = () => {
-  const { user, getUserRoles, firstName } = useAuthContext();
+  const { user, getUserRoles } = useAuthContext();
   const { pathname } = useLocation();
   const roles = getUserRoles();
   const ensureClubsReady = useClubStore(s => s.ensureClubsReady);
@@ -53,22 +52,15 @@ export const UnifiedAppLayout: React.FC = () => {
       clubName: validatedClubContext.clubName,
     };
   }, [validatedClubContext]);
-  const { currentShow, openedShow } = useCurrentShow();
+  const { railShows } = useCurrentShow();
   // MYK9-2529: the Admin menu's Onboarding count is the length of Onboarding's own list.
   const isSiteAdmin = roles.includes(UserRole.SITE_ADMIN);
   const { count: clubsWaiting } = useWaitingClubs({ enabled: isSiteAdmin });
   const sidebarConfig = useMemo(
     () =>
-      buildUnifiedSidebarConfig(
-        roles,
-        clubContext,
-        firstName,
-        { currentShow, openedShow },
-        { clubsWaiting }
-      ),
-    [roles, clubContext, firstName, currentShow, openedShow, clubsWaiting]
+      buildUnifiedSidebarConfig(roles, clubContext, railShows, { clubsWaiting }),
+    [roles, clubContext, railShows, clubsWaiting]
   );
-  useRememberBrowseList(sidebarConfig);
   const { mobileOpen, setMobileOpen } = useSidebarLayoutState();
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const openMobileNav = useCallback(() => setMobileOpen(true), [setMobileOpen]);

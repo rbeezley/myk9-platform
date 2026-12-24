@@ -34,7 +34,7 @@ import { DataSettings } from '@/components/preferences/DataSettings';
 import { InstallAppSettings } from '@/components/preferences/InstallAppSettings';
 import { useAuthUser } from '@/hooks/useAuthUser';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { isExhibitorOnlyRoles } from '@/components/layout/sidebar/browseTabs';
+import { isExhibitorOnlyRoles } from '@/components/layout/sidebar/directoryItems';
 import { useTheme } from '@/hooks/useTheme';
 import { useApplyServerTheme } from '@/hooks/useApplyServerTheme';
 import { useOnlineStatus } from '@/lib/networkUtils';

@@ -17,11 +17,11 @@ import {
   type RailEntry,
   type RailMenuSection,
 } from './railEntries';
-import { browseHref, browseTabForPath, readLastBrowseTab } from './browseTabs';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { NavGroup, NavItem, NavRailLink } from './types';
 
 const RAIL_ITEM_CLASS =
-  'group relative flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2';
+  'group relative flex min-h-14 w-full [@media(max-height:800px)]:min-h-12 [@media(max-height:800px)]:gap-0.5 [@media(max-height:800px)]:py-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2';
 
 // Active text stays foreground: primary text on its own 10% tint measures
 // 4.21:1 on the rail surface (axe, A11y smoke on #3050). The tint and the
@@ -59,6 +59,7 @@ export function RailNav({ groups, isActive }: RailNavProps) {
           {entry.startsGroup && (
             <div className="mx-3 my-2 border-t border-border/40" aria-hidden="true" />
           )}
+          {entry.kind === 'item' && entry.item.heading && <RailHeading {...entry.item.heading} />}
           {entry.kind === 'item' ? (
             <RailLink item={entry.item} active={isActive(entry.item.href)} />
           ) : entry.kind === 'link' ? (
@@ -82,65 +83,69 @@ function entryKey(entry: RailEntry): string {
   return entry.kind === 'link' ? `link:${entry.link.id}` : `menu:${entry.menu.id}`;
 }
 
+function RailHeading({ title, icon: Icon }: NonNullable<NavItem['heading']>) {
+  return (
+    <p className="flex items-center justify-center gap-1 pt-1 text-xs leading-tight text-muted-foreground">
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      {title}
+    </p>
+  );
+}
+
 function RailLink({ item, active }: { item: NavItem; active: boolean }) {
   const Icon = item.icon;
-  return (
+  const link = (
     <Link
       to={item.href}
       aria-label={railAccessibleName(item)}
       aria-current={active ? 'page' : undefined}
-      // The visible label may be shortened (a show's name); the tooltip carries the full one.
-      title={item.tooltip}
-      className={cn(RAIL_ITEM_CLASS, railItemStateClass(active))}
+      className={cn(
+        RAIL_ITEM_CLASS,
+        item.compact && 'min-h-12 gap-0 py-1',
+        railItemStateClass(active)
+      )}
     >
-      <span className="relative">
-        <Icon className={railIconClass(active)} aria-hidden="true" />
-        {item.badge && (
-          <span className="absolute -right-2.5 -top-1.5 rounded-full bg-primary px-1 text-xs font-semibold leading-4 text-primary-foreground">
-            {item.badge}
-          </span>
-        )}
-      </span>
-      <span className={RAIL_LABEL_CLASS}>{railLabel(item)}</span>
+      {!item.compact && (
+        <span className="relative">
+          <Icon className={railIconClass(active)} aria-hidden="true" />
+          {item.badge && (
+            <span className="absolute -right-2.5 -top-1.5 rounded-full bg-primary px-1 text-xs font-semibold leading-4 text-primary-foreground">
+              {item.badge}
+            </span>
+          )}
+        </span>
+      )}
+      {item.caption && <span className="text-xs leading-tight">{item.caption}</span>}
+      <span className={cn(RAIL_LABEL_CLASS, item.meta && 'font-semibold')}>{railLabel(item)}</span>
+      {item.meta && <span className="text-xs leading-tight">{item.meta}</span>}
     </Link>
+  );
+  if (!item.tooltip) return link;
+  // A shortened show name: the full one on hover and on keyboard focus.
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={8}>
+        {item.tooltip}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
-interface RailGroupLinkProps {
+/** A rail item that opens one fixed page and is current on any page of its group (My Club). */
+function RailGroupLink({
+  link,
+  items,
+  isActive,
+}: {
   link: NavRailLink;
   items: NavItem[];
   isActive: (href: string) => boolean;
-}
-
-/**
- * Browse: one rail item for the Shows, Dogs, People and Clubs lists. It is current on any of them
- * (and their records), and opens the list open now or the one used last on this device, else
- * Shows (`useRememberBrowseList` keeps that memory). The list pages carry the switch between them
- * (`BrowseTabs`).
- */
-function RailGroupLink({ link, items, isActive }: RailGroupLinkProps) {
-  if (link.href) {
-    // A fixed destination (My Club: the club page), current on any page of the group.
-    return (
-      <RailLink
-        item={{ title: link.title, href: link.href, icon: link.icon }}
-        active={items.some(item => isActive(item.href))}
-      />
-    );
-  }
-  const activeItem = items.find(item => isActive(item.href));
-  const activeId = activeItem ? browseTabForPath(activeItem.href) : null;
-
-  const tabs = items.flatMap(item => {
-    const id = browseTabForPath(item.href);
-    return id ? [{ ...item, id }] : [];
-  });
-  const href = browseHref(tabs, activeId, readLastBrowseTab());
-
+}) {
   return (
     <RailLink
-      item={{ title: link.title, href, icon: link.icon }}
-      active={activeItem !== undefined}
+      item={{ title: link.title, href: link.href, icon: link.icon }}
+      active={items.some(item => isActive(item.href))}
     />
   );
 }

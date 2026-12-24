@@ -2,7 +2,7 @@
  * The desktop rail's entries, derived from the same groups the mobile drawer
  * renders. A group with `railMenu` folds into one item that opens a labeled
  * panel; groups sharing a menu id fold into the same item, placed where the
- * first of them sits. A group with `railLink` folds into one link to the item used last (Browse).
+ * first of them sits. A group with `railLink` folds into one link to its fixed page (My Club).
  * Everything else stays one rail item per nav item.
  */
 
@@ -63,9 +63,12 @@ export function railLabel(item: NavItem): string {
 }
 
 /**
- * The rail item's accessible name. It starts with the visible label (WCAG
+ * The rail item's accessible name. It starts with the visible words (WCAG
  * 2.5.3, label in name) and keeps the full title when the label is shortened.
+ * A show says why it is listed, shown above it or in the Pinned heading.
  */
 export function railAccessibleName(item: NavItem): string {
-  return item.railTitle ? `${item.railTitle}: ${item.title}` : item.title;
+  const name = item.railTitle ? `${item.railTitle}: ${item.title}` : item.title;
+  if (item.compact) return `${name}. Pinned`;
+  return item.caption ? `${item.caption}: ${name}` : name;
 }

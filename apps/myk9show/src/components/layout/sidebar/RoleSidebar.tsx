@@ -9,7 +9,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { AccountMenu } from '@/components/layout/AccountMenu';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { SidebarConfig } from './types';
@@ -28,7 +27,7 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
   variant = 'drawer',
 }) => {
   const isRail = variant === 'rail';
-  const { groups, accountName, accountRoleLabel } = config;
+  const { groups } = config;
 
   // Pre-computed once per config identity (UnifiedAppLayout memoizes the config)
   const allHrefs = React.useMemo(() => collectNavHrefs(groups), [groups]);
@@ -36,7 +35,7 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
 
   return (
     <div className="flex h-full flex-col bg-[var(--sidebar)] overflow-hidden">
-      {/* Mobile sidebar close control. Desktop identity lives in the footer. */}
+      {/* Mobile sidebar close control. The account menu is in the header. */}
       {onCloseMobile && (
         <div className="flex h-16 items-center justify-end border-b border-border px-4 md:hidden">
           <Button
@@ -72,9 +71,14 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
                     const active = isActive(item.href);
                     const badgeLabel = item.badge;
                     return (
+                      <React.Fragment key={`${groupIndex}:${item.title}:${item.href}`}>
+                      {item.heading && (
+                        <p className="flex items-center gap-1.5 px-3 text-xs text-muted-foreground">
+                          <item.heading.icon className="h-3.5 w-3.5" />
+                          {item.heading.title}
+                        </p>
+                      )}
                       <Link
-                        // Multiple static nav items can intentionally share the same fallback href.
-                        key={`${groupIndex}:${item.title}:${item.href}`}
                         to={item.href}
                         onClick={() => onCloseMobile?.()}
                         aria-label={item.title}
@@ -125,6 +129,7 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
                           </span>
                         )}
                       </Link>
+                      </React.Fragment>
                     );
                   })}
                 </div>
@@ -134,15 +139,6 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
         )}
       </div>
 
-      {/* Desktop account access; mobile keeps the trigger in AppHeader. */}
-      <div className={cn('hidden border-t border-border md:block', isRail ? 'p-1.5' : 'p-3')}>
-        <AccountMenu
-          variant="sidebar"
-          displayName={accountName}
-          roleLabel={accountRoleLabel}
-          rail={isRail}
-        />
-      </div>
     </div>
   );
 };

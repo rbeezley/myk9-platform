@@ -91,42 +91,31 @@ beforeEach(() => {
 describe('AppHeader phone-width header consolidation', () => {
   // #1521 ("fix(nav): keep theme control in header") originally kept a theme
   // icon in the signed-in header. MYK9-2764 (owner, 2026-12-04) removed it at
-  // every width: Light mode / Dark mode lives in the account menu. AskQ keeps a
-  // labelled Help button from md up; the account menu covers phone widths.
-  it('has no theme icon at any width, and a labelled Help button from md up', () => {
+  // every width: Light mode / Dark mode lives in the account menu.
+  it('has no theme icon at any width, and one Help button at every width (MYK9-3561)', () => {
     render(<AppHeader />);
 
     expect(screen.queryByRole('button', { name: /switch to (dark|light) mode/i })).toBeNull();
 
     const help = screen.getByRole('button', { name: 'Help' });
-    expect(help).toHaveClass('hidden', 'md:flex');
-    expect(help).toHaveTextContent(/^Help$/);
-  });
-
-  it('links the current page to its guide section, and shows nothing where none exists', () => {
-    const { unmount } = render(<AppHeader />, { initialRoute: '/shows/abc/entries' });
-    expect(screen.getByTestId('page-help-link')).toHaveAttribute(
-      'href',
-      'https://help.myk9show.com/guides/secretary-guide#4--approve-or-accept-online-entries'
-    );
-    unmount();
-    render(<AppHeader />, { initialRoute: '/admin/users' });
+    expect(help).not.toHaveClass('hidden');
+    // The word joins the icon from md up.
+    expect(screen.getByText('Help')).toHaveClass('hidden', 'md:inline');
+    // The guide links moved into the AskQ panel.
     expect(screen.queryByTestId('page-help-link')).not.toBeInTheDocument();
   });
 
-  it('keeps the account trigger in the header on mobile but hides it on desktop', () => {
-    render(<AppHeader />);
+  it.each([true, false])(
+    'keeps the one account menu in the header at every width (sidebar=%s)',
+    hasSidebar => {
+      appShellNavMock.openMobileNav = hasSidebar ? vi.fn() : null;
 
-    expect(screen.getByRole('button', { name: /account menu/i })).toHaveClass('md:hidden');
-  });
+      render(<AppHeader />);
 
-  it('keeps desktop account access on authenticated routes without a sidebar', () => {
-    appShellNavMock.openMobileNav = null;
-
-    render(<AppHeader />, { initialRoute: '/pricing-page' });
-
-    expect(screen.getByRole('button', { name: /account menu/i })).not.toHaveClass('md:hidden');
-  });
+      expect(screen.getAllByRole('button', { name: /account menu/i })).toHaveLength(1);
+      expect(screen.getByRole('button', { name: /account menu/i })).not.toHaveClass('md:hidden');
+    }
+  );
 });
 
 describe('AppHeader branding', () => {
@@ -153,7 +142,7 @@ describe('AppHeader branding', () => {
 });
 
 describe('AppHeader onboarding shell', () => {
-  it('hides utility actions on onboarding while keeping account access', () => {
+  it('hides utility actions on onboarding while keeping account access and Help', () => {
     appShellNavMock.openMobileNav = null;
 
     render(<AppHeader />, { initialRoute: '/onboarding' });
@@ -164,7 +153,8 @@ describe('AppHeader onboarding shell', () => {
     expect(screen.queryByRole('button', { name: /shopping cart/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /notifications/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /switch to dark mode/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Help' })).not.toBeInTheDocument();
+    // Help stays: the account menu no longer carries it (MYK9-3561).
+    expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument();
   });
 });
 

@@ -71,18 +71,18 @@ vi.mock('@/hooks/queries/useShowEntryCounts', () => ({
 
 // The rail's current show (MYK9-1490): which shows can be pinned, and which one is. The pin itself
 // goes through the real shared store, the one the rail reads.
-const mockCurrentShow = vi.hoisted(() => ({ managingShows: [] as unknown[] }));
+const mockCurrentShow = vi.hoisted(() => ({ openShows: [] as unknown[] }));
 vi.mock('@/components/layout/sidebar/useCurrentShow', async () => {
   const { useCurrentShowPinStore: store } =
     await import('@/components/layout/sidebar/currentShowPinStore');
   return {
     useCurrentShow: () => {
-      const pinnedId = store(state => state.pinnedId);
-      const managing = mockCurrentShow.managingShows as Array<{ id: string }>;
+      const stored = store(state => state.pinnedIds);
+      const open = mockCurrentShow.openShows as Array<{ id: string }>;
       return {
-        currentShow: null,
-        managingShows: managing,
-        pinnedShowId: managing.some(show => show.id === pinnedId) ? pinnedId : null,
+        railShows: [],
+        openShows: open,
+        pinnedShowIds: stored.filter(id => open.some(show => show.id === id)),
       };
     },
   };
@@ -103,8 +103,8 @@ function renderPage() {
 describe('SecretaryDashboardPage', () => {
   beforeEach(() => {
     localStorage.clear();
-    useCurrentShowPinStore.setState({ pinnedId: null });
-    mockCurrentShow.managingShows = [];
+    useCurrentShowPinStore.setState({ pinnedIds: [] });
+    mockCurrentShow.openShows = [];
     mockPendingEntries = [];
     mockScopes.value = [{ scopeType: ScopeType.CLUB, scopeId: 'club-1' }];
     mockFirstShowClub.value = null;
@@ -200,31 +200,34 @@ describe('SecretaryDashboardPage', () => {
       shows: [spring, fall, ended] as Show[],
       isLoading: false,
     });
-    mockCurrentShow.managingShows = [spring, fall];
+    mockCurrentShow.openShows = [spring, fall];
     renderPage();
     const pinOf = (name: string) =>
-      screen.getByRole('button', { name: new RegExp(`${name} (as|is) your current show`) });
+      screen.getByRole('button', {
+        name: new RegExp(`${name} (to your sidebar|is in your sidebar)`),
+      });
+    const pinned = () => useCurrentShowPinStore.getState().pinnedIds;
 
     fireEvent.click(pinOf('Spring Trial'));
-    expect(useCurrentShowPinStore.getState().pinnedId).toBe('spring');
+    expect(pinned()).toEqual(['spring']);
     expect(pinOf('Spring Trial')).toHaveAccessibleName(
-      /^Pinned: Spring Trial is your current show\. Unpin$/
+      /^Pinned: Spring Trial is in your sidebar\. Unpin$/
     );
 
+    // A second pin is added beside the first, never in its place (MYK9-3561).
     fireEvent.click(pinOf('Fall Trial'));
-    expect(useCurrentShowPinStore.getState().pinnedId).toBe('fall');
-    expect(pinOf('Spring Trial')).toHaveAccessibleName(/^Pin Spring Trial as your current show$/);
-    expect(pinOf('Fall Trial')).toHaveAccessibleName(/^Pinned: Fall Trial/);
+    expect(pinned()).toEqual(['spring', 'fall']);
 
+    fireEvent.click(pinOf('Spring Trial'));
     fireEvent.click(pinOf('Fall Trial'));
-    expect(useCurrentShowPinStore.getState().pinnedId).toBeNull();
+    expect(pinned()).toEqual([]);
     expect(localStorage.getItem('myk9:current-show-choice')).toBeNull();
 
-    // A show no longer in Managing offers no pin (Past starts collapsed; open it to look).
+    // A closed show offers no pin (Past starts collapsed; open it to look).
     fireEvent.click(screen.getByRole('button', { name: /Past shows/ }));
     expect(screen.getByText('Ended Trial')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /Ended Trial (as|is) your current show/ })
+      screen.queryByRole('button', { name: /Ended Trial (to|is in) your sidebar/ })
     ).toBeNull();
   });
 

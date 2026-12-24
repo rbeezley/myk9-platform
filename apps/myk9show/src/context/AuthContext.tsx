@@ -94,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const identity = usePersonIdentity(auth.user?.id);
   const { userProfile, personId, personIdentityState, hasUsablePersonId, lookup } = identity;
+  const { firstName } = identity;
 
   // Enforce account suspension — sign out if status is 'suspended'
   useEffect(() => {
@@ -343,7 +344,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Cache management
       refreshPermissions,
 
-      firstName: userProfile?.first_name ?? null,
+      firstName,
       lastName: userProfile?.last_name ?? null,
       personIdentityState,
       personIdentityLookup: lookup,
@@ -379,7 +380,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       assignRole,
       revokeRole,
       refreshPermissions,
-      userProfile?.first_name,
+      firstName,
       userProfile?.last_name,
       personId,
       personIdentityState,

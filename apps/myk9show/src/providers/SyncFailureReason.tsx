@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { isExhibitorOnlyRoles } from '@/components/layout/sidebar/browseTabs';
+import { isExhibitorOnlyRoles } from '@/components/layout/sidebar/directoryItems';
 import { AuthContext } from '@/context/AuthContext';
 import { hasRingsideStaffRole } from '@/features/at-show/ringsideAccountAccess';
 import { SYNC_FAILURE_REASON_PREFIX } from './replicationSyncFormatters';

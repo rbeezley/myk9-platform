@@ -7,7 +7,6 @@
 import React, { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { BrowseTabs } from '@/components/layout/BrowseTabs';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { mayManageSomeShow } from '@/utils/roleScopes';
 import { useEntriesPersonId } from '@/hooks/useEntriesPersonId';
@@ -419,13 +418,10 @@ const MyEntriesPage: React.FC = () => {
         `databaseUserId` or by the entries query — so a mount inside any single
         branch is invisible in the states that matter most. It renders nothing
         without an `?orderId=`, so the ordinary visit is untouched. */}
-      {/* One container for the My Shows / My Dogs tabs, the receipt panel and the body, so all
-        three line up. */}
+      {/* One container for the receipt panel and the body, so they line up. */}
       <div className="container mx-auto max-w-7xl space-y-6 bg-background px-6 py-6">
-        <BrowseTabs>
-          <ScopedPaymentSummary viewerId={user?.id ?? null} />
-          {renderBody()}
-        </BrowseTabs>
+        <ScopedPaymentSummary viewerId={user?.id ?? null} />
+        {renderBody()}
       </div>
 
       <MyEntriesDialogGroup

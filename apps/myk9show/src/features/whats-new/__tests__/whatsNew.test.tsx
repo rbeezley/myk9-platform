@@ -142,7 +142,7 @@ describe("What's new page", () => {
 
 describe("What's new dot on the account menu", () => {
   it('shows until the page has been opened, and links to it from the menu', async () => {
-    const { user } = render(<AccountMenu variant="header" />);
+    const { user } = render(<AccountMenu />);
     expect(await screen.findByTestId('whats-new-dot')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Account menu/ }));
@@ -153,7 +153,7 @@ describe("What's new dot on the account menu", () => {
   });
 
   it('clears the dot as soon as the entries are recorded', async () => {
-    render(<AccountMenu variant="header" />);
+    render(<AccountMenu />);
     await screen.findByTestId('whats-new-dot');
 
     markSeen(WHATS_NEW_ENTRIES.map(item => item.id));

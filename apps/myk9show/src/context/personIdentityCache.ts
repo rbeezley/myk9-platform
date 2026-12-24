@@ -21,6 +21,8 @@ const KEY_PREFIX = 'myk9show:person-identity-cache:';
 export interface PersonIdentityCacheEntry {
   userId: string;
   personId: string;
+  /** Kept so the account menu shows the same initial on an offline cold boot (MYK9-3561). */
+  firstName?: string;
   cachedAt: string;
 }
 
@@ -28,13 +30,18 @@ function cacheKey(userId: string): string {
   return `${KEY_PREFIX}${userId}`;
 }
 
-export function savePersonIdentityCache(userId: string, personId: string): void {
+export function savePersonIdentityCache(
+  userId: string,
+  personId: string,
+  firstName?: string | null
+): void {
   if (!userId || !personId) return;
 
   try {
     const entry: PersonIdentityCacheEntry = {
       userId,
       personId,
+      ...(firstName?.trim() ? { firstName: firstName.trim() } : {}),
       cachedAt: new Date().toISOString(),
     };
     window.localStorage.setItem(cacheKey(userId), JSON.stringify(entry));
@@ -69,6 +76,7 @@ export function loadPersonIdentityCache(userId: string): PersonIdentityCacheEntr
     return {
       userId,
       personId: entry.personId as string,
+      ...(typeof entry.firstName === 'string' ? { firstName: entry.firstName } : {}),
       cachedAt: entry.cachedAt as string,
     };
   } catch {

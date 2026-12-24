@@ -35,7 +35,6 @@ import { UserRole } from '@/types/auth-types';
 
 // Shared primitives
 import { PageShell } from '@/components/common/PageShell';
-import { BrowseTabs } from '@/components/layout/BrowseTabs';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ListPagination } from '@/components/common/ListPagination';
@@ -395,7 +394,7 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
       : null;
 
   return (
-    <PageShell ContentWrapper={BrowseTabs} {...(splitOpen ? { maxWidth: 'max-w-[110rem]' } : {})}>
+    <PageShell {...(splitOpen ? { maxWidth: 'max-w-[110rem]' } : {})}>
       {!emptyListStatus && (isLoading || isResolvingIdentity) && dogs.length === 0 && skeleton}
 
       {/* A failed refresh keeps the cached rows (and the open dog beside them) and says so inline;

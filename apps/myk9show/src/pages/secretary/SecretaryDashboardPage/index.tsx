@@ -20,9 +20,10 @@ import { getEntryManagementHref } from '@/features/entry-operations/entryAttenti
 import { MyShowsSection, MyShowsSectionSkeleton } from './MyShowsSection';
 import { TasksTab } from './TasksTab';
 import { getTodayClassCounts } from './todayClassCounts';
-import type { ShowPin } from './ShowPinButton';
+import { PIN_LIMIT_NOTE_ID, type ShowPin } from './ShowPinButton';
 import { useCurrentShow } from '@/components/layout/sidebar/useCurrentShow';
 import { useCurrentShowPinStore } from '@/components/layout/sidebar/currentShowPinStore';
+import { MAX_PINNED_SHOWS } from '@/components/layout/sidebar/currentShow';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -33,21 +34,24 @@ function greeting(): string {
 
 export function SecretaryDashboardPage() {
   const { firstName, userWithRoles } = useAuthContext();
-  // The rail's current show, overridden only by a pin here (MYK9-1490). Only shows still in
-  // Managing can be pinned: an ended show's pin is ignored anyway.
-  const { managingShows, pinnedShowId } = useCurrentShow();
+  // The sidebar's shows are automatic; these pins choose up to two of them (MYK9-1490, MYK9-3561).
+  // With only one show to offer there is nothing to choose, so no pin is drawn.
+  const { openShows, pinnedShowIds } = useCurrentShow();
   const pin = useCurrentShowPinStore(state => state.pin);
   const unpin = useCurrentShowPinStore(state => state.unpin);
   const pinFor = useMemo(() => {
-    const pinnable = new Set(managingShows.map(show => show.id));
-    return (showId: string): ShowPin | undefined =>
-      pinnable.has(showId)
-        ? {
-            pinned: pinnedShowId === showId,
-            onToggle: () => (pinnedShowId === showId ? unpin() : pin(showId)),
-          }
-        : undefined;
-  }, [managingShows, pinnedShowId, pin, unpin]);
+    const pinnable = new Set(openShows.map(show => show.id));
+    const full = pinnedShowIds.length >= MAX_PINNED_SHOWS;
+    return (showId: string): ShowPin | undefined => {
+      const pinned = pinnedShowIds.includes(showId);
+      if (!pinnable.has(showId) || (pinnable.size < 2 && !pinned)) return undefined;
+      return {
+        pinned,
+        full,
+        onToggle: () => (pinned ? unpin(showId) : pin(showId, pinnedShowIds)),
+      };
+    };
+  }, [openShows, pinnedShowIds, pin, unpin]);
 
   const { shows, isLoading: showsLoading } = useMissionControlData();
 
@@ -156,6 +160,11 @@ export function SecretaryDashboardPage() {
 
       {/* Phase-grouped show sections */}
       <div className="px-5 pb-2">
+        {pinnedShowIds.length >= MAX_PINNED_SHOWS && openShows.length > MAX_PINNED_SHOWS && (
+          <p className="mb-3 text-xs text-muted-foreground" id={PIN_LIMIT_NOTE_ID}>
+            Two shows are pinned to your sidebar. Unpin one to pin another.
+          </p>
+        )}
         {showsLoading && shows.length === 0 && <MyShowsSectionSkeleton />}
         {!showsLoading &&
           today.length === 0 &&
@@ -205,6 +214,7 @@ export function SecretaryDashboardPage() {
           shows={past}
           defaultCollapsed
           entryCountsByShow={entryCountsByShow}
+          pinFor={pinFor}
         />
       </div>
 

@@ -1,18 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import { UserRole } from '@/types/auth-types';
 import { RoleSidebar } from '../RoleSidebar';
 import { buildUnifiedSidebarConfig } from '../unifiedSidebarConfig';
-import { browseTabForPath, browseTabsForRoles } from '../browseTabs';
-
-vi.mock('@/components/layout/AccountMenuContent', () => ({
-  AccountMenuContent: () => null,
-}));
-
-const LAST_TAB_KEY = 'myk9:browse-last-tab';
+import { directoryItemsForRoles } from '../directoryItems';
 
 function renderRail(initialRoute: string, roles: UserRole[] = [UserRole.EXHIBITOR]) {
-  const config = buildUnifiedSidebarConfig(roles, undefined, 'Jordan');
+  const config = buildUnifiedSidebarConfig(roles);
   return render(<RoleSidebar config={config} variant="rail" />, { initialRoute });
 }
 
@@ -29,7 +23,7 @@ describe('exhibitor-only rail (MYK9-1287)', () => {
     expect(myDogs()).toHaveAttribute('href', '/dogs');
     expect(screen.getByRole('link', { name: 'My Payments' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Ringside/ })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Browse' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Shows' })).not.toBeInTheDocument();
   });
 
   it.each(['/dogs', '/dogs/dog-1'])('highlights only My Dogs on %s', route => {
@@ -54,13 +48,6 @@ describe('exhibitor-only rail (MYK9-1287)', () => {
     expect(myDogs()).not.toHaveAttribute('aria-current');
   });
 
-  it('never follows a remembered tab', () => {
-    localStorage.setItem(LAST_TAB_KEY, 'dogs');
-    renderRail('/exhibitor/payments');
-
-    expect(myShows()).toHaveAttribute('href', '/exhibitor/entries');
-  });
-
   it('lists My Dogs as its own item in the mobile drawer', () => {
     const config = buildUnifiedSidebarConfig([UserRole.EXHIBITOR]);
     render(<RoleSidebar config={config} />, { initialRoute: '/dogs' });
@@ -69,23 +56,17 @@ describe('exhibitor-only rail (MYK9-1287)', () => {
     expect(myDogs()).toHaveAttribute('aria-current', 'page');
   });
 
-  it('browses no tabs and resolves no tab for the exhibitor paths', () => {
-    expect(browseTabsForRoles([UserRole.EXHIBITOR])).toEqual([]);
-    expect(browseTabForPath('/exhibitor/entries')).toBeNull();
+  it('gets no directory items', () => {
+    expect(directoryItemsForRoles([UserRole.EXHIBITOR])).toEqual([]);
   });
 });
 
-describe('staff who also exhibit keep one Browse rail item', () => {
-  it('shows Browse and neither My Shows nor a My Dogs item for secretary + exhibitor', () => {
+describe('staff who also exhibit get the directory items', () => {
+  it('shows Dogs, not My Shows or My Dogs, for secretary + exhibitor', () => {
     renderRail('/dogs', [UserRole.SECRETARY, UserRole.EXHIBITOR]);
 
-    expect(screen.getByRole('link', { name: 'Browse' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Dogs' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('link', { name: 'My Dogs' })).not.toBeInTheDocument();
-    expect(browseTabsForRoles([UserRole.SECRETARY, UserRole.EXHIBITOR]).map(t => t.id)).toEqual([
-      'shows',
-      'dogs',
-      'people',
-      'clubs',
-    ]);
+    expect(screen.queryByRole('link', { name: 'My Shows' })).not.toBeInTheDocument();
   });
 });

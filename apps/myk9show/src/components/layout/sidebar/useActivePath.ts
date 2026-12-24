@@ -39,6 +39,9 @@ export function useActivePath(allHrefs: string[], dashboardHref: string) {
   return (href: string): boolean => {
     const { pathname: hrefPathname, searchParams: hrefSearchParams } = parseNavHref(href);
 
+    // A class or trial opened on its own URL belongs to Shows (MYK9-3561).
+    if (href === '/shows' && /^\/(classes|trials)\//.test(location.pathname)) return true;
+
     if (location.pathname === hrefPathname) {
       if (hrefSearchParams.size > 0) {
         return matchesSearchParams(hrefSearchParams, locationSearchParams);

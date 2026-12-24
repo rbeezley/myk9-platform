@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { showFactory } from '@/test/utils/factories';
 import { buildUnifiedSidebarConfig } from '../unifiedSidebarConfig';
 import type { ClubContext } from '../unifiedSidebarConfig';
 import { UserRole } from '@/types/auth-types';
@@ -31,7 +32,7 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
 
   it('shows the waiting-clubs count on Onboarding only when it is not zero', () => {
     const onboarding = (count: number | undefined) =>
-      buildUnifiedSidebarConfig([UserRole.SITE_ADMIN], undefined, null, undefined, {
+      buildUnifiedSidebarConfig([UserRole.SITE_ADMIN], undefined, undefined, {
         clubsWaiting: count,
       })
         .groups.find(g => g.title === 'Admin')
@@ -98,18 +99,15 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SITE_ADMIN, UserRole.SECRETARY]);
     const titles = config.groups.map(g => g.title);
     expect(titles).toContain('Admin');
-    expect(titles).toContain('Home');
-    expect(titles).toContain('Show Day');
-    expect(titles).toContain('Browse');
+    const items = config.groups.flatMap(g => g.items.map(i => i.title));
+    expect(items).toEqual(expect.arrayContaining(['Home', 'Ringside', 'Shows', 'People']));
     expect(titles.at(-1)).toBe('Resources');
   });
 
   // ── Home ─────────────────────────────────────────────────────────────────
-  it('Home holds only the Home link; no single show is linked from the sidebar', () => {
+  it('the first block is Home and Ringside when there is no show to list', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY, UserRole.EXHIBITOR]);
-    const group = config.groups.find(g => g.title === 'Home');
-    const titles = group?.items.map(i => i.title) ?? [];
-    expect(titles).toEqual(['Home']);
+    expect(config.groups[0]?.items.map(i => i.title)).toEqual(['Home', 'Ringside']);
     // Today's show is the top of the Shows list's Today group now (MYK9-1213).
     const hrefs = config.groups.flatMap(g => g.items.map(i => i.href));
     expect(hrefs.filter(href => /^\/shows\/[^/?]+/.test(href))).toEqual([]);
@@ -118,7 +116,7 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
 
   it('Home group omits Messages because Message Center is the communication hub', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY]);
-    const group = config.groups.find(g => g.title === 'Home');
+    const group = config.groups[0];
     const titles = group?.items.map(i => i.title) ?? [];
 
     expect(titles).not.toContain('Messages');
@@ -127,7 +125,7 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
 
   it('Home group omits Add Show and other parked items', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY]);
-    const group = config.groups.find(g => g.title === 'Home');
+    const group = config.groups[0];
     const titles = group?.items.map(i => i.title) ?? [];
     for (const absent of [
       'Add Show',
@@ -144,7 +142,7 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
 
   it('Home href is /secretary/dashboard for secretaries', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY]);
-    const group = config.groups.find(g => g.title === 'Home');
+    const group = config.groups[0];
     const item = group?.items.find(i => i.title === 'Home');
     expect(item?.href).toBe('/secretary/dashboard');
     expect(item?.description).toBeUndefined();
@@ -153,7 +151,7 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
   it('club admins use the My Club Members destination as their dashboard', () => {
     const config = buildUnifiedSidebarConfig([UserRole.CLUB_ADMIN]);
 
-    expect(config.groups.find(g => g.title === 'Home')).toBeUndefined();
+    expect(config.groups.flatMap(g => g.items).find(i => i.title === 'Home')).toBeUndefined();
     expect(config.groups.find(g => g.title === 'My Club')?.items.map(item => item.title)).toEqual([
       'Members',
       'Payments',
@@ -195,7 +193,7 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
 
   it('Home group omits standalone Entries, Reports, Results, and Submit Results', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY]);
-    const group = config.groups.find(g => g.title === 'Home');
+    const group = config.groups[0];
     const titles = group?.items.map(i => i.title) ?? [];
     for (const removed of ['Entries', 'Reports', 'Results', 'Submit Results']) {
       expect(titles, `"${removed}" should be absent from sidebar`).not.toContain(removed);
@@ -296,34 +294,21 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
     }
   });
 
-  // ── Browse (multi-role) ───────────────────────────────────────────────────
-  it('browse section for secretary lists Shows, Dogs, People, Clubs, in tab order', () => {
+  // ── Directories (multi-role) ──────────────────────────────────────────────
+  const hrefsOf = (roles: readonly UserRole[]) =>
+    buildUnifiedSidebarConfig(roles).groups.flatMap(g => g.items.map(i => i.href));
+
+  it('lists Shows, Dogs, People and Clubs as their own items for a secretary', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY]);
-    const browse = config.groups.find(g => g.title === 'Browse');
-    const titles = browse?.items.map(i => i.title) ?? [];
-    expect(titles).toEqual(['Shows', 'Dogs', 'People', 'Clubs']);
-    expect(browse?.items.every(item => item.description === undefined)).toBe(true);
+    const group = config.groups.find(g => g.items.some(i => i.href === '/shows'));
+
+    expect(group?.items.map(i => i.title)).toEqual(['Shows', 'Dogs', 'People', 'Clubs']);
+    expect(group?.railLink).toBeUndefined();
+    expect(group?.items.every(item => item.description === undefined)).toBe(true);
   });
 
-  it('folds the browse section into one Browse rail link', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.JUDGE]);
-    const browse = config.groups.find(g => g.title === 'Browse');
-    expect(browse?.railLink).toMatchObject({ id: 'browse', title: 'Browse' });
-    expect(browse?.items.map(i => i.href)).toEqual(['/shows', '/dogs']);
-  });
-
-  it('browse section for secretary omits Calendar', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY]);
-    const browse = config.groups.find(g => g.title === 'Browse');
-    const titles = browse?.items.map(i => i.title) ?? [];
-    expect(titles).not.toContain('Calendar');
-  });
-
-  it('browse section hides People from judge-only role', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.JUDGE]);
-    const browse = config.groups.find(g => g.title === 'Browse');
-    const titles = browse?.items.map(i => i.title) ?? [];
-    expect(titles).not.toContain('People');
+  it('gives a judge Shows and My Dogs, never People or Clubs', () => {
+    expect(hrefsOf([UserRole.JUDGE])).toEqual(['/judge/dashboard', '/at-show', '/shows', '/dogs']);
   });
 
   it.each([
@@ -331,64 +316,40 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
     ['judge + exhibitor', [UserRole.JUDGE, UserRole.EXHIBITOR]],
     ['steward + exhibitor', [UserRole.STEWARD, UserRole.EXHIBITOR]],
     ['chairman', [UserRole.CHAIRMAN]],
-  ] as const)('labels the browse destination My Dogs for %s', (_label, roles) => {
-    const config = buildUnifiedSidebarConfig(roles);
-    const browseDog = config.groups
-      .flatMap(group => group.items)
+  ] as const)('labels the Dogs item My Dogs for %s', (_label, roles) => {
+    const dogs = buildUnifiedSidebarConfig(roles)
+      .groups.flatMap(group => group.items)
       .find(item => item.href === '/dogs');
 
-    expect(browseDog?.title).toBe('My Dogs');
+    expect(dogs?.title).toBe('My Dogs');
   });
 
-  it('browse section shows People to secretary', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY]);
-    const browse = config.groups.find(g => g.title === 'Browse');
-    const titles = browse?.items.map(i => i.title) ?? [];
-    expect(titles).toContain('People');
-  });
-
-  // ── As Exhibitor (multi-role exhibitor) ──────────────────────────────────
-  it('as exhibitor section omits the additional access path (moved to Account settings)', () => {
+  it('has no section headings above the everyday items', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY, UserRole.EXHIBITOR]);
-    const group = config.groups.find(g => g.title === 'As Exhibitor');
-    expect(group).toBeDefined();
-    expect(group?.items.map(i => i.title)).toEqual(['My Entries']);
+    expect(config.groups.map(g => g.title)).toEqual(['', '', '']);
   });
 
-  it('as exhibitor My Entries href is /exhibitor/entries', () => {
+  // ── My Entries (multi-role exhibitor) ────────────────────────────────────
+  it('adds only My Entries for a staff member who also exhibits', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY, UserRole.EXHIBITOR]);
-    const group = config.groups.find(g => g.title === 'As Exhibitor');
-    const item = group?.items.find(i => i.title === 'My Entries');
-    expect(item?.href).toBe('/exhibitor/entries');
+
+    expect(config.groups.at(-1)?.items.map(i => [i.title, i.href])).toEqual([
+      ['My Entries', '/exhibitor/entries'],
+    ]);
   });
 
-  it('no section is titled My Shows for secretary+exhibitor', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY, UserRole.EXHIBITOR]);
-    const oldSection = config.groups.find(g => g.title === 'My Shows');
-    expect(oldSection).toBeUndefined();
-  });
-
-  // ── Ringside (Show Day) — permanent for staff roles ─────────────────────
+  // ── Ringside — permanent for staff roles ─────────────────────────────────
   it.each([
     ['secretary', [UserRole.SECRETARY]],
     ['judge', [UserRole.JUDGE]],
     ['club admin', [UserRole.CLUB_ADMIN]],
     ['chairman', [UserRole.CHAIRMAN]],
     ['steward', [UserRole.STEWARD]],
-  ] as const)(
-    'multi-role sidebar (%s) has a Show Day group with Ringside → /at-show',
-    (_label, roles) => {
-      const config = buildUnifiedSidebarConfig([...roles]);
-      const group = config.groups.find(g => g.title === 'Show Day');
-      expect(group?.items.map(i => i.title)).toEqual(['Ringside']);
-      expect(group?.items[0]?.href).toBe('/at-show');
-    }
-  );
+  ] as const)('multi-role sidebar (%s) lists Ringside → /at-show first', (_label, roles) => {
+    const config = buildUnifiedSidebarConfig([...roles]);
+    const item = config.groups[0]?.items.find(i => i.title === 'Ringside');
 
-  it('Show Day group appears immediately after Home for a secretary with no current show', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY]);
-    const titles = config.groups.map(g => g.title);
-    expect(titles.indexOf('Show Day')).toBe(titles.indexOf('Home') + 1);
+    expect(item?.href).toBe('/at-show');
   });
 
   it('judge-only sidebar starts with Home, the judge dashboard (MYK9-2878)', () => {
@@ -418,114 +379,61 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
   });
 });
 
-// ── Sidebar account identity ──────────────────────────────────────────────
-describe('buildUnifiedSidebarConfig — account identity', () => {
-  it('uses firstName as accountName for every role when present', () => {
-    const admin = buildUnifiedSidebarConfig([UserRole.SITE_ADMIN], undefined, 'Jamie');
-    const secretary = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, 'Jamie');
-    const judge = buildUnifiedSidebarConfig([UserRole.JUDGE], undefined, 'Jamie');
-    const config = buildUnifiedSidebarConfig([UserRole.EXHIBITOR], undefined, 'Jamie');
-
-    expect(admin.accountName).toBe('Jamie');
-    expect(secretary.accountName).toBe('Jamie');
-    expect(judge.accountName).toBe('Jamie');
-    expect(config.accountName).toBe('Jamie');
+describe('buildUnifiedSidebarConfig — show shortcuts', () => {
+  const railShow = (id: string, name: string, reason: 'today' | 'pinned' | 'next' | 'finished') => ({
+    show: showFactory.build({ id, name, startDate: '2027-02-13', endDate: '2027-02-14' }),
+    reason,
   });
+  const LONG = 'Heartland Spring Nosework Trial';
 
-  it('falls back to "myK9" when firstName is null', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.EXHIBITOR], undefined, null);
-    expect(config.accountName).toBe('myK9');
-  });
+  it('puts them between Home and Ringside, in the order given', () => {
+    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, [
+      railShow('s1', 'Fixture', 'today'),
+      railShow('s2', LONG, 'pinned'),
+    ]);
 
-  it('falls back to "myK9" when firstName is omitted', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.EXHIBITOR]);
-    expect(config.accountName).toBe('myK9');
-  });
-
-  it('falls back to "myK9" when firstName is empty/whitespace', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.EXHIBITOR], undefined, '   ');
-    expect(config.accountName).toBe('myK9');
-  });
-
-  it('summarizes additional roles beneath the account name', () => {
-    const config = buildUnifiedSidebarConfig(
-      [UserRole.EXHIBITOR, UserRole.SITE_ADMIN, UserRole.JUDGE],
-      undefined,
-      'Jamie'
-    );
-    expect(config.accountRoleLabel).toBe('Site Admin +2');
+    expect(config.groups[0].items.map(i => i.href)).toEqual([
+      '/secretary/dashboard',
+      '/shows/s1',
+      '/shows/s2',
+      '/at-show',
+    ]);
   });
 
   it.each([
-    [UserRole.SITE_ADMIN, 'Site Admin'],
-    [UserRole.SECRETARY, 'Secretary'],
-    [UserRole.JUDGE, 'Judge'],
-    [UserRole.CLUB_ADMIN, 'Club Admin'],
-    [UserRole.CHAIRMAN, 'Chairman'],
-    [UserRole.STEWARD, 'Steward'],
-    [UserRole.EXHIBITOR, 'Exhibitor'],
-  ])('uses the canonical label for %s', (role, label) => {
-    const config = buildUnifiedSidebarConfig([role], undefined, 'Jamie');
+    ['today', 'Today'],
+    ['next', 'Next'],
+    ['finished', 'Wrap Up'],
+  ] as const)('labels a %s show "%s" above its name', (reason, word) => {
+    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, [
+      railShow('s1', LONG, reason),
+    ]);
+    const item = config.groups[0].items[1];
 
-    expect(config.accountRoleLabel).toBe(label);
-  });
-});
-
-describe('buildUnifiedSidebarConfig — current show', () => {
-  const nav = { currentShow: { id: 's1', name: 'Heartland Spring Nosework Trial' } };
-
-  it('adds a Current show group right after Home, holding only the current show', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, null, nav);
-    const titles = config.groups.map(g => g.title);
-    const group = config.groups[titles.indexOf('Home') + 1];
-
-    expect(group.title).toBe('Current show');
-    expect(group.items.map(i => i.href)).toEqual(['/shows/s1']);
-    expect(group.items[0].railTitle).toBe('Heartland Spring…');
+    expect(item.caption).toBe(word);
+    expect(item.railTitle).toBe('Heartland Spring…');
+    expect(item.meta).toMatch(/Feb 13/);
+    expect(item.tooltip).toContain(`${LONG}. ${word}`);
   });
 
-  it('names the open show beside the pinned one when they differ (MYK9-3056)', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, null, {
-      currentShow: nav.currentShow,
-      openedShow: {
-        id: 's2',
-        name: 'Heartland Scent Work',
-        startDate: '2027-05-15',
-        endDate: '2027-05-17',
-      } as never,
-    });
-    const group = config.groups.find(g => g.title === 'Current show');
+  it('draws one Pinned heading over the pinned shows, not a label on each', () => {
+    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, [
+      railShow('s1', 'First', 'pinned'),
+      railShow('s2', 'Second', 'pinned'),
+    ]);
+    const [, first, second] = config.groups[0].items;
 
-    expect(group?.items.map(i => i.href)).toEqual(['/shows/s1', '/shows/s2']);
-    expect(group?.items[0].title).toBe('Heartland Spring Nosework Trial');
-    expect(group?.items[1].title).toBe('Open show: Heartland Scent Work');
-    // Too long for the rail, so it shortens and keeps the full name for hover and assistive tech.
-    expect(group?.items[1].railTitle).toMatch(/^Open: .*…$/);
-    expect(group?.items[1].tooltip).toBe('Open show: Heartland Scent Work');
+    expect(first.heading?.title).toBe('Pinned');
+    expect(second.heading).toBeUndefined();
+    expect([first.compact, second.compact]).toEqual([true, true]);
+    expect(first.caption).toBeUndefined();
   });
 
-  it('adds no open-show item when the open show is the pinned one, or none is open', () => {
-    const same = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, null, {
-      currentShow: nav.currentShow,
-      openedShow: nav.currentShow,
-    });
-    expect(same.groups.find(g => g.title === 'Current show')?.items).toHaveLength(1);
-    const none = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, null, {
-      currentShow: nav.currentShow,
-      openedShow: null,
-    });
-    expect(none.groups.find(g => g.title === 'Current show')?.items).toHaveLength(1);
-  });
+  it('lists none for an exhibitor-only account', () => {
+    const config = buildUnifiedSidebarConfig([UserRole.EXHIBITOR], undefined, [
+      railShow('s1', 'First', 'next'),
+    ]);
 
-  it('adds nothing without a current show, or for an exhibitor-only account', () => {
-    const none = { currentShow: null };
-    expect(
-      buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, null, none).groups.map(
-        g => g.title
-      )
-    ).not.toContain('Current show');
-    expect(
-      buildUnifiedSidebarConfig([UserRole.EXHIBITOR], undefined, null, nav).groups.map(g => g.title)
-    ).not.toContain('Current show');
+    expect(config.groups.flatMap(g => g.items).map(i => i.href)).not.toContain('/shows/s1');
   });
 });

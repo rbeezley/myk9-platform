@@ -7,7 +7,7 @@
  */
 import { Link } from 'react-router-dom';
 import { formatCurrency } from '@/lib/utils';
-import { formatShortDate } from '@/lib/format/dates';
+import { formatShortCalendarDate, formatShortDate } from '@/lib/format/dates';
 import { SummarySection } from './SummarySection';
 import { PersonWaitlist } from './PersonWaitlist';
 import {
@@ -106,7 +106,10 @@ export function PersonSummary({ personId, email }: PersonSummaryTarget) {
                 <span>
                   {group.show.name}
                   {group.show.startDate && (
-                    <span className={MUTED}> · {formatShortDate(group.show.startDate)}</span>
+                    <span className={MUTED}>
+                      {' '}
+                      · {formatShortCalendarDate(group.show.startDate)}
+                    </span>
                   )}
                   <span className={MUTED}>
                     {' '}

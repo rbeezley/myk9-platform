@@ -29,12 +29,18 @@ vi.mock('react-big-calendar', () => ({
     events,
     onSelectEvent,
   }: {
-    events: { id: string; title: string }[];
+    events: { id: string; title: string; start: Date; end: Date }[];
     onSelectEvent: (event: { id: string; title: string }) => void;
   }) => (
     <div data-testid="calendar-stub">
       {events.map(event => (
-        <button key={event.id} type="button" onClick={() => onSelectEvent(event)}>
+        <button
+          key={event.id}
+          type="button"
+          data-start={String(event.start)}
+          data-end={String(event.end)}
+          onClick={() => onSelectEvent(event)}
+        >
           {event.title}
         </button>
       ))}
@@ -101,5 +107,30 @@ describe('ShowCalendar', () => {
     fireEvent.click(screen.getByRole('button', { name: /view details/i }));
 
     expect(navigateMock).toHaveBeenCalledWith('/shows/show-1');
+  });
+
+  // MYK9-3500: stored show days are midnight UTC and must not slip back a day.
+  it('puts a stored show day on its own date in a US time zone', () => {
+    const originalTz = process.env.TZ;
+    process.env.TZ = 'America/Chicago';
+    try {
+      const show = makeShow({
+        startDate: '2026-12-25T00:00:00+00:00',
+        endDate: '2026-12-26T00:00:00+00:00',
+      });
+      render(<ShowCalendar shows={[show]} />);
+      openDetailsDialog('Spring Agility Trial');
+      expect(screen.getByText(/December 25th, 2026 - December 26th, 2026/)).toBeInTheDocument();
+      // The grid treats a midnight end as exclusive, so end at the close of the last day.
+      const button = screen.getByRole('button', { name: 'Spring Agility Trial', hidden: true });
+      expect(button).toHaveAttribute('data-start', new Date(2026, 11, 25).toString());
+      expect(button).toHaveAttribute(
+        'data-end',
+        new Date(2026, 11, 26, 23, 59, 59, 999).toString()
+      );
+    } finally {
+      if (originalTz === undefined) delete process.env.TZ;
+      else process.env.TZ = originalTz;
+    }
   });
 });

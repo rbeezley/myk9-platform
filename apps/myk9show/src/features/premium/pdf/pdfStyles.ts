@@ -129,6 +129,8 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
   const claret = t.accentDeep ?? t.accentColor;
   // MYK9-3402: Gazette sits on newsprint, with ink headings over an ink rule and brown labels.
   const gazette = style === 'gazette';
+  // MYK9-3404: Headline sits on its paper, with sans headings over an ink rule.
+  const headline = style === 'headline';
   // MYK9-3403: Banner sets heavy headings in the club's color over a rule of it.
   const banner = style === 'banner';
   return StyleSheet.create({
@@ -136,9 +138,11 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
     page: {
       ...sheet.page,
       backgroundColor:
-        magazine || monogram || heritage || gazette ? t.surfaceColor : sheet.page.backgroundColor,
+        magazine || monogram || heritage || gazette || headline
+          ? t.surfaceColor
+          : sheet.page.backgroundColor,
     },
-    ...(monogram || gazette
+    ...(monogram || gazette || headline
       ? {
           label: { ...sheet.label, color: t.secondaryColor },
           trialTitle: { ...sheet.trialTitle, color: t.textColor },
@@ -151,10 +155,10 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
         }
       : {}),
     sectionTitle:
-      banner || gazette
+      banner || gazette || headline
         ? {
             fontFamily: t.displayFont,
-            fontWeight: 800 as const,
+            fontWeight: headline ? (700 as const) : (800 as const),
             fontSize: 15,
             color: t.accentColor,
             borderBottomWidth: banner ? 1.5 : 1,
@@ -200,7 +204,9 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
                 }
               : sheet.sectionTitle,
     divider:
-      magazine || monogram || heritage || gazette || banner ? { marginVertical: 8 } : sheet.divider,
+      magazine || monogram || heritage || gazette || headline || banner
+        ? { marginVertical: 8 }
+        : sheet.divider,
   });
 }
 

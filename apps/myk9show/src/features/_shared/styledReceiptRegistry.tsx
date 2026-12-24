@@ -30,10 +30,10 @@ import { PosterEntryReceived } from '@/features/poster/wizard/PosterEntryReceive
 
 /** Style-specific values the dispatcher carries alongside the base props. */
 export interface StyledReceiptExtras {
-  /** The show's accent color and club logo. Used by Banner, Monogram, Heritage, Gazette, Poster, Magazine and Field Guide. */
+  /** The show's accent color and club logo. Used by every style. */
   accentColor?: string | null | undefined;
   logoUrl?: string | null | undefined;
-  /** "City, ST" where the show is held. Used by Banner, Field Guide and Gazette. */
+  /** "City, ST" where the show is held. Used by Banner, Field Guide, Gazette and Headline. */
   place?: string | null | undefined;
 }
 
@@ -46,7 +46,14 @@ export const STYLED_RECEIPT_BY_STYLE: Record<ShowStyle, StyledReceiptRenderer> =
   heritage: (base, extras) => (
     <HeritageEntryReceived {...base} accentColor={extras.accentColor} logoUrl={extras.logoUrl} />
   ),
-  headline: base => <HeadlineEntryReceived {...base} />,
+  headline: (base, extras) => (
+    <HeadlineEntryReceived
+      {...base}
+      accentColor={extras.accentColor}
+      logoUrl={extras.logoUrl}
+      place={extras.place}
+    />
+  ),
   monogram: (base, extras) => (
     <MonogramEntryReceived {...base} accentColor={extras.accentColor} logoUrl={extras.logoUrl} />
   ),

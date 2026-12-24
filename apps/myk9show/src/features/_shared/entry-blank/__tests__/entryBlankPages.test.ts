@@ -54,7 +54,15 @@ function options(registryId: string, trialCount: number) {
   };
 }
 
-type Style = 'poster' | 'magazine' | 'monogram' | 'fieldGuide' | 'heritage' | 'gazette' | 'banner';
+type Style =
+  | 'poster'
+  | 'magazine'
+  | 'monogram'
+  | 'fieldGuide'
+  | 'heritage'
+  | 'gazette'
+  | 'headline'
+  | 'banner';
 
 async function render(style: Style, registryId: string, trials: number, long = false) {
   const base = options(registryId, trials);
@@ -88,6 +96,9 @@ async function render(style: Style, registryId: string, trials: number, long = f
       gazette: async () =>
         (await import('@/features/gazette/entry-blank/GazetteEntryBlankDocument'))
           .GazetteEntryBlankDocument,
+      headline: async () =>
+        (await import('@/features/headline/entry-blank/HeadlineEntryBlankDocument'))
+          .HeadlineEntryBlankDocument,
       banner: async () =>
         (await import('@/features/banner/entry-blank/BannerEntryBlankDocument'))
           .BannerEntryBlankDocument,
@@ -111,6 +122,7 @@ describe.each([
   'fieldGuide',
   'heritage',
   'gazette',
+  'headline',
   'banner',
 ] as const)('%s entry blank on paper', style => {
   it.each([

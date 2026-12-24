@@ -242,11 +242,6 @@
   margin-bottom: 18px;
 }
 
-[data-headline] .hd-final-side .cta {
-  width: 100%;
-  padding: 16px 24px;
-}
-
 [data-headline] .hd-footer {
   background: var(--hd-paper-warm);
   color: var(--hd-ink);
@@ -306,18 +301,6 @@
     padding-right: 28px;
   }
 
-  [data-headline] .hd-nav-links {
-    display: none;
-  }
-
-  [data-headline] .hd-nav-mark .mono {
-    display: none;
-  }
-
-  [data-headline] .hd-title {
-    font-size: 56px;
-  }
-
   [data-headline] .hd-h2,
   [data-headline] .hd-final h2 {
     font-size: 36px;
@@ -334,7 +317,6 @@
     font-size: 36px;
   }
 
-  [data-headline] .hd-hero-grid,
   [data-headline] .hd-fees,
   [data-headline] .hd-judges,
   [data-headline] .hd-cards-grid,
@@ -342,7 +324,6 @@
     grid-template-columns: 1fr;
   }
 
-  [data-headline] .hd-hero-grid > div,
   [data-headline] .hd-fee,
   [data-headline] .hd-judge,
   [data-headline] .hd-card,
@@ -378,5 +359,13 @@
   [data-headline] .landing-shared-heading {
     font-size: 36px;
     overflow-wrap: anywhere;
+  }
+}
+
+/* A phone's bottom bar carries Enter, so the strip shows only why there is none. */
+@media (max-width: 639px) {
+  [data-headline] .hd-nav-links,
+  [data-headline] .hd-nav:not(.hd-nav--status) {
+    display: none;
   }
 }

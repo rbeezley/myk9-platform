@@ -9,8 +9,8 @@ interface Props {
 
 /** Per-style space or rule between sections. */
 export function SectionDivider({ style, tokens }: Props) {
-  // The Magazine, Monogram, Heritage, Gazette and Banner headings carry their own rule, so their divider is only space.
-  if (['magazine', 'monogram', 'heritage', 'gazette', 'banner'].includes(style)) {
+  // The Magazine, Monogram, Heritage, Gazette, Headline and Banner headings carry their own rule, so their divider is only space.
+  if (['magazine', 'monogram', 'heritage', 'gazette', 'headline', 'banner'].includes(style)) {
     return <View style={{ marginVertical: 8 }} />;
   }
   return (

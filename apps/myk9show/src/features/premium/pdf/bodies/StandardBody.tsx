@@ -74,14 +74,18 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
       <PdfFooter style={data.style} color={t.secondaryColor} />
       {data.style === 'magazine' && <RunningHeader facts={f} tokens={t} />}
       {data.style === 'heritage' && <RunningHeader facts={f} tokens={t} ruleWidth={0.75} />}
-      {data.style === 'gazette' && <RunningHeader facts={f} tokens={t} />}
+      {(data.style === 'gazette' || data.style === 'headline') && (
+        <RunningHeader facts={f} tokens={t} />
+      )}
       {banner && (
         <RunningHeader facts={f} tokens={t} band={{ fill: banner.band, text: banner.onBand }} />
       )}
       {data.style === 'monogram' && <MonogramRunningHeader data={data} facts={f} tokens={t} />}
       <Text style={s.sectionTitle}>Entry Information</Text>
-      {['magazine', 'monogram', 'heritage', 'gazette', 'banner'].includes(data.style) ? (
-        <FeeBoxes facts={f} tokens={t} fill={banner?.fill} />
+      {['magazine', 'monogram', 'heritage', 'gazette', 'headline', 'banner'].includes(
+        data.style
+      ) ? (
+        <FeeBoxes facts={f} tokens={t} inkSaver={inkSaver} fill={banner?.fill} />
       ) : (
         <View style={s.pullQuoteRow}>
           <View style={s.pullQuoteCell}>
@@ -259,10 +263,10 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
               {data.style === 'monogram' && (
                 <Text style={{ fontStyle: 'italic', color: t.secondaryColor }}>{`${i + 1}  `}</Text>
               )}
-              {['heritage', 'gazette', 'banner'].includes(data.style) && (
+              {['heritage', 'gazette', 'headline', 'banner'].includes(data.style) && (
                 <Text style={{ color: t.accentDeep ?? t.accentColor }}>{`${i + 1}  `}</Text>
               )}
-              {['monogram', 'heritage', 'gazette', 'banner'].includes(data.style) ? (
+              {['monogram', 'heritage', 'gazette', 'headline', 'banner'].includes(data.style) ? (
                 <Text>{trial.name}</Text>
               ) : (
                 trial.name

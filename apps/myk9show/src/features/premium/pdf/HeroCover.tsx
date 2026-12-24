@@ -4,7 +4,7 @@ import type { GeneratedPremium } from '../../../types/premium-types';
 import type { CoverContext } from './covers/coverContext';
 import { renderCenteredCover } from './covers/CenteredCover';
 import { renderTopblockCover } from './covers/TopblockCover';
-import { renderLowerthirdCover } from './covers/LowerthirdCover';
+import { renderHeadlineCover } from './covers/HeadlineCover';
 import { renderEditorialCover } from './covers/EditorialCover';
 import { renderEngravedCover } from './covers/EngravedCover';
 import { renderPosterCover } from './covers/PosterCover';
@@ -36,8 +36,8 @@ export function HeroCover({ data, inkSaver = false }: HeroCoverProps) {
       return renderCenteredCover(ctx);
     case 'topblock':
       return renderTopblockCover(ctx);
-    case 'lowerthird':
-      return renderLowerthirdCover(ctx);
+    case 'headline':
+      return renderHeadlineCover(ctx);
     case 'editorial':
       return renderEditorialCover(ctx);
     case 'engraved':

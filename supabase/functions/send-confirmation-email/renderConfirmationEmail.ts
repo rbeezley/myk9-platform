@@ -62,7 +62,12 @@ export function renderConfirmationEmail(
 
   switch (emailBuilder) {
     case 'headline':
-      return buildHeadlineHtml(emailData);
+      return buildHeadlineHtml({
+        ...emailData,
+        armband: primaryArmband,
+        accentColor,
+        clubLogoUrl,
+      });
     case 'monogram':
       return buildMonogramHtml({
         ...emailData,

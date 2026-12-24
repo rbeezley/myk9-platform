@@ -123,7 +123,7 @@ export const LOGISTICS_ROWS: readonly RowSpec[] = [
     id: 'tasks-notes',
     group: 'tools-logistics',
     label: 'Tasks and notes',
-    aliases: ['to do', 'todo', 'reminders'],
+    aliases: ['to do', 'todo', 'reminders', 'add note', 'add reminder'],
     icon: 'notes',
     href: deskTool('tasks-notes'),
   },

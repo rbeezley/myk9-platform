@@ -112,14 +112,8 @@ export interface LauncherMatch {
   score: number;
 }
 
-/**
- * Words that never narrow a search: small words, and the verbs a secretary puts in front of the
- * thing she wants ("add judge", "set entry fees"). Skipped unless the query is only these. Verbs
- * that name a different job (delete, submit, record, change) are not here.
- */
-const FILLER_WORDS: ReadonlySet<string> = new Set(
-  'a an and as the to of my for add edit enter manage open print set update view'.split(' ')
-);
+/** Words that carry no meaning in a typed search; skipped unless the query is only these. */
+const FILLER_WORDS: ReadonlySet<string> = new Set('a an and as the to of my for print'.split(' '));
 
 /** Spaces and punctuation removed: "Self check-in" and "selfcheckin" read the same. */
 const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, '');

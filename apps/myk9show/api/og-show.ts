@@ -25,6 +25,13 @@ function calendarDay(value: string): string {
   return value.slice(0, 10);
 }
 
+// Honolulu, so a close date reads as past only once that day has ended across the US.
+function isPastDay(day: string): boolean {
+  return (
+    day < new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Honolulu' }).format(new Date())
+  );
+}
+
 // Duplicated from src/utils/date-format.ts — API functions can't import from src/
 function formatDateRange(startValue: string, endValue: string): string {
   const startDate = calendarDay(startValue);
@@ -46,21 +53,20 @@ function formatDateRange(startValue: string, endValue: string): string {
 
 function getStatusText(status: string, entryCloseDate: string | null): string {
   switch (status) {
-    case 'accepting_entries': {
-      if (!entryCloseDate) return 'Accepting entries';
-      const date = new Date(calendarDay(entryCloseDate) + 'T00:00:00');
+    case 'published':
+    case 'upcoming': {
+      if (!entryCloseDate) return 'Entry dates TBA';
+      const day = calendarDay(entryCloseDate);
+      if (isPastDay(day)) return 'Entries closed';
+      const date = new Date(day + 'T00:00:00');
       return `Entries close ${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
     }
-    case 'closed':
-      return 'Entries closed';
     case 'completed':
       return 'Show completed';
     case 'in_progress':
       return 'Show in progress';
     case 'cancelled':
       return 'Show cancelled';
-    case 'published':
-      return 'Entry dates TBA';
     default:
       return '';
   }

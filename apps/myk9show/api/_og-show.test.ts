@@ -18,13 +18,17 @@ vi.mock('@vercel/og', () => ({
 const SHOW_ID = '11111111-1111-4111-8111-111111111111';
 
 // PostgREST returns these timestamptz columns at midnight UTC of the calendar day.
-function stubShow(dates: { start_date: string; end_date: string; entry_close_date: string }) {
+function stubShow(dates: {
+  start_date: string;
+  end_date: string;
+  entry_close_date: string | null;
+}) {
   const show = {
     id: SHOW_ID,
     name: 'Heartland Trial',
     organization: 'ASCA',
     location: 'Topeka, KS',
-    status: 'accepting_entries',
+    status: 'published',
     clubs: { name: 'Heartland Club' },
     ...dates,
   };
@@ -64,11 +68,13 @@ describe('shared show link previews', () => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://test.supabase.co');
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon');
     image.element = null;
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-10T18:00:00Z') });
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('names a two-day show by its own dates', async () => {
@@ -98,5 +104,35 @@ describe('shared show link previews', () => {
 
     expect(await sharedPageHtml()).toContain('<title>Heartland Trial — February 13, 2027</title>');
     expect(await sharedImageMarkup()).toContain('February 13, 2027');
+  });
+
+  const dates = {
+    start_date: '2027-02-13T00:00:00+00:00',
+    end_date: '2027-02-13T00:00:00+00:00',
+    entry_close_date: '2027-01-30T00:00:00+00:00',
+  };
+
+  it('still gives the close date late on the closing day in the US', async () => {
+    // Jan 31 in UTC, still Jan 30 everywhere in the US.
+    vi.setSystemTime(new Date('2027-01-31T06:00:00Z'));
+    stubShow(dates);
+
+    expect(await sharedPageHtml()).toContain('Entries close January 30');
+    expect(await sharedImageMarkup()).toContain('Entries close January 30');
+  });
+
+  it('says entries are closed once the closing day is over', async () => {
+    vi.setSystemTime(new Date('2027-01-31T18:00:00Z'));
+    stubShow(dates);
+
+    expect(await sharedPageHtml()).toContain('Entries closed');
+    expect(await sharedImageMarkup()).not.toContain('Entries close');
+  });
+
+  it('says the entry dates are not set when there is no close date', async () => {
+    stubShow({ ...dates, entry_close_date: null });
+
+    expect(await sharedPageHtml()).toContain('Entry dates TBA');
+    expect(await sharedImageMarkup()).not.toContain('Entries close');
   });
 });

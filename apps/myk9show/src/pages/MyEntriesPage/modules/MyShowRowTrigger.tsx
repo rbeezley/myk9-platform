@@ -30,8 +30,8 @@ export interface MyShowRowTriggerProps {
   dateRange: string;
   /** "City, ST", or '' when the show has none. */
   placeLabel: string;
-  /** A last fact, such as "On a waitlist" for a show where a dog waits for a place. */
-  note?: string | undefined;
+  /** Last facts, such as "On a waitlist" for a show where a dog waits for a place. */
+  notes?: readonly string[] | undefined;
 }
 
 export function MyShowRowTrigger({
@@ -40,10 +40,10 @@ export function MyShowRowTrigger({
   countdown,
   dateRange,
   placeLabel,
-  note,
+  notes = [],
 }: MyShowRowTriggerProps) {
   const dogNames = formatDogNameList(group.dogs.map(dog => dog.dogName));
-  const facts = [countdown ?? '', dateRange, placeLabel, dogNames, note ?? ''].filter(
+  const facts = [countdown ?? '', dateRange, placeLabel, dogNames, ...notes].filter(
     fact => fact.length > 0
   );
   return (

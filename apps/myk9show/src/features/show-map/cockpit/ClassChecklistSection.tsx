@@ -301,13 +301,13 @@ export function ClassChecklistSection({
           <details
             id={recordsId}
             ref={recordsRef}
-            className="group"
+            className="group [container-type:inline-size]"
             open={recordsOpen}
             onToggle={event => setRecordsFor({ classId, open: event.currentTarget.open })}
           >
             <summary
               ref={recordsSummaryRef}
-              className={`${HEADING_CLASS} flex min-h-11 cursor-pointer items-center`}
+              className={`${HEADING_CLASS} flex min-h-11 cursor-pointer items-center [overflow-wrap:anywhere] max-lg:[@container(width<12rem)]:normal-case max-lg:[@container(width<12rem)]:tracking-normal`}
             >
               {otherPaperwork.length === 0
                 ? 'Print records'

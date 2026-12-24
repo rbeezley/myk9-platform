@@ -1,10 +1,11 @@
 import { format } from 'date-fns';
 import { storeClockTime } from '@myk9/core';
+import { withoutJudge, type TrialJudgeFields } from './wizardStore.judges';
 
 const LEGACY_GENERATED_NAME =
   /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) Trial [1-9]\d*$/;
 
-export const WIZARD_STORE_VERSION = 7;
+export const WIZARD_STORE_VERSION = 8;
 
 /** Legacy inputs were formatted as local wall-clock ISO, never as UTC instants. */
 function recoverSchedule(trial: Record<string, unknown>): Record<string, unknown> {
@@ -57,7 +58,27 @@ export function migrateWizardState(persistedState: unknown, version: number): un
   );
   const windowed = version < 5 ? withPickedEntryWindow(migrated) : migrated;
   const sixStep = version < 6 ? withSixSteps(windowed) : windowed;
-  return version < 7 ? withLimitsStep(sixStep) : sixStep;
+  const limits = version < 7 ? withLimitsStep(sixStep) : sixStep;
+  return withoutRemovedJudges(limits);
+}
+
+/**
+ * v8 (MYK9-3506): removing a judge used to leave them on the classes already given to them,
+ * so a saved draft may still hold one. The save would assign that person.
+ */
+function withoutRemovedJudges(state: Record<string, unknown>): Record<string, unknown> {
+  const judgeIds = (state.show as { judgeIds?: unknown } | undefined)?.judgeIds;
+  if (!Array.isArray(judgeIds) || !Array.isArray(state.trials)) return state;
+  const onShow = new Set(judgeIds);
+  const trials = (state.trials as Array<Partial<TrialJudgeFields>>).map(trial => {
+    const gone = (trial.classes ?? []).flatMap(item =>
+      item.judgeId && !onShow.has(item.judgeId) ? [item.judgeId] : []
+    );
+    return gone.reduce((next, judgeId) => withoutJudge(next, judgeId), trial as TrialJudgeFields);
+  });
+  return trials.every((trial, i) => trial === (state.trials as unknown[])[i])
+    ? state
+    : { ...state, trials };
 }
 
 /**

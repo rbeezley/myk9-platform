@@ -175,8 +175,7 @@ const ENTRY = {
   id: 'entry-1',
   dog_id: 'dog-1',
   handler_id: 'person-1',
-  trial_id: 'trial-1',
-  class_id: 'cls-1',
+  selections: [{ trial_id: 'trial-1', class_id: 'cls-1' }],
   entry_fee: 25,
   payment_status: 'paid',
   handler: null,
@@ -300,7 +299,7 @@ describe('buildEntryBlankProps — pre-filled mode', () => {
       judges: JUDGES,
       club: CLUB,
       secretary: SECRETARY,
-      entry: { trial_id: 'trial-2', class_id: 'cls-2', entry_fee: 25 },
+      entry: { selections: [{ trial_id: 'trial-2', class_id: 'cls-2' }], entry_fee: 25 },
       dog: dogWithBoth,
       handler: HANDLER,
     });
@@ -324,7 +323,7 @@ describe('buildEntryBlankProps — pre-filled mode', () => {
       judges: JUDGES,
       club: CLUB,
       secretary: SECRETARY,
-      entry: { trial_id: 'trial-1', class_id: 'cls-1', entry_fee: 25 },
+      entry: { selections: [{ trial_id: 'trial-1', class_id: 'cls-1' }], entry_fee: 25 },
       dog: dogWithBoth,
       handler: HANDLER,
     });
@@ -511,5 +510,131 @@ describe('buildEntryBlankProps — stored show timestamps', () => {
     });
     expect(props.closeDate).toBe('5 March 2027');
     expect(props.dateRange).toBe('20 – 21 March 2027');
+  });
+});
+
+// MYK9-3542: one blank carries every class the dog entered.
+describe('buildEntryBlankProps — several classes', () => {
+  const props = buildEntryBlankProps({
+    show: SHOW,
+    trials: TRIALS,
+    classes: [...CLASSES, { ...CLASSES[0]!, id: 'cls-two', trial_id: 'trial-2' }],
+    judges: JUDGES,
+    club: CLUB,
+    secretary: SECRETARY,
+    entry: {
+      selections: [
+        { trial_id: 'trial-1', class_id: 'cls-1' },
+        { trial_id: 'trial-2', class_id: 'cls-two' },
+      ],
+      entry_fee: 60,
+    },
+  });
+
+  it('ticks every entered trial and names what was entered in it', () => {
+    expect(props.trials.map(row => row.checked)).toEqual([true, true]);
+    expect(props.trials.map(row => row.elementsLabel)).toEqual([
+      'Entered: Novice A Container',
+      'Entered: Novice A Container',
+    ]);
+  });
+
+  it('ticks every entered class in the grid and prints the total', () => {
+    const ticked = props.classGrid!.rows.flatMap(row =>
+      row.cells.flat().filter(cell => cell.checked)
+    );
+    expect(ticked).toHaveLength(2);
+    expect(props.fees.totalAmount).toContain('60');
+  });
+});
+
+describe('buildEntryBlankProps — two elements and two levels in one trial', () => {
+  const base = CLASSES[0]!;
+  const props = buildEntryBlankProps({
+    show: SHOW,
+    trials: TRIALS,
+    classes: [
+      base,
+      { ...base, id: 'cls-int', element: 'Interior' },
+      { ...base, id: 'cls-adv', element: 'Exterior', level: 'Advanced', section: null },
+    ],
+    judges: JUDGES,
+    club: CLUB,
+    secretary: SECRETARY,
+    entry: {
+      selections: ['cls-1', 'cls-int', 'cls-adv'].map(class_id => ({
+        trial_id: 'trial-1',
+        class_id,
+      })),
+    },
+  });
+
+  it('groups the entered line by level', () => {
+    expect(props.trials[0]!.elementsLabel).toBe(
+      'Entered: Novice A Container, Interior; Advanced Exterior'
+    );
+  });
+
+  it('ticks each entered element and level, and no other', () => {
+    const ticked = props.levelCells.filter(cell => cell.checked);
+    expect(ticked.map(cell => `${cell.level} ${cell.element}`).sort()).toEqual([
+      'Advanced Exteriors',
+      'Novice Containers',
+      'Novice Interiors',
+    ]);
+  });
+});
+
+describe('buildEntryBlankProps — a level-less element beside a grid class', () => {
+  const base = CLASSES[0]!;
+  const props = buildEntryBlankProps({
+    show: SHOW,
+    trials: TRIALS,
+    classes: [
+      base,
+      { ...base, id: 'cls-det', element: 'Detective', level: null, section: null },
+      { ...base, id: 'cls-two', trial_id: 'trial-2', element: 'Interior' },
+      { id: 'cls-named', trial_id: 'trial-1', name: 'Team Relay', element: '' },
+    ],
+    judges: JUDGES,
+    club: CLUB,
+    secretary: SECRETARY,
+    entry: {
+      selections: ['cls-1', 'cls-det', 'cls-named'].map(class_id => ({
+        trial_id: 'trial-1',
+        class_id,
+      })),
+    },
+  });
+
+  it('ticks the special element even when it is not the first class', () => {
+    expect(props.levelCells.filter(c => c.checked).map(c => c.element)).toContain('Detective');
+  });
+
+  it('names a level-less element and a named class cleanly', () => {
+    expect(props.trials[0]!.elementsLabel).toBe(
+      'Entered: Novice A Container; Detective, Team Relay'
+    );
+  });
+
+  it('still lists what an unentered trial offers', () => {
+    expect(props.trials[1]!.elementsLabel).toBe('Interior');
+  });
+});
+
+// A Free entry's total is zero, which must print rather than leave a line to fill in.
+describe('buildEntryBlankProps — a zero total', () => {
+  it('prints $0.00', () => {
+    const props = buildEntryBlankProps({
+      show: SHOW,
+      trials: TRIALS,
+      classes: CLASSES,
+      judges: JUDGES,
+      club: CLUB,
+      secretary: SECRETARY,
+      entry: { selections: [{ trial_id: 'trial-1', class_id: 'cls-1' }], entry_fee: 0 },
+    });
+
+    expect(props.fees.totalAmount).toBe('$0.00');
   });
 });

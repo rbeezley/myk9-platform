@@ -29,10 +29,17 @@ function storeSession(user: Record<string, unknown>) {
   );
 }
 
+const notice = { close: vi.fn() };
+
 describe('releaseDevicePush', () => {
   beforeEach(() => {
     localStorage.clear();
-    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({}) } });
+    notice.close.mockReset();
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        getRegistration: async () => ({ getNotifications: async () => [notice] }),
+      },
+    });
     rows.eq.mockReset().mockResolvedValue({ error: null });
     rows.delete.mockReset().mockReturnValue({ eq: rows.eq });
     rows.from.mockReset().mockReturnValue({ delete: rows.delete });
@@ -99,5 +106,41 @@ describe('releaseDevicePush', () => {
     });
 
     await expect(dropSignedOutDevicePush()).resolves.toBeUndefined();
+  });
+
+  it('closes popups already on screen at sign-out', async () => {
+    await dropSignedOutDevicePush();
+
+    expect(notice.close).toHaveBeenCalled();
+  });
+
+  it('leaves popups alone while an account is signed in', async () => {
+    storeSession({ id: 'user-a' });
+
+    await dropSignedOutDevicePush();
+
+    expect(notice.close).not.toHaveBeenCalled();
+  });
+
+  it('closes a popup that arrived while the browser was unsubscribing', async () => {
+    const late = { close: vi.fn() };
+    const shown = [notice];
+    vi.stubGlobal('navigator', {
+      serviceWorker: { getRegistration: async () => ({ getNotifications: async () => shown }) },
+    });
+    push.unsubscribeFromPush.mockImplementation(async () => {
+      shown.push(late);
+      return true;
+    });
+
+    await dropSignedOutDevicePush();
+
+    expect(late.close).toHaveBeenCalled();
+  });
+
+  it('runs one cleanup for callers that overlap', async () => {
+    await Promise.all([dropSignedOutDevicePush(), dropSignedOutDevicePush()]);
+
+    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(1);
   });
 });

@@ -109,6 +109,11 @@ const MyEntriesPage: React.FC = () => {
     displayedWaitlistPositionCount: waitlistEntries.length,
     waitlistPositionsLoading: waitlistLoading,
   });
+  // An empty entries read nobody confirmed, beside wait-list places or draw
+  // requests that are listed: both the notice and the places show.
+  const unconfirmedBesideStandings =
+    entriesPresentation === 'unconfirmed-empty' &&
+    (waitlistSurface.hasPositions || drawRequests.lines.length > 0);
 
   // Resolve the secretary's self-check-in cascade (class ?? trial ?? show ?? true)
   // for every entered class. The check-in control should reflect whether the
@@ -294,7 +299,7 @@ const MyEntriesPage: React.FC = () => {
                 refreshing={refreshing}
                 identityState={identityState === 'missing' ? 'missing' : 'unresolved'}
               />
-            ) : entriesPresentation === 'unconfirmed-empty' && !waitlistSurface.hasPositions ? (
+            ) : entriesPresentation === 'unconfirmed-empty' && !unconfirmedBesideStandings ? (
               /* `!isLoading` matters: `source` starts unconfirmed because a read
                  that has not happened has confirmed nothing, so without it the
                  first paint of every load claims we could not reach the
@@ -332,6 +337,17 @@ const MyEntriesPage: React.FC = () => {
               </>
             ) : (
               <>
+                {/* Wait-list places or draw requests are listed below, but the
+                  entries read itself is unconfirmed: keep its notice and Retry
+                  beside them, or real entries could look missing. */}
+                {unconfirmedBesideStandings && (
+                  <UnconfirmedReadNotice
+                    headline={UNCONFIRMED_EMPTY_HEADLINE}
+                    detail={UNCONFIRMED_EMPTY_DETAIL}
+                    onRetry={refreshEntries}
+                    refreshing={refreshing}
+                  />
+                )}
                 {/* Money owed is stated per show on each show card, never added up
                   here (MYK9-2030). This line only says that some of those
                   per-show amounts could not be confirmed. The dog strip that
@@ -394,6 +410,12 @@ const MyEntriesPage: React.FC = () => {
                       waitlistPlaces={waitlistSurface.showPositions ? waitlistEntries : undefined}
                       waitlistActions={waitlistActions}
                       waitlistLoading={waitlistSurface.showPositions && waitlistLoading}
+                      // A receipt scope narrows to its orders; draw entries, like places, wait outside it.
+                      drawRequests={
+                        scopeMatch.kind === 'none' || scopeMatch.kind === 'unmatched'
+                          ? drawRequests
+                          : undefined
+                      }
                     />
                   </div>
                 </div>

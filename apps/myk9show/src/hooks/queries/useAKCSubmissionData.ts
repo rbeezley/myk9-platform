@@ -1,7 +1,7 @@
 // apps/myk9show/src/hooks/queries/useAKCSubmissionData.ts
 
 import { useQuery } from '@tanstack/react-query';
-import { isPendingEntryStatus } from '@/features/_shared/entryPendingStatus';
+import { isWaitingForReview } from '@/lib/reports/akcReportAccounting';
 import { queryKeys } from '@/lib/queryClient';
 import { supabase } from '@/services/database/supabaseClient';
 import { compareRunOrder, readAllEntryPages } from '@/services/database/entries/entryPagedRead';
@@ -22,25 +22,6 @@ import type {
 
 /** The submission data plus how many entries were left out because nobody has accepted them. */
 export type AKCSubmissionDataWithWaiting = AKCSubmissionData & { waitingReviewCount: number };
-
-/**
- * MYK9-2703: an entry still waiting for review is not in the class, so it is neither a run nor an
- * NQ. Any recorded result or any day-of check-in state (checked in, pulled, ...) means the dog
- * was in the class and keeps its row: dropping a scored or absent dog is the one direction a
- * re-send cannot undo.
- */
-function isWaitingForReview(row: {
-  entry_status: string | null;
-  result_status: string | null;
-  check_in_status: string | null;
-}) {
-  // The Entries review lane's own rule: in-ring and absent dogs are not pending here.
-  if (!isPendingEntryStatus(row.entry_status)) return false;
-  const result = parseAKCResultStatus(row.result_status);
-  if (result != null && result !== 'pending') return false;
-  const checkIn = (row.check_in_status ?? '').trim().toLowerCase();
-  return checkIn === '' || checkIn === 'no-status';
-}
 
 /**
  * Rows for an id list, one URL-sized batch at a time (MYK9-3505). Any failed batch throws: a
@@ -177,8 +158,15 @@ export function useAKCSubmissionData(showId: string) {
       const classEntries = entryRows.filter(
         e => e.dog_id && e.class_id && classMap.has(e.class_id)
       );
-      const waitingReviewCount = classEntries.filter(isWaitingForReview).length;
-      const validEntries = classEntries.filter(e => !isWaitingForReview(e));
+      const isWaiting = (e: (typeof classEntries)[number]) =>
+        isWaitingForReview({
+          ...(e.entry_status ? { entryStatus: e.entry_status } : {}),
+          resultText: e.result_status,
+          checkInStatus: e.check_in_status,
+          finalPlacement: e.final_placement,
+        });
+      const waitingReviewCount = classEntries.filter(isWaiting).length;
+      const validEntries = classEntries.filter(e => !isWaiting(e));
       const dogIds = [...new Set(validEntries.map(e => e.dog_id!))] as string[];
 
       if (dogIds.length === 0) {

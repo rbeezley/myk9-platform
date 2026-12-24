@@ -54,13 +54,22 @@ for case in "jwt|const serviceKey = '$jwt';" \
   previous=$removed
 done
 
-# The remedy the failure message gives for a false positive.
+# The remedy the failure message gives for a false positive, followed through a
+# squash merge: the branch's commits, and their ids, never reach main.
+g checkout -q -b fixture
 echo "key=sb_secret_$(random 'A-Za-z0-9' 32)" >"$tmp/fixture.txt"
 added=$(commit add)
 expect 3 "a flagged fixture fails" "$previous" "$added"
-sed -n 's/^.*Fingerprint: *//p' "$tmp.log" >"$tmp/.gitleaksignore"
+sed -n 's/^.*Fingerprint: *[0-9a-f]\{40\}://p' "$tmp.log" >"$tmp/.gitleaksignore"
 accepted=$(commit accept)
-expect 0 "and passes once a later commit accepts its fingerprint" "$previous" "$accepted"
+expect 0 "and passes once a later commit accepts it" "$previous" "$accepted"
+g checkout -q main
+g merge -q --squash fixture >/dev/null
+squashed=$(commit squashed)
+expect 0 "and still passes after a squash merge" "$previous" "$squashed"
+echo "key=sb_secret_$(random 'A-Za-z0-9' 32)" >>"$tmp/fixture.txt"
+second=$(commit second)
+expect 3 "while another line of the same file is still flagged" "$squashed" "$second"
 rm "$tmp/fixture.txt" "$tmp/.gitleaksignore"
 previous=$(commit tidy)
 

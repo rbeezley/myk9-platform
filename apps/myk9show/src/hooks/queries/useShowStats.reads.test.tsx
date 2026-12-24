@@ -20,12 +20,16 @@ vi.mock('@/services/database/supabaseClient', () => {
   function query(table: string) {
     let rows = table === 'view_authenticated_entry_results' ? [...(db.rows as FakeRow[])] : [];
     let limit = MAX_ROWS;
+    let scoped = false;
     const builder = {
       select: () => builder,
       in: () => builder,
       eq: (column: string, value: unknown) => {
         if (column === 'is_scored') rows = rows.filter(r => r.is_scored === value);
-        if (column === 'show_id') rows = rows.filter(r => r.show_id === value);
+        if (column === 'show_id') {
+          scoped = true;
+          rows = rows.filter(r => r.show_id === value);
+        }
         return builder;
       },
       not: (column: 'result_text') => {
@@ -49,8 +53,11 @@ vi.mock('@/services/database/supabaseClient', () => {
         return builder;
       },
       then: (resolve: (value: unknown) => unknown) => {
-        if (table === 'view_authenticated_entry_results') db.viewReads += 1;
-        return Promise.resolve({ data: rows.slice(0, limit), error: null }).then(resolve);
+        const isView = table === 'view_authenticated_entry_results';
+        if (isView) db.viewReads += 1;
+        // Every read of the view must name its show, or it reads other shows too.
+        const error = isView && !scoped ? new Error('unscoped view read') : null;
+        return Promise.resolve({ data: rows.slice(0, limit), error }).then(resolve);
       },
     };
     return builder;

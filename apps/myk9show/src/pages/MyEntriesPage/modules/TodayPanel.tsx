@@ -11,7 +11,7 @@
  */
 
 import { ChevronRight } from 'lucide-react';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { usePreFavoriteAccountTodayEntries } from '@/features/show-today/accountTodayEntries';
 import { formatClassTime } from '@/features/show-today/showTodayBanner.helpers';
@@ -26,8 +26,11 @@ import {
   type TodayShow,
   LIVE_CALLS,
 } from './myShowsToday';
-import { STATE_WORDS, classRowStatusText } from './classRowStatusText';
+import { classRowStatusText } from './classRowStatusText';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { useNow } from '@/hooks/useNow';
+import { LiveCallCard, NextScheduledCard } from './TodayPriorityCard';
+import { isCallCurrent, offlineLine } from './todayPriority';
 import { DayCheckInActions, RunCheckInControl, dayButtonCoversOnly } from './TodayCheckInControls';
 import {
   useTodayCheckIn,
@@ -49,78 +52,13 @@ function runFacts(run: TodayRun, judgeByClassId: JudgeByClassId): string[] {
   return facts;
 }
 
-/**
- * A live call, or nothing.
- * INTENT: a call not confirmed by the server is never presented as the current one (MYK9-3365).
- */
-function LiveCall({
-  run,
-  isCurrent,
-  className,
-}: {
-  run: TodayRun;
-  isCurrent: boolean;
-  className: string;
-}) {
-  const call = LIVE_CALLS.has(run.rowKind) ? STATE_WORDS[run.rowKind]?.text : undefined;
-  if (!call) return null;
-  return (
-    <span className={`block text-foreground first-letter:uppercase ${className}`}>
-      {isCurrent ? call : `Last known: ${call}`}
-    </span>
-  );
-}
-
-function NextUp({
-  run,
-  multi,
-  judgeByClassId,
-  isCurrent,
-  children,
-}: {
-  run: TodayRun;
-  multi: boolean;
-  judgeByClassId: JudgeByClassId;
-  isCurrent: boolean;
-  children: React.ReactNode;
-}) {
-  const facts = runFacts(run, judgeByClassId);
-  return (
-    <div aria-label="Next up" role="group" className="rounded-md bg-background px-3 py-3">
-      <p className="text-sm font-semibold text-success">Next up</p>
-      {multi && <p className="break-words font-semibold text-foreground">{run.showName}</p>}
-      <p className="break-words text-lg font-bold leading-snug text-foreground">
-        {run.dogName} · {run.className}
-      </p>
-      <LiveCall run={run} isCurrent={isCurrent} className="mt-1 text-xl font-bold" />
-      {run.startTime && (
-        <p className="mt-1 font-bold text-foreground">
-          Class starts {formatClassTime(run.startTime)}
-        </p>
-      )}
-      {facts.length > 0 && (
-        <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-foreground">
-          {facts.map(fact => (
-            <li key={fact} className="break-words">
-              {fact}
-            </li>
-          ))}
-        </ul>
-      )}
-      {children}
-    </div>
-  );
-}
-
 function RunRow({
   run,
   multi,
   judgeByClassId,
   show,
   checkIn,
-  isCurrent,
 }: {
-  isCurrent: boolean;
   run: TodayRun;
   multi: boolean;
   judgeByClassId: JudgeByClassId;
@@ -145,7 +83,6 @@ function RunRow({
         <span className="block break-words text-foreground">
           <span className="font-semibold">{run.dogName}</span> · {run.className}
         </span>
-        <LiveCall run={run} isCurrent={isCurrent} className="font-bold" />
         {facts.length > 0 && (
           <span className="block break-words text-sm text-muted-foreground">
             {facts.join(' · ')}
@@ -168,22 +105,44 @@ export function TodayPanel({
   onCheckIn,
   onShowPage = false,
   isConfirmed,
+  lastConfirmedAt = null,
+  isSavingCheckIn,
+  onRefresh,
 }: {
   /** The last read of these entries was the server's, and nothing has failed since. */
   isConfirmed: boolean;
+  /** When the server last answered for these entries; null when this device has no such read. */
+  lastConfirmedAt?: Date | null;
+  /** Reads these entries again: the Check again button on a call that has aged out. */
+  onRefresh?: (() => Promise<void> | void) | undefined;
+  /**
+   * A check-in on this page is still saving (the hold useRefreshOnReturn honours). Required, so
+   * every page that shows the panel passes its own hold.
+   */
+  isSavingCheckIn: boolean;
   model: TodayPanelModel;
   onCheckIn: TodayCheckInHandler;
   /** On the show's own page: the show is not renamed, and Ringside sits beside the next run. */
   onShowPage?: boolean;
 }) {
   const isOnline = useIsOnline();
-  const isCurrent = isOnline && isConfirmed;
+  // A ticking clock, so a call ages out while the page stays open (no push for the next call).
+  const now = useNow(15_000);
+  const isCurrent = isCallCurrent({ isOnline, isConfirmed, lastConfirmedAt, now });
   const checkIn = useTodayCheckIn(onCheckIn);
+  // INTENT: a re-read never overwrites a check-in that is still saving, here or elsewhere on the page.
+  const holdRefresh = isSavingCheckIn || checkIn.busy.size > 0;
   const preFavoriteShow = usePreFavoriteAccountTodayEntries();
   const openShow = useOpenShowDay(preFavoriteShow);
   const judgeTargets = useMemo(() => {
     const byShow = new Map<string, string[]>();
-    for (const run of [...(model.next ? [model.next] : []), ...model.later, ...model.untimed]) {
+    const runs = [
+      ...(model.next ? [model.next] : []),
+      ...model.calls,
+      ...model.later,
+      ...model.untimed,
+    ];
+    for (const run of new Set(runs)) {
       if (!run.classId) continue;
       byShow.set(run.showId, [...(byShow.get(run.showId) ?? []), run.classId]);
     }
@@ -205,7 +164,6 @@ export function TodayPanel({
     judgeByClassId,
     show: showOf(run),
     checkIn,
-    isCurrent,
   });
 
   const ringside = (
@@ -229,7 +187,7 @@ export function TodayPanel({
   return (
     <section
       aria-labelledby="my-shows-today-heading"
-      className="space-y-3 rounded-lg border border-success/40 bg-success/10 px-4 py-3"
+      className="space-y-3 rounded-lg border border-success/30 bg-success/5 px-4 py-3"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="my-shows-today-heading" className="text-xl font-semibold text-foreground">
@@ -240,20 +198,27 @@ export function TodayPanel({
 
       {!isOnline && (
         <p role="status" className="text-sm text-foreground">
-          Offline. Showing what this device last saved.
+          {offlineLine(lastConfirmedAt)}
         </p>
       )}
 
-      {model.next && (
-        <NextUp
-          run={model.next}
+      {model.calls.map(call => (
+        <LiveCallCard
+          key={call.key}
+          run={call}
           multi={multi}
-          judgeByClassId={judgeByClassId}
           isCurrent={isCurrent}
-        >
-          {/* A live call above already says where this class stands. */}
-          {!LIVE_CALLS.has(model.next.rowKind) &&
-            !dayButtonCoversOnly(model.next, showOf(model.next)) &&
+          isOnline={isOnline}
+          onCheckAgain={holdRefresh ? undefined : onRefresh}
+          lastUpdatedAt={lastConfirmedAt}
+          judgeByClassId={judgeByClassId}
+        />
+      ))}
+      {model.calls.length > 0 && ringsideBesideNext && ringside}
+
+      {model.next && model.calls.length === 0 && (
+        <NextScheduledCard run={model.next} multi={multi} judgeByClassId={judgeByClassId}>
+          {!dayButtonCoversOnly(model.next, showOf(model.next)) &&
             (model.next.rowKind === 'check-in-available' ||
               classRowStatusText(model.next.rowKind)) && (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-foreground">
@@ -267,7 +232,7 @@ export function TodayPanel({
               </div>
             )}
           {ringsideBesideNext && ringside}
-        </NextUp>
+        </NextScheduledCard>
       )}
 
       {model.shows.map(show => (

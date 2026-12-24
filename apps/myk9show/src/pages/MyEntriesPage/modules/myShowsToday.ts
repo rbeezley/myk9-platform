@@ -113,6 +113,11 @@ export interface TodayPanelModel {
   shows: TodayShow[];
   /** A run being called now, else the soonest timed run; null when there is neither. */
   next: TodayRun | null;
+  /**
+   * Every run with a live call (come to gate, at gate, in the ring), timed ones first by start.
+   * Each gets its own top card (MYK9-3433); `next` is the first of them when there is one.
+   */
+  calls: TodayRun[];
   /** The other timed runs, soonest first. */
   later: TodayRun[];
   /** Runs with no posted start time, in show then dog order. */
@@ -129,6 +134,7 @@ export interface TodayPanelModel {
 const EMPTY: TodayPanelModel = {
   shows: [],
   next: null,
+  calls: [],
   later: [],
   untimed: [],
   dayLabel: undefined,
@@ -275,7 +281,8 @@ export function buildTodayPanel(
       a.showIndex - b.showIndex
   );
   const runs = timed.map(item => item.run);
-  const next = [...runs, ...untimed].find(run => LIVE_CALLS.has(run.rowKind)) ?? runs[0] ?? null;
+  const calls = [...runs, ...untimed].filter(run => LIVE_CALLS.has(run.rowKind));
+  const next = calls[0] ?? runs[0] ?? null;
   // The next run's show leads, so its Ringside link is the first one.
   const ordered = next
     ? [
@@ -286,10 +293,11 @@ export function buildTodayPanel(
   const dayCheckInKeys = new Set(
     ordered.flatMap(show => show.dogs.map(dog => `${show.showId}:${dog.dog.dogId}`))
   );
-  const rest = (list: TodayRun[]) => list.filter(run => run !== next);
+  const rest = (list: TodayRun[]) => list.filter(run => run !== next && !calls.includes(run));
   return {
     shows: ordered,
     next,
+    calls,
     later: rest(runs),
     untimed: rest(untimed),
     dayLabel,

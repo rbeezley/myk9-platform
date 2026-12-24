@@ -66,8 +66,27 @@ describe('buildTodayPanel (MYK9-3294)', () => {
       ]),
     ]);
     expect(model.next && summary([model.next])).toEqual(['Bear: Interior 1']);
+    expect(summary(model.calls)).toEqual(['Bear: Interior 1']);
     expect(summary(model.later)).toEqual(['Hazel: Container 1']);
     expect(model.untimed).toEqual([]);
+  });
+
+  it('gives every dog called at once its own call, and lists none of them again below', () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [cls('h1', 'Container 1', '9:15 AM', { checkInStatus: 'at-gate' })]),
+      dogRow('bear', 'Bear', [
+        cls('b1', 'Interior 1', undefined, { checkInStatus: 'come-to-gate' }),
+        cls('b2', 'Exterior 1', '1:00 PM'),
+      ]),
+    ]);
+    expect(summary(model.calls)).toEqual(['Hazel: Container 1', 'Bear: Interior 1']);
+    expect(summary(model.later)).toEqual(['Bear: Exterior 1']);
+    expect(model.untimed).toEqual([]);
+  });
+
+  it('has no calls on a day where nobody is called', () => {
+    const model = build([dogRow('hazel', 'Hazel', [cls('h1', 'Container 1', '9:15 AM')])]);
+    expect(model.calls).toEqual([]);
   });
 
   it('carries only posted facts: ring, armband, running order', () => {

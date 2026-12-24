@@ -310,6 +310,29 @@ describe('MyShowsList sections', () => {
     // Nothing was scored there, so the folded line claims no result.
     expect(screen.getByRole('button', { name: '1 show' })).toBeInTheDocument();
   });
+
+  it('names the latest show and its result on the folded Past shows line', () => {
+    const scored = showRow('past', 'Prairie Past Trial', 'Pepper', '2026-09-12', '2026-09-13');
+    scored.classes = scored.classes.map(cls => ({
+      ...cls,
+      isScored: true,
+      resultStatus: 'qualified',
+      searchTimeSeconds: 52.4,
+      finalPlacement: 2,
+      classScoredCount: 14,
+      resultsReleasedAt: '2026-09-13T22:00:00Z',
+      judgeSignedOffAt: '2026-09-13T21:00:00Z',
+    }));
+    renderList('/exhibitor/entries', {
+      filteredEntries: toOrders([...heartlandRows(), scored]),
+    });
+
+    const toggle = screen.getByRole('button', { name: /^1 show\b/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAccessibleName(
+      '1 show · latest: Prairie Past Trial, Pepper qualified in 1 of 1'
+    );
+  });
 });
 
 describe('MyShowsList ?show= anchor', () => {

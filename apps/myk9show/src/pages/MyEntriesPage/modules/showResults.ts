@@ -14,6 +14,7 @@ import { formatOwnResultLine } from '@/features/result-card/ownResultLine';
 import { indexOrdersById, type MyShowClass, type MyShowGroup } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
 import { classRowDisplay } from './classRowStatusText';
+import { dogLineClassWord } from './dogLineWords';
 import { showLastDayOf, type DayCheckInContext } from './dayCheckIn';
 import { buildDogScopedResultModel } from './useResultReveal';
 
@@ -85,14 +86,22 @@ export function classResultState(
     : { kind: 'not-posted' };
 }
 
-/** A scored class reads its result; any other says the card row's own word (ABS, withdrawn). */
+/**
+ * A scored class reads its result; any other says the card row's own word (ABS, withdrawn).
+ * Only the row's last fallback, "not run" (no outcome, no lifecycle end, no check-in state),
+ * gives way to the entry's own unresolved state, in the dog line's words ("waitlisted",
+ * "review incomplete"), so a class that never got in does not read as one that was skipped.
+ */
 function rowState(
   cls: MyShowClass,
   ctx: DayCheckInContext,
   result: () => ClassResultState
 ): ShowResultState {
   const display = classRowDisplay(cls, ctx);
-  return display.kind === 'result' ? result() : { kind: 'not-run', text: display.text };
+  if (display.kind === 'result') return result();
+  const text =
+    display.kind === 'not-run' ? (dogLineClassWord(cls, true) ?? display.text) : display.text;
+  return { kind: 'not-run', text };
 }
 
 function buildDogs(

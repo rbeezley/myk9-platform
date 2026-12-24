@@ -292,11 +292,22 @@ describe('buildShowResults, classes that did not run (MYK9-3433 step 6)', () => 
           name: 'Exterior Novice A',
           entryStatus: EntryStatus.PENDING,
         }),
+        makeClass({
+          id: 'h4',
+          classId: 'h4',
+          name: 'Buried Novice A',
+          entryStatus: EntryStatus.WAITLIST,
+        }),
       ]),
     ]);
     const rows = model?.dogs[0]?.rows ?? [];
-    expect(rows.map(row => row.state.kind)).toEqual(['result', 'not-run', 'not-run']);
-    expect(rows[1]?.state).toEqual({ kind: 'not-run', text: 'withdrawn' });
+    expect(rows.map(row => row.state)).toEqual([
+      expect.objectContaining({ kind: 'result' }),
+      { kind: 'not-run', text: 'withdrawn' },
+      // An entry that never got in keeps its own state, not "not run".
+      { kind: 'not-run', text: 'review incomplete' },
+      { kind: 'not-run', text: 'waitlisted' },
+    ]);
   });
 
   it('keeps an opened result card on the row', () => {

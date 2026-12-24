@@ -240,6 +240,17 @@ jobs:
         with:
           fetch-depth: 0 # needed for git diff origin/main...HEAD merge-base in doc-staleness check
 
+      # MYK9-3446: scans every commit this run brings in, so a credential added
+      # and removed again within one pull request still fails. First, so it
+      # reports even when the install or typecheck would fail.
+      - name: Secret scan
+        env:
+          SCAN_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          SCAN_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          bash scripts/ci/secret-scan.test.sh
+          bash scripts/ci/secret-scan.sh "$SCAN_BASE" "$SCAN_HEAD"
+
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7

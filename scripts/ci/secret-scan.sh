@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Fail when a commit in BASE..HEAD adds something that looks like a credential
+# (MYK9-3446). Rules: .gitleaks.toml. Accepted history: .gitleaksignore.
+#
+#   bash scripts/ci/secret-scan.sh <base-sha> <head-sha>
+#
+# GitHub's own secret scanning and push protection also cover this repository;
+# this check is the one that sees generic JWTs and fails a pull request.
+# Set GITLEAKS_BIN to use an installed binary instead of downloading.
+set -euo pipefail
+
+VERSION=8.30.0
+SHA256=79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e # linux x64
+
+base=${1-}
+head=${2:?usage: secret-scan.sh <base-sha> <head-sha>}
+root=$(git rev-parse --show-toplevel)
+config=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.gitleaks.toml
+
+bin=${GITLEAKS_BIN-}
+if [[ -z $bin ]]; then
+  dir=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gitleaks-$VERSION
+  bin=$dir/gitleaks
+  if [[ ! -x $bin ]]; then
+    mkdir -p "$dir"
+    curl -sSfL --retry 3 -o "$dir/gitleaks.tar.gz" \
+      "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+    echo "$SHA256  $dir/gitleaks.tar.gz" | sha256sum -c - >/dev/null
+    tar -xzf "$dir/gitleaks.tar.gz" -C "$dir" gitleaks
+  fi
+fi
+
+# A range that git cannot read must never look like a clean scan.
+git -C "$root" rev-parse --verify --quiet "$head^{commit}" >/dev/null ||
+  { echo "secret-scan: head commit '$head' is not available" >&2; exit 2; }
+if [[ -z $base || $base =~ ^0+$ ]]; then
+  range="-1 $head" # no previous commit reported (new branch): scan the tip
+else
+  git -C "$root" rev-parse --verify --quiet "$base^{commit}" >/dev/null ||
+    { echo "secret-scan: base commit '$base' is not available" >&2; exit 2; }
+  range="$base..$head"
+fi
+
+# --diff-merges=remerge: also scan what a merge conflict resolution typed in,
+# without rescanning everything the merge brought from the other branch.
+status=0
+"$bin" git "$root" --config "$config" --log-opts="--diff-merges=remerge $range" \
+  --redact=100 --no-banner --verbose --exit-code 3 || status=$?
+
+if [[ $status -eq 3 ]]; then
+  cat >&2 <<'MSG'
+secret-scan: possible credential in this change.
+  Real: rotate it now (the repository is public), then remove it from the branch's history.
+  False positive or test fixture: add `gitleaks:allow` in a comment on that line.
+  A later commit that only deletes the line does not clear the finding.
+MSG
+fi
+exit "$status"

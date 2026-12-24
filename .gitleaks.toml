@@ -1,0 +1,18 @@
+# Secret scanning for every pull request (scripts/ci/secret-scan.sh, MYK9-3446).
+# False positive? Put `gitleaks:allow` in a comment on that line.
+title = "myk9-platform"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret API key"
+regex = '''sb_secret_[A-Za-z0-9_-]{20,}'''
+keywords = ["sb_secret_"]
+
+[[rules]]
+id = "supabase-access-token"
+description = "Supabase personal access token"
+regex = '''sbp_(?:oauth_)?[a-f0-9]{40}'''
+keywords = ["sbp_"]

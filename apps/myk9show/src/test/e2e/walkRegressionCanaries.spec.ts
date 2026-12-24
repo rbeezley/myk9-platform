@@ -7,6 +7,12 @@ import {
   type SharedStagingWriteLedgerEntry,
 } from './helpers/sharedStagingWriteGuard';
 import { signInAsExhibitor, signInAsSecretary } from './helpers/testUsers';
+import {
+  confirmedJudgeNames,
+  expectJudgesInSearch,
+  expectJudgesOnOpeningView,
+  type ShowJudgeRow,
+} from './helpers/walkCanarySchedule';
 
 /**
  * Walk regression canaries (MYK9-730).
@@ -65,32 +71,6 @@ const unique = <T>(values: readonly T[]) => [...new Set(values)];
 // MYK9-494 / MYK9-381 (E39): a confirmed judge must never render "Judge TBD".
 // ---------------------------------------------------------------------------
 
-interface ShowJudgeRow {
-  assignment_id: string;
-  class_id: string | null;
-  first_name: string | null;
-  last_name: string | null;
-  status: string;
-}
-
-/** The app's rule (judgeNamesByClass.ts): confirmed, per class, lowest assignment id. */
-function confirmedJudgeNames(rows: readonly ShowJudgeRow[]): Map<string, string> {
-  const byClass = new Map<string, ShowJudgeRow>();
-  for (const row of rows) {
-    if (row.status !== 'confirmed' || !row.class_id) continue;
-    const name = [row.first_name, row.last_name].filter(Boolean).join(' ');
-    if (!name) continue;
-    const held = byClass.get(row.class_id);
-    if (!held || row.assignment_id < held.assignment_id) byClass.set(row.class_id, row);
-  }
-  return new Map(
-    [...byClass].map(([classId, row]) => [
-      classId,
-      [row.first_name, row.last_name].filter(Boolean).join(' '),
-    ])
-  );
-}
-
 test('exhibitor schedule shows the confirmed judge, never "Judge TBD" (MYK9-494)', async ({
   page,
 }) => {
@@ -124,23 +104,16 @@ test('exhibitor schedule shows the confirmed judge, never "Judge TBD" (MYK9-494)
   );
   if (live.length === 0) dataAbsent(`show ${target.showId}'s judged classes are all deleted`);
 
-  await page.goto(`/shows/${target.showId}?tab=schedule`);
-  // The schedule shows one day and trial at a time, but its search spans them
-  // all, finds a class by its judge, and names that judge on every match.
-  const search = page.getByPlaceholder(/^Search \d+ class(es)? or a judge$/);
-  await expect(search).toBeVisible({ timeout: 30000 });
+  const judges = new Map(live.map(c => [c.id, target.judges.get(c.id)!]));
 
-  for (const { id } of live) {
-    const judgeName = target.judges.get(id)!;
-    await search.fill(judgeName);
-    const row = page.locator(`a[data-class-id="${id}"]`);
-    await expect(
-      row,
-      `class ${id} has a confirmed judge, ${judgeName}; searching the schedule for them must list it`
-    ).toBeVisible({ timeout: 30000 });
-    await expect(row, `class ${id}'s row must name its judge`).toContainText(`Judge ${judgeName}`);
-  }
-  noteChecked(`${live.length} judged class row(s) on show ${target.showId}`);
+  await page.goto(`/shows/${target.showId}?tab=schedule`);
+  const schedule = page.getByRole('tabpanel', { name: 'Schedule' });
+  await expect(schedule).toBeVisible({ timeout: 30000 });
+  const opening = await expectJudgesOnOpeningView(schedule, judges);
+  await expectJudgesInSearch(page, judges);
+  noteChecked(
+    `${judges.size} judged class(es) on show ${target.showId}, ${opening} on the opening view`
+  );
   annotateBlockedWrites(ledger);
 });
 
@@ -412,11 +385,7 @@ test('the ringside class list shows each class its real entry count, never "0 / 
 // forms and no other registry's.
 // ---------------------------------------------------------------------------
 
-const REGISTRY_PREFIX = {
-  AKC: 'AKC ',
-  UKC: 'UKC Nosework ',
-  ASCA: 'ASCA Scent Detection ',
-} as const;
+const REGISTRY_PREFIX = { AKC: 'AKC ', UKC: 'UKC ', ASCA: 'ASCA ' } as const;
 type Registry = keyof typeof REGISTRY_PREFIX;
 const TRIAL_REPORT: Record<Registry, string> = {
   AKC: 'AKC Trial Secretary Report',
@@ -484,13 +453,16 @@ test("a single-registry show's report catalog holds only that registry's forms (
     )
     .toEqual([]);
   expect(names.length, 'the report catalog must list reports').toBeGreaterThan(0);
-  expect(
-    names.filter(name => name === ''),
-    'every report row must be read by name'
-  ).toEqual([]);
+  expect(names.filter(Boolean), 'every report row must be read by name').toHaveLength(
+    await cards.count()
+  );
   expect(names, `the ${target.registry} trial report must be offered`).toContain(
     TRIAL_REPORT[target.registry]
   );
+  // Official forms sit behind "More reports": listed is not enough, she must reach it.
+  const more = page.locator('button[aria-controls="report-more-groups"]');
+  if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
+  await expect(cards.filter({ hasText: TRIAL_REPORT[target.registry] })).toBeVisible();
   noteChecked(`${target.registry}-only show ${target.showId}: ${names.length} reports offered`);
   annotateBlockedWrites(ledger);
 });

@@ -47,7 +47,7 @@ export function RingsideReturnBar() {
   };
 
   return (
-    <div className="sticky top-[calc(var(--pwa-banner-height,0px)+var(--app-header-height,3rem))] z-30 mt-[calc(var(--pwa-banner-height,0px)+var(--app-header-height,3rem))] border-b border-border bg-card px-3 py-1">
+    <div className="sticky top-[calc(var(--pwa-banner-height,0px)+var(--app-header-height,3rem))] z-30 mt-[var(--app-header-height,3rem)] border-b border-border bg-card px-3 py-1">
       <button
         type="button"
         onClick={goBack}

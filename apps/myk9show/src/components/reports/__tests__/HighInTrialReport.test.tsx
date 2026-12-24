@@ -96,6 +96,28 @@ describe('HighInTrialReport', () => {
     expect(screen.getByText(/Container, Interior/)).toBeInTheDocument();
   });
 
+  it('names a dog flagged as pulled and where to confirm it (MYK9-3467)', () => {
+    renderReport({
+      entries: [
+        entry({
+          dogId: 'dog-b',
+          armband: '102',
+          callName: 'Scout',
+          classElement: 'Interior',
+          classLevel: 'Novice',
+          checkInStatus: 'pulled',
+          isScored: false,
+          resultText: 'pending',
+        }),
+      ],
+    });
+
+    expect(screen.getByText(/PROVISIONAL/)).toBeInTheDocument();
+    expect(screen.getByText(/Flagged as pulled at check-in/)).toHaveTextContent(
+      '102 Scout (Interior). Confirm or clear each pull at the Check-in desk.'
+    );
+  });
+
   it('reads a top-rank tie as a tie and names the coin flip', () => {
     // Resolving the tie silently is the failure mode: §8 makes the coin flip a human
     // act, so the page must hand the decision over rather than print one name.

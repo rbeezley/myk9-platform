@@ -1,5 +1,6 @@
 import '@/features/premium/pdf/pdfFonts';
 
+import { LaterPageLabel } from '@/features/_shared/entry-blank/LaterPageLabel';
 import { Document, Page, Text, View } from '@react-pdf/renderer';
 import type { EntryBlankProps } from '@/features/heritage/entry-blank/types';
 import { deriveBannerBrandColors } from '../hooks/useBannerBrandColor';
@@ -37,6 +38,7 @@ export function BannerEntryBlankDocument(props: BannerEntryBlankProps) {
           color: INK,
         }}
       >
+        <LaterPageLabel {...props} />
         <View style={{ flex: 1, paddingHorizontal: 8, paddingVertical: 6 }}>
           <EntryBlankHeader
             clubName={props.clubName}

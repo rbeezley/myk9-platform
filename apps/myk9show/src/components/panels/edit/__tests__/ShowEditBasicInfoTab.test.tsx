@@ -331,3 +331,17 @@ describe('ShowEditBasicInfoTab organization (MYK9-2213, MYK9-604)', () => {
     expect(screen.queryByText(/organization cannot change/i)).not.toBeInTheDocument();
   });
 });
+
+describe('ShowEditBasicInfoTab entry period note (MYK9-3499)', () => {
+  const note = 'Needed before the show can be published.';
+
+  it('says a draft needs the entry period before publishing', () => {
+    renderTab('draft');
+    expect(screen.getByText(note)).toBeInTheDocument();
+  });
+
+  it.each(['published', 'completed', 'cancelled'])('drops the note on a %s show', status => {
+    renderTab(status);
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+  });
+});

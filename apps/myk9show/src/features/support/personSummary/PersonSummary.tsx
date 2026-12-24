@@ -7,7 +7,8 @@
  */
 import { Link } from 'react-router-dom';
 import { formatCurrency } from '@/lib/utils';
-import { formatShortDate } from '@/lib/format/dates';
+import { formatShortCalendarDate, formatShortDate } from '@/lib/format/dates';
+import type { SupportTicketStatus } from '../supportTickets';
 import { SummarySection } from './SummarySection';
 import { PersonWaitlist } from './PersonWaitlist';
 import {
@@ -24,6 +25,12 @@ import { SUMMARY_SHOW_LIMIT } from './personSummaryModel';
 const LIST = 'space-y-1 text-sm';
 const MUTED = 'text-muted-foreground';
 const PREVIEW = 5;
+/** MYK9-3501: the status in words that say who is waiting on whom. */
+const TICKET_STATUS_LABELS: Record<SupportTicketStatus, string> = {
+  open: 'Open',
+  waiting: 'Waiting on their reply',
+  resolved: 'Resolved',
+};
 
 function more(total: number, shown: number): string | null {
   return total > shown ? `and ${total - shown} more` : null;
@@ -106,7 +113,10 @@ export function PersonSummary({ personId, email }: PersonSummaryTarget) {
                 <span>
                   {group.show.name}
                   {group.show.startDate && (
-                    <span className={MUTED}> · {formatShortDate(group.show.startDate)}</span>
+                    <span className={MUTED}>
+                      {' '}
+                      · {formatShortCalendarDate(group.show.startDate)}
+                    </span>
                   )}
                   <span className={MUTED}>
                     {' '}
@@ -258,7 +268,7 @@ export function PersonSummary({ personId, email }: PersonSummaryTarget) {
                 </Link>
                 <span className={MUTED}>
                   {' '}
-                  · {ticket.status} · {formatShortDate(ticket.createdAt)}
+                  · {TICKET_STATUS_LABELS[ticket.status]} · {formatShortDate(ticket.createdAt)}
                 </span>
               </li>
             ))}

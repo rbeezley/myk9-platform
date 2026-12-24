@@ -64,7 +64,11 @@ function isRecentlyEnded(group: MyShowGroup, now: Date, days: number): boolean {
   return !isLastDayPastInZones(addCalendarDays(lastDay, days), showTrialZones(group), now);
 }
 
-function rowState(
+/**
+ * One class's result as My Shows shows it: the "New result" reveal while a released result is
+ * unopened, else the class row's own sentence, else not posted. Today and Results both use it.
+ */
+export function classResultState(
   cls: MyShowClass,
   order: MyEntry | undefined,
   dogId: string,
@@ -123,7 +127,7 @@ function buildRows(
         ]
           .filter(Boolean)
           .join(' · '),
-        state: rowState(
+        state: classResultState(
           cls,
           ordersById.get(cls.orderId),
           dog.dogId,

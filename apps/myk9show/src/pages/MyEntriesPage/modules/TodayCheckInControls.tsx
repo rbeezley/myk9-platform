@@ -12,8 +12,9 @@
  * @module MyEntriesPage/modules/TodayCheckInControls
  */
 
-import { ClipboardCheck } from 'lucide-react';
+import { Check, ClipboardCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { classRowStatusText } from './classRowStatusText';
 import {
   joinNames,
@@ -23,6 +24,15 @@ import {
   type TodayShow,
 } from './myShowsToday';
 import { retryClasses, type TodayCheckInState } from './useTodayCheckIn';
+
+/**
+ * INTENT: one lock for every check-in control in Today. Self check-in is online only, so offline
+ * every button is greyed and nothing is sent; while a check-in saves, no second one starts.
+ */
+function useCheckInLocked(state: TodayCheckInState): boolean {
+  const isOnline = useIsOnline();
+  return state.busy.size > 0 || !isOnline;
+}
 
 /** The class's own control: Check in when it is open, else the row's state word. */
 export function RunCheckInControl({
@@ -36,13 +46,14 @@ export function RunCheckInControl({
   state: TodayCheckInState;
   label?: string;
 }) {
+  const locked = useCheckInLocked(state);
   if (run.rowKind === 'check-in-available' && dog) {
     return (
       <Button
         type="button"
         variant="outline"
         size="touch"
-        disabled={state.busy.size > 0}
+        disabled={locked}
         aria-label={
           label === 'Check in'
             ? `Check in ${run.dogName} for ${run.className}`
@@ -76,57 +87,79 @@ export function dayButtonCoversOnly(run: TodayRun, show: TodayShow | undefined):
 
 const wideButton = 'h-auto max-w-full whitespace-normal py-2 text-left [overflow-wrap:anywhere]';
 
-function DogCheckIn({ dog, state }: { dog: TodayDog; state: TodayCheckInState }) {
-  const busy = state.busy.size > 0;
+/** A dog's line above the row: how far its last attempt got, or what is still open. */
+function DogStatus({ dog, state }: { dog: TodayDog; state: TodayCheckInState }) {
   const retry = retryClasses(dog, state);
-  const didFail = retry.length > 0;
-  const retryNames = joinNames(retry.map(cls => todayClassLabel(cls, dog.dog)));
-  if (!didFail && dog.targets.length === 0 && !dog.confirmation) return null;
-  return (
-    <div className="space-y-2">
-      {didFail && (
-        <p role="status" className="text-sm font-semibold text-foreground">
-          {dog.dogName}: {dog.confirmation ?? 'no classes checked in yet'}. {retryNames} did not go
-          through.
-        </p>
-      )}
-      {!didFail && dog.confirmation && (
-        <p role="status" className="text-sm font-semibold text-foreground">
-          {dog.dogName}: {dog.confirmation}
-        </p>
-      )}
-      {didFail ? (
-        <Button
-          type="button"
-          size="touch"
-          disabled={busy}
-          onClick={() => void state.run([{ dog, classes: retry }])}
-          className={wideButton}
-        >
-          <ClipboardCheck className="mr-1.5 h-5 w-5 shrink-0" aria-hidden="true" />
-          Try again for {dog.dogName}: {retryNames}
-        </Button>
-      ) : (
-        dog.targets.length > 0 && (
-          <Button
-            type="button"
-            size="touch"
-            disabled={busy}
-            onClick={() => void state.run([{ dog, classes: dog.targets }])}
-            className={wideButton}
-          >
-            <ClipboardCheck className="mr-1.5 h-5 w-5 shrink-0" aria-hidden="true" />
-            {dog.label}
-          </Button>
-        )
-      )}
-    </div>
-  );
+  if (retry.length > 0) {
+    const retryNames = joinNames(retry.map(cls => todayClassLabel(cls, dog.dog)));
+    return (
+      <p role="status" className="text-sm font-semibold text-foreground">
+        {dog.dogName}: {dog.confirmation ?? 'no classes checked in yet'}. {retryNames} did not go
+        through.
+      </p>
+    );
+  }
+  // Fully checked in reads as the row's own "Willow checked in"; only partial progress needs a line.
+  if (dog.confirmation && !dog.allCheckedIn) {
+    return (
+      <p role="status" className="text-sm font-semibold text-foreground">
+        {dog.dogName}: {dog.confirmation}
+      </p>
+    );
+  }
+  return null;
+}
+
+/** The dog's place in the row: its button, its retry, or "Willow checked in". */
+function DogCheckInButton({ dog, state }: { dog: TodayDog; state: TodayCheckInState }) {
+  const busy = useCheckInLocked(state);
+  const retry = retryClasses(dog, state);
+  if (retry.length > 0) {
+    const retryNames = joinNames(retry.map(cls => todayClassLabel(cls, dog.dog)));
+    return (
+      <Button
+        type="button"
+        size="touch"
+        disabled={busy}
+        onClick={() => void state.run([{ dog, classes: retry }])}
+        className={wideButton}
+      >
+        <ClipboardCheck className="mr-1.5 h-5 w-5 shrink-0" aria-hidden="true" />
+        Try again for {dog.dogName}: {retryNames}
+      </Button>
+    );
+  }
+  if (dog.targets.length > 0) {
+    return (
+      <Button
+        type="button"
+        size="touch"
+        disabled={busy}
+        aria-label={dog.label}
+        onClick={() => void state.run([{ dog, classes: dog.targets }])}
+        className={wideButton}
+      >
+        <ClipboardCheck className="mr-1.5 h-5 w-5 shrink-0" aria-hidden="true" />
+        Check in {dog.dogName}
+      </Button>
+    );
+  }
+  if (dog.allCheckedIn) {
+    return (
+      <span className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-success/40 bg-background px-3 py-2 text-sm font-semibold text-foreground">
+        <Check className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+        {dog.dogName} checked in
+      </span>
+    );
+  }
+  return null;
 }
 
 /**
- * One show's day check-in: each dog's own button and how far its last attempt got, and, when
- * more than one dog still has classes open, one button for all of them.
+ * One show's day check-in, as one row (MYK9-3433, Version D): "Check in Ranger" for each dog
+ * with classes open, "Willow checked in" for each dog that is done, and, when more than one dog
+ * still has classes open, one button for all of them. Offline the buttons are greyed: self
+ * check-in is online only, so nothing would be sent.
  */
 export function DayCheckInActions({
   show,
@@ -137,27 +170,44 @@ export function DayCheckInActions({
   multi: boolean;
   state: TodayCheckInState;
 }) {
+  const isOnline = useIsOnline();
+  const locked = useCheckInLocked(state);
   const shown = show.dogs.filter(
-    dog => dog.targets.length > 0 || dog.confirmation || retryClasses(dog, state).length > 0
+    dog => dog.targets.length > 0 || dog.allCheckedIn || retryClasses(dog, state).length > 0
   );
-  if (shown.length === 0) return null;
+  const withStatus = show.dogs.filter(dog => dog.confirmation && !dog.allCheckedIn);
+  if (shown.length === 0 && withStatus.length === 0) return null;
   const open = show.dogs.filter(dog => dog.targets.length > 0);
+  const waiting = show.dogs.filter(
+    dog => dog.targets.length > 0 || retryClasses(dog, state).length > 0
+  );
   return (
     <div
       role="group"
       aria-label={`Check in at ${show.showName}`}
-      className="space-y-3 rounded-md bg-background px-3 py-3"
+      className="space-y-2 rounded-md bg-background px-3 py-3"
     >
       {multi && <p className="break-words font-semibold text-foreground">{show.showName}</p>}
-      {shown.map(dog => (
-        <DogCheckIn key={dog.key} dog={dog} state={state} />
+      {show.dogs.map(dog => (
+        <DogStatus key={dog.key} dog={dog} state={state} />
       ))}
+      <div className="flex flex-wrap gap-2">
+        {shown.map(dog => (
+          <DogCheckInButton key={dog.key} dog={dog} state={state} />
+        ))}
+      </div>
+      {!isOnline && waiting.length > 0 && (
+        <p className="text-sm font-semibold text-foreground">
+          {joinNames(waiting.map(dog => `${dog.dogName}'s`))} check-in needs a signal. Nothing has
+          been sent.
+        </p>
+      )}
       {open.length > 1 && (
         <Button
           type="button"
           variant="outline"
           size="touch"
-          disabled={state.busy.size > 0}
+          disabled={locked}
           onClick={() => void state.run(open.map(dog => ({ dog, classes: dog.targets })))}
           className={wideButton}
         >

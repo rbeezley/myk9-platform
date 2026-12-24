@@ -6,6 +6,7 @@
 
 import { supabase } from './database/supabaseClient';
 import { logger } from './LoggingService';
+import { shrinkImageFile } from '@/utils/shrinkImage';
 
 const BUCKET_NAME = 'images';
 export const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -64,13 +65,16 @@ export async function uploadProfilePhoto(file: File): Promise<UploadResult> {
     return { success: false, error: 'Not authenticated' };
   }
 
-  const filePath = generateFilePath('profiles', authUid, file.name);
+  const photo = await shrinkImageFile(file, 'person');
+  const filePath = generateFilePath('profiles', authUid, photo.name);
 
   try {
-    const { error: uploadError } = await supabase.storage.from(BUCKET_NAME).upload(filePath, file, {
-      cacheControl: '3600',
-      upsert: true,
-    });
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .upload(filePath, photo, {
+        cacheControl: '3600',
+        upsert: true,
+      });
 
     if (uploadError) {
       logger.error('Upload error', 'image-upload', { error: uploadError.message });
@@ -110,13 +114,16 @@ export async function uploadDogPhoto(dogId: string, file: File): Promise<UploadR
     return { success: false, error: 'Not authenticated' };
   }
 
-  const filePath = generateFilePath(`dogs/${authUid}`, dogId, file.name);
+  const photo = await shrinkImageFile(file, 'dog');
+  const filePath = generateFilePath(`dogs/${authUid}`, dogId, photo.name);
 
   try {
-    const { error: uploadError } = await supabase.storage.from(BUCKET_NAME).upload(filePath, file, {
-      cacheControl: '3600',
-      upsert: true,
-    });
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .upload(filePath, photo, {
+        cacheControl: '3600',
+        upsert: true,
+      });
 
     if (uploadError) {
       logger.error('Upload error', 'image-upload', { error: uploadError.message });
@@ -183,9 +190,11 @@ async function uploadBrandingImage(
   }
 
   const filePath = `${folder}/${entityId}/${fileName}`;
+  // The stored name stays put so a re-upload replaces it; the file's type says what it is.
+  const photo = await shrinkImageFile(file, 'cover');
 
   try {
-    const { error } = await supabase.storage.from(BUCKET_NAME).upload(filePath, file, {
+    const { error } = await supabase.storage.from(BUCKET_NAME).upload(filePath, photo, {
       cacheControl: '3600',
       upsert: true,
     });

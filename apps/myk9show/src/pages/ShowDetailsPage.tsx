@@ -301,7 +301,7 @@ const ShowDetailsPage: React.FC = () => {
   // a manager opening the show pays no read for it); the Results tab itself reuses the same key.
   const hasResultsTab = audience === 'exhibitor';
   const showResultsQuery = useShowResults(hasResultsTab && id && isValidUUID(id) ? id : undefined);
-  const resultsCount = resolveResultsTabCount(showResultsQuery);
+  const resultsCount = resolveResultsTabCount(showResultsQuery, actualCurrentShow?.status);
 
   // Tab state — URL-synced with dynamic allowed tabs.
   //

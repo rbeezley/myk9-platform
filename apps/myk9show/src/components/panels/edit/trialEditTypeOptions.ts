@@ -10,19 +10,15 @@ const GENERIC_TRIAL_TYPES = [
   'Other',
 ];
 
-/**
- * The Trial Type choices in the edit panel: the show registry's own types (UKC Nosework,
- * ASCA Scent Detection, ...), plus the trial's current value when it is not among them
- * (a legacy "scent_work"), so opening and saving never blanks it.
- */
+/** The Trial Type choices in the edit panel: the wizard's, with no templates to wait for. */
 export function trialEditTypeOptions(
   organization: string | undefined,
   currentValue: string | undefined
 ): string[] {
-  const base: string[] = organization
-    ? resolveTrialTypeOptions(organization, [])
+  if (organization) return resolveTrialTypeOptions(organization, [], currentValue);
+  return currentValue && !GENERIC_TRIAL_TYPES.includes(currentValue)
+    ? [currentValue, ...GENERIC_TRIAL_TYPES]
     : GENERIC_TRIAL_TYPES;
-  return currentValue && !base.includes(currentValue) ? [currentValue, ...base] : base;
 }
 
 /** MYK9-2824: the Trial Number box shows a stored number only; an old name-valued one reads as empty, to be set. */

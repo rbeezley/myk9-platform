@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 /**
  * The sign-in front door must not scroll.
@@ -22,6 +22,19 @@ const VIEWPORTS = [
   { name: 'laptop', width: 1440, height: 760 },
   { name: 'phone', width: 375, height: 812 },
 ] as const;
+
+/** Make the browser offer the install, so the real banner renders at its real height. */
+async function offerInstall(page: Page) {
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      Object.assign(new Event('beforeinstallprompt'), {
+        prompt: async () => {},
+        userChoice: Promise.resolve({ outcome: 'dismissed' }),
+      })
+    );
+  });
+  await expect(page.getByRole('button', { name: 'Dismiss install banner' })).toBeVisible();
+}
 
 test.describe('sign-in fits one screen', () => {
   for (const vp of VIEWPORTS) {
@@ -80,26 +93,7 @@ test.describe('sign-in fits one screen', () => {
       await page.goto('/sign-in', { waitUntil: 'commit', timeout: 60000 });
       await expect(page.getByTestId('credential-input')).toBeVisible({ timeout: 30000 });
 
-      // Reproduce what PWAInstallBanner actually contributes to layout: the
-      // class on <html> (which drives --pwa-banner-height / --app-top-inset)
-      // AND the in-flow spacer it renders above the outlet
-      // (PWAInstallBanner.tsx:94). The class alone only shrinks the page's
-      // min-height, which can never overflow — the spacer is what grows it.
-      const spacerHeight = await page.evaluate(() => {
-        document.documentElement.classList.add('pwa-banner-visible');
-        // The banner mounts as the FIRST CHILD of the min-h-screen app shell
-        // (App.tsx:228), so its spacer competes with the page inside that
-        // shell's height. Prepending to <body> instead would sit outside the
-        // shell and invent overflow that the real app never has.
-        const shell = document.querySelector('.min-h-screen.transition-colors');
-        if (!shell) throw new Error('app shell not found — selector drifted');
-        const spacer = document.createElement('div');
-        spacer.setAttribute('data-test-pwa-spacer', '');
-        spacer.style.height = 'var(--pwa-banner-height, 0px)';
-        shell.prepend(spacer);
-        return spacer.getBoundingClientRect().height;
-      });
-      expect(spacerHeight, 'the banner spacer has no height').toBeGreaterThanOrEqual(52);
+      await offerInstall(page);
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollHeight - window.innerHeight
@@ -108,3 +102,43 @@ test.describe('sign-in fits one screen', () => {
     });
   }
 });
+
+// A touch phone: finger-sized buttons make the banner taller than on a desktop, and it grows
+// again when the screen narrows and its words wrap. Header and page must clear it every time.
+test.describe('install banner on a phone', () => {
+  // No `isMobile`: Firefox refuses it, and touch alone gives the taller buttons.
+  test.use({ viewport: { width: 390, height: 640 }, hasTouch: true });
+
+  test('the header and page stay below the banner as it grows', async ({ page }) => {
+    await page.goto('/sign-in', { waitUntil: 'commit', timeout: 60000 });
+    await expect(page.getByTestId('credential-input')).toBeVisible({ timeout: 30000 });
+    await offerInstall(page);
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect
+        .poll(() => bannerClearance(page), { message: `covered at ${width}px` })
+        .toBe(true);
+    }
+  });
+});
+
+/** True when the header starts below the banner and the sign-in card below the header. */
+async function bannerClearance(page: Page) {
+  return page.evaluate(async () => {
+    const strip = document
+      .querySelector('[aria-label="Dismiss install banner"]')
+      ?.closest('.fixed');
+    const nav = document.querySelector('nav');
+    const card = document.querySelector('[data-testid="credential-input"]')?.closest('.bg-card');
+    if (!strip || !nav || !card) throw new Error('banner, header or card not found');
+    // The banner slides in; measured mid-slide it looks short and anything clears it.
+    await Promise.all(strip.getAnimations().map(animation => animation.finished));
+    window.scrollTo(0, 0);
+    const header = nav.getBoundingClientRect();
+    return (
+      header.top >= strip.getBoundingClientRect().bottom &&
+      card.getBoundingClientRect().top >= header.bottom
+    );
+  });
+}

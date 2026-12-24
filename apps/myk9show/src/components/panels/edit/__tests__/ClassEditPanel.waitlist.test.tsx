@@ -50,7 +50,7 @@ describe('ClassEditPanel: entry limit and waitlist', () => {
     const limit = await screen.findByLabelText(/Entry limit/);
     await user.type(limit, '12');
     await user.click(screen.getByRole('switch', { name: 'Allow waitlist' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ maxEntries: 12, allowsWaitlist: true })
@@ -63,7 +63,7 @@ describe('ClassEditPanel: entry limit and waitlist', () => {
     expect(limit).toHaveValue(8);
     expect(screen.getByRole('switch', { name: 'Allow waitlist' })).toBeChecked();
     await user.clear(limit);
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ maxEntries: null }));
     // Unchanged, so not re-sent.
@@ -108,7 +108,7 @@ describe('ClassEditPanel: classes handed over by Trial Details', () => {
     expect(await screen.findByLabelText(/Entry limit/)).toHaveValue(12);
     expect(screen.getByRole('switch', { name: 'Allow waitlist' })).toBeChecked();
     await changeStatus(user);
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const saved = onSave.mock.calls[0]![0] as Record<string, unknown>;
     expect(saved).not.toHaveProperty('maxEntries');
@@ -117,10 +117,10 @@ describe('ClassEditPanel: classes handed over by Trial Details', () => {
 
   it('a source that did not load them shows no controls and never sends them', async () => {
     const { user, onSave } = open(setupClass({ allowsWaitlist: undefined, maxEntries: undefined }));
-    await screen.findByRole('button', { name: 'Save Changes' });
+    await screen.findByRole('button', { name: 'Save changes' });
     expect(screen.queryByLabelText(/Entry limit/)).not.toBeInTheDocument();
     await changeStatus(user);
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const saved = onSave.mock.calls[0]![0] as Record<string, unknown>;
     expect(saved).not.toHaveProperty('maxEntries');
@@ -163,7 +163,7 @@ describe('ClassEditPanel: capacity is saved only when edited in this session', (
     // Another secretary turns the waitlist on and raises the limit while this editor is open.
     view.rerender(panel(setupClass({ maxEntries: 20, allowsWaitlist: true }), onSave));
     await changeStatus(view.user);
-    await view.user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await view.user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const saved = onSave.mock.calls[0]![0] as Record<string, unknown>;
     expect(saved).not.toHaveProperty('maxEntries');
@@ -173,7 +173,7 @@ describe('ClassEditPanel: capacity is saved only when edited in this session', (
   it('toggling the switch sends only allowsWaitlist', async () => {
     const { user, onSave } = open(setupClass({ maxEntries: 12, allowsWaitlist: false }));
     await user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const saved = onSave.mock.calls[0]![0] as Record<string, unknown>;
     expect(saved).toMatchObject({ allowsWaitlist: true });

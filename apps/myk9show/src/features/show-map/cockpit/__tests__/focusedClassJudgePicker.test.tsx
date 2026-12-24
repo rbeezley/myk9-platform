@@ -109,7 +109,7 @@ describe('class panel judge picker (MYK9-1323, in Edit class since MYK9-2379)', 
 
     // A pick is a draft: nothing is written until Save Changes (MYK9-2805).
     expect(upsertClassJudgeAssignment).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     // The name rides with the id onto the local class row (MYK9-1327): the row never reads
     // "Judge not set" or the previous judge while it waits for the server.
@@ -168,7 +168,7 @@ describe('class panel judge picker (MYK9-1323, in Edit class since MYK9-2379)', 
 
     await user.click(picker());
     await user.click(await screen.findByRole('option', { name: 'Unassigned' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await vi.waitFor(() =>
       expect(upsertClassJudgeAssignment).toHaveBeenCalledWith('show-1', 'class-1', 'TBD', undefined)
     );
@@ -193,7 +193,7 @@ describe('class panel judge picker (MYK9-1323, in Edit class since MYK9-2379)', 
     try {
       await user.click(screen.getByRole('combobox', { name: 'Judge for Container Novice' }));
       await user.click(await screen.findByRole('option', { name: 'Jane Judge' }));
-      await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
       await vi.waitFor(() =>
         expect(upsertClassJudgeAssignment).toHaveBeenCalledWith(
@@ -234,7 +234,7 @@ describe('class panel judge picker (MYK9-1323, in Edit class since MYK9-2379)', 
 
     await user.click(screen.getByRole('combobox', { name: 'Judge for Container Novice' }));
     await user.click(await screen.findByRole('option', { name: 'Unassigned' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await vi.waitFor(() =>
       expect(upsertClassJudgeAssignment).toHaveBeenCalledWith('show-1', 'class-1', 'TBD', undefined)

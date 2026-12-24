@@ -92,8 +92,8 @@ describe('useHeritageLandingData', () => {
         { wrapper }
       ).result.current.fees.map(fee => fee.label);
 
-    expect(fees(true)).toEqual(['First entry', 'Day-of entry']);
-    expect(fees(false)).toEqual(['First entry']);
+    expect(fees(true)).toEqual(['Entry fee', 'Day-of entry']);
+    expect(fees(false)).toEqual(['Entry fee']);
   });
 
   // Phase 5a — the landing reads the trial's registry (camelCase registryId on the mapped

@@ -60,6 +60,9 @@ export const SCORE_RESULT_REFUSED_MESSAGE =
 /** Shown when the class or dog behind the open sheet cannot be found. */
 export const SHEET_NOT_FOUND_MESSAGE =
   'We could not find this dog. Go back to the entry list and pick it again.';
+/** Shown when reading the saved data threw; the cause is logged, never shown. */
+export const SHEET_NOT_OPENED_MESSAGE =
+  'We could not open this scoresheet. Press Try again. If it happens again, tell the secretary.';
 const NOT_LOADED_RETRY_BASE_MS = 2_000;
 const NOT_LOADED_RETRY_MAX_MS = 30_000;
 
@@ -246,7 +249,7 @@ export function useAtShowScoresheet({
             showNotLoadedYet();
             return;
           }
-          setError('Entry not found');
+          setError(SHEET_NOT_FOUND_MESSAGE);
           setIsLoading(false);
           return;
         }
@@ -290,7 +293,7 @@ export function useAtShowScoresheet({
       } catch (err) {
         if (cancelled) return;
         logger.error('Failed to load at-show scoresheet data:', 'at-show', {}, err as Error);
-        setError(err instanceof Error ? err.message : 'Failed to load data');
+        setError(SHEET_NOT_OPENED_MESSAGE);
       } finally {
         if (!cancelled) setIsLoading(false);
       }

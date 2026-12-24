@@ -102,7 +102,7 @@ describe('balance due', () => {
     expect(status.getByText('$45.00 in entry fees due')).toBeInTheDocument();
     expect(
       status.getByText(
-        "Scout's entry is waiting on payment. Finish paying is under Needs your attention, at the top of this page."
+        "Scout's entry is waiting on payment. Finish paying is under Needs your attention, near the top of this page."
       )
     ).toBeInTheDocument();
 
@@ -149,7 +149,7 @@ describe('balance due', () => {
 describe('balanceDueWhereToPay', () => {
   it('points at Finish paying only when the attention item has a cart link', () => {
     expect(balanceDueWhereToPay('/cart?showId=s', 's')).toBe(
-      'Finish paying is under Needs your attention, at the top of this page.'
+      'Finish paying is under Needs your attention, near the top of this page.'
     );
   });
 

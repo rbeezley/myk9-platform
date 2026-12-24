@@ -49,7 +49,8 @@ export function SpotOpenNotice({
       .filter(Boolean)
       .join('.');
   } else if (spot.reason === 'offers-cover-spots') {
-    text = `${held} ${plural(held, 'spot', 'spots')} open · ${offered} · none left to offer`;
+    // The offers hold these spots, so none of them is called open (MYK9-3498).
+    text = `${offered} · none left to offer`;
   } else if (spot.reason === 'judge-day-unknown') {
     text = offline
       ? "You're offline, so open spots can't be checked against the judge's day. Offers need a connection."

@@ -85,23 +85,9 @@ export function isScentTrialType(trialType: string | null | undefined): boolean 
 
 /** Trial types offered by each organization. "Other" org shows all types. */
 export const TRIAL_TYPES_BY_ORGANIZATION: Record<string, TrialType[]> = {
-  [Organization.AKC]: [
-    TrialType.SCENT_WORK,
-    TrialType.AGILITY,
-    TrialType.CONFORMATION,
-    TrialType.OBEDIENCE,
-    TrialType.RALLY,
-    TrialType.OBEDIENCE_RALLY,
-    TrialType.FASTCAT,
-    TrialType.COURSING_ABILITY_TEST,
-    TrialType.BARN_HUNT,
-    TrialType.TRACKING,
-    TrialType.FIELD_TRIAL,
-    TrialType.HUNT_TEST,
-    TrialType.HERDING,
-    TrialType.LURE_COURSING,
-    TrialType.DOCK_DIVING,
-  ],
+  // Only the sports that are set up (owner, MYK9-3502). Add each other AKC sport back here
+  // when it is ready; FastCAT waits for the scoring fix (MYK9-3470).
+  [Organization.AKC]: [TrialType.SCENT_WORK],
   [Organization.UKC]: [
     TrialType.NOSEWORK,
     TrialType.AGILITY,
@@ -126,11 +112,14 @@ export const TRIAL_TYPES_BY_ORGANIZATION: Record<string, TrialType[]> = {
   [Organization.NADAC]: [TrialType.AGILITY],
 };
 
-/** Returns the trial types available for a given organization, with "Other" always appended. */
+/** Registries whose list is closed: no "Other", and no sport added by a template. */
+export const SET_UP_SPORTS_ONLY: ReadonlySet<string> = new Set<string>([Organization.AKC]);
+
+/** Returns the trial types for an organization; "Other" is appended unless its list is closed. */
 export function getTrialTypesForOrganization(organization: string): TrialType[] {
   const types = TRIAL_TYPES_BY_ORGANIZATION[organization];
   if (!types) return Object.values(TrialType); // Unknown org → show all
-  return [...types, TrialType.OTHER];
+  return SET_UP_SPORTS_ONLY.has(organization) ? [...types] : [...types, TrialType.OTHER];
 }
 
 const TRIAL_TYPE_LABEL_BY_KEY: Record<string, TrialType> = Object.fromEntries(

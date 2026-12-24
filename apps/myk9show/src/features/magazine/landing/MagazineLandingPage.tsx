@@ -5,7 +5,6 @@ import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
-import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
@@ -158,7 +157,7 @@ export function MagazineLandingPage({
           pullQuoteAttribution={data.pullQuoteAttribution}
         />
 
-        <JudgesSection judges={data.judges} />
+        <JudgesSection judges={data.judges} judgedTrials={data.judgedTrials} />
 
         <ParticularsSection
           licenseLanguage={data.licenseLanguage}
@@ -169,13 +168,10 @@ export function MagazineLandingPage({
           entryLimit={data.entryLimit}
           fees={data.fees}
           timezone={data.timezone}
+          recordingFee={data.recordingFee}
         />
         <WithdrawalPolicySection
           showId={show?.id}
-          className="mz-section mx-auto w-full max-w-[1280px] px-6 py-16 md:px-16 md:py-24"
-        />
-        <RecordingFeeSection
-          statement={data.recordingFee}
           className="mz-section mx-auto w-full max-w-[1280px] px-6 py-16 md:px-16 md:py-24"
         />
         <ScoutingStatementSection

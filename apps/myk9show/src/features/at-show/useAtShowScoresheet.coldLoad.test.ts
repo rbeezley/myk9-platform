@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NOT_LOADED_YET_MESSAGE,
   SHEET_NOT_FOUND_MESSAGE,
+  SHEET_NOT_OPENED_MESSAGE,
   useAtShowScoresheet,
 } from './useAtShowScoresheet';
 import { syncAtShowData } from './atShowDataAdapter';
@@ -281,6 +282,25 @@ describe('useAtShowScoresheet cold load', () => {
     const { result } = renderScoresheet();
 
     await waitFor(() => expect(result.current.error).toBe(SHEET_NOT_FOUND_MESSAGE));
+  });
+
+  // MYK9-3476: the judge reads these, so no bare or raw error text.
+  it('tells the judge what to do when the dog is no longer in the class', async () => {
+    mocks.getClassById.mockResolvedValue(CLASS);
+    mocks.getEntriesByClass.mockResolvedValue([]);
+    mocks.syncClasses.mockResolvedValue({ success: true });
+
+    const { result } = renderScoresheet();
+
+    await waitFor(() => expect(result.current.error).toBe(SHEET_NOT_FOUND_MESSAGE));
+  });
+
+  it('never shows the exception text when reading the saved data fails', async () => {
+    mocks.getClassById.mockRejectedValue(new Error('IDBTransaction aborted'));
+
+    const { result } = renderScoresheet();
+
+    await waitFor(() => expect(result.current.error).toBe(SHEET_NOT_OPENED_MESSAGE));
   });
 
   describe('automatic retry versus manual Retry', () => {

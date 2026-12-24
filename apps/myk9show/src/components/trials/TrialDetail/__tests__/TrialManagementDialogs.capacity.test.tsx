@@ -85,7 +85,7 @@ describe('Trial Details Edit class: limit and waitlist', () => {
 
     expect(await screen.findByLabelText(/Entry limit/)).toHaveValue(12);
     await user.click(screen.getByRole('switch', { name: 'Allow waitlist' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(updateClass).toHaveBeenCalled());
     const payload = updateClass.mock.calls[0]![1] as Record<string, unknown>;
@@ -123,7 +123,7 @@ describe('Trial Details Edit class: limit and waitlist', () => {
     );
     act(() => ref.current?.openEditClass(toTrialDetailClass(loadedClass, 3)));
     await user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(syncReplica).toHaveBeenCalled());
     const updateOrder = updateClass.mock.invocationCallOrder[0]!;

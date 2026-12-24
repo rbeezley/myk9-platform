@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3501",
+  "kb": 1,
+  "reason": "Every automatic email and support ticket status is named in plain words: about 0.2 KB of label text, with main exactly at its budget."
+}

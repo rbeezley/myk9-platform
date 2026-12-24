@@ -1,4 +1,5 @@
 import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
+import { RecordingFeeLine } from '@/features/_shared/landing/RecordingFeeLine';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { type ReactNode } from 'react';
@@ -24,6 +25,8 @@ interface ParticularsSectionProps {
   fees: PosterFee[];
   trialsCount: number;
   timezone: string;
+  /** `LandingData.recordingFee`; null when the published premium states none. */
+  recordingFee?: string | null | undefined;
 }
 
 interface Row {
@@ -49,6 +52,7 @@ export function ParticularsSection({
   fees,
   trialsCount,
   timezone,
+  recordingFee,
 }: ParticularsSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   const fmt = (iso: string | null) => (iso ? formatDateInTimezone(iso, timezone, 'short') : null);
@@ -197,6 +201,7 @@ export function ParticularsSection({
           </table>
         </div>
       </div>
+      <RecordingFeeLine statement={recordingFee} />
       <ServiceFeeLineInline />
     </section>
   );

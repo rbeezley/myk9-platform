@@ -12,26 +12,34 @@ import {
 } from '@/utils/wizardTrialNames';
 
 describe('resolveTrialTypeOptions', () => {
-  it('keeps the full AKC discipline list even when templates only include Scent Work', () => {
-    const options = resolveTrialTypeOptions('AKC', [
-      { isActive: true, organization: 'AKC', trialType: 'Scent Work' },
-    ]);
-
-    expect(options).toContain(TrialType.SCENT_WORK);
-    expect(options).toContain(TrialType.AGILITY);
-    expect(options).toContain(TrialType.OBEDIENCE);
-    expect(options).toContain(TrialType.RALLY);
-    expect(options).toContain(TrialType.CONFORMATION);
-    expect(options.at(-1)).toBe(TrialType.OTHER);
+  it('offers AKC only the sports that are set up (MYK9-3502)', () => {
+    expect(resolveTrialTypeOptions('AKC', [])).toEqual([TrialType.SCENT_WORK]);
   });
 
-  it('normalizes raw enum-style template values before deduping', () => {
+  it('adds no AKC sport from a template on this device', () => {
     const options = resolveTrialTypeOptions('AKC', [
+      { isActive: true, organization: 'AKC', trialType: 'FastCAT' },
       { isActive: true, organization: 'AKC', trialType: 'scent_work' },
     ]);
 
-    expect(options.filter(type => type === TrialType.SCENT_WORK)).toHaveLength(1);
-    expect(options).not.toContain('scent_work' as TrialType);
+    expect(options).toEqual([TrialType.SCENT_WORK]);
+  });
+
+  it('keeps the sport a trial already has', () => {
+    expect(resolveTrialTypeOptions('AKC', [], 'FastCAT')).toEqual(['FastCAT', 'Scent Work']);
+    expect(resolveTrialTypeOptions('AKC', [], 'Scent Work')).toEqual(['Scent Work']);
+    // A legacy spelling takes its option's place instead of listing the sport twice.
+    expect(resolveTrialTypeOptions('AKC', [], 'scent_work')).toEqual(['scent_work']);
+  });
+
+  it('leaves other registries with their full list and template additions', () => {
+    const options = resolveTrialTypeOptions('UKC', [
+      { isActive: true, organization: 'UKC', trialType: 'tracking' },
+    ]);
+
+    expect(options).toContain(TrialType.AGILITY);
+    expect(options.filter(type => type === TrialType.TRACKING)).toHaveLength(1);
+    expect(options.at(-1)).toBe(TrialType.OTHER);
   });
 });
 

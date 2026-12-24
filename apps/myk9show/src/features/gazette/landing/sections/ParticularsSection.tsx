@@ -1,3 +1,4 @@
+import { RecordingFeeLine } from '@/features/_shared/landing/RecordingFeeLine';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { GazetteSectionHead } from '../../components/GazetteSectionHead';
@@ -15,6 +16,8 @@ interface ParticularsSectionProps {
   venueAddress?: string | null;
   fees: GazetteFee[];
   timezone: string;
+  /** `LandingData.recordingFee`; null when the published premium states none. */
+  recordingFee?: string | null | undefined;
 }
 
 interface Row {
@@ -33,6 +36,7 @@ export function ParticularsSection({
   venueAddress = null,
   fees,
   timezone,
+  recordingFee,
 }: ParticularsSectionProps) {
   const rows: Row[] = [
     { label: 'Sanctioning', primary: licenseLanguage, sub: null },
@@ -120,6 +124,7 @@ export function ParticularsSection({
           </div>
         ))}
       </dl>
+      <RecordingFeeLine statement={recordingFee} />
       <ServiceFeeLineInline />
     </section>
   );

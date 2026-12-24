@@ -39,8 +39,8 @@ describe('buildOfferedClasses', () => {
           {
             element: 'Interior',
             levels: [
-              { level: 'Advanced', sections: [] },
               { level: 'Novice', sections: [] },
+              { level: 'Advanced', sections: [] },
             ],
           },
           { element: 'Exterior', levels: [{ level: 'Excellent', sections: [] }] },

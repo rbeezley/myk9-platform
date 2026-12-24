@@ -6,18 +6,17 @@ import type { BannerJudge } from '../types';
 
 interface JudgesSectionProps {
   judges: BannerJudge[];
-  trialsCount: number;
+  judgedTrials?: string | undefined;
   flagText: string;
 }
 
-export function JudgesSection({ judges, trialsCount, flagText }: JudgesSectionProps) {
+export function JudgesSection({ judges, judgedTrials, flagText }: JudgesSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   if (!judges.length) return null;
 
   const judgesCount = judges.length;
   const judgeNumeral = judgesCount === 1 ? 'One judge' : `${judgesCount} judges`;
-  const trialsAccent =
-    trialsCount > 0 ? `${trialsCount} ${trialsCount === 1 ? 'trial.' : 'trials.'}` : 'panel.';
+  const trialsAccent = `${judgedTrials}.`;
 
   return (
     <section

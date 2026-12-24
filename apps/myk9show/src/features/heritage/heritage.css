@@ -119,6 +119,8 @@
 }
 
 [data-heritage] .hl-sec-head h2,
+/* MYK9-3482: the shared sections' headings take the same face. */
+[data-heritage] .landing-shared-heading,
 [data-heritage] .hl-classes > h2 {
   margin: 0;
   color: var(--hl-claret);

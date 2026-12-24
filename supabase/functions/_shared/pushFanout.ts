@@ -66,6 +66,9 @@ export interface WebPushSender {
 /** One payload for every recipient, or a per-recipient payload (`null` skips that user). */
 export type PushPayloadSource = string | ((userId: string) => string | null);
 
+/** What happened to one subscription; 'truncated' was never attempted. */
+export type PushDeviceOutcome = 'sent' | 'failed' | 'expired' | 'truncated';
+
 export interface PushBatchResult {
   /** Subscriptions the push service accepted. */
   sent: number;
@@ -128,12 +131,15 @@ export async function sendWebPushBatch(
     concurrency = PUSH_SEND_CONCURRENCY,
     deadlineMs = PUSH_SEND_DEADLINE_MS,
     now = Date.now,
+    onOutcome,
   }: {
     label: string;
     quiet?: boolean;
     concurrency?: number;
     deadlineMs?: number;
     now?: () => number;
+    /** Called once per subscription, for callers that account per person. */
+    onOutcome?: (userId: string, outcome: PushDeviceOutcome) => void;
   }
 ): Promise<PushBatchResult> {
   const payloadFor = typeof payload === 'function' ? payload : () => payload;
@@ -147,6 +153,7 @@ export async function sendWebPushBatch(
       const sub = subscriptions[next++];
       if (now() - startedAt >= deadlineMs) {
         result.truncated++;
+        onOutcome?.(sub.user_id, 'truncated');
         continue;
       }
       try {
@@ -164,12 +171,13 @@ export async function sendWebPushBatch(
           { timeout: PUSH_SEND_TIMEOUT_MS }
         );
         result.sent++;
+        onOutcome?.(sub.user_id, 'sent');
       } catch (err: unknown) {
         result.failed++;
         const statusCode = (err as { statusCode?: number }).statusCode;
-        if (statusCode === 410 || statusCode === 404) {
-          expiredEndpoints.push(sub.endpoint);
-        }
+        const gone = statusCode === 410 || statusCode === 404;
+        if (gone) expiredEndpoints.push(sub.endpoint);
+        onOutcome?.(sub.user_id, gone ? 'expired' : 'failed');
         if (isPushEndpointRefused(err)) {
           console.error(`${label}: push refused: ${err.message}`);
         } else {

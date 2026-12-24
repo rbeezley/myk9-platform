@@ -18,6 +18,7 @@ import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { locateDogField, type DogTabValue } from './DogEditPanel.validationTab';
 import { useCanChangeDogOwner } from '@/hooks/queries/useCanEditDog';
 import { UserRole } from './DogEditPanel.types';
+import { usePhotoPick } from '@/hooks/usePhotoPick';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const DogEditContext = createContext<DogEditContextType>({ isAdmin: false, people: [] });
@@ -51,15 +52,8 @@ const DogEditForm: React.FC<{
     [updateData]
   );
 
-  // Handle file upload (shared logic for drag & drop and file input)
-  const handleFileUpload = useCallback((file: File) => {
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const result = ev.target?.result as string;
-      setPreviewImage(result);
-    };
-    reader.readAsDataURL(file);
-  }, []);
+  // Shared by drag & drop and the file input
+  const handleFileUpload = usePhotoPick('dog', isPhotoModalOpen, setPreviewImage);
 
   // Drag & drop handlers
   const handleDragOver = useCallback((e: React.DragEvent) => {

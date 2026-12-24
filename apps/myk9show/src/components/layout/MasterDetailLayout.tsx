@@ -20,8 +20,12 @@ export interface MasterDetailListSize {
 }
 
 const DEFAULT_LIST_SIZE: MasterDetailListSize = { default: '38%', min: '26%', max: '55%' };
-/** Floor so a short window still leaves a usable split (matches the old fixed `min-h-[32rem]`). */
-const MIN_SPLIT_HEIGHT_PX = 512;
+/**
+ * Floor so a short window still leaves a usable split. In px, like the `min-h-[384px]` class below:
+ * a rem floor grows with the reader's text size past the window, giving the page a second scrollbar
+ * around the panes' own (MYK9-3491).
+ */
+const MIN_SPLIT_HEIGHT_PX = 384;
 /** The shell's own page-bottom padding (appShellContract), used when the CSS variable is unset. */
 const FALLBACK_BOTTOM_GAP_PX = 32;
 
@@ -145,7 +149,7 @@ export function MasterDetailLayout({
     // instead of extending the document and letting the whole workspace scroll out of view.
     <div
       ref={fillRef}
-      className={heightClassName ?? 'min-h-[32rem]'}
+      className={heightClassName ?? 'min-h-[384px]'}
       style={heightClassName || fillHeight === undefined ? undefined : { height: fillHeight }}
       data-testid="master-detail-layout"
     >
@@ -158,9 +162,15 @@ export function MasterDetailLayout({
             minSize={listSize.min}
             maxSize={listSize.max}
           >
-            <div role="region" aria-label={listLabel} className="flex h-full flex-col pr-1">
+            {/* The rows keep a minimum, so where large text makes the header fill a short pane,
+                the pane scrolls instead of leaving no rows. */}
+            <div
+              role="region"
+              aria-label={listLabel}
+              className="relative flex h-full flex-col overflow-y-auto pl-1 pr-1 pt-1"
+            >
               {listHeader && <div className="shrink-0 pb-3">{listHeader}</div>}
-              <div className="relative min-h-0 flex-1 overflow-y-auto">{list}</div>
+              <div className="relative min-h-48 flex-1 overflow-y-auto">{list}</div>
             </div>
           </ResizablePanel>
         )}

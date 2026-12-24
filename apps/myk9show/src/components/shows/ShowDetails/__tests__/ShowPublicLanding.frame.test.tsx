@@ -11,8 +11,11 @@ const officials = vi.hoisted(() => ({
 vi.mock('@/features/monogram/landing/MonogramLandingPage', async () => {
   const { LateEntryContact } = await import('@/features/_shared/landing/LateEntryContact');
   return {
-    MonogramLandingPage: () => (
-      <div data-testid="monogram-landing">
+    MonogramLandingPage: ({ show }: { show: Show }) => (
+      <div
+        data-testid="monogram-landing"
+        data-classes={show.trials?.flatMap(t => t.classes ?? []).map(c => c.id)}
+      >
         <LateEntryContact />
       </div>
     ),
@@ -56,6 +59,55 @@ describe('ShowPublicLanding frame (MYK9-1288)', () => {
     const nav = screen.getByRole('navigation', { name: 'Show page' });
     expect(nav).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'All shows' })).toHaveAttribute('href', '/shows');
+  });
+
+  it('clears the fixed header for a visitor, who has no app shell (MYK9-3493)', () => {
+    renderLanding(makeShow());
+
+    expect(screen.getByRole('navigation', { name: 'Show page' })).toHaveClass(
+      'pt-[var(--app-header-height,3rem)]'
+    );
+  });
+
+  it('does not offer a cancelled class, as the Details tab does not (MYK9-3493)', () => {
+    const offered = (id: string, name: string, status: string) =>
+      ({ id, name, status, trialId: 'trial-1' }) as unknown as ClassInfo;
+
+    render(
+      <ShowPublicLanding
+        show={makeShow()}
+        landingTrials={[{ id: 'trial-1' } as unknown as Trial]}
+        offeredClasses={[
+          offered('a', 'Container Novice', 'scheduled'),
+          offered('b', 'Interior Novice', 'cancelled'),
+        ]}
+        hasEntryClassInventory={null}
+        entryPendingReason={undefined}
+      />
+    );
+
+    expect(screen.getByTestId('monogram-landing')).toHaveAttribute('data-classes', 'a');
+  });
+
+  it('drops a cancelled class when a warm replica supplies the trial classes (MYK9-3493)', () => {
+    const show = makeShow({
+      trials: [{ id: 'trial-1', classes: [{ id: 'a' }, { id: 'b' }] }],
+    } as unknown as Partial<Show>);
+
+    render(
+      <ShowPublicLanding
+        show={show}
+        landingTrials={[{ id: 'trial-1' } as unknown as Trial]}
+        offeredClasses={[]}
+        resultClasses={[
+          { id: 'b', status: 'cancelled', trialId: 'trial-1' } as unknown as ClassInfo,
+        ]}
+        hasEntryClassInventory={null}
+        entryPendingReason={undefined}
+      />
+    );
+
+    expect(screen.getByTestId('monogram-landing')).toHaveAttribute('data-classes', 'a');
   });
 
   it('leaves the manager draft preview to its own exit bar', () => {

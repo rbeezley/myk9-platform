@@ -159,7 +159,7 @@ describe('SecretaryCockpitFocusedClass guards', () => {
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Complete' }));
     // Asked at Save Changes, just before anything is written.
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText(/^Entry data is unavailable/)).toBeInTheDocument();

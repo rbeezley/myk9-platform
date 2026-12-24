@@ -135,7 +135,7 @@ export function FinalEditorialBand({
         )}
 
         <SeeClassesLink
-          href={classesHref}
+          href={entryClosed || pending.kind === 'cancelled' ? null : classesHref}
           className="mt-3 block"
           style={{ color: 'var(--mz-paper)' }}
         />

@@ -1,4 +1,5 @@
 import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
+import { RecordingFeeLine } from '@/features/_shared/landing/RecordingFeeLine';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { MagazineHeading } from '../../components/MagazineHeading';
@@ -17,6 +18,8 @@ interface ParticularsSectionProps {
   entryLimit: number | null;
   fees: MagazineFee[];
   timezone: string;
+  /** `LandingData.recordingFee`; null when the published premium states none. */
+  recordingFee?: string | null | undefined;
 }
 
 interface ParticularsRow {
@@ -108,6 +111,7 @@ export function ParticularsSection(props: ParticularsSectionProps) {
           ))}
         </dl>
       </div>
+      <RecordingFeeLine statement={props.recordingFee} />
       <ServiceFeeLineInline />
     </section>
   );

@@ -72,7 +72,7 @@ async function changeEstimate(view: ReturnType<typeof renderPanel>, value: strin
   const estimate = screen.getByLabelText('Estimated Judging Time');
   await view.user.clear(estimate);
   await view.user.type(estimate, value);
-  await view.user.click(screen.getByRole('button', { name: 'Save Changes' }));
+  await view.user.click(screen.getByRole('button', { name: 'Save changes' }));
 }
 
 describe('ClassEditPanel: time limits belong to MaxTimeDialog', () => {

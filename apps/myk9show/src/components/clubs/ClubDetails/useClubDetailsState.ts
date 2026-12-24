@@ -19,26 +19,16 @@ import { useClubAuthorizationControl } from './useClubAuthorizationControl';
 import { useClubShows } from './useClubShows';
 import type { ClubTab } from './types';
 import { buildClubPageActions } from './clubPageActions';
+import { usePhotoPick } from '@/hooks/usePhotoPick';
 
 /** Maximum photo file size in bytes (5 MB) */
 const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024;
 
-/**
- * Process a photo file and return a data URL string via the provided callback.
- * Validates file size before reading.
- */
-function processPhotoFile(file: File, onResult: (dataUrl: string) => void): void {
-  if (file.size > MAX_PHOTO_SIZE_BYTES) {
-    alert('File size must be less than 5MB');
-    return;
-  }
-
-  const reader = new FileReader();
-  reader.onload = e => {
-    const result = e.target?.result as string;
-    onResult(result);
-  };
-  reader.readAsDataURL(file);
+/** Refuse an oversized logo before it is read. */
+function isWithinPhotoLimit(file: File): boolean {
+  if (file.size <= MAX_PHOTO_SIZE_BYTES) return true;
+  alert('File size must be less than 5MB');
+  return false;
 }
 
 // Old links: ?tab=upcoming and ?tab=branding fall back to Shows (the default); ?tab=past opens
@@ -59,6 +49,7 @@ export function useClubDetailsState(selectedClub: Club | null) {
   const [showPhotoDialog, setShowPhotoDialog] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const pickPhoto = usePhotoPick('logo', showPhotoDialog, setPreviewImage);
 
   // Add member dialog state
   const [showAddMemberDialog, setShowAddMemberDialog] = useState(false);
@@ -264,14 +255,17 @@ export function useClubDetailsState(selectedClub: Club | null) {
     setShowPhotoDialog(true);
   }, []);
 
-  const handlePhotoDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const files = e.dataTransfer.files;
-    if (files.length > 0) {
-      processPhotoFile(files[0], setPreviewImage);
-    }
-  }, []);
+  const handlePhotoDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      setIsDragging(false);
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        if (isWithinPhotoLimit(files[0])) pickPhoto(files[0]);
+      }
+    },
+    [pickPhoto]
+  );
 
   const handlePhotoDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -283,12 +277,15 @@ export function useClubDetailsState(selectedClub: Club | null) {
     setIsDragging(false);
   }, []);
 
-  const handlePhotoFileInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      processPhotoFile(files[0], setPreviewImage);
-    }
-  }, []);
+  const handlePhotoFileInput = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = e.target.files;
+      if (files && files.length > 0) {
+        if (isWithinPhotoLimit(files[0])) pickPhoto(files[0]);
+      }
+    },
+    [pickPhoto]
+  );
 
   const handlePhotoCancel = useCallback(() => {
     setPreviewImage(null);

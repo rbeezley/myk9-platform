@@ -12,6 +12,12 @@ describe('trialEditTypeOptions (MYK9-1574)', () => {
     expect(trialEditTypeOptions('UKC', 'Nosework').filter(t => t === 'Nosework')).toHaveLength(1);
   });
 
+  it('offers an AKC trial only the set-up sports, keeping a saved hidden one (MYK9-3502)', () => {
+    expect(trialEditTypeOptions('AKC', undefined)).toEqual(['Scent Work']);
+    expect(trialEditTypeOptions('AKC', 'Agility')).toEqual(['Agility', 'Scent Work']);
+    expect(trialEditTypeOptions('ASCA', 'Rally')).toEqual(['Rally', 'Scent Detection']);
+  });
+
   it('falls back to the generic list without an organization', () => {
     expect(trialEditTypeOptions(undefined, undefined)).toContain('Agility');
   });

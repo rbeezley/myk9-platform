@@ -183,7 +183,9 @@ export async function buildTrialDayPacketPdf(
   const pageCount = merged.getPageIndices().length;
   const bytes = await merged.save();
   if (bytes.byteLength > MAX_EMERGENCY_PACKET_BYTES) {
-    throw new Error('Emergency packet is too large to upload. Narrow the show data and try again.');
+    throw new Error(
+      'Before-trial packet is too large to upload. Narrow the show data and try again.'
+    );
   }
   return { bytes, pageCount };
 }

@@ -74,15 +74,6 @@ describe('GazetteEntryBlankDocument', () => {
   it('renders the club name in the masthead', () => {
     const props = buildEntryBlankProps(BASE_OPTS);
     const { container } = render(<GazetteEntryBlankDocument {...props} />);
-    // The italic-articles masthead splits "Bexar County Kennel Club" across
-    // separate <em> tags, so the words are distributed across DOM nodes.
-    // Both "Bexar" and "Kennel" also appear inside the AKC agreement
-    // paragraph copy, so `getAllByText` is required. The masthead itself
-    // is verified by checking that one element with each word exists.
-    expect(screen.getAllByText(/Bexar/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Club/).length).toBeGreaterThan(0);
-    // The joined textContent of the whole document should contain the
-    // full club name in order (proves the masthead reassembles correctly).
     expect(container.textContent).toContain('Bexar County Kennel Club');
   });
 
@@ -92,34 +83,13 @@ describe('GazetteEntryBlankDocument', () => {
     expect(screen.getByText(/Spring Scent Work Trial/)).toBeTruthy();
   });
 
-  it('renders the lowercase-roman section folio i. (dog particulars)', () => {
+  it('numbers the sections and asks for one level per element', () => {
     const props = buildEntryBlankProps(BASE_OPTS);
     render(<GazetteEntryBlankDocument {...props} />);
-    expect(screen.getByText('i.')).toBeTruthy();
-  });
-
-  it('renders the lowercase-roman section folio ii. (classes entered)', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<GazetteEntryBlankDocument {...props} />);
-    expect(screen.getByText('ii.')).toBeTruthy();
-  });
-
-  it('renders the lowercase-roman section folio iii. (owner & handler)', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<GazetteEntryBlankDocument {...props} />);
-    expect(screen.getByText('iii.')).toBeTruthy();
-  });
-
-  it('renders the lowercase-roman section folio iv. (fees)', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<GazetteEntryBlankDocument {...props} />);
-    expect(screen.getByText('iv.')).toBeTruthy();
-  });
-
-  it('renders the lowercase-roman section folio v. (agreement)', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<GazetteEntryBlankDocument {...props} />);
-    expect(screen.getByText('v.')).toBeTruthy();
+    expect(screen.getByText('1. Particulars of the dog')).toBeTruthy();
+    expect(screen.getByText('2. Classes entered')).toBeTruthy();
+    expect(screen.getByText(/Mark one level for each element entered/)).toBeTruthy();
+    expect(screen.getByText('how many')).toBeTruthy();
   });
 
   it('renders the AKC agreement first paragraph', () => {
@@ -141,14 +111,6 @@ describe('GazetteEntryBlankDocument', () => {
     expect(screen.getByText('Mrs. Beagles')).toBeTruthy();
   });
 
-  it('renders the lowercase trial numeral in the classes table', () => {
-    const props = buildEntryBlankProps(BASE_OPTS);
-    render(<GazetteEntryBlankDocument {...props} />);
-    // Trial number 'I' is lower-cased to 'i' in the Gazette PDF (matches the
-    // lowercase-roman folio convention of the rest of the document).
-    expect(screen.getByText('i')).toBeTruthy();
-  });
-
   it('keeps distinct owner and handler names in their labeled fields', () => {
     const props = buildEntryBlankProps({
       ...BASE_OPTS,
@@ -157,7 +119,7 @@ describe('GazetteEntryBlankDocument', () => {
     });
     render(<GazetteEntryBlankDocument {...props} />);
     const ownerField = screen.getByText('Owner name').closest('div');
-    const handlerField = screen.getByText('Handler (if different)').closest('div');
+    const handlerField = screen.getByText('Handler, if not owner').closest('div');
     expect(ownerField).toHaveTextContent('Olivia Owner');
     expect(ownerField).not.toHaveTextContent('Harper Handler');
     expect(handlerField).toHaveTextContent('Harper Handler');

@@ -131,9 +131,8 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   // The server's people_update rule, asked before offering Edit or Change Photo, so a
   // viewer who may only READ this person (any secretary) is never handed a save the server
-  // refuses (MYK9-1134). The viewer's own record and site admins are decided locally.
-  const canEditPerson =
-    useCanEditPerson(person.id, isCurrentUser || hasPermission('admin:manage')) && !isRemoved;
+  // refuses (MYK9-1134).
+  const canEditPerson = useCanEditPerson(person) && !isRemoved;
   // Every action on this person lives in the header Actions menu (CRUD standard decision 6),
   // each offered only while the person is live: a removed record is readable, not editable,
   // and its banner says so. Delete is the Edit panel's footer button, never a menu item.

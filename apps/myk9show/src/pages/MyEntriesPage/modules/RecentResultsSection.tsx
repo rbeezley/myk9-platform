@@ -10,6 +10,7 @@
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import type { ResultCardModel } from '@/features/result-card';
+import { OwnResultText } from './OwnResultText';
 import type { RecentResultRow, RecentResultsModel } from './recentResults';
 
 interface RecentResultsSectionProps {
@@ -46,18 +47,7 @@ function ResultRow({
           New result
         </Button>
       ) : state.kind === 'result' ? (
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-medium tabular-nums text-foreground">{state.text}</span>
-          <span
-            className={
-              state.official
-                ? 'rounded border border-border px-1.5 py-0.5 text-muted-foreground'
-                : 'rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-foreground'
-            }
-          >
-            {state.official ? 'Official' : 'Preliminary'}
-          </span>
-        </p>
+        <OwnResultText text={state.text} official={state.official} />
       ) : (
         <p className="text-sm text-muted-foreground">Not posted yet</p>
       )}

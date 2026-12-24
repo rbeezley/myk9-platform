@@ -51,7 +51,7 @@ export function SetupClassDialogsStub({
           disabled={!showDay.dirty}
           onClick={() => void showDay.confirm().then(showDay.save)}
         >
-          Save Changes
+          Save changes
         </button>
       )}
     </div>

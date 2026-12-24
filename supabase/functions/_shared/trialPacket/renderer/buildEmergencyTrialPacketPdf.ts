@@ -261,7 +261,7 @@ function renderCover(doc: jsPDF, model: EmergencyPacketModel, page: EmergencyPac
   doc.text(model.show.name, LEFT, y);
   y += 12;
   doc.setFontSize(18);
-  doc.text('Emergency Trial Packet', LEFT, y);
+  doc.text('Before-trial Packet', LEFT, y);
   y += 14;
 
   doc.setFillColor(254, 242, 242);
@@ -917,7 +917,7 @@ export function buildEmergencyTrialPacketPdf(
   doc.setProperties(
     model.snapshotMarker
       ? {
-          title: `${model.show.name} — Emergency Trial Packet`,
+          title: `${model.show.name} — Before-trial Packet`,
           subject: 'Paper fallback snapshot for degraded show-day operation',
           author: 'myK9Show',
           creator: 'myK9Show',
@@ -956,7 +956,9 @@ export function buildEmergencyTrialPacketPdf(
 
   const bytes = new Uint8Array(doc.output('arraybuffer'));
   if (bytes.byteLength > MAX_EMERGENCY_PACKET_BYTES) {
-    throw new Error('Emergency packet is too large to upload. Narrow the show data and try again.');
+    throw new Error(
+      'Before-trial packet is too large to upload. Narrow the show data and try again.'
+    );
   }
   return bytes;
 }

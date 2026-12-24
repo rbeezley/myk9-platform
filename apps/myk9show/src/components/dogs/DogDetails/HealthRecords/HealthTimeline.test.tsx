@@ -3,12 +3,11 @@ import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { HealthTimeline, type HealthEvent } from './HealthTimeline';
-import { downloadFile, exportToCSV } from '@/lib/export';
+import { downloadCsv } from '@/utils/downloadCsv';
 import { toast } from 'sonner';
 
-vi.mock('@/lib/export', () => ({
-  downloadFile: vi.fn(),
-  exportToCSV: vi.fn(),
+vi.mock('@/utils/downloadCsv', () => ({
+  downloadCsv: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({
@@ -27,8 +26,9 @@ vi.mock('framer-motion', () => ({
   },
 }));
 
-const exportToCSVMock = vi.mocked(exportToCSV);
-const downloadFileMock = vi.mocked(downloadFile);
+const downloadCsvMock = vi.mocked(downloadCsv);
+const HEADER_LINE =
+  'Date,Type,Title,Status,Description,Veterinarian,Clinic,Cost,Expiration Date,Notes,Attachments';
 const toastErrorMock = vi.mocked(toast.error);
 
 describe('HealthTimeline card affordances', () => {
@@ -133,24 +133,9 @@ describe('HealthTimeline export', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /export timeline/i }));
 
-    expect(exportToCSVMock).toHaveBeenCalledWith(
-      [
-        {
-          Date: new Date('2026-02-14T12:00:00Z'),
-          Type: 'Vaccination',
-          Title: 'Rabies Vaccination',
-          Status: 'Completed',
-          Description: 'Three-year rabies vaccine',
-          Veterinarian: 'Miller',
-          Clinic: 'Oak Street Vet',
-          Cost: 42.5,
-          'Expiration Date': new Date('2029-02-14T12:00:00Z'),
-          Notes: 'Certificate on file',
-          Attachments: 'rabies-certificate.pdf',
-        },
-      ],
-      'dog-123-health-timeline-2026-05-09',
-      { dateFormat: 'YYYY-MM-DD' }
+    expect(downloadCsvMock).toHaveBeenCalledWith(
+      'dog-123-health-timeline-2026-05-09.csv',
+      `${HEADER_LINE}\n"2026-02-14","Vaccination","Rabies Vaccination","Completed","Three-year rabies vaccine","Miller","Oak Street Vet","42.5","2029-02-14","Certificate on file","rabies-certificate.pdf"`
     );
   });
 
@@ -159,12 +144,10 @@ describe('HealthTimeline export', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /export timeline/i }));
 
-    expect(downloadFileMock).toHaveBeenCalledWith(
-      '"Date","Type","Title","Status","Description","Veterinarian","Clinic","Cost","Expiration Date","Notes","Attachments"',
+    expect(downloadCsvMock).toHaveBeenCalledWith(
       'dog-empty-health-timeline-2026-05-09.csv',
-      'text/csv'
+      HEADER_LINE
     );
-    expect(exportToCSVMock).not.toHaveBeenCalled();
   });
 
   it('does not offer adding a record in read-only mode', () => {
@@ -335,10 +318,9 @@ describe('HealthTimeline unknown event type', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /export timeline/i }));
 
-    expect(exportToCSVMock).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.objectContaining({ Title: 'DNA panel', Type: 'Other' })]),
+    expect(downloadCsvMock).toHaveBeenCalledWith(
       expect.any(String),
-      { dateFormat: 'YYYY-MM-DD' }
+      expect.stringContaining('"Other","DNA panel"')
     );
   });
 });

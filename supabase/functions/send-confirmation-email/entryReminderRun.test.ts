@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runEntryReminders, type EntryReminderDeps, type ReminderLogRow } from './entryReminderRun';
 import {
-  showRegistry,
   type ConfirmationEntry,
   type ConfirmationRecipient,
   type ConfirmationShow,
@@ -87,7 +86,7 @@ function entry(overrides: Partial<StoredEntry> = {}): StoredEntry {
       armband: '101',
       entry_fee: 30,
       dog: { name: 'Vesper of Ridgeway', call_name: 'Vesper', breed: 'GSP', sex: 'F' },
-      class: { name: 'Novice Interior', level: 'Novice', element: 'Interior' },
+      class: { name: 'Novice Interior', level: 'Novice', element: 'Interior', section: null },
       entry_status: 'confirmed',
       deleted_at: null,
       updated_at: '2026-12-01T00:00:00Z',
@@ -181,8 +180,7 @@ function makeDeps(args: {
         row.reminder_email_status = 'failed';
       }
     },
-    render: (data, renderShow) =>
-      renderConfirmationEmail(data, renderShow, showRegistry(renderShow)),
+    render: (data, renderShow) => renderConfirmationEmail(data, renderShow),
     send: vi.fn(async email => {
       sends.push(email);
       return args.sendResult?.() ?? { ok: true as const, messageId: `msg-${++messageSeq}` };

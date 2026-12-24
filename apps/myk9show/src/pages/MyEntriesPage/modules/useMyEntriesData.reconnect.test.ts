@@ -185,6 +185,56 @@ describe('useMyEntriesData — confirming a cached identity re-reads an unconfir
     });
     expect(result.current.source).toBe('confirmed');
   });
+
+  it('dates the rows on screen by their server answer, and drops the time when the replica replaces them', async () => {
+    const answeredAt = new Date(2026, 11, 26, 10, 28);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(answeredAt);
+      (getUserEntries as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce({ source: 'confirmed', data: [], error: null })
+        .mockResolvedValue({ source: 'replica-after-error', data: [], error: null });
+      const { result } = renderData();
+      await waitFor(() => expect(result.current.lastConfirmedAt).toEqual(answeredAt));
+
+      vi.setSystemTime(new Date(2026, 11, 26, 10, 45));
+      await act(() => result.current.refreshEntries());
+      expect(result.current.source).toBe('replica-after-error');
+      expect(result.current.lastConfirmedAt).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never shows one account's answer time to the next account", async () => {
+    (useAuthContext as ReturnType<typeof vi.fn>).mockReturnValue(auth('resolved'));
+    const nextRead = deferred<ReadResult>();
+    (getUserEntries as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ source: 'confirmed', data: [], error: null })
+      .mockReturnValue(nextRead.promise);
+    const { result, rerender } = renderData();
+    await waitFor(() => expect(result.current.lastConfirmedAt).not.toBeNull());
+
+    (useAuthContext as ReturnType<typeof vi.fn>).mockReturnValue({
+      ...auth('resolved'),
+      user: { id: 'user-2', email: 'other@test.com' },
+      userWithRoles: { databaseUserId: 'person-2' },
+      personId: 'person-2',
+    });
+    rerender();
+    expect(result.current.lastConfirmedAt).toBeNull();
+  });
+
+  it('has no answer time while only the replica has answered', async () => {
+    (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValue({
+      source: 'replica-offline',
+      data: [],
+      error: null,
+    });
+    const { result } = renderData();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.lastConfirmedAt).toBeNull();
+  });
 });
 
 type ReadResult = { source: string; data: unknown[]; error: Error | null };

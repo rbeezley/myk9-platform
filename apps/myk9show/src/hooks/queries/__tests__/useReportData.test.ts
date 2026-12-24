@@ -360,8 +360,8 @@ describe('useReportData', () => {
     });
 
     await waitFor(() => expect(result.current.classes).toBeDefined());
-    expect(mockGetClassesByTrialId).toHaveBeenCalledWith('trial-1');
-    expect(mockGetClassesByTrialId).toHaveBeenCalledWith('trial-2');
+    expect(mockGetClassesByTrialId).toHaveBeenCalledWith('trial-1', expect.any(Function));
+    expect(mockGetClassesByTrialId).toHaveBeenCalledWith('trial-2', expect.any(Function));
   });
 
   it('fails the whole-show query when any trial class fetch fails', async () => {

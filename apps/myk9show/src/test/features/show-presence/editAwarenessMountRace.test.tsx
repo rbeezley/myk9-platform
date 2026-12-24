@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { supabase } from '@/supabaseClient';
 import { setupOptimizedPresence } from '@/utils/realtimeOptimization';
@@ -17,7 +17,12 @@ import { useEditingPresence } from '@/features/show-presence/useEditingPresence'
  */
 
 vi.mock('@/supabaseClient', () => ({
-  supabase: { channel: vi.fn(), removeChannel: vi.fn() },
+  supabase: {
+    channel: vi.fn(),
+    removeChannel: vi.fn(),
+    getChannels: () => [],
+    realtime: { setAuth: () => Promise.resolve() },
+  },
 }));
 vi.mock('@/utils/realtimeOptimization', () => ({
   setupOptimizedPresence: vi.fn(() => vi.fn()),
@@ -85,8 +90,11 @@ const tree = (children: ReactNode) => (
 );
 
 describe('edit-awareness mount race', () => {
-  it('broadcasts the editing slot even when the panel is open on first mount', () => {
+  it('broadcasts the editing slot even when the panel is open on first mount', async () => {
     render(tree(<OpenOnMountPanel />));
+
+    // The join waits for the session token.
+    await waitFor(() => expect(lastChannel.subscribe).toHaveBeenCalled());
 
     // The SUBSCRIBED handler tracks the populated infoRef; with the pendingEditRef
     // stash, that payload carries the editing slot the child set pre-populate.

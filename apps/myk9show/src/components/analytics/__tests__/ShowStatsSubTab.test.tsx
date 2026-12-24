@@ -55,6 +55,18 @@ describe('ShowStatsSubTab', () => {
     expect(skeletons.length).toBeGreaterThan(0);
   });
 
+  it('says it could not load, with a retry, rather than that nothing is scored', async () => {
+    const refetch = vi.fn();
+    mockUseShowStats.mockReturnValue(fromPartial({ data: undefined, isLoading: false, refetch }));
+
+    const { user } = render(<ShowStatsSubTab showId="show-1" />);
+
+    expect(screen.queryByText('No Scored Entries')).not.toBeInTheDocument();
+    expect(screen.getByText('Show Stats could not load')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
   it('shows empty state when no scored entries', () => {
     mockUseShowStats.mockReturnValue(
       fromPartial({

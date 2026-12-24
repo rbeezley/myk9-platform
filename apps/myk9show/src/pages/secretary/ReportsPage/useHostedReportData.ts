@@ -53,12 +53,16 @@ import { useFormMoneyReport } from '@/features/financial/useFormMoneyReport';
 import { useWaitlistReportQuery } from './useWaitlistReportQuery';
 import { fetchShowAccessCodes } from '@/components/secretary/fetchShowAccessCodes';
 import type { ReportJudgeSupplyRow } from '@/features/judge-supplies/types';
+import { useExhibitorPasscode } from '@/components/reports/useExhibitorPasscode';
 
 /** Report ids whose component needs entry-form data passed in. */
 export const ENTRY_FORM_REPORT_IDS = new Set(['akc-scent-work-entry-form']);
 
 /** Report ids whose component needs judge-supply rows passed in. */
 export const JUDGE_SUPPLY_REPORT_IDS = new Set(['judge-supply-checklist']);
+
+/** Report ids whose component prints the show's exhibitor passcode (MYK9-3465). */
+export const PASSCODE_REPORT_IDS = new Set(['show-flyer']);
 
 /** Report ids whose component needs waitlist rows passed in. */
 export const WAITLIST_REPORT_IDS = new Set(['waitlist-report']);
@@ -92,6 +96,7 @@ export interface HostedReportData {
   hospitalityPlan?: ReportAsyncData<HospitalityPlanDay[]>;
   formMoney?: ReportAsyncData<FormMoneyRead>;
   officials?: TrialOfficials;
+  exhibitorPasscode?: string;
   /**
    * Readiness of the hosted reads the selected report needs; `ready` when it
    * needs none. The preview writes markup only at `ready`: writing earlier
@@ -151,6 +156,9 @@ export function useHostedReportData({
     refetchOnMount: 'always',
   });
 
+  const needsPasscode = PASSCODE_REPORT_IDS.has(reportType) && Boolean(showId);
+  const exhibitorPasscode = useExhibitorPasscode(showId, needsPasscode);
+
   const waitlistQuery = useWaitlistReportQuery(showId, classIds, needsWaitlist);
 
   const needsHospitality = HOSPITALITY_REPORT_IDS.has(reportType) && Boolean(showId);
@@ -181,6 +189,7 @@ export function useHostedReportData({
           }),
         ]
       : []),
+    ...(needsPasscode ? [exhibitorPasscode.readiness] : []),
     ...(needsWaitlist ? [readinessOf(waitlistQuery)] : []),
     ...(needsHospitality ? [hospitalityQuery.readiness] : []),
     ...formMoneyRead.readiness,
@@ -255,6 +264,9 @@ export function useHostedReportData({
     ...(waitlist ? { waitlist } : {}),
     ...(hospitalityPlan ? { hospitalityPlan } : {}),
     ...(needsOfficials && officialsQuery.data ? { officials: officialsQuery.data } : {}),
+    ...(needsPasscode && exhibitorPasscode.code
+      ? { exhibitorPasscode: exhibitorPasscode.code }
+      : {}),
     hostedState,
     refetch: () => {
       if (needsEntryForm) {
@@ -267,6 +279,7 @@ export function useHostedReportData({
       if (needsOfficials) void officialsQuery.refetch();
       if (needsHospitality) hospitalityQuery.refetch();
       formMoneyRead.refetch();
+      if (needsPasscode) void exhibitorPasscode.refetch();
       if (needsWaitlist) {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.showWaitlistReport(showId ?? ''),

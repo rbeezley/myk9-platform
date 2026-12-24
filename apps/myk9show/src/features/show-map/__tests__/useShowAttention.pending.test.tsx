@@ -7,6 +7,11 @@ import type { Show } from '@/types/show-types';
 import { useShowAttentionLabelStore } from '../showAttentionLabelStore';
 import { useShowAttention } from '../useShowAttention';
 
+// The draw read is its own online query (showDrawDue.test.ts covers what it adds).
+vi.mock('../useShowDraw', () => ({
+  useShowDraw: () => ({ draw: undefined, due: null, pending: false, unread: false }),
+}));
+
 const harness = vi.hoisted(() => ({
   dataPending: false,
   snapshotPending: false,

@@ -373,7 +373,8 @@ export function formatAmountDue({
   const amount = formatCartCurrency(totals ? totals.amountDueCents : entryFeeCents);
   // MYK9-832 #11: "Total due" otherwise kept quoting a check-in-hand amount as
   // still owed once the secretary marked it Already Received.
-  if (totals?.isSecretaryReceived) return `${amount} (Received)`;
+  // Nothing to receive (a mailed draw entry, a waitlist request) is never "(Received)" (MYK9-3498).
+  if (totals?.isSecretaryReceived && totals.amountDueCents > 0) return `${amount} (Received)`;
   // MYK9-1966: the figure is the entry fees, not what the form holds (the banner and the
   // receipt carry the server's balance), so it never claims the fee is money on the form. Short, so the phone bar never clips it.
   if (totals?.isFormMoney) return omitFormMoneySuffix ? amount : `${amount} in fees`;

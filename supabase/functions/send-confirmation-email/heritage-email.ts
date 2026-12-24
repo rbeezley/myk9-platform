@@ -73,7 +73,6 @@ ${mark ? `<table role="presentation" align="center" cellpadding="0" cellspacing=
       buttonStyle: `background:${club.fill};color:${club.onFill};`,
       footer: { background: INK, style: `color:${PAPER};text-align:center;` },
       totalPrefix: 'Entry fees:',
-      hideReceipt: true,
     },
     data,
     topRows: masthead,

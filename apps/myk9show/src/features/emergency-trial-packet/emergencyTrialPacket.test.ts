@@ -305,7 +305,7 @@ describe('emergency trial packet model', () => {
   it('requires real trial, class, and entry data', () => {
     expect(emergencyPacketAvailability({ ...input, trials: [] })).toEqual({
       available: false,
-      reason: 'Add a trial before preparing the emergency packet.',
+      reason: 'Add a trial before preparing the before-trial packet.',
     });
     expect(emergencyPacketAvailability({ ...input, classes: [] }).available).toBe(false);
     expect(emergencyPacketAvailability({ ...input, entries: [] }).available).toBe(false);
@@ -314,7 +314,7 @@ describe('emergency trial packet model', () => {
 
   it('builds stable human filenames and immutable show-prefixed paths', () => {
     expect(buildEmergencyPacketFilename(input.show.name, input.generatedAt)).toBe(
-      'old-school-scent-work-trial-emergency-packet-2026-08-20T20-15-00Z.pdf'
+      'old-school-scent-work-trial-before-trial-packet-2026-08-20T20-15-00Z.pdf'
     );
     expect(buildEmergencyPacketStoragePath('show-1', 'snapshot-123')).toBe(
       'show-1/snapshot-123.pdf'

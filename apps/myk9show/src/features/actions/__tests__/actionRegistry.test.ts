@@ -220,6 +220,8 @@ describe('resolveActions — secretary on a show', () => {
       'paper',
       'phone',
       'walk-up',
+      'walk-in',
+      'enter dog',
       'on behalf',
     ]);
   });

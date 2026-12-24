@@ -208,7 +208,7 @@ describe('fallbacks stay prose (Codex round 1 on #4839)', () => {
   it('prints a deliberate $0 first-entry fee on the public page', () => {
     const free = { id: 'show-1', name: 'Free Fun Match', preEntryFee: '0' } as Show;
     expect(buildLandingData(free, trial, [trial], 0).fees).toEqual([
-      { label: 'First entry', amount: '$0.00' },
+      { label: 'Entry fee', amount: '$0.00' },
     ]);
     const unset = { id: 'show-1', name: 'No Fee Yet', preEntryFee: '' } as Show;
     expect(buildLandingData(unset, trial, [trial], 0).fees).toEqual([]);

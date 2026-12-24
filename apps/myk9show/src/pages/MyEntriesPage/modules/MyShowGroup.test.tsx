@@ -102,7 +102,7 @@ describe('balance due', () => {
     expect(status.getByText('$45.00 in entry fees due')).toBeInTheDocument();
     expect(
       status.getByText(
-        "Scout's entry is waiting on payment. Finish paying is under Needs your attention, at the top of this page."
+        "Scout's entry is waiting on payment. Finish paying is under Needs your attention, near the top of this page."
       )
     ).toBeInTheDocument();
 
@@ -110,6 +110,34 @@ describe('balance due', () => {
     // attention (NeedsAttentionSection.test.tsx); the card keeps the balance as text.
     expect(screen.queryByRole('link', { name: /Finish paying/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /pay/i })).not.toBeInTheDocument();
+  });
+
+  // INTENT (ShowStatusLine): a balance due is never hidden behind a disclosure. With two upcoming
+  // shows, each is a closed row (MYK9-3433), and the unpaid one still states its balance.
+  it('keeps the balance on a closed upcoming row', () => {
+    renderRows([
+      ...rows,
+      makeRow({
+        id: 'e-later',
+        registrationId: 'r-later',
+        showId: 'show-later',
+        showName: 'Later Paid Trial',
+        showDate: day('2026-12-05'),
+        showEndDate: day('2026-12-06'),
+        dogId: 'dog-nova',
+        dogName: 'Nova',
+        classes: [makeClass({ id: 'c-later', trialDate: day('2026-12-05') })],
+      }),
+    ]);
+
+    const flint = screen.getByRole('region', { name: FLINT });
+    expect(within(flint).getByRole('button', { name: FLINT })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    const status = within(within(flint).getByTestId('show-balance-due'));
+    expect(status.getByText('Waiting on payment')).toBeInTheDocument();
+    expect(status.getByText('$45.00 in entry fees due')).toBeInTheDocument();
   });
 
   it('drops the money word from the meta line while a balance is owed', () => {
@@ -149,7 +177,7 @@ describe('balance due', () => {
 describe('balanceDueWhereToPay', () => {
   it('points at Finish paying only when the attention item has a cart link', () => {
     expect(balanceDueWhereToPay('/cart?showId=s', 's')).toBe(
-      'Finish paying is under Needs your attention, at the top of this page.'
+      'Finish paying is under Needs your attention, near the top of this page.'
     );
   });
 
@@ -581,14 +609,16 @@ describe('venue directions', () => {
     ]);
 
     const link = screen.getByRole('link', { name: 'Get directions to Test Venue, Portland, OR' });
+    // An upcoming show is a row (MYK9-3433): its head names the place, so the opened row's link
+    // reads Directions.
     expect(link).toHaveAttribute(
       'href',
       'https://www.google.com/maps/dir/?api=1&destination=Test%20Venue%2C%20Portland%2C%20OR'
     );
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    // The visible label stays the short "city, state" form.
-    expect(link).toHaveTextContent('Portland, OR');
+    expect(link).toHaveTextContent('Directions');
+    expect(screen.getByText(/Portland, OR/)).toBeInTheDocument();
   });
 
   it('falls back to plain text when no address part is known', () => {

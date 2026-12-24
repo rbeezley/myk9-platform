@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3493",
+  "kb": 8,
+  "reason": "The public show pages work out which classes and trials still need a judge and leave out cancelled ones; this is shared landing code all eight styles load, with no dependency to drop. CI measured the total 3 KB over."
+}

@@ -13,30 +13,16 @@
  * are style-agnostic.
  */
 
-export {
-  gazetteColors,
-  gazetteSpacing,
-  gazetteTypography,
-  gazetteDurations,
-  gazetteFolios,
-  gazetteSectionLetters,
-  gazetteSectionLetter,
-  GAZETTE_DEFAULT_VOLUME_ROMAN,
-  GAZETTE_DEFAULT_EDITION,
-  GAZETTE_DEFAULT_MOTTO,
-  type GazetteColorToken,
-} from './tokens';
+export { gazetteColors, gazetteTypography, type GazetteColorToken } from './tokens';
 
 export {
   GAZETTE_GOOGLE_FONTS_HREF,
   GAZETTE_DISPLAY_FAMILY,
   GAZETTE_BODY_FAMILY,
-  GAZETTE_META_FAMILY,
   ensureGazetteFontsLoaded,
 } from './fonts';
 
 export { GazetteHeading } from './components/GazetteHeading';
-export { GazetteMasthead } from './components/GazetteMasthead';
 export { GazetteDropCap } from './components/GazetteDropCap';
 export { GazetteClassifiedBox } from './components/GazetteClassifiedBox';
 export { GazetteSectionHead } from './components/GazetteSectionHead';

@@ -46,7 +46,6 @@ interface SupabaseQuery<T = unknown> extends PromiseLike<SupabaseQueryResult<T>>
 
 export interface SendEmailSupabaseClient {
   from(table: string): SupabaseQuery;
-  rpc(name: string, args: Record<string, unknown>): Promise<SupabaseQueryResult<unknown>>;
 }
 
 function normalizeJoinedShow(show: RegistrationRow['show']): ShowScope | null {
@@ -58,30 +57,6 @@ function normalizeJoinedShow(show: RegistrationRow['show']): ShowScope | null {
  * The supported message type requires a resource-derived recipient (SA-018/SA-019).
  */
 export type SendEmailAuthorizationResult = EntryDecisionRecipientSource;
-
-export async function assertSendEmailRateLimit(args: {
-  supabase: SendEmailSupabaseClient;
-  userId: string;
-}): Promise<void> {
-  const { data, error } = await args.supabase.rpc('check_login_rate_limit', {
-    p_ip_address: args.userId,
-  });
-
-  if (error) {
-    console.error('send-email rate limit check failed', error);
-    // Deliberate show-day availability tradeoff: this mirrors validate-passcode.
-    // Abuse blocking must not strand secretaries if the limiter RPC is unhealthy;
-    // the authorization check below still gates who can send.
-    return;
-  }
-
-  const row = (Array.isArray(data) ? data[0] : data) as
-    { allowed?: boolean; message?: string; blocked_until?: string } | undefined;
-
-  if (row?.allowed === false) {
-    throw new HttpError(429, row.message ?? 'Rate limit exceeded', 'rate_limited');
-  }
-}
 
 export async function assertSendEmailAuthorization(args: {
   supabase: SendEmailSupabaseClient;

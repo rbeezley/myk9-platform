@@ -490,15 +490,21 @@ where routine_schema = 'public'
   and routine_name in (
     'set_my_notification_preferences',
     'clear_my_sms_consent',
-    'claim_sms_opt_in_attempt'
+    'claim_sms_code_send',
+    'confirm_sms_opt_in_code'
   );
 ```
 
 Expect authenticated to have table SELECT only, anon to have nothing, one
-owner-only SELECT policy, and all three functions present with the grants
+owner-only SELECT policy, and all four functions present with the grants
 documented in the migration. Run
 `supabase/tests/notification_preferences_sms_rls_test.sql` against the migrated
 test database before deployment.
+
+Sign-up sends two texts, so both belong in the 10DLC campaign samples: the
+6-digit code (`buildSmsOptInCode`) and the confirmation. Code sends are capped at
+5 per account and 200 across the platform in 24 hours; reaching the platform cap
+raises an operator alert on `/admin/health`.
 
 The future functions use `--no-verify-jwt` only because they authenticate
 internally: browser opt-in validates the bearer JWT, and the inbound webhook

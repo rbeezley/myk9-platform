@@ -47,13 +47,14 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
     { label: 'Pre-entry fee', amount: preEntry },
     ...(dayOf !== null ? [{ label: 'Day-of fee', amount: dayOf }] : []),
   ];
-  // MYK9-3400/3401: Monogram and Heritage rule their boxes above and below only.
+  // MYK9-3400/3401: Monogram, Heritage and Gazette rule their boxes above and below only.
   const monogram = facts.style === 'monogram';
-  const heritage = facts.style === 'heritage';
+  // Gazette (MYK9-3402) labels and rules them as Heritage does.
+  const heritage = facts.style === 'heritage' || facts.style === 'gazette';
   const labelColor = monogram
     ? tokens.secondaryColor
     : heritage
-      ? (tokens.accentDeep ?? tokens.accentColor)
+      ? (tokens.accentDeep ?? tokens.secondaryColor)
       : tokens.accentColor;
   const box = {
     flex: 1,

@@ -17,7 +17,15 @@
  * `view_public_entry_results` so unreleased placements never arrive (MYK9-419).
  */
 
-import { LayoutDashboard, ClipboardList, Medal, FileText, Info, BellRing } from 'lucide-react';
+import {
+  LayoutDashboard,
+  ClipboardList,
+  CalendarDays,
+  Medal,
+  FileText,
+  Info,
+  BellRing,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
   EXHIBITOR_SHOW_TABS,
@@ -43,12 +51,16 @@ export function countPlacedResultGroups(results: readonly ClassResult[] | undefi
  * failed) we return `undefined` so no badge renders at all — a confident `0`
  * over an unresolved read is the "disabled query reads as zero" trap.
  */
-export function resolveResultsTabCount(query: {
-  data?: readonly ClassResult[] | undefined;
-  isLoading: boolean;
-  isError: boolean;
-}): number | undefined {
-  if (query.isError) return undefined;
+export function resolveResultsTabCount(
+  query: {
+    data?: readonly ClassResult[] | undefined;
+    isLoading: boolean;
+    isError: boolean;
+  },
+  showStatus?: string | undefined
+): number | undefined {
+  // The public results view drops cancelled shows, so its 0 is not a count of runs (MYK9-3498).
+  if (showStatus === 'cancelled' || query.isError) return undefined;
   if (query.isLoading || query.data === undefined) return undefined;
   return countPlacedResultGroups(query.data);
 }
@@ -64,8 +76,9 @@ const SHOW_TAB_ICONS: Record<ShowTabId, LucideIcon> = {
 
 const EXHIBITOR_TAB_ICONS: Record<ExhibitorTabId, LucideIcon> = {
   'my-entries': ClipboardList,
+  schedule: CalendarDays,
   results: Medal,
-  details: Info,
+  info: Info,
 };
 
 /**

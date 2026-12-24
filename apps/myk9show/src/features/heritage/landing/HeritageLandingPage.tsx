@@ -5,11 +5,10 @@ import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
-import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
 import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
-import { heroFacts, judgesByTrial } from '@/features/_shared/landing/heroFacts';
+import { heroFacts } from '@/features/_shared/landing/heroFacts';
 import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
@@ -141,12 +140,7 @@ export function HeritageLandingPage({
         />
 
         {/* MYK9-3401: classes and judges sit right under the invitation, as numbered rows. */}
-        <OfferedClassesSection
-          show={show}
-          className="hl-classes"
-          title="Classes and judges"
-          judgeByTrial={judgesByTrial(data.judges)}
-        />
+        <OfferedClassesSection show={show} className="hl-classes" title="Classes and judges" />
 
         <WelcomeSection welcomeText={data.welcomeText} trialChairName={data.trialChairName} />
 
@@ -161,12 +155,9 @@ export function HeritageLandingPage({
           entryLimit={data.entryLimit}
           fees={data.fees}
           timezone={data.timezone}
+          recordingFee={data.recordingFee}
         />
         <WithdrawalPolicySection showId={show?.id} className="mx-auto max-w-4xl px-6 py-10" />
-        <RecordingFeeSection
-          statement={data.recordingFee}
-          className="mx-auto max-w-4xl px-6 py-10"
-        />
         <ScoutingStatementSection
           statement={data.scoutingStatement}
           className="mx-auto max-w-4xl px-6 py-10"

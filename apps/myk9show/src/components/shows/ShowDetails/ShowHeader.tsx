@@ -109,7 +109,11 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         data-show-style={accent?.style}
         className={cn(
           'min-w-0 flex-1 basis-48 lg:min-w-[14rem]',
-          accent && 'my-1 rounded-lg px-3 py-2'
+          accent && 'my-1 rounded-lg px-3 py-2',
+          // The light papers give way to the app's own surface in dark mode (MYK9-3428 follow-up);
+          // Banner's club color is already dark. `!` because the paper is an inline style.
+          accent && accent.style !== 'banner' && 'dark:!bg-card dark:!text-foreground',
+          accent?.style === 'gazette' && 'dark:!border-foreground/40'
         )}
         style={accent?.block}
       >
@@ -191,9 +195,19 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         {controls}
       </div>
       {/* The show's menu is the far upper right corner of the header (MYK9-3428). */}
-      {menu && <div className="flex shrink-0 justify-end empty:hidden lg:order-2">{menu}</div>}
+      {menu && (
+        <div
+          className={cn(
+            'flex shrink-0 justify-end empty:hidden lg:order-2',
+            // An accent's block is taller than the menu, so the menu holds its top corner.
+            accent && 'mt-1 self-start'
+          )}
+        >
+          {menu}
+        </div>
+      )}
       {statusOnOwnRow && status && (
-        <div className="w-full min-w-0 text-xs text-muted-foreground lg:order-3 lg:basis-full">
+        <div className="mt-2 w-full min-w-0 pb-1 text-xs text-muted-foreground lg:order-3 lg:basis-full">
           {status}
         </div>
       )}

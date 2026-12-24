@@ -8,18 +8,19 @@
 // resultsPush.ts for the ordering and migration 20260925194700 for the SQL.
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
+import webpush from 'npm:web-push@3.6.7';
 
 import { handle } from '../_shared/http/handler.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
 import {
   audienceRowsFromRpc,
-  classifyPushResponse,
   parseLease,
   parseResultsPushPayload,
   runResultsPush,
   type ResultsPushDeps,
 } from './resultsPush.ts';
+import { sendResultsPushes } from './resultsPushSend.ts';
 
 interface WebhookPayload {
   type: 'UPDATE';
@@ -29,6 +30,12 @@ interface WebhookPayload {
     name: string | null;
   };
 }
+
+const vapidPublicKey = Deno.env.get('VAPID_PUBLIC_KEY')!;
+const vapidPrivateKey = Deno.env.get('VAPID_PRIVATE_KEY')!;
+const vapidSubject = Deno.env.get('VAPID_SUBJECT') || 'mailto:support@myk9show.com';
+
+webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 
 handle<WebhookPayload>(
   { auth: 'none', beforeBody: requirePushWebhookSecret },
@@ -60,16 +67,9 @@ handle<WebhookPayload>(
         return audienceRowsFromRpc(data);
       },
 
-      async sendPush(userId, payload) {
-        const { data, error } = await supabase.functions.invoke('send-push-notification', {
-          body: { user_id: userId, payload },
-        });
-        const outcome = classifyPushResponse(data, error);
-        if (outcome.kind === 'failed' || outcome.kind === 'gone') {
-          console.error('push-trigger-scoring: send', outcome.kind, userId, outcome.detail);
-        }
-        return outcome;
-      },
+      // One subscription read and in-process sends, not one
+      // send-push-notification call per person (MYK9-3461).
+      sendPushes: messages => sendResultsPushes(webpush, supabase, messages),
 
       async finish(classId, claimToken, outcome, deliveredTo, errorText) {
         const { error } = await supabase.rpc('finish_class_results_push', {

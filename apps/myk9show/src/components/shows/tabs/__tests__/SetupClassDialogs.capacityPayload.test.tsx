@@ -104,7 +104,7 @@ describe('Edit class payload at the update layer', () => {
       expect(toggle).toHaveAccessibleDescription(
         /Set for this class only\. The show is set to On\./
       );
-      await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
       await saveSettled();
       expect(dbUpdateClass.mock.calls[0]![1]).toMatchObject({ allow_waitlist: false });
@@ -127,7 +127,7 @@ describe('Edit class payload at the update layer', () => {
       await user.click(useShow);
       expect(toggle).toBeChecked();
       expect(toggle).toHaveAccessibleDescription(/Follows show: On/);
-      await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
       await saveSettled();
       const payload = dbUpdateClass.mock.calls[0]![1] as Record<string, unknown>;
@@ -139,7 +139,7 @@ describe('Edit class payload at the update layer', () => {
   it('an unrelated edit sends no allow_waitlist and no max_entries', async () => {
     const { user } = renderDialogs();
     await completeStatus(user);
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await saveSettled();
     const [id, payload] = dbUpdateClass.mock.calls[0]!;
@@ -152,7 +152,7 @@ describe('Edit class payload at the update layer', () => {
   it('turning the waitlist on sends allow_waitlist and nothing else about capacity', async () => {
     const { user } = renderDialogs();
     await user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await saveSettled();
     const payload = dbUpdateClass.mock.calls[0]![1];
@@ -192,7 +192,7 @@ describe('Edit class leaves the start time alone (MYK9-1405)', () => {
     });
     await completeStatus(user);
     expect.soft(screen.queryByRole('textbox', { name: /class order/i })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await saveSettled();
     const payload = dbUpdateClass.mock.calls[0]![1] as Record<string, unknown>;

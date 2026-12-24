@@ -1,6 +1,6 @@
 import { CLASS_STATUS, normalizeClassStatus } from '@myk9/core';
 import type { Trial } from '@/components/trials/types/trial.types';
-import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
+import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import type { TrialStats } from '@/components/shows/tabs/trialStats';
 import { getTrialTimezone } from '@/features/registries';
 import { classTimeLabel, countExpectedEntriesByClass } from './ShowDetailsPage.classRows';
@@ -72,7 +72,7 @@ export function buildPublicShowClasses(
           { startTime: str(row.start_time), revisedExpectedStart: str(row.revised_expected_start) },
           timeZone
         ),
-        ring: 0,
+        ring: str(row.ring) || null,
         status: normalizeClassStatus(str(row.status)),
         entryCount: expectedByClass == null ? null : (expectedByClass.get(id) ?? 0),
         scoredCount: 0,

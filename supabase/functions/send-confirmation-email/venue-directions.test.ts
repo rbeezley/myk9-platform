@@ -95,6 +95,7 @@ const base = {
   trialChairName: null,
   trialChairTitle: null,
   memberClubLanguage: 'A member club of the American Kennel Club',
+  licensingLines: [],
 };
 
 // Every template shares the base shape; per-template extras are optional or

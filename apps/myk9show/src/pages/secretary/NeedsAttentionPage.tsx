@@ -11,6 +11,7 @@ import {
   getClosedShowEntryBlock,
   isShowClosedForEntries,
 } from '@/features/show-map/closedShowEntryBlock';
+import { DRAW_DUE_ITEM_ID } from '@/features/show-map/showAttention';
 import { useShowAttention } from '@/features/show-map/useShowAttention';
 import { PublishAttentionGroups } from '@/features/publishing/PublishAttentionGroups';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
@@ -86,7 +87,11 @@ function AttentionList({
 
 function NeedsAttentionBody({ show }: { show: Show }) {
   const attention = useShowAttention(show);
-  const blockers = attention.items.filter(namedWhenFolded);
+  // MYK9-3423: a draw waiting to be run is time-bound, so it sits above everything else.
+  const drawDue = attention.items.filter(item => item.id === DRAW_DUE_ITEM_ID);
+  const blockers = attention.items.filter(
+    item => namedWhenFolded(item) && item.id !== DRAW_DUE_ITEM_ID
+  );
   const rest = attention.items.filter(item => !namedWhenFolded(item));
   // The card keeps a sent offer's confirmation on screen (MYK9-2968), so it stays mounted and says
   // whether it shows anything; the empty state waits only while it does.
@@ -129,6 +134,12 @@ function NeedsAttentionBody({ show }: { show: Show }) {
             Nothing needs attention.
           </p>
         )}
+      <AttentionList
+        showId={show.id}
+        title="Random draw"
+        items={drawDue}
+        classNameById={attention.classNameById}
+      />
       <PublishAttentionGroups publish={attention.publish} />
       <WaitlistSpotChoice
         showId={show.id}

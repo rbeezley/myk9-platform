@@ -226,7 +226,8 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
     sendInFlightRef.current = true;
     try {
       const result = await sendRegistrationConfirmationEmail(registrationId);
-      if (result.ok) {
+      // recentlySent: the submission's own receipt just went, which is what was asked for.
+      if (result.ok || result.recentlySent) {
         emailSentRef.current = true;
         notifications.success('Confirmation email sent', {
           description: 'Check your inbox — it may take a minute to arrive.',

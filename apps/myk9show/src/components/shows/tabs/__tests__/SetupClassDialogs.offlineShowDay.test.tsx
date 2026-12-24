@@ -51,7 +51,7 @@ describe.each([
       />
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Save Changes' }));
+    await user.click(await screen.findByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(updateClass).not.toHaveBeenCalled();

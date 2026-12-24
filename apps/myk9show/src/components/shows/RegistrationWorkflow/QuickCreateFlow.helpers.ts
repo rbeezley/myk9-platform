@@ -26,7 +26,9 @@ const STEP_LABELS: Record<QuickCreateStep, { number: number; label: string }> = 
 export function quickCreateTitle(view: QuickCreateView, dogSubMode: AddDogSubMode): string {
   if (view === 'person-form') return 'Add Person';
   if (view === 'person-edit') return 'Edit Person';
-  if (view === 'dog-edit') return 'Edit Dog';
+  if (view === 'dog-edit') {
+    return dogSubMode === 'dog' ? 'Edit Dog' : addDogSubModeTitle(dogSubMode);
+  }
   if (view === 'dog-form') return addDogSubModeTitle(dogSubMode);
   return 'Quick Registration Setup';
 }

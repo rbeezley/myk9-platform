@@ -10,7 +10,7 @@ const ROLE_VALIDITY_PATHS = [
   '../push-trigger-chat-message/recipients.ts',
   '../push-trigger-support-message/recipients.ts',
   '../send-access-request-emails/records.ts',
-  '../push-trigger-announcement/index.ts',
+  '../push-trigger-announcement/audience.ts',
 ];
 
 describe('privileged Edge role-validity coverage', () => {

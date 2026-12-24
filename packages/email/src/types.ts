@@ -98,7 +98,7 @@ export interface MonogramConfirmationProps {
   runs: MonogramRunRow[];
   runCount: number;
   totalFeesFormatted: string;
-  /** e.g. "Receipt № 2026-0137" */
+  /** e.g. "Confirmation number 2026-0137" */
   receiptNumber: string | null;
 
   // On the day
@@ -172,7 +172,7 @@ export interface BannerConfirmationProps {
   runs: BannerRunRow[];
   runCount: number;
   totalFeesFormatted: string;
-  /** e.g. "Receipt 2026-0137" */
+  /** e.g. "2026-0137" */
   receiptNumber: string | null;
 
   // On the day
@@ -237,7 +237,7 @@ export interface FieldGuideConfirmationProps {
   runs: FieldGuideRunRow[];
   runCount: number;
   totalFeesFormatted: string;
-  /** Pre-formatted "Receipt 2026-0137" — no abbreviation prefix here. */
+  /** Pre-formatted confirmation number — no abbreviation prefix here. */
   receiptNumber: string | null;
   /** Optional explicit override for the header armband chip. When
    *  omitted, the template derives it from the first non-null run
@@ -311,7 +311,7 @@ export interface GazetteConfirmationProps {
   runs: GazetteRunRow[];
   runCount: number;
   totalFeesFormatted: string;
-  /** e.g. "Receipt 2026-0137" */
+  /** e.g. "2026-0137" */
   receiptNumber: string | null;
 
   // On the day
@@ -378,7 +378,7 @@ export interface MagazineConfirmationProps {
   runs: MagazineRunRow[];
   runCount: number;
   totalFeesFormatted: string;
-  /** e.g. "Receipt 2026-0137" */
+  /** e.g. "2026-0137" */
   receiptNumber: string | null;
   /** Single armband number when all runs share one (typical AKC scent work).
    *  Null when no armband is assigned or runs have different armbands. */
@@ -406,9 +406,6 @@ export interface MagazineConfirmationProps {
   // Footer
   memberClubLanguage: string;
   showSlug: string | null;
-  /** e.g. "License № 2026-2841" — optional sanctioning ref for the footer
-   *  fine print. Null hides the line entirely. */
-  licenseReference: string | null;
 }
 
 // ─── Poster Confirmation Email ───────────────────────────────────────────────

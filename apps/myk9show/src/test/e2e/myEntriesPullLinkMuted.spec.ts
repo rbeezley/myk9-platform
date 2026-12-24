@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
+import { openUpcomingShowRows } from './helpers/myShowsRows';
 
 /**
  * MYK9-3294 (was MYK9-3180, MYK9-1913): on My Shows each class row keeps its secondary actions
@@ -25,6 +26,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('heading', { name: 'My Shows', level: 1 })).toBeVisible({
       timeout: 15_000,
     });
+    await openUpcomingShowRows(page);
 
     const trigger = page.locator(OPTIONS_BUTTON).first();
     await expect(
@@ -69,6 +71,7 @@ test('phone 390px: class row running order is one line, no dangling separator, R
   await expect(page.getByRole('heading', { name: 'My Shows', level: 1 })).toBeVisible({
     timeout: 15_000,
   });
+  await openUpcomingShowRows(page);
 
   // MYK9-3294: Requirements lives in each row's Options menu; open menus until one holds it.
   const menus = page.locator(OPTIONS_BUTTON);
@@ -112,9 +115,16 @@ test('phone 390px: class row running order is one line, no dangling separator, R
   }
 
   // The show "..." menu sits on the heading row, not below it.
+  // Today's and past shows keep this header; an upcoming show is a row whose Actions menu sits
+  // inside it once opened (MYK9-3433), so there may be none to measure.
   const headers = page.locator('.myk9-entries-show-header');
   const headerCount = await headers.count();
-  expect(headerCount).toBeGreaterThan(0);
+  if (headerCount === 0) {
+    test.info().annotations.push({
+      type: 'skipped-assertion',
+      description: 'Every listed show is an upcoming row; heading-row Actions check not exercised.',
+    });
+  }
   for (let i = 0; i < headerCount; i++) {
     const { centre, top, bottom } = await headers.nth(i).evaluate(el => {
       const heading = el.querySelector('h3')!.getBoundingClientRect();
@@ -183,6 +193,7 @@ test('phone 390px: show header and show-day banner have no separator glyphs', as
   await expect(page.getByRole('heading', { name: 'My Shows', level: 1 })).toBeVisible({
     timeout: 15_000,
   });
+  await openUpcomingShowRows(page);
 
   const metas = page.locator('.myk9-entries-show-meta');
   expect(await metas.count(), 'seeded exhibitor needs a show header').toBeGreaterThan(0);

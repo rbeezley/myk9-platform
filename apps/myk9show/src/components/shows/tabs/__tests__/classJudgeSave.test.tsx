@@ -123,14 +123,14 @@ describe.each(['Show home Edit class', 'Class Details'])(
       );
       await user.click(screen.getByLabelText('Judge'));
       await user.click(await screen.findByRole('option', { name: 'Second Judge' }));
-      await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
       await waitFor(() => expect(mocks.error).toHaveBeenCalled());
       expect(mocks.update).not.toHaveBeenCalled();
       expect(mocks.success).not.toHaveBeenCalled();
       expect(mocks.close).not.toHaveBeenCalled();
       expect(screen.getByLabelText('Judge')).toHaveTextContent('Second Judge');
-      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
-      await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
       await waitFor(() => expect(mocks.close).toHaveBeenCalledTimes(1));
       expect(mocks.prepare).toHaveBeenCalledWith('s1', 'c1', 'j2', { name: 'Second Judge' });
       expect(mocks.update).toHaveBeenCalledWith('c1', expect.objectContaining({ judgeId: 'j2' }));

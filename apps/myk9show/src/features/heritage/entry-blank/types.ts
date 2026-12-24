@@ -13,6 +13,8 @@ export interface EntryBlankTrialRow {
   elementsLabel: string;
   /** Judge's display name, e.g. "C. Beagles". */
   judgeName: string;
+  /** "Event number 123", when the trial has one saved (MYK9-3488). */
+  eventNumberLabel?: string;
   /** Pre-filled mode: mark this row with ✕. */
   checked: boolean;
 }
@@ -43,6 +45,7 @@ export interface EntryBlankClassGrid {
   columns: EntryBlankGridColumn[];
   rows: {
     numeral: string;
+    eventNumberLabel?: string;
     dateLabel: string;
     judgeName: string;
     /** One array of boxes per column. */

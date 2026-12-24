@@ -160,7 +160,11 @@ export function DeletedEntitiesTab() {
       if (config) {
         const label = ENTITY_LABEL[deleteTarget.type];
         const result = (await config.hardDelete(deleteTarget.id)) as
-          { error?: { code?: string; message?: string } | null } | undefined;
+          | {
+              data?: { warning?: string } | null;
+              error?: { code?: string; message?: string } | null;
+            }
+          | undefined;
         if (result?.error) {
           logger.error('Failed to permanently delete entity', 'trash', { target: deleteTarget });
           // MYK9-527 / MYK9-750: a refusal is not a transient failure, so do
@@ -175,7 +179,11 @@ export function DeletedEntitiesTab() {
           type: deleteTarget.type,
           id: deleteTarget.id,
         });
-        notifications.success(`${label} permanently deleted`);
+        if (result?.data?.warning) {
+          notifications.warning(result.data.warning, { duration: 30000 });
+        } else {
+          notifications.success(`${label} permanently deleted`);
+        }
         setCounts(prev => ({
           ...prev,
           [deleteTarget.type]: Math.max(0, prev[deleteTarget.type] - 1),

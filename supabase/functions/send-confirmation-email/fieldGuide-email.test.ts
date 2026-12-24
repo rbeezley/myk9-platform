@@ -37,7 +37,7 @@ function makeData(overrides: Partial<FieldGuideEmailData> = {}): FieldGuideEmail
     trialChairName: 'Priya Raman',
     trialChairTitle: 'Trial Chairman',
     memberClubLanguage: '',
-    licenseLanguage: 'Licensed by the American Kennel Club.',
+    licensingLines: ['Licensed by the American Kennel Club.'],
     ...overrides,
   };
 }

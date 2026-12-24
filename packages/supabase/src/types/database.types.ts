@@ -4304,7 +4304,7 @@ export type Database = {
           {
             foreignKeyName: "exhibitor_profiles_person_id_fkey"
             columns: ["person_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "people"
             referencedColumns: ["id"]
           },
@@ -4863,7 +4863,11 @@ export type Database = {
       }
       login_attempts: {
         Row: {
+          cleared_at: string | null
+          cleared_by: string | null
+          cleared_show_id: string | null
           created_at: string
+          device_id: string | null
           id: string
           ip_address: string
           license_key: string | null
@@ -4873,7 +4877,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cleared_at?: string | null
+          cleared_by?: string | null
+          cleared_show_id?: string | null
           created_at?: string
+          device_id?: string | null
           id?: string
           ip_address: string
           license_key?: string | null
@@ -4882,7 +4890,11 @@ export type Database = {
           user_agent?: string | null
         }
         Update: {
+          cleared_at?: string | null
+          cleared_by?: string | null
+          cleared_show_id?: string | null
           created_at?: string
+          device_id?: string | null
           id?: string
           ip_address?: string
           license_key?: string | null
@@ -10692,6 +10704,37 @@ export type Database = {
         }
         Relationships: []
       }
+      sms_opt_in_codes: {
+        Row: {
+          attempts: number
+          auth_user_id: string
+          code_hash: string
+          consent_text_version: string
+          expires_at: string
+          opt_in_source: string
+          phone_e164: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          auth_user_id: string
+          code_hash: string
+          consent_text_version: string
+          expires_at: string
+          opt_in_source: string
+          phone_e164: string
+        }
+        Update: {
+          attempts?: number
+          auth_user_id?: string
+          code_hash?: string
+          consent_text_version?: string
+          expires_at?: string
+          opt_in_source?: string
+          phone_e164?: string
+        }
+        Relationships: []
+      }
       sms_proximity_sends: {
         Row: {
           auth_user_id: string
@@ -14928,6 +14971,27 @@ export type Database = {
         }[]
       }
       _hash_passcode: { Args: { p_code: string }; Returns: string }
+      _passcode_paused: {
+        Args: { p_network: string; p_show_id: string }
+        Returns: {
+          liftable: boolean
+          network: string
+          seconds: number
+        }[]
+      }
+      _passcode_show_networks: {
+        Args: { p_network: string; p_show_id: string }
+        Returns: string[]
+      }
+      _passcode_wait: {
+        Args: { p_device_id: string; p_network: string }
+        Returns: {
+          device_failures: number
+          device_seconds: number
+          network_left: number
+          network_seconds: number
+        }[]
+      }
       _random_role_code: { Args: { p_role: string }; Returns: string }
       _result_timing_visible: {
         Args: { p_state: string; p_timing: string }
@@ -15055,6 +15119,24 @@ export type Database = {
         Args: { p_dog_id: string; p_show_id: string }
         Returns: number
       }
+      attempt_passcode_sign_in: {
+        Args: {
+          p_code: string
+          p_device_id?: string
+          p_network: string
+          p_user_agent?: string
+        }
+        Returns: {
+          blocked_scope: string
+          outcome: string
+          passcode_generation: string
+          person_id: string
+          remaining_attempts: number
+          retry_after_seconds: number
+          role: string
+          show_id: string
+        }[]
+      }
       audit_cron_vault_secrets: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -15112,6 +15194,10 @@ export type Database = {
       can_change_dog_owner: { Args: { p_dog_id: string }; Returns: boolean }
       can_edit_dog: { Args: { p_dog_id: string }; Returns: boolean }
       can_edit_person: { Args: { p_person_id: string }; Returns: boolean }
+      can_manage_passcode_pause: {
+        Args: { p_show_id: string }
+        Returns: boolean
+      }
       can_manage_show: { Args: { check_show_id: string }; Returns: boolean }
       can_manage_show_dog: { Args: { check_dog_id: string }; Returns: boolean }
       can_manage_show_lifecycle_email: {
@@ -15300,9 +15386,9 @@ export type Database = {
         }
         Returns: Json
       }
-      claim_sms_opt_in_attempt: {
+      claim_sms_code_send: {
         Args: { p_auth_user_id: string; p_phone_e164: string }
-        Returns: boolean
+        Returns: string
       }
       claim_sms_proximity_send: {
         Args: { p_auth_user_id: string; p_entry_id: string }
@@ -15456,6 +15542,14 @@ export type Database = {
       confirm_operator_page_test: {
         Args: { p_test_id: string }
         Returns: string
+      }
+      confirm_sms_opt_in_code: {
+        Args: {
+          p_auth_user_id: string
+          p_code_hash: string
+          p_phone_e164: string
+        }
+        Returns: Json
       }
       convert_manual_results_available_jobs: {
         Args: Record<PropertyKey, never>
@@ -16869,6 +16963,7 @@ export type Database = {
         Args: { p_payout_id: string; p_reason: string }
         Returns: string
       }
+      holds_staff_role: { Args: Record<PropertyKey, never>; Returns: boolean }
       insert_show_passcodes: {
         Args: { p_show_id: string }
         Returns: {
@@ -16910,6 +17005,10 @@ export type Database = {
       is_trial_secretary: { Args: { check_club_id?: string }; Returns: boolean }
       issue_calendar_feed_token: {
         Args: { p_show_id: string }
+        Returns: string
+      }
+      lift_passcode_pause: {
+        Args: { p_network: string; p_show_id: string; p_user_id: string }
         Returns: string
       }
       link_cart_checkout: {
@@ -17050,6 +17149,7 @@ export type Database = {
         Args: { p_report_id: string }
         Returns: number
       }
+      may_write_for_person: { Args: { p_person_id: string }; Returns: boolean }
       merge_user_preferences: {
         Args: {
           p_app: string
@@ -17121,6 +17221,14 @@ export type Database = {
         }[]
       }
       page_payout_waiting: { Args: { p_payout_id: string }; Returns: string }
+      passcode_pause_status: {
+        Args: { p_network: string; p_show_id: string }
+        Returns: {
+          lifts_left: number
+          paused: boolean
+          retry_after_seconds: number
+        }[]
+      }
       payout_run_last_result: {
         Args: Record<PropertyKey, never>
         Returns: Json

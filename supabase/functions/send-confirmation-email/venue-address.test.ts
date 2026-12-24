@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { EMAIL_STYLES } from './email-style-registry';
 import { buildConfirmationEmailData } from './entryConfirmations';
 import { entry, show } from './entryConfirmationRunHarness';
-import { registryEmailLanguage } from './registryLanguage';
 import { renderConfirmationEmail } from './renderConfirmationEmail';
 
 // MYK9-2486: the acceptance email printed "Tulsa, Oklahoma" for a show whose address is
@@ -32,7 +31,7 @@ function renderFor(style: string, location: string | null): string {
     confirmationNumber: 'R-1',
     siteUrl: null,
   });
-  return renderConfirmationEmail(data, theShow, registryEmailLanguage('AKC'));
+  return renderConfirmationEmail(data, theShow);
 }
 
 /**
@@ -85,7 +84,7 @@ describe('a confirmation with no readable club (MYK9-2635)', () => {
       siteUrl: null,
     });
     expect(data.clubName).toBe('the host club');
-    const text = visibleText(renderConfirmationEmail(data, theShow, registryEmailLanguage('AKC')));
+    const text = visibleText(renderConfirmationEmail(data, theShow));
     expect(text).toContain('the host club');
     expect(text).not.toMatch(/\bTHC\b|\bHC\.\d{4}/);
   });

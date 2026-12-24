@@ -72,9 +72,10 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
       <PdfFooter style={data.style} color={t.secondaryColor} />
       {data.style === 'magazine' && <RunningHeader facts={f} tokens={t} />}
       {data.style === 'heritage' && <RunningHeader facts={f} tokens={t} ruleWidth={0.75} />}
+      {data.style === 'gazette' && <RunningHeader facts={f} tokens={t} />}
       {data.style === 'monogram' && <MonogramRunningHeader data={data} facts={f} tokens={t} />}
       <Text style={s.sectionTitle}>Entry Information</Text>
-      {data.style === 'magazine' || data.style === 'monogram' || data.style === 'heritage' ? (
+      {['magazine', 'monogram', 'heritage', 'gazette'].includes(data.style) ? (
         <FeeBoxes facts={f} tokens={t} />
       ) : (
         <View style={s.pullQuoteRow}>
@@ -253,10 +254,10 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
               {data.style === 'monogram' && (
                 <Text style={{ fontStyle: 'italic', color: t.secondaryColor }}>{`${i + 1}  `}</Text>
               )}
-              {data.style === 'heritage' && (
+              {(data.style === 'heritage' || data.style === 'gazette') && (
                 <Text style={{ color: t.accentDeep ?? t.accentColor }}>{`${i + 1}  `}</Text>
               )}
-              {data.style === 'monogram' || data.style === 'heritage' ? (
+              {['monogram', 'heritage', 'gazette'].includes(data.style) ? (
                 <Text>{trial.name}</Text>
               ) : (
                 trial.name
@@ -341,11 +342,9 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
             <Text style={s.sectionTitle}>Accommodations</Text>
           </View>
           {f.accommodations.map((a, i) => (
-            <View key={i} style={s.trialBlock} wrap={false}>
-              <Text style={s.trialTitle}>{a.name}</Text>
-              <Text style={s.body}>{a.address}</Text>
-              <Text style={s.body}>{a.phone}</Text>
-            </View>
+            <Text key={i} style={s.body} wrap={false}>
+              {[a.name, a.address, a.phone].filter(Boolean).join(' · ')}
+            </Text>
           ))}
         </>
       )}

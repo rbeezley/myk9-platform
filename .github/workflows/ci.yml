@@ -240,6 +240,19 @@ jobs:
         with:
           fetch-depth: 0 # needed for git diff origin/main...HEAD merge-base in doc-staleness check
 
+      # MYK9-3446: scans every commit this pull request brings in, so a credential
+      # added and removed again within it still fails. First, so it reports even
+      # when the install or typecheck would fail. secret-scan.yml also scans
+      # every push, which covers the runs this job skips.
+      - name: Secret scan
+        if: github.event_name != 'push'
+        env:
+          SCAN_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          SCAN_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          bash scripts/ci/secret-scan.test.sh
+          bash scripts/ci/secret-scan.sh "$SCAN_BASE" "$SCAN_HEAD"
+
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
@@ -482,33 +495,35 @@ jobs:
       - name: Golden replay generator
         run: pnpm qa:golden-replay:test
 
+      # MYK9-3443: this job runs branch code, so it holds no database
+      # credential. The guard's deployed-version lookup runs from the db-push
+      # skill's local command instead.
       - name: Migration version guard
-        if: github.event_name == 'push' || github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository
         env:
           GITHUB_EVENT_BEFORE: ${{ github.event.before || github.event.merge_group.base_sha }}
-          MYK9_MIGRATION_DATABASE_URL: postgresql://postgres.sojmvhhwsjxmfistvzbe@aws-1-us-east-2.pooler.supabase.com:5432/postgres
-          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          MYK9_MIGRATION_DEPLOYED_CHECK: 'off'
         run: |
           pnpm qa:migrations:guard:test
           pnpm qa:migrations:guard
 
   # Report-only: compares the committed Supabase types against the applied
   # schema. MYK9-484 found the file 28 objects behind the database; MYK9-488
-  # added this so the gap is visible on every run. It can never block: a
-  # migration is applied by `supabase db push` AFTER its PR merges, so the
-  # migration PR can never carry matching types, and a blocking check would go
-  # red on every unrelated PR opened between the push and the regeneration.
-  # The drift step carries continue-on-error, so the job concludes success
-  # either way; drift shows as a warning annotation and in the step summary,
-  # by object name. Not in the main-required-checks ruleset, and on the gating
-  # evaluator's informational list. The generator needs Docker for the
-  # postgres-meta image, which ubuntu-latest provides.
+  # added this so the gap is visible. It can never block: a migration is applied
+  # by `supabase db push` AFTER its PR merges, so the migration PR can never
+  # carry matching types. The drift step carries continue-on-error, so the job
+  # concludes success either way; drift shows as a warning annotation and in the
+  # step summary, by object name. Not in the main-required-checks ruleset, and
+  # on the gating evaluator's informational list. The generator needs Docker for
+  # the postgres-meta image, which ubuntu-latest provides.
+  #
+  # MYK9-3443: pushes to `main` only, because the job reads the database with a
+  # secret and must never run unmerged code. No `queue-verdict` dependency: the
+  # answer depends on the live schema, not on whether this tree was tested.
   types-drift:
     name: Supabase types drift (report-only)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [queue-verdict]
-    if: ${{ !failure() && !cancelled() && needs.queue-verdict.outputs.tested != 'true' && (github.event_name == 'push' || github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     steps:
       - uses: actions/checkout@v7

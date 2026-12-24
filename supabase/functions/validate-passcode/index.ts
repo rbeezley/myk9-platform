@@ -4,15 +4,15 @@
 // Purpose: Server-side passcode validation with rate limiting
 //
 // Security Features:
-// - IP-based rate limiting (5 attempts per 15 min, 30 min block)
+// - Sign-in limits per device and per network (MYK9-3439), with a secretary override
 // - Server-side passcode validation (bypasses client-side checks)
 // - Attempt logging for forensic analysis
-// - Protection against brute force attacks
 //
 // This function replaces direct client-side database queries for auth.
 //
 // Validation strategy (post-Phase-0):
-// Calls the `validate_passcode(p_code)` RPC, which looks up the passcode's
+// Calls `attempt_passcode_sign_in`, which limits, records and runs
+// `validate_passcode(p_code)` in one transaction. The latter looks up the passcode's
 // HMAC-SHA256 hash (with Vault-stored pepper) in `public.show_passcodes`
 // and returns `{show_id, role}` on match. The RPC also joins through
 // `public.shows` and filters `deleted_at IS NULL`, so soft-deleted shows
@@ -27,11 +27,16 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { getCorsHeaders } from './cors.ts';
-import { getClientIP } from './clientIP.ts';
-import { enforcePasscodeRateLimit, type RateLimitResult } from './rateLimitGate.ts';
+import { getClientIP, getNetworkKey } from './clientIP.ts';
+import { handlePauseAction, isPauseAction } from './pauseActions.ts';
+import { attemptSignIn, parseDeviceId } from './signInGate.ts';
 
 interface ValidateRequest {
-  passcode: string;
+  passcode?: string;
+  deviceId?: string;
+  /** A secretary asking about, or lifting, a sign-in pause for `showId`. */
+  action?: string;
+  showId?: string;
 }
 
 type Role = 'admin' | 'judge' | 'steward' | 'exhibitor';
@@ -77,40 +82,60 @@ serve(async req => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
+    const json = (body: unknown, status: number) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+
     // Parse request body
     const body: ValidateRequest = await req.json();
     const { passcode } = body;
+    const clientIP = getClientIP(req);
+    const network = getNetworkKey(clientIP);
 
-    if (!passcode || typeof passcode !== 'string') {
-      return new Response(JSON.stringify({ error: 'Passcode is required' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    if (isPauseAction(body.action)) {
+      const authorization = req.headers.get('Authorization') ?? '';
+      const callerClient = createClient(
+        Deno.env.get('SUPABASE_URL') ?? '',
+        Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+        { global: { headers: { Authorization: authorization } } }
+      );
+      const response = await handlePauseAction({
+        action: body.action,
+        showId: body.showId,
+        network,
+        getUserId: async () => {
+          const token = authorization.replace(/^Bearer /, '').trim();
+          if (!token) return null;
+          const { data, error } = await supabaseClient.auth.getUser(token);
+          return !error && data.user && data.user.is_anonymous !== true ? data.user.id : null;
+        },
+        canManage: async showId =>
+          await callerClient.rpc('can_manage_passcode_pause', { p_show_id: showId }),
+        serviceRpc: async (name, args) => await supabaseClient.rpc(name, args),
+        logError: (message, error) => console.error(`[Auth] ${message}`, error),
       });
+      return json(response.body, response.status);
     }
 
-    // Get client IP
-    const clientIP = getClientIP(req);
-    const userAgent = req.headers.get('user-agent') || 'unknown';
-    const passcodePrefix = passcode.charAt(0).toLowerCase();
+    if (!passcode || typeof passcode !== 'string') {
+      return json({ error: 'Passcode is required' }, 400);
+    }
+
+    const userAgent = (req.headers.get('user-agent') || 'unknown').slice(0, 300);
 
     console.log(`[Auth] Login attempt from IP: ${clientIP ?? 'unresolved'}`);
 
-    const rateLimitGate = await enforcePasscodeRateLimit({
-      clientIP,
-      checkRateLimit: () =>
-        clientIP
-          ? supabaseClient.rpc('check_login_rate_limit', { p_ip_address: clientIP })
-          : Promise.resolve({ data: null, error: null }),
-      recordBlockedAttempt: async () => {
-        if (!clientIP) return;
-        const { error } = await supabaseClient.rpc('record_login_attempt', {
-          p_ip_address: clientIP,
-          p_success: false,
-          p_passcode_prefix: passcodePrefix,
+    const gate = await attemptSignIn({
+      network,
+      attempt: async () =>
+        await supabaseClient.rpc('attempt_passcode_sign_in', {
+          p_code: passcode.toLowerCase(),
+          p_network: network,
+          p_device_id: parseDeviceId(body.deviceId),
           p_user_agent: userAgent,
-        });
-        if (error) throw error;
-      },
+        }),
       persistAlert: async alert => {
         const { error } = await supabaseClient.from('operator_alerts').insert(alert);
         if (error && error.code !== '23505') throw error;
@@ -118,15 +143,11 @@ serve(async req => {
       logError: (message, error) => console.error(`[Auth] ${message}`, error),
     });
 
-    if (rateLimitGate.kind === 'response') {
-      return new Response(JSON.stringify(rateLimitGate.body), {
-        status: rateLimitGate.status,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    if (gate.kind === 'response') {
+      return json(gate.body, gate.status);
     }
 
-    // Validate via HMAC-pepper RPC. Returns {show_id, role} on match (with
-    // soft-deleted shows already filtered out server-side).
+    // The passcode check already ran inside attempt_passcode_sign_in.
     let matchedShow: ShowRow | null = null;
     let matchedRole: Role | null = null;
     // J1.3 — the passcode GENERATION (show_passcodes.created_at) the code was
@@ -139,89 +160,44 @@ serve(async req => {
     // the claim as ringside_person_id so the DB scopes the judge's writes to their own classes.
     let matchedPersonId: string | null = null;
 
-    const { data: rpcRows, error: rpcError } = await supabaseClient.rpc('validate_passcode', {
-      p_code: passcode.toLowerCase(),
-    });
+    const { attempt } = gate;
 
-    if (rpcError) {
-      console.error('[Auth] validate_passcode RPC error:', rpcError);
-      return new Response(JSON.stringify({ error: 'Database error' }), {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    if (Array.isArray(rpcRows) && rpcRows.length > 0) {
-      const row = rpcRows[0] as {
-        show_id: string;
-        role: Role;
-        passcode_generation: string;
-        person_id: string | null;
-      };
+    if (attempt.outcome === 'ok' && attempt.show_id && attempt.role) {
       // Look up the show's display fields for the success response. The
       // `deleted_at` filter is defense-in-depth — validate_passcode already
-      // joins through shows and excludes soft-deletes, so this filter only
-      // fires if a show was soft-deleted in the ~milliseconds between the
-      // RPC and this query (effectively unreachable but cheap).
+      // excludes soft-deletes.
       const { data: showRow, error: showErr } = await supabaseClient
         .from('shows')
         .select('id, name, start_date, organization, is_nationals')
-        .eq('id', row.show_id)
+        .eq('id', attempt.show_id)
         .is('deleted_at', null)
         .maybeSingle();
 
       if (showErr) {
-        // The RPC proved the passcode is valid, but we couldn't load the
-        // show's display fields. Surfacing this as `invalid_passcode` would
-        // (a) lie to the user about an authoritative auth failure and
-        // (b) waste a rate-limit attempt on a server-side fault. Return 500
-        // instead — same shape the legacy bulk-shows error path used, and
-        // the same shape the RPC-error branch above returns. The login
-        // attempt is intentionally NOT recorded here (matches the RPC
-        // error path) because the failure is server-side, not credential-
-        // related, and rate-limit counters should track credential probes.
-        console.error('[Auth] Show lookup error after successful RPC match:', showErr);
-        return new Response(JSON.stringify({ error: 'Database error' }), {
-          status: 500,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        // The passcode is valid but the show's display fields did not load. Say so as a
+        // server fault, not as a bad code.
+        console.error('[Auth] Show lookup error after successful match:', showErr);
+        return json({ error: 'Database error' }, 500);
       }
       if (showRow) {
         matchedShow = showRow as ShowRow;
-        matchedRole = row.role;
-        matchedGeneration = row.passcode_generation ?? null;
-        matchedPersonId = row.person_id ?? null;
+        matchedRole = attempt.role;
+        matchedGeneration = attempt.passcode_generation;
+        matchedPersonId = attempt.person_id;
       }
-    }
-
-    // Record the attempt
-    if (clientIP) {
-      await supabaseClient.rpc('record_login_attempt', {
-        p_ip_address: clientIP,
-        p_success: !!matchedShow,
-        p_passcode_prefix: passcodePrefix,
-        p_license_key: matchedShow?.id || null,
-        p_user_agent: userAgent,
-      });
     }
 
     // If no match, return auth failure
     if (!matchedShow || !matchedRole) {
       console.log(`[Auth] Invalid passcode from IP ${clientIP ?? 'unresolved'}`);
 
-      // Get updated rate limit info for response
-      const newRateLimitData = clientIP
-        ? await supabaseClient.rpc('check_login_rate_limit', { p_ip_address: clientIP })
-        : { data: null };
-      const newRateLimit = newRateLimitData.data?.[0] as RateLimitResult | undefined;
-
-      return new Response(
-        JSON.stringify({
+      return json(
+        {
           error: 'invalid_passcode',
           message: 'Invalid passcode. Please check and try again.',
-          remaining_attempts: newRateLimit?.remaining_attempts ?? 4,
-        }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          remaining_attempts: attempt.remaining_attempts,
+        },
+        401
       );
     }
 

@@ -5,7 +5,27 @@ import { UserRole } from '@/types/auth-types';
 export type { DogType, DogStatus, Registration, PersonType };
 export { UserRole };
 
+/** One saved registration row, as the registrations read returns it (either casing). */
+export interface EditableRegistrationRow {
+  id: string;
+  organization?: string | null;
+  registeredName?: string | null;
+  registered_name?: string | null;
+}
+
+/**
+ * Lets a host that has no dog page behind it (Add entry's Quick Create, MYK9-3536) offer
+ * "Edit registered name" inside Edit Dog. The host opens its own registration form.
+ */
+export interface DogRegistrationEditing {
+  rows: EditableRegistrationRow[];
+  onEdit: (row: EditableRegistrationRow) => void;
+}
+
 export interface DogEditContextType {
+  registrationEditing?: DogRegistrationEditing | undefined;
+  /** With `registrationEditing`: the registrations as last saved, for the read-only list. */
+  savedRegistrations?: Registration[] | undefined;
   isAdmin: boolean;
   /**
    * May this viewer change who owns the dog (`can_change_dog_owner`, MYK9-1158)? Staff who may
@@ -54,6 +74,8 @@ export interface DogEditPanelProps {
   dogDeceasedDate?: string | undefined;
   /** Raises the status dialog; omit to render the Status row read-only. */
   onChangeStatus?: (() => void) | undefined;
+  /** Offers "Edit registered name" beside each saved registration. */
+  registrationEditing?: DogRegistrationEditing | undefined;
   /** 'inline' inside Quick Create's one slide-out; the default is the slide-over panel. */
   variant?: EditPanelVariant | undefined;
   /** `inline` only: filled with the form's close request, for the host's Back / Escape / X. */

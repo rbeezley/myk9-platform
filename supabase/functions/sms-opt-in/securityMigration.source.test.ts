@@ -71,14 +71,13 @@ describe('notification preference and SMS consent security migration', () => {
     expect(backfill).not.toContain('sms_enabled = true');
   });
 
-  it('uses a service-role-only serialized account and destination rate-limit claim', () => {
-    expect(migration).toContain("'sms-opt-in-account:' || p_auth_user_id::text");
-    expect(migration).toContain("'sms-opt-in-phone:' || p_phone_e164");
-    expect(migration).toContain('if v_account_count >= 3 or v_phone_count >= 3 then');
-    expect(migration).toContain(
-      'revoke all on function public.claim_sms_opt_in_attempt(uuid, text)'
+  it('serializes code sends and reaches both code functions only from the endpoint', () => {
+    const codes = readFileSync(
+      resolve(__dirname, '../../migrations/20261224194500_myk9_3444_sms_opt_in_codes.sql'),
+      'utf8'
     );
-    expect(migration).toContain('to service_role');
-    expect(endpoint).toContain("supabase.rpc('claim_sms_opt_in_attempt'");
+    expect(codes).toContain("hashtextextended('sms-code-send', 0)");
+    expect(endpoint).toContain("supabase.rpc('claim_sms_code_send'");
+    expect(endpoint).toContain("supabase.rpc('confirm_sms_opt_in_code'");
   });
 });

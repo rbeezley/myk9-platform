@@ -1,0 +1,7 @@
+# Accepted findings already in public history (MYK9-3446). All are dead: the
+# project the two keys belonged to is deleted, and the cron secret was rotated.
+d6e775f9d0094e73e8e4043f6900d48e46c2ec30:apps/myk9show/scripts/fix-rbac-function.js:jwt:5
+d6e775f9d0094e73e8e4043f6900d48e46c2ec30:apps/myk9show/scripts/fix-rbac-function.mjs:jwt:5
+35c3a1d4bafdea9f06321d6749bd8bbfb29fba5a:apps/myk9show/scripts/fix-rbac-function.js:jwt:4
+35c3a1d4bafdea9f06321d6749bd8bbfb29fba5a:apps/myk9show/scripts/fix-rbac-function.mjs:jwt:4
+a5835d648a1faed3ce69e65b858aa10de2e18668:supabase/migrations/194_heritage_cron_secret.sql:generic-api-key:26

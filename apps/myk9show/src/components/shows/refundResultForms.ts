@@ -12,7 +12,7 @@ export const NAMES_LOOKUP_FAILED = 'Could not look up names.';
 export interface RefundEntryForm {
   /** Entry Management's form key (`registrationId | pi:<intent> | entry:<id>`). */
   formKey: string;
-  /** "Form MK9-000123 · Pat Lee": the confirmation number, and the form's own payer when read. */
+  /** "Confirmation number MK9-000123 · Pat Lee": the confirmation number, and the form's own payer when read. */
   label: string;
   /** The dog's call name, only when the entry was already loaded on this device. */
   dogName: string | null;
@@ -31,7 +31,7 @@ export interface RefundFormLine {
  * has no form record, so it reads "Entry form".
  */
 export function refundFormLabel(confirmationNumber: string | null, payer: string | null): string {
-  const form = confirmationNumber ? `Form ${confirmationNumber}` : 'Entry form';
+  const form = confirmationNumber ? `Confirmation number ${confirmationNumber}` : 'Entry form';
   return payer ? `${form} · ${payer}` : form;
 }
 

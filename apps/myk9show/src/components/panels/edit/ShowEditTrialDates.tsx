@@ -67,7 +67,7 @@ export const ShowEditTrialDates: React.FC<ShowEditTrialDatesProps> = ({
               >
                 Move all trials
               </Button>
-              <p className="text-sm font-medium">Or change one trial</p>
+              <p className="pt-3 text-sm font-medium">Or change one trial</p>
             </>
           )}
           {trials.map(trial => {

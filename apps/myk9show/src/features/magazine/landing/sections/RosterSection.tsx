@@ -17,7 +17,7 @@ interface RosterSectionProps {
   entryLimit: number | null;
   journeySteps: MagazineJourneyStep[];
   timezone: string;
-  /** The show has happened: the heading reads "Final roster" instead of "Filling quickly". */
+  /** The show has happened: the heading reads "Final roster" instead of "Entries so far". */
   pastShow?: boolean | undefined;
 }
 
@@ -215,7 +215,7 @@ export function RosterSection({
             </>
           ) : (
             <>
-              Filling <em className="em-gold">quickly</em>
+              Entries <em className="em-gold">so far</em>
             </>
           )}
         </MagazineHeading>

@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  buildCombinedAward,
   buildHighInTrial,
   HIT_ELEMENTS,
   HIT_NON_PARTICIPATING_STATUSES,
@@ -480,6 +481,51 @@ describe('provisional results', () => {
     });
 
     expect(model.levels[0]?.pendingCount).toBe(0);
+  });
+
+  const flaggedPull = (overrides: Partial<ReportEntry> = {}) =>
+    entry({
+      dogId: 'dog-b',
+      armband: '102',
+      callName: 'Scout',
+      classElement: 'Interior',
+      classLevel: 'Novice',
+      checkInStatus: 'pulled',
+      isScored: false,
+      resultText: 'pending',
+      ...overrides,
+    });
+
+  it('stays provisional and names a dog flagged as pulled but not confirmed (MYK9-3467)', () => {
+    const model = buildHighInTrial({ classes: CLASSES, entries: [flaggedPull()] });
+
+    expect(model.levels[0]?.isFinal).toBe(false);
+    expect(model.levels[0]?.flaggedPulls).toEqual([
+      { entryId: expect.any(String), armband: '102', callName: 'Scout', element: 'Interior' },
+    ]);
+  });
+
+  it('names a flagged pull in the scored-only award too (MYK9-3467)', () => {
+    const model = buildCombinedAward(
+      { classes: CLASSES, entries: [flaggedPull({ resultText: null })] },
+      { elements: HIT_ELEMENTS, minimumElements: 2, scoredOnly: true }
+    );
+
+    expect(model.levels[0]?.pendingCount).toBe(1);
+    expect(model.levels[0]?.flaggedPulls.map(flag => flag.callName)).toEqual(['Scout']);
+  });
+
+  it('does not name a flag the Check-in desk cannot confirm', () => {
+    const model = buildHighInTrial({
+      classes: CLASSES,
+      entries: [
+        flaggedPull({ entryStatus: 'scratched' }),
+        flaggedPull({ entryStatus: 'waitlisted' }),
+        flaggedPull({ isScored: true, resultText: 'nq' }),
+      ],
+    });
+
+    expect(model.levels[0]?.flaggedPulls).toEqual([]);
   });
 });
 

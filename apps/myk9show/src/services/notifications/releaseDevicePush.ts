@@ -1,0 +1,82 @@
+/**
+ * MYK9-3447: signing out turns off this device's push notifications.
+ *
+ * The server row can only be deleted while the session is live, so that happens
+ * before the sign-out. The browser is unsubscribed once the session is gone, and
+ * again on the next start if that did not work. A row left behind points at a
+ * dead endpoint, which the push senders delete on their next 404/410.
+ */
+import {
+  isPushSupported,
+  lookupExistingSubscription,
+  unsubscribeFromPush,
+} from '@myk9/notifications';
+import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
+import { supabase } from '@/services/database/supabaseClient';
+import { useNotificationStore } from '@/store/notificationStore';
+
+/** Sign-out must not hang on a dead network or a stuck push service. */
+export const PUSH_RELEASE_STEP_TIMEOUT_MS = 3_000;
+
+/** Resolves `undefined` when the step fails or outlasts the timeout. */
+async function bounded<T>(step: () => PromiseLike<T>): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve(step()),
+      new Promise<undefined>(resolve => {
+        timer = setTimeout(() => resolve(undefined), PUSH_RELEASE_STEP_TIMEOUT_MS);
+      }),
+    ]);
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** This device's endpoint, or nothing. Without a worker there is none to ask about. */
+async function deviceEndpoint(): Promise<string | undefined> {
+  if (!isPushSupported()) return undefined;
+  if (!(await bounded(() => navigator.serviceWorker.getRegistration()))) return undefined;
+  const lookup = await bounded(lookupExistingSubscription);
+  return lookup?.status === 'subscribed' ? lookup.subscription.endpoint : undefined;
+}
+
+/**
+ * Whether auth-js still holds an account. An expired token still counts (offline
+ * it cannot refresh), and so does unreadable storage: a doubt never switches off
+ * a signed-in user's alerts.
+ */
+function hasStoredAccount(): boolean {
+  try {
+    const key = deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return false;
+    const stored = JSON.parse(raw) as { user?: { is_anonymous?: boolean } | null };
+    return !!stored.user && stored.user.is_anonymous !== true;
+  } catch {
+    return true;
+  }
+}
+
+/** Call before the sign-out, while the session can still delete the row. Never throws. */
+export async function deleteDevicePushRow(): Promise<void> {
+  const endpoint = await deviceEndpoint();
+  if (!endpoint) return;
+  await bounded(() => supabase.from('push_subscriptions').delete().eq('endpoint', endpoint));
+}
+
+/** Unsubscribes the browser once no account is signed in. Never throws. */
+export async function dropSignedOutDevicePush(): Promise<void> {
+  if (hasStoredAccount() || !(await deviceEndpoint())) return;
+  // Asked again: someone may have signed in while the browser was answering.
+  if (hasStoredAccount()) return;
+  await bounded(unsubscribeFromPush);
+  try {
+    useNotificationStore.getState().updatePreferences({ pushEnabled: false });
+  } catch (error) {
+    // Full storage must not stop a sign-out.
+    console.error('Could not save the push preference:', error);
+  }
+}

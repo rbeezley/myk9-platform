@@ -81,6 +81,14 @@
   margin: 0 0 4px;
 }
 
+/* The name inside a collapsed upcoming show row (MYK9-3433): a step smaller than an open
+   show's title, because the date block beside it already carries weight. */
+.myk9-entries-show-title--row {
+  display: block;
+  font-size: 1.125rem;
+  margin: 0;
+}
+
 /* Date range · directions · money word · entries close. Wraps rather than
    truncating: on a phone this line is four facts, not one. */
 .myk9-entries-show-meta {

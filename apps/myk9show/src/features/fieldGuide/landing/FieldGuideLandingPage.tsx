@@ -7,7 +7,6 @@ import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
 import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
-import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
 import { useLandingShowData } from '@/features/_shared/landing/useLandingShowData';
@@ -176,9 +175,9 @@ export function FieldGuideLandingPage({
           fees={data.fees}
           trialsCount={data.trials.length}
           timezone={data.timezone}
+          recordingFee={data.recordingFee}
         />
         <WithdrawalPolicySection showId={show?.id} className="fgl-section fgl-column" />
-        <RecordingFeeSection statement={data.recordingFee} className="fgl-section fgl-column" />
         <ScoutingStatementSection
           statement={data.scoutingStatement}
           className="fgl-section fgl-column"

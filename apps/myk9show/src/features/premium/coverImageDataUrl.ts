@@ -1,4 +1,5 @@
 import type { PremiumStyle } from '@/types/premium-types';
+import { shrinkImageFile } from '@/utils/shrinkImage';
 export async function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -13,6 +14,11 @@ export async function fileToDataUrl(file: File): Promise<string> {
       reject(new Error('We could not read that image. Please try another file.'));
     reader.readAsDataURL(file);
   });
+}
+
+/** A chosen cover as the upload will store it, for the PDF preview. */
+export async function coverFileToDataUrl(file: File): Promise<string> {
+  return fileToDataUrl(await shrinkImageFile(file, 'cover'));
 }
 
 /** The PDF decodes PNG and JPEG only; a WebP photo would leave the cover without it. */

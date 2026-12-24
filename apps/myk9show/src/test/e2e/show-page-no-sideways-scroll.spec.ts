@@ -72,7 +72,7 @@ test('secretary Overview with a class focused has no horizontal scroll at 375px 
     .getByRole('tablist')
     .first()
     .evaluate(el => el.getBoundingClientRect().bottom);
-  // MYK9-3276: 260 predates the status line's real 44px "Hide show from exhibitors" button and the
+  // MYK9-3276: 260 predates the status line's then 44px "Hide show from exhibitors" button (in the show menu since MYK9-3498) and the
   // publishing nudge under it (MYK9-3190, both deliberate touch targets), so the stack now holds the
   // name, the dates, those two rows and the device row, which wraps its avatar in some sync states.
   // 360 is the top 45% of the phone; the entries still start in the first screen.

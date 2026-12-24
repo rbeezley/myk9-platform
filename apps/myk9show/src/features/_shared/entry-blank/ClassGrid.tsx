@@ -46,6 +46,7 @@ export function ClassGrid({ theme, grid }: { theme: BlankTheme; grid: EntryBlank
                 {row.dateLabel}
               </Text>
               <Text>{row.judgeName}</Text>
+              {row.eventNumberLabel && <Text>{row.eventNumberLabel}</Text>}
             </View>
             {row.cells.map((boxes, column) => {
               const offered = boxes.some(box => box.offered);

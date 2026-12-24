@@ -29,6 +29,7 @@ import { clockOnDateToIso, hasTrialTime, isoToClock } from '@/components/trials/
 import { getTrialTimezone } from '@/features/registries';
 import { format } from 'date-fns';
 import { trialEditTypeOptions, storedTrialNumberForEdit } from './trialEditTypeOptions';
+import { formatTrialTypeLabel } from '@/types/template.types';
 import { useTrialOpenBaseline, withoutUntouchedLiveFields } from './trialEditBaseline';
 import { usePanelValidationNavigation, type FieldLocation } from './usePanelValidationNavigation';
 
@@ -207,6 +208,8 @@ const TAB_FIELDS: Record<TabId, (keyof TrialEditFormData)[]> = {
 interface TrialEditFormProps {
   eventNumber: { show: boolean; required: boolean };
   organization: string | undefined;
+  /** The saved sport, which stays selectable after another one is picked. */
+  storedTrialType: string | undefined;
   activeTab: TabId;
   onTabChange: (tab: TabId) => void;
 }
@@ -216,6 +219,7 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
   onTabChange,
   eventNumber,
   organization,
+  storedTrialType,
 }) => {
   const { form } = useEditPanel<TrialEditFormData>();
 
@@ -402,9 +406,12 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
                       <SelectValue placeholder="Select trial type" />
                     </SelectTrigger>
                     <SelectContent>
-                      {trialEditTypeOptions(organization, form.data.trialType).map(type => (
+                      {trialEditTypeOptions(
+                        organization,
+                        storedTrialType || form.data.trialType
+                      ).map(type => (
                         <SelectItem key={type} value={type}>
-                          {type}
+                          {formatTrialTypeLabel(type)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -651,6 +658,7 @@ export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
         onTabChange={setActiveTab}
         eventNumber={eventNumberRules}
         organization={organization}
+        storedTrialType={initialFormData.trialType}
       />
     </EditPanelWrapper>
   );

@@ -21,7 +21,7 @@ const ENTRY = join(SRC, 'pages/RegistrationWizardPage.tsx');
  */
 const SAME_TAB_ALLOWLIST: Record<string, string> = {
   'components/common/EmptyState.tsx':
-    'Reached only through the ClassesTab -> list-toolkit barrel chain; the wizard never renders an empty state.',
+    'Reached only through the ScheduleList -> list-toolkit barrel chain; the wizard never renders an empty state.',
   'features/delete/DeleteObjectDialogView.tsx':
     'Reached only through the panels/edit barrel; the delete dialog exists on edit panels, never in the wizard, and its blocked-action link is the recovery path that must navigate.',
   'features/support/personSummary/PersonSummary.tsx':

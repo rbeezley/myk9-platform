@@ -45,6 +45,8 @@ export interface ConfirmationEmailBaseData {
   trialChairName: string | null;
   trialChairTitle: string | null;
   memberClubLanguage: string;
+  /** The registry's licence line and the saved event numbers (`licensingLines`). */
+  licensingLines: string[];
   /** The secretary's note to exhibitors (shows.confirmation_message), printed as written. */
   secretaryNote?: string | null;
 }

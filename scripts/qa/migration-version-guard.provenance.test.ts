@@ -51,6 +51,18 @@ describe('migration provenance through real git trees', () => {
     f.git('update-ref', '-d', 'refs/remotes/origin/main');
     expect(() => f.check()).toThrow();
   });
+  it("skips only the deployed lookup when it is explicitly 'off' (MYK9-3443)", () => {
+    const f = fixture();
+    const next = 'supabase/migrations/20260905000100_new.sql';
+    const noDatabase = {
+      MYK9_MIGRATION_DATABASE_URL: '',
+      MYK9_MIGRATION_DEPLOYED_CHECK: 'off',
+    };
+    f.commit('SELECT 3;\n', next);
+    expect(f.check('1', [next], noDatabase)).toEqual([]);
+    f.commit('SELECT 2;\n');
+    expect(f.check('1', [path], noDatabase).join('\n')).toMatch(/accepted.*body/i);
+  });
   it('uses a push-before tree and allows inherited synthetic merge refs', () => {
     const f = fixture();
     const before = f.git('rev-parse', 'HEAD');

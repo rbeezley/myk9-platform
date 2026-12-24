@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTrialEntries } from '@/hooks/queries/useTrialEntries';
-import { exportToCSV } from '@/lib/export';
+import { buildCsvContent } from '@/utils/csvEscape';
+import { downloadCsv } from '@/utils/downloadCsv';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CardGridSkeleton, TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { Button } from '@/components/ui/button';
@@ -175,9 +176,12 @@ export const FinancialSummary: React.FC<FinancialSummaryProps> = ({ trialId }) =
         'Free entry': e.comped ? 'Yes' : 'No',
         'Free entry reason': e.compedReason || '',
       };
-      return Object.fromEntries(columns.map(column => [column, row[column] ?? '']));
+      return columns.map(column => row[column]);
     });
-    exportToCSV(exportData, `financial-summary-${trialId.slice(0, 8)}`);
+    downloadCsv(
+      `financial-summary-${trialId.slice(0, 8)}.csv`,
+      buildCsvContent(columns, exportData)
+    );
   };
 
   if (isLoading) {

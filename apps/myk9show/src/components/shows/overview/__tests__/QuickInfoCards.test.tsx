@@ -194,3 +194,11 @@ describe('QuickInfoCards — the price that applies today', () => {
     expect(screen.getByText(/Day of show: \$20\.00/)).toBeInTheDocument();
   });
 });
+
+describe('QuickInfoCards — venue cell (MYK9-3463)', () => {
+  it('can leave the venue to the page that already shows it', () => {
+    render(<QuickInfoCards show={baseShow as Show} showLocation={false} />);
+    expect(screen.queryByText('Location')).toBeNull();
+    expect(screen.getByText('Payment Methods')).toBeInTheDocument();
+  });
+});

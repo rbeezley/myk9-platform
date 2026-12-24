@@ -26,6 +26,8 @@ interface ShowDatesFieldsProps {
   datesError?: string | undefined;
   /** Shown under the entry period. */
   entryError?: string | undefined;
+  /** Drops the publishing note for a show that is past publishing (MYK9-3499). */
+  published?: boolean | undefined;
   /**
    * Edit Show's show dates are date-only and its end date is required, so it keeps the end
    * date while a new range is being picked. The entry period always shows its times, which
@@ -59,6 +61,7 @@ export const ShowDatesFields: React.FC<ShowDatesFieldsProps> = ({
   datesError,
   entryError,
   dateOnly = false,
+  published = false,
   part = 'all',
 }) => {
   // The wizard shows a required-field error here through its provider; Edit Show passes
@@ -101,7 +104,11 @@ export const ShowDatesFields: React.FC<ShowDatesFieldsProps> = ({
           {/* MYK9-716: a draft may be saved without an entry window; publishing
           requires one, so the field says so instead of carrying an asterisk. */}
           <Label htmlFor="show-entry-period">Entry Period</Label>
-          <p className="text-sm text-muted-foreground">Needed before the show can be published.</p>
+          {!published && (
+            <p className="text-sm text-muted-foreground">
+              Needed before the show can be published.
+            </p>
+          )}
           <DateRangePicker
             id="show-entry-period"
             startDate={entryOpen ? entryPickToDate(entryOpen) : undefined}

@@ -37,6 +37,11 @@ export const UCS2_SEGMENT_LIMIT = 70;
 const SMS_OPT_IN_CONFIRMATION =
   "myK9Show: You're signed up for ring alerts. Msg & data rates may apply. Msg frequency varies. Reply HELP for help, STOP to cancel.";
 
+/** Sent before consent exists, so it says why it arrived and nothing else. */
+export function buildSmsOptInCode(code: string): string {
+  return `myK9Show code: ${code}. Enter it to turn on text ring alerts. If you did not ask for this, ignore it.`;
+}
+
 export function isGsm7(text: string): boolean {
   for (const char of text) {
     if (!GSM7_CHARS.has(char) && !GSM7_EXTENDED.has(char)) return false;

@@ -25,6 +25,7 @@ import type { ReplicatedTrial } from '@/services/replication/ReplicatedTrialsTab
 import { buildMapFromArray } from '../_shared/maps';
 import { joinRowsOrEmpty } from '../_shared/readRows';
 import { overrideRpcArgs, type OverrideOptions } from '../overrideRpcArgs';
+import { loadEntryCountsByClassMap } from './entryCounts';
 import { ilikeContains } from '@/utils/sanitizePostgRESTFilter';
 
 // ---------------------------------------------------------------------------
@@ -37,18 +38,6 @@ async function loadTrialsMap(): Promise<Map<string, ReplicatedTrial>> {
     () => joinRowsOrEmpty(replicatedTrialsTable.getAllOrThrow(), 'trial details'),
     t => t.id
   );
-}
-
-async function loadEntryCountsByClassMap(): Promise<Map<string, number>> {
-  // A join: entry counts on classes (see joinRowsOrEmpty).
-  const entries = await joinRowsOrEmpty(replicatedEntriesTable.getAllOrThrow(), 'entry counts');
-  const map = new Map<string, number>();
-  for (const e of entries) {
-    if (e.classId) {
-      map.set(e.classId, (map.get(e.classId) ?? 0) + 1);
-    }
-  }
-  return map;
 }
 
 /**
@@ -474,9 +463,13 @@ export const getClassById = async (id: string) => {
 };
 
 /**
- * Get classes by trial ID (excluding soft-deleted)
+ * Get classes by trial ID (excluding soft-deleted). A caller reading several trials of one show
+ * passes `loadEntryCounts` so the saved entries are read once for all of them.
  */
-export const getClassesByTrialId = async (trialId: string) => {
+export const getClassesByTrialId = async (
+  trialId: string,
+  loadEntryCounts: () => Promise<Map<string, number>> = loadEntryCountsByClassMap
+) => {
   return readWithReplicationFallback({
     replication: async () => {
       // A warm IndexedDB store can survive sign-out. Keep anonymous trial
@@ -485,7 +478,7 @@ export const getClassesByTrialId = async (trialId: string) => {
 
       const [classes, entryCountsMap] = await Promise.all([
         replicatedClassesTable.getClassesByTrial(trialId),
-        loadEntryCountsByClassMap(),
+        loadEntryCounts(),
       ]);
 
       if (classes.length === 0) {

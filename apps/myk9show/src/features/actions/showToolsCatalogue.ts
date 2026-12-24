@@ -21,13 +21,14 @@ import { buildSelectClassesAction } from './selectClassesAction';
 import type { AppAction } from './actionRegistry';
 import { REPORT_SEARCH_ALIASES } from '@/lib/reports/reportSearchAliases';
 import {
+  deskTool,
   editTab,
+  LOGISTICS_ROWS,
   reportHref,
   SETUP_AND_REPORT_EXTRA_ROWS,
-  type CatalogueWhere,
   type RowSpec,
 } from './showToolsCatalogueRows';
-import { SHOW_DESK_TOOL_PARAM, type ShowToolItem } from './showToolActions';
+import type { ShowToolItem } from './showToolActions';
 
 /**
  * THE show catalogue (MYK9-3055, step 2 of MYK9-3053): one fixed list of what a secretary can do
@@ -35,8 +36,7 @@ import { SHOW_DESK_TOOL_PARAM, type ShowToolItem } from './showToolActions';
  * Reports, Details) offers these rows in these positions; a page only adds a row's live badge or
  * a reason it is unavailable here (`ShowToolItem` registrations, matched by tool id).
  *
- * Groups run in the order a secretary reaches for them. Close the show is its own block, never
- * a row among routine show-day tools.
+ * Groups run in the order a secretary reaches for them; Close the show is its own block.
  */
 export const SHOW_CATALOGUE_GROUPS = [
   { id: 'tools-entries', label: 'Entries and payments' },
@@ -60,17 +60,15 @@ export interface ShowCatalogueViewer {
   showStarted?: boolean | undefined;
   /** Show Desk tool ids a "This show uses..." switch has turned off. */
   hiddenToolIds?: ReadonlySet<string> | undefined;
+  /** Set for a random-draw show (MYK9-3423): it gets the Random draw row. */
+  draw?: { run: boolean } | undefined;
   /** What the page on screen registered: its badges and reasons, by tool id. */
   showTools?: readonly ShowToolItem[] | undefined;
 }
 
-// On Show Desk itself the link is search-only, so its day, filter and focus survive the panel
-// opening (the merge in `useCurrentActions`); from any other tab it goes to Show Desk.
-const deskTool = (id: string) => (showId: string, where: CatalogueWhere) => {
-  const query = `?${SHOW_DESK_TOOL_PARAM}=${encodeURIComponent(id)}`;
-  return where.showHome ? query : getShowHomeHref({ showId, state: {} }) + query;
-};
 const messagesHref = (showId: string) => `/secretary/messages?showId=${encodeURIComponent(showId)}`;
+
+const RANDOM_DRAW_ROW_ID = 'random-draw';
 
 const ROWS: readonly RowSpec[] = [
   {
@@ -78,7 +76,17 @@ const ROWS: readonly RowSpec[] = [
     group: 'tools-entries',
     label: 'Entry forms',
     description: 'Every form, with filters',
-    aliases: ['entries', 'all entries', 'forms', 'registrations', 'filter'],
+    aliases: [
+      'entries',
+      'all entries',
+      'forms',
+      'registrations',
+      'filter',
+      'change handler',
+      'confirmation',
+      'resend confirmation',
+      'entry list',
+    ],
     icon: 'entry-forms',
     href: showId => getEntryManagementHref({ showId }),
   },
@@ -87,9 +95,36 @@ const ROWS: readonly RowSpec[] = [
     group: 'tools-entries',
     label: 'Unpaid entries',
     description: 'Entries with a balance due',
-    aliases: ['owe', 'owes', 'owed', 'money', 'balance', 'payment due', 'payments', 'unpaid'],
+    aliases: [
+      'owe',
+      'owes',
+      'owed',
+      'money',
+      'balance',
+      'payment due',
+      'payments',
+      'unpaid',
+      'record payment',
+      'check payment',
+      'cash payment',
+      'mark paid',
+      'take payment',
+      'enter payment',
+      'unpaid fees',
+      'amount due',
+    ],
     icon: 'payments',
     href: showId => getEntryManagementHref({ showId, payment: 'pending' }),
+  },
+  {
+    // MYK9-3423: the draw card sits on the Waitlist tab; this is a way in, not a second screen.
+    id: RANDOM_DRAW_ROW_ID,
+    group: 'tools-entries',
+    label: 'Random draw',
+    description: 'Check the draw entries and run the draw',
+    aliases: ['draw', 'run the draw', 'drawing', 'lottery'],
+    icon: 'entry-forms',
+    href: showId => getEntryListHref(showId, 'waitlist'),
   },
   {
     id: 'entry-list-waitlist',
@@ -148,7 +183,7 @@ const ROWS: readonly RowSpec[] = [
     group: 'tools-show-day',
     label: 'Access codes',
     description: 'Judge and ringside entry codes',
-    aliases: ['judge code', 'ringside code', 'scoring code'],
+    aliases: ['judge code', 'ringside code', 'scoring code', 'passcode', 'passcodes'],
     icon: 'access-codes',
     href: deskTool('access-codes'),
   },
@@ -173,6 +208,7 @@ const ROWS: readonly RowSpec[] = [
       'email everyone',
       'email all',
       'email exhibitors',
+      'email entrants',
       'announcement',
       'compose',
       'send',
@@ -203,7 +239,14 @@ const ROWS: readonly RowSpec[] = [
     group: 'tools-setup',
     label: 'Judges',
     description: 'Assign judges to trials',
-    aliases: ['judge roster', 'assign judge', 'officials'],
+    aliases: [
+      'judge roster',
+      'assign judge',
+      'add judge',
+      'change judge',
+      'add official',
+      'officials',
+    ],
     icon: 'members',
     href: editTab('judges'),
   },
@@ -212,7 +255,7 @@ const ROWS: readonly RowSpec[] = [
     group: 'tools-setup',
     label: 'Entry fees',
     description: 'Show fees, and which classes charge their own',
-    aliases: ['fee', 'fees', 'price', 'class fee', 'cost', 'pre-entry fee'],
+    aliases: ['fee', 'fees', 'price', 'class fee', 'cost', 'pre-entry fee', 'set fees'],
     icon: 'payments',
     href: editTab('fees'),
   },
@@ -268,52 +311,13 @@ const ROWS: readonly RowSpec[] = [
     icon: 'reports',
     href: reportHref('financial-report'),
   },
-  {
-    id: 'volunteers',
-    group: 'tools-logistics',
-    label: 'Volunteers',
-    aliases: ['helpers', 'stewards', 'workers'],
-    icon: 'volunteers',
-    // Its only content is a link, so the row goes straight there (MYK9-1262).
-    href: showId => `/secretary/volunteers?showId=${encodeURIComponent(showId)}`,
-    secretaryOnly: true,
-  },
-  {
-    id: 'lunch-orders',
-    group: 'tools-logistics',
-    label: 'Lunch orders',
-    aliases: ['food', 'meals'],
-    icon: 'lunch',
-    href: deskTool('lunch-orders'),
-  },
-  {
-    id: 'judge-supplies',
-    group: 'tools-logistics',
-    label: 'Judge supplies',
-    aliases: ['supplies', 'hides', 'odor'],
-    icon: 'tool',
-    href: deskTool('judge-supplies'),
-  },
-  {
-    id: 'tasks-notes',
-    group: 'tools-logistics',
-    label: 'Tasks and notes',
-    aliases: ['to do', 'todo', 'reminders'],
-    icon: 'notes',
-    href: deskTool('tasks-notes'),
-  },
-  {
-    id: 'incident-log',
-    group: 'tools-logistics',
-    label: 'Incident log',
-    aliases: ['incident', 'complaint', 'injury', 'report an incident'],
-    icon: 'incident',
-    href: deskTool('incident-log'),
-  },
+  ...LOGISTICS_ROWS,
 ];
 
 /** The static rows' ids, in catalogue order: what every show tab must offer. */
-export const SHOW_CATALOGUE_ROW_IDS: readonly string[] = ROWS.map(row => row.id);
+export const SHOW_CATALOGUE_ROW_IDS: readonly string[] = ROWS.map(row => row.id).filter(
+  id => id !== RANDOM_DRAW_ROW_ID
+);
 
 /**
  * The show's rows, in menu order, for a viewer who manages it. Rows that belong to the show but
@@ -328,7 +332,9 @@ export function buildShowToolsCatalogue(
 ): AppAction[] {
   const pageTools = new Map((viewer.showTools ?? []).map(tool => [tool.id, tool]));
   const secretaryReason = viewer.canOperateShow ? undefined : TRIAL_SECRETARY_ONLY_REASON;
-  const rows = ROWS.filter(row => !viewer.hiddenToolIds?.has(row.id)).map((row): AppAction => {
+  const rows = ROWS.filter(
+    row => !viewer.hiddenToolIds?.has(row.id) && (row.id !== RANDOM_DRAW_ROW_ID || viewer.draw)
+  ).map((row): AppAction => {
     const page = pageTools.get(row.id);
     const roleReason = row.secretaryOnly ? secretaryReason : undefined;
     const disabledReason = roleReason ?? page?.disabledReason;
@@ -339,6 +345,9 @@ export function buildShowToolsCatalogue(
       group: row.group,
       icon: row.icon,
       ...(row.description ? { description: row.description } : {}),
+      ...(row.id === RANDOM_DRAW_ROW_ID && viewer.draw?.run
+        ? { description: 'View draw results and waitlist order' }
+        : {}),
       ...(row.aliases ? { aliases: row.aliases } : {}),
       ...(page?.attentionLabel ? { badge: page.attentionLabel } : {}),
       ...(page?.attentionLabel && page.attentionTone ? { badgeTone: page.attentionTone } : {}),
@@ -361,7 +370,16 @@ export function buildShowToolsCatalogue(
       label: 'Add entry',
       description: 'Mail-in, phone or walk-up, new dogs too',
       // The reasons the label leaves out stay findable (MYK9-672, MYK9-3055).
-      aliases: ['mail-in', 'mailed', 'paper', 'phone', 'walk-up', 'on behalf'],
+      aliases: [
+        'mail-in',
+        'mailed',
+        'paper',
+        'phone',
+        'walk-up',
+        'walk-in',
+        'enter dog',
+        'on behalf',
+      ],
       href: buildSecretaryRegistrationPath(showId),
       group: 'tools-entries',
       icon: 'add-entry',
@@ -403,7 +421,17 @@ export function buildShowToolsCatalogue(
       id: 'show-settings',
       label: 'Edit show details',
       description: 'Dates, venue, policies, and premium',
-      aliases: ['show details', 'edit show', 'settings', 'change show'],
+      aliases: [
+        'show details',
+        'edit show',
+        'settings',
+        'change show',
+        'closing date',
+        'entry close date',
+        'deadline',
+        'close entries',
+        'close entry',
+      ],
       href: shellMounted ? '?edit=true' : `/shows/${encodeURIComponent(showId)}?edit=true`,
       group: 'tools-setup',
       icon: 'edit',

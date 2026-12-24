@@ -28,6 +28,9 @@ import {
   type FinancialReportLine,
 } from './financialReportTotals';
 
+export const FORM_DETAILS_NOT_LOADED =
+  'Some entry forms did not load, so their dogs show an Unknown status and Free entries may be short. The money totals are not affected. Restart the app to try again.';
+
 interface FeeTotals {
   count: number;
   gross: number;
@@ -141,6 +144,12 @@ export const FinancialReport: React.FC<ReportProps> = ({
 
       {unresolvedWarning}
 
+      {printed.some(line => line.statusUnknown) && (
+        <p role="status" className="report-warning">
+          {FORM_DETAILS_NOT_LOADED}
+        </p>
+      )}
+
       {printed.some(line => !line.countsAsEntry) && (
         <p className="report-subtitle">
           Entry counts include only dogs still entered. Pulled, withdrawn and not accepted dogs
@@ -158,7 +167,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
         <div key={section.key} className="catalog-exhibitor-group">
           <div className="catalog-exhibitor-header">
             {section.payer}
-            {section.confirmationNumber && ` · Entry form ${section.confirmationNumber}`}
+            {section.confirmationNumber && ` · Confirmation number ${section.confirmationNumber}`}
           </div>
           {section.lines.length > 0 && <FeeLinesTable lines={section.lines} />}
           {section.row && section.footer && (
@@ -265,9 +274,10 @@ const DISPOSITION_LABELS: Record<ReturnType<typeof dispositionOf>, string> = {
 };
 
 function formatLineStatus(line: FinancialReportLine): string {
-  const payment = line.paymentStatus
-    ? DISPOSITION_LABELS[dispositionOf(line.paymentStatus as PaymentStatus)]
-    : 'Unknown';
+  const payment =
+    line.paymentStatus && !line.statusUnknown
+      ? DISPOSITION_LABELS[dispositionOf(line.paymentStatus as PaymentStatus)]
+      : 'Unknown';
   if (line.countsAsEntry) return payment;
   const why =
     NOT_COUNTED_LABELS[line.entry.entryStatus?.trim().toLowerCase() ?? ''] ?? 'Not accepted';

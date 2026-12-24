@@ -3,6 +3,7 @@ import type { Registration } from '@/types/dog-types';
 import type { FormValidation } from '@/hooks/useFormValidation';
 import { MAX_FILE_SIZE, ALLOWED_IMAGE_TYPES } from '@/services/imageUploadService';
 import type { DogFormData } from './types';
+import { shrinkImageFile } from '@/utils/shrinkImage';
 
 interface UseAddDogFormOptions {
   open: boolean;
@@ -79,6 +80,7 @@ export function useAddDogForm({ open, form, onOpenRegistration }: UseAddDogFormO
     }
     const reader = new FileReader();
     activeReaderRef.current = reader;
+    setPhotoPreview(null);
     reader.onload = ev => {
       if (activeReaderRef.current !== reader) return;
       const result = ev.target?.result;
@@ -92,7 +94,10 @@ export function useAddDogForm({ open, form, onOpenRegistration }: UseAddDogFormO
       setPhotoError('Failed to read the selected photo.');
       activeReaderRef.current = null;
     };
-    reader.readAsDataURL(file);
+    void shrinkImageFile(file, 'dog').then(photo => {
+      // A newer pick, or closing the panel, replaces the ref while this one shrinks.
+      if (activeReaderRef.current === reader) reader.readAsDataURL(photo);
+    });
   }, []);
 
   // Handle adding/editing a registration — updates form context
@@ -154,6 +159,8 @@ export function useAddDogForm({ open, form, onOpenRegistration }: UseAddDogFormO
   };
 
   const handlePhotoSave = (preview: string | null) => {
+    // A pick still shrinking must not land in the closed dialog.
+    activeReaderRef.current = null;
     if (preview && form) {
       form.setValue('imageUrl', preview);
     }

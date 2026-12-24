@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, cleanup } from '@testing-library/react';
 import { AKCPremiumTemplate } from '../AKCPremiumTemplate';
 import { UKCPremiumTemplate } from '../UKCPremiumTemplate';
 import { buildStyles, INK_SAVER_PALETTE } from '../pdfStyles';
@@ -111,31 +111,13 @@ describe('Gazette + Field Guide ink-saver palette', () => {
   });
 });
 
-describe('Gazette masthead — org-conditional license line', () => {
-  it('shows "LICENSE NO." for AKC', () => {
-    const premium = makePremium('AKC', 'gazette');
-    renderTemplate('AKC', premium);
-    expect(screen.queryByText(/LICENSE NO\./)).not.toBeNull();
-  });
-
-  it('hides "LICENSE NO." for UKC', () => {
-    const premium = makePremium('UKC', 'gazette');
-    renderTemplate('UKC', premium);
-    expect(screen.queryByText(/LICENSE NO\./)).toBeNull();
-  });
-
-  it('renders uploaded cover art instead of the At a Glance fallback', () => {
-    const premium: GeneratedPremium = {
-      ...makePremium('AKC', 'gazette'),
-      supplemental: {
-        ...makePremium('AKC', 'gazette').supplemental,
-        coverImageUrl: 'data:image/png;base64,abc123',
-      },
-    };
-
-    renderTemplate('AKC', premium);
-
-    expect(screen.queryByText('At a Glance')).toBeNull();
+describe('Gazette front page', () => {
+  it('calls the trial A.K.C. licensed only for AKC', () => {
+    renderTemplate('AKC', makePremium('AKC', 'gazette'));
+    expect(screen.queryByText('An A.K.C. Licensed Trial')).not.toBeNull();
+    cleanup();
+    renderTemplate('UKC', makePremium('UKC', 'gazette'));
+    expect(screen.queryByText('An A.K.C. Licensed Trial')).toBeNull();
   });
 
   it('prints the online entry lines with no entry dates, and no date rows (MYK9-2204)', () => {
@@ -147,10 +129,10 @@ describe('Gazette masthead — org-conditional license line', () => {
 
     renderTemplate('AKC', premium);
 
-    expect(screen.queryByText('Entry Methods')).not.toBeNull();
+    expect(screen.queryByText('Entry Method')).not.toBeNull();
     expect(screen.queryByText('Online entries via myK9Show')).not.toBeNull();
-    expect(screen.queryByText('myk9show.com')).not.toBeNull();
-    expect(screen.queryByText(/^Opens:/)).toBeNull();
-    expect(screen.queryByText(/^Closes:/)).toBeNull();
+    expect(screen.queryByText(/Enter online at myk9show\.com/)).not.toBeNull();
+    expect(screen.queryByText('Entry Opens')).toBeNull();
+    expect(screen.queryByText('Entry Closes')).toBeNull();
   });
 });

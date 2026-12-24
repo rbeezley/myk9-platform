@@ -1,6 +1,6 @@
 # SMS Ring Alerts
 
-**Last Updated: August 16, 2026**
+**Last Updated: December 24, 2026**
 
 > **Ring alerts are not available yet.** Text alerts have not launched, there is currently no way to sign up for them, and no messages are being sent. This page describes the program as it will operate when they do.
 
@@ -31,13 +31,17 @@ Example messages:
 
 ## How you opt in
 
-Ring alerts are **off by default**. Nothing is ever sent to you unless you turn them on yourself.
+Ring alerts are **off by default**. No ring alert is ever sent to you unless you turn them on yourself.
 
 To opt in, sign in and go to **Account → Notification Settings**, enter your mobile number, and tick the consent box. The box is never pre-checked, and it is separate from every other agreement — consenting to ring alerts is not bundled with creating an account, entering a show, or paying an entry fee.
 
 The consent box reads:
 
 > Text me when my dog is close to the ring. By checking this box I agree to receive SMS ring alerts from myK9Show at the number above. Msg & data rates may apply. Msg frequency varies. Reply STOP to cancel, HELP for help.
+
+After you tick the box, choose **Text me a code**. We send a 6-digit code to the number, and ring alerts turn on only when you enter it. The code works for 10 minutes. If someone else enters your number by mistake, you will receive the code and nothing more unless they enter it, so you can ignore it.
+
+Text alerts work with US and Canadian mobile numbers.
 
 **SMS alerts are optional and are never required.** You can enter shows, pay entry fees, and use every part of myK9Show without providing a mobile number. Declining ring alerts has no effect on your entries.
 

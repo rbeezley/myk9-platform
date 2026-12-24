@@ -38,6 +38,7 @@ const { HeritageLandingPage } = await import('@/features/heritage/landing/Herita
 const { MagazineLandingPage } = await import('@/features/magazine/landing/MagazineLandingPage');
 const { MonogramLandingPage } = await import('@/features/monogram/landing/MonogramLandingPage');
 const { PosterLandingPage } = await import('@/features/poster/landing/PosterLandingPage');
+const { CancelledClassIdsContext } = await import('@/features/_shared/landing/publicJudges');
 
 interface PageProps {
   show: Show;
@@ -103,6 +104,26 @@ describe.each(STYLES)('%s landing judges (MYK9-985)', (_style, Page) => {
 
   const renderPage = () => render(<Page show={show} trial={trial1} allTrials={[trial1, trial2]} />);
 
+  it('does not name a judge whose only class is cancelled (MYK9-3493)', async () => {
+    mockRpc.mockResolvedValue({
+      data: [
+        rpcRow('a-1', 'p-donovan', 'Pat', 'Donovan', 'trial-1'),
+        rpcRow('a-2', 'p-ortiz', 'Lee', 'Ortiz', 'trial-2'),
+      ],
+      error: null,
+    });
+
+    const { container } = render(
+      <CancelledClassIdsContext.Provider value={new Set(['class-a-2'])}>
+        <Page show={show} trial={trial1} allTrials={[trial1, trial2]} />
+      </CancelledClassIdsContext.Provider>
+    );
+
+    // textContent: a style may split a name across elements.
+    await waitFor(() => expect(container.textContent).toMatch(/Donovan/i));
+    expect(container.textContent).not.toMatch(/Ortiz/i);
+  });
+
   it('lists each confirmed judge once, across trials, with no placeholder', async () => {
     mockRpc.mockResolvedValue({
       data: [
@@ -164,5 +185,60 @@ describe('Headline placeholder', () => {
       expect(screen.getByRole('heading', { name: 'Judges to be announced.' })).toBeTruthy()
     );
     expect(screen.queryByText('The bench is set.')).toBeNull();
+  });
+});
+
+// MYK9-3431: class by class, the same answer the secretary's Details tab gives.
+const classShow = {
+  ...show,
+  trials: [
+    {
+      id: 'trial-1',
+      name: 'Trial 1',
+      classes: [
+        { id: 'class-a-1', element: 'Container', level: 'Novice' },
+        { id: 'class-a-2', element: 'Container', level: 'Advanced' },
+      ],
+    },
+    {
+      id: 'trial-2',
+      name: 'Trial 2',
+      classes: [
+        { id: 'class-b-1', element: 'Interior', level: 'Novice' },
+        { id: 'class-b-2', element: 'Interior', level: 'Advanced' },
+      ],
+    },
+  ],
+} as unknown as Show;
+
+describe.each(STYLES)('%s landing judges by class (MYK9-3431)', (_style, Page) => {
+  beforeEach(() => {
+    mockRpc.mockReset();
+    mockViewportWidth(1280);
+    mockRpc.mockImplementation((name: string) =>
+      Promise.resolve({
+        data:
+          name === 'get_show_judges'
+            ? [
+                rpcRow('a-1', 'p-donovan', 'Pat', 'Donovan', 'trial-1'),
+                rpcRow('a-2', 'p-donovan', 'Pat', 'Donovan', 'trial-1'),
+                rpcRow('b-1', 'p-lee', 'Sam', 'Lee', 'trial-2'),
+              ]
+            : [],
+        error: null,
+      })
+    );
+  });
+
+  it('names a whole trial once, and says which class of another has nobody yet', async () => {
+    render(<Page show={classShow} trial={trial1} allTrials={[trial1, trial2]} />);
+
+    await waitFor(() =>
+      expect(screen.getAllByTestId('offered-classes-judge').map(n => n.textContent)).toEqual([
+        'Judge Pat Donovan, all classes',
+        'Judge Sam Lee',
+        'Judge to be announced',
+      ])
+    );
   });
 });

@@ -84,10 +84,9 @@ retries from scratch — `insufficient available balance` is the benign, self-he
 >   (stripe-checkout boots) but **`STRIPE_WEBHOOK_SECRET` is missing — its
 >   stripe-webhook 500s on every request**, so no webhook event has ever been
 >   processed there. Setting that secret is the highest-priority Phase 0 item.
-> - The **old pre-monorepo project** (`eergfbehjghvfqvzkhsu`) still hosts healthy
->   copies of both functions — February's deploys likely went there via a stale
->   link in `apps/myk9show/supabase/.temp`. Nothing should target it anymore;
->   consider pausing/archiving it after go-live to avoid a confusing third world.
+> - The **old pre-monorepo project** (`eergfbehjghvfqvzkhsu`) has been deleted
+>   (checked 2026-12-23: not in the organization's project list). February's
+>   deploys likely went there via a stale link in `apps/myk9show/supabase/.temp`.
 > - Webhook endpoint registration + which mode the premium product lives in are
 >   still unverified — check those in the dashboard as described below.
 > - **2026-06-09 (screenshots):** single Stripe account confirmed

@@ -55,7 +55,7 @@ describe('buildPublicShowClasses', () => {
       judgeName: 'Ada Lovelace',
       trialId: 'trial-1',
       time: '9:00 AM',
-      ring: 0,
+      ring: null,
       status: CLASS_STATUS.SCHEDULED,
       entryCount: 0,
       userHasEntry: false,
@@ -166,5 +166,20 @@ describe('buildPublicTrialStats', () => {
     const stats = buildPublicTrialStats([{ trialId: 'trial-1', rows: [makeClassRow()] }], null);
 
     expect(stats['trial-1'].entryCount).toBeNull();
+  });
+});
+
+describe('buildPublicShowClasses ring (MYK9-3463)', () => {
+  it.each([
+    ['Ring 2', 'Ring 2'],
+    [null, null],
+  ])('carries a ring of %s', (ring, expected) => {
+    const [trial] = [{ id: 'trial-1', trialDate: '2026-10-10' }] as never[];
+    const [cls] = buildPublicShowClasses(
+      [trial!],
+      [{ trialId: 'trial-1', rows: [makeClassRow({ ring })] }],
+      []
+    );
+    expect(cls!.ring).toBe(expected);
   });
 });

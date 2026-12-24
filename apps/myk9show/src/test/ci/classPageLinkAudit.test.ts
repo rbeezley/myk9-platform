@@ -56,7 +56,7 @@ const BROWSE_BEFORE_THE_SHOW: Record<string, number> = {
   'components/schedule/CompactScheduleTimeline.tsx': 1,
   'components/schedule/TrialSpine.tsx': 1,
   'components/schedule/TrialTimeline.tsx': 1,
-  'components/shows/tabs/ClassesTab.tsx': 2,
+  'components/shows/tabs/schedule/ScheduleClassRow.tsx': 1,
   'components/trials/TrialDetail/TrialClassesCards.tsx': 1,
   'components/trials/TrialDetail/TrialClassesTable.tsx': 1,
 };

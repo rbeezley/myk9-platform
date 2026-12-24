@@ -77,7 +77,7 @@ export function TasksTab({ clubId }: TasksTabProps) {
   }
 
   function handleUpdate(id: string, update: Parameters<typeof updateTask.mutate>[0]['update']) {
-    updateTask.mutate({ id, update }, { onError: () => toast.error(TASK_COPY.updateFailed) });
+    updateTask.mutate({ id, update });
   }
 
   function handleDelete(id: string) {

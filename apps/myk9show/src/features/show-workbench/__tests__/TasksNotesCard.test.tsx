@@ -120,8 +120,7 @@ describe('TasksNotesCard', () => {
       expect.objectContaining({
         id: 'task-x',
         update: expect.not.objectContaining({ showId: expect.anything() }),
-      }),
-      expect.any(Object)
+      })
     );
   });
 

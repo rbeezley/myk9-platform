@@ -113,7 +113,7 @@ describe('failed Save on a hidden tab', () => {
     // Any Basic-tab edit dirties the form; Class Order was removed (MYK9-1405), so change Status.
     await user.click(await screen.findByRole('combobox', { name: /status/i }));
     await user.click(await screen.findByRole('option', { name: 'Completed' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(selected()).toMatch(/Fee and requirements/));
     await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'classEntryFee'));

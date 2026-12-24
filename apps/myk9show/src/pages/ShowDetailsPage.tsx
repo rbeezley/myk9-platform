@@ -61,7 +61,7 @@ import {
   SHOW_MANAGEMENT_SECTIONS,
   LEGACY_SHOW_SECTION_REDIRECTS,
   resolveLegacyTabTarget,
-  EXHIBITOR_RETIRED_TAB_TARGETS,
+  resolveRetiredExhibitorTab,
 } from '@/routes/showManagementSections';
 import { useSubmittedEntryProjection } from '@/features/exhibitor-entry/useSubmittedEntryProjection';
 import { markCurrentUserEntryClasses } from './ShowDetailsPage.publicClasses';
@@ -301,7 +301,7 @@ const ShowDetailsPage: React.FC = () => {
   // a manager opening the show pays no read for it); the Results tab itself reuses the same key.
   const hasResultsTab = audience === 'exhibitor';
   const showResultsQuery = useShowResults(hasResultsTab && id && isValidUUID(id) ? id : undefined);
-  const resultsCount = resolveResultsTabCount(showResultsQuery);
+  const resultsCount = resolveResultsTabCount(showResultsQuery, actualCurrentShow?.status);
 
   // Tab state — URL-synced with dynamic allowed tabs.
   //
@@ -328,7 +328,7 @@ const ShowDetailsPage: React.FC = () => {
     !isWaitingForExhibitorEntryDefault &&
     (hasUserEntries || hasWaitlistPlace)
       ? 'my-entries'
-      : 'details';
+      : 'schedule';
   const [activeTab, setTab] = useUrlTab(allowedTabs, defaultTab);
 
   // Entries each class is still expected to run, counted once (O(entries)) with the
@@ -355,7 +355,7 @@ const ShowDetailsPage: React.FC = () => {
         ...(cls.runOrder != null ? { classOrder: cls.runOrder } : {}),
         trialId: trial.id,
         time: classTimeLabel(cls, timeZone),
-        ring: 0,
+        ring: cls.ring || null,
         status: cls.status || CLASS_STATUS.SCHEDULED,
         entryCount: classEntryCountsUnavailable ? null : (entryCountByClassId.get(cls.id) ?? 0),
         scoredCount: cls.completedEntries ?? 0,
@@ -466,21 +466,18 @@ const ShowDetailsPage: React.FC = () => {
     );
   }, [hash, id, legacyTabTarget, navigate, searchParams]);
 
-  // The exhibitor's retired `?tab=overview|trials|classes` land on Details (and
-  // its `#trials` / `#classes` section) instead of silently opening the default tab.
-  const retiredExhibitorTarget =
-    audience === 'exhibitor' && requestedTab
-      ? EXHIBITOR_RETIRED_TAB_TARGETS[requestedTab]
-      : undefined;
+  // An exhibitor's old link (`?tab=details`, `?tab=classes`, a bare `#classes`) is sent to the
+  // tab that holds it now, instead of silently opening the default tab.
+  const retiredTarget =
+    audience === 'exhibitor' ? resolveRetiredExhibitorTab(requestedTab, hash) : undefined;
+  const retiredTab = retiredTarget?.tab;
+  const retiredHash = retiredTarget?.hash;
   useEffect(() => {
-    if (!retiredExhibitorTarget) return;
+    if (!retiredTab) return;
     const nextParams = new URLSearchParams(searchParams);
-    nextParams.set('tab', retiredExhibitorTarget.tab);
-    navigate(
-      { search: `?${nextParams.toString()}`, hash: retiredExhibitorTarget.hash ?? hash },
-      { replace: true }
-    );
-  }, [hash, navigate, retiredExhibitorTarget, searchParams]);
+    nextParams.set('tab', retiredTab);
+    navigate({ search: `?${nextParams.toString()}`, hash: retiredHash ?? '' }, { replace: true });
+  }, [navigate, retiredHash, retiredTab, searchParams]);
 
   function handleRegisterForShow(): void {
     if (showId) {
@@ -650,7 +647,6 @@ const ShowDetailsPage: React.FC = () => {
           heroViewer={heroViewerFromUser(user)}
           show={actualCurrentShow}
           breadcrumbs={breadcrumbs}
-          catalogEntryCount={classEntryCountsUnavailable ? null : catalogEntryCount}
           entryStatus={entryStatus}
           hasUserEntries={hasUserEntries}
           hasWaitlistPlace={hasWaitlistPlace}

@@ -8,6 +8,14 @@ const functionPath = resolve(
   testDir,
   '../../../../../../supabase/functions/push-trigger-announcement/index.ts'
 );
+const audiencePath = resolve(
+  testDir,
+  '../../../../../../supabase/functions/push-trigger-announcement/audience.ts'
+);
+const pushFanoutPath = resolve(
+  testDir,
+  '../../../../../../supabase/functions/_shared/pushFanout.ts'
+);
 const vaultMigrationPath = resolve(
   testDir,
   '../../../../../../supabase/migrations/20260603074455_notify_announcement_push_webhook_secret.sql'
@@ -41,22 +49,25 @@ describe('push-trigger-announcement function contract', () => {
     expect(source).toContain("from '../_shared/pushWebhookAuth.ts'");
     expect(source).toContain('beforeBody: requirePushWebhookSecret');
     expect(source).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
-    // Role-validity (is_active + expiry) filtering runs through the shared
-    // role-validity helper rather than an inlined predicate. Assert the helper
-    // actually wraps the user_roles query, not merely that it's imported.
-    expect(source).toContain("from '../_shared/roleValidity.ts'");
-    const callIndex = source.indexOf('applyActiveRoleValidity(');
-    expect(callIndex).toBeGreaterThan(source.indexOf('import'));
-    const userRolesIndex = source.indexOf("from('user_roles')", callIndex);
-    expect(userRolesIndex).toBeGreaterThan(callIndex);
-    expect(userRolesIndex - callIndex).toBeLessThan(200);
     expect(source.indexOf('beforeBody: requirePushWebhookSecret')).toBeLessThan(
-      source.indexOf('sendGuardedNotification(')
+      source.indexOf('sendWebPushBatch(')
     );
   });
 
+  it('filters official roles through the shared role-validity helper', () => {
+    const source = readFileSync(audiencePath, 'utf8');
+
+    // Assert the helper actually wraps the user_roles query, not merely that it's imported.
+    expect(source).toContain("from '../_shared/roleValidity.ts'");
+    const callIndex = source.indexOf('applyActiveRoleValidity(\n');
+    expect(callIndex).toBeGreaterThan(-1);
+    const userRolesIndex = source.indexOf("from('user_roles')", callIndex);
+    expect(userRolesIndex).toBeGreaterThan(callIndex);
+    expect(userRolesIndex - callIndex).toBeLessThan(200);
+  });
+
   it('resolves the audience from owner + co-owner + handler, not owner alone', () => {
-    const source = readFileSync(functionPath, 'utf8');
+    const source = readFileSync(audiencePath, 'utf8');
 
     // Show-wide announcements should reach everyone attached to an entry, matching
     // send-targeted-message — not just the primary owner.
@@ -67,7 +78,7 @@ describe('push-trigger-announcement function contract', () => {
   });
 
   it('reads push subscriptions with the current p256dh/auth columns, not the dropped keys column', () => {
-    const source = readFileSync(functionPath, 'utf8');
+    const source = readFileSync(pushFanoutPath, 'utf8');
 
     // push_subscriptions migrated keys -> (p256dh, auth). Selecting the dropped
     // `keys` column made every chunk query error out, so the function reported

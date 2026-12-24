@@ -54,7 +54,7 @@ export function TasksNotesCard({ showId, clubId }: TasksNotesCardProps) {
   }
 
   function handleUpdate(id: string, update: UpdateTaskInput) {
-    updateTask.mutate({ id, update }, { onError: () => toast.error(TASK_COPY.updateFailed) });
+    updateTask.mutate({ id, update });
   }
 
   function handleDelete(id: string) {

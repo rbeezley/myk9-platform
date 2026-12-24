@@ -20,7 +20,6 @@ import { trialFieldId } from '@/pages/secretary/ShowCreationWizard/wizardFieldId
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useWizardStore } from '@/store/wizardStore';
 import type { ReplicatedReadStatus } from '@/store/trial-store-types';
-import { useTemplates } from '@/hooks/useTemplates';
 import { formatTrialTypeLabel } from '@/types/template.types';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import {
@@ -57,12 +56,6 @@ export const TrialConfigurationStep: React.FC<TrialConfigurationStepProps> = ({
   onRetryExistingTrials,
 }) => {
   const { show, trials, trialsMovedCount, addTrial, updateTrial, removeTrial } = useWizardStore();
-  const { templates } = useTemplates();
-
-  // Derive trial types from the org mapping, plus active templates for custom/local additions.
-  const trialTypeOptions = useMemo(() => {
-    return resolveTrialTypeOptions(show.organization, templates);
-  }, [show.organization, templates]);
 
   const effectiveTrialNames = useMemo(
     () => trials.map(trial => trialView.effectiveNamesByTrialId.get(trial.id) ?? ''),
@@ -354,11 +347,13 @@ export const TrialConfigurationStep: React.FC<TrialConfigurationStepProps> = ({
                             <SelectValue placeholder="Select discipline" />
                           </SelectTrigger>
                           <SelectContent>
-                            {trialTypeOptions.map(type => (
-                              <SelectItem key={type} value={type}>
-                                {formatTrialTypeLabel(type)}
-                              </SelectItem>
-                            ))}
+                            {resolveTrialTypeOptions(show.organization, trial.trialType).map(
+                              type => (
+                                <SelectItem key={type} value={type}>
+                                  {formatTrialTypeLabel(type)}
+                                </SelectItem>
+                              )
+                            )}
                           </SelectContent>
                         </Select>
                         <FieldError

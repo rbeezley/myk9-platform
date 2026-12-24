@@ -244,6 +244,15 @@ describe('buildClassProgressMap', () => {
     expect(progress!.currentDogInRing).toBeNull();
   });
 
+  // MYK9-3440: the view withholds the scoring time until class times are released.
+  it('counts a scored dog whose scoring time is withheld', () => {
+    const rows = [
+      makeProgressRow({ run_order: 1, scoring_completed_at: null }),
+      makeProgressRow({ run_order: 2, scoring_completed_at: null }),
+    ];
+    expect(buildClassProgressMap(rows).get('class-1')!.scoredCount).toBe(2);
+  });
+
   it('identifies current dog in ring', () => {
     const rows = [
       makeProgressRow({

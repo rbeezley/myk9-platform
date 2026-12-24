@@ -16,8 +16,6 @@ const GOLD = '#9a7b45';
 const PAPER = '#f7f3e6';
 
 export interface MagazineEmailData extends ConfirmationEmailBaseData {
-  /** e.g. "License № 2026-2841" — optional fine-print line in the footer. */
-  licenseReference: string | null;
   clubLogoUrl?: string | null;
 }
 
@@ -29,7 +27,7 @@ export function buildMagazineHtml(data: MagazineEmailData): string {
     `bgcolor="${GREEN}"`
   );
   const headline = emailRow(
-    `<div style="font-family:${BODY_FONT};font-size:13px;font-weight:bold;color:${RUST_DEEP};">${esc(data.receiptNumber ? `Confirmed · Entry № ${data.receiptNumber}` : 'Confirmed · Entry received')}</div>
+    `<div style="font-family:${BODY_FONT};font-size:13px;font-weight:bold;color:${RUST_DEEP};">${esc(data.receiptNumber ? `Confirmation number ${data.receiptNumber}` : 'Confirmed · Entry received')}</div>
 <h1 style="margin:8px 0;font-family:${HEAD_FONT};font-size:36px;line-height:1.15;color:${GREEN};">Your entry is <em style="color:${RUST_DEEP};">confirmed</em>.</h1>
 <div style="font-family:${HEAD_FONT};font-size:17px;font-style:italic;">${esc(data.showTitle)} · ${esc(data.dateRange)}</div>`,
     'padding-top:24px;'
@@ -55,7 +53,6 @@ export function buildMagazineHtml(data: MagazineEmailData): string {
     footerLines: [
       [data.clubEstablished, data.clubCity, data.memberClubLanguage].filter(Boolean).join(' · '),
       `You received this because you entered ${data.showTitle}.`,
-      data.licenseReference,
     ],
   });
 }

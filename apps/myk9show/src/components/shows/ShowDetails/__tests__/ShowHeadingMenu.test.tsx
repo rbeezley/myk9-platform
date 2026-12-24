@@ -17,6 +17,7 @@ const change = {
   blockers: { state: 'ready', blockers: [] } as { state: string; blockers: unknown[] },
 };
 const handleTransition = vi.fn();
+const hideConfirm = { open: false, onCancel: vi.fn(), onConfirm: vi.fn() };
 const refreshBlockers = vi.fn();
 const openPublishedPremium = vi.fn();
 const toastError = vi.fn();
@@ -25,7 +26,7 @@ vi.mock('sonner', () => ({ toast: { error: (...args: unknown[]) => toastError(..
 vi.mock('@/hooks/useShowManageScope', () => ({ useShowManageScope: () => scope }));
 vi.mock('@/components/shows/useShowStatusChange', async importOriginal => ({
   ...(await importOriginal<typeof import('@/components/shows/useShowStatusChange')>()),
-  useShowStatusChange: () => ({ ...change, handleTransition, refreshBlockers }),
+  useShowStatusChange: () => ({ ...change, handleTransition, refreshBlockers, hideConfirm }),
 }));
 vi.mock('@/features/premium/usePublishInfo', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/premium/usePublishInfo')>()),
@@ -136,6 +137,14 @@ describe('ShowHeadingMenu (MYK9-3284)', () => {
     const second = await openMenu({ status: 'published' });
     await second.user.click(screen.getByRole('menuitem', { name: 'Hide show from exhibitors' }));
     expect(handleTransition).toHaveBeenCalledWith('draft');
+  });
+
+  it('mounts the question asked before hiding, the only place Hide is offered (MYK9-3498)', async () => {
+    hideConfirm.open = true;
+    const { user } = render(<ShowHeadingMenu show={show} onEditShow={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Hide show' }));
+    expect(hideConfirm.onConfirm).toHaveBeenCalled();
+    hideConfirm.open = false;
   });
 
   it('holds Publish back offline, as the status line does', async () => {

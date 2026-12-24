@@ -38,6 +38,7 @@ import {
   type EntryClaimClient,
   type EntryFailMarkClient,
 } from './submissionReceipt.ts';
+import { planManualResend, type SendHistoryClient } from './manualResend.ts';
 
 const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
 
@@ -179,6 +180,15 @@ handle<SendRegistrationEmailPayload>(
       throw new HttpError(503, 'Email service not configured');
     }
 
+    const resend = submittedIds
+      ? null
+      : await planManualResend(
+          supabase as unknown as SendHistoryClient,
+          registrationId,
+          Date.now()
+        );
+    if (resend?.recentlySent) return { success: false, recentlySent: true };
+
     // Once per submission: claim the entries first. A retry or a second call claims nothing.
     let claimedIds: string[] | null = null;
     if (submittedIds) {
@@ -283,9 +293,10 @@ handle<SendRegistrationEmailPayload>(
       if (secretaryCc.length > 0) {
         emailPayload.cc = secretaryCc;
       }
+      // A submission is keyed to the entries it claimed, a manual resend to the send before it.
       const idempotencyKey = claimedIds
         ? await submissionIdempotencyKey(registrationId, claimedIds)
-        : registrationId;
+        : resend!.idempotencyKey;
       return { emailPayload, idempotencyKey };
     });
 

@@ -25,6 +25,7 @@ import { replicatedClassesTable } from '@/services/replication/ReplicatedClasses
 import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
 import { logger } from '@/services/LoggingService';
+import { timeoutSignal } from '@/lib/abortSignals';
 import { buildMapFromArray } from '../_shared/maps';
 import { withTimeout, DEFAULT_TIMEOUT_MS } from '@myk9/core';
 import { buildReplicatedUserEntryRows } from './userEntriesReplication';
@@ -96,7 +97,7 @@ async function postgrestGetUserEntries() {
   // fresh 15s of its own and go on fetching pages nobody awaits. Sharing a
   // single signal across every page stops the orphaned paging at the same
   // instant the caller gives up.
-  const deadline = AbortSignal.timeout(USER_ENTRIES_VIEW_TIMEOUT_MS);
+  const deadline = timeoutSignal(USER_ENTRIES_VIEW_TIMEOUT_MS);
   const ownEntryPrefilter = await buildOwnEntryPrefilter(deadline);
   let cursorCreatedAt: string | null = null;
   let cursorId: string | null = null;

@@ -60,7 +60,7 @@ describe('entryReceiptBody (MYK9-2653)', () => {
   it('lays out the card and check receipts the same way', () => {
     for (const html of [card(), check()]) {
       expect(html).toContain('>Entry received</h1>');
-      expect(html).toContain('>Confirmation Number</p>');
+      expect(html).toContain('>Confirmation number</p>');
       expect(html).toContain('background-color: #f9fafb; border-radius: 6px; padding: 16px;');
       expect(html).toContain('Expo Hall<br>1200 Fairgrounds Rd');
       expect(html).toContain('>Your Entries</h2>');

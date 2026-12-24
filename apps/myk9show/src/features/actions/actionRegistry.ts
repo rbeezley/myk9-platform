@@ -199,6 +199,8 @@ export interface ActionViewer extends CreateViewer {
    * a row hidden by a missing date would be the worse mistake (MYK9-1727).
    */
   showStarted?: boolean | undefined;
+  /** Set for a random-draw show (MYK9-3423): the catalogue adds its Random draw row. */
+  draw?: { run: boolean } | undefined;
   /**
    * The detail page on screen, when its viewer may edit it. Registered by the page
    * itself so the gate is the one its Edit button used (MYK9-928).

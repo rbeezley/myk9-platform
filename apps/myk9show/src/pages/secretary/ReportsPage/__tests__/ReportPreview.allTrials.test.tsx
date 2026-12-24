@@ -62,6 +62,8 @@ const trialOnlyReports = reportRegistry.filter(
   r =>
     r.enabled &&
     !r.pdfOnly &&
+    // It has no preview: the page shows its trial list instead (MYK9-3424).
+    r.id !== 'before-trial-packet' &&
     (r.registryId === undefined || r.registryId === 'AKC') &&
     r.scopes.includes('trial') &&
     !r.scopes.includes('show') &&

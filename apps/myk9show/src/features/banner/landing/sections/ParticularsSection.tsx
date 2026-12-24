@@ -1,4 +1,5 @@
 import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
+import { RecordingFeeLine } from '@/features/_shared/landing/RecordingFeeLine';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { BannerSectionHead } from '../../components/BannerSectionHead';
@@ -19,6 +20,8 @@ interface ParticularsSectionProps {
   fees: BannerFee[];
   trialsCount: number;
   timezone: string;
+  /** `LandingData.recordingFee`; null when the published premium states none. */
+  recordingFee?: string | null | undefined;
   /** Flag for rules and fills. */
   flag: string;
   /** Flag as text on paper — see `BannerBrandColors.flagText`. */
@@ -40,6 +43,7 @@ export function ParticularsSection({
   fees,
   trialsCount,
   timezone,
+  recordingFee,
   flag,
   flagText,
 }: ParticularsSectionProps) {
@@ -200,6 +204,7 @@ export function ParticularsSection({
             ))}
           </div>
         )}
+        <RecordingFeeLine statement={recordingFee} />
         <ServiceFeeLineInline />
       </div>
     </section>

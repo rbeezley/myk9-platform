@@ -1,6 +1,7 @@
 import { supabase } from '../supabaseClient';
 import { withTimeout, DEFAULT_TIMEOUT_MS } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
+import { timeoutSignal } from '@/lib/abortSignals';
 import { mapReplicatedEntryToDbRow } from '@/services/mappers/entryMappers';
 import { withholdScoredResultColumns } from './resultVisibility';
 import { serverUnreachable } from '../registrations/serverUnreachable';
@@ -59,7 +60,7 @@ export async function buildReplicatedUserEntryRows(
           .from('enrollments')
           .select('id, confirmation_number, payment_status, payment_reference, paid_amount')
           .in('id', enrollmentIds as string[])
-          .abortSignal(AbortSignal.timeout(DEFAULT_TIMEOUT_MS)),
+          .abortSignal(timeoutSignal(DEFAULT_TIMEOUT_MS)),
         DEFAULT_TIMEOUT_MS,
         'My Entries enrollment enrichment'
       );

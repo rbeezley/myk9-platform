@@ -66,7 +66,19 @@ export function ShowStatsSubTab({ showId }: ShowStatsSubTabProps) {
     return <StatsSummaryCardsSkeleton />;
   }
 
-  if (hasWithheldResults(entries ?? [])) {
+  // A read that failed or is paused offline has no entries; that is not "nothing scored".
+  if (!entries) {
+    return (
+      <EmptyState
+        icon={BarChart3}
+        title="Show Stats could not load"
+        description="Check your connection and try again."
+        action={{ label: 'Try again', onClick: () => void refetch() }}
+      />
+    );
+  }
+
+  if (hasWithheldResults(entries)) {
     return <WithheldStatsNotice />;
   }
 

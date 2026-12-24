@@ -104,14 +104,14 @@ describe('Edit class from Show Desk: Show day is a draft until Save Changes (MYK
 
   it('writes nothing on the pick, enables Save Changes, then writes the status at Save and not in the class patch', async () => {
     const { panel, user, pickStatus } = await openPanel();
-    expect(within(panel).getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+    expect(within(panel).getByRole('button', { name: 'Save changes' })).toBeDisabled();
     expect(within(panel).queryByText(/save right away/i)).not.toBeInTheDocument();
 
     await pickStatus();
 
     expect(applyManualClassStatus).not.toHaveBeenCalled();
-    expect(within(panel).getByRole('button', { name: 'Save Changes' })).toBeEnabled();
-    await user.click(within(panel).getByRole('button', { name: 'Save Changes' }));
+    expect(within(panel).getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await user.click(within(panel).getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
       expect(applyManualClassStatus).toHaveBeenCalledWith('class-1', CLASS_STATUS.IN_PROGRESS)
@@ -124,7 +124,7 @@ describe('Edit class from Show Desk: Show day is a draft until Save Changes (MYK
     const { panel, user, pickStatus } = await openPanel();
     await pickStatus();
     await user.click(within(panel).getByRole('switch', { name: 'Allow waitlist' }));
-    await user.click(within(panel).getByRole('button', { name: 'Save Changes' }));
+    await user.click(within(panel).getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(saveClass).toHaveBeenCalled());
     const patch = saveClass.mock.calls[0]![1] as Record<string, unknown>;
@@ -171,6 +171,6 @@ describe('Edit class from Show Desk: Show day is a draft until Save Changes (MYK
     expect(
       within(reopened).getByRole('button', { name: /^Status: Not started\. Change status/ })
     ).toBeInTheDocument();
-    expect(within(reopened).getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+    expect(within(reopened).getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 });

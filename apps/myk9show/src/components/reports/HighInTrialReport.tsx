@@ -95,6 +95,16 @@ export const LevelSection: React.FC<{
         </p>
       )}
 
+      {level.flaggedPulls.length > 0 && (
+        <p className="catalog-empty">
+          Flagged as pulled at check-in, not yet confirmed:{' '}
+          {level.flaggedPulls
+            .map(flag => `${formatArmbandDisplay(flag.armband)} ${flag.callName} (${flag.element})`)
+            .join(', ')}
+          . Confirm or clear each pull at the Check-in desk.
+        </p>
+      )}
+
       {level.incompleteScoreCount > 0 && (
         <p className="catalog-empty">
           {level.incompleteScoreCount}{' '}

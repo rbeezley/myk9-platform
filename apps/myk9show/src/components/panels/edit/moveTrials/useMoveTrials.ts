@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { drawStateKey } from '@/components/shows/drawState';
 import { waitListSettingsKey } from '@/components/shows/useWaitListSwitch';
 import { dayOfEntrySettingsQueryOptions } from '@/components/shows/useDayOfEntrySettings';
 import {
@@ -75,6 +76,7 @@ export function useMoveTrials(showId: string) {
       setMoved({ ...result, entriesMoved: input.request.shiftEntryWindow });
       for (const queryKey of [
         waitListSettingsKey(showId),
+        drawStateKey(showId),
         dayOfEntrySettingsQueryOptions(showId).queryKey,
       ]) {
         void queryClient.invalidateQueries({ queryKey });

@@ -176,6 +176,18 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   React.useEffect(() => {
     if (wantsPast) setPastOpen(true);
   }, [wantsPast]);
+  // Upcoming shows are rows that open in place (MYK9-3433 Version D). A row opens by itself when it
+  // is the only upcoming show, when a link names it (`?show=`), or when a receipt scope or a
+  // Status filter is narrowing the list; a tap then decides, and the choice holds for the visit.
+  const [rowToggles, setRowToggles] = React.useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const openAllUpcoming =
+    sections.upcoming.length === 1 ||
+    selectedStatus !== 'any' ||
+    searchParams.has('entryIds') ||
+    searchParams.has('showId');
+  const isRowOpen = (key: string) => rowToggles.get(key) ?? (openAllUpcoming || key === requested);
+  const setRowOpen = (key: string, open: boolean) =>
+    setRowToggles(prev => new Map(prev).set(key, open));
   const highlightedKey = useShowAnchor(
     groups.map(group => group.key),
     pastOpen
@@ -183,7 +195,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
 
   if (groups.length === 0) return <>{emptyState}</>;
 
-  const renderGroup = (group: MyShowGroup) => (
+  const renderGroup = (group: MyShowGroup, asRow = false) => (
     <li
       key={group.key}
       id={showSectionId(group.key)}
@@ -212,6 +224,11 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
         onLeaveClass={onLeaveClass}
         onClassChanged={onClassChanged}
         onResultRevealClick={onResultRevealClick}
+        disclosure={
+          asRow
+            ? { open: isRowOpen(group.key), onOpenChange: open => setRowOpen(group.key, open) }
+            : undefined
+        }
       />
     </li>
   );
@@ -231,7 +248,13 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
           >
             {section.label}
           </h3>
-          <ul className="space-y-8">{section.groups.map(renderGroup)}</ul>
+          {section.id === 'upcoming' ? (
+            <ul className="divide-y divide-border border-y border-border">
+              {section.groups.map(group => renderGroup(group, true))}
+            </ul>
+          ) : (
+            <ul className="space-y-8">{section.groups.map(group => renderGroup(group))}</ul>
+          )}
         </section>
       ))}
       {sections.past.length > 0 && (
@@ -241,7 +264,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <ul className="space-y-8 pt-2">{sections.past.map(renderGroup)}</ul>
+            <ul className="space-y-8 pt-2">{sections.past.map(group => renderGroup(group))}</ul>
           </CollapsibleContent>
         </Collapsible>
       )}

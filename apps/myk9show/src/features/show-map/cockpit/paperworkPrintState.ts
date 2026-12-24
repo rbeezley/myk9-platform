@@ -158,7 +158,7 @@ export function buildEmergencyPacketPaperworkDescriptor(input: {
 function requireNonEmpty(value: string, field: string): string {
   const trimmed = value?.trim();
   if (!trimmed) {
-    throw new Error(`Emergency packet print evidence needs a ${field}.`);
+    throw new Error(`Before-trial packet print evidence needs a ${field}.`);
   }
   return trimmed;
 }

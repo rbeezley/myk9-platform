@@ -1,8 +1,8 @@
 /**
  * MYK9-3365: the show's public style, carried into the entered exhibitor's header only. A rule, a
  * paper and the heading face; the tabs, buttons and page below stay the app's own. Each follows the
- * public page of the same style. Colors are set here, not from the theme, because every paper is
- * light (or, for Banner, dark) whichever theme the app is in.
+ * public page of the same style. Colors are set here, not from the theme; in the app's dark theme
+ * the header drops the light papers and keeps the rule and heading face (Banner stays as it is).
  */
 
 import type { CSSProperties } from 'react';

@@ -41,17 +41,6 @@ export interface GazetteAccommodation extends LandingAccommodation {
   type?: string;
   /** Free-form body for the classified card. */
   description?: string;
-  /** Dotted meta line, e.g. "0.4 MI · $129/NT · CODE BCKC26". */
-  meta?: string;
-}
-
-export interface GazetteScheduleItem {
-  /** Display time, e.g. "7:00 AM". */
-  time: string;
-  /** Event description. */
-  event: string;
-  /** Hall column on the right, e.g. "Hall A". Hidden under 900px. */
-  hall?: string | null;
 }
 
 export type GazetteJourneyStep = LandingJourneyStep;
@@ -63,18 +52,7 @@ export interface GazetteLandingData extends LandingData<
   GazetteFee,
   GazetteAccommodation
 > {
-  // Masthead / show-level
   trialChairTitle: string | null;
-
-  // Visual metadata (display-only; not stored)
-  volumeRoman: string;
-  edition: number | null;
-  motto: string;
-  established: string | null;
-  cityLabel: string | null;
-
-  // Schedule (may be empty)
-  schedule: GazetteScheduleItem[];
 
   // Officers
   officers: GazetteOfficer[];

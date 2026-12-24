@@ -10,7 +10,6 @@ import type {
 } from './entryConfirmationRun';
 import {
   latestAcceptanceGenerations,
-  showRegistry,
   type AcceptanceHistoryRow,
   type ConfirmationEntry,
   type ConfirmationRecipient,
@@ -96,7 +95,7 @@ export function entry(overrides: Partial<StoredEntry> = {}): StoredEntry {
       armband: '101',
       entry_fee: 30,
       dog: { name: 'Vesper of Ridgeway', call_name: 'Vesper', breed: 'GSP', sex: 'F' },
-      class: { name: 'Novice Interior', level: 'Novice', element: 'Interior' },
+      class: { name: 'Novice Interior', level: 'Novice', element: 'Interior', section: null },
       entry_status: 'confirmed',
       deleted_at: null,
       updated_at: LONG_AGO,
@@ -292,8 +291,7 @@ export function makeDeps(args: {
       }
     },
     sleep: async () => undefined,
-    render: (data, renderShow) =>
-      renderConfirmationEmail(data, renderShow, showRegistry(renderShow)),
+    render: renderConfirmationEmail,
     send: vi.fn(async email => {
       sends.push(email);
       const result = args.sendResult?.();

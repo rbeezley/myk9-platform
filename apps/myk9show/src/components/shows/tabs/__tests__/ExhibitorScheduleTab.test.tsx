@@ -1,0 +1,89 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, userEvent } from '@/test/utils/testUtils';
+import { useLocation, useNavigate } from 'react-router-dom';
+import type { Trial } from '@/components/trials/types/trial.types';
+import { ExhibitorScheduleTab } from '../ExhibitorScheduleTab';
+
+vi.mock('@/components/shows/overview/ScheduleSummary', () => ({
+  ScheduleSummary: ({ trialZones }: { trialZones?: ReadonlyMap<string, string> }) => (
+    <div data-testid="schedule-summary" data-zones={JSON.stringify([...(trialZones ?? [])])} />
+  ),
+}));
+vi.mock('../ShowTrialsSection', () => ({
+  ShowTrialsSection: () => <div data-testid="trials" />,
+}));
+vi.mock('../schedule/ScheduleList', () => ({
+  // An input stands for the list's own search box: its value is the list's state.
+  ScheduleList: () => <input data-testid="classes" aria-label="Search classes" />,
+}));
+
+vi.mock('../schedule/useDogNamesByClass', () => ({ useDogNamesByClass: () => new Map() }));
+
+function Address() {
+  const navigate = useNavigate();
+  const { hash } = useLocation();
+  return (
+    <>
+      <output data-testid="hash">{hash}</output>
+      <button onClick={() => navigate('?tab=schedule#classes')}>Follow a classes link</button>
+    </>
+  );
+}
+
+function renderSchedule(trials: Trial[] = [], hash = '') {
+  return render(
+    <>
+      <ExhibitorScheduleTab
+        showId="show-1"
+        classes={[]}
+        trials={trials}
+        trialStats={{}}
+        hasUserEntries={false}
+        entryRows={[]}
+      />
+      <Address />
+    </>,
+    { initialRoute: `/shows/show-1?tab=schedule${hash}` }
+  );
+}
+
+describe('ExhibitorScheduleTab', () => {
+  it('opens on the classes', () => {
+    renderSchedule();
+    expect(screen.getByTestId('classes')).toBeInTheDocument();
+    expect(screen.queryByTestId('trials')).not.toBeInTheDocument();
+  });
+
+  it('shows the trials, and not the classes above them, for a link to them', () => {
+    renderSchedule([], '#trials');
+    expect(screen.getByTestId('schedule-summary')).toBeInTheDocument();
+    expect(screen.getByTestId('trials')).toBeInTheDocument();
+    expect(screen.queryByTestId('classes')).not.toBeInTheDocument();
+  });
+
+  it('goes back from the trials to the classes', async () => {
+    const user = userEvent.setup();
+    renderSchedule([], '#trials');
+    await user.click(screen.getByRole('link', { name: 'All classes' }));
+    expect(screen.getByTestId('classes')).toBeInTheDocument();
+    expect(screen.getByTestId('hash')).toHaveTextContent('#classes');
+  });
+
+  it('starts the classes over each time a link to them is followed', async () => {
+    const user = userEvent.setup();
+    renderSchedule();
+    for (let i = 0; i < 2; i++) {
+      await user.type(screen.getByRole('textbox', { name: 'Search classes' }), 'buried');
+      await user.click(screen.getByRole('button', { name: 'Follow a classes link' }));
+      expect(screen.getByRole('textbox', { name: 'Search classes' })).toHaveValue('');
+    }
+  });
+
+  it("gives the schedule each trial's zone (MYK9-3464)", () => {
+    renderSchedule([{ id: 'trial-1', timezone: 'America/Chicago' } as unknown as Trial], '#trials');
+    expect(screen.getByTestId('schedule-summary')).toHaveAttribute(
+      'data-zones',
+      JSON.stringify([['trial-1', 'America/Chicago']])
+    );
+  });
+});

@@ -132,7 +132,7 @@ test.describe('Secretary QA regression proof', () => {
     await expect(eventNumber).toHaveAttribute('required', '');
 
     // This is a Base UI Select (@base-ui/react/select), not Radix. Its options
-    // are recomputed (TrialConfigurationStep `trialTypeOptions` useMemo) when the
+    // are recomputed (TrialConfigurationStep `resolveTrialTypeOptions`) when the
     // show's `organization` hydrates from the show query and templates load — both
     // async, both landing AFTER this row mounts. A single `click({ force: true })`
     // can fire the open during one of those re-render windows; Base UI then leaves
@@ -148,8 +148,9 @@ test.describe('Secretary QA regression proof', () => {
       }
       await expect(scentWorkOptionByRole).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 15000 });
-    for (const label of ['Scent Work', 'Obedience', 'Rally', 'Obedience & Rally', 'Tracking']) {
-      await expect(page.getByRole('option', { name: label, exact: true })).toBeVisible();
+    // AKC offers only the sports that are set up (MYK9-3502).
+    for (const label of ['Agility', 'Obedience', 'Rally', 'Obedience & Rally', 'Other']) {
+      await expect(page.getByRole('option', { name: label, exact: true })).toHaveCount(0);
     }
     await expect(page.getByRole('option', { name: /scent_work/i })).toHaveCount(0);
     const scentWorkOption = page

@@ -79,14 +79,18 @@ const mockSetSmsDeliveryEnabled = vi.fn<
 const mockClearSmsConsent = vi.fn<
   (authUserId: string | undefined, preference: Record<string, unknown>) => Promise<boolean>
 >(() => Promise.resolve(true));
-const mockRequestSmsOptIn = vi.fn<
+const mockRequestSmsCode = vi.fn<
+  (phone: string, source: string) => Promise<{ status: 'code_sent'; phone: string }>
+>(() => Promise.resolve({ status: 'code_sent', phone: '+12105550142' }));
+const mockConfirmSmsCode = vi.fn<
   (
     phone: string,
-    source: string
+    source: string,
+    code: string
   ) => Promise<{ status: 'enabled'; phone: string; optInAt: string; writeToken: string }>
 >(() =>
   Promise.resolve({
-    status: 'enabled' as const,
+    status: 'enabled',
     phone: '+12105550142',
     optInAt: '2026-08-21T20:00:00.000Z',
     writeToken: '00000000-0000-4000-8000-000000000191',
@@ -111,7 +115,9 @@ vi.mock('@/features/notifications/smsPreferenceService', () => ({
     mockSetSmsDeliveryEnabled(authUserId, enabled),
   clearSmsConsent: (authUserId: string | undefined, preference: Record<string, unknown>) =>
     mockClearSmsConsent(authUserId, preference),
-  requestSmsOptIn: (phone: string, source: string) => mockRequestSmsOptIn(phone, source),
+  requestSmsCode: (phone: string, source: string) => mockRequestSmsCode(phone, source),
+  confirmSmsCode: (phone: string, source: string, code: string) =>
+    mockConfirmSmsCode(phone, source, code),
 }));
 
 // The text-message delivery option ships behind a kill switch that is OFF while
@@ -294,11 +300,59 @@ describe('NotificationSettings', () => {
       target: { value: '(210) 555-0142' },
     });
     fireEvent.click(consent);
+    fireEvent.click(screen.getByRole('button', { name: /text me a code/i }));
+    // Consent cannot be withdrawn mid-request and then confirmed anyway.
+    expect(consent).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.change(await screen.findByLabelText(/6-digit code/i), {
+      target: { value: '123456' },
+    });
+    expect(mockRequestSmsCode).toHaveBeenCalledWith('(210) 555-0142', 'account-settings');
     fireEvent.click(screen.getByRole('button', { name: /turn on text alerts/i }));
 
     await waitFor(() =>
-      expect(mockRequestSmsOptIn).toHaveBeenCalledWith('(210) 555-0142', 'account-settings')
+      expect(mockConfirmSmsCode).toHaveBeenCalledWith(
+        '(210) 555-0142',
+        'account-settings',
+        '123456'
+      )
     );
+    await waitFor(() => expect(screen.queryByLabelText(/6-digit code/i)).not.toBeInTheDocument());
+  });
+
+  it('goes back to consent when the number is edited, even if typed back', async () => {
+    render(<NotificationSettings />);
+    const input = await screen.findByLabelText(/mobile number/i);
+    fireEvent.change(input, { target: { value: '(210) 555-0142' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Text me when my dog is close/i }));
+    fireEvent.click(screen.getByRole('button', { name: /text me a code/i }));
+    await screen.findByLabelText(/6-digit code/i);
+
+    fireEvent.change(input, { target: { value: '(210) 555-014' } });
+    fireEvent.change(input, { target: { value: '(210) 555-0142' } });
+
+    expect(screen.queryByLabelText(/6-digit code/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Text me when my dog/i })).not.toBeChecked();
+  });
+
+  it('takes a code already texted without sending another', async () => {
+    render(<NotificationSettings />);
+    fireEvent.change(await screen.findByLabelText(/mobile number/i), {
+      target: { value: '(210) 555-0142' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Text me when my dog is close/i }));
+    fireEvent.click(screen.getByRole('button', { name: /i already have a code/i }));
+    fireEvent.change(screen.getByLabelText(/6-digit code/i), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: /turn on text alerts/i }));
+
+    await waitFor(() =>
+      expect(mockConfirmSmsCode).toHaveBeenCalledWith(
+        '(210) 555-0142',
+        'account-settings',
+        '123456'
+      )
+    );
+    expect(mockRequestSmsCode).not.toHaveBeenCalled();
   });
 
   it('rejects an unresolvable number before the opt-in request', async () => {
@@ -307,9 +361,9 @@ describe('NotificationSettings', () => {
       target: { value: '555-0142' },
     });
     fireEvent.click(screen.getByRole('checkbox', { name: /Text me when my dog is close/i }));
-    fireEvent.click(screen.getByRole('button', { name: /turn on text alerts/i }));
+    fireEvent.click(screen.getByRole('button', { name: /text me a code/i }));
     expect(await screen.findByText(/enter a valid mobile number/i)).toBeInTheDocument();
-    expect(mockRequestSmsOptIn).not.toHaveBeenCalled();
+    expect(mockRequestSmsCode).not.toHaveBeenCalled();
   });
 
   it('suppresses consent for a valid same-number record and disables SMS without clearing it', async () => {
@@ -735,7 +789,7 @@ describe('SMS delivery kill switch', () => {
     expect(await screen.findByRole('switch', { name: 'Text message' })).toBeInTheDocument();
     expect(screen.getByText(/one text when your dog is close to the ring/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/mobile number/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /turn on text alerts/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /text me a code/i })).toBeInTheDocument();
   });
 
   it('hides the whole text-message option when the switch is off', async () => {
@@ -752,7 +806,7 @@ describe('SMS delivery kill switch', () => {
       screen.queryByText(/one text when your dog is close to the ring/i)
     ).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/mobile number/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /turn on text alerts/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /text me a code/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/msg & data rates may apply/i)).not.toBeInTheDocument();
   });
 

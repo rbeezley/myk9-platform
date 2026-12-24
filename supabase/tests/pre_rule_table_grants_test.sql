@@ -193,6 +193,7 @@ BEGIN
     -- MYK9-1472: no DELETE; hard_delete_show is the only permanent path.
     ('shows','SELECT,INSERT,UPDATE','SELECT','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('sms_opt_in_attempts','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
+    ('sms_opt_in_codes','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('sms_proximity_sends','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('sport_class_rules','SELECT,INSERT,UPDATE,DELETE','SELECT','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('sport_templates','SELECT,INSERT,UPDATE,DELETE','SELECT','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
@@ -301,7 +302,7 @@ BEGIN
       'show_lifecycle_email_job_requests','show_lifecycle_email_jobs','show_lifecycle_email_steps','show_message_threads',
       'show_messages','show_money_locks','show_officials','show_passcodes','show_payments','show_payouts',
       'show_templates',
-      'show_visibility_settings','shows','sms_opt_in_attempts','sms_proximity_sends','sport_class_rules','sport_templates',
+      'show_visibility_settings','shows','sms_opt_in_attempts','sms_opt_in_codes','sms_proximity_sends','sport_class_rules','sport_templates',
       'sport_titles',
       'stripe_customers','stripe_order_refunds','stripe_orders','stripe_subscriptions',
       'subscription_entitlement_grants','support_ticket_messages','support_tickets',

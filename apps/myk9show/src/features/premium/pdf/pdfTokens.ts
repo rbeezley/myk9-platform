@@ -36,7 +36,7 @@ export interface StyleTokens {
     | 'engraved';
   // Body layout: drives template body branching. Phase 1 only emits 'standard';
   // future phases switch to the alternative layouts.
-  bodyLayout: 'standard' | 'poster' | 'gazette' | 'fieldguide';
+  bodyLayout: 'standard' | 'poster' | 'fieldguide';
 }
 
 // MYK9-3400: the public Monogram page's faces and colors. Also the fallback for an unknown style.
@@ -114,14 +114,15 @@ export const STYLE_TOKENS: Record<PremiumStyle, StyleTokens> = {
     displayFont: 'Playfair Display',
     bodyFont: 'Source Serif 4',
     boldWeight: 700,
-    accentColor: '#6b4f3a', // Sepia
-    secondaryColor: '#2a2520', // Newsprint ink
+    // MYK9-3402: ink for rules and headings, brown for labels, as the public Gazette page.
+    accentColor: '#2a2520', // Newsprint ink
+    secondaryColor: '#5e4330', // Sepia
     surfaceColor: '#f7f1e3', // Ivory newsprint
     textColor: '#2a2520',
     pagePadding: 56,
     bodyFontSize: 10,
     coverStyle: 'masthead',
-    bodyLayout: 'gazette',
+    bodyLayout: 'standard',
   },
   fieldGuide: {
     // MYK9-3399: the public Field Guide page's faces and colors.

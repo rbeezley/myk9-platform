@@ -49,7 +49,7 @@ function renderFields(
 }
 
 const save = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole('button', { name: 'Save Changes' }));
+  user.click(screen.getByRole('button', { name: 'Save changes' }));
 
 // A submenu parks pointer-events: none on its parent while open, which user-event would refuse.
 const statusUser = () => userEvent.setup({ pointerEventsCheck: 0 });

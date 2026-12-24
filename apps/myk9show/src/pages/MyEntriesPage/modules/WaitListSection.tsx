@@ -132,8 +132,8 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
                         )}
                         {payable && (
                           <p className="mt-1 text-sm text-muted-foreground">
-                            Review price and pay, or decline, under Needs your attention at the top
-                            of this page.
+                            Review price and pay, or decline, under Needs your attention near the
+                            top of this page.
                           </p>
                         )}
                         {displayState === 'checking' && (

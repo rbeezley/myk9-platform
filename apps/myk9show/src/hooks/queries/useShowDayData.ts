@@ -90,7 +90,9 @@ export function buildClassProgressMap(progressRows: RingProgressRow[]): Map<stri
       progress.currentDogInRing = row.dog.call_name;
     }
 
-    if (row.is_scored && row.scoring_completed_at) {
+    // MYK9-3440: count on is_scored alone. The scoring time is withheld from
+    // exhibitors until class times are released.
+    if (row.is_scored) {
       progress.scoredCount++;
     }
   }

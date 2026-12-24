@@ -35,6 +35,8 @@ import type {
 import { msToDisplay } from '@/lib/timeUtils';
 import { buildPlacementData } from './PlacementCalculator.helpers';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
+import { buildCsvContent } from '@/utils/csvEscape';
+import { downloadCsv } from '@/utils/downloadCsv';
 
 export interface PlacementCalculatorProps {
   entries: ScentWorkEntry[];
@@ -89,27 +91,29 @@ export function PlacementCalculator({
 
   // Export placements to CSV
   const exportPlacements = useCallback(() => {
-    const csvData = [
-      ['Placement', 'Armband', 'Dog Name', 'Handler', 'Time', 'Faults', 'Qualification'],
-      ...displayData.map(entry => [
-        entry.placement || '',
-        entry.armband,
-        entry.dogName,
-        entry.handlerName,
-        entry.searchTime > 0 ? msToDisplay(entry.searchTime, 'hundredths') : '',
-        entry.faults,
-        entry.qualification,
-      ]),
+    const headers = [
+      'Placement',
+      'Armband',
+      'Dog Name',
+      'Handler',
+      'Time',
+      'Faults',
+      'Qualification',
     ];
+    const rows = displayData.map(entry => [
+      entry.placement || '',
+      entry.armband,
+      entry.dogName,
+      entry.handlerName,
+      entry.searchTime > 0 ? msToDisplay(entry.searchTime, 'hundredths') : '',
+      entry.faults,
+      entry.qualification,
+    ]);
 
-    const csvContent = csvData.map(row => row.join(',')).join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `placements-${classConfig.element}-${classConfig.level}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(
+      `placements-${classConfig.element}-${classConfig.level}.csv`,
+      buildCsvContent(headers, rows)
+    );
   }, [displayData, classConfig]);
 
   // Render placement badge

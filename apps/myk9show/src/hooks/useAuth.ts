@@ -11,6 +11,10 @@ import { clearOwnerNameCache } from '@/services/database/dogs/ownerNameCache';
 import { clearJudgeListCopy } from '@/features/judges/judgeListDeviceCopy';
 import { clearShowWaiverCopies } from '@/features/waivers/knownShowWaivers';
 import { replicatedClassesTable } from '@/services/replication';
+import {
+  deleteDevicePushRow,
+  dropSignedOutDevicePush,
+} from '@/services/notifications/releaseDevicePush';
 import { ringsideClaimMatchesUser } from '@/features/at-show/ringsideClaimCache';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import { bumpSignOutGeneration, setRedactionPending } from '@/store/userStoreContactRedaction';
@@ -387,6 +391,8 @@ export function useAuth() {
    * @throws {AuthError} If sign out fails
    */
   const signOut = useCallback(async (returnTo?: string) => {
+    // MYK9-3447: first, because deleting this device's row needs the session.
+    await deleteDevicePushRow();
     const { error: globalError } = await supabase.auth.signOut();
     if (globalError) {
       // supabase-js 2.119+ keeps the session when the server request fails (offline, 5xx).
@@ -400,6 +406,7 @@ export function useAuth() {
         }
       }
     }
+    await dropSignedOutDevicePush();
     await replicatedClassesTable.clearCachedHideCounts();
     // Appearance cache holds the signed-out user's per-user preferences;
     // clear it so the next user on this browser doesn't inherit them.

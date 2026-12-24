@@ -1,16 +1,37 @@
-import React, { useMemo, type MutableRefObject } from 'react';
-import { onlineManager } from '@tanstack/react-query';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { DogEditPanel } from '@/components/panels/edit/DogEditPanel';
 import { UserEditPanel } from '@/components/panels/edit/UserEditPanel';
 import { PanelSaveHandledError } from '@/components/panels/edit/panelSaveErrors';
 import { convertDogToDogInput } from '@/components/dogs/DogDetailsMain/utils';
 import { buildUserEditSavePayload } from '@/components/users/UserDetails/userEditSavePayload';
+import { EditRegistrationPanel } from '@/components/dogs/DogDetails/Registrations/EditRegistrationPanel';
+import {
+  toDbRegistration,
+  useRegistrationFormSaves,
+} from '@/components/dogs/DogDetails/Registrations/useRegistrationFormSaves';
+import { EDIT_REGISTRATION_ATTR } from '@/components/dogs/registrationAttrs';
+import type { RegistrationFormData } from '@/components/dogs/registrationForm';
+import type { AddDogSubMode } from '@/components/panels/edit/AddDogPanel/types';
+import type { EditableRegistrationRow } from '@/components/panels/edit/DogEditPanel.types';
+import { usePanelModeFocus } from '@/components/panels/usePanelModeFocus';
+import { useDogRegistrationManagement } from '@/hooks/queries/useRegistrationsDatabase';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useUpdateUserMutation } from '@/hooks/queries/useUsersQuery';
 import { notifications } from '@/lib/notifications';
+import { queryKeys } from '@/lib/queryClient';
+import type { RegistrationsForDog } from '@/services/database/registrations/replicaReads';
 import { UserRole } from '@/types/auth-types';
 import type { Dog, User } from '@/types/dog-types';
 import type { User as PersonRecord } from '@/types/user-types';
+import { withSavedRegistration } from './withSavedRegistration';
 
 interface EditFormProps<T> {
   /** The record as the flow holds it: saved already, with its real id. */
@@ -26,14 +47,86 @@ interface EditFormProps<T> {
  * panel the dog page uses, inline in the one slide-out, saving through the same
  * `updateDog` against the dog's own id. Never the create form: the dog stays in
  * the flow's selection through Cancel and through a refused save.
+ *
+ * A registered name is corrected with the dog page's own Edit Registration form
+ * (MYK9-3536), shown in place of Edit Dog, which stays mounted so what was typed
+ * there survives. That edit needs a connection, as it does on the dog page.
  */
-export const QuickCreateDogEdit: React.FC<EditFormProps<Dog>> = ({
-  record: dog,
-  onSaved,
-  onClose,
-  closeRequestRef,
-}) => {
+export const QuickCreateDogEdit: React.FC<
+  EditFormProps<Dog> & { onSubModeChange: (subMode: AddDogSubMode) => void }
+> = ({ record: dog, onSaved, onClose, closeRequestRef, onSubModeChange }) => {
   const { updateDog } = useDogStoreCompat();
+  const queryClient = useQueryClient();
+  const { registrations, createRegistration, updateRegistration } = useDogRegistrationManagement(
+    dog.id
+  );
+  const { handleUpdate } = useRegistrationFormSaves({ createRegistration, updateRegistration });
+  const [editing, setEditing] = useState<EditableRegistrationRow | null>(null);
+  const dogCloseRef = useRef<(() => void) | null>(null);
+  const registrationCloseRef = useRef<(() => void) | null>(null);
+  const dogFormRef = useRef<HTMLDivElement>(null);
+  const registrationFormRef = useRef<HTMLDivElement>(null);
+  const lastEditedIdRef = useRef<string | null>(null);
+
+  const openRegistration = useCallback(
+    (row: EditableRegistrationRow) => {
+      lastEditedIdRef.current = row.id;
+      setEditing(row);
+      onSubModeChange('registration-edit');
+    },
+    [onSubModeChange]
+  );
+  const leaveRegistration = useCallback(() => {
+    setEditing(null);
+    onSubModeChange('dog');
+  }, [onSubModeChange]);
+
+  // The host's Back / Escape / X asks whichever form is showing, so each raises its
+  // own discard prompt.
+  const inRegistration = editing !== null;
+  useEffect(() => {
+    closeRequestRef.current = () =>
+      (inRegistration ? registrationCloseRef : dogCloseRef).current?.();
+    return () => {
+      closeRequestRef.current = null;
+    };
+  }, [closeRequestRef, inRegistration]);
+
+  const returnTarget = useCallback(
+    () =>
+      dogFormRef.current?.querySelector<HTMLElement>(
+        `[${EDIT_REGISTRATION_ATTR}="${lastEditedIdRef.current}"]`
+      ) ?? dogFormRef.current,
+    []
+  );
+  usePanelModeFocus<AddDogSubMode>({
+    mode: inRegistration ? 'registration-edit' : 'dog',
+    home: 'dog',
+    formRef: registrationFormRef,
+    returnTarget,
+  });
+
+  const registrationEditing = useMemo(
+    () => ({ rows: registrations ?? [], onEdit: openRegistration }),
+    [registrations, openRegistration]
+  );
+
+  const saveRegistration = async (data: RegistrationFormData) => {
+    await handleUpdate(data);
+    // The read refreshes a moment later. Until it does, the row must not offer the old
+    // values back: saving them again would undo the correction.
+    queryClient.setQueryData<RegistrationsForDog>(
+      queryKeys.registrationsByDog(dog.id),
+      read =>
+        read && {
+          ...read,
+          rows: read.rows.map(row =>
+            row.id === data.id ? ({ ...row, ...toDbRegistration(data) } as typeof row) : row
+          ),
+        }
+    );
+    onSaved(withSavedRegistration(dog, data, editing?.organization ?? data.organization));
+  };
 
   const handleSave = async (data: Partial<Dog>) => {
     // The registrations card is read-only, so they are not sent: updateDog would
@@ -50,20 +143,48 @@ export const QuickCreateDogEdit: React.FC<EditFormProps<Dog>> = ({
     const edited = Object.fromEntries(
       Object.entries(data).filter(([, value]) => value !== undefined)
     ) as Partial<Dog>;
+    // The form's registrations are the ones it opened with; a name corrected since must stand.
+    delete edited.registrations;
     onSaved({ ...dog, ...edited });
   };
 
   return (
-    <DogEditPanel
-      open
-      onClose={onClose}
-      dogId={dog.id}
-      dogName={dog.callName || dog.name}
-      initialDogData={dog}
-      onSave={handleSave}
-      variant="inline"
-      closeRequestRef={closeRequestRef}
-    />
+    <>
+      <div
+        ref={dogFormRef}
+        tabIndex={-1}
+        hidden={inRegistration}
+        inert={inRegistration}
+        className="h-full outline-none"
+      >
+        <DogEditPanel
+          open
+          onClose={onClose}
+          dogId={dog.id}
+          dogName={dog.callName || dog.name}
+          initialDogData={dog}
+          onSave={handleSave}
+          variant="inline"
+          closeRequestRef={dogCloseRef}
+          registrationEditing={registrationEditing}
+        />
+      </div>
+      {editing && (
+        <div ref={registrationFormRef} tabIndex={-1} className="h-full outline-none">
+          <EditRegistrationPanel
+            open
+            variant="inline"
+            closeRequestRef={registrationCloseRef}
+            onClose={leaveRegistration}
+            onSave={saveRegistration}
+            registration={
+              editing as React.ComponentProps<typeof EditRegistrationPanel>['registration']
+            }
+            dogName={dog.callName}
+          />
+        </div>
+      )}
+    </>
   );
 };
 

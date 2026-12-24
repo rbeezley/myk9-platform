@@ -1,6 +1,7 @@
 import { render, screen } from '@/test/utils/testUtils';
 import { ExhibitorStateCard } from '../ExhibitorStateCard';
 import type { Show } from '@/types/show-types';
+import { formatEntryDate } from '@/lib/format/dates';
 
 const show = {
   id: 'show-1',
@@ -27,7 +28,8 @@ describe('ExhibitorStateCard', () => {
   it('before the show says how long, when entries close and the way there', () => {
     vi.setSystemTime(new Date('2026-11-01T12:00:00Z'));
     renderCard();
-    expect(screen.getByText(/Entries close/)).toBeInTheDocument();
+    expect(screen.getByText('In 20 days')).toBeInTheDocument();
+    expect(screen.getByText(`Entries close ${formatEntryDate('2026-11-14')}`)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /directions/i })).toBeInTheDocument();
   });
 

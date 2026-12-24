@@ -33,7 +33,7 @@ import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { ClubNumbersCard } from './ClubEditPanel/ClubNumbersCard';
 import type { ClubNumbersDraft } from './ClubEditPanel/useClubNumbersDraft';
 import { useClubPanelSave } from './ClubEditPanel/useClubPanelSave';
-import { shrinkImageFile } from '@/utils/shrinkImage';
+import { usePhotoPick } from '@/hooks/usePhotoPick';
 
 const VenueProfilesSection = onDemandOnline('VenueProfilesSection', () =>
   import('./ClubEditPanel/VenueProfilesSection').then(module => module.VenueProfilesSection)
@@ -96,15 +96,8 @@ const ClubEditForm: React.FC<{
     [form]
   );
 
-  // Handle file upload (shared logic for drag & drop and file input)
-  const handleFileUpload = useCallback((file: File) => {
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const result = ev.target?.result as string;
-      setPreviewImage(result);
-    };
-    void shrinkImageFile(file, 'logo').then(photo => reader.readAsDataURL(photo));
-  }, []);
+  // Shared by drag & drop and the file input
+  const handleFileUpload = usePhotoPick('logo', isPhotoModalOpen, setPreviewImage);
 
   // Drag & drop handlers
   const handleDragOver = useCallback((e: React.DragEvent) => {

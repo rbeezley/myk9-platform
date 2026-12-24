@@ -69,7 +69,8 @@ export async function shrinkImageFile(file: File, kind: ImageKind): Promise<File
     bitmap.close();
 
     const blob = await encode(canvas, ctx, file.type);
-    if (!blob || (scale === 1 && blob.size >= file.size)) return file;
+    // A see-through picture re-encoded as PNG can come out bigger than it went in.
+    if (!blob || blob.size >= file.size) return file;
 
     const stem = file.name.replace(/\.[^.]*$/, '') || 'photo';
     const extension = blob.type === 'image/png' ? 'png' : 'jpg';

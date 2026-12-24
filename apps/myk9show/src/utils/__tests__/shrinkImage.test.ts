@@ -96,3 +96,26 @@ describe('shrinkImageFile', () => {
     expect(await shrinkImageFile(file, 'cover')).toBe(file);
   });
 });
+
+describe('shrinkImageFile when re-encoding does not help', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the original rather than a bigger PNG, even when it would scale down', async () => {
+    stubBitmap(3000, 3000);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage,
+      getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, 0]) }),
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => {
+      const blob = new Blob(['y'], { type: 'image/png' });
+      Object.defineProperty(blob, 'size', { value: 2_000_000 });
+      done(blob);
+    });
+    const file = fileOf('art.webp', 'image/webp', 500_000);
+
+    expect(await shrinkImageFile(file, 'cover')).toBe(file);
+  });
+});

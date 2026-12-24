@@ -80,6 +80,7 @@ export function useAddDogForm({ open, form, onOpenRegistration }: UseAddDogFormO
     }
     const reader = new FileReader();
     activeReaderRef.current = reader;
+    setPhotoPreview(null);
     reader.onload = ev => {
       if (activeReaderRef.current !== reader) return;
       const result = ev.target?.result;
@@ -158,6 +159,8 @@ export function useAddDogForm({ open, form, onOpenRegistration }: UseAddDogFormO
   };
 
   const handlePhotoSave = (preview: string | null) => {
+    // A pick still shrinking must not land in the closed dialog.
+    activeReaderRef.current = null;
     if (preview && form) {
       form.setValue('imageUrl', preview);
     }

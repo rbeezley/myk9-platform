@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3463",
-  "kb": 5,
-  "reason": "The new exhibitor Schedule replaces the old Classes view (+0.5 KB), and step 3 adds the card before a show and the default tab (1.8 KB measured on 2026-12-24: 13,086.2 KB against 13,084.4 KB for main's source). The rest covers CI building larger than a local build."
+  "kb": 7,
+  "reason": "The new exhibitor Schedule replaces the old Classes view (+0.5 KB), and step 3 adds the card before a show and the default tab (1.8 KB measured on 2026-12-24: 13,086.2 KB against 13,084.4 KB for main's source). The rest covers CI building larger than a local build. Raised by 2 KB when main at 14d74bf0 built at 13,134.3 of 13,134.2 KB after step 4 and the merges beside it."
 }

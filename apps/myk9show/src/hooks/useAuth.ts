@@ -230,9 +230,6 @@ export function useAuth() {
         void import('@/services/database/users/signOutPeopleRedaction')
           .then(m => m.redactPeopleContactsOnDevice())
           .catch(error => console.error('Could not remove saved contact details:', error));
-        void import('@/store/wizardStore.owner')
-          .then(m => m.redactWizardDraftContacts())
-          .catch(error => console.error('Could not remove contacts from the show draft:', error));
         clearAllRbacWarmTokens();
         useRingsideGrantStore.getState().clearGrant();
       }

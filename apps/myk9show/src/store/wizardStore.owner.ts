@@ -1,4 +1,4 @@
-import { useWizardStore, type WizardState } from './wizardStore';
+import { useWizardStore } from './wizardStore';
 
 /**
  * MYK9-3511: the new-show draft is saved on the device, and more than one account can use one
@@ -19,54 +19,14 @@ export function claimWizardDraft(userId: string): void {
   if (useWizardStore.getState().ownerId !== userId) resetForOwner(userId);
 }
 
-type JudgeDetails = WizardState['judgeDetails'];
-
-// Absent when no device storage could be opened.
-const persistApi = () => (useWizardStore as { persist?: typeof useWizardStore.persist }).persist;
-
-let reading: Promise<void> | undefined;
-
-/** A read still in flight would otherwise land after a change here and undo it. */
-async function draftSettled(): Promise<void> {
-  const persist = persistApi();
-  if (!persist || persist.hasHydrated()) return;
-  reading ??= Promise.resolve(persist.rehydrate()).finally(() => {
-    reading = undefined;
-  });
-  await reading;
-}
-
-/** Removes the draft from this device (the Sign out action). */
+/** Removes the draft from this device (sign-out). */
 export async function clearWizardDraft(): Promise<void> {
-  await draftSettled();
+  // Absent when no device storage could be opened.
+  const persist = (useWizardStore as { persist?: typeof useWizardStore.persist }).persist;
+  // A read still in flight would otherwise land after the reset and bring the draft back.
+  if (persist && !persist.hasHydrated()) await persist.rehydrate();
   resetForOwner(null);
   // After the reset: this also drops the debounced write the reset queued.
-  const { storage, name } = persistApi()?.getOptions() ?? {};
+  const { storage, name } = persist?.getOptions() ?? {};
   if (storage && name) await storage.removeItem(name);
-}
-
-const hasContacts = (judges: JudgeDetails) =>
-  Object.values(judges).some(judge => judge.email || judge.phone);
-
-const withoutContacts = (judges: JudgeDetails): JudgeDetails =>
-  Object.fromEntries(
-    Object.entries(judges).map(([id, judge]) => [id, { ...judge, email: '', phone: '' }])
-  );
-
-/**
- * For any sign-out, including an expired session or another tab's: judges' email and phone
- * leave the draft, as they leave the saved people (MYK9-2255). The rest stays for its owner.
- */
-export async function redactWizardDraftContacts(): Promise<void> {
-  await draftSettled();
-  const { judgeDetails, parkedCreateDraft } = useWizardStore.getState();
-  const parked = parkedCreateDraft?.judgeDetails ?? {};
-  if (!hasContacts(judgeDetails) && !hasContacts(parked)) return;
-  useWizardStore.setState({
-    judgeDetails: withoutContacts(judgeDetails),
-    parkedCreateDraft: parkedCreateDraft && {
-      ...parkedCreateDraft,
-      judgeDetails: withoutContacts(parked),
-    },
-  });
 }

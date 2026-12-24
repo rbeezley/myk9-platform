@@ -6,7 +6,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { useWizardStore } from '@/store/wizardStore';
-import { clearWizardDraft, redactWizardDraftContacts } from '@/store/wizardStore.owner';
+import { clearWizardDraft } from '@/store/wizardStore.owner';
+import { WIZARD_PERSIST_DEBOUNCE_MS } from '@/store/wizardStorage';
+import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import ShowCreationWizardPage from '../ShowCreationWizardPage';
 
 const auth = vi.hoisted(() => ({ userId: 'account-a' }));
@@ -33,7 +35,20 @@ vi.mock('react-router-dom', async () => ({
 const RESUME = 'Picking up where you left off';
 const STORAGE_KEY = 'myk9show-wizard-storage';
 
+// The stored session every tab shares; the draft is written only while it names the owner.
+function signInOnDevice(userId: string) {
+  localStorage.setItem(
+    deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''),
+    JSON.stringify({
+      refresh_token: 'token',
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: { id: userId },
+    })
+  );
+}
+
 function saveDraftAs(ownerId: string | null) {
+  if (ownerId) signInOnDevice(ownerId);
   useWizardStore.setState({ ownerId });
   useWizardStore.getState().updateShowData({ name: 'Spring Trial (A)' });
   useWizardStore.getState().setDirty(false);
@@ -80,25 +95,28 @@ describe('ShowCreationWizardPage — whose draft it is', () => {
     expect(useWizardStore.getState().parkedCreateDraft).toBeNull();
   });
 
-  it('any sign-out takes judge contacts off the device and keeps the rest', async () => {
+  it("never writes judges' email or phone to the device", async () => {
     saveDraftAs('account-a');
-    const judge = { name: 'Pat Judge', email: 'pat@example.test', phone: '555-0100' };
-    useWizardStore.getState().addJudgeToShow('judge-1', judge);
-    const { show } = useWizardStore.getState();
-    useWizardStore.getState().loadEditDraft({
-      show: { ...show, name: 'Existing' },
-      judgeDetails: { 'judge-2': judge },
-    });
+    useWizardStore
+      .getState()
+      .addJudgeToShow('judge-1', { name: 'Pat Judge', email: 'pat@x.test', phone: '555-0100' });
 
-    await redactWizardDraftContacts();
-
-    const state = useWizardStore.getState();
-    const redacted = { name: 'Pat Judge', email: '', phone: '' };
-    expect(state.judgeDetails['judge-2']).toEqual(redacted);
-    expect(state.parkedCreateDraft?.judgeDetails['judge-1']).toEqual(redacted);
     await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Pat Judge'));
-    expect(localStorage.getItem(STORAGE_KEY)).toContain('Spring Trial (A)');
+    expect(localStorage.getItem(STORAGE_KEY)).not.toContain('pat@x.test');
     expect(localStorage.getItem(STORAGE_KEY)).not.toContain('555-0100');
+  });
+
+  it('a tab left open cannot write the draft back after sign-out', async () => {
+    saveDraftAs('account-a');
+    await clearWizardDraft();
+    localStorage.removeItem(deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''));
+
+    // The other tab still holds account A's draft in memory and writes it.
+    useWizardStore.setState({ ownerId: 'account-a' });
+    useWizardStore.getState().updateShowData({ name: 'Stale Trial' });
+    await new Promise(resolve => setTimeout(resolve, WIZARD_PERSIST_DEBOUNCE_MS * 2));
+
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
   it('sign-out removes the draft from the device and from memory', async () => {

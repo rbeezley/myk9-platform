@@ -1,6 +1,7 @@
 import { createJSONStorage, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import { getOptimalStorage } from '@/services/database/storage-adapter';
 import { logger } from '@/services/LoggingService';
+import { readPersistedAuthUser } from '@/hooks/authSessionUser';
 
 /** Trailing window for coalescing wizard draft writes (typing in a text field). */
 export const WIZARD_PERSIST_DEBOUNCE_MS = 300;
@@ -26,7 +27,8 @@ export interface DebouncedPersistStorage<S> extends PersistStorage<S> {
  */
 export function createDebouncedPersistStorage<S>(
   inner: PersistStorage<S>,
-  delayMs: number = WIZARD_PERSIST_DEBOUNCE_MS
+  delayMs: number = WIZARD_PERSIST_DEBOUNCE_MS,
+  mayWrite: (value: StorageValue<S>) => boolean = () => true
 ): DebouncedPersistStorage<S> {
   const pending = new Map<string, StorageValue<S>>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -44,6 +46,7 @@ export function createDebouncedPersistStorage<S>(
     const value = pending.get(name);
     if (value === undefined) return;
     pending.delete(name);
+    if (!mayWrite(value)) return;
     try {
       await inner.setItem(name, value);
     } catch (error) {
@@ -90,8 +93,20 @@ export function createDebouncedPersistStorage<S>(
   };
 }
 
+/**
+ * MYK9-3511: an account's draft is written only while that account is signed in on this device,
+ * so a tab left open cannot put it back after sign-out, or write over the next account's. The
+ * signed-in account is read from storage, which every tab shares, at the moment of the write.
+ */
+function ownerIsSignedIn<S>({ state }: StorageValue<S>): boolean {
+  const ownerId = (state as { ownerId?: string | null } | null)?.ownerId;
+  return !ownerId || readPersistedAuthUser()?.id === ownerId;
+}
+
 /** The wizard store's persist storage: optimal backend (IndexedDB/localStorage), debounced writes. */
 export function createWizardPersistStorage<S>(): DebouncedPersistStorage<S> | undefined {
   const base = createJSONStorage<S>(() => getOptimalStorage('wizard'));
-  return base ? createDebouncedPersistStorage(base) : undefined;
+  return base
+    ? createDebouncedPersistStorage(base, WIZARD_PERSIST_DEBOUNCE_MS, ownerIsSignedIn)
+    : undefined;
 }

@@ -20,6 +20,16 @@ export type PersistedWizardDraft = Pick<
   | 'cloneSourceShowId'
 >;
 
+/**
+ * Judges' email and phone are never written to this device (MYK9-3511): the new-show save does
+ * not send them, so a resumed draft has no use for them, and nothing has to remove them later.
+ */
+function withoutContacts(judges: WizardState['judgeDetails']): WizardState['judgeDetails'] {
+  return Object.fromEntries(
+    Object.entries(judges).map(([id, judge]) => [id, { ...judge, email: '', phone: '' }])
+  );
+}
+
 export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
   return {
     ownerId: state.ownerId ?? null,
@@ -31,7 +41,7 @@ export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
     judgeAssignments: state.judgeAssignments,
     judgeDayLimits: state.judgeDayLimits,
     entryAcceptance: state.entryAcceptance,
-    judgeDetails: state.judgeDetails,
+    judgeDetails: withoutContacts(state.judgeDetails),
     // Kept with the draft it describes: a draft restored without it could only
     // add judges, never remove them.
     editBaselineJudgeIds: state.editBaselineJudgeIds,

@@ -150,6 +150,7 @@ function renderPanel(
 describe('TodayPanel (MYK9-3294)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useIsOnline).mockReturnValue(true);
     preFavoriteShow.mockResolvedValue(true);
     onCheckIn.mockResolvedValue(true);
     vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
@@ -262,6 +263,52 @@ describe('TodayPanel (MYK9-3294)', () => {
   describe('check-in (part 2)', () => {
     const container = classRow('c1', 'Container Novice A');
     const interior = classRow('c2', 'Interior Novice A');
+
+    it('greys every check-in control offline, class rows included, and sends nothing', () => {
+      vi.mocked(useIsOnline).mockReturnValue(false);
+      const exterior = classRow('c3', 'Exterior Novice A');
+      const willow = todayDog('Willow', [container, interior, exterior]);
+      renderPanel(
+        model({
+          shows: [{ ...heartland, dogs: [willow] }],
+          next: run({ rowKind: 'check-in-available', cls: container }),
+          later: [
+            run({
+              key: 'e2',
+              className: 'Interior Novice A',
+              startTime: '1:00 PM',
+              rowKind: 'check-in-available',
+              cls: interior,
+            }),
+          ],
+          untimed: [
+            run({
+              key: 'e3',
+              className: 'Exterior Novice A',
+              startTime: undefined,
+              rowKind: 'check-in-available',
+              cls: exterior,
+            }),
+          ],
+        })
+      );
+
+      const controls = screen.getAllByRole('button', { name: /^Check in/ });
+      expect(
+        controls.map(button => button.getAttribute('aria-label') ?? button.textContent)
+      ).toEqual(
+        expect.arrayContaining([
+          'Check in for this class: Willow, Container Novice A',
+          'Check in Willow for Interior Novice A',
+          'Check in Willow for Exterior Novice A',
+        ])
+      );
+      for (const button of controls) {
+        expect(button).toBeDisabled();
+        fireEvent.click(button);
+      }
+      expect(onCheckIn).not.toHaveBeenCalled();
+    });
 
     it("offers the next dog's day check-in and writes exactly its open classes", async () => {
       const willow = todayDog('Willow', [container, interior]);
@@ -494,6 +541,7 @@ describe('TodayPanel (MYK9-3294)', () => {
 describe('TodayPanel live call (MYK9-3365, MYK9-3433)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useIsOnline).mockReturnValue(true);
     vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
     vi.mocked(useMyShowJudges).mockReturnValue({});
     vi.mocked(useIsOnline).mockReturnValue(true);
@@ -642,6 +690,7 @@ describe('TodayPanel live call (MYK9-3365, MYK9-3433)', () => {
 describe('TodayPanel call age (MYK9-3433)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useIsOnline).mockReturnValue(true);
     vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
     vi.mocked(useMyShowJudges).mockReturnValue({});
     vi.mocked(useIsOnline).mockReturnValue(true);
@@ -749,6 +798,7 @@ describe('TodayPanel call age (MYK9-3433)', () => {
 describe('TodayPanel body (MYK9-3433)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useIsOnline).mockReturnValue(true);
     vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
     vi.mocked(useMyShowJudges).mockReturnValue({});
     vi.mocked(useIsOnline).mockReturnValue(true);

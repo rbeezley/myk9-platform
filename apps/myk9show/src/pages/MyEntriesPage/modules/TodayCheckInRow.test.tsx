@@ -2,12 +2,15 @@
  * The Today panel's check-in row (MYK9-3433, Version D): one "Check in <dog>" button per dog
  * with classes open, "<dog> checked in" for a dog that is done, and greyed buttons offline.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@/test/utils/testUtils';
 import type { MyShowClass, MyShowDog } from './groupEntriesByShow';
 import type { TodayDog, TodayShow } from './myShowsToday';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { DayCheckInActions } from './TodayCheckInControls';
 import type { TodayCheckInState } from './useTodayCheckIn';
+
+vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: vi.fn(() => true) }));
 
 function cls(id: string): MyShowClass {
   return { id, name: `Class ${id}` } as unknown as MyShowClass;
@@ -49,6 +52,10 @@ const willow = dog('Willow', [], {
 });
 
 describe('Today check-in row (MYK9-3433)', () => {
+  beforeEach(() => {
+    vi.mocked(useIsOnline).mockReturnValue(true);
+  });
+
   it('names each dog on its button and says which dogs are done', () => {
     render(<DayCheckInActions show={show([ranger, willow])} multi={false} state={state()} />);
 
@@ -81,15 +88,9 @@ describe('Today check-in row (MYK9-3433)', () => {
   });
 
   it('greys every button offline and says nothing has been sent', () => {
+    vi.mocked(useIsOnline).mockReturnValue(false);
     const juni = dog('Juni', [cls('j1')]);
-    render(
-      <DayCheckInActions
-        show={show([ranger, juni, willow])}
-        multi={false}
-        state={state()}
-        isOnline={false}
-      />
-    );
+    render(<DayCheckInActions show={show([ranger, juni, willow])} multi={false} state={state()} />);
 
     expect(screen.getByRole('button', { name: /Check in Ranger/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Check in Juni/ })).toBeDisabled();
@@ -101,9 +102,8 @@ describe('Today check-in row (MYK9-3433)', () => {
   });
 
   it('says nothing about a signal when every dog is already checked in', () => {
-    render(
-      <DayCheckInActions show={show([willow])} multi={false} state={state()} isOnline={false} />
-    );
+    vi.mocked(useIsOnline).mockReturnValue(false);
+    render(<DayCheckInActions show={show([willow])} multi={false} state={state()} />);
 
     expect(screen.queryByText(/needs a signal/)).not.toBeInTheDocument();
   });

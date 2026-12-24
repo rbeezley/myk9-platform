@@ -14,6 +14,7 @@
 
 import { Check, ClipboardCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { classRowStatusText } from './classRowStatusText';
 import {
   joinNames,
@@ -23,6 +24,15 @@ import {
   type TodayShow,
 } from './myShowsToday';
 import { retryClasses, type TodayCheckInState } from './useTodayCheckIn';
+
+/**
+ * INTENT: one lock for every check-in control in Today. Self check-in is online only, so offline
+ * every button is greyed and nothing is sent; while a check-in saves, no second one starts.
+ */
+function useCheckInLocked(state: TodayCheckInState): boolean {
+  const isOnline = useIsOnline();
+  return state.busy.size > 0 || !isOnline;
+}
 
 /** The class's own control: Check in when it is open, else the row's state word. */
 export function RunCheckInControl({
@@ -36,13 +46,14 @@ export function RunCheckInControl({
   state: TodayCheckInState;
   label?: string;
 }) {
+  const locked = useCheckInLocked(state);
   if (run.rowKind === 'check-in-available' && dog) {
     return (
       <Button
         type="button"
         variant="outline"
         size="touch"
-        disabled={state.busy.size > 0}
+        disabled={locked}
         aria-label={
           label === 'Check in'
             ? `Check in ${run.dogName} for ${run.className}`
@@ -100,16 +111,8 @@ function DogStatus({ dog, state }: { dog: TodayDog; state: TodayCheckInState }) 
 }
 
 /** The dog's place in the row: its button, its retry, or "Willow checked in". */
-function DogCheckInButton({
-  dog,
-  state,
-  isOnline,
-}: {
-  dog: TodayDog;
-  state: TodayCheckInState;
-  isOnline: boolean;
-}) {
-  const busy = state.busy.size > 0 || !isOnline;
+function DogCheckInButton({ dog, state }: { dog: TodayDog; state: TodayCheckInState }) {
+  const busy = useCheckInLocked(state);
   const retry = retryClasses(dog, state);
   if (retry.length > 0) {
     const retryNames = joinNames(retry.map(cls => todayClassLabel(cls, dog.dog)));
@@ -162,13 +165,13 @@ export function DayCheckInActions({
   show,
   multi,
   state,
-  isOnline = true,
 }: {
   show: TodayShow;
   multi: boolean;
   state: TodayCheckInState;
-  isOnline?: boolean;
 }) {
+  const isOnline = useIsOnline();
+  const locked = useCheckInLocked(state);
   const shown = show.dogs.filter(
     dog => dog.targets.length > 0 || dog.allCheckedIn || retryClasses(dog, state).length > 0
   );
@@ -190,7 +193,7 @@ export function DayCheckInActions({
       ))}
       <div className="flex flex-wrap gap-2">
         {shown.map(dog => (
-          <DogCheckInButton key={dog.key} dog={dog} state={state} isOnline={isOnline} />
+          <DogCheckInButton key={dog.key} dog={dog} state={state} />
         ))}
       </div>
       {!isOnline && waiting.length > 0 && (
@@ -204,7 +207,7 @@ export function DayCheckInActions({
           type="button"
           variant="outline"
           size="touch"
-          disabled={state.busy.size > 0 || !isOnline}
+          disabled={locked}
           onClick={() => void state.run(open.map(dog => ({ dog, classes: dog.targets })))}
           className={wideButton}
         >

@@ -85,7 +85,7 @@ export function ShowDayHarness({
             .catch(() => undefined)
         }
       >
-        Save Changes
+        Save changes
       </button>
       {draft.statusDialog}
     </>

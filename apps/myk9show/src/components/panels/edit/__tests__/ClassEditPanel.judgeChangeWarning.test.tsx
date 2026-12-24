@@ -83,7 +83,7 @@ describe('ClassEditPanel: changing the judge of a started class (MYK9-2015)', ()
     expect(await screen.findByText(WARNING)).toBeInTheDocument();
     // A plain line, never a confirmation in the way of Save.
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
   });
 
   it('warns in the full form too', async () => {

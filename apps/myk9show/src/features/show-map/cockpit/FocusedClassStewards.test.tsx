@@ -119,7 +119,7 @@ describe('FocusedClassStewards (MYK9-2328)', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Sarah Miller' }));
     expect(screen.queryByText('Sarah M.')).not.toBeInTheDocument();
     expect(writes.unassign).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(writes.unassign).toHaveBeenCalledWith('a-1'));
   });
 
@@ -130,7 +130,7 @@ describe('FocusedClassStewards (MYK9-2328)', () => {
     await user.click(screen.getAllByTestId('volunteer-option')[0]!);
     expect(screen.getByText('Sarah M.')).toBeInTheDocument();
     expect(writes.assign).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
       expect(writes.assign).toHaveBeenCalledWith({
         volunteerId: 'vol-1',
@@ -146,7 +146,7 @@ describe('FocusedClassStewards (MYK9-2328)', () => {
     await user.click(screen.getByRole('button', { name: 'Assign Timer' }));
     await user.click(screen.getAllByTestId('volunteer-option')[0]!);
     await user.click(screen.getByRole('button', { name: 'Remove Sarah Miller' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(writes.assign).not.toHaveBeenCalled();
   });
 

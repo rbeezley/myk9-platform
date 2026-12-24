@@ -113,7 +113,7 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
     subtitle,
     size: 'xl' as const,
     enableAutoSave,
-    saveLabel: 'Save Changes',
+    saveLabel: 'Save changes',
     cancelLabel: 'Cancel',
     onDelete,
     successMessage: savedMessage(className, 'Class'),

@@ -1,6 +1,6 @@
 /**
  * MYK9-1931: Edit class has one fee field, "Entry fee for this class", empty unless the
- * secretary chose a fee for the class. Empty charges the show's fee. The old "Pre-Entry Fee"
+ * secretary chose a fee for the class. Blank charges the show's fee. The old "Pre-Entry Fee"
  * and "Day-of-Show Fee" fields had no column behind them and are gone. A changed fee never
  * reprices existing entries, and the form says so.
  */
@@ -59,7 +59,7 @@ function open(initial: Partial<ClassData>, onSave = vi.fn().mockResolvedValue(un
 }
 
 async function save(user: ReturnType<typeof open>['user'], onSave: ReturnType<typeof vi.fn>) {
-  await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(onSave).toHaveBeenCalled());
   return onSave.mock.calls[0]![0] as Record<string, unknown>;
 }
@@ -73,7 +73,7 @@ describe('Edit class: entry fee for this class', () => {
     open(setupClass());
     const field = await screen.findByLabelText(/Entry fee for this class/);
     expect(field).toHaveValue('');
-    expect(screen.getByText("Empty charges the show's $25.")).toBeInTheDocument();
+    expect(screen.getByText("Blank charges the show's $25.")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Pre-Entry Fee/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Day-of-Show Fee/)).not.toBeInTheDocument();
   });
@@ -142,7 +142,7 @@ describe('Edit class: entry fee for this class', () => {
 
   it('shows no fee field for a source that did not carry the fee', async () => {
     open(setupClass({ entryFee: undefined }));
-    await screen.findByRole('button', { name: 'Save Changes' });
+    await screen.findByRole('button', { name: 'Save changes' });
     expect(screen.queryByLabelText(/Entry fee for this class/)).not.toBeInTheDocument();
   });
 });

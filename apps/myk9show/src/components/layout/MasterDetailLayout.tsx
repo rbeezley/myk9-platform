@@ -167,7 +167,7 @@ export function MasterDetailLayout({
             <div
               role="region"
               aria-label={listLabel}
-              className="flex h-full flex-col overflow-y-auto pr-1"
+              className="relative flex h-full flex-col overflow-y-auto pl-1 pr-1 pt-1"
             >
               {listHeader && <div className="shrink-0 pb-3">{listHeader}</div>}
               <div className="relative min-h-48 flex-1 overflow-y-auto">{list}</div>

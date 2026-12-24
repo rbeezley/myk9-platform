@@ -95,7 +95,7 @@ export function FocusedClassStewards({
       />
       {!online && (
         <p className="text-xs text-muted-foreground">
-          Stewards need a connection to save. Press Save Changes when you are back online.
+          Stewards need a connection to save. Press Save changes when you are back online.
         </p>
       )}
       {volunteersLink}

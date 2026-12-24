@@ -92,7 +92,7 @@ describe('ClassEditPanel with Show Desk class settings', () => {
     const limit = screen.getByLabelText('Estimated Judging Time');
     await user.clear(limit);
     await user.type(limit, '430');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const patch = onSave.mock.calls[0]![0] as Record<string, unknown>;
@@ -108,7 +108,7 @@ describe('ClassEditPanel with Show Desk class settings', () => {
     const limit = screen.getByLabelText('Estimated Judging Time');
     await user.clear(limit);
     await user.type(limit, '430');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave).toHaveBeenCalledWith(
@@ -176,7 +176,7 @@ describe('ClassEditPanel with a Show day draft (MYK9-2805)', () => {
       save: vi.fn(),
     });
 
-    expect(await screen.findByRole('button', { name: 'Save Changes' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
   it('enables Save Changes for a draft alone, and Save writes the draft and no class patch', async () => {
@@ -187,7 +187,7 @@ describe('ClassEditPanel with a Show day draft (MYK9-2805)', () => {
       save,
     });
 
-    const button = await screen.findByRole('button', { name: 'Save Changes' });
+    const button = await screen.findByRole('button', { name: 'Save changes' });
     expect(button).toBeEnabled();
     await user.click(button);
 
@@ -203,7 +203,7 @@ describe('ClassEditPanel with a Show day draft (MYK9-2805)', () => {
       save,
     });
     await user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ allowsWaitlist: true }));
@@ -219,7 +219,7 @@ describe('ClassEditPanel with a Show day draft (MYK9-2805)', () => {
       save,
     });
     await user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(confirm).toHaveBeenCalled());
     expect(onSave).not.toHaveBeenCalled();
@@ -326,7 +326,7 @@ describe('ClassEditPanel when the live judge changes while it is open', () => {
     rerender(panel({ id: 'judge-2', name: 'Bob Barker' }, onSave));
     expect(await screen.findByText('Bob Barker')).toBeInTheDocument();
     expect(screen.queryByText('Jane Judge')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const patch = onSave.mock.calls[0]![0] as Record<string, unknown>;
     expect(patch).toEqual(expect.objectContaining({ allowsWaitlist: true }));

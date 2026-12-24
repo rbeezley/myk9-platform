@@ -70,7 +70,7 @@ describe('useClassShowDayDraft (MYK9-2805)', () => {
     expect(latest.dirty).toBe(true);
     expect(latest.effectiveJudgeId).toBe('judge-2');
     expect(assignJudgeAsync).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
       expect(assignJudgeAsync).toHaveBeenCalledWith(
@@ -97,7 +97,7 @@ describe('useClassShowDayDraft (MYK9-2805)', () => {
     ]);
     await act(() => latest.setJudge('judge-2'));
     await act(() => latest.setJudgeOnPaper(true));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(updateClass).toHaveBeenCalledTimes(2));
     expect(updateClass.mock.calls.map(call => call[0]).sort()).toEqual(['class-1', 'class-2']);
@@ -126,14 +126,14 @@ describe('useClassShowDayDraft (MYK9-2805)', () => {
     await act(() => latest.setJudgeOnPaper(true));
     await act(() => latest.setClassOnPaper(false));
     updateClass.mockRejectedValueOnce(new Error('offline'));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(notifications.error).toHaveBeenCalled());
     expect(latest.draft.judgeOnPaper).toBe(true);
     expect(latest.draft.classOnPaper).toBe(false);
 
     updateClass.mockReset();
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(latest.dirty).toBe(false));
     expect(updateClass).toHaveBeenCalledWith('class-1', { scoresOnPaper: false });
     expect(updateClass).toHaveBeenCalledWith('class-2', { scoresOnPaper: true });
@@ -146,7 +146,7 @@ describe('useClassShowDayDraft (MYK9-2805)', () => {
     await act(() => latest.setJudge('judge-2'));
     await act(() => latest.setJudgeOnPaper(true));
     await act(() => latest.setClassOnPaper(false));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
       expect(notifications.error).toHaveBeenCalledWith(expect.stringContaining('the scoring'))
@@ -170,7 +170,7 @@ describe('useClassShowDayDraft (MYK9-2805)', () => {
     const { user } = renderDraft();
     await act(() => latest.setStatus(CLASS_STATUS.IN_PROGRESS));
     await act(() => latest.setExpectedStart({ kind: 'set', clockTime: '10:30' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(setRevisedExpectedStart).toHaveBeenCalled());
     await waitFor(() => expect(latest.draft.expectedStart).toBeUndefined());

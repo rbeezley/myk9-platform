@@ -321,6 +321,7 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
 
             <ShowDatesFields
               dateOnly
+              published={!!initialStatus && initialStatus !== 'draft'}
               startDate={data.startDate ? toLocalDate(data.startDate) : undefined}
               endDate={data.endDate ? toLocalDate(data.endDate) : undefined}
               entryOpen={entryPick(data.entryOpenDate, data.entryOpenTime, 'open')}

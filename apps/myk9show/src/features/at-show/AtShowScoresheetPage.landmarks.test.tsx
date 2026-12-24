@@ -144,9 +144,9 @@ vi.mock('@myk9/scoring-ui', () => ({
   },
   getScoresheetComponent: () => StubLiveScoresheet,
   // Like the real builder: no saved limit means no limit (0).
-  buildResolvedClassRules: (cls: { timeLimitSeconds?: number }) => ({
-    maxTimeSeconds: cls.timeLimitSeconds ?? 0,
-  }),
+  // `NoRules` leaves the sheet with nothing to show and no load error (MYK9-3476).
+  buildResolvedClassRules: (cls: { element?: string; timeLimitSeconds?: number }) =>
+    cls.element === 'NoRules' ? null : { maxTimeSeconds: cls.timeLimitSeconds ?? 0 },
 }));
 
 const playWarning = vi.fn();
@@ -160,6 +160,7 @@ vi.mock('./atShowVoiceAnnouncement', () => ({
 }));
 
 import { AtShowScoresheetPage } from './AtShowScoresheetPage';
+import { SHEET_NOT_FOUND_MESSAGE } from './useAtShowScoresheet';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
@@ -276,6 +277,19 @@ describe('AtShowScoresheetPage landmarks (MYK9-1555)', () => {
         within(mains[0]).getByRole('status', { name: 'Loading scoresheet' })
       ).toBeInTheDocument();
     });
+  });
+
+  it('a sheet with nothing to show says what to do, inside one main landmark', async () => {
+    vi.mocked(replicatedClassesTable.getClassById).mockResolvedValue({
+      id: 'class-1',
+      trialId: 'trial-1',
+      element: 'NoRules',
+    } as never);
+    renderPage();
+    const message = await screen.findByText(SHEET_NOT_FOUND_MESSAGE);
+    const mains = screen.getAllByRole('main');
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toContainElement(message);
   });
 
   it('the no-scoring-access state has exactly one main landmark', async () => {

@@ -35,7 +35,7 @@ import {
   toScoresheetClassInfo,
 } from '@/pages/scoring/types';
 import { MissingTrialTypeNotice } from '@/pages/scoring/MissingTrialTypeNotice';
-import { useAtShowScoresheet } from './useAtShowScoresheet';
+import { useAtShowScoresheet, SHEET_NOT_FOUND_MESSAGE } from './useAtShowScoresheet';
 import { useAtShowStoragePersistence } from './useAtShowStoragePersistence';
 import { AtShowAddToHomeNudge } from './AtShowAddToHomeNudge';
 import { MaxTimeNotSetNotice } from './MaxTimeNotSetNotice';
@@ -262,9 +262,7 @@ const ScoresheetContent: React.FC<ScoresheetContentProps> = ({
     return (
       <main className="ringside-root flex flex-col items-center justify-center h-96 gap-4">
         <AlertCircle className="h-12 w-12 text-destructive" />
-        <p className="text-lg font-medium text-destructive">
-          {error || 'Failed to load scoresheet'}
-        </p>
+        <p className="text-lg font-medium text-destructive">{error || SHEET_NOT_FOUND_MESSAGE}</p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button onClick={retry}>Try again</Button>
           <RingsideUpButton label="Entries" onClick={onBack} />

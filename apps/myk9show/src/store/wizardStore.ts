@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import { DEFAULT_PREMIUM_STYLE, type PremiumStyle } from '@/types/premium-types';
 import { resolveBrowserTrialTimezone } from '@/features/registries';
 import type { EntryWindowFields } from '@/features/_shared/entryWindowPick';
-import { defaultTrialType } from './wizardStore.trialType';
+import { defaultTrialType, retypeTrialsForOrganization } from './wizardStore.trialType';
 import { stepTransitionPatch } from './wizardStore.stepTransition';
 import { newWizardTrialId } from './wizardStore.seedTrials';
 import { migrateWizardState, WIZARD_STORE_VERSION } from './wizardStore.migrations';
@@ -275,6 +275,7 @@ export const useWizardStore = create<WizardState & WizardActions>()(
       updateShowData: data =>
         set(state => ({
           show: { ...state.show, ...data },
+          trials: retypeTrialsForOrganization(state, data.organization),
           isDirty: true,
         })),
 

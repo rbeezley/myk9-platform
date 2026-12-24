@@ -66,6 +66,7 @@ export interface ConfirmationTrial {
 }
 
 interface ConfirmationClub {
+  authorized_at?: string | null;
   name: string | null;
   logo_url?: string | null;
   accent_color?: string | null;

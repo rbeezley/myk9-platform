@@ -933,10 +933,11 @@ SELECT set_config('request.jwt.claim.sub', '', true);
 -- ---------------------------------------------------------------------------
 -- 12. A secretary/club_admin INSERTing a brand-new club with authorized_at
 --     set in the payload gets a row that lands with authorized_at NULL —
---     the guard silently drops it on INSERT rather than raising, so the
---     Show Creation Wizard's "my club isn't listed" path keeps working with
---     zero human involvement (clubs_insert is unchanged).
+--     the guard silently drops it on INSERT rather than raising.
 -- ---------------------------------------------------------------------------
+-- MYK9-3435: clubs_insert needs staff of an approved club.
+UPDATE public.clubs SET authorized_at = now() WHERE id = '00000000-0000-0000-0000-000000572002';
+
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', current_setting('myk9572.admin_auth_user_id'), true);
 

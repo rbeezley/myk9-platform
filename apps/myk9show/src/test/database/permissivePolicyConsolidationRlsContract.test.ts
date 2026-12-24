@@ -57,6 +57,11 @@ const rollbackPath = resolve(
  * so the next reader can tell at a glance whether the consolidation still holds.
  */
 const reviewedLaterPolicyDdl: Readonly<Record<string, string>> = {
+  '20261223215700_myk9_3435_unapproved_club_powers.sql':
+    'MYK9-3435. From this inventory it touches dogs only: dogs_insert is dropped and created ' +
+    'again as the same single authenticated INSERT policy, with a narrower WITH CHECK ' +
+    '(may_write_for_person on both ownership columns). No other policy, command or role changes, ' +
+    'so the consolidation counts this test pins are unaffected.',
   '20260731180000_exclude_anonymous_sessions_from_account_reads.sql':
     'MYK9-117 / SA-2026-07-29-02. Adds public.is_real_account() to unconditional SELECT ' +
     'policies so an anonymous (ringside passcode) session cannot read volunteer PII, the ' +

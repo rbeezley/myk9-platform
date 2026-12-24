@@ -170,6 +170,18 @@ describe('the header Add menu', () => {
     expect(await screen.findByLabelText('Email')).toHaveValue('new@example.test');
   });
 
+  it('Add admin by email says why it is refused while the club waits (MYK9-3435)', async () => {
+    const message = 'You can add other people once myK9Show approves your club.';
+    m.addClubAdminByEmail.mockRejectedValue({ code: '42501', message });
+    const user = userEvent.setup();
+    renderList();
+
+    await submitEmail(user, 'new.admin@example.test');
+    await confirmAdd(user);
+
+    await waitFor(() => expect(m.notifyError).toHaveBeenCalledWith(message));
+  });
+
   it('Add admin by email trims the address, says it is done, and refreshes permissions', async () => {
     m.addClubAdminByEmail.mockResolvedValue('added');
     const user = userEvent.setup();

@@ -14,6 +14,8 @@ INSERT INTO public.clubs (id, name)
 VALUES
   ('00000000-0000-0000-0000-000000220901', 'Admin Grant Test Club'),
   ('00000000-0000-0000-0000-000000220902', 'Other Admin Grant Test Club');
+-- MYK9-3435: looking an account up by email needs an approved club.
+UPDATE public.clubs SET authorized_at = now() WHERE id = '00000000-0000-0000-0000-000000220901';
 
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status)
 VALUES ('00000000-0000-0000-0000-000000220951', 'Admin Grant Show', 'AKC',

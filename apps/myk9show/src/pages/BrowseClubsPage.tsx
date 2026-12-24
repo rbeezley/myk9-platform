@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Building2 } from 'lucide-react';
+import { useMayAddClub } from '@/features/clubs/approvalGatedWrites';
 import { ClubEditPanel } from '@/components/panels/edit/ClubEditPanel';
 import type { EditPanelSaveContext } from '@/components/panels/edit/EditPanelWrapper';
 import { useClubStore } from '@/store/clubStore';
@@ -53,10 +54,12 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
   const { user, refreshPermissions, hasRole, hasPermission } = useAuthContext();
   const isAuthenticated = !!user;
 
-  // Keep the affordance aligned with migration 160's clubs_insert policy.
+  // Keep the affordance aligned with the clubs_insert policy (migration 160; MYK9-3435:
+  // staff of a club still waiting for approval cannot add another).
   // Secretaries need this complete surface when a host club does not yet exist;
   // the show wizard links here instead of maintaining a partial club creator.
-  const { canCreateClubs: canCreateClub } = resolveCreateGates({ hasRole, hasPermission });
+  const approved = useMayAddClub();
+  const canCreateClub = resolveCreateGates({ hasRole, hasPermission }).canCreateClubs && approved;
 
   // Staff manage clubs on a table; an exhibitor or visitor browses cards with a "View Club"
   // button, because a phone table does not look tappable (MYK9-3180, M1/C14).

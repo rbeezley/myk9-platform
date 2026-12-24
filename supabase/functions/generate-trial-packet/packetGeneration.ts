@@ -1,5 +1,6 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 
+import { isShowClubApproved } from '../_shared/clubApproval.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { isUuidShaped, isValidTrialDate } from '../_shared/trialPacket/delivery.ts';
 import {
@@ -69,7 +70,7 @@ export interface SkippedPacket {
    * holds an unexpired claim, so this day may still get its packet moments
    * from now. Collapsing the two would make a stuck run look like a success.
    */
-  reason: 'already-delivered' | 'nothing-to-print' | 'in-flight';
+  reason: 'already-delivered' | 'nothing-to-print' | 'in-flight' | 'club-not-approved';
 }
 
 export interface GeneratePacketSummary {
@@ -160,6 +161,19 @@ export async function generateTrialPackets(
   const digest = deps.digest ?? sha256Hex;
 
   const show = await loadPacketShow(supabase, request.showId);
+
+  // MYK9-3435: delivery would refuse it, so nothing is claimed, rendered or stored. A skip,
+  // not a failure: retrying changes nothing until the club is approved.
+  if (!isShowClubApproved(show.clubs)) {
+    return {
+      showId: request.showId,
+      generatedAt: now().toISOString(),
+      generated: [],
+      skipped: [{ trialDate: request.trialDate ?? 'all', reason: 'club-not-approved' }],
+      failed: [],
+      unrecordedCompletions: 0,
+    };
+  }
 
   const { data, error } = await supabase.rpc('emergency_packet_input', {
     p_show_id: request.showId,

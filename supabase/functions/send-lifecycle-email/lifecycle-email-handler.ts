@@ -3,6 +3,7 @@ import {
   type SecretaryLookupClient,
 } from '../_shared/resolveSecretaryEmail.ts';
 import { HttpError } from '../_shared/http/responses.ts';
+import { assertClubApproved } from '../_shared/clubApproval.ts';
 import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 import { sendRegistrationNumberNeeded } from './lifecycle-email-numberNeeded.ts';
 import {
@@ -39,6 +40,7 @@ interface ShowRow {
   id: string;
   club_id: string | null;
   secretary_email: string | null;
+  clubs?: { authorized_at?: string | null } | null;
 }
 
 interface SaveReadyEntryRow {
@@ -87,6 +89,7 @@ export function createSendLifecycleEmailHandler(deps: SendLifecycleEmailDeps) {
     if (payload.action === 'save_ready') {
       return saveReadyJob({ payload, supabase, userId: user.id });
     }
+    if (payload.action !== 'preview') assertClubApproved(show.clubs);
 
     if (payload.action === 'send_registration_number_needed') {
       if (!deps.resendApiKey) throw new HttpError(503, 'Email service not configured');
@@ -265,7 +268,7 @@ async function resolveSaveReadyRecipient(args: {
 async function fetchShow(supabase: LifecycleEmailSupabaseClient, showId: string): Promise<ShowRow> {
   const { data, error } = (await supabase
     .from('shows')
-    .select('id, club_id, secretary_email')
+    .select('id, club_id, secretary_email, clubs(authorized_at)')
     .eq('id', showId)
     .single()) as QueryResult<ShowRow>;
   if (error) throw new HttpError(500, 'Failed to load show');

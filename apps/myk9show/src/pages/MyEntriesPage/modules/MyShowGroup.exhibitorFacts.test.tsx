@@ -8,7 +8,7 @@ import { screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
 import { fetchShowsJudgeNameParts } from '@/services/database/_shared/judgeNamesByClass';
-import { MyShowsList } from './MyShowsList';
+import { MyShowCards } from '@/test/fixtures/myShowCards';
 import type { MyEntry } from './my-entries-types';
 
 vi.mock('@/features/payments/useMyPayments', () => ({ useMyPayments: () => ({ data: [] }) }));
@@ -20,7 +20,7 @@ const STREET = '100 Dog Show Lane, Tulsa, OK 74101';
 
 function renderRows(rows: MyEntry[]) {
   return render(
-    <MyShowsList
+    <MyShowCards
       filteredEntries={toOrders(rows)}
       source="confirmed"
       seenResultReleaseKeys={new Set<string>()}

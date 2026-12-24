@@ -33,7 +33,9 @@ import { indexOrdersById, type MyShowClass, type MyShowDog } from './groupEntrie
 import type { MyShowGroup as MyShowGroupModel } from './groupEntriesByShow';
 import { MyShowActionsMenu } from './MyShowActionsMenu';
 import { MyShowRowTrigger } from './MyShowRowTrigger';
+import { MyShowRowLinks } from './MyShowRowLinks';
 import { MyShowDogCard } from './MyShowDogCard';
+import { MyShowDogLines } from './MyShowDogLines';
 import { findResultsPromptTarget } from './firstResultsPromptClass';
 import { isOpenOfferOnly } from './ownEntryVisibility';
 import { ShowStatusLine } from './ShowStatusLine';
@@ -228,6 +230,8 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
     new Set(group.dogs.flatMap(dog => dog.classes.map(cls => cls.trialNumber).filter(Boolean)))
       .size > 1;
 
+  const showPageOpens = group.showId !== '' && !group.isShowUnreadable;
+  const compactDogs = Boolean(disclosure) && showPageOpens;
   const actionsMenu = (
     <MyShowActionsMenu
       showId={group.showId}
@@ -350,45 +354,51 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
           />
         )}
 
-        <ul className="space-y-4">
-          {dogs.map(dog => (
-            <li key={dog.dogId}>
-              <MyShowDogCard
-                dog={dog}
-                allOrders={allOrders}
-                judgeByClassId={judgeByClassId}
-                paperClassIds={paperClassIds}
-                ordersById={ordersById}
-                checkInContext={checkInContext}
-                isShowCancelled={group.isShowCancelled}
-                showTrialNumber={showTrialNumber}
-                showId={group.showId}
-                refundNote={refunds[dog.dogId]}
-                classRefunds={classRefunds}
-                moneyUnknown={moneyUnknown}
-                isPendingReview={
-                  !isPastShow &&
-                  !isOpenOfferOnly(dog.classes) &&
-                  dog.entryStatus === EntryStatus.PENDING &&
-                  (dog.entryStatusKind ?? 'pending') === 'pending'
-                }
-                seenResultReleaseKeys={seenResultReleaseKeys}
-                dayCheckInInPanel={dayCheckInInPanel}
-                onCheckInDay={onCheckInDay}
-                onOpenCheckIn={onOpenCheckIn}
-                editableOrderIds={editableOrderIds}
-                onEditEntry={order => onOpenEdit([order])}
-                // The show id lives on the GROUP, not the class row, so the target is assembled
-                // here, rather than threading a showId prop through every card and row.
-                onLeaveClass={(leavingDog, cls, classWhen) =>
-                  onLeaveClass(leaveClassTarget(leavingDog, cls, classWhen, group.showId))
-                }
-                onClassChanged={onClassChanged}
-                onResultRevealClick={onResultRevealClick}
-              />
-            </li>
-          ))}
-        </ul>
+        {/* An opened upcoming row says each dog in one line; its class tools live on the show page.
+            A show whose page cannot open keeps the full cards, so leaving a class stays possible. */}
+        {compactDogs ? (
+          <MyShowDogLines dogs={dogs} isShowCancelled={group.isShowCancelled} refunds={refunds} />
+        ) : (
+          <ul className="space-y-4">
+            {dogs.map(dog => (
+              <li key={dog.dogId}>
+                <MyShowDogCard
+                  dog={dog}
+                  allOrders={allOrders}
+                  judgeByClassId={judgeByClassId}
+                  paperClassIds={paperClassIds}
+                  ordersById={ordersById}
+                  checkInContext={checkInContext}
+                  isShowCancelled={group.isShowCancelled}
+                  showTrialNumber={showTrialNumber}
+                  showId={group.showId}
+                  refundNote={refunds[dog.dogId]}
+                  classRefunds={classRefunds}
+                  moneyUnknown={moneyUnknown}
+                  isPendingReview={
+                    !isPastShow &&
+                    !isOpenOfferOnly(dog.classes) &&
+                    dog.entryStatus === EntryStatus.PENDING &&
+                    (dog.entryStatusKind ?? 'pending') === 'pending'
+                  }
+                  seenResultReleaseKeys={seenResultReleaseKeys}
+                  dayCheckInInPanel={dayCheckInInPanel}
+                  onCheckInDay={onCheckInDay}
+                  onOpenCheckIn={onOpenCheckIn}
+                  editableOrderIds={editableOrderIds}
+                  onEditEntry={order => onOpenEdit([order])}
+                  // The show id lives on the GROUP, not the class row, so the target is assembled
+                  // here, rather than threading a showId prop through every card and row.
+                  onLeaveClass={(leavingDog, cls, classWhen) =>
+                    onLeaveClass(leaveClassTarget(leavingDog, cls, classWhen, group.showId))
+                  }
+                  onClassChanged={onClassChanged}
+                  onResultRevealClick={onResultRevealClick}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </>
   );
@@ -407,24 +417,14 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
           {statusLine}
           <CollapsibleContent className="text-base">
             <div className="space-y-4 pt-2">
-              <div className="myk9-entries-show-actions">
-                {actionsMenu}
-                {street ? (
-                  <MyShowAddressLine street={street} />
-                ) : (
-                  directionsUrl && (
-                    <a
-                      href={directionsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Get directions to ${mapAddress}`}
-                      className="inline-flex min-h-[44px] items-center rounded text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                    >
-                      Directions
-                    </a>
-                  )
-                )}
-              </div>
+              <MyShowRowLinks
+                actionsMenu={actionsMenu}
+                showName={group.showName}
+                showPageHref={showPageOpens ? `/shows/${group.showId}` : null}
+                street={street}
+                directionsUrl={directionsUrl}
+                mapAddress={mapAddress}
+              />
               {body}
             </div>
           </CollapsibleContent>

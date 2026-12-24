@@ -163,7 +163,7 @@ describe('MyShowsList sections', () => {
     expect(screen.queryByTestId('master-detail-layout')).not.toBeInTheDocument();
   });
 
-  it('opens an upcoming row in place, with its Actions menu and dog card inside', async () => {
+  it('opens an upcoming row in place, with its Actions menu and dogs inside', async () => {
     const user = userEvent.setup();
     renderList();
     const region = screen.getByRole('region', { name: 'Early Upcoming Trial' });
@@ -186,6 +186,33 @@ describe('MyShowsList sections', () => {
       'aria-expanded',
       'false'
     );
+  });
+
+  it('says each dog in one line in an opened row, with the show page link and no class menus', async () => {
+    const user = userEvent.setup();
+    renderList();
+    const region = screen.getByRole('region', { name: 'Early Upcoming Trial' });
+
+    await user.click(within(region).getByRole('button', { name: 'Early Upcoming Trial' }));
+
+    const line = within(region).getByTestId('my-show-dog-line');
+    expect(within(line).getByText('Biscuit')).toBeInTheDocument();
+    expect(within(line).getByText('Early Upcoming Trial Container')).toBeInTheDocument();
+    expect(
+      within(region).getByRole('link', { name: 'Show page for Early Upcoming Trial' })
+    ).toHaveAttribute('href', '/shows/show-early');
+    expect(within(region).queryByRole('button', { name: /^Options for/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the full dog card for a show whose page cannot open', () => {
+    const row = showRow('early', 'Early Upcoming Trial', 'Biscuit', '2026-11-07', '2026-11-08');
+    renderList('/exhibitor/entries', {
+      filteredEntries: toOrders([{ ...row, isShowUnreadable: true }]),
+    });
+
+    expect(screen.queryByTestId('my-show-dog-line')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Show page for/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Options for Biscuit/ })).toBeInTheDocument();
   });
 
   it('opens a single upcoming show by itself', () => {

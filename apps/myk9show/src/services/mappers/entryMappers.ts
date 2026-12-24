@@ -24,6 +24,8 @@ export const mapReplicatedEntryToDbRow = (
     show?: ReplicatedShow | null;
     registration?: Record<string, unknown> | null;
     trial?: Record<string, unknown> | null;
+    /** MYK9-3472: the entry form read failed, so `registration` is unknown. */
+    registrationReadFailed?: boolean;
   }
 ): Record<string, unknown> => {
   const row: Record<string, unknown> = {
@@ -123,6 +125,9 @@ export const mapReplicatedEntryToDbRow = (
 
   if (options?.registration !== undefined) {
     row.registration = options.registration;
+  }
+  if (options?.registrationReadFailed) {
+    row.registration_read_failed = true;
   }
 
   // Attach trial sub-object when provided (already snake_case)

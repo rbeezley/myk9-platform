@@ -25,10 +25,37 @@ type Recorded = {
   selects: string[];
   filters: Array<[string, unknown]>;
   inFilters: Array<[string, unknown]>;
+  orFilters: string[];
 };
 let recorded: Recorded[] = [];
 let tokenRow: Record<string, unknown> | null = null;
 let entryRows: unknown[] = [];
+let dogRows: Array<{ id: string; owner_id: string | null; co_owner_id: string | null }> = [];
+let failingTable: string | null = null;
+
+/** PostgREST's `max_rows` (supabase/config.toml): one response never holds more. */
+const MAX_ROWS = 1000;
+
+const entryRow = (
+  id: string,
+  dogId: string,
+  classId: string,
+  className: string,
+  handlerId: string | null = null,
+  callName = dogId
+) => ({
+  id,
+  dog_id: dogId,
+  handler_id: handlerId,
+  armband: 101,
+  dog: { call_name: callName },
+  class: classRow(classId, className),
+});
+const dogRow = (id: string, ownerId: string, coOwnerId: string | null = null) => ({
+  id,
+  owner_id: ownerId,
+  co_owner_id: coOwnerId,
+});
 
 const classRow = (id: string, name: string) => ({
   id,
@@ -43,9 +70,31 @@ const classRow = (id: string, name: string) => ({
 function fakeClient() {
   return {
     from: (table: string) => {
-      const rec: Recorded = { table, selects: [], filters: [], inFilters: [] };
+      const rec: Recorded = { table, selects: [], filters: [], inFilters: [], orFilters: [] };
       recorded.push(rec);
+      let range: [number, number] = [0, MAX_ROWS - 1];
+      const rowsOf = () => {
+        let rows = (table === 'entries' ? entryRows : dogRows) as Array<Record<string, unknown>>;
+        if (table === 'entries') {
+          for (const [column, values] of rec.inFilters) {
+            if (column === 'class.trial_id') continue;
+            rows = rows.filter(row => (values as unknown[]).includes(row[column]));
+          }
+        }
+        if (table === 'dogs') {
+          rows = rows.filter(row =>
+            rec.orFilters.some(filter =>
+              filter.split(',').some(term => {
+                const [column, , value] = term.split('.');
+                return row[column!] === value;
+              })
+            )
+          );
+        }
+        return rows.slice(range[0], Math.min(range[1] + 1, range[0] + MAX_ROWS));
+      };
       const result = () => {
+        if (table === failingTable) return { data: null, error: { message: 'boom' } };
         if (table === 'calendar_feed_tokens') return { data: tokenRow, error: null };
         if (table === 'shows') {
           return {
@@ -60,8 +109,7 @@ function fakeClient() {
           };
         }
         if (table === 'people') return { data: { id: 'p1' }, error: null };
-        if (table === 'entries') return { data: entryRows, error: null };
-        return { data: [], error: null };
+        return { data: rowsOf(), error: null };
       };
       const chain: Record<string, unknown> = {
         select: (columns: string) => {
@@ -78,7 +126,16 @@ function fakeClient() {
           rec.inFilters.push([column, values]);
           return chain;
         },
+        or: (filter: string) => {
+          rec.orFilters.push(filter);
+          return chain;
+        },
         not: () => chain,
+        order: () => chain,
+        range: (from: number, to: number) => {
+          range = [from, to];
+          return chain;
+        },
         maybeSingle: async () => result(),
         then: (resolve?: (value: unknown) => unknown) => Promise.resolve(result()).then(resolve),
       };
@@ -101,6 +158,8 @@ beforeEach(() => {
   recorded = [];
   tokenRow = null;
   entryRows = [];
+  dogRows = [];
+  failingTable = null;
   createClient.mockReset();
   createClient.mockImplementation(() => fakeClient());
 });
@@ -173,27 +232,18 @@ describe('calendar-feed token gate', () => {
     expect(filtersOf('calendar_feed_tokens')).toContainEqual(['token', TOKEN]);
     expect(filtersOf('shows')).toContainEqual(['id', SHOW_ID]);
     expect(filtersOf('people')).toContainEqual(['auth_user_id', 'u1']);
-    const entries = recorded.find(r => r.table === 'entries');
-    expect(entries?.inFilters).toContainEqual(['class.trial_id', ['t1']]);
+    for (const entries of recorded.filter(r => r.table === 'entries')) {
+      expect(entries.inFilters).toContainEqual(['class.trial_id', ['t1']]);
+      expect(entries.inFilters).toContainEqual(['handler_id', ['p1']]);
+    }
   });
 
   it("puts only the token holder's own classes in the calendar, never another exhibitor's", async () => {
     tokenRow = { id: 'tk1', user_id: 'u1', show_id: SHOW_ID, revoked_at: null };
+    dogRows = [dogRow('mine', 'p1'), dogRow('stranger', 'p2')];
     entryRows = [
-      {
-        id: 'e1',
-        armband: 101,
-        dog: { call_name: 'Mine', owner_id: 'p1', co_owner_id: null },
-        class: classRow('c1', 'Mine Interior'),
-        handler: null,
-      },
-      {
-        id: 'e2',
-        armband: 202,
-        dog: { call_name: 'Stranger', owner_id: 'p2', co_owner_id: null },
-        class: classRow('c2', 'Stranger Exterior'),
-        handler: { auth_user_id: 'u2' },
-      },
+      entryRow('e1', 'mine', 'c1', 'Mine Interior'),
+      entryRow('e2', 'stranger', 'c2', 'Stranger Exterior', 'p2'),
     ];
     const response = await get(`?token=${TOKEN}`);
     const ics = await response.text();
@@ -202,6 +252,58 @@ describe('calendar-feed token gate', () => {
     expect(ics).not.toContain('Stranger');
     expect(ics).not.toContain('c2');
   });
+
+  const feed = async () => {
+    tokenRow = { id: 'tk1', user_id: 'u1', show_id: SHOW_ID, revoked_at: null };
+    const response = await get(`?token=${TOKEN}`);
+    return { response, ics: await response.text() };
+  };
+  const eventCount = (ics: string) => ics.split('BEGIN:VEVENT').length - 1;
+
+  it('includes owned, co-owned and handled-only runs, once each', async () => {
+    dogRows = [dogRow('owned', 'p1'), dogRow('shared', 'p2', 'p1'), dogRow('other', 'p2')];
+    entryRows = [
+      // Owner who also handles: matched by both reads, still one dog in the class.
+      entryRow('e1', 'owned', 'c1', 'Owned Interior', 'p1', 'Biscuit'),
+      entryRow('e2', 'shared', 'c2', 'Shared Exterior'),
+      entryRow('e3', 'other', 'c3', 'Handled Container', 'p1'),
+    ];
+    const { ics } = await feed();
+    expect(eventCount(ics)).toBe(3);
+    expect(ics).toContain('Owned Interior');
+    expect(ics).toContain('Shared Exterior');
+    expect(ics).toContain('Handled Container');
+    expect(ics).toContain('Biscuit');
+  });
+
+  it('never reads the whole show: every entry read names the subscriber or their dogs', async () => {
+    dogRows = [dogRow('mine', 'p1'), dogRow('stranger', 'p2')];
+    await feed();
+    const narrowedBy = recorded
+      .filter(r => r.table === 'entries')
+      .map(r => r.inFilters.filter(([column]) => column !== 'class.trial_id'));
+    expect(narrowedBy).toEqual([[['handler_id', ['p1']]], [['dog_id', ['mine']]]]);
+  });
+
+  it('returns every class of a subscriber with more than 1,000 entries', async () => {
+    dogRows = Array.from({ length: 1205 }, (_, i) => dogRow(`d${i}`, 'p1'));
+    // Handled by the subscriber too, so the handler read alone passes the row cap.
+    entryRows = dogRows.map((dog, i) =>
+      entryRow(`e${String(i).padStart(4, '0')}`, dog.id, `c${i}`, `Class ${i}`, 'p1')
+    );
+    const { ics } = await feed();
+    expect(eventCount(ics)).toBe(1205);
+  });
+
+  it.each(['people', 'dogs', 'entries'])(
+    'answers 503, never a partial or empty calendar, when the %s read fails',
+    async table => {
+      dogRows = [dogRow('mine', 'p1')];
+      failingTable = table;
+      const { response } = await feed();
+      expect(response.status).toBe(503);
+    }
+  );
 
   it('counts a GET as a fetch but not a HEAD', async () => {
     tokenRow = { id: 'tk1', user_id: 'u1', show_id: SHOW_ID, revoked_at: null };

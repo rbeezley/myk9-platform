@@ -32,7 +32,7 @@ describe('receiptTotal at $0 (MYK9-3498)', () => {
       receiptTotal({
         paymentMethod: 'secretary_paid',
         receivedMethod: 'check',
-        paymentStatus: 'pending',
+        paymentStatus: PaymentStatus.PENDING,
         totalFees: 0,
       }).totalLabel
     ).toBe('Total');

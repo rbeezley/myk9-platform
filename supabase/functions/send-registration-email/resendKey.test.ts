@@ -1,94 +1,73 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
-import {
-  receiptIdempotencyKey,
-  wasSentRecently,
-  type RecentSendClient,
-} from './submissionReceipt.ts';
+import { planManualResend, type SendHistoryClient, type SendHistoryRow } from './manualResend.ts';
 
 const NOW = Date.UTC(2026, 11, 24, 12, 0, 0);
 
-/** Resend's rule: a key it has seen is answered again without sending another email. */
-function resendStub(failFirst = false) {
-  const keys: string[] = [];
-  const delivered = new Set<string>();
-  const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
-    const key = new Headers(init?.headers).get('Idempotency-Key')!;
-    keys.push(key);
-    if (failFirst && keys.length === 1) return new Response(null, { status: 500 });
-    delivered.add(key);
-    return new Response('{"id":"m"}', { status: 200 });
-  }) as unknown as typeof fetch;
-  return { keys, delivered, fetchImpl };
+function history(rows: SendHistoryRow[], error: { message: string } | null = null) {
+  const limit = vi.fn().mockResolvedValue({ data: error ? null : rows, error });
+  const order = vi.fn(() => ({ limit }));
+  const query = { eq: () => ({ eq: () => ({ order }) }) };
+  return { from: () => ({ select: () => query }) } as SendHistoryClient;
 }
 
-async function resend(fetchImpl: typeof fetch, nowMs: number) {
-  return sendResendEmailWithRetry(
-    {
-      method: 'POST',
-      headers: { 'Idempotency-Key': await receiptIdempotencyKey('reg-1', null, nowMs) },
-      body: '{}',
-    },
-    { fetchImpl, sleep: async () => {}, onRetry: () => {} }
-  );
-}
-
-describe('receipt idempotency key', () => {
-  it('sends a second email for a resend more than a minute later', async () => {
-    const stub = resendStub();
-    await resend(stub.fetchImpl, NOW);
-    await resend(stub.fetchImpl, NOW + 61_000);
-    expect(stub.delivered.size).toBe(2);
-  });
-
-  it('sends one email when two requests race in the same minute', async () => {
-    const stub = resendStub();
-    await resend(stub.fetchImpl, NOW);
-    await resend(stub.fetchImpl, NOW + 1_000);
-    expect(stub.delivered.size).toBe(1);
-  });
-
-  it('retries one request under the same key', async () => {
-    const stub = resendStub(true);
-    await resend(stub.fetchImpl, NOW);
-    expect(stub.keys).toHaveLength(2);
-    expect(stub.keys[1]).toBe(stub.keys[0]);
-    expect(stub.delivered.size).toBe(1);
-  });
-
-  it('keeps one key for the same claimed submission', async () => {
-    const first = await receiptIdempotencyKey('reg-1', ['b', 'a'], NOW);
-    expect(await receiptIdempotencyKey('reg-1', ['a', 'b'], NOW + 61_000)).toBe(first);
-  });
+const row = (id: string, status: string, ageMs: number): SendHistoryRow => ({
+  id,
+  status,
+  created_at: new Date(NOW - ageMs).toISOString(),
 });
 
-describe('wasSentRecently', () => {
-  function client(result: {
-    data: Array<{ id: string }> | null;
-    error: { message: string } | null;
-  }) {
-    const limit = vi.fn().mockResolvedValue(result);
-    const gt = vi.fn(() => ({ limit }));
-    const statuses = vi.fn(() => ({ gt }));
-    const query = { eq: () => ({ eq: () => ({ in: statuses }) }) };
-    return { db: { from: () => ({ select: () => query }) } as RecentSendClient, statuses, gt };
-  }
+async function keyFor(rows: SendHistoryRow[]) {
+  const plan = await planManualResend(history(rows), 'reg-1', NOW);
+  if (plan.recentlySent) throw new Error('refused');
+  return plan.idempotencyKey;
+}
 
-  it('counts only emails that went out in the last minute', async () => {
-    const stub = client({ data: [{ id: 'log-1' }], error: null });
-    expect(await wasSentRecently(stub.db, 'reg-1', NOW)).toBe(true);
-    expect(stub.statuses).toHaveBeenCalledWith('status', ['sent', 'delivered']);
-    expect(stub.gt).toHaveBeenCalledWith('created_at', '2026-12-24T11:59:00.000Z');
+describe('planManualResend', () => {
+  it('refuses a resend within a minute of a sent email', async () => {
+    const rows = [row('b', 'failed', 1_000), row('a', 'delivered', 59_000)];
+    expect(await planManualResend(history(rows), 'reg-1', NOW)).toEqual({ recentlySent: true });
   });
 
-  it('allows a resend with no recent email', async () => {
-    const stub = client({ data: [], error: null });
-    expect(await wasSentRecently(stub.db, 'reg-1', NOW)).toBe(false);
+  it('gives a later resend a key the earlier one did not use', async () => {
+    const first = await keyFor([]);
+    const second = await keyFor([row('a', 'sent', 61_000)]);
+    const third = await keyFor([row('b', 'sent', 61_000), row('a', 'sent', 200_000)]);
+    expect(new Set([first, second, third]).size).toBe(3);
+  });
+
+  it('sends again at once after a bounce, under a new key', async () => {
+    const before = await keyFor([]);
+    expect(await keyFor([row('a', 'bounced', 1_000)])).not.toBe(before);
+  });
+
+  it('gives requests that see the same history one key, across a minute boundary too', async () => {
+    const rows = [row('a', 'sent', 61_000)];
+    const early = await planManualResend(history(rows), 'reg-1', NOW - 1);
+    const late = await planManualResend(history(rows), 'reg-1', NOW + 60_000);
+    expect(early).toEqual(late);
   });
 
   it('refuses to guess when the history cannot be read', async () => {
-    const stub = client({ data: null, error: { message: 'down' } });
-    await expect(wasSentRecently(stub.db, 'reg-1', NOW)).rejects.toThrow('down');
+    await expect(planManualResend(history([], { message: 'down' }), 'reg-1', NOW)).rejects.toThrow(
+      'down'
+    );
+  });
+
+  it('retries one request under the same key', async () => {
+    const keys: string[] = [];
+    const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      keys.push(new Headers(init?.headers).get('Idempotency-Key')!);
+      return new Response('{}', { status: keys.length === 1 ? 500 : 200 });
+    }) as unknown as typeof fetch;
+
+    await sendResendEmailWithRetry(
+      { method: 'POST', headers: { 'Idempotency-Key': await keyFor([]) }, body: '{}' },
+      { fetchImpl, sleep: async () => {}, onRetry: () => {} }
+    );
+
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
   });
 });

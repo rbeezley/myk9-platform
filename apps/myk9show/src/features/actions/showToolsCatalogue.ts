@@ -429,6 +429,8 @@ export function buildShowToolsCatalogue(
         'closing date',
         'entry close date',
         'deadline',
+        'close entries',
+        'close entry',
       ],
       href: shellMounted ? '?edit=true' : `/shows/${encodeURIComponent(showId)}?edit=true`,
       group: 'tools-setup',

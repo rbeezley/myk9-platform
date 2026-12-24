@@ -80,6 +80,7 @@ describe("a secretary's exact alias outranks a looser match", () => {
     ['amount due', 'Unpaid entries'],
     ['entry list', 'Entry forms'],
     ['deadline', 'Edit show details'],
+    ['close entries', 'Edit show details'],
     ['email entrants', 'Send a message'],
     ['change class', 'Select classes'],
     ['walk-in', 'Add entry'],

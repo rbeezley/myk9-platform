@@ -11,8 +11,6 @@ import {
   OUTBOUND_PROBE,
   captureStartProblem,
   type CaptureStart,
-  fontFileUrls,
-  fontStylesheetUrl,
   outboundProblem,
   probeOutbound,
 } from '../e2e/helpers/landingCapture';
@@ -177,11 +175,11 @@ describe('the capture spec and its job', () => {
       expect(text.indexOf('await holdWebSockets(context)')).toBeLessThan(firstSignIn);
       expect(text.indexOf('await holdWebSockets(deskContext)')).toBeGreaterThan(0);
       expect(text.indexOf('await holdWebSockets(deskContext)')).toBeLessThan(firstSignIn);
-      // Both contexts are served the downloaded fonts, and no page is opened before that.
+      // The desktop's sockets are held before it opens a page.
       // Each guard must be present before its order means anything: indexOf is -1 when absent.
-      const deskFonts = text.indexOf('await serveFontsFrom(deskContext, fontsDir)');
-      expect(deskFonts).toBeGreaterThan(0);
-      expect(deskFonts).toBeLessThan(text.indexOf('deskContext.newPage()'));
+      expect(text.indexOf('await holdWebSockets(deskContext)')).toBeLessThan(
+        text.indexOf('deskContext.newPage()')
+      );
       // The job's database is set up only after the target is shown to be on this machine, and
       // before any page opens.
       const setup = text.indexOf("execFileSync('psql'");
@@ -189,7 +187,7 @@ describe('the capture spec and its job', () => {
       const loopbackCheck = text.indexOf("['127.0.0.1', 'localhost']");
       expect(loopbackCheck).toBeGreaterThan(0);
       expect(loopbackCheck).toBeLessThan(setup);
-      expect(setup).toBeLessThan(text.indexOf('await serveFontsFrom(context, fontsDir)'));
+      expect(setup).toBeLessThan(text.indexOf('await holdWebSockets(context)'));
       // The card checkout is Stripe's page, which this job cannot reach and must never press.
       expect(text).not.toMatch(/\.click\(\)[^;]*\bpay\b|clickClearOfStickyChrome\(page, pay\)/);
       expect(text).not.toMatch(/stripe/i);
@@ -295,29 +293,5 @@ describe('the capture spec and its job', () => {
       /const LANDING_CAPTURE_SPECS = \[\s+'\*\*\/capture\/landingRingCapture\.spec\.ts',\s+'\*\*\/capture\/landingSceneEntriesCapture\.spec\.ts',\s+'\*\*\/capture\/landingSceneResultsCapture\.spec\.ts',\s+'\*\*\/capture\/landingStillsCapture\.spec\.ts',\s+\];/
     );
     expect(config).toMatch(/testMatch: isLandingCapture\s+\? LANDING_CAPTURE_SPECS/);
-  });
-});
-
-describe('fonts', () => {
-  it('finds the stylesheet index.html links', () => {
-    const html =
-      '<link rel="preconnect" href="https://fonts.googleapis.com" />\n' +
-      '<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@300..700&amp;family=Montserrat:wght@400;700&amp;display=swap" rel="stylesheet" />';
-    expect(fontStylesheetUrl(html)).toBe(
-      'https://fonts.googleapis.com/css2?family=Fraunces:wght@300..700&family=Montserrat:wght@400;700&display=swap'
-    );
-    expect(() => fontStylesheetUrl('<html></html>')).toThrow(/links no fonts/);
-  });
-
-  it('lists each font file a stylesheet names once', () => {
-    const css = `
-      @font-face { font-family: 'Montserrat'; src: url(https://fonts.gstatic.com/s/montserrat/v29/a.woff2) format('woff2'); }
-      @font-face { font-family: 'Montserrat'; src: url(https://fonts.gstatic.com/s/montserrat/v29/b.woff2) format('woff2'); }
-      @font-face { font-family: 'Montserrat'; src: url(https://fonts.gstatic.com/s/montserrat/v29/a.woff2) format('woff2'); }
-      @font-face { font-family: 'Other'; src: url(https://example.com/c.woff2); }`;
-    expect(fontFileUrls(css)).toEqual([
-      'https://fonts.gstatic.com/s/montserrat/v29/a.woff2',
-      'https://fonts.gstatic.com/s/montserrat/v29/b.woff2',
-    ]);
   });
 });

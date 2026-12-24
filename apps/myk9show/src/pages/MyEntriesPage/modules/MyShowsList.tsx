@@ -5,9 +5,8 @@
  *
  * Lives here rather than in `index.tsx` because that file is at the 500-line
  * cap and CI's quality ratchet fails any regression (D10). The page hands this
- * component the same `filteredEntries` the filters already produced — the
- * grouping is a render-time view, so the tab counts, the status filter and the
- * `?entryIds=` scope reader keep their existing contract (D2, D3).
+ * component `filteredEntries` (every entry, or a receipt scope's); the grouping
+ * is a render-time view (D2, D3).
  *
  * @module MyEntriesPage/modules/MyShowsList
  */
@@ -31,8 +30,7 @@ import { firstResultsPromptClassId } from './firstResultsPromptClass';
 import { useResultsPromptableShowIds } from '@/hooks/queries/useShowSettingsDatabase';
 import { usePaperClaims } from '@/features/at-show/usePaperClaims';
 import { useMyShowJudges } from './useMyShowJudges';
-import type { EntryStatusFilter, LeaveClassTarget, MyEntry } from './my-entries-types';
-import { narrowDogsToStatus } from './statusFilterPredicate';
+import type { LeaveClassTarget, MyEntry } from './my-entries-types';
 import { SELECTED_SHOW_PARAM, splitShowsIntoSections } from './myShowSections';
 import { showSectionId, useShowAnchor } from './useShowAnchor';
 
@@ -44,14 +42,8 @@ import { showSectionId, useShowAnchor } from './useShowAnchor';
  * a dev-server nicety rather than a correctness constraint.
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function useMyShowGroups(
-  filteredEntries: MyEntry[],
-  selectedStatus: EntryStatusFilter = 'any'
-): MyShowGroup[] {
-  return React.useMemo(
-    () => narrowDogsToStatus(groupEntriesByShow(filteredEntries), selectedStatus),
-    [filteredEntries, selectedStatus]
-  );
+export function useMyShowGroups(filteredEntries: MyEntry[]): MyShowGroup[] {
+  return React.useMemo(() => groupEntriesByShow(filteredEntries), [filteredEntries]);
 }
 
 export interface MyShowsListProps {
@@ -62,11 +54,9 @@ export interface MyShowsListProps {
    */
   viewerManagesShows?: boolean | undefined;
   /**
-   * The account's FULL, unfiltered order set — used only so the paid
-   * confirmation strip can sum a show's paid entries without shifting under
-   * the When/Status filters (MYK9-804). Defaults to `filteredEntries`, which
-   * reproduces the pre-fix (filter-dependent) behavior for every caller that
-   * has not loaded a separate unfiltered set.
+   * The account's FULL, unscoped order set — used only so the paid
+   * confirmation strip can sum a show's paid entries without shifting under a
+   * receipt scope (MYK9-804). Defaults to `filteredEntries`.
    */
   allOrders?: MyEntry[] | undefined;
   /**
@@ -74,8 +64,6 @@ export interface MyShowsListProps {
    * hands it to the one money derivation. This list reads it for nothing.
    */
   source: UserEntriesSource;
-  /** The strip's status axis, re-applied per dog (see `narrowDogsToStatus`). */
-  selectedStatus?: EntryStatusFilter | undefined;
   selfCheckinByClassId?: Record<string, boolean> | undefined;
   seenResultReleaseKeys: Set<string>;
   /**
@@ -98,7 +86,7 @@ export interface MyShowsListProps {
    * passes it.
    */
   now?: Date | undefined;
-  /** Shown in place of the list when the filters leave no shows (the page's empty-state card). */
+  /** Shown in place of the list when there are no shows (the page's empty-state card). */
   emptyState?: React.ReactNode;
 }
 
@@ -107,7 +95,6 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   viewerManagesShows = false,
   allOrders: allOrdersProp,
   source,
-  selectedStatus = 'any',
   selfCheckinByClassId,
   seenResultReleaseKeys,
   dayCheckInInPanel,
@@ -121,7 +108,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   now: nowProp,
   emptyState,
 }) => {
-  const groups = useMyShowGroups(filteredEntries, selectedStatus);
+  const groups = useMyShowGroups(filteredEntries);
   const allOrders = allOrdersProp ?? filteredEntries;
   // Indexed once per unfiltered-set change, not per show group, so a page
   // with many shows still builds it a single time per render pass.
@@ -183,14 +170,11 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
     if (wantsPast) setPastOpen(true);
   }, [wantsPast]);
   // Upcoming shows are rows that open in place (MYK9-3433 Version D). A row opens by itself when it
-  // is the only upcoming show, when a link names it (`?show=`), or when a receipt scope or a
-  // Status filter is narrowing the list; a tap then decides, and the choice holds for the visit.
+  // is the only upcoming show, when a link names it (`?show=`), or when a receipt scope is
+  // narrowing the list; a tap then decides, and the choice holds for the visit.
   const [rowToggles, setRowToggles] = React.useState<ReadonlyMap<string, boolean>>(() => new Map());
   const openAllUpcoming =
-    sections.upcoming.length === 1 ||
-    selectedStatus !== 'any' ||
-    searchParams.has('entryIds') ||
-    searchParams.has('showId');
+    sections.upcoming.length === 1 || searchParams.has('entryIds') || searchParams.has('showId');
   const isRowOpen = (key: string) => rowToggles.get(key) ?? (openAllUpcoming || key === requested);
   const setRowOpen = (key: string, open: boolean) =>
     setRowToggles(prev => new Map(prev).set(key, open));

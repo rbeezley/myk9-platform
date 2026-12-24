@@ -26,14 +26,6 @@ export {
 } from './myEntriesUtils';
 
 // Constants & copy
-export { EntryFilterStrip } from './EntryFilterStrip';
-export {
-  ENTRY_STATUS_FILTER_DEFS,
-  ENTRY_TAB_DEFS,
-  isEntryStatusFilter,
-  isEntryTabFilter,
-  legacyTabAsStatusFilter,
-} from './entryTabDefs';
 export { resolveWaitlistSurface } from './waitlistSurface';
 export type { WaitlistSurface, WaitlistSurfaceInput } from './waitlistSurface';
 export { ALL_ENTRIES_LABEL, ALL_ENTRIES_SCOPE_NOTE } from './myShowsCopy';

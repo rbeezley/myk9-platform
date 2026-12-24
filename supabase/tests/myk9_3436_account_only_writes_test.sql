@@ -97,7 +97,9 @@ INSERT INTO public.clubs (id, name) VALUES
   ('00000000-0000-0000-0000-000034360020', 'MYK9-3436 Club');
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status) VALUES
   ('00000000-0000-0000-0000-000034360021', 'MYK9-3436 Show', 'AKC', current_date, current_date,
-   '00000000-0000-0000-0000-000034360020', 'published');
+   '00000000-0000-0000-0000-000034360020', 'published'),
+  ('00000000-0000-0000-0000-000034360025', 'MYK9-3436 Other Show', 'AKC', current_date,
+   current_date, '00000000-0000-0000-0000-000034360020', 'published');
 INSERT INTO public.trials (id, show_id, name, date) VALUES
   ('00000000-0000-0000-0000-000034360022', '00000000-0000-0000-0000-000034360021',
    'MYK9-3436 Trial', current_date);
@@ -268,34 +270,72 @@ END;
 $$;
 SET LOCAL ROLE authenticated;
 
--- Every passcode role can report a short download that names no show; a claim from
--- a replaced passcode cannot.
-DO $$
+-- Every passcode role against the report function, with and without a show id. A short
+-- download is accepted for the passcode's own show; a stuck score needs a staff role; a
+-- replaced passcode, another show and a deleted show are refused.
+CREATE FUNCTION pg_temp.check_reports(p_deleted boolean) RETURNS void
+LANGUAGE plpgsql AS $$
 DECLARE
-  v_role text;
+  v_own CONSTANT uuid := '00000000-0000-0000-0000-000034360021';
+  v_other CONSTANT uuid := '00000000-0000-0000-0000-000034360025';
   v_claims jsonb;
-  v_role_claims jsonb;
+  v_role text;
+  v_show text;
+  v_label text;
 BEGIN
-  PERFORM pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
-  v_claims := current_setting('request.jwt.claims')::jsonb;
   FOREACH v_role IN ARRAY ARRAY['admin', 'judge', 'steward', 'exhibitor'] LOOP
-    v_role_claims := jsonb_set(v_claims, '{app_metadata,ringside_role}', to_jsonb(v_role));
+    PERFORM pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
+    v_claims := jsonb_set(current_setting('request.jwt.claims')::jsonb,
+      '{app_metadata,ringside_role}', to_jsonb(v_role));
     IF v_role = 'judge' THEN
-      v_role_claims := jsonb_set(v_role_claims, '{app_metadata,ringside_person_id}',
+      v_claims := jsonb_set(v_claims, '{app_metadata,ringside_person_id}',
         '"00000000-0000-0000-0000-000034360012"');
     END IF;
-    PERFORM set_config('request.jwt.claims', v_role_claims::text, true);
-    IF public.report_show_day_problem('short_download', NULL) IS DISTINCT FROM 'already_open' THEN
-      RAISE EXCEPTION 'FAIL MYK9-3436: a % passcode could not report a short download', v_role;
+    PERFORM set_config('request.jwt.claims', v_claims::text, true);
+
+    FOREACH v_show IN ARRAY ARRAY[v_own::text, NULL] LOOP
+      v_label := v_role || CASE WHEN v_show IS NULL THEN ', no show' ELSE ', own show' END;
+      IF p_deleted THEN
+        PERFORM pg_temp.refused('short download on a deleted show: ' || v_label,
+          format('SELECT public.report_show_day_problem(%L, %L)', 'short_download', v_show));
+      ELSIF public.report_show_day_problem('short_download', v_show::uuid)
+            NOT IN ('reported', 'already_open') THEN
+        RAISE EXCEPTION 'FAIL MYK9-3436: short download not accepted (%)', v_label;
+      END IF;
+    END LOOP;
+
+    IF p_deleted OR v_role = 'exhibitor' THEN
+      PERFORM pg_temp.refused('stuck score: ' || v_role,
+        format('SELECT public.report_show_day_problem(%L, %L)', 'score_stuck', v_own));
+    ELSIF public.report_show_day_problem('score_stuck', v_own)
+          NOT IN ('reported', 'already_open') THEN
+      RAISE EXCEPTION 'FAIL MYK9-3436: stuck score not accepted (%)', v_role;
     END IF;
-    PERFORM set_config('request.jwt.claims', jsonb_set(v_role_claims,
+
+    PERFORM pg_temp.refused('short download for another show: ' || v_role,
+      format('SELECT public.report_show_day_problem(%L, %L)', 'short_download', v_other));
+
+    PERFORM set_config('request.jwt.claims', jsonb_set(v_claims,
       '{app_metadata,passcode_generation}', '"2026-01-01T00:00:00Z"')::text, true);
-    PERFORM pg_temp.refused('paging with a replaced ' || v_role || ' passcode',
-      $q$ SELECT public.report_show_day_problem('short_download', NULL) $q$);
+    FOREACH v_show IN ARRAY ARRAY[v_own::text, NULL] LOOP
+      PERFORM pg_temp.refused('short download with a replaced passcode: ' || v_role
+          || coalesce(' ' || v_show, ', no show'),
+        format('SELECT public.report_show_day_problem(%L, %L)', 'short_download', v_show));
+    END LOOP;
   END LOOP;
-  RAISE NOTICE 'PASS MYK9-3436 every passcode role reports a short download';
 END;
 $$;
+GRANT EXECUTE ON FUNCTION pg_temp.check_reports(boolean) TO authenticated;
+
+SELECT pg_temp.check_reports(false);
+SAVEPOINT deleted_show;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '', true);
+UPDATE public.shows SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-000034360021';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.check_reports(true);
+ROLLBACK TO SAVEPOINT deleted_show;
 
 -- C. A new real account registers itself and pages a report with no show.
 SELECT pg_temp.act_as('00000000-0000-0000-0000-000034360104');

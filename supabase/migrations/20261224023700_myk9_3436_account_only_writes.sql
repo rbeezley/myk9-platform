@@ -137,7 +137,7 @@ DECLARE
   v_dedupe_key text;
   v_title text;
   v_alert_id uuid;
-  v_own_show boolean := false;
+  v_passcode_show uuid;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Permission denied' USING ERRCODE = '42501';
@@ -151,21 +151,28 @@ BEGIN
     RAISE EXCEPTION 'A stuck score names its show' USING ERRCODE = '22023';
   END IF;
 
-  -- MYK9-3436: a passcode session never reports for the whole platform. A report
-  -- that names no show is filed under the passcode's own show, resolved here so the
-  -- show-local day and the dedupe key follow that show. Every current passcode role
-  -- counts here, exhibitor included: it files a report and grants nothing else.
+  -- MYK9-3436: one rule for passcode sessions, whether or not the report names a show.
+  -- The passcode's show is a live show whose current passcode (any role) this session
+  -- holds. It stands in when no show is named, so a passcode session never reports for
+  -- the whole platform, and it lets every role report a short download there. It grants
+  -- nothing else: a stuck score still needs a show role.
+  IF public.ringside_claim_generation_current() IS TRUE THEN
+    SELECT sh.id INTO v_passcode_show
+      FROM public.shows sh
+     WHERE sh.id::text = (auth.jwt() -> 'app_metadata' ->> 'show_id')
+       AND sh.deleted_at IS NULL;
+  END IF;
+
   IF p_show_id IS NULL AND coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) THEN
-    IF public.ringside_claim_generation_current() IS TRUE THEN
-      p_show_id := nullif(auth.jwt() -> 'app_metadata' ->> 'show_id', '')::uuid;
-    END IF;
+    p_show_id := v_passcode_show;
     IF p_show_id IS NULL THEN
       RAISE EXCEPTION 'Sign in with an account to do this' USING ERRCODE = '42501';
     END IF;
-    v_own_show := true;
   END IF;
 
-  IF p_show_id IS NOT NULL AND NOT v_own_show AND NOT private.caller_has_show_role(p_show_id) THEN
+  IF p_show_id IS NOT NULL
+     AND NOT (p_kind = 'short_download' AND p_show_id IS NOT DISTINCT FROM v_passcode_show)
+     AND NOT private.caller_has_show_role(p_show_id) THEN
     RAISE EXCEPTION 'Permission denied' USING ERRCODE = '42501';
   END IF;
 

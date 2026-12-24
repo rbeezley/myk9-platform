@@ -79,12 +79,18 @@ const mockSetSmsDeliveryEnabled = vi.fn<
 const mockClearSmsConsent = vi.fn<
   (authUserId: string | undefined, preference: Record<string, unknown>) => Promise<boolean>
 >(() => Promise.resolve(true));
-const mockRequestSmsCode = vi.fn((_phone: string, _source: string) =>
-  Promise.resolve({ status: 'code_sent' as const, phone: '+12105550142' })
-);
-const mockConfirmSmsCode = vi.fn((_phone: string, _source: string, _code: string) =>
+const mockRequestSmsCode = vi.fn<
+  (phone: string, source: string) => Promise<{ status: 'code_sent'; phone: string }>
+>(() => Promise.resolve({ status: 'code_sent', phone: '+12105550142' }));
+const mockConfirmSmsCode = vi.fn<
+  (
+    phone: string,
+    source: string,
+    code: string
+  ) => Promise<{ status: 'enabled'; phone: string; optInAt: string; writeToken: string }>
+>(() =>
   Promise.resolve({
-    status: 'enabled' as const,
+    status: 'enabled',
     phone: '+12105550142',
     optInAt: '2026-08-21T20:00:00.000Z',
     writeToken: '00000000-0000-4000-8000-000000000191',

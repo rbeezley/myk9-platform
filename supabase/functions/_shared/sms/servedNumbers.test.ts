@@ -7,14 +7,14 @@ describe('isServedSmsNumber', () => {
   });
 
   it.each([
-    ['another country', '+447911123456'],
-    ['a Caribbean +1 country', '+18765550142'],
-    ['a premium number', '+19005550142'],
-    ['a toll-free number', '+18885550142'],
-    ['a service code', '+19115550142'],
-    ['a short number', '+1210555014'],
-    ['an exchange starting with 1', '+12101550142'],
-  ])('refuses %s', (_label, number) => {
+    { label: 'another country', number: '+447911123456' },
+    { label: 'a Caribbean +1 country', number: '+18765550142' },
+    { label: 'a premium number', number: '+19005550142' },
+    { label: 'a toll-free number', number: '+18885550142' },
+    { label: 'a service code', number: '+19115550142' },
+    { label: 'a short number', number: '+1210555014' },
+    { label: 'an exchange starting with 1', number: '+12101550142' },
+  ])('refuses $label', ({ number }) => {
     expect(isServedSmsNumber(number)).toBe(false);
   });
 });

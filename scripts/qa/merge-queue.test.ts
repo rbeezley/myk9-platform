@@ -344,12 +344,25 @@ describe('CI wiring for the merge queue', () => {
     );
   });
 
+  // MYK9-3443: this job holds the database password, so it must run no unmerged
+  // code (no PR, no queue ref). It also reports the live schema, so it runs on a
+  // queue-tested push too.
+  const MAIN_ONLY_JOB = 'types-drift';
+
+  it('runs the types drift job on main pushes only', () => {
+    const header = jobs().get(MAIN_ONLY_JOB) ?? '';
+    expect(header).toMatch(
+      /^ {4}if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'$/m
+    );
+    expect(header).not.toMatch(/^ {4}needs:/m);
+  });
+
   it('lets every other job run in the merge queue', () => {
     const all = jobs();
     // Guards the header regex against silently matching nothing (ci.yml has 12 jobs).
     expect(all.size).toBeGreaterThanOrEqual(12);
     for (const [id, header] of all) {
-      if (id === 'queue-verdict') continue;
+      if (id === 'queue-verdict' || id === MAIN_ONLY_JOB) continue;
       const ifLine = header.match(/^ {4}if: (.*)$/m)?.[1] ?? '';
       expect(ifLine, `${id} has no merge_group arm`).toContain(
         "github.event_name == 'merge_group'"
@@ -359,7 +372,7 @@ describe('CI wiring for the merge queue', () => {
 
   it('skips a queue-tested main push in every job that does not inherit the skip from its needs', () => {
     for (const [id, header] of jobs()) {
-      if (id === 'queue-verdict') continue;
+      if (id === 'queue-verdict' || id === MAIN_ONLY_JOB) continue;
       const needs =
         header
           .match(/^ {4}needs: \[([^\]]*)\]$/m)?.[1]

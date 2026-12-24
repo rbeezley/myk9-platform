@@ -36,7 +36,9 @@ describe('generate-premium withdrawal policy row (MYK9-1976)', () => {
 
     const source = readFileSync(join(__dirname, 'index.ts'), 'utf8');
     expect(source).toMatch(/\$\{PREMIUM_SHOW_WITHDRAWAL_COLUMNS\},/);
-    expect(source).toMatch(/clubs\(name, logo_url, \$\{PREMIUM_CLUB_WITHDRAWAL_COLUMNS\}\)/);
+    expect(source).toMatch(
+      /clubs\(name, logo_url, accent_color, \$\{PREMIUM_CLUB_WITHDRAWAL_COLUMNS\}\)/
+    );
     expect(source).toMatch(
       /trials\(\s*id, name, date, timezone, planned_start_time, event_number, trial_type, registry_id,/
     );

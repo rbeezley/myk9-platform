@@ -7,6 +7,7 @@ import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopy
 import {
   useEntryCtaLabel,
   useOpenStatusLabel,
+  useShowWaitlist,
 } from '@/features/_shared/landing/showWaitlistContext';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { formatShowDate } from '@/features/_shared/landing/calendarDate';
@@ -83,6 +84,8 @@ export function FlagMasthead({
   const pending = usePendingEntryCopy();
   const enterLabel = useEntryCtaLabel('Enter This Show');
   const openStatus = useOpenStatusLabel('Entries are open');
+  // The waitlist can close before entries do, so a full show states no countdown.
+  const waitlisted = useShowWaitlist();
   const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
   const canShowEntryCta = canEnterOnline && !countdown.closed;
 
@@ -119,7 +122,7 @@ export function FlagMasthead({
         {canShowEntryCta ? (
           <>
             <span className="bn-status-dot" aria-hidden />
-            <span>{[openStatus, daysLeft].filter(Boolean).join(' · ')}</span>
+            <span>{[openStatus, waitlisted ? null : daysLeft].filter(Boolean).join(' · ')}</span>
           </>
         ) : countdown.closed ? (
           <LateEntryContact lead="Entries are closed for this show. " />

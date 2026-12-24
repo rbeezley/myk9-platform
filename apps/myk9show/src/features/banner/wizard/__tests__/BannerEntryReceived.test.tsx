@@ -45,7 +45,8 @@ describe('BannerEntryReceived', () => {
 
   it('renders the confirmation number only when there is one', () => {
     const { rerender } = render(<BannerEntryReceived {...BASE_PROPS} />);
-    expect(screen.getByText('Confirmation number MK9-000137')).toBeInTheDocument();
+    const number = screen.getByText('Confirmation number MK9-000137');
+    expect(number).not.toHaveStyle('text-transform: uppercase');
     rerender(<BannerEntryReceived {...BASE_PROPS} registrationNumber={null} />);
     expect(screen.queryByText(/Confirmation number/)).toBeNull();
     expect(screen.getByRole('heading', { name: /Entry submitted/ })).toBeInTheDocument();

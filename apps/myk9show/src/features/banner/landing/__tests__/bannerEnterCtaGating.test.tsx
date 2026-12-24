@@ -1,4 +1,5 @@
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
+import { ShowFullStateContext } from '@/features/_shared/landing/showWaitlistContext';
 import { NO_CLASSES_COPY } from '@/features/_shared/landing/pendingEntryCopy';
 import { describe, it, expect } from 'vitest';
 import { screen } from '@testing-library/react';
@@ -52,6 +53,16 @@ describe('Banner Enter CTA gating', () => {
         'href',
         '/shows/abc/register'
       );
+    });
+
+    it('states no countdown for a waitlisted show, whose waitlist may close first', () => {
+      render(
+        <ShowFullStateContext.Provider value="waitlist">
+          <FlagMasthead {...mastheadProps} entryCloseDate="2099-06-20" />
+        </ShowFullStateContext.Provider>
+      );
+      expect(screen.getByText('Full: waitlist open')).toBeInTheDocument();
+      expect(screen.queryByText(/closes in/)).not.toBeInTheDocument();
     });
 
     it('shows the pending-classes fallback when canEnterOnline is false', () => {

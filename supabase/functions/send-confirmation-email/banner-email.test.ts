@@ -165,19 +165,44 @@ describe('buildBannerHtml — text contrast for any club flag (MYK9-765)', () =>
       venue: 'Show Barn',
     });
 
-  it('harness: known answers', () => {
+  /**
+   * Every text color the email writes, against the surface it sits on: the nearest enclosing
+   * background, read by walking the parsed document.
+   */
+  function painted(html: string) {
+    const out: { text: string; fg: string; bg: string }[] = [];
+    const open: { tag: string; fg?: string; bg?: string }[] = [];
+    const body = html.slice(html.indexOf('<body')).replace(/<!--[\s\S]*?-->/g, '');
+    for (const [token, closing, tag, attrs] of body.matchAll(/<(\/?)(\w+)([^>]*)>|[^<]+/g)) {
+      if (!tag) {
+        const fg = [...open].reverse().find(el => el.fg)?.fg;
+        const bg = [...open].reverse().find(el => el.bg)?.bg ?? '#ffffff';
+        if (token.trim() && fg) out.push({ text: token.trim(), fg, bg });
+      } else if (closing) {
+        open.splice(open.map(el => el.tag).lastIndexOf(tag));
+      } else if (!['br', 'img', 'meta', 'hr'].includes(tag)) {
+        const style = /style="([^"]*)"/.exec(attrs)?.[1] ?? '';
+        const read = (prop: string) =>
+          new RegExp(`(?:^|;)\\s*${prop}:\\s*(${HEX})`).exec(style)?.[1];
+        open.push({ tag, fg: read('color'), bg: read('background') });
+      }
+    }
+    return out;
+  }
+
+  it('harness: known answers, and it sees the band, the dog card and the footer', () => {
     expect(ratio('#000000', '#ffffff')).toBeCloseTo(21, 5);
+    const seen = painted(buildBannerHtml(full()));
+    expect(seen.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(seen.map(p => p.bg))).toContain('#f0eeea');
+    expect(seen.map(p => p.text)).toEqual(expect.arrayContaining(['The dog', 'Armband 142']));
   });
 
-  it.each(FLAGS)('%s: accent text reads on white and on the dog card', flag => {
-    const html = buildBannerHtml({ ...full(), brandColor: flag });
-    const accents = [
-      ...html.matchAll(new RegExp(`color:(${HEX});(?:font-weight:bold;)?">[^<]*secretary@`, 'g')),
-    ].map(m => m[1]!);
-    expect(accents).toHaveLength(1);
-    for (const surface of ['#ffffff', '#f0eeea']) {
-      expect(ratio(accents[0]!, surface)).toBeGreaterThanOrEqual(AA);
-    }
+  it.each(FLAGS)('%s: every text color below the band reaches 4.5:1', flag => {
+    const failing = painted(buildBannerHtml({ ...full(), brandColor: flag }))
+      .filter(p => p.bg !== flag && ratio(p.fg, p.bg) < AA)
+      .map(p => `${p.text}: ${p.fg} on ${p.bg}`);
+    expect(failing).toEqual([]);
   });
 
   it.each(FLAGS)('%s: the band headline, armband box and button read', flag => {

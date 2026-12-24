@@ -140,8 +140,9 @@
   border-color: transparent;
 }
 
+/* On the band, not the button: the white button's own text color is the band's. */
 [data-banner] .bn-mast__actions a:focus-visible {
-  outline-color: currentColor;
+  outline-color: var(--bn-text-on-flag);
 }
 
 /* The published premium reads as a link under the buttons. */

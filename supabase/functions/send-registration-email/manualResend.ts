@@ -45,7 +45,7 @@ export type ManualResendPlan =
  * Whether to send, and under which Resend key. Resend answers a key it has seen in the last 24
  * hours without sending, so the key names the send that came before this one: a resend after any
  * logged attempt (sent, bounced or failed) sends again, while requests racing each other see the
- * same history and send one email. The retries inside sendResendEmailWithRetry reuse the key.
+ * same history and send one email. The sender's own retries reuse the key.
  * A failed or bounced email does not count against the window. Throws when the log cannot be read.
  */
 export async function planManualResend(

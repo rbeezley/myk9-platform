@@ -101,3 +101,27 @@ test('at normal text the armband and dog name still share a line', async ({ page
   expect(dog.x).toBeGreaterThanOrEqual(armband.x + armband.width - 1);
   expect(dog.y).toBeLessThan(armband.y + armband.height);
 });
+
+// A finished class adds the results table, the paperwork list and the judge's-initials notice.
+const FINISHED_CLASS_ID = 'dec1a55e-0000-0000-0000-000000000040'; // seeded complete, not initialled
+
+test('a finished class without judge initials is not cut off at 200% text', async ({ page }) => {
+  await installSharedStagingWriteGuard(page);
+  await signInAsSecretary(
+    page,
+    `/shows/${LIVE_SECRETARY_SHOW_ID}?focus=${FINISHED_CLASS_ID}&anchor=${FINISHED_CLASS_ID}`
+  );
+  const panel = page.getByTestId('cockpit-inline-focus');
+  await expect(panel.getByTestId('focused-class-results-bar')).toBeVisible({ timeout: 90_000 });
+  await expect(panel.getByText("still needs the judge's initials")).toBeAttached();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  // The entries and the paperwork records are folded away until asked for.
+  for (const details of await panel.locator('details').all()) {
+    await details.evaluate(el => ((el as HTMLDetailsElement).open = true));
+  }
+  await expect(panel.getByRole('link', { name: /^Fix score for/ }).first()).toBeVisible();
+  await expect(panel.getByTestId('class-entry-row').first()).toBeVisible();
+  await expect.poll(() => cutOff(panel)).toEqual([]);
+});

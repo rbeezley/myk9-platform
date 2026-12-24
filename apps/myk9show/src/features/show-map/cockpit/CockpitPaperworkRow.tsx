@@ -104,7 +104,7 @@ export function CockpitPaperworkRow({
         )}
         {/* A floor on the label's width: below it the Print button wraps to its own line rather than
             squeezing the label to nothing behind it (375px, MYK9-1727). */}
-        <div className="min-w-[9rem] flex-1">
+        <div className="min-w-[min(9rem,100%)] flex-1">
           <div className="flex items-center gap-2 font-medium">
             {current ? (
               <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />

@@ -14,11 +14,13 @@ import { parseStoredClockTime } from '@myk9/core/clock-time';
 import { formatTrialIdentity } from '@/components/entries/management/checkInDesk/peopleRoster';
 import { zonedTimeToUtcDate } from '@/features/lifecycle-emails/schedule';
 import { formatClassTime } from '@/features/show-today/showTodayBanner.helpers';
+import { buildVenueMapsUrls, formatVenueAddress } from '@/utils/venueMaps';
 import { buildDayCheckInContext, isShowPastInTrialZones, trialDayState } from './dayCheckIn';
 import type { MyShowClass, MyShowDog, MyShowGroup } from './groupEntriesByShow';
 import { isExpectedClass, isOutstandingClass } from './myShowLifecycle';
 import { deriveClassRowState, type ClassRowKind } from './myShowDogState';
 import { isExhibitorInEntry } from './statusFilterPredicate';
+import { laterThisShow, trialDayLabel, type LaterShowDay } from './laterThisShow';
 import { todayCheckIn } from './todayCheckIn';
 
 /** The calls that send a person to the ring now. Such a run is next, whatever its posted time. */
@@ -94,6 +96,8 @@ export interface TodayDog {
   label: string;
   /** "Checked in for 1 of 2 today", once any class is checked in. */
   confirmation: string | null;
+  /** Every class the dog has today is checked in: the row reads "Willow checked in". */
+  allCheckedIn: boolean;
 }
 
 /** One show running today, with the dogs that have finished there. */
@@ -102,10 +106,14 @@ export interface TodayShow {
   showName: string;
   /** "Topeka, KS", or undefined when the show carries no city. */
   place: string | undefined;
+  /** The venue's Directions link; null when the show carries no address. */
+  directionsUrl: string | null;
   /** Dogs entered today whose classes are all done. */
   finishedDogNames: string[];
   /** Dogs with classes still to run today, in the show's dog order. */
   dogs: TodayDog[];
+  /** The show's later days for this exhibitor ("Later this show"), soonest first. */
+  laterDays: LaterShowDay[];
 }
 
 export interface TodayPanelModel {
@@ -167,27 +175,20 @@ function startInstant(cls: MyShowClass): number | null {
   ).getTime();
 }
 
-/**
- * "Sat, Jan 16" for a trial's calendar day. The trial date is a local-midnight Date for a
- * calendar day, so midday UTC on that day reads back as the same day in every show zone.
- */
-function trialDayLabel(cls: MyShowClass): string | undefined {
-  const date = cls.trialDate;
-  if (!date || Number.isNaN(date.getTime())) return undefined;
-  const midday = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12);
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'UTC',
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  }).format(midday);
-}
-
 function placeOf(group: MyShowGroup): string | undefined {
   const city = group.location?.city?.trim();
   const state = group.location?.state?.trim();
   if (!city) return undefined;
   return state ? `${city}, ${state}` : city;
+}
+
+/** The venue's Directions link, from the street address when there is one (as the show card). */
+function directionsOf(group: MyShowGroup): string | null {
+  const street = group.location?.street?.trim();
+  const address =
+    street ||
+    formatVenueAddress([group.location?.venue, group.location?.city, group.location?.state]);
+  return address ? buildVenueMapsUrls(address).directionsUrl : null;
 }
 
 /** Classes the show still expects this dog in today: confirmed, not withdrawn, moved or pulled. */
@@ -220,8 +221,10 @@ export function buildTodayPanel(
       showId: group.showId,
       showName: group.showName,
       place: placeOf(group),
+      directionsUrl: directionsOf(group),
       finishedDogNames: [],
       dogs: [],
+      laterDays: [],
     };
     // The one check-in context My Shows builds for a show, so every gate agrees with the card.
     const ctx = buildDayCheckInContext(group, now, selfCheckinByClassId);
@@ -246,6 +249,7 @@ export function buildTodayPanel(
         targets: day.targets,
         label: day.label,
         confirmation: day.confirmation,
+        allCheckedIn: day.allCheckedIn,
       });
       for (const cls of outstanding) {
         const run: TodayRun = {
@@ -268,7 +272,7 @@ export function buildTodayPanel(
         else timed.push({ run, at, showIndex });
       }
     }
-    if (entered) shows.push(show);
+    if (entered) shows.push({ ...show, laterDays: laterThisShow(group, now) });
   }
   if (shows.length === 0) return EMPTY;
 

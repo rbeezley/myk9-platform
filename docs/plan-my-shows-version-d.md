@@ -46,7 +46,8 @@ On a day with no show, Today is absent and the page starts with Needs your atten
 ## Steps (one reviewed PR each, phone first)
 
 1. **Today's top card.** The priority card: gate call, at gate and in the ring headlines; one card per live call; the Next scheduled class with tiles; offline stale treatment using `lastSyncAt`; the lighter tint. Files: `TodayPanel.tsx`, `myShowsToday.ts`, a new `TodayPriorityCard.tsx`.
-2. **Today's body.** A check-in row with one "Check in <dog>" button per dog; all of today by class start time, with ring and running order in bold and "run complete" with New result; Later this show; Ringside at the bottom; Directions and Show page links; two columns on a computer.
+2. **Today's body.** A check-in row with one "Check in <dog>" button per dog; the rest of today by class start time, with ring and running order in bold; Later this show; Ringside at the bottom; Directions and Show page links; two columns on a computer.
+   2b. **Finished runs in Today.** "Run complete" rows with the New result reveal, through the existing result-release rules (split out of step 2: it touches the reveal, which needs its own review).
 3. **Page order and Needs your attention.** Today first on show days, then the lighter Needs your attention with the soonest deadline first.
 4. **Upcoming show rows.** Collapsed rows with a date block that open in place: classes by dog with status words, wait list places, Show page and Directions links, and the show's Actions menu. A single show opens by itself. The per-class Options menus and the filter strip leave My Shows. Check with thread "Keep hidden shows readable for entrants" (MYK9-3434) before changing how show and class names load.
 5. **Wait list places and draw entries into their shows.** Plumb the show id for waiting places that have no entry row, move "Your draw entries" into the show rows, and remove the separate Wait list section and draw entries card.

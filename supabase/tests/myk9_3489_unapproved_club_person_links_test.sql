@@ -63,7 +63,8 @@ WHERE r.name IN ('club_admin', 'secretary');
 -- Someone else with an account (never asked), one who asked to join, one who asked for a role.
 INSERT INTO public.people (id, first_name, last_name, email) VALUES
   ('00000000-0000-0000-0000-000003489b04', 'MYK9-3489', 'Joiner', 'myk9-3489-joiner@example.test'),
-  ('00000000-0000-0000-0000-000003489b05', 'MYK9-3489', 'Asker',  'myk9-3489-asker@example.test');
+  ('00000000-0000-0000-0000-000003489b05', 'MYK9-3489', 'Asker',  'myk9-3489-asker@example.test'),
+  ('00000000-0000-0000-0000-000003489b06', 'MYK9-3489', 'Boss',   'myk9-3489-boss@example.test');
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
@@ -73,12 +74,14 @@ SELECT v.id::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'aut
        v.email, '', now(), now(), now(), '{}', '{}', false, false, false, now()
 FROM (VALUES
   ('00000000-0000-0000-0000-000003489a04', 'myk9-3489-joiner@example.test'),
-  ('00000000-0000-0000-0000-000003489a05', 'myk9-3489-asker@example.test')
+  ('00000000-0000-0000-0000-000003489a05', 'myk9-3489-asker@example.test'),
+  ('00000000-0000-0000-0000-000003489a06', 'myk9-3489-boss@example.test')
 ) AS v(id, email);
 UPDATE public.people p SET auth_user_id = f.auth_id
 FROM (VALUES
   ('00000000-0000-0000-0000-000003489b04'::uuid, '00000000-0000-0000-0000-000003489a04'::uuid),
-  ('00000000-0000-0000-0000-000003489b05'::uuid, '00000000-0000-0000-0000-000003489a05'::uuid)
+  ('00000000-0000-0000-0000-000003489b05'::uuid, '00000000-0000-0000-0000-000003489a05'::uuid),
+  ('00000000-0000-0000-0000-000003489b06'::uuid, '00000000-0000-0000-0000-000003489a06'::uuid)
 ) AS f(person_id, auth_id)
 WHERE p.id = f.person_id;
 
@@ -87,6 +90,8 @@ INSERT INTO public.club_membership_requests (auth_user_id, club_id, person_id, s
    '00000000-0000-0000-0000-000003489b04', 'pending');
 INSERT INTO public.role_requests (auth_user_id, person_id, requested_role, requested_scope, club_id, requester_note) VALUES
   ('00000000-0000-0000-0000-000003489a05', '00000000-0000-0000-0000-000003489b05', 'secretary', 'club',
+   '00000000-0000-0000-0000-000003489c01', 'fixture'),
+  ('00000000-0000-0000-0000-000003489a06', '00000000-0000-0000-0000-000003489b06', 'club_admin', 'club',
    '00000000-0000-0000-0000-000003489c01', 'fixture');
 
 -- Runs one statement as the current role and reports whether it was refused for authority.
@@ -109,6 +114,7 @@ DECLARE
   typed_person text := '00000000-0000-0000-0000-000003489b11';
   joiner text := '00000000-0000-0000-0000-000003489b04';
   asker  text := '00000000-0000-0000-0000-000003489b05';
+  admin_asker text := '00000000-0000-0000-0000-000003489b06';
   admin_rpc text := 'SELECT public.grant_club_admin(%L, %L)';
   sec_rpc text := 'SELECT public.grant_club_secretary(%L, %L)';
   member text := 'INSERT INTO public.club_members (club_id, person_id, membership_status) VALUES (%L, %L, ''active'')';
@@ -145,12 +151,43 @@ BEGIN
     RAISE EXCEPTION 'FAIL MYK9-3489: unapproved club repointed a roster row at a stranger';
   END IF;
 
-  -- People who asked: a roster request covers the roster only; a role request covers the role.
+  -- A current request: a roster request covers the roster and officers, a role request covers
+  -- that one role.
   EXECUTE format(member, new_club, joiner);
+  EXECUTE format(officer, new_club, joiner);
   IF NOT pg_temp.refused(format(sec_rpc, joiner, new_club)) THEN
     RAISE EXCEPTION 'FAIL MYK9-3489: a roster request was taken as a request for a role';
   END IF;
+  IF NOT pg_temp.refused(format(admin_rpc, new_club, asker)) THEN
+    RAISE EXCEPTION 'FAIL MYK9-3489: a secretary request was taken as a request to be admin';
+  END IF;
+  IF NOT pg_temp.refused(format(sec_rpc, admin_asker, new_club)) THEN
+    RAISE EXCEPTION 'FAIL MYK9-3489: an admin request was taken as a request to be secretary';
+  END IF;
   EXECUTE format(sec_rpc, asker, new_club);
+  EXECUTE format(admin_rpc, new_club, admin_asker);
+
+  -- Once answered, a request does not allow the link to be brought back.
+  RESET ROLE;
+  UPDATE public.role_requests SET status = 'approved' WHERE club_id = new_club::uuid;
+  UPDATE public.club_membership_requests SET status = 'approved' WHERE club_id = new_club::uuid;
+  UPDATE public.user_roles SET is_active = false
+    WHERE user_id = asker::uuid AND club_id = new_club::uuid;
+  DELETE FROM public.club_officers WHERE person_id = joiner::uuid;
+  UPDATE public.club_members SET membership_status = 'resigned' WHERE person_id = joiner::uuid;
+  SET LOCAL ROLE authenticated;
+
+  IF NOT pg_temp.refused(format(sec_rpc, asker, new_club)) THEN
+    RAISE EXCEPTION 'FAIL MYK9-3489: an answered request restored an ended role';
+  END IF;
+  IF NOT pg_temp.refused(format(
+       'UPDATE public.club_members SET membership_status = ''active'' WHERE club_id = %L AND person_id = %L',
+       new_club, joiner)) THEN
+    RAISE EXCEPTION 'FAIL MYK9-3489: an ended membership was restored without a new request';
+  END IF;
+  IF NOT pg_temp.refused(format(officer, new_club, joiner)) THEN
+    RAISE EXCEPTION 'FAIL MYK9-3489: a former member was named an officer';
+  END IF;
 
   -- An approved club is unaffected.
   RESET ROLE;

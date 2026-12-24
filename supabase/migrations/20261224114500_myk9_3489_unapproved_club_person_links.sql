@@ -1,5 +1,5 @@
 -- MYK9-3489: follow-up to MYK9-3435. Until myK9Show approves a club, its role, member and
--- officer lists may only name people the caller may write for, or people who asked to join.
+-- officer lists may only name people the caller may write for, or people asking right now.
 --
 -- One trigger on the three tables, so every RPC and direct write follows the same rule.
 
@@ -38,21 +38,26 @@ BEGIN
     v_club_id := (v_row->>'club_id')::uuid;
   END IF;
 
-  -- Editing a link that already names this person at this club adds no one. For a role,
-  -- bringing an ended one back does.
+  -- Editing a live link adds no one. Bringing an ended one back does, and so does changing
+  -- the role it carries.
   IF TG_OP = 'UPDATE' THEN
     v_old := to_jsonb(OLD);
     IF TG_TABLE_NAME = 'user_roles' THEN
       IF (v_old->>'is_active')::boolean IS TRUE
          AND coalesce((v_old->>'expires_at')::timestamptz > now(), true)
          AND v_old->>'user_id' IS NOT DISTINCT FROM v_row->>'user_id'
+         AND v_old->>'role_id' IS NOT DISTINCT FROM v_row->>'role_id'
          AND v_old->>'club_id' IS NOT DISTINCT FROM v_row->>'club_id'
          AND v_old->>'show_id' IS NOT DISTINCT FROM v_row->>'show_id' THEN
         RETURN NEW;
       END IF;
     ELSIF v_old->>'person_id' IS NOT DISTINCT FROM v_row->>'person_id'
           AND v_old->>'club_id' IS NOT DISTINCT FROM v_row->>'club_id' THEN
-      RETURN NEW;
+      -- Only a roster row has a status; officers never match this.
+      IF v_row->>'membership_status' IS DISTINCT FROM 'active'
+         OR v_old->>'membership_status' = 'active' THEN
+        RETURN NEW;
+      END IF;
     END IF;
   END IF;
 
@@ -64,22 +69,31 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- The person asked this club for it. A roster request covers the roster and officer
-  -- lists; a role needs a request for a role.
-  IF EXISTS (
-       SELECT 1 FROM public.role_requests rr
-       WHERE rr.person_id = v_person_id
-         AND rr.club_id = v_club_id
-         AND rr.status IN ('pending', 'approved')
+  -- The person is asking this club right now. A request that was already answered does not
+  -- count again. A role needs a request for that same role.
+  IF TG_TABLE_NAME = 'user_roles' THEN
+    IF EXISTS (
+         SELECT 1
+         FROM public.role_requests rr
+         JOIN public.roles r ON r.name = rr.requested_role
+         WHERE rr.person_id = v_person_id
+           AND rr.club_id = v_club_id
+           AND rr.requested_scope = 'club'
+           AND rr.status = 'pending'
+           AND r.id = (v_row->>'role_id')::uuid
+       ) THEN
+      RETURN NEW;
+    END IF;
+  ELSIF EXISTS (
+       SELECT 1 FROM public.club_membership_requests mr
+       WHERE mr.person_id = v_person_id
+         AND mr.club_id = v_club_id
+         AND mr.status = 'pending'
      )
+     -- A current member may also be named an officer.
      OR (
-       TG_TABLE_NAME <> 'user_roles'
-       AND EXISTS (
-         SELECT 1 FROM public.club_membership_requests mr
-         WHERE mr.person_id = v_person_id
-           AND mr.club_id = v_club_id
-           AND mr.status IN ('pending', 'approved')
-       )
+       TG_TABLE_NAME = 'club_officers'
+       AND public.is_active_club_member(v_person_id, v_club_id)
      ) THEN
     RETURN NEW;
   END IF;
@@ -96,12 +110,12 @@ REVOKE ALL ON FUNCTION private.guard_unapproved_club_link() FROM PUBLIC, anon, a
 
 DROP TRIGGER IF EXISTS guard_unapproved_club_link ON public.user_roles;
 CREATE TRIGGER guard_unapproved_club_link
-  BEFORE INSERT OR UPDATE OF user_id, club_id, show_id, is_active, expires_at ON public.user_roles
+  BEFORE INSERT OR UPDATE OF user_id, role_id, club_id, show_id, is_active, expires_at ON public.user_roles
   FOR EACH ROW EXECUTE FUNCTION private.guard_unapproved_club_link();
 
 DROP TRIGGER IF EXISTS guard_unapproved_club_link ON public.club_members;
 CREATE TRIGGER guard_unapproved_club_link
-  BEFORE INSERT OR UPDATE OF person_id, club_id ON public.club_members
+  BEFORE INSERT OR UPDATE OF person_id, club_id, membership_status ON public.club_members
   FOR EACH ROW EXECUTE FUNCTION private.guard_unapproved_club_link();
 
 DROP TRIGGER IF EXISTS guard_unapproved_club_link ON public.club_officers;

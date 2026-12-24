@@ -10,6 +10,7 @@ import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopy
 import {
   useEntryCtaLabel,
   useOpenStatusLabel,
+  useShowWaitlist,
 } from '@/features/_shared/landing/showWaitlistContext';
 import type { HeroFee } from '@/features/_shared/landing/heroFacts';
 import type { HeritageLandingData } from '@/features/heritage/landing/types';
@@ -75,6 +76,8 @@ export function HeadlineHero({
   const pending = usePendingEntryCopy();
   const enterLabel = useEntryCtaLabel('Enter This Show');
   const openStatus = useOpenStatusLabel('Entries are open');
+  // A waitlist can close before entries do, so it gets no day count.
+  const waitlisted = useShowWaitlist();
   const trialCount = data.trials.length;
   const dates = gazetteShortDates(data.trialStartDate, data.trialEndDate);
   const offered = [elementsLabel, levelsLabel].filter(Boolean).join(' · ');
@@ -97,7 +100,7 @@ export function HeadlineHero({
       </p>
       <p className="hd-hero__status">
         {canEnterOnline ? (
-          countdown.closeAhead && data.entryCloseDate ? (
+          !waitlisted && countdown.closeAhead && data.entryCloseDate ? (
             `${openStatus} · ${closesIn(countdown.days)}`
           ) : (
             openStatus

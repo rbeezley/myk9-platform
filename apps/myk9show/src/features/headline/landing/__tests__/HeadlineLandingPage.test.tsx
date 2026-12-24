@@ -5,6 +5,7 @@ import { HeadlineLandingPage } from '../HeadlineLandingPage';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { CARD_PAUSED_COPY, NO_CLASSES_COPY } from '@/features/_shared/landing/pendingEntryCopy';
+import { ShowFullStateContext } from '@/features/_shared/landing/showWaitlistContext';
 import { ShowHasHappenedContext } from '@/features/_shared/landing/lateEntryContactContext';
 
 const landingDataState = vi.hoisted(() => ({
@@ -194,6 +195,17 @@ describe('HeadlineLandingPage', () => {
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 
     expect(screen.getByText('Entries are open · closes in 12 days')).toBeTruthy();
+  });
+
+  it('gives a waitlist no day count, since it can close before entries do', () => {
+    render(
+      <ShowFullStateContext.Provider value="waitlist">
+        <HeadlineLandingPage show={null} trial={null} allTrials={[]} />
+      </ShowFullStateContext.Provider>
+    );
+
+    expect(screen.getByText('Full: waitlist open')).toBeTruthy();
+    expect(screen.queryByText(/closes in/)).toBeNull();
   });
 
   it('keeps date-only show dates on their own day east of Greenwich', () => {

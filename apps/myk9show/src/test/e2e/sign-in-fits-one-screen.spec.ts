@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 /**
  * The sign-in front door must not scroll.
@@ -22,6 +22,19 @@ const VIEWPORTS = [
   { name: 'laptop', width: 1440, height: 760 },
   { name: 'phone', width: 375, height: 812 },
 ] as const;
+
+/** Make the browser offer the install, so the real banner renders at its real height. */
+async function offerInstall(page: Page) {
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      Object.assign(new Event('beforeinstallprompt'), {
+        prompt: async () => {},
+        userChoice: Promise.resolve({ outcome: 'dismissed' }),
+      })
+    );
+  });
+  await expect(page.getByRole('button', { name: 'Dismiss install banner' })).toBeVisible();
+}
 
 test.describe('sign-in fits one screen', () => {
   for (const vp of VIEWPORTS) {
@@ -80,17 +93,7 @@ test.describe('sign-in fits one screen', () => {
       await page.goto('/sign-in', { waitUntil: 'commit', timeout: 60000 });
       await expect(page.getByTestId('credential-input')).toBeVisible({ timeout: 30000 });
 
-      // Make the browser offer the install, so the real banner renders and
-      // publishes its real height.
-      await page.evaluate(() => {
-        window.dispatchEvent(
-          Object.assign(new Event('beforeinstallprompt'), {
-            prompt: async () => {},
-            userChoice: Promise.resolve({ outcome: 'dismissed' }),
-          })
-        );
-      });
-      await expect(page.getByRole('button', { name: 'Dismiss install banner' })).toBeVisible();
+      await offerInstall(page);
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollHeight - window.innerHeight
@@ -98,4 +101,27 @@ test.describe('sign-in fits one screen', () => {
       expect(overflow, 'page overflows once the install banner is shown').toBeLessThanOrEqual(0);
     });
   }
+});
+
+// A touch phone: finger-sized buttons make the banner taller than on a desktop, and 320px is
+// where its words wrap. The header must clear whatever height that comes to.
+test.describe('install banner on a narrow phone', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+
+  test('the header starts below the banner', async ({ page }) => {
+    await page.goto('/sign-in', { waitUntil: 'commit', timeout: 60000 });
+    await expect(page.getByTestId('credential-input')).toBeVisible({ timeout: 30000 });
+    await offerInstall(page);
+
+    const headerGap = await page.evaluate(async () => {
+      const banner = document.querySelector('[aria-label="Dismiss install banner"]');
+      const strip = banner?.closest('.fixed');
+      const nav = document.querySelector('nav');
+      if (!nav || !strip) throw new Error('header or banner not found — selector drifted');
+      // The banner slides in; measured mid-slide it looks short and any header clears it.
+      await Promise.all(strip.getAnimations().map(animation => animation.finished));
+      return nav.getBoundingClientRect().top - strip.getBoundingClientRect().bottom;
+    });
+    expect(headerGap, 'header sits under the install banner').toBeGreaterThanOrEqual(0);
+  });
 });

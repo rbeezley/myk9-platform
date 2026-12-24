@@ -35,6 +35,8 @@ describe('PWAInstallBanner', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     document.documentElement.style.removeProperty(HEIGHT_VAR);
   });
 
@@ -42,14 +44,47 @@ describe('PWAInstallBanner', () => {
   // banner publishes. It must be the measured height: the text wraps on narrow
   // phones and enlarged text, and a fixed number leaves the header underneath.
   it('publishes its measured height to <html> while showing', () => {
-    const measured = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(96);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(96);
     mockUsePWAInstall.mockReturnValue(makeReturn({ isIOSSafari: true }));
 
     render(<PWAInstallBanner />);
 
     expect(screen.getByText('Install myK9Show')).toBeInTheDocument();
     expect(publishedHeight()).toBe('96px');
-    measured.mockRestore();
+  });
+
+  // Rotating the phone or enlarging text re-wraps the banner after it mounts.
+  it('publishes the new height when the banner is resized', () => {
+    let resize = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(78);
+    mockUsePWAInstall.mockReturnValue(makeReturn({ canInstall: true }));
+    render(<PWAInstallBanner />);
+
+    height.mockReturnValue(126);
+    resize();
+
+    expect(publishedHeight()).toBe('126px');
+  });
+
+  it('gives the space back when dismissed while still mounted', () => {
+    mockUsePWAInstall.mockReturnValue(makeReturn({ canInstall: true }));
+    const { rerender } = render(<PWAInstallBanner />);
+    expect(publishedHeight()).not.toBe('');
+
+    mockUsePWAInstall.mockReturnValue(makeReturn({ canInstall: true, isDismissed: true }));
+    rerender(<PWAInstallBanner />);
+
+    expect(publishedHeight()).toBe('');
   });
 
   it('takes no space when the app is already installed', () => {

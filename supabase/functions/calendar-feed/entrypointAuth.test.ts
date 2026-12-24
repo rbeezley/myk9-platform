@@ -232,7 +232,9 @@ describe('calendar-feed token gate', () => {
     expect(filtersOf('calendar_feed_tokens')).toContainEqual(['token', TOKEN]);
     expect(filtersOf('shows')).toContainEqual(['id', SHOW_ID]);
     expect(filtersOf('people')).toContainEqual(['auth_user_id', 'u1']);
-    for (const entries of recorded.filter(r => r.table === 'entries')) {
+    const entryReads = recorded.filter(r => r.table === 'entries');
+    expect(entryReads).not.toHaveLength(0);
+    for (const entries of entryReads) {
       expect(entries.inFilters).toContainEqual(['class.trial_id', ['t1']]);
       expect(entries.inFilters).toContainEqual(['handler_id', ['p1']]);
     }
@@ -285,15 +287,23 @@ describe('calendar-feed token gate', () => {
     expect(narrowedBy).toEqual([[['handler_id', ['p1']]], [['dog_id', ['mine']]]]);
   });
 
-  it('returns every class of a subscriber with more than 1,000 entries', async () => {
-    dogRows = Array.from({ length: 1205 }, (_, i) => dogRow(`d${i}`, 'p1'));
-    // Handled by the subscriber too, so the handler read alone passes the row cap.
-    entryRows = dogRows.map((dog, i) =>
-      entryRow(`e${String(i).padStart(4, '0')}`, dog.id, `c${i}`, `Class ${i}`, 'p1')
-    );
-    const { ics } = await feed();
-    expect(eventCount(ics)).toBe(1205);
-  });
+  // Each path alone: rows both reads match would let one read hide the other stopping early.
+  it.each([
+    ['owned', 'p1', null],
+    ['handled', 'p2', 'p1'],
+  ])(
+    'returns every class of a subscriber with more than 1,000 %s entries',
+    async (_, ownerId, handlerId) => {
+      dogRows = Array.from({ length: 1205 }, (_unused, i) => dogRow(`d${i}`, ownerId!));
+      // Owned runs all sit on one dog, so a single `.in()` chunk has to page.
+      const dogFor = (i: number) => (handlerId ? `d${i}` : 'd0');
+      entryRows = dogRows.map((_dog, i) =>
+        entryRow(`e${String(i).padStart(4, '0')}`, dogFor(i), `c${i}`, `Class ${i}`, handlerId)
+      );
+      const { ics } = await feed();
+      expect(eventCount(ics)).toBe(1205);
+    }
+  );
 
   it.each(['people', 'dogs', 'entries'])(
     'answers 503, never a partial or empty calendar, when the %s read fails',

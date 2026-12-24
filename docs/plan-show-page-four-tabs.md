@@ -37,16 +37,18 @@ while scrolling.
 | Results (`results`)       | Your dogs' released results first, then Podium, Show stats, Judge stats                                                                      |
 | Show Info (`info`)        | Venue and directions, premium, judges and officials, fees and refunds, your show access, volunteer, share, more from this club               |
 
-Card and default tab:
+Card and default tab. The card was cut down on 2026-12-24 (owner): its counts and Ringside button
+repeated what the Today panel and Results already do, and six reviews kept finding faults in them.
 
-| State           | Card                                                             | Opens on   |
-| --------------- | ---------------------------------------------------------------- | ---------- |
-| Before the show | Days until it starts, run count, entry close date, Directions    | My Entries |
-| Show day        | Today, "N classes not checked in" (jumps to the first), Ringside | My Entries |
-| Completed       | N of M runs qualified and placements, from released results only | Results    |
+| State           | Card                                               |
+| --------------- | -------------------------------------------------- |
+| Before the show | Days until it starts, entry close date, Directions |
+| Show day        | None; the Today panel has check-in and Ringside    |
+| Completed       | None; Results shows their released results         |
 
-A show with only a wait list place or offer still opens on My Entries. A state whose data has not
-loaded shows no count, never a zero.
+The page opens on the same tab as before: My Entries for anyone holding an entry or a wait list
+place or offer, else the Schedule. Picking a tab by the state of the show was dropped with the
+larger card.
 
 ## Rules
 
@@ -60,7 +62,7 @@ loaded shows no count, never a zero.
   (`useMyWaitlistEntries`) is online-only; offline or failed, it says so and never reads as empty.
   No new direct Supabase reads.
 - Kept in Schedule: CSV export (header Actions) and opening a class's detail page.
-- Removed from this page: the Today panel, "My run schedule" intro, the facts strip, the second
+- Removed from this page: the "My run schedule" intro, the facts strip, the second
   "entries closed" line, the Classes view filter and Cards / Table switch.
 - Deleted when unused: `ClassCard`, `ClassesTabToolbar`, `classesTabColumns`, `classesTabViews`,
   `useClassesTabScope`. `TodayPanel` stays, since My Shows uses it.
@@ -80,12 +82,10 @@ loaded shows no count, never a zero.
    `MyEntriesTab.tsx` links.
 2. **Schedule.** New day / trial / element list with search, Mine only, judge and ring rules, CSV
    export and class detail links. Then delete the old Classes pieces.
-3. **Card.** The three-state card, including Ringside, and the default tab per state. Results keeps
-   its current order (your results, then Podium, Show stats, Judge stats).
-4. **My Entries.** Only now drop the Today panel and intro. First move what they own: day check-in
-   for every dog with retry of failed classes (`DayCheckInActions`), favorite marking on Ringside
-   open, and the wait list notice (it sits inside the intro). Give By day rows the same class
-   actions as By dog, and show armbands.
+3. **Card.** The before-the-show card. Results keeps its current order (your results, then
+   Podium, Show stats, Judge stats).
+4. **My Entries.** Drop the intro, after moving the wait list notice that sits inside it. The Today
+   panel stays for show days. Give By day rows the same class actions as By dog, and show armbands.
 
 Step 1 starts after the header work (MYK9-3462, MYK9-3428) merges, since both edit
 `ShowExhibitorView.tsx`. "Add classes offered to show details" (MYK9-3429) put its list on the
@@ -102,8 +102,7 @@ Each step: tests first for the value that matters, `pnpm vitest related <changed
 - Step 2: grouping and judge-once over a two-day, four-trial fixture; search finds a class on a
   day and trial that are not selected; ring posted and missing, on both data paths; export and class
   links; past-day classes; cold offline load.
-- Step 3: card and default tab per state; unresolved reads show no count; unreleased results never
-  counted; Ringside reachable on show day.
+- Step 3: card shows only before the show, and not until the trials load.
 - Step 4: every action reachable today stays reachable from both views (assert the call); multi-dog
   check-in and retry; an exhibitor with entries and an offer still sees the notice; a wait list
   place alone still shows.

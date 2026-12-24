@@ -74,6 +74,22 @@ export function buildSlots(data: PresenceDayData, nowMs: number): PresenceSlot[]
   return slots;
 }
 
+const centralClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Chicago',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/**
+ * Signed-out ids change at 3 AM Central (signedOutDevice.ts), and a count in the five minutes after
+ * sees an open device under both the old and the new one, so it cannot be the day's peak.
+ */
+function countsBothIds(t: number): boolean {
+  const [hour, minute] = centralClock.format(t).split(':').map(Number);
+  return hour === 3 && (minute ?? 0) < 5;
+}
+
 /** The highest count, at the first time it was reached. null when nothing was counted. */
 export function peakSlot(
   slots: PresenceSlot[],
@@ -81,6 +97,7 @@ export function peakSlot(
 ): { t: number; users: number } | null {
   let best: { t: number; users: number } | null = null;
   for (const slot of slots) {
+    if (line === 'signedOut' && countsBothIds(slot.t)) continue;
     const count = slot[line];
     if (count !== null && (best === null || count > best.users)) {
       best = { t: slot.t, users: count };

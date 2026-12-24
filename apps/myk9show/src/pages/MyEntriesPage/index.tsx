@@ -9,12 +9,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { BrowseTabs } from '@/components/layout/BrowseTabs';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { mayManageSomeShow } from '@/utils/roleScopes';
 import { useEntriesPersonId } from '@/hooks/useEntriesPersonId';
 import { deriveMyEntriesDogState } from './modules/myEntriesDogState';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { DrawRequestsCard } from './modules/DrawRequestsCard';
-import { holdsBackUnfilteredEmptyState, useDrawRequests } from './modules/useDrawRequests';
+import { useDrawRequests } from './modules/useDrawRequests';
 import { useEntryCloseNow } from './modules/useEntryCloseNow';
 import { useTodayClock } from './modules/useTodayClock';
 import { groupEntriesByShow } from './modules/groupEntriesByShow';
@@ -51,20 +52,16 @@ import {
   ScopedPaymentSummary,
   MyEntriesDialogGroup,
   WaitListSection,
-  EntryFilterStrip,
   MyShowsListHeading,
 } from './modules';
 import type { MyEntriesPresentation } from './modules/entriesIdentityState';
 import { useMyEntriesPresentation } from './modules/useMyEntriesPresentation';
 import { useMyShowsEntries } from './modules/useMyShowsEntries';
 import { hideOffersShownOnWaitlistCards } from './modules/ownEntryVisibility';
-import {
-  countDistinctShows,
-  useEntryFilterStripVisible,
-} from './modules/entryFilterStripVisibility';
 
 const MyEntriesPage: React.FC = () => {
-  const { user } = useAuthContext();
+  const { user, userWithRoles } = useAuthContext();
+  const viewerManagesShows = mayManageSomeShow(userWithRoles);
   const { status: syncStatus } = useReplicationSync();
 
   // Data and filters
@@ -85,18 +82,13 @@ const MyEntriesPage: React.FC = () => {
   const drawRequests = useDrawRequests();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Wait list. Resolved BEFORE the filters below, which need the position count:
+  // Wait list. Resolved before the list below, which needs the position count:
   // `waitlist_entries` is a second source of waitlist truth that the `entries`
-  // table cannot see, and the Waitlist chip counted only the half it could
-  // (MYK9-417). `waitlistSurface` reconciles them.
+  // table cannot see (MYK9-417). `waitlistSurface` reconciles them.
   const { profile: exhibitorProfile } = useExhibitorProfile();
   const focusedWaitlistOfferId = searchParams.get('waitlistOffer');
   const waitlist = useMyWaitlistEntries(exhibitorProfile?.id, focusedWaitlistOfferId);
-  const {
-    entries: waitlistEntries,
-    activePositionCount: activeWaitlistPositionCount,
-    isLoading: waitlistLoading,
-  } = waitlist;
+  const { entries: waitlistEntries, isLoading: waitlistLoading } = waitlist;
   // One set of wait-list actions for Needs your attention and the places (MYK9-3294).
   const waitlistActions = useWaitlistActions(
     waitlist,
@@ -110,26 +102,11 @@ const MyEntriesPage: React.FC = () => {
     [allEntries, waitlistEntries]
   );
 
-  const {
-    filteredEntries,
-    filteredResultAnnouncement,
-    selectedTab,
-    selectedStatus,
-    setSelectedStatus,
-    statusCounts,
-    statusCountsAllWindows,
-    setSelectedTab,
-    tabCounts,
-    scopeMatch,
-    clearScope,
-    waitlistSurface,
-  } = useMyEntriesFilters({
+  const { filteredEntries, scopeMatch, clearScope, waitlistSurface } = useMyEntriesFilters({
     entries,
     balanceSummary,
-    // Active vs displayed: `waitlistEntries` can carry a terminal offer that a
-    // `?waitlistOffer=` deep link pulled in to explain. It earns the section,
-    // never a place on the chip.
-    activeWaitlistPositionCount,
+    // `waitlistEntries` can carry a terminal offer that a `?waitlistOffer=` deep
+    // link pulled in to explain. It earns the section.
     displayedWaitlistPositionCount: waitlistEntries.length,
     waitlistPositionsLoading: waitlistLoading,
   });
@@ -169,23 +146,6 @@ const MyEntriesPage: React.FC = () => {
 
   const navigate = useNavigate();
 
-  const showFilterStrip = useEntryFilterStripVisible({
-    distinctShowCount: countDistinctShows(entries),
-    selectedTab,
-    selectedStatus,
-  });
-  const filterStrip = (
-    <EntryFilterStrip
-      selectedTab={selectedTab}
-      onSelectTab={setSelectedTab}
-      tabCounts={tabCounts}
-      selectedStatus={selectedStatus}
-      onSelectStatus={setSelectedStatus}
-      statusCounts={statusCounts}
-      statusCountsAllWindows={statusCountsAllWindows}
-    />
-  );
-
   const ownerId = useEntriesPersonId() ?? '';
 
   const {
@@ -220,8 +180,6 @@ const MyEntriesPage: React.FC = () => {
   const reveal = useResultReveal(entries);
   const discoveryAllowed = isDiscoveryAllowed({
     source: entriesSource,
-    selectedTab,
-    selectedStatus,
     hasWaitlistPositions: waitlistSurface.hasPositions,
     mayHaveDrawRequests: drawRequests.mayHaveRequests,
   });
@@ -231,7 +189,6 @@ const MyEntriesPage: React.FC = () => {
     [showGroups, todayNow, reveal.seenResultReleaseKeys]
   );
 
-  // Reuse the position card in both filter placements; do not invent an entry card.
   const waitlistSection = waitlistSurface.showPositions ? (
     <WaitListSection
       entries={waitlistEntries}
@@ -312,7 +269,7 @@ const MyEntriesPage: React.FC = () => {
             />
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />
-            {/* All orders, never the filtered list, so a filter cannot hide money owed. */}
+            {/* All orders, never the scoped list, so a receipt scope cannot hide money owed. */}
             <NeedsAttentionSection
               orders={entries}
               now={listNow}
@@ -324,7 +281,7 @@ const MyEntriesPage: React.FC = () => {
               model={recentResults}
               onResultRevealClick={reveal.openResultReveal}
             />
-            {/* A confirmed read, no filter narrowing the page, no wait-list place or draw request. */}
+            {/* A confirmed read, no wait-list place or draw request. */}
             {entriesPresentation === 'known-rows' && discoveryAllowed && (
               <NoUpcomingEntriesSection groups={showGroups} now={listNow} />
             )}
@@ -397,58 +354,39 @@ const MyEntriesPage: React.FC = () => {
                     </p>
                   )}
 
-                {/* Entries section — order-1 on mobile puts the primary filters directly
+                {/* Entries section — order-1 on mobile puts the show list directly
                   below the today context. */}
                 <div data-testid="entries-filter-section" className="space-y-8 max-[720px]:order-1">
                   {/* The scope note says this count is all-time. */}
                   {/* Also the focus fallback after leaving a class (MYK9-658). */}
                   <MyShowsListHeading />
 
-                  {/* Inbound scope from My Payments' Receipt link. Sits above
-                    the filters, not inside the list: it describes the whole
-                    set the filters are narrowing, and it must stay on screen
-                    when the exhibitor changes a filter. */}
+                  {/* Inbound scope from My Payments' Receipt link. Sits above the
+                    list, not inside it: it describes the whole set it narrows. */}
                   <EntryScopeBanner
                     scopeMatch={scopeMatch}
                     totalCount={entries.length}
                     onClearScope={clearScope}
                   />
 
-                  {/* Two composable filter axes (When, Status). Shown from the third show or when a
-                    filter is narrowing the list; once shown it stays for the mount (MYK9-1286). */}
-                  {showFilterStrip && filterStrip}
-
                   <div className="space-y-4">
-                    {/* Changing a filter changes the list silently for a
-                      screen reader — the visible count sits up in the strip
-                      that was just left. Announce what the new filter
-                      produced. */}
-                    <p className="sr-only" role="status" aria-live="polite">
-                      {filteredResultAnnouncement}
-                    </p>
                     {/* One column at every width (modules/, MYK9-482 D10, MYK9-1447): today's show, then
                       upcoming shows with their entries inline, then a collapsed Past shows section. */}
                     <MyShowsList
+                      viewerManagesShows={viewerManagesShows}
                       emptyState={
+                        // MYK9-3075: "you haven't entered any shows yet" is false while draw
+                        // requests may exist.
                         filteredEntries.length === 0 &&
                         waitlistSurface.allowEmptyState &&
-                        !holdsBackUnfilteredEmptyState(
-                          drawRequests,
-                          selectedTab,
-                          selectedStatus
-                        ) ? (
-                          <EntriesEmptyState
-                            selectedTab={selectedTab}
-                            selectedStatus={selectedStatus}
-                            onSwitchTab={setSelectedTab}
-                          />
+                        !drawRequests.mayHaveRequests ? (
+                          <EntriesEmptyState />
                         ) : null
                       }
                       filteredEntries={filteredEntries}
                       allOrders={entries}
                       now={listNow}
                       source={entriesSource}
-                      selectedStatus={selectedStatus}
                       selfCheckinByClassId={selfCheckinByClassId}
                       seenResultReleaseKeys={reveal.seenResultReleaseKeys}
                       dayCheckInInPanel={todayPanel.dayCheckInKeys}
@@ -462,20 +400,18 @@ const MyEntriesPage: React.FC = () => {
                       }
                       onResultRevealClick={reveal.openResultReveal}
                     />
-                    {selectedStatus === 'waitlist' && waitlistSection}
                   </div>
                 </div>
               </>
             )}
 
-            {/* Wait List Queue. Part of the filtered surface, not page
-              furniture: `waitlistSurface` decides when it renders, so the
-              Waitlist chip's count, this section and the empty state below
-              always answer from the same rule (MYK9-417). It sits outside
+            {/* Wait List Queue. `waitlistSurface` decides when it renders, so
+              this section and the list's empty state always answer from the
+              same rule (MYK9-417). It sits outside
               the entries branch on purpose — `add_to_waitlist` can queue a
               dog with no entry row at all, so an exhibitor whose only
               standing on this page is a wait-list position still sees it. */}
-            {selectedStatus !== 'waitlist' && waitlistSection && (
+            {waitlistSection && (
               /* order-4 keeps the phone stack as it was when this section hung
                  off the bottom of the page: entries (1), balance (2), wait list (4). Its siblings carry explicit orders, so an
                  unordered flex child would default to 0 and jump to the top. */

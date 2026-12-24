@@ -33,7 +33,6 @@ function renderRows(classes: ReturnType<typeof makeClass>[]) {
       source="confirmed"
       seenResultReleaseKeys={new Set<string>()}
       now={NOW}
-      selectedStatus="any"
       allOrders={toOrders([makeRow({ classes })])}
       selfCheckinByClassId={{}}
       onCheckInDay={vi.fn()}

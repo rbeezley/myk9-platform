@@ -1,14 +1,15 @@
 /**
- * MYK9-3493: the public page's one judge read, and what is said from it: each trial's judges,
- * and whether any class is still without one.
+ * MYK9-3493: the public page's one judge read, and what is said from it: who judges each class
+ * (MYK9-3431, the secretary's Details tab rule: a confirmed assignment on the class itself) and
+ * whether any class is still without one.
  */
-import { createContext, useCallback, useContext } from 'react';
+import { createContext, useCallback, useContext, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   fetchShowConfirmedJudgeAssignments,
   type ConfirmedJudgeAssignment,
 } from '@/services/database/_shared/judgeNamesByClass';
-import { UNSET_JUDGE_LABEL } from '@/utils/classJudgeDisplay';
+import type { ClassJudgeState } from '@/features/_shared/judgePlacement';
 
 /**
  * The show's cancelled classes. ShowPublicLanding lists them once; the class list leaves them
@@ -39,6 +40,26 @@ export function usePublicShowJudges(showId: string) {
   });
 }
 
+/** Who judges one class; `undefined` while the read is pending or failed, so nothing is claimed. */
+export function usePublicClassJudge(showId: string): (classId: string) => ClassJudgeState {
+  const { data } = usePublicShowJudges(showId);
+  const byClass = useMemo(
+    () =>
+      data &&
+      new Map(
+        data.flatMap(a => {
+          const name = `${a.firstName ?? ''} ${a.lastName ?? ''}`.trim();
+          return a.classId && name ? [[a.classId, { key: a.personId, name }] as const] : [];
+        })
+      ),
+    [data]
+  );
+  return useCallback(
+    (classId: string) => (byClass ? (byClass.get(classId) ?? null) : undefined),
+    [byClass]
+  );
+}
+
 /**
  * True when every trial has its judges: every class where the classes are listed, else at least
  * one assignment on the trial.
@@ -53,35 +74,6 @@ export function everyClassHasJudge(
     trial.classIds.length > 0
       ? trial.classIds.every(id => classes.has(id))
       : judgedTrials.has(trial.id)
-  );
-}
-
-/**
- * Trial id to the judge line under its classes. A class is judged only by an assignment on the
- * class itself, as on the secretary's Details tab, so a partly assigned trial says so.
- */
-export function trialJudgeLines(
-  trials: ReadonlyArray<{ id: string; classIds: readonly string[] }>,
-  assignments: readonly ConfirmedJudgeAssignment[]
-): Map<string, string> {
-  return new Map(
-    trials.map(({ id, classIds }) => {
-      const own = assignments.filter(a =>
-        classIds.length > 0 ? !!a.classId && classIds.includes(a.classId) : a.trialId === id
-      );
-      const names = new Map(
-        own.flatMap(a => {
-          const name = `${a.firstName ?? ''} ${a.lastName ?? ''}`.trim();
-          return name ? [[a.personId, name] as const] : [];
-        })
-      );
-      const listed = [...names.values()].join(', ');
-      const missing = classIds.some(classId => !own.some(a => a.classId === classId));
-      return [
-        id,
-        !listed ? UNSET_JUDGE_LABEL : missing ? `${listed}, some to be announced` : listed,
-      ];
-    })
   );
 }
 

@@ -122,9 +122,9 @@ Per-show branding affects show-specific UI surfaces (cover image, logo, accent s
 | **Fraunces**   | h1, h2 — page/section headings | Graceful serif; carries the authority of a printed catalog entry |
 | **Montserrat** | h3, h4, body, all UI           | Clean geometric sans; reliable at small sizes on mobile          |
 
-_Note: Fraunces is our substitute for Anthropic Serif. Montserrat substitutes for Anthropic Sans. Both are loaded from Google Fonts._
+_Note: Fraunces is our substitute for Anthropic Serif. Montserrat substitutes for Anthropic Sans. Both are served from our own site._
 
-Google Fonts load line: `Montserrat:wght@400;500;600;700` and `Fraunces:opsz,wght@9..144,600;9..144,700` (variable axis, `display=swap`).
+Font files and weight ranges: `src/styles/fonts.css` (variable fonts, `font-display: swap`). Never link a font host from `index.html`: the app stays blank until it answers.
 
 ### Heading Hierarchy
 

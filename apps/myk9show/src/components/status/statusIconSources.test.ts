@@ -44,8 +44,7 @@ const MIGRATED_RENDERERS = [
   'components/entries/EntryStatusStepper.tsx',
   'components/entries/management/PullReconciliationCard.tsx',
   'components/schedule/ElementCard.tsx',
-  'components/shows/tabs/classesTabColumns.tsx',
-  'components/shows/tabs/ClassCard.tsx',
+  'components/shows/tabs/schedule/ScheduleClassRow.tsx',
   'components/shows/tabs/ShowTrialsSection.tsx',
   'components/trials/TrialDetail/TrialClassesCards.tsx',
   'features/at-show/AtShowClassRow.tsx',
@@ -53,7 +52,6 @@ const MIGRATED_RENDERERS = [
   'features/at-show/slots/CheckinStatusDialog.tsx',
   'features/at-show/slots/ClassDetailsPopoverSlot.tsx',
   'pages/ClassDetailsPage/ClassReadinessStrip.tsx',
-  'pages/MyEntriesPage/modules/entryTabDefs.ts',
   'pages/TrialDetailsPage.tsx',
   'pages/secretary/WaitlistManagementPage/JudgeDayStatsCards.tsx',
 ] as const;
@@ -100,10 +98,6 @@ describe('status icon grammar source ownership', () => {
       resolve(SOURCE_ROOT, 'components/classes/EntriesStatisticsPanel.tsx'),
       'utf8'
     );
-    const myEntriesTabs = readFileSync(
-      resolve(SOURCE_ROOT, 'pages/MyEntriesPage/modules/entryTabDefs.ts'),
-      'utf8'
-    );
     const ringsideTabSources = [
       // MYK9-260 collapsed CombinedEntryListPage into EntryListPage and moved
       // the tab builders both MODES render into this one module, so it is now
@@ -113,7 +107,6 @@ describe('status icon grammar source ownership', () => {
     ].map(sourcePath => readFileSync(resolve(WORKSPACE_ROOT, sourcePath), 'utf8'));
 
     expect(entriesStatistics).not.toMatch(/icon:\s*(?:CheckCircle|Clock)/);
-    expect(myEntriesTabs).not.toMatch(/icon:\s*(?:Clock|CheckCircle|Users|CircleCheck)/);
     for (const source of ringsideTabSources) {
       expect(source).not.toMatch(/icon:\s*<(?:Clock|CheckCircle)\b/);
       expect(source).toContain('StatusIcon');

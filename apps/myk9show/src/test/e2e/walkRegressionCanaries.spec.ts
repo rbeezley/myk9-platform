@@ -7,6 +7,12 @@ import {
   type SharedStagingWriteLedgerEntry,
 } from './helpers/sharedStagingWriteGuard';
 import { signInAsExhibitor, signInAsSecretary } from './helpers/testUsers';
+import {
+  confirmedJudgeNames,
+  expectJudgesInSearch,
+  expectJudgesOnOpeningView,
+  type ShowJudgeRow,
+} from './helpers/walkCanarySchedule';
 
 /**
  * Walk regression canaries (MYK9-730).
@@ -65,32 +71,6 @@ const unique = <T>(values: readonly T[]) => [...new Set(values)];
 // MYK9-494 / MYK9-381 (E39): a confirmed judge must never render "Judge TBD".
 // ---------------------------------------------------------------------------
 
-interface ShowJudgeRow {
-  assignment_id: string;
-  class_id: string | null;
-  first_name: string | null;
-  last_name: string | null;
-  status: string;
-}
-
-/** The app's rule (judgeNamesByClass.ts): confirmed, per class, lowest assignment id. */
-function confirmedJudgeNames(rows: readonly ShowJudgeRow[]): Map<string, string> {
-  const byClass = new Map<string, ShowJudgeRow>();
-  for (const row of rows) {
-    if (row.status !== 'confirmed' || !row.class_id) continue;
-    const name = [row.first_name, row.last_name].filter(Boolean).join(' ');
-    if (!name) continue;
-    const held = byClass.get(row.class_id);
-    if (!held || row.assignment_id < held.assignment_id) byClass.set(row.class_id, row);
-  }
-  return new Map(
-    [...byClass].map(([classId, row]) => [
-      classId,
-      [row.first_name, row.last_name].filter(Boolean).join(' '),
-    ])
-  );
-}
-
 test('exhibitor schedule shows the confirmed judge, never "Judge TBD" (MYK9-494)', async ({
   page,
 }) => {
@@ -116,54 +96,24 @@ test('exhibitor schedule shows the confirmed judge, never "Judge TBD" (MYK9-494)
   }
   if (!target) dataAbsent('no show the demo exhibitor entered has a confirmed, named judge');
 
-  await page.goto(`/shows/${target.showId}?tab=schedule`);
-  await expect(page.getByRole('heading', { name: 'Show schedule' })).toBeVisible({
-    timeout: 30000,
-  });
-  await expect(page.getByTestId('compact-schedule-skeleton')).toHaveCount(0, { timeout: 30000 });
-  // Trial groups past the first of each day start collapsed; open them all.
-  // Their toggles read "Expand <trial> on <Weekday, Month D, YYYY>" and flip to
-  // "Collapse …" once open. Bounded, so a toggle that stops flipping fails
-  // instead of spinning.
-  const expanders = page.getByRole('button', { name: /^Expand .+ on \w+day, / });
-  for (let opened = 0; (await expanders.count()) > 0; opened += 1) {
-    expect(opened, 'a schedule trial group would not stay expanded').toBeLessThan(40);
-    await expanders.first().click();
-  }
-  // An instant count() read of rows still mounting is zero, and zero here
-  // means "skip as data-absent": the same empty-read trap judgeRead exists
-  // for. Wait until the rendered class rows exist and their count holds.
-  const classRows = page.locator('a[aria-label^="Open "][href*="/classes/"]');
-  let settled = -1;
-  await expect
-    .poll(
-      async () => {
-        const now = await classRows.count();
-        const stable = now > 0 && now === settled;
-        settled = now;
-        return stable;
-      },
-      { timeout: 30000, intervals: [500], message: 'the schedule never rendered its class rows' }
-    )
-    .toBe(true);
+  // A soft-deleted class keeps its assignment but has no schedule row.
+  const live = await requireRead<{ id: string }>(
+    page,
+    auth,
+    `classes?select=id&deleted_at=is.null&id=${inList([...target.judges.keys()])}`
+  );
+  if (live.length === 0) dataAbsent(`show ${target.showId}'s judged classes are all deleted`);
 
-  const checked: string[] = [];
-  for (const [classId, judgeName] of target.judges) {
-    // At most six rows render per trial, so a judged class may legitimately be
-    // behind "View N more classes". Only a rendered row is a claim.
-    const row = page.locator(`a[href$="/classes/${classId}"]`).first();
-    if ((await row.count()) === 0) continue;
-    await expect(
-      row,
-      `class ${classId} has a confirmed judge, ${judgeName}; its schedule row must name them`
-    ).toContainText(judgeName);
-    await expect(row).not.toContainText('Judge TBD');
-    checked.push(classId);
-  }
-  if (checked.length === 0) {
-    dataAbsent(`none of show ${target.showId}'s judged classes is among the rendered rows`);
-  }
-  noteChecked(`${checked.length} judged class row(s) on show ${target.showId}`);
+  const judges = new Map(live.map(c => [c.id, target.judges.get(c.id)!]));
+
+  await page.goto(`/shows/${target.showId}?tab=schedule`);
+  const schedule = page.getByRole('tabpanel', { name: 'Schedule' });
+  await expect(schedule).toBeVisible({ timeout: 30000 });
+  const opening = await expectJudgesOnOpeningView(schedule, judges);
+  await expectJudgesInSearch(page, judges);
+  noteChecked(
+    `${judges.size} judged class(es) on show ${target.showId}, ${opening} on the opening view`
+  );
   annotateBlockedWrites(ledger);
 });
 
@@ -265,7 +215,7 @@ test('an owed entry is never reported as paid on My Shows or My Payments (MYK9-4
 });
 
 // ---------------------------------------------------------------------------
-// MYK9-498 (E41, E3): the Waitlist filter, its chip and the positions agree.
+// MYK9-498 (E41, E3): My Shows lists every waiting position the database holds.
 // ---------------------------------------------------------------------------
 
 function jwtSubject(bearer: string): string {
@@ -273,9 +223,7 @@ function jwtSubject(bearer: string): string {
   return String(payload.sub);
 }
 
-test('the Waitlist filter lists every waiting position its chip counts (MYK9-498)', async ({
-  page,
-}) => {
+test('My Shows lists every waiting position (MYK9-498)', async ({ page }) => {
   const { ledger, auth: capture } = await guardAndCapture(page);
   await signInAsExhibitor(page, '/exhibitor/entries');
   const auth = await capture.get();
@@ -296,21 +244,12 @@ test('the Waitlist filter lists every waiting position its chip counts (MYK9-498
   if (positions.length === 0) dataAbsent('the demo exhibitor holds no wait list position');
   const count = positions.length;
 
-  await page.goto('/exhibitor/entries?status=waitlist&tab=all');
+  await page.goto('/exhibitor/entries');
   await expect(
     page.getByRole('region', { name: /^Waitlist offer for / }),
     `the database holds ${count} waiting position(s); each must be listed`
   ).toHaveCount(count, { timeout: 30000 });
-  await expect(
-    page.getByTestId('entries-filter-section').getByRole('status'),
-    'the filtered result must announce the positions, not "0 entries"'
-  ).toContainText(new RegExp(`\\b${count} waitlist positions?\\b`));
-  const chip = page.getByRole('radio', { name: /^Waitlist\s*\d+/ });
-  const chipCount = Number(/\d+/.exec((await chip.textContent()) ?? '')?.[0]);
-  expect(chipCount, 'the chip counts waitlisted orders plus positions').toBeGreaterThanOrEqual(
-    count
-  );
-  noteChecked(`${count} waiting position(s); chip reads ${chipCount}`);
+  noteChecked(`${count} waiting position(s) listed`);
   annotateBlockedWrites(ledger);
 });
 
@@ -435,11 +374,7 @@ test('the ringside class list shows each class its real entry count, never "0 / 
 // forms and no other registry's.
 // ---------------------------------------------------------------------------
 
-const REGISTRY_PREFIX = {
-  AKC: 'AKC ',
-  UKC: 'UKC Nosework ',
-  ASCA: 'ASCA Scent Detection ',
-} as const;
+const REGISTRY_PREFIX = { AKC: 'AKC ', UKC: 'UKC ', ASCA: 'ASCA ' } as const;
 type Registry = keyof typeof REGISTRY_PREFIX;
 const TRIAL_REPORT: Record<Registry, string> = {
   AKC: 'AKC Trial Secretary Report',
@@ -490,11 +425,11 @@ test("a single-registry show's report catalog holds only that registry's forms (
   // the first version of this test passed on an empty list.
   const readCatalog = async () => {
     await expect(cards.first()).toBeVisible();
+    // The row's open button is named by its report (plus a hint on some rows);
+    // the icons beside the name carry no text.
     return await cards
-      .locator('button')
-      .evaluateAll(buttons =>
-        buttons.map(button => (button.querySelector('span')?.textContent ?? '').trim())
-      );
+      .locator('button[data-report-open]')
+      .evaluateAll(buttons => buttons.map(button => (button.textContent ?? '').trim()));
   };
   let names: string[] = [];
   await expect
@@ -507,9 +442,16 @@ test("a single-registry show's report catalog holds only that registry's forms (
     )
     .toEqual([]);
   expect(names.length, 'the report catalog must list reports').toBeGreaterThan(0);
+  expect(names.filter(Boolean), 'every report row must be read by name').toHaveLength(
+    await cards.count()
+  );
   expect(names, `the ${target.registry} trial report must be offered`).toContain(
     TRIAL_REPORT[target.registry]
   );
+  // Official forms sit behind "More reports": listed is not enough, she must reach it.
+  const more = page.locator('button[aria-controls="report-more-groups"]');
+  if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
+  await expect(cards.filter({ hasText: TRIAL_REPORT[target.registry] })).toBeVisible();
   noteChecked(`${target.registry}-only show ${target.showId}: ${names.length} reports offered`);
   annotateBlockedWrites(ledger);
 });

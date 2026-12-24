@@ -33,7 +33,6 @@ const classifiedProductionResendWriters = {
   'supabase/functions/send-registration-email/index.ts': 'show-owned',
   'supabase/functions/send-results/index.ts': 'show-owned',
   'supabase/functions/send-targeted-message/emailDelivery.ts': 'show-owned',
-  'supabase/functions/send-waitlist-invite/index.ts': 'platform-waitlist',
 } as const;
 
 function discoverProductionResendWriters(): string[] {
@@ -175,7 +174,6 @@ describe('MYK9-180 show email delivery source contract', () => {
   it.each([
     'supabase/functions/send-auth-email/delivery.ts',
     'supabase/functions/push-trigger-support-message/index.ts',
-    'supabase/functions/send-waitlist-invite/index.ts',
     'supabase/functions/admin-invite-user/index.ts',
     'supabase/functions/admin-invite-user/inviteUserHandler.ts',
     'supabase/functions/admin-merge-people/index.ts',

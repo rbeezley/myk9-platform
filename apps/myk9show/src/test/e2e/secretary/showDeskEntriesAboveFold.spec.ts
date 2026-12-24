@@ -142,11 +142,15 @@ for (const viewport of [
     // No scrolling: the page is where it loaded.
     const firstRow = page.getByTestId('class-entry-row').first();
     await expect(firstRow).toBeInViewport();
-    // The next step leads the entries (MYK9-2968).
-    const nextStep = await page.getByTestId('class-checklist-summary').boundingBox();
-    expect(nextStep?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(
-      (await firstRow.boundingBox())?.y ?? 0
-    );
+    // The next step leads the entries (MYK9-2968). Polled: the list can re-render while the show
+    // is still loading, and a row between renders has no box.
+    await expect(async () => {
+      const nextStep = await page.getByTestId('class-checklist-summary').boundingBox();
+      const row = await firstRow.boundingBox();
+      expect(nextStep).not.toBeNull();
+      expect(row).not.toBeNull();
+      expect(nextStep!.y).toBeLessThan(row!.y);
+    }).toPass({ timeout: 30_000 });
 
     const rows = await measureRows(page);
     // Positive control: the class has far more entries than fit, so the count is the window's answer.
@@ -164,7 +168,7 @@ for (const viewport of [
     // A session of its own starts with a cold replica: Edit class may sync the trial's classes
     // before it opens, so it gets the same cold-load allowance as the class itself.
     await expect(settings).toBeVisible({ timeout: 60_000 });
-    for (const label of ['Status', 'Judge', 'Scoring', 'Expected start']) {
+    for (const label of ['Status', 'Judge', 'How this class is scored', 'Expected start']) {
       await expect(settings.getByText(label, { exact: true })).toBeVisible();
     }
   });

@@ -59,6 +59,9 @@ async function openPastShows(page: Page): Promise<void> {
   }
 }
 
+/** A class as My Shows names it: a card's class row, or a class in an opened row's dog line. */
+const CLASS_ROW_SELECTOR = '.myk9-entries-class-name, [data-testid="my-show-dog-line-class"]';
+
 /** The show titles and class names My Entries shows, counted, without the missing-row fallbacks. */
 async function visibleNames(page: Page): Promise<VisibleNames> {
   await openPastShows(page);
@@ -74,7 +77,8 @@ async function visibleNames(page: Page): Promise<VisibleNames> {
   };
   return {
     shows: await read('.myk9-entries-show-title'),
-    classes: await read('.myk9-entries-class-name'),
+    // An opened upcoming row names each class in its dog's line (MYK9-3433 step 4b).
+    classes: await read(CLASS_ROW_SELECTOR),
   };
 }
 
@@ -234,9 +238,14 @@ test('My Entries keeps armband requests low and the own armbands survive a cold 
   const unreadableReads = await addUnreadableShows(context);
   await signInAsExhibitor(page, '/exhibitor/entries');
   await page.waitForURL('**/exhibitor/entries', { timeout: 30_000 });
-  const countStatus = page.getByRole('status').filter({ hasText: /class entr/i });
-  await expect(countStatus).toBeVisible({ timeout: 45_000 });
-  const onlineEntries = Number(/^(\d+) class entr/.exec(await countStatus.innerText())?.[1]);
+  // The show list, then every class row it renders (past and upcoming rows opened), counted.
+  const showList = page.getByTestId('entries-filter-section');
+  await expect(showList.locator('.myk9-entries-show-title').first()).toBeVisible({
+    timeout: 45_000,
+  });
+  await openPastShows(page);
+  await openUpcomingShowRows(page);
+  const onlineEntries = await page.locator(CLASS_ROW_SELECTOR).count();
   expect(onlineEntries).toBeGreaterThan(0);
   expect(unreadableReads()).toBeGreaterThan(0);
 
@@ -298,7 +307,9 @@ test('My Entries keeps armband requests low and the own armbands survive a cold 
   await reportOffline(context);
   await page.reload({ waitUntil: 'domcontentloaded' });
 
-  await expect(countStatus).toBeVisible({ timeout: 30_000 });
+  await expect(showList.locator('.myk9-entries-show-title').first()).toBeVisible({
+    timeout: 30_000,
+  });
   expect(missing(await savedArmbands(page))).toEqual([]);
   // Polled: the device copy fills the show and class rows in after the count renders.
   await expect

@@ -1,0 +1,103 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const rows = vi.hoisted(() => ({ from: vi.fn(), delete: vi.fn(), eq: vi.fn() }));
+const push = vi.hoisted(() => ({
+  isPushSupported: vi.fn(),
+  lookupExistingSubscription: vi.fn(),
+  unsubscribeFromPush: vi.fn(),
+}));
+
+vi.mock('@myk9/notifications', async importOriginal => ({
+  ...(await importOriginal<typeof import('@myk9/notifications')>()),
+  ...push,
+}));
+vi.mock('@/services/database/supabaseClient', () => ({ supabase: { from: rows.from } }));
+
+import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
+import {
+  PUSH_RELEASE_STEP_TIMEOUT_MS,
+  deleteDevicePushRow,
+  dropSignedOutDevicePush,
+} from './releaseDevicePush';
+
+const ENDPOINT = 'https://push.example.test/this-device';
+
+function storeSession(user: Record<string, unknown>) {
+  localStorage.setItem(
+    deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''),
+    JSON.stringify({ expires_at: 1, user })
+  );
+}
+
+describe('releaseDevicePush', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({}) } });
+    rows.eq.mockReset().mockResolvedValue({ error: null });
+    rows.delete.mockReset().mockReturnValue({ eq: rows.eq });
+    rows.from.mockReset().mockReturnValue({ delete: rows.delete });
+    push.isPushSupported.mockReturnValue(true);
+    push.lookupExistingSubscription.mockReset().mockResolvedValue({
+      status: 'subscribed',
+      subscription: { endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } },
+    });
+    push.unsubscribeFromPush.mockReset().mockResolvedValue(true);
+    return () => vi.unstubAllGlobals();
+  });
+
+  it('finishes when the row delete never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      rows.eq.mockReturnValue(new Promise(() => undefined));
+      const done = deleteDevicePushRow();
+      await vi.advanceTimersByTimeAsync(PUSH_RELEASE_STEP_TIMEOUT_MS);
+      await expect(done).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tries the unsubscribe again on a later call after a failure', async () => {
+    push.unsubscribeFromPush.mockRejectedValueOnce(new Error('offline'));
+
+    await dropSignedOutDevicePush();
+    await dropSignedOutDevicePush();
+
+    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves a signed-in account alone, expired token included', async () => {
+    storeSession({ id: 'user-a' });
+
+    await dropSignedOutDevicePush();
+
+    expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
+  });
+
+  it('treats a passcode (anonymous) session as signed out', async () => {
+    storeSession({ id: 'anon', is_anonymous: true });
+
+    await dropSignedOutDevicePush();
+
+    expect(push.unsubscribeFromPush).toHaveBeenCalled();
+  });
+
+  it('asks nothing of a browser with no service worker', async () => {
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => undefined } });
+
+    await deleteDevicePushRow();
+    await dropSignedOutDevicePush();
+
+    expect(push.lookupExistingSubscription).not.toHaveBeenCalled();
+  });
+
+  it('survives a browser that refuses access to the service worker', async () => {
+    vi.stubGlobal('navigator', {
+      get serviceWorker(): never {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+
+    await expect(dropSignedOutDevicePush()).resolves.toBeUndefined();
+  });
+});

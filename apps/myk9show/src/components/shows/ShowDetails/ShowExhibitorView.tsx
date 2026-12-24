@@ -19,10 +19,13 @@ import type { EntryStatus, EntryStatusInfo } from '@/utils/entryStatusUtils';
 import type { Show } from '@/types/show-types';
 import { showHeroParent } from './showHeroParent';
 import { showHeaderAccent } from './showHeaderAccent';
+import { ExhibitorStateCard } from './ExhibitorStateCard';
 import { ExhibitorTabs } from './ExhibitorTabs';
 import { showTakesVolunteerOffers } from './VolunteerOfferBar';
 import { ExhibitorHeaderMenu, VolunteerOfferNote } from './ExhibitorHeaderMenu';
 import type { HeroViewer } from '@/components/common/heroParentLink';
+
+const NO_ENTRY_ROWS: readonly never[] = [];
 
 // Lazy so the charts library (recharts, via the stats sub-tabs) stays out of the show page's
 // static import graph; the page mounts sooner on a slow connection (MYK9-2999).
@@ -159,6 +162,10 @@ export function ShowExhibitorView({
         </p>
       )}
 
+      {!isManagementSection && !isWaitingForEntryDefault && tabs.isAuthenticated && (
+        <ExhibitorStateCard show={show} trials={tabs.trials} canEnter={entryStatus.canEnter} />
+      )}
+
       {isManagementSection ? (
         // The `<Outlet/>` must exist here even though no manager renders this
         // surface any more (MYK9-630 phase 3 gave club admins the management
@@ -184,6 +191,7 @@ export function ShowExhibitorView({
               trials={tabs.trials}
               trialStats={tabs.trialStats}
               hasUserEntries={hasUserEntries}
+              entryRows={tabs.exhibitorEntryRows ?? NO_ENTRY_ROWS}
             />
           </TabsContent>
 

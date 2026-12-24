@@ -1,11 +1,14 @@
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useMemo } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
 import type { Trial } from '@/components/trials/types/trial.types';
-import { isScentTrialType } from '@/types/template.types';
-import { getTrialTimezone } from '@/features/registries';
-import { ViewSwitch } from '@/components/common/ViewSwitch';
+import { getTrialRegistry, getTrialTimezone } from '@/features/registries';
 import { ScheduleSummary } from '@/components/shows/overview/ScheduleSummary';
 import { ShowTrialsSection } from './ShowTrialsSection';
-import { ClassesTab, type ClassInfo } from './ClassesTab';
+import type { ClassInfo } from './classInfo';
+import { ScheduleList } from './schedule/ScheduleList';
+import { useDogNamesByClass } from './schedule/useDogNamesByClass';
+import type { SubmittedEntryDbRow } from '@/features/exhibitor-entry/submittedEntryProjection';
 import type { TrialStats } from './trialStats';
 
 interface ExhibitorScheduleTabProps {
@@ -14,19 +17,13 @@ interface ExhibitorScheduleTabProps {
   trials: Trial[];
   trialStats: Record<string, TrialStats>;
   hasUserEntries: boolean;
+  entryRows: readonly SubmittedEntryDbRow[];
 }
-
-type ScheduleView = 'classes' | 'trials';
-
-const VIEWS: readonly { id: ScheduleView; label: string }[] = [
-  { id: 'classes', label: 'Classes' },
-  { id: 'trials', label: 'Trials' },
-];
 
 /**
  * The exhibitor's Schedule tab (`docs/plan-show-page-four-tabs.md`): the classes, or the trials.
- * The address says which (`#classes`, `#trials`), so a link shows exactly what it names with no
- * scrolling past anything, and following one to Classes starts them unfiltered.
+ * The address says which (`#trials`; anything else is the classes), so a link shows exactly what it
+ * names, and following one to the classes starts them over so no filter hides what it promised.
  */
 export function ExhibitorScheduleTab({
   showId,
@@ -34,42 +31,45 @@ export function ExhibitorScheduleTab({
   trials,
   trialStats,
   hasUserEntries,
+  entryRows,
 }: ExhibitorScheduleTabProps) {
   const { hash, key, search } = useLocation();
-  const navigate = useNavigate();
-  const view: ScheduleView = hash === '#trials' ? 'trials' : 'classes';
+  const dogNamesByClassId = useDogNamesByClass(entryRows);
+  const registryOf = useMemo(() => {
+    const byTrial = new Map(trials.map(t => [t.id, getTrialRegistry(t).id]));
+    return (trialId: string) => byTrial.get(trialId) ?? 'AKC';
+  }, [trials]);
+
+  if (hash !== '#trials') {
+    return (
+      <ScheduleList
+        key={hash === '#classes' ? key : 'classes'}
+        showId={showId}
+        classes={classes}
+        hasUserEntries={hasUserEntries}
+        dogNamesByClassId={dogNamesByClassId}
+        registryOf={registryOf}
+      />
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      <ViewSwitch
-        label="What to show on the schedule"
-        options={VIEWS}
-        value={view}
-        onChange={next => {
-          // Pressing the chosen view again must not start the class filters over.
-          if (next !== view) navigate({ search, hash: `#${next}` }, { replace: true });
-        }}
+    <div className="space-y-6">
+      <Link
+        to={{ search, hash: '#classes' }}
+        replace
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-primary"
+      >
+        <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+        All classes
+      </Link>
+      <ScheduleSummary
+        showId={showId}
+        canEditSchedule={false}
+        compact
+        trialZones={new Map(trials.map(t => [t.id, getTrialTimezone(t)]))}
       />
-      {view === 'classes' ? (
-        <ClassesTab
-          // A new link to Classes starts them over, so a filter cannot hide what it promised.
-          key={hash === '#classes' ? key : 'classes'}
-          classes={classes}
-          showId={showId}
-          userHasEntries={hasUserEntries}
-          hideRing={trials.some(t => isScentTrialType(t.trialType))}
-        />
-      ) : (
-        <div className="space-y-6">
-          <ScheduleSummary
-            showId={showId}
-            canEditSchedule={false}
-            compact
-            trialZones={new Map(trials.map(t => [t.id, getTrialTimezone(t)]))}
-          />
-          <ShowTrialsSection trials={trials} showId={showId} trialStats={trialStats} />
-        </div>
-      )}
+      <ShowTrialsSection trials={trials} showId={showId} trialStats={trialStats} />
     </div>
   );
 }

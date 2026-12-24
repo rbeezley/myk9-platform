@@ -15,6 +15,9 @@ const VIEWPORTS = [
   { name: 'desktop 1440px', width: 1440, height: 900 },
 ] as const;
 
+// The Options menu is on full dog cards only, which My Shows keeps for a show on today; an opened
+// upcoming row lists one line per dog and sends class actions to the show page (MYK9-3433 step 4b).
+// The seed's show-day fixture always runs today (seed-demo.sql section 19), so the menu is there.
 const OPTIONS_BUTTON = 'button[aria-label^="Options for "]';
 
 for (const viewport of VIEWPORTS) {

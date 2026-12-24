@@ -8,7 +8,7 @@ import { screen } from '@testing-library/react';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import { render } from '@/test/utils/testUtils';
 import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
-import { MyShowsList } from './MyShowsList';
+import { MyShowCards } from '@/test/fixtures/myShowCards';
 import type { EntryClass, MyEntry } from './my-entries-types';
 
 vi.mock('@/features/payments/useMyPayments', () => ({ useMyPayments: () => ({ data: [] }) }));
@@ -38,7 +38,7 @@ function renderOffer(paymentStatus: PaymentStatus, extraClasses: EntryClass[] = 
     }),
   ];
   return render(
-    <MyShowsList
+    <MyShowCards
       filteredEntries={toOrders(rows)}
       source="confirmed"
       seenResultReleaseKeys={new Set<string>()}

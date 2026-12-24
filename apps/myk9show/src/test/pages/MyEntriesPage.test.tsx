@@ -443,8 +443,8 @@ describe('MyEntriesPage UI Improvements', () => {
       seedLoadedEntry();
       renderWithProviders(<MyEntriesPage />);
 
-      // Wait for the full layout (tabs only render once entries exist)
-      await screen.findByRole('radiogroup', { name: /filter by entry status/i });
+      // Wait for the full layout (the list only renders once entries exist)
+      await screen.findByText('Class entries');
 
       // Verify no fake trend percentages exist
       expect(screen.queryByText('+5%')).not.toBeInTheDocument();
@@ -457,13 +457,9 @@ describe('MyEntriesPage UI Improvements', () => {
       seedLoadedEntry();
       renderWithProviders(<MyEntriesPage />);
 
-      await screen.findByRole('radiogroup', { name: /filter by entry status/i });
+      await screen.findByText('Class entries');
 
-      // Verify the page renders its filters and no fake trend strings leak in
-      // from anywhere on the page.
-      expect(
-        screen.getByRole('radiogroup', { name: /filter by entry status/i })
-      ).toBeInTheDocument();
+      // No fake trend strings leak in from anywhere on the page.
       expect(screen.queryByText('+5%')).not.toBeInTheDocument();
       expect(screen.queryByText('+12%')).not.toBeInTheDocument();
     });
@@ -479,133 +475,30 @@ describe('MyEntriesPage UI Improvements', () => {
     });
   });
 
-  describe('Tab Structure', () => {
-    it('keeps the tab strip on the time axis alone', async () => {
-      seedLoadedEntry();
-      // The When row shows only for an old `?tab=` link (MYK9-3294).
-      renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=upcoming');
+  describe('No filter strip (MYK9-3433)', () => {
+    const filterRows = () => [
+      screen.queryByRole('radiogroup', { name: /filter by time/i }),
+      screen.queryByRole('radiogroup', { name: /filter by entry status/i }),
+    ];
 
-      await screen.findByRole('radiogroup', { name: /filter by time/i });
-
-      // One axis, and a real partition: every entry is in exactly one of
-      // Upcoming or Completed, and they sum to All. Status used to sit here as
-      // three more sibling tabs, which double-counted every entry and made
-      // "accepted AND still ahead of me" unexpressable — see Phase A of
-      // docs/plan-ia-exhibitor-surface.md.
-      //
-      // The axis is now a radiogroup rather than a tablist: it narrows the same
-      // list of the same cards, so it is a filter, and tab semantics would
-      // promise assistive tech a different VIEW. The partition it expresses is
-      // unchanged and still pinned in useMyEntriesFilters.test.ts.
-      const timeAxis = screen.getByRole('radiogroup', { name: /filter by time/i });
-      for (const label of [/All/i, /Upcoming/i, /Completed/i]) {
-        expect(within(timeAxis).getByRole('radio', { name: label })).toBeInTheDocument();
-      }
-      expect(within(timeAxis).getAllByRole('radio')).toHaveLength(3);
-      // Nothing on this page claims tab semantics any more.
-      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    });
-
-    it('keeps the filter chip focused when a filter leaves no results', async () => {
-      mockViewportWidth(1440);
-      const user = userEvent.setup();
-      seedLoadedEntry();
-      renderWithProviders(<MyEntriesPage />, '/exhibitor/entries');
-
-      const statusAxis = await screen.findByRole('radiogroup', { name: /filter by entry status/i });
-      const waitlist = within(statusAxis).getByRole('radio', { name: /Waitlist/i });
-      // Keyboard, as a keyboard user would.
-      waitlist.focus();
-      await user.keyboard('{Enter}');
-
-      // The same chip, still in the document and still focused.
-      expect(waitlist).toBeInTheDocument();
-      expect(document.activeElement).toBe(waitlist);
-    });
-
-    it('offers entry status as a composable second axis, not more tabs', async () => {
-      seedLoadedEntry();
-      // The When row shows only for an old `?tab=` link (MYK9-3294).
-      renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=upcoming');
-
-      await screen.findByRole('radiogroup', { name: /filter by time/i });
-
-      // radiogroup, not tablist: these chips NARROW whichever tab is active.
-      // Tab semantics would tell assistive tech the selection is replaced.
-      const statusAxis = screen.getByRole('radiogroup', { name: /filter by entry status/i });
-      for (const label of [/Any status/i, /Pending/i, /Accepted/i, /Waitlist/i]) {
-        expect(within(statusAxis).getByRole('radio', { name: label })).toBeInTheDocument();
-      }
-
-      // The retired ids must not come back on the time axis.
-      const timeAxis = screen.getByRole('radiogroup', { name: /filter by time/i });
-      for (const label of [/Pending/i, /Accepted/i, /Waitlist/i]) {
-        expect(within(timeAxis).queryByRole('radio', { name: label })).not.toBeInTheDocument();
-      }
-    });
-
-    it('wraps the filters on narrow screens instead of scrolling them sideways', async () => {
-      seedLoadedEntry();
-      // The When row shows only for an old `?tab=` link (MYK9-3294).
-      renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=upcoming');
-
-      // The tab strip used to scroll horizontally on phones, which hides
-      // options with no indication they exist. Chips wrap instead.
-      for (const name of [/filter by time/i, /filter by entry status/i]) {
-        const axis = await screen.findByRole('radiogroup', { name });
-        expect(axis).toHaveClass('flex-wrap');
-        expect(axis).not.toHaveClass('overflow-x-auto');
-      }
-    });
-  });
-
-  describe('Filter rail threshold (MYK9-1286)', () => {
-    const timeRail = () => screen.queryByRole('radiogroup', { name: /filter by time/i });
-
-    it.each([500, 1440])('hides the rail for two shows at %ipx', async width => {
+    it.each([500, 1440])('shows no When or Status filters for three shows at %ipx', async width => {
       mockViewportWidth(width);
-      seedLoadedEntry(2);
-      renderWithProviders(<MyEntriesPage />, '/exhibitor/entries');
-
-      await screen.findAllByText('Show 1');
-      expect(timeRail()).toBeNull();
-    });
-
-    it('keeps the rail for two shows when a deep link narrows the list', async () => {
-      seedLoadedEntry(2);
-      renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=upcoming');
-
-      expect(await screen.findByRole('radiogroup', { name: /filter by time/i })).toBeVisible();
-    });
-
-    it('shows the rail from the third show, without the When row (MYK9-3294)', async () => {
       seedLoadedEntry(3);
       renderWithProviders(<MyEntriesPage />, '/exhibitor/entries');
 
-      expect(
-        await screen.findByRole('radiogroup', { name: /filter by entry status/i })
-      ).toBeVisible();
-      expect(timeRail()).toBeNull();
+      await screen.findAllByText('Show 3');
+      expect(filterRows()).toEqual([null, null]);
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     });
 
-    it.each([500, 1440])(
-      'keeps the rail and the focused All chip after the deep-linked narrowing is undone at %ipx',
-      async width => {
-        const user = userEvent.setup();
-        mockViewportWidth(width);
-        seedLoadedEntry(2);
-        renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=upcoming');
+    it('lists every show for an old ?tab= / ?status= link instead of narrowing', async () => {
+      seedLoadedEntry(2);
+      renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=completed&status=pending');
 
-        const rail = await screen.findByRole('radiogroup', { name: /filter by time/i });
-        const all = within(rail).getByRole('radio', { name: /^All/i });
-        all.focus();
-        await user.keyboard('{Enter}');
-
-        expect(all).toBeInTheDocument();
-        expect(document.activeElement).toBe(all);
-        expect(timeRail()).not.toBeNull();
-      }
-    );
+      expect((await screen.findAllByText('Show 1')).length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Show 2').length).toBeGreaterThan(0);
+      expect(filterRows()).toEqual([null, null]);
+    });
   });
 
   describe('Mobile information density', () => {
@@ -613,7 +506,7 @@ describe('MyEntriesPage UI Improvements', () => {
       seedLoadedEntry();
       renderWithProviders(<MyEntriesPage />);
 
-      await screen.findByRole('radiogroup', { name: /filter by entry status/i });
+      await screen.findByText('Class entries');
 
       // The "Class entries" label anchors the entries section wrapper.
       const entriesWrapper = screen.getByText('Class entries').closest('div');
@@ -1172,7 +1065,7 @@ describe('Current Status Integration', () => {
     seedLoadedEntry();
     const { container } = renderWithProviders(<MyEntriesPage />);
 
-    await screen.findByRole('radiogroup', { name: /filter by entry status/i });
+    await screen.findByText('Class entries');
 
     // Should NOT have the old progress elements
     expect(screen.queryByText('Entry Progress')).not.toBeInTheDocument();
@@ -1494,11 +1387,6 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
       refetchWaitlistOffers: vi.fn(),
     });
 
-  const waitlistChip = () =>
-    within(screen.getByRole('radiogroup', { name: /filter by entry status/i })).getByRole('radio', {
-      name: /waitlist/i,
-    });
-
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -1519,60 +1407,19 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
     seedPosition([]);
   });
 
-  it('counts the position on the Waitlist chip', async () => {
+  it('shows the position, never the "nothing to do" empty state, beside entries', async () => {
     renderWithProviders(<MyEntriesPage />);
-
-    await screen.findByRole('radiogroup', { name: /filter by entry status/i });
-    // The bug read "Waitlist 0" with Juni sitting at #1 below it.
-    expect(waitlistChip()).toHaveTextContent(/^Waitlist\s*1$/);
-  });
-
-  it('shows the position — not the "nothing to do" empty state — under the Waitlist filter', async () => {
-    const user = userEvent.setup();
-    // Arrive on an old `?tab=` link so the When row is on screen, then go back to All:
-    // its count must still include the position under the Waitlist filter.
-    renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=upcoming');
-
-    await screen.findByRole('radiogroup', { name: /filter by entry status/i });
-    await user.click(
-      within(screen.getByRole('radiogroup', { name: /filter by time/i })).getByRole('radio', {
-        name: /^all/i,
-      })
-    );
-    await user.click(waitlistChip());
 
     expect(await screen.findByText('My Waitlist Positions')).toBeInTheDocument();
     expect(screen.getByText('Juni')).toBeInTheDocument();
-    const filteredSection = screen.getByTestId('entries-filter-section');
-    const timeAxis = within(filteredSection).getByRole('radiogroup', { name: /filter by time/i });
-    expect(within(timeAxis).getByRole('radio', { name: /^all\s*1$/i })).toBeInTheDocument();
-    expect(within(filteredSection).getByText('My Waitlist Positions')).toBeInTheDocument();
-    expect(within(filteredSection).getByRole('status')).toHaveTextContent('1 waitlist position');
     expect(screen.getAllByText('My Waitlist Positions')).toHaveLength(1);
-    // The sentence the page had no business saying.
-    expect(screen.queryByText('No waitlisted entries')).not.toBeInTheDocument();
+    expect(screen.queryByText('No entries yet')).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing to do here right now/)).not.toBeInTheDocument();
   });
 
-  it('keeps the empty state for an exhibitor who genuinely holds no position', async () => {
-    // The other half of the same rule: suppressing the copy unconditionally
-    // would trade one wrong answer for a blank space.
-    seedPosition([]);
-    const user = userEvent.setup();
-    renderWithProviders(<MyEntriesPage />);
-
-    await screen.findByRole('radiogroup', { name: /filter by entry status/i });
-    expect(waitlistChip()).toHaveTextContent(/^Waitlist\s*0$/);
-    await user.click(waitlistChip());
-
-    expect(await screen.findByText('No waitlisted entries')).toBeInTheDocument();
-    expect(screen.queryByText('My Waitlist Positions')).not.toBeInTheDocument();
-  });
-
-  it('explains a deep-linked expired offer without counting it on the chip', async () => {
+  it('explains a deep-linked expired offer', async () => {
     // `?waitlistOffer=` pulls a terminal row into the display list so the
-    // section can say what happened to it. The exhibitor no longer holds that
-    // position, so the chip must not claim they do.
+    // section can say what happened to it.
     // jsdom implements no layout, so the focused-offer effect's scrollIntoView
     // is undefined and throws through the whole render.
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
@@ -1582,17 +1429,8 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
     seedPosition([{ ...junisPosition, status: 'expired' }], 0);
     renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?waitlistOffer=waitlist-1');
 
-    await screen.findByRole('radiogroup', { name: /filter by entry status/i });
-    expect(waitlistChip()).toHaveTextContent(/^Waitlist\s*0$/);
-    expect(screen.getByText('My Waitlist Positions')).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('entries-filter-section')).getByRole('status')
-    ).toHaveTextContent('1 waitlist offer update');
-    const user = userEvent.setup();
-    await user.click(waitlistChip());
-    expect(
-      within(screen.getByTestId('entries-filter-section')).getByRole('status')
-    ).toHaveTextContent(/^1 waitlist offer update$/);
+    expect(await screen.findByText('My Waitlist Positions')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /waitlist offer for Juni/i })).toBeInTheDocument();
   });
 
   it('does not greet an exhibitor who holds a position as brand new', async () => {
@@ -1612,32 +1450,12 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
     expect(screen.queryByText(/You haven’t entered any shows yet/)).not.toBeInTheDocument();
   });
 
-  it('announces the held position in All and Upcoming, even with no entry row', async () => {
-    // No entries at all, so the rail is hidden by default (MYK9-1286); the Upcoming deep link
-    // brings it up and the latch keeps it for the switch to All.
-    (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: [],
-      error: null,
-      source: 'confirmed',
-    });
-    const user = userEvent.setup();
-    renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?tab=upcoming');
-
-    const section = await screen.findByTestId('entries-filter-section');
-    const timeAxis = within(section).getByRole('radiogroup', { name: /filter by time/i });
-    expect(within(section).getByRole('status')).toHaveTextContent('1 waitlist position');
-    await user.click(within(timeAxis).getByRole('radio', { name: /^all/i }));
-    expect(within(timeAxis).getByRole('radio', { name: /^all\s*1$/i })).toBeInTheDocument();
-    expect(within(section).getByRole('status')).toHaveTextContent('1 waitlist position');
-  });
-
-  it('keeps focus on status chips after the deep-linked offer has received focus', async () => {
+  it('focuses the deep-linked offer once it renders', async () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       value: vi.fn(),
     });
     seedPosition([{ ...junisPosition, status: 'expired' }], 0);
-    const user = userEvent.setup();
     renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?waitlistOffer=waitlist-1');
 
     const focusedOffer = await screen.findByRole('region', { name: /waitlist offer for Juni/i });
@@ -1650,13 +1468,6 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
     // `offerExpiresAt` is set, so nothing here can expire mid-test.
     await waitFor(() => expect(focusedOffer).toHaveFocus());
     expect(focusedOffer).toHaveClass('focus:ring-2');
-    await user.click(waitlistChip());
-    expect(waitlistChip()).toHaveFocus();
-    const anyChip = within(
-      screen.getByRole('radiogroup', { name: /filter by entry status/i })
-    ).getByRole('radio', { name: /any status/i });
-    await user.click(anyChip);
-    expect(anyChip).toHaveFocus();
   });
 
   it('still greets a genuinely brand-new exhibitor as brand new', async () => {
@@ -1670,41 +1481,6 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
 
     expect(await screen.findByText(/Welcome! Let’s get you set up/)).toBeInTheDocument();
     expect(screen.queryByText('My Waitlist Positions')).not.toBeInTheDocument();
-  });
-
-  it('explains itself rather than going blank when a filter hides the only position', async () => {
-    // Suppressing the first-run state for a waitlist-only exhibitor must not
-    // leave them with nothing: under `?status=accepted` the section is hidden
-    // by design, so the filters and the matching empty state have to be there.
-    (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: [],
-      error: null,
-      source: 'confirmed',
-    });
-    renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?status=accepted');
-
-    expect(await screen.findByText('No accepted entries yet')).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: /filter by entry status/i })).toBeInTheDocument();
-    // The position is still countable from here, one click away.
-    expect(waitlistChip()).toHaveTextContent(/^Waitlist\s*1$/);
-    expect(screen.queryByText('My Waitlist Positions')).not.toBeInTheDocument();
-  });
-
-  it('hides the positions section behind a status filter that excludes them', async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<MyEntriesPage />);
-
-    await screen.findByRole('radiogroup', { name: /filter by entry status/i });
-    expect(screen.getByText('My Waitlist Positions')).toBeInTheDocument();
-
-    const statusAxis = screen.getByRole('radiogroup', { name: /filter by entry status/i });
-    await user.click(within(statusAxis).getByRole('radio', { name: /accepted/i }));
-
-    // Leaving it up under Accepted is the same contradiction pointing the
-    // other way: a section the active filter says should not be there.
-    await waitFor(() =>
-      expect(screen.queryByText('My Waitlist Positions')).not.toBeInTheDocument()
-    );
   });
 
   describe('declining an offered spot (MYK9-1839)', () => {
@@ -1865,21 +1641,6 @@ describe('Draw requests and the empty states (MYK9-3075)', () => {
     await screen.findByRole('heading', { name: 'My Shows' });
     expect(screen.queryByText(/Welcome! Let’s get you set up/)).not.toBeInTheDocument();
     expect(screen.queryByText(/haven't entered any shows yet/)).not.toBeInTheDocument();
-  });
-
-  it('still explains a filter that matches nothing for an exhibitor with draw requests', async () => {
-    (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: makeShowRows(3, { entry_status: 'submitted' }),
-      error: null,
-    });
-    drawState.value = { ...drawState.value, mayHaveRequests: true };
-    const user = userEvent.setup();
-    renderWithProviders(<MyEntriesPage />);
-
-    const statusAxis = await screen.findByRole('radiogroup', { name: /filter by entry status/i });
-    await user.click(within(statusAxis).getByRole('radio', { name: /waitlist/i }));
-
-    expect(await screen.findByText('No waitlisted entries')).toBeInTheDocument();
   });
 
   it('shows the could-not-load note with Try again when the read did not finish', async () => {

@@ -1,5 +1,5 @@
 import type { PrimaryTabDef } from '@/components/common/PrimaryTabs';
-import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
+import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import type { TrialStats } from '@/components/shows/tabs/trialStats';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';

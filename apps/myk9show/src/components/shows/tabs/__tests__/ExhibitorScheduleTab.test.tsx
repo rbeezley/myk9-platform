@@ -12,12 +12,12 @@ vi.mock('@/components/shows/overview/ScheduleSummary', () => ({
 vi.mock('../ShowTrialsSection', () => ({
   ShowTrialsSection: () => <div data-testid="trials" />,
 }));
-vi.mock('../ClassesTab', () => ({
-  // An input stands for the list's own search box: its value is the tab's state.
-  ClassesTab: ({ hideRing }: { hideRing: boolean }) => (
-    <input data-testid="classes" data-hide-ring={String(hideRing)} aria-label="Search classes" />
-  ),
+vi.mock('../schedule/ScheduleList', () => ({
+  // An input stands for the list's own search box: its value is the list's state.
+  ScheduleList: () => <input data-testid="classes" aria-label="Search classes" />,
 }));
+
+vi.mock('../schedule/useDogNamesByClass', () => ({ useDogNamesByClass: () => new Map() }));
 
 function Address() {
   const navigate = useNavigate();
@@ -39,6 +39,7 @@ function renderSchedule(trials: Trial[] = [], hash = '') {
         trials={trials}
         trialStats={{}}
         hasUserEntries={false}
+        entryRows={[]}
       />
       <Address />
     </>,
@@ -60,14 +61,12 @@ describe('ExhibitorScheduleTab', () => {
     expect(screen.queryByTestId('classes')).not.toBeInTheDocument();
   });
 
-  it('switches between the two and says which in the address', async () => {
+  it('goes back from the trials to the classes', async () => {
     const user = userEvent.setup();
-    renderSchedule();
-    await user.click(screen.getByRole('button', { name: 'Trials' }));
-    expect(screen.getByTestId('hash')).toHaveTextContent('#trials');
-    expect(screen.getByRole('button', { name: 'Trials' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Classes' }));
+    renderSchedule([], '#trials');
+    await user.click(screen.getByRole('link', { name: 'All classes' }));
     expect(screen.getByTestId('classes')).toBeInTheDocument();
+    expect(screen.getByTestId('hash')).toHaveTextContent('#classes');
   });
 
   it('starts the classes over each time a link to them is followed', async () => {
@@ -86,13 +85,5 @@ describe('ExhibitorScheduleTab', () => {
       'data-zones',
       JSON.stringify([['trial-1', 'America/Chicago']])
     );
-  });
-
-  it.each([
-    ['Scent Work', 'true'],
-    ['Agility', 'false'],
-  ])('sets the ring column for a %s trial', (trialType, hidden) => {
-    renderSchedule([{ id: 't1', trialType } as unknown as Trial]);
-    expect(screen.getByTestId('classes')).toHaveAttribute('data-hide-ring', hidden);
   });
 });

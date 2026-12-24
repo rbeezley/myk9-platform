@@ -30,7 +30,7 @@
  *     on filter/view changes per Design Decision 4).
  *
  * Class Management used to be the second surface here; it merged into Setup → Classes
- * (MYK9-924), whose views are `classesTabViews.ts`, so it has no operational-view model.
+ * (MYK9-924), so it has no operational-view model.
  */
 
 import {

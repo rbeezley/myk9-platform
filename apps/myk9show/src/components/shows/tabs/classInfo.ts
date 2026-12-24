@@ -14,7 +14,8 @@ export interface ClassInfo {
   judgeId?: string;
   trialId: string;
   time: string;
-  ring: number;
+  /** `classes.ring` as posted; null until it is. */
+  ring: string | null;
   status: ClassStatusValue;
   entryCount: number | null;
   scoredCount?: number;

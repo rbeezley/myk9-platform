@@ -1,7 +1,13 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
-import { entriesAcrossThreeShows, installExhibitorFixture } from './helpers/exhibitorFixture';
+import {
+  entriesAcrossThreeShows,
+  FIXTURE_PAST_SHOW_NAME,
+  FIXTURE_SECOND_SHOW_NAME,
+  FIXTURE_SHOW_NAME,
+  installExhibitorFixture,
+} from './helpers/exhibitorFixture';
 import { exhibitorNav } from './helpers/exhibitorNav';
 import { openUpcomingShowRows } from './helpers/myShowsRows';
 
@@ -22,15 +28,12 @@ import { openUpcomingShowRows } from './helpers/myShowsRows';
 // specs assert on layout and filters, not on what staging happens to hold
 // (docs/plan-hermetic-e2e-fixtures.md).
 async function login(page: Page) {
-  // Three shows: the When / Status rail these specs read appears from the
-  // exhibitor's third show (MYK9-1286).
+  // Three shows: two upcoming, one completed.
   await installExhibitorFixture(page, { entries: entriesAcrossThreeShows() });
   await signInAsExhibitor(page, '/exhibitor/entries');
 }
 
 // Helper to navigate to My Shows
-// `query`: the When (time) row shows only for an old `?tab=` link (MYK9-3294), so the
-// specs that read it arrive the way such a link would.
 async function navigateToMyShows(page: Page, query = '') {
   // Not `networkidle`: it needs 500ms with NO request in flight, which a page
   // with live sync may never give, and it timed out the Playwright Regression
@@ -42,11 +45,8 @@ async function navigateToMyShows(page: Page, query = '') {
     timeout: 15000,
   });
   // ...and for the fixture's entries to render, so an absence assertion below
-  // (`toHaveCount(0)`) is made against a loaded page, never an empty shell. The
-  // rail is the signal only because `login()` seeds three shows: it renders from
-  // the exhibitor's third show (MYK9-1286), so the default two-show fixture
-  // would time out here.
-  await expect(page.getByTestId('entry-filter-strip')).toBeVisible({ timeout: 15000 });
+  // (`toHaveCount(0)`) is made against a loaded page, never an empty shell.
+  await expect(page.getByTestId('entries-filter-section')).toBeVisible({ timeout: 15000 });
 }
 
 test.describe('My Shows Page - Fake Trend Data Removal', () => {
@@ -56,7 +56,7 @@ test.describe('My Shows Page - Fake Trend Data Removal', () => {
   });
 
   test('should not display hardcoded trend percentages', async ({ page }) => {
-    // `navigateToMyShows` already waited for the loaded page (the filter rail),
+    // `navigateToMyShows` already waited for the loaded page (the show list),
     // so these absence checks run against real content.
     // Check that no fake trend percentages exist anywhere on the page
     const fakeTrends = ['+5%', '+12%', '-3%', '+8%'];
@@ -126,181 +126,43 @@ test.describe('My Shows Page - Find a show button', () => {
   });
 });
 
-test.describe('My Shows Page - Filter Structure', () => {
+test.describe('My Shows Page - No filter strip (MYK9-3433)', () => {
   test.beforeEach(async ({ page }) => {
     await login(page);
-    await navigateToMyShows(page, '?tab=upcoming');
   });
 
-  const timeAxis = (page: Page) => page.getByRole('radiogroup', { name: /filter by time/i });
-  const statusAxis = (page: Page) =>
-    page.getByRole('radiogroup', { name: /filter by entry status/i });
+  const filterRows = (page: Page) =>
+    page.getByRole('radiogroup', { name: /filter by (time|entry status)/i });
 
-  test('shows no When row on the plain page: its sections do that job', async ({ page }) => {
+  test('shows no When or Status filters: the page sections do that job', async ({ page }) => {
     await navigateToMyShows(page);
-    await expect(statusAxis(page)).toBeVisible();
-    await expect(timeAxis(page)).toHaveCount(0);
-  });
-
-  test('renders both filter axes with scoped counts', async ({ page }) => {
-    // Time and status are BOTH filters now: they narrow the same list of the
-    // same cards, so neither claims tab semantics. The one-axis-per-group
-    // structure Phase A created is unchanged — as six flat tabs the two axes
-    // overwrote each other and the counts summed to double the entry total.
-    // See docs/plan-ia-exhibitor-surface.md, Phase A.
-    await expect(timeAxis(page)).toBeVisible();
-    await expect(statusAxis(page)).toBeVisible();
-    // No tablist at all: the filter axes are radiogroups.
+    await expect(filterRows(page)).toHaveCount(0);
     await expect(page.locator('[role="tablist"]')).toHaveCount(0);
+  });
 
-    for (const label of ['All', 'Upcoming', 'Completed']) {
-      await expect(
-        timeAxis(page).getByRole('radio', { name: new RegExp(`^${label}\\s*\\d+$`) })
-      ).toBeVisible();
+  test('an old ?tab= / ?status= link opens the whole page, not a narrowed one', async ({
+    page,
+  }) => {
+    await navigateToMyShows(page, '?tab=completed&status=pending');
+    await expect(filterRows(page)).toHaveCount(0);
+    // Both upcoming shows are listed, and the finished one sits in Past shows: nothing narrowed.
+    const list = page.getByTestId('entries-filter-section');
+    for (const name of [FIXTURE_SHOW_NAME, FIXTURE_SECOND_SHOW_NAME]) {
+      await expect(list.getByText(name, { exact: true }).first()).toBeVisible();
     }
-    for (const retired of ['Pending', 'Waitlist']) {
-      await expect(
-        timeAxis(page).getByRole('radio', { name: new RegExp(`^${retired}`) })
-      ).toHaveCount(0);
-    }
-  });
-
-  test('wraps the filters instead of scrolling them sideways', async ({ page }) => {
-    // The tab strip used to scroll horizontally, hiding options with no
-    // indication they existed.
-    for (const axis of [timeAxis(page), statusAxis(page)]) {
-      await expect(axis).toHaveClass(/flex-wrap/);
-      await expect(axis).not.toHaveClass(/overflow-x-auto/);
-    }
-  });
-
-  test('the time filter switches content when clicked', async ({ page }) => {
-    const completed = timeAxis(page).getByRole('radio', { name: /^Completed\s*\d+$/ });
-    await completed.click();
-    await expect(completed).toHaveAttribute('aria-checked', 'true');
-
-    const upcoming = timeAxis(page).getByRole('radio', { name: /^Upcoming\s*\d+$/ });
-    await upcoming.click();
-    await expect(upcoming).toHaveAttribute('aria-checked', 'true');
-  });
-
-  // The combination the old six-tab strip could not express: picking a status
-  // then a time replaced the filter instead of refining it.
-  test('status filter composes with the time filter instead of replacing it', async ({ page }) => {
-    // Start on Completed, so picking Upcoming below is a real change of time filter.
-    await navigateToMyShows(page, '?tab=completed');
-    await statusAxis(page)
-      .getByRole('radio', { name: /^Accepted/ })
-      .click();
-    await timeAxis(page)
-      .getByRole('radio', { name: /^Upcoming\s*\d+$/ })
-      .click();
-
-    // Both constraints still applied.
-    await expect(timeAxis(page).getByRole('radio', { name: /^Upcoming\s*\d+$/ })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-    await expect(statusAxis(page).getByRole('radio', { name: /^Accepted/ })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-    // The URL contract is unchanged by the tabs-to-chips move.
-    await expect(page).toHaveURL(/status=accepted/);
-    await expect(page).toHaveURL(/tab=upcoming/);
-  });
-
-  // Upcoming + Completed must account for every entry exactly once. Two axes
-  // rendered as siblings is what made the counts sum to 136 for 68 entries.
-  test('Upcoming and Completed partition All', async ({ page }) => {
-    const countOf = async (label: string) => {
-      const name = await page
-        .getByRole('radiogroup', { name: /filter by time/i })
-        .getByRole('radio', { name: new RegExp(`^${label}\\s*\\d+$`) })
-        .textContent();
-      return Number((name ?? '').replace(/\D+/g, ''));
-    };
-
-    const [all, upcoming, completed] = await Promise.all([
-      countOf('All'),
-      countOf('Upcoming'),
-      countOf('Completed'),
-    ]);
-
-    expect(upcoming + completed).toBe(all);
+    const past = list.getByRole('button', { name: /^Past shows \(1\)/ });
+    await expect(past).toBeVisible();
+    if ((await past.getAttribute('aria-expanded')) !== 'true') await past.click();
+    await expect(list.getByText(FIXTURE_PAST_SHOW_NAME, { exact: true }).first()).toBeVisible();
   });
 });
 
-test.describe('My Shows Page - Mobile Filter Usability', () => {
+test.describe('My Shows Page - Mobile', () => {
   test.use({ viewport: { width: 375, height: 667 } }); // iPhone SE size
 
   test.beforeEach(async ({ page }) => {
     await login(page);
-    await navigateToMyShows(page, '?tab=upcoming');
-  });
-
-  test('every filter is reachable on a phone without sideways scrolling', async ({ page }) => {
-    // These used to be tabs in a horizontally scrolling strip, so an option
-    // past the fold had no affordance saying it existed. Chips wrap.
-    //
-    // REACHABLE, not visible: the distinction is the whole point of this test.
-    //
-    // It asserted `toBeInViewport()` until #1950 ("keep past-due entry balances
-    // visible") made the fixture account owe money (MYK9-337). Every dollar the
-    // account owes is past-due and its current unpaid total is zero, so before
-    // that change `amountDue` was 0, `paidInFull` was true, and the ENTRY FEES
-    // card rendered its short variant. #1950 turned it into the tall one -- a
-    // big figure, a "due of" line and a Finish Payment button, roughly a
-    // hundred pixels -- which pushed the wrapped third chip below the 375x667
-    // fold and reddened this spec on a page that was behaving correctly.
-    //
-    // Two reasons above-the-fold was never the property to pin:
-    //
-    //   1. It is coupled to the height of EVERY element above the strip, so any
-    //      correct change up-page can break it. That is what happened.
-    //   2. It is coupled to how many DIGITS the live counts have. "Completed
-    //      191" is wider than "Completed 19", so the wrap point moves as
-    //      staging accumulates entries. The row needs ~401px of the 375px
-    //      available, and the margin was thin even at two digits -- this was
-    //      one data increment from failing regardless of #1950.
-    //
-    // The risk the test actually exists for is SIDEWAYS clipping: a chip you
-    // cannot see and are given no hint about. A chip on a second wrapped line,
-    // reached by ordinary vertical scrolling, has full affordance.
-    //
-    // So assert that -- every chip lies inside the viewport's horizontal
-    // bounds, and the group itself does not scroll sideways.
-    //
-    // Do NOT call `scrollIntoViewIfNeeded()` before these checks. It scrolls a
-    // horizontally scrolling container's chip INTO view, after which the
-    // clipping assertions pass and the regression this test exists to catch
-    // goes undetected. That was measured, not assumed: an earlier draft of this
-    // fix did exactly that and passed against a `flex-nowrap overflow-x-auto`
-    // strip. As written, that mutation fails here.
-    const timeAxis = page.getByRole('radiogroup', { name: /filter by time/i });
-    await expect(timeAxis).toBeVisible();
-
-    const viewportWidth = page.viewportSize()?.width ?? 0;
-    expect(viewportWidth).toBeGreaterThan(0);
-
-    for (const label of ['All', 'Upcoming', 'Completed']) {
-      const chip = timeAxis.getByRole('radio', { name: new RegExp(`^${label}\\s*\\d+$`) });
-      await expect(chip).toBeAttached();
-
-      const box = await chip.boundingBox();
-      expect(box, `${label} chip should have a layout box`).not.toBeNull();
-      expect(box!.x, `${label} chip is clipped off the left edge`).toBeGreaterThanOrEqual(0);
-      expect(
-        box!.x + box!.width,
-        `${label} chip runs past the right edge of a ${viewportWidth}px screen`
-      ).toBeLessThanOrEqual(viewportWidth);
-    }
-
-    // The chips wrap instead of scrolling: the group is never wider than the
-    // space it occupies. This is the half that catches a regression to the
-    // old horizontally scrolling strip.
-    const overflow = await timeAxis.evaluate(el => el.scrollWidth - el.clientWidth);
-    expect(overflow, 'the time filter must wrap, not scroll sideways').toBeLessThanOrEqual(1);
+    await navigateToMyShows(page);
   });
 
   test('should not have horizontal overflow issues on mobile', async ({ page }) => {
@@ -334,39 +196,33 @@ test.describe('My Shows Page - Current Status', () => {
     // Wait for content to load
     await page.waitForTimeout(1000);
 
-    // One card per DOG now (MYK9-482), not one per order, and the rolled-up
-    // chip lives in the dog card's action row rather than a badge column.
-    // Upcoming shows are rows that open in place (MYK9-3433); the fixture always holds entries,
-    // so a missing card is a failure, not a reason to skip the chip checks.
+    // One entry per DOG (MYK9-482), not one per order. Upcoming shows are rows that open in place
+    // to one line per dog with its status word (MYK9-3433 step 4b); a show on today keeps its dog
+    // card with the rolled-up chip. The fixture always holds entries, so a missing dog is a
+    // failure, not a reason to skip the status checks.
     await openUpcomingShowRows(page);
-    const dogCards = page.locator('.myk9-entries-dog-card');
-    await expect(dogCards.first(), 'the three-show fixture renders a dog card').toBeVisible();
-    const dogCount = await dogCards.count();
+    const dogs = page.locator('.myk9-entries-dog-card, [data-testid="my-show-dog-line"]');
+    await expect(dogs.first(), 'the three-show fixture renders a dog').toBeVisible();
+    await expect(page.locator('.entry-status-stepper')).toHaveCount(0);
 
-    if (dogCount > 0) {
-      await expect(page.locator('.entry-status-stepper')).toHaveCount(0);
-      // Assert the card carries a status CHIP, not that its text is one of a
-      // hand-listed set. The previous whitelist regex drifted from
-      // `getEntryStatusBadge` twice over: it omitted "In Ring", which the page
-      // plainly renders, and every label added since — and "Scored" never
-      // covered "Partially scored" anyway, the capital S stops it matching. It
-      // passed only while the first card happened to land in a listed state,
-      // then failed on correct UI. Every chip resolves to a descriptor label,
-      // so the durable check is that one is there and says something, scoped
-      // to the action row so contextual copy elsewhere on the card cannot
-      // stand in for it.
-      const statusChip = dogCards
+    // Assert each dog says a status, not that its text is one of a hand-listed set: a whitelist
+    // drifted from `getEntryStatusBadge` twice. Non-empty TEXT, not just a rendered element, so a
+    // chip whose label span vanished cannot pass a test whose whole subject is the label.
+    const lineStatus = page.getByTestId('my-show-dog-line-status').first();
+    if ((await page.getByTestId('my-show-dog-line').count()) > 0) {
+      await expect(lineStatus).toBeVisible();
+      await expect(lineStatus).toHaveText(/\S/);
+    }
+    const cards = page.locator('.myk9-entries-dog-card');
+    if ((await cards.count()) > 0) {
+      // Scoped to the card's action row, so contextual copy elsewhere cannot stand in for it.
+      const statusChip = cards
         .first()
         .locator('.myk9-entries-dog-card-actions')
         .locator(':scope > *')
-        // The chip is the element carrying the entry-family icon; the day
-        // check-in button may sit beside it in the same row.
         .filter({ has: page.locator('[data-family="entry"]') })
         .first();
       await expect(statusChip).toBeVisible();
-      // Non-empty TEXT, not just a rendered chip: the icon alone would satisfy
-      // a container-level emptiness check, leaving a chip whose label span had
-      // vanished to pass a test whose whole subject is the label.
       await expect(statusChip).toHaveText(/\S/);
     }
   });

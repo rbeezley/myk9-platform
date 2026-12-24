@@ -313,14 +313,20 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
     ]);
   });
 
-  it('names each handler with their classes when they differ', () => {
-    const { downloads } = build(['a', 'b'], {
-      'dog-1|b': { handlerId: 'h', handlerName: 'Jamie Smith', isOwner: false },
+  // The form has one handler line, and a long list of names and classes is cut off in print.
+  it('prints one blank per handler, each with its own classes and total', () => {
+    const jamie = { handlerId: 'h', handlerName: 'Jamie Smith', isOwner: false };
+    const { downloads } = build(['a', 'b', 'c'], {
+      'dog-1|b': jamie,
+      'dog-1|c': { ...jamie, handlerName: 'jamie smith' },
     });
 
-    expect(downloads[0]?.options.handler?.first_name).toBe(
-      'Owner (Novice Containers); Jamie Smith (Novice Interiors)'
-    );
+    expect(
+      downloads.map(d => [d.label, d.options.handler?.first_name, d.options.entry?.entry_fee])
+    ).toEqual([
+      ['Tera entry blank (owner handling)', undefined, 30],
+      ['Tera entry blank (Jamie Smith)', 'Jamie', 60],
+    ]);
   });
 
   it('offers no partial blank when one of the dog’s classes cannot be assembled', () => {

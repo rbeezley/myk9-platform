@@ -222,6 +222,18 @@ export interface BuildEntryBlankOptions {
   handler?: PersonInput | null;
 }
 
+/** Entered classes grouped by level, so a full trial still fits Headline's narrow column. */
+function enteredSummary(classes: BuildEntryBlankOptions['classes']): string {
+  const byLevel = new Map<string, string[]>();
+  for (const c of classes) {
+    const level = [c.level, c.section].filter(Boolean).join(' ');
+    byLevel.set(level, [...(byLevel.get(level) ?? []), c.element ?? c.name ?? '']);
+  }
+  return [...byLevel]
+    .map(([level, elements]) => [level, elements.join(', ')].filter(Boolean).join(' '))
+    .join('; ');
+}
+
 // Existing single-pass form assembly is intentionally kept intact for this
 // narrow owner/handler contract fix; decomposing it is separate refactor work.
 export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankProps {
@@ -262,10 +274,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
       .join(' · ');
     // Banner and Headline tick one level grid for all trials, so the trial's own row
     // has to name what was entered in it.
-    const enteredHere = trialClasses
-      .filter(c => enteredIds.has(c.id))
-      .map(c => c.name || [c.element, c.level, c.section].filter(Boolean).join(' '))
-      .join(' · ');
+    const enteredHere = enteredSummary(trialClasses.filter(c => enteredIds.has(c.id)));
     const judge = judges.find(j => j.trial_id === trial.id);
     const eventNumber = eventNumberLabel(trial);
     return {

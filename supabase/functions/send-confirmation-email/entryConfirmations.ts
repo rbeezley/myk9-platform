@@ -33,6 +33,7 @@ import type { HeritageEmailData } from './heritage-email.ts';
 import type { ConfirmationEmailRunRow } from './confirmation-email-shared.ts';
 import { registryEmailLanguage, type RegistryEmailLanguage } from './registryLanguage.ts';
 import { buildTrialLabelMap } from './trialLabel.ts';
+import { compareText, trialOrder } from './trialOrder.ts';
 import { formatEntryFee } from './entryFee.ts';
 import { buildVenueMapAssets } from './venue-directions.ts';
 import { getPublishedExperienceHospitalityNotes } from './published-experience.ts';
@@ -64,6 +65,9 @@ export interface ConfirmationTrial {
   registry_id: string | null;
   /** The secretary's free-text start time for the day ("8:00 AM"); only the reminder prints it. */
   planned_start_time?: string | null;
+  /** With the two below, only orders same-day trials (`trialOrder`). */
+  actual_start_time?: string | null;
+  created_at?: string | null;
 }
 
 interface ConfirmationClub {
@@ -310,11 +314,6 @@ function formatDateRange(start: string, end: string): string {
     : `${s.getUTCDate()} ${month(s)} to ${e.getUTCDate()} ${month(e)} ${e.getUTCFullYear()}`;
 }
 
-/** Numeric-aware, so "Trial 2" comes before "Trial 10". */
-function compareText(a: string | null | undefined, b: string | null | undefined): number {
-  return (a ?? '').localeCompare(b ?? '', 'en-US', { numeric: true });
-}
-
 function dogLabel(entry: ConfirmationEntry): string {
   return entry.dog?.call_name?.trim() || entry.dog?.name?.trim() || 'Your dog';
 }
@@ -345,6 +344,7 @@ export function buildConfirmationEmailData(args: {
   const { show, judgeByClass } = args;
   const registry = showRegistry(show);
   const numerals = buildTrialLabelMap(show.trials);
+  const order = trialOrder(show.trials);
   const trialById = new Map(show.trials.map(trial => [trial.id, trial]));
   const dogs = [...new Map(args.entries.map(entry => [entry.dog_id ?? entry.id, entry])).values()];
   const severalDogs = dogs.length > 1;
@@ -361,14 +361,13 @@ export function buildConfirmationEmailData(args: {
       judgeName: (entry.class_id && judgeByClass.get(entry.class_id)) || 'To be announced',
       armband: entry.armband,
     };
-    return { run, trial, dog: dogLabel(entry), classLabel };
+    const position = order.get(entry.trial_id ?? '') ?? Number.MAX_SAFE_INTEGER;
+    return { run, position, dog: dogLabel(entry), classLabel };
   });
   // By day, then trial order, then dog and class.
   keyed.sort(
     (a, b) =>
-      compareText(a.trial?.date, b.trial?.date) ||
-      compareText(a.trial?.trial_number, b.trial?.trial_number) ||
-      compareText(a.trial?.id, b.trial?.id) ||
+      a.position - b.position ||
       compareText(a.dog, b.dog) ||
       compareText(a.classLabel, b.classLabel)
   );

@@ -41,7 +41,15 @@ export function RunningHeader({
 }
 
 /** Pre-entry, day-of and accepted payment, boxed. */
-export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: StyleTokens }) {
+export function FeeBoxes({
+  facts,
+  tokens,
+  inkSaver = false,
+}: {
+  facts: PremiumFacts;
+  tokens: StyleTokens;
+  inkSaver?: boolean;
+}) {
   const { preEntry, dayOf, paymentMethods } = facts.fees;
   const fees = [
     { label: 'Pre-entry fee', amount: preEntry },
@@ -69,7 +77,7 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
           borderTopWidth: 2,
           borderBottomWidth: 0,
           borderColor: tokens.textColor,
-          backgroundColor: '#e9e7df',
+          backgroundColor: inkSaver ? tokens.surfaceColor : '#e9e7df',
           alignItems: 'flex-start' as const,
         }
       : {}),

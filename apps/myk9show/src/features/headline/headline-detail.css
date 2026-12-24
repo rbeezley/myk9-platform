@@ -301,10 +301,6 @@
     padding-right: 28px;
   }
 
-  [data-headline] .hd-nav-links {
-    display: none;
-  }
-
   [data-headline] .hd-h2,
   [data-headline] .hd-final h2 {
     font-size: 36px;
@@ -363,5 +359,13 @@
   [data-headline] .landing-shared-heading {
     font-size: 36px;
     overflow-wrap: anywhere;
+  }
+}
+
+/* A phone's bottom bar carries Enter, so the strip shows only why there is none. */
+@media (max-width: 639px) {
+  [data-headline] .hd-nav-links,
+  [data-headline] .hd-nav:not(.hd-nav--status) {
+    display: none;
   }
 }

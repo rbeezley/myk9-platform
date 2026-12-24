@@ -18,6 +18,7 @@ const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eigh
 export function renderHeadlineCover(ctx: CoverContext) {
   const { t, data, facts, club, venue, org, inkSaver } = ctx;
   const rule = inkSaver ? t.accentColor : RULE;
+  const hair = inkSaver ? '#cccccc' : '#d8d5c8';
   const logo = coverLogo(ctx);
   const photo = inkSaver ? null : coverPhoto(ctx);
   // As the public page does: a class with no element goes by its name (Detective).
@@ -149,7 +150,7 @@ export function renderHeadlineCover(ctx: CoverContext) {
                   flex: 1,
                   paddingHorizontal: 8,
                   borderLeftWidth: index === 0 ? 0 : 0.5,
-                  borderLeftColor: '#d8d5c8',
+                  borderLeftColor: hair,
                 }}
               >
                 <Text style={label}>{column.label}</Text>
@@ -202,7 +203,7 @@ export function renderHeadlineCover(ctx: CoverContext) {
                   gap: 8,
                   paddingVertical: 4,
                   borderBottomWidth: 0.5,
-                  borderBottomColor: '#d8d5c8',
+                  borderBottomColor: hair,
                 }}
               >
                 <View style={{ flex: 1.1 }}>

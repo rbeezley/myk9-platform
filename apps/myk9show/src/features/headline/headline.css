@@ -146,6 +146,7 @@
 
 [data-headline] a.hd-nav-cta:hover {
   background: var(--hd-ink);
+  color: var(--hd-paper);
   transform: translateY(-1px);
 }
 

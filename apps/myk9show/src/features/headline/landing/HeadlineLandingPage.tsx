@@ -84,7 +84,11 @@ function HeadlineNav({
   return (
     <>
       <div className="hd-topbar" />
-      <nav ref={navRef} className="hd-nav" aria-label="Show sections">
+      <nav
+        ref={navRef}
+        className={canEnterOnline ? 'hd-nav' : 'hd-nav hd-nav--status'}
+        aria-label="Show sections"
+      >
         <div className="hd-nav-inner">
           <div className="hd-nav-links">
             <a href="#particulars">Details</a>

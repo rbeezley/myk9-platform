@@ -65,7 +65,11 @@ describe('HeadlineEntryBlankDocument', () => {
     expect(screen.getByText('1. Particulars of the dog')).toBeTruthy();
     expect(screen.getByText('C. Beagles')).toBeTruthy();
     expect(screen.getByText('James Nakamura')).toBeTruthy();
-    expect(screen.getByTestId('pdf-document').textContent).toContain('Spring Scent Work Trial');
+    const text = screen.getByTestId('pdf-document').textContent;
+    expect(text).toContain('Spring Scent Work Trial');
+    expect(text).toContain('Bexar County Kennel Club');
+    expect(text).toContain(props.dateRange);
+    expect(text).toMatch(/Official\s*entry blank/);
   });
 
   it('says so when the close date is not set', () => {

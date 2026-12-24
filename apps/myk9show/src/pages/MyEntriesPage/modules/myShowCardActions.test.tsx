@@ -1,9 +1,9 @@
 /**
  * MYK9-631: one actions menu per show card, and leaving a class from the row.
  *
- * Driven through the real `MyShowsList` on the real fixtures, so every
- * assertion is about the tree an exhibitor actually gets — the same reason
- * `MyShowGroup.test.tsx` renders the list rather than the card.
+ * Driven through the full show card (`MyShowCards`, as the Today section shows
+ * it) on the real fixtures. An upcoming show in the list is a row of dog lines
+ * whose class tools live on the show page (MYK9-3433 step 4b).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
@@ -28,7 +28,8 @@ import {
   openShowActions,
   toOrders,
 } from '@/test/fixtures/myShowsFixtures';
-import { MyShowsList, type MyShowsListProps } from './MyShowsList';
+import type { MyShowsListProps } from './MyShowsList';
+import { MyShowCards } from '@/test/fixtures/myShowCards';
 import type { EntryClass, MyEntry } from './my-entries-types';
 
 const SHOW = 'Flint Hills Fall Classic';
@@ -46,7 +47,7 @@ function renderRows(rows: MyEntry[], overrides: Partial<MyShowsListProps> = {}) 
     onLeaveClass: vi.fn(),
     ...overrides,
   };
-  return { props, ...render(<MyShowsList {...props} />) };
+  return { props, ...render(<MyShowCards {...props} />) };
 }
 
 /** An accepted, still-editable order at a show a fortnight out. */

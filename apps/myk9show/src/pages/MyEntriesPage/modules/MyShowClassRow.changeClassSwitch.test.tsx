@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { EntryStatus } from '@/types/show-registration-types';
 import { render } from '@/test/utils/testUtils';
 import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
-import { MyShowsList } from './MyShowsList';
+import { MyShowCards } from '@/test/fixtures/myShowCards';
 import type { MyEntry } from './my-entries-types';
 
 const CLOSE_DAY_NOON = NOW; // 2026-10-24 12:00 in the trial zone (America/Chicago)
@@ -38,7 +38,7 @@ function renderAt(now: Date, allowClassChangesAfterClose: boolean | undefined) {
     ],
   });
   render(
-    <MyShowsList
+    <MyShowCards
       filteredEntries={toOrders([row])}
       source="confirmed"
       seenResultReleaseKeys={new Set<string>()}

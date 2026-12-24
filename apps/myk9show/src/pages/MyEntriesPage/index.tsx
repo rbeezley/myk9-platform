@@ -9,6 +9,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { BrowseTabs } from '@/components/layout/BrowseTabs';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { mayManageSomeShow } from '@/utils/roleScopes';
 import { useEntriesPersonId } from '@/hooks/useEntriesPersonId';
 import { deriveMyEntriesDogState } from './modules/myEntriesDogState';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
@@ -64,7 +65,8 @@ import {
 } from './modules/entryFilterStripVisibility';
 
 const MyEntriesPage: React.FC = () => {
-  const { user } = useAuthContext();
+  const { user, userWithRoles } = useAuthContext();
+  const viewerManagesShows = mayManageSomeShow(userWithRoles);
   const { status: syncStatus } = useReplicationSync();
 
   // Data and filters
@@ -429,6 +431,7 @@ const MyEntriesPage: React.FC = () => {
                     {/* One column at every width (modules/, MYK9-482 D10, MYK9-1447): today's show, then
                       upcoming shows with their entries inline, then a collapsed Past shows section. */}
                     <MyShowsList
+                      viewerManagesShows={viewerManagesShows}
                       emptyState={
                         filteredEntries.length === 0 &&
                         waitlistSurface.allowEmptyState &&

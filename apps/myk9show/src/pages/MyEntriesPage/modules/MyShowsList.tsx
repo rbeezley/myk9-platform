@@ -57,6 +57,11 @@ export function useMyShowGroups(
 export interface MyShowsListProps {
   filteredEntries: MyEntry[];
   /**
+   * The viewer manages some show, so a show page may open in its management shell for them: their
+   * upcoming rows keep the full cards with their own class tools (MYK9-3433 step 4b).
+   */
+  viewerManagesShows?: boolean | undefined;
+  /**
    * The account's FULL, unfiltered order set — used only so the paid
    * confirmation strip can sum a show's paid entries without shifting under
    * the When/Status filters (MYK9-804). Defaults to `filteredEntries`, which
@@ -99,6 +104,7 @@ export interface MyShowsListProps {
 
 export const MyShowsList: React.FC<MyShowsListProps> = ({
   filteredEntries,
+  viewerManagesShows = false,
   allOrders: allOrdersProp,
   source,
   selectedStatus = 'any',
@@ -226,7 +232,11 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
         onResultRevealClick={onResultRevealClick}
         disclosure={
           asRow
-            ? { open: isRowOpen(group.key), onOpenChange: open => setRowOpen(group.key, open) }
+            ? {
+                open: isRowOpen(group.key),
+                onOpenChange: open => setRowOpen(group.key, open),
+                compact: !viewerManagesShows,
+              }
             : undefined
         }
       />

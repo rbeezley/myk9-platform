@@ -111,10 +111,10 @@ test('exhibitor read path works against live data', async ({ page }) => {
   if (entryRows === 0) dataAbsent('the demo exhibitor has no entries');
 
   // Entries came back from the real view: they must reach the page. Upcoming shows are rows
-  // that open in place (MYK9-3433), so open them before looking for a dog card.
+  // that open in place to one line per dog (MYK9-3433), so open them before looking for a dog.
   await openUpcomingShowRows(page);
   await expect(
-    page.locator('.myk9-entries-dog-card').first(),
-    `the real view returned ${entryRows} entry row(s) but no dog card rendered`
+    page.locator('.myk9-entries-dog-card, [data-testid="my-show-dog-line"]').first(),
+    `the real view returned ${entryRows} entry row(s) but no dog rendered`
   ).toBeVisible({ timeout: 15000 });
 });

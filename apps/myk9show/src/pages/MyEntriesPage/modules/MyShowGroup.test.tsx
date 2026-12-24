@@ -21,6 +21,7 @@ import {
 } from '@/test/fixtures/myShowsFixtures';
 import { parseShowDate } from './myEntriesStats.helpers';
 import { balanceDueWhereToPay } from './needsAttention';
+import { MyShowCards } from '@/test/fixtures/myShowCards';
 import { MyShowsList, type MyShowsListProps } from './MyShowsList';
 import type { MyEntry } from './my-entries-types';
 import type { PaidStripPayment } from './paidStripSeen';
@@ -34,7 +35,7 @@ vi.mock('@/features/payments/useMyPayments', () => ({
   useMyPayments: () => ({ data: ledger.current }),
 }));
 
-function renderRows(rows: MyEntry[], overrides: Partial<MyShowsListProps> = {}) {
+function renderRows(rows: MyEntry[], overrides: Partial<MyShowsListProps> = {}, cards = false) {
   ledger.current = onlineLedgerFor(rows);
   const props: MyShowsListProps = {
     filteredEntries: toOrders(rows),
@@ -48,7 +49,12 @@ function renderRows(rows: MyEntry[], overrides: Partial<MyShowsListProps> = {}) 
     onLeaveClass: vi.fn(),
     ...overrides,
   };
-  return render(<MyShowsList {...props} />);
+  return render(cards ? <MyShowCards {...props} /> : <MyShowsList {...props} />);
+}
+
+/** The full show card, as Today shows it; an upcoming show in the list is a row of dog lines. */
+function renderCards(rows: MyEntry[], overrides: Partial<MyShowsListProps> = {}) {
+  return renderRows(rows, overrides, true);
 }
 
 /** A show still ahead of `NOW`, so nothing is judged as past. */
@@ -217,7 +223,7 @@ describe('pay at show', () => {
 
 describe('pending review', () => {
   it('reassures the exhibitor beneath the class rows', () => {
-    renderRows([
+    renderCards([
       futureShowRow({
         id: 'e-pending',
         dogId: 'dog-willow',
@@ -264,7 +270,7 @@ describe('pending review', () => {
 
 describe('unassigned armband', () => {
   it('says the armband is not assigned yet rather than showing a bare dash', () => {
-    renderRows([
+    renderCards([
       futureShowRow({
         id: 'e-noband',
         dogId: 'dog-willow',
@@ -699,7 +705,7 @@ describe('what she paid, handed to the Pull or withdraw dialog (MYK9-2001)', () 
     raw?: PaymentStatus
   ) {
     const onLeaveClass = vi.fn();
-    renderRows(
+    renderCards(
       [
         futureShowRow({
           id: 'e-scout',

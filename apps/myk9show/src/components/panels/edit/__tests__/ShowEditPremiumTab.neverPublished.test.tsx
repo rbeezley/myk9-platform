@@ -10,6 +10,9 @@ import { ShowEditPremiumTab } from '../ShowEditPremiumTab';
 
 const generateMock = vi.hoisted(() => vi.fn(() => new Promise(() => undefined)));
 
+vi.mock('@/features/premium/useReplicatedAccentColor', () => ({
+  useReplicatedAccentColor: () => ({ accentColor: null, isLoading: false }),
+}));
 vi.mock('@/components/ui/tabs', () => import('../../../common/__tests__/mockTabs'));
 vi.mock('@/features/premium/useGeneratePremium', () => ({
   useGeneratePremium: () => ({

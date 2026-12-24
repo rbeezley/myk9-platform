@@ -105,8 +105,10 @@ export function ShowEditPremiumTab({
   const organizationChanged = Boolean(
     showOrg && savedOrganization && savedOrganization !== showOrg
   );
+  // One flag for every read the editor's first premium is built from, so no gate misses one.
+  const draftInputsLoading = factsLoading || accent.isLoading;
   const initialPremium = useMemo(() => {
-    if (factsLoading || accent.isLoading || organizationChanged) return undefined;
+    if (draftInputsLoading || organizationChanged) return undefined;
     if (serverFacts && publishedContent && serverFacts.org === showOrg) {
       // templateId null: a published show's cover edits never write to the club's shared template.
       return {
@@ -145,12 +147,11 @@ export function ShowEditPremiumTab({
     showOrg,
     officials,
     serverFacts,
-    factsLoading,
+    draftInputsLoading,
     organizationChanged,
     showId,
     queryClient,
     accent.accentColor,
-    accent.isLoading,
   ]);
 
   // generate-premium reads the SAVED organization, so Regenerate waits for the save.
@@ -247,7 +248,7 @@ export function ShowEditPremiumTab({
               active={isActive}
               {...(initialPremium ? { initialPremium } : {})}
               deferGeneration={
-                factsLoading ||
+                draftInputsLoading ||
                 (hasShowId && !data.experiencePublishedContent && publishedContentLoading)
               }
               onPremiumChange={handleGeneratedPremiumChange}

@@ -25,6 +25,21 @@ export const SHOW_TAB_STRIP_CLASS =
 export const EXHIBITOR_TAB_STRIP_CLASS =
   'bg-background sticky top-[var(--app-top-inset,3rem)] z-20 lg:top-[calc(var(--app-top-inset,3rem)+var(--show-header-h,4.25rem))]';
 
+/** The exhibitor's tab strip publishes its height, which grows when its tabs wrap. */
+export const EXHIBITOR_TAB_STRIP_HEIGHT_VAR = '--exhibitor-tabs-h';
+
+/*
+ * Both scroll margins leave the app header out: `index.css` already reserves it with the
+ * document's `scroll-padding-top`.
+ */
+
+/** The exhibitor's tabs and panel: scrolled to, it sits where the strip pins. */
+export const EXHIBITOR_TABS_CLASS = 'mt-3 lg:scroll-mt-[var(--show-header-h,4.25rem)]';
+
+/** A section scrolled to by its anchor clears the pinned tabs (and, from `lg`, the show header). */
+export const EXHIBITOR_SECTION_SCROLL_CLASS =
+  'scroll-mt-[calc(var(--exhibitor-tabs-h,3rem)+1.5rem)] lg:scroll-mt-[calc(var(--show-header-h,4.25rem)+var(--exhibitor-tabs-h,3rem)+1.5rem)]';
+
 /** The custom property the header publishes (its height in px). */
 export const SHOW_HEADER_HEIGHT_VAR = '--show-header-h';
 

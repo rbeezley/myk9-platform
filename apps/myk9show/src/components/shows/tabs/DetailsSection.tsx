@@ -6,6 +6,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible/collapsible';
+import { EXHIBITOR_SECTION_SCROLL_CLASS } from '@/components/shows/ShowDetails/showStickyLayout';
 
 interface DetailsSectionProps {
   title: string;
@@ -33,7 +34,7 @@ export function DetailsSection({ title, id, defaultOpen = false, children }: Det
   }, [isTarget, key]);
 
   return (
-    <section ref={section} id={id} className="scroll-mt-24 border-b">
+    <section ref={section} id={id} className={`${EXHIBITOR_SECTION_SCROLL_CLASS} border-b`}>
       <Collapsible open={open} onOpenChange={setOpen}>
         <h2 className="text-lg font-semibold text-foreground">
           <CollapsibleTrigger className="min-h-[44px] gap-3 text-left [&[data-panel-open]>svg]:rotate-180">

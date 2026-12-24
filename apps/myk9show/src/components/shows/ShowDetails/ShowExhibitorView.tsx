@@ -8,7 +8,6 @@ import { ShowHeader } from '@/components/shows/ShowDetails/ShowHeader';
 import { cn } from '@/lib/utils';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
-import { PrimaryTabs } from '@/components/common/PrimaryTabs';
 import { TabsContent } from '@/components/ui/tabs';
 import { ExhibitorScheduleTab } from '@/components/shows/tabs/ExhibitorScheduleTab';
 import { ExhibitorShowInfoTab } from '@/components/shows/tabs/ExhibitorShowInfoTab';
@@ -20,7 +19,7 @@ import type { EntryStatus, EntryStatusInfo } from '@/utils/entryStatusUtils';
 import type { Show } from '@/types/show-types';
 import { showHeroParent } from './showHeroParent';
 import { showHeaderAccent } from './showHeaderAccent';
-import { EXHIBITOR_TAB_STRIP_CLASS } from './showStickyLayout';
+import { ExhibitorTabs } from './ExhibitorTabs';
 import { showTakesVolunteerOffers } from './VolunteerOfferBar';
 import { ExhibitorHeaderMenu, VolunteerOfferNote } from './ExhibitorHeaderMenu';
 import type { HeroViewer } from '@/components/common/heroParentLink';
@@ -177,15 +176,7 @@ export function ShowExhibitorView({
           <LoadingSkeleton variant="cards" count={2} />
         </div>
       ) : (
-        <PrimaryTabs
-          tabs={tabs.tabs}
-          value={tabs.activeTab}
-          onValueChange={tabs.onTabChange}
-          className="mt-3"
-          stripClassName={EXHIBITOR_TAB_STRIP_CLASS}
-          fit
-          wrapRows
-        >
+        <ExhibitorTabs tabs={tabs.tabs} value={tabs.activeTab} onValueChange={tabs.onTabChange}>
           <TabsContent value="schedule">
             <ExhibitorScheduleTab
               showId={show.id}
@@ -232,7 +223,7 @@ export function ShowExhibitorView({
               <ShowResultsTab showId={show.id} showStatus={show.status} />
             </SuspenseWrapper>
           </TabsContent>
-        </PrimaryTabs>
+        </ExhibitorTabs>
       )}
     </PageShell>
   );

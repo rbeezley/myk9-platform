@@ -1,7 +1,6 @@
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { render, screen } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
 import { ExhibitorShowInfoTab } from '../ExhibitorShowInfoTab';
 
@@ -57,13 +56,12 @@ const assignedJudges = [{ judgeId: 'j1', judgeName: 'Judge One', assignedDate: '
 
 function renderInfo(isAuthenticated = true) {
   return render(
-    <MemoryRouter initialEntries={['/shows/show-1?tab=info']}>
-      <ExhibitorShowInfoTab
-        show={{ id: 'show-1', name: 'Show', assignedJudges } as unknown as Show}
-        isAuthenticated={isAuthenticated}
-        judges={assignedJudges}
-      />
-    </MemoryRouter>
+    <ExhibitorShowInfoTab
+      show={{ id: 'show-1', name: 'Show', assignedJudges } as unknown as Show}
+      isAuthenticated={isAuthenticated}
+      judges={assignedJudges}
+    />,
+    { initialRoute: '/shows/show-1?tab=info' }
   );
 }
 

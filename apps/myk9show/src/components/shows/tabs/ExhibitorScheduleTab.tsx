@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { isScentTrialType } from '@/types/template.types';
 import { getTrialTimezone } from '@/features/registries';
@@ -26,9 +27,11 @@ export function ExhibitorScheduleTab({
   trialStats,
   hasUserEntries,
 }: ExhibitorScheduleTabProps) {
+  const { hash } = useLocation();
   return (
     <div>
-      <DetailsSection id="trials" title="Schedule and trials" defaultOpen>
+      {/* Folded for a link to Classes: the schedule loads late and would push them off screen. */}
+      <DetailsSection id="trials" title="Schedule and trials" defaultOpen={hash !== '#classes'}>
         <div className="space-y-6">
           <ScheduleSummary
             showId={showId}

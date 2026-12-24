@@ -1,6 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { render, screen } from '@/test/utils/testUtils';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { ExhibitorScheduleTab } from '../ExhibitorScheduleTab';
 
@@ -20,15 +19,14 @@ vi.mock('../ClassesTab', () => ({
 
 function renderSchedule(trials: Trial[] = [], hash = '') {
   return render(
-    <MemoryRouter initialEntries={[`/shows/show-1?tab=schedule${hash}`]}>
-      <ExhibitorScheduleTab
-        showId="show-1"
-        classes={[]}
-        trials={trials}
-        trialStats={{}}
-        hasUserEntries={false}
-      />
-    </MemoryRouter>
+    <ExhibitorScheduleTab
+      showId="show-1"
+      classes={[]}
+      trials={trials}
+      trialStats={{}}
+      hasUserEntries={false}
+    />,
+    { initialRoute: `/shows/show-1?tab=schedule${hash}` }
   );
 }
 
@@ -65,5 +63,11 @@ describe('ExhibitorScheduleTab', () => {
   it.each(['#classes', '#trials'])('scrolls to the section the link names with %s', hash => {
     renderSchedule([], hash);
     expect(scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('keeps the late-loading schedule folded above a link to Classes', () => {
+    renderSchedule([], '#classes');
+    expect(screen.queryByTestId('schedule-summary')).not.toBeInTheDocument();
+    expect(screen.getByTestId('classes')).toBeInTheDocument();
   });
 });

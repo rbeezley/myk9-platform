@@ -27,17 +27,18 @@ const styles: Array<[string, ComponentType<Record<string, unknown>>]> = [
 ];
 
 describe('roster heading once the show has happened (MYK9-1288)', () => {
-  it.each(styles)('%s drops the filling pace and reads as a final roster', (_name, Roster) => {
+  it.each(styles)('%s reads as a final roster', (_name, Roster) => {
     const { container } = render(<Roster {...base} pastShow />);
 
     expect(container.textContent).toMatch(/final\s*roster/i);
-    expect(container.textContent).not.toMatch(/filling/i);
+    expect(container.textContent).not.toMatch(/so far/i);
   });
 
-  it.each(styles)('%s still reports a pace before the show', (_name, Roster) => {
+  it.each(styles)('%s states the count so far, with no pace (MYK9-3493)', (_name, Roster) => {
     const { container } = render(<Roster {...base} />);
 
-    expect(container.textContent).toMatch(/filling/i);
+    expect(container.textContent).toMatch(/entries\s*so far/i);
+    expect(container.textContent).not.toMatch(/filling|slowly|quickly|fast/i);
     expect(screen.queryByText(/final roster/i)).not.toBeInTheDocument();
   });
 });

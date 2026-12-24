@@ -226,7 +226,13 @@ function Judges({ data }: { data: HeritageLandingData }) {
       <SectionHead
         index={1}
         kicker={judges.length > 0 ? 'Approved judging panel' : 'Judging panel'}
-        title={judges.length > 0 ? 'The bench is set.' : 'Judges to be announced.'}
+        title={
+          judges.length === 0
+            ? 'Judges to be announced.'
+            : (data.judgesComplete ?? true)
+              ? 'The bench is set.'
+              : 'Some judges to be announced.'
+        }
       />
       {judges.length > 0 && (
         <div className="hd-judges">

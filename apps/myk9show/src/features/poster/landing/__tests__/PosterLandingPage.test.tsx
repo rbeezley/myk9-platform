@@ -120,7 +120,7 @@ describe('PosterLandingPage — facts on the bill', () => {
   });
 
   it('bills what a new entry pays today, not the first fee row', () => {
-    baseData.fees = [{ label: 'First entry', amount: '$30.00', sub: 'per dog, per class' }];
+    baseData.fees = [{ label: 'Entry fee', amount: '$30.00', sub: 'per dog, per class' }];
     baseData.feeToday = '$35.00';
 
     expect(renderPage().container.querySelector('.po-price dd')?.textContent).toBe(

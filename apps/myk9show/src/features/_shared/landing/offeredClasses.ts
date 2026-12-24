@@ -5,6 +5,8 @@ import { getTrialRegistry } from '@/features/registries';
 import { levelProgressionRank } from '@/features/premium/pdf/bodies/classOrder';
 import { buildClassDisambiguator, type ClassIdentity } from '../classLabel';
 import type { PublicClassState } from './publicFullness';
+import { placeJudges, type ClassJudgeState } from '../judgePlacement';
+import { judgeLine } from '@/utils/classJudgeDisplay';
 
 /**
  * The offered-classes view of a show, grouped trial -> element -> level.
@@ -51,6 +53,10 @@ export interface OfferedLevel {
 export interface OfferedElement {
   element: string;
   levels: OfferedLevel[];
+  /** MYK9-3493: "Judge Lee Ortiz, all Exterior classes", when one judge has the element. */
+  judgeLine?: string;
+  /** Set instead of `judgeLine` when the element's classes differ: its levels, judge by judge. */
+  judgeGroups?: Array<{ judgeLine: string; levels: OfferedLevel[] }>;
 }
 
 export interface OfferedClassesTrial {
@@ -58,6 +64,8 @@ export interface OfferedClassesTrial {
   trialName: string;
   date: string | null;
   elements: OfferedElement[];
+  /** "Judge Pat Donovan, all classes", or that nobody is assigned yet. */
+  judgeLine?: string;
 }
 
 /** A class row as it reaches the landing, with only the fields we read. */
@@ -120,7 +128,11 @@ function levelLabel(
 }
 
 /** The classes behind one level label, by section letter ('' for an unsplit class). */
-type LevelClasses = Array<{ section: string; state: PublicClassState | undefined }>;
+type LevelClasses = Array<{
+  id: string;
+  section: string;
+  state: PublicClassState | undefined;
+}>;
 
 function toLevel(level: string, classes: LevelClasses): OfferedLevel {
   const sections = [...new Set(classes.map(c => c.section).filter(Boolean))].sort();
@@ -177,7 +189,8 @@ export function labelTrialClasses<T extends ClassLike>(classes: readonly T[]): L
 
 function groupTrial(
   trial: ShowTrial,
-  states: ReadonlyMap<string, PublicClassState>
+  states: ReadonlyMap<string, PublicClassState>,
+  judgeOf: ((classId: string) => ClassJudgeState) | undefined
 ): OfferedClassesTrial | null {
   const byElement = new Map<string, Map<string, LevelClasses>>();
   const registryId = getTrialRegistry(trial).id;
@@ -193,22 +206,71 @@ function groupTrial(
 
     const grouped = levels.get(level) ?? [];
     levels.set(level, grouped);
-    grouped.push({ section, state: source.id ? states.get(source.id) : undefined });
+    grouped.push({
+      id: source.id ?? '',
+      section,
+      state: source.id ? states.get(source.id) : undefined,
+    });
   }
 
   if (byElement.size === 0) return null;
+
+  const sorted = [...byElement].map(([element, levels]) => ({
+    element,
+    levels: [...levels].sort(([a], [b]) => (levelRanks.get(a) ?? 0) - (levelRanks.get(b) ?? 0)),
+  }));
+  // The entry step's rule (MYK9-3430): say a name once, as high up as it is true.
+  const judges =
+    judgeOf &&
+    placeJudges(
+      sorted.map(({ element, levels }) => ({
+        element,
+        classIds: levels.flatMap(([, grouped]) => grouped.map(c => c.id)),
+      })),
+      judgeOf
+    );
 
   return {
     trialId: trial.id,
     trialName: formatTrialLabel({ name: trial.name, trialNumber: trial.trialNumber }),
     date: clean(trial.date),
-    elements: [...byElement.entries()].map(([element, levels]) => ({
-      element,
-      levels: [...levels.entries()]
-        .sort(([a], [b]) => (levelRanks.get(a) ?? 0) - (levelRanks.get(b) ?? 0))
-        .map(([level, grouped]) => toLevel(level, grouped)),
-    })),
+    ...(judges?.trialLine ? { judgeLine: judges.trialLine } : {}),
+    elements: sorted.map(({ element, levels }) => {
+      const offered = {
+        element,
+        levels: levels.map(([level, grouped]) => toLevel(level, grouped)),
+      };
+      const line = judges?.elementLines.get(element);
+      if (line) return { ...offered, judgeLine: line };
+      if (!judgeOf || !judges || judges.trialLine) return offered;
+      const judgeGroups = splitByJudge(levels, judgeOf);
+      return judgeGroups ? { ...offered, judgeGroups } : offered;
+    }),
   };
+}
+
+/** One element's levels under each of its judges; null while the judges are unread. */
+function splitByJudge(
+  levels: ReadonlyArray<[string, LevelClasses]>,
+  judgeOf: (classId: string) => ClassJudgeState
+): OfferedElement['judgeGroups'] | null {
+  const byJudge = new Map<string, { name: string | null; levels: Map<string, LevelClasses> }>();
+  for (const [level, grouped] of levels) {
+    for (const cls of grouped) {
+      const judge = judgeOf(cls.id);
+      if (judge === undefined) return null;
+      const group = byJudge.get(judge?.key ?? '') ?? {
+        name: judge?.name ?? null,
+        levels: new Map<string, LevelClasses>(),
+      };
+      byJudge.set(judge?.key ?? '', group);
+      group.levels.set(level, [...(group.levels.get(level) ?? []), cls]);
+    }
+  }
+  return [...byJudge.values()].map(group => ({
+    judgeLine: judgeLine(group.name),
+    levels: [...group.levels].map(([level, grouped]) => toLevel(level, grouped)),
+  }));
 }
 
 /**
@@ -219,11 +281,12 @@ function groupTrial(
  */
 export function buildOfferedClasses(
   show: Show | null | undefined,
-  states: ReadonlyMap<string, PublicClassState> = new Map()
+  states: ReadonlyMap<string, PublicClassState> = new Map(),
+  judgeOf?: (classId: string) => ClassJudgeState
 ): OfferedClassesTrial[] {
   const trials = show?.trials ?? [];
   return trials
-    .map(trial => groupTrial(trial, states))
+    .map(trial => groupTrial(trial, states, judgeOf))
     .filter((trial): trial is OfferedClassesTrial => trial !== null);
 }
 

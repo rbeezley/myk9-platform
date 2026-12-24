@@ -3,21 +3,27 @@ import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { BANNER_BODY_FAMILY, BANNER_DISPLAY_FAMILY } from '../../fonts';
 import { bannerColors, bannerSpacing } from '../../tokens';
 import type { BannerJudge } from '../types';
+import { judgedTrialsPhrase } from '@/features/_shared/landing/publicJudges';
 
 interface JudgesSectionProps {
   judges: BannerJudge[];
   trialsCount: number;
+  judgesComplete?: boolean | undefined;
   flagText: string;
 }
 
-export function JudgesSection({ judges, trialsCount, flagText }: JudgesSectionProps) {
+export function JudgesSection({
+  judges,
+  trialsCount,
+  judgesComplete = true,
+  flagText,
+}: JudgesSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   if (!judges.length) return null;
 
   const judgesCount = judges.length;
   const judgeNumeral = judgesCount === 1 ? 'One judge' : `${judgesCount} judges`;
-  const trialsAccent =
-    trialsCount > 0 ? `${trialsCount} ${trialsCount === 1 ? 'trial.' : 'trials.'}` : 'panel.';
+  const trialsAccent = `${judgedTrialsPhrase(judgesComplete, trialsCount)}.`;
 
   return (
     <section

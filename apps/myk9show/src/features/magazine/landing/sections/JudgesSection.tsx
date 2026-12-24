@@ -1,3 +1,4 @@
+import { judgedTrialsPhrase } from '@/features/_shared/landing/publicJudges';
 import { MagazineHeading } from '../../components/MagazineHeading';
 import { MagazineSectionFolio } from '../../components/MagazineSectionFolio';
 import { MagazineJudgePortrait } from '../../components/MagazineJudgePortrait';
@@ -6,6 +7,8 @@ import type { MagazineJudge } from '../types';
 
 interface JudgesSectionProps {
   judges: MagazineJudge[];
+  trialsCount: number;
+  judgesComplete?: boolean | undefined;
 }
 
 function JudgeCard({ judge }: { judge: MagazineJudge }) {
@@ -78,7 +81,7 @@ function JudgeCard({ judge }: { judge: MagazineJudge }) {
  * Returns null when no judges have been assigned — the section heading is
  * not worth showing without portraits to anchor it.
  */
-export function JudgesSection({ judges }: JudgesSectionProps) {
+export function JudgesSection({ judges, trialsCount, judgesComplete = true }: JudgesSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   if (!judges.length) return null;
 
@@ -94,15 +97,8 @@ export function JudgesSection({ judges }: JudgesSectionProps) {
       >
         <MagazineSectionFolio label="The bench" className="mb-6" />
         <MagazineHeading level={2}>
-          {judges.length === 1 ? (
-            <>
-              One judge, <em className="em-gold">all trials</em>
-            </>
-          ) : (
-            <>
-              {judges.length} judges, <em className="em-gold">six trials</em>
-            </>
-          )}
+          {judges.length === 1 ? 'One judge' : `${judges.length} judges`},{' '}
+          <em className="em-gold">{judgedTrialsPhrase(judgesComplete, trialsCount)}</em>
         </MagazineHeading>
       </div>
 

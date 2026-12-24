@@ -41,6 +41,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
+import { CLASS_STATUS, normalizeClassStatus } from '@myk9/core';
 
 export interface ShowPublicLandingProps {
   /** The resolved show (already narrowed non-null by the page). */
@@ -182,6 +183,8 @@ export function ShowPublicLanding({
 
     const offeredClassesByTrial = new Map<string, ClassInfo[]>();
     for (const classInfo of offeredClasses) {
+      // Not offered, as on the Details tab (MYK9-3493).
+      if (normalizeClassStatus(classInfo.status) === CLASS_STATUS.CANCELLED) continue;
       const classes = offeredClassesByTrial.get(classInfo.trialId) ?? [];
       classes.push(classInfo);
       offeredClassesByTrial.set(classInfo.trialId, classes);

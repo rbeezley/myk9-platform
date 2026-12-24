@@ -163,6 +163,7 @@ export function BannerLandingPage({
           judges={data.judges}
           trialsCount={data.trials.length}
           flagText={brandColors.flagText}
+          judgesComplete={data.judgesComplete}
         />
         <RosterSection
           entryCount={data.entryCount}

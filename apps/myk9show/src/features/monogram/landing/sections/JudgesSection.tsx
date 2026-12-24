@@ -3,27 +3,26 @@ import { MonogramJudgeCard } from '../../components/MonogramJudgeCard';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { monogramColors } from '../../tokens';
 import type { MonogramJudge } from '../types';
+import { judgedTrialsPhrase } from '@/features/_shared/landing/publicJudges';
 
 interface JudgesSectionProps {
   judges: MonogramJudge[];
   /** Total trial count, used to render "Two judges, six trials." */
   trialsCount: number;
+  judgesComplete?: boolean | undefined;
 }
 
 /**
  * Judges — folio iii. 2-column grid of MonogramJudgeCard. Returns null when
  * no judges are assigned to keep the page tight on under-configured trials.
  */
-export function JudgesSection({ judges, trialsCount }: JudgesSectionProps) {
+export function JudgesSection({ judges, trialsCount, judgesComplete = true }: JudgesSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   if (!judges.length) return null;
 
   const judgesCount = judges.length;
   const judgesNumeral = judgesCount === 1 ? 'One judge' : `${judgesCount} judges`;
-  // Italic accent renders the trial count when known ("six trials"), else
-  // falls back to "panel" so the heading still reads as a complete sentence.
-  const trialsAccent =
-    trialsCount > 0 ? `${trialsCount} ${trialsCount === 1 ? 'trial' : 'trials'}` : 'panel';
+  const trialsAccent = judgedTrialsPhrase(judgesComplete, trialsCount);
 
   return (
     <section className="mg-section" id="judges">

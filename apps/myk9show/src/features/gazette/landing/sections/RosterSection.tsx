@@ -15,7 +15,7 @@ interface RosterSectionProps {
   entryLimit: number | null;
   journeySteps: GazetteJourneyStep[];
   timezone: string;
-  /** The show has happened: the heading reads "Final roster" instead of "Roster filling". */
+  /** The show has happened: the heading reads "Final roster" instead of "Entries so far". */
   pastShow?: boolean | undefined;
 }
 
@@ -45,12 +45,10 @@ export function RosterSection({
             <>
               Roster <em>full</em>
             </>
-          ) : entryLimit ? (
-            <>
-              Roster <em>filling</em>
-            </>
           ) : (
-            <>Roster open</>
+            <>
+              Entries <em>so far</em>
+            </>
           )
         }
       />

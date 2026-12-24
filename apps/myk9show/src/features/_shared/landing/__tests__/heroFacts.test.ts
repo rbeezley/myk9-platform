@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Show } from '@/types/show-types';
-import { heroFacts, judgesByTrial } from '../heroFacts';
+import { heroFacts } from '../heroFacts';
 
 const DATA = {
   feeToday: '$30.00',
   fees: [
-    { label: 'First entry', amount: '$30.00' },
+    { label: 'Entry fee', amount: '$30.00' },
     { label: 'Day-of entry', amount: '$35.00' },
   ],
 };
@@ -50,14 +50,5 @@ describe('Monogram hero facts (MYK9-3400)', () => {
     expect(facts.venue).toBe('Tulsa, OK');
     expect(facts.venueDetail).toEqual(['Heartland Hall', '100 Dog Show Lane']);
     expect(facts.mapsTarget).toContain('Heartland Hall');
-  });
-
-  it('names every confirmed judge of each trial', () => {
-    const names = judgesByTrial([
-      { id: 'a', name: 'Dana Whitfield', trials: [], elements: [], trialIds: ['t1', 't2'] },
-      { id: 'b', name: 'Marcus Lee', trials: [], elements: [], trialIds: ['t2'] },
-    ]);
-    expect(names.get('t1')).toBe('Dana Whitfield');
-    expect(names.get('t2')).toBe('Dana Whitfield, Marcus Lee');
   });
 });

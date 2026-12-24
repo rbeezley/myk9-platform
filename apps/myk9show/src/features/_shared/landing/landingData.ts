@@ -20,6 +20,7 @@ import { showPublicFacts } from '../../../../../../supabase/functions/_shared/sh
 import { offeredDayOfFee } from '@/features/_shared/dayOfFee';
 import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
 import { showEntryWindow } from './entryWindowContext';
+import { everyClassHasJudge } from './publicJudges';
 import { hasShowHappened } from './showResults';
 import { entryFeeToday, listedEntryFee } from '@/components/shows/overview/quickInfoLabels';
 import { buildLandingEntryWindow, type LandingEntryWindow } from './entryWindowLabels';
@@ -126,6 +127,8 @@ export interface LandingData<
   judges: TJudge[];
   /** `ready` only once the judge read settled: loading and failed reads are not "no judges". */
   judgesState?: LandingJudgesState;
+  /** False while any class or trial has no judge. Absent on a hand-built fixture (read as true). */
+  judgesComplete?: boolean;
   entryCount: number | null;
   entryLimit: number | null;
   fees: TFee[];
@@ -419,7 +422,7 @@ export function buildLandingData(
     : false;
   if (show?.preEntryFee) {
     fees.push({
-      label: discountOver ? 'Early entry (ended)' : 'First entry',
+      label: discountOver ? 'Early entry (ended)' : 'Entry fee',
       amount: formatFee(show.preEntryFee),
     });
   }
@@ -454,6 +457,15 @@ export function buildLandingData(
     trials,
     judges,
     judgesState,
+    judgesComplete: everyClassHasJudge(
+      trials.map(trial => ({
+        id: trial.id,
+        classIds: [...trialIdByClassId].flatMap(([classId, id]) =>
+          id === trial.id ? [classId] : []
+        ),
+      })),
+      resolvedAssignments
+    ),
     entryCount,
     entryLimit,
     fees,

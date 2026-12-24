@@ -8,7 +8,7 @@
  * show, so a Trial 1 → Trial 2 move-up puts the fee in one card's scope and the
  * run in another's.
  */
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 
@@ -180,5 +180,36 @@ describe('FinancialSummary (per trial)', () => {
     ]);
 
     expect(screen.getByText('Unknown')).toBeInTheDocument();
+  });
+});
+
+// MYK9-3448: the export goes through the shared CSV writer, so a cell stays text.
+describe('FinancialSummary CSV export', () => {
+  it('writes a cell that looks like a formula as text', async () => {
+    const parts: string[] = [];
+    vi.stubGlobal(
+      'Blob',
+      class {
+        constructor(chunks: string[]) {
+          parts.push(...chunks);
+        }
+      }
+    );
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      const { user } = renderSummary([rawEntry({ dog: { call_name: '=1+1' } })]);
+
+      await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+      await user.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: /export|download/i })
+      );
+
+      expect(parts.join('')).toContain('"\t=1+1"');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
   });
 });

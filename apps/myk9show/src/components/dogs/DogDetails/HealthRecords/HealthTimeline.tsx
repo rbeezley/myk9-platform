@@ -22,7 +22,9 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useElementWidth } from '@/hooks/useElementWidth';
-import { downloadFile, exportToCSV } from '@/lib/export';
+import { format } from 'date-fns';
+import { buildCsvContent } from '@/utils/csvEscape';
+import { downloadCsv } from '@/utils/downloadCsv';
 import { ListFilterBar, ListResultLine } from '@/components/list-toolkit';
 import type { HealthImportOutcome, ParsedHealthImportRow } from './healthImport';
 import { HealthImportDialog } from './HealthImportDialog';
@@ -208,32 +210,25 @@ export function HealthTimeline({
   };
 
   const handleExportTimeline = () => {
-    const filename = getExportFilename();
-
-    if (events.length === 0) {
-      const headers = exportColumns.map(column => `"${column}"`).join(',');
-      downloadFile(headers, `${filename}.csv`, 'text/csv');
-      return;
-    }
-
-    const exportRows = events
+    // Same column order as `exportColumns`.
+    const rows = events
       .slice()
       .sort((a, b) => b.date.getTime() - a.date.getTime())
-      .map(event => ({
-        Date: event.date,
-        Type: (eventTypeConfig[event.type] ?? defaultEventTypeConfig).label,
-        Title: event.title,
-        Status: event.status.charAt(0).toUpperCase() + event.status.slice(1),
-        Description: event.description || '',
-        Veterinarian: event.vetName || '',
-        Clinic: event.clinic || '',
-        Cost: event.cost ?? '',
-        'Expiration Date': event.expiration || '',
-        Notes: event.notes || '',
-        Attachments: event.attachments?.map(attachment => attachment.name).join('; ') || '',
-      }));
+      .map(event => [
+        format(event.date, 'yyyy-MM-dd'),
+        (eventTypeConfig[event.type] ?? defaultEventTypeConfig).label,
+        event.title,
+        event.status.charAt(0).toUpperCase() + event.status.slice(1),
+        event.description,
+        event.vetName,
+        event.clinic,
+        event.cost,
+        event.expiration ? format(event.expiration, 'yyyy-MM-dd') : '',
+        event.notes,
+        event.attachments?.map(attachment => attachment.name).join('; '),
+      ]);
 
-    exportToCSV(exportRows, filename, { dateFormat: 'YYYY-MM-DD' });
+    downloadCsv(`${getExportFilename()}.csv`, buildCsvContent(exportColumns, rows));
   };
 
   return (

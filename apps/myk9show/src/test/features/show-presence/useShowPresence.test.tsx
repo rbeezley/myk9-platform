@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, act, waitFor } from '@testing-library/react';
+import { renderHook, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { eventEmitter } from '@/services/sync/eventEmitter';
 import { supabase } from '@/supabaseClient';
@@ -18,6 +18,7 @@ vi.mock('@/supabaseClient', () => ({
   supabase: {
     channel: vi.fn(),
     removeChannel: vi.fn(),
+    getChannels: vi.fn(() => []),
     realtime: { setAuth: vi.fn(() => Promise.resolve()) },
   },
 }));
@@ -134,14 +135,16 @@ describe('dedupePresence', () => {
 });
 
 describe('useShowPresence', () => {
+  // The channel is created once the session token is set, so tests wait for the join.
   it('joins the show-scoped channel privately and tracks the local identity', async () => {
     renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+    await act(async () => {});
 
     expect(supabase.channel).toHaveBeenCalledWith(presenceChannelName('s1'), {
       config: { private: true, presence: { key: 'u1' } },
     });
     expect(setupOptimizedPresence).toHaveBeenCalled();
-    await waitFor(() => expect(lastChannel.subscribe).toHaveBeenCalled());
+    expect(lastChannel.subscribe).toHaveBeenCalled();
     expect(supabase.realtime.setAuth).toHaveBeenCalled();
     expect(lastChannel.track).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'u1', name: 'Mariana', role: 'secretary' })
@@ -154,27 +157,56 @@ describe('useShowPresence', () => {
   });
 
   it.each([
-    ['Unauthorized: You do not have permissions to read from this Channel topic', 1],
-    ['timed out', 0],
-  ])('on a join error "%s" removes the channel %i time(s)', async (message, removals) => {
-    renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
-    await waitFor(() => expect(lastChannel.subscribe).toHaveBeenCalled());
-    const onStatus = lastChannel.subscribe.mock.calls[0]![0] as (s: string, e?: Error) => void;
+    ['Unauthorized: You do not have permissions to read from this Channel topic', 1, 0],
+    ['timed out', 0, 1],
+  ])(
+    'on a join error "%s": %i removal(s), %i person left on the roster',
+    async (message, removals, rosterSize) => {
+      const stopPresence = vi.fn();
+      vi.mocked(setupOptimizedPresence).mockReturnValue(stopPresence);
+      const { result } = renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+      await act(async () => {});
+      const onStatus = lastChannel.subscribe.mock.calls[0]![0] as (s: string, e?: Error) => void;
+      const sync = () =>
+        eventEmitter.emit('presence:sync', {
+          channel: lastChannel.topic,
+          users: 1,
+          state: { u2: [{ userId: 'u2', name: 'Bob', ts: 1 }] },
+        });
+      act(() => sync());
 
-    act(() => onStatus('CHANNEL_ERROR', new Error(message)));
+      act(() => onStatus('CHANNEL_ERROR', new Error(message)));
 
-    expect(supabase.removeChannel).toHaveBeenCalledTimes(removals);
-  });
+      expect(supabase.removeChannel).toHaveBeenCalledTimes(removals);
+      expect(stopPresence).toHaveBeenCalledTimes(removals);
+      expect(result.current.present).toHaveLength(rosterSize);
+      // A refused channel's listener is gone, so a late sync cannot bring the roster back.
+      act(() => sync());
+      expect(result.current.present).toHaveLength(rosterSize);
+    }
+  );
 
-  it('does not join if unmounted before the session token is set', async () => {
+  it('creates no channel if unmounted before the session token is set', async () => {
     const { unmount } = renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
     unmount();
     await act(async () => {});
-    expect(lastChannel.subscribe).not.toHaveBeenCalled();
+    // Nothing to untrack: realtime-js throws on a presence push before the first join.
+    expect(supabase.channel).not.toHaveBeenCalled();
+    expect(setupOptimizedPresence).not.toHaveBeenCalled();
   });
 
-  it('reflects presence-sync events keyed by the channel topic (realtime: prefix)', () => {
+  it('removes a leaving channel for the topic before joining again', async () => {
+    const stale = { topic: `realtime:${presenceChannelName('s1')}` };
+    vi.mocked(supabase.getChannels).mockReturnValueOnce([stale] as never);
+    renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+    await act(async () => {});
+    expect(supabase.removeChannel).toHaveBeenCalledWith(stale);
+    expect(lastChannel.subscribe).toHaveBeenCalled();
+  });
+
+  it('reflects presence-sync events keyed by the channel topic (realtime: prefix)', async () => {
     const { result } = renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+    await act(async () => {});
 
     act(() => {
       eventEmitter.emit('presence:sync', {
@@ -193,10 +225,11 @@ describe('useShowPresence', () => {
     expect(result.current.present.map(p => p.name).sort()).toEqual(['Bob', 'Mariana']);
   });
 
-  it('ignores a sync keyed by the un-prefixed name (regression: realtime: prefix)', () => {
+  it('ignores a sync keyed by the un-prefixed name (regression: realtime: prefix)', async () => {
     // Guards the live bug: comparing against presenceChannelName(showId) instead
     // of channel.topic dropped every sync, leaving the roster permanently empty.
     const { result } = renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+    await act(async () => {});
 
     act(() => {
       eventEmitter.emit('presence:sync', {
@@ -212,8 +245,9 @@ describe('useShowPresence', () => {
     expect(result.current.present).toHaveLength(0);
   });
 
-  it('ignores presence-sync events for a different channel', () => {
+  it('ignores presence-sync events for a different channel', async () => {
     const { result } = renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+    await act(async () => {});
 
     act(() => {
       eventEmitter.emit('presence:sync', {
@@ -226,11 +260,12 @@ describe('useShowPresence', () => {
     expect(result.current.present).toHaveLength(0);
   });
 
-  it('tears down the channel on unmount', () => {
+  it('tears down the channel on unmount', async () => {
     const cleanup = vi.fn();
     vi.mocked(setupOptimizedPresence).mockReturnValue(cleanup);
 
     const { unmount } = renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+    await act(async () => {});
     const channel = lastChannel;
     unmount();
 

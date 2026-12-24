@@ -180,54 +180,66 @@ export function useShowPresence(
     }
 
     const name = presenceChannelName(showId);
-    const channel = supabase.channel(name, {
-      config: { private: true, presence: { key: userId } },
-    });
-    channelRef.current = channel;
-
-    const stopPresence = setupOptimizedPresence(
-      channel,
-      infoRef.current as unknown as Record<string, unknown>
-    );
-
-    // setupOptimizedPresence emits 'presence:sync' keyed by channel.topic, which
-    // Supabase prefixes with "realtime:" (e.g. "realtime:presence:show:<id>").
-    // Match that ACTUAL topic, not the un-prefixed name we passed to .channel() —
-    // otherwise every sync is discarded and the roster never populates.
-    const topic = channel.topic;
-    const onSync = (payload: unknown) => {
-      const evt = payload as PresenceSyncEvent;
-      if (evt.channel !== topic) return;
-      setPresent(dedupePresence(evt.state));
-    };
-    eventEmitter.on('presence:sync', onSync);
-
-    // A private channel must not join before setAuth supplies the session token.
     let cancelled = false;
-    void supabase.realtime
-      .setAuth()
-      .catch(() => undefined)
-      .then(() => {
-        if (cancelled) return;
-        channel.subscribe((status, error) => {
-          if (status === 'SUBSCRIBED' && infoRef.current) {
-            infoRef.current.ts = Date.now();
-            channel.track(infoRef.current);
-          }
-          // Staff of another show are refused. Drop the channel so Realtime stops re-asking.
-          if (status === 'CHANNEL_ERROR' && isDenied(error)) {
-            void supabase.removeChannel(channel);
-          }
-        });
+    let leave: (() => void) | undefined;
+
+    // A private channel must not join before setAuth supplies the session token. The channel is
+    // created only then, so leaving early never untracks a channel that was never joined.
+    const join = async () => {
+      await supabase.realtime.setAuth().catch(() => undefined);
+      if (cancelled) return;
+      // realtime-js returns a still-registered channel for this topic, e.g. one a remount is
+      // still leaving.
+      const stale = supabase.getChannels().find(c => c.topic === `realtime:${name}`);
+      if (stale) await supabase.removeChannel(stale);
+      if (cancelled) return;
+
+      const channel = supabase.channel(name, {
+        config: { private: true, presence: { key: userId } },
       });
+      channelRef.current = channel;
+
+      const stopPresence = setupOptimizedPresence(
+        channel,
+        infoRef.current as unknown as Record<string, unknown>
+      );
+
+      // setupOptimizedPresence emits 'presence:sync' keyed by channel.topic, which
+      // Supabase prefixes with "realtime:" (e.g. "realtime:presence:show:<id>").
+      // Match that ACTUAL topic, not the un-prefixed name we passed to .channel() —
+      // otherwise every sync is discarded and the roster never populates.
+      const topic = channel.topic;
+      const onSync = (payload: unknown) => {
+        const evt = payload as PresenceSyncEvent;
+        if (evt.channel !== topic) return;
+        setPresent(dedupePresence(evt.state));
+      };
+      eventEmitter.on('presence:sync', onSync);
+
+      leave = () => {
+        leave = undefined;
+        eventEmitter.off('presence:sync', onSync);
+        stopPresence();
+        void supabase.removeChannel(channel);
+        channelRef.current = null;
+        setPresent([]);
+      };
+
+      channel.subscribe((status, error) => {
+        if (status === 'SUBSCRIBED' && infoRef.current) {
+          infoRef.current.ts = Date.now();
+          channel.track(infoRef.current);
+        }
+        // Refused (staff of another show, or access since removed): leave for good, so the
+        // roster does not go stale and Realtime stops re-asking.
+        if (status === 'CHANNEL_ERROR' && isDenied(error)) leave?.();
+      });
+    };
+    void join();
 
     return () => {
       cancelled = true;
-      eventEmitter.off('presence:sync', onSync);
-      stopPresence();
-      supabase.removeChannel(channel);
-      channelRef.current = null;
-      setPresent([]);
+      leave?.();
     };
   }, [showId, userId, mayJoin]);
 

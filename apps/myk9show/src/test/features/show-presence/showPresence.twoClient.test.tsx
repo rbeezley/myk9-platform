@@ -65,6 +65,7 @@ vi.mock('@/supabaseClient', () => ({
   supabase: {
     channel: vi.fn(),
     removeChannel: vi.fn(),
+    getChannels: () => [],
     realtime: { setAuth: () => Promise.resolve() },
   },
 }));

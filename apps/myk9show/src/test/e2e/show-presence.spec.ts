@@ -15,22 +15,18 @@
  * secretary/exhibitor accounts, and a live Supabase Realtime connection (timing-
  * flaky, not available in the CI E2E job).
  *
- * Privacy model under test (plan §10 #2): staff see everyone; exhibitors see
- * only staff + themselves. So two EXHIBITORS must NOT see each other — the
- * original two-exhibitor assertion was wrong for this model and is replaced by
- * (1) a cross-role visibility test and (2) a live privacy-exclusion test.
+ * Access model under test (MYK9-3442): the channel is private and admits only staff of the show.
+ * Staff see each other; an exhibitor neither appears to staff nor sees anyone. The second staff
+ * account is the site admin, who is staff of every show.
  */
 
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Browser, type Page } from '@playwright/test';
 import { TEST_USERS, type TestUser } from './helpers/testUsers';
 
 const RUN = process.env.RUN_PRESENCE_E2E === '1';
 
-// Role-agnostic locators for the PresenceStack's aria-label
-// ("1 person here" / "N people here"). getByLabel targets form controls, so
-// match the aria-label attribute directly on the (div) stack.
-const PLURAL = '[aria-label$="people here"]'; // ≥2 present ("2 people here", …)
-const SELF_ONLY = '[aria-label="1 person here"]'; // only the viewer present
+// The stack renders only when someone other than the viewer is present.
+const STACK = '[data-presence]';
 
 async function signIn(page: Page, user: TestUser) {
   await page.goto('/sign-in', { waitUntil: 'domcontentloaded' });
@@ -59,66 +55,41 @@ test.describe('Show presence — live Realtime', () => {
   // 30s default. Give the live socket room.
   test.describe.configure({ timeout: 120_000 });
 
-  test('staff see that someone else is on the show (cross-role visibility)', async ({
-    browser,
-  }) => {
-    test.skip(!RUN, 'Opt-in: VITE_SHOW_PRESENCE=true + RUN_PRESENCE_E2E=1.');
-
+  async function openTogether(browser: Browser, other: TestUser) {
     const ctxSec = await browser.newContext();
-    const ctxEx = await browser.newContext();
+    const ctxOther = await browser.newContext();
+    const sec = await ctxSec.newPage();
+    const second = await ctxOther.newPage();
+
+    // Parallel sign-ins to cut wall-time.
+    await Promise.all([signIn(sec, TEST_USERS.SECRETARY), signIn(second, other)]);
+
+    const showUrl = await openFirstShow(sec);
+    await second.goto(showUrl, { waitUntil: 'domcontentloaded' });
+    const close = () => Promise.all([ctxSec.close(), ctxOther.close()]);
+    return { sec, second, close };
+  }
+
+  test('staff see that other staff are on the show', async ({ browser }) => {
+    test.skip(!RUN, 'Opt-in: VITE_SHOW_PRESENCE=true + RUN_PRESENCE_E2E=1.');
+    const { sec, close } = await openTogether(browser, TEST_USERS.SITE_ADMIN);
     try {
-      const sec = await ctxSec.newPage();
-      const ex = await ctxEx.newPage();
-
-      // Parallel sign-ins to cut wall-time.
-      await Promise.all([signIn(sec, TEST_USERS.SECRETARY), signIn(ex, TEST_USERS.DEMO_EXHIBITOR)]);
-
-      const showUrl = await openFirstShow(sec);
-      await ex.goto(showUrl, { waitUntil: 'domcontentloaded' });
-
-      // The secretary's header leaves their own badge out (MYK9-3428), so a stack at all means
-      // someone else reached them. Which avatar is whom is covered by the integration test
-      // (showPresence.twoClient.test.tsx); the exhibitor's own view shows no stack.
-      await expect(sec.locator('[data-presence]')).toBeVisible({ timeout: 20000 });
+      // Which avatar is whom is covered by showPresence.twoClient.test.tsx.
+      await expect(sec.locator(STACK)).toBeVisible({ timeout: 20000 });
     } finally {
-      await ctxSec.close();
-      await ctxEx.close();
+      await close();
     }
   });
 
-  // The privacy EXCLUSION (two exhibitors can't see each other) is fully covered
-  // by unit tests — filterPresenceForViewer in JudgePresenceDot.test +
-  // ShowPresenceProvider.test ("hides other exhibitors from an exhibitor viewer").
-  // It was ALSO confirmed live during this feature's validation: two non-staff
-  // users were both present on the channel (raw roster of 2) yet each rendered
-  // only "1 person here". This live variant stays `fixme` because it needs a
-  // SECOND well-formed canonical exhibitor account. EXHIBITOR_2..5 are legacy
-  // fixture rows, not supported sign-in accounts for route-health/Nightly. Re-enable
-  // once a second env-backed e2e exhibitor account exists.
-  test.fixme('exhibitors are hidden from each other (privacy filter, live)', async ({
-    browser,
-  }) => {
-    const ctxA = await browser.newContext();
-    const ctxB = await browser.newContext();
+  test('an exhibitor neither appears to staff nor sees anyone', async ({ browser }) => {
+    test.skip(!RUN, 'Opt-in: VITE_SHOW_PRESENCE=true + RUN_PRESENCE_E2E=1.');
+    const { sec, second, close } = await openTogether(browser, TEST_USERS.DEMO_EXHIBITOR);
     try {
-      const a = await ctxA.newPage();
-      const b = await ctxB.newPage();
-
-      await Promise.all([signIn(a, TEST_USERS.DEMO_EXHIBITOR), signIn(b, TEST_USERS.EXHIBITOR_2)]);
-
-      const showUrl = await openFirstShow(a);
-      await b.goto(showUrl, { waitUntil: 'domcontentloaded' });
-
-      // Both present on the channel, but each exhibitor's filter keeps only
-      // self → "1 person here", never plural.
-      await expect(a.locator(SELF_ONLY)).toBeVisible({ timeout: 20000 });
-      await expect(b.locator(SELF_ONLY)).toBeVisible({ timeout: 20000 });
-      await a.waitForTimeout(4000);
-      await expect(a.locator(SELF_ONLY)).toBeVisible();
-      await expect(a.locator(PLURAL)).toHaveCount(0);
+      await sec.waitForTimeout(8000);
+      await expect(sec.locator(STACK)).toHaveCount(0);
+      await expect(second.locator(STACK)).toHaveCount(0);
     } finally {
-      await ctxA.close();
-      await ctxB.close();
+      await close();
     }
   });
 });

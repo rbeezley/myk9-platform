@@ -133,7 +133,7 @@ _Step 4 — Receipt:_
 9. After payment, you're returned to myK9Show with **Entry Submitted Successfully!** and your confirmation number.
 10. Your entry starts as **Pending review** — it moves to **Accepted** once the secretary reviews it.
 
-**Entered the wrong class?** On **My Shows**, open the class row's **Options** menu and choose **Change or leave this class**. It lists what you can do for that class. Use **Move to a different class** when it is offered: it asks the secretary to move the entry, so you keep your entry and do not enter again. If you already asked, the row says the change is waiting for the secretary, and **Take back request** cancels it. If you are unsure, use **Message the show secretary** under **Actions** before you pull or withdraw (Section 9), because leaving a class does not by itself refund the fee. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
+**Entered the wrong class?** On **My Shows**, open the show's row and tap **Show page**. On the show page, choose **My Entries** and tap the class, then choose **Change or leave this class**. It lists what you can do for that class. Use **Move to a different class** when it is offered: it asks the secretary to move the entry, so you keep your entry and do not enter again. If you already asked, the row says the change is waiting for the secretary, and **Take back request** cancels it. If you are unsure, use **Message the show secretary** under **Actions** before you pull or withdraw (Section 9), because leaving a class does not by itself refund the fee. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
 
 ### Waitlists are free
 
@@ -153,7 +153,7 @@ To leave a waitlist, open **My Shows**, open the show's row, tap the leave butto
 
 > **Watch:** [How to track your entry (1 min 47 s)](https://youtu.be/pBGfCX3VTk4)
 
-Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first, each with your dogs and their classes inline. Finished shows sit under **Past shows** at the bottom, folded to one line that says how many there were and how your dogs did at the latest one. Open it to see each finished show, and open a show to see your dogs' results there. On a phone, **My Dogs** is at the bottom of the page.
+Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first. Each upcoming show is one row with its dates and a status line. Tap a row to open it in place: each dog gets one line naming its classes and anything that needs attention, with a **Show page** link, the address or a **Directions** link, and the show's **Actions** menu. When you have only one upcoming show, its row opens by itself. Finished shows sit under **Past shows** at the bottom, folded to one line that says how many there were and how your dogs did at the latest one. Open it to see each finished show, and open a show to see your dogs' results there. On a phone, **My Dogs** is at the bottom of the page.
 
 ![E-11: My Shows — an upcoming show with its Actions menu open](../screenshots/E-11.png)
 
@@ -223,7 +223,7 @@ In Ringside, **Your dogs today** shows your own dogs. You may land on it, or tap
 
 **Check in:**
 
-On the day of the trial, on My Shows, a class that is open for check-in shows a **Check in** link on its row, which checks in that one class. To check a dog in for all of its open classes that day, use the **Today** panel at the top of My Shows (below). If check-in is not open for a class, its row reads **check in with the secretary**. Before the day, it reads **Check in on the day**.
+On the day of the trial, on My Shows, a class that is open for check-in shows a **Check in** link on its row, which checks in that one class. To check a dog in for all of its open classes that day, use the **Today** panel at the top of My Shows (below). If check-in is not open for a class, its row reads **check in with the secretary**.
 
 The **Today** panel at the top of My Shows has the day check-in. Each dog with classes open has a button to check it in for all of them today, each open class (your next run included) has its own **Check in** button, and when more than one dog at a show has classes open, a **Check in all dogs at** button checks them in one after another. If only some classes go through, the panel says how many are checked in, names the classes that did not go through, and offers **Try again**, which retries only those classes.
 

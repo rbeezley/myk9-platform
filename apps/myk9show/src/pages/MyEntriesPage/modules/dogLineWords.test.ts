@@ -2,7 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { EntryStatus } from '@/types/show-registration-types';
 import { makeClass, makeRow, toOrders } from '@/test/fixtures/myShowsFixtures';
 import { groupEntriesByShow, type MyShowDog } from './groupEntriesByShow';
-import { buildDogLine, dogLineClassText } from './dogLineWords';
+import { buildDogLine, dogLineClassNotes, type MyShowDogLine } from './dogLineWords';
+
+/** The line's classes as one comma list, as the dog line reads them. */
+function dogLineClassText(line: Pick<MyShowDogLine, 'classes'>): string {
+  return line.classes
+    .map(cls => {
+      const notes = dogLineClassNotes(cls);
+      return notes ? `${cls.name} (${notes})` : cls.name;
+    })
+    .join(', ');
+}
 import type { EntryClass } from './my-entries-types';
 
 function dogWith(classes: EntryClass[], entryStatus = EntryStatus.ACCEPTED): MyShowDog {

@@ -108,6 +108,9 @@ export function standingNotes(show: StandingShow | undefined, now: Date): string
   });
   return [
     ...(activePlace ? ['On a waitlist'] : []),
-    ...(show.drawLines.length > 0 ? ['In a random draw'] : []),
+    // Only a request still waiting for its draw; a finished draw says its outcome inside the row.
+    ...(show.drawLines.some(line => line.status === 'requested' && !line.unsuccessful)
+      ? ['In a random draw']
+      : []),
   ];
 }

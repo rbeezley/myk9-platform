@@ -92,6 +92,9 @@ describe('standingShows (MYK9-3433 step 5)', () => {
     expect(fall.drawLines.map(l => l.id)).toEqual(['r1']);
     expect(fall.showEndDate).toEqual(new Date(2026, 10, 9));
     expect(standingNotes(fall, new Date(TODAY))).toEqual(['On a waitlist', 'In a random draw']);
+    // A draw that has run says its outcome inside the row, not "In a random draw".
+    const drawn = groupStandingsByShow([], [line({ status: 'waitlisted' })]);
+    expect(standingNotes(drawn.get('show-fall'), new Date(TODAY))).toEqual([]);
     // An unreadable show is named as not published; a show whose last day has passed is past.
     const split = standingOnlyShows(shows, new Set(), TODAY);
     expect(split.past.map(show => show.showName)).toEqual(['Show not published yet']);

@@ -330,7 +330,15 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
     })),
   ].sort((a, b) => (a.at ?? Number.MAX_SAFE_INTEGER) - (b.at ?? Number.MAX_SAFE_INTEGER));
 
-  const pastCount = sections.past.length + standingOnly.past.length;
+  // Past shows, most recent first, whether entered or only waited or drawn for.
+  const pastRows = [
+    ...sections.past.map(group => ({ at: group.showDate?.getTime(), node: renderGroup(group) })),
+    ...standingOnly.past.map(show => ({
+      at: show.showDate?.getTime(),
+      node: renderStandingOnly(show),
+    })),
+  ].sort((a, b) => (b.at ?? Number.MIN_SAFE_INTEGER) - (a.at ?? Number.MIN_SAFE_INTEGER));
+  const pastCount = pastRows.length;
   const labelled = [
     { id: 'today', label: 'Today', count: sections.today.length },
     { id: 'upcoming', label: 'Upcoming shows', count: upcomingRows.length },
@@ -363,10 +371,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <ul className="space-y-8 pt-2">
-              {sections.past.map(group => renderGroup(group))}
-              {standingOnly.past.map(renderStandingOnly)}
-            </ul>
+            <ul className="space-y-8 pt-2">{pastRows.map(row => row.node)}</ul>
           </CollapsibleContent>
         </Collapsible>
       )}

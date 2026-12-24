@@ -294,7 +294,9 @@ const MyEntriesPage: React.FC = () => {
                 refreshing={refreshing}
                 identityState={identityState === 'missing' ? 'missing' : 'unresolved'}
               />
-            ) : entriesPresentation === 'unconfirmed-empty' && !waitlistSurface.hasPositions ? (
+            ) : entriesPresentation === 'unconfirmed-empty' &&
+              !waitlistSurface.hasPositions &&
+              drawRequests.lines.length === 0 ? (
               /* `!isLoading` matters: `source` starts unconfirmed because a read
                  that has not happened has confirmed nothing, so without it the
                  first paint of every load claims we could not reach the

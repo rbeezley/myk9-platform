@@ -54,7 +54,7 @@ export function DrawRequestLines({ lines, exhibitorId }: DrawRequestLinesProps) 
                 variant="outline"
                 className="min-h-11"
                 disabled={withdraw.isPending}
-                aria-label={`Withdraw ${line.dogName} from the draw${line.className ? ` for ${line.className}` : ''}`}
+                aria-label={`Withdraw ${line.dogName} from the draw${line.className ? ` for ${line.className}` : ''}${line.trialName ? `, ${line.trialName}` : ''}`}
                 onClick={() => withdraw.mutate(line.id)}
               >
                 Withdraw

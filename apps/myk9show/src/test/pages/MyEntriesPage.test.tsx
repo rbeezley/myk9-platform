@@ -1638,7 +1638,7 @@ describe('Draw requests and the empty states (MYK9-3075)', () => {
   });
 
   afterEach(() => {
-    drawState.value = { ...drawState.value, mayHaveRequests: false, unavailable: false };
+    drawState.value = { ...drawState.value, mayHaveRequests: false, unavailable: false, lines: [] };
   });
 
   it('keeps the first-run welcome away while draw requests may exist', async () => {
@@ -1649,6 +1649,42 @@ describe('Draw requests and the empty states (MYK9-3075)', () => {
     await screen.findByRole('heading', { name: 'My Shows' });
     expect(screen.queryByText(/Welcome! Let’s get you set up/)).not.toBeInTheDocument();
     expect(screen.queryByText(/haven't entered any shows yet/)).not.toBeInTheDocument();
+  });
+
+  it('keeps loaded draw entries reachable when the entries read is unconfirmed and empty', async () => {
+    (getUserEntries as ReturnType<typeof vi.fn>).mockReset();
+    (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [],
+      error: null,
+      source: 'replica-offline',
+    });
+    drawState.value = {
+      ...drawState.value,
+      mayHaveRequests: true,
+      lines: [
+        {
+          id: 'r1',
+          status: 'requested',
+          dogName: 'Juno',
+          className: 'Interior Novice',
+          trialName: 'Sat',
+          offerStatus: null,
+          showName: 'Spring Trial',
+          unsuccessful: false,
+          showId: 'show-spring',
+          trialDate: '2999-03-06',
+        },
+      ],
+    };
+    renderWithProviders(<MyEntriesPage />);
+
+    // MYK9-3433 step 5b: its one row opens by itself, with Withdraw beside the request.
+    expect(
+      await screen.findByRole('button', {
+        name: 'Withdraw Juno from the draw for Interior Novice, Sat',
+      })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(UNCONFIRMED_EMPTY_HEADLINE)).not.toBeInTheDocument();
   });
 
   it('shows the could-not-load note with Try again when the read did not finish', async () => {

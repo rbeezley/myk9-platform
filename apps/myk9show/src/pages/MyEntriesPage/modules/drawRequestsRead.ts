@@ -25,8 +25,8 @@ export interface DrawRequestLine {
 
 const OFFER_COPY: Record<string, string> = {
   offered:
-    'Drawn in. Your payment link came by email and is under Waiting for you. A place not paid for in time goes to the next dog.',
-  accepted: 'Drawn in and entered. Your entry is under My entries.',
+    'Drawn in. Your payment link came by email and is under Needs your attention on My Shows. A place not paid for in time goes to the next dog.',
+  accepted: 'Drawn in and entered. Your entry is on My Shows.',
   declined: 'You declined this place.',
   expired: 'The offer ran out before it was paid, and the place went to the next dog.',
   withdrawn: 'This place was withdrawn.',
@@ -50,7 +50,7 @@ export function lineCopy(line: {
 const STATUS_COPY: Record<string, string> = {
   requested: 'In the draw. Nothing is charged unless you are drawn in.',
   drawn_in:
-    'Drawn in. Your payment link came by email and is under Waiting for you. A place not paid for in time goes to the next dog.',
+    'Drawn in. Your payment link came by email and is under Needs your attention on My Shows. A place not paid for in time goes to the next dog.',
   waitlisted: 'Not drawn in. You are on the waitlist, in drawn order.',
   unplaced: 'Not drawn in, and the waitlist was full, so you are not on it. Nothing was charged.',
 };

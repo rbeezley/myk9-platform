@@ -93,7 +93,7 @@ describe('Draw entries: the notice and the lines (MYK9-3075, MYK9-3433 step 5)',
     ).toBeVisible();
     expect(screen.getByText(/Nothing is charged unless you are drawn in/)).toBeVisible();
     await user.click(
-      screen.getByRole('button', { name: 'Withdraw Juno from the draw for Interior Novice' })
+      screen.getByRole('button', { name: 'Withdraw Juno from the draw for Interior Novice, Sat' })
     );
     await waitFor(() =>
       expect(rpcMock).toHaveBeenCalledWith('withdraw_entry_draw_request', { p_request_id: 'r1' })

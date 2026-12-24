@@ -210,7 +210,9 @@ describe('Wait-list places in show rows (MYK9-3433 step 5)', () => {
     expect(late).toHaveAccessibleDescription(/In a random draw/);
     await user.click(late);
     expect(
-      await screen.findByRole('button', { name: 'Withdraw Juno from the draw for Interior Novice' })
+      await screen.findByRole('button', {
+        name: 'Withdraw Juno from the draw for Interior Novice, Sat',
+      })
     ).toBeEnabled();
     expect(screen.getByText(/Nothing is charged unless you are drawn in/)).toBeInTheDocument();
   });
@@ -231,6 +233,45 @@ describe('Wait-list places in show rows (MYK9-3433 step 5)', () => {
     );
     expect(screen.getByRole('button', { name: /^Past shows \(1\)/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Old Trial' })).toBeNull();
+  });
+
+  it('orders past shows most recent first, entered or only drawn for', async () => {
+    const user = userEvent.setup();
+    render(
+      <MyShowsList
+        filteredEntries={toOrders([showRow('past', 'Entered Past', 'Pepper', '2026-09-12')])}
+        source="confirmed"
+        seenResultReleaseKeys={new Set<string>()}
+        now={NOW}
+        onCheckInDay={vi.fn()}
+        onOpenCheckIn={vi.fn()}
+        onOpenEdit={vi.fn()}
+        onOpenReceipts={vi.fn()}
+        onLeaveClass={vi.fn()}
+        drawRequests={draws([
+          drawLine({
+            id: 'a',
+            status: 'waitlisted',
+            showId: 'old',
+            showName: 'Old Trial',
+            trialDate: '2026-09-05',
+          }),
+          drawLine({
+            id: 'b',
+            status: 'unplaced',
+            showId: 'newer',
+            showName: 'Newer Trial',
+            trialDate: '2026-10-01',
+          }),
+        ])}
+      />
+    );
+    const past = screen.getByRole('button', { name: /^Past shows \(3\)/ });
+    if (past.getAttribute('aria-expanded') !== 'true') await user.click(past);
+    const text = document.body.textContent ?? '';
+    const order = ['Newer Trial', 'Entered Past', 'Old Trial'].map(name => text.indexOf(name));
+    expect(order.every(index => index >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
   });
 
   it('says the places are still being read rather than showing an empty list', () => {

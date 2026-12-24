@@ -16,7 +16,7 @@ beforeEach(() => {
   send.mockResolvedValue({ messageId: 'SM123' });
 });
 
-function run(body: Record<string, unknown> = {}) {
+function run(body: Record<string, unknown> = {}, isAnonymous = false) {
   return handleSmsOptIn(
     {
       phone: '(210) 555-0142',
@@ -26,6 +26,7 @@ function run(body: Record<string, unknown> = {}) {
     },
     {
       authUserId: 'verified-user',
+      isAnonymous,
       createWriteToken: () => '00000000-0000-4000-8000-000000000191',
       now: () => new Date('2026-08-21T20:00:00.000Z'),
       provider: { send },
@@ -36,6 +37,13 @@ function run(body: Record<string, unknown> = {}) {
 }
 
 describe('handleSmsOptIn', () => {
+  it('refuses an anonymous session before reading, writing or sending anything', async () => {
+    await expect(run({}, true)).rejects.toMatchObject({ status: 403 });
+    expect(findByUserId).not.toHaveBeenCalled();
+    expect(saveConsent).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('normalizes and writes every consent field atomically before sending confirmation', async () => {
     await expect(run({ authUserId: 'attacker-chosen-user' })).resolves.toEqual({
       status: 'enabled',

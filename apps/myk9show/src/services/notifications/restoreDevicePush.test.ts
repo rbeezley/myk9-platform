@@ -15,7 +15,7 @@ const push = vi.hoisted(() => ({
   unsubscribeFromPush: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ warning: vi.fn(), dismissById: vi.fn() }));
-const store = vi.hoisted(() => ({ updatePreferences: vi.fn(), requestPermission: vi.fn() }));
+const store = vi.hoisted(() => ({ updatePreferences: vi.fn() }));
 const rpc = vi.hoisted(() => vi.fn());
 
 vi.mock('@myk9/notifications', async importOriginal => ({
@@ -56,12 +56,15 @@ vi.mock('@/services/database/supabaseClient', () => ({
   },
 }));
 
-import { restoreDevicePush } from './restoreDevicePush';
+import { restoreDevicePush as restore } from './restoreDevicePush';
 import {
   PUSH_ACCOUNTS_STORAGE_KEY,
   hadPushOnThisDevice,
   rememberPushOnThisDevice,
 } from './pushOnThisDevice';
+
+const openSettings = vi.fn();
+const restoreDevicePush = (userId: string) => restore(userId, openSettings);
 
 const subscription = (endpoint: string) => ({ endpoint, keys: { p256dh: 'p', auth: 'a' } });
 
@@ -89,7 +92,7 @@ describe('restoreDevicePush', () => {
     toast.warning.mockReset();
     toast.dismissById.mockReset();
     store.updatePreferences.mockReset();
-    store.requestPermission.mockReset();
+    openSettings.mockReset();
     push.isPushSupported.mockReturnValue(true);
     push.lookupExistingSubscription
       .mockReset()
@@ -183,34 +186,32 @@ describe('restoreDevicePush', () => {
     await restoreDevicePush('user-a');
 
     expect(toast.warning).toHaveBeenCalledTimes(1);
-    expect(toast.warning.mock.calls[0]?.[1]?.action).toBeUndefined();
     expect(push.subscribeToPush).not.toHaveBeenCalled();
   });
 
-  it('asks for a tap when the browser needs permission again', async () => {
+  it('sends the person to Settings when the browser needs permission again', async () => {
     rememberPushOnThisDevice('user-a');
     signedOutThenInAs('user-a');
     permission('default');
-    store.requestPermission.mockImplementation(async () => permission('granted'));
 
     await restoreDevicePush('user-a');
-    expect(push.subscribeToPush).not.toHaveBeenCalled();
     const action = toast.warning.mock.calls[0]?.[1]?.action;
-    expect(action?.label).toBe('Turn alerts back on');
+    action?.onClick();
 
-    action.onClick();
-
-    await vi.waitFor(() => expect([...world.rows.values()]).toEqual(['user-a']));
+    expect(action?.label).toBe('Open Settings');
+    expect(openSettings).toHaveBeenCalled();
+    expect(push.subscribeToPush).not.toHaveBeenCalled();
+    expect(world.rows.size).toBe(0);
   });
 
-  it('offers the button when the browser refuses to subscribe without a tap', async () => {
+  it('says so when the browser refuses to subscribe without a tap', async () => {
     rememberPushOnThisDevice('user-a');
     signedOutThenInAs('user-a');
     push.subscribeToPush.mockRejectedValueOnce(new Error('NotAllowedError'));
 
     await restoreDevicePush('user-a');
 
-    expect(toast.warning.mock.calls[0]?.[1]?.action?.label).toBe('Turn alerts back on');
+    expect(toast.warning.mock.calls[0]?.[1]?.action?.label).toBe('Open Settings');
   });
 
   it('drops the new subscription if the account signs out while it is being made', async () => {
@@ -256,31 +257,12 @@ describe('restoreDevicePush', () => {
     expect([...world.rows.values()]).toEqual(['user-a']);
   });
 
-  it('ignores a button left on screen after push was turned off for the account', async () => {
+  it('leaves a service worker that is not up yet for the next try', async () => {
     rememberPushOnThisDevice('user-a');
-    signedOutThenInAs('user-a');
-    permission('default');
-    store.requestPermission.mockImplementation(async () => permission('granted'));
-    await restoreDevicePush('user-a');
-    world.optedOut.add('user-a');
-    store.updatePreferences.mockReset();
-
-    toast.warning.mock.calls[0]?.[1]?.action.onClick();
-
-    await vi.waitFor(() => expect(toast.dismissById).toHaveBeenCalled());
-    expect(rpc).not.toHaveBeenCalled();
-    expect(store.updatePreferences).not.toHaveBeenCalled();
-  });
-
-  it('waits for a slow service worker before deciding anything', async () => {
-    world.endpoint = 'https://push.example.test/existing';
-    world.rows.set(world.endpoint, 'user-a');
     push.lookupExistingSubscription.mockResolvedValueOnce({ status: 'unavailable' });
-    vi.stubGlobal('navigator', { onLine: true, serviceWorker: { ready: Promise.resolve() } });
 
-    await restoreDevicePush('user-a');
-
-    expect(hadPushOnThisDevice('user-a')).toBe(true);
+    await expect(restoreDevicePush('user-a')).resolves.toBe('retry');
+    expect(push.subscribeToPush).not.toHaveBeenCalled();
   });
 
   it('waits to be online', async () => {

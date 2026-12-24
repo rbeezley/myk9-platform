@@ -1,13 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { restoreDevicePush } from '@/services/notifications/restoreDevicePush';
 import { dismissRestorePushNotice } from '@/services/notifications/restorePushNotice';
+
+const SETTINGS_PATH = '/account?section=notifications';
 
 /** MYK9-3555: gives the signed-in account back the push it had on this device. */
 export function useRestoreDevicePush(): void {
   const { user } = useAuthContext();
   // A ringside passcode session is not an account and cannot hold a claim.
   const userId = user && !user.is_anonymous ? user.id : undefined;
+  const navigate = useNavigate();
+  // `navigate` changes on every route change, which must not restart the restore.
+  const navigateRef = useRef(navigate);
+  useEffect(() => {
+    navigateRef.current = navigate;
+  });
 
   useEffect(() => {
     if (!userId) return;
@@ -17,7 +26,8 @@ export function useRestoreDevicePush(): void {
       if (settled || running) return;
       running = true;
       try {
-        settled = (await restoreDevicePush(userId)) === 'settled';
+        settled =
+          (await restoreDevicePush(userId, () => navigateRef.current(SETTINGS_PATH))) === 'settled';
       } catch (error) {
         console.error('Could not restore push notifications:', error);
       } finally {

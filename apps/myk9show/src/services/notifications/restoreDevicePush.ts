@@ -51,20 +51,12 @@ function showPushOn(userId: string): void {
   dismissRestorePushNotice();
 }
 
-/** Said once: the account is forgotten, so there is no prompt loop. */
-function tellBlocked(userId: string): void {
-  forgetPushOnThisDevice(userId);
-  raiseRestorePushNotice(
-    'Notifications are blocked. Allow them in your browser or phone settings, then turn on push notifications in Settings.'
-  );
-}
-
-function askToTurnOn(userId: string): void {
-  markAskedToTurnPushOn(userId);
-  raiseRestorePushNotice('They were on the last time you signed in here.', {
-    label: 'Turn alerts back on',
-    onClick: () => void turnOnFromTap(userId),
-  });
+/**
+ * The message never subscribes. It sends the person to the Ring Alerts switch,
+ * so only one place acts on a tap and a message left on screen cannot go stale.
+ */
+function raiseNotice(description: string, openSettings: () => void): void {
+  raiseRestorePushNotice(description, { label: 'Open Settings', onClick: openSettings });
 }
 
 /** `refused` by the browser may need a tap; `unreachable` is the server. */
@@ -94,28 +86,9 @@ async function turnOn(userId: string, vapidKey: string): Promise<TurnOnResult> {
   return 'on';
 }
 
-/**
- * The button only gets the browser's consent. Everything else is decided by the
- * same pass as at sign-in, so a message left on screen cannot act on an old choice.
- */
-async function turnOnFromTap(userId: string): Promise<void> {
-  const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string;
-  // First things in the tap: iPhone only allows both for a tap.
-  if (Notification.permission === 'default') {
-    await useNotificationStore.getState().requestPermission();
-  }
-  if (Notification.permission === 'granted' && hadPushOnThisDevice(userId)) {
-    await subscribeToPush(vapidKey).catch(() => undefined);
-  }
-  if (!(await isStillSignedIn(userId))) return;
-  const outcome = await restoreDevicePush(userId, { tapped: true }).catch(() => 'retry' as const);
-  // A tap that did not finish is never silent.
-  if (outcome === 'retry' && hadPushOnThisDevice(userId)) askToTurnOn(userId);
-}
-
 export async function restoreDevicePush(
   userId: string,
-  { tapped = false }: { tapped?: boolean } = {}
+  openSettings: () => void
 ): Promise<RestoreOutcome> {
   const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
   if (!vapidKey || !isPushSupported()) return 'settled';
@@ -123,12 +96,9 @@ export async function restoreDevicePush(
 
   // A sign-out a moment ago may still be unsubscribing.
   await whenDevicePushReleased();
-  let lookup = await lookupExistingSubscription();
-  if (lookup.status === 'unavailable') {
-    // A slow first load: asking again once the worker is up avoids claiming blind.
-    await navigator.serviceWorker.ready;
-    lookup = await lookupExistingSubscription();
-  }
+  const lookup = await lookupExistingSubscription();
+  // The service worker is not up yet, or never will be. Do not wait on it.
+  if (lookup.status === 'unavailable') return 'retry';
   const hasRow = await hasServerRow(userId, lookup);
   if (hasRow === null) return 'retry';
 
@@ -148,7 +118,12 @@ export async function restoreDevicePush(
   }
 
   if (Notification.permission === 'denied') {
-    tellBlocked(userId);
+    // Said once: the account is forgotten, so there is no prompt loop.
+    forgetPushOnThisDevice(userId);
+    raiseNotice(
+      'Notifications are blocked. Allow them in your browser or phone settings, then turn them on in Settings.',
+      openSettings
+    );
     return 'settled';
   }
   if (hasRow) {
@@ -158,7 +133,10 @@ export async function restoreDevicePush(
   }
   const result = Notification.permission === 'granted' ? await turnOn(userId, vapidKey) : 'refused';
   if (result === 'on') return 'settled';
-  // Said once. A server failure is not something a tap can answer.
-  if (result === 'refused' && (tapped || !wasAskedToTurnPushOn(userId))) askToTurnOn(userId);
+  // Said once. A server failure is not something Settings can answer.
+  if (result === 'refused' && !wasAskedToTurnPushOn(userId)) {
+    markAskedToTurnPushOn(userId);
+    raiseNotice('They were on the last time you signed in here.', openSettings);
+  }
   return 'retry';
 }

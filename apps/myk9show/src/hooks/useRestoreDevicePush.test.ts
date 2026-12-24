@@ -5,6 +5,11 @@ const auth = vi.hoisted(() => ({ user: null as { id: string; is_anonymous?: bool
 const restore = vi.hoisted(() => vi.fn());
 const dismiss = vi.hoisted(() => vi.fn());
 
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('react-router-dom', async importOriginal => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => navigate,
+}));
 vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => auth }));
 vi.mock('@/services/notifications/restoreDevicePush', () => ({
   restoreDevicePush: restore,
@@ -25,7 +30,10 @@ describe('useRestoreDevicePush', () => {
   it('runs for the signed-in account and clears its message at sign-out', async () => {
     auth.user = { id: 'user-a' };
     const { rerender } = renderHook(() => useRestoreDevicePush());
-    await waitFor(() => expect(restore).toHaveBeenCalledWith('user-a'));
+    await waitFor(() => expect(restore).toHaveBeenCalledWith('user-a', expect.any(Function)));
+
+    restore.mock.calls[0]?.[1]();
+    expect(navigate).toHaveBeenCalledWith('/account?section=notifications');
 
     auth.user = null;
     rerender();

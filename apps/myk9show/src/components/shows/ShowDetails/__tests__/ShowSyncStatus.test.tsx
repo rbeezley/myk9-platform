@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   sync: {
     status: 'synced' as 'synced' | 'pending' | 'offline' | 'error' | 'conflict',
     queueSize: 0,
+    queueKnown: true,
     unsentScoreCount: 0,
     otherChangeCount: 0,
     refusedCount: 0,
@@ -33,6 +34,7 @@ describe('useSyncNote', () => {
   beforeEach(() => {
     mocks.sync.status = 'synced';
     mocks.sync.isOnline = true;
+    mocks.sync.queueKnown = true;
     setUnsent(0, 0);
   });
 
@@ -52,6 +54,7 @@ describe('useSyncNote', () => {
       label: 'Offline · scores saved on this device',
       needsAttention: false,
       unsentScoreCount: 0,
+      allSaved: expect.any(Boolean),
     });
 
     setUnsent(0, 3);
@@ -70,6 +73,7 @@ describe('useSyncNote', () => {
       label: 'Some changes need attention',
       needsAttention: true,
       unsentScoreCount: 0,
+      allSaved: expect.any(Boolean),
     });
 
     mocks.sync.status = 'synced';
@@ -78,6 +82,7 @@ describe('useSyncNote', () => {
       label: 'All changes saved',
       needsAttention: false,
       unsentScoreCount: 0,
+      allSaved: expect.any(Boolean),
     });
   });
 
@@ -101,6 +106,7 @@ describe('useSyncNote', () => {
       label: '1 score not sent yet',
       needsAttention: true,
       unsentScoreCount: 1,
+      allSaved: expect.any(Boolean),
     });
   });
 
@@ -111,5 +117,23 @@ describe('useSyncNote', () => {
       label: 'Some changes need attention',
       needsAttention: true,
     });
+  });
+
+  // MYK9-3428 review: every state, so the quiet header can never swallow one that needs words.
+  it.each([
+    // status, queue read, waiting, all saved
+    ['synced', true, 0, true],
+    ['pending', true, 0, true],
+    ['pending', false, 0, false],
+    ['pending', true, 1, false],
+    ['synced', true, 1, false],
+    ['offline', true, 0, false],
+    ['error', true, 0, false],
+    ['conflict', true, 0, false],
+  ] as const)('%s, read %s, %i waiting: allSaved %s', (status, known, waiting, expected) => {
+    mocks.sync.status = status;
+    mocks.sync.queueKnown = known;
+    setUnsent(0, waiting);
+    expect(renderHook(() => useSyncNote()).result.current.allSaved).toBe(expected);
   });
 });

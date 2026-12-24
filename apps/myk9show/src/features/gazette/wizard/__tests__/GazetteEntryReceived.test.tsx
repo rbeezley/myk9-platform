@@ -55,9 +55,10 @@ describe('GazetteEntryReceived', () => {
     expect(container.textContent).toContain('Bexar County Kennel Club');
   });
 
-  it('renders the show name and date range in the byline', () => {
+  it('renders the show name and date range', () => {
     render(<GazetteEntryReceived {...BASE_PROPS} />);
-    expect(screen.getByText(/Spring Scent Work Trial · Jun 12–14, 2026/)).toBeTruthy();
+    expect(screen.getByText('Spring Scent Work Trial')).toBeTruthy();
+    expect(screen.getByText('Jun 12–14, 2026')).toBeTruthy();
   });
 
   it('renders the dog registered name + call name', () => {

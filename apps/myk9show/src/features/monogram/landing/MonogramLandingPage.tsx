@@ -14,7 +14,7 @@ import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { ensureMonogramFontsLoaded } from '../fonts';
 import { MONOGRAM_CLUB_COLOR, monogramColors } from '../tokens';
-import { heroFacts, judgesByTrial } from './heroFacts';
+import { heroFacts, judgesByTrial } from '@/features/_shared/landing/heroFacts';
 import { useMonogramLandingData } from './useMonogramLandingData';
 import { StickyNav } from './sections/StickyNav';
 import { HeroBlock } from './sections/HeroBlock';

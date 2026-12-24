@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useShowStore } from '@/store/showStore';
 import { useDirectoryViewer } from '@/hooks/useDirectoryViewer';
+import { useDiscoverableShows } from '@/hooks/useDiscoverableShows';
 import {
   GUEST_READ_QUERY_OPTIONS,
   resolveGuestRead,
@@ -57,7 +58,9 @@ export function useClubShows(selectedClub: Club | null): ClubShows {
   const clubId = selectedClub?.id;
   const { isGuest, isSignedIn, authLoading, principalKey } = useDirectoryViewer();
   // Only a signed-in viewer reads the replica (see the INTENT below).
-  const storeShows = useShowStore(s => (isSignedIn ? s.shows : NO_STORE_SHOWS));
+  const storeShows = useDiscoverableShows(
+    useShowStore(s => (isSignedIn ? s.shows : NO_STORE_SHOWS))
+  );
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {

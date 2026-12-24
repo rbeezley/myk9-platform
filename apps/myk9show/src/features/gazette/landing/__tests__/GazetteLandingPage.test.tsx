@@ -51,12 +51,6 @@ const baseData: GazetteLandingData = {
   memberClubLanguage: 'A member club of the American Kennel Club.',
   journeySteps: [],
   entryWizardUrl: '/shows/show-1/register',
-  volumeRoman: 'I',
-  edition: 1,
-  motto: 'The Sporting Record',
-  established: null,
-  cityLabel: null,
-  schedule: [],
   officers: [],
 };
 
@@ -67,6 +61,20 @@ vi.mock('../useGazetteLandingData', () => ({
 describe('GazetteLandingPage — entry CTA count (MYK9-633)', () => {
   afterEach(() => {
     mockViewportWidth(1280);
+  });
+
+  it('names the show in the page heading', () => {
+    render(
+      <GazetteLandingPage
+        show={{ id: 'show-1', name: baseData.showName } as never}
+        trial={null}
+        allTrials={[]}
+        hasEntryClassInventory
+        entryPendingReason={undefined}
+      />
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: baseData.showName })).toBeInTheDocument();
   });
 
   it('renders exactly one entry CTA at desktop width', () => {
@@ -111,7 +119,7 @@ describe('GazetteLandingPage — entry CTA count (MYK9-633)', () => {
       />
     );
 
-    const links = screen.getAllByRole('link', { name: /^enter$/i });
+    const links = screen.getAllByRole('link', { name: /^enter this show$/i });
     expect(links).toHaveLength(2);
     for (const link of links) {
       expect(link).toHaveAttribute('href', baseData.entryWizardUrl);

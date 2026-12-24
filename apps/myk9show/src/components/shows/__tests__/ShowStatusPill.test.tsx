@@ -125,9 +125,30 @@ describe('ShowStatusPill', () => {
       const hide = screen.getByRole('button', { name: 'Hide show from exhibitors' });
       expect(hide.className).toContain('min-h-11');
       fireEvent.click(hide);
+      fireEvent.click(await screen.findByRole('button', { name: 'Hide show' }));
       await waitFor(() =>
         expect(mutateAsync).toHaveBeenCalledWith({ id: 'show-1', updates: { status: 'draft' } })
       );
+    });
+
+    it('asks before hiding, and hides only on confirm (MYK9-3434)', async () => {
+      render(<ShowStatusPill showId="show-1" status="published" clubId="club-1" plain />);
+      fireEvent.click(screen.getByRole('button', { name: 'Hide show from exhibitors' }));
+      expect(await screen.findByText('Hide this show from exhibitors?')).toBeInTheDocument();
+      expect(mutateAsync).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Hide show' }));
+      await waitFor(() =>
+        expect(mutateAsync).toHaveBeenCalledWith({ id: 'show-1', updates: { status: 'draft' } })
+      );
+    });
+
+    it('asks from the dropdown too, and cancelling hides nothing (MYK9-3434)', async () => {
+      const user = userEvent.setup();
+      render(<ShowStatusPill showId="show-1" status="published" />);
+      await user.click(screen.getByRole('button', { name: /published/i }));
+      await user.click(await screen.findByText('Move to Draft'));
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+      expect(mutateAsync).not.toHaveBeenCalled();
     });
 
     it('plain variant: a draft offers "Publish show"', () => {
@@ -206,6 +227,7 @@ describe('ShowStatusPill', () => {
 
       await user.click(screen.getByRole('button', { name: /published/i }));
       await user.click(await screen.findByText(/move to draft/i));
+      await user.click(await screen.findByRole('button', { name: 'Hide show' }));
 
       expect(mutateAsync).toHaveBeenCalledWith({ id: 'show-1', updates: { status: 'draft' } });
     });
@@ -214,6 +236,7 @@ describe('ShowStatusPill', () => {
       render(<ShowStatusPill showId="show-1" status="published" />);
       fireEvent.click(screen.getByRole('button', { name: /published/i }));
       fireEvent.click(await screen.findByText('Move to Draft'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Hide show' }));
       await waitFor(() =>
         expect(mutateAsync).toHaveBeenCalledWith({ id: 'show-1', updates: { status: 'draft' } })
       );

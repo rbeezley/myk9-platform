@@ -58,8 +58,16 @@ vi.mock('@/components/common/PageHeader', () => ({
 }));
 
 vi.mock('@/components/classes/ClassCompactHeader', () => ({
-  ClassCompactHeader: ({ actions }: { actions?: ReactNode }) => (
-    <div data-testid="class-compact-header">{actions}</div>
+  ClassCompactHeader: ({
+    actions,
+    statusLabel,
+  }: {
+    actions?: ReactNode;
+    statusLabel?: string | undefined;
+  }) => (
+    <div data-testid="class-compact-header" data-status-label={statusLabel ?? ''}>
+      {actions}
+    </div>
   ),
 }));
 
@@ -629,5 +637,61 @@ describe('ClassDetailsPage for a signed-out guest', () => {
 
     await user.click(screen.getByRole('button', { name: /requirements/i }));
     expect(screen.getByTestId('requirements-panel')).toHaveAttribute('data-class-id', '');
+  });
+});
+
+// MYK9-3464: only a reader gets the past-day wording; anyone who manages the class keeps the
+// stored status, including a club admin who does not operate the show.
+describe('ClassDetailsPage past-day status', () => {
+  it.each([
+    ['an exhibitor', false, 'Awaiting results'],
+    ['a club admin who manages but does not operate', true, ''],
+  ])('for %s', (_who, canManage, expected) => {
+    mockUseAuthContext.mockReturnValue({
+      user: { id: 'viewer-1' },
+      hasRole: () => false,
+      userWithRoles: { id: 'viewer-1', scopes: [] },
+    });
+    mockUseClassDetailsDialogs.mockReturnValue({
+      editClassPanelOpen: false,
+      openEditClassPanel,
+      closeEditClassPanel: vi.fn(),
+    });
+    const pastClass = { ...currentClass, status: 'Scheduled' as const };
+    mockUseClassDetailsData.mockReturnValue({
+      classId: 'class-1',
+      trialId: 'trial-1',
+      classes: [pastClass],
+      currentClass: pastClass,
+      trialClasses: [pastClass],
+      localRawEntries: [],
+      dbRawEntries: [],
+      classEntries: [],
+      entriesLoading: false,
+      entriesError: null,
+      manageScope: {
+        status: 'resolved',
+        canManage,
+        canOperate: false,
+        hasOperationalStaffRole: false,
+      },
+      parentTrial: {
+        id: 'trial-1',
+        showId: 'show-1',
+        trialNumber: '1',
+        trialDate: '2020-01-01',
+        timezone: 'America/Chicago',
+      },
+      parentShow: { id: 'show-1', name: 'Spring Classic', organization: 'AKC', clubId: 'club-1' },
+      dogs: [],
+      updateClass: vi.fn(),
+      deleteClass: vi.fn(),
+    });
+    renderClassDetailsPage();
+
+    expect(screen.getByTestId('class-compact-header')).toHaveAttribute(
+      'data-status-label',
+      expected
+    );
   });
 });

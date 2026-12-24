@@ -36,7 +36,7 @@ export interface StyleTokens {
     | 'engraved';
   // Body layout: drives template body branching. Phase 1 only emits 'standard';
   // future phases switch to the alternative layouts.
-  bodyLayout: 'standard' | 'poster' | 'gazette' | 'fieldguide';
+  bodyLayout: 'standard' | 'poster' | 'fieldguide';
 }
 
 // MYK9-3400: the public Monogram page's faces and colors. Also the fallback for an unknown style.
@@ -114,14 +114,15 @@ export const STYLE_TOKENS: Record<PremiumStyle, StyleTokens> = {
     displayFont: 'Playfair Display',
     bodyFont: 'Source Serif 4',
     boldWeight: 700,
-    accentColor: '#6b4f3a', // Sepia
-    secondaryColor: '#2a2520', // Newsprint ink
+    // MYK9-3402: ink for rules and headings, brown for labels, as the public Gazette page.
+    accentColor: '#2a2520', // Newsprint ink
+    secondaryColor: '#5e4330', // Sepia
     surfaceColor: '#f7f1e3', // Ivory newsprint
     textColor: '#2a2520',
     pagePadding: 56,
     bodyFontSize: 10,
     coverStyle: 'masthead',
-    bodyLayout: 'gazette',
+    bodyLayout: 'standard',
   },
   fieldGuide: {
     // MYK9-3399: the public Field Guide page's faces and colors.
@@ -138,15 +139,16 @@ export const STYLE_TOKENS: Record<PremiumStyle, StyleTokens> = {
     bodyLayout: 'fieldguide',
   },
   heritage: {
+    // MYK9-3401: the public Heritage page's faces and colors.
     displayFont: 'Cormorant Garamond',
     bodyFont: 'EB Garamond',
     boldWeight: 700,
-    accentColor: '#29200f', // Ink
-    secondaryColor: '#b08948', // Gold
-    surfaceColor: '#f4ecd8', // Ivory
-    textColor: '#29200f',
-    accentDeep: '#7a1f1f', // Oxblood
-    pagePadding: 64,
+    accentColor: '#1a1612', // Ink
+    secondaryColor: '#6e5130', // Old gold
+    surfaceColor: '#f8f4ea', // Paper
+    textColor: '#1a1612',
+    accentDeep: '#8a1818', // Claret
+    pagePadding: 56,
     bodyFontSize: 11,
     coverStyle: 'engraved',
     bodyLayout: 'standard',
@@ -201,17 +203,13 @@ export function resolveTokens(style: PremiumStyle, opts?: ResolveTokensOptions):
   const canonical = LEGACY_STYLE_MAP[style as string] ?? style;
   const base = STYLE_TOKENS[canonical] ?? MONOGRAM_TOKENS;
   if (!opts?.inkSaver) return base;
-  return { ...base, ...INK_SAVER_PALETTE };
+  return {
+    ...base,
+    ...INK_SAVER_PALETTE,
+    ...(base.accentDeep && { accentDeep: INK_SAVER_PALETTE.accentColor }),
+  };
 }
 
 export interface BuildStylesOptions {
   inkSaver?: boolean;
-}
-
-// Roman numeral helper for cover folios. Only supports 1–10 today; falls back
-// to a decimal string for anything outside the lookup table.
-const ROMAN_NUMERALS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-
-export function numberToRoman(n: number): string {
-  return ROMAN_NUMERALS[n] ?? String(n);
 }

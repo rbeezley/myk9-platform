@@ -3,7 +3,6 @@ import {
   STYLE_TOKENS,
   STYLE_ORG_SUPPORT,
   INK_SAVER_PALETTE,
-  numberToRoman,
   resolveTokens,
 } from '../pdf/pdfStyles';
 import type { PremiumStyle } from '../../../types/premium-types';
@@ -24,7 +23,7 @@ describe('STYLE_TOKENS', () => {
   it('assigns each non-standard style its own dedicated bodyLayout', () => {
     expect(STYLE_TOKENS.poster.bodyLayout).toBe('poster');
     expect(STYLE_TOKENS.poster.coverStyle).toBe('poster');
-    expect(STYLE_TOKENS.gazette.bodyLayout).toBe('gazette');
+    expect(STYLE_TOKENS.gazette.bodyLayout).toBe('standard');
     expect(STYLE_TOKENS.gazette.coverStyle).toBe('masthead');
     expect(STYLE_TOKENS.fieldGuide.bodyLayout).toBe('fieldguide');
     expect(STYLE_TOKENS.fieldGuide.coverStyle).toBe('fieldindex');
@@ -86,26 +85,4 @@ describe('resolveTokens', () => {
       expect(resolveTokens(style)).toBe(STYLE_TOKENS[style]);
     }
   );
-});
-
-describe('numberToRoman', () => {
-  it('maps 1 → I', () => {
-    expect(numberToRoman(1)).toBe('I');
-  });
-
-  it('maps 5 → V', () => {
-    expect(numberToRoman(5)).toBe('V');
-  });
-
-  it('maps 10 → X', () => {
-    expect(numberToRoman(10)).toBe('X');
-  });
-
-  it('falls back to a decimal string above the lookup table (11 → "11")', () => {
-    expect(numberToRoman(11)).toBe('11');
-  });
-
-  it('returns the empty-string sentinel at index 0', () => {
-    expect(numberToRoman(0)).toBe('');
-  });
 });

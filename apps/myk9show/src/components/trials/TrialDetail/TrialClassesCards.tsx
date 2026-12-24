@@ -11,11 +11,14 @@ import {
 } from '@/components/classes/ClassDetailsPopover';
 import { ClassWarningBanners } from '@/components/classes/ClassWarningBanners';
 import { getClassDetailHref } from '@/utils/classDetailHref';
+import { pastClassStatusLabel } from '@/utils/pastClassStatus';
 
 interface TrialClassesCardsProps {
   classes: TrialClass[];
   showId: string;
   trialId: string;
+  trialDate?: string | undefined;
+  trialTimezone?: string | undefined;
 }
 
 /**
@@ -40,7 +43,13 @@ function formatStartTime(startTime: string | undefined): string | undefined {
  * Displays trial classes as cards using the shared ClassCard component
  * from @myk9/ui for UX consistency with myK9Q.
  */
-export function TrialClassesCards({ classes, showId, trialId }: TrialClassesCardsProps) {
+export function TrialClassesCards({
+  classes,
+  showId,
+  trialId,
+  trialDate,
+  trialTimezone,
+}: TrialClassesCardsProps) {
   const navigate = useNavigate();
 
   // Favorites store
@@ -61,6 +70,7 @@ export function TrialClassesCards({ classes, showId, trialId }: TrialClassesCard
   const getClassDetailsData = (classItem: TrialClass): ClassDetailsData => ({
     className: `${classItem.element} ${classItem.level} ${classItem.section}`,
     status: classItem.status,
+    statusLabel: pastClassStatusLabel({ status: classItem.status, trialDate, trialTimezone }),
     judgeName: classItem.judgeName,
     entryCount: classItem.entries,
     completedEntries: classItem.completedEntries,
@@ -95,6 +105,7 @@ export function TrialClassesCards({ classes, showId, trialId }: TrialClassesCard
                 judgeName={judgeNameOrUnsetLabel(classItem.judgeName, { bare: true })}
                 {...(startTime !== undefined && { plannedStartTime: startTime })}
                 status={classItem.status}
+                statusLabel={classDetailsData.statusLabel}
                 entryCount={classItem.entries}
                 completedCount={classItem.completedEntries ?? 0}
                 entries={entryPreview}

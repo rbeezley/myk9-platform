@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/react';
 import type { BrowserOptions, ErrorEvent as SentryErrorEvent, EventHint } from '@sentry/react';
 import { redactSecretLikeString } from '@myk9/core';
+import { buildCommitSha } from '@/config/appVersion';
 import type { ErrorInfo } from 'react';
 
 const FILTERED = '[Filtered]';
@@ -181,13 +182,12 @@ export function buildSentryInitOptions(config: SentryRuntimeConfig): BrowserOpti
 }
 
 function readRuntimeConfig(): SentryRuntimeConfig {
-  const commitSha = typeof __GIT_COMMIT_SHA__ === 'undefined' ? '' : __GIT_COMMIT_SHA__;
   const appVersion = typeof __APP_VERSION__ === 'undefined' ? '' : __APP_VERSION__;
 
   return {
     dsn: import.meta.env.VITE_SENTRY_DSN,
     environment: import.meta.env.VITE_SENTRY_ENVIRONMENT ?? import.meta.env.MODE,
-    release: commitSha || appVersion,
+    release: buildCommitSha || appVersion,
     tracesSampleRate: import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE,
   };
 }

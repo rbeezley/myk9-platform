@@ -23,6 +23,7 @@ const auth = vi.hoisted(() => ({
     user: { id: string; is_anonymous?: boolean } | null;
     userWithRoles: { roles: string[]; scopes?: unknown[] } | null;
     loading: boolean;
+    isAdmin?: boolean;
   },
 }));
 
@@ -234,6 +235,8 @@ describe('ClubDetailPage show list for a signed-out guest (MYK9-768)', () => {
 describe('ClubDetailPage show list for a signed-in viewer (MYK9-768)', () => {
   it('keeps reading the shows replica and never calls the guest read', async () => {
     auth.value = {
+      // A site admin: the viewer who may list a draft (MYK9-3434).
+      isAdmin: true,
       user: { id: 'user-1', is_anonymous: false },
       userWithRoles: { roles: ['secretary'], scopes: [] },
       loading: false,

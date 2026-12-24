@@ -229,6 +229,7 @@ describe('useMagazineLandingData', () => {
       endDate: '2026-06-12',
       preEntryFee: 25,
       dayOfShowFee: 30,
+      acceptsDayOfEntries: true,
       experienceIsPublished: false,
       experiencePublishedContent: null,
     } as unknown as Show;

@@ -147,9 +147,9 @@ _A practice show is not on the public list._ **Find Shows** leaves out shows tha
 
   Ticking a judge, or adding one, shows **Assigned to show**, but the judge is on the show only once you choose **Save Changes**. Closing the panel first asks whether to discard the change.
 
-- **Add classes to a show that already exists:** on **Show Desk**, open the **⋮** menu on the trial's heading and choose **Add classes**. The wizard opens on the **Classes** step with the earlier steps locked, because you are only adding classes.
+- **Add classes to a show that already exists:** on **Show Desk**, open the **⋯** menu on the trial's heading and choose **Add classes**. The wizard opens on the **Classes** step with the earlier steps locked, because you are only adding classes.
 - **Add trial:** open the show, then **Show tools → Add trial** (**Show tools** is in the top bar).
-- **Edit or delete a trial or class:** on **Show Desk**, open the **⋮** menu on a trial's heading and choose **Edit Trial**. The same menu also has **Add classes**, **Trial report** (the registry's end-of-trial report, already set to that trial) and, on AKC shows, **High in Trial**. That trial's entries and money are on the **Entry Forms** and **Reports** tabs. **Delete trial** is the button at the bottom left of the edit panel. For a class, click it and use **Edit class** or **Delete class** in its panel. Deleting a trial or class also deletes its entries, so read the confirmation before you accept it.
+- **Edit or delete a trial or class:** on **Show Desk**, open the **⋯** menu on a trial's heading and choose **Edit Trial**. The same menu also has **Add classes**, **Trial report** (the registry's end-of-trial report, already set to that trial) and, on AKC shows, **High in Trial**. That trial's entries and money are on the **Entry Forms** and **Reports** tabs. **Delete trial** is the button at the bottom left of the edit panel. For a class, click it and use **Edit class** or **Delete class** in its panel. Deleting a trial or class also deletes its entries, so read the confirmation before you accept it.
 - **Change a class's judge, or several classes at once:** **Show tools → Select classes**. Each class gets a checkbox. Tick the classes, all in one trial, and a bar appears at the bottom with **Assign judge**, **Assign steward**, **Change status**, **Export** and **Delete**. Choose **Assign judge**, then the judge (or **Unassigned**). Each class card then shows its new judge. A class that has already started keeps its judge, and the button says how many of the ticked classes it will change, for example **Assign judge (1 of 2)**. **Done** returns you to the schedule.
 
 > **Assign judge** offers every judge qualified for the show's organization. If the one you want isn't listed, they have no qualification for it yet: give them one as described under **Add a judge to the show**, then come back.
@@ -367,20 +367,20 @@ Payment status shows on every exhibitor's form in **Entry Forms**; **Filter → 
 
 In the week before the show (from seven days out to the day before), **Show Desk** carries a **Ready for show day** list. Each line is green when done and links to the fix when it is not: show details, trials and classes complete, judges assigned to every class, premium published and current, show visible to exhibitors, entries reviewed, check-in sheets and score sheets printed (only once you have started tracking paperwork, see card 14), and this device ready to work offline. When every line passes it shrinks to "Everything is handled."
 
-**Save an offline copy on the device you will use.** **Save for show day**, at the top of the show page beside "All changes saved", puts the show and your permissions on that device so it keeps working with no internet. From three days before the show until its last day ends, a device with no copy shows an amber "Offline copy: not saved on this device" with the **Save for show day** button. Earlier than that the amber stays away and the button is quiet, so save it on the show-day device in the days before. Once saved, the line reads "Offline copy: saved on this device".
+**Save an offline copy on the device you will use.** **Save for show day**, at the top of the show page beside the show's name, puts the show and your permissions on that device so it keeps working with no internet. From three days before the show until its last day ends, a device with no copy shows an amber "Offline copy: not saved on this device" with the **Save for show day** button. Earlier than that the amber stays away and the button is quiet, so save it on the show-day device in the days before. Once saved and nothing is waiting, the header reads just **Saved**; press it to see "Saved on this device" and when it was saved.
 
 ### The night before a show with no internet
 
 Do these on the one laptop you will use at the show, with the internet still on.
 
-1. Sign in and open the show. Press **Save for show day** and wait until the line reads "Offline copy: saved on this device".
+1. Sign in and open the show. Press **Save for show day** and wait until the header reads "Saved".
 2. Use an ordinary browser window, not a private one, and use the same browser and the same laptop all weekend. The copy lives in that browser. Your sign-in lasts seven days on the laptop, so you stay signed in on day two.
 3. Open **Show Desk**, **Entry Forms**, the reports you expect to use, and the late-entry page once, so each has loaded.
 4. Print what you can on paper before you leave: check-in sheets, score sheets, the catalog, the judge's schedule and armband labels.
 5. Money has two paths with no internet. A payment you choose while taking a late entry (Cash received, Check received or Paid by a club or group, if you may record payments) is saved with that entry and goes up when you reconnect, so do not enter it again. Any other payment, such as one for an entry that is already in myK9Show, is not recorded on the day: write it down (who, how much, which form) and record it once you are back online.
 6. A late entry can be taken at the table. It waits on the laptop and goes up when you reconnect. If your show requires club waivers, open the late-entry page once while online so the laptop has learned that. With no internet, a show the laptop knows requires waivers will not save a late entry at all: keep the whole entry on paper until you are online, not just the waiver. If the laptop never learned it, the entry may save and then be refused when it goes up.
 7. Expect these to wait for a connection: posting results to exhibitors, messages to exhibitors, and offering a waitlist spot.
-8. At the end of each day, if the show header shows a button to save a copy of unsent work, press it and keep the file. When you reconnect, leave the laptop open until it reads "All changes saved".
+8. At the end of each day, if the show header shows a button to save a copy of unsent work, press it and keep the file. When you reconnect, leave the laptop open until it reads "Saved".
 
 ## 11 · Set the run order
 

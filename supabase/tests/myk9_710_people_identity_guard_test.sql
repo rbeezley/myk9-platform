@@ -9,9 +9,11 @@
 -- rows so the signup trigger ADOPTS them (see sign_in_email_invariant_test.sql),
 -- and the auth rows are real, because the email invariant trigger reads them.
 --
--- Each refusal is paired with a positive control on the SAME row and caller
+-- Each guard refusal is paired with a positive control on the SAME row and caller
 -- (an unguarded column update that succeeds), so a refusal proves the guard
--- fired rather than RLS hiding the row.
+-- fired rather than RLS hiding the row. Since MYK9-3437 staff cannot update a
+-- person with a sign-in at all, so the linked-row guard is exercised by the
+-- account holder on their own row.
 
 begin;
 
@@ -70,9 +72,9 @@ select '00000000-0000-0000-0000-000000710015', id,
   '00000000-0000-0000-0000-000000710001', true
 from public.roles where name = 'secretary';
 
--- Step 1 of the attack, done as a fixture: entries in the secretary's show
--- name the victim and the invitee as handlers, which makes them manageable
--- people. The mail-in exhibitors own the dogs, which makes them manageable too.
+-- Entries in the secretary's show name the victim as a handler, which no longer
+-- makes anyone manageable (MYK9-3437). The mail-in exhibitors own the dogs and
+-- the invitee co-owns one, which does make them manageable.
 insert into public.dogs (id, name, call_name, breed, owner_id)
 values
   ('00000000-0000-0000-0000-000000710021', 'MYK9-710 Dog', 'Dog', 'Beagle',
@@ -81,6 +83,8 @@ values
    '00000000-0000-0000-0000-000000710016'),
   ('00000000-0000-0000-0000-000000710023', 'MYK9-710 Dog Three', 'Three', 'Beagle',
    '00000000-0000-0000-0000-000000710014');
+update public.dogs set co_owner_id = '00000000-0000-0000-0000-000000710015'
+where id = '00000000-0000-0000-0000-000000710023';
 insert into public.dog_registrations (dog_id, organization, registration_number, is_primary)
 values
   ('00000000-0000-0000-0000-000000710021', 'AKC (American Kennel Club)', 'SR710021', true),
@@ -153,31 +157,35 @@ $$;
 -- Attack, as the secretary.
 -- ---------------------------------------------------------------------------
 
--- Positive control: RLS admits the victim's row to the secretary, so every
--- refusal below is the guard and not row visibility.
-select pg_temp.expect('secretary can update an unguarded column on the victim row',
+select pg_temp.expect('secretary cannot update a person with a sign-in, handler or not',
   pg_temp.run_as('00000000-0000-0000-0000-000000710101',
     $s$update public.people set city = 'Anywhere' where id = '00000000-0000-0000-0000-000000710012'$s$),
-  'ok:1');
-
--- Step 2a: unlink the victim's identity.
-select pg_temp.expect('secretary cannot unlink a person''s auth_user_id',
-  pg_temp.run_as('00000000-0000-0000-0000-000000710101',
-    $s$update public.people set auth_user_id = null where id = '00000000-0000-0000-0000-000000710012'$s$),
-  '42501');
-
--- Unlink and rewrite in ONE statement: the early return in the email
--- invariant trigger must not let the pair through.
-select pg_temp.expect('secretary cannot unlink and rewrite email in one statement',
+  'ok:0');
+select pg_temp.expect('secretary cannot unlink and rewrite that person''s identity',
   pg_temp.run_as('00000000-0000-0000-0000-000000710101',
     $s$update public.people set auth_user_id = null, email = 'attacker@example.test'
        where id = '00000000-0000-0000-0000-000000710012'$s$),
-  '42501');
+  'ok:0');
 
--- Step 2b: change a linked person's email.
-select pg_temp.expect('secretary cannot change a linked person''s email',
+-- The guard itself, on a linked row RLS does admit: the caller's own.
+select pg_temp.expect('an account holder can update an unguarded column on their row',
   pg_temp.run_as('00000000-0000-0000-0000-000000710101',
-    $s$update public.people set email = 'attacker@example.test' where id = '00000000-0000-0000-0000-000000710012'$s$),
+    $s$update public.people set city = 'Anywhere' where id = '00000000-0000-0000-0000-000000710011'$s$),
+  'ok:1');
+select pg_temp.expect('an account holder cannot unlink their auth_user_id',
+  pg_temp.run_as('00000000-0000-0000-0000-000000710101',
+    $s$update public.people set auth_user_id = null where id = '00000000-0000-0000-0000-000000710011'$s$),
+  '42501');
+-- Unlink and rewrite in ONE statement: the early return in the email
+-- invariant trigger must not let the pair through.
+select pg_temp.expect('an account holder cannot unlink and rewrite email in one statement',
+  pg_temp.run_as('00000000-0000-0000-0000-000000710101',
+    $s$update public.people set auth_user_id = null, email = 'attacker@example.test'
+       where id = '00000000-0000-0000-0000-000000710011'$s$),
+  '42501');
+select pg_temp.expect('an account holder cannot change their linked email directly',
+  pg_temp.run_as('00000000-0000-0000-0000-000000710101',
+    $s$update public.people set email = 'attacker@example.test' where id = '00000000-0000-0000-0000-000000710011'$s$),
   '42501');
 
 -- Nor relink someone else's identity onto a row.
@@ -277,9 +285,9 @@ select pg_temp.expect('secretary can edit a mail-in person''s name and phone',
 select pg_temp.expect('re-saving an unchanged email and link on a linked person still works',
   pg_temp.run_as('00000000-0000-0000-0000-000000710101',
     $s$update public.people
-          set email = '  MYK9-710-Victim@Example.TEST ', auth_user_id = auth_user_id,
+          set email = '  MYK9-710-Secretary@Example.TEST ', auth_user_id = auth_user_id,
               city = 'Resaved'
-        where id = '00000000-0000-0000-0000-000000710012'$s$),
+        where id = '00000000-0000-0000-0000-000000710011'$s$),
   'ok:1');
 
 -- Mail-in adoption at signup: a mail-in exhibitor with entries signs up at the

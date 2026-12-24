@@ -1,5 +1,5 @@
 -- MYK9-3436: account-only writes require an account.
--- Migration: 20261223204700_myk9_3436_account_only_writes.sql.
+-- Migration: 20261224023700_myk9_3436_account_only_writes.sql.
 --
 --   A. each account-only statement succeeds for a real account (the control, then rolled
 --      back) and the identical statement is refused with 42501 for a passcode session.
@@ -365,7 +365,7 @@ DECLARE
     'set_show_waivers', 'soft_delete_class', 'soft_delete_club', 'soft_delete_dog',
     'soft_delete_entry', 'soft_delete_person', 'soft_delete_show', 'soft_delete_trial',
     'submit_club_membership_request', 'submit_role_request', 'submit_show_entries',
-    'submit_signup_role_requests', 'unfollow_club', 'unpublish_premium', 'update_entry_handler',
+    'submit_signup_role_requests', 'undo_entry_draw', 'unfollow_club', 'unpublish_premium', 'update_entry_handler',
     'update_entry_handler_for_entry_management', 'update_own_entry_jump_height',
     'update_person_details', 'update_person_details_versioned', 'update_role_with_permissions',
     'update_show_style', 'withdraw_entry_draw_request', 'withdraw_own_entry',

@@ -12,7 +12,8 @@ import { TEST_USERS, signInAsExhibitor, signInAsSecretary } from '../helpers/tes
  * (`myk9_2331_volunteer_self_offer_test.sql`) already cover the pieces; this walks the page.
  *
  *   1. Signed out, the button is a link to `/sign-in?returnTo=<this show page>`.
- *   2. Signed in as the demo exhibitor, who has an entry in the show, the entered view offers it.
+ *   2. Signed in as the demo exhibitor, who has an entry in the show, the entered view offers it
+ *      in the header's menu (MYK9-3462).
  *   3. Signed in as the exhibitor, a show with no entry from them (the public view) offers it too.
  *   4. One tap offers; the secretary's volunteer list then shows the name with `(offered)`; the
  *      exhibitor takes the offer back and the secretary's list drops the name.
@@ -137,6 +138,11 @@ async function createEndedShow(): Promise<{ id: string; name: string }> {
   return { id, name };
 }
 
+/** The entered view keeps the offer in the show header's menu (MYK9-3462). */
+async function openShowMenu(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^Show actions for/ }).click({ timeout: 30_000 });
+}
+
 /** The first copy of `text` that is on screen; a show name also sits in hidden page chrome. */
 function visibleText(page: Page, text: string) {
   return page.getByText(text).locator('visible=true').first();
@@ -192,9 +198,8 @@ test('offer, secretary sees (offered), take it back, secretary no longer sees it
   page,
 }) => {
   await signInAsExhibitor(page, `/shows/${OPEN_SHOW_ID}`);
-  const offerButton = page.getByRole('button', { name: OFFER });
-  await expect(offerButton).toBeVisible({ timeout: 30_000 });
-  await offerButton.click();
+  await openShowMenu(page);
+  await page.getByRole('menuitem', { name: OFFER }).click();
   await expect(page.getByText('You offered to volunteer.')).toBeVisible({ timeout: 30_000 });
 
   const secretaryContext = await browser.newContext();
@@ -204,8 +209,9 @@ test('offer, secretary sees (offered), take it back, secretary no longer sees it
     const offered = secretaryPage.getByRole('button', { name: /\(offered\)/ });
     await expect(offered).toHaveCount(1, { timeout: 30_000 });
 
-    await page.getByRole('button', { name: 'Take back my offer' }).click();
-    await expect(page.getByRole('button', { name: OFFER })).toBeVisible({ timeout: 30_000 });
+    await openShowMenu(page);
+    await page.getByRole('menuitem', { name: 'Take back my offer' }).click();
+    await expect(page.getByText('You offered to volunteer.')).toHaveCount(0, { timeout: 30_000 });
 
     // The database is the authority that the offer is gone; the secretary's page is then reloaded
     // and read only after the page has loaded its lists (General Duties renders once they have).

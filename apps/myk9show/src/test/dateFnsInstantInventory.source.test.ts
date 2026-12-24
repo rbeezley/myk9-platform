@@ -38,6 +38,9 @@ const DECLARED_INSTANT_CALL_SITES: Record<string, string[]> = {
   // local Date (see steps/sections/DatesEntrySection.tsx) — instants that
   // encode local midnight, so local rendering round-trips correctly.
   'components/shows/wizard/steps/ReviewStep.tsx': ['show.endDate', 'show.startDate'],
+  // `new Date()` — the current instant, today's local key for the check made on
+  // opening whether the show can be moved at all (MYK9-3282).
+  'components/panels/edit/moveTrials/useMoveTrials.ts': [''],
   // `new Date(now)` — an instant, deliberately rendered in US/Eastern.
   'features/admin-overview/easternDay.ts': ['now'],
   // `new Date()` — the current instant, to derive today's local key.

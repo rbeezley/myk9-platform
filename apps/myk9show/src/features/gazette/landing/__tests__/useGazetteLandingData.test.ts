@@ -47,13 +47,6 @@ describe('useGazetteLandingData', () => {
     expect(result.current.entryWizardUrl).toBe('/shows');
   });
 
-  it('exposes the default fixed visual metadata', () => {
-    const { result } = renderHook(() => useGazetteLandingData(baseShow(), null, []), { wrapper });
-    expect(result.current.volumeRoman).toBe('LXXIX');
-    expect(result.current.edition).toBe(47);
-    expect(result.current.motto).toMatch(/news fit to point/);
-  });
-
   it('emits a fee row for preEntryFee', () => {
     const { result } = renderHook(() => useGazetteLandingData(baseShow(), null, []), { wrapper });
     expect(result.current.fees.length).toBeGreaterThan(0);
@@ -87,7 +80,6 @@ describe('useGazetteLandingData', () => {
     render(
       React.createElement(JudgesSection, {
         judges: result.current.judges,
-        volumeRoman: result.current.volumeRoman,
       })
     );
 
@@ -160,13 +152,23 @@ describe('useGazetteLandingData', () => {
     expect(result.current.awardsDescription).toBe('Rosettes presented daily.');
     expect(result.current.accommodations).toHaveLength(2); // 1 hotel + 1 vet
     expect(result.current.accommodations[0].type).toBe('Lodging');
-    expect(result.current.accommodations[1].type).toBe('Emergency Vet');
+    expect(result.current.accommodations[1].type).toBe('Emergency vet');
   });
 
-  it('schedule and officers default to empty arrays in MVP', () => {
+  it('officers default to an empty array', () => {
     const { result } = renderHook(() => useGazetteLandingData(baseShow(), null, []), { wrapper });
-    expect(result.current.schedule).toEqual([]);
     expect(result.current.officers).toEqual([]);
+  });
+
+  it('drops the day-of fee when the show takes no day-of entries (MYK9-3416)', () => {
+    const labels = (acceptsDayOfEntries: boolean) =>
+      renderHook(
+        () =>
+          useGazetteLandingData(baseShow({ dayOfShowFee: '25', acceptsDayOfEntries }), null, []),
+        { wrapper }
+      ).result.current.fees.map(fee => fee.label);
+    expect(labels(true)).toContain('Day-of entry');
+    expect(labels(false)).not.toContain('Day-of entry');
   });
 });
 

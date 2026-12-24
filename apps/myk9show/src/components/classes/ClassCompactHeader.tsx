@@ -29,6 +29,8 @@ interface ClassCompactHeaderProps {
   className?: string;
   /** Whether the parent trial link may be followed (`/trials/:id` is accountOnly). Safe default: no. */
   viewer?: HeroViewer;
+  /** Replaces the stored status's words (a past day on the exhibitor view). */
+  statusLabel?: string | undefined;
 }
 
 export function ClassCompactHeader({
@@ -38,6 +40,7 @@ export function ClassCompactHeader({
   actions,
   className,
   viewer = 'public',
+  statusLabel,
 }: ClassCompactHeaderProps) {
   const entryFee = useClassEntryFee(parentShow, classData.entryFee);
   // Build class display name from element + level (hides level for Detective)
@@ -56,7 +59,7 @@ export function ClassCompactHeader({
 
   const status = getStatusDescriptor('class', classData.status);
   const badge: HeroBadge = {
-    label: status.label,
+    label: statusLabel ?? status.label,
     variant: 'default',
     icon: <StatusIcon family="class" status={classData.status} size="sm" decorative />,
   };

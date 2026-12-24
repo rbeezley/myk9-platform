@@ -10,7 +10,7 @@ import { formatMsAsMSSCC } from '@myk9/core';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
-import { GripVertical, Trophy, ChevronRight, MoreVertical, RotateCcw } from 'lucide-react';
+import { GripVertical, Trophy, ChevronRight, MoreHorizontal, RotateCcw } from 'lucide-react';
 import type { ScoringEntry } from '../types';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import { StatusBadge } from '@/components/status';
@@ -152,7 +152,7 @@ export const ScoringEntryCard = forwardRef<HTMLDivElement, ScoringEntryCardProps
                 className="p-1.5 rounded-full hover:bg-accent transition-colors"
                 aria-label="Entry actions"
               >
-                <MoreVertical className="h-5 w-5 text-muted-foreground" />
+                <MoreHorizontal className="h-5 w-5 text-muted-foreground" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[160px]">
                 <DropdownMenuItem

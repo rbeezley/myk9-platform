@@ -76,7 +76,8 @@ try {
 } catch (error) {
   throwWithDiagnostics(error);
 }
-const evaluation = evaluateLoadResult(scenario, aggregate.observation);
+const { startMode } = aggregate;
+const evaluation = evaluateLoadResult(scenario, aggregate.observation, startMode);
 if (diagnostics.length > 0) {
   console.warn(`Load shard failure diagnostics: ${diagnostics.join('; ')}`);
   appendGatingFailures(evaluation, diagnostics);
@@ -96,6 +97,7 @@ if (platformArtifact) {
   );
 }
 const evidence = buildLoadEvidence({
+  startMode,
   // Recorded by the shards that ran (MYK9-3244), never this process's environment; shards older
   // than the field may be any earlier workload, so their evidence says it was not recorded.
   workloadVersion: aggregate.workloadVersion ?? null,

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 
+import { assertClubApproved } from '../clubApproval.ts';
 import { HttpError } from '../http/responses.ts';
 import { applyActiveRoleValidity } from '../roleValidity.ts';
 import {
@@ -46,6 +47,7 @@ export interface PacketShow {
   name: string;
   club_id: string | null;
   end_date: string;
+  clubs?: { authorized_at?: string | null } | null;
 }
 
 export interface StoredPacket {
@@ -106,7 +108,7 @@ export async function loadPacketShow(
 ): Promise<PacketShow> {
   const { data: show, error } = await supabase
     .from('shows')
-    .select('id, name, club_id, end_date')
+    .select('id, name, club_id, end_date, clubs(authorized_at)')
     .eq('id', showId)
     .maybeSingle();
   if (error) throw new HttpError(500, 'Failed to load the show.');
@@ -204,6 +206,9 @@ export async function deliverStoredPacket(
   const getEnv = deps.getEnv ?? ((name: string) => Deno.env.get(name));
   const now = deps.now ?? (() => new Date());
   const sendEmail = deps.sendEmail ?? sendTrialPacketEmail;
+
+  // MYK9-3435: covers the scheduled run too, where approval may have been revoked.
+  assertClubApproved(show.clubs);
 
   // Refuse BEFORE sending anything. The audit row's CHECK caps byte_size at
   // 20MiB, so an oversized packet used to mail fine and then fail its insert

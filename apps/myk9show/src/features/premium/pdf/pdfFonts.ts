@@ -10,6 +10,7 @@ import crimsonPro400 from '@fontsource/crimson-pro/files/crimson-pro-latin-400-n
 import crimsonPro400Italic from '@fontsource/crimson-pro/files/crimson-pro-latin-400-italic.woff?url';
 import crimsonPro700 from '@fontsource/crimson-pro/files/crimson-pro-latin-700-normal.woff?url';
 import crimsonPro500 from '@fontsource/crimson-pro/files/crimson-pro-latin-500-normal.woff?url';
+import cormorant600 from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff?url';
 import ebGaramond400 from '@fontsource/eb-garamond/files/eb-garamond-latin-400-normal.woff?url';
 import ebGaramond400Italic from '@fontsource/eb-garamond/files/eb-garamond-latin-400-italic.woff?url';
 import ebGaramond700 from '@fontsource/eb-garamond/files/eb-garamond-latin-700-normal.woff?url';
@@ -33,6 +34,7 @@ import nationalPark800 from '@fontsource/national-park/files/national-park-latin
 import publicSans400 from '@fontsource/public-sans/files/public-sans-latin-400-normal.woff?url';
 import publicSans400Italic from '@fontsource/public-sans/files/public-sans-latin-400-italic.woff?url';
 import publicSans700 from '@fontsource/public-sans/files/public-sans-latin-700-normal.woff?url';
+import playfair800 from '@fontsource/playfair-display/files/playfair-display-latin-800-normal.woff?url';
 import sourceSerif400 from '@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff?url';
 import sourceSerif400Italic from '@fontsource/source-serif-4/files/source-serif-4-latin-400-italic.woff?url';
 import sourceSerif700 from '@fontsource/source-serif-4/files/source-serif-4-latin-700-normal.woff?url';
@@ -70,6 +72,7 @@ Font.register({
   fonts: [
     { src: playfair400, fontWeight: 400 },
     { src: playfair700, fontWeight: 700 },
+    { src: playfair800, fontWeight: 800 },
     { src: playfair400Italic, fontWeight: 400, fontStyle: 'italic' },
   ],
 });
@@ -87,6 +90,7 @@ Font.register({
   family: 'Cormorant Garamond',
   fonts: [
     { src: cormorant400, fontWeight: 400 },
+    { src: cormorant600, fontWeight: 600 },
     { src: cormorant700, fontWeight: 700 },
     { src: cormorant400Italic, fontWeight: 400, fontStyle: 'italic' },
   ],

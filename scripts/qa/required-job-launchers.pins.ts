@@ -411,7 +411,7 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
   {
     pkgDir: 'apps/myk9show',
     script: 'budget:check',
-    command: 'node scripts/check-bundle-budget.js',
+    command: 'node scripts/check-bundle-budget.js && node scripts/check-rename-radius.js',
   },
   {
     pkgDir: 'apps/myk9show',

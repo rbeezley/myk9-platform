@@ -40,7 +40,7 @@ describe('send-email authorization helpers', () => {
 
   const oneOwnerRegistration = {
     id: 'registration-1',
-    show: { id: 'show-1', club_id: 'club-1' },
+    show: { id: 'show-1', club_id: 'club-1', clubs: { authorized_at: '2026-01-01T00:00:00Z' } },
     entries: [
       { id: 'entry-1', dog: { owner_id: 'p-1', owner: { id: 'p-1', email: 'ex@example.com' } } },
     ],
@@ -103,7 +103,14 @@ describe('send-email authorization helpers', () => {
   it('denies an exhibitor with no show role before Resend can be invoked', async () => {
     const from = vi.fn((table: string) => {
       if (table === 'enrollments') {
-        return chain({ id: 'registration-1', show: { id: 'show-1', club_id: 'club-1' } });
+        return chain({
+          id: 'registration-1',
+          show: {
+            id: 'show-1',
+            club_id: 'club-1',
+            clubs: { authorized_at: '2026-01-01T00:00:00Z' },
+          },
+        });
       }
       throw new Error(`unexpected table ${table}`);
     });
@@ -129,6 +136,7 @@ describe('send-email authorization helpers', () => {
             start_date: '2026-12-07T00:00:00+00:00',
             end_date: '2026-12-07T00:00:00+00:00',
             club_id: 'club-1',
+            clubs: { authorized_at: '2026-01-01T00:00:00Z' },
             cc_secretary_on_exhibitor_emails: true,
             secretary_email: 'sec@example.com',
           },
@@ -200,7 +208,7 @@ describe('send-email authorization helpers', () => {
   // MYK9-2506: Owen and Olive each own a dog on one entry form that Hannah handles.
   const twoOwnerForm = {
     id: 'registration-1',
-    show: { id: 'show-1', club_id: 'club-1' },
+    show: { id: 'show-1', club_id: 'club-1', clubs: { authorized_at: '2026-01-01T00:00:00Z' } },
     handler: { email: 'handler@example.com' },
     entries: [
       ownedBy('entry-owen', 'p-owen', 'owen@example.com'),

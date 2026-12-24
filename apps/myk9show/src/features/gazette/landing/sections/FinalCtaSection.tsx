@@ -51,11 +51,10 @@ export function FinalCtaSection({
     >
       <div className="mx-auto max-w-[880px] text-center">
         <div
-          className="mb-6 text-[11px] uppercase"
+          className="mb-6 text-[14px]"
           style={{
             color: 'rgba(247,241,227,0.65)',
-            letterSpacing: '0.32em',
-            fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+            fontFamily: "'Source Serif 4', Georgia, serif",
           }}
         >
           Notice
@@ -104,25 +103,21 @@ export function FinalCtaSection({
             </>
           )}
         </h2>
-        <p
-          className="mx-auto mb-8 max-w-[580px]"
-          style={{
-            fontFamily: "'Playfair Display', Georgia, serif",
-            fontStyle: 'italic',
-            fontWeight: 400,
-            fontSize: 19,
-            lineHeight: 1.5,
-            color: 'rgba(247,241,227,0.75)',
-          }}
-        >
-          {canEnterOnline ? (
-            'First-received basis.'
-          ) : entryClosed ? (
-            <LateEntryContact />
-          ) : (
-            pending.sub
-          )}
-        </p>
+        {!canEnterOnline && (
+          <p
+            className="mx-auto mb-8 max-w-[580px]"
+            style={{
+              fontFamily: "'Playfair Display', Georgia, serif",
+              fontStyle: 'italic',
+              fontWeight: 400,
+              fontSize: 19,
+              lineHeight: 1.5,
+              color: 'rgba(247,241,227,0.75)',
+            }}
+          >
+            {entryClosed ? <LateEntryContact /> : pending.sub}
+          </p>
+        )}
         {/* MYK9-633: the button here duplicated the header nav's "Enter"
             CTA — the header CTA is the page's one entry action at 640px+;
             below that it's joined by the mobile-only sticky bar at the end

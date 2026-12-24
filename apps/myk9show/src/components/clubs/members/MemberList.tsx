@@ -12,7 +12,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Club } from '@/types/club-types';
 import type { ClubMember } from '@/types/club-membership-types';
-import { Mail, MoreVertical, UserMinus, Eye } from 'lucide-react';
+import { Mail, MoreHorizontal, UserMinus, Eye } from 'lucide-react';
 import { removeClubMember } from '@/services/database/club-memberships';
 import { DeleteConfirmationDialog } from '@/components/base/DeleteConfirmationDialog';
 import { notifications } from '@/lib/notifications';
@@ -106,7 +106,7 @@ export const MemberList: React.FC<MemberListProps> = ({
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="sm" className="h-8 w-8 p-0 flex-shrink-0">
-                          <MoreVertical className="h-4 w-4" />
+                          <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">

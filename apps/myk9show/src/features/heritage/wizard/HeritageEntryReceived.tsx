@@ -1,8 +1,11 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { heritageColors, heritageOrnaments } from '@/features/heritage/tokens';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
+import { HeritageCrest } from '../components/HeritageCrest';
+import { ensureHeritageFontsLoaded, HERITAGE_BODY_FAMILY, HERITAGE_DISPLAY_FAMILY } from '../fonts';
+import { heritageColors, heritageOrnaments } from '../tokens';
 import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
 import type { ReceiptDog } from '@/features/_shared/receiptDogs';
 
@@ -18,7 +21,6 @@ export interface HeritageEntryReceivedProps {
   /** MYK9-2235: says whether the total is paid or still due (`receiptTotalLabel`). */
   totalLabel: string;
   registrationNumber: string | null;
-  /** Formatted confirmation date, e.g. "6 June 2026". Null if none set. */
   /** What happens next by email (MYK9-1999): the full confirmation once the entry is accepted. */
   fullConfirmationNote: string;
   /** Entry-specific download controls rendered in the existing primary CTA slot. */
@@ -27,17 +29,30 @@ export interface HeritageEntryReceivedProps {
   onPrintEntryBlank?: (() => void) | undefined;
   /** Staff flows: the wizard footer already carries the exits, so the card hides its own. */
   hideReturnToDashboard?: boolean | undefined;
+  /** The club's logo, shown in place of the crest of initials. */
+  logoUrl?: string | null | undefined;
+  /** The show's accent color, for the red accents and the main button. */
+  accentColor?: string | null | undefined;
 }
 
 // ─── Shared style constants ───────────────────────────────────────────────────
 
 const INK = heritageColors.ink;
 const PAPER = heritageColors.paper;
-const CLARET = heritageColors.claret;
-const QUILL = heritageColors.quill;
+const RULE = `1px solid ${INK}`;
+const DISPLAY = { fontFamily: HERITAGE_DISPLAY_FAMILY, fontWeight: 600 } as const;
+const BUTTON = {
+  fontFamily: HERITAGE_BODY_FAMILY,
+  fontWeight: 600,
+  fontSize: 18,
+  borderRadius: 0,
+  padding: '14px 18px',
+  height: 'auto',
+} as const;
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
+/** Heritage "entry submitted" screen, inside the public page's double-line frame (MYK9-3401). */
 export function HeritageEntryReceived({
   showName,
   clubName,
@@ -50,263 +65,101 @@ export function HeritageEntryReceived({
   entryBlankActions,
   onPrintEntryBlank,
   hideReturnToDashboard = false,
+  logoUrl,
+  accentColor,
 }: HeritageEntryReceivedProps) {
   const navigate = useNavigate();
+  useEffect(() => {
+    ensureHeritageFontsLoaded();
+  }, []);
+  const club = clubTheme(accentColor, heritageColors.claret, PAPER);
+  const label = { ...DISPLAY, margin: 0, fontSize: 17, color: club.ink } as const;
 
   return (
     <div
       data-heritage
-      style={{ background: PAPER, color: INK, fontFamily: "'EB Garamond', Georgia, serif" }}
-      className="rounded-sm"
+      style={{
+        background: PAPER,
+        color: INK,
+        fontFamily: HERITAGE_BODY_FAMILY,
+        textAlign: 'center',
+        padding: 12,
+      }}
     >
-      {/* ── Header ── */}
-      <div className="text-center px-10 pt-10 pb-6">
-        <p
-          style={{
-            fontFamily: "'Cormorant Garamond', Georgia, serif",
-            fontStyle: 'italic',
-            fontSize: '0.8rem',
-            color: QUILL,
-            letterSpacing: '0.04em',
-            margin: 0,
-          }}
-        >
-          A formal receipt from
-        </p>
-
-        <p
-          style={{
-            fontFamily: "'Cormorant Garamond', Georgia, serif",
-            fontWeight: 600,
-            fontSize: '1.05rem',
-            textTransform: 'uppercase',
-            letterSpacing: '0.18em',
-            color: INK,
-            margin: '4px 0 12px',
-          }}
-        >
-          {clubName}
-        </p>
-
-        {/* Ornament rule */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '10px',
-            maxWidth: '220px',
-            margin: '0 auto 12px',
-          }}
-        >
-          <div style={{ flex: 1, height: '1px', background: INK }} />
-          <span
-            style={{
-              fontFamily: "'Cormorant Garamond', Georgia, serif",
-              fontSize: '1rem',
-              color: CLARET,
-            }}
-          >
+      <div style={{ border: RULE, padding: 6 }}>
+        <div style={{ border: RULE, padding: '18px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <HeritageCrest clubName={clubName} logoUrl={logoUrl} size={64} color={club.ink} />
+          </div>
+          <p style={{ ...DISPLAY, fontSize: 20, margin: '8px 0 0' }}>{clubName}</p>
+          <h2 style={{ ...DISPLAY, fontSize: 40, lineHeight: 1.1, margin: '10px 0 4px' }}>
+            Entry submitted
+          </h2>
+          {registrationNumber && (
+            <p style={{ margin: 0, fontSize: 19 }}>
+              {formatConfirmationNumberLabel(registrationNumber)}
+            </p>
+          )}
+          <p aria-hidden="true" style={{ margin: '4px 0', color: club.ink, fontSize: 13 }}>
             {heritageOrnaments.diamond}
-          </span>
-          <div style={{ flex: 1, height: '1px', background: INK }} />
-        </div>
-
-        <h2
-          style={{
-            fontFamily: "'Cormorant Garamond', Georgia, serif",
-            fontWeight: 500,
-            fontStyle: 'italic',
-            fontSize: '2.2rem',
-            lineHeight: 1.05,
-            color: INK,
-            margin: '0 0 6px',
-          }}
-        >
-          Your entry is <em style={{ color: CLARET, fontStyle: 'italic' }}>submitted</em>.
-        </h2>
-
-        <p
-          style={{
-            fontFamily: "'EB Garamond', Georgia, serif",
-            fontSize: '0.75rem',
-            letterSpacing: '0.22em',
-            textTransform: 'uppercase',
-            color: QUILL,
-            margin: 0,
-          }}
-        >
-          {showName} · {dateRange}
-        </p>
-      </div>
-
-      {/* ── Entry detail card ── */}
-      <div
-        className="mx-8 mb-6"
-        style={{
-          borderTop: `1px solid ${INK}`,
-          borderBottom: `1px solid ${INK}`,
-          padding: '16px 8px',
-        }}
-      >
-        <p
-          style={{
-            fontFamily: "'Cormorant Garamond', Georgia, serif",
-            fontStyle: 'italic',
-            fontSize: '0.8rem',
-            color: CLARET,
-            letterSpacing: '0.06em',
-            margin: '0 0 4px',
-          }}
-        >
-          § {dogs.length > 1 ? 'The Dogs' : 'The Dog'}
-        </p>
-
-        {dogs.map(dog => (
-          <Fragment key={dog.id}>
-            <p
-              style={{
-                fontFamily: "'Cormorant Garamond', Georgia, serif",
-                fontSize: '1.4rem',
-                fontWeight: 500,
-                lineHeight: 1.15,
-                color: INK,
-                margin: '0 0 2px',
-              }}
-            >
-              {dog.registeredName}
-            </p>
-
-            {dog.callName && (
-              <p
-                style={{
-                  fontFamily: "'EB Garamond', Georgia, serif",
-                  fontStyle: 'italic',
-                  fontSize: '0.85rem',
-                  color: QUILL,
-                  margin: '0 0 10px',
-                }}
-              >
-                called &ldquo;{dog.callName}&rdquo;
-              </p>
-            )}
-
-            <p
-              style={{
-                fontFamily: "'EB Garamond', Georgia, serif",
-                fontSize: '0.9rem',
-                color: INK,
-                margin: '0 0 12px',
-              }}
-            >
-              {dog.classSummary}
-            </p>
-          </Fragment>
-        ))}
-
-        {registrationNumber && (
-          <p
-            style={{
-              fontFamily: "'Cormorant Garamond', Georgia, serif",
-              fontStyle: 'italic',
-              fontSize: '0.85rem',
-              color: QUILL,
-              margin: '0 0 6px',
-            }}
-          >
-            {formatConfirmationNumberLabel(registrationNumber)}
           </p>
-        )}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-            flexWrap: 'wrap',
-            columnGap: 16,
-            borderTop: `1px dotted ${QUILL}`,
-            paddingTop: '10px',
-          }}
-        >
-          <span
-            style={{
-              fontFamily: "'Cormorant Garamond', Georgia, serif",
-              fontStyle: 'italic',
-              fontSize: '0.85rem',
-              color: QUILL,
-            }}
-          >
-            {totalLabel}
-          </span>
-          <span
-            style={{
-              fontFamily: "'Cormorant Garamond', Georgia, serif",
-              fontSize: '1.4rem',
-              fontWeight: 500,
-              color: INK,
-            }}
-          >
-            {totalFeesFormatted}
-          </span>
+          <div style={{ fontSize: 17, lineHeight: 1.45 }}>
+            <p style={{ margin: 0 }}>{showName}</p>
+            <p style={{ margin: 0 }}>{dateRange}</p>
+          </div>
+
+          <div style={{ borderTop: RULE, borderBottom: RULE, margin: '14px 0', padding: '12px 0' }}>
+            <p style={label}>{dogs.length > 1 ? 'The dogs' : 'The dog'}</p>
+            {dogs.map(dog => (
+              <Fragment key={dog.id}>
+                <p style={{ ...DISPLAY, fontSize: 25, lineHeight: 1.2, margin: '2px 0 0' }}>
+                  {dog.registeredName}
+                </p>
+                {dog.callName && (
+                  <p style={{ fontStyle: 'italic', margin: 0 }}>&ldquo;{dog.callName}&rdquo;</p>
+                )}
+                <p style={{ fontSize: 17, margin: '8px 0 12px' }}>{dog.classSummary}</p>
+              </Fragment>
+            ))}
+            <p style={label}>{totalLabel}</p>
+            <p style={{ ...DISPLAY, fontWeight: 700, fontSize: 36, margin: 0, color: club.ink }}>
+              {totalFeesFormatted}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {entryBlankActions ?? (
+              <Button
+                onClick={onPrintEntryBlank}
+                disabled={!onPrintEntryBlank}
+                style={{ ...BUTTON, background: club.fill, color: club.onFill, border: 'none' }}
+                className="w-full"
+                aria-label="Print my entry blank"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Print my entry blank
+              </Button>
+            )}
+            {!hideReturnToDashboard && (
+              <Button
+                variant="outline"
+                onClick={() => navigate('/')}
+                style={{ ...BUTTON, background: 'transparent', color: INK, borderColor: INK }}
+                className="w-full"
+                aria-label="Return to dashboard"
+              >
+                Return to dashboard
+              </Button>
+            )}
+          </div>
+
+          {fullConfirmationNote && (
+            <p style={{ margin: '12px 0 0', fontSize: 14, lineHeight: 1.6 }}>
+              {fullConfirmationNote}
+            </p>
+          )}
         </div>
       </div>
-
-      {/* ── CTAs ── */}
-      <div className="px-8 pb-6 flex flex-col gap-3">
-        {entryBlankActions ?? (
-          <Button
-            onClick={onPrintEntryBlank}
-            disabled={!onPrintEntryBlank}
-            style={{
-              background: INK,
-              color: PAPER,
-              fontFamily: "'Cormorant Garamond', Georgia, serif",
-              fontStyle: 'italic',
-              letterSpacing: '0.06em',
-              border: 'none',
-            }}
-            className="w-full"
-            aria-label="Print my entry blank"
-          >
-            <Download className="mr-2 h-4 w-4" />
-            Print my entry blank
-          </Button>
-        )}
-
-        {!hideReturnToDashboard && (
-          <Button
-            variant="outline"
-            onClick={() => navigate('/')}
-            style={{
-              fontFamily: "'Cormorant Garamond', Georgia, serif",
-              fontStyle: 'italic',
-              color: INK,
-              borderColor: INK,
-              letterSpacing: '0.04em',
-            }}
-            className="w-full"
-            aria-label="Return to dashboard"
-          >
-            Return to dashboard
-          </Button>
-        )}
-      </div>
-
-      {/* ── Caption ── */}
-      {fullConfirmationNote && (
-        <p
-          className="text-center px-8 pb-8"
-          style={{
-            fontFamily: "'Cormorant Garamond', Georgia, serif",
-            fontStyle: 'italic',
-            fontSize: '0.8rem',
-            color: QUILL,
-            lineHeight: 1.6,
-          }}
-        >
-          {fullConfirmationNote}
-        </p>
-      )}
     </div>
   );
 }

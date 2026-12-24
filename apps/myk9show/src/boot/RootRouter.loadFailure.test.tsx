@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Link } from 'react-router-dom';
 import { RootRouter } from './RootRouter';
 
+const loadRouter = () => import('../router');
+
 const recovery = vi.hoisted(() => ({ recoverFromChunkLoadError: vi.fn(() => false) }));
 vi.mock('@/utils/chunkLoadRecovery', () => recovery);
 
@@ -40,7 +42,7 @@ describe('RootRouter when the app file cannot be fetched', () => {
   });
 
   it('leaves a guest on the landing page alone: no reload, no error', async () => {
-    render(<RootRouter guestBoot onRouter={vi.fn()} />);
+    render(<RootRouter loadRouter={loadRouter} guestBoot onRouter={vi.fn()} />);
     await act(() => vi.advanceTimersByTimeAsync(ONE_ATTEMPT_MS));
 
     expect(screen.getByText('light landing page')).toBeInTheDocument();
@@ -50,7 +52,7 @@ describe('RootRouter when the app file cannot be fetched', () => {
   });
 
   it('tries again when the guest leaves the landing page, and only then reports', async () => {
-    render(<RootRouter guestBoot onRouter={vi.fn()} />);
+    render(<RootRouter loadRouter={loadRouter} guestBoot onRouter={vi.fn()} />);
     await act(() => vi.advanceTimersByTimeAsync(ONE_ATTEMPT_MS));
 
     fireEvent.click(screen.getByRole('link', { name: 'Sign in' }));
@@ -63,7 +65,7 @@ describe('RootRouter when the app file cannot be fetched', () => {
   it('reports to a visitor whose page is the app itself', async () => {
     // A sign-in return: the query and fragment carry tokens and must never reach the log.
     window.history.replaceState({}, '', '/auth/callback?code=secret-code#access_token=secret');
-    render(<RootRouter guestBoot={false} onRouter={vi.fn()} />);
+    render(<RootRouter loadRouter={loadRouter} guestBoot={false} onRouter={vi.fn()} />);
     await act(() => vi.advanceTimersByTimeAsync(ONE_ATTEMPT_MS));
 
     expect(logging.logger.error).toHaveBeenCalledWith(

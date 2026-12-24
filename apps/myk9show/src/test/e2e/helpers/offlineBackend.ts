@@ -55,6 +55,15 @@ export async function reportOffline(context: BrowserContext): Promise<void> {
   });
 }
 
+export function offlineReadyStatus(page: Page): Locator {
+  // Ringside draws the full line; the show header draws the quiet "Saved" (MYK9-3428).
+  return page
+    .getByRole('status')
+    .filter({ hasText: /offline ready|offline copy: saved/i })
+    .or(page.locator('[data-offline-saved]'))
+    .first();
+}
+
 /**
  * The readiness badge reads "Offline copy: saved on this device". On failure, name the signals the
  * not-ready badge reports as missing (MYK9-766: it once flipped back to not
@@ -65,10 +74,7 @@ export async function expectOfflineReady(page: Page, timeout: number, primeWhenN
   // Reads that never wait: an auto-waiting read of an absent badge would hold
   // a poll iteration for the whole action timeout, missing a ready badge that
   // appears meanwhile and losing the diagnosis.
-  const ready = page
-    .getByRole('status')
-    .filter({ hasText: /offline ready|offline copy: saved/i })
-    .first();
+  const ready = offlineReadyStatus(page);
   const notReady = page.locator('[data-offline-missing]');
   await expect
     .poll(

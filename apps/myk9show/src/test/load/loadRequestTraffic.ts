@@ -232,11 +232,13 @@ function spread(values: readonly number[]): string {
   return `${nearestRank(values, 0.5)} / ${nearestRank(values, 0.95)} / ${Math.max(...values)}`;
 }
 
-const TOP_ENDPOINTS = 12;
-
 /** Markdown for the evidence report. Always present, with what is and is not measured. */
-export function renderRequestTraffic(traffic: RequestTrafficObservation | undefined): string {
-  if (!traffic) return '- Browser request traffic: missing (no shard recorded it)';
+export function renderRequestTraffic(
+  traffic: RequestTrafficObservation | undefined,
+  collapseEndpoints = false
+): string {
+  if (!traffic)
+    return '- Browser request traffic: missing (one or more shards unavailable). Device, endpoint, preflight, in-flight and cancellation counts are unavailable.';
   const devices = traffic.devices;
   const apiTotal = devices.reduce((sum, device) => sum + device.apiRequests, 0);
   const fleetPeak = Math.max(0, ...Object.values(traffic.inFlightBySecond));
@@ -249,30 +251,14 @@ export function renderRequestTraffic(traffic: RequestTrafficObservation | undefi
     `- Peak in-flight API requests per device, median / p95 / max: ${spread(devices.map(d => d.maxInFlight))}`,
     `- Peak in-flight API requests across all browsers in one second: at most ${fleetPeak} (upper bound: per-shard peaks within the same second are summed; API readers are not included)`,
     `- Browser cancellations by reason: ${cancels.length === 0 ? 'none' : cancels.map(([reason, count]) => `${reason} ${count}`).join('; ')}`,
-    '- Not measured here (read from Supabase logs after the run): server 504s, statement cancellations, connection-acquisition failures, requests waiting for a pooled connection',
     '',
+    ...(collapseEndpoints ? ['<details><summary>Requests by endpoint</summary>', ''] : []),
     '| Endpoint | Requests | Share |',
     '| --- | --- | --- |',
-    ...endpoints
-      .slice(0, TOP_ENDPOINTS)
-      .map(
-        ([name, count]) =>
-          `| ${name} | ${count} | ${apiTotal > 0 ? Math.round((count / apiTotal) * 1000) / 10 : 0}% |`
-      ),
+    ...endpoints.map(
+      ([name, count]) =>
+        `| ${name} | ${count} | ${apiTotal > 0 ? Math.round((count / apiTotal) * 1000) / 10 : 0}% |`
+    ),
+    ...(collapseEndpoints ? ['', '</details>'] : []),
   ].join('\n');
-}
-
-/** Step-summary rows for the request budget and concurrency, or one row saying it is missing. */
-export function requestTrafficSummaryRows(
-  traffic: RequestTrafficObservation | undefined
-): string[] {
-  if (!traffic)
-    return ['| Browser API requests per device, first minute / peak in flight | missing |'];
-  const firstMinute = traffic.devices.map(device => device.firstMinuteApiRequests);
-  const inFlight = traffic.devices.map(device => device.maxInFlight);
-  const fleetPeak = Math.max(0, ...Object.values(traffic.inFlightBySecond));
-  return [
-    `| API requests in a device's first minute, median / p95 / max | ${spread(firstMinute)} |`,
-    `| In-flight API requests, per device p95 / all browsers peak (upper bound) | ${inFlight.length > 0 ? nearestRank(inFlight, 0.95) : 'n/a'} / ${fleetPeak} |`,
-  ];
 }

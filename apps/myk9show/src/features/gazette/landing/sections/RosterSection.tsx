@@ -15,23 +15,15 @@ interface RosterSectionProps {
   entryLimit: number | null;
   journeySteps: GazetteJourneyStep[];
   timezone: string;
-  volumeRoman: string;
   /** The show has happened: the heading reads "Final roster" instead of "Roster filling". */
   pastShow?: boolean | undefined;
 }
 
-/**
- * Section D · Roster. Big tabular Playfair count, italic-brown denominator,
- * and a 4px-tall capacity bar that animates from 0 → percent over 1.4s.
- * The bar uses the same gz-capacity-bar + .in pattern as Heritage so the
- * scroll-revealed transition is consistent.
- */
 export function RosterSection({
   entryCount,
   entryLimit,
   journeySteps,
   timezone,
-  volumeRoman,
   pastShow,
 }: RosterSectionProps) {
   const showFull = useShowFull();
@@ -46,11 +38,6 @@ export function RosterSection({
       style={{ borderColor: 'var(--gz-ink)' }}
     >
       <GazetteSectionHead
-        sectionLetter="D"
-        pageRuleTitle="ROSTER"
-        page={4}
-        volume={volumeRoman}
-        kicker="As reported"
         title={
           pastShow ? (
             <>{FINAL_ROSTER_TITLE}</>
@@ -137,14 +124,7 @@ export function RosterSection({
                   opacity: step.status === 'done' ? 0.55 : 1,
                 }}
               >
-                <span
-                  className="w-16 shrink-0 text-right text-[10.5px] uppercase tabular-nums"
-                  style={{
-                    color: 'var(--gz-brown)',
-                    letterSpacing: '0.18em',
-                    fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
-                  }}
-                >
+                <span className="gz-label w-16 shrink-0 text-right tabular-nums">
                   {step.date ? formatJourneyDate(step.date, timezone) : '—'}
                 </span>
                 <span

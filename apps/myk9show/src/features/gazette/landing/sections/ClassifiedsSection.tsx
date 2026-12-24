@@ -7,23 +7,13 @@ interface ClassifiedsSectionProps {
   hospitalityNotes: string | null;
   awardsDescription: string | null;
   houseRulesNotes: string | null;
-  volumeRoman: string;
 }
 
-/**
- * Section F · Classifieds — a 3-column grid of bordered cards covering
- * lodging, vet, hospitality, awards. Each card renders via the shared
- * <GazetteClassifiedBox> primitive.
- *
- * Returns null if absolutely nothing to advertise — Gazette would rather
- * skip the section than print empty boxes.
- */
 export function ClassifiedsSection({
   accommodations,
   hospitalityNotes,
   awardsDescription,
   houseRulesNotes,
-  volumeRoman,
 }: ClassifiedsSectionProps) {
   const cards: Array<{
     key: string;
@@ -36,7 +26,7 @@ export function ClassifiedsSection({
   accommodations.forEach((a, i) => {
     cards.push({
       key: `accom-${i}`,
-      category: a.meta ?? a.type ?? 'LISTING',
+      category: a.type ?? 'Listing',
       title: a.name,
       body: (
         <>
@@ -51,34 +41,34 @@ export function ClassifiedsSection({
   if (hospitalityNotes) {
     cards.push({
       key: 'hospitality',
-      category: 'VICTUALS · ON SITE',
+      category: 'On site',
       title: 'Hospitality',
       body: hospitalityNotes,
-      meta: 'COMPLIMENTARY',
+      meta: null,
     });
   }
 
   if (awardsDescription) {
     cards.push({
       key: 'awards',
-      category: 'AWARDS',
+      category: 'Awards',
       title: (
         <>
           Ribbons <em>&amp; trophies</em>
         </>
       ),
       body: awardsDescription,
-      meta: 'PRESENTED END OF DAY',
+      meta: null,
     });
   }
 
   if (houseRulesNotes) {
     cards.push({
       key: 'house-rules',
-      category: 'HOUSE RULES',
+      category: 'House rules',
       title: 'Know before you go',
       body: houseRulesNotes,
-      meta: 'SITE GUIDANCE',
+      meta: null,
     });
   }
 
@@ -91,11 +81,6 @@ export function ClassifiedsSection({
       style={{ borderColor: 'var(--gz-ink)' }}
     >
       <GazetteSectionHead
-        sectionLetter="F"
-        pageRuleTitle="CLASSIFIEDS"
-        page={6}
-        volume={volumeRoman}
-        kicker="Classified advertisements"
         title={
           <>
             Lodging, <em>victuals &amp; vet</em>

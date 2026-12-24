@@ -7,14 +7,16 @@
  * person the server would refuse, and the save failed with "Permission denied" (MYK9-1134).
  *
  * The person counterpart of `useCanEditDog`, and decided the same way
- * (`canEditFromCheck`): fail open only before the server has answered. The caller passes
- * `knownAllowed` when it can decide locally (the viewer's own record, a site admin, a
- * person created in this flow), so those viewers never wait on the network.
+ * (`canEditFromCheck`): fail open only before the server has answered. The viewer's own
+ * record and a site admin are decided here, so no caller can forget them and they never
+ * wait on the network. A caller passes `madeHere` for a person created in its own flow.
  */
 import { useQuery } from '@tanstack/react-query';
 import { withTimeout } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
 import { queryKeys } from '@/lib/queryClient';
+import { useAuthContext } from '@/hooks/useAuthContext';
+import type { User } from '@/types/dog-types';
 import { canEditFromCheck } from './useCanEditDog';
 
 /** A stalled venue connection must not hold up an edit for longer than this. */
@@ -31,13 +33,21 @@ async function fetchCanEditPerson(personId: string): Promise<boolean | null> {
   return typeof data === 'boolean' ? data : null;
 }
 
-export function useCanEditPerson(personId: string, knownAllowed: boolean): boolean {
+export function useCanEditPerson(person: Pick<User, 'id' | 'user_id'>, madeHere = false): boolean {
+  const { user, hasPermission } = useAuthContext();
+  const personId = person.id;
+  const isSelf = Boolean(user) && (user?.id === person.user_id || user?.id === personId);
+  const knownAllowed = madeHere || isSelf || hasPermission('admin:manage');
   const query = useQuery({
-    queryKey: queryKeys.users.canEdit(personId),
+    // The answer depends on whether the record has a sign-in, so claiming it asks again.
+    queryKey: [...queryKeys.users.canEdit(personId), person.user_id ?? null],
     queryFn: () => fetchCanEditPerson(personId),
     enabled: !knownAllowed && Boolean(personId),
     staleTime: 60_000,
     retry: false,
   });
+  // MYK9-3437: someone else's signed-in record is closed unless the server says otherwise,
+  // so it is not offered while the check is unanswered (offline included).
+  if (person.user_id && !knownAllowed) return query.data === true;
   return canEditFromCheck({ knownAllowed, data: query.data });
 }

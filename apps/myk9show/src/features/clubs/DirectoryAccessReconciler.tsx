@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useDirectoryAccess } from './directoryWaitsForApproval';
+import { useAuthContext } from '@/hooks/useAuthContext';
+import { deviceDirectoryAccess, useDirectoryAccess } from './directoryWaitsForApproval';
 import {
   applyDirectoryAccessChange,
   planDirectoryAccessChange,
@@ -45,12 +46,14 @@ async function loadRefreshers(): Promise<DirectoryRefreshers> {
 }
 
 /**
- * MYK9-3411: keeps this device's saved people and dogs in line with the server's
- * answer to "may this staff member read the shared directory?" once the club is
- * approved (see directoryAccessReconcile.ts). Renders nothing; mount once inside AuthProvider and the query client.
+ * MYK9-3411: keeps this device's saved people and dogs in line with whether this
+ * account may read the shared directory: the club gets approved, or (MYK9-3418) an
+ * exhibitor becomes staff (see directoryAccessReconcile.ts). Renders nothing; mount once inside AuthProvider and the query client.
  */
 export function DirectoryAccessReconciler(): null {
-  const { userId, canRead } = useDirectoryAccess();
+  const { userWithRoles } = useAuthContext();
+  const { userId, canRead: staffAnswer } = useDirectoryAccess();
+  const canRead = deviceDirectoryAccess(userWithRoles?.roles, staffAnswer);
   const queryClient = useQueryClient();
 
   useEffect(() => {

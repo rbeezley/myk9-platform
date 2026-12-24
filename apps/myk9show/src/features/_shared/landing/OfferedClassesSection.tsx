@@ -1,32 +1,12 @@
 import { Fragment, useEffect, useRef, type CSSProperties } from 'react';
 import type { Show } from '@/types/show-types';
-import { buildOfferedClasses, OFFERED_CLASSES_ANCHOR, type OfferedLevel } from './offeredClasses';
+import {
+  buildOfferedClasses,
+  formatTrialDay,
+  OFFERED_CLASSES_ANCHOR,
+  type OfferedLevel,
+} from './offeredClasses';
 import { usePublicShowFullness, type PublicClassState } from './publicFullness';
-import { resolveDisplayDate } from './calendarDate';
-
-/**
- * Weekday + short date, e.g. "Sun, Oct 25".
- *
- * Routed through `resolveDisplayDate` rather than `new Date(iso)` on purpose:
- * these columns are `timestamptz` holding midnight UTC for what is really a
- * calendar day, so naive formatting renders the previous day everywhere behind
- * UTC. All eight landings shipped that bug once already; the rule lives in
- * `calendarDate.ts` and this reuses it instead of adding a ninth copy.
- */
-function formatTrialDay(iso: string | null): string | null {
-  if (!iso) return null;
-  try {
-    const { date } = resolveDisplayDate(iso);
-    if (Number.isNaN(date.getTime())) return null;
-    return date.toLocaleDateString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
-  } catch {
-    return null;
-  }
-}
 
 const STATE_LABEL: Record<PublicClassState, string> = {
   full: 'Full',

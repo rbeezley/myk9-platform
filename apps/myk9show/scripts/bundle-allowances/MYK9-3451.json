@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3451",
+  "kb": 24,
+  "reason": "Splitting the files that name pages away from shared code adds a few small files and their service worker entries; it is what stops a deploy re-downloading most of the app."
+}

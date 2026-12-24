@@ -22,14 +22,14 @@ describe('Gazette entry CTA gating', () => {
   describe('StickyNav', () => {
     it('renders the Enter link when canEnterOnline is omitted (default true)', () => {
       render(<StickyNav {...STICKY_PROPS} />);
-      const link = screen.getByRole('link', { name: /^enter$/i });
+      const link = screen.getByRole('link', { name: /^enter this show$/i });
       expect(link).toBeInTheDocument();
       expect(link).toHaveAttribute('href', '/shows/show-1/register');
     });
 
     it('renders the Enter link when canEnterOnline is true', () => {
       render(<StickyNav {...STICKY_PROPS} canEnterOnline />);
-      expect(screen.getByRole('link', { name: /^enter$/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^enter this show$/i })).toBeInTheDocument();
     });
 
     it('replaces the Enter link with a "Classes pending" fallback when canEnterOnline is false', () => {
@@ -38,13 +38,13 @@ describe('Gazette entry CTA gating', () => {
           <StickyNav {...STICKY_PROPS} canEnterOnline={false} />
         </PendingEntryCopyProvider>
       );
-      expect(screen.queryByRole('link', { name: /^enter$/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /^enter this show$/i })).not.toBeInTheDocument();
       expect(screen.getByText(/classes pending/i)).toBeInTheDocument();
     });
 
     it('shows closed-entry copy when entries are closed', () => {
       render(<StickyNav {...STICKY_PROPS} canEnterOnline={false} entryClosed />);
-      expect(screen.queryByRole('link', { name: /^enter$/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /^enter this show$/i })).not.toBeInTheDocument();
       expect(screen.getByText(/entries closed/i)).toBeInTheDocument();
       expect(screen.queryByText(/classes pending/i)).not.toBeInTheDocument();
     });

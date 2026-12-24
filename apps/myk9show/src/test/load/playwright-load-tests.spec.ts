@@ -91,8 +91,10 @@ test('G9 Normal show-day load', async ({ browser }, testInfo) => {
   }
 
   const observation = result.observation;
-  const evaluation = evaluateLoadResult(scenario, observation);
+  const { startMode } = result;
+  const evaluation = evaluateLoadResult(scenario, observation, startMode);
   const evidence = buildLoadEvidence({
+    startMode,
     target,
     scenario,
     observation,

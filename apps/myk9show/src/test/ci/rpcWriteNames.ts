@@ -113,6 +113,7 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   'submit_club_membership_request',
   'submit_role_request',
   'submit_show_entries',
+  'undo_entry_draw',
   'unfollow_club',
   'unfollow_club_by_token',
   'unpublish_premium',

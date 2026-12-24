@@ -28,6 +28,8 @@ const SAME_TAB_ALLOWLIST: Record<string, string> = {
     "Reached only through UserEditPanel (the wizard's add-person form); the Support tab needs an existing person and a site admin, so the wizard never renders it.",
   'features/support/personSummary/SummarySection.tsx':
     'Same as PersonSummary: only the site admin Support tab of an existing person draws it.',
+  'features/support/personSummary/PersonWaitlist.tsx':
+    'Same as PersonSummary: a section of the site admin Support tab, never drawn in the wizard.',
   'components/ui/DelightfulError.tsx':
     'Full-page error fallback ("Go home"): the wizard has already failed, so leaving it is the point.',
 };

@@ -8,7 +8,7 @@
  *
  * Some styles need props beyond the base HeritageEntryReceivedProps:
  *   - Banner: per-club `brandColor` (from `shows.brand_color`)
- *   - Monogram: the show's accent color and club logo
+ *   - Monogram and Heritage: the show's accent color and club logo
  *
  * Rather than have those leak into the base prop shape, each registry
  * entry is a render function that receives the base props *plus* an
@@ -32,10 +32,10 @@ import { PosterEntryReceived } from '@/features/poster/wizard/PosterEntryReceive
 export interface StyledReceiptExtras {
   /** Per-club brand color hex (e.g. "#0d4d4f"). Used by Banner. */
   brandColor: string | null;
-  /** The show's accent color and club logo. Used by Monogram, Poster, Magazine and Field Guide. */
+  /** The show's accent color and club logo. Used by Monogram, Heritage, Gazette, Poster, Magazine and Field Guide. */
   accentColor?: string | null | undefined;
   logoUrl?: string | null | undefined;
-  /** "City, ST" where the show is held. Used by Field Guide. */
+  /** "City, ST" where the show is held. Used by Field Guide and Gazette. */
   place?: string | null | undefined;
 }
 
@@ -45,7 +45,9 @@ type StyledReceiptRenderer = (
 ) => ReactElement;
 
 export const STYLED_RECEIPT_BY_STYLE: Record<ShowStyle, StyledReceiptRenderer> = {
-  heritage: base => <HeritageEntryReceived {...base} />,
+  heritage: (base, extras) => (
+    <HeritageEntryReceived {...base} accentColor={extras.accentColor} logoUrl={extras.logoUrl} />
+  ),
   headline: base => <HeadlineEntryReceived {...base} />,
   monogram: (base, extras) => (
     <MonogramEntryReceived {...base} accentColor={extras.accentColor} logoUrl={extras.logoUrl} />
@@ -61,7 +63,14 @@ export const STYLED_RECEIPT_BY_STYLE: Record<ShowStyle, StyledReceiptRenderer> =
       place={extras.place}
     />
   ),
-  gazette: base => <GazetteEntryReceived {...base} />,
+  gazette: (base, extras) => (
+    <GazetteEntryReceived
+      {...base}
+      accentColor={extras.accentColor}
+      logoUrl={extras.logoUrl}
+      place={extras.place}
+    />
+  ),
   magazine: (base, extras) => <MagazineEntryReceived {...base} logoUrl={extras.logoUrl} />,
   poster: (base, extras) => (
     <PosterEntryReceived {...base} accentColor={extras.accentColor} logoUrl={extras.logoUrl} />

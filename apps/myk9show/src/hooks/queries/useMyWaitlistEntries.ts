@@ -231,7 +231,7 @@ export function useMyWaitlistEntries(
 
   const entries = query.data ?? NO_ENTRIES;
   const focusedOffer = focusedOfferQuery.data;
-  // Memoised because WaitListSection runs an effect over this array that can
+  // Memoised because useWaitlistActions runs an effect over this array that can
   // call back into a refetch. An unstable identity turned that into a loop:
   // refetch -> new array -> effect re-fires -> refetch. The trigger is real —
   // returning from Stripe with `?waitlistOffer=<id>` for an offer that has

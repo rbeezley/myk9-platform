@@ -45,16 +45,6 @@ export function dogLineClassName(cls: Pick<LineClass, 'name' | 'when'>): string 
   return cls.when ? `${cls.name} (${cls.when})` : cls.name;
 }
 
-/** The line's classes as one comma list: "Container Novice A, Interior Novice A (withdrawn)". */
-export function dogLineClassText(line: Pick<MyShowDogLine, 'classes'>): string {
-  return line.classes
-    .map(cls => {
-      const notes = dogLineClassNotes(cls);
-      return notes ? `${cls.name} (${notes})` : cls.name;
-    })
-    .join(', ');
-}
-
 /**
  * The word a class says for itself, or `undefined` for an ordinary entered class. On a finished
  * show an unresolved entry is "review incomplete", as the dog's status says.

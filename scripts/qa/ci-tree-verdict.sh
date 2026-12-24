@@ -47,8 +47,7 @@ tree="$(gh api "repos/$repo/git/commits/$sha" --jq .tree.sha)" ||
 [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || answer false "tree '$tree' of $sha is not a 40-character SHA"
 
 # b. Exactly one merged PR, whose merge commit is this one, into main, from
-# this repository (a fork's PR run skips the migration version guard and the
-# types drift check, so a fork PR never counts).
+# this repository (a fork's PR run is not ours to reuse).
 pulls="$(gh api "repos/$repo/commits/$sha/pulls")" ||
   answer false "GitHub query for the pull requests of $sha failed"
 pr_count="$(jq 'if type == "array" then length else -1 end' <<<"$pulls")" ||
@@ -71,8 +70,8 @@ pr="$(jq -r --arg sha "$sha" --arg repo "$repo" '
   answer false "the pull request is not a merged same-repository PR into main whose merge commit is $sha"
 read -r pr_number head_sha head_ref <<<"$pr"
 
-# b2. Migrations always rerun: the migration version guard reads the live
-# database, so a PR run's old answer cannot stand in for it. A truncated file
+# b2. Migrations always rerun: the migration version guard compares against the
+# refs as they are now, so a PR run's old answer cannot stand in for it. A truncated file
 # list (the API caps it at 300) is a doubt.
 commit_json="$(gh api "repos/$repo/commits/$sha")" ||
   answer false "GitHub query for the changed files of $sha failed"
@@ -86,7 +85,7 @@ read -r file_count migration_count <<<"$file_info"
   answer false "changed files of $sha could not be read"
 ((file_count < 300)) || answer false "$sha lists $file_count files; the list may be truncated"
 ((migration_count == 0)) ||
-  answer false "$sha touches supabase/migrations; the migration guard reads live state"
+  answer false "$sha touches supabase/migrations; the migration guard reads current refs"
 
 # c. The LATEST CI run of the PR head, and only that one. An older green run
 # must never stand in for a newer one that failed, was cancelled or is still

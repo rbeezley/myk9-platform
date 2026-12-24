@@ -232,7 +232,7 @@ describe('ci-tree-verdict.sh: may a main push run skip its jobs?', () => {
     ).toBe(FALSE);
   });
 
-  it('says false when the commit touches supabase/migrations (the guard reads live state)', () => {
+  it('says false when the commit touches supabase/migrations (the guard reads current refs)', () => {
     const files = { files: [{ filename: 'supabase/migrations/20261128174500_x.sql' }] };
     const r = run({ ...happy(), files: { body: files } });
     expect(r.output).toBe(FALSE);

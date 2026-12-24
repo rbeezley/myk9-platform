@@ -83,8 +83,15 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   const mobileOpen = controlledMobileOpen !== undefined ? controlledMobileOpen : internalMobileOpen;
   const setMobileOpen = onMobileOpenChange || setInternalMobileOpen;
 
+  // The floor is less the banner spacers above this wrapper, or the page outgrows the window by
+  // their height (MYK9-3491).
   return (
-    <div className={cn('flex min-h-screen bg-background', className)}>
+    <div
+      className={cn(
+        'flex min-h-[calc(100dvh-var(--pwa-banner-height,0px))] bg-background',
+        className
+      )}
+    >
       {/* Mobile sidebar overlay - positioned below header */}
       {mobileOpen && (
         <div

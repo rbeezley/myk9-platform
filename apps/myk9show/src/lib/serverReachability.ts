@@ -7,6 +7,7 @@
  * answers, and the flag clears. No background traffic in the normal case.
  */
 import { useSyncExternalStore } from 'react';
+import { timeoutSignal } from '@/lib/abortSignals';
 
 /** Short first retry so one dropped request does not lock the controls for long. */
 export const REACHABILITY_FIRST_PROBE_MS = 2_000;
@@ -35,14 +36,6 @@ function setReachable(next: boolean) {
  */
 export function isTransportFailure(result: { status?: number | null }): boolean {
   return result.status === 0;
-}
-
-/** `AbortSignal.timeout` arrived in Safari 16; the build still targets Safari 14.1. */
-export function timeoutSignal(ms: number): AbortSignal {
-  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
-  const controller = new AbortController();
-  setTimeout(() => controller.abort(new DOMException('signal timed out', 'TimeoutError')), ms);
-  return controller.signal;
 }
 
 /**

@@ -16,6 +16,7 @@ import { SELECTED_SHOW_PARAM } from '@/pages/MyEntriesPage/modules/myShowSection
 import { toLocalDate } from '@/utils/date-format';
 import OverviewHeading from './OverviewHeading';
 import { coOwnerEntriesNote } from './coOwnerEntries';
+import { describeSchedule } from './nextShowSchedule';
 import { useDogSectionHref } from './useDogDetailsNavigation';
 
 interface NextShowSectionProps {
@@ -69,12 +70,8 @@ function ShowCard({
   const severalDays = new Set(entries.map(getEntryDisplayDate)).size > 1;
   const rows = entries.map(entry => ({
     id: entry.id,
-    className: [
-      severalDays ? formatActivityDate(getEntryDisplayDate(entry))?.monthDay : null,
-      entry.class?.name ?? 'Unknown class',
-    ]
-      .filter(Boolean)
-      .join(' '),
+    date: getEntryDisplayDate(entry),
+    className: entry.class?.name ?? 'Unknown class',
     // One composed status line in the viewer's voice, never the raw enum.
     status: deriveEntryPresentation(
       {
@@ -108,16 +105,20 @@ function ShowCard({
         )}
         {sameStatus ? (
           <>
-            <p className="text-sm text-muted-foreground">
-              {rows.map(row => row.className).join(', ')}
-            </p>
+            {describeSchedule(rows).map(line => (
+              <p key={line} className="text-sm text-muted-foreground">
+                {line}
+              </p>
+            ))}
             <p className="text-sm font-semibold">{rows[0].status}</p>
           </>
         ) : (
           <ul>
             {rows.map(row => (
               <li key={row.id} className="text-sm">
-                <span className="text-muted-foreground">{row.className}: </span>
+                <span className="text-muted-foreground">
+                  {severalDays && formatActivityDate(row.date)?.monthDay} {row.className}:{' '}
+                </span>
                 <span className="font-semibold">{row.status}</span>
               </li>
             ))}

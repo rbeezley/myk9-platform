@@ -858,6 +858,104 @@ BEGIN
 END;
 $$;
 
+-- ---------------------------------------------------------------------------
+-- 13. MYK9-3440 (migration 20261224074500): the four run stamps follow the
+--     class time release. Every time field here is on manual release.
+-- ---------------------------------------------------------------------------
+UPDATE public.show_visibility_settings SET results_private = false
+WHERE show_id = '00000000-0000-0000-0000-000000969002';
+UPDATE public.exhibitor_profiles SET results_public = true
+WHERE auth_user_id = '00000000-0000-0000-0000-000000969114';
+UPDATE public.classes SET results_released_at = NULL
+WHERE id = '00000000-0000-0000-0000-000000969004';
+UPDATE public.entries SET
+  ring_entry_time = '2026-10-04 15:00:00+00', scoring_started_at = '2026-10-04 15:00:05+00',
+  scoring_completed_at = '2026-10-04 15:00:35+00', ring_exit_time = '2026-10-04 15:00:40+00'
+WHERE class_id = '00000000-0000-0000-0000-000000969004';
+
+-- How many of the four stamps one account reads on X's entry (969042).
+CREATE FUNCTION pg_temp.stamps_read(p_view text, p_auth uuid, p_app_metadata jsonb DEFAULT '{}'::jsonb)
+RETURNS integer LANGUAGE plpgsql AS $$
+DECLARE
+  n integer;
+BEGIN
+  PERFORM pg_temp.act_as(p_auth, p_app_metadata);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  EXECUTE format(
+    'SELECT num_nonnulls(ring_entry_time, ring_exit_time, scoring_started_at, scoring_completed_at)
+     FROM public.%I WHERE id = %L', p_view, '00000000-0000-0000-0000-000000969042')
+  INTO n;
+  EXECUTE 'RESET ROLE';
+  RETURN n;
+END;
+$$;
+
+DO $$
+DECLARE
+  v text;
+  viewer record;
+  got integer;
+BEGIN
+  FOREACH v IN ARRAY ARRAY['view_authenticated_entry_results',
+                           'view_authenticated_entry_results_replication'] LOOP
+    -- Before release: exhibitors read none, the entry's own included.
+    FOR viewer IN
+      SELECT * FROM (VALUES
+        ('own entry', '00000000-0000-0000-0000-000000969114'::uuid),
+        ('another exhibitor', '00000000-0000-0000-0000-000000969113'::uuid)
+      ) AS x(label, auth_id)
+    LOOP
+      got := pg_temp.stamps_read(v, viewer.auth_id);
+      IF got IS DISTINCT FROM 0 THEN
+        RAISE EXCEPTION 'FAIL 13 % on %: want 0 stamps before release, got %', viewer.label, v, got;
+      END IF;
+    END LOOP;
+    -- Before release: show staff read all four.
+    FOR viewer IN
+      SELECT * FROM (VALUES
+        ('secretary', '00000000-0000-0000-0000-000000969117'::uuid),
+        ('club admin', '00000000-0000-0000-0000-000000969121'::uuid),
+        ('class judge', '00000000-0000-0000-0000-000000969118'::uuid),
+        ('steward', '00000000-0000-0000-0000-000000969119'::uuid),
+        ('site admin', '00000000-0000-0000-0000-000000969120'::uuid)
+      ) AS x(label, auth_id)
+    LOOP
+      got := pg_temp.stamps_read(v, viewer.auth_id);
+      IF got IS DISTINCT FROM 4 THEN
+        RAISE EXCEPTION 'FAIL 13 % on %: want 4 stamps, got %', viewer.label, v, got;
+      END IF;
+    END LOOP;
+    got := pg_temp.stamps_read(v, '00000000-0000-0000-0000-000000969199',
+      jsonb_build_object('kind', 'ringside_passcode',
+                         'show_id', '00000000-0000-0000-0000-000000969002',
+                         'ringside_role', 'steward',
+                         'passcode_generation', '2026-10-04T15:00:00+00:00'));
+    IF got IS DISTINCT FROM 4 THEN
+      RAISE EXCEPTION 'FAIL 13 ringside steward session on %: want 4 stamps, got %', v, got;
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'PASS 13a before release only show staff read the run stamps';
+END;
+$$;
+
+UPDATE public.classes SET results_released_at = now()
+WHERE id = '00000000-0000-0000-0000-000000969004';
+
+DO $$
+DECLARE
+  v text;
+BEGIN
+  FOREACH v IN ARRAY ARRAY['view_authenticated_entry_results',
+                           'view_authenticated_entry_results_replication'] LOOP
+    IF pg_temp.stamps_read(v, '00000000-0000-0000-0000-000000969114') IS DISTINCT FROM 4
+       OR pg_temp.stamps_read(v, '00000000-0000-0000-0000-000000969113') IS DISTINCT FROM 4 THEN
+      RAISE EXCEPTION 'FAIL 13 an exhibitor cannot read the run stamps after release on %', v;
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'PASS 13b after release exhibitors read the run stamps';
+END;
+$$;
+
 -- Views kept their owner-run reloptions (CREATE OR REPLACE resets them).
 DO $$
 BEGIN

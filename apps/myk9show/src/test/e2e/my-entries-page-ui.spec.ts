@@ -143,7 +143,7 @@ test.describe('My Shows Page - No filter strip (MYK9-3433)', () => {
   test('an old ?tab= / ?status= link opens the whole page, not a narrowed one', async ({
     page,
   }) => {
-    await navigateToMyShows(page, '?tab=completed&status=accepted');
+    await navigateToMyShows(page, '?tab=completed&status=pending');
     await expect(filterRows(page)).toHaveCount(0);
     // Both upcoming shows are listed, and the finished one sits in Past shows: nothing narrowed.
     const list = page.getByTestId('entries-filter-section');

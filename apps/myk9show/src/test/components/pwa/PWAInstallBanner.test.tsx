@@ -36,7 +36,6 @@ describe('PWAInstallBanner', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
     document.documentElement.style.removeProperty(HEIGHT_VAR);
   });
 
@@ -51,29 +50,6 @@ describe('PWAInstallBanner', () => {
 
     expect(screen.getByText('Install myK9Show')).toBeInTheDocument();
     expect(publishedHeight()).toBe('96px');
-  });
-
-  // Rotating the phone or enlarging text re-wraps the banner after it mounts.
-  it('publishes the new height when the banner is resized', () => {
-    let resize = () => {};
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        constructor(callback: () => void) {
-          resize = callback;
-        }
-        observe() {}
-        disconnect() {}
-      }
-    );
-    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(78);
-    mockUsePWAInstall.mockReturnValue(makeReturn({ canInstall: true }));
-    render(<PWAInstallBanner />);
-
-    height.mockReturnValue(126);
-    resize();
-
-    expect(publishedHeight()).toBe('126px');
   });
 
   it('gives the space back when dismissed while still mounted', () => {

@@ -103,25 +103,42 @@ test.describe('sign-in fits one screen', () => {
   }
 });
 
-// A touch phone: finger-sized buttons make the banner taller than on a desktop, and 320px is
-// where its words wrap. The header must clear whatever height that comes to.
-test.describe('install banner on a narrow phone', () => {
-  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+// A touch phone: finger-sized buttons make the banner taller than on a desktop, and it grows
+// again when the screen narrows and its words wrap. Header and page must clear it every time.
+test.describe('install banner on a phone', () => {
+  // No `isMobile`: Firefox refuses it, and touch alone gives the taller buttons.
+  test.use({ viewport: { width: 390, height: 640 }, hasTouch: true });
 
-  test('the header starts below the banner', async ({ page }) => {
+  test('the header and page stay below the banner as it grows', async ({ page }) => {
     await page.goto('/sign-in', { waitUntil: 'commit', timeout: 60000 });
     await expect(page.getByTestId('credential-input')).toBeVisible({ timeout: 30000 });
     await offerInstall(page);
 
-    const headerGap = await page.evaluate(async () => {
-      const banner = document.querySelector('[aria-label="Dismiss install banner"]');
-      const strip = banner?.closest('.fixed');
-      const nav = document.querySelector('nav');
-      if (!nav || !strip) throw new Error('header or banner not found — selector drifted');
-      // The banner slides in; measured mid-slide it looks short and any header clears it.
-      await Promise.all(strip.getAnimations().map(animation => animation.finished));
-      return nav.getBoundingClientRect().top - strip.getBoundingClientRect().bottom;
-    });
-    expect(headerGap, 'header sits under the install banner').toBeGreaterThanOrEqual(0);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect
+        .poll(() => bannerClearance(page), { message: `covered at ${width}px` })
+        .toBe(true);
+    }
   });
 });
+
+/** True when the header starts below the banner and the sign-in card below the header. */
+async function bannerClearance(page: Page) {
+  return page.evaluate(async () => {
+    const strip = document
+      .querySelector('[aria-label="Dismiss install banner"]')
+      ?.closest('.fixed');
+    const nav = document.querySelector('nav');
+    const card = document.querySelector('[data-testid="credential-input"]')?.closest('.bg-card');
+    if (!strip || !nav || !card) throw new Error('banner, header or card not found');
+    // The banner slides in; measured mid-slide it looks short and anything clears it.
+    await Promise.all(strip.getAnimations().map(animation => animation.finished));
+    window.scrollTo(0, 0);
+    const header = nav.getBoundingClientRect();
+    return (
+      header.top >= strip.getBoundingClientRect().bottom &&
+      card.getBoundingClientRect().top >= header.bottom
+    );
+  });
+}

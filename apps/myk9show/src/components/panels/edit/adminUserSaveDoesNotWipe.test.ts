@@ -16,7 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import { mapDbUserToUser, mapUserToDbUpdate } from '@/hooks/queries/useUsersQuery';
 import { buildUserEditSavePayload } from '@/components/users/UserDetails/userEditSavePayload';
-import { formDataToUser, userToFormData } from './UserEditPanel.helpers';
+import { formDataToUser, userEditFormSchema, userToFormData } from './UserEditPanel.helpers';
 import type { UserFormData } from './UserEditPanel.types';
 
 /**
@@ -163,5 +163,13 @@ describe('a save does not wipe an address it did not change (MYK9-3507)', () => 
     expect(update.zip_code).toBe('62702');
     expect(update).not.toHaveProperty('street_address');
     expect(update).not.toHaveProperty('city');
+  });
+
+  it('lets a name change save over a partial address, and still checks an edited one', () => {
+    const opened = userToFormData({ firstName: 'Mariana', lastName: 'Rivera', zipCode: '62701' });
+    const schema = userEditFormSchema(opened);
+
+    expect(schema.safeParse({ ...opened, lastName: 'Rivero' }).success).toBe(true);
+    expect(schema.safeParse({ ...opened, zipCode: '62702' }).success).toBe(false);
   });
 });

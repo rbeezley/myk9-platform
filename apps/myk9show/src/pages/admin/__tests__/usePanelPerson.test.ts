@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { getUserById } from '@/services/database/users';
 import { usePanelPerson } from '../usePanelPerson';
 import type { User } from '@/types/user-types';
@@ -35,7 +35,8 @@ describe('usePanelPerson (MYK9-3507)', () => {
   });
 
   it('still opens when the read fails, with no address to send back', async () => {
-    read.mockRejectedValue(new Error('offline'));
+    // The real read resolves with an error rather than rejecting.
+    read.mockResolvedValue({ data: null, error: { message: 'offline' } } as never);
     const { result } = renderHook(() => usePanelPerson(null, ROW, true));
 
     await waitFor(() => expect(result.current.ready).toBe(true));
@@ -54,6 +55,34 @@ describe('usePanelPerson (MYK9-3507)', () => {
     rerender({ open: false });
     expect(result.current.person).toHaveProperty('city', 'Springfield');
     rerender({ open: true });
-    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(result.current.ready).toBe(false);
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("never puts one person's address on another when the row changes mid-read", async () => {
+    let finishFirst: (value: unknown) => void = () => {};
+    read.mockImplementationOnce(() => new Promise(resolve => (finishFirst = resolve)) as never);
+    read.mockResolvedValue({ data: { city: 'Omaha' }, error: null } as never);
+    const other = { ...ROW, id: 'person-2' };
+    const { result, rerender } = renderHook(({ row }) => usePanelPerson(null, row, true), {
+      initialProps: { row: ROW },
+    });
+
+    rerender({ row: other });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    await act(async () => finishFirst({ data: { city: 'Springfield' }, error: null }));
+    expect(result.current.person).toMatchObject({ id: 'person-2', city: 'Omaha' });
+  });
+
+  it('shows the saved row, not the earlier read, while closing after a save', async () => {
+    read.mockResolvedValue({ data: { city: 'Springfield' }, error: null } as never);
+    const { result, rerender } = renderHook(({ row, open }) => usePanelPerson(null, row, open), {
+      initialProps: { row: ROW, open: true },
+    });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+
+    rerender({ row: { ...ROW, city: 'Lincoln', updatedAt: new Date(2000) }, open: false });
+    expect(result.current.person).toHaveProperty('city', 'Lincoln');
   });
 });

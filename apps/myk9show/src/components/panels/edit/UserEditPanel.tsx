@@ -24,7 +24,7 @@ import AvailabilityFormFields from '@/components/judges/AvailabilityFormFields';
 import type { UserEditPanelProps, UserFormData } from './UserEditPanel.types';
 import type { EditPanelSaveContext } from './EditPanelWrapper.types';
 import {
-  userFormSchema,
+  userEditFormSchema,
   userCreateFormSchema,
   userToFormData,
   formDataToUser,
@@ -397,6 +397,10 @@ export const UserEditPanel: React.FC<UserEditPanelProps> = ({
 
   // Add Person has no stored values to protect, so its save carries every field.
   const baseline = isCreateMode ? undefined : initialFormData;
+  const schema = useMemo(
+    () => (baseline ? userEditFormSchema(baseline) : userCreateFormSchema),
+    [baseline]
+  );
   // Stable identity: the wrapper re-runs its data effect whenever this changes.
   const handleDataChange = useCallback(
     (data: UserFormData) => onDataChange?.(formDataToUser(data, baseline)),
@@ -426,7 +430,7 @@ export const UserEditPanel: React.FC<UserEditPanelProps> = ({
       size="xl"
       initialData={initialFormData}
       onSave={handleSave}
-      schema={isCreateMode ? userCreateFormSchema : userFormSchema}
+      schema={schema}
       enableAutoSave={enableAutoSave}
       saveLabel={isCreateMode ? 'Add Person' : 'Save Changes'}
       cancelLabel="Cancel"

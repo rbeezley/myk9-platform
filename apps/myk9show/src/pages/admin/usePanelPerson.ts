@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getUserById } from '@/services/database/users';
 import { logger } from '@/services/LoggingService';
+import { notifications } from '@/lib/notifications';
 import type { User } from '@/types/user-types';
+
+const SLOW_READ_MS = 400;
 
 type StoredAddress = Pick<User, 'address' | 'streetAddress' | 'city' | 'state' | 'zipCode'>;
 
@@ -19,7 +22,16 @@ export function usePanelPerson(
   const person = summaryTarget ?? selected;
   const open = !!summaryTarget || selectedOpen;
   const id = person?.id;
-  const [loaded, setLoaded] = useState<{ id: string; address: StoredAddress } | null>(null);
+  const savedAt = person?.updatedAt?.getTime();
+  const [loaded, setLoaded] = useState<{
+    id: string;
+    address: StoredAddress;
+    savedAt: number | undefined;
+  } | null>(null);
+  const savedAtRef = useRef(savedAt);
+  useEffect(() => {
+    savedAtRef.current = savedAt;
+  }, [savedAt]);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -30,6 +42,15 @@ export function usePanelPerson(
   useEffect(() => {
     if (!open || !id) return;
     let cancelled = false;
+    let loadingToast: string | number | undefined;
+    // The panel is not on screen yet, so a slow read has to say something.
+    const slow = setTimeout(() => {
+      loadingToast = notifications.loading('Opening this person...');
+    }, SLOW_READ_MS);
+    const settle = () => {
+      clearTimeout(slow);
+      if (loadingToast !== undefined) notifications.dismissById(loadingToast);
+    };
     const load = async () => {
       let address: StoredAddress = {};
       try {
@@ -46,19 +67,29 @@ export function usePanelPerson(
         }
       } catch (err) {
         logger.warn('Could not read the stored address', 'pages', { id, error: String(err) });
+        if (!cancelled) {
+          notifications.warning(
+            "Couldn't load the stored address. Leave those boxes blank to keep it."
+          );
+        }
       }
-      if (!cancelled) setLoaded({ id, address });
+      if (cancelled) return;
+      settle();
+      setLoaded({ id, address, savedAt: savedAtRef.current });
     };
     void load();
     return () => {
       cancelled = true;
+      settle();
     };
   }, [open, id]);
 
-  const address = loaded && loaded.id === id ? loaded.address : null;
+  const current = loaded && loaded.id === id ? loaded : null;
+  // A closing panel whose person was just saved shows the saved row, not the address read earlier.
+  const overlay = current && (open || current.savedAt === savedAt) ? current.address : null;
   const merged = useMemo(
-    () => (person && address ? { ...person, ...address } : person),
-    [person, address]
+    () => (person && overlay ? { ...person, ...overlay } : person),
+    [person, overlay]
   );
-  return { person: merged, ready: open && !!address };
+  return { person: merged, ready: open && !!current };
 }

@@ -45,16 +45,17 @@ async function encode(
 }
 
 export async function shrinkImageFile(file: File, kind: ImageKind): Promise<File> {
-  // GIFs may be animated, which a canvas would flatten to one frame.
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file;
+  // The premium PDF draws only JPEG and PNG, so other cover and logo art is converted even when small.
+  const mustConvert =
+    (kind === 'cover' || kind === 'logo') && ['image/webp', 'image/gif'].includes(file.type);
+  // Elsewhere GIFs stay as they are: they may be animated, and a canvas keeps one frame.
+  if (!mustConvert && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file;
   if (typeof createImageBitmap !== 'function') return file;
 
   try {
     // 'from-image' applies the phone's rotation tag, which re-encoding drops.
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
     const scale = Math.min(1, MAX_EDGE[kind] / Math.max(bitmap.width, bitmap.height));
-    // The premium PDF cannot draw WebP, so covers and logos are converted even when small.
-    const mustConvert = file.type === 'image/webp' && (kind === 'cover' || kind === 'logo');
     if (!mustConvert && scale === 1 && file.size <= TARGET_BYTES) {
       bitmap.close();
       return file;

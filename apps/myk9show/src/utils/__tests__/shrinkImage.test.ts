@@ -89,7 +89,16 @@ describe('shrinkImageFile', () => {
     expect(drawImage).not.toHaveBeenCalled();
   });
 
-  it('leaves GIFs alone', async () => {
+  it('converts a GIF logo, which the premium PDF cannot draw', async () => {
+    stubBitmap(300, 300);
+    alpha = 0;
+
+    const result = await shrinkImageFile(fileOf('mark.gif', 'image/gif', 500), 'logo');
+
+    expect(result.type).toBe('image/png');
+  });
+
+  it('leaves dog and person GIFs alone', async () => {
     const decode = stubBitmap(4000, 4000);
     const file = fileOf('dance.gif', 'image/gif', 2_000_000);
 

@@ -15,7 +15,9 @@ import { claimPushSubscription, serverPushEnabled } from './pushClaim';
 import {
   forgetPushOnThisDevice,
   hadPushOnThisDevice,
+  markAskedToTurnPushOn,
   rememberPushOnThisDevice,
+  wasAskedToTurnPushOn,
 } from './pushOnThisDevice';
 import { dropSignedOutDevicePush, whenDevicePushReleased } from './releaseDevicePush';
 
@@ -62,7 +64,8 @@ async function hasServerRow(
   return !!data;
 }
 
-function showPushOn(): void {
+function showPushOn(userId: string): void {
+  rememberPushOnThisDevice(userId);
   useNotificationStore.getState().updatePreferences({ pushEnabled: true });
 }
 
@@ -91,7 +94,7 @@ async function turnOn(userId: string, vapidKey: string): Promise<boolean> {
       if (error) return false;
     }
     if (await isStillSignedIn(userId)) {
-      showPushOn();
+      showPushOn(userId);
       return true;
     }
     // Signed out while the browser was answering. The first call may join a
@@ -141,15 +144,20 @@ export async function restoreDevicePush(userId: string): Promise<RestoreOutcome>
 
   // Turned off for the whole account, here or on another device.
   const optedIn = await serverPushEnabled(userId);
+  if (optedIn === undefined) return 'retry';
   if (optedIn === false || !(await isStillSignedIn(userId))) return 'settled';
 
   if (Notification.permission === 'denied') {
     tellBlocked(userId);
   } else if (hasRow) {
     // Not claimed again: a claim clears the row's ringside routing.
-    showPushOn();
+    showPushOn(userId);
   } else if (Notification.permission !== 'granted' || !(await turnOn(userId, vapidKey))) {
-    askToTurnOn(userId, vapidKey);
+    // Said once. Later starts keep trying quietly.
+    if (!wasAskedToTurnPushOn(userId)) {
+      markAskedToTurnPushOn(userId);
+      askToTurnOn(userId, vapidKey);
+    }
   }
   return 'settled';
 }

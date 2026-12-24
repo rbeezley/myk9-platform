@@ -24,6 +24,15 @@ describe('syncNotificationPreferences', () => {
     });
   });
 
+  it('leaves the account push choice alone when only the lead dogs changed', async () => {
+    await syncNotificationPreferences('user-1', { leadDogs: 2 });
+
+    expect(rpcMock).toHaveBeenCalledWith('set_my_notification_preferences', {
+      p_lead_dogs: 2,
+      p_push_enabled: null,
+    });
+  });
+
   it('clamps lead dogs into the CHECK constraint range', async () => {
     await syncNotificationPreferences('user-1', { leadDogs: 99, pushEnabled: true });
     expect(rpcMock.mock.calls[0][1]).toMatchObject({ p_lead_dogs: 5 });

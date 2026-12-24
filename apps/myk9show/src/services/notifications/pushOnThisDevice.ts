@@ -4,21 +4,24 @@
  * Holds account ids and nothing else.
  */
 export const PUSH_ACCOUNTS_STORAGE_KEY = 'myk9-push-accounts';
+/** Accounts already shown "turn alerts back on", so it is not repeated. */
+const ASKED_STORAGE_KEY = 'myk9-push-asked';
 
-function read(): string[] {
+function read(key: string): string[] {
   try {
-    const stored: unknown = JSON.parse(
-      window.localStorage.getItem(PUSH_ACCOUNTS_STORAGE_KEY) ?? '[]'
-    );
+    const stored: unknown = JSON.parse(window.localStorage.getItem(key) ?? '[]');
     return Array.isArray(stored) ? stored.filter(id => typeof id === 'string') : [];
   } catch {
     return [];
   }
 }
 
-function write(ids: string[]): void {
+function set(key: string, userId: string, on: boolean): void {
+  const ids = read(key);
+  if (ids.includes(userId) === on) return;
   try {
-    window.localStorage.setItem(PUSH_ACCOUNTS_STORAGE_KEY, JSON.stringify(ids));
+    const next = on ? [...ids, userId] : ids.filter(id => id !== userId);
+    window.localStorage.setItem(key, JSON.stringify(next));
   } catch (error) {
     // Full storage must not break turning push on or off.
     console.error('Could not remember the push choice:', error);
@@ -26,13 +29,23 @@ function write(ids: string[]): void {
 }
 
 export function hadPushOnThisDevice(userId: string): boolean {
-  return read().includes(userId);
+  return read(PUSH_ACCOUNTS_STORAGE_KEY).includes(userId);
 }
 
 export function rememberPushOnThisDevice(userId: string): void {
-  if (!hadPushOnThisDevice(userId)) write([...read(), userId]);
+  set(PUSH_ACCOUNTS_STORAGE_KEY, userId, true);
+  set(ASKED_STORAGE_KEY, userId, false);
 }
 
 export function forgetPushOnThisDevice(userId: string): void {
-  if (hadPushOnThisDevice(userId)) write(read().filter(id => id !== userId));
+  set(PUSH_ACCOUNTS_STORAGE_KEY, userId, false);
+  set(ASKED_STORAGE_KEY, userId, false);
+}
+
+export function wasAskedToTurnPushOn(userId: string): boolean {
+  return read(ASKED_STORAGE_KEY).includes(userId);
+}
+
+export function markAskedToTurnPushOn(userId: string): void {
+  set(ASKED_STORAGE_KEY, userId, true);
 }

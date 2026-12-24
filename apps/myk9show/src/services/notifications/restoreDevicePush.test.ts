@@ -232,6 +232,17 @@ describe('restoreDevicePush', () => {
     expect(store.updatePreferences).not.toHaveBeenCalledWith({ pushEnabled: true });
   });
 
+  it('asks for a tap once, not on every start', async () => {
+    rememberPushOnThisDevice('user-a');
+    signedOutThenInAs('user-a');
+    permission('default');
+
+    await restoreDevicePush('user-a');
+    await restoreDevicePush('user-a');
+
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+  });
+
   it('waits for a slow service worker before deciding anything', async () => {
     world.endpoint = 'https://push.example.test/existing';
     world.rows.set(world.endpoint, 'user-a');

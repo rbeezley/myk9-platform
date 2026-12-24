@@ -130,10 +130,7 @@ export function RingAlertsSettings() {
 
   function handleLeadDogsChange(value: number) {
     updatePreferences({ leadDogs: value });
-    void syncNotificationPreferences(user?.id, {
-      leadDogs: value,
-      pushEnabled: preferences.pushEnabled,
-    });
+    void syncNotificationPreferences(user?.id, { leadDogs: value });
   }
 
   async function handlePushToggle(checked: boolean) {

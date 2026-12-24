@@ -25,13 +25,17 @@ export function claimPushSubscription(data: {
   });
 }
 
-/** The account-level opt-out the server senders honour; null when unknown. */
-export async function serverPushEnabled(userId: string): Promise<boolean | null> {
+/**
+ * The account-level opt-out the server senders honour: null when the account has
+ * no preference row, undefined when it could not be read.
+ */
+export async function serverPushEnabled(userId: string): Promise<boolean | null | undefined> {
   const { data, error } = await supabase
     .from('notification_preferences')
     .select('push_enabled')
     .eq('auth_user_id', userId)
     .maybeSingle();
-  if (error || !data) return null;
+  if (error) return undefined;
+  if (!data) return null;
   return data.push_enabled ?? null;
 }

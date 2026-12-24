@@ -86,7 +86,8 @@ loaded shows no count, never a zero.
    actions as By dog, and show armbands.
 
 Step 1 starts after the header work (MYK9-3462, MYK9-3428) merges, since both edit
-`ShowExhibitorView.tsx`. "Add classes offered to show details" (MYK9-3429) moves with the tabs.
+`ShowExhibitorView.tsx`. "Add classes offered to show details" (MYK9-3429) put its list on the
+secretary's Details tab, so it does not move.
 
 ## Testing
 

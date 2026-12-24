@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EXHIBITOR_RETIRED_TAB_TARGETS,
+  resolveRetiredExhibitorTab,
   EXHIBITOR_SHOW_TABS,
   LEGACY_SHOW_TAB_PARAM_REDIRECTS,
   MANAGER_SHOW_TABS,
@@ -18,7 +18,7 @@ import {
 /**
  * Phases 1a and 1b of docs/plan-one-show-page.md: one audience-annotated tab list
  * drives both strips and the route guard; the exhibitor's strip is My Entries,
- * Results and Details.
+ * Schedule, Results and Show Info.
  */
 const tabInput = {
   isAuthenticated: true,
@@ -32,10 +32,10 @@ describe('SHOW_TABS audience', () => {
     for (const tab of SHOW_TABS) expect(['manager', 'exhibitor']).toContain(tab.audience);
   });
 
-  it('the exhibitor sees My Entries, Results, Details and no manager tab', () => {
+  it('the exhibitor sees My Entries, Schedule, Results, Show Info and no manager tab', () => {
     const tabs = buildShowDetailTabDefs(tabInput);
-    expect(tabs.map(tab => tab.label)).toEqual(['My Entries', 'Results', 'Details']);
-    expect(tabs.map(tab => tab.id)).toEqual(['my-entries', 'results', 'details']);
+    expect(tabs.map(tab => tab.label)).toEqual(['My Entries', 'Schedule', 'Results', 'Show Info']);
+    expect(tabs.map(tab => tab.id)).toEqual(['my-entries', 'schedule', 'results', 'info']);
     expect(tabs.map(tab => tab.label)).not.toEqual(
       expect.arrayContaining(['Show Desk', 'Entry Forms', 'Finish', 'Reports'])
     );
@@ -53,16 +53,33 @@ describe('SHOW_TABS audience', () => {
   });
 
   it('a signed-out visitor is not offered My Entries', () => {
-    expect(allowedExhibitorTabIds(false)).toEqual(['results', 'details']);
-    expect(allowedExhibitorTabIds(true)).toEqual(['my-entries', 'results', 'details']);
+    expect(allowedExhibitorTabIds(false)).toEqual(['schedule', 'results', 'info']);
+    expect(allowedExhibitorTabIds(true)).toEqual(['my-entries', 'schedule', 'results', 'info']);
   });
 
-  it('the retired Overview, Trials and Classes ids land on Details, Classes on its anchor', () => {
-    expect(EXHIBITOR_RETIRED_TAB_TARGETS).toEqual({
-      overview: { tab: 'details' },
-      trials: { tab: 'details', hash: '#trials' },
-      classes: { tab: 'details', hash: '#classes' },
-    });
+  it.each([
+    ['overview', '', 'info', ''],
+    ['details', '', 'info', ''],
+    ['details', '#classes', 'schedule', '#classes'],
+    ['details', '#trials', 'schedule', '#trials'],
+    ['overview', '#classes', 'schedule', '#classes'],
+    ['trials', '', 'schedule', '#trials'],
+    ['classes', '', 'schedule', '#classes'],
+    [null, '#classes', 'schedule', '#classes'],
+    [null, '#trials', 'schedule', '#trials'],
+  ])('sends ?tab=%s%s to %s%s', (tab, hash, landedTab, landedHash) => {
+    expect(resolveRetiredExhibitorTab(tab, hash)).toEqual({ tab: landedTab, hash: landedHash });
+  });
+
+  it.each([
+    [null, ''],
+    [null, '#ring'],
+    ['my-entries', ''],
+    ['schedule', '#classes'],
+    ['info', ''],
+    ['results', ''],
+  ])('leaves ?tab=%s%s alone', (tab, hash) => {
+    expect(resolveRetiredExhibitorTab(tab, hash)).toBeUndefined();
   });
 
   it('both strips come from the one list', () => {

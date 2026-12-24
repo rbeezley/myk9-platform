@@ -116,7 +116,7 @@ describe('CompactScheduleTimeline', () => {
 
     expect(screen.getByRole('link', { name: /view all classes/i })).toHaveAttribute(
       'href',
-      '/shows/show-1?tab=classes'
+      '/shows/show-1?tab=schedule#classes'
     );
     expect(screen.getByRole('link', { name: /open container novice/i })).toHaveAttribute(
       'href',
@@ -238,7 +238,7 @@ describe('CompactScheduleTimeline', () => {
       expect(screen.queryByText('Container Class 7')).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: /view 2 more classes/i })).toHaveAttribute(
         'href',
-        '/shows/show-1?tab=classes'
+        '/shows/show-1?tab=schedule#classes'
       );
       expect(screen.getByText('8 classes')).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Add Trial' })).not.toBeInTheDocument();

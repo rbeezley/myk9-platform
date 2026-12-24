@@ -29,24 +29,20 @@ vi.mock('@/components/common/PageHeader', () => ({
     </nav>
   ),
 }));
-vi.mock('@/components/shows/overview/QuickInfoCards', () => ({ QuickInfoCards: () => null }));
 vi.mock('@/components/common/LoadingSkeleton', () => ({
   LoadingSkeleton: () => <div data-testid="loading-skeleton" />,
 }));
-vi.mock('@/components/shows/tabs/ExhibitorDetailsTab', () => ({
-  ExhibitorDetailsTab: ({
-    isAuthenticated,
-    hasUserEntries,
-  }: {
-    isAuthenticated: boolean;
-    hasUserEntries: boolean;
-  }) => (
-    <div
-      data-testid="details-tab"
-      data-authenticated={String(isAuthenticated)}
-      data-has-entries={String(hasUserEntries)}
-    >
-      details
+vi.mock('@/components/shows/tabs/ExhibitorScheduleTab', () => ({
+  ExhibitorScheduleTab: ({ hasUserEntries }: { hasUserEntries: boolean }) => (
+    <div data-testid="schedule-tab" data-has-entries={String(hasUserEntries)}>
+      schedule
+    </div>
+  ),
+}));
+vi.mock('@/components/shows/tabs/ExhibitorShowInfoTab', () => ({
+  ExhibitorShowInfoTab: ({ isAuthenticated }: { isAuthenticated: boolean }) => (
+    <div data-testid="info-tab" data-authenticated={String(isAuthenticated)}>
+      info
     </div>
   ),
 }));
@@ -106,8 +102,8 @@ function makeEntryStatus(overrides: Partial<EntryStatusInfo> = {}): EntryStatusI
 function makeTabs(overrides: Partial<ShowPageTabsProps> = {}): ShowPageTabsProps {
   return {
     show: makeShow(),
-    tabs: [{ id: 'details', label: 'Details', icon: LayoutDashboard }],
-    activeTab: 'details',
+    tabs: [{ id: 'schedule', label: 'Schedule', icon: LayoutDashboard }],
+    activeTab: 'schedule',
     onTabChange: vi.fn(),
     canManageShow: false,
     isAuthenticated: true,
@@ -134,7 +130,6 @@ function renderView(overrides: Partial<ShowExhibitorViewProps> = {}) {
   const props: ShowExhibitorViewProps = {
     show: makeShow(),
     breadcrumbs: [],
-    catalogEntryCount: 0,
     entryStatus: makeEntryStatus(),
     hasUserEntries: false,
     onRegister: vi.fn(),
@@ -215,12 +210,12 @@ describe('ShowExhibitorView', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 
-  it('shows the "See classes" deep-link to the Details Classes section when the show has classes', () => {
+  it('shows the "See classes" deep-link to the Classes section of Schedule', () => {
     const tabs = makeTabs({ classes: [{ id: 'c1' }] as ShowPageTabsProps['classes'] });
     renderView({ tabs });
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: /see classes/i }));
-    expect(screen.getByTestId('location')).toHaveTextContent('?tab=details#classes');
+    expect(screen.getByTestId('location')).toHaveTextContent('?tab=schedule#classes');
   });
 
   it('omits the "See classes" link when the show has no classes', () => {
@@ -266,42 +261,54 @@ describe('ShowExhibitorView', () => {
   });
 
   it('uses the same ShowHeader as the secretary: no entry count, no big date block', () => {
-    renderView({ catalogEntryCount: 12 });
+    renderView();
     expect(screen.queryByText(/12 entries/)).toBeNull();
     expect(screen.queryByTestId('detail-hero')).toBeNull();
   });
 
+  it('does not repeat "closed" under the header badge (MYK9-3463)', () => {
+    renderView({
+      entryStatus: makeEntryStatus({ canEnter: false, status: 'closed' }),
+    });
+    expect(screen.queryByTestId('closed-message')).toBeNull();
+  });
+
   it('surfaces the closed message when entries cannot be entered', () => {
     renderView({
-      entryStatus: makeEntryStatus({ canEnter: false, description: 'Entries closed on May 1' }),
+      entryStatus: makeEntryStatus({
+        canEnter: false,
+        status: 'cancelled',
+        description: 'This show was cancelled',
+      }),
     });
-    expect(screen.getByTestId('closed-message')).toHaveTextContent('Entries closed on May 1');
+    expect(screen.getByTestId('closed-message')).toHaveTextContent('This show was cancelled');
   });
 
   it('renders the section Outlet (not the tabs) on a management-section URL', () => {
     renderView({ isManagementSection: true });
     expect(screen.getByTestId('outlet-child')).toBeInTheDocument();
-    expect(screen.queryByTestId('details-tab')).toBeNull();
+    expect(screen.queryByTestId('schedule-tab')).toBeNull();
   });
 
   it('renders a loading skeleton (not the tabs) while the default tab is resolving', () => {
     renderView({ isWaitingForEntryDefault: true });
     expect(screen.getByTestId('loading-skeleton')).toBeInTheDocument();
-    expect(screen.queryByTestId('details-tab')).toBeNull();
+    expect(screen.queryByTestId('schedule-tab')).toBeNull();
   });
 
   it('renders the shared tabs in the normal case', () => {
     renderView();
-    expect(screen.getByTestId('details-tab')).toBeInTheDocument();
+    expect(screen.getByTestId('schedule-tab')).toBeInTheDocument();
   });
 
-  it('passes the audience and entry context to Details', () => {
-    renderView({
-      hasUserEntries: true,
-      tabs: makeTabs({ isAuthenticated: true }),
-    });
-    expect(screen.getByTestId('details-tab')).toHaveAttribute('data-authenticated', 'true');
-    expect(screen.getByTestId('details-tab')).toHaveAttribute('data-has-entries', 'true');
+  it('passes the entry context to Schedule', () => {
+    renderView({ hasUserEntries: true });
+    expect(screen.getByTestId('schedule-tab')).toHaveAttribute('data-has-entries', 'true');
+  });
+
+  it('passes the audience to Show Info', () => {
+    renderView({ tabs: makeTabs({ activeTab: 'info', isAuthenticated: true }) });
+    expect(screen.getByTestId('info-tab')).toHaveAttribute('data-authenticated', 'true');
   });
 
   it('routes the My Entries tab to MyEntriesTab for a signed-in exhibitor', () => {
@@ -328,7 +335,7 @@ describe('ShowExhibitorView', () => {
 
   it('has no Overview, Trials or Classes body any more', () => {
     renderView({ tabs: makeTabs({ activeTab: 'trials' }) });
-    expect(screen.queryByTestId('details-tab')).toBeNull();
+    expect(screen.queryByTestId('schedule-tab')).toBeNull();
   });
 });
 

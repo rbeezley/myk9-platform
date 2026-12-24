@@ -11,13 +11,15 @@ interface DetailsSectionProps {
   title: string;
   /** When given, a link to `#id` opens the section and scrolls to it. */
   id?: string;
+  /** Start open: the Schedule tab's sections are what the tab is for. */
+  defaultOpen?: boolean;
   children: ReactNode;
 }
 
-/** One closed-by-default row of the exhibitor's Details tab. */
-export function DetailsSection({ title, id, children }: DetailsSectionProps) {
+/** One foldable row of the exhibitor's Schedule and Show Info tabs, closed unless asked. */
+export function DetailsSection({ title, id, defaultOpen = false, children }: DetailsSectionProps) {
   const { hash, key } = useLocation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const section = useRef<HTMLElement>(null);
   // Opening is a response to the navigation (a new `key`), not to the render, so it can be closed.
   const [openedFor, setOpenedFor] = useState<string | null>(null);

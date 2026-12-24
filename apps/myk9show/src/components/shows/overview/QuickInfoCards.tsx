@@ -34,9 +34,16 @@ interface QuickInfoCardsProps {
   show: Show;
   canManageShow?: boolean;
   entryCount?: number | null;
+  /** Off where the page already shows the venue, as Show Info does above these facts. */
+  showLocation?: boolean;
 }
 
-export function QuickInfoCards({ show, canManageShow, entryCount }: QuickInfoCardsProps) {
+export function QuickInfoCards({
+  show,
+  canManageShow,
+  entryCount,
+  showLocation = true,
+}: QuickInfoCardsProps) {
   const entryWindow = useLandingEntryWindow(show);
   // MYK9-3179 (C5): the close carries its clock time and the show's zone, not a bare day.
   const close = entryCloseLabel(entryWindow);
@@ -60,7 +67,9 @@ export function QuickInfoCards({ show, canManageShow, entryCount }: QuickInfoCar
       ) : (
         <FactCell label={close?.label ?? 'Entries Close'} value={close?.value ?? null} />
       )}
-      <FactCell label="Location" value={isBlank(show.location) ? null : show.location} />
+      {showLocation && (
+        <FactCell label="Location" value={isBlank(show.location) ? null : show.location} />
+      )}
       <FactCell
         label="Entry Fee"
         value={

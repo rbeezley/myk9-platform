@@ -116,7 +116,7 @@ test('exhibitor schedule shows the confirmed judge, never "Judge TBD" (MYK9-494)
   }
   if (!target) dataAbsent('no show the demo exhibitor entered has a confirmed, named judge');
 
-  await page.goto(`/shows/${target.showId}?tab=overview`);
+  await page.goto(`/shows/${target.showId}?tab=schedule`);
   await expect(page.getByRole('heading', { name: 'Show schedule' })).toBeVisible({
     timeout: 30000,
   });

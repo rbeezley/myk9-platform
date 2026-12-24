@@ -232,7 +232,7 @@ function CompactTrialGroup({
               ))}
               {hiddenCount > 0 && (
                 <Link
-                  to={`/shows/${showId}?tab=classes`}
+                  to={`/shows/${showId}?tab=schedule#classes`}
                   className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-dashed border-border px-3 text-sm font-medium text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   View {hiddenCount} more {hiddenCount === 1 ? 'class' : 'classes'}
@@ -320,7 +320,11 @@ export function CompactScheduleTimeline({
         <div className="flex flex-wrap items-center gap-2">
           {canEditSchedule && <AddTrialLink showId={showId} />}
           <Link
-            to={canEditSchedule ? getSelectClassesHref(showId) : `/shows/${showId}?tab=classes`}
+            to={
+              canEditSchedule
+                ? getSelectClassesHref(showId)
+                : `/shows/${showId}?tab=schedule#classes`
+            }
             className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border px-3 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             View all classes

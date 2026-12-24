@@ -20,7 +20,7 @@ import { showPublicFacts } from '../../../../../../supabase/functions/_shared/sh
 import { offeredDayOfFee } from '@/features/_shared/dayOfFee';
 import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
 import { showEntryWindow } from './entryWindowContext';
-import { everyClassHasJudge, judgedTrialsPhrase, trialJudgeLines } from './publicJudges';
+import { everyClassHasJudge, judgedTrialsPhrase } from './publicJudges';
 import { hasShowHappened } from './showResults';
 import { entryFeeToday, listedEntryFee } from '@/components/shows/overview/quickInfoLabels';
 import { buildLandingEntryWindow, type LandingEntryWindow } from './entryWindowLabels';
@@ -131,8 +131,6 @@ export interface LandingData<
   judgesComplete?: boolean;
   /** Said beside the judge count: the trials needing judges, or what is missing. */
   judgedTrials?: string;
-  /** The judge line per trial id. Absent until the judge read has succeeded. */
-  trialJudgeLines?: ReadonlyMap<string, string>;
   entryCount: number | null;
   entryLimit: number | null;
   fees: TFee[];
@@ -475,9 +473,6 @@ export function buildLandingData(
     judgesState,
     judgesComplete,
     judgedTrials: judgedTrialsPhrase(judgesComplete, openTrials.length),
-    ...(judgesState === 'ready'
-      ? { trialJudgeLines: trialJudgeLines(trialClasses, resolvedAssignments) }
-      : {}),
     entryCount,
     entryLimit,
     fees,

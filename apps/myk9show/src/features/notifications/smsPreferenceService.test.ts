@@ -3,7 +3,8 @@ import {
   clearSmsConsent,
   isValidSmsConsent,
   loadSmsNotificationPreference,
-  requestSmsOptIn,
+  confirmSmsCode,
+  requestSmsCode,
   setRingAlertsEnabled,
   setSmsDeliveryEnabled,
 } from './smsPreferenceService';
@@ -87,7 +88,7 @@ describe('SMS notification preferences', () => {
   });
 
   it('passes the capture source to the opt-in endpoint', async () => {
-    await requestSmsOptIn('(210) 555-0142', 'entry-checkout');
+    await requestSmsCode('(210) 555-0142', 'entry-checkout');
     expect(invoke).toHaveBeenCalledWith('sms-opt-in', {
       body: {
         phone: '(210) 555-0142',
@@ -95,6 +96,28 @@ describe('SMS notification preferences', () => {
         source: 'entry-checkout',
       },
     });
+  });
+
+  it('sends the code with the confirming request', async () => {
+    await confirmSmsCode('(210) 555-0142', 'account-settings', '123456');
+    expect(invoke).toHaveBeenCalledWith('sms-opt-in', {
+      body: {
+        phone: '(210) 555-0142',
+        consentTextVersion: 'sms-consent-v1',
+        source: 'account-settings',
+        code: '123456',
+      },
+    });
+  });
+
+  it('shows the reason the function gave for refusing', async () => {
+    invoke.mockResolvedValue({
+      data: null,
+      error: { context: new Response(JSON.stringify({ error: 'That code is not right' })) },
+    });
+    await expect(confirmSmsCode('(210) 555-0142', 'account-settings', '000000')).rejects.toThrow(
+      'That code is not right'
+    );
   });
 
   it('recognizes complete retained consent while in-app SMS delivery is disabled', () => {

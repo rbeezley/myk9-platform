@@ -1,8 +1,10 @@
 import { HttpError } from '../_shared/http/responses.ts';
-import { buildSmsOptInConfirmation, toE164 } from '../_shared/sms/smsMessage.ts';
+import { isServedSmsNumber } from '../_shared/sms/servedNumbers.ts';
+import { buildSmsOptInCode, buildSmsOptInConfirmation, toE164 } from '../_shared/sms/smsMessage.ts';
 import type { SmsProvider } from '../_shared/sms/smsProvider.ts';
 
 export const SMS_CONSENT_TEXT_VERSION = 'sms-consent-v1';
+const SMS_CODE_TTL_MINUTES = 10;
 export const SMS_OPT_IN_SOURCES = ['account-settings', 'entry-checkout'] as const;
 export type SmsOptInSource = (typeof SMS_OPT_IN_SOURCES)[number];
 
@@ -10,6 +12,8 @@ export interface SmsOptInRequest {
   phone?: unknown;
   consentTextVersion?: unknown;
   source?: unknown;
+  /** Absent: send a code. Present: confirm it and store the consent. */
+  code?: unknown;
 }
 
 export interface SmsConsentRow {
@@ -32,8 +36,31 @@ export interface SmsOptInPreferences {
   clearConsent(authUserId: string, write: SmsConsentWrite): Promise<boolean>;
 }
 
-export interface SmsOptInRateLimit {
-  claim(authUserId: string, phone: string): Promise<boolean>;
+export const SMS_CODE_SEND_CLAIMS = [
+  'ok',
+  'too_soon',
+  'account_daily_cap',
+  'platform_daily_cap',
+] as const;
+export type SmsCodeSendClaim = (typeof SMS_CODE_SEND_CLAIMS)[number];
+
+export interface PendingSmsCode {
+  auth_user_id: string;
+  phone_e164: string;
+  code_hash: string;
+  consent_text_version: string;
+  opt_in_source: SmsOptInSource;
+  expires_at: string;
+}
+
+export type SmsCodeConfirmation =
+  { status: 'ok'; consentTextVersion: string; source: string } | { status: 'wrong' | 'expired' };
+
+export interface SmsOptInCodes {
+  claimSend(authUserId: string, phone: string): Promise<SmsCodeSendClaim>;
+  /** Replaces any earlier pending code for the account. */
+  save(pending: PendingSmsCode): Promise<void>;
+  confirm(authUserId: string, phone: string, codeHash: string): Promise<SmsCodeConfirmation>;
 }
 
 export interface SmsOptInDependencies {
@@ -41,10 +68,23 @@ export interface SmsOptInDependencies {
   /** A passcode session is an anonymous sign-in: no account to hold consent. */
   isAnonymous: boolean;
   createWriteToken: () => string;
+  createCode: () => string;
   now: () => Date;
   provider: SmsProvider;
   preferences: SmsOptInPreferences;
-  rateLimit: SmsOptInRateLimit;
+  codes: SmsOptInCodes;
+}
+
+const SEND_REFUSALS: Record<Exclude<SmsCodeSendClaim, 'ok'>, [number, string]> = {
+  too_soon: [429, 'Too many codes requested. Please wait ten minutes and try again.'],
+  account_daily_cap: [429, 'You have reached today’s limit of codes. Please try again tomorrow.'],
+  platform_daily_cap: [503, 'Text alert sign-up is paused for today. Please try again tomorrow.'],
+};
+
+async function hashCode(authUserId: string, phone: string, code: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`${authUserId}:${phone}:${code}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function isSmsOptInSource(value: unknown): value is SmsOptInSource {
@@ -56,6 +96,9 @@ export async function handleSmsOptIn(body: SmsOptInRequest, deps: SmsOptInDepend
 
   const phone = typeof body.phone === 'string' ? toE164(body.phone) : null;
   if (!phone) throw new HttpError(400, 'Enter a valid mobile number');
+  if (!isServedSmsNumber(phone)) {
+    throw new HttpError(400, 'Text alerts work with US and Canadian mobile numbers only');
+  }
   if (body.consentTextVersion !== SMS_CONSENT_TEXT_VERSION) {
     throw new HttpError(400, 'Consent wording is out of date');
   }
@@ -81,8 +124,20 @@ export async function handleSmsOptIn(body: SmsOptInRequest, deps: SmsOptInDepend
     };
   }
 
-  if (!(await deps.rateLimit.claim(deps.authUserId, phone))) {
-    throw new HttpError(429, 'Too many confirmation attempts. Please wait and try again.');
+  if (body.code === undefined) {
+    return sendCode(deps, phone, body.source);
+  }
+
+  const code = typeof body.code === 'string' ? body.code.trim() : '';
+  if (!/^\d{6}$/.test(code)) throw new HttpError(400, 'Enter the 6-digit code');
+  const confirmation = await deps.codes.confirm(
+    deps.authUserId,
+    phone,
+    await hashCode(deps.authUserId, phone, code)
+  );
+  if (confirmation.status === 'wrong') throw new HttpError(400, 'That code is not right');
+  if (confirmation.status !== 'ok') {
+    throw new HttpError(410, 'That code has expired. Ask for a new one.');
   }
 
   const write: SmsConsentWrite = {
@@ -90,8 +145,8 @@ export async function handleSmsOptIn(body: SmsOptInRequest, deps: SmsOptInDepend
     sms_enabled: true,
     sms_phone_e164: phone,
     sms_opt_in_at: deps.now().toISOString(),
-    sms_consent_text_version: SMS_CONSENT_TEXT_VERSION,
-    sms_opt_in_source: body.source,
+    sms_consent_text_version: confirmation.consentTextVersion,
+    sms_opt_in_source: confirmation.source,
     sms_opt_out_at: null,
     sms_consent_write_token: deps.createWriteToken(),
   };
@@ -124,4 +179,31 @@ export async function handleSmsOptIn(body: SmsOptInRequest, deps: SmsOptInDepend
     optInAt: write.sms_opt_in_at,
     writeToken: write.sms_consent_write_token,
   };
+}
+
+async function sendCode(deps: SmsOptInDependencies, phone: string, source: SmsOptInSource) {
+  const claim = await deps.codes.claimSend(deps.authUserId, phone);
+  if (claim !== 'ok') throw new HttpError(...SEND_REFUSALS[claim]);
+
+  const code = deps.createCode();
+  await deps.codes.save({
+    auth_user_id: deps.authUserId,
+    phone_e164: phone,
+    code_hash: await hashCode(deps.authUserId, phone, code),
+    consent_text_version: SMS_CONSENT_TEXT_VERSION,
+    opt_in_source: source,
+    expires_at: new Date(deps.now().getTime() + SMS_CODE_TTL_MINUTES * 60_000).toISOString(),
+  });
+
+  try {
+    await deps.provider.send({ to: phone, body: buildSmsOptInCode(code) });
+  } catch (error) {
+    console.error('sms-opt-in: code delivery failed', {
+      authUserId: deps.authUserId,
+      error: error instanceof Error ? error.message : 'unknown',
+    });
+    throw new HttpError(502, 'We could not send the code. Please try again.');
+  }
+
+  return { status: 'code_sent' as const, phone };
 }

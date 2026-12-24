@@ -186,6 +186,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_773_inherited_refund_follows_payment_test.sql"
   "$TEST_DIR/myk9_773_online_paid_server_cascade_test.sql"
   "$TEST_DIR/notification_preferences_sms_rls_test.sql"
+  "$TEST_DIR/myk9_3444_sms_opt_in_code_test.sql"
   "$TEST_DIR/paperwork_prints_rls_test.sql"
   "$TEST_DIR/placement_soft_delete_ranking_test.sql"
   "$TEST_DIR/pre_rule_table_grants_test.sql"

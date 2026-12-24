@@ -32,6 +32,11 @@ export interface SmsOptInResult {
   writeToken: string;
 }
 
+export interface SmsCodeSentResult {
+  status: 'code_sent';
+  phone: string;
+}
+
 export const normalizeSmsPhone = toE164;
 
 interface QueryResult<T> {
@@ -143,17 +148,42 @@ export async function clearSmsConsent(
   }
 }
 
-export async function requestSmsOptIn(
-  phone: string,
-  source: SmsOptInSource
-): Promise<SmsOptInResult> {
+/** The function's own words for a refusal (wrong code, daily limit), when it sent any. */
+async function refusalMessage(error: unknown): Promise<string> {
+  const context = (error as { context?: Response } | null)?.context;
+  try {
+    const body = (await context?.clone().json()) as { error?: unknown } | undefined;
+    if (typeof body?.error === 'string' && body.error) return body.error;
+  } catch {
+    // Not a JSON body; fall through to the generic wording.
+  }
+  return 'We could not turn on text alerts. Please try again.';
+}
+
+async function invokeSmsOptIn<T>(phone: string, source: SmsOptInSource, code?: string): Promise<T> {
   if (!toE164(phone)) throw new Error('Enter a valid mobile number');
 
-  const { data, error } = await supabase.functions.invoke<SmsOptInResult>('sms-opt-in', {
-    body: { phone, consentTextVersion: SMS_CONSENT_TEXT_VERSION, source },
+  const { data, error } = await supabase.functions.invoke<T>('sms-opt-in', {
+    body: { phone, consentTextVersion: SMS_CONSENT_TEXT_VERSION, source, code },
   });
-  if (error || !data) throw new Error('Could not turn on text alerts');
+  if (error || !data) throw new Error(await refusalMessage(error));
   return data;
+}
+
+/** Texts a code to the number. Nothing is stored as opted in until it is confirmed. */
+export function requestSmsCode(
+  phone: string,
+  source: SmsOptInSource
+): Promise<SmsCodeSentResult | SmsOptInResult> {
+  return invokeSmsOptIn(phone, source);
+}
+
+export function confirmSmsCode(
+  phone: string,
+  source: SmsOptInSource,
+  code: string
+): Promise<SmsOptInResult> {
+  return invokeSmsOptIn(phone, source, code);
 }
 
 export function isValidSmsConsent(

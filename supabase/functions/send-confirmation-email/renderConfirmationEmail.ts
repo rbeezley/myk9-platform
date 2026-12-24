@@ -5,6 +5,7 @@ import { resolveEmailStyle, selectEmailBuilderKey } from './email-style-registry
 import { buildHeadlineHtml } from './headline-email.ts';
 import { buildMonogramHtml } from './monogram-email.ts';
 import { buildBannerHtml } from './banner-email.ts';
+import { BANNER_DEFAULT_FLAG, bannerFlagInput } from '../_shared/bannerBrandColors.ts';
 import { buildFieldGuideHtml } from './fieldGuide-email.ts';
 import { buildGazetteHtml } from './gazette-email.ts';
 import { buildMagazineHtml } from './magazine-email.ts';
@@ -58,6 +59,7 @@ export function renderConfirmationEmail(
   // The public page's rule: the show's own branding, else the club's.
   const club = Array.isArray(show.clubs) ? show.clubs[0] : show.clubs;
   const clubLogoUrl = show.logo_url || club?.logo_url || null;
+  const accentColor = show.accent_color || club?.accent_color || null;
 
   switch (emailBuilder) {
     case 'headline':
@@ -66,27 +68,32 @@ export function renderConfirmationEmail(
       return buildMonogramHtml({
         ...emailData,
         monogramLetters,
-        accentColor: show.accent_color || club?.accent_color || null,
+        accentColor,
         clubLogoUrl,
       });
     case 'banner':
-      // shows.brand_color is NOT NULL with a default (20260515212527); the builder still
-      // validates the hex and falls back to deep teal defensively.
+      // MYK9-3403: the club's color first, as on the public page; the builder validates the hex.
       return buildBannerHtml({
         ...emailData,
-        brandColor: typeof show.brand_color === 'string' ? show.brand_color : '#0d4d4f',
+        armband: primaryArmband,
+        clubLogoUrl,
+        brandColor:
+          bannerFlagInput(
+            accentColor,
+            typeof show.brand_color === 'string' ? show.brand_color : null
+          ) ?? BANNER_DEFAULT_FLAG,
       });
     case 'fieldGuide':
       return buildFieldGuideHtml({
         ...emailData,
-        accentColor: show.accent_color || club?.accent_color || null,
+        accentColor,
         clubLogoUrl,
       });
     case 'gazette':
       return buildGazetteHtml({
         ...emailData,
         armband: primaryArmband,
-        accentColor: show.accent_color || club?.accent_color || null,
+        accentColor,
         clubLogoUrl,
       });
     case 'magazine':
@@ -98,14 +105,14 @@ export function renderConfirmationEmail(
       return buildPosterHtml({
         ...emailData,
         armband: primaryArmband,
-        accentColor: show.accent_color || club?.accent_color || null,
+        accentColor,
         clubLogoUrl,
       });
     default:
       return buildHeritageHtml({
         ...emailData,
         armband: primaryArmband,
-        accentColor: show.accent_color || club?.accent_color || null,
+        accentColor,
         clubLogoUrl,
       });
   }

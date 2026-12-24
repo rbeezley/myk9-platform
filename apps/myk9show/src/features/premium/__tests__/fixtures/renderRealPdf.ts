@@ -91,6 +91,28 @@ export async function renderDocumentPages(build: () => Promise<unknown>): Promis
   return readPages(await bytesOf(await build()));
 }
 
+/**
+ * How many filled shapes a document paints. A ticked box is a filled square, not a glyph, so this
+ * is how a test sees ticks on the printed sheet (MYK9-3546).
+ */
+export async function countDocumentFills(build: () => Promise<unknown>): Promise<number> {
+  await patchFontPaths();
+  const bytes = await bytesOf(await build());
+  const { getDocument, OPS } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = getDocument({ data: bytes, useSystemFonts: true });
+  const doc = await task.promise;
+  const fills: number[] = [OPS.fill, OPS.eoFill];
+  let count = 0;
+  for (let n = 1; n <= doc.numPages; n++) {
+    const { fnArray, argsArray } = await (await doc.getPage(n)).getOperatorList();
+    count += fnArray.filter(
+      (fn, i) => fills.includes(fn) || (fn === OPS.constructPath && fills.includes(argsArray[i][0]))
+    ).length;
+  }
+  await task.destroy();
+  return count;
+}
+
 async function readPages(bytes: Uint8Array): Promise<PdfPage[]> {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task = getDocument({ data: bytes, useSystemFonts: true });

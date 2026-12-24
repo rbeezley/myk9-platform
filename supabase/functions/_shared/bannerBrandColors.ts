@@ -48,6 +48,18 @@ export interface BannerBrandColors {
   textOnFlag: '#ffffff' | '#111111';
 }
 
+/**
+ * The color a Banner surface starts from (MYK9-3403): the show's or club's accent, which a
+ * secretary can set, else `shows.brand_color`, which no screen writes and defaults to teal.
+ */
+export function bannerFlagInput(
+  accentColor: string | null | undefined,
+  brandColor?: string | null | undefined
+): string | null {
+  const accent = accentColor?.trim() ?? '';
+  return HEX_RE.test(accent) ? accent : (brandColor ?? null);
+}
+
 export function deriveBannerBrandColors(input: string | null | undefined): BannerBrandColors {
   const flag = HEX_RE.test(input ?? '') ? (input as string) : BANNER_DEFAULT_FLAG;
   const flagDeep = adjustUntil(

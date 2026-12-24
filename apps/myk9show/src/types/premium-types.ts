@@ -181,7 +181,8 @@ export interface GeneratedPremium {
     /** MYK9-2290 (ASCA §1.5.24): shows.photographer_contact, optional free text. */
     photographerContact?: string | null;
   };
-  club: { name: string | null; logoUrl: string | null };
+  /** MYK9-3403: accentColor is the show's, else the club's; absent on an older premium. */
+  club: { name: string | null; logoUrl: string | null; accentColor?: string | null };
   secretary: {
     name: string | null;
     email: string | null;

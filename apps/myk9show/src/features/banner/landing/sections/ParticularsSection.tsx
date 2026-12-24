@@ -114,9 +114,8 @@ export function ParticularsSection({
                         width: 240,
                         fontFamily: BANNER_BODY_FAMILY,
                         fontWeight: 500,
-                        fontSize: 11,
-                        letterSpacing: '0.2em',
-                        textTransform: 'uppercase',
+                        fontSize: 14,
+                        letterSpacing: '0.01em',
                         color: bannerColors.mute,
                         verticalAlign: 'top',
                       }}
@@ -167,9 +166,8 @@ export function ParticularsSection({
                   style={{
                     fontFamily: BANNER_BODY_FAMILY,
                     fontWeight: 500,
-                    fontSize: 10,
-                    letterSpacing: '0.28em',
-                    textTransform: 'uppercase',
+                    fontSize: 14,
+                    letterSpacing: '0.01em',
                     color: bannerColors.mute,
                     marginBottom: 8,
                   }}
@@ -193,7 +191,7 @@ export function ParticularsSection({
                     style={{
                       marginTop: 6,
                       fontFamily: BANNER_BODY_FAMILY,
-                      fontSize: 12,
+                      fontSize: 14,
                       color: bannerColors.mute,
                     }}
                   >

@@ -132,6 +132,17 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
     expect(masthead?.style.background).toBe('rgb(122, 31, 31)');
   });
 
+  it('prefers the accent color a secretary set over the Banner brand color', () => {
+    const element = STYLED_RECEIPT_BY_STYLE.banner(BASE_PROPS, {
+      brandColor: '#0d4d4f',
+      accentColor: '#7a1f1f',
+    });
+    const { container } = render(element);
+    expect(container.querySelector<HTMLElement>('header')?.style.background).toBe(
+      'rgb(122, 31, 31)'
+    );
+  });
+
   // MYK9-2474: a two-dog entry named only the first dog while its total covered both.
   it('lists every dog in the entry with its classes in every style', () => {
     const twoDogs: HeritageEntryReceivedProps = {

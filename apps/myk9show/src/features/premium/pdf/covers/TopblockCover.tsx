@@ -1,136 +1,223 @@
-import { Page, Text, View } from '@react-pdf/renderer';
-import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
+/**
+ * MYK9-3403: the Banner cover, set as the public Banner page is: a band in the club's color with
+ * the club and the show's name, the facts in a strip, then the trials and judges.
+ */
+import { compareLevelsByProgression } from '../bodies/classOrder';
+import { Image, Page, Text, View } from '@react-pdf/renderer';
 import type { CoverContext } from './coverContext';
+import { coverLogo, coverTitleSize, offeredNames } from './coverFacts';
+import { bannerPdfColors } from '../bannerColors';
 import { PdfFooter } from '../PdfFooter';
 
-export function renderTopblockCover({
-  t,
-  data,
-  facts,
-  dateRange,
-  club,
-  venue,
-  org,
-  monogram,
-}: CoverContext) {
-  // No logo on cover — typography carries the brand. White surface with a
-  // narrow accent ribbon at the top so the cover is print-friendly (no large
-  // ink-heavy fills). The upload (if any) appears as a small corner mark.
+/** Past this many trials the cover names the judges in one line instead of a row per trial. */
+const MAX_TRIAL_ROWS = 6;
+
+export function renderTopblockCover(ctx: CoverContext) {
+  const { t, data, facts, club, venue, org, inkSaver } = ctx;
+  const colors = bannerPdfColors(data, inkSaver ?? false);
+  const logo = coverLogo(ctx);
+  const offered = offeredNames(ctx);
+  const trials = facts.trials;
+  const judges = [...new Set(trials.flatMap(trial => trial.judges.map(judge => judge.name)))];
+  const levels = [...offered.levels].sort((x, y) => compareLevelsByProgression(x, y, data.org));
+  const { preEntry, dayOf } = facts.fees;
+  const { opens, closes } = facts.entry;
+  const classesDiffer = trials.some(trial => trial.classFees);
+  // Long names take room, so the cover closes up around them.
+  const tight = trials.length > 4 || facts.showName.length + club.length > 100;
+  const gap = tight ? 8 : 14;
+  const display = { fontFamily: t.displayFont, fontWeight: 800 } as const;
+  const label = { fontSize: 10, fontWeight: 700, color: colors.accent } as const;
+  const heading = {
+    ...display,
+    fontSize: 15,
+    borderBottomWidth: 1.5,
+    paddingBottom: 2,
+    marginBottom: 4,
+  } as const;
+  const cells = [
+    facts.dateRange ? { label: 'Trial dates', value: facts.dateRange, detail: [] } : null,
+    preEntry !== null && preEntry > 0
+      ? {
+          label: 'Entry fee',
+          value: `$${preEntry}`,
+          detail: [
+            classesDiffer ? 'some classes differ' : 'per dog, per class',
+            dayOf !== null && dayOf !== preEntry ? `$${dayOf} day of the trial` : '',
+          ].filter(Boolean),
+        }
+      : null,
+    venue ? { label: 'Venue', value: venue, detail: [] } : null,
+  ].filter(cell => cell !== null);
+
   return (
-    <Page size="LETTER" style={{ backgroundColor: '#ffffff', padding: 0 }}>
-      <PdfFooter style={data.style} color={t.secondaryColor} />
-      {/* Thin accent ribbon — visual identity without burning toner */}
-      <View style={{ height: 6, backgroundColor: t.accentColor }} />
-      <View style={{ paddingHorizontal: 44, paddingTop: 64, paddingBottom: 32 }}>
-        <Text
-          style={{
-            fontFamily: t.bodyFont,
-            fontSize: 8,
-            color: t.secondaryColor,
-            textTransform: 'uppercase',
-            letterSpacing: 2,
-            marginBottom: 32,
-          }}
-        >
-          {org} Premium · {dateRange}
+    <Page
+      size="LETTER"
+      style={{
+        backgroundColor: '#ffffff',
+        fontFamily: t.bodyFont,
+        fontSize: 11,
+        color: t.textColor,
+        paddingBottom: 40,
+      }}
+    >
+      <PdfFooter style={data.style} color={colors.accent} />
+      <View
+        style={{
+          backgroundColor: colors.band,
+          color: colors.onBand,
+          paddingHorizontal: 40,
+          paddingTop: tight ? 22 : 34,
+          paddingBottom: tight ? 20 : 30,
+          // Ink saver leaves the band white, so a rule closes it instead.
+          ...(inkSaver ? { borderBottomWidth: 2 } : {}),
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {logo && (
+            <Image
+              src={logo}
+              style={{ width: 52, height: 52, objectFit: 'contain', backgroundColor: '#ffffff' }}
+            />
+          )}
+          <Text style={{ ...display, fontSize: 22, flex: 1 }}>{club}</Text>
+        </View>
+        <Text style={{ fontWeight: 700, fontSize: 13, marginTop: gap * 2 }}>
+          Official Premium List · {org}
         </Text>
         <Text
           style={{
-            fontFamily: t.displayFont,
-            fontWeight: 700,
-            fontSize: 56,
-            color: t.accentColor,
-            lineHeight: 1.0,
-            marginBottom: 24,
+            ...display,
+            fontSize: coverTitleSize(facts.showName, tight ? 34 : 52, 530),
+            lineHeight: 1.05,
+            marginTop: 6,
           }}
         >
           {facts.showName}
         </Text>
-        <Text
-          style={{
-            fontFamily: t.displayFont,
-            fontWeight: 500,
-            fontSize: 14,
-            color: t.secondaryColor,
-          }}
-        >
-          Hosted by {club}
-        </Text>
+        {trials.length > 0 && (
+          <Text style={{ fontSize: 14, marginTop: 8 }}>
+            {trials.length} {trials.length === 1 ? 'trial' : 'trials'}
+          </Text>
+        )}
       </View>
-      <View style={{ paddingHorizontal: 44, paddingTop: 32, flex: 1 }}>
+
+      <View style={{ paddingHorizontal: 40 }}>
+        {cells.length > 0 && (
+          <View style={{ flexDirection: 'row', marginTop: gap }}>
+            {cells.map((cell, index) => (
+              <View
+                key={cell.label}
+                style={{
+                  flex: 1,
+                  paddingHorizontal: 8,
+                  borderLeftWidth: index === 0 ? 0 : 0.75,
+                  borderLeftColor: '#d8d8d4',
+                }}
+              >
+                <Text style={label}>{cell.label}</Text>
+                <Text
+                  style={{ ...display, fontSize: cell.value.length > 14 ? 14 : 22, marginTop: 3 }}
+                >
+                  {cell.value}
+                </Text>
+                {cell.detail.map(line => (
+                  <Text key={line}>{line}</Text>
+                ))}
+              </View>
+            ))}
+          </View>
+        )}
         <View
           style={{
             flexDirection: 'row',
-            gap: 32,
-            marginTop: 16,
-            marginBottom: 24,
+            gap: 16,
+            marginTop: gap,
+            paddingTop: 6,
+            paddingBottom: 8,
+            borderTopWidth: 0.75,
+            borderTopColor: '#d8d8d4',
+            borderBottomWidth: 2.25,
           }}
         >
-          <View style={{ flex: 1 }}>
-            <Text
-              style={{
-                fontFamily: t.bodyFont,
-                fontSize: 7,
-                color: t.secondaryColor,
-                textTransform: 'uppercase',
-                letterSpacing: 1.5,
-                marginBottom: 6,
-              }}
-            >
-              Venue
-            </Text>
-            <Text
-              style={{
-                fontFamily: t.displayFont,
-                fontWeight: 500,
-                fontSize: 14,
-                color: t.accentColor,
-              }}
-            >
-              {venue || TO_BE_ANNOUNCED_LABEL}
-            </Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text
-              style={{
-                fontFamily: t.bodyFont,
-                fontSize: 7,
-                color: t.secondaryColor,
-                textTransform: 'uppercase',
-                letterSpacing: 1.5,
-                marginBottom: 6,
-              }}
-            >
-              Dates
-            </Text>
-            <Text
-              style={{
-                fontFamily: t.displayFont,
-                fontWeight: 500,
-                fontSize: 14,
-                color: t.accentColor,
-              }}
-            >
-              {dateRange}
-            </Text>
-          </View>
+          {opens && (
+            <View style={{ flex: 1 }}>
+              <Text style={label}>Entries open</Text>
+              <Text style={{ fontWeight: 700 }}>{opens}</Text>
+            </View>
+          )}
+          {closes && (
+            <View style={{ flex: 1 }}>
+              <Text style={label}>Entries close</Text>
+              <Text style={{ fontWeight: 700 }}>{closes}</Text>
+            </View>
+          )}
         </View>
-        {/* Bottom-right monogram stamp — subtle club identifier */}
-        <Text
-          style={{
-            fontFamily: t.displayFont,
-            fontWeight: 700,
-            fontSize: 32,
-            color: t.secondaryColor,
-            opacity: 0.4,
-            position: 'absolute',
-            right: 44,
-            bottom: 44,
-          }}
-        >
-          {monogram}
-        </Text>
+
+        {trials.length > 0 && (
+          <View style={{ marginTop: gap }}>
+            <Text style={heading}>Trials and judges</Text>
+            {trials.length > MAX_TRIAL_ROWS ? (
+              <Text>
+                {trials.length} trials
+                {judges.length > 0 ? ` · Judges: ${judges.join(', ')}` : ''}
+              </Text>
+            ) : (
+              trials.map((trial, i) => (
+                <View
+                  key={i}
+                  style={{
+                    flexDirection: 'row',
+                    gap: 8,
+                    paddingVertical: 4,
+                    borderBottomWidth: 0.5,
+                    borderBottomColor: '#d8d8d4',
+                    fontSize: 10,
+                  }}
+                >
+                  <View style={{ flex: 1.2 }}>
+                    <Text style={{ fontWeight: 700 }}>{trial.name}</Text>
+                    <Text>{trial.date}</Text>
+                  </View>
+                  <Text style={{ flex: 1.6 }}>
+                    {[
+                      ...new Set(
+                        (data.trials[i]?.classes ?? [])
+                          .map(cls => cls.element.trim() || cls.name?.trim() || '')
+                          .filter(Boolean)
+                      ),
+                    ].join(', ')}
+                  </Text>
+                  <Text style={{ flex: 1.2, textAlign: 'right' }}>
+                    {trial.judges.map(judge => judge.name).join(', ')}
+                  </Text>
+                </View>
+              ))
+            )}
+          </View>
+        )}
+
+        {offered.elements.length > 0 && (
+          <View style={{ marginTop: gap }}>
+            <Text style={heading}>Classes offered</Text>
+            <Text style={{ fontWeight: 700 }}>{offered.elements.join(', ')}</Text>
+            {levels.length > 0 && <Text>{levels.join(', ')}</Text>}
+          </View>
+        )}
       </View>
+
+      <View style={{ flexGrow: 1 }} />
+      <Text
+        style={{
+          fontWeight: 700,
+          fontSize: 12,
+          backgroundColor: '#f0eeea',
+          paddingHorizontal: 40,
+          paddingVertical: 12,
+        }}
+      >
+        Enter online at myk9show.com
+      </Text>
     </Page>
   );
 }

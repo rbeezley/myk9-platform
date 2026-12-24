@@ -56,9 +56,8 @@ export function FinalFlagBand({
             style={{
               fontFamily: BANNER_BODY_FAMILY,
               fontWeight: 500,
-              fontSize: 11,
-              letterSpacing: '0.32em',
-              textTransform: 'uppercase',
+              fontSize: 14,
+              letterSpacing: '0.01em',
               color: brandColors.flagBrightOnDeep,
               margin: '0 0 18px',
             }}

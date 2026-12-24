@@ -1,17 +1,24 @@
-import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
-import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
+import type { ReactNode, Ref } from 'react';
+import { ClubEmblem } from '@/features/_shared/landing/ClubEmblem';
+import { FittedText } from '@/features/_shared/landing/FittedText';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
+import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
+import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
+import {
+  useEntryCtaLabel,
+  useOpenStatusLabel,
+} from '@/features/_shared/landing/showWaitlistContext';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
+import { formatShowDate } from '@/features/_shared/landing/calendarDate';
+import type { HeroFee } from '@/features/_shared/landing/heroFacts';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 import { BannerFlagBar } from '../../components/BannerFlagBar';
-import { BANNER_BODY_FAMILY, BANNER_DISPLAY_FAMILY } from '../../fonts';
-import { bannerSpacing } from '../../tokens';
 import { formatDateInTimezone, formatDateRange } from '../utils/dateFormat';
 import type { BannerBrandColors } from '../../hooks/useBannerBrandColor';
-import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
-import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 
 interface FlagMastheadProps {
   brandColors: BannerBrandColors;
+  logoUrl?: string | null | undefined;
   showName: string;
   showSubtitle: string;
   clubName: string;
@@ -19,23 +26,41 @@ interface FlagMastheadProps {
   trialEndDate: string | null;
   entryCloseDate: string | null;
   entryWindow?: LandingEntryWindow | undefined;
-  entryLimit: number | null;
-  venueName: string | null;
-  venueCity: string | null;
-  venueAddress?: string | null;
+  fee?: HeroFee | null | undefined;
+  /** "Tulsa, OK" or the typed address's first line. */
+  venue?: string | null | undefined;
+  /** The lines under the town: venue name and street. */
+  venueDetail?: string[] | undefined;
+  /** e.g. "Container, Interior" and "Novice to Master". */
+  elementsLabel?: string | undefined;
+  levelsLabel?: string | undefined;
   timezone: string;
   classesHref: string | null;
+  entryWizardUrl?: string;
   canEnterOnline?: boolean;
-  entryClosed?: boolean;
+  enterRef?: Ref<HTMLAnchorElement> | undefined;
+  /** The published premium's download link. */
+  premium?: ReactNode;
+}
+
+/** "Friday and Saturday, 2027"; a longer run reads "Friday to Sunday, 2027". */
+function weekdays(start: string, end: string | null, timezone: string): string {
+  const day = (iso: string) => formatShowDate(iso, timezone, { weekday: 'long' });
+  const year = formatShowDate(start, timezone, { year: 'numeric' });
+  const first = day(start);
+  const last = end ? day(end) : first;
+  const nights = end ? (Date.parse(end) - Date.parse(start)) / 86_400_000 : 0;
+  const days = nights < 1 ? first : `${first} ${nights < 2 ? 'and' : 'to'} ${last}`;
+  return [days, year].filter(Boolean).join(', ');
 }
 
 /**
- * The masthead — the signature Banner element. Full-bleed flag-color bar
- * holding the show identity: kicker, huge title, sub-paragraph, 4-cell
- * meta grid, primary CTA. Left-aligned throughout.
+ * The masthead: a full-bleed band in the club's color holding the club's name and logo, whether
+ * entries are open, the show's name, its facts, and the two actions (MYK9-3403).
  */
 export function FlagMasthead({
   brandColors,
+  logoUrl,
   showName,
   showSubtitle,
   clubName,
@@ -43,165 +68,148 @@ export function FlagMasthead({
   trialEndDate,
   entryCloseDate,
   entryWindow,
-  entryLimit,
-  venueName,
-  venueCity,
-  venueAddress = null,
+  fee,
+  venue,
+  venueDetail = [],
+  elementsLabel,
+  levelsLabel,
   timezone,
   classesHref,
+  entryWizardUrl = '',
   canEnterOnline = true,
-  entryClosed = false,
+  enterRef,
+  premium,
 }: FlagMastheadProps) {
   const pending = usePendingEntryCopy();
-  const dateRangeLabel = formatDateRange(trialStartDate, trialEndDate, timezone);
-  const closesLabel = entryCloseDate
-    ? (entryWindow?.close?.monthDay ?? formatDateInTimezone(entryCloseDate, timezone, 'monthDay'))
+  const enterLabel = useEntryCtaLabel('Enter This Show');
+  const openStatus = useOpenStatusLabel('Entries are open');
+  const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
+  const canShowEntryCta = canEnterOnline && !countdown.closed;
+
+  const dates = formatDateRange(trialStartDate, trialEndDate, timezone);
+  // A passed or cancelled close never reads as still pending (MYK9-3349).
+  const closeDay =
+    entryCloseDate && countdown.closeAhead
+      ? formatDateInTimezone(entryCloseDate, timezone, 'monthDay')
+      : null;
+  const closeDetail = closeDay
+    ? [
+        formatShowDate(entryCloseDate!, timezone, { year: 'numeric' }),
+        entryWindow?.close?.clockWithZone,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : '';
+  const per = fee?.classesDiffer ? 'some classes differ' : 'per dog, per class';
+  const daysLeft = countdown.hasTarget
+    ? countdown.days > 0
+      ? `closes in ${countdown.days} ${countdown.days === 1 ? 'day' : 'days'}`
+      : 'closes in less than a day'
     : null;
-  const venueLabel = [venueName, venueCity].filter(Boolean).join(', ') || venueAddress || null;
+  const offered = [elementsLabel, levelsLabel].filter(Boolean).join(' · ');
 
   return (
     <BannerFlagBar variant="masthead" color={brandColors.flag} textColor={brandColors.textOnFlag}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 40,
-        }}
-      >
-        <span
-          style={{
-            fontFamily: BANNER_DISPLAY_FAMILY,
-            fontWeight: 700,
-            fontSize: 14,
-            letterSpacing: '-0.02em',
-          }}
-        >
-          {clubName}
-        </span>
-        {/* MYK9-633 round 2: the CTA here lived in the non-sticky masthead,
-            so a visitor scrolled past it (or the sticky sub-bar below) had
-            no reachable entry action at any scroll position. Moved to
-            StickyNav, which persists — the fallback prose stays here since
-            it's guidance, not an action. */}
-        {!canEnterOnline && (
-          <p
-            style={{
-              maxWidth: 320,
-              margin: 0,
-              padding: '10px 22px',
-              border: `1.5px solid ${brandColors.textOnFlag}`,
-              fontFamily: BANNER_BODY_FAMILY,
-              fontWeight: 500,
-              fontSize: 12,
-              lineHeight: 1.5,
-              color: brandColors.textOnFlag,
-              opacity: 0.85,
-            }}
-          >
-            {entryClosed ? (
-              <>
-                <LateEntryContact lead="Entries are closed for this show. " />
-              </>
-            ) : (
-              pending.sentence
-            )}
-          </p>
-        )}
-        <SeeClassesLink
-          href={entryClosed || pending.kind === 'cancelled' ? null : classesHref}
-          style={{ color: brandColors.textOnFlag, fontFamily: BANNER_BODY_FAMILY }}
-        />
-      </div>
-
-      <p
-        style={{
-          fontFamily: BANNER_BODY_FAMILY,
-          fontWeight: 500,
-          fontSize: 11,
-          letterSpacing: '0.32em',
-          textTransform: 'uppercase',
-          opacity: 0.75,
-          margin: '0 0 18px',
-        }}
-      >
-        {showSubtitle}
+      <p className="bn-mast__club">
+        <ClubEmblem logoUrl={logoUrl} clubName={clubName} className="bn-mast__emblem" />
+        <span>{clubName}</span>
       </p>
 
-      <h1
-        className="bn-hero-title"
-        style={{
-          fontFamily: BANNER_DISPLAY_FAMILY,
-          fontWeight: 900,
-          fontSize: 88,
-          letterSpacing: '-0.045em',
-          lineHeight: 0.95,
-          margin: 0,
-          maxWidth: 900,
-        }}
-      >
-        {showName || 'Untitled Trial'}
-      </h1>
+      <div className="bn-mast__status">
+        {canShowEntryCta ? (
+          <>
+            <span className="bn-status-dot" aria-hidden />
+            <span>{[openStatus, daysLeft].filter(Boolean).join(' · ')}</span>
+          </>
+        ) : countdown.closed ? (
+          <LateEntryContact lead="Entries are closed for this show. " />
+        ) : (
+          <span>{pending.sentence}</span>
+        )}
+      </div>
 
-      <div
-        className="bn-meta-grid"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-          ['--bn-meta-rule' as string]: brandColors.textOnFlag,
-          gap: 0,
-          marginTop: 40,
-          maxWidth: bannerSpacing.contentMax,
-          borderTop: `1px solid ${brandColors.textOnFlag}`,
-          borderBottom: `1px solid ${brandColors.textOnFlag}`,
-        }}
-      >
-        {[
-          { label: 'Dates', value: dateRangeLabel || '—' },
-          {
-            label: 'Closes',
-            value:
-              pending.kind === 'cancelled' ? pending.nav : closesLabel || TO_BE_ANNOUNCED_LABEL,
-          },
-          { label: 'Capacity', value: formatEntryLimit(entryLimit) },
-          { label: 'Venue', value: venueLabel || TO_BE_ANNOUNCED_LABEL },
-        ].map((cell, i, arr) => (
-          <div
-            key={cell.label}
-            className="bn-meta-cell"
+      <FittedText
+        className="bn-mast__title"
+        text={showName || 'Untitled Trial'}
+        max={80}
+        phoneMax={42}
+        maxHeight={240}
+      />
+      {showSubtitle && <p className="bn-mast__subtitle">{showSubtitle}</p>}
+      {offered && <p className="bn-mast__offered">{offered}</p>}
+
+      <dl className="bn-mast__facts">
+        {dates && trialStartDate && (
+          <div className="bn-mast__fact">
+            <dt>Dates</dt>
+            <dd>
+              <strong>{dates}</strong>
+              {weekdays(trialStartDate, trialEndDate, timezone)}
+            </dd>
+          </div>
+        )}
+        {fee && (
+          <div className="bn-mast__fact">
+            <dt>Entry fee</dt>
+            <dd>
+              <strong>{fee.amount}</strong>
+              {per}
+              {fee.dayOf && <span className="bn-mast__wide"> · {fee.dayOf} day of</span>}
+            </dd>
+          </div>
+        )}
+        {closeDay && (
+          <div className="bn-mast__fact">
+            <dt>Entries close</dt>
+            <dd>
+              <strong>{closeDay}</strong>
+              {closeDetail}
+            </dd>
+          </div>
+        )}
+        {fee?.dayOf && (
+          <div className="bn-mast__fact bn-mast__narrow">
+            <dt>Day of the trial</dt>
+            <dd>
+              <strong>{fee.dayOf}</strong>
+              per dog, per class
+            </dd>
+          </div>
+        )}
+        {venue && (
+          <div className="bn-mast__fact bn-mast__fact--venue">
+            <dt>Venue</dt>
+            <dd>
+              <strong>{venue}</strong>
+              {venueDetail.join(', ')}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      <div className="bn-mast__actions">
+        {canShowEntryCta && (
+          <a
+            ref={enterRef}
+            className="bn-mast__enter"
+            href={entryWizardUrl}
             style={{
-              padding: '20px 14px',
-              borderRight: i === arr.length - 1 ? 'none' : `1px solid ${brandColors.textOnFlag}`,
+              background: brandColors.textOnFlag,
+              // White on a flag-colored label uses the text-safe flag (MYK9-765).
+              color: brandColors.textOnFlag === '#ffffff' ? brandColors.flagText : '#ffffff',
             }}
           >
-            <div
-              style={{
-                fontFamily: BANNER_BODY_FAMILY,
-                fontWeight: 500,
-                fontSize: 10,
-                letterSpacing: '0.28em',
-                textTransform: 'uppercase',
-                opacity: 0.75,
-                marginBottom: 6,
-              }}
-            >
-              {cell.label}
-            </div>
-            <div
-              style={{
-                fontFamily: BANNER_DISPLAY_FAMILY,
-                fontWeight: 800,
-                fontSize: 22,
-                letterSpacing: '-0.025em',
-                color: brandColors.textOnFlag,
-                overflowWrap: 'anywhere',
-              }}
-            >
-              {cell.value}
-            </div>
-          </div>
-        ))}
+            {enterLabel}
+          </a>
+        )}
+        <SeeClassesLink
+          href={classesHref}
+          label="See Classes"
+          className="bn-mast__see"
+          style={{ minHeight: 56, opacity: 1, textDecoration: 'none', fontSize: 18 }}
+        />
       </div>
+      {premium && <div className="bn-mast__premium">{premium}</div>}
     </BannerFlagBar>
   );
 }

@@ -35,24 +35,18 @@ describe('BannerEntryReceived', () => {
     expect(screen.getByRole('heading', { name: /entry submitted/i })).toBeTruthy();
   });
 
-  it('renders the byline with show name, club name, and date range', () => {
-    render(<BannerEntryReceived {...BASE_PROPS} />);
-    expect(
-      screen.getByText(/Spring Scent Work Trial · Bexar County Kennel Club · 12–14 June 2026/)
-    ).toBeInTheDocument();
+  it('renders the club, show name, date range and place', () => {
+    render(<BannerEntryReceived {...BASE_PROPS} place="Tulsa, OK" />);
+    expect(screen.getByText('Bexar County Kennel Club')).toBeInTheDocument();
+    expect(screen.getByText(/Spring Scent Work Trial/).textContent).toBe(
+      'Spring Scent Work Trial12–14 June 2026 · Tulsa, OK'
+    );
   });
 
-  it('renders the confirmation number in the kicker when provided', () => {
-    render(<BannerEntryReceived {...BASE_PROPS} />);
-    const confirmationKicker = screen.getByText(/Submitted · Confirmation number MK9-000137/);
-    expect(confirmationKicker).toBeInTheDocument();
-    expect(confirmationKicker).not.toHaveStyle('text-transform: uppercase');
-    expect(screen.queryByText(/Entry #/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Registration #/)).not.toBeInTheDocument();
-  });
-
-  it('omits the confirmation suffix when confirmation number is null', () => {
-    render(<BannerEntryReceived {...BASE_PROPS} registrationNumber={null} />);
+  it('renders the confirmation number only when there is one', () => {
+    const { rerender } = render(<BannerEntryReceived {...BASE_PROPS} />);
+    expect(screen.getByText('Confirmation number MK9-000137')).toBeInTheDocument();
+    rerender(<BannerEntryReceived {...BASE_PROPS} registrationNumber={null} />);
     expect(screen.queryByText(/Confirmation number/)).toBeNull();
     expect(screen.getByRole('heading', { name: /Entry submitted/ })).toBeInTheDocument();
   });

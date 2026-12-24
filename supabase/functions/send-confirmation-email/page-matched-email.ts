@@ -1,4 +1,4 @@
-// MYK9-3369: the body the Monogram, Poster and Magazine confirmation emails share. Each style supplies its
+// MYK9-3369: the body the styled confirmation emails share. Each style supplies its
 // colors and its own top block. Table layout and Georgia/Arial only, so Gmail and Outlook show the
 // same thing; phones get the judge under the class and tighter side padding.
 
@@ -48,6 +48,16 @@ export interface PageEmailTheme {
 export function emailLogoImg(logoUrl: string | null | undefined, clubName: string): string {
   if (!logoUrl || !/^https:\/\//i.test(logoUrl)) return '';
   return `<img src="${esc(logoUrl)}" width="48" height="48" alt="${esc(clubName)} logo" style="display:block;width:48px;height:48px;object-fit:contain;border:0;"/>`;
+}
+
+/** A club without a logo is marked by its initials; mail clients drop SVG. */
+export function clubInitials(clubName: string): string {
+  return clubName
+    .split(/\s+/)
+    .filter(word => /^[A-Z0-9]/.test(word) && word !== 'Club')
+    .map(word => word[0])
+    .slice(0, 3)
+    .join('');
 }
 
 export function emailRow(inner: string, style = 'padding-top:20px;', attrs = ''): string {

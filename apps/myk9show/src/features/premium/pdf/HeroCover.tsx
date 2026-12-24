@@ -27,9 +27,9 @@ function assertNever(x: never): never {
 export function HeroCover({ data, inkSaver = false }: HeroCoverProps) {
   const t = resolveTokens(data.style, { inkSaver });
   const facts = buildPremiumFacts(data);
-  const { dateRange, club, venue, org, monogram } = facts;
+  const { dateRange, club, venue, org } = facts;
 
-  const ctx: CoverContext = { t, inkSaver, data, facts, dateRange, club, venue, org, monogram };
+  const ctx: CoverContext = { t, inkSaver, data, facts, dateRange, club, venue, org };
 
   switch (t.coverStyle) {
     case 'centered':

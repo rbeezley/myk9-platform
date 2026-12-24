@@ -56,14 +56,15 @@ export const MONOGRAM_TOKENS: StyleTokens = {
 
 export const STYLE_TOKENS: Record<PremiumStyle, StyleTokens> = {
   monogram: MONOGRAM_TOKENS,
+  // MYK9-3403: the public Banner page's faces; the club's own color replaces the teal.
   banner: {
-    displayFont: 'Inter',
+    displayFont: 'Inter Tight',
     bodyFont: 'Inter',
     boldWeight: 700,
-    accentColor: '#0f172a', // Charcoal
-    secondaryColor: '#ee5a3a', // Coral pop
-    surfaceColor: '#fafafa',
-    textColor: '#1a1a1a',
+    accentColor: '#0d4d4f', // Default flag
+    secondaryColor: '#0d4d4f',
+    surfaceColor: '#ffffff',
+    textColor: '#111111',
     pagePadding: 44,
     bodyFontSize: 10,
     coverStyle: 'topblock',
@@ -171,6 +172,8 @@ export const STYLE_ORG_SUPPORT: Record<PremiumStyle, OrgKey[]> = {
 
 export interface ResolveTokensOptions {
   inkSaver?: boolean;
+  /** The club's color as text and rules (MYK9-3403, Banner). Ink saver still wins. */
+  accent?: string | undefined;
 }
 
 // High-contrast B&W palette swapped in when ink-saver is requested. Layout
@@ -201,7 +204,10 @@ const LEGACY_STYLE_MAP: Record<string, PremiumStyle> = {
  */
 export function resolveTokens(style: PremiumStyle, opts?: ResolveTokensOptions): StyleTokens {
   const canonical = LEGACY_STYLE_MAP[style as string] ?? style;
-  const base = STYLE_TOKENS[canonical] ?? MONOGRAM_TOKENS;
+  const styleTokens = STYLE_TOKENS[canonical] ?? MONOGRAM_TOKENS;
+  const base = opts?.accent
+    ? { ...styleTokens, accentColor: opts.accent, secondaryColor: opts.accent }
+    : styleTokens;
   if (!opts?.inkSaver) return base;
   return {
     ...base,
@@ -210,6 +216,4 @@ export function resolveTokens(style: PremiumStyle, opts?: ResolveTokensOptions):
   };
 }
 
-export interface BuildStylesOptions {
-  inkSaver?: boolean;
-}
+export type BuildStylesOptions = ResolveTokensOptions;

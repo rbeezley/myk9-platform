@@ -6,6 +6,7 @@ import { Page, Text, View } from '@react-pdf/renderer';
 import type { GeneratedPremium } from '../../../../types/premium-types';
 import { buildStyles, resolveTokens } from '../pdfStyles';
 import { FeeBoxes, RunningHeader } from './inside';
+import { bannerPdfColors } from '../bannerColors';
 import { MonogramRunningHeader } from './MonogramRunningHeader';
 import { SectionDivider } from '../SectionDivider';
 import { PdfFooter } from '../PdfFooter';
@@ -57,8 +58,9 @@ function Section({ divider, title, s, children }: SectionProps) {
  * driving registry-aware class ordering (Phase 5b).
  */
 export function StandardBody({ data, org, inkSaver = false }: Props) {
-  const s = buildStyles(data.style, { inkSaver });
-  const t = resolveTokens(data.style, { inkSaver });
+  const banner = data.style === 'banner' ? bannerPdfColors(data, inkSaver) : null;
+  const s = buildStyles(data.style, { inkSaver, accent: banner?.accent });
+  const t = resolveTokens(data.style, { inkSaver, accent: banner?.accent });
   const divider = <SectionDivider style={data.style} tokens={t} />;
   const f = buildPremiumFacts(data, org);
   const { secretary, chair, trials } = f;
@@ -73,9 +75,12 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
       {data.style === 'magazine' && <RunningHeader facts={f} tokens={t} />}
       {data.style === 'heritage' && <RunningHeader facts={f} tokens={t} ruleWidth={0.75} />}
       {data.style === 'gazette' && <RunningHeader facts={f} tokens={t} />}
+      {banner && (
+        <RunningHeader facts={f} tokens={t} band={{ fill: banner.band, text: banner.onBand }} />
+      )}
       {data.style === 'monogram' && <MonogramRunningHeader data={data} facts={f} tokens={t} />}
       <Text style={s.sectionTitle}>Entry Information</Text>
-      {['magazine', 'monogram', 'heritage', 'gazette'].includes(data.style) ? (
+      {['magazine', 'monogram', 'heritage', 'gazette', 'banner'].includes(data.style) ? (
         <FeeBoxes facts={f} tokens={t} />
       ) : (
         <View style={s.pullQuoteRow}>
@@ -254,10 +259,10 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
               {data.style === 'monogram' && (
                 <Text style={{ fontStyle: 'italic', color: t.secondaryColor }}>{`${i + 1}  `}</Text>
               )}
-              {(data.style === 'heritage' || data.style === 'gazette') && (
+              {['heritage', 'gazette', 'banner'].includes(data.style) && (
                 <Text style={{ color: t.accentDeep ?? t.accentColor }}>{`${i + 1}  `}</Text>
               )}
-              {['monogram', 'heritage', 'gazette'].includes(data.style) ? (
+              {['monogram', 'heritage', 'gazette', 'banner'].includes(data.style) ? (
                 <Text>{trial.name}</Text>
               ) : (
                 trial.name

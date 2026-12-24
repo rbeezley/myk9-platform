@@ -5,6 +5,7 @@ import { clubColors } from './club-color.ts';
 import { esc, formatDogLine, type ConfirmationEmailBaseData } from './confirmation-email-shared.ts';
 import {
   BODY_FONT,
+  clubInitials,
   emailLogoImg,
   emailRow,
   HEAD_FONT,
@@ -27,12 +28,7 @@ export interface HeritageEmailData extends ConfirmationEmailBaseData {
 
 /** Mail clients drop SVG, so the crest of a club without a logo is a ruled box of its initials. */
 function crest(clubName: string, color: string): string {
-  const initials = clubName
-    .split(/\s+/)
-    .filter(word => /^[A-Z0-9]/.test(word) && word !== 'Club')
-    .map(word => word[0])
-    .slice(0, 3)
-    .join('');
+  const initials = clubInitials(clubName);
   if (!initials) return '';
   return `<div style="display:inline-block;min-width:46px;padding:12px 6px;border:3px double ${color};border-radius:4px 4px 26px 26px;font-family:${HEAD_FONT};font-size:17px;color:${color};">${esc(initials)}</div>`;
 }

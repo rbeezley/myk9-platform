@@ -103,7 +103,7 @@ describe('useCanEditPerson', () => {
   // Both callers get these without passing anything, so neither can forget them offline.
   it.each([
     ['their own record, matched by sign-in', { id: 'person-1', user_id: 'viewer-auth' }],
-    ['their own record, matched by id', { id: 'viewer-auth', user_id: 'viewer-auth' }],
+    ['their own record, matched by id', { id: 'viewer-auth' }],
   ])('offers %s without asking', (_name, person) => {
     const { result } = renderHook(() => useCanEditPerson(person), { wrapper });
     expect(result.current).toBe(true);

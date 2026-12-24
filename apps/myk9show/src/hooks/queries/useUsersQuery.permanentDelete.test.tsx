@@ -77,4 +77,22 @@ describe('usePermanentDeleteUserMutation', () => {
       code: 'MK001',
     });
   });
+
+  it('hands the server warning to the caller (MYK9-3469)', async () => {
+    usersMocks.permanentDeleteUser.mockResolvedValue({
+      data: { success: true, warning: 'may still work' },
+      error: null,
+    });
+
+    const { result } = renderHook(() => usePermanentDeleteUserMutation(), {
+      wrapper: createWrapper(),
+    });
+
+    let warning: string | undefined;
+    await act(async () => {
+      warning = await result.current.mutateAsync({ id: 'p1' });
+    });
+
+    expect(warning).toBe('may still work');
+  });
 });

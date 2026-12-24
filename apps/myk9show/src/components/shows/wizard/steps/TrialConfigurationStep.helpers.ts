@@ -1,8 +1,4 @@
-import {
-  TrialType,
-  formatTrialTypeLabel,
-  getTrialTypesForOrganization,
-} from '@/types/template.types';
+import { formatTrialTypeLabel, getTrialTypesForOrganization } from '@/types/template.types';
 import type { ReplicatedReadStatus } from '@/store/trial-store-types';
 import { addDays, format, startOfDay } from 'date-fns';
 import { parseWizardDay } from '@/utils/wizardTrialDates';

@@ -21,7 +21,7 @@ import {
   presentPush,
   venueDisplayHeldNoticeOptions,
 } from './swVenueDisplay';
-import { isPushReleaseOwed, presentReleasedPush } from './pushReleaseFlag';
+import { presentReleasedPush, readPushRelease } from './pushReleaseFlag';
 import { APP_FONT_CACHE, cacheableFontResponse, isAppFontRequest } from './swFonts';
 
 type ChunkCachePlugin = NonNullable<
@@ -115,10 +115,10 @@ self.addEventListener('push', (event: PushEvent) => {
     };
 
     event.waitUntil(
-      isPushReleaseOwed().then(owed => {
-        // MYK9-3545: meant for someone who signed out of this browser.
-        if (owed) {
-          return presentReleasedPush({
+      readPushRelease().then(state => {
+        // MYK9-3545: meant, or possibly meant, for someone who signed out here.
+        if (state !== 'clear') {
+          return presentReleasedPush(state, {
             showNeutralNotice: () =>
               self.registration.showNotification(
                 VENUE_DISPLAY_HELD_TITLE,

@@ -14,6 +14,7 @@ const rows = vi.hoisted(() => ({
   from: vi.fn(),
   delete: vi.fn(),
   eq: vi.fn(),
+  select: vi.fn(),
 }));
 const push = vi.hoisted(() => ({
   isPushSupported: vi.fn(),
@@ -59,10 +60,11 @@ describe('useAuth sign-out releases the device push subscription', () => {
       localStorage.clear(); // auth-js removes the stored session
       return { error: null };
     });
-    rows.eq.mockReset().mockImplementation(async () => {
+    rows.select.mockReset().mockImplementation(async () => {
       order.push('delete');
-      return { error: null };
+      return { data: [{ endpoint: ENDPOINT }], error: null };
     });
+    rows.eq.mockReset().mockReturnValue({ select: rows.select });
     // A live session is in storage until auth-js removes it.
     localStorage.setItem(
       deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''),

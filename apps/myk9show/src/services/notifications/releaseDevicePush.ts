@@ -12,7 +12,7 @@ import {
   lookupExistingSubscription,
   unsubscribeFromPush,
 } from '@myk9/notifications';
-import { clearPushReleaseOwed, isPushReleaseOwed, markPushReleaseOwed } from '@/pushReleaseFlag';
+import { clearPushReleaseOwed, markPushReleaseOwed, readPushRelease } from '@/pushReleaseFlag';
 import { claimPushSubscription } from '@/services/notifications/claimPushSubscription';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import { supabase } from '@/services/database/supabaseClient';
@@ -44,6 +44,13 @@ async function workerRegistration(): Promise<ServiceWorkerRegistration | null | 
   return bounded(async () => (await navigator.serviceWorker.getRegistration()) ?? null);
 }
 
+/** The account auth-js holds, anonymous ones included. Throws if storage will not say. */
+function storedUser(): { id?: string; is_anonymous?: boolean } | null {
+  const key = deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
+  const raw = window.localStorage.getItem(key);
+  return raw ? ((JSON.parse(raw) as { user?: ReturnType<typeof storedUser> }).user ?? null) : null;
+}
+
 /**
  * Whether auth-js still holds an account. An expired token still counts (offline
  * it cannot refresh), and so does unreadable storage: a doubt never switches off
@@ -51,11 +58,8 @@ async function workerRegistration(): Promise<ServiceWorkerRegistration | null | 
  */
 function hasStoredAccount(): boolean {
   try {
-    const key = deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return false;
-    const stored = JSON.parse(raw) as { user?: { is_anonymous?: boolean } | null };
-    return !!stored.user && stored.user.is_anonymous !== true;
+    const user = storedUser();
+    return !!user && user.is_anonymous !== true;
   } catch {
     return true;
   }
@@ -71,12 +75,18 @@ export async function deleteDevicePushRow(): Promise<() => Promise<void>> {
   const lookup = await bounded(lookupExistingSubscription);
   if (lookup?.status !== 'subscribed') return nothingToUndo;
   const { subscription } = lookup;
-  await bounded(() =>
-    supabase.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint)
+  const deleted = await bounded(() =>
+    supabase
+      .from('push_subscriptions')
+      .delete()
+      .eq('endpoint', subscription.endpoint)
+      .select('user_id')
   );
+  // Only a row this account really had: a claim would otherwise take over
+  // another's (a platform admin's delete can reach other people's rows).
+  const departing = await bounded(async () => storedUser()?.id);
+  if (!departing || !deleted?.data?.some(row => row.user_id === departing)) return nothingToUndo;
   return async () => {
-    // Only alerts that were on: a claim must never turn them on for someone.
-    if (!useNotificationStore.getState().preferences.pushEnabled) return;
     await bounded(() => claimPushSubscription(subscription));
   };
 }
@@ -93,7 +103,7 @@ async function closeShownNotices(registration: ServiceWorkerRegistration): Promi
  */
 export async function dropSignedOutDevicePush(): Promise<void> {
   const signedOut = !hasStoredAccount();
-  if (!signedOut && !(await bounded(isPushReleaseOwed))) return;
+  if (!signedOut && (await bounded(readPushRelease)) !== 'owed') return;
   if (signedOut) await bounded(markPushReleaseOwed);
 
   const registration = await workerRegistration();
@@ -104,7 +114,7 @@ export async function dropSignedOutDevicePush(): Promise<void> {
   if (lookup?.status !== 'subscribed') return;
 
   // Asked again: someone may have signed in and claimed it in the meantime.
-  if (hasStoredAccount() && !(await bounded(isPushReleaseOwed))) return;
+  if (hasStoredAccount() && (await bounded(readPushRelease)) !== 'owed') return;
   if (await bounded(unsubscribeFromPush)) await bounded(clearPushReleaseOwed);
   try {
     useNotificationStore.getState().updatePreferences({ pushEnabled: false });

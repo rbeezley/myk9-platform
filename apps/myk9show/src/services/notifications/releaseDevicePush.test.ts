@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const rows = vi.hoisted(() => ({ from: vi.fn(), delete: vi.fn(), eq: vi.fn(), rpc: vi.fn() }));
+const rows = vi.hoisted(() => ({
+  from: vi.fn(),
+  delete: vi.fn(),
+  eq: vi.fn(),
+  select: vi.fn(),
+  rpc: vi.fn(),
+}));
 const push = vi.hoisted(() => ({
   isPushSupported: vi.fn(),
   lookupExistingSubscription: vi.fn(),
@@ -15,9 +21,8 @@ vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { from: rows.from, rpc: rows.rpc },
 }));
 
-import { isPushReleaseOwed, presentReleasedPush } from '@/pushReleaseFlag';
+import { presentReleasedPush, readPushRelease } from '@/pushReleaseFlag';
 import { fakeCacheStorage } from '@/test/utils/fakeCacheStorage';
-import { useNotificationStore } from '@/store/notificationStore';
 import { claimPushSubscription } from './claimPushSubscription';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import {
@@ -48,7 +53,8 @@ describe('releaseDevicePush', () => {
       },
     });
     rows.rpc.mockReset().mockResolvedValue({ error: null });
-    rows.eq.mockReset().mockResolvedValue({ error: null });
+    rows.select.mockReset().mockResolvedValue({ data: [{ user_id: 'user-a' }], error: null });
+    rows.eq.mockReset().mockReturnValue({ select: rows.select });
     rows.delete.mockReset().mockReturnValue({ eq: rows.eq });
     rows.from.mockReset().mockReturnValue({ delete: rows.delete });
     push.isPushSupported.mockReturnValue(true);
@@ -63,7 +69,7 @@ describe('releaseDevicePush', () => {
   it('finishes when the row delete never answers', async () => {
     vi.useFakeTimers();
     try {
-      rows.eq.mockReturnValue(new Promise(() => undefined));
+      rows.select.mockReturnValue(new Promise(() => undefined));
       const done = deleteDevicePushRow();
       await vi.advanceTimersByTimeAsync(PUSH_RELEASE_STEP_TIMEOUT_MS);
       await expect(done).resolves.toBeTypeOf('function');
@@ -130,7 +136,7 @@ describe('releaseDevicePush', () => {
     await dropSignedOutDevicePush();
 
     expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(2);
-    expect(await isPushReleaseOwed()).toBe(false);
+    expect(await readPushRelease()).toBe('clear');
   });
 
   it('leaves a subscription the next account has claimed', async () => {
@@ -147,11 +153,11 @@ describe('releaseDevicePush', () => {
   it('owes nothing once the browser is unsubscribed', async () => {
     await dropSignedOutDevicePush();
 
-    expect(await isPushReleaseOwed()).toBe(false);
+    expect(await readPushRelease()).toBe('clear');
   });
 
   it('puts the row back when the sign-out keeps the session', async () => {
-    useNotificationStore.getState().updatePreferences({ pushEnabled: true });
+    storeSession({ id: 'user-a' });
     const restore = await deleteDevicePushRow();
 
     await restore();
@@ -163,13 +169,51 @@ describe('releaseDevicePush', () => {
     });
   });
 
-  it('does not claim a row for someone whose alerts were off', async () => {
-    useNotificationStore.getState().updatePreferences({ pushEnabled: false });
+  it('does not take over a row that was another account’s', async () => {
+    storeSession({ id: 'admin' });
     const restore = await deleteDevicePushRow();
 
     await restore();
 
     expect(rows.rpc).not.toHaveBeenCalled();
+  });
+
+  it('claims nothing when this account had no row to delete', async () => {
+    storeSession({ id: 'user-a' });
+    rows.select.mockResolvedValue({ data: [], error: null });
+    const restore = await deleteDevicePushRow();
+
+    await restore();
+
+    expect(rows.rpc).not.toHaveBeenCalled();
+  });
+
+  it('keeps the guard when a claim from before the sign-out answers late', async () => {
+    let answer: (value: { error: null }) => void = () => undefined;
+    rows.rpc.mockReturnValue(new Promise(resolve => (answer = resolve)));
+    const claim = claimPushSubscription({ endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } });
+    await vi.waitFor(() => expect(rows.rpc).toHaveBeenCalled());
+    push.unsubscribeFromPush.mockRejectedValueOnce(new Error('offline'));
+    await dropSignedOutDevicePush();
+
+    answer({ error: null });
+    await claim;
+
+    expect(await readPushRelease()).toBe('owed');
+  });
+
+  it('treats an unreadable flag as unknown, not as nothing owed', async () => {
+    vi.stubGlobal('caches', {
+      open: async () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+    storeSession({ id: 'user-a' });
+
+    await dropSignedOutDevicePush();
+
+    expect(await readPushRelease()).toBe('unknown');
+    expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
   });
 
   it('shows no private text for a push that arrives while the release is owed', async () => {
@@ -178,13 +222,13 @@ describe('releaseDevicePush', () => {
     const showNeutralNotice = vi.fn().mockResolvedValue(undefined);
     const unsubscribe = vi.fn().mockResolvedValue(true);
 
-    await presentReleasedPush({
+    await presentReleasedPush('owed', {
       showNeutralNotice,
       getSubscription: async () => ({ unsubscribe }),
     });
 
     expect(showNeutralNotice).toHaveBeenCalled();
     expect(unsubscribe).toHaveBeenCalled();
-    expect(await isPushReleaseOwed()).toBe(false);
+    expect(await readPushRelease()).toBe('clear');
   });
 });

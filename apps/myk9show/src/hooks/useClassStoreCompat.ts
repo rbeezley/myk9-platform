@@ -53,8 +53,9 @@ const toDbClassWithRelations = (row: ClassRowWithoutResultsVerified): DbClassWit
  * Compatibility hook that provides classStore-like API using React Query
  * This allows existing components to work unchanged while using the database
  *
- * Classes only. It must not read entries (MYK9-3459): screens such as the registration wizard
- * would then read every saved entry on the device. Use an entry query for entries.
+ * Classes only, so it runs no entry query (MYK9-3459): the registration wizard and the other
+ * callers would otherwise join and map every saved entry. Use an entry query for entries.
+ * `getAllClasses` itself still counts entries per class.
  */
 export const useClassStoreCompat = () => {
   const classesQuery = useClassesQuery();

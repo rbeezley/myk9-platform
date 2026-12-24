@@ -7,7 +7,6 @@ import {
 import { supabase } from '@/services/database/supabaseClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useNotificationStore } from '@/store/notificationStore';
-import { releasePendingDevicePush } from '@/services/notifications/releaseDevicePush';
 
 /** The claim RPC is newer than the generated `Database` types; narrow it here. */
 interface PushSubscriptionRpc {
@@ -79,8 +78,6 @@ export function usePushSubscription() {
     }
 
     try {
-      // A release left over from sign-out would later drop the new subscription.
-      if (!(await releasePendingDevicePush())) return { ok: false, reason: 'subscribe-failed' };
       const subscriptionData = await subscribeToPush(vapidKey);
 
       const { error } = await saveSubscription(subscriptionData);
@@ -183,11 +180,6 @@ export function usePushSubscription() {
     }
 
     try {
-      // Never re-claim a subscription that a sign-out still has to remove.
-      if (!(await releasePendingDevicePush())) {
-        updatePreferences({ pushEnabled: false });
-        return 'settled';
-      }
       const lookup = await lookupExistingSubscription();
       if (lookup.status === 'unavailable') {
         if (!options.workerReady) return 'unavailable';

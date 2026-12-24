@@ -6,18 +6,21 @@ const push = vi.hoisted(() => ({
   lookupExistingSubscription: vi.fn(),
   unsubscribeFromPush: vi.fn(),
 }));
+const closeNotices = vi.hoisted(() => vi.fn());
 
 vi.mock('@myk9/notifications', async importOriginal => ({
   ...(await importOriginal<typeof import('@myk9/notifications')>()),
   ...push,
 }));
 vi.mock('@/services/database/supabaseClient', () => ({ supabase: { from: rows.from } }));
+vi.mock('@/utils/venueDisplayNotices', () => ({ closeNoticesExceptHeld: closeNotices }));
 
+import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import { useNotificationStore } from '@/store/notificationStore';
 import {
   PUSH_RELEASE_STEP_TIMEOUT_MS,
+  dropSignedOutDevicePush,
   releaseDevicePushSubscription,
-  releasePendingDevicePush,
 } from './releaseDevicePush';
 
 const ENDPOINT = 'https://push.example.test/this-device';
@@ -26,116 +29,122 @@ const subscribed = {
   subscription: { endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } },
 };
 
+function storeSession(user: Record<string, unknown>) {
+  localStorage.setItem(
+    deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''),
+    // Long expired on purpose: offline, an expired session is still signed in.
+    JSON.stringify({ refresh_token: 'r', expires_at: 1, user })
+  );
+}
+
+async function settleAfterTimeout(run: () => Promise<void>) {
+  vi.useFakeTimers();
+  try {
+    const done = run();
+    await vi.advanceTimersByTimeAsync(PUSH_RELEASE_STEP_TIMEOUT_MS);
+    await done;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 describe('releaseDevicePush', () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.stubGlobal('navigator', { serviceWorker: {}, onLine: true });
     rows.eq.mockReset().mockResolvedValue({ error: null });
     rows.delete.mockReset().mockReturnValue({ eq: rows.eq });
     rows.from.mockReset().mockReturnValue({ delete: rows.delete });
+    closeNotices.mockReset().mockResolvedValue(undefined);
     push.isPushSupported.mockReturnValue(true);
     push.lookupExistingSubscription.mockReset().mockResolvedValue(subscribed);
     push.unsubscribeFromPush.mockReset().mockResolvedValue(true);
+    return () => vi.unstubAllGlobals();
   });
 
-  it('has nothing to retry after a completed release', async () => {
-    await releaseDevicePushSubscription();
-    push.lookupExistingSubscription.mockClear();
+  describe('explicit sign-out', () => {
+    it('closes shown popups even when there is no subscription', async () => {
+      push.lookupExistingSubscription.mockResolvedValue({ status: 'none' });
 
-    await releasePendingDevicePush();
+      await releaseDevicePushSubscription();
 
-    expect(push.lookupExistingSubscription).not.toHaveBeenCalled();
-  });
+      expect(rows.from).not.toHaveBeenCalled();
+      expect(closeNotices).toHaveBeenCalled();
+    });
 
-  it('retries on the next start when the browser unsubscribe failed', async () => {
-    push.unsubscribeFromPush.mockRejectedValueOnce(new Error('offline'));
-    await releaseDevicePushSubscription();
-
-    await releasePendingDevicePush();
-
-    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(2);
-  });
-
-  it('retries when the browser could not report its subscription', async () => {
-    push.lookupExistingSubscription.mockResolvedValueOnce({ status: 'unavailable' });
-    await releaseDevicePushSubscription();
-
-    await releasePendingDevicePush();
-
-    expect(rows.eq).toHaveBeenCalledWith('endpoint', ENDPOINT);
-    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(1);
-  });
-
-  it('still unsubscribes the browser when the row delete never answers', async () => {
-    vi.useFakeTimers();
-    try {
+    it('still unsubscribes the browser when the row delete never answers', async () => {
       rows.eq.mockReturnValue(new Promise(() => undefined));
-      const released = releaseDevicePushSubscription();
 
-      await vi.advanceTimersByTimeAsync(PUSH_RELEASE_STEP_TIMEOUT_MS);
-      await released;
+      await settleAfterTimeout(releaseDevicePushSubscription);
 
       expect(push.unsubscribeFromPush).toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
+    });
+
+    it('finishes when the browser never reports its subscription', async () => {
+      push.lookupExistingSubscription.mockReturnValue(new Promise(() => undefined));
+
+      await settleAfterTimeout(releaseDevicePushSubscription);
+
+      expect(push.unsubscribeFromPush).toHaveBeenCalled();
+    });
+
+    it('never throws when the preference cannot be persisted', async () => {
+      const update = vi
+        .spyOn(useNotificationStore.getState(), 'updatePreferences')
+        .mockImplementation(() => {
+          throw new DOMException('full', 'QuotaExceededError');
+        });
+
+      await expect(releaseDevicePushSubscription()).resolves.toBeUndefined();
+
+      update.mockRestore();
+    });
+
+    it('does nothing on a device that cannot do push', async () => {
+      push.isPushSupported.mockReturnValue(false);
+
+      await releaseDevicePushSubscription();
+
+      expect(push.lookupExistingSubscription).not.toHaveBeenCalled();
+    });
   });
 
-  it('never throws when the preference cannot be persisted', async () => {
-    const update = vi
-      .spyOn(useNotificationStore.getState(), 'updatePreferences')
-      .mockImplementation(() => {
-        throw new DOMException('full', 'QuotaExceededError');
-      });
+  describe('signed-out check', () => {
+    it('unsubscribes a leftover subscription and tries again after a failure', async () => {
+      push.unsubscribeFromPush.mockRejectedValueOnce(new Error('offline'));
 
-    await expect(releaseDevicePushSubscription()).resolves.toBeUndefined();
+      await dropSignedOutDevicePush();
+      await dropSignedOutDevicePush();
 
-    expect(push.unsubscribeFromPush).toHaveBeenCalled();
-    update.mockRestore();
-  });
+      expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(2);
+      expect(closeNotices).toHaveBeenCalled();
+    });
 
-  it('finishes and stays pending when the browser never reports its subscription', async () => {
-    vi.useFakeTimers();
-    try {
-      push.lookupExistingSubscription.mockReturnValueOnce(new Promise(() => undefined));
-      const released = releaseDevicePushSubscription();
+    it('treats a passcode (anonymous) session as signed out', async () => {
+      storeSession({ id: 'anon', is_anonymous: true });
 
-      await vi.advanceTimersByTimeAsync(PUSH_RELEASE_STEP_TIMEOUT_MS);
-      await released;
-    } finally {
-      vi.useRealTimers();
-    }
+      await dropSignedOutDevicePush();
 
-    await releasePendingDevicePush();
+      expect(push.unsubscribeFromPush).toHaveBeenCalled();
+    });
 
-    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(1);
-  });
+    it('leaves a signed-in account alone, expired token included', async () => {
+      storeSession({ id: 'user-a' });
 
-  it('reports whether a leftover release is finished', async () => {
-    push.unsubscribeFromPush.mockResolvedValue(false);
-    await releaseDevicePushSubscription();
+      await dropSignedOutDevicePush({ signedOutNow: true });
 
-    await expect(releasePendingDevicePush()).resolves.toBe(false);
+      expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
+      expect(closeNotices).not.toHaveBeenCalled();
+    });
 
-    push.unsubscribeFromPush.mockResolvedValue(true);
-    await expect(releasePendingDevicePush()).resolves.toBe(true);
-  });
+    it('closes popups on a sign-out event, not on an ordinary start', async () => {
+      push.lookupExistingSubscription.mockResolvedValue({ status: 'none' });
 
-  it('runs one release at a time', async () => {
-    push.unsubscribeFromPush.mockResolvedValueOnce(false);
-    await releaseDevicePushSubscription();
-    push.unsubscribeFromPush.mockClear();
+      await dropSignedOutDevicePush();
+      expect(closeNotices).not.toHaveBeenCalled();
 
-    await Promise.all([releasePendingDevicePush(), releasePendingDevicePush()]);
-
-    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(1);
-  });
-
-  it('does nothing on a device that cannot do push', async () => {
-    push.isPushSupported.mockReturnValue(false);
-
-    await releaseDevicePushSubscription();
-
-    expect(push.lookupExistingSubscription).not.toHaveBeenCalled();
-    expect(localStorage.length).toBe(0);
+      await dropSignedOutDevicePush({ signedOutNow: true });
+      expect(closeNotices).toHaveBeenCalled();
+    });
   });
 });

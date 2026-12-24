@@ -6,7 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 const order = vi.hoisted(() => [] as string[]);
-const auth = vi.hoisted(() => ({ signOut: vi.fn() }));
+const auth = vi.hoisted(() => ({
+  signOut: vi.fn(),
+  listener: undefined as ((event: string, session: unknown) => void) | undefined,
+}));
 const rows = vi.hoisted(() => ({ from: vi.fn(), delete: vi.fn(), eq: vi.fn() }));
 const push = vi.hoisted(() => ({
   isPushSupported: vi.fn(),
@@ -22,7 +25,10 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     auth: {
       getSession: vi.fn().mockResolvedValue({ data: { session: { user: { id: 'user-a' } } } }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+      onAuthStateChange: (cb: (event: string, session: unknown) => void) => {
+        auth.listener = cb;
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      },
       signOut: auth.signOut,
     },
   },
@@ -71,5 +77,13 @@ describe('useAuth sign-out releases the device push subscription', () => {
     expect(rows.eq).toHaveBeenCalledWith('endpoint', ENDPOINT);
     expect(push.unsubscribeFromPush).toHaveBeenCalled();
     expect(order).toEqual(['delete', 'signOut']);
+  });
+
+  it('unsubscribes on a sign-out this device did not ask for', async () => {
+    renderHook(() => useAuth());
+
+    act(() => auth.listener?.('SIGNED_OUT', null));
+
+    await waitFor(() => expect(push.unsubscribeFromPush).toHaveBeenCalled());
   });
 });

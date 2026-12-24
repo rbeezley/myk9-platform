@@ -15,6 +15,15 @@ import type { ResultsClassRow } from './buildResultsClassRows';
 import { withReturnTo } from '@/features/show-map/cockpit/cockpitRoutes';
 import { getFixScoreHref } from './resultsTabRoutes';
 
+// Under 12rem (a small phone at very large text) each dog's row stacks and labels its own numbers,
+// because seven columns side by side are cut off there (MYK9-3397). Changing `display` can drop the
+// native table semantics, so the roles are spelled out.
+const STACK_BLOCK = 'max-lg:[@container(width<12rem)]:block';
+const STACK_ROW =
+  'max-lg:[@container(width<12rem)]:flex max-lg:[@container(width<12rem)]:flex-wrap max-lg:[@container(width<12rem)]:items-center max-lg:[@container(width<12rem)]:py-1';
+const STACK_CELL =
+  'max-lg:[@container(width<12rem)]:block max-lg:[@container(width<12rem)]:min-w-0 max-lg:[@container(width<12rem)]:p-1 max-lg:[@container(width<12rem)]:[overflow-wrap:anywhere]';
+
 /**
  * One class's scores in place order, each with its Fix link (MYK9-1031). Shared by the Results
  * class detail and Show Desk's finished class (MYK9-2693), so the secretary checks the same table
@@ -40,42 +49,60 @@ export function ClassResultsTable({
     );
   }
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Place</TableHead>
-            <TableHead>Armband</TableHead>
-            <TableHead>Dog · Handler</TableHead>
-            <TableHead>Result</TableHead>
-            <TableHead>Time</TableHead>
-            <TableHead>Faults</TableHead>
-            <TableHead>
+    <div className="overflow-x-auto rounded-lg border [container-type:inline-size]">
+      <Table role="table" className={STACK_BLOCK}>
+        <TableHeader role="rowgroup" className="max-lg:[@container(width<12rem)]:sr-only">
+          <TableRow role="row">
+            <TableHead role="columnheader">Place</TableHead>
+            <TableHead role="columnheader">Armband</TableHead>
+            <TableHead role="columnheader">Dog · Handler</TableHead>
+            <TableHead role="columnheader">Result</TableHead>
+            <TableHead role="columnheader">Time</TableHead>
+            <TableHead role="columnheader">Faults</TableHead>
+            <TableHead role="columnheader">
               <span className="sr-only">Fix</span>
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody role="rowgroup" className={STACK_BLOCK}>
           {row.entries.map(entry => (
-            <TableRow key={entry.entryId}>
-              <TableCell>
+            <TableRow role="row" key={entry.entryId} className={STACK_ROW}>
+              <TableCell
+                role="cell"
+                className={`${STACK_CELL} max-lg:[@container(width<12rem)]:before:content-['Place_']`}
+              >
                 {isUnresolvedTie(entry.placementTie)
                   ? UNRESOLVED_TIE_LABEL
                   : (entry.placement ?? '—')}
               </TableCell>
-              <TableCell>
+              <TableCell role="cell" className={STACK_CELL}>
                 <ArmbandBadge armband={entry.armband} className="h-6 min-w-6 text-xs" />
               </TableCell>
-              <TableCell>
+              <TableCell
+                role="cell"
+                className={`${STACK_CELL} max-lg:[@container(width<12rem)]:w-full`}
+              >
                 <span className="font-medium">{entry.dogName}</span>
                 {entry.handlerName && (
                   <span className="text-muted-foreground"> · {entry.handlerName}</span>
                 )}
               </TableCell>
-              <TableCell>{entry.resultLabel}</TableCell>
-              <TableCell className="font-mono">{entry.timeLabel || '—'}</TableCell>
-              <TableCell>{entry.faults ?? '—'}</TableCell>
-              <TableCell>
+              <TableCell role="cell" className={STACK_CELL}>
+                {entry.resultLabel}
+              </TableCell>
+              <TableCell
+                role="cell"
+                className={`font-mono ${STACK_CELL} max-lg:[@container(width<12rem)]:before:content-['Time_']`}
+              >
+                {entry.timeLabel || '—'}
+              </TableCell>
+              <TableCell
+                role="cell"
+                className={`${STACK_CELL} max-lg:[@container(width<12rem)]:before:content-['Faults_']`}
+              >
+                {entry.faults ?? '—'}
+              </TableCell>
+              <TableCell role="cell" className={STACK_CELL}>
                 <Link
                   to={
                     canOperate

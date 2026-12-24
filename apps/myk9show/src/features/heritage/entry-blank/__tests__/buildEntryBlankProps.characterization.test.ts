@@ -53,7 +53,7 @@ describe('buildEntryBlankProps — §II grid (characterization)', () => {
       // Real classes store the canonical singular element label ('Exterior'); the grid displays
       // the pluralized 'Exteriors' but matches on the canonical label.
       classes: [{ id: 'c1', trial_id: 't1', level: 'Master', element: 'Exterior' }],
-      entry: { trial_id: 't1', class_id: 'c1' },
+      entry: { selections: [{ trial_id: 't1', class_id: 'c1' }] },
     });
     const checked = filled.levelCells.filter(c => c.checked).map(c => `${c.level} / ${c.element}`);
     expect(checked).toEqual(['Master / Exteriors']);
@@ -63,7 +63,7 @@ describe('buildEntryBlankProps — §II grid (characterization)', () => {
     const filled = buildEntryBlankProps({
       ...BASE,
       classes: [{ id: 'c1', trial_id: 't1', element: 'Detective' }], // Detective has no level
-      entry: { trial_id: 't1', class_id: 'c1' },
+      entry: { selections: [{ trial_id: 't1', class_id: 'c1' }] },
     });
     const checked = filled.levelCells.filter(c => c.checked).map(c => `${c.level} / ${c.element}`);
     expect(checked).toEqual(['Other / Detective']);
@@ -73,7 +73,7 @@ describe('buildEntryBlankProps — §II grid (characterization)', () => {
     const filled = buildEntryBlankProps({
       ...BASE,
       classes: [{ id: 'c1', trial_id: 't1', level: 'Advanced', element: 'Handler Discrimination' }],
-      entry: { trial_id: 't1', class_id: 'c1' },
+      entry: { selections: [{ trial_id: 't1', class_id: 'c1' }] },
     });
     const checked = filled.levelCells.filter(c => c.checked).map(c => `${c.level} / ${c.element}`);
     expect(checked).toEqual(['Other / Handler Discrimination']);
@@ -111,7 +111,7 @@ describe('buildEntryBlankProps — UKC trial', () => {
       classes: [
         { id: 'c1', trial_id: 't1', level: 'Excellent', element: 'Handler Discrimination' },
       ],
-      entry: { trial_id: 't1', class_id: 'c1' },
+      entry: { selections: [{ trial_id: 't1', class_id: 'c1' }] },
     });
     const checked = props.levelCells.filter(c => c.checked).map(c => `${c.level} / ${c.element}`);
     expect(checked).toEqual(['Other / Handler Discrimination']);
@@ -137,7 +137,7 @@ describe('buildEntryBlankProps — ASCA trial (Level C continuation rows)', () =
     const props = buildEntryBlankProps({
       ...ASCA_BASE,
       classes: [{ id: 'c1', trial_id: 't1', level: 'Novice', element: 'Container', section: 'C' }],
-      entry: { trial_id: 't1', class_id: 'c1' },
+      entry: { selections: [{ trial_id: 't1', class_id: 'c1' }] },
     });
     const checked = props.levelCells.filter(c => c.checked).map(c => `${c.level} / ${c.element}`);
     expect(checked).toEqual(['Novice Level C / Containers']);
@@ -147,7 +147,7 @@ describe('buildEntryBlankProps — ASCA trial (Level C continuation rows)', () =
     const props = buildEntryBlankProps({
       ...ASCA_BASE,
       classes: [{ id: 'c1', trial_id: 't1', level: 'Novice', element: 'Container' }], // no section
-      entry: { trial_id: 't1', class_id: 'c1' },
+      entry: { selections: [{ trial_id: 't1', class_id: 'c1' }] },
     });
     const checked = props.levelCells.filter(c => c.checked).map(c => `${c.level} / ${c.element}`);
     expect(checked).toEqual(['Novice / Containers']);

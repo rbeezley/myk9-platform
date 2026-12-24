@@ -17,7 +17,7 @@ describe('MissingRegistrationNotice', () => {
   it('renders nothing when the dog has a registration for the organization', () => {
     const props = buildEntryBlankProps({
       ...BASE,
-      entry: { trial_id: 't1', class_id: 'c1', entry_fee: 25 },
+      entry: { selections: [{ trial_id: 't1', class_id: 'c1' }], entry_fee: 25 },
       dog: {
         call_name: 'Tera',
         registrations: [
@@ -40,7 +40,7 @@ describe('MissingRegistrationNotice', () => {
   it('warns the operator when the dog has no registration for the organization', () => {
     const props = buildEntryBlankProps({
       ...BASE,
-      entry: { trial_id: 't1', class_id: 'c1', entry_fee: 25 },
+      entry: { selections: [{ trial_id: 't1', class_id: 'c1' }], entry_fee: 25 },
       dog: { call_name: 'Rex', registrations: [] },
     });
 

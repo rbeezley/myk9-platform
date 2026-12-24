@@ -77,6 +77,17 @@ describe('wizard store clone hydration', () => {
     expect(reset.cloneHydration.status).toBe('idle');
   });
 
+  it('keeps the unreadable-draft flag through a clone, so the wizard stays shown', () => {
+    useWizardStore.setState({ draftReadFailed: true });
+    const generation = useWizardStore.getState().beginCloneHydration('source-1', 'Cloned show');
+    useWizardStore
+      .getState()
+      .completeCloneHydration(generation, snapshot('source-1', 'Cloned show'));
+
+    expect(useWizardStore.getState().draftReadFailed).toBe(true);
+    useWizardStore.setState({ draftReadFailed: false });
+  });
+
   it('allows a second source to supersede the first pending clone', () => {
     const firstGeneration = useWizardStore.getState().beginCloneHydration('source-1', 'First show');
     const secondGeneration = useWizardStore

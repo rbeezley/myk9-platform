@@ -7,7 +7,7 @@ const hook = readFileSync(
   'utf8'
 );
 const section = readFileSync(
-  resolve(__dirname, '../../pages/MyEntriesPage/modules/WaitListSection.tsx'),
+  resolve(__dirname, '../../pages/MyEntriesPage/modules/WaitlistPlaces.tsx'),
   'utf8'
 );
 // MYK9-3294: the pay button lives in Needs your attention; the shared hook owns the deep-link focus.

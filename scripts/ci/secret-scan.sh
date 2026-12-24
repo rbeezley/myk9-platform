@@ -63,7 +63,10 @@ if [[ $status -eq 3 ]]; then
 secret-scan: possible credential in this change.
   Real: rotate it now (the repository is public), then remove it from the branch's history.
   False positive or test fixture: add the Fingerprint printed above to .gitleaksignore,
-    in any commit. Or amend or rebase so that `gitleaks:allow` is on the line in the
+    in any commit, WITHOUT its leading commit id and colon (leaving file:rule:line).
+    With the id, it stops matching once a squash merge gives the line a new commit.
+    That entry accepts anything this rule finds on that line, so use it only for a
+    fake value. Or amend or rebase so that `gitleaks:allow` is on the line in the
     commit that introduced it; adding the comment in a later commit does not clear it.
   A later commit that only deletes the line does not clear the finding either.
 MSG

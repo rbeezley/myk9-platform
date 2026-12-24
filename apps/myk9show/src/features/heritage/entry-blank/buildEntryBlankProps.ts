@@ -86,8 +86,9 @@ interface SecretaryInput {
 }
 
 interface EntryInput {
-  trial_id?: string | null;
-  class_id?: string | null;
+  /** Every class this dog entered; one blank covers them all (MYK9-3542). */
+  selections?: ReadonlyArray<{ trial_id: string; class_id: string }>;
+  /** The total for those classes. */
   entry_fee?: number | null;
   payment_status?: string | null;
   payment_method?: string | null;
@@ -221,6 +222,18 @@ export interface BuildEntryBlankOptions {
   handler?: PersonInput | null;
 }
 
+/** Entered classes grouped by level, so a full trial still fits Headline's narrow column. */
+function enteredSummary(classes: BuildEntryBlankOptions['classes']): string {
+  const byLevel = new Map<string, string[]>();
+  for (const c of classes) {
+    const level = [c.level, c.section].filter(Boolean).join(' ');
+    byLevel.set(level, [...(byLevel.get(level) ?? []), c.element || c.name || '']);
+  }
+  return [...byLevel]
+    .map(([level, elements]) => [level, elements.join(', ')].filter(Boolean).join(' '))
+    .join('; ');
+}
+
 // Existing single-pass form assembly is intentionally kept intact for this
 // narrow owner/handler contract fix; decomposing it is separate refactor work.
 export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankProps {
@@ -229,7 +242,8 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
   // the first trial's on a blank. It names the grid, the agreement, the license line and
   // whose registration the dog fields carry. The selector trims and defaults to AKC (throws
   // in dev / falls back to AKC in prod for unknown ids).
-  const entryTrial = entry?.trial_id ? trials.find(t => t.id === entry.trial_id) : undefined;
+  const selections = entry?.selections ?? [];
+  const entryTrial = trials.find(t => selections.some(s => s.trial_id === t.id));
   const registry = getTrialRegistry(entryTrial ?? trials[0]);
   const sport = getScentWorkSport(registry.id);
   // Older callers supplied only `handler` when the handler was also the owner.
@@ -241,8 +255,8 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
     : null;
   const handlerDisplayName =
     owner && handler ? [handler.first_name, handler.last_name].filter(Boolean).join(' ') : null;
-  const entryClassId = entry?.class_id ?? null;
-  const entryTrialId = entry?.trial_id ?? null;
+  const enteredIds = new Set(selections.map(s => s.class_id));
+  const entered = classes.filter(c => enteredIds.has(c.id));
 
   // §II — trial rows
   const allTrials = [...trials].sort((a, b) => (a.display_order ?? 999) - (b.display_order ?? 999));
@@ -258,24 +272,22 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
       .map(c => c.element ?? c.name ?? '')
       .filter(Boolean)
       .join(' · ');
+    // Banner and Headline tick one level grid for all trials, so the trial's own row
+    // has to name what was entered in it.
+    const enteredHere = enteredSummary(trialClasses.filter(c => enteredIds.has(c.id)));
     const judge = judges.find(j => j.trial_id === trial.id);
     const eventNumber = eventNumberLabel(trial);
     return {
       numeral: resolveNumeral(trial, allTrials.indexOf(trial)),
       dateLabel: formatTrialDate(trial.date),
-      elementsLabel: elements || '—',
+      elementsLabel: enteredHere ? `Entered: ${enteredHere}` : elements || '—',
       judgeName: judge?.judgeName ?? '—',
-      checked: entryTrialId === trial.id,
+      checked: trialClasses.some(c => enteredIds.has(c.id)),
       ...(eventNumber && { eventNumberLabel: eventNumber }),
     };
   });
 
   // §II — level/element grid
-  const entryClass = entryClassId ? classes.find(c => c.id === entryClassId) : null;
-  const entryLevel = entryClass?.level ?? null;
-  const entryElement = entryClass?.element ?? null;
-  const entrySection = entryClass?.section ?? null;
-
   // §II grid: rows (levels + continuation variants like ASCA Level C) × element columns, then
   // the special rows. Matching uses the canonical element label (`column.label`), not the
   // pluralized display label, so prefilled entries (which store the canonical `classes.element`)
@@ -287,15 +299,15 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
   for (const row of grid.rows) {
     const continuationSections = grid.continuationSectionsByLevel[row.level] ?? [];
     for (const column of grid.columns) {
-      const isMatch = entryElement === column.label && entryLevel === row.level;
-      const sectionMatches = row.section
-        ? entrySection === row.section // continuation row (e.g. Level C) — match its section
-        : !continuationSections.includes(entrySection ?? ''); // base row — exclude continuation sections
-      levelCells.push({
-        level: row.label,
-        element: column.gridLabel,
-        checked: isMatch && sectionMatches,
-      });
+      const checked = entered.some(
+        c =>
+          c.element === column.label &&
+          c.level === row.level &&
+          (row.section
+            ? c.section === row.section // continuation row (e.g. Level C) — match its section
+            : !continuationSections.includes(c.section ?? '')) // base row — exclude those
+      );
+      levelCells.push({ level: row.label, element: column.gridLabel, checked });
     }
   }
   for (const special of specialElements) {
@@ -306,7 +318,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
       // 'Other' row), so it checks whenever the entry is for that element — at ANY level. This
       // covers UKC HD's Novice/Advanced/Excellent/Master and AKC's level-less Detective, both of
       // which the old `=== 'Master'` guard missed.
-      checked: entryElement === special,
+      checked: entered.some(c => c.element === special),
     });
   }
 
@@ -323,7 +335,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
       ].join(', '),
     })),
     formClasses,
-    { trialId: entryTrialId, classId: entryClassId }
+    enteredIds
   );
 
   // §I — dog.

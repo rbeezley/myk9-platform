@@ -53,7 +53,9 @@ export function ClassCheckInCell({
   ) : (
     pill
   );
-  const shape = 'flex min-h-11 items-center gap-0.5 rounded-md px-1';
+  // Under 12rem (very large text on a small phone) the chevron drops below the pill (MYK9-3397).
+  const shape =
+    'flex min-h-11 items-center gap-0.5 rounded-md px-1 max-lg:[@container(width<12rem)]:max-w-full max-lg:[@container(width<12rem)]:flex-wrap max-lg:[@container(width<12rem)]:px-0';
   const lockedNote = !putBackNote && checkIn.canChange && !entry.deskEditable && entry.lockedReason;
   return (
     <>

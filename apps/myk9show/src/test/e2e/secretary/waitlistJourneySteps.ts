@@ -1,5 +1,6 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { openAllShowRows } from '../helpers/myShowsRows';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
 import { signInAsSecretary } from '../helpers/testUsers';
 import { chipById, clickClearOfStickyChrome } from '../registration/wizardChips';
@@ -57,6 +58,15 @@ export async function expectOnMyShows(
     : '/exhibitor/entries';
   await expect(async () => {
     await page.goto(url);
+    // A place sits in its show's row (MYK9-3433 step 5); a link opens that row, a plain visit
+    // may leave it closed. The places arrive on their own read, so open the rows inside the retry.
+    if (!focusedOfferId) {
+      await expect(page.getByTestId('entries-filter-section')).toBeVisible({ timeout: 10_000 });
+      await expect(async () => {
+        await openAllShowRows(page);
+        await expect(offerCard(page, dogName)).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 20_000 });
+    }
     await expect(offerCard(page, dogName)).toContainText(text, { timeout: 10_000 });
   }).toPass({ timeout: 60_000 });
 }

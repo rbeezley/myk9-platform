@@ -186,16 +186,40 @@ describe('DirectoryAccessReconciler', () => {
       await waitFor(() => expect(reload).toHaveBeenCalled());
     });
 
-    it('does not reload a fresh start that finds the directory closed', async () => {
+    // Started offline, or revoked while the app was shut: a failed first load can have
+    // kept the saved copy, so the record from the earlier visit counts as open.
+    it('reloads when an earlier visit had it open and it is now closed', async () => {
       writeLastDirectoryAccess('user-1', true);
+      rpc.mockResolvedValue({ data: false, error: null });
+      roles = [UserRole.SECRETARY];
+
+      render(<DirectoryAccessReconciler />);
+
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(readLastDirectoryAccess('user-1')).toBe(false);
+    });
+
+    it('does not reload a device that never had it open', async () => {
+      writeLastDirectoryAccess('user-1', false);
       rpc.mockResolvedValue({ data: false, error: null });
       roles = [UserRole.SECRETARY];
 
       render(<DirectoryAccessReconciler />);
       await vi.advanceTimersByTimeAsync(FIVE_MINUTES);
 
-      expect(readLastDirectoryAccess('user-1')).toBe(false);
       expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('asks to reload again when the reload was cancelled', async () => {
+      await openAsSecretary();
+      rpc.mockResolvedValue({ data: false, error: null });
+      await vi.advanceTimersByTimeAsync(FIVE_MINUTES);
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+
+      // Still here: the browser's "leave this page?" prompt was cancelled.
+      await vi.advanceTimersByTimeAsync(FIVE_MINUTES);
+
+      await waitFor(() => expect(reload.mock.calls.length).toBeGreaterThan(1));
     });
 
     it('does not reload when another account signs in', async () => {

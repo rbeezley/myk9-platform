@@ -51,6 +51,12 @@ export function reportEntryOutcome(entry: OutcomeFields): AKCEntryOutcome {
   return classifyAKCEntryOutcome(toAkcOutcomeInput(entry));
 }
 
+/** True when the XML's `numQualifying` counts this run. */
+export function isQualifyingReportEntry(entry: OutcomeFields): boolean {
+  const outcome = reportEntryOutcome(entry);
+  return outcome === 'qualified' || outcome === 'placed';
+}
+
 /**
  * True when the AKC XML lists this dog. A held entry (awaiting a registration
  * number, MYK9-1162) is also left off paper until the number exists.

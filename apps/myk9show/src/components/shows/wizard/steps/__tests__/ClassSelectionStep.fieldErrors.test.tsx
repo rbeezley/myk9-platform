@@ -43,8 +43,6 @@ function renderStep(trials: ReturnType<typeof mk>[]) {
     updateTrial: vi.fn(),
     show: { organization: 'AKC', judgeIds: [] },
     judgeDetails: {},
-    judgeAssignments: {},
-    assignJudgeToClass: vi.fn(),
   };
   mockUseWizardStore.mockImplementation((selector: (s: unknown) => unknown) => selector(state));
   const trialView = createWizardTrialView(

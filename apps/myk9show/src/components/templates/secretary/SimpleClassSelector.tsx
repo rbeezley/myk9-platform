@@ -28,7 +28,8 @@ interface SimpleClassSelectorProps {
   /** Overrides the empty-judges notice: `hidden`, or a more specific `message`. */
   noJudgesNotice?: { hidden: boolean; message?: string | undefined } | undefined;
   judgeAssignments?: Record<string, string>; // classId -> judgeId
-  onJudgeAssignmentChange?: (assignments: Record<string, string>) => void;
+  /** Only the classes just changed: class name -> judge id, `''` for No Judge. */
+  onJudgeAssignmentChange?: (choices: Record<string, string>) => void;
   /**
    * How to reach the show's judge roster when it is empty (F4).
    *
@@ -66,7 +67,6 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [filterElement, setFilterElement] = useState<string>('all');
   const [filterLevel, setFilterLevel] = useState<string>('all');
-  const [elementJudges, setElementJudges] = useState<Record<string, string>>({});
   const selectedClassesRef = React.useRef(selectedClasses);
 
   useEffect(() => {
@@ -81,22 +81,6 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
     () => findClassNamesNeedingFullLabel(classes, customClassNames),
     [classes, customClassNames]
   );
-
-  // Sync element-level judge dropdown when judgeAssignments change externally (e.g. auto-assign).
-  // If every class in an element group shares the same judge, reflect that in the group dropdown.
-  useEffect(() => {
-    const elements = Array.from(new Set(classes.map(c => c.element)));
-    const derived: Record<string, string> = {};
-    elements.forEach(element => {
-      const elementClasses = classes.filter(c => c.element === element);
-      const assignedJudges = elementClasses.map(c => judgeAssignments[c.className]).filter(Boolean);
-      if (assignedJudges.length === elementClasses.length) {
-        const allSame = assignedJudges.every(j => j === assignedJudges[0]);
-        if (allSame) derived[element] = assignedJudges[0];
-      }
-    });
-    setElementJudges(prev => ({ ...prev, ...derived })); // eslint-disable-line react-hooks/set-state-in-effect
-  }, [judgeAssignments, classes]);
 
   // Get unique elements and levels for filters
   const elements = useMemo(() => {
@@ -215,44 +199,17 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
     selectableClasses.length > 0 && selectableClasses.every(cls => isClassSelected(cls));
 
   // Judge assignment helpers
+  const chosenJudge = (judgeId: string) => (judgeId === 'no-judge' ? '' : judgeId);
+
   const handleElementJudgeChange = (element: string, judgeId: string) => {
-    if (!onJudgeAssignmentChange) return;
-
-    // Convert "no-judge" to empty assignment
-    const actualJudgeId = judgeId === 'no-judge' ? '' : judgeId;
-
-    // Update element judge state
-    setElementJudges(prev => ({ ...prev, [element]: judgeId }));
-
-    // Apply to all classes in this element
     const elementClasses = filteredClasses.filter(cls => cls.element === element);
-    const newAssignments = { ...judgeAssignments };
-
-    elementClasses.forEach(cls => {
-      if (actualJudgeId) {
-        newAssignments[cls.className] = actualJudgeId;
-      } else {
-        delete newAssignments[cls.className];
-      }
-    });
-
-    onJudgeAssignmentChange(newAssignments);
+    onJudgeAssignmentChange?.(
+      Object.fromEntries(elementClasses.map(cls => [cls.className, chosenJudge(judgeId)]))
+    );
   };
 
   const handleClassJudgeChange = (classId: string, judgeId: string) => {
-    if (!onJudgeAssignmentChange) return;
-
-    // Convert "no-judge" to empty assignment
-    const actualJudgeId = judgeId === 'no-judge' ? '' : judgeId;
-
-    const newAssignments = { ...judgeAssignments };
-    if (actualJudgeId) {
-      newAssignments[classId] = actualJudgeId;
-    } else {
-      delete newAssignments[classId];
-    }
-
-    onJudgeAssignmentChange(newAssignments);
+    onJudgeAssignmentChange?.({ [classId]: chosenJudge(judgeId) });
   };
 
   const getJudgeForClass = (classId: string) => {
@@ -381,6 +338,17 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
               isClassSelected(cls)
             );
 
+            // The header names a judge only when every class it covers has that one.
+            const headerClasses = selectableElementClasses.length
+              ? selectableElementClasses
+              : elementClasses;
+            const headerJudge = headerClasses.every(
+              cls =>
+                judgeAssignments[cls.className] === judgeAssignments[headerClasses[0].className]
+            )
+              ? judgeAssignments[headerClasses[0].className]
+              : undefined;
+
             const toggleAllElementClasses = () => {
               if (allElementClassesSelected) {
                 // Deselect all classes in this element
@@ -452,11 +420,11 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
                       <div className="flex items-center gap-1 ml-2 flex-shrink-0">
                         <User className="h-3 w-3 text-muted-foreground flex-shrink-0" />
                         <Select
-                          value={elementJudges[element] || 'no-judge'}
+                          value={headerJudge || 'no-judge'}
                           onValueChange={judgeId => handleElementJudgeChange(element, judgeId)}
                         >
                           <SelectTrigger className="w-48 h-6 text-[10px] border-muted">
-                            <SelectValue>{getJudgeDisplayName(elementJudges[element])}</SelectValue>
+                            <SelectValue>{getJudgeDisplayName(headerJudge)}</SelectValue>
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="no-judge">No Judge</SelectItem>

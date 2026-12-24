@@ -97,10 +97,6 @@ describe('ClassSelectionStep retained cloned classes', () => {
         'judge-1': { name: 'Judge One', email: '', phone: '' },
         'judge-2': { name: 'Judge Two', email: '', phone: '' },
       },
-      judgeAssignments: {
-        'Renamed Container Special': 'judge-1',
-        'Buried Advanced': 'judge-2',
-      },
       trials: [
         {
           id: 'trial-1',

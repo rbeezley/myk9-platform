@@ -7,6 +7,7 @@ import {
   EntryWindowProvider,
   showEntryWindow,
 } from '@/features/_shared/landing/entryWindowContext';
+import { CancelledClassIdsContext } from '@/features/_shared/landing/publicJudges';
 import { STYLED_LANDING_BY_STYLE } from '@/features/_shared/styledLandingRegistry';
 import type { ShowStyle } from '@/features/registries';
 import { PremiumStyleSelector } from '@/components/panels/edit/PremiumStyleSelector';
@@ -178,28 +179,33 @@ export function ShowPublicLanding({
     [previewStyle, publicLandingShow]
   );
 
+  // Not offered, as on the Details tab (MYK9-3493): read by the class list and the judge read.
+  // A warm replica lists its classes in resultClasses, a cold guest in offeredClasses.
+  const cancelledClassIds = useMemo(
+    () =>
+      new Set(
+        [...offeredClasses, ...(resultClasses ?? [])]
+          .filter(c => normalizeClassStatus(c.status) === CLASS_STATUS.CANCELLED)
+          .map(c => c.id)
+      ),
+    [offeredClasses, resultClasses]
+  );
+
   const previewShow = useMemo(() => {
-    // Not offered, as on the Details tab (MYK9-3493). A warm replica passes no offeredClasses and
-    // keeps its own trial classes, so the cancelled ones are dropped from those too.
-    const cancelledIds = new Set(
-      [...offeredClasses, ...(resultClasses ?? [])]
-        .filter(c => normalizeClassStatus(c.status) === CLASS_STATUS.CANCELLED)
-        .map(c => c.id)
-    );
     if (offeredClasses.length === 0) {
-      if (cancelledIds.size === 0) return previewLandingShow;
+      if (cancelledClassIds.size === 0) return previewLandingShow;
       return {
         ...previewLandingShow,
         trials: previewLandingShow.trials?.map(trial => ({
           ...trial,
-          classes: trial.classes?.filter(c => !cancelledIds.has(c.id)),
+          classes: trial.classes?.filter(c => !cancelledClassIds.has(c.id)),
         })),
       };
     }
 
     const offeredClassesByTrial = new Map<string, ClassInfo[]>();
     for (const classInfo of offeredClasses) {
-      if (cancelledIds.has(classInfo.id)) continue;
+      if (cancelledClassIds.has(classInfo.id)) continue;
       const classes = offeredClassesByTrial.get(classInfo.trialId) ?? [];
       classes.push(classInfo);
       offeredClassesByTrial.set(classInfo.trialId, classes);
@@ -223,7 +229,7 @@ export function ShowPublicLanding({
         })),
       })),
     };
-  }, [landingTrials, offeredClasses, resultClasses, previewLandingShow]);
+  }, [landingTrials, offeredClasses, cancelledClassIds, previewLandingShow]);
 
   // INTENT: null/default style uses the product's committed Monogram default
   // for public visitors. That keeps the shareable show URL on a brand landing
@@ -327,24 +333,26 @@ export function ShowPublicLanding({
         </div>
       )}
       <LateEntryContactContext.Provider value={lateEntryContact}>
-        <ShowHasHappenedContext.Provider value={hasShowHappened(previewShow)}>
-          <ServiceFeeLineContext.Provider value={showServiceFeeNote}>
-            <EntryWindowProvider value={entryWindow}>
-              <PendingEntryCopyProvider value={pendingCopy}>
-                <ShowFullStateContext.Provider value={fullState}>
-                  {fullState === 'waitlist' && <FullShowNotice />}
-                  <StyledLanding
-                    show={previewShow}
-                    trial={landingTrials[0] ?? null}
-                    allTrials={landingTrials}
-                    hasEntryClassInventory={hasEntryClassInventory}
-                    entryPendingReason={effectivePendingReason}
-                  />
-                </ShowFullStateContext.Provider>
-              </PendingEntryCopyProvider>
-            </EntryWindowProvider>
-          </ServiceFeeLineContext.Provider>
-        </ShowHasHappenedContext.Provider>
+        <CancelledClassIdsContext.Provider value={cancelledClassIds}>
+          <ShowHasHappenedContext.Provider value={hasShowHappened(previewShow)}>
+            <ServiceFeeLineContext.Provider value={showServiceFeeNote}>
+              <EntryWindowProvider value={entryWindow}>
+                <PendingEntryCopyProvider value={pendingCopy}>
+                  <ShowFullStateContext.Provider value={fullState}>
+                    {fullState === 'waitlist' && <FullShowNotice />}
+                    <StyledLanding
+                      show={previewShow}
+                      trial={landingTrials[0] ?? null}
+                      allTrials={landingTrials}
+                      hasEntryClassInventory={hasEntryClassInventory}
+                      entryPendingReason={effectivePendingReason}
+                    />
+                  </ShowFullStateContext.Provider>
+                </PendingEntryCopyProvider>
+              </EntryWindowProvider>
+            </ServiceFeeLineContext.Provider>
+          </ShowHasHappenedContext.Provider>
+        </CancelledClassIdsContext.Provider>
       </LateEntryContactContext.Provider>
     </>
   );

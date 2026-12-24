@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3433",
+  "kb": 8,
+  "reason": "My Shows Version D adds the Today gate-call card, the per-show check-in row, Later this show and Finished today. Each reuses the existing result, check-in and reveal rules; the new screens themselves are the added bytes. Step 2b measured 2.7 KB over."
+}

@@ -167,7 +167,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
         <div key={section.key} className="catalog-exhibitor-group">
           <div className="catalog-exhibitor-header">
             {section.payer}
-            {section.confirmationNumber && ` · Entry form ${section.confirmationNumber}`}
+            {section.confirmationNumber && ` · Confirmation number ${section.confirmationNumber}`}
           </div>
           {section.lines.length > 0 && <FeeLinesTable lines={section.lines} />}
           {section.row && section.footer && (

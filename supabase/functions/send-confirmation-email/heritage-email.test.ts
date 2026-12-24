@@ -45,6 +45,7 @@ const BASE: HeritageEmailData = {
   trialChairName: 'Priya Raman',
   trialChairTitle: 'Trial Chairman',
   memberClubLanguage: 'Licensed by the American Kennel Club.',
+  licensingLines: [],
   secretaryNote: 'Gate opens at 6:30.',
 };
 

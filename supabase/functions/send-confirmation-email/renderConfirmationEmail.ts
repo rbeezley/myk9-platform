@@ -1,6 +1,5 @@
 // Picks the show's email style and renders the full confirmation. Deno-free so vitest can import
-// it. Moved out of index.ts (MYK9-1999); the only changes are that the poster's licence line
-// comes from the show's registry rather than always naming the AKC.
+// it. Moved out of index.ts (MYK9-1999). The registry's licensing lines arrive in the data.
 
 import { resolveEmailStyle, selectEmailBuilderKey } from './email-style-registry.ts';
 import { buildHeadlineHtml } from './headline-email.ts';
@@ -12,7 +11,6 @@ import { buildMagazineHtml } from './magazine-email.ts';
 import { buildPosterHtml } from './poster-email.ts';
 import { buildHeritageHtml, type HeritageEmailData } from './heritage-email.ts';
 import { clubNameForInitials } from '../_shared/showPublicFacts.ts';
-import type { RegistryEmailLanguage } from './registryLanguage.ts';
 
 /** The show columns the style dispatch reads. */
 export interface ConfirmationStyleShow {
@@ -33,8 +31,7 @@ interface ClubBranding {
 /** The full confirmation's HTML in the show's published style. */
 export function renderConfirmationEmail(
   emailData: HeritageEmailData,
-  show: ConfirmationStyleShow,
-  registry: RegistryEmailLanguage
+  show: ConfirmationStyleShow
 ): string {
   const emailBuilder = selectEmailBuilderKey(
     resolveEmailStyle(show.experience_published_style ?? show.style)
@@ -84,7 +81,6 @@ export function renderConfirmationEmail(
         ...emailData,
         accentColor: show.accent_color || club?.accent_color || null,
         clubLogoUrl,
-        licenseLanguage: registry.licenseLanguage,
       });
     case 'gazette':
       return buildGazetteHtml({
@@ -97,8 +93,6 @@ export function renderConfirmationEmail(
       return buildMagazineHtml({
         ...emailData,
         clubLogoUrl,
-        // No license-reference column yet: the footer line stays off until one lands.
-        licenseReference: null,
       });
     case 'poster':
       return buildPosterHtml({
@@ -106,7 +100,6 @@ export function renderConfirmationEmail(
         armband: primaryArmband,
         accentColor: show.accent_color || club?.accent_color || null,
         clubLogoUrl,
-        licenseLanguage: registry.licenseLanguage,
       });
     default:
       return buildHeritageHtml({

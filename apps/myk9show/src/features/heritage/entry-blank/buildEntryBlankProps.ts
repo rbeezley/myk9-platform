@@ -50,6 +50,7 @@ interface TrialInput {
   id: string;
   date: string;
   trial_number?: string | null;
+  event_number?: string | null;
   display_order?: number | null;
   // migration-192 columns (may be absent until type-regen)
   timezone?: string | null;
@@ -193,6 +194,12 @@ function formatCloseDate(isoDate: string): string {
 
 // ─── Trial numeral ────────────────────────────────────────────────────────────
 
+/** Only a number saved on the trial is printed. */
+function eventNumberLabel(trial: TrialInput): string | undefined {
+  const number = trial.event_number?.trim();
+  return number ? `Event number ${number}` : undefined;
+}
+
 function resolveNumeral(trial: TrialInput, index: number): string {
   if (trial.trial_number) return trial.trial_number;
   return toRoman(trial.display_order ?? index + 1);
@@ -252,12 +259,14 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
       .filter(Boolean)
       .join(' · ');
     const judge = judges.find(j => j.trial_id === trial.id);
+    const eventNumber = eventNumberLabel(trial);
     return {
       numeral: resolveNumeral(trial, allTrials.indexOf(trial)),
       dateLabel: formatTrialDate(trial.date),
       elementsLabel: elements || '—',
       judgeName: judge?.judgeName ?? '—',
       checked: entryTrialId === trial.id,
+      ...(eventNumber && { eventNumberLabel: eventNumber }),
     };
   });
 
@@ -307,6 +316,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
       id: trial.id,
       numeral: trialRows[i]!.numeral,
       dateLabel: trialRows[i]!.dateLabel,
+      eventNumberLabel: trialRows[i]!.eventNumberLabel,
       // Empty until a judge is assigned.
       judgeName: [
         ...new Set(judges.filter(j => j.trial_id === trial.id).map(j => j.judgeName)),

@@ -13,7 +13,6 @@ const RUST = '#ad4413';
 const TAN = '#d9c9a2';
 
 export interface FieldGuideEmailData extends ConfirmationEmailBaseData {
-  licenseLanguage: string;
   /** The show's accent color, and the club's logo. */
   accentColor?: string | null;
   clubLogoUrl?: string | null;
@@ -56,7 +55,6 @@ export function buildFieldGuideHtml(data: FieldGuideEmailData): string {
     footerLines: [
       data.memberClubLanguage,
       `You received this because you entered ${data.showTitle}.`,
-      data.licenseLanguage,
     ],
   });
 }

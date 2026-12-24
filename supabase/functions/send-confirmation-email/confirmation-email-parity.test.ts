@@ -45,7 +45,6 @@ const magazinePreviewProps: MagazineConfirmationProps = {
   trialChairTitle: 'Trial Chair',
   memberClubLanguage: 'A member club of the American Kennel Club',
   showSlug: 'bckc-spring-2026',
-  licenseReference: 'License No. 2026-2841',
 };
 
 const gazettePreviewProps: GazetteConfirmationProps = {
@@ -96,6 +95,7 @@ function previewRunsToProductionRows(
 function magazineEdgeData(props: MagazineConfirmationProps): MagazineEmailData {
   return {
     ...props,
+    licensingLines: [],
     dogName: props.dogRegisteredName,
     venue: props.venueNameAndAddress,
     runs: previewRunsToProductionRows(props.runs),
@@ -105,6 +105,7 @@ function magazineEdgeData(props: MagazineConfirmationProps): MagazineEmailData {
 function gazetteEdgeData(props: GazetteConfirmationProps): GazetteEmailData {
   return {
     ...props,
+    licensingLines: [],
     dogName: props.dogRegisteredName,
     venue: props.venueNameAndAddress,
     runs: previewRunsToProductionRows(props.runs),

@@ -37,7 +37,7 @@ function makeData(overrides: Partial<MagazineEmailData> = {}): MagazineEmailData
     trialChairName: null,
     trialChairTitle: null,
     memberClubLanguage: 'A member club of the American Kennel Club',
-    licenseReference: 'License № 2026-2841',
+    licensingLines: ['An A.K.C. Licensed Trial'],
     ...overrides,
   };
 }
@@ -81,9 +81,9 @@ describe('buildMagazineHtml', () => {
 
   // ─── Content rendering ────────────────────────────────────────────────────
 
-  it('renders the eyebrow "Confirmed · Entry № …" with the receipt number', () => {
+  it('renders the eyebrow "Confirmation number …" with the receipt number', () => {
     const html = buildMagazineHtml(makeData({ receiptNumber: '2026-0137' }));
-    expect(html).toContain('Confirmed · Entry № 2026-0137');
+    expect(html).toContain('Confirmation number 2026-0137');
   });
 
   it('falls back to "Confirmed · Entry received" when receipt number is null', () => {
@@ -113,7 +113,7 @@ describe('buildMagazineHtml', () => {
         ],
       })
     );
-    expect(html).toContain('3 runs · Receipt');
+    expect(html).toContain('3 runs');
     expect(html).toContain('Your dog and runs are below.');
   });
 
@@ -156,14 +156,9 @@ describe('buildMagazineHtml', () => {
     expect(html).toContain('See your entries in My Shows');
   });
 
-  it('renders the license reference in the footer fine print', () => {
-    const html = buildMagazineHtml(makeData({ licenseReference: 'License № 2026-2841' }));
-    expect(html).toContain('License № 2026-2841');
-  });
-
-  it('omits the license reference when null', () => {
-    const html = buildMagazineHtml(makeData({ licenseReference: null }));
-    expect(html).not.toContain('License №');
+  it('prints the licensing lines in the footer fine print', () => {
+    const html = buildMagazineHtml(makeData({ licensingLines: ['Event number 2026000001'] }));
+    expect(html).toContain('Event number 2026000001');
   });
 
   it('renders the runs table with each row', () => {

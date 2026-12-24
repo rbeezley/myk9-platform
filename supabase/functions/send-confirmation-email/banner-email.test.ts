@@ -44,6 +44,7 @@ function makeData(overrides: Partial<BannerEmailData> = {}): BannerEmailData {
     trialChairName: null,
     trialChairTitle: null,
     memberClubLanguage: 'A member club of the American Kennel Club',
+    licensingLines: [],
     ...overrides,
   };
 }
@@ -104,14 +105,14 @@ describe('buildBannerHtml', () => {
     expect(html).toContain('co.');
   });
 
-  it('renders receipt number in the kicker line when supplied', () => {
+  it('renders the confirmation number in the kicker line when supplied', () => {
     const html = buildBannerHtml(makeData({ receiptNumber: '2026-0137' }));
-    expect(html).toContain('Confirmed · 2026-0137');
+    expect(html).toContain('Confirmation number 2026-0137');
   });
 
-  it('omits the receipt suffix when registration number is null', () => {
+  it('omits the confirmation number when there is none', () => {
     const html = buildBannerHtml(makeData({ receiptNumber: null }));
-    expect(html).not.toContain('Confirmed · ');
+    expect(html).not.toContain('Confirmation number');
     expect(html).toContain('Confirmed');
   });
 

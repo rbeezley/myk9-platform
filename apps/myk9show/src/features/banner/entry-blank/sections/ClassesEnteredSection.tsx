@@ -87,9 +87,14 @@ export function ClassesEnteredSection({
             >
               {row.numeral}
             </Text>
-            <Text style={{ fontFamily: BODY, fontSize: 9, color: INK, width: '24%' }}>
-              {row.dateLabel}
-            </Text>
+            <View style={{ width: '24%' }}>
+              <Text style={{ fontFamily: BODY, fontSize: 9, color: INK }}>{row.dateLabel}</Text>
+              {row.eventNumberLabel && (
+                <Text style={{ fontFamily: BODY, fontSize: 7.5, color: INK }}>
+                  {row.eventNumberLabel}
+                </Text>
+              )}
+            </View>
             <Text style={{ fontFamily: BODY, fontSize: 9, color: INK, width: '24%' }}>
               {row.elementsLabel}
             </Text>

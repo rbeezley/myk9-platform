@@ -47,6 +47,7 @@ export interface HeadlineEmailData {
   secretaryPhone: string | null;
   trialUrl: string | null;
   memberClubLanguage: string;
+  licensingLines: string[];
   /** The secretary's note to exhibitors (MYK9-1999). */
   secretaryNote?: string | null;
 }
@@ -121,7 +122,7 @@ export function buildHeadlineHtml(data: HeadlineEmailData): string {
     <td style="padding:28px 34px 20px;border-bottom:4px double ${HN_INK};">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
         <td style="background:${HN_ACCENT};color:${HN_PAPER};padding:5px 9px;font-family:${HN_MONO};font-size:10px;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;">Confirmed</td>
-        <td style="padding-left:10px;font-family:${HN_MONO};font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:${HN_MUTE};">${data.receiptNumber ? `Receipt #${esc(data.receiptNumber)}` : 'Entry receipt'}</td>
+        <td style="padding-left:10px;font-family:${HN_MONO};font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:${HN_MUTE};">${data.receiptNumber ? `Confirmation number ${esc(data.receiptNumber)}` : 'Entry receipt'}</td>
       </tr></table>
       <p style="margin:18px 0 10px;font-family:${HN_MONO};font-size:11px;letter-spacing:0.24em;text-transform:uppercase;color:${HN_MUTE};">${esc(data.clubName)}${data.clubCity ? ` &middot; ${esc(data.clubCity)}` : ''}</p>
       <h1 style="margin:0 0 12px;font-family:${HN_DISPLAY};font-size:42px;font-weight:800;line-height:0.95;color:${HN_INK};">You&rsquo;re <span style="background:${HN_MARKER};padding:0 6px;">in.</span></h1>
@@ -172,7 +173,7 @@ export function buildHeadlineHtml(data: HeadlineEmailData): string {
   <tr>
     <td style="background:${HN_INK};padding:22px 34px;text-align:center;">
       <p style="margin:0;font-family:${HN_MONO};font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:${HN_PAPER};">${esc(data.clubName)}</p>
-      <p style="margin:8px 0 0;font-family:${HN_BODY};font-size:11px;color:rgba(250,250,250,0.7);">${esc(data.memberClubLanguage)}</p>
+      <p style="margin:8px 0 0;font-family:${HN_BODY};font-size:11px;color:rgba(250,250,250,0.7);">${[data.memberClubLanguage, ...data.licensingLines].map(esc).join('<br/>')}</p>
     </td>
   </tr>
 </table>

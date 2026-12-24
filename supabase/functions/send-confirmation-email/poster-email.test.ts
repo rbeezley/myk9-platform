@@ -38,7 +38,7 @@ function makeData(overrides: Partial<PosterEmailData> = {}): PosterEmailData {
     trialChairName: 'Sarah Whitman',
     trialChairTitle: 'Trial Chair · BCKC',
     memberClubLanguage: 'A member club of the American Kennel Club',
-    licenseLanguage: 'License №2026-2841',
+    licensingLines: ['License №2026-2841'],
     ...overrides,
   };
 }
@@ -93,8 +93,8 @@ describe('buildPosterHtml', () => {
   });
 
   it('renders the receipt number when supplied, and leaves it out when null', () => {
-    expect(buildPosterHtml(makeData())).toContain('1 run · Receipt 2026-0137');
-    expect(buildPosterHtml(makeData({ receiptNumber: null }))).not.toContain('Receipt');
+    expect(buildPosterHtml(makeData())).toContain('1 run · Confirmation number 2026-0137');
+    expect(buildPosterHtml(makeData({ receiptNumber: null }))).not.toContain('Confirmation number');
   });
 
   it('renders no mix-blend-mode (Outlook safety — ink-blot is omitted)', () => {

@@ -34,6 +34,7 @@ import type { ConfirmationEmailRunRow } from './confirmation-email-shared.ts';
 import { registryEmailLanguage, type RegistryEmailLanguage } from './registryLanguage.ts';
 import { buildTrialLabelMap } from './trialLabel.ts';
 import { compareText, trialOrder } from './trialOrder.ts';
+import { licensingLines } from './licensingLines.ts';
 import { formatEntryFee } from './entryFee.ts';
 import { buildVenueMapAssets } from './venue-directions.ts';
 import { getPublishedExperienceHospitalityNotes } from './published-experience.ts';
@@ -63,6 +64,8 @@ export interface ConfirmationTrial {
   date: string | null;
   timezone: string | null;
   registry_id: string | null;
+  /** The registry's number for this trial, printed only when saved. */
+  event_number?: string | null;
   /** The secretary's free-text start time for the day ("8:00 AM"); only the reminder prints it. */
   planned_start_time?: string | null;
   /** With the two below, only orders same-day trials (`trialOrder`). */
@@ -372,6 +375,15 @@ export function buildConfirmationEmailData(args: {
       compareText(a.classLabel, b.classLabel)
   );
   const runs = keyed.map(item => item.run);
+  const enteredTrials = new Set(args.entries.map(entry => entry.trial_id));
+  const licensedTrials = show.trials
+    .filter(trial => enteredTrials.has(trial.id))
+    .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+    .map(trial => ({
+      label: numerals.get(trial.id) ?? 'Trial',
+      day: formatTrialDay(trial.date),
+      eventNumber: trial.event_number,
+    }));
 
   // MYK9-2635: the same club and venue the public page, the premium and the calendar print.
   const club = Array.isArray(show.clubs) ? (show.clubs[0] ?? null) : (show.clubs ?? null);
@@ -414,6 +426,7 @@ export function buildConfirmationEmailData(args: {
     trialChairName: null,
     trialChairTitle: null,
     memberClubLanguage: registry.memberClubLanguage,
+    licensingLines: licensingLines(registry.licenseLanguage, licensedTrials),
     secretaryNote: show.confirmation_message,
   };
 }

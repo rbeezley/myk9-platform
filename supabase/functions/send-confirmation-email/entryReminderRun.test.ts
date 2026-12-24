@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runEntryReminders, type EntryReminderDeps, type ReminderLogRow } from './entryReminderRun';
 import {
-  showRegistry,
   type ConfirmationEntry,
   type ConfirmationRecipient,
   type ConfirmationShow,
@@ -181,8 +180,7 @@ function makeDeps(args: {
         row.reminder_email_status = 'failed';
       }
     },
-    render: (data, renderShow) =>
-      renderConfirmationEmail(data, renderShow, showRegistry(renderShow)),
+    render: (data, renderShow) => renderConfirmationEmail(data, renderShow),
     send: vi.fn(async email => {
       sends.push(email);
       return args.sendResult?.() ?? { ok: true as const, messageId: `msg-${++messageSeq}` };

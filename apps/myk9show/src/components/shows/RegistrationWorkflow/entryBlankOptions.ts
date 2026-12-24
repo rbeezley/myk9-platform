@@ -27,6 +27,7 @@ interface TrialSource {
   showId: string;
   trialDate: string;
   trialNumber?: string | null | undefined;
+  eventNumber?: string | null | undefined;
   order?: string | null | undefined;
   registryId?: string | null | undefined;
   timezone?: string | null | undefined;
@@ -257,6 +258,7 @@ export function buildRegistrationEntryBlankDownloads(
           id: showTrial.id,
           date: showTrial.trialDate,
           trial_number: showTrial.trialNumber ?? null,
+          event_number: showTrial.eventNumber ?? null,
           display_order: parseOptionalNumber(showTrial.order) ?? index + 1,
           registry_id: showTrial.registryId ?? null,
           timezone: showTrial.timezone ?? null,

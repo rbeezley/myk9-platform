@@ -68,7 +68,7 @@ export function balanceDueWhereToPay(
   paymentHref: string | null,
   showId: string | undefined
 ): string {
-  if (paymentHref) return 'Finish paying is under Needs your attention, at the top of this page.';
+  if (paymentHref) return 'Finish paying is under Needs your attention, near the top of this page.';
   if (showId) return 'Contact the show secretary to pay.';
   return 'Payment options are still loading.';
 }

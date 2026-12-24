@@ -75,4 +75,33 @@ describe('NeedsAttentionSection (MYK9-3294)', () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('draws every item white with an amber outline, the first with the filled button (MYK9-3433)', () => {
+    render(
+      <NeedsAttentionSection
+        orders={[
+          order({
+            id: 'a',
+            showId: 'show-a',
+            showName: 'Sooner Show',
+            showDate: new Date('2026-12-28T15:00:00Z'),
+          }),
+          order({ id: 'b', showId: 'show-b', showName: 'Later Show' }),
+        ]}
+        now={NOW}
+        source="confirmed"
+      />
+    );
+    const items = screen.getAllByTestId('attention-payment');
+    for (const item of items) {
+      expect(item).toHaveClass('bg-card', 'border-warning/60');
+      expect(item.className).not.toMatch(/bg-warning|bg-success/);
+    }
+    expect(screen.getByRole('link', { name: 'Finish paying for Sooner Show' })).toHaveClass(
+      'bg-primary'
+    );
+    expect(screen.getByRole('link', { name: 'Finish paying for Later Show' })).not.toHaveClass(
+      'bg-primary'
+    );
+  });
 });

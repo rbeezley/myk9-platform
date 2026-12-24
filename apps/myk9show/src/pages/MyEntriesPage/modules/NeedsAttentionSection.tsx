@@ -12,10 +12,10 @@ import { Link } from 'react-router-dom';
 import { CreditCard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatPaymentCents } from '@/features/payments/moneyPresentation';
-import { cn } from '@/lib/utils';
 import type { UserEntriesSource } from '@/services/database/entries/userEntriesRead';
 import type { WaitListEntry } from '@/types/waitlist-types';
 import { AttentionOfferItem } from './AttentionOfferItem';
+import { ATTENTION_ITEM } from './attentionItemStyle';
 import { attentionOffers } from './waitlistOfferState';
 import type { MyEntry } from './my-entries-types';
 import { formatDogNamesPossessive, formatShowHeaderDateRange } from './myShowHeaderFormat';
@@ -36,13 +36,7 @@ function PaymentItem({ item, first }: { item: AttentionPayment; first: boolean }
   const dates = formatShowHeaderDateRange(item.showDate, item.showEndDate);
   const many = item.dueDogNames.length > 1;
   return (
-    <li
-      data-testid="attention-payment"
-      className={cn(
-        'flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30',
-        first ? 'bg-warning/10 p-4' : 'bg-card px-4 py-3'
-      )}
-    >
+    <li data-testid="attention-payment" className={ATTENTION_ITEM}>
       <div className="min-w-0">
         <p className="font-semibold text-foreground">
           {formatDogNamesPossessive(item.dueDogNames)} {many ? 'entries are' : 'entry is'} waiting

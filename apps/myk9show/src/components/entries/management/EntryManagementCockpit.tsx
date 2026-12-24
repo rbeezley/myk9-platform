@@ -178,10 +178,8 @@ export function EntryManagementCockpit({
   const { isResendDisabled, handleResendEmail, resendBulk } = useResendConfirmationEmails(entries);
 
   // The selection clears as the send starts, so a long send cannot wipe what is selected next.
-  const handleBulkResendEmail = async (registrationIds: string[]) => {
-    cockpit.selection.clearSelection();
-    await resendBulk(registrationIds);
-  };
+  const handleBulkResendEmail = (registrationIds: string[]) =>
+    resendBulk(registrationIds, cockpit.selection.clearSelection);
 
   const handleExportSelectedCSV = (selectedEntries: EntryManagementEntry[]) => {
     if (selectedEntries.length === 0) return;

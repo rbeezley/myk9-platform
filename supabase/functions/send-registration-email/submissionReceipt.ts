@@ -168,17 +168,75 @@ export async function submissionIdempotencyKey(
   return `registration-submission:${registrationId}:${hex.slice(0, 32)}`;
 }
 
+/** A manual resend of a registration is accepted once in this long (MYK9-3458). */
+export const RESEND_WINDOW_MS = 60_000;
+
+/** The slice of the Supabase client the recent-send check needs. */
+export interface RecentSendClient {
+  from(table: 'email_log'): {
+    select(columns: 'id'): {
+      eq(
+        column: string,
+        value: string
+      ): {
+        eq(
+          column: string,
+          value: string
+        ): {
+          in(
+            column: 'status',
+            values: string[]
+          ): {
+            gt(
+              column: 'created_at',
+              value: string
+            ): {
+              limit(count: number): PromiseLike<{
+                data: Array<{ id: string }> | null;
+                error: { message: string } | null;
+              }>;
+            };
+          };
+        };
+      };
+    };
+  };
+}
+
+/**
+ * The server's limit on manual resends: the client cooldown can be bypassed. A failed or bounced
+ * email does not count, so it can be tried again at once. Throws when the log cannot be read.
+ */
+export async function wasSentRecently(
+  client: RecentSendClient,
+  registrationId: string,
+  nowMs: number
+): Promise<boolean> {
+  const { data, error } = await client
+    .from('email_log')
+    .select('id')
+    .eq('related_id', registrationId)
+    .eq('email_type', 'registration_confirmation')
+    .in('status', ['sent', 'delivered'])
+    .gt('created_at', new Date(nowMs - RESEND_WINDOW_MS).toISOString())
+    .limit(1);
+  if (error) throw new Error(`Could not read the email history: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
 /**
  * The Resend key for one request. Resend answers a key it has seen in the last 24 hours without
- * sending, so a manual resend (no claimed entries) gets a new key every time; the retries inside
- * sendResendEmailWithRetry reuse it, so one request still sends one email (MYK9-3458).
+ * sending, so a manual resend (no claimed entries) is keyed to the current window: a later resend
+ * sends, and requests racing past wasSentRecently in the same window send one email. The retries
+ * inside sendResendEmailWithRetry reuse the request's key (MYK9-3458).
  */
 export async function receiptIdempotencyKey(
   registrationId: string,
-  claimedIds: string[] | null
+  claimedIds: string[] | null,
+  nowMs: number
 ): Promise<string> {
   if (claimedIds) return submissionIdempotencyKey(registrationId, claimedIds);
-  return `registration-resend:${registrationId}:${crypto.randomUUID()}`;
+  return `registration-resend:${registrationId}:${Math.floor(nowMs / RESEND_WINDOW_MS)}`;
 }
 
 export interface SubmittedEntryRow {

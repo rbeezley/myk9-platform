@@ -35,8 +35,10 @@ import {
   receiptIdempotencyKey,
   releaseSubmissionClaim,
   summarizeSubmission,
+  wasSentRecently,
   type EntryClaimClient,
   type EntryFailMarkClient,
+  type RecentSendClient,
 } from './submissionReceipt.ts';
 
 const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
@@ -179,6 +181,13 @@ handle<SendRegistrationEmailPayload>(
       throw new HttpError(503, 'Email service not configured');
     }
 
+    if (
+      !submittedIds &&
+      (await wasSentRecently(supabase as unknown as RecentSendClient, registrationId, Date.now()))
+    ) {
+      return { success: false, recentlySent: true };
+    }
+
     // Once per submission: claim the entries first. A retry or a second call claims nothing.
     let claimedIds: string[] | null = null;
     if (submittedIds) {
@@ -283,7 +292,7 @@ handle<SendRegistrationEmailPayload>(
       if (secretaryCc.length > 0) {
         emailPayload.cc = secretaryCc;
       }
-      const idempotencyKey = await receiptIdempotencyKey(registrationId, claimedIds);
+      const idempotencyKey = await receiptIdempotencyKey(registrationId, claimedIds, Date.now());
       return { emailPayload, idempotencyKey };
     });
 

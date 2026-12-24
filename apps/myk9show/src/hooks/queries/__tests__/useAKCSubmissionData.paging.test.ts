@@ -14,9 +14,9 @@ vi.mock('@/hooks/useAuthContext', () => ({
 
 const mockSupabase = vi.hoisted(() => ({ from: vi.fn() }));
 
-vi.mock('@/services/database/supabaseClient', () => ({
+vi.mock('@/services/database/supabaseClient', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/database/supabaseClient')>()),
   supabase: mockSupabase,
-  createDatabaseError: (error: unknown) => error,
 }));
 
 const SERVER_MAX_ROWS = 1000;

@@ -437,12 +437,13 @@ describe('ci.yml wiring', () => {
     for (const file of readdirSync(dir).filter(name => /\.ya?ml$/.test(name))) {
       // Comments may name the secret; only live lines count.
       const text = readFileSync(join(dir, file), 'utf8').replace(/^\s*#.*$/gm, '');
-      if (
-        !/^\s+(pull_request|pull_request_target|merge_group|workflow_run|workflow_call):/m.test(
-          text
-        )
-      )
-        continue;
+      // The whole `on:` block, so `on: push`, `on: [a, b]`, the list and the
+      // mapping forms are all read.
+      const triggers = text.match(/^['"]?on['"]?:.*(?:\n(?:[ \t-].*)?)*/m)?.[0];
+      expect(triggers, `${file} has no on: block`).toBeDefined();
+      const unmerged =
+        /\b(pull_request|pull_request_target|merge_group|workflow_run|workflow_call)\b/;
+      if (!unmerged.test(triggers ?? '')) continue;
       const [head = '', body = ''] = text.split(/^jobs:\n/m);
       expect(head, `${file} workflow-level env`).not.toMatch(secret);
       for (const job of body.split(/^(?=  [\w-]+:\n)/m)) {

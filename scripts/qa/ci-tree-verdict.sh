@@ -128,10 +128,13 @@ if [[ "$complete" != "yes" ]]; then
 fi
 
 # Every job but the exempt ones concluded success (a draft run skips them).
+# The report-only types drift job runs on main pushes only (MYK9-3443), so a PR
+# run records it as skipped.
 bad="$(jq -r --argjson req "$required_names" '
   [.jobs[]
     | select(.name != "Queue verdict" and .name != "A11y smoke" and .name != "E2E PR Smoke")
     | select(.conclusion != "success")
+    | select(.name != "Supabase types drift (report-only)" or .conclusion != "skipped")
     | .name] as $notok
   | ([.jobs[].name] as $names | [$req[] | select(. as $r | $names | index($r) | not)]) as $missing
   | ($notok + ($missing | map("missing " + .))) | join(", ")' <<<"$jobs")" ||

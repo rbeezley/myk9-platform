@@ -42,15 +42,17 @@ interface JobsBody {
 }
 
 const GREEN_NAMES = ['Smoke scope', 'Quality Checks', 'Test', 'Build', 'SQL tests'];
+const DRIFT = 'Supabase types drift (report-only)';
 const SMOKE_SKIPPED = { 'A11y smoke': 'skipped', 'E2E PR Smoke': 'skipped' };
 const NO_FRONTEND = 'no frontend/runtime files changed';
 
 function jobsBody(overrides: Partial<Record<string, string>> = {}, total?: number): JobsBody {
-  const names = [...GREEN_NAMES, 'Queue verdict', 'A11y smoke', 'E2E PR Smoke'];
+  const names = [...GREEN_NAMES, 'Queue verdict', 'A11y smoke', 'E2E PR Smoke', DRIFT];
+  const skipped = ['Queue verdict', DRIFT];
   const jobs: Job[] = names.map((name, i) => ({
     id: name === 'Smoke scope' ? SCOPE_JOB : 6000 + i,
     name,
-    conclusion: overrides[name] ?? (name === 'Queue verdict' ? 'skipped' : 'success'),
+    conclusion: overrides[name] ?? (skipped.includes(name) ? 'skipped' : 'success'),
   }));
   return { total_count: total ?? jobs.length, jobs };
 }
@@ -266,6 +268,10 @@ describe('ci-tree-verdict.sh: may a main push run skip its jobs?', () => {
     const r = run({ ...happy(), runs: { body: runs } });
     expect(r.output).toBe(FALSE);
     expect(r.stdout).toContain('not a success');
+  });
+
+  it('exempts the types drift job only when it was skipped', () => {
+    expect(outputWith({ jobs: { body: jobsBody({ [DRIFT]: 'cancelled' }) } })).toBe(FALSE);
   });
 
   it('says false for a draft run (its suite jobs were skipped)', () => {

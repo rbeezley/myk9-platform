@@ -8,7 +8,7 @@ import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPo
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
 import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
-import { heroFacts, judgesByTrial } from '@/features/_shared/landing/heroFacts';
+import { heroFacts } from '@/features/_shared/landing/heroFacts';
 import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
 import { formatVenueAddress } from '@/utils/venueMaps';
@@ -152,7 +152,7 @@ export function GazetteLandingPage({
           show={show}
           className="gz-classes"
           title="Trials and judges"
-          judgeByTrial={judgesByTrial(data.judges)}
+          judgeByTrial={data.trialJudgeLines}
         />
 
         <WelcomeSection

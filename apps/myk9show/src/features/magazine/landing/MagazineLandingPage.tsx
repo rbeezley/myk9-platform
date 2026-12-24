@@ -157,7 +157,7 @@ export function MagazineLandingPage({
           pullQuoteAttribution={data.pullQuoteAttribution}
         />
 
-        <JudgesSection judges={data.judges} />
+        <JudgesSection judges={data.judges} judgedTrials={data.judgedTrials} />
 
         <ParticularsSection
           licenseLanguage={data.licenseLanguage}

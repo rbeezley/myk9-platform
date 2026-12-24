@@ -13,7 +13,7 @@ interface RosterSectionProps {
   entryCount: number | null;
   entryLimit: number | null;
   asOfLabel?: string | null;
-  /** The show has happened: the heading reads "Final roster" instead of a fill pace. */
+  /** The show has happened: the heading reads "Final roster" instead of "Entries so far". */
   pastShow?: boolean | undefined;
 }
 
@@ -28,9 +28,6 @@ export function RosterSection({ entryCount, entryLimit, asOfLabel, pastShow }: R
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   const pct = entryCapacityPercent(entryCount, entryLimit);
 
-  const fillPace =
-    pct != null && pct >= 90 ? 'fast' : pct != null && pct >= 50 ? 'steadily' : 'slowly';
-
   return (
     <section className="mg-section">
       <MonogramSectionHead
@@ -44,8 +41,8 @@ export function RosterSection({ entryCount, entryLimit, asOfLabel, pastShow }: R
             </>
           ) : (
             <>
-              Filling{' '}
-              <span style={{ fontStyle: 'italic', color: monogramColors.bronze }}>{fillPace}</span>
+              Entries{' '}
+              <span style={{ fontStyle: 'italic', color: monogramColors.bronze }}>so far</span>
             </>
           )
         }

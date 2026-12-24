@@ -13,7 +13,7 @@ import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { ensureMonogramFontsLoaded } from '../fonts';
 import { MONOGRAM_CLUB_COLOR, monogramColors } from '../tokens';
-import { heroFacts, judgesByTrial } from '@/features/_shared/landing/heroFacts';
+import { heroFacts } from '@/features/_shared/landing/heroFacts';
 import { useMonogramLandingData } from './useMonogramLandingData';
 import { StickyNav } from './sections/StickyNav';
 import { HeroBlock } from './sections/HeroBlock';
@@ -144,7 +144,7 @@ export function MonogramLandingPage({
           show={show}
           className="mg-section mg-classes"
           title="Classes and judges"
-          judgeByTrial={judgesByTrial(data.judges)}
+          judgeByTrial={data.trialJudgeLines}
         />
 
         <WelcomeSection
@@ -167,7 +167,7 @@ export function MonogramLandingPage({
         />
         <WithdrawalPolicySection showId={show?.id} className="mg-section" />
         <ScoutingStatementSection statement={data.scoutingStatement} className="mg-section" />
-        <JudgesSection judges={data.judges} trialsCount={data.trials.length} />
+        <JudgesSection judges={data.judges} judgedTrials={data.judgedTrials} />
 
         <RosterSection
           entryCount={data.entryCount}

@@ -17,7 +17,7 @@ import {
 interface RosterSectionProps {
   entryCount: number | null;
   entryLimit: number | null;
-  /** The show has happened: the heading reads "Final roster" instead of a fill pace. */
+  /** The show has happened: the heading reads "Final roster" instead of "Entries so far". */
   pastShow?: boolean | undefined;
 }
 
@@ -30,8 +30,6 @@ export function RosterSection({ entryCount, entryLimit, pastShow }: RosterSectio
   const showFull = useShowFull();
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   const pct = entryCapacityPercent(entryCount, entryLimit);
-  const pace =
-    pct != null && pct >= 90 ? 'fast.' : pct != null && pct >= 50 ? 'quickly.' : 'slowly.';
 
   return (
     <section
@@ -55,9 +53,9 @@ export function RosterSection({ entryCount, entryLimit, pastShow }: RosterSectio
           </>
         ) : (
           <>
-            Filling
+            Entries
             <br />
-            <span style={{ color: posterColors.red }}>{pace}</span>
+            <span style={{ color: posterColors.red }}>so far.</span>
           </>
         )}
       </PosterSectionHead>

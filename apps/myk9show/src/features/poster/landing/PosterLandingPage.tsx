@@ -177,7 +177,7 @@ export function PosterLandingPage({
           style={SHARED_SECTION_STYLE}
         />
         <PremiumDownloadSection show={show} className="po-section" style={SHARED_SECTION_STYLE} />
-        <JudgesSection judges={data.judges} trialsCount={data.trials.length} />
+        <JudgesSection judges={data.judges} judgedTrials={data.judgedTrials} />
         <RosterSection
           entryCount={data.entryCount}
           entryLimit={data.entryLimit}

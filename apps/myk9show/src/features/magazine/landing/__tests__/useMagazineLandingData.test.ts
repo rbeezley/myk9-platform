@@ -235,7 +235,7 @@ describe('useMagazineLandingData', () => {
     } as unknown as Show;
     const { result } = renderHook(() => useMagazineLandingData(show, null, []));
     expect(result.current.fees).toEqual([
-      { label: 'First entry', amount: expect.stringContaining('25') },
+      { label: 'Entry fee', amount: expect.stringContaining('25') },
       { label: 'Day-of entry', amount: expect.stringContaining('30') },
     ]);
   });

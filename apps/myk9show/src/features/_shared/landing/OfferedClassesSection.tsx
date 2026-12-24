@@ -59,7 +59,7 @@ interface OfferedClassesSectionProps {
   /** Heading text. Each landing styles its own heads, so this stays plain. */
   title?: string;
   /** A judge's name per trial id, for a style that lists judges beside the classes. */
-  judgeByTrial?: ReadonlyMap<string, string>;
+  judgeByTrial?: ReadonlyMap<string, string> | undefined;
 }
 
 // INTENT: answer "is this show worth entering?" for a signed-out exhibitor, in the

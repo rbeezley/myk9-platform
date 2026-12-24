@@ -55,23 +55,16 @@ import {
   mapReplicatedEntriesWithHandlerIdentity,
   projectPostgrestEntryHandlerIdentity,
 } from './entryHandlerReadBoundary';
+import {
+  ENROLLMENT_FINANCIAL_SELECT,
+  loadEnrollmentFinancials,
+  registrationJoin,
+} from './enrollmentFinancials';
 import { joinRowsOrEmpty } from '../_shared/readRows';
 
 // ---------------------------------------------------------------------------
 // Helpers — batch-load related data into Maps to avoid N+1 reads
 // ---------------------------------------------------------------------------
-
-// `handler_id` and `payer` are the entry form's payer, the person the Financial
-// Report groups money under (MYK9-2723). Every report read path shares this one select.
-const ENROLLMENT_FINANCIAL_SELECT = `
-        id,
-        payment_status,
-        handler_id,
-        payer:handler_id (
-          first_name,
-          last_name
-        )
-      `;
 
 async function loadDogsMap(): Promise<Map<string, ReplicatedDog>> {
   return loadLookupMap(
@@ -95,41 +88,6 @@ async function loadShowsMap(): Promise<Map<string, ReplicatedShow>> {
     () => joinRowsOrEmpty(replicatedShowsTable.getAllShows(), 'show labels'),
     s => s.id
   );
-}
-
-async function loadEnrollmentFinancialsMap(
-  entries: ReadonlyArray<ReplicatedEntry>
-): Promise<Map<string, Record<string, unknown>>> {
-  const enrollmentIds = [
-    ...new Set(
-      entries.map(entry => entry.registrationId).filter((id): id is string => Boolean(id))
-    ),
-  ];
-
-  if (enrollmentIds.length === 0) return new Map();
-
-  try {
-    const { data, error } = await supabase
-      .from('enrollments')
-      .select(ENROLLMENT_FINANCIAL_SELECT)
-      .in('id', enrollmentIds);
-
-    if (error || !data) return new Map();
-
-    return buildMapFromArray(data as Record<string, unknown>[], enrollment =>
-      String(enrollment.id)
-    );
-  } catch {
-    return new Map();
-  }
-}
-
-function registrationJoin(
-  entry: ReplicatedEntry,
-  enrollmentsMap: ReadonlyMap<string, Record<string, unknown>>
-): { registration: Record<string, unknown> | null } | Record<string, never> {
-  if (!entry.registrationId) return {};
-  return { registration: enrollmentsMap.get(entry.registrationId) ?? null };
 }
 
 function getEntryCreatedSortValue(entry: ReplicatedEntry): string | undefined {
@@ -724,12 +682,12 @@ export const getEntriesByShow = async (showId: string) => {
         entries.filter(isLiveEntry),
         compareDateDesc(getEntryCreatedSortValue)
       );
-      const enrollmentsMap = await loadEnrollmentFinancialsMap(sortedEntries);
+      const financials = await loadEnrollmentFinancials(sortedEntries);
       const data = await mapReplicatedEntriesWithHandlerIdentity(sortedEntries, dogsMap, entry =>
         mapReplicatedEntryToDbRow(entry, {
           dog: entry.dogId ? (dogsMap.get(entry.dogId) ?? null) : null,
           cls: entry.classId ? (classesMap.get(entry.classId) ?? null) : null,
-          ...registrationJoin(entry, enrollmentsMap),
+          ...registrationJoin(entry, financials),
         })
       );
       return {
@@ -782,13 +740,13 @@ export const getEntriesByShowFromReplication = async (showId: string) => {
         rawEntries.filter(isLiveEntry),
         compareDateDesc(getEntryCreatedSortValue)
       );
-      const enrollmentsMap = await loadEnrollmentFinancialsMap(entries);
+      const financials = await loadEnrollmentFinancials(entries);
       const data = await mapReplicatedEntriesWithHandlerIdentity(entries, dogsMap, entry =>
         mapReplicatedEntryToDbRow(entry, {
           dog: entry.dogId ? (dogsMap.get(entry.dogId) ?? null) : null,
           cls: entry.classId ? (classesMap.get(entry.classId) ?? null) : null,
           show: null,
-          ...registrationJoin(entry, enrollmentsMap),
+          ...registrationJoin(entry, financials),
         })
       );
       return {
@@ -834,16 +792,14 @@ export const getEntriesByShowForFinancials = async (showId: string) => {
       const trialsMap = new Map(trials.map(t => [t.id, { id: t.id, name: t.name }]));
 
       const sortedEntries = sortedCopy(entries, compareDateDesc(getEntryCreatedSortValue));
-      const enrollmentsMap = await loadEnrollmentFinancialsMap(sortedEntries);
+      const financials = await loadEnrollmentFinancials(sortedEntries);
       const data = await mapReplicatedEntriesWithHandlerIdentity(sortedEntries, dogsMap, entry => {
         const cls = entry.classId ? classesMap.get(entry.classId) : null;
         const trialRow = cls?.trialId ? (trialsMap.get(cls.trialId) ?? null) : null;
         return mapReplicatedEntryToDbRow(entry, {
           dog: entry.dogId ? (dogsMap.get(entry.dogId) ?? null) : null,
           cls: cls ?? null,
-          registration: entry.registrationId
-            ? (enrollmentsMap.get(entry.registrationId) ?? null)
-            : null,
+          ...registrationJoin(entry, financials),
           trial: trialRow,
         });
       });
@@ -902,12 +858,12 @@ export const getEntriesByTrial = async (trialId: string) => {
       const scopeUnsynced = !(await areEntryRowsFromSyncedShows(inTrial));
       const unsavedLocalWrites = scopeUnsynced && (await hasUnsavedWritesAmong(inTrial));
       const sortedEntries = sortedCopy(filtered, compareDateDesc(getEntryCreatedSortValue));
-      const enrollmentsMap = await loadEnrollmentFinancialsMap(sortedEntries);
+      const financials = await loadEnrollmentFinancials(sortedEntries);
       const data = await mapReplicatedEntriesWithHandlerIdentity(sortedEntries, dogsMap, entry =>
         mapReplicatedEntryToDbRow(entry, {
           dog: entry.dogId ? (dogsMap.get(entry.dogId) ?? null) : null,
           cls: entry.classId ? (classesMap.get(entry.classId) ?? null) : null,
-          ...registrationJoin(entry, enrollmentsMap),
+          ...registrationJoin(entry, financials),
         })
       );
       // MYK9-2103: the same armband backfill as the show and class reads.
@@ -959,11 +915,11 @@ export const getEntriesByClass = async (classId: string) => {
         entries.filter(isLiveEntry),
         compareNumberAscNullsLast(entry => entry.runOrder)
       );
-      const enrollmentsMap = await loadEnrollmentFinancialsMap(sortedEntries);
+      const financials = await loadEnrollmentFinancials(sortedEntries);
       const data = await mapReplicatedEntriesWithHandlerIdentity(sortedEntries, dogsMap, entry =>
         mapReplicatedEntryToDbRow(entry, {
           dog: entry.dogId ? (dogsMap.get(entry.dogId) ?? null) : null,
-          ...registrationJoin(entry, enrollmentsMap),
+          ...registrationJoin(entry, financials),
         })
       );
       // Backfill armbands from the authoritative armbands table for entries

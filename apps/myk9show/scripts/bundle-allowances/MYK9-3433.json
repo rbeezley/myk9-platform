@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3433",
-  "kb": 11,
-  "reason": "My Shows Version D adds the Today gate-call card, the per-show check-in row, Later this show, Finished today and the dated upcoming rows. Each reuses the existing result, check-in and reveal rules; the new screens themselves are the added bytes. Step 2b measured 2.7 KB over; step 4a adds about 1.5 KB. About 0.6 KB of this raise covers main already being over at e160d04d (13,065.8 of 13,065.2 KB), by the coordinator's call, so app PRs stop failing Build."
+  "kb": 13,
+  "reason": "My Shows Version D adds the Today gate-call card, the per-show check-in row, Later this show, Finished today and the dated upcoming rows. Each reuses the existing result, check-in and reveal rules; the new screens themselves are the added bytes. Step 2b measured 2.7 KB over; step 4a adds about 1.5 KB. About 0.6 KB of this raise covers main already being over at e160d04d (13,065.8 of 13,065.2 KB), by the coordinator's call, so app PRs stop failing Build. Step 6 (Past shows with results and fault counts, result links for show managers) measured 2.1 KB in CI: main 093506f8 at 13,135.3 KB, the PR at 13,137.4 KB against 13,136.2 KB."
 }

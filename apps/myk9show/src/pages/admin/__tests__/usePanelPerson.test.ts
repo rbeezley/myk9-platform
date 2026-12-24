@@ -1,10 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { getUserById } from '@/services/database/users';
+import { notifications } from '@/lib/notifications';
 import { usePanelPerson } from '../usePanelPerson';
 import type { User } from '@/types/user-types';
 
 vi.mock('@/services/database/users', () => ({ getUserById: vi.fn() }));
+
+vi.mock('@/lib/notifications', () => ({
+  notifications: { loading: vi.fn(() => 'toast-1'), dismissById: vi.fn(), warning: vi.fn() },
+}));
 
 const ROW = { id: 'person-1', firstName: 'Mariana', lastName: 'Rivera', roles: [] } as User;
 const read = vi.mocked(getUserById);
@@ -13,6 +18,7 @@ describe('usePanelPerson (MYK9-3507)', () => {
   // Braced: a function returned from beforeEach runs as teardown, which would call the mock.
   beforeEach(() => {
     read.mockReset();
+    vi.clearAllMocks();
   });
 
   it('holds the panel until the stored address is on the roster row', async () => {
@@ -41,6 +47,27 @@ describe('usePanelPerson (MYK9-3507)', () => {
 
     await waitFor(() => expect(result.current.ready).toBe(true));
     expect(result.current.person).not.toHaveProperty('address');
+    expect(notifications.warning).toHaveBeenCalledWith(expect.stringContaining('stored address'));
+  });
+
+  it('says a slow read is under way, and takes it down when the read lands', async () => {
+    let finish: (value: unknown) => void = () => {};
+    read.mockImplementation(() => new Promise(resolve => (finish = resolve)) as never);
+    renderHook(() => usePanelPerson(null, ROW, true));
+
+    await waitFor(() => expect(notifications.loading).toHaveBeenCalled());
+    await act(async () => finish({ data: {}, error: null }));
+    expect(notifications.dismissById).toHaveBeenCalledWith('toast-1');
+  });
+
+  it('takes the notice down, with no warning, when closed mid-read', async () => {
+    read.mockImplementation(() => new Promise(() => {}) as never);
+    const { unmount } = renderHook(() => usePanelPerson(null, ROW, true));
+
+    await waitFor(() => expect(notifications.loading).toHaveBeenCalled());
+    unmount();
+    expect(notifications.dismissById).toHaveBeenCalledWith('toast-1');
+    expect(notifications.warning).not.toHaveBeenCalled();
   });
 
   it('reads nothing while the panel is closed, and reads again on reopening', async () => {

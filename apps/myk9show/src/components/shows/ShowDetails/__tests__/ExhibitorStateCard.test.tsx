@@ -60,7 +60,7 @@ describe('ExhibitorStateCard', () => {
     renderCard();
     expect(screen.getByText(/2 runs · Entries close/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /directions/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /ringside/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /ringside/i })).toBeNull();
   });
 
   it.each(['loading', 'error'] as const)('shows no count while the entries are %s', state => {
@@ -84,6 +84,19 @@ describe('ExhibitorStateCard', () => {
     vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
     renderCard({ rows: [], hasRingsideAccess: true });
     expect(ringside()).toHaveAttribute('href', '/at-show/show-1?view=all');
+  });
+
+  it('keeps Ringside for a dog already in the ring, with nothing left to check in', () => {
+    vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
+    renderCard({ rows: [{ ...row('e1'), entry_status: 'in-ring' }] });
+    expect(ringside()).toHaveAttribute('href', '/at-show/show-1?view=mine');
+    expect(screen.queryByRole('button', { name: /not checked in/ })).toBeNull();
+  });
+
+  it('leaves the view to Ringside while the entries have not loaded', () => {
+    vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
+    renderCard({ state: 'error' as 'ready', hasRingsideAccess: true });
+    expect(ringside()).toHaveAttribute('href', '/at-show/show-1');
   });
 
   it('offers no Ringside link to an exhibitor with no run today', () => {

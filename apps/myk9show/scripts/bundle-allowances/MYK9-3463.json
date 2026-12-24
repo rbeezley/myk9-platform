@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3463",
-  "kb": 1,
-  "reason": "The new exhibitor Schedule replaces the old Classes view; it is 0.5 KB larger than what it removes (13070 KB against main's 13069.5 KB on 2026-12-24)."
+  "kb": 3,
+  "reason": "The new exhibitor Schedule replaces the old Classes view (+0.5 KB), and step 3 adds the card above the show tabs for before the show, show day and after (13084.7 KB in CI against a 13084.2 KB cap on 2026-12-24)."
 }

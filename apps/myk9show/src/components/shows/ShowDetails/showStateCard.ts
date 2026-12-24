@@ -88,8 +88,13 @@ export function daysUntil(startDate: string, timeZone: string, now: Date): strin
   return formatCountdown(days);
 }
 
-/** The dog is in: not pending, waiting, withdrawn or moved. */
-const IN_THE_CLASS: ReadonlySet<string> = new Set(['accepted', 'move_up_requested']);
+/** The dog is in: not pending, waiting, withdrawn or moved. Includes checked in and already run. */
+const IN_THE_CLASS: ReadonlySet<string> = new Set([
+  'accepted',
+  'move_up_requested',
+  'in_ring',
+  'completed',
+]);
 
 /** A run the exhibitor holds: accepted, and not pulled or deleted. */
 export function isHeldRun(entry: SyncableShowEntry): boolean {
@@ -162,7 +167,11 @@ export function todayRuns(
   const unchecked = today
     .map(run => run.entry)
     .filter(
-      entry => (!entry.checkInStatus || entry.checkInStatus === 'no-status') && !entry.isFinished
+      entry =>
+        (!entry.checkInStatus || entry.checkInStatus === 'no-status') &&
+        !entry.isFinished &&
+        // At the gate, in the ring or done by the entry's own status.
+        !['in_ring', 'completed'].includes(getEntryStatusKind(entry.status))
     );
   return { total: today.length, unchecked };
 }

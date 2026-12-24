@@ -106,8 +106,9 @@ function ShowDay({
   const count = runs?.unchecked.length ?? 0;
   // With a class or trial still loading, any held run may be today's.
   const mayRunToday = runs ? runs.total > 0 : !!entries?.some(isHeldRun);
-  // Name the view: Ringside would otherwise open "Your dogs today" on a day with none.
-  const view = runs?.total === 0 ? 'all' : 'mine';
+  // Name the view: Ringside would otherwise open "Your dogs today" on a day with none. While
+  // that is not yet known, leave the choice to Ringside.
+  const view = runs ? (runs.total > 0 ? '?view=mine' : '?view=all') : '';
   return (
     <Card
       title="Today"
@@ -125,7 +126,7 @@ function ShowDay({
     >
       {(hasRingsideAccess || mayRunToday) && (
         <Button asChild size="touch">
-          <Link to={`${ringsideShowPath(show.id)}?view=${view}`}>
+          <Link to={`${ringsideShowPath(show.id)}${view}`}>
             Ringside
             <ChevronRight aria-hidden="true" className="h-4 w-4" />
           </Link>

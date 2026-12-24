@@ -56,15 +56,24 @@ test.describe('Dog Details -> show entry handoff', () => {
     expect(new URL(page.url()).searchParams.get('dogId')).toBe(dogId);
 
     // The show-detail page hands it to the wizard on its own register action.
-    // Labels differ by whether the exhibitor already holds entries here, and a
-    // closed show offers none at all.
-    const register = page
-      .getByRole('button', { name: /enter this show|add entry|view entry/i })
-      .first();
+    // Labels differ by whether the exhibitor already holds entries here (MYK9-3462: then it is
+    // an item in the header's menu), and a closed show offers none at all.
+    const enter = page.getByRole('button', { name: /enter this show/i });
+    const menu = page.getByRole('button', { name: /^Show actions for/ });
     // waitFor, not isVisible: `isVisible()` resolves immediately and ignores a
     // timeout option, so it reads a still-hydrating page as "no CTA" and skips.
-    const canEnter = await register
+    await enter
+      .or(menu)
+      .first()
       .waitFor({ state: 'visible', timeout: 20_000 })
+      .catch(() => undefined);
+    let register = enter.first();
+    if (await menu.isVisible()) {
+      await menu.click();
+      register = page.getByRole('menuitem', { name: /add entry|view entry/i });
+    }
+    const canEnter = await register
+      .waitFor({ state: 'visible', timeout: 5_000 })
       .then(() => true)
       .catch(() => false);
     if (!canEnter) {

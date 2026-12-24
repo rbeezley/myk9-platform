@@ -2,7 +2,7 @@ import { Eye, HandHeart, ListChecks, Plus } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { RowActionMenu, type RowAction } from '@/components/ui/RowActionMenu';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuthContext } from '@/hooks/useAuthContext';
 import {
   VOLUNTEER_OFFER_COPY,
   isOfferHasJobsError,
@@ -21,9 +21,16 @@ interface ExhibitorHeaderMenuProps {
   offersVolunteering: boolean;
 }
 
-function useSignedIn() {
-  const { user } = useAuth();
-  return Boolean(user) && user?.is_anonymous !== true;
+/**
+ * Where this person stands on volunteering. `undefined` while the session or the server has not
+ * answered, so nothing is offered that could be wrong; a signed-out visitor is 'none'.
+ */
+function useVolunteerStanding(showId: string, enabled: boolean) {
+  const { user, loading } = useAuthContext();
+  const signedIn = Boolean(user) && user?.is_anonymous !== true;
+  const status = useVolunteerOfferStatus(showId, signedIn && enabled);
+  const current = signedIn ? status.data : loading ? undefined : ('none' as const);
+  return { signedIn, current };
 }
 
 /**
@@ -39,11 +46,8 @@ export function ExhibitorHeaderMenu({
 }: ExhibitorHeaderMenuProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const signedIn = useSignedIn();
-  const status = useVolunteerOfferStatus(showId, signedIn && offersVolunteering);
+  const { signedIn, current } = useVolunteerStanding(showId, offersVolunteering);
   const { offer, withdraw } = useVolunteerOfferActions(showId);
-  // Signed in, offer nothing until the server has answered: it could be wrong.
-  const current = signedIn ? status.data : 'none';
 
   const actions: RowAction[] = [
     {
@@ -110,12 +114,11 @@ export function ExhibitorHeaderMenu({
 
 /** Where the person stands on volunteering, in words; the actions are in the menu. */
 export function VolunteerOfferNote({ showId }: { showId: string }) {
-  const signedIn = useSignedIn();
-  const { data } = useVolunteerOfferStatus(showId, signedIn);
-  if (data !== 'offered' && data !== 'listed') return null;
+  const { current } = useVolunteerStanding(showId, true);
+  if (current !== 'offered' && current !== 'listed') return null;
   return (
     <p className="mt-2 text-sm text-muted-foreground">
-      {data === 'offered'
+      {current === 'offered'
         ? 'You offered to volunteer. The secretary will be in touch.'
         : "You are on this show's volunteer list. Ask the secretary to change that."}
     </p>

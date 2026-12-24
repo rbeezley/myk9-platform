@@ -56,9 +56,10 @@ vi.mock('@/components/shows/tabs/MyEntriesTab', () => ({
 const { volunteer } = vi.hoisted(() => ({
   volunteer: { status: 'none' as string, offer: vi.fn(), withdraw: vi.fn() },
 }));
-vi.mock('@/hooks/useAuth', () => ({
-  useAuth: () => ({ user: { id: 'u1', is_anonymous: false } }),
+const { auth } = vi.hoisted(() => ({
+  auth: { user: { id: 'u1', is_anonymous: false } as object | null, loading: false },
 }));
+vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => auth }));
 vi.mock('@/hooks/queries/useVolunteerOffer', async importOriginal => ({
   ...(await importOriginal<typeof import('@/hooks/queries/useVolunteerOffer')>()),
   useVolunteerOfferStatus: () => ({ data: volunteer.status }),
@@ -245,11 +246,10 @@ describe('ShowExhibitorView', () => {
       entryStatus: makeEntryStatus({ canEnter: false, label: 'Closed' }),
       hasUserEntries: false,
     });
-    expect(
-      screen.queryByRole('button', {
-        name: /enter this show|add or change entries|view entry/i,
-      })
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /enter this show/i })).toBeNull();
+    const menu = screen.queryByRole('button', { name: /^Show actions for/ });
+    if (menu) openMenu();
+    expect(screen.queryByRole('menuitem', { name: /add entry|view entry/i })).toBeNull();
   });
 
   it('renders the entry status in the header', () => {
@@ -347,6 +347,16 @@ describe('ShowExhibitorView volunteer offer (MYK9-2331)', () => {
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Take back my offer' }));
     expect(volunteer.withdraw).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers nothing while the session is still being read', () => {
+    auth.user = null;
+    auth.loading = true;
+    renderView({ hasUserEntries: true, show: published });
+    openMenu();
+    expect(screen.queryByRole('menuitem', { name: /volunteer/i })).not.toBeInTheDocument();
+    auth.user = { id: 'u1', is_anonymous: false };
+    auth.loading = false;
   });
 
   it('hides it once the show is over', () => {

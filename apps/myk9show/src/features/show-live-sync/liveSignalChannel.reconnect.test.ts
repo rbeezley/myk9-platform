@@ -79,6 +79,11 @@ class FakeSocket {
   }
 }
 
+/** The client's internal socket, read only to count the callbacks it holds. */
+interface ClientInternals {
+  socketAdapter: { getSocket(): { stateChangeCallbacks: { message: unknown[] } } };
+}
+
 const TOPIC = 'show:1:changes';
 const joins = () => sent.filter(m => m.topic === `realtime:${TOPIC}` && m.event === 'phx_join');
 
@@ -145,7 +150,7 @@ describe('liveSignalChannel after a long drop', () => {
     expect(joins()).toHaveLength(1);
   });
 
-  it('joins once for a screen first opened while the network is down', async () => {
+  it('joins a screen first opened during the outage twice at most, not once per retry', async () => {
     stop = subscribeToLiveSignal('show:2:changes', 'showday_change', vi.fn());
     await vi.advanceTimersByTimeAsync(1_000);
     network = 'refused';
@@ -160,13 +165,14 @@ describe('liveSignalChannel after a long drop', () => {
     };
     sent = [];
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(statuses).toEqual(['TIMED_OUT']);
+    expect(statuses).toEqual(['CHANNEL_ERROR']);
 
     network = 'up';
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(statuses.at(-1)).toBe('SUBSCRIBED');
-    expect(joins()).toHaveLength(1);
+    // The join the client held, plus its own rejoin.
+    expect(joins().length).toBeLessThanOrEqual(2);
   });
 
   it('joins once when a screen is left and reopened repeatedly while the network is down', async () => {
@@ -185,6 +191,24 @@ describe('liveSignalChannel after a long drop', () => {
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(joins()).toHaveLength(1);
+  });
+
+  // The client adds a set on each of its own reconnect attempts; waiting topics must add none.
+  it('adds no client callbacks of its own while it waits out a long outage', async () => {
+    stop = subscribeToLiveSignal(TOPIC, 'showday_change', vi.fn());
+    await vi.advanceTimersByTimeAsync(1_000);
+    network = 'refused';
+    sockets.at(-1)!.drop();
+    await vi.advanceTimersByTimeAsync(60_000);
+    const callbacks = () =>
+      (holder.client as unknown as ClientInternals).socketAdapter.getSocket().stateChangeCallbacks
+        .message.length;
+    const before = callbacks();
+    const attempts = sockets.length;
+
+    await vi.advanceTimersByTimeAsync(600_000);
+
+    expect(callbacks() - before).toBeLessThanOrEqual(sockets.length - attempts);
   });
 
   it('joins a screen opened while the idle socket is still closing', async () => {

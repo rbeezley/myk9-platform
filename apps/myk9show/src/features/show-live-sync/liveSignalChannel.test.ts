@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
-    realtime: { setAuth: mocks.setAuth, isConnected: () => true, connect: vi.fn() },
+    realtime: { setAuth: mocks.setAuth, isConnected: () => true, isDisconnecting: () => false },
     getChannels: mocks.getChannels,
     channel: mocks.create,
     removeChannel: mocks.remove,

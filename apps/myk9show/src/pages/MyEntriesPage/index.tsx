@@ -305,7 +305,8 @@ const MyEntriesPage: React.FC = () => {
               onCheckIn={dialogs.checkInClassesForDay}
               isConfirmed={entriesData.isCurrentRead}
               lastConfirmedAt={entriesData.lastConfirmedAt}
-              onRefresh={refreshEntries}
+              // INTENT: never re-read over a check-in that is still saving (as useRefreshOnReturn).
+              onRefresh={entriesData.isSavingCheckIn ? undefined : refreshEntries}
             />
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />

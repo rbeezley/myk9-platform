@@ -664,6 +664,21 @@ describe('TodayPanel call age (MYK9-3433)', () => {
     }
   });
 
+  it('offers no Check again while the page holds re-reads for a saving check-in', () => {
+    const call = run({ dogName: 'Juni', rowKind: 'come-to-gate', ring: '1' });
+    render(
+      <TodayPanel
+        model={model({ next: call, calls: [call] })}
+        onCheckIn={onCheckIn}
+        isConfirmed
+        lastConfirmedAt={new Date(Date.now() - 3 * 60 * 1000)}
+      />
+    );
+
+    expect(screen.getByText(/Juni was called to the gate$/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+  });
+
   it('offers no Check again offline, where it could not reach the server', () => {
     vi.mocked(useIsOnline).mockReturnValue(false);
     renderPanel(juniCall(), true, new Date());

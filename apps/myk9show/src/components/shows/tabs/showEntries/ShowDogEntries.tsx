@@ -272,7 +272,8 @@ export function ShowDogEntries({
         onShowPage
         isConfirmed={data.isCurrentRead}
         lastConfirmedAt={data.lastConfirmedAt}
-        onRefresh={refreshEntries}
+        // INTENT: never re-read over a check-in that is still saving (as useRefreshOnReturn).
+        onRefresh={data.isSavingCheckIn ? undefined : refreshEntries}
       />
       {intro}
       <ViewSwitch

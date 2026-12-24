@@ -112,8 +112,11 @@ export function TodayPanel({
   isConfirmed: boolean;
   /** When the server last answered for these entries; null when this device has no such read. */
   lastConfirmedAt?: Date | null;
-  /** Reads these entries again: the Check again button on a call that has aged out. */
-  onRefresh?: () => Promise<void> | void;
+  /**
+   * Reads these entries again: the Check again button on a call that has aged out. The caller
+   * leaves it out while a check-in is saving, so a re-read never overwrites a pending check-in.
+   */
+  onRefresh?: (() => Promise<void> | void) | undefined;
   model: TodayPanelModel;
   onCheckIn: TodayCheckInHandler;
   /** On the show's own page: the show is not renamed, and Ringside sits beside the next run. */
@@ -201,7 +204,7 @@ export function TodayPanel({
           multi={multi}
           isCurrent={isCurrent}
           isOnline={isOnline}
-          onCheckAgain={onRefresh}
+          onCheckAgain={checkIn.busy.size > 0 ? undefined : onRefresh}
           lastUpdatedAt={lastConfirmedAt}
           judgeByClassId={judgeByClassId}
         />

@@ -1,8 +1,8 @@
+import type { ReactNode } from 'react';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { isScentTrialType } from '@/types/template.types';
 import { getTrialTimezone } from '@/features/registries';
 import { ScheduleSummary } from '@/components/shows/overview/ScheduleSummary';
-import { DetailsSection } from './DetailsSection';
 import { ShowTrialsSection } from './ShowTrialsSection';
 import { ClassesTab, type ClassInfo } from './ClassesTab';
 import type { TrialStats } from './trialStats';
@@ -13,6 +13,16 @@ interface ExhibitorScheduleTabProps {
   trials: Trial[];
   trialStats: Record<string, TrialStats>;
   hasUserEntries: boolean;
+}
+
+/** Never folds: a link to Classes must find them open, and the tab is for reading both. */
+function ScheduleSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="min-h-[44px] content-center text-lg font-semibold text-foreground">{title}</h2>
+      {children}
+    </section>
+  );
 }
 
 /**
@@ -27,16 +37,16 @@ export function ExhibitorScheduleTab({
   hasUserEntries,
 }: ExhibitorScheduleTabProps) {
   return (
-    <div>
-      <DetailsSection title="Classes" defaultOpen>
+    <div className="space-y-6">
+      <ScheduleSection title="Classes">
         <ClassesTab
           classes={classes}
           showId={showId}
           userHasEntries={hasUserEntries}
           hideRing={trials.some(t => isScentTrialType(t.trialType))}
         />
-      </DetailsSection>
-      <DetailsSection title="Schedule and trials" defaultOpen>
+      </ScheduleSection>
+      <ScheduleSection title="Schedule and trials">
         <div className="space-y-6">
           <ScheduleSummary
             showId={showId}
@@ -46,7 +56,7 @@ export function ExhibitorScheduleTab({
           />
           <ShowTrialsSection trials={trials} showId={showId} trialStats={trialStats} />
         </div>
-      </DetailsSection>
+      </ScheduleSection>
     </div>
   );
 }

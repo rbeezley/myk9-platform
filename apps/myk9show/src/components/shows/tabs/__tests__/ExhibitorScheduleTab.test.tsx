@@ -61,4 +61,10 @@ describe('ExhibitorScheduleTab', () => {
       'Schedule and trials',
     ]);
   });
+
+  it('cannot fold Classes away, so a link to them always finds them', () => {
+    renderSchedule();
+    expect(screen.queryByRole('button', { name: 'Classes' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('classes')).toBeInTheDocument();
+  });
 });

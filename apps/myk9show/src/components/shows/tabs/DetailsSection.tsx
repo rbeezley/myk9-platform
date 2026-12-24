@@ -8,14 +8,12 @@ import {
 
 interface DetailsSectionProps {
   title: string;
-  /** Start open: the Schedule tab's sections are what the tab is for. */
-  defaultOpen?: boolean;
   children: ReactNode;
 }
 
-/** One foldable row of the exhibitor's Schedule and Show Info tabs, closed unless asked. */
-export function DetailsSection({ title, defaultOpen = false, children }: DetailsSectionProps) {
-  const [open, setOpen] = useState(defaultOpen);
+/** One closed-by-default row of the exhibitor's Show Info tab. */
+export function DetailsSection({ title, children }: DetailsSectionProps) {
+  const [open, setOpen] = useState(false);
 
   return (
     <section className="border-b">

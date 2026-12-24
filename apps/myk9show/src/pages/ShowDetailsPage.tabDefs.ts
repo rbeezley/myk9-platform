@@ -17,7 +17,15 @@
  * `view_public_entry_results` so unreleased placements never arrive (MYK9-419).
  */
 
-import { LayoutDashboard, ClipboardList, Medal, FileText, Info, BellRing } from 'lucide-react';
+import {
+  LayoutDashboard,
+  ClipboardList,
+  CalendarDays,
+  Medal,
+  FileText,
+  Info,
+  BellRing,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
   EXHIBITOR_SHOW_TABS,
@@ -64,8 +72,9 @@ const SHOW_TAB_ICONS: Record<ShowTabId, LucideIcon> = {
 
 const EXHIBITOR_TAB_ICONS: Record<ExhibitorTabId, LucideIcon> = {
   'my-entries': ClipboardList,
+  schedule: CalendarDays,
   results: Medal,
-  details: Info,
+  info: Info,
 };
 
 /**

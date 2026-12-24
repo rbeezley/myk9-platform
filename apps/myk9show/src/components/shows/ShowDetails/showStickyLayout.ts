@@ -18,6 +18,19 @@ export const SHOW_HEADER_CLASS =
 export const SHOW_TAB_STRIP_CLASS =
   'bg-background max-[374px]:-mx-4 max-[374px]:max-w-none lg:sticky lg:top-[calc(var(--app-top-inset,3rem)+var(--show-header-h,4.25rem))] lg:z-20';
 
+/**
+ * The exhibitor's four tabs stay on screen at every width (MYK9-3463): under the app header on a
+ * phone, where the show header scrolls away, and under the measured show header from `lg` up.
+ */
+export const EXHIBITOR_TAB_STRIP_CLASS =
+  'bg-background sticky top-[var(--app-top-inset,3rem)] z-20 lg:top-[calc(var(--app-top-inset,3rem)+var(--show-header-h,4.25rem))]';
+
+/**
+ * The exhibitor's tabs and panel: scrolled to, it sits where the strip pins. The app header is left
+ * out: `index.css` already reserves it with the document's `scroll-padding-top`.
+ */
+export const EXHIBITOR_TABS_CLASS = 'mt-3 lg:scroll-mt-[var(--show-header-h,4.25rem)]';
+
 /** The custom property the header publishes (its height in px). */
 export const SHOW_HEADER_HEIGHT_VAR = '--show-header-h';
 

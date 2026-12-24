@@ -7,6 +7,7 @@
  * @module components/shows/tabs/showEntries/ShowDogEntries
  */
 
+import { ViewSwitch } from '@/components/common/ViewSwitch';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -68,9 +69,10 @@ export interface ShowDogEntriesProps {
   pageRevision: string;
 }
 
-const VIEW_BUTTON =
-  'min-h-[44px] px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-inset focus-visible:ring-primary';
+const ENTRY_VIEWS = [
+  { id: 'dog', label: 'By dog' },
+  { id: 'day', label: 'By day' },
+] as const;
 
 /**
  * A moved dog's old row is not a class it holds: drop it when a live one survives, as the tab
@@ -271,23 +273,12 @@ export function ShowDogEntries({
         isConfirmed={data.isCurrentRead}
       />
       {intro}
-      <div
-        role="group"
-        aria-label="How to list your entries"
-        className="inline-flex overflow-hidden rounded-xl border border-border"
-      >
-        {(['dog', 'day'] as const).map(option => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={view === option}
-            onClick={() => chooseView(option)}
-            className={`${VIEW_BUTTON} ${view === option ? 'bg-primary/10 text-primary' : 'text-foreground'}`}
-          >
-            {option === 'dog' ? 'By dog' : 'By day'}
-          </button>
-        ))}
-      </div>
+      <ViewSwitch
+        label="How to list your entries"
+        options={ENTRY_VIEWS}
+        value={view}
+        onChange={chooseView}
+      />
 
       {view === 'day' ? byDay : renderDogs()}
 

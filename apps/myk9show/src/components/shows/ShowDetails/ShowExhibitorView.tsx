@@ -1,21 +1,16 @@
 import React from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { useNow } from '@/hooks/useNow';
-import { getTrialTimezone } from '@/features/registries';
-import { isTrialDayToday } from '@/pages/MyEntriesPage/modules/dayCheckIn';
-import { parseLocalDateString } from '@/utils/dateLocal';
 import { PageShell } from '@/components/common/PageShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { badgeStyles } from '@/components/common/heroBadgeStyles';
 import { ShowHeader } from '@/components/shows/ShowDetails/ShowHeader';
 import { cn } from '@/lib/utils';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
-import { QuickInfoCards } from '@/components/shows/overview/QuickInfoCards';
 import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
-import { PrimaryTabs } from '@/components/common/PrimaryTabs';
 import { TabsContent } from '@/components/ui/tabs';
-import { ExhibitorDetailsTab } from '@/components/shows/tabs/ExhibitorDetailsTab';
+import { ExhibitorScheduleTab } from '@/components/shows/tabs/ExhibitorScheduleTab';
+import { ExhibitorShowInfoTab } from '@/components/shows/tabs/ExhibitorShowInfoTab';
 import { YourShowResults } from '@/components/shows/tabs/showResults/YourShowResults';
 import { MyEntriesTab } from '@/components/shows/tabs/MyEntriesTab';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
@@ -24,6 +19,7 @@ import type { EntryStatus, EntryStatusInfo } from '@/utils/entryStatusUtils';
 import type { Show } from '@/types/show-types';
 import { showHeroParent } from './showHeroParent';
 import { showHeaderAccent } from './showHeaderAccent';
+import { ExhibitorTabs } from './ExhibitorTabs';
 import { showTakesVolunteerOffers } from './VolunteerOfferBar';
 import { ExhibitorHeaderMenu, VolunteerOfferNote } from './ExhibitorHeaderMenu';
 import type { HeroViewer } from '@/components/common/heroParentLink';
@@ -51,7 +47,6 @@ const ENTRY_STATUS_HERO_VARIANT: Record<
 export interface ShowExhibitorViewProps {
   show: Show;
   breadcrumbs: React.ComponentProps<typeof PageHeader>['breadcrumbs'];
-  catalogEntryCount: number | null;
   entryStatus: EntryStatusInfo;
   hasUserEntries: boolean;
   /** On the wait list with or without an entry: the header is theirs too (MYK9-3365). */
@@ -73,13 +68,12 @@ export interface ShowExhibitorViewProps {
 
 /**
  * The authenticated, non-staff exhibitor surface: the show header with the entry
- * CTAs, the fee strip, plus the shared tabbed body. No management chrome (nav, publish row,
+ * CTAs, plus the shared tabbed body. No management chrome (nav, publish row,
  * edit/delete) — that lives in ShowManagementShell.
  */
 export function ShowExhibitorView({
   show,
   breadcrumbs,
-  catalogEntryCount,
   entryStatus,
   hasUserEntries,
   hasWaitlistPlace = false,
@@ -93,19 +87,11 @@ export function ShowExhibitorView({
   const offersVolunteering = !isManagementSection && showTakesVolunteerOffers(show);
   const navigate = useNavigate();
   const { search } = useLocation();
-  const now = new Date(useNow(60_000));
-  const isShowDay =
-    hasUserEntries &&
-    tabs.trials.some(
-      trial =>
-        !!trial.trialDate &&
-        isTrialDayToday(parseLocalDateString(trial.trialDate), getTrialTimezone(trial), now)
-    );
 
-  // "See classes" opens Details at its Classes section (phase 1b: Classes is no longer a tab).
+  // "See classes" opens the Schedule tab at its Classes section.
   const seeClasses = () => {
     const params = new URLSearchParams(search);
-    params.set('tab', 'details');
+    params.set('tab', 'schedule');
     navigate({ search: `?${params.toString()}`, hash: '#classes' }, { replace: true });
   };
 
@@ -165,16 +151,12 @@ export function ShowExhibitorView({
         }
       />
       {offersVolunteering && <VolunteerOfferNote showId={show.id} />}
-      {!entryStatus.canEnter && (
+      {/* Why this show cannot be entered. Plain "closed" is already the header's badge, and the
+          closing time is on Show Info. */}
+      {!entryStatus.canEnter && entryStatus.status !== 'closed' && (
         <p data-testid="closed-message" className="mt-2 text-sm text-muted-foreground">
           {entryStatus.description}
         </p>
-      )}
-      {/* On a trial day an entered exhibitor's next run comes first; these facts stay on Details. */}
-      {(!isShowDay || tabs.activeTab === 'details') && (
-        <div className="mt-3 overflow-hidden rounded-xl border border-border/50 bg-muted/30">
-          <QuickInfoCards show={show} canManageShow={false} entryCount={catalogEntryCount} />
-        </div>
       )}
 
       {isManagementSection ? (
@@ -194,16 +176,22 @@ export function ShowExhibitorView({
           <LoadingSkeleton variant="cards" count={2} />
         </div>
       ) : (
-        <PrimaryTabs tabs={tabs.tabs} value={tabs.activeTab} onValueChange={tabs.onTabChange}>
-          <TabsContent value="details">
-            <ExhibitorDetailsTab
-              show={show}
-              isAuthenticated={tabs.isAuthenticated}
-              judges={tabs.judges}
+        <ExhibitorTabs tabs={tabs.tabs} value={tabs.activeTab} onValueChange={tabs.onTabChange}>
+          <TabsContent value="schedule">
+            <ExhibitorScheduleTab
+              showId={show.id}
               classes={tabs.classes}
               trials={tabs.trials}
               trialStats={tabs.trialStats}
               hasUserEntries={hasUserEntries}
+            />
+          </TabsContent>
+
+          <TabsContent value="info">
+            <ExhibitorShowInfoTab
+              show={show}
+              isAuthenticated={tabs.isAuthenticated}
+              judges={tabs.judges}
             />
           </TabsContent>
 
@@ -235,7 +223,7 @@ export function ShowExhibitorView({
               <ShowResultsTab showId={show.id} showStatus={show.status} />
             </SuspenseWrapper>
           </TabsContent>
-        </PrimaryTabs>
+        </ExhibitorTabs>
       )}
     </PageShell>
   );

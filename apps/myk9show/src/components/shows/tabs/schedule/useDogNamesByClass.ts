@@ -17,7 +17,9 @@ export function dogNamesByClass(
     const row = toSubmittedEntryProjectionRow(raw);
     if (!row || row.deletedAt) continue;
     if (!isActiveSubmittedEntryStatus(row.status, row.checkInStatus)) continue;
-    const name = names.get(row.dogId);
+    // The entry carries its dog's name, which covers a dog this account handles but does not own.
+    const name =
+      (typeof raw.dog_call_name === 'string' && raw.dog_call_name) || names.get(row.dogId);
     if (!name) continue;
     const list = byClass.get(row.classId) ?? [];
     if (!list.includes(name)) byClass.set(row.classId, [...list, name]);

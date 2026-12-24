@@ -11,6 +11,10 @@ import { scheduleFixture } from './scheduleFixture';
 // The real export registration and CSV download run; only who is signed in is chosen.
 const auth = vi.hoisted(() => ({ user: { id: 'u1' } as { id: string } | null }));
 vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => ({ user: auth.user }) }));
+const judgesQuery = vi.hoisted(() => vi.fn(() => ({ data: [] })));
+vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
+  useJudgesWithQualifications: judgesQuery,
+}));
 
 function renderList(classes = scheduleFixture()) {
   return render(
@@ -167,6 +171,11 @@ describe('ScheduleList (MYK9-3463)', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('toolbar', { name: 'Bulk actions' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /add classes|actions for/i })
+    ).not.toBeInTheDocument();
+    expect(judgesQuery).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -188,8 +197,9 @@ describe('ScheduleList (MYK9-3463)', () => {
     expect(registeredPageExports()).toEqual([]);
   });
 
-  it('says so when no classes are set up', () => {
+  it('says so when no classes are set up, and offers no way to add them', () => {
     renderList([]);
+    expect(screen.queryByRole('button', { name: /add classes/i })).not.toBeInTheDocument();
     expect(screen.getByText("Classes for this show haven't been set up yet.")).toBeInTheDocument();
   });
 });

@@ -15,13 +15,12 @@ import { ScheduleElementCard } from './ScheduleElementCard';
 import {
   buildSchedule,
   compareScheduleClasses,
-  dayLabel,
   defaultDayIndex,
   judgeOfClass,
   searchClasses,
 } from './scheduleModel';
-import { scheduleNames } from './scheduleNames';
-import { scheduleStatusText } from './scheduleText';
+import { akcRegistry, scheduleNames, type RegistryOf } from './scheduleNames';
+import { dayLabel, scheduleStatusText } from './scheduleText';
 
 const CLASS_NOUN = ['class', 'classes'] as const;
 
@@ -30,6 +29,7 @@ interface ScheduleListProps {
   classes: ClassInfo[];
   hasUserEntries: boolean;
   dogNamesByClassId: ReadonlyMap<string, readonly string[]>;
+  registryOf?: RegistryOf;
 }
 
 const countLabel = (count: number) => `${count} ${count === 1 ? 'class' : 'classes'}`;
@@ -40,6 +40,7 @@ export function ScheduleList({
   classes,
   hasUserEntries,
   dogNamesByClassId,
+  registryOf = akcRegistry,
 }: ScheduleListProps) {
   const { search } = useLocation();
   const [query, setQuery] = useState('');
@@ -52,17 +53,21 @@ export function ScheduleList({
     () => (mine ? classes.filter(c => c.userHasEntry) : classes),
     [classes, mine]
   );
-  const days = useMemo(() => buildSchedule(shown, classes), [shown, classes]);
-  const names = useMemo(() => scheduleNames(classes), [classes]);
+  const days = useMemo(
+    () => buildSchedule(shown, classes, registryOf),
+    [shown, classes, registryOf]
+  );
+  const names = useMemo(() => scheduleNames(classes, registryOf), [classes, registryOf]);
   const matches = useMemo(
     () =>
       query.trim()
-        ? searchClasses(shown, query, names).sort(
+        ? searchClasses(shown, query, names, dogNamesByClassId).sort(
             (a, b) =>
-              (a.trialDate ?? '').localeCompare(b.trialDate ?? '') || compareScheduleClasses(a, b)
+              (a.trialDate ?? '').localeCompare(b.trialDate ?? '') ||
+              compareScheduleClasses(a, b, registryOf)
           )
         : null,
-    [shown, query, names]
+    [shown, query, names, dogNamesByClassId, registryOf]
   );
 
   const today = calendarDayInZone(new Date(), classes[0]?.trialTimezone || 'America/Chicago');

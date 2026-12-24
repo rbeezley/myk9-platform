@@ -149,6 +149,34 @@ describe('search matches the words as the row shows them', () => {
   });
 });
 
+describe('a UKC trial (MYK9-825)', () => {
+  const [base] = scheduleFixture() as [ClassInfo];
+  const ukc = () => 'UKC' as const;
+  const classes = ['Master B', 'Superior A', 'Master A'].map(step => {
+    const [level, section] = step.split(' ') as [string, string];
+    return { ...base, id: step, level, section, className: `Interior ${step}` };
+  });
+
+  it('keeps every section and puts Superior before Master', () => {
+    const [day] = buildSchedule(classes, classes, ukc);
+    const names = scheduleNames(classes, ukc);
+    expect(day!.trials[0]!.elements[0]!.classes.map(c => names.level(c))).toEqual([
+      'Superior A',
+      'Master A',
+      'Master B',
+    ]);
+  });
+});
+
+describe('search finds what else is on screen', () => {
+  const [base] = scheduleFixture() as [ClassInfo];
+
+  it.each(['willow', 'sat, dec 26'])('finds a class by "%s"', query => {
+    const dogs = new Map([[base.id, ['Willow']]]);
+    expect(searchClasses([base], query, scheduleNames([base]), dogs)).toHaveLength(1);
+  });
+});
+
 describe('scheduleNames', () => {
   const [base] = scheduleFixture() as [ClassInfo];
 

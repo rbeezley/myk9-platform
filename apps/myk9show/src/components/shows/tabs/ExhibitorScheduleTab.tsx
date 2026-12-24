@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import type { Trial } from '@/components/trials/types/trial.types';
-import { getTrialTimezone } from '@/features/registries';
+import { getTrialRegistry, getTrialTimezone } from '@/features/registries';
 import { ScheduleSummary } from '@/components/shows/overview/ScheduleSummary';
 import { ShowTrialsSection } from './ShowTrialsSection';
 import type { ClassInfo } from './classInfo';
@@ -34,6 +35,10 @@ export function ExhibitorScheduleTab({
 }: ExhibitorScheduleTabProps) {
   const { hash, key, search } = useLocation();
   const dogNamesByClassId = useDogNamesByClass(entryRows);
+  const registryOf = useMemo(() => {
+    const byTrial = new Map(trials.map(t => [t.id, getTrialRegistry(t).id]));
+    return (trialId: string) => byTrial.get(trialId) ?? 'AKC';
+  }, [trials]);
 
   if (hash !== '#trials') {
     return (
@@ -43,6 +48,7 @@ export function ExhibitorScheduleTab({
         classes={classes}
         hasUserEntries={hasUserEntries}
         dogNamesByClassId={dogNamesByClassId}
+        registryOf={registryOf}
       />
     );
   }

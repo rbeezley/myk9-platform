@@ -3,6 +3,7 @@
  * a viewer can see is what they can search for and what they download (MYK9-3463).
  */
 import { getStatusDescriptor } from '@/components/status';
+import { formatEntryDate } from '@/lib/format/dates';
 import {
   isUnsetJudgeName,
   judgeLine,
@@ -13,6 +14,11 @@ import { pastClassStatusLabel } from '@/utils/pastClassStatus';
 import { formatRingLabel } from '@/utils/ringLabel';
 import { classTrialLabel, type ClassInfo } from '../classInfo';
 import type { ScheduleNames } from './scheduleNames';
+
+/** "Sat, Dec 26": the year is on the page header already. */
+export function dayLabel(date: string): string {
+  return date ? formatEntryDate(date).replace(/, \d{4}$/, '') : 'Date to be announced';
+}
 
 /** The words for a class's status, past days included (MYK9-3464). */
 export function scheduleStatusText(cls: ClassInfo): string {
@@ -25,8 +31,14 @@ export function entriesText(cls: ClassInfo): string {
 }
 
 /** Everything a class's row and the headings above it say, plus the stored names behind them. */
-export function classSearchText(cls: ClassInfo, names: ScheduleNames): string {
+export function classSearchText(
+  cls: ClassInfo,
+  names: ScheduleNames,
+  dogNames: readonly string[]
+): string {
   return [
+    dayLabel((cls.trialDate ?? '').slice(0, 10)),
+    ...dogNames,
     cls.element,
     names.level(cls),
     cls.section,

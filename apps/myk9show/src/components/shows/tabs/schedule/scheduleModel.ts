@@ -8,12 +8,11 @@ import {
   type ClassJudge,
   type JudgePlacement,
 } from '@/features/_shared/judgePlacement';
-import { formatEntryDate } from '@/lib/format/dates';
+import { compareLevelsByProgression } from '@/features/premium/pdf/bodies/classOrder';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
-import { compareLevels } from '@/utils/schedule-summary';
 import type { ClassInfo } from '../classInfo';
-import { scheduleNames, type ScheduleNames } from './scheduleNames';
-import { classSearchText } from './scheduleText';
+import { akcRegistry, scheduleNames, type RegistryOf, type ScheduleNames } from './scheduleNames';
+import { classSearchText, dayLabel } from './scheduleText';
 
 export interface ScheduleElement {
   element: string;
@@ -38,11 +37,6 @@ export interface ScheduleDay {
   trials: ScheduleTrial[];
 }
 
-export function dayLabel(date: string): string {
-  // "Sat, Dec 26": the year is on the page header already.
-  return date ? formatEntryDate(date).replace(/, \d{4}$/, '') : 'Date to be announced';
-}
-
 export function judgeOfClass(cls: ClassInfo | undefined): ClassJudge | null {
   if (!cls || isUnsetJudgeName(cls.judgeName)) return null;
   return { key: cls.judgeId || cls.judgeName, name: cls.judgeName };
@@ -59,22 +53,31 @@ function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string
   return groups;
 }
 
-export function compareScheduleClasses(a: ClassInfo, b: ClassInfo): number {
+/** Level by the trial's own ladder (UKC puts Superior before Master), then section. */
+function compareSteps(a: ClassInfo, b: ClassInfo, registryOf: RegistryOf): number {
   return (
-    compareClockTimes(a.time, b.time) ||
-    (a.classOrder ?? Number.MAX_SAFE_INTEGER) - (b.classOrder ?? Number.MAX_SAFE_INTEGER) ||
-    a.element.localeCompare(b.element) ||
-    compareLevels(a.level, b.level) ||
+    compareLevelsByProgression(a.level, b.level, registryOf(a.trialId)) ||
     a.section.localeCompare(b.section)
   );
 }
 
-function buildElements(classes: readonly ClassInfo[]): ScheduleElement[] {
+export function compareScheduleClasses(
+  a: ClassInfo,
+  b: ClassInfo,
+  registryOf: RegistryOf = akcRegistry
+): number {
+  return (
+    compareClockTimes(a.time, b.time) ||
+    (a.classOrder ?? Number.MAX_SAFE_INTEGER) - (b.classOrder ?? Number.MAX_SAFE_INTEGER) ||
+    a.element.localeCompare(b.element) ||
+    compareSteps(a, b, registryOf)
+  );
+}
+
+function buildElements(classes: readonly ClassInfo[], registryOf: RegistryOf): ScheduleElement[] {
   return [...groupBy(classes, c => c.element)]
     .map(([element, list]) => {
-      const sorted = [...list].sort(
-        (a, b) => compareLevels(a.level, b.level) || a.section.localeCompare(b.section)
-      );
+      const sorted = [...list].sort((a, b) => compareSteps(a, b, registryOf));
       const rings = new Set(sorted.map(c => c.ring ?? ''));
       const firstTime = [...sorted].sort((a, b) => compareClockTimes(a.time, b.time))[0]!.time;
       return {
@@ -95,10 +98,11 @@ function buildElements(classes: readonly ClassInfo[]): ScheduleElement[] {
  */
 export function buildSchedule(
   classes: readonly ClassInfo[],
-  judgeSource: readonly ClassInfo[] = classes
+  judgeSource: readonly ClassInfo[] = classes,
+  registryOf: RegistryOf = akcRegistry
 ): ScheduleDay[] {
   const byId = new Map(judgeSource.map(c => [c.id, c]));
-  const names = scheduleNames(judgeSource);
+  const names = scheduleNames(judgeSource, registryOf);
   const allByTrial = groupBy(judgeSource, c => c.trialId);
 
   return [...groupBy(classes, c => (c.trialDate ?? '').slice(0, 10))]
@@ -112,7 +116,7 @@ export function buildSchedule(
           id,
           label: names.trial(trialClasses[0]!),
           number: trialClasses[0]!.trialNumber ?? '',
-          elements: buildElements(trialClasses),
+          elements: buildElements(trialClasses, registryOf),
           judges: placeJudges(
             [...groupBy(allByTrial.get(id) ?? trialClasses, c => c.element)].map(
               ([element, list]) => ({ element, classIds: list.map(c => c.id) })
@@ -134,12 +138,13 @@ export function defaultDayIndex(days: readonly ScheduleDay[], today: string): nu
 export function searchClasses(
   classes: readonly ClassInfo[],
   query: string,
-  names: ScheduleNames = scheduleNames(classes)
+  names: ScheduleNames = scheduleNames(classes),
+  dogNamesByClassId: ReadonlyMap<string, readonly string[]> = new Map()
 ): ClassInfo[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...classes];
   return classes.filter(cls => {
-    const text = classSearchText(cls, names);
+    const text = classSearchText(cls, names, dogNamesByClassId.get(cls.id) ?? []);
     return words.every(word => text.includes(word));
   });
 }

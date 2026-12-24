@@ -89,7 +89,10 @@ export async function deliverEmergencyTrialPacket(
     });
 
   if (uploadError) {
-    throw new Error('Could not store the before-trial packet. Check the connection and try again.');
+    // The bucket also refuses a club myK9Show has not approved (MYK9-3435).
+    throw new Error(
+      'Could not store the before-trial packet. Check the connection, and that myK9Show has approved this club, then try again.'
+    );
   }
 
   const { data, error: deliveryError } = await client.functions.invoke(DELIVERY_FUNCTION, {

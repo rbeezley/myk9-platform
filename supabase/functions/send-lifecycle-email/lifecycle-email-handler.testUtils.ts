@@ -106,7 +106,7 @@ export const readyJob = {
 
 export function baseTables(overrides: Record<string, Row[]> = {}) {
   return {
-    shows: [{ id: 'show-1', club_id: 'club-1' }],
+    shows: [{ id: 'show-1', club_id: 'club-1', clubs: { authorized_at: '2026-01-01T00:00:00Z' } }],
     show_lifecycle_email_steps: [{ id: 'step-1', show_id: 'show-1', step_type: 'accepted' }],
     show_lifecycle_email_jobs: [readyJob],
     entries: [

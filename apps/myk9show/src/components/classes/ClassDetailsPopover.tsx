@@ -9,6 +9,7 @@ import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 export interface ClassDetailsData {
   className: string;
   status: string;
+  statusLabel?: string | undefined;
   judgeName?: string | undefined;
   entryCount: number;
   completedEntries?: number | undefined;
@@ -32,7 +33,12 @@ function ClassDetailsContent({ data }: { data: ClassDetailsData }) {
           <Activity className="h-3.5 w-3.5" />
           <span>Status</span>
         </div>
-        <StatusBadge family="class" status={data.status} variant="secondary" />
+        <StatusBadge
+          family="class"
+          status={data.status}
+          label={data.statusLabel}
+          variant="secondary"
+        />
       </div>
 
       {/* Entry Progress */}

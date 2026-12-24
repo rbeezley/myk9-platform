@@ -194,6 +194,14 @@ RESET ROLE;
 
 UPDATE public.club_follows SET created_at = now() - interval '10 days' WHERE auth_user_id = pg_temp.id('012');
 
+-- MYK9-3435: a club whose approval is revoked sends no follow alerts.
+UPDATE public.clubs SET authorized_at = NULL WHERE id = pg_temp.id('021');
+SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100))::text, '0', 'F4 pre an unapproved club claims no alerts');
+RESET ROLE;
+UPDATE public.clubs SET authorized_at = now() WHERE id = pg_temp.id('021');
+
 -- F4 the claim
 SET LOCAL ROLE service_role;
 SELECT pg_temp.as_service();

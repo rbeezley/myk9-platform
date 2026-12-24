@@ -79,6 +79,7 @@ export function buildPublicShowClasses(
         resultsReleasedAt: str(row.results_released_at) || null,
         userHasEntry: false,
         trialDate: trial.trialDate || '',
+        trialTimezone: timeZone,
         trialNumber: trial.trialNumber || '',
         trialName: trial.name || '',
       });

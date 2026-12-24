@@ -63,7 +63,13 @@ function makeSupabase() {
     from: vi.fn((table: string) => {
       if (table === 'shows') {
         return chain({
-          data: { id: 'show-1', club_id: 'c', name: 'Fall Trial', secretary_email: 'sec@club.org' },
+          data: {
+            id: 'show-1',
+            club_id: 'c',
+            clubs: { authorized_at: '2026-01-01T00:00:00Z' },
+            name: 'Fall Trial',
+            secretary_email: 'sec@club.org',
+          },
         });
       }
       if (table === 'dogs') return chain({ data: [{ id: 'dog-1' }, { id: 'dog-2' }] });

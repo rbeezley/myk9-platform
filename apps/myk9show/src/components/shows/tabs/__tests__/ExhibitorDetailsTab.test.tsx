@@ -7,7 +7,9 @@ import type { Trial } from '@/components/trials/types/trial.types';
 import { ExhibitorDetailsTab } from '../ExhibitorDetailsTab';
 
 vi.mock('@/components/shows/overview/ScheduleSummary', () => ({
-  ScheduleSummary: () => <div data-testid="schedule-summary" />,
+  ScheduleSummary: ({ trialZones }: { trialZones?: ReadonlyMap<string, string> }) => (
+    <div data-testid="schedule-summary" data-zones={JSON.stringify([...(trialZones ?? [])])} />
+  ),
 }));
 vi.mock('@/components/shows/overview/ShowOfficials', () => ({
   ShowOfficials: () => <div data-testid="show-officials" />,
@@ -85,6 +87,15 @@ function renderDetails(
 const open = (name: string) => userEvent.setup().click(screen.getByRole('button', { name }));
 
 describe('ExhibitorDetailsTab', () => {
+  it("gives the schedule each trial's zone (MYK9-3464)", async () => {
+    renderDetails([{ id: 'trial-1', timezone: 'America/Chicago' } as unknown as Trial]);
+    await open('Schedule and trials');
+    expect(screen.getByTestId('schedule-summary')).toHaveAttribute(
+      'data-zones',
+      JSON.stringify([['trial-1', 'America/Chicago']])
+    );
+  });
+
   const scrollIntoView = vi.fn();
   beforeEach(() => {
     scrollIntoView.mockClear();

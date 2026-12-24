@@ -2,6 +2,7 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 
 import { handle } from '../_shared/http/handler.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
+import { assertClubApproved } from '../_shared/clubApproval.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { applyActiveRoleValidity } from '../_shared/roleValidity.ts';
 import {
@@ -59,6 +60,7 @@ handle<TrialPacketPayload>(
       )
     );
     if (!authorized) throw new HttpError(403, 'Forbidden: show manager role required.');
+    assertClubApproved(show.clubs);
 
     return await deliverStoredPacket(supabase, show, {
       snapshotId: body.snapshotId,

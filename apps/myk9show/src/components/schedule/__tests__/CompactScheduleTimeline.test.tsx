@@ -305,3 +305,24 @@ describe('CompactScheduleTimeline', () => {
     expect(screen.getByText(/no schedule is available yet/i)).toBeInTheDocument();
   });
 });
+
+describe('CompactScheduleTimeline past trial day (MYK9-3464)', () => {
+  const zones = new Map([['trial-1', 'America/Chicago']]);
+  const pastData: DayTimelineData[] = [{ ...mockData[0]!, date: '2020-01-01' }];
+
+  beforeEach(() => {
+    mockIsLoading = false;
+    mockError = null;
+    mockReturnData = pastData;
+  });
+
+  it('tells a visitor a past unscored class is awaiting results', () => {
+    render(<CompactScheduleTimeline showId="show-1" trialZones={zones} />);
+    expect(screen.getByText('Awaiting results')).toBeInTheDocument();
+  });
+
+  it('leaves the manager schedule as stored', () => {
+    render(<CompactScheduleTimeline showId="show-1" trialZones={zones} canEditSchedule />);
+    expect(screen.queryByText('Awaiting results')).not.toBeInTheDocument();
+  });
+});

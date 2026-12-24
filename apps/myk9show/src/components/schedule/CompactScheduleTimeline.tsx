@@ -17,6 +17,7 @@ import { ClassEntryBreakdownLine } from './ClassEntryBreakdownLine';
 import { ClassStartTimeEditor } from './ClassStartTimeEditor';
 import { AddTrialLink, TrialManagerLinks } from './CompactScheduleManagerLinks';
 import { formatStartTime } from './schedule-timeline.utils';
+import { pastClassStatusLabel } from '@/utils/pastClassStatus';
 import type { DayTimelineData, LevelDetail, TrialTimelineData } from './schedule-timeline.types';
 
 // Visitors only: managers see every class, since a hidden class can't be started from here (MYK9-942).
@@ -27,6 +28,8 @@ interface CompactScheduleTimelineProps {
   canEditSchedule?: boolean | undefined;
   /** Manager-only and only once entries loaded; absent means show the plain entry count. */
   entryBreakdownByClassId?: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
+  /** Each trial's zone, for the visitor's past-day wording; a trial not listed makes no claim. */
+  trialZones?: ReadonlyMap<string, string> | undefined;
 }
 
 const NO_ENTRIES: ClassEntryBreakdown = { entered: 0, pending: 0 };
@@ -63,6 +66,7 @@ function CompactClassRowView({
   trialLevels,
   canEditSchedule,
   breakdown,
+  statusLabel,
 }: {
   row: CompactClassRow;
   showId: string;
@@ -70,6 +74,7 @@ function CompactClassRowView({
   trialLevels: readonly LevelDetail[];
   canEditSchedule: boolean;
   breakdown: ClassEntryBreakdown | undefined;
+  statusLabel: string | undefined;
 }) {
   const classHref = getShowMapClassHref(showId, trialId, row.classId);
   const timeLabel = formatStartTime(row.startTime) ?? <NotSet />;
@@ -88,6 +93,7 @@ function CompactClassRowView({
             <StatusBadge
               family="class"
               status={row.status}
+              label={statusLabel}
               variant="outline"
               className="px-1.5 py-0.5 text-xs"
             />
@@ -143,6 +149,7 @@ function CompactTrialGroup({
   canEditSchedule,
   defaultOpen,
   entryBreakdownByClassId,
+  trialTimezone,
 }: {
   day: DayTimelineData;
   trial: TrialTimelineData;
@@ -150,6 +157,7 @@ function CompactTrialGroup({
   canEditSchedule: boolean;
   defaultOpen: boolean;
   entryBreakdownByClassId: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
+  trialTimezone: string | undefined;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const rows = useMemo(() => flattenTrialClasses(trial), [trial]);
@@ -211,6 +219,15 @@ function CompactTrialGroup({
                   trialLevels={trialLevels}
                   canEditSchedule={canEditSchedule}
                   breakdown={breakdownFor(row.classId)}
+                  statusLabel={
+                    canEditSchedule || !trialTimezone
+                      ? undefined
+                      : pastClassStatusLabel({
+                          status: row.status,
+                          trialDate: day.date,
+                          trialTimezone,
+                        })
+                  }
                 />
               ))}
               {hiddenCount > 0 && (
@@ -248,6 +265,7 @@ export function CompactScheduleTimeline({
   showId,
   canEditSchedule = false,
   entryBreakdownByClassId,
+  trialZones,
 }: CompactScheduleTimelineProps) {
   const { data, isLoading, error, refetch } = useScheduleTimeline(showId);
   const trialCount = data?.reduce((count, day) => count + day.trials.length, 0) ?? 0;
@@ -321,6 +339,7 @@ export function CompactScheduleTimeline({
               canEditSchedule={canEditSchedule}
               defaultOpen={trialCount === 1 || index === 0}
               entryBreakdownByClassId={entryBreakdownByClassId}
+              trialTimezone={trialZones?.get(trial.trialId)}
             />
           ))
         )}

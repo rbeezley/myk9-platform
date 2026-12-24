@@ -77,6 +77,7 @@ interface StubOptions {
   rpcData?: unknown;
   rpcError?: unknown;
   deliveredDates?: string[];
+  clubWaiting?: boolean;
   uploadError?: unknown;
   /** Claims already in the ledger, as if another run had written them. */
   existingClaims?: Record<string, Record<string, unknown>>;
@@ -279,6 +280,9 @@ function makeStub(options: StubOptions = {}) {
             name: 'Heartland Scent Work',
             club_id: CLUB_ID,
             end_date: '2026-09-20',
+            clubs: {
+              authorized_at: options.clubWaiting ? null : '2026-01-01T00:00:00Z',
+            },
           },
           error: null,
         });
@@ -579,6 +583,22 @@ describe('generateTrialPackets', () => {
     // nothing about which days had succeeded.
     expect(summary.failed.map(f => f.trialDate)).toEqual(['2026-09-19', '2026-09-20']);
     expect(summary.generated).toEqual([]);
+  });
+
+  // MYK9-3435: nothing is rendered or stored for a club waiting for (or stripped of) approval.
+  it('skips a club that is not approved before anything is stored', async () => {
+    const { supabase, uploads, claimOps } = makeStub({ clubWaiting: true });
+
+    const summary = await generateTrialPackets(
+      supabase,
+      { showId: SHOW_ID, trialDate: '2026-09-19' },
+      makeDeps()
+    );
+
+    expect(summary.skipped).toEqual([{ trialDate: '2026-09-19', reason: 'club-not-approved' }]);
+    expect(summary.failed).toEqual([]);
+    expect(uploads).toEqual([]);
+    expect(claimOps).toEqual([]);
   });
 
   it('accepts the ids this project actually issues', async () => {

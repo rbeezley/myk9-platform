@@ -273,6 +273,7 @@ export const PDF_CHUNK_POLICY = {
     /^[A-Za-z]+EntryBlankDocument$/, // loaded by EntryBlankDownloadControl on click
     /^pdfFonts$/, // font registration the entry-blank documents import
     /^PageMatchedEntryBlank$/, // shared by the Poster and Magazine entry-blank documents
+    /^LaterPageLabel$/, // later-page heading the entry-blank documents share (MYK9-3486)
     /^parkArt$/, // Field Guide drawings, shared by its entry blank and premium cover (both lazy)
     /^MonogramPdfParts$/, // Monogram mark: its entry blank and the premium chunks, all lazy
     /^HeritagePdfParts$/, // Heritage crest: its entry blank and the premium chunks, all lazy

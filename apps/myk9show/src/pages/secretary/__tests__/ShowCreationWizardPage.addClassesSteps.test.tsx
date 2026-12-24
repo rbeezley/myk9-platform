@@ -15,6 +15,11 @@ import ShowCreationWizardPage from '../ShowCreationWizardPage';
 const targetShow = { id: 'show-1', name: 'Spring Trial', organization: 'AKC' } as Show;
 let search = 'showId=show-1&mode=add-classes&trialId=trial-1';
 
+// These tests are about the wizard itself; draft ownership is ShowCreationWizardPage.draftOwner.
+vi.mock('@/pages/secretary/ShowCreationWizard/useOwnedWizardDraft', () => ({
+  useOwnedWizardDraft: () => true,
+}));
+
 vi.mock('@/pages/secretary/ShowCreationWizard/useShowCreationWizardActions', () => ({
   useShowCreationWizardActions: () => ({
     handleSaveDraft: vi.fn(),

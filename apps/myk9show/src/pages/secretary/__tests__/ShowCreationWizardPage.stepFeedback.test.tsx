@@ -10,6 +10,11 @@ import ShowCreationWizardPage from '../ShowCreationWizardPage';
 // speaks one sentence in the live region, and each callout clears once its field is fixed.
 // Step 1 is covered in ShowCreationWizardPage.validationFeedback.test.tsx.
 
+// These tests are about the wizard itself; draft ownership is ShowCreationWizardPage.draftOwner.
+vi.mock('@/pages/secretary/ShowCreationWizard/useOwnedWizardDraft', () => ({
+  useOwnedWizardDraft: () => true,
+}));
+
 vi.mock('@/pages/secretary/ShowCreationWizard/useShowCreationWizardActions', () => ({
   useShowCreationWizardActions: () => ({ handleCreateShow: vi.fn(), handleSaveProgress: vi.fn() }),
 }));

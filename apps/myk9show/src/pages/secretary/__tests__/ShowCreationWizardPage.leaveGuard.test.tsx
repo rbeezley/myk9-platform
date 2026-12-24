@@ -13,6 +13,11 @@ import { useWizardStore } from '@/store/wizardStore';
 import { createTestQueryClient } from '@/test/utils/testUtils';
 import ShowCreationWizardPage from '../ShowCreationWizardPage';
 
+// These tests are about the wizard itself; draft ownership is ShowCreationWizardPage.draftOwner.
+vi.mock('@/pages/secretary/ShowCreationWizard/useOwnedWizardDraft', () => ({
+  useOwnedWizardDraft: () => true,
+}));
+
 vi.mock('@/pages/secretary/ShowCreationWizard/useShowCreationWizardActions', () => ({
   useShowCreationWizardActions: () => ({
     handleCreateShow: vi.fn(),

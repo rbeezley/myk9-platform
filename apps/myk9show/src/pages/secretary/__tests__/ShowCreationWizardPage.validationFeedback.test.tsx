@@ -11,6 +11,11 @@ import ShowCreationWizardPage from '../ShowCreationWizardPage';
 // tests pin the corrected behavior: Next stays clickable, an inline count hints
 // at what's missing, and the click shows each error beside its field and focuses the first.
 
+// These tests are about the wizard itself; draft ownership is ShowCreationWizardPage.draftOwner.
+vi.mock('@/pages/secretary/ShowCreationWizard/useOwnedWizardDraft', () => ({
+  useOwnedWizardDraft: () => true,
+}));
+
 vi.mock('@/pages/secretary/ShowCreationWizard/useShowCreationWizardActions', () => ({
   useShowCreationWizardActions: () => ({
     handleCreateShow: vi.fn(),

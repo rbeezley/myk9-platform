@@ -195,6 +195,7 @@ export function ShowPublicLanding({
         date: trial.trialDate || '',
         trialNumber: trial.trialNumber || '',
         status: trial.status || '',
+        registryId: trial.registryId,
         classes: (offeredClassesByTrial.get(trial.id) ?? []).map(classInfo => ({
           id: classInfo.id,
           name: classInfo.name,

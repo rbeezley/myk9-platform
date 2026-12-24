@@ -186,7 +186,7 @@ export function BannerLandingPage({
           secretaryEmail={data.secretaryEmail}
           flagText={brandColors.flagText}
         />
-        <OfferedClassesSection show={show} className="bn-section" />
+        <OfferedClassesSection show={show} className="bn-section" style={SHARED_SECTION_STYLE} />
 
         <FinalFlagBand
           brandColors={brandColors}

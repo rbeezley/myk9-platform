@@ -374,7 +374,7 @@
   letter-spacing: 0;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 960px) {
   [data-headline] .landing-shared-heading {
     font-size: 36px;
     overflow-wrap: anywhere;

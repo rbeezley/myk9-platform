@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,7 +35,14 @@ function mount() {
   const client = createTestQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client }, children);
-  return renderHook(() => useShowDraw('show-1'), { wrapper });
+  return { client, ...renderHook(() => useShowDraw('show-1'), { wrapper }) };
+}
+
+/** What React Query would wait before reading again, as the hook's own option answers it. */
+function pollEvery(client: ReturnType<typeof createTestQueryClient>) {
+  const query = client.getQueryCache().findAll()[0]!;
+  const interval = query.observers[0]!.options.refetchInterval;
+  return typeof interval === 'function' ? interval(query) : interval;
 }
 
 describe('useShowDraw (MYK9-3423)', () => {
@@ -99,9 +106,24 @@ describe('useShowDraw (MYK9-3423)', () => {
   it('neither waits for nor reports unchecked a closed show whose draw never ran', async () => {
     window.localStorage.setItem('myk9.drawAwaiting.v1.show-1', '1');
     server({ ...show, status: 'completed' }, []);
-    const { result } = mount();
+    const { result, client } = mount();
     await waitFor(() => expect(result.current.draw).toEqual({ run: false }));
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(window.localStorage.getItem('myk9.drawAwaiting.v1.show-1')).toBeNull();
+    expect(pollEvery(client)).toBe(false);
+
+    mocks.from.mockImplementation(() => {
+      throw new Error('offline');
+    });
+    await act(() => client.refetchQueries());
+    expect(client.getQueryCache().findAll()[0]!.state.status).toBe('error');
+    expect(result.current.unread).toBe(false);
+  });
+
+  it('keeps re-reading an open show whose draw is still to run', async () => {
+    server(show, []);
+    const { result, client } = mount();
+    await waitFor(() => expect(result.current.draw).toEqual({ run: false }));
+    expect(pollEvery(client)).toBe(60_000);
   });
 });

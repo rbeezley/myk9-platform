@@ -17,10 +17,6 @@ vi.mock('../useShowDraw', () => ({
 // shell's publisher runs, with the real useShowAttention and useCombinedAttention.
 const harness = vi.hoisted(() => ({ incidents: null as number | null }));
 
-// The draw read is its own online query (showDrawDue.test.ts covers what it adds).
-vi.mock('../useShowDraw', () => ({
-  useShowDraw: () => ({ draw: undefined, due: null, pending: false, unread: false }),
-}));
 vi.mock('../cockpit/secretaryCockpitModel', () => ({
   buildSecretaryCockpitModel: () => ({ attention: { all: [] } }),
 }));

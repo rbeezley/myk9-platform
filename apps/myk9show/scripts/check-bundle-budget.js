@@ -202,6 +202,12 @@ export const ENV_MISSING_MARKER = 'Missing environment variable: VITE_';
 export const SERVER_RENDER_MARKER = 'renderToStaticMarkup';
 
 /**
+ * The signed-in shell: the files every visit downloads that index.html does not name. Both are
+ * named by vite-plugins/chunkLayout.ts; the route table imports the router, not the reverse.
+ */
+export const SHELL_CHUNKS = ['router', 'route-table'];
+
+/**
  * Chunks the service worker does NOT download on a first visit (MYK9-2585): the site-admin pages.
  * They are in its manifest, but `splitManifest` in sw-custom.ts keeps them out of the precache; a
  * `CacheFirst` route stores them the first time a page loads them. Site admins work online, so a
@@ -488,12 +494,17 @@ export function collectBundleStats(distDir) {
   const onDemandMissing = ON_DEMAND_CHUNKS.filter(name => !builtNames.has(name));
 
   const routerChunk = allChunks.find(c => /(^|[\\/])router-[^\\/]*\.js$/.test(c.file)) ?? null;
+  const shellFiles = SHELL_CHUNKS.map(name => ({
+    name,
+    file: scriptChunks.find(chunk => path.basename(chunk.file).startsWith(`${name}-`))?.file,
+  }));
   const startupFiles = staticImportClosure(
-    [...initialJs, ...(routerChunk ? [routerChunk.file.split(path.sep).join('/')] : [])],
+    [...initialJs, ...shellFiles.flatMap(shell => shell.file ?? [])],
     scriptChunks
   );
 
   return {
+    shellChunksMissing: shellFiles.filter(shell => !shell.file).map(shell => shell.name),
     serverRenderStartupFiles: scriptChunks
       .filter(chunk => startupFiles.includes(chunk.file))
       .filter(chunk => chunk.source.includes(SERVER_RENDER_MARKER))
@@ -562,6 +573,15 @@ export function evaluateBudgets(stats, budgets = BUDGETS) {
       metric: `Router chunk (${stats.routerChunk.file})`,
       actual: stats.routerChunk.kb,
       budget: budgets.routerChunkKb,
+    });
+  }
+  for (const name of stats.shellChunksMissing ?? []) {
+    violations.push({
+      metric: 'Shell chunk not found',
+      actual: 0,
+      budget: 1,
+      file: name,
+      message: `No built chunk is named ${name}, so the startup rules cannot see what it imports. Update SHELL_CHUNKS with vite-plugins/chunkLayout.ts.`,
     });
   }
   for (const file of stats.serverRenderStartupFiles ?? []) {

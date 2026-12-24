@@ -10,34 +10,21 @@
 
 import { useState } from 'react';
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
+import { ClassActionsSheet, classRowFacts } from './ClassActionsSheet';
+import { RowCheckInButton } from './RowCheckInButton';
 import type { ResultCardModel } from '@/features/result-card';
-import { ClassRowRequirementsDialog } from '@/pages/MyEntriesPage/modules/ClassRowRequirementsDialog';
 import { classRowActions } from '@/pages/MyEntriesPage/modules/classRowActions';
 import {
   isAwaitingReviewClass,
   isWaitlistPlace,
 } from '@/pages/MyEntriesPage/modules/showReviewCounts';
 import { ClassRowStatus } from '@/pages/MyEntriesPage/modules/ClassRowStatus';
-import {
-  asDogOrder,
-  classRowWhen,
-  classScopedView,
-} from '@/pages/MyEntriesPage/modules/classRowView';
-import { CLASS_ROW_TEXT } from '@/pages/MyEntriesPage/modules/classRowStatusText';
+import { asDogOrder } from '@/pages/MyEntriesPage/modules/classRowView';
 import { classDoorButtonId } from '@/pages/MyEntriesPage/modules/dogCardAnchor';
-import { LINK_CLASS, MyShowClassRowTools } from '@/pages/MyEntriesPage/modules/MyShowClassRowTools';
 import type { DayCheckInContext } from '@/pages/MyEntriesPage/modules/dayCheckIn';
 import type { MyShowClass } from '@/pages/MyEntriesPage/modules/groupEntriesByShow';
 import type { MyEntry } from '@/pages/MyEntriesPage/modules/my-entries-types';
 import type { RefundNote } from '@/pages/MyEntriesPage/modules/showMoneyState';
-import { judgeLine } from '@/utils/classJudgeDisplay';
 
 /** What every row of the show shares. */
 export interface ShowClassRowShared {
@@ -68,11 +55,6 @@ export interface ShowClassRowProps extends ShowClassRowShared {
   onLeaveClass: (cls: MyShowClass, classWhen: string) => void;
 }
 
-const SHEET_ITEM =
-  'flex min-h-14 w-full items-center justify-between gap-3 border-b border-border px-1 text-left ' +
-  'font-semibold text-foreground last:border-b-0 focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-primary';
-
 export function ShowClassRow({
   cls,
   dogName,
@@ -97,31 +79,16 @@ export function ShowClassRow({
   onResultRevealClick,
 }: ShowClassRowProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [requirementsOpen, setRequirementsOpen] = useState(false);
   const actions = classRowActions({ cls, order, showId, context: checkInContext });
   const dogOrder = asDogOrder(order, cls.id);
-  const { when, timeNotPosted, trialLabel, classWhen } = classRowWhen(cls, showTrialNumber);
-  const facts = [
-    ...when,
-    ...(timeNotPosted ? ['Time not posted'] : []),
-    ...(trialLabel ? [trialLabel] : []),
-    ...(judgeName ? [judgeLine(judgeName)] : []),
-  ].join(' · ');
+  const { facts, classWhen } = classRowFacts(cls, showTrialNumber, judgeName);
   const checkInButton = actions.checkIn && (
-    <button
-      type="button"
+    <RowCheckInButton
+      {...{ dogName, classWhen }}
+      className={cls.name}
       onClick={() => onCheckInClass(cls)}
-      aria-label={`Check in ${dogName} for ${cls.name}`}
-      className={`${LINK_CLASS} relative z-10`}
-    >
-      {CLASS_ROW_TEXT.checkIn}
-    </button>
+    />
   );
-  const run = (action: () => void) => () => {
-    setSheetOpen(false);
-    action();
-  };
-
   return (
     <li className="relative flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-3 pr-10 sm:flex-nowrap">
       {/* The name keeps 12rem beside a long status line, such as a waiting class change (MYK9-2597). */}
@@ -160,72 +127,18 @@ export function ShowClassRow({
           onResultRevealClick={onResultRevealClick}
           checkInControl={checkInButton}
         />
-        <MyShowClassRowTools
-          cls={cls}
-          dogName={dogName}
-          showId={showId}
-          order={order}
-          dogOrder={dogOrder}
-          dogClassIds={dogClassIds}
-          classWhen={classWhen}
-          actions={actions}
-          onOpenCheckIn={onOpenCheckIn}
-          onChangeHandler={
-            order && dogOrder && editableOrderIds.has(order.id)
-              ? () => onEditEntry(classScopedView(dogOrder, cls.id))
-              : undefined
-          }
-          onOpenRequirements={() => setRequirementsOpen(true)}
-          onLeaveClass={onLeaveClass}
+        <ClassActionsSheet
+          {...{ cls, dogName, dogClassIds, order, facts, actions, classWhen, showId }}
+          {...{ editableOrderIds, onOpenCheckIn, onEditEntry, onOpenReceipt, onLeaveClass }}
           onClassChanged={onClassChanged}
-          renderMenu={items => (
-            <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-              <SheetContent
-                side="bottom"
-                className="mx-auto max-h-[85dvh] max-w-lg overflow-y-auto"
-              >
-                <SheetHeader>
-                  <SheetTitle>
-                    {dogName}: {cls.name}
-                  </SheetTitle>
-                  <SheetDescription>{facts}</SheetDescription>
-                </SheetHeader>
-                <div className="mt-3">
-                  {items.map(item => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-label={item.ariaLabel}
-                      onClick={run(item.onSelect)}
-                      className={SHEET_ITEM}
-                    >
-                      {item.label}
-                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </button>
-                  ))}
-                  {order && (
-                    <button
-                      type="button"
-                      onClick={run(() => onOpenReceipt(order))}
-                      className={SHEET_ITEM}
-                    >
-                      Payment and receipt
-                      <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-              </SheetContent>
-            </Sheet>
-          )}
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
         />
       </div>
       <ChevronRight
         className="pointer-events-none absolute right-4 top-4 h-4 w-4 text-muted-foreground"
         aria-hidden="true"
       />
-      {requirementsOpen && (
-        <ClassRowRequirementsDialog cls={cls} onClose={() => setRequirementsOpen(false)} />
-      )}
     </li>
   );
 }

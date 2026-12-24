@@ -14,17 +14,18 @@ import type { UserFormData } from './userDetailsTypes';
  * why `userEditSavePayload.test.ts` pins the list.
  */
 export function buildUserEditSavePayload(userData: Partial<UserType>): Partial<UserType> {
-  const addressValue = userData.address || userData.streetAddress || '';
+  const addressValue = userData.address ?? userData.streetAddress;
   return {
     ...(userData.firstName !== undefined && { firstName: userData.firstName }),
     ...(userData.lastName !== undefined && { lastName: userData.lastName }),
     ...(userData.email !== undefined && { email: userData.email }),
     ...(userData.phone !== undefined && { phone: userData.phone }),
     // Roles are managed via the user_roles table (RoleManager), not on people.
-    address: addressValue,
-    city: userData.city || '',
-    state: userData.state || '',
-    zipCode: userData.zipCode || '',
+    // MYK9-3507: an absent address part means "unchanged", so it is never filled in as ''.
+    ...(addressValue !== undefined && { address: addressValue }),
+    ...(userData.city !== undefined && { city: userData.city }),
+    ...(userData.state !== undefined && { state: userData.state }),
+    ...(userData.zipCode !== undefined && { zipCode: userData.zipCode }),
     // MYK9-2292: forwarded only when the panel produced it (the judge field), so a save from a
     // surface without it never clears a stored affiliation.
     ...(userData.judgeAffiliation !== undefined && { judgeAffiliation: userData.judgeAffiliation }),
@@ -42,14 +43,14 @@ export function buildUserEditSavePayload(userData: Partial<UserType>): Partial<U
  * update resolves, so a refused save leaves the stored values on screen.
  */
 export function buildSavedFormDataUpdates(userData: Partial<UserType>): Partial<UserFormData> {
-  const addressValue = userData.address || userData.streetAddress || '';
+  const addressValue = userData.address ?? userData.streetAddress;
   return {
     ...(userData.firstName !== undefined && {
       name: `${userData.firstName} ${userData.lastName || ''}`.trim(),
     }),
     ...(userData.email !== undefined && { email: userData.email }),
     ...(userData.phone !== undefined && { phone: userData.phone }),
-    ...(addressValue && { address: addressValue }),
+    ...(addressValue !== undefined && { address: addressValue }),
     ...(userData.city !== undefined && { city: userData.city }),
     ...(userData.state !== undefined && { state: userData.state }),
     ...(userData.zipCode !== undefined && { zipCode: userData.zipCode }),

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, ListChecks, RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
@@ -30,11 +30,10 @@ export function MyEntriesTab({
 }: MyEntriesTabProps) {
   const navigate = useNavigate();
   const loadEntries = useEntryStore(s => s.loadEntries);
-  const { allEntries, scheduleEntries, totalClasses, scheduleDogCount, isLoading, isError } =
-    useShowEntriesForUser(
-      showId,
-      canonicalEntries ? { rows: canonicalEntries, state: entryDataState } : undefined
-    );
+  const { allEntries, scheduleEntries, isLoading, isError } = useShowEntriesForUser(
+    showId,
+    canonicalEntries ? { rows: canonicalEntries, state: entryDataState } : undefined
+  );
 
   const {
     places: waitlistPlaces,
@@ -61,11 +60,6 @@ export function MyEntriesTab({
     );
   }
 
-  // Entries the exhibitor holds that are not on the run schedule (withdrawn,
-  // scratched, not-accepted, moved-up sources, promotion-expired). This is the
-  // exact gap between the "My Entries" tab badge and the schedule figure.
-  const offScheduleCount = allEntries.length - scheduleEntries.length;
-
   // A place in line is not an entry, but it is why this person is here.
   if (allEntries.length === 0) {
     if (holdsWaitlistSpot || waitlistPlaces.length > 0 || waitlistError)
@@ -87,59 +81,12 @@ export function MyEntriesTab({
     <div className="space-y-6">
       <ShowDogEntries
         showId={showId}
-        intro={
-          <>
-            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
-              <div className="flex items-start gap-3">
-                <div className="mt-0.5 rounded-lg bg-primary/10 p-2 text-primary">
-                  <CalendarDays className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-lg font-semibold text-foreground">My run schedule</h2>
-                  {/*
-              MYK9-387: this figure and the "My Entries" tab badge measure
-              DIFFERENT sets and must not be read as the same number. The badge
-              counts every entry the exhibitor holds in this show (its history,
-              terminal states included); this line counts only the entries that
-              actually run — `isRunnableScheduleStatus` drops withdrawn,
-              scratched, not-accepted, moved and promotion-expired rows. Both
-              said "classes" before, so a withdrawal made the screen look wrong.
-              The label now says "scheduled runs", and the sentence below states
-              the remainder outright rather than leaving it to be inferred.
-            */}
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {totalClasses} scheduled {totalClasses === 1 ? 'run' : 'runs'} across{' '}
-                    {scheduleDogCount} {scheduleDogCount === 1 ? 'dog' : 'dogs'}. Times, armbands,
-                    judges, and results stay together here.
-                    {offScheduleCount > 0 && (
-                      <>
-                        {' '}
-                        {offScheduleCount} other {offScheduleCount === 1 ? 'entry' : 'entries'}{' '}
-                        (withdrawn, pulled, moved up, or expired){' '}
-                        {offScheduleCount === 1 ? 'is' : 'are'} listed under By dog but{' '}
-                        {offScheduleCount === 1 ? 'does' : 'do'} not run.
-                      </>
-                    )}
-                  </p>
-                </div>
-              </div>
-              <Button
-                variant="outline"
-                size="touch"
-                onClick={() => navigate(`/shows/${showId}?tab=schedule#classes`)}
-                className="mt-4 gap-1.5 sm:mt-0 sm:shrink-0"
-              >
-                <ListChecks className="h-4 w-4" />
-                All classes
-              </Button>
-            </div>
-
-            <WaitlistNotice showId={showId} holdsSpot={holdsWaitlistSpot} />
-          </>
-        }
+        notice={<WaitlistNotice showId={showId} holdsSpot={holdsWaitlistSpot} />}
         // The whole row, so no field the day view can change is left out of the list.
         pageRevision={JSON.stringify(allEntries)}
-        byDay={<WhereToBe entries={scheduleEntries} showId={showId} />}
+        byDay={renderActions => (
+          <WhereToBe entries={scheduleEntries} showId={showId} renderActions={renderActions} />
+        )}
         movedUpFromByEntryId={
           new Map(
             allEntries.flatMap(e => (e.movedUpFrom ? [[e.entryId, e.movedUpFrom] as const] : []))

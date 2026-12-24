@@ -12,6 +12,7 @@ import {
   readPrecacheAllowances,
   ON_DEMAND_CHUNKS,
   PDF_CHUNK_POLICY,
+  SERVER_RENDER_MARKER,
   chunkName,
   evaluateBudgets,
   evaluatePdfChunkImports,
@@ -23,7 +24,7 @@ import {
 
 describe('check-bundle-budget — evaluateBudgets', () => {
   const within = {
-    initialJsKb: 1000,
+    initialJsKb: 700,
     initialCssKb: 290,
     largestChunk: { file: 'vendor.js', kb: 1200 },
   };
@@ -322,6 +323,7 @@ describe('check-bundle-budget — PDF renderer chunks stay off the static path',
         fs.writeFileSync(path.join(dist, 'assets/scripts', name), source);
       write('index-AbC123xy.js', 'console.log(1)');
       write('router-Rt1.js', 'console.log(2)');
+      write('route-table-Rt1.js', 'console.log(2)');
       write('react-pdf.browser-DK2aTDOG.js', 'export{a as Text};let yogaNode=1');
       write('ShowDetailsPage-hFmFCtUs.js', pageSource);
       for (const name of ON_DEMAND_CHUNKS) {
@@ -360,7 +362,7 @@ describe('check-bundle-budget — PDF renderer chunks stay off the static path',
 // while production shipped 2,240 KB), so a build that carries the throw must fail outright.
 describe('check-bundle-budget — the build measured must be the app', () => {
   const within = {
-    initialJsKb: 1000,
+    initialJsKb: 700,
     initialCssKb: 290,
     largestChunk: { file: 'vendor.js', kb: 1200 },
   };
@@ -374,6 +376,7 @@ describe('check-bundle-budget — the build measured must be the app', () => {
     );
     fs.writeFileSync(path.join(dist, 'assets/scripts', 'index-AbC123xy.js'), entrySource);
     fs.writeFileSync(path.join(dist, 'assets/scripts', 'router-Rt1.js'), 'console.log(2)');
+    fs.writeFileSync(path.join(dist, 'assets/scripts', 'route-table-Rt1.js'), 'console.log(2)');
     for (const name of ON_DEMAND_CHUNKS) {
       fs.writeFileSync(path.join(dist, 'assets/scripts', `${name}-Ab12Cd34.js`), 'console.log(3)');
     }
@@ -440,7 +443,7 @@ describe('check-bundle-budget — initial-load ceilings', () => {
   // MYK9-2140 moved the signed-in app out of the startup file. A change that puts it back
   // has to raise these on purpose, here, where a reviewer sees it.
   it('pins the initial-load ceilings', () => {
-    expect(BUDGETS.initialJsKb).toBe(1030);
+    expect(BUDGETS.initialJsKb).toBe(820);
     expect(BUDGETS.maxChunkKb).toBe(1345);
     expect(BUDGETS.routerChunkKb).toBe(1210);
   });
@@ -448,7 +451,7 @@ describe('check-bundle-budget — initial-load ceilings', () => {
 
 describe('check-bundle-budget — precache rules', () => {
   const within = {
-    initialJsKb: 1000,
+    initialJsKb: 700,
     initialCssKb: 290,
     largestChunk: { file: 'vendor.js', kb: 1200 },
     precacheTotalKb: 9000,
@@ -544,6 +547,7 @@ describe('check-bundle-budget — collectBundleStats precache manifest', () => {
     write('assets/scripts/index-A.js', 100);
     write('assets/scripts/lazy-B.js', 300);
     write('assets/scripts/router-Rt1.js', 1);
+    write('assets/scripts/route-table-Rt1.js', 1);
     write('stats.html', 4500);
     write('pwa-192x192.png', 20);
     write('not-precached.pdf', 3000); // on disk but absent from the manifest
@@ -589,6 +593,7 @@ describe('check-bundle-budget — collectBundleStats precache manifest', () => {
       }
       fs.writeFileSync(path.join(dir, 'assets/scripts/index-A.js'), Buffer.alloc(1024));
       fs.writeFileSync(path.join(dir, 'assets/scripts/router-Rt1.js'), 'x');
+      fs.writeFileSync(path.join(dir, 'assets/scripts/route-table-Rt1.js'), 'x');
       fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html>');
       const manifest = [
         ...ON_DEMAND_CHUNKS.map(name => `{"url":"assets/scripts/${name}-Ab12Cd34.js"}`),
@@ -612,6 +617,7 @@ describe('check-bundle-budget — collectBundleStats precache manifest', () => {
         fs.writeFileSync(path.join(dir, `assets/scripts/${name}-Ab12Cd34.js`), 'x');
       }
       fs.writeFileSync(path.join(dir, 'assets/scripts/router-Rt1.js'), 'x');
+      fs.writeFileSync(path.join(dir, 'assets/scripts/route-table-Rt1.js'), 'x');
       fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html>');
       fs.writeFileSync(path.join(dir, 'sw-custom.js'), 'precache([])');
       const v = evaluateBudgets(collectBundleStats(dir), BUDGETS);
@@ -730,5 +736,68 @@ describe('check-bundle-budget — on-demand chunks', () => {
     expect(
       findOnDemandStaticImports([onDemand, page, card], ['clubWaiverLibrary', 'ClubWaiversCard'])
     ).toEqual([]);
+  });
+});
+
+// MYK9-3455: React's HTML renderer is for reports and labels, which load on demand. A rule that
+// files it with react-dom puts about 200 KB back on every visitor's first load.
+describe('check-bundle-budget — the HTML renderer stays out of startup', () => {
+  const build = (holder: string) => {
+    const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-ssr-'));
+    fs.mkdirSync(path.join(dist, 'assets/scripts'), { recursive: true });
+    for (const name of ['index-A.js', 'vendor-react-dom-B.js', 'router-C.js', 'ReportsPage-D.js']) {
+      const source = name === holder ? `e.${SERVER_RENDER_MARKER}=t` : 'export {}';
+      fs.writeFileSync(path.join(dist, 'assets/scripts', name), source);
+    }
+    // The route table imports the router, never the reverse, and every visitor loads it.
+    fs.writeFileSync(
+      path.join(dist, 'assets/scripts/route-table-F.js'),
+      holder === 'route-table-F.js' ? `e.${SERVER_RENDER_MARKER}=t` : 'export {}'
+    );
+    // The shell reaches shared code through a chunk that index.html never names.
+    fs.appendFileSync(path.join(dist, 'assets/scripts/router-C.js'), ';import"./shared-E.js"');
+    fs.writeFileSync(
+      path.join(dist, 'assets/scripts/shared-E.js'),
+      holder === 'shared-E.js' ? `e.${SERVER_RENDER_MARKER}=t` : 'export {}'
+    );
+    fs.writeFileSync(
+      path.join(dist, 'index.html'),
+      `<script type="module" src="/assets/scripts/index-A.js"></script>
+       <link rel="modulepreload" href="/assets/scripts/vendor-react-dom-B.js">`
+    );
+    return dist;
+  };
+
+  const violationsFor = (holder: string) => {
+    const dist = build(holder);
+    try {
+      return evaluateBudgets(collectBundleStats(dist), BUDGETS).filter(
+        v => v.metric === 'HTML renderer in a startup file'
+      );
+    } finally {
+      fs.rmSync(dist, { recursive: true, force: true });
+    }
+  };
+
+  it.each(['vendor-react-dom-B.js', 'router-C.js', 'shared-E.js', 'route-table-F.js'])(
+    'fails when %s carries it',
+    holder => {
+      expect(violationsFor(holder).map(v => v.file)).toEqual([`assets/scripts/${holder}`]);
+    }
+  );
+
+  it('allows it in a page that loads on demand', () => {
+    expect(violationsFor('ReportsPage-D.js')).toEqual([]);
+  });
+
+  it('fails rather than passes when a shell chunk is not in the build', () => {
+    const dist = build('none');
+    try {
+      fs.rmSync(path.join(dist, 'assets/scripts/route-table-F.js'));
+      const violations = evaluateBudgets(collectBundleStats(dist), BUDGETS);
+      expect(violations.map(v => v.metric)).toContain('Shell chunk not found');
+    } finally {
+      fs.rmSync(dist, { recursive: true, force: true });
+    }
   });
 });

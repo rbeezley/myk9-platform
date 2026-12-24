@@ -329,6 +329,17 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
     ]);
   });
 
+  it('labels both splits when a dog has two registries and two handlers', () => {
+    const { downloads } = build(['a', 'u'], {
+      'dog-1|u': { handlerId: 'h', handlerName: 'Jamie Smith', isOwner: false },
+    });
+
+    expect(downloads.map(d => d.label)).toEqual([
+      'Tera AKC entry blank (owner handling)',
+      'Tera UKC entry blank (Jamie Smith)',
+    ]);
+  });
+
   it('offers no partial blank when one of the dog’s classes cannot be assembled', () => {
     const { downloads, unavailable } = build(['a', 'gone']);
 

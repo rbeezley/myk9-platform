@@ -533,14 +533,17 @@ describe('buildEntryBlankProps — several classes', () => {
 
   it('ticks every entered trial and names what was entered in it', () => {
     expect(props.trials.map(row => row.checked)).toEqual([true, true]);
-    for (const row of props.trials) expect(row.elementsLabel).toMatch(/^Entered: /);
+    expect(props.trials.map(row => row.elementsLabel)).toEqual([
+      'Entered: Novice A Container',
+      'Entered: Novice A Container',
+    ]);
   });
 
   it('ticks every entered class in the grid and prints the total', () => {
     const ticked = props.classGrid!.rows.flatMap(row =>
       row.cells.flat().filter(cell => cell.checked)
     );
-    expect(ticked.length).toBeGreaterThanOrEqual(2);
+    expect(ticked).toHaveLength(2);
     expect(props.fees.totalAmount).toContain('60');
   });
 });

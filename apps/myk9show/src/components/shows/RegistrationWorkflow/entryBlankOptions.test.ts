@@ -405,6 +405,15 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
     expect(build(['gone', 'also-gone']).unavailable).toHaveLength(1);
   });
 
+  it('names a judge once when both entered classes in a trial are theirs', () => {
+    const { downloads } = build(['a', 'b'], {}, 'Judge One');
+
+    expect(downloads[0]?.options.judges).toContainEqual({
+      trial_id: 'akc-1',
+      judgeName: 'Judge One',
+    });
+  });
+
   // The server still returns the class price for a Free entry; nothing is owed on it.
   it('prints nothing owed on a Free entry’s blank', () => {
     const { downloads } = build(['a', 'b'], {}, undefined, [], 'waived');

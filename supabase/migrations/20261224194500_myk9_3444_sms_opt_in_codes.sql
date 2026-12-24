@@ -85,6 +85,14 @@ begin
     return 'account_daily_cap';
   end if;
   if v_platform_day >= c_platform_daily_cap then
+    return 'platform_daily_cap';
+  end if;
+
+  insert into public.sms_opt_in_attempts (auth_user_id, phone_e164)
+  values (p_auth_user_id, p_phone_e164);
+
+  -- Alert on the send that uses up the day's allowance, not on the next refusal.
+  if v_platform_day + 1 >= c_platform_daily_cap then
     insert into public.operator_alerts (source, severity, title, detail, dedupe_key)
     values (
       'sms-opt-in',
@@ -95,11 +103,7 @@ begin
     )
     on conflict (source, dedupe_key) where resolved_at is null and dedupe_key is not null
     do nothing;
-    return 'platform_daily_cap';
   end if;
-
-  insert into public.sms_opt_in_attempts (auth_user_id, phone_e164)
-  values (p_auth_user_id, p_phone_e164);
   return 'ok';
 end;
 $$;

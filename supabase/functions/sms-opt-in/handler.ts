@@ -195,17 +195,18 @@ async function sendCode(deps: SmsOptInDependencies, phone: string, source: SmsOp
     expires_at: new Date(deps.now().getTime() + SMS_CODE_TTL_MINUTES * 60_000).toISOString(),
   };
 
-  // Stored after the send, so a refused resend leaves the earlier code working.
+  // Only a definite refusal is a failure: it leaves the earlier code working. A
+  // timeout may still deliver, so it is treated as sent and the code can be entered.
   try {
     await deps.provider.send({ to: phone, body: buildSmsOptInCode(code) });
   } catch (error) {
-    // Unless it was certainly not sent, the new code may still arrive.
-    if (smsDeliveryState(error) !== 'not-sent') await deps.codes.save(pending);
     console.error('sms-opt-in: code delivery failed', {
       authUserId: deps.authUserId,
       error: error instanceof Error ? error.message : 'unknown',
     });
-    throw new HttpError(502, 'We could not send the code. Please try again.');
+    if (smsDeliveryState(error) === 'not-sent') {
+      throw new HttpError(502, 'We could not send the code. Please try again.');
+    }
   }
   await deps.codes.save(pending);
 

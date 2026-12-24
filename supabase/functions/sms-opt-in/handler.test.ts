@@ -111,7 +111,9 @@ describe('handleSmsOptIn', () => {
   });
 
   it('rejects invalid input without reading or writing preferences or sending', async () => {
-    await expect(run({ phone: '555-0142' })).rejects.toMatchObject({ status: 400 });
+    await expect(run({ phone: '555-0142', code: undefined })).rejects.toMatchObject({
+      status: 400,
+    });
     expect(findByUserId).not.toHaveBeenCalled();
     expect(saveConsent).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
@@ -155,13 +157,16 @@ describe('handleSmsOptIn', () => {
     expect(saveConsent).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['not-sent', 0],
-    ['unknown', 1],
-  ] as const)('after a %s delivery failure stores the new code %i times', async (state, saves) => {
-    send.mockRejectedValue(new SmsSendError('failed', state));
+  it('stores nothing and reports failure when the code is definitely not sent', async () => {
+    send.mockRejectedValue(new SmsSendError('refused', 'not-sent'));
     await expect(run({ code: undefined })).rejects.toMatchObject({ status: 502 });
-    expect(saveCode).toHaveBeenCalledTimes(saves);
+    expect(saveCode).not.toHaveBeenCalled();
+  });
+
+  it('lets the code be entered when delivery is uncertain', async () => {
+    send.mockRejectedValue(new SmsSendError('timed out', 'unknown'));
+    await expect(run({ code: undefined })).resolves.toMatchObject({ status: 'code_sent' });
+    expect(saveCode).toHaveBeenCalledTimes(1);
   });
 
   it('confirms with the same hash it stored for that account and number', async () => {
@@ -182,6 +187,7 @@ describe('handleSmsOptIn', () => {
     claimSend.mockResolvedValue(answer);
     await expect(run({ code: undefined })).rejects.toMatchObject({ status });
     expect(saveCode).not.toHaveBeenCalled();
+    expect(saveConsent).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -220,7 +226,7 @@ describe('handleSmsOptIn', () => {
       sms_consent_write_token: '00000000-0000-4000-8000-000000000190',
     } satisfies SmsConsentRow);
 
-    await expect(run()).resolves.toEqual({
+    await expect(run({ code: undefined })).resolves.toEqual({
       status: 'already_enabled',
       phone: '+12105550142',
       optInAt: '2026-08-20T12:00:00.000Z',

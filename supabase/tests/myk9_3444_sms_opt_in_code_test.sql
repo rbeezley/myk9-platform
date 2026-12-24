@@ -75,19 +75,20 @@ begin
     raise exception 'FAIL sixth send answered %', v_answer;
   end if;
 
-  -- Platform cap: 200 sends from anyone stop everyone, and alert once.
+  -- Platform cap: the 200th send goes out and alerts; the next is refused.
   delete from public.sms_opt_in_attempts;
   insert into public.sms_opt_in_attempts (auth_user_id, phone_e164, attempted_at)
   select gen_random_uuid(), '+1310555' || (1000 + n), now() - interval '2 hours'
-  from generate_series(1, 200) n;
+  from generate_series(1, 199) n;
+  v_answer := public.claim_sms_code_send(v_user, v_phone);
+  if v_answer <> 'ok' then raise exception 'FAIL 200th send answered %', v_answer; end if;
+  if (select count(*) from public.operator_alerts
+      where source = 'sms-opt-in' and resolved_at is null) <> 1 then
+    raise exception 'FAIL the 200th send did not raise the platform-cap alert';
+  end if;
   v_answer := public.claim_sms_code_send(v_user, v_phone);
   if v_answer <> 'platform_daily_cap' then
     raise exception 'FAIL platform cap answered %', v_answer;
-  end if;
-  perform public.claim_sms_code_send(v_user, v_phone);
-  if (select count(*) from public.operator_alerts
-      where source = 'sms-opt-in' and resolved_at is null) <> 1 then
-    raise exception 'FAIL expected exactly one open platform-cap alert';
   end if;
 
   -- Five wrong guesses lock the code, even against the right one afterwards.

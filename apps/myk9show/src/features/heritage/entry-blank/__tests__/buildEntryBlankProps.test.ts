@@ -621,3 +621,20 @@ describe('buildEntryBlankProps — a level-less element beside a grid class', ()
     expect(props.trials[1]!.elementsLabel).toBe('Interior');
   });
 });
+
+// A Free entry's total is zero, which must print rather than leave a line to fill in.
+describe('buildEntryBlankProps — a zero total', () => {
+  it('prints $0.00', () => {
+    const props = buildEntryBlankProps({
+      show: SHOW,
+      trials: TRIALS,
+      classes: CLASSES,
+      judges: JUDGES,
+      club: CLUB,
+      secretary: SECRETARY,
+      entry: { selections: [{ trial_id: 'trial-1', class_id: 'cls-1' }], entry_fee: 0 },
+    });
+
+    expect(props.fees.totalAmount).toBe('$0.00');
+  });
+});

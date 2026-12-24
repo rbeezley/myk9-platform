@@ -37,16 +37,19 @@ export async function expectJudgesOnOpeningView(
   for (const [classId, judgeName] of judges) {
     const row = schedule.locator(`a[data-class-id="${classId}"]`);
     if ((await row.count()) === 0) continue;
-    const card = schedule.locator('details').filter({ has: row });
     const trialLine = schedule.locator('p').filter({ hasText: /, all classes$/ });
     await expect
       .poll(
-        async () =>
-          [
-            ...(await row.allTextContents()),
-            ...(await card.locator('summary').allTextContents()),
-            ...(await trialLine.allTextContents()),
-          ].join(' | '),
+        async () => {
+          // Read the card heading from the row's own card, in the page.
+          const near = await row.evaluateAll(links =>
+            links.flatMap(link => [
+              link.textContent,
+              link.closest('details')?.querySelector('summary')?.textContent,
+            ])
+          );
+          return [...near, ...(await trialLine.allTextContents())].join(' | ');
+        },
         { message: `the opening schedule must name ${judgeName} for class ${classId}` }
       )
       .toContain(`Judge ${judgeName}`);

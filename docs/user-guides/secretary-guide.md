@@ -149,7 +149,7 @@ _A practice show is not on the public list._ **Find Shows** leaves out shows tha
 
 - **Add classes to a show that already exists:** on **Show Desk**, open the **⋯** menu on the trial's heading and choose **Add classes**. The wizard opens on the **Classes** step with the earlier steps locked, because you are only adding classes.
 - **Add trial:** open the show, then **Show tools → Add trial** (**Show tools** is in the top bar).
-- Edit a trial or class: on **Show Desk**, open the **⋯** menu on a trial's heading and choose **Edit Trial**. The same menu also has **Add classes**, **Trial report** (the registry's end-of-trial report, already set to that trial) and, on AKC shows, **High in Trial**. That trial's entries and money are on the **Entry Forms** and **Reports** tabs. For a class, click it, open the **⋯** button at the top right of the class and choose **Edit class**. To delete either one, see Delete a trial or class, below.
+- **Edit a trial or class:** on **Show Desk**, open the **⋯** menu on a trial's heading and choose **Edit Trial**. The same menu also has **Add classes**, **Trial report** (the registry's end-of-trial report, already set to that trial) and, on AKC shows, **High in Trial**. That trial's entries and money are on the **Entry Forms** and **Reports** tabs. For a class, click it, open the **⋯** button at the top right of the class and choose **Edit class**. To delete either one, see Delete a trial or class, below.
 - **Change a class's judge, or several classes at once:** **Show tools → Select classes**. Each class gets a checkbox. Tick the classes, all in one trial, and a bar appears at the bottom with **Assign judge**, **Assign steward**, **Change status**, **Export** and **Delete**. Choose **Assign judge**, then the judge (or **Unassigned**). Each class card then shows its new judge. A class that has already started keeps its judge, and the button says how many of the ticked classes it will change, for example **Assign judge (1 of 2)**. **Done** returns you to the schedule.
 
 > **Assign judge** offers every judge qualified for the show's organization. If the one you want isn't listed, they have no qualification for it yet: give them one as described under **Add a judge to the show**, then come back.
@@ -158,9 +158,9 @@ _A practice show is not on the public list._ **Find Shows** leaves out shows tha
 
 Both Delete buttons are inside the edit panel, at the bottom left.
 
-- Delete a trial: on **Show Desk**, open the **⋯** menu on the trial's heading, choose **Edit Trial**, then **Delete trial**.
-- Delete a class: on **Show Desk**, click the class, open the **⋯** button at the top right of the class, choose **Edit class**, then **Delete class**.
-- Delete several classes, such as ones nobody uses: **Show tools → Select classes**, tick the classes (all in one trial), then **Delete** in the bar at the bottom.
+- **Delete a trial:** on **Show Desk**, open the **⋯** menu on the trial's heading, choose **Edit Trial**, then **Delete trial**.
+- **Delete a class:** on **Show Desk**, click the class, open the **⋯** button at the top right of the class, choose **Edit class**, then **Delete class**.
+- **Delete several classes, such as ones nobody uses:** **Show tools → Select classes**, tick the classes (all in one trial), then **Delete** in the bar at the bottom.
 
 A box then says what goes with it: a trial takes its classes and their entries, and a class takes its entries. Read it before you accept. When the delete finishes, a message with an **Undo** button shows for about 15 seconds. If you deleted the wrong thing, press it right away. Once the message has gone, ask myK9Show support to restore it.
 

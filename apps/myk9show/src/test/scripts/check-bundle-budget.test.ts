@@ -744,6 +744,12 @@ describe('check-bundle-budget — the HTML renderer stays out of startup', () =>
       const source = name === holder ? `e.${SERVER_RENDER_MARKER}=t` : 'export {}';
       fs.writeFileSync(path.join(dist, 'assets/scripts', name), source);
     }
+    // The shell reaches shared code through a chunk that index.html never names.
+    fs.appendFileSync(path.join(dist, 'assets/scripts/router-C.js'), ';import"./shared-E.js"');
+    fs.writeFileSync(
+      path.join(dist, 'assets/scripts/shared-E.js'),
+      holder === 'shared-E.js' ? `e.${SERVER_RENDER_MARKER}=t` : 'export {}'
+    );
     fs.writeFileSync(
       path.join(dist, 'index.html'),
       `<script type="module" src="/assets/scripts/index-A.js"></script>
@@ -763,9 +769,12 @@ describe('check-bundle-budget — the HTML renderer stays out of startup', () =>
     }
   };
 
-  it.each(['vendor-react-dom-B.js', 'router-C.js'])('fails when %s carries it', holder => {
-    expect(violationsFor(holder).map(v => v.file)).toEqual([`assets/scripts/${holder}`]);
-  });
+  it.each(['vendor-react-dom-B.js', 'router-C.js', 'shared-E.js'])(
+    'fails when %s carries it',
+    holder => {
+      expect(violationsFor(holder).map(v => v.file)).toEqual([`assets/scripts/${holder}`]);
+    }
+  );
 
   it('allows it in a page that loads on demand', () => {
     expect(violationsFor('ReportsPage-D.js')).toEqual([]);

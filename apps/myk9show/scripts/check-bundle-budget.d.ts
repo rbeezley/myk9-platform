@@ -70,6 +70,10 @@ export function evaluatePdfChunkImports(
   edges: PdfStaticImport[],
   policy?: PdfChunkPolicy
 ): BudgetViolation[];
+export function staticImportClosure(
+  roots: string[],
+  chunks: Array<{ file: string; source: string }>
+): string[];
 export function parsePrecacheUrls(swSource: string): string[];
 export function collectBundleStats(distDir: string): BundleStats;
 export function evaluateBudgets(stats: BundleStats, budgets?: BundleBudgets): BudgetViolation[];

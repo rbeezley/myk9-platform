@@ -196,7 +196,8 @@ export const ENV_MISSING_MARKER = 'Missing environment variable: VITE_';
 /**
  * React's HTML renderer (`react-dom/server`, about 200 KB) keeps this export name in a built file.
  * Only reports, labels, the setup sheet and the packets use it, so no file every visitor loads at
- * startup, and not the signed-in shell, may carry it (MYK9-3455; vite-plugins/chunkLayout.ts).
+ * startup, the signed-in shell, or anything either statically imports may carry it (MYK9-3455;
+ * vite-plugins/chunkLayout.ts).
  */
 export const SERVER_RENDER_MARKER = 'renderToStaticMarkup';
 
@@ -388,6 +389,25 @@ export function evaluatePdfChunkImports(edges, policy = PDF_CHUNK_POLICY) {
 }
 
 /**
+ * Pure: `roots` plus every chunk they statically import, however far down. This is what the
+ * browser downloads to run them, including shared chunks index.html never names.
+ */
+export function staticImportClosure(roots, chunks) {
+  const reached = new Set(roots);
+  // A Set visits entries added while iterating, so this walks the whole graph.
+  for (const file of reached) {
+    const source = chunks.find(chunk => chunk.file === file)?.source;
+    if (source === undefined) continue;
+    for (const chunk of chunks) {
+      if (!reached.has(chunk.file) && staticImportOf(chunk.file).test(source)) {
+        reached.add(chunk.file);
+      }
+    }
+  }
+  return [...reached];
+}
+
+/**
  * Extract the precached URLs from the (minified) service worker source. Workbox
  * injects the manifest as JSON-style `"url":"<path>"` pairs; any `?__WB_REVISION__`
  * query is dropped so the path maps back onto a file in dist. Pure.
@@ -467,14 +487,17 @@ export function collectBundleStats(distDir) {
   const builtNames = new Set(scriptChunks.map(chunk => chunkName(chunk.file)));
   const onDemandMissing = ON_DEMAND_CHUNKS.filter(name => !builtNames.has(name));
 
-  const routerChunk =
-    allChunks.find(c => /(^|[\\/])router-[^\\/]*\.js$/.test(c.file)) ?? null;
-  const startupFiles = [...initialJs, ...(routerChunk ? [routerChunk.file] : [])];
+  const routerChunk = allChunks.find(c => /(^|[\\/])router-[^\\/]*\.js$/.test(c.file)) ?? null;
+  const startupFiles = staticImportClosure(
+    [...initialJs, ...(routerChunk ? [routerChunk.file.split(path.sep).join('/')] : [])],
+    scriptChunks
+  );
 
   return {
-    serverRenderStartupFiles: startupFiles.filter(file =>
-      fs.readFileSync(path.join(distDir, file), 'utf8').includes(SERVER_RENDER_MARKER)
-    ),
+    serverRenderStartupFiles: scriptChunks
+      .filter(chunk => startupFiles.includes(chunk.file))
+      .filter(chunk => chunk.source.includes(SERVER_RENDER_MARKER))
+      .map(chunk => chunk.file),
     builtWithoutEnvironmentFiles: scriptChunks
       .filter(chunk => chunk.source.includes(ENV_MISSING_MARKER))
       .map(chunk => chunk.file),

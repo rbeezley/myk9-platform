@@ -25,6 +25,7 @@ function packageName(id: string): string | null {
 /**
  * MYK9-3455: React's HTML renderer ships inside the react-dom package but only reports, labels,
  * the setup sheet and the packets use it, so it must not travel with React on every first load.
+ * A chunk of its own, so a change to report code does not make devices download it again.
  * scripts/check-bundle-budget.js holds this on the built output.
  */
 const HTML_RENDERER = /\/node_modules\/react-dom\/(server[.\w-]*\.js|cjs\/react-dom-server)/;
@@ -34,7 +35,7 @@ export function manualChunks(id: string): string | undefined {
   if (id.includes('vite/preload-helper') || id.includes('commonjsHelpers')) {
     return 'runtime-helpers';
   }
-  if (HTML_RENDERER.test(id)) return undefined;
+  if (HTML_RENDERER.test(id)) return 'vendor-react-dom-server';
   const pkg = packageName(id);
   if (pkg && ['react', 'react-dom', 'scheduler'].includes(pkg)) return 'vendor-react-dom';
   if (pkg?.startsWith('@supabase')) return 'vendor-supabase';

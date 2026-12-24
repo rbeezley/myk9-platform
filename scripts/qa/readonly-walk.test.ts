@@ -109,8 +109,8 @@ describe('decideRequest: what it must refuse', () => {
     // writes to anyone else
     ['POST', 'https://o123.ingest.sentry.io/api/1/envelope/'],
     ['POST', 'https://api.stripe.com/v1/payment_methods'],
-    // the app's own server: a Vercel function, the dev proxy, the dev template writer
-    ['POST', `${APP}/api/save-templates`],
+    // the app's own server: a Vercel function, the dev proxy
+    ['POST', `${APP}/api/og-show`],
     ['PUT', `${APP}/api`],
   ])('refuses %s %s', (method, path) => {
     expect(verdict(method, path)).toBe(false);

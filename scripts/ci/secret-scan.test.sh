@@ -76,5 +76,7 @@ rm "$tmp/leak.txt"
 tip=$(commit remove)
 expect 3 "a new branch is scanned from where it left main" 0000000000000000000000000000000000000000 "$tip"
 
-expect 2 "an unreadable base is an error, not a pass" 1111111111111111111111111111111111111111 "$merged"
+gone=1111111111111111111111111111111111111111
+expect 3 "a rewritten branch is scanned from where it left main" "$gone" "$tip"
+expect 2 "a rewritten main is an error, not a pass" "$gone" "$start"
 rm -f "$tmp.log"

@@ -37,18 +37,19 @@ fi
 # A range that git cannot read must never look like a clean scan.
 git -C "$root" rev-parse --verify --quiet "$head^{commit}" >/dev/null ||
   { echo "secret-scan: head commit '$head' is not available" >&2; exit 2; }
-if [[ -z $base || $base =~ ^0+$ ]]; then
-  # No previous commit (new or rewritten branch): everything not already on
-  # main. On main itself that is nothing, so scan the tip.
-  range="-1 $head"
-  if git -C "$root" rev-parse --verify --quiet origin/main >/dev/null &&
-    ! git -C "$root" merge-base --is-ancestor "$head" origin/main; then
-    range="$head --not origin/main"
-  fi
-else
-  git -C "$root" rev-parse --verify --quiet "$base^{commit}" >/dev/null ||
-    { echo "secret-scan: base commit '$base' is not available" >&2; exit 2; }
+[[ $base =~ ^0+$ ]] && base= # git's "no previous commit"
+if [[ -n $base ]] && git -C "$root" rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
   range="$base..$head"
+elif ! git -C "$root" rev-parse --verify --quiet origin/main >/dev/null; then
+  range="$head" # nothing to compare with: scan all of its history
+elif ! git -C "$root" merge-base --is-ancestor "$head" origin/main; then
+  range="$head --not origin/main" # new or rewritten branch: all of its own commits
+elif [[ -z $base ]]; then
+  range="-1 $head" # new branch with no commits of its own
+else
+  # main was rewritten, so what this push added cannot be worked out.
+  echo "secret-scan: base commit '$base' is not available on main" >&2
+  exit 2
 fi
 
 # --diff-merges=remerge: also scan what a merge conflict resolution typed in,

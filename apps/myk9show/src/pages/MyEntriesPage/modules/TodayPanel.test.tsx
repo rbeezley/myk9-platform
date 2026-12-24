@@ -122,6 +122,7 @@ function renderPanel(
             isConfirmed={isConfirmed}
             lastConfirmedAt={lastConfirmedAt}
             onRefresh={onRefresh}
+            isSavingCheckIn={false}
           />
         }
       />
@@ -664,19 +665,51 @@ describe('TodayPanel call age (MYK9-3433)', () => {
     }
   });
 
-  it('offers no Check again while the page holds re-reads for a saving check-in', () => {
+  it('holds Check again while the page says a check-in is saving, and offers it after', () => {
     const call = run({ dogName: 'Juni', rowKind: 'come-to-gate', ring: '1' });
-    render(
+    const aged = new Date(Date.now() - 3 * 60 * 1000);
+    const panel = (isSavingCheckIn: boolean) => (
       <TodayPanel
         model={model({ next: call, calls: [call] })}
         onCheckIn={onCheckIn}
         isConfirmed
-        lastConfirmedAt={new Date(Date.now() - 3 * 60 * 1000)}
+        lastConfirmedAt={aged}
+        onRefresh={onRefresh}
+        isSavingCheckIn={isSavingCheckIn}
       />
     );
+    const { rerender } = render(panel(true));
 
     expect(screen.getByText(/Juni was called to the gate$/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+
+    rerender(panel(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds Check again while the panel's own check-in is saving, and offers it after", async () => {
+    let finish: (ok: boolean) => void = () => undefined;
+    onCheckIn.mockImplementation(() => new Promise<boolean>(resolve => (finish = resolve)));
+    const container = classRow('c1', 'Container Novice A');
+    const call = run({ dogName: 'Juni', rowKind: 'come-to-gate', ring: '1' });
+    renderPanel(
+      model({
+        shows: [{ ...heartland, dogs: [todayDog('Willow', [container])] }],
+        next: call,
+        calls: [call],
+      }),
+      true,
+      new Date(Date.now() - 3 * 60 * 1000)
+    );
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check in Willow for 1 class today' }));
+    await waitFor(() => expect(onCheckIn).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+
+    await act(async () => finish(true));
+    expect(await screen.findByRole('button', { name: 'Check again' })).toBeInTheDocument();
   });
 
   it('offers no Check again offline, where it could not reach the server', () => {

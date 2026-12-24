@@ -106,17 +106,20 @@ export function TodayPanel({
   onShowPage = false,
   isConfirmed,
   lastConfirmedAt = null,
+  isSavingCheckIn,
   onRefresh,
 }: {
   /** The last read of these entries was the server's, and nothing has failed since. */
   isConfirmed: boolean;
   /** When the server last answered for these entries; null when this device has no such read. */
   lastConfirmedAt?: Date | null;
-  /**
-   * Reads these entries again: the Check again button on a call that has aged out. The caller
-   * leaves it out while a check-in is saving, so a re-read never overwrites a pending check-in.
-   */
+  /** Reads these entries again: the Check again button on a call that has aged out. */
   onRefresh?: (() => Promise<void> | void) | undefined;
+  /**
+   * A check-in on this page is still saving (the hold useRefreshOnReturn honours). Required, so
+   * every page that shows the panel passes its own hold.
+   */
+  isSavingCheckIn: boolean;
   model: TodayPanelModel;
   onCheckIn: TodayCheckInHandler;
   /** On the show's own page: the show is not renamed, and Ringside sits beside the next run. */
@@ -127,6 +130,8 @@ export function TodayPanel({
   const now = useNow(15_000);
   const isCurrent = isCallCurrent({ isOnline, isConfirmed, lastConfirmedAt, now });
   const checkIn = useTodayCheckIn(onCheckIn);
+  // INTENT: a re-read never overwrites a check-in that is still saving, here or elsewhere on the page.
+  const holdRefresh = isSavingCheckIn || checkIn.busy.size > 0;
   const preFavoriteShow = usePreFavoriteAccountTodayEntries();
   const openShow = useOpenShowDay(preFavoriteShow);
   const judgeTargets = useMemo(() => {
@@ -204,7 +209,7 @@ export function TodayPanel({
           multi={multi}
           isCurrent={isCurrent}
           isOnline={isOnline}
-          onCheckAgain={checkIn.busy.size > 0 ? undefined : onRefresh}
+          onCheckAgain={holdRefresh ? undefined : onRefresh}
           lastUpdatedAt={lastConfirmedAt}
           judgeByClassId={judgeByClassId}
         />

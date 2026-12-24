@@ -2,6 +2,7 @@ import {
   useRefreshOnAttendedShowLoaded,
   useSyncAccountRegistration,
 } from '@/hooks/useSyncAccountRegistration';
+import { releasePendingDevicePush } from '@/services/notifications/releaseDevicePush';
 import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { isVenueDisplayPath } from '@/utils/venueDisplayRoutes';
@@ -86,6 +87,14 @@ function PeopleContactCleanupInitializer() {
   return null;
 }
 
+// MYK9-3447: once per app start, finish a push release that sign-out could not.
+function PushReleaseInitializer() {
+  React.useEffect(() => {
+    void releasePendingDevicePush();
+  }, []);
+  return null;
+}
+
 function AnnouncementSubscriptionInitializer() {
   useAnnouncementSubscription();
   return null;
@@ -157,6 +166,7 @@ function App() {
           <UserDataInitializer />
           <DirectoryAccessReconciler />
           <PeopleContactCleanupInitializer />
+          <PushReleaseInitializer />
           <AnnouncementSubscriptionInitializer />
           <MessageSubscriptionInitializer />
           <NotificationMonitorInitializer />

@@ -227,10 +227,8 @@ const COMPLETED_ENTRY_OVERRIDES: Record<string, unknown> = {
 };
 
 /**
- * A second upcoming entry at a THIRD show. My Shows hides its When / Status
- * filter rail until the exhibitor's entries span three distinct shows
- * (MYK9-1286), so a spec that reads the rail asks for this set explicitly;
- * the two-show default stays for every other spec.
+ * A second upcoming entry at a THIRD show, for specs that need two upcoming
+ * shows beside a completed one; the two-show default stays for every other spec.
  */
 const SECOND_SHOW_ENTRY_OVERRIDES: Record<string, unknown> = {
   id: 'f1f1f1f1-0000-0000-0000-000000000053',

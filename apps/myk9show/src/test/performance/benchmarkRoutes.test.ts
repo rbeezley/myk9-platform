@@ -52,7 +52,7 @@ describe('MYK9-843 route matrix', () => {
       'Search dogs by call name'
     );
     expect(routes.find(route => route.id === 'exhibitor-entries')?.readySelector).toContain(
-      'entry-filter-strip'
+      'entries-filter-section'
     );
     expect(routes.find(route => route.id === 'secretary-show-home')?.readySelector).toContain(
       'secretary-cockpit'

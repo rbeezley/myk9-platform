@@ -1,7 +1,13 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
-import { entriesAcrossThreeShows, installExhibitorFixture } from './helpers/exhibitorFixture';
+import {
+  entriesAcrossThreeShows,
+  FIXTURE_PAST_SHOW_NAME,
+  FIXTURE_SECOND_SHOW_NAME,
+  FIXTURE_SHOW_NAME,
+  installExhibitorFixture,
+} from './helpers/exhibitorFixture';
 import { exhibitorNav } from './helpers/exhibitorNav';
 import { openUpcomingShowRows } from './helpers/myShowsRows';
 
@@ -22,8 +28,7 @@ import { openUpcomingShowRows } from './helpers/myShowsRows';
 // specs assert on layout and filters, not on what staging happens to hold
 // (docs/plan-hermetic-e2e-fixtures.md).
 async function login(page: Page) {
-  // Three shows: the When / Status rail these specs read appears from the
-  // exhibitor's third show (MYK9-1286).
+  // Three shows: two upcoming, one completed.
   await installExhibitorFixture(page, { entries: entriesAcrossThreeShows() });
   await signInAsExhibitor(page, '/exhibitor/entries');
 }
@@ -140,6 +145,15 @@ test.describe('My Shows Page - No filter strip (MYK9-3433)', () => {
   }) => {
     await navigateToMyShows(page, '?tab=completed&status=accepted');
     await expect(filterRows(page)).toHaveCount(0);
+    // Both upcoming shows are listed, and the finished one sits in Past shows: nothing narrowed.
+    const list = page.getByTestId('entries-filter-section');
+    for (const name of [FIXTURE_SHOW_NAME, FIXTURE_SECOND_SHOW_NAME]) {
+      await expect(list.getByText(name, { exact: true }).first()).toBeVisible();
+    }
+    const past = list.getByRole('button', { name: /^Past shows \(1\)/ });
+    await expect(past).toBeVisible();
+    if ((await past.getAttribute('aria-expanded')) !== 'true') await past.click();
+    await expect(list.getByText(FIXTURE_PAST_SHOW_NAME, { exact: true }).first()).toBeVisible();
   });
 });
 

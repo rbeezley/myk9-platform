@@ -105,8 +105,8 @@ export interface MyShowGroupProps {
   /** Re-read the entries after a class change request is sent or taken back. */
   onClassChanged?: (() => void | Promise<void>) | undefined;
   onResultRevealClick?: ((model: ResultCardModel) => void) | undefined;
-  /** The show's wait-list places under its dogs, and the row fact they add (MYK9-3433 step 5). */
-  standing?: { node: React.ReactNode; note: string | undefined } | undefined;
+  /** The show's wait-list places and draw entries, under its dogs, and their row facts (step 5). */
+  standing?: { node: React.ReactNode; notes: readonly string[] } | undefined;
   /**
    * An upcoming row that opens in place. `compact` lists one line per dog; off keeps the full
    * cards (a viewer who manages shows, MYK9-3433 step 4b).
@@ -424,7 +424,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
             countdown={countdown}
             dateRange={dateRange}
             placeLabel={placeLabel}
-            note={standing?.note}
+            notes={standing?.notes}
           />
           {statusLine}
           <CollapsibleContent className="text-base">

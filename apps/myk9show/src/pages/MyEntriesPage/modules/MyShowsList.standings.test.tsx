@@ -11,6 +11,8 @@ import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsF
 import type { WaitListEntry } from '@/types/waitlist-types';
 import { MyShowsList, type MyShowsListProps } from './MyShowsList';
 import type { WaitlistActions } from './useWaitlistActions';
+import type { DrawRequestsState } from './useDrawRequests';
+import type { DrawRequestLine } from './drawRequestsRead';
 
 function showRow(id: string, name: string, dog: string, start: string) {
   return makeRow({
@@ -71,7 +73,35 @@ const actions: WaitlistActions = {
   declineErrorOfferId: null,
 };
 
-function renderList(places: WaitListEntry[], route = '/exhibitor/entries') {
+function drawLine(overrides: Partial<DrawRequestLine>): DrawRequestLine {
+  return {
+    id: 'r1',
+    status: 'requested',
+    dogName: 'Juno',
+    className: 'Interior Novice',
+    trialName: 'Sat',
+    offerStatus: null,
+    showName: 'Late Trial',
+    unsuccessful: false,
+    showId: 'show-late',
+    trialDate: '2026-12-12',
+    ...overrides,
+  };
+}
+
+const draws = (lines: DrawRequestLine[]): DrawRequestsState => ({
+  exhibitorId: 'exhibitor-1',
+  lines,
+  unavailable: false,
+  mayHaveRequests: lines.length > 0,
+  retry: vi.fn(),
+});
+
+function renderList(
+  places: WaitListEntry[],
+  route = '/exhibitor/entries',
+  drawRequests?: DrawRequestsState
+) {
   const props: MyShowsListProps = {
     filteredEntries: toOrders([
       showRow('early', 'Early Trial', 'Biscuit', '2026-11-07'),
@@ -87,6 +117,7 @@ function renderList(places: WaitListEntry[], route = '/exhibitor/entries') {
     onLeaveClass: vi.fn(),
     waitlistPlaces: places,
     waitlistActions: actions,
+    drawRequests,
   };
   return render(<MyShowsList {...props} />, { initialRoute: route });
 }
@@ -109,7 +140,7 @@ describe('Wait-list places in show rows (MYK9-3433 step 5)', () => {
     const found = await screen.findByRole('region', { name: /waitlist offer for Ranger/i });
     expect(found).toHaveTextContent('Ranger: #2 on the waitlist for Exterior Novice B');
     expect(screen.getByRole('button', { name: /^Leave the waitlist for Ranger/ })).toBeEnabled();
-    expect(screen.queryByTestId('waitlist-only-show-row')).toBeNull();
+    expect(screen.queryByTestId('standing-only-show-row')).toBeNull();
   });
 
   it('gives a show the dogs only wait for its own row, in date order, that opens in place', async () => {
@@ -123,7 +154,7 @@ describe('Wait-list places in show rows (MYK9-3433 step 5)', () => {
       expect.stringContaining('Middle Trial'),
       expect.stringContaining('Late Trial'),
     ]);
-    const row = screen.getByTestId('waitlist-only-show-row');
+    const row = screen.getByTestId('standing-only-show-row');
     await user.click(within(row).getByRole('button', { name: 'Middle Trial' }));
     expect(
       await within(row).findByRole('region', { name: /waitlist offer for Ranger/i })
@@ -169,6 +200,37 @@ describe('Wait-list places in show rows (MYK9-3433 step 5)', () => {
     expect(screen.queryByText('No entries yet')).toBeNull();
     expect(screen.getByRole('region', { name: /waitlist offer for Ranger/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Show page/ })).toBeNull();
+  });
+
+  it('lists a draw entry in its show row, which says the dog is in a random draw', async () => {
+    const user = userEvent.setup();
+    renderList([], '/exhibitor/entries', draws([drawLine({})]));
+
+    const late = screen.getByRole('button', { name: 'Late Trial' });
+    expect(late).toHaveAccessibleDescription(/In a random draw/);
+    await user.click(late);
+    expect(
+      await screen.findByRole('button', { name: 'Withdraw Juno from the draw for Interior Novice' })
+    ).toBeEnabled();
+    expect(screen.getByText(/Nothing is charged unless you are drawn in/)).toBeInTheDocument();
+  });
+
+  it('files a draw-only show whose day has passed under Past shows', () => {
+    renderList(
+      [],
+      '/exhibitor/entries',
+      draws([
+        drawLine({
+          id: 'r9',
+          status: 'waitlisted',
+          showId: 'show-old',
+          showName: 'Old Trial',
+          trialDate: '2026-09-05',
+        }),
+      ])
+    );
+    expect(screen.getByRole('button', { name: /^Past shows \(1\)/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Old Trial' })).toBeNull();
   });
 
   it('says the places are still being read rather than showing an empty list', () => {

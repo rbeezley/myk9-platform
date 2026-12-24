@@ -16,6 +16,9 @@ export interface DrawRequestLine {
   offerStatus: string | null;
   /** Empty when the class cannot be read (e.g. the show was taken down): the line says less, not "the show". */
   showName: string;
+  /** The class's show and trial day, so the line sits in its show's row (MYK9-3433 step 5). */
+  showId: string | null;
+  trialDate: string | null;
   /** Void after a draw ran: the class was cancelled before it, so no place was drawn. */
   unsuccessful: boolean;
 }
@@ -72,7 +75,10 @@ export async function readDrawRequests(exhibitorId: string): Promise<DrawRequest
   const dogIds = [...new Set(visible.map(r => r.dog_id))];
   const waitlistIds = visible.flatMap(r => (r.waitlist_entry_id ? [r.waitlist_entry_id] : []));
   const [classes, dogs, offers] = await Promise.all([
-    supabase.from('classes').select('id, name, trials(name, shows(name))').in('id', classIds),
+    supabase
+      .from('classes')
+      .select('id, name, trials(name, date, shows(id, name))')
+      .in('id', classIds),
     supabase.from('dogs').select('id, call_name, name').in('id', dogIds),
     waitlistIds.length > 0
       ? supabase.from('waitlist_entries').select('id, status').in('id', waitlistIds)
@@ -99,6 +105,8 @@ export async function readDrawRequests(exhibitorId: string): Promise<DrawRequest
         ? (offerById.get(r.waitlist_entry_id) ?? (offers.error ? null : 'removed'))
         : null,
       showName: cls?.trials?.shows?.name ?? '',
+      showId: cls?.trials?.shows?.id ?? null,
+      trialDate: cls?.trials?.date ?? null,
     };
   });
 }

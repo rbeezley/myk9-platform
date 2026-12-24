@@ -26,11 +26,19 @@ vi.mock('@/services/database/persistedAuthUserId', () => ({
 }));
 
 import { DrawRequestsCard as Card } from './DrawRequestsCard';
+import { DrawRequestLines } from './DrawRequestLines';
 import { useDrawRequests } from './useDrawRequests';
 import { readHasDrawRequestsFlag } from './useDrawRequests';
 
+/** The page's wiring in miniature: the notice, and every line as the show rows list them. */
 function DrawRequestsCard() {
-  return <Card draw={useDrawRequests()} />;
+  const draw = useDrawRequests();
+  return (
+    <>
+      <Card draw={draw} />
+      <DrawRequestLines lines={draw.lines} exhibitorId={draw.exhibitorId} />
+    </>
+  );
 }
 
 function chain(result: unknown) {
@@ -49,7 +57,7 @@ function mockTables(requests: unknown[]) {
           {
             id: 'c1',
             name: 'Interior Novice',
-            trials: { name: 'Sat', shows: { name: 'Spring Trial' } },
+            trials: { name: 'Sat', date: '2027-03-06', shows: { id: 's1', name: 'Spring Trial' } },
           },
         ],
         error: null,
@@ -58,7 +66,7 @@ function mockTables(requests: unknown[]) {
   });
 }
 
-describe('DrawRequestsCard', () => {
+describe('Draw entries: the notice and the lines (MYK9-3075, MYK9-3433 step 5)', () => {
   beforeEach(() => {
     fromMock.mockReset();
     rpcMock.mockReset();
@@ -70,7 +78,7 @@ describe('DrawRequestsCard', () => {
     mockTables([]);
     render(<DrawRequestsCard />);
     await waitFor(() => expect(fromMock).toHaveBeenCalled());
-    expect(screen.queryByTestId('draw-requests-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('draw-request-lines')).not.toBeInTheDocument();
   });
 
   it('lists a request and withdraws it', async () => {
@@ -78,9 +86,15 @@ describe('DrawRequestsCard', () => {
     const user = userEvent.setup();
     render(<DrawRequestsCard />);
 
-    expect(await screen.findByText(/Juno: Interior Novice/)).toBeVisible();
+    expect(
+      await screen.findByText(
+        (_, el) => el?.tagName === 'P' && /^Juno: Interior Novice/.test(el.textContent ?? '')
+      )
+    ).toBeVisible();
     expect(screen.getByText(/Nothing is charged unless you are drawn in/)).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Withdraw' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Withdraw Juno from the draw for Interior Novice' })
+    );
     await waitFor(() =>
       expect(rpcMock).toHaveBeenCalledWith('withdraw_entry_draw_request', { p_request_id: 'r1' })
     );
@@ -90,7 +104,7 @@ describe('DrawRequestsCard', () => {
     mockTables([{ id: 'r1', status: 'waitlisted', class_id: 'c1', dog_id: 'd1' }]);
     render(<DrawRequestsCard />);
     expect(await screen.findByText(/You are on the waitlist/)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Withdraw' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Withdraw/ })).not.toBeInTheDocument();
   });
 
   it('says less, never "the show" or "A class", when the class cannot be read', async () => {
@@ -113,7 +127,9 @@ describe('DrawRequestsCard', () => {
   it('remembers on this device that requests exist, and clears it only on a fresh empty read', async () => {
     mockTables([{ id: 'r1', status: 'requested', class_id: 'c1', dog_id: 'd1' }]);
     const first = render(<DrawRequestsCard />);
-    await screen.findByText(/Juno: Interior Novice/);
+    await screen.findByText(
+      (_, el) => el?.tagName === 'P' && /^Juno: Interior Novice/.test(el.textContent ?? '')
+    );
     expect(readHasDrawRequestsFlag()).toBe(true);
     first.unmount();
 
@@ -135,7 +151,11 @@ describe('DrawRequestsCard', () => {
 
     mockTables([{ id: 'r1', status: 'requested', class_id: 'c1', dog_id: 'd1' }]);
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText(/Juno: Interior Novice/)).toBeVisible();
+    expect(
+      await screen.findByText(
+        (_, el) => el?.tagName === 'P' && /^Juno: Interior Novice/.test(el.textContent ?? '')
+      )
+    ).toBeVisible();
     expect(screen.queryByTestId('draw-requests-unavailable')).not.toBeInTheDocument();
   });
 
@@ -144,6 +164,6 @@ describe('DrawRequestsCard', () => {
     render(<DrawRequestsCard />);
     await waitFor(() => expect(fromMock).toHaveBeenCalled());
     expect(screen.queryByTestId('draw-requests-unavailable')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('draw-requests-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('draw-request-lines')).not.toBeInTheDocument();
   });
 });

@@ -1412,7 +1412,7 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
 
     // MYK9-3433 step 5: no separate section; a show the dog only waits for gets its own row,
     // open by itself as the one upcoming show (the entries here are past).
-    const row = await screen.findByTestId('waitlist-only-show-row');
+    const row = await screen.findByTestId('standing-only-show-row');
     expect(row).toHaveTextContent('On a waitlist');
     const place = await within(row).findByRole('region', { name: /waitlist offer for Juni/i });
     expect(place).toHaveTextContent('Juni: #1 on the waitlist for Interior Advanced');

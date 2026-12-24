@@ -104,9 +104,7 @@ export async function submitDrawEntryIfRequired(
       ctx.discardDraftsWithoutFinalSave(filed);
       // A retry is safe (the server returns a request already filed); say what already went in.
       const reason = error instanceof PlainEntryError ? ` ${error.message}` : '';
-      const where = exhibitor
-        ? 'are under Your draw entries on My Shows'
-        : 'count on the Waitlist tab';
+      const where = exhibitor ? "are on My Shows, in the show's row" : 'count on the Waitlist tab';
       throw new PlainEntryError(
         `${filed.length} of ${exhibitor ? 'your requests' : 'the requests'} were filed and ${where}. The rest were not.${reason}`
       );

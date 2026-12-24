@@ -394,6 +394,12 @@ const MyEntriesPage: React.FC = () => {
                       waitlistPlaces={waitlistSurface.showPositions ? waitlistEntries : undefined}
                       waitlistActions={waitlistActions}
                       waitlistLoading={waitlistSurface.showPositions && waitlistLoading}
+                      // A receipt scope narrows to its orders; draw entries, like places, wait outside it.
+                      drawRequests={
+                        scopeMatch.kind === 'none' || scopeMatch.kind === 'unmatched'
+                          ? drawRequests
+                          : undefined
+                      }
                     />
                   </div>
                 </div>

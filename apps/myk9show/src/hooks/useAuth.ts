@@ -208,9 +208,8 @@ export function useAuth() {
         }
       }
 
-      // MYK9-3545: an expired or revoked session turns push off at once, and a
-      // sign-in finishes a release that an earlier sign-out could not.
-      if (_event === 'SIGNED_OUT' || _event === 'SIGNED_IN') void dropSignedOutDevicePush();
+      // MYK9-3545: an expired or revoked session turns push off at once.
+      if (_event === 'SIGNED_OUT') void dropSignedOutDevicePush();
 
       // Clear the cached per-user appearance preferences on ANY sign-out —
       // explicit signOut, suspension-forced, session expiry, or another tab —

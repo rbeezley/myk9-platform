@@ -3,16 +3,14 @@
  *
  * The server row can only be deleted while the session is live, so that happens
  * before the sign-out. The browser is unsubscribed once the session is gone, and
- * again on the next start or sign-in if that did not work (MYK9-3545). A row
- * left behind points at a dead endpoint, which the push senders delete on their
- * next 404/410.
+ * again on the next start if that did not work. A row left behind points at a
+ * dead endpoint, which the push senders delete on their next 404/410.
  */
 import {
   isPushSupported,
   lookupExistingSubscription,
   unsubscribeFromPush,
 } from '@myk9/notifications';
-import { clearPushReleaseOwed, markPushReleaseOwed, readPushRelease } from '@/pushReleaseFlag';
 import { claimPushSubscription } from '@/services/notifications/claimPushSubscription';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import { supabase } from '@/services/database/supabaseClient';
@@ -97,25 +95,16 @@ async function closeShownNotices(registration: ServiceWorkerRegistration): Promi
   notices?.forEach(notice => notice.close());
 }
 
-/**
- * Unsubscribes the browser once no account is signed in, or when an earlier
- * sign-out could not and nobody has claimed the subscription since. Never throws.
- */
+/** Unsubscribes the browser once no account is signed in. Never throws. */
 export async function dropSignedOutDevicePush(): Promise<void> {
-  const signedOut = !hasStoredAccount();
-  if (!signedOut && (await bounded(readPushRelease)) !== 'owed') return;
-  if (signedOut) await bounded(markPushReleaseOwed);
-
+  if (hasStoredAccount()) return;
   const registration = await workerRegistration();
-  if (registration === undefined) return;
-  if (registration) await closeShownNotices(registration);
-  const lookup = registration ? await bounded(lookupExistingSubscription) : { status: 'none' };
-  if (lookup?.status === 'none') await bounded(clearPushReleaseOwed);
-  if (lookup?.status !== 'subscribed') return;
-
-  // Asked again: someone may have signed in and claimed it in the meantime.
-  if (hasStoredAccount() && (await bounded(readPushRelease)) !== 'owed') return;
-  if (await bounded(unsubscribeFromPush)) await bounded(clearPushReleaseOwed);
+  if (!registration) return;
+  await closeShownNotices(registration);
+  const lookup = await bounded(lookupExistingSubscription);
+  // Asked again: someone may have signed in while the browser was answering.
+  if (lookup?.status !== 'subscribed' || hasStoredAccount()) return;
+  await bounded(unsubscribeFromPush);
   try {
     useNotificationStore.getState().updatePreferences({ pushEnabled: false });
   } catch (error) {

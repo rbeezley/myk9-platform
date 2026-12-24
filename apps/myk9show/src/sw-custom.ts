@@ -15,13 +15,7 @@ import {
   notifyChunkUnavailable,
 } from './swOnDemandChunks';
 import { OFFLINE_SHELL_ALLOWLIST, loadRingsideNavigation } from './ringsideNavigation';
-import {
-  VENUE_DISPLAY_HELD_TAG,
-  VENUE_DISPLAY_HELD_TITLE,
-  presentPush,
-  venueDisplayHeldNoticeOptions,
-} from './swVenueDisplay';
-import { presentReleasedPush, readPushRelease } from './pushReleaseFlag';
+import { VENUE_DISPLAY_HELD_TAG, presentPush } from './swVenueDisplay';
 import { APP_FONT_CACHE, cacheableFontResponse, isAppFontRequest } from './swFonts';
 
 type ChunkCachePlugin = NonNullable<
@@ -114,28 +108,15 @@ self.addEventListener('push', (event: PushEvent) => {
       data: payload,
     };
 
+    // A visible venue display (the TV board) never shows the push: it waits in
+    // the owner's inbox instead (MYK9-3306).
     event.waitUntil(
-      readPushRelease().then(state => {
-        // MYK9-3545: meant, or possibly meant, for someone who signed out here.
-        if (state !== 'clear') {
-          return presentReleasedPush(state, {
-            showNeutralNotice: () =>
-              self.registration.showNotification(
-                VENUE_DISPLAY_HELD_TITLE,
-                venueDisplayHeldNoticeOptions()
-              ),
-            getSubscription: () => self.registration.pushManager.getSubscription(),
-          });
-        }
-        // A visible venue display (the TV board) never shows the push: it waits
-        // in the owner's inbox instead (MYK9-3306).
-        return presentPush(title, options, {
-          matchWindowClients: () =>
-            self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
-          showNotification: (t, o) => self.registration.showNotification(t, o),
-          getNotifications: () => self.registration.getNotifications(),
-          userAgent: self.navigator.userAgent,
-        });
+      presentPush(title, options, {
+        matchWindowClients: () =>
+          self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+        showNotification: (t, o) => self.registration.showNotification(t, o),
+        getNotifications: () => self.registration.getNotifications(),
+        userAgent: self.navigator.userAgent,
       })
     );
   } catch {

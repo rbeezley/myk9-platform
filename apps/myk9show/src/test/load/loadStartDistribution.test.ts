@@ -3,7 +3,6 @@ import {
   loadStartMode,
   renderStartDistribution,
   simultaneousStartReason,
-  startsSimultaneously,
   summarizeStartDistribution,
 } from './loadStartDistribution';
 import type { LoadSessionActivityInterval } from './loadSessionLifecycle';
@@ -75,11 +74,11 @@ describe('start distribution', () => {
 describe('start mode', () => {
   it('defaults to the historical ramp', () => {
     expect(loadStartMode({})).toBe('ramped');
-    expect(startsSimultaneously({ LOAD_TEST_START_MODE: '' })).toBe(false);
+    expect(loadStartMode({ LOAD_TEST_START_MODE: '' })).toBe('ramped');
   });
 
   it('opts in to the simultaneous scenario explicitly', () => {
-    expect(startsSimultaneously({ LOAD_TEST_START_MODE: 'simultaneous' })).toBe(true);
+    expect(loadStartMode({ LOAD_TEST_START_MODE: 'simultaneous' })).toBe('simultaneous');
   });
 
   it('refuses an unknown mode rather than silently ramping', () => {

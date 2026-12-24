@@ -54,6 +54,7 @@ import { runEntryReminders } from './entryReminderRun.ts';
 import { reminderDeps } from './entryReminderDeps.ts';
 import { renderConfirmationEmail } from './renderConfirmationEmail.ts';
 import { claimableFilter } from './confirmationFilter.ts';
+import { isShowClubApproved } from '../_shared/clubApproval.ts';
 import { insertEmailLogOnce } from './emailLogOnce.ts';
 import { readAllPages, type PageResult } from './pagedRead.ts';
 import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
@@ -65,7 +66,7 @@ import {
 const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
 
 const SHOW_SELECT =
-  'id, name, status, secretary_email, start_date, end_date, location, venue_name, address, city, state, zip_code, latitude, longitude, organization, clubs(name, logo_url, accent_color), confirmation_message, style, brand_color, accent_color, logo_url, experience_is_published, experience_published_style, experience_published_content, trials(id, name, trial_number, display_order, date, timezone, registry_id, planned_start_time, deleted_at)';
+  'id, name, status, secretary_email, start_date, end_date, location, venue_name, address, city, state, zip_code, latitude, longitude, organization, clubs(name, logo_url, accent_color, authorized_at), confirmation_message, style, brand_color, accent_color, logo_url, experience_is_published, experience_published_style, experience_published_content, trials(id, name, trial_number, display_order, date, timezone, registry_id, planned_start_time, deleted_at)';
 const ENTRY_SELECT =
   'id, show_id, trial_id, class_id, registration_id, handler_id, dog_id, armband, entry_fee, confirmation_email_status, dog:dogs(name, call_name, breed, sex, owner_id), class:classes(name, level, element)';
 
@@ -126,12 +127,16 @@ function confirmationDeps(supabase: ServiceClient, resendApiKey: string): EntryC
         .is('deleted_at', null)
         .gte('end_date', yesterday);
       if (error) throw new Error(`Could not read shows: ${error.message}`);
+      // MYK9-3435: approval can be revoked after a show is published.
+      const approved = ((data ?? []) as ConfirmationShow[]).filter(show =>
+        isShowClubApproved(show.clubs)
+      );
       // MYK9-2802: a reply goes to the show's secretary: the column, else the named secretary.
       const secretaries = await resolveSecretaryEmails(
         supabase as unknown as SecretaryLookupClient,
-        (data ?? []) as ConfirmationShow[]
+        approved
       );
-      return (data ?? []).map((show: ConfirmationShow) => ({
+      return approved.map(show => ({
         ...show,
         secretary_email: secretaries.get(show.id) ?? null,
         trials: (show.trials ?? []).filter(

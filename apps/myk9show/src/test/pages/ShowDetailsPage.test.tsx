@@ -1,5 +1,5 @@
 import { useIsPageManagerView } from '@/features/admin-help/pageManagerView';
-import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -397,6 +397,18 @@ function renderPage(showId = 'show-1', subPath = '', query = '') {
   return { ...rendered, queryClient: qc };
 }
 
+/** The exhibitor header's secondary actions live behind one menu (MYK9-3462). */
+function openShowMenu() {
+  fireEvent.click(screen.getByRole('button', { name: /^Show actions for/ }));
+  return screen;
+}
+
+/** A menu item, or null when it (or the whole menu) is not offered. */
+function queryShowMenuItem(name: string | RegExp) {
+  if (!screen.queryByRole('button', { name: /^Show actions for/ })) return null;
+  return openShowMenu().queryByRole('menuitem', { name });
+}
+
 function seedOwnedEntry(overrides: Partial<(typeof mockShowEntries)[number]> = {}): void {
   mockDogs = [{ id: 'dog-1', ownerId: 'person-1' }];
   mockShowEntries = [
@@ -621,7 +633,7 @@ describe('ShowDetailsPage', () => {
       },
     ];
     renderPage();
-    expect(screen.getByRole('button', { name: 'Add Entry' })).toBeInTheDocument();
+    expect(openShowMenu().getByRole('menuitem', { name: 'Add entry' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /My Entries/ })).toHaveTextContent('1');
   });
 
@@ -685,7 +697,7 @@ describe('ShowDetailsPage', () => {
     ];
     renderPage();
     expect(screen.getByRole('tab', { name: /My Entries/ })).toHaveTextContent('2');
-    expect(screen.queryByRole('button', { name: 'Add Entry' })).toBeNull();
+    expect(queryShowMenuItem('Add entry')).toBeNull();
   });
 
   // MYK9-387: the badge counts the exhibitor's whole entry HISTORY for this
@@ -809,7 +821,7 @@ describe('ShowDetailsPage', () => {
     // route then sends them back); the server returns this show no classes.
     renderPage('show-1', '/entries');
     expect(screen.getByTestId('show-header')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /see classes/i })).not.toBeInTheDocument();
+    expect(queryShowMenuItem(/see classes/i)).toBeNull();
   });
 
   it("offline, a guest is told the show needs a connection, not shown the replica's copy", () => {
@@ -846,7 +858,7 @@ describe('ShowDetailsPage', () => {
     };
     renderPage('show-1', '/entries');
     expect(screen.getByTestId('show-header')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /see classes/i })).not.toBeInTheDocument();
+    expect(queryShowMenuItem(/see classes/i)).toBeNull();
   });
 
   it('a signed-in viewer still falls back to the replica-backed show list', () => {
@@ -901,10 +913,10 @@ describe('ShowDetailsPage', () => {
 
     renderPage();
 
-    const secondary = screen.getByTestId('show-header');
-    expect(within(secondary).getByRole('button', { name: /see classes/i })).toBeInTheDocument();
-    // Still alongside the primary entry action — the deep-link is additive.
-    expect(within(secondary).getByRole('button', { name: 'Add Entry' })).toBeInTheDocument();
+    const menu = openShowMenu();
+    expect(menu.getByRole('menuitem', { name: /see classes/i })).toBeInTheDocument();
+    // Still alongside the entry action: the deep-link is additive.
+    expect(menu.getByRole('menuitem', { name: 'Add entry' })).toBeInTheDocument();
   });
 
   it('omits the "See classes" link when the show has no classes assigned', () => {
@@ -922,13 +934,13 @@ describe('ShowDetailsPage', () => {
 
     renderPage();
 
-    expect(screen.queryByRole('button', { name: /see classes/i })).not.toBeInTheDocument();
+    expect(queryShowMenuItem(/see classes/i)).toBeNull();
   });
 
   it('shows "Add Entry" button when user has entries and entries are open', () => {
     seedOwnedEntry();
     renderPage();
-    expect(screen.getByRole('button', { name: 'Add Entry' })).toBeInTheDocument();
+    expect(openShowMenu().getByRole('menuitem', { name: 'Add entry' })).toBeInTheDocument();
   });
 
   it('shows "View Entry" button when user has entries and entries are closed', () => {
@@ -939,7 +951,7 @@ describe('ShowDetailsPage', () => {
     };
     seedOwnedEntry();
     renderPage();
-    expect(screen.getByRole('button', { name: 'View Entry' })).toBeInTheDocument();
+    expect(openShowMenu().getByRole('menuitem', { name: 'View entry' })).toBeInTheDocument();
   });
 
   it('shows no action button when entries are closed and user has no entries', () => {
@@ -951,7 +963,7 @@ describe('ShowDetailsPage', () => {
     renderPage();
     expect(screen.getByTestId('monogram-landing')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Enter This Show' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add Entry' })).not.toBeInTheDocument();
+    expect(queryShowMenuItem('Add entry')).toBeNull();
   });
 
   it('does not render a separate Premium List edit button for show managers', () => {

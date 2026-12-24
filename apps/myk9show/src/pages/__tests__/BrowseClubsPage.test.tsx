@@ -20,6 +20,11 @@ let mockAuthReturn: {
   userWithRoles: { roles: ['secretary'] },
 };
 
+// An approved club's secretary: the approval gate has its own tests (MYK9-3435).
+vi.mock('@/features/clubs/approvalGatedWrites', () => ({
+  useMayAddClub: () => true,
+}));
+
 vi.mock('@/hooks/useAuthContext', () => ({
   // The page reads the club gate through hasRole (the shared create gate), derived from the
   // fixture's roles the way AuthContext's own fallback does.

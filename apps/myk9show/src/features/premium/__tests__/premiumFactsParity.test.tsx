@@ -386,6 +386,7 @@ const PUBLISHED_SHOW: Show = fromAny<Show, unknown>({
   entryCloseDate: '2030-05-15',
   preEntryFee: '20',
   dayOfShowFee: '25',
+  acceptsDayOfEntries: true,
   experienceIsPublished: true,
   experiencePublishedStyle: 'monogram',
   experiencePublishedContent: {

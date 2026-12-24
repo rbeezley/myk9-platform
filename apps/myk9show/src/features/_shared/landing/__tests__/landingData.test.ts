@@ -16,6 +16,7 @@ const show = {
   entryCloseDate: '2026-09-20',
   preEntryFee: '25',
   dayOfShowFee: '35',
+  acceptsDayOfEntries: true,
   experienceIsPublished: true,
   experiencePublishedContent: {
     style: 'heritage',
@@ -335,4 +336,17 @@ describe('buildLandingData fees after the early-entry discount', () => {
     const zoneless = trials.map(trial => ({ ...trial, timezone: undefined })) as Trial[];
     expect(buildLandingData(pacific, zoneless[1], zoneless, 12).fees[0]?.label).toBe('First entry');
   });
+});
+
+// MYK9-3416: a stored day-of fee on a pre-entry-only show is not a price anyone can pay.
+describe('buildLandingData day-of fee on a pre-entry-only show', () => {
+  it.each([false, undefined])(
+    'lists no day-of price when acceptsDayOfEntries is %s',
+    acceptsDayOfEntries => {
+      const preEntryOnly = { ...show, acceptsDayOfEntries } as Show;
+      expect(buildLandingData(preEntryOnly, trials[1], trials, 12).fees).toEqual([
+        { label: 'First entry', amount: '$25.00' },
+      ]);
+    }
+  );
 });

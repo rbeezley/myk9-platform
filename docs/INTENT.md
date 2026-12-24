@@ -173,6 +173,10 @@ Our users are not 25-year-old engineers. Many are retired, with varying levels o
 - **Error messages in plain English** — "We couldn't save that score. Tap to try again." Not "Error 409: Conflict."
 - **No software jargon in the UI** — use dog show terminology (which users know), not technical terminology
 
+### One Menu, One Glyph
+
+Every overflow menu ("more actions") shows **sideways** three dots (⋯, `MoreHorizontal`), on every screen. Never upright dots. Use `RowActionMenu`, which draws them for you. A drag handle is not a menu and keeps its grip icon.
+
 ### Respect the Clock
 
 - **Every common action completes in 1-2 taps** — if it takes 3+, redesign it

@@ -87,6 +87,7 @@ export default defineConfig({
       '../../supabase/functions/_shared/emailLog.test.ts',
       '../../supabase/functions/_shared/emailLogContent.test.ts',
       '../../supabase/functions/_shared/resendEmail.test.ts',
+      '../../supabase/functions/_shared/clubApproval.test.ts',
       '../../supabase/functions/_shared/authEmailFailure.test.ts',
       '../../supabase/functions/send-auth-email/delivery.test.ts',
       '../../supabase/functions/resend-webhook/handler.test.ts',

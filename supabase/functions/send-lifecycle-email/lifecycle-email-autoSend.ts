@@ -243,7 +243,8 @@ async function processClaimedJob(args: {
         : job.step_type === 'results_available'
           ? show !== null && showHearsResults(show)
           : show !== null && isPublishedShow(show);
-  if (!show || !showFits || !job.recipient_person_id) {
+  // MYK9-3435: approval can be revoked after a show is published.
+  if (!show || !showFits || !show.clubs?.authorized_at || !job.recipient_person_id) {
     await finishJob(args, { status: 'skipped' });
     return 'skipped';
   }

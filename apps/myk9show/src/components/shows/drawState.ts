@@ -18,6 +18,8 @@ export interface DrawState {
 }
 
 export const drawStateKey = (showId: string) => ['entry-draw-state', showId] as const;
+/** MYK9-3412: whether the draw can be undone (drawUndo). */
+export const drawUndoKey = (showId: string) => ['entry-draw-undo', showId] as const;
 
 export async function readDrawState(showId: string): Promise<DrawState> {
   const [requests, run] = await Promise.all([

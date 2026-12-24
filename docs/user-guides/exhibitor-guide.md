@@ -43,7 +43,7 @@ When you have no upcoming entries, **My Shows** says so and lists shows at the c
 
 ![E-02: Show page — "Enter this show" button visible](../screenshots/E-02.png)
 
-When you're ready to enter, click **Enter this show**. If you already have entries in this show, the button reads **Add Entry** instead. If you're not signed in, you're asked to sign in first. No account yet? Choose **Create account** (Section 2).
+When you're ready to enter, click **Enter this show**. If you already have entries in this show, open the show's menu (the three dots at the top right) and choose **Add entry** instead. If you're not signed in, you're asked to sign in first. No account yet? Choose **Create account** (Section 2).
 
 ---
 

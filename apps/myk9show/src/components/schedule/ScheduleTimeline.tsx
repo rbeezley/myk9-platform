@@ -21,6 +21,8 @@ interface ScheduleTimelineProps {
   compact?: boolean | undefined;
   /** Compact only: manager entry counts per class. */
   entryBreakdownByClassId?: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
+  /** Compact only: each trial's zone, for past-day class wording. */
+  trialZones?: ReadonlyMap<string, string> | undefined;
 }
 
 export function ScheduleTimeline({
@@ -28,6 +30,7 @@ export function ScheduleTimeline({
   canEditSchedule = false,
   compact = false,
   entryBreakdownByClassId,
+  trialZones,
 }: ScheduleTimelineProps) {
   if (compact) {
     return (
@@ -35,6 +38,7 @@ export function ScheduleTimeline({
         showId={showId}
         canEditSchedule={canEditSchedule}
         entryBreakdownByClassId={entryBreakdownByClassId}
+        trialZones={trialZones}
       />
     );
   }

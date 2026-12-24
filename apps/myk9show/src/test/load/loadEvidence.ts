@@ -19,7 +19,7 @@ import { assessGeneratorShard } from './loadGeneratorSampler';
 import { formatApiErrorCounts } from './loadErrorCodes';
 import { verdictLabel } from './loadVerdict';
 import { renderRequestTraffic } from './loadRequestTraffic';
-import { renderStartDistribution } from './loadStartDistribution';
+import { renderStartDistribution, type LoadStartMode } from './loadStartDistribution';
 import { renderDatabaseActivity } from './loadPlatformDatabase';
 import { renderPreLoadMemory, renderPressureEvidence } from './loadPlatformPressure';
 import { renderResourceEvidence } from './loadPlatformResources';
@@ -57,6 +57,7 @@ export type LoadEvidenceTarget = Pick<
 
 export interface LoadRunEvidence {
   schemaVersion: 2;
+  startMode?: LoadStartMode;
   generatedAt: string;
   target: {
     mode: ResolvedLoadTarget['mode'];
@@ -84,6 +85,7 @@ export function buildLoadEvidence(input: {
   scenario: LoadScenario;
   observation: LoadObservation;
   evaluation: LoadEvaluation;
+  startMode?: LoadStartMode;
   generatedAt?: string;
   /**
    * MYK9-3244: the workload the shards recorded; null when they recorded none (an older run,
@@ -93,6 +95,7 @@ export function buildLoadEvidence(input: {
 }): LoadRunEvidence {
   const configuredRingsideSessions = scenarioRingsideSessionCount(input.scenario);
   return {
+    startMode: input.startMode,
     schemaVersion: 2,
     generatedAt: input.generatedAt ?? new Date().toISOString(),
     target: {
@@ -233,7 +236,7 @@ ${generator || '- Missing'}
 
 ## How sessions started
 
-${renderStartDistribution(lifecycle.activityIntervals, { configured: lifecycle.configuredSessions, prepared: lifecycle.preparedSessions })}
+${renderSessionStarts(evidence)}
 
 ## Browser request traffic
 
@@ -277,4 +280,18 @@ export function writeLoadEvidence(
   writeFileSync(jsonPath, `${JSON.stringify(evidence, null, 2)}\n`, 'utf8');
   writeFileSync(markdownPath, renderLoadEvidenceMarkdown(evidence), 'utf8');
   return { jsonPath, markdownPath };
+}
+
+export function renderSessionStarts(evidence: LoadRunEvidence): string {
+  const lifecycle = evidence.observation.sessionLifecycle;
+  return [
+    `- Configured start mode: ${evidence.startMode ?? 'not recorded'}`,
+    renderStartDistribution(
+      lifecycle?.activityIntervals,
+      lifecycle && {
+        configured: lifecycle.configuredSessions,
+        prepared: lifecycle.preparedSessions,
+      }
+    ),
+  ].join('\n');
 }

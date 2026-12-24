@@ -21,7 +21,7 @@ import type { WaitListEntry } from '@/types/waitlist-types';
  * every render, which alone is enough to defeat the memo below. */
 const NO_ENTRIES: WaitListEntry[] = [];
 
-interface WaitlistEntryRow {
+export interface WaitlistEntryRow {
   id: string;
   class_id: string;
   position: number;
@@ -54,7 +54,7 @@ interface StartWaitlistPaymentInput {
   waitlistEntryId: string;
 }
 
-function mapWaitlistEntry(row: WaitlistEntryRow, exhibitorId: string): WaitListEntry {
+export function mapWaitlistEntry(row: WaitlistEntryRow, exhibitorId: string): WaitListEntry {
   const person = row.exhibitor_profiles?.people;
   const exhibitorName = person
     ? `${person.first_name ?? ''} ${person.last_name ?? ''}`.trim()
@@ -82,7 +82,7 @@ function mapWaitlistEntry(row: WaitlistEntryRow, exhibitorId: string): WaitListE
   };
 }
 
-const WAITLIST_ENTRY_SELECT = `
+export const WAITLIST_ENTRY_SELECT = `
   id,
   class_id,
   position,

@@ -1,3 +1,4 @@
+import { offeredDayOfFee } from '@/features/_shared/dayOfFee';
 import type { BuildEntryBlankOptions } from '@/features/heritage/entry-blank/buildEntryBlankProps';
 import type { EntryBlankProps } from '@/features/heritage/entry-blank/types';
 import type { EntrySubmissionOutcome } from '@/services/database/entries';
@@ -13,6 +14,7 @@ interface ShowSource {
   entryCloseDate?: string | null;
   preEntryFee?: string | number | null;
   dayOfShowFee?: string | number | null | undefined;
+  acceptsDayOfEntries?: boolean | undefined;
   juniorHandlerFee?: string | number | null | undefined;
   clubName?: string | null;
   clubEmail?: string | null;
@@ -245,7 +247,7 @@ export function buildRegistrationEntryBlankDownloads(
           end_date: currentShow.endDate,
           entry_close_date: currentShow.entryCloseDate ?? null,
           pre_entry_fee: parseOptionalNumber(currentShow.preEntryFee),
-          day_of_show_fee: parseOptionalNumber(currentShow.dayOfShowFee),
+          day_of_show_fee: offeredDayOfFee(currentShow),
           junior_handler_fee: parseOptionalNumber(currentShow.juniorHandlerFee),
           organization: currentShow.organization ?? null,
           logo_url: currentShow.logoUrl ?? null,

@@ -12,6 +12,7 @@ import {
   ShowAboutWithdrawal,
   WITHDRAWAL_POLICY_ANCHOR,
 } from '@/components/shows/about/ShowAboutWithdrawal';
+import { ShowAboutClasses } from '@/components/shows/about/ShowAboutClasses';
 import { ShowAboutPeople } from '@/components/shows/about/ShowAboutPeople';
 import { ShowAboutTools } from '@/components/shows/about/ShowAboutTools';
 import { useDetailsAnchorNavigation } from '@/components/shows/about/useDetailsAnchorNavigation';
@@ -30,7 +31,7 @@ function detailsAnchorFromHash(hash: string): string | null {
 /**
  * The Details tab (MYK9-1683, MYK9-1608 part B; laid out by MYK9-3253): Edit show, View as
  * exhibitor and Copy link at the top, then Publishing and sharing, At a glance (venue and people
- * beside entries, fees and policy) and Tools & logs. READ-ONLY by design: nothing here edits in
+ * beside entries, fees and policy, then the classes offered) and Tools & logs. READ-ONLY by design: nothing here edits in
  * place, and it is not a revival of the Setup tab MYK9-957 deleted. Changing a fact is "Edit show".
  * Manager-only: the route (`ShowManagementSectionRoute`) admits no one else.
  *
@@ -43,7 +44,8 @@ function detailsAnchorFromHash(hash: string): string | null {
  * shortcut.
  */
 export default function ShowAboutPage() {
-  const { show, trials, canManageShow, judges, managerEntryCount } = useShowManagementOutlet();
+  const { show, trials, classes, canManageShow, judges, managerEntryCount } =
+    useShowManagementOutlet();
   const { hash, navigationKey } = useDetailsAnchorNavigation();
   const anchor = detailsAnchorFromHash(hash);
   const liveShow = useShowWithLiveUses(show);
@@ -103,11 +105,15 @@ export default function ShowAboutPage() {
         <h2 id="details-glance-heading" className={DETAILS_SECTION_HEADING}>
           At a glance
         </h2>
-        {/* Two independent columns: each keeps its natural height, and they stack when narrow. */}
+        {/* Two independent columns, classes full width below them. Stacked, the classes follow
+            venue and people, ahead of fees: that is the order of the DOM. */}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <div className={DETAILS_PANEL}>
             <ShowAboutWhere show={show} />
             <ShowAboutPeople showId={show.id} judges={judges ?? show.assignedJudges} />
+          </div>
+          <div className={`${DETAILS_PANEL} lg:order-last lg:col-span-2`}>
+            <ShowAboutClasses trials={trials} classes={classes} />
           </div>
           <div className={DETAILS_PANEL}>
             <ShowAboutEntries show={show} entryCount={managerEntryCount ?? null} />

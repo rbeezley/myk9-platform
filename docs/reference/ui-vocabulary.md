@@ -37,7 +37,7 @@ The rule governs the words, not their case. Buttons and headings take title case
 
 ### The one exception: "Enter This Show"
 
-The public show page shows **"Enter This Show"** to anyone who has not entered yet, and **"Add Entry"** once they have.
+The public show page shows **"Enter This Show"** to anyone who has not entered yet, and **"Add entry"** (an item in the show header's menu) once they have.
 
 This is not a role split. It turns on **visible state** — _have I entered this show yet_ — which the reader can confirm from the screen, never on an inferred role. A secretary who wants to show their own dog sees the identical button on the identical page as any exhibitor.
 
@@ -98,7 +98,7 @@ The in-progress set an exhibitor is building and paying for is **"your entry"** 
 | Surface                              | Label                                                |
 | ------------------------------------ | ---------------------------------------------------- |
 | Show page — never entered            | Enter This Show                                      |
-| Show page — already entered          | Add Entry                                            |
+| Show page — already entered          | Add entry (show header menu)                         |
 | Entry wizard — heading, breadcrumb   | Enter This Show / Enter                              |
 | My Entries → Actions menu            | Add entry                                            |
 | Entries Management — button          | Add Entry (club admin: Add entry for my dog)         |

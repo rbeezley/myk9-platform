@@ -33,6 +33,9 @@ INSERT INTO public.clubs (id, name)
 VALUES
   ('00000000-0000-0000-0000-000001010a10', 'MYK9-1010 Fill Club'),
   ('00000000-0000-0000-0000-000001010a11', 'MYK9-1010 Other Club');
+-- MYK9-3435: these staff act with no club named, which counts approved clubs only.
+UPDATE public.clubs SET authorized_at = now()
+ WHERE id IN ('00000000-0000-0000-0000-000001010a10', '00000000-0000-0000-0000-000001010a11');
 
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status,
                           entry_open_date, entry_close_date, pre_entry_fee)

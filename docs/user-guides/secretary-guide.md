@@ -149,10 +149,23 @@ _A practice show is not on the public list._ **Find Shows** leaves out shows tha
 
 - **Add classes to a show that already exists:** on **Show Desk**, open the **⋯** menu on the trial's heading and choose **Add classes**. The wizard opens on the **Classes** step with the earlier steps locked, because you are only adding classes.
 - **Add trial:** open the show, then **Show tools → Add trial** (**Show tools** is in the top bar).
-- **Edit or delete a trial or class:** on **Show Desk**, open the **⋯** menu on a trial's heading and choose **Edit Trial**. The same menu also has **Add classes**, **Trial report** (the registry's end-of-trial report, already set to that trial) and, on AKC shows, **High in Trial**. That trial's entries and money are on the **Entry Forms** and **Reports** tabs. **Delete trial** is the button at the bottom left of the edit panel. For a class, click it and use **Edit class** or **Delete class** in its panel. Deleting a trial or class also deletes its entries, so read the confirmation before you accept it.
+- **Edit a trial or class:** on **Show Desk**, open the **⋯** menu on a trial's heading and choose **Edit Trial**. The same menu also has **Add classes**, **Trial report** (the registry's end-of-trial report, already set to that trial) and, on AKC shows, **High in Trial**. That trial's entries and money are on the **Entry Forms** and **Reports** tabs. For a class, click it, open the **⋯** button at the top right of the class and choose **Edit class**. To delete either one, see Delete a trial or class, below.
 - **Change a class's judge, or several classes at once:** **Show tools → Select classes**. Each class gets a checkbox. Tick the classes, all in one trial, and a bar appears at the bottom with **Assign judge**, **Assign steward**, **Change status**, **Export** and **Delete**. Choose **Assign judge**, then the judge (or **Unassigned**). Each class card then shows its new judge. A class that has already started keeps its judge, and the button says how many of the ticked classes it will change, for example **Assign judge (1 of 2)**. **Done** returns you to the schedule.
 
 > **Assign judge** offers every judge qualified for the show's organization. If the one you want isn't listed, they have no qualification for it yet: give them one as described under **Add a judge to the show**, then come back.
+
+### Delete a trial or class
+
+Both Delete buttons are inside the edit panel, at the bottom left.
+
+- **Delete a trial:** on **Show Desk**, open the **⋯** menu on the trial's heading, choose **Edit Trial**, then **Delete trial**.
+- **Delete a class:** on **Show Desk**, click the class, open the **⋯** button at the top right of the class, choose **Edit class**, then **Delete class**.
+- **Delete several classes, such as ones nobody uses:** **Show tools → Select classes**, tick the classes (all in one trial), then **Delete** in the bar at the bottom.
+
+A box then says what goes with it: a trial takes its classes and their entries, and a class takes its entries. Read it before you accept. When the delete finishes, a message with an **Undo** button shows for about 15 seconds. If you deleted the wrong thing, press it right away. Once the message has gone, ask myK9Show support to restore it.
+
+- Delete is off when an entry is paid or scored. The box says what is in the way. When you delete several classes, leave every class with a paid or scored entry unticked. A paid entry still counts as paid after a withdrawal or pull until its refund is issued (online) or recorded (cash or check) on the Pulls list (card 8), so Delete stays off until then. A scored entry keeps Delete off.
+- Deleting needs a connection.
 
 ---
 
@@ -333,7 +346,7 @@ The list holds every pulled and withdrawn entry, plus entries paid online that w
 - **Deny refund** — records that you did not refund, per your published policy. No money moves. It asks why first; on a published show the owner and handler get an email with that reason. Until you record a decision, the darker button is only a suggestion.
 - **Refund issued** — a label, not a button: this entry has already been refunded.
 - **Refund denied** — a label: you recorded that this entry gets no refund.
-- **No online payment** — nothing to refund through Stripe (paid by cash or check, for example). Refund those by hand.
+- **No online payment** — nothing to refund through Stripe. A class paid by cash or check offers Record refund and No refund instead: give the money back by hand, then record it.
 
 > Record a decision on every pulled entry as you go. Closeout counts pulls with no decision as a concern.
 
@@ -489,7 +502,7 @@ Volunteers only shows here while its **This show uses…** switch is on (card 3;
 
 > **Watch:** [How to run a class (1 min 9 s)](https://youtu.be/EhwcGfYF93s)
 
-**Show Desk → click the class, then press Edit class** (next to the class name). The **Show day** card at the top of the panel holds the settings. Like everything else in the panel (except the time limit, below), a change there is kept only when you press **Save Changes**; **Cancel** asks "Discard changes?" before it throws them away:
+On **Show Desk**, click the class, open the **⋯** button at the top right of the class, then choose **Edit class**. The **Show day** card at the top of the panel holds the settings. Like everything else in the panel (except the time limit, below), a change there is kept only when you press **Save Changes**; **Cancel** asks "Discard changes?" before it throws them away:
 
 - **Status** — Not started, In progress, Complete, or Cancelled. Press it to choose. Marking a class complete with scores still unentered, or cancelling it, asks you to confirm when you press **Save Changes**.
 - **Expected start** — press the time (or Set a time) to give a revised start when a class runs late or early, then press the check mark (**Use this expected start**).

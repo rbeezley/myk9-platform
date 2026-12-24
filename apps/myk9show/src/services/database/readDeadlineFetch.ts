@@ -182,6 +182,27 @@ function isAbortLike(error: unknown, signal: AbortSignal): boolean {
   );
 }
 
+/**
+ * Before Safari 15.4 `fetch` rejects with a plain AbortError, not the signal's reason, which would
+ * file the deadline as a cancellation (MYK9-3543). Elsewhere `error` already is the reason.
+ */
+function withAbortReason(error: unknown, signal: AbortSignal): unknown {
+  const aborted = signal.aborted && (error as { name?: unknown } | null)?.name === 'AbortError';
+  return aborted ? (signal.reason ?? error) : error;
+}
+
+/** The deadline can also fire while the caller reads the body; postgrest-js uses `text()`. */
+function keepAbortReasonOnBody(res: Response, signal: AbortSignal): Response {
+  const text = res.text?.bind(res);
+  if (text) {
+    res.text = () =>
+      text().catch((error: unknown) => {
+        throw withAbortReason(error, signal);
+      });
+  }
+  return res;
+}
+
 export function createReadDeadlineFetch(
   baseFetch: Fetch = (input, init) => globalThis.fetch(input, init),
   deadlineMs: number = SUPABASE_READ_DEADLINE_MS
@@ -240,16 +261,16 @@ export function createReadDeadlineFetch(
           continue;
         }
         if (!retryable || !READ_RETRY_STATUSES.has(res.status) || retryCount >= READ_RETRY_MAX) {
-          return res;
+          return keepAbortReasonOnBody(res, controller.signal);
         }
         const waitMs = retryAfterMs(res) ?? readRetryDelayMs(retryCount);
-        if (!fitsBudget(waitMs)) return res;
+        if (!fitsBudget(waitMs)) return keepAbortReasonOnBody(res, controller.signal);
         await res.text().catch(() => undefined);
         await sleepUnlessAborted(waitMs, controller.signal);
       }
     } catch (error) {
       settle();
-      throw error;
+      throw withAbortReason(error, controller.signal);
     }
   };
 }

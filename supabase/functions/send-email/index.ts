@@ -5,6 +5,7 @@ import { handle } from '../_shared/http/handler.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { assertSendEmailAuthorization } from './authz.ts';
+import { claimSendSlot, type SendLimitClient } from './sendLimit.ts';
 import { resolveDerivedRecipient } from './recipientResolution.ts';
 import { buildEntryDecisionEmail, type EntryDecisionData } from './entryDecisionEmail.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
@@ -123,6 +124,8 @@ handle<EmailData>(
         )
       ),
     };
+
+    await claimSendSlot({ supabase: supabase as unknown as SendLimitClient, userId: user.id });
 
     // Send email via Resend
     let response: Response;

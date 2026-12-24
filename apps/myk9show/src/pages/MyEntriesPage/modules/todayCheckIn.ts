@@ -49,5 +49,7 @@ export function todayCheckIn(
     label,
     classes: [...today, ...other],
     confirmation: checked > 0 ? `Checked in for ${progress} today` : null,
+    /** Every class this dog has today is checked in, and no hidden order could say otherwise. */
+    allCheckedIn: !partial && active.length > 0 && checked === active.length,
   };
 }

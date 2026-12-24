@@ -1,5 +1,5 @@
 import { render, screen, within } from '@/test/utils/testUtils';
-import { FinancialReport } from '../FinancialReport';
+import { FinancialReport, FORM_DETAILS_NOT_LOADED } from '../FinancialReport';
 import { buildFinancialReportLines } from '../financialReportTotals';
 import { formatFinancialLineClass, PAYER_NAME_UNAVAILABLE } from '../financialReportSections';
 import { buildFinancialReportFormSections, NO_ENTRY_FORM } from '../financialReportForms';
@@ -313,5 +313,38 @@ describe('Financial Report Class column (MYK9-2743)', () => {
         })
       )
     ).toBe('Interior Excellent');
+  });
+});
+
+describe('Financial Report when an entry form did not load (MYK9-3472)', () => {
+  const renderReport = (list: ReportEntry[]) =>
+    render(
+      <FinancialReport
+        showName="Show"
+        organization="AKC"
+        sortOrder="current"
+        entries={list}
+        {...money}
+      />
+    );
+
+  it('says so and prints Unknown for that dog, not its own unpaid status', () => {
+    renderReport(
+      entries.map(e =>
+        e.id === 'tucker'
+          ? { ...e, paymentStatus: PaymentStatus.PENDING, enrollmentReadFailed: true }
+          : e
+      )
+    );
+
+    expect(screen.getByText(FORM_DETAILS_NOT_LOADED)).toBeInTheDocument();
+    const line = screen.getByRole('row', { name: /Tucker/ });
+    expect(within(line).getByText('Unknown')).toBeInTheDocument();
+  });
+
+  it('shows no warning when every form loaded', () => {
+    renderReport(entries);
+
+    expect(screen.queryByText(FORM_DETAILS_NOT_LOADED)).not.toBeInTheDocument();
   });
 });

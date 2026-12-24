@@ -50,6 +50,8 @@ export interface FinancialReportLine {
    * entry 'refunded' with no amount), which cannot say what this dog kept.
    */
   hasOwnMoney: boolean;
+  /** MYK9-3472: the money root's entry form did not load, so its status is unknown. */
+  statusUnknown: boolean;
   /** MYK9-2723: who paid, read from the money root (see `ReportEntry.payerId`). */
   payerId?: string;
   payerName?: string;
@@ -265,6 +267,7 @@ export function buildFinancialReportLine(
     paymentLabel: getFinancialPaymentLabel(moneyRoot),
     paymentStatus: getEffectivePaymentStatus(moneyRoot),
     countsAsEntry: isEntryIncludedInFinancialReport(entry),
+    statusUnknown: Boolean(moneyRoot.enrollmentReadFailed) && !moneyRoot.comped,
     hasOwnMoney:
       explicitRefund > 0 || OWN_PAID_STATUSES.has(getEffectivePaymentStatus(moneyRoot) ?? ''),
     // MYK9-2723: the payer is whoever holds the money, which for a moved-up run

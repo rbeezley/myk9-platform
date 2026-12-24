@@ -77,18 +77,32 @@ async function closeShownNotices(): Promise<void> {
   });
 }
 
-/** Unsubscribes the browser once no account is signed in. Never throws. */
-export async function dropSignedOutDevicePush(): Promise<void> {
-  if (hasStoredAccount()) return;
+async function releaseBrowserPush(): Promise<void> {
   await closeShownNotices();
   if (!(await deviceEndpoint())) return;
   // Asked again: someone may have signed in while the browser was answering.
   if (hasStoredAccount()) return;
   await bounded(unsubscribeFromPush);
+  // Again: a push can land while the browser is still subscribed.
+  if (!hasStoredAccount()) await closeShownNotices();
   try {
     useNotificationStore.getState().updatePreferences({ pushEnabled: false });
   } catch (error) {
     // Full storage must not stop a sign-out.
     console.error('Could not save the push preference:', error);
   }
+}
+
+let releasing: Promise<void> | undefined;
+
+/**
+ * Unsubscribes the browser once no account is signed in. Never throws. Sign-out
+ * and the auth listeners all ask at once, so overlapping callers share one run.
+ */
+export function dropSignedOutDevicePush(): Promise<void> {
+  if (hasStoredAccount()) return Promise.resolve();
+  releasing ??= releaseBrowserPush().finally(() => {
+    releasing = undefined;
+  });
+  return releasing;
 }

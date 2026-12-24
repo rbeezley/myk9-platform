@@ -121,4 +121,26 @@ describe('releaseDevicePush', () => {
 
     expect(notice.close).not.toHaveBeenCalled();
   });
+
+  it('closes a popup that arrived while the browser was unsubscribing', async () => {
+    const late = { close: vi.fn() };
+    const shown = [notice];
+    vi.stubGlobal('navigator', {
+      serviceWorker: { getRegistration: async () => ({ getNotifications: async () => shown }) },
+    });
+    push.unsubscribeFromPush.mockImplementation(async () => {
+      shown.push(late);
+      return true;
+    });
+
+    await dropSignedOutDevicePush();
+
+    expect(late.close).toHaveBeenCalled();
+  });
+
+  it('runs one cleanup for callers that overlap', async () => {
+    await Promise.all([dropSignedOutDevicePush(), dropSignedOutDevicePush()]);
+
+    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(1);
+  });
 });

@@ -410,7 +410,12 @@ export function buildLandingData(
     })
   );
 
-  const trialClasses = trials.map(trial => ({
+  // A trial with every class cancelled needs no judge (MYK9-3493).
+  const cancelledTrialIds = new Set(
+    (show?.trials ?? []).filter(t => t.allClassesCancelled).map(t => t.id)
+  );
+  const openTrials = trials.filter(trial => !cancelledTrialIds.has(trial.id));
+  const trialClasses = openTrials.map(trial => ({
     id: trial.id,
     classIds: [...trialIdByClassId].flatMap(([classId, id]) => (id === trial.id ? [classId] : [])),
   }));

@@ -57,6 +57,25 @@ const trials = [
 ] as unknown as Trial[];
 
 describe('buildLandingData', () => {
+  it('asks no judge of a trial whose every class is cancelled (MYK9-3493)', () => {
+    const data = buildLandingData(
+      {
+        ...show,
+        trials: [
+          { id: 'trial-1', classes: [{ id: 'a' }] },
+          { id: 'trial-2', classes: [], allClassesCancelled: true },
+        ],
+      } as unknown as Show,
+      null,
+      trials,
+      null,
+      [{ personId: 'p1', firstName: 'Pat', lastName: 'Donovan', trialId: null, classId: 'a' }]
+    );
+
+    expect(data.judgesComplete).toBe(true);
+    expect([...(data.trialJudgeLines?.keys() ?? [])]).toEqual(['trial-1']);
+  });
+
   it('derives the shared factual contract once for every landing style', () => {
     const data = buildLandingData(show, trials[1], trials, 12);
 

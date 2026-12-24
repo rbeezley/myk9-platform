@@ -34,6 +34,8 @@ export interface ShowTrial {
   registryId?: string | null | undefined;
   trialType?: string | undefined;
   classes?: Class[] | undefined;
+  /** MYK9-3493: set by the public page when it left out every class of the trial. */
+  allClassesCancelled?: boolean | undefined;
   // Entry limits
   maxEntriesPerDog?: number | undefined;
   maxTotalEntries?: number | undefined;

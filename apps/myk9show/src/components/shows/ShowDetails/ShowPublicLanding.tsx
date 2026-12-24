@@ -191,6 +191,15 @@ export function ShowPublicLanding({
     [offeredClasses, resultClasses]
   );
 
+  // A trial with every class cancelled, so it is not read as one whose classes are unknown.
+  const cancelledTrialIds = useMemo(() => {
+    const classes = [...offeredClasses, ...(resultClasses ?? [])];
+    const offeredTrialIds = new Set(
+      classes.filter(c => !cancelledClassIds.has(c.id)).map(c => c.trialId)
+    );
+    return new Set(classes.map(c => c.trialId).filter(id => !offeredTrialIds.has(id)));
+  }, [offeredClasses, resultClasses, cancelledClassIds]);
+
   const previewShow = useMemo(() => {
     if (offeredClasses.length === 0) {
       if (cancelledClassIds.size === 0) return previewLandingShow;
@@ -199,6 +208,7 @@ export function ShowPublicLanding({
         trials: previewLandingShow.trials?.map(trial => ({
           ...trial,
           classes: trial.classes?.filter(c => !cancelledClassIds.has(c.id)),
+          allClassesCancelled: cancelledTrialIds.has(trial.id),
         })),
       };
     }
@@ -220,6 +230,7 @@ export function ShowPublicLanding({
         trialNumber: trial.trialNumber || '',
         status: trial.status || '',
         registryId: trial.registryId,
+        allClassesCancelled: cancelledTrialIds.has(trial.id),
         classes: (offeredClassesByTrial.get(trial.id) ?? []).map(classInfo => ({
           id: classInfo.id,
           name: classInfo.name,
@@ -229,7 +240,7 @@ export function ShowPublicLanding({
         })),
       })),
     };
-  }, [landingTrials, offeredClasses, cancelledClassIds, previewLandingShow]);
+  }, [landingTrials, offeredClasses, cancelledClassIds, cancelledTrialIds, previewLandingShow]);
 
   // INTENT: null/default style uses the product's committed Monogram default
   // for public visitors. That keeps the shareable show URL on a brand landing

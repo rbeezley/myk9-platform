@@ -77,7 +77,6 @@ vi.mock('@/hooks/useLabelPreferences', () => ({
 const passcodeState = vi.hoisted(() => ({
   code: 'eh2p9' as string | undefined,
   isReading: false,
-  isFirstRead: false,
 }));
 
 vi.mock('@/components/reports/useExhibitorPasscode', () => ({
@@ -124,6 +123,10 @@ describe('ArmbandLabelsReport', () => {
       );
       expect(iframeRef.current?.contentDocument?.querySelectorAll('.label-cell')).toHaveLength(0);
       expect(onDescriptorChange).toHaveBeenLastCalledWith(null);
+      // The screen does not wait: preview and count stay, and it says why Print is not ready.
+      expect(screen.getAllByTestId('label-preview-cell').length).toBeGreaterThan(0);
+      expect(screen.getByText(/2 labels on 1 page/)).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Checking the show code');
     } finally {
       passcodeState.isReading = false;
       passcodeState.code = 'eh2p9';

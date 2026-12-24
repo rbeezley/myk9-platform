@@ -63,7 +63,6 @@ describe('useExhibitorPasscode', () => {
 
     await waitFor(() => expect(result.current.isReading).toBe(true));
     expect(result.current.code).toBeUndefined();
-    expect(result.current.isFirstRead).toBe(false);
   });
 
   it('hands out no saved code when the next read cannot start offline', async () => {

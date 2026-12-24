@@ -151,10 +151,7 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
       ? { ...descriptor, coverage: { ...descriptor.coverage, oneDog: true } }
       : descriptor;
   }, [filtered, filteredCandidates, scope, oneDogPrint, passcode.isReading]);
-  const pages = useMemo(
-    () => (passcode.isReading ? [] : buildLabelPages(template, items, skip)),
-    [template, items, skip, passcode.isReading]
-  );
+  const pages = useMemo(() => buildLabelPages(template, items, skip), [template, items, skip]);
 
   const numberDigits = useMemo(
     () => items.reduce((max, item) => Math.max(max, String(item.armband).length), 1),
@@ -185,7 +182,8 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
     const iframe = externalIframeRef?.current;
     if (!iframe) return;
 
-    if (pages.length === 0) {
+    // The paper waits for the show code; the on-screen preview does not.
+    if (pages.length === 0 || passcode.isReading) {
       iframe.contentDocument?.open();
       iframe.contentDocument?.write('<!DOCTYPE html><html><head></head><body></body></html>');
       iframe.contentDocument?.close();
@@ -215,7 +213,16 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
     iframe.contentDocument?.open();
     iframe.contentDocument?.write(html);
     iframe.contentDocument?.close();
-  }, [pages, sharedCellProps, template, pitchAdjustment, offsetTop, offsetLeft, externalIframeRef]);
+  }, [
+    pages,
+    sharedCellProps,
+    template,
+    pitchAdjustment,
+    offsetTop,
+    offsetLeft,
+    externalIframeRef,
+    passcode.isReading,
+  ]);
 
   useEffect(() => {
     writeLabelIframe();
@@ -232,8 +239,7 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
     }));
   };
 
-  // Wait for the code too. A later re-read keeps the screen and blanks only the print frame.
-  if (isLoading || passcode.isFirstRead) {
+  if (isLoading) {
     return (
       <div
         role="status"
@@ -273,10 +279,11 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
           Could not check for changes from other devices. These labels use this device&apos;s copy.
         </p>
       )}
-      {config.showAccessCode && !passcode.code && !passcode.isReading && (
+      {config.showAccessCode && !passcode.code && (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
-          The show code could not be read, so these labels print without it. Connect to the internet
-          and open the labels again.
+          {passcode.isReading
+            ? 'Checking the show code. Labels can print in a moment.'
+            : 'The show code could not be read, so these labels print without it. Connect to the internet and open the labels again.'}
         </p>
       )}
       <LabelSetupSection>

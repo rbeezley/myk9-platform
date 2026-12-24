@@ -44,8 +44,6 @@ export function useExhibitorPasscode(showId: string | undefined, enabled: boolea
     code: isCurrent ? (query.data ?? undefined) : undefined,
     /** Any read in flight: the printout must not be produced yet. */
     isReading: query.isFetching,
-    /** The first read is in flight. A paused (offline) read is not: it will print no code. */
-    isFirstRead: query.isLoading,
     /** A failed or offline read settles: the printout goes out without a code, never blocked. */
     readiness: readinessOf(query, {
       hasData: query.data !== undefined || query.isError || query.fetchStatus === 'paused',

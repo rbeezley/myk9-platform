@@ -6,6 +6,7 @@ import {
   installExhibitorFixture,
 } from './helpers/exhibitorFixture';
 import { fulfillRows } from './helpers/postgrestRoute';
+import { pastShowsToggle } from './helpers/myShowsRows';
 import { expectNoHorizontalOverflow } from './helpers/horizontalOverflow';
 
 /**
@@ -43,8 +44,9 @@ for (const viewport of VIEWPORTS) {
     // completed show, folded under "Past shows" while upcoming shows exist, and
     // the page holds its prompt back until that result's "New result" reveal has
     // been opened (the release key is then marked seen). Do both through the UI.
-    await page.getByRole('button', { name: /^Past shows/ }).click();
-    const newResult = page.getByRole('button', { name: 'New result' });
+    // The only past show's row opens by itself, to its results (MYK9-3433 step 6).
+    await pastShowsToggle(page).click();
+    const newResult = page.getByRole('button', { name: /^New result/ });
     await expect(newResult).toHaveCount(1, { timeout: 20000 });
     await newResult.click();
     const reveal = page.getByRole('dialog');
@@ -68,10 +70,10 @@ for (const viewport of VIEWPORTS) {
     await expect(completedShow).toHaveCount(1);
     await expect(completedShow.getByTestId('results-public-prompt')).toHaveCount(1);
 
-    // Above the show's first dog card, measured from the show itself so a
+    // Above the show's first dog's results, measured from the show itself so a
     // wrapper around the prompt cannot change what is compared.
-    await expect(completedShow.locator('.myk9-entries-dog-card').first()).toBeVisible();
-    const dogCard = completedShow.locator('.myk9-entries-dog-card').first();
+    await expect(completedShow.getByTestId('past-results-dog').first()).toBeVisible();
+    const dogCard = completedShow.getByTestId('past-results-dog').first();
     const promptBox = await prompt.boundingBox();
     const listBox = await dogCard.boundingBox();
     expect(promptBox, 'prompt has a box').not.toBeNull();
@@ -81,7 +83,7 @@ for (const viewport of VIEWPORTS) {
     await expectNoHorizontalOverflow(page, `my entries at ${viewport.width}px`);
 
     // Class names stay readable: wide enough, and not stacked letter by letter.
-    const classNames = completedShow.locator('.myk9-entries-class-name');
+    const classNames = completedShow.getByTestId('past-result-class');
     await expect(classNames.first()).toBeVisible();
     const count = await classNames.count();
     expect(count).toBeGreaterThan(0);

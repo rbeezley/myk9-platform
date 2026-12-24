@@ -353,6 +353,13 @@ const seedLoadedEntry = (showCount = 3) => {
  * open). The untouched `'no-status'` path writes through the dog card's day
  * button instead and is pinned in `useMyEntriesDialogs.checkIn.test.ts`.
  */
+// A show running today: only today's show keeps its class rows' Options menus (MYK9-3433 step 6
+// turned past shows into result rows).
+const localToday = () => {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
 const buildSelfCheckinEntryRow = () => ({
   id: 'entry-1',
   registration_id: 'reg-1',
@@ -377,8 +384,8 @@ const buildSelfCheckinEntryRow = () => ({
   show: {
     id: 'show-1',
     name: 'Spring Trial',
-    start_date: '2026-06-15',
-    end_date: '2026-06-16',
+    start_date: localToday(),
+    end_date: localToday(),
     entry_close_date: '2026-06-01',
     venue: 'Test Venue',
     city: 'Portland',

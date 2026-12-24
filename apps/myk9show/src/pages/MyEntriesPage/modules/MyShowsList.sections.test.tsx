@@ -114,7 +114,7 @@ describe('MyShowsList sections', () => {
 
     const today = screen.getByRole('heading', { name: 'Today' });
     const upcoming = screen.getByRole('heading', { name: 'Upcoming shows' });
-    const pastToggle = screen.getByRole('button', { name: /Past shows/ });
+    const pastToggle = screen.getByRole('heading', { name: 'Past shows' });
     const [heartland, early, later] = SHOW_NAMES.slice(0, 3).map(name =>
       screen.getByRole('heading', { name })
     );
@@ -129,7 +129,8 @@ describe('MyShowsList sections', () => {
   it('keeps Past shows collapsed until opened', async () => {
     const user = userEvent.setup();
     renderList();
-    const toggle = screen.getByRole('button', { name: 'Past shows (1)' });
+    // Collapsed, it still says how many and the latest result (MYK9-3433 step 6).
+    const toggle = screen.getByRole('button', { name: /^1 show · latest: Prairie Past Trial, / });
 
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('heading', { name: 'Prairie Past Trial' })).not.toBeInTheDocument();
@@ -302,6 +303,15 @@ describe('MyShowsList sections', () => {
     });
 
     expect(screen.getByRole('heading', { name: 'Prairie Past Trial' })).toBeInTheDocument();
+    // The only past show opens by itself, to its results rather than dog cards (step 6).
+    const results = screen.getByTestId('past-show-results');
+    expect(within(results).getByText('Pepper')).toBeInTheDocument();
+    expect(within(results).getAllByText('Not posted yet').length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('button', {
+        name: '1 show · latest: Prairie Past Trial, results not posted yet',
+      })
+    ).toBeInTheDocument();
   });
 });
 

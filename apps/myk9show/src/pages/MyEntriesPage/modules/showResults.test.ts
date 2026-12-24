@@ -3,7 +3,7 @@ import { EntryStatus } from '@/types/show-registration-types';
 import { day, makeClass, makeRow, toOrders } from '@/test/fixtures/myShowsFixtures';
 import type { EntryClass, MyEntry } from './my-entries-types';
 import { groupEntriesByShow } from './groupEntriesByShow';
-import { buildRecentResults } from './recentResults';
+import { buildShowResults, latestResultSummary } from './showResults';
 
 const AFTER = new Date('2026-10-27T17:00:00Z');
 
@@ -39,11 +39,16 @@ function build(
   seen: ReadonlySet<string> = new Set(),
   reveal = false
 ) {
-  return buildRecentResults(groupEntriesByShow(toOrders(rows, now)), now, seen, reveal);
+  const [group] = groupEntriesByShow(toOrders(rows, now));
+  return group ? buildShowResults(group, seen, reveal) : null;
 }
 
-describe('buildRecentResults (MYK9-3294 phase 6)', () => {
-  it('lists each dog of the show that just ended with the same result line as the class row', () => {
+function summary(rows: MyEntry[], seen: ReadonlySet<string> = new Set(), reveal = false) {
+  return latestResultSummary(groupEntriesByShow(toOrders(rows, AFTER)), seen, reveal);
+}
+
+describe('buildShowResults (MYK9-3433 step 6)', () => {
+  it('lists each dog of a past show with the same result line as the class row', () => {
     const model = build([
       dogRow('hazel', 'Hazel', [
         makeClass({ id: 'h1', classId: 'h1', name: 'Container Novice A', ...released }),
@@ -113,13 +118,6 @@ describe('buildRecentResults (MYK9-3294 phase 6)', () => {
     ]);
   });
 
-  it('shows nothing during the show, or once the window after it has passed', () => {
-    const rows = [dogRow('hazel', 'Hazel', [makeClass(released)])];
-    expect(build(rows, new Date('2026-10-25T17:00:00Z'))).toBeNull();
-    expect(build(rows, new Date('2026-11-01T17:00:00Z'))).not.toBeNull();
-    expect(build(rows, new Date('2026-11-02T17:00:00Z'))).toBeNull();
-  });
-
   it('leaves out withdrawn classes and a cancelled show', () => {
     expect(
       build([
@@ -133,20 +131,6 @@ describe('buildRecentResults (MYK9-3294 phase 6)', () => {
     ).toBeNull();
   });
 
-  it('picks the show that ended last when two ended in the window', () => {
-    const model = build([
-      dogRow('hazel', 'Hazel', [makeClass(released)]),
-      dogRow('bear', 'Bear', [makeClass({ ...released, trialDate: day('2026-10-26') })], {
-        id: 'e-later',
-        registrationId: 'r-later',
-        showId: 'show-later',
-        showName: 'Later Show',
-        showDate: day('2026-10-26'),
-        showEndDate: day('2026-10-26'),
-      }),
-    ]);
-    expect(model?.showName).toBe('Later Show');
-  });
   it("reveals a second dog's result with that dog's own name and armband", () => {
     const model = build(
       [
@@ -181,9 +165,25 @@ describe('buildRecentResults (MYK9-3294 phase 6)', () => {
       ])
     ).toBeNull();
   });
+});
 
+describe('latestResultSummary (MYK9-3433 step 6)', () => {
+  it('reads the show that ended last', () => {
+    const line = summary([
+      dogRow('hazel', 'Hazel', [makeClass(released)]),
+      dogRow('bear', 'Bear', [makeClass({ ...released, trialDate: day('2026-10-26') })], {
+        id: 'e-later',
+        registrationId: 'r-later',
+        showId: 'show-later',
+        showName: 'Later Show',
+        showDate: day('2026-10-26'),
+        showEndDate: day('2026-10-26'),
+      }),
+    ]);
+    expect(line).toBe('Later Show, Bear qualified in 1 of 1');
+  });
   it('skips a newer show where no class ran, keeping the earlier one', () => {
-    const model = build([
+    const line = summary([
       dogRow('hazel', 'Hazel', [makeClass(released)]),
       dogRow(
         'bear',
@@ -205,6 +205,41 @@ describe('buildRecentResults (MYK9-3294 phase 6)', () => {
         }
       ),
     ]);
-    expect(model?.showName).toBe('Heartland Scent Work Classic');
+    expect(line).toBe('Heartland Scent Work Classic, Hazel qualified in 1 of 1');
+  });
+
+  it('counts qualifying results per dog, among posted ones only', () => {
+    expect(
+      summary([
+        dogRow('willow', 'Willow', [
+          makeClass({ id: 'a', classId: 'a', ...released }),
+          makeClass({ id: 'b', classId: 'b', ...released, resultStatus: 'nq' }),
+          makeClass({ id: 'c', classId: 'c', ...released }),
+          makeClass({ id: 'd', classId: 'd' }),
+        ]),
+      ])
+    ).toBe('Heartland Scent Work Classic, Willow qualified in 2 of 3');
+  });
+
+  it('says results are not posted yet before any is', () => {
+    expect(summary([dogRow('willow', 'Willow', [makeClass({})])])).toBe(
+      'Heartland Scent Work Classic, results not posted yet'
+    );
+  });
+
+  it('never spoils a result still behind its reveal', () => {
+    expect(summary([dogRow('willow', 'Willow', [makeClass(released)])], new Set(), true)).toBe(
+      'Heartland Scent Work Classic, results to open'
+    );
+  });
+
+  it('says nothing when no past show had a class run', () => {
+    expect(
+      summary([
+        dogRow('hazel', 'Hazel', [
+          makeClass({ ...released, status: 'withdrawn', entryStatusKind: 'withdrawn' }),
+        ]),
+      ])
+    ).toBeNull();
   });
 });

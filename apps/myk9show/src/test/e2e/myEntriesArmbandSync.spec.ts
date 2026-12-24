@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
-import { openUpcomingShowRows } from './helpers/myShowsRows';
+import { openUpcomingShowRows, pastShowsToggle } from './helpers/myShowsRows';
 import { goOffline, reportOffline } from './helpers/offlineBackend';
 import { addUnreadableShows, UNREADABLE_SHOWS } from './helpers/unreadableShows';
 import { SHOW_NOT_PUBLISHED_LABEL } from '../../lib/showNotPublished';
@@ -52,15 +52,16 @@ interface VisibleNames {
  * before every read so both reads cover the same sections.
  */
 async function openPastShows(page: Page): Promise<void> {
-  const trigger = page.getByRole('button', { name: /^Past shows \(\d+\)/ });
+  const trigger = pastShowsToggle(page);
   if ((await trigger.count()) === 0) return;
   if ((await trigger.first().getAttribute('aria-expanded')) !== 'true') {
     await trigger.first().click();
   }
 }
 
-/** A class as My Shows names it: a card's class row, or a class in an opened row's dog line. */
-const CLASS_ROW_SELECTOR = '.myk9-entries-class-name, [data-testid="my-show-dog-line-class"]';
+/** A class as My Shows names it: a card's class row, an opened row's dog line, or a past result. */
+const CLASS_ROW_SELECTOR =
+  '.myk9-entries-class-name, [data-testid="my-show-dog-line-class"], [data-testid="past-result-class"]';
 
 /** The show titles and class names My Entries shows, counted, without the missing-row fallbacks. */
 async function visibleNames(page: Page): Promise<VisibleNames> {

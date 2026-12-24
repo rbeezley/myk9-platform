@@ -1,67 +1,51 @@
 /**
- * My Shows' Results section (MYK9-3294 phase 6): the most recent show that has ended, for a few
- * days after it, with each dog's result in every class it ran. It reads the same rows and the
- * same one-sentence result as the show card's class rows (`formatOwnResultLine`), so the two
- * never disagree, and a result still behind the "New result" reveal is never spoiled here.
+ * A past show's results on My Shows (MYK9-3433 step 6, absorbing MYK9-3294's Results section):
+ * each dog's result in every class it ran, read from the same rows and the same one-sentence
+ * result as the class rows (`formatOwnResultLine`), so the two never disagree. A result still
+ * behind the "New result" reveal is never spoiled, here or in the Past shows summary.
  *
- * @module MyEntriesPage/modules/recentResults
+ * @module MyEntriesPage/modules/showResults
  */
 
 import { formatTrialLabel } from '@myk9/core';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
 import type { ResultCardModel } from '@/features/result-card';
 import { formatOwnResultLine } from '@/features/result-card/ownResultLine';
-import { isShowPastInTrialZones, showLastDayOf, showTrialZones } from './dayCheckIn';
+import { showLastDayOf } from './dayCheckIn';
 import type { MyShowClass, MyShowGroup } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
-import { formatShowHeaderDateRange } from './myShowHeaderFormat';
 import { isAcceptedExpectedClass } from './showReviewCounts';
 import { buildDogScopedResultModel } from './useResultReveal';
-import { isLastDayPastInZones } from './showPastInZones';
 
-/** Days after a show's last day that its results stay at the top of My Shows. */
-export const RECENT_RESULTS_DAYS = 7;
-
-export type RecentResultState =
+export type ShowResultState =
   /** The result, as the class row says it: "Qualified, 0:52.40, 2nd of 14". */
   | { kind: 'result'; text: string; official: boolean }
-  /** A released result the exhibitor has not opened yet: the section offers the reveal. */
+  /** A released result the exhibitor has not opened yet: the row offers the reveal. */
   | { kind: 'unseen'; model: ResultCardModel }
   | { kind: 'not-posted' };
 
-export interface RecentResultRow {
+export interface ShowResultRow {
   key: string;
   className: string;
   /** "Trial 1 · Sat, Jan 16", or just the day when the show has one trial. */
   when: string;
-  state: RecentResultState;
+  /** The class's own status ("qualified", "nq"), for the Past shows count. */
+  resultStatus: string | null;
+  state: ShowResultState;
 }
 
-export interface RecentResultDog {
+export interface ShowResultDog {
   dogId: string;
   dogName: string;
-  rows: RecentResultRow[];
+  rows: ShowResultRow[];
 }
 
-export interface RecentResultsModel {
+export interface ShowResults {
   showId: string;
   showName: string;
-  dateRange: string;
-  dogs: RecentResultDog[];
+  dogs: ShowResultDog[];
   /** Some posted result is not final yet (the judge has not signed off or it is unreleased). */
   hasPreliminary: boolean;
-}
-
-function addCalendarDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-}
-
-/** Ended, and still within the window, in every trial's own zone. */
-function isRecentlyEnded(group: MyShowGroup, now: Date, days: number): boolean {
-  if (!isShowPastInTrialZones(group, now)) return false;
-  const lastDay = showLastDayOf(group);
-  if (!lastDay) return false;
-  return !isLastDayPastInZones(addCalendarDays(lastDay, days), showTrialZones(group), now);
 }
 
 /**
@@ -74,7 +58,7 @@ export function classResultState(
   dogId: string,
   seen: ReadonlySet<string>,
   revealEnabled: boolean
-): RecentResultState {
+): ShowResultState {
   // The owning dog's view of the order, so a second dog's card carries its own armband.
   const orderDog = order?.dogs.find(dog => dog.dogId === dogId);
   if (revealEnabled && order && orderDog) {
@@ -94,11 +78,11 @@ export function classResultState(
     : { kind: 'not-posted' };
 }
 
-function buildRows(
+function buildDogs(
   group: MyShowGroup,
   seenResultReleaseKeys: ReadonlySet<string>,
   revealEnabled: boolean
-): RecentResultDog[] {
+): ShowResultDog[] {
   const ordersById = new Map(group.orders.map(order => [order.id, order]));
   // Only classes the dog had a place in: a wait-list place or an entry still under review never ran.
   const accepted = group.dogs.map(dog => ({
@@ -110,7 +94,7 @@ function buildRows(
       classes.map(cls => formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber }))
     )
   );
-  const dogs: RecentResultDog[] = [];
+  const dogs: ShowResultDog[] = [];
   for (const { dog, classes } of accepted) {
     if (classes.length === 0) continue;
     dogs.push({
@@ -127,6 +111,7 @@ function buildRows(
         ]
           .filter(Boolean)
           .join(' · '),
+        resultStatus: cls.resultStatus ?? null,
         state: classResultState(
           cls,
           ordersById.get(cls.orderId),
@@ -141,35 +126,56 @@ function buildRows(
 }
 
 /**
- * The Results section's model, or null when no show the exhibitor's dogs ran in ended in the
- * last `days` days. With two such shows, the one that ended last wins; the other stays under
- * Past shows. A show with no accepted class is skipped, so it never hides an earlier one.
+ * A past show's results, or null when there is nothing to list: no class ran (all withdrawn,
+ * waitlisted or under review), the show was cancelled, or its details cannot be read.
  */
-export function buildRecentResults(
-  groups: readonly MyShowGroup[],
-  now: Date,
+export function buildShowResults(
+  group: MyShowGroup,
   seenResultReleaseKeys: ReadonlySet<string>,
-  revealEnabled: boolean,
-  days: number = RECENT_RESULTS_DAYS
-): RecentResultsModel | null {
-  let latest: { group: MyShowGroup; lastDay: Date; dogs: RecentResultDog[] } | undefined;
-  for (const group of groups) {
-    if (!group.showId || group.isShowCancelled || group.isShowUnreadable) continue;
-    if (!isRecentlyEnded(group, now, days)) continue;
-    const lastDay = showLastDayOf(group);
-    if (!lastDay || (latest && lastDay.getTime() <= latest.lastDay.getTime())) continue;
-    const dogs = buildRows(group, seenResultReleaseKeys, revealEnabled);
-    if (dogs.length > 0) latest = { group, lastDay, dogs };
-  }
-  if (!latest) return null;
-  const { group, dogs } = latest;
+  revealEnabled: boolean
+): ShowResults | null {
+  if (!group.showId || group.isShowCancelled || group.isShowUnreadable) return null;
+  const dogs = buildDogs(group, seenResultReleaseKeys, revealEnabled);
+  if (dogs.length === 0) return null;
   return {
     showId: group.showId,
     showName: group.showName,
-    dateRange: formatShowHeaderDateRange(group.showDate, group.showEndDate),
     dogs,
     hasPreliminary: dogs.some(dog =>
       dog.rows.some(row => row.state.kind === 'result' && !row.state.official)
     ),
   };
+}
+
+/**
+ * The Past shows summary's latest result: "Red River Scent Days, Willow qualified in 2 of 3".
+ * It reads the show that ended last among those where a class ran. A result still behind its
+ * reveal is not counted or hinted at: the line says "results to open" instead. Null when no past
+ * show had a class run.
+ */
+export function latestResultSummary(
+  pastGroups: readonly MyShowGroup[],
+  seenResultReleaseKeys: ReadonlySet<string>,
+  revealEnabled: boolean
+): string | null {
+  let latest: { at: number; results: ShowResults } | undefined;
+  for (const group of pastGroups) {
+    const at = showLastDayOf(group)?.getTime() ?? Number.MIN_SAFE_INTEGER;
+    if (latest && at <= latest.at) continue;
+    const results = buildShowResults(group, seenResultReleaseKeys, revealEnabled);
+    if (results) latest = { at, results };
+  }
+  if (!latest) return null;
+  const { showName, dogs } = latest.results;
+  const rows = dogs.flatMap(dog => dog.rows);
+  if (rows.some(row => row.state.kind === 'unseen')) return `${showName}, results to open`;
+  const counts = dogs.flatMap(dog => {
+    const posted = dog.rows.filter(row => row.state.kind === 'result');
+    if (posted.length === 0) return [];
+    const qualified = posted.filter(row => row.resultStatus === 'qualified').length;
+    return [`${dog.dogName} qualified in ${qualified} of ${posted.length}`];
+  });
+  return counts.length > 0
+    ? `${showName}, ${counts.join(', ')}`
+    : `${showName}, results not posted yet`;
 }

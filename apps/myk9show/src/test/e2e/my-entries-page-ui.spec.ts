@@ -9,7 +9,7 @@ import {
   installExhibitorFixture,
 } from './helpers/exhibitorFixture';
 import { exhibitorNav } from './helpers/exhibitorNav';
-import { openUpcomingShowRows } from './helpers/myShowsRows';
+import { openUpcomingShowRows, pastShowsToggle } from './helpers/myShowsRows';
 
 /**
  * E2E Tests for My Shows Page UI/UX Improvements
@@ -150,7 +150,7 @@ test.describe('My Shows Page - No filter strip (MYK9-3433)', () => {
     for (const name of [FIXTURE_SHOW_NAME, FIXTURE_SECOND_SHOW_NAME]) {
       await expect(list.getByText(name, { exact: true }).first()).toBeVisible();
     }
-    const past = list.getByRole('button', { name: /^Past shows \(1\)/ });
+    const past = pastShowsToggle(page);
     await expect(past).toBeVisible();
     if ((await past.getAttribute('aria-expanded')) !== 'true') await past.click();
     await expect(list.getByText(FIXTURE_PAST_SHOW_NAME, { exact: true }).first()).toBeVisible();

@@ -231,7 +231,7 @@ describe('Wait-list places in show rows (MYK9-3433 step 5)', () => {
         }),
       ])
     );
-    expect(screen.getByRole('button', { name: /^Past shows \(1\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^1 show\b/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Old Trial' })).toBeNull();
   });
 
@@ -266,9 +266,11 @@ describe('Wait-list places in show rows (MYK9-3433 step 5)', () => {
         ])}
       />
     );
-    const past = screen.getByRole('button', { name: /^Past shows \(3\)/ });
+    const past = screen.getByRole('button', { name: /^3 shows\b/ });
     if (past.getAttribute('aria-expanded') !== 'true') await user.click(past);
-    const text = document.body.textContent ?? '';
+    // The rows only: the collapsed summary names the latest entered show too.
+    const text =
+      screen.getByRole('region', { name: 'Past shows' }).querySelector('ul')?.textContent ?? '';
     const order = ['Newer Trial', 'Entered Past', 'Old Trial'].map(name => text.indexOf(name));
     expect(order.every(index => index >= 0)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);

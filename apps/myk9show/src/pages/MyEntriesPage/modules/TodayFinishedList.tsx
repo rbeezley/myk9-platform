@@ -1,7 +1,7 @@
 /**
  * Today's finished classes (MYK9-3433 step 2b): each dog's run once it is done, with its result.
  * A released result the exhibitor has not opened keeps its "New result" reveal, through the same
- * rule as Results and the class rows (`classResultState`), so Today never spoils it.
+ * rule as past show results and the class rows (`classResultState`), so Today never spoils it.
  *
  * @module MyEntriesPage/modules/TodayFinishedList
  */
@@ -9,7 +9,7 @@
 import { Button } from '@/components/ui/button';
 import type { ResultCardModel } from '@/features/result-card';
 import { OwnResultText } from './OwnResultText';
-import { classResultState } from './recentResults';
+import { classResultState } from './showResults';
 import type { TodayShow } from './myShowsToday';
 
 export function TodayFinishedList({

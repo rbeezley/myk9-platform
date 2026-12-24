@@ -153,7 +153,7 @@ To leave a waitlist, open **My Shows**, open the show's row, tap the leave butto
 
 > **Watch:** [How to track your entry (1 min 47 s)](https://youtu.be/pBGfCX3VTk4)
 
-Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first, each with your dogs and their classes inline. Finished shows sit in a collapsed **Past shows** section at the bottom. Open it to see them. On a phone, **My Dogs** is at the bottom of the page.
+Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first, each with your dogs and their classes inline. Finished shows sit under **Past shows** at the bottom, folded to one line that says how many there were and how your dogs did at the latest one. Open it to see each finished show, and open a show to see your dogs' results there. On a phone, **My Dogs** is at the bottom of the page.
 
 ![E-11: My Shows — an upcoming show with its Actions menu open](../screenshots/E-11.png)
 
@@ -245,7 +245,7 @@ After the class is scored and the secretary posts results, the class row on My S
 
 ![E-16: My Shows — a class row reading Qualified, 0:38.50, 1st of 3, preliminary, with the Result card button](../screenshots/E-16.png)
 
-For a week after a show ends, a **Results** section near the top of My Shows lists each of your dogs' classes at that show. Each class shows its result with an **Official** or **Preliminary** tag, or **Not posted yet**. A result you have not opened keeps its **New result** button there too. Your dog's record link opens its page, and **All results for this show in Ringside** opens the show's classes in Ringside.
+Open a finished show under **Past shows** to see each of your dogs' classes at that show. Each class shows its result with an **Official** or **Preliminary** tag, or **Not posted yet**. A result you have not opened keeps its **New result** button there, and the folded **Past shows** line does not give it away. Your dog's record link opens its page, and **All results for this show in Ringside** opens the show's classes in Ringside.
 
 Each scored class shows:
 

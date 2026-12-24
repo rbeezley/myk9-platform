@@ -67,8 +67,9 @@ test.describe('Dog Details -> show entry handoff', () => {
       .first()
       .waitFor({ state: 'visible', timeout: 20_000 })
       .catch(() => undefined);
+    // Both can show at once (no live entry, but classes to see): the button wins.
     let register = enter.first();
-    if (await menu.isVisible()) {
+    if (!(await register.isVisible()) && (await menu.isVisible())) {
       await menu.click();
       register = page.getByRole('menuitem', { name: /add entry|view entry/i });
     }

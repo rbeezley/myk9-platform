@@ -68,6 +68,14 @@ vi.mock('@/hooks/queries/useVolunteerOffer', async importOriginal => ({
     withdraw: { mutate: volunteer.withdraw, isPending: false },
   }),
 }));
+beforeEach(() => {
+  auth.user = { id: 'u1', is_anonymous: false };
+  auth.loading = false;
+  volunteer.status = 'none';
+  volunteer.offer.mockClear();
+  volunteer.withdraw.mockClear();
+});
+
 vi.mock('@/components/shows/tabs/showResults/YourShowResults', () => ({
   YourShowResults: ({ showStatus }: { showStatus?: string }) => (
     <div data-testid="your-results" data-show-status={showStatus} />
@@ -327,12 +335,6 @@ describe('ShowExhibitorView', () => {
 describe('ShowExhibitorView volunteer offer (MYK9-2331)', () => {
   const published = { ...makeShow(), status: 'published' } as Show;
 
-  beforeEach(() => {
-    volunteer.status = 'none';
-    volunteer.offer.mockClear();
-    volunteer.withdraw.mockClear();
-  });
-
   it('offers from the menu to an exhibitor who already has entries', () => {
     renderView({ hasUserEntries: true, show: published });
     openMenu();
@@ -355,8 +357,6 @@ describe('ShowExhibitorView volunteer offer (MYK9-2331)', () => {
     renderView({ hasUserEntries: true, show: published });
     openMenu();
     expect(screen.queryByRole('menuitem', { name: /volunteer/i })).not.toBeInTheDocument();
-    auth.user = { id: 'u1', is_anonymous: false };
-    auth.loading = false;
   });
 
   it('hides it once the show is over', () => {

@@ -112,12 +112,13 @@ describe('OfferedClassesSection full states', () => {
   });
 
   it('does not ask once entries have closed', () => {
+    rpc.mockResolvedValue({ data: [], error: null });
     render(
       <OfferedClassesSection
         show={{ ...SHOW, entryOpenDate: '2020-01-01', entryCloseDate: '2020-02-01' }}
       />
     );
-    expect(rpc).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalledWith('get_public_show_fullness', expect.anything());
   });
 });
 

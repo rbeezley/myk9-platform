@@ -22,6 +22,7 @@ export type EntryRow = {
   dog_id: string;
   handler_id: string;
   armband: string;
+  entry_status?: string;
   dog: { owner: Person | null; co_owner: Person | null };
   handler: Person | null;
 };
@@ -125,6 +126,13 @@ export function cappedEntriesTable(
         predicates.push(row => values.includes(row[column as keyof EntryRow]));
         return builder;
       }),
+      // Only the shape the push audience uses: `.not(column, 'in', '("a","b")')`.
+      not: vi.fn((column: string, _operator: string, list: string) => {
+        const values = list.replace(/[()"]/g, '').split(',');
+        predicates.push(row => !values.includes(String(row[column as keyof EntryRow])));
+        return builder;
+      }),
+      returns: vi.fn(() => builder),
       or: vi.fn((filter: string) => {
         orFilters.push(filter);
         predicates.push(parseOrFilter(filter));

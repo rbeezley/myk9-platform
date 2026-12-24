@@ -10,10 +10,14 @@ const mocks = vi.hoisted(() => ({
   panel: vi.fn(),
   query: vi.fn(),
   showRead: {} as { show?: null; isError: boolean; refetch: () => void },
+  online: { value: true },
 }));
 
 vi.mock('@/hooks/useFastShowDetails', () => ({
   useFastShowDetails: () => ({ show: { id: 'show-1' }, ...mocks.showRead }),
+}));
+vi.mock('@/hooks/guestServerRead', () => ({
+  useQueryOnlineStatus: () => mocks.online.value,
 }));
 vi.mock('@/hooks/queries/useReportData', () => ({
   useReportData: (options: unknown) => {
@@ -57,6 +61,7 @@ describe('BeforeTrialPacketCard', () => {
     mocks.panel.mockClear();
     mocks.query.mockClear();
     mocks.showRead = { isError: false, refetch: vi.fn() };
+    mocks.online.value = true;
   });
 
   it('lists the trials in order with their live classes and judges, and reads the whole show', () => {
@@ -85,7 +90,9 @@ describe('BeforeTrialPacketCard', () => {
     setData([trial('t1', '1', '2027-02-06'), trial('t2', '2', '2027-02-07')]);
     render(<BeforeTrialPacketCard showId="show-1" visible />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Open packet for Trial 2' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Open packet for Trial 2, Sun, Feb 7' })
+    );
 
     expect(await screen.findByRole('dialog')).toHaveTextContent('packet t2');
     expect(mocks.panel).toHaveBeenLastCalledWith(
@@ -100,7 +107,7 @@ describe('BeforeTrialPacketCard', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Close' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open packet for Trial 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Open packet for Trial 1,/ })).toBeInTheDocument();
   });
 
   it('says to add a trial only once the trials have loaded', () => {
@@ -143,8 +150,10 @@ describe('BeforeTrialPacketCard', () => {
   it('retries the show, not the report reads, while offline with no saved show', async () => {
     setData([], [], 'loading');
     mocks.showRead.show = null;
+    mocks.online.value = false;
     render(<BeforeTrialPacketCard showId="show-1" visible />);
 
+    expect(screen.getByRole('status')).toHaveTextContent('Reconnect, then try again.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.showRead.refetch).toHaveBeenCalled();
     expect(mocks.data.refetch).not.toHaveBeenCalled();

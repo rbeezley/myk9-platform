@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { lifecycleFor } from '@/features/show-map/cockpit/buildSecretaryCockpitSnapshot';
 import { formatCoverDate } from '@/features/show-map/cockpit/trialPacket/judgeCoverDate';
 import type { ReportDataState } from '@/hooks/queries/reportReadiness';
+import { useQueryOnlineStatus } from '@/hooks/guestServerRead';
 import { useReportData } from '@/hooks/queries/useReportData';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import type { DbClass, DbTrial } from '@/types/database-mappings';
@@ -69,7 +70,14 @@ export function BeforeTrialPacketCard({
   // With no show (failed, or paused offline) only the show can be retried: the report reads
   // wait on it, and asking them by hand would query with an empty show id.
   const retry = currentShow ? () => refetch() : refetchShow;
-  const readState: ReportDataState = showFailed ? 'error' : dataState;
+  // A show lookup paused offline never fails, and the report reads behind it just look busy.
+  const online = useQueryOnlineStatus();
+  const showState: ReportDataState | null = showFailed
+    ? 'error'
+    : !currentShow && !online
+      ? 'unavailable'
+      : null;
+  const readState = showState ?? dataState;
 
   if (rows.length === 0) {
     if (readState !== 'ready') {
@@ -121,7 +129,7 @@ export function BeforeTrialPacketCard({
               <Button
                 type="button"
                 className="min-h-11"
-                aria-label={`Open packet for ${label}`}
+                aria-label={`Open packet for ${[label, date].filter(Boolean).join(', ')}`}
                 onClick={() => setPicked(trial.id)}
               >
                 Open packet

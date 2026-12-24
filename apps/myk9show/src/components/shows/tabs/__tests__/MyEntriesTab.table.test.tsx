@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { MyEntriesTab } from '../MyEntriesTab';
 import { fromAny } from '@total-typescript/shoehorn';
@@ -10,10 +9,16 @@ vi.mock('@/components/shows/tabs/WhereToBe', () => ({
   WhereToBe: () => <div data-testid="where-to-be" />,
 }));
 vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
-  ShowDogEntries: ({ byDay, intro }: { byDay: React.ReactNode; intro: React.ReactNode }) => (
+  ShowDogEntries: ({
+    byDay,
+    notice,
+  }: {
+    byDay: (renderActions: () => null) => React.ReactNode;
+    notice: React.ReactNode;
+  }) => (
     <>
-      {intro}
-      {byDay}
+      {notice}
+      {byDay(() => null)}
     </>
   ),
 }));
@@ -31,37 +36,6 @@ describe('MyEntriesTab copy variants', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setupEntryStore();
-  });
-
-  it('uses singular "class" and "dog" for counts of 1', () => {
-    vi.mocked(useShowEntriesForUser).mockReturnValue({
-      dogGroups: [{ dogId: 'd1', dogName: 'Maggie', entries: [] }],
-      allEntries: [{}] as never,
-      scheduleEntries: [{}] as never,
-      totalClasses: 1,
-      scheduleDogCount: 1,
-      isLoading: false,
-      isError: false,
-    });
-    render(<MyEntriesTab showId="s1" />);
-    expect(screen.getByText(/1 scheduled run across 1 dog/)).toBeInTheDocument();
-  });
-
-  it('uses plural for counts > 1', () => {
-    vi.mocked(useShowEntriesForUser).mockReturnValue({
-      dogGroups: [
-        { dogId: 'd1', dogName: 'Maggie', entries: [] },
-        { dogId: 'd2', dogName: 'Daisy', entries: [] },
-      ],
-      allEntries: [{}, {}] as never,
-      scheduleEntries: [{}, {}] as never,
-      totalClasses: 4,
-      scheduleDogCount: 2,
-      isLoading: false,
-      isError: false,
-    });
-    render(<MyEntriesTab showId="s1" />);
-    expect(screen.getByText(/4 scheduled runs across 2 dogs/)).toBeInTheDocument();
   });
 
   it('passes the route canonical entry source through to the tab hook', () => {

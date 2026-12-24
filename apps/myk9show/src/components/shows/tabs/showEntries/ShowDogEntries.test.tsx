@@ -1,16 +1,18 @@
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fromPartial } from '@total-typescript/shoehorn';
 import { render } from '@/test/utils/testUtils';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import { groupEntriesByOrder } from '@/pages/MyEntriesPage/modules/groupEntriesByOrder';
 import type { EntryClass, MyEntry } from '@/pages/MyEntriesPage/modules/my-entries-types';
-import { withFixtureKind } from '@/test/fixtures/entryClassKind';
 
 const mocks = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   judges: {} as Record<string, string>,
+  revealed: null as unknown,
+  dialogs: {} as Record<string, unknown>,
+  dayRow: 'a',
 }));
 
 vi.mock('@/pages/MyEntriesPage/modules/useMyShowsEntries', async () => {
@@ -32,7 +34,14 @@ vi.mock('@/features/at-show/usePaperClaims', () => ({
   usePaperClaims: () => ({ paperClassIds: new Set<string>() }),
 }));
 vi.mock('@/pages/MyEntriesPage/modules/MyEntriesDialogs', () => ({
-  MyEntriesDialogGroup: () => null,
+  MyEntriesDialogGroup: (props: Record<string, unknown>) => {
+    mocks.revealed = props.resultRevealModel;
+    // What is open, without the handlers.
+    mocks.dialogs = Object.fromEntries(
+      Object.entries(props).filter(([key]) => /Dialog$/.test(key))
+    );
+    return null;
+  },
 }));
 
 import {
@@ -40,56 +49,10 @@ import {
   toSubmittedEntryProjectionRow,
 } from '@/features/exhibitor-entry/submittedEntryProjection';
 import { queryKeys } from '@/lib/queryClient';
+import { MY_SHOWS_LIST_HEADING_ID } from '@/pages/MyEntriesPage/modules/dogCardAnchor';
 import { ShowDogEntries } from './ShowDogEntries';
 import { useShowDogData } from './useShowDogData';
-
-const SATURDAY = new Date('2030-10-26T00:00:00');
-
-function makeClass(id: string, overrides: Partial<EntryClass> = {}): EntryClass {
-  return withFixtureKind({
-    id,
-    entryStatus: EntryStatus.ACCEPTED,
-    classId: `class-${id}`,
-    name: `Class ${id}`,
-    number: '101',
-    fee: 25,
-    status: 'entered',
-    trialDate: SATURDAY,
-    trialNumber: '1',
-    trialTimezone: 'America/Chicago',
-    paymentStatus: PaymentStatus.PAID_ONLINE,
-    paymentMethod: 'online',
-    ...overrides,
-  } as EntryClass);
-}
-
-function makeEntry(
-  id: string,
-  dogName: string,
-  classes: EntryClass[],
-  overrides: Partial<MyEntry> = {}
-): MyEntry {
-  return fromPartial<MyEntry>({
-    id,
-    registrationId: `r-${id}`,
-    showId: 'show-1',
-    showName: 'Heartland Classic',
-    showDate: SATURDAY,
-    showEndDate: SATURDAY,
-    location: { venue: 'Expo Hall', city: 'Tulsa', state: 'OK' },
-    dogName,
-    dogId: `dog-${dogName}`,
-    armband: '10',
-    classes,
-    dogs: [],
-    totalFee: 25,
-    entryStatus: EntryStatus.ACCEPTED,
-    paymentStatus: PaymentStatus.PAID_ONLINE,
-    submittedAt: new Date('2030-09-01'),
-    lastUpdated: new Date('2030-09-02'),
-    ...overrides,
-  });
-}
+import { makeClass, makeEntry } from '@/test/fixtures/showDogEntries';
 
 function setData(entries: MyEntry[], overrides: Record<string, unknown> = {}) {
   mocks.data = {
@@ -113,7 +76,12 @@ function dogsView(movedUpFrom: ReadonlyMap<string, string>, pageRevision = 'firs
   return (
     <ShowDogEntries
       showId="show-1"
-      byDay={<p>day view</p>}
+      byDay={renderActions => (
+        <>
+          <p>day view</p>
+          {renderActions(mocks.dayRow)}
+        </>
+      )}
       movedUpFromByEntryId={movedUpFrom}
       pageRevision={pageRevision}
     />
@@ -128,6 +96,8 @@ describe('ShowDogEntries', () => {
     vi.setSystemTime(new Date('2030-10-01T12:00:00Z'));
     localStorage.clear();
     mocks.judges = {};
+    mocks.revealed = null;
+    mocks.dayRow = 'a';
   });
 
   afterEach(() => {
@@ -151,6 +121,194 @@ describe('ShowDogEntries', () => {
     expect(within(card('Maggie')).queryByText('Class b')).not.toBeInTheDocument();
     expect(within(card('Daisy')).getByText('11')).toBeInTheDocument();
     expect(screen.queryByText('Rex')).not.toBeInTheDocument();
+  });
+
+  it('offers a By day row the same actions as its By dog row', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    setData([makeEntry('e1', 'Maggie', [makeClass('a')])]);
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: /^Class a, Maggie.*open actions$/ }));
+    const names = () =>
+      within(screen.getByRole('dialog'))
+        .getAllByRole('button')
+        .map(button => button.getAttribute('aria-label') ?? button.textContent);
+    const byDog = names();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'By day' }));
+    expect(screen.getByText('day view')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Class a, Maggie.*open actions$/ }));
+    expect(names()).toEqual(byDog);
+    expect(byDog).toContain('Payment and receipt');
+  });
+
+  it.each(['By dog', 'By day'])('checks in the class and dog of the row tapped, %s', async view => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.setSystemTime(new Date('2030-10-26T12:00:00Z'));
+    mocks.dayRow = 'b';
+    const updateEntryCheckIn = vi.fn().mockResolvedValue(undefined);
+    setData(
+      [makeEntry('e1', 'Maggie', [makeClass('a')]), makeEntry('e2', 'Daisy', [makeClass('b')])],
+      { updateEntryCheckIn }
+    );
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: view }));
+    await user.click(screen.getByRole('button', { name: /^Check in Daisy for Class b, / }));
+    expect(updateEntryCheckIn).toHaveBeenCalledTimes(1);
+    expect(updateEntryCheckIn).toHaveBeenCalledWith('e2', 'b', 'checked-in');
+  });
+
+  it.each(['By dog', 'By day'])('opens the result card of the row tapped, %s', async view => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    mocks.dayRow = 'b';
+    const scored = {
+      isScored: true,
+      resultStatus: 'qualified',
+      searchTimeSeconds: 38.5,
+      resultsReleasedAt: '2030-10-01T00:00:00Z',
+    } as Partial<EntryClass>;
+    setData([
+      makeEntry('e1', 'Maggie', [makeClass('a', scored)]),
+      makeEntry('e2', 'Daisy', [makeClass('b', scored)]),
+    ]);
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: view }));
+    const scope = view === 'By dog' ? within(card('Daisy')) : screen;
+    await user.click(scope.getByRole('button', { name: /result/i }));
+    expect(mocks.revealed).toMatchObject({ dogName: 'Daisy' });
+  });
+
+  // Each action is checked against what it must do, so a fault shared by both views fails too.
+  // Only the named fields: a whole order is too deep to print when it is the wrong one.
+  type Opened = {
+    open: boolean;
+    moneyKind?: string;
+    entry?: { id: string; dogName: string; classes: Array<{ id: string }> };
+    classEntry?: { id: string };
+    target?: { classId: string; dogName: string; showId: string };
+  };
+  const dialog = (name: string) => mocks.dialogs[name] as Opened;
+  const order = (name: string) => {
+    const { open, entry, moneyKind, classEntry } = dialog(name);
+    return {
+      open,
+      entry: entry && `${entry.id} ${entry.dogName}`,
+      classes: classEntry?.id ?? entry?.classes.map(one => one.id).join(),
+      moneyKind,
+    };
+  };
+  const SHEET_ACTIONS: Array<[string, RegExp[], () => void]> = [
+    [
+      'change check-in',
+      [/^Change check-in for Daisy/],
+      () =>
+        expect(order('checkInDialog')).toMatchObject({
+          open: true,
+          entry: 'e2 Daisy',
+          classes: 'b',
+        }),
+    ],
+    [
+      'payment and receipt',
+      [/^Payment and receipt$/],
+      () =>
+        expect(order('receiptDialog')).toMatchObject({
+          open: true,
+          entry: 'e2 Daisy',
+          moneyKind: 'settled',
+        }),
+    ],
+    [
+      'requirements',
+      [/^Requirements for Class b$/],
+      () => expect(screen.getByRole('dialog')).toHaveTextContent(/Class bRequirements/),
+    ],
+    [
+      'change who handles',
+      [/^Change or leave this class: Daisy/, /Change who handles Daisy/],
+      () =>
+        expect(order('editDialog')).toMatchObject({ open: true, entry: 'b Daisy', classes: 'b' }),
+    ],
+    [
+      'take the dog out',
+      [/^Change or leave this class: Daisy/, /Pull or withdraw Daisy/],
+      () => {
+        expect(dialog('leaveClassDialog').open).toBe(true);
+        expect(dialog('leaveClassDialog').target).toMatchObject({
+          classId: 'b',
+          dogName: 'Daisy',
+          showId: 'show-1',
+        });
+      },
+    ],
+  ];
+
+  describe.each(['By dog', 'By day'])('the class sheet, %s', view => {
+    it.each(SHEET_ACTIONS)('%s', async (name, steps, check) => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      vi.setSystemTime(new Date('2030-10-26T12:00:00Z'));
+      mocks.dayRow = 'b';
+      setData([
+        makeEntry('e1', 'Maggie', [makeClass('a')]),
+        makeEntry('e2', 'Daisy', [makeClass('b', { checkInStatus: 'checked-in' })]),
+      ]);
+      renderDogs();
+
+      await user.click(screen.getByRole('button', { name: view }));
+      expect(mocks.dialogs, name).not.toHaveProperty('receiptDialog.open', true);
+      await user.click(screen.getByRole('button', { name: /^Class b, Daisy.*open actions$/ }));
+      for (const step of steps) {
+        await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: step }));
+      }
+      check();
+    });
+  });
+
+  it.each(['By dog', 'By day'])('reads again from the retry button, %s', async view => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const refreshEntries = vi.fn().mockResolvedValue(undefined);
+    setData([makeEntry('e1', 'Maggie', [makeClass('a')])], { isError: true, refreshEntries });
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: view }));
+    await user.click(screen.getByRole('button', { name: /try again/i }));
+    expect(refreshEntries).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the schedule and offers a retry under By day when the account read fails', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    setData([], { isError: true });
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: 'By day' }));
+    expect(screen.getByText('day view')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+  });
+
+  it('has somewhere for focus to land after the last class is left', () => {
+    setData([makeEntry('e1', 'Maggie', [makeClass('a')])]);
+    renderDogs();
+
+    const fallback = document.getElementById(MY_SHOWS_LIST_HEADING_ID)!;
+    fallback.focus();
+    expect(fallback).toHaveFocus();
+  });
+
+  it('leaves a moved class out of the By day actions too', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    setData([
+      makeEntry('e1', 'Maggie', [
+        makeClass('a', { status: 'moved', entryStatusKind: 'moved' }),
+        makeClass('new'),
+      ]),
+    ]);
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: 'By day' }));
+    expect(screen.queryByRole('button', { name: /open actions$/ })).not.toBeInTheDocument();
   });
 
   it('drops the old row of a moved dog, as the tab badge does', () => {

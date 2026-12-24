@@ -335,6 +335,26 @@ describe('NotificationSettings', () => {
     expect(screen.getByRole('checkbox', { name: /Text me when my dog/i })).not.toBeChecked();
   });
 
+  it('takes a code already texted without sending another', async () => {
+    render(<NotificationSettings />);
+    fireEvent.change(await screen.findByLabelText(/mobile number/i), {
+      target: { value: '(210) 555-0142' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Text me when my dog is close/i }));
+    fireEvent.click(screen.getByRole('button', { name: /i already have a code/i }));
+    fireEvent.change(screen.getByLabelText(/6-digit code/i), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: /turn on text alerts/i }));
+
+    await waitFor(() =>
+      expect(mockConfirmSmsCode).toHaveBeenCalledWith(
+        '(210) 555-0142',
+        'account-settings',
+        '123456'
+      )
+    );
+    expect(mockRequestSmsCode).not.toHaveBeenCalled();
+  });
+
   it('rejects an unresolvable number before the opt-in request', async () => {
     render(<NotificationSettings />);
     fireEvent.change(await screen.findByLabelText(/mobile number/i), {

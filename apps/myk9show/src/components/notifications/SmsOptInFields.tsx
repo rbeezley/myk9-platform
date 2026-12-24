@@ -77,15 +77,28 @@ export function SmsOptInFields({
             />
             <span>{SMS_CONSENT_TEXT}</span>
           </label>
-          <Button
-            type="button"
-            size="sm"
-            className="min-h-11"
-            disabled={disabled}
-            onClick={requestCode}
-          >
-            Text me a code
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              className="min-h-11"
+              disabled={disabled}
+              onClick={requestCode}
+            >
+              Text me a code
+            </Button>
+            {/* A reload loses this step; a code already texted is still good. */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-11"
+              disabled={disabled || !consentChecked || !phone}
+              onClick={() => setCodeSentFor(phone)}
+            >
+              I already have a code
+            </Button>
+          </div>
         </div>
       )}
 
@@ -94,7 +107,7 @@ export function SmsOptInFields({
           <div className="space-y-1">
             <Label htmlFor="sms-code">6-digit code</Label>
             <p className="text-xs text-muted-foreground" role="status">
-              We texted a code to this number. It works for 10 minutes.
+              Enter the code we texted to this number. It works for 10 minutes.
             </p>
             <Input
               id="sms-code"

@@ -2,13 +2,15 @@ import { ChevronDown } from 'lucide-react';
 import { formatRingLabel } from '@/utils/ringLabel';
 import { shortDogNames } from './dogNames';
 import { ScheduleClassRow } from './ScheduleClassRow';
-import { levelLabel, type ScheduleElement } from './scheduleModel';
+import type { ScheduleElement } from './scheduleModel';
+import type { ScheduleNames } from './scheduleNames';
 import type { JudgePlacement } from '@/features/_shared/judgePlacement';
 
 interface ScheduleElementCardProps {
   showId: string;
   element: ScheduleElement;
   judges: JudgePlacement;
+  names: ScheduleNames;
   dogNamesByClassId: ReadonlyMap<string, readonly string[]>;
   defaultOpen: boolean;
 }
@@ -17,6 +19,7 @@ export function ScheduleElementCard({
   showId,
   element,
   judges,
+  names,
   dogNamesByClassId,
   defaultOpen,
 }: ScheduleElementCardProps) {
@@ -58,7 +61,7 @@ export function ScheduleElementCard({
               key={cls.id}
               showId={showId}
               cls={cls}
-              title={levelLabel(cls)}
+              title={names.level(cls)}
               details={[
                 !element.ring && cls.ring ? formatRingLabel(cls.ring) : null,
                 judge?.onRow ? judge.text : null,

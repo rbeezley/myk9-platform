@@ -18,10 +18,9 @@ import {
   dayLabel,
   defaultDayIndex,
   judgeOfClass,
-  levelLabel,
   searchClasses,
-  trialName,
 } from './scheduleModel';
+import { scheduleNames } from './scheduleNames';
 import { scheduleStatusText } from './scheduleStatus';
 
 const CLASS_NOUN = ['class', 'classes'] as const;
@@ -54,15 +53,16 @@ export function ScheduleList({
     [classes, mine]
   );
   const days = useMemo(() => buildSchedule(shown, classes), [shown, classes]);
+  const names = useMemo(() => scheduleNames(classes), [classes]);
   const matches = useMemo(
     () =>
       query.trim()
-        ? searchClasses(shown, query).sort(
+        ? searchClasses(shown, query, names).sort(
             (a, b) =>
               (a.trialDate ?? '').localeCompare(b.trialDate ?? '') || compareScheduleClasses(a, b)
           )
         : null,
-    [shown, query]
+    [shown, query, names]
   );
 
   const today = calendarDayInZone(new Date(), classes[0]?.trialTimezone || 'America/Chicago');
@@ -85,16 +85,30 @@ export function ScheduleList({
   };
   usePageExportAction({ id: 'classes', enabled: exported.length > 0, run: exportClasses });
 
+  const trialDetails = (
+    <Link
+      to={{ search, hash: '#trials' }}
+      replace
+      className="ml-auto inline-flex min-h-11 items-center text-sm font-semibold text-primary"
+    >
+      Trial details
+      <ChevronRight aria-hidden="true" className="h-4 w-4" />
+    </Link>
+  );
+
   if (classes.length === 0) {
     return (
-      <ListEmptyState
-        icon={Search}
-        noun={CLASS_NOUN}
-        filtered={false}
-        onShowAll={() => setQuery('')}
-        description="Classes for this show haven't been set up yet."
-        action={null}
-      />
+      <div className="flex flex-col">
+        {trialDetails}
+        <ListEmptyState
+          icon={Search}
+          noun={CLASS_NOUN}
+          filtered={false}
+          onShowAll={() => setQuery('')}
+          description="Classes for this show haven't been set up yet."
+          action={null}
+        />
+      </div>
     );
   }
 
@@ -114,6 +128,7 @@ export function ScheduleList({
           </label>
         )}
         <GuestExportButton enabled={exported.length > 0} onExport={exportClasses} />
+        {trialDetails}
       </div>
 
       {matches ? (
@@ -130,10 +145,10 @@ export function ScheduleList({
                     key={cls.id}
                     showId={showId}
                     cls={cls}
-                    title={`${cls.element} ${levelLabel(cls)}`}
+                    title={`${cls.element} ${names.level(cls)}`}
                     details={[
                       dayLabel((cls.trialDate ?? '').slice(0, 10)),
-                      trialName(cls),
+                      names.trial(cls),
                       formatRingLabel(cls.ring),
                       judge ? `Judge ${judge.name}` : null,
                     ]}
@@ -170,19 +185,9 @@ export function ScheduleList({
               />
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground">
-              {[day.label, trial.label, trial.judges.trialLine].filter(Boolean).join(' · ')}
-            </p>
-            <Link
-              to={{ search, hash: '#trials' }}
-              replace
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-primary"
-            >
-              Trial details
-              <ChevronRight aria-hidden="true" className="h-4 w-4" />
-            </Link>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            {[day.label, trial.label, trial.judges.trialLine].filter(Boolean).join(' · ')}
+          </p>
           {trial.elements.map((element, index) => (
             <ScheduleElementCard
               // Another trial starts with its own cards, not the last one's open and shut.
@@ -190,6 +195,7 @@ export function ScheduleList({
               showId={showId}
               element={element}
               judges={trial.judges}
+              names={names}
               dogNamesByClassId={dogNamesByClassId}
               defaultOpen={index < 2}
             />

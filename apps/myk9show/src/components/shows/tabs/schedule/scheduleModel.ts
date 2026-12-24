@@ -2,18 +2,24 @@
  * MYK9-3463: the exhibitor schedule as the page reads it: day, then trial, then element, with the
  * search over the whole show. Pure, so the list, the search and the export cannot disagree.
  */
-import { compareClockTimes, formatTrialLabel } from '@myk9/core';
-import { shouldShowSection } from '@/components/classes/ClassDetailsMain.helpers';
+import { compareClockTimes } from '@myk9/core';
 import {
   placeJudges,
   type ClassJudge,
   type JudgePlacement,
 } from '@/features/_shared/judgePlacement';
 import { formatEntryDate } from '@/lib/format/dates';
-import { buildFullClassLabel } from '@/features/_shared/classLabel';
-import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
+import {
+  isUnsetJudgeName,
+  judgeNameOrUnsetLabel,
+  UNSET_JUDGE_LABEL,
+  UNSET_JUDGE_STORED_TEXT,
+} from '@/utils/classJudgeDisplay';
+import { formatRingLabel } from '@/utils/ringLabel';
 import { compareLevels } from '@/utils/schedule-summary';
-import type { ClassInfo } from '../classInfo';
+import { classTrialLabel, type ClassInfo } from '../classInfo';
+import { scheduleNames, type ScheduleNames } from './scheduleNames';
+import { scheduleStatusText } from './scheduleStatus';
 
 export interface ScheduleElement {
   element: string;
@@ -38,22 +44,9 @@ export interface ScheduleDay {
   trials: ScheduleTrial[];
 }
 
-/** "Novice A": the level and, when the class has one, its section. */
-export function levelLabel(cls: ClassInfo): string {
-  return buildFullClassLabel(
-    { level: cls.level, section: shouldShowSection(cls) ? cls.section : '' },
-    '',
-    cls.level
-  );
-}
-
 export function dayLabel(date: string): string {
   // "Sat, Dec 26": the year is on the page header already.
   return date ? formatEntryDate(date).replace(/, \d{4}$/, '') : 'Date to be announced';
-}
-
-export function trialName(cls: ClassInfo): string {
-  return formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber });
 }
 
 export function judgeOfClass(cls: ClassInfo | undefined): ClassJudge | null {
@@ -111,6 +104,7 @@ export function buildSchedule(
   judgeSource: readonly ClassInfo[] = classes
 ): ScheduleDay[] {
   const byId = new Map(judgeSource.map(c => [c.id, c]));
+  const names = scheduleNames(judgeSource);
   const allByTrial = groupBy(judgeSource, c => c.trialId);
 
   return [...groupBy(classes, c => (c.trialDate ?? '').slice(0, 10))]
@@ -122,7 +116,7 @@ export function buildSchedule(
       trials: [...groupBy(dayClasses, c => c.trialId)]
         .map(([id, trialClasses]) => ({
           id,
-          label: trialName(trialClasses[0]!),
+          label: names.trial(trialClasses[0]!),
           number: trialClasses[0]!.trialNumber ?? '',
           elements: buildElements(trialClasses),
           judges: placeJudges(
@@ -142,13 +136,38 @@ export function defaultDayIndex(days: readonly ScheduleDay[], today: string): nu
   return index >= 0 ? index : Math.max(days.length - 1, 0);
 }
 
-/** Every word typed must be found somewhere in the class: element, level, section or judge. */
-export function searchClasses(classes: readonly ClassInfo[], query: string): ClassInfo[] {
+/**
+ * Every word typed must be found somewhere in what the row and its headings say: element, level,
+ * class name, trial, time, status, entries, ring and judge (or that none is announced).
+ */
+export function searchClasses(
+  classes: readonly ClassInfo[],
+  query: string,
+  names: ScheduleNames = scheduleNames(classes)
+): ClassInfo[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...classes];
   return classes.filter(cls => {
-    const judge = judgeOfClass(cls)?.name ?? '';
-    const text = `${cls.element} ${cls.level} ${cls.section} ${judge}`.toLowerCase();
+    const judge =
+      judgeOfClass(cls)?.name ??
+      `${judgeNameOrUnsetLabel(cls.judgeName, { compact: true })} ${UNSET_JUDGE_LABEL} ${UNSET_JUDGE_STORED_TEXT}`;
+    const text = [
+      cls.element,
+      names.level(cls),
+      cls.section,
+      cls.className,
+      cls.name,
+      names.trial(cls),
+      classTrialLabel(cls),
+      cls.time,
+      scheduleStatusText(cls),
+      cls.entryCount == null ? 'entries unavailable' : `${cls.entryCount} entries`,
+      cls.userHasEntry ? 'my entry' : '',
+      formatRingLabel(cls.ring),
+      judge,
+    ]
+      .join(' ')
+      .toLowerCase();
     return words.every(word => text.includes(word));
   });
 }

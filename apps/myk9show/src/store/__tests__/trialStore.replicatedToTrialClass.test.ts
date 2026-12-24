@@ -201,3 +201,9 @@ describe('replicatedToTrialClass — resultsReleasedAt carry (MYK9-1288)', () =>
     expect(replicatedToTrialClass(makeReplicated({})).resultsReleasedAt).toBeNull();
   });
 });
+
+describe('the ring survives the replication round trip (MYK9-3463)', () => {
+  it.each(['Ring 2', null])('keeps a ring of %s', ring => {
+    expect(replicatedToTrialClass({ ...makeReplicated({}), ring }).ring).toBe(ring);
+  });
+});

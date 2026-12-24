@@ -168,3 +168,18 @@ describe('buildPublicTrialStats', () => {
     expect(stats['trial-1'].entryCount).toBeNull();
   });
 });
+
+describe('buildPublicShowClasses ring (MYK9-3463)', () => {
+  it.each([
+    ['Ring 2', 'Ring 2'],
+    [null, null],
+  ])('carries a ring of %s', (ring, expected) => {
+    const [trial] = [{ id: 'trial-1', trialDate: '2026-10-10' }] as never[];
+    const [cls] = buildPublicShowClasses(
+      [trial!],
+      [{ trialId: 'trial-1', rows: [makeClassRow({ ring })] }],
+      []
+    );
+    expect(cls!.ring).toBe(expected);
+  });
+});

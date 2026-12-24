@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClassInfo } from '../../classInfo';
 import { shortDogNames } from '../dogNames';
+import { scheduleNames } from '../scheduleNames';
 import { buildSchedule, defaultDayIndex, searchClasses } from '../scheduleModel';
 import { scheduleFixture } from './scheduleFixture';
 
@@ -92,5 +93,52 @@ describe('shortDogNames', () => {
       '+2',
     ]);
     expect(shortDogNames(['Willow'])).toEqual(['Willow']);
+  });
+});
+
+describe('search covers what a row says (MYK9-3463)', () => {
+  const [base] = scheduleFixture() as [ClassInfo];
+  const cls: ClassInfo = {
+    ...base,
+    name: 'Interior Master Preliminary',
+    className: 'Interior Master Preliminary',
+    judgeName: '',
+    status: 'Completed',
+    time: '9:00 AM',
+    userHasEntry: true,
+    trialName: 'Saturday',
+    trialNumber: '1',
+  };
+
+  it.each([
+    'completed',
+    '9:00 AM',
+    'TBD',
+    'to be announced',
+    'preliminary',
+    'saturday',
+    '4 entries',
+    'my entry',
+  ])('finds a class by "%s"', query => {
+    expect(searchClasses([cls], query)).toHaveLength(1);
+  });
+});
+
+describe('scheduleNames', () => {
+  const [base] = scheduleFixture() as [ClassInfo];
+
+  it('tells apart two classes of one trial that would read the same', () => {
+    const plain = { ...base, id: 'a', className: 'Interior Master' };
+    const other = { ...base, id: 'b', className: 'Interior Master Preliminary' };
+    const names = scheduleNames([plain, other]);
+    expect(names.level(other)).toBe('Master Preliminary');
+    expect(names.level(plain)).toBe('Master');
+  });
+
+  it('tells apart two trials that share a name', () => {
+    const one = { ...base, trialId: 't1', trialName: 'Saturday', trialNumber: '1' };
+    const two = { ...base, trialId: 't2', trialName: 'Saturday', trialNumber: '2' };
+    const names = scheduleNames([one, two]);
+    expect(names.trial(one)).not.toBe(names.trial(two));
   });
 });

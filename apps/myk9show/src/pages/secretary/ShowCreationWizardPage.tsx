@@ -16,6 +16,7 @@ import { DiscardChangesDialog } from '@/components/panels/edit/DiscardChangesDia
 import { notifications } from '@/lib/notifications';
 import { useWizardStore } from '@/store/wizardStore';
 import { useWizardDraftRead } from '@/store/wizardDraftRead';
+import { useOwnedWizardDraft } from './ShowCreationWizard/useOwnedWizardDraft';
 import { useTrialStore } from '@/store/trialStore';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import { useUserStore } from '@/store/userStore';
@@ -663,13 +664,14 @@ const ShowCreationWizardPage: React.FC = () => {
   // An Add trials / Add classes visit sets the new-show draft aside and leaves its own draft
   // in memory when it ends. Add Show puts the new-show draft back BEFORE anything renders, so
   // no step ever mounts (or auto-fills) over an existing show's fields (MYK9-1794).
+  const ownsDraft = useOwnedWizardDraft();
   const mustRestoreNewShowDraft = useWizardStore(
     state => target === undefined && state.parkedCreateDraft !== null
   );
   useLayoutEffect(() => {
     if (mustRestoreNewShowDraft) useWizardStore.getState().endEditVisit();
   }, [mustRestoreNewShowDraft]);
-  if (mustRestoreNewShowDraft) return null;
+  if (!ownsDraft || mustRestoreNewShowDraft) return null;
   return (
     <ShowCreationWizardPageContent key={target ? `${target.mode}:${target.showId}` : 'create'} />
   );

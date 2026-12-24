@@ -3,7 +3,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import type { WaitListEntry } from '@/types/waitlist-types';
 import { WAITLIST_CARD_PAUSED_MESSAGE } from '@/features/payments/cardPausedCopy';
-import { WaitListSection } from './WaitListSection';
+import { WaitlistPlaces } from './WaitlistPlaces';
 import { NeedsAttentionSection } from './NeedsAttentionSection';
 import { useWaitlistActions } from './useWaitlistActions';
 
@@ -93,7 +93,8 @@ function Harness({
         waitlistEntries={entries}
         waitlistActions={actions}
       />
-      <WaitListSection entries={entries} isLoading={isLoading} actions={actions} />
+      {/* A reload unmounts the places, as the page's skeleton does. */}
+      {!isLoading && <WaitlistPlaces places={entries} actions={actions} />}
     </div>
   );
 }
@@ -135,11 +136,10 @@ describe('Wait-list offers: pay and decline in Needs your attention (MYK9-3294)'
     expect(within(item).getByText(/Spot offered: Scout/)).not.toHaveClass('truncate');
     const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
     expect(within(place).getByText('Scout')).not.toHaveClass('truncate');
-    // The place still identifies the offer in full on its own.
-    expect(within(place).getByText('Novice Agility')).toBeInTheDocument();
-    expect(within(place).getByText(/Fall Trial/)).toHaveTextContent(
-      'Fall Trial · Sat, Jul 18, 2026'
-    );
+    // The place sits in its show's row, so it names the class and the day, not the show.
+    expect(place).toHaveTextContent('Scout: Novice Agility');
+    expect(within(place).getByText('Sat, Jul 18, 2026')).toBeInTheDocument();
+    expect(place).not.toHaveTextContent('Fall Trial');
     expect(item).toHaveTextContent('Fall Trial · Sat, Jul 18, 2026');
     expect(item).toHaveTextContent('You will see the total, with any online fees, before you pay.');
   });
@@ -148,7 +148,7 @@ describe('Wait-list offers: pay and decline in Needs your attention (MYK9-3294)'
     renderSection();
     expect(within(attentionOffer('scout')).getByText(/^Fall Trial$/)).toBeInTheDocument();
     const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
-    expect(within(place).getByText(/Fall Trial/)).toHaveTextContent(/^Fall Trial$/);
+    expect(place).toHaveTextContent(/^Scout: Novice AgilityClaim by /);
   });
 
   it('puts the one payment button and Decline in Needs your attention, none on the place', () => {
@@ -577,12 +577,37 @@ describe('Wait-list offer deadline as a clock time (MYK9-1002)', () => {
   });
 });
 
-describe('WaitListSection withdrawn offer (MYK9-1001)', () => {
+describe('Wait-list place, withdrawn offer (MYK9-1001)', () => {
   it('says the club withdrew the offer, never that the exhibitor declined it', () => {
     renderSection({ entries: [{ ...ACTIVE_OFFER, status: 'withdrawn' }] });
 
     expect(screen.getByText(/The club withdrew this offer/)).toBeInTheDocument();
     expect(screen.queryByText('You declined this spot.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /pay/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('A waiting place (MYK9-3433 step 5)', () => {
+  const WAITING: WaitListEntry = {
+    ...ACTIVE_OFFER,
+    status: 'waiting',
+    position: 3,
+    offeredAt: null,
+    offerExpiresAt: null,
+    promotedEntryId: null,
+  };
+
+  it('says the place in line and the class, and asks before leaving', () => {
+    const withdraw = mutation();
+    renderSection({ entries: [WAITING], withdraw });
+
+    const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
+    expect(place).toHaveTextContent('Scout: #3 on the waitlist for Novice Agility');
+    fireEvent.click(
+      within(place).getByRole('button', { name: 'Leave the waitlist for Scout, Novice Agility' })
+    );
+    expect(withdraw.mutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave waitlist' }));
+    expect(withdraw.mutate).toHaveBeenCalledWith('offer-1');
   });
 });

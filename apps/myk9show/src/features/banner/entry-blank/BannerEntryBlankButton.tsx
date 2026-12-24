@@ -5,8 +5,6 @@ import {
 } from '@/features/heritage/entry-blank/buildEntryBlankProps';
 
 interface Props extends BuildEntryBlankOptions {
-  /** Per-club flag color hex from show.brand_color. */
-  brandColor?: string | null;
   label?: string;
   filename?: string;
   className?: string;
@@ -15,10 +13,9 @@ interface Props extends BuildEntryBlankOptions {
 /**
  * Banner-styled entry-blank PDF download button. Reuses Heritage's
  * `buildEntryBlankProps` data builder; only the rendered document carries
- * the Banner visual register + per-club flag color.
+ * the Banner visual register + the accent color.
  */
 export function BannerEntryBlankButton({
-  brandColor,
   label = 'Download Entry Blank',
   filename,
   className,
@@ -38,7 +35,7 @@ export function BannerEntryBlankButton({
         import('./BannerEntryBlankDocument').then(m => m.BannerEntryBlankDocument)
       }
       dog={props.dog}
-      documentProps={{ ...props, brandColor }}
+      documentProps={props}
       fileName={pdfFilename}
       label={label}
       className={className}

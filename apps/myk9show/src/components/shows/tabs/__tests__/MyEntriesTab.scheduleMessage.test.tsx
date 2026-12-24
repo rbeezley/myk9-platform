@@ -6,10 +6,16 @@ import type { EnrichedShowEntry } from '@/hooks/useShowEntriesForUser';
 import { MyEntriesTab } from '../MyEntriesTab';
 
 vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
-  ShowDogEntries: ({ byDay, intro }: { byDay: React.ReactNode; intro: React.ReactNode }) => (
+  ShowDogEntries: ({
+    byDay,
+    notice,
+  }: {
+    byDay: (renderActions: () => null) => React.ReactNode;
+    notice: React.ReactNode;
+  }) => (
     <>
-      {intro}
-      {byDay}
+      {notice}
+      {byDay(() => null)}
     </>
   ),
 }));

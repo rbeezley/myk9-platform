@@ -60,9 +60,8 @@ export function OnTheDaySection({
                   style={{
                     fontFamily: BANNER_BODY_FAMILY,
                     fontWeight: 500,
-                    fontSize: 10,
-                    letterSpacing: '0.28em',
-                    textTransform: 'uppercase',
+                    fontSize: 14,
+                    letterSpacing: '0.01em',
                     color: bannerColors.mute,
                     marginBottom: 6,
                   }}

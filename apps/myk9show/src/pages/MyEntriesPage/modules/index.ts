@@ -58,4 +58,3 @@ export {
   MyEntriesDialogGroup,
 } from './MyEntriesDialogs';
 export { LeaveClassDialog } from './LeaveClassDialog';
-export { WaitListSection } from './WaitListSection';

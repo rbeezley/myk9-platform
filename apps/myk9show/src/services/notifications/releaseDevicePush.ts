@@ -67,16 +67,47 @@ export async function deleteDevicePushRow(): Promise<void> {
   await bounded(() => supabase.from('push_subscriptions').delete().eq('endpoint', endpoint));
 }
 
-/** Unsubscribes the browser once no account is signed in. Never throws. */
-export async function dropSignedOutDevicePush(): Promise<void> {
-  if (hasStoredAccount() || !(await deviceEndpoint())) return;
+/** Popups already on screen carry the signed-out person's text (MYK9-3545). */
+async function closeShownNotices(): Promise<void> {
+  if (!isPushSupported()) return;
+  await bounded(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const notices = await registration?.getNotifications();
+    notices?.forEach(notice => notice.close());
+  });
+}
+
+async function releaseBrowserPush(): Promise<void> {
+  await closeShownNotices();
+  if (!(await deviceEndpoint())) return;
   // Asked again: someone may have signed in while the browser was answering.
   if (hasStoredAccount()) return;
   await bounded(unsubscribeFromPush);
+  // Again: a push can land while the browser is still subscribed.
+  if (!hasStoredAccount()) await closeShownNotices();
   try {
     useNotificationStore.getState().updatePreferences({ pushEnabled: false });
   } catch (error) {
     // Full storage must not stop a sign-out.
     console.error('Could not save the push preference:', error);
   }
+}
+
+let releasing: Promise<void> | undefined;
+
+/** Resolves once a release that is already running has finished. */
+export function whenDevicePushReleased(): Promise<void> {
+  return releasing ?? Promise.resolve();
+}
+
+/**
+ * Unsubscribes the browser once no account is signed in. Never throws. Sign-out
+ * and the auth listeners all ask at once, so overlapping callers share one run.
+ */
+export function dropSignedOutDevicePush(): Promise<void> {
+  if (hasStoredAccount()) return Promise.resolve();
+  releasing ??= releaseBrowserPush().finally(() => {
+    releasing = undefined;
+  });
+  return releasing;
 }

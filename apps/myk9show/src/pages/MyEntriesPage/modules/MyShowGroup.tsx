@@ -105,11 +105,8 @@ export interface MyShowGroupProps {
   /** Re-read the entries after a class change request is sent or taken back. */
   onClassChanged?: (() => void | Promise<void>) | undefined;
   onResultRevealClick?: ((model: ResultCardModel) => void) | undefined;
-  /**
-   * An upcoming show on My Shows renders as a row that opens in place (MYK9-3433 Version D): the
-   * date block, name, place and dogs, with the status line always visible under it (a balance due
-   * is never hidden behind the disclosure). Today's and past shows leave this unset.
-   */
+  /** The show's wait-list places and draw entries, under its dogs, and their row facts (step 5). */
+  standing?: { node: React.ReactNode; notes: readonly string[] } | undefined;
   /**
    * An upcoming row that opens in place. `compact` lists one line per dog; off keeps the full
    * cards (a viewer who manages shows, MYK9-3433 step 4b).
@@ -138,6 +135,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
   onLeaveClass,
   onClassChanged,
   onResultRevealClick,
+  standing,
   disclosure,
 }) => {
   const [calendarOpen, setCalendarOpen] = React.useState(false);
@@ -426,6 +424,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
             countdown={countdown}
             dateRange={dateRange}
             placeLabel={placeLabel}
+            notes={standing?.notes}
           />
           {statusLine}
           <CollapsibleContent className="text-base">
@@ -439,6 +438,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 mapAddress={mapAddress}
               />
               {body}
+              {standing?.node}
             </div>
           </CollapsibleContent>
         </Collapsible>
@@ -491,6 +491,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
       </div>
       {statusLine}
       {body}
+      {standing && <div className="mt-4">{standing.node}</div>}
       {calendarDialog}
     </section>
   );

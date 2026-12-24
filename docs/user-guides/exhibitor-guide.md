@@ -141,11 +141,11 @@ _Step 4 — Receipt:_
 
 If a class is full and the show allows a waitlist, you can join it at no cost. You're never charged just for joining a waitlist. If a spot opens, you'll get an email and a push notification, and you pay only if you decide to claim the spot, before the deadline shown in the message. If you don't claim it, nothing is charged and the offer moves to the next dog.
 
-A full class reads **Full: join waitlist** on the class step. If the full class is the only one you picked, the payment step says joining a waitlist is free and the button is **Join waitlist**. If you picked it alongside classes that have room, you pay for those classes as usual, and the full class is added to the waitlist with them. Your dog's place then shows on **My Shows** under **My Waitlist Positions**.
+A full class reads **Full: join waitlist** on the class step. If the full class is the only one you picked, the payment step says joining a waitlist is free and the button is **Join waitlist**. If you picked it alongside classes that have room, you pay for those classes as usual, and the full class is added to the waitlist with them. Your dog's place then shows on **My Shows**, inside that show's row, with its place in line.
 
 When a spot opens for your dog, its card reads **Spot offered** with a **Claim by** time, and the offer is listed under **Needs your attention** at the top of **My Shows**. Choose **Review price and pay** there to see the total, then pay by card to take the spot. Choose **Decline** to give it up: myK9Show asks **Give up this spot?**, because the spot goes to the next dog and you can't get it back. **Keep my spot** closes the question and changes nothing.
 
-To leave a waitlist, open **My Shows**, find the dog under **My Waitlist Positions**, tap **Leave waitlist**, then confirm it in the dialog.
+To leave a waitlist, open **My Shows**, open the show's row, tap the leave button beside the dog's place, then confirm it in the dialog.
 
 ---
 
@@ -184,7 +184,7 @@ Under each show's name, one status line says where things stand: Paid, with how 
 
 > **Watch before show day:** [Show day: find your run order and check in (1 min 13 s)](https://youtu.be/fqcUTN1DS2I) The video needs an internet connection.
 
-Before show day, open the show page (**Actions → View show page**) and choose the **My Entries** tab. **Where to be & when** lists each of your classes by day, with the start time, your armband number, and your place.
+Before show day, open the show page (**Actions → View show page**) and choose the **My Entries** tab. Choose By day there to see **Where to be & when**: each of your classes by day, with the start time, your armband number, and your place. Each class has the same actions as when you list them by dog.
 
 On show day, My Shows has an **Open Ringside** button. Tap it, then **See all classes**. Open a class to see your dog and the other handlers' dogs in that class. Each dog has a **Favorite** control, so you can follow the dogs you care about.
 

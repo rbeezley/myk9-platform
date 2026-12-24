@@ -35,24 +35,19 @@ describe('BannerEntryReceived', () => {
     expect(screen.getByRole('heading', { name: /entry submitted/i })).toBeTruthy();
   });
 
-  it('renders the byline with show name, club name, and date range', () => {
-    render(<BannerEntryReceived {...BASE_PROPS} />);
-    expect(
-      screen.getByText(/Spring Scent Work Trial · Bexar County Kennel Club · 12–14 June 2026/)
-    ).toBeInTheDocument();
+  it('renders the club, show name, date range and place', () => {
+    render(<BannerEntryReceived {...BASE_PROPS} place="Tulsa, OK" />);
+    expect(screen.getByText('Bexar County Kennel Club')).toBeInTheDocument();
+    expect(screen.getByText(/Spring Scent Work Trial/).textContent).toBe(
+      'Spring Scent Work Trial12–14 June 2026 · Tulsa, OK'
+    );
   });
 
-  it('renders the confirmation number in the kicker when provided', () => {
-    render(<BannerEntryReceived {...BASE_PROPS} />);
-    const confirmationKicker = screen.getByText(/Submitted · Confirmation number MK9-000137/);
-    expect(confirmationKicker).toBeInTheDocument();
-    expect(confirmationKicker).not.toHaveStyle('text-transform: uppercase');
-    expect(screen.queryByText(/Entry #/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Registration #/)).not.toBeInTheDocument();
-  });
-
-  it('omits the confirmation suffix when confirmation number is null', () => {
-    render(<BannerEntryReceived {...BASE_PROPS} registrationNumber={null} />);
+  it('renders the confirmation number only when there is one', () => {
+    const { rerender } = render(<BannerEntryReceived {...BASE_PROPS} />);
+    const number = screen.getByText('Confirmation number MK9-000137');
+    expect(number).not.toHaveStyle('text-transform: uppercase');
+    rerender(<BannerEntryReceived {...BASE_PROPS} registrationNumber={null} />);
     expect(screen.queryByText(/Confirmation number/)).toBeNull();
     expect(screen.getByRole('heading', { name: /Entry submitted/ })).toBeInTheDocument();
   });
@@ -111,14 +106,14 @@ describe('BannerEntryReceived', () => {
     expect(screen.getByText(/we will email you a full confirmation/)).toBeInTheDocument();
   });
 
-  it('honors a custom brandColor on the masthead', () => {
-    const { container } = render(<BannerEntryReceived {...BASE_PROPS} brandColor="#7a1f1f" />);
+  it('honors a custom accent color on the masthead', () => {
+    const { container } = render(<BannerEntryReceived {...BASE_PROPS} accentColor="#7a1f1f" />);
     const masthead = container.querySelector('header') as HTMLElement | null;
     expect(masthead?.style.background).toBe('rgb(122, 31, 31)');
   });
 
-  it('falls back to default deep teal when brandColor is null', () => {
-    const { container } = render(<BannerEntryReceived {...BASE_PROPS} brandColor={null} />);
+  it('falls back to default deep teal when the accent color is null', () => {
+    const { container } = render(<BannerEntryReceived {...BASE_PROPS} accentColor={null} />);
     const masthead = container.querySelector('header') as HTMLElement | null;
     expect(masthead?.style.background).toBe('rgb(13, 77, 79)');
   });

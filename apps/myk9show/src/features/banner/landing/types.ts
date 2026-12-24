@@ -16,7 +16,7 @@ import type {
 export type BannerTrial = LandingTrial;
 
 export interface BannerJudge extends LandingJudge {
-  /** "TRIALS 01 · 03 · 05" — the panel label used in the judge card. */
+  /** "Trials 1 · 3 · 5" — the panel label used in the judge card. */
   trialsLabel: string | null;
   city: string | null;
   /** Element panel summary, e.g. "Containers · Interiors · Buried". */

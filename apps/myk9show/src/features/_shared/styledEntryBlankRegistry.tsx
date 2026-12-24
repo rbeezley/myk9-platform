@@ -19,20 +19,13 @@ export interface StyledEntryBlankButtonProps extends BuildEntryBlankOptions {
   className?: string;
 }
 
-interface StyledEntryBlankExtras {
-  brandColor: string | null;
-}
-
-type StyledEntryBlankRenderer = (
-  props: StyledEntryBlankButtonProps,
-  extras: StyledEntryBlankExtras
-) => ReactElement;
+type StyledEntryBlankRenderer = (props: StyledEntryBlankButtonProps) => ReactElement;
 
 export const STYLED_ENTRY_BLANK_BY_STYLE: Record<ShowStyle, StyledEntryBlankRenderer> = {
   heritage: props => <HeritageEntryBlankButton {...props} />,
   headline: props => <HeadlineEntryBlankButton {...props} />,
   monogram: props => <MonogramEntryBlankButton {...props} />,
-  banner: (props, extras) => <BannerEntryBlankButton {...props} brandColor={extras.brandColor} />,
+  banner: props => <BannerEntryBlankButton {...props} />,
   fieldGuide: props => <FieldGuideEntryBlankButton {...props} />,
   gazette: props => <GazetteEntryBlankButton {...props} />,
   magazine: props => <MagazineEntryBlankButton {...props} />,

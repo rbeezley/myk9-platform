@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
-import { isNonRunningEntry } from '@/features/_shared/entryAccounting';
 import type { ReportEntry, ReportProps } from '@/lib/reports/types';
-import { countQualified, formatReportDate, isQualified } from '@/lib/reports/reportUtils';
+import { isQualifyingReportEntry, tallyReportEntries } from '@/lib/reports/akcReportAccounting';
+import { formatReportDate } from '@/lib/reports/reportUtils';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 import { fillPdfForm, type PdfFormFillValues } from './pdfForm';
 import { trialEventNumber } from './reportValueHelpers';
@@ -66,16 +66,18 @@ export async function buildAKCScentWorkCertificationPagePdfBytes(input: {
 }
 
 function buildJudgeCertificationValues(props: ReportProps, judgeName: string): PdfFormFillValues {
+  // MYK9-3533: the same trial totals as the Secretary's Certification and the AKC XML.
+  const tallies = tallyReportEntries(props.entries);
   const text: NonNullable<PdfFormFillValues['text']> = {
     [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.judgeName]: judgeName,
     [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.judgeTotalQualifying]: qualifyingEntriesForJudge(
       props.entries,
       judgeName
     ).length,
-    [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalEntries]: props.entries.length,
-    [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalRuns]: totalRuns(props.entries),
-    [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalWithdrawn]: totalWithdrawn(props.entries),
-    [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalQualifying]: countQualified(props.entries),
+    [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalEntries]: tallies.numEntries,
+    [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalRuns]: tallies.numStarters,
+    [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalWithdrawn]: tallies.numWithdrawals,
+    [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalQualifying]: tallies.numQualifying,
     [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.eventNumber]: trialEventNumber(props) ?? '',
     [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.clubName]: props.clubName ?? props.showName,
     [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.eventDate]: props.trial?.date
@@ -116,7 +118,7 @@ function elementsJudgedBy(props: ReportProps, judgeName: string): Set<Certificat
 
 function qualifyingEntriesForJudge(entries: ReportEntry[], judgeName: string): ReportEntry[] {
   return entries.filter(
-    entry => isQualified(entry) && cleanJudgeName(entry.judgeName) === judgeName
+    entry => isQualifyingReportEntry(entry) && cleanJudgeName(entry.judgeName) === judgeName
   );
 }
 
@@ -128,26 +130,6 @@ function qualifyingEntriesForJudgeAndElement(
   return qualifyingEntriesForJudge(entries, judgeName).filter(
     entry => normalizeElement(entry.classElement) === element
   );
-}
-
-function totalRuns(entries: ReportEntry[]): number {
-  return entries.filter(entry => !isWithdrawn(entry)).length;
-}
-
-function totalWithdrawn(entries: ReportEntry[]): number {
-  return entries.filter(isWithdrawn).length;
-}
-
-function isWithdrawn(entry: ReportEntry): boolean {
-  if (isNonRunningEntry({ entryStatus: entry.entryStatus })) return true;
-
-  const checkInStatus = normalize(entry.checkInStatus);
-  const resultStatus = normalize(entry.resultText);
-  return checkInStatus === 'pulled' || resultStatus === 'absent' || resultStatus === 'withdrawn';
-}
-
-function normalize(value: string | null | undefined): string {
-  return value?.trim().toLowerCase() ?? '';
 }
 
 function cleanJudgeName(value: string | null | undefined): string | null {

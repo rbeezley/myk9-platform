@@ -10,7 +10,6 @@ const h = vi.hoisted(() => ({
   wizard: vi.fn(),
   people: [] as unknown[],
   updateTrial: vi.fn(),
-  assignJudgeToClass: vi.fn(),
 }));
 
 vi.mock('@/store/wizardStore', () => ({ useWizardStore: h.wizard }));
@@ -52,7 +51,7 @@ const cls = (className: string, judgeId?: string) => ({
   customizations: { className, element: 'Vehicle', level: 'Novice', section: '', displayOrder: 1 },
 });
 
-function setState(judgeIds: string[], classes: unknown[], judgeAssignments = {}) {
+function setState(judgeIds: string[], classes: unknown[]) {
   const state = {
     trials: [
       {
@@ -72,8 +71,6 @@ function setState(judgeIds: string[], classes: unknown[], judgeAssignments = {})
       judgeIds,
     },
     judgeDetails: {},
-    judgeAssignments,
-    assignJudgeToClass: h.assignJudgeToClass,
     setCurrentStep: vi.fn(),
   };
   h.wizard.mockImplementation((selector: (s: unknown) => unknown) => selector(state));
@@ -85,16 +82,13 @@ const view = () =>
 describe('ClassSelectionStep judges (MYK9-1580)', () => {
   beforeEach(() => {
     h.updateTrial.mockReset();
-    h.assignJudgeToClass.mockReset();
     h.people = [person('A', 'UKC'), person('B', 'AKC')];
   });
 
   it('never changes a class that already has a judge, even an unqualified one', () => {
-    setState(['A', 'B'], [cls('Existing', 'B'), cls('Fresh')], { Existing: 'B' });
+    setState(['A', 'B'], [cls('Existing', 'B'), cls('Fresh')]);
     render(<ClassSelectionStep trialView={view()} />);
 
-    expect(h.assignJudgeToClass).toHaveBeenCalledTimes(1);
-    expect(h.assignJudgeToClass).toHaveBeenCalledWith('Fresh', 'A');
     const classes = h.updateTrial.mock.calls[0]![1].classes as Array<{ judgeId?: string }>;
     expect(classes.map(c => c.judgeId)).toEqual(['B', 'A']);
   });

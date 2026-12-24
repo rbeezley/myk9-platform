@@ -11,7 +11,7 @@ export type { StyleTokens, OrgKey, ResolveTokensOptions, BuildStylesOptions } fr
 export { STYLE_TOKENS, STYLE_ORG_SUPPORT, INK_SAVER_PALETTE, resolveTokens } from './pdfTokens';
 
 export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
-  const t = resolveTokens(style, { inkSaver: opts?.inkSaver ?? false });
+  const t = resolveTokens(style, { inkSaver: opts?.inkSaver ?? false, accent: opts?.accent });
   const sheet = {
     page: {
       fontFamily: t.bodyFont,
@@ -125,11 +125,14 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
   const monogram = style === 'monogram';
   // MYK9-3401: Heritage sits on paper, with claret serif headings over a claret rule.
   const heritage = style === 'heritage';
+  // Banner labels take the same color: it has no deeper accent, so this is the club's own.
   const claret = t.accentDeep ?? t.accentColor;
   // MYK9-3402: Gazette sits on newsprint, with ink headings over an ink rule and brown labels.
   const gazette = style === 'gazette';
   // MYK9-3404: Headline sits on its paper, with sans headings over an ink rule.
   const headline = style === 'headline';
+  // MYK9-3403: Banner sets heavy headings in the club's color over a rule of it.
+  const banner = style === 'banner';
   return StyleSheet.create({
     ...sheet,
     page: {
@@ -145,20 +148,20 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
           trialTitle: { ...sheet.trialTitle, color: t.textColor },
         }
       : {}),
-    ...(heritage
+    ...(heritage || banner
       ? {
           label: { ...sheet.label, color: claret },
           trialTitle: { ...sheet.trialTitle, color: t.textColor },
         }
       : {}),
     sectionTitle:
-      gazette || headline
+      banner || gazette || headline
         ? {
             fontFamily: t.displayFont,
             fontWeight: headline ? (700 as const) : (800 as const),
             fontSize: 15,
             color: t.accentColor,
-            borderBottomWidth: 1,
+            borderBottomWidth: banner ? 1.5 : 1,
             borderBottomColor: t.accentColor,
             paddingBottom: 3,
             marginBottom: 8,
@@ -201,7 +204,7 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
                 }
               : sheet.sectionTitle,
     divider:
-      magazine || monogram || heritage || gazette || headline
+      magazine || monogram || heritage || gazette || headline || banner
         ? { marginVertical: 8 }
         : sheet.divider,
   });

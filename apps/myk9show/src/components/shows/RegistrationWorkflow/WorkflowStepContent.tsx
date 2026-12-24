@@ -222,11 +222,7 @@ export function WorkflowStepContent({
 
     return {
       style,
-      // brand_color flows through for Banner shows. May be null on shows
-      // that haven't picked one (the DB default is enforced for new rows,
-      // so this is mostly defensive against pre-migration rows).
       extras: {
-        brandColor: currentShow?.brand_color ?? null,
         accentColor: currentShow?.accentColor,
         logoUrl: currentShow?.logoUrl,
         place: [currentShow?.city, currentShow?.state].filter(Boolean).join(', ') || null,
@@ -311,16 +307,13 @@ export function WorkflowStepContent({
     styledReceipt !== null && currentWorkflowMode !== 'exhibitor' ? (
       <div className="space-y-3" aria-label="Entry blanks">
         {entryBlankResult.downloads.map(download => (
-          <div key={download.entryId}>
-            {STYLED_ENTRY_BLANK_BY_STYLE[styledReceipt.style](
-              {
-                ...download.options,
-                label: `Download ${download.label}`,
-                filename: `${download.entryId}-entry-blank.pdf`,
-                className: 'min-h-11 w-full',
-              },
-              styledReceipt.extras
-            )}
+          <div key={download.key}>
+            {STYLED_ENTRY_BLANK_BY_STYLE[styledReceipt.style]({
+              ...download.options,
+              label: `Download ${download.label}`,
+              filename: `${download.key}-entry-blank.pdf`,
+              className: 'min-h-11 w-full',
+            })}
           </div>
         ))}
         {entryBlankResult.unavailable.map(item => (

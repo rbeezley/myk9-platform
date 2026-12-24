@@ -1,0 +1,279 @@
+/* The Banner masthead and its "Trials and judges" list (MYK9-3403). */
+
+[data-banner] .bn-mast__club {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 24px;
+  font-family: 'Inter Tight', system-ui, sans-serif;
+  font-weight: 900;
+  font-size: clamp(21px, 3vw, 32px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+[data-banner] .bn-mast__emblem {
+  width: clamp(48px, 7vw, 68px);
+  height: clamp(48px, 7vw, 68px);
+  flex: none;
+  object-fit: contain;
+  border-radius: 50%;
+  background: #fff;
+  color: #111;
+}
+
+/* A white badge reads on any club color. */
+[data-banner] .bn-mast__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 6px 14px;
+  background: #fff;
+  color: #111;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+[data-banner] .bn-mast__status a {
+  color: #111;
+}
+
+[data-banner] .bn-mast__status .bn-status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+}
+
+[data-banner] .bn-mast__title {
+  margin: 18px 0 8px;
+  font-family: 'Inter Tight', system-ui, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+
+[data-banner] .bn-mast__subtitle,
+[data-banner] .bn-mast__offered {
+  margin: 0;
+  font-size: clamp(16px, 2vw, 20px);
+}
+
+[data-banner] .bn-mast__offered {
+  margin-top: 4px;
+  font-weight: 700;
+}
+
+[data-banner] .bn-mast__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  margin: 28px 0 0;
+  border-top: 2px solid currentColor;
+  border-bottom: 1px solid currentColor;
+}
+
+[data-banner] .bn-mast__fact {
+  min-width: 0;
+  padding: 16px 18px;
+  border-left: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  overflow-wrap: anywhere;
+}
+
+[data-banner] .bn-mast__fact:first-child {
+  border-left: 0;
+}
+
+[data-banner] .bn-mast__fact dt {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+[data-banner] .bn-mast__fact dd {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+[data-banner] .bn-mast__fact strong {
+  display: block;
+  font-family: 'Inter Tight', system-ui, sans-serif;
+  font-weight: 900;
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.25;
+}
+
+[data-banner] .bn-mast__narrow {
+  display: none;
+}
+
+[data-banner] .bn-mast__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 560px;
+  margin-top: 26px;
+}
+
+[data-banner] a.bn-mast__enter,
+[data-banner] a.bn-mast__see {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 0 12px;
+  border: 2px solid currentColor;
+  font-weight: 700;
+  font-size: 18px;
+  text-align: center;
+  text-decoration: none;
+}
+
+[data-banner] a.bn-mast__see {
+  color: inherit;
+}
+
+[data-banner] .bn-mast__actions a:only-child {
+  grid-column: 1 / -1;
+}
+
+[data-banner] a.bn-mast__enter {
+  border-color: transparent;
+}
+
+/* On the band, not the button: the white button's own text color is the band's. */
+[data-banner] .bn-mast__actions a:focus-visible {
+  outline-color: var(--bn-text-on-flag);
+}
+
+/* The published premium reads as a link under the buttons. */
+[data-banner] .bn-mast__premium [data-testid='landing-premium-download'] > * {
+  border: 0 !important;
+  padding: 0 !important;
+  font-weight: 400 !important;
+  text-decoration: underline !important;
+  text-underline-offset: 4px;
+  color: inherit !important;
+}
+
+[data-banner] .bn-mast__premium {
+  margin-top: 6px;
+}
+
+/* "Trials and judges": the shared class list, set as numbered ruled rows. */
+[data-banner] .bn-classes {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 36px 64px;
+  counter-reset: bn-trial;
+}
+
+[data-banner] .bn-classes > h2 {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 3px solid var(--bn-ink);
+  font-size: clamp(28px, 4vw, 40px);
+}
+
+[data-banner] .bn-classes [data-testid='offered-classes-trial'] {
+  counter-increment: bn-trial;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 0 16px;
+  align-items: baseline;
+  margin-top: 0 !important;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--bn-hair);
+  font-size: 17px;
+}
+
+[data-banner] .bn-classes [data-testid='offered-classes-trial']::before {
+  content: counter(bn-trial);
+  grid-row: 1;
+  grid-column: 1;
+  font-family: 'Inter Tight', system-ui, sans-serif;
+  font-weight: 900;
+  font-size: 22px;
+  color: var(--bn-flag-text);
+}
+
+[data-banner] .bn-classes [data-testid='offered-classes-trial'] > h3 {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0 !important;
+  font-size: 1em !important;
+}
+
+[data-banner] .bn-classes [data-testid='offered-classes-trial'] > ul {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+[data-banner]
+  .bn-classes
+  [data-testid='offered-classes-trial']
+  > [data-testid='offered-classes-judge'] {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+@media (max-width: 639px) {
+  [data-banner] .bn-flag--masthead {
+    padding: 20px 16px !important;
+  }
+
+  [data-banner] .bn-mast__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 14px;
+  }
+
+  [data-banner] .bn-mast__fact {
+    padding: 8px 10px;
+  }
+
+  [data-banner] .bn-mast__fact:nth-child(odd) {
+    border-left: 0;
+  }
+
+  [data-banner] .bn-mast__fact--venue {
+    grid-column: 1 / -1;
+    border-left: 0;
+  }
+
+  [data-banner] .bn-mast__fact--venue strong {
+    font-size: 17px;
+  }
+
+  [data-banner] .bn-mast__fact:nth-child(n + 3) {
+    border-top: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  }
+
+  [data-banner] .bn-mast__narrow {
+    display: block;
+  }
+
+  [data-banner] .bn-mast__wide {
+    display: none;
+  }
+
+  [data-banner] .bn-mast__actions {
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  [data-banner] .bn-classes {
+    padding: 22px 16px;
+  }
+
+  [data-banner] .bn-classes [data-testid='offered-classes-trial'] {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  [data-banner] .bn-classes [data-testid='offered-classes-trial'] > ul,
+  [data-banner]
+    .bn-classes
+    [data-testid='offered-classes-trial']
+    > [data-testid='offered-classes-judge'] {
+    grid-column: 2;
+    grid-row: auto;
+  }
+}

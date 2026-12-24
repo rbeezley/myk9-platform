@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import {
   useEntryCtaLabel,
   useOpenStatusLabel,
@@ -13,6 +14,9 @@ interface StickyNavProps {
   entryLimit: number | null;
   canEnterOnline?: boolean;
   entryClosed?: boolean;
+  /** False while the masthead's Enter button is on screen: the page offers one at a time. */
+  showCta?: boolean;
+  navRef?: Ref<HTMLElement>;
 }
 
 const SECTIONS = [
@@ -24,52 +28,10 @@ const SECTIONS = [
 ] as const;
 
 /**
- * The sub-bar — a thin sticky strip directly under the flag masthead.
- * Carries anchor links to each section, the live entry-status readout, and
- * (MYK9-633 round 2) the page's one desktop entry CTA.
- *
- * MYK9-633 round 2: this is now the page's ONE desktop entry CTA. The
- * masthead's own "Enter this show" link was reachable only while scrolled
- * to the very top — everywhere else on the page (any scroll position past
- * the masthead) had zero entry action once the duplicate final-band CTA
- * was removed. This bar's `position: sticky` keeps it in view at every
- * scroll position, so the CTA lives here instead.
- *
- * MYK9-633 round 3: round 2 dropped the entry-count status text and dot
- * while adding the CTA — the issue asked for one CTA, not removal of
- * status copy (poster's equivalent StickyNav kept its status line
- * alongside its CTA). Restored both.
- *
- * MYK9-633 round 5 (restructure — rounds 3 and 4 both picked a SINGLE
- * pixel breakpoint bisected against one status string, "Entries open ·
- * 42 / 100"; a different status string breaks a fixed threshold no
- * matter where it's drawn: "· count unavailable" is wider and crushed the
- * section links to 27px at round 4's 852px threshold, and a 4-digit
- * count/limit ("· 1247 / 2000") needs more room still. That's the
- * discriminator-branches trap — a new branch (which status string is
- * live) can carry the original bug (illegible section links) right back
- * in. Restructured so layout no longer depends on knowing the longest
- * possible string ahead of time:
- *  - The CTA (or its closed/pending fallback) is `flex: none` — fixed to
- *    its own content size, never shrinks, never wraps, and is always the
- *    LAST flex child so it can never be pushed past the viewport's right
- *    edge by anything to its left.
- *  - The status text is the only flexible item (`.bn-subbar-status`):
- *    `flex: 1 1 auto; min-width: 0` lets it shrink below its content
- *    width, `overflow: hidden; text-overflow: ellipsis; white-space:
- *    nowrap` truncates instead of pushing the CTA or wrapping the row.
- *  - The section-anchor list is a `container-type: inline-size` query
- *    against `.bn-subbar` itself (banner.css) rather than a plain media
- *    query on the viewport: this app already uses `@container` elsewhere
- *    (styles/manager-responsive.css), and container queries are the
- *    right primitive here regardless — they ask "is there room in THIS
- *    bar", the actual question, not "is the viewport wide enough" (which
- *    happens to be equivalent only because this bar is full-bleed). The
- *    threshold itself is still a measured number (banner.css has it and
- *    how it was derived) — no layout here depends on getting that number
- *    exactly right the way round 3/4's did, because hiding the sections
- *    too late only means the status text truncates a little more, never
- *    a second row or a clipped CTA.
+ * The sub-bar, a thin sticky strip under the masthead: section anchors, the live entry status,
+ * and the entry action once the masthead's button has scrolled away. Its layout never depends on
+ * the longest status string: the status truncates, and the action is last and never shrinks
+ * (MYK9-633; see `.bn-subbar` in banner.css).
  */
 export function StickyNav({
   entryWizardUrl,
@@ -77,6 +39,8 @@ export function StickyNav({
   entryLimit,
   canEnterOnline = true,
   entryClosed = false,
+  showCta = true,
+  navRef,
 }: StickyNavProps) {
   const enterLabel = useEntryCtaLabel('Enter this show');
   const pending = usePendingEntryCopy();
@@ -92,6 +56,7 @@ export function StickyNav({
 
   return (
     <nav
+      ref={navRef}
       aria-label="Show navigation"
       className="bn-subbar"
       style={{
@@ -117,9 +82,8 @@ export function StickyNav({
               minHeight: 44,
               fontFamily: BANNER_BODY_FAMILY,
               fontWeight: 500,
-              fontSize: 11,
-              letterSpacing: '0.16em',
-              textTransform: 'uppercase',
+              fontSize: 14,
+              letterSpacing: '0.01em',
               color: bannerColors.mute,
               textDecoration: 'none',
               whiteSpace: 'nowrap',
@@ -142,8 +106,8 @@ export function StickyNav({
           gap: 10,
           fontFamily: BANNER_DISPLAY_FAMILY,
           fontWeight: 700,
-          fontSize: 12,
-          letterSpacing: '0.04em',
+          fontSize: 14,
+          letterSpacing: '0.01em',
           // The club's flag, not the default teal token: BannerLandingPage sets
           // --bn-flag-text per show (MYK9-751, a #2329 regression) — the
           // text-safe flag, since a light flag is unreadable on paper (MYK9-765).
@@ -155,36 +119,36 @@ export function StickyNav({
       </div>
 
       {canEnterOnline ? (
-        <a
-          href={entryWizardUrl}
-          className="bn-subbar-cta"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: 44,
-            padding: '8px 18px',
-            border: `1.5px solid ${bannerColors.ink}`,
-            fontFamily: BANNER_BODY_FAMILY,
-            fontWeight: 500,
-            fontSize: 11,
-            letterSpacing: '0.16em',
-            textTransform: 'uppercase',
-            color: bannerColors.ink,
-            textDecoration: 'none',
-          }}
-        >
-          {enterLabel}
-        </a>
+        showCta && (
+          <a
+            href={entryWizardUrl}
+            className="bn-subbar-cta"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: 44,
+              padding: '8px 18px',
+              border: `1.5px solid ${bannerColors.ink}`,
+              fontFamily: BANNER_BODY_FAMILY,
+              fontWeight: 500,
+              fontSize: 14,
+              letterSpacing: '0.01em',
+              color: bannerColors.ink,
+              textDecoration: 'none',
+            }}
+          >
+            {enterLabel}
+          </a>
+        )
       ) : (
         <span
           className="bn-subbar-cta"
           style={{
             fontFamily: BANNER_DISPLAY_FAMILY,
             fontWeight: 700,
-            fontSize: 11,
-            letterSpacing: '0.16em',
-            textTransform: 'uppercase',
+            fontSize: 14,
+            letterSpacing: '0.01em',
             color: bannerColors.mute,
           }}
         >

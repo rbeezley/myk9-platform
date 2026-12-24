@@ -3,6 +3,7 @@ import {
   useSyncAccountRegistration,
 } from '@/hooks/useSyncAccountRegistration';
 import { useDropSignedOutDevicePush } from '@/hooks/useDropSignedOutDevicePush';
+import { useRestoreDevicePush } from '@/hooks/useRestoreDevicePush';
 import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { isVenueDisplayPath } from '@/utils/venueDisplayRoutes';
@@ -87,8 +88,9 @@ function PeopleContactCleanupInitializer() {
   return null;
 }
 
-function SignedOutPushInitializer() {
+function DevicePushInitializer() {
   useDropSignedOutDevicePush();
+  useRestoreDevicePush();
   return null;
 }
 
@@ -163,7 +165,7 @@ function App() {
           <UserDataInitializer />
           <DirectoryAccessReconciler />
           <PeopleContactCleanupInitializer />
-          <SignedOutPushInitializer />
+          <DevicePushInitializer />
           <AnnouncementSubscriptionInitializer />
           <MessageSubscriptionInitializer />
           <NotificationMonitorInitializer />

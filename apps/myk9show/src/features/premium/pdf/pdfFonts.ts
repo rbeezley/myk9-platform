@@ -20,6 +20,7 @@ import inter700 from '@fontsource/inter/files/inter-latin-700-normal.woff?url';
 import interTight400 from '@fontsource/inter-tight/files/inter-tight-latin-400-normal.woff?url';
 import interTight500 from '@fontsource/inter-tight/files/inter-tight-latin-500-normal.woff?url';
 import interTight700 from '@fontsource/inter-tight/files/inter-tight-latin-700-normal.woff?url';
+import interTight800 from '@fontsource/inter-tight/files/inter-tight-latin-800-normal.woff?url';
 import italiana400 from '@fontsource/italiana/files/italiana-latin-400-normal.woff?url';
 import jetbrainsMono400 from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff?url';
 import jetbrainsMono700 from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff?url';
@@ -102,6 +103,7 @@ Font.register({
     { src: interTight400, fontWeight: 400 },
     { src: interTight500, fontWeight: 500 },
     { src: interTight700, fontWeight: 700 },
+    { src: interTight800, fontWeight: 800 },
   ],
 });
 

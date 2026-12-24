@@ -13,6 +13,9 @@ import type { ShowTrial } from '@/types/show-types';
 
 const editorProps = vi.hoisted(() => [] as Array<{ initialPremium?: unknown }>);
 
+vi.mock('@/features/premium/useReplicatedAccentColor', () => ({
+  useReplicatedAccentColor: () => ({ accentColor: null, isLoading: false }),
+}));
 vi.mock('@/components/ui/tabs', () => import('../../../common/__tests__/mockTabs'));
 vi.mock('@/features/premium/PremiumContentEditor', () => ({
   PremiumContentEditor: (props: { initialPremium?: unknown }) => {

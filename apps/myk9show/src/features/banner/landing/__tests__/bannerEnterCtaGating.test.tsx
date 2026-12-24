@@ -1,4 +1,5 @@
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
+import { ShowFullStateContext } from '@/features/_shared/landing/showWaitlistContext';
 import { NO_CLASSES_COPY } from '@/features/_shared/landing/pendingEntryCopy';
 import { describe, it, expect } from 'vitest';
 import { screen } from '@testing-library/react';
@@ -18,9 +19,7 @@ const mastheadProps = {
   trialStartDate: '2026-07-01',
   trialEndDate: '2026-07-02',
   entryCloseDate: '2026-06-20',
-  entryLimit: 100,
-  venueName: 'Riverbend Fairgrounds',
-  venueCity: 'Springfield',
+  venue: 'Springfield',
   timezone: 'America/New_York',
   classesHref: null,
 };
@@ -40,31 +39,47 @@ const finalBandProps = {
 
 describe('Banner Enter CTA gating', () => {
   describe('FlagMasthead', () => {
-    // MYK9-633 round 2: the masthead is not sticky, so a visitor scrolled
-    // past it had zero reachable entry action once the duplicate
-    // final-band CTA was removed. The CTA moved to StickyNav (below),
-    // which persists at every scroll position; the masthead keeps only
-    // the fallback prose.
-    it('never renders an entry link, regardless of canEnterOnline', () => {
-      render(<FlagMasthead {...mastheadProps} canEnterOnline />);
-      expect(screen.queryByRole('link', { name: 'Enter this show' })).not.toBeInTheDocument();
+    // The masthead holds the page's entry action; StickyNav takes it over once it scrolls away
+    // (MYK9-3403), and the final band never has one (MYK9-633).
+    it('renders the entry link while entries are open', () => {
+      render(
+        <FlagMasthead
+          {...mastheadProps}
+          entryCloseDate="2099-06-20"
+          entryWizardUrl="/shows/abc/register"
+        />
+      );
+      expect(screen.getByRole('link', { name: 'Enter This Show' })).toHaveAttribute(
+        'href',
+        '/shows/abc/register'
+      );
+    });
+
+    it('states no countdown for a waitlisted show, whose waitlist may close first', () => {
+      render(
+        <ShowFullStateContext.Provider value="waitlist">
+          <FlagMasthead {...mastheadProps} entryCloseDate="2099-06-20" />
+        </ShowFullStateContext.Provider>
+      );
+      expect(screen.getByText('Full: waitlist open')).toBeInTheDocument();
+      expect(screen.queryByText(/closes in/)).not.toBeInTheDocument();
     });
 
     it('shows the pending-classes fallback when canEnterOnline is false', () => {
       render(
         <PendingEntryCopyProvider value={NO_CLASSES_COPY}>
-          <FlagMasthead {...mastheadProps} canEnterOnline={false} />
+          <FlagMasthead {...mastheadProps} entryCloseDate="2099-06-20" canEnterOnline={false} />
         </PendingEntryCopyProvider>
       );
-      expect(screen.queryByRole('link', { name: 'Enter this show' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Enter This Show' })).not.toBeInTheDocument();
       expect(
         screen.getByText('Entries are not available yet because no classes are assigned yet.')
       ).toBeInTheDocument();
     });
 
     it('shows closed-entry guidance when entries are closed', () => {
-      render(<FlagMasthead {...mastheadProps} canEnterOnline={false} entryClosed />);
-      expect(screen.queryByRole('link', { name: 'Enter this show' })).not.toBeInTheDocument();
+      render(<FlagMasthead {...mastheadProps} canEnterOnline={false} />);
+      expect(screen.queryByRole('link', { name: 'Enter This Show' })).not.toBeInTheDocument();
       expect(
         screen.getByText(/Contact the show secretary for late-entry help/i)
       ).toBeInTheDocument();

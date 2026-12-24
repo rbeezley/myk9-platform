@@ -100,7 +100,7 @@ describe('live data — a printed entry blank carries the registration number', 
     judges: [{ trial_id: 't1', judgeName: 'J. Judge' }],
     club: { name: 'Live Club' },
     secretary: { name: 'S. Secretary' },
-    entry: { trial_id: 't1', class_id: 'c1', entry_fee: 25 },
+    entry: { selections: [{ trial_id: 't1', class_id: 'c1' }], entry_fee: 25 },
     dog: {
       name: 'Ziva',
       call_name: 'Ziva',

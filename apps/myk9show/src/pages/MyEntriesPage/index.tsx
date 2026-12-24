@@ -51,7 +51,6 @@ import {
   EntryScopeBanner,
   ScopedPaymentSummary,
   MyEntriesDialogGroup,
-  WaitListSection,
   MyShowsListHeading,
 } from './modules';
 import type { MyEntriesPresentation } from './modules/entriesIdentityState';
@@ -110,6 +109,11 @@ const MyEntriesPage: React.FC = () => {
     displayedWaitlistPositionCount: waitlistEntries.length,
     waitlistPositionsLoading: waitlistLoading,
   });
+  // An empty entries read nobody confirmed, beside wait-list places or draw
+  // requests that are listed: both the notice and the places show.
+  const unconfirmedBesideStandings =
+    entriesPresentation === 'unconfirmed-empty' &&
+    (waitlistSurface.hasPositions || drawRequests.lines.length > 0);
 
   // Resolve the secretary's self-check-in cascade (class ?? trial ?? show ?? true)
   // for every entered class. The check-in control should reflect whether the
@@ -188,14 +192,6 @@ const MyEntriesPage: React.FC = () => {
     () => buildRecentResults(showGroups, todayNow, reveal.seenResultReleaseKeys, true),
     [showGroups, todayNow, reveal.seenResultReleaseKeys]
   );
-
-  const waitlistSection = waitlistSurface.showPositions ? (
-    <WaitListSection
-      entries={waitlistEntries}
-      isLoading={waitlistLoading}
-      actions={waitlistActions}
-    />
-  ) : null;
 
   // INTENT: the dialogs below are siblings of the page body, never children of
   // it. `isInitialEntriesSyncing` flips on replication sync ticks the exhibitor
@@ -303,7 +299,7 @@ const MyEntriesPage: React.FC = () => {
                 refreshing={refreshing}
                 identityState={identityState === 'missing' ? 'missing' : 'unresolved'}
               />
-            ) : entriesPresentation === 'unconfirmed-empty' && !waitlistSurface.hasPositions ? (
+            ) : entriesPresentation === 'unconfirmed-empty' && !unconfirmedBesideStandings ? (
               /* `!isLoading` matters: `source` starts unconfirmed because a read
                  that has not happened has confirmed nothing, so without it the
                  first paint of every load claims we could not reach the
@@ -341,6 +337,17 @@ const MyEntriesPage: React.FC = () => {
               </>
             ) : (
               <>
+                {/* Wait-list places or draw requests are listed below, but the
+                  entries read itself is unconfirmed: keep its notice and Retry
+                  beside them, or real entries could look missing. */}
+                {unconfirmedBesideStandings && (
+                  <UnconfirmedReadNotice
+                    headline={UNCONFIRMED_EMPTY_HEADLINE}
+                    detail={UNCONFIRMED_EMPTY_DETAIL}
+                    onRetry={refreshEntries}
+                    refreshing={refreshing}
+                  />
+                )}
                 {/* Money owed is stated per show on each show card, never added up
                   here (MYK9-2030). This line only says that some of those
                   per-show amounts could not be confirmed. The dog strip that
@@ -399,23 +406,20 @@ const MyEntriesPage: React.FC = () => {
                         dialogs.openReceipt(group.orders, moneyKind)
                       }
                       onResultRevealClick={reveal.openResultReveal}
+                      // Each place sits in its show's row (MYK9-3433 step 5); a receipt scope hides them.
+                      waitlistPlaces={waitlistSurface.showPositions ? waitlistEntries : undefined}
+                      waitlistActions={waitlistActions}
+                      waitlistLoading={waitlistSurface.showPositions && waitlistLoading}
+                      // A receipt scope narrows to its orders; draw entries, like places, wait outside it.
+                      drawRequests={
+                        scopeMatch.kind === 'none' || scopeMatch.kind === 'unmatched'
+                          ? drawRequests
+                          : undefined
+                      }
                     />
                   </div>
                 </div>
               </>
-            )}
-
-            {/* Wait List Queue. `waitlistSurface` decides when it renders, so
-              this section and the list's empty state always answer from the
-              same rule (MYK9-417). It sits outside
-              the entries branch on purpose — `add_to_waitlist` can queue a
-              dog with no entry row at all, so an exhibitor whose only
-              standing on this page is a wait-list position still sees it. */}
-            {waitlistSection && (
-              /* order-4 keeps the phone stack as it was when this section hung
-                 off the bottom of the page: entries (1), balance (2), wait list (4). Its siblings carry explicit orders, so an
-                 unordered flex child would default to 0 and jump to the top. */
-              <div className="max-[720px]:order-4">{waitlistSection}</div>
             )}
           </div>
         </div>

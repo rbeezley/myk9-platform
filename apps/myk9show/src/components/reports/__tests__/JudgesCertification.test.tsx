@@ -98,6 +98,13 @@ describe('JudgesCertification', () => {
     expect(screen.getByText(/Total/i).closest('tr')).toHaveTextContent('2');
   });
 
+  // MYK9-3533: the results file does not count a withdrawn dog's stored Q.
+  it('does not count a Q stored on a withdrawn entry', () => {
+    const withdrawn = { ...baseProps.entries[0]!, id: 'e4', entryStatus: 'withdrawn' };
+    render(<JudgesCertification {...baseProps} entries={[...baseProps.entries, withdrawn]} />);
+    expect(screen.getByText(/Total/i).closest('tr')).toHaveTextContent(/2$/);
+  });
+
   it('renders signature line', () => {
     render(<JudgesCertification {...baseProps} />);
     expect(screen.getByText(/Judge.?s Signature/i)).toBeInTheDocument();

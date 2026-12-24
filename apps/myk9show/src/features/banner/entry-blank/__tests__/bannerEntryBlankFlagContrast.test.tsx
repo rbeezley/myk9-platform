@@ -19,13 +19,8 @@ import {
   parseHex,
   type RgbColor,
 } from '@/styles/__tests__/contrast-test-utils';
-import {
-  BANNER_PAPER,
-  BANNER_PAPER_WARM,
-} from '../../../../../../../supabase/functions/_shared/bannerBrandColors.ts';
 import { deriveBannerBrandColors } from '../../hooks/useBannerBrandColor';
 import { BannerEntryBlankDocument } from '../BannerEntryBlankDocument';
-import { HAIR, INK, MUTE, PAPER, PAPER_WARM } from '../sections/pdfPrimitives';
 
 type PdfStyle = Record<string, string | number | undefined>;
 
@@ -99,7 +94,7 @@ function filledProps(brandColor: string) {
   });
   return {
     ...base,
-    brandColor,
+    accentColor: brandColor,
     trials: base.trials.map(t => ({ ...t, checked: true })),
     levelCells: base.levelCells.map(c => ({ ...c, checked: true })),
     fees: { ...base.fees, totalAmount: '$47.00', paymentMethod: 'check' as const },
@@ -128,33 +123,30 @@ function opacityOf(node: Element): number {
   return alpha;
 }
 
-interface PaintedText {
-  text: string;
-  color: string;
-  surface: string;
-  ratio: number;
-}
+/** The page has no fill of its own, and react-pdf's default text color is black. */
+const PAGE = '#ffffff';
+const BLACK = '#000000';
 
-/** Every text node painted on a paper surface, with its measured contrast. */
-function textsOnPaper(container: HTMLElement): PaintedText[] {
-  const papers = new Set([PAPER, PAPER_WARM]);
-  return [...container.querySelectorAll('[data-pdf="text"]')].flatMap(node => {
-    const color = inherited(node, 'color');
-    const surface = inherited(node, 'backgroundColor');
-    if (!color || !surface || !papers.has(surface)) return [];
+/** Every text node, with its contrast against the surface beneath it. */
+function paintedTexts(container: HTMLElement) {
+  return [...container.querySelectorAll('[data-pdf="text"]')].map(node => {
+    const color = inherited(node, 'color') ?? BLACK;
+    const surface = inherited(node, 'backgroundColor') ?? PAGE;
     const bg: RgbColor = parseHex(surface);
-    const fg = composite(parseHex(color), opacityOf(node), bg);
-    return [{ text: node.textContent ?? '', color, surface, ratio: contrastRatio(fg, bg) }];
+    return {
+      text: node.textContent ?? '',
+      color,
+      surface,
+      ratio: contrastRatio(composite(parseHex(color), opacityOf(node), bg), bg),
+    };
   });
 }
-
-const BORDER_PROPS = ['borderColor', 'borderTopColor', 'borderBottomColor', 'borderLeftColor'];
 
 function borderColors(container: HTMLElement): Set<string> {
   const found = new Set<string>();
   for (const node of container.querySelectorAll('[data-pdf]')) {
     const style = styleOf(node);
-    for (const prop of BORDER_PROPS) {
+    for (const prop of ['borderColor', 'borderTopColor', 'borderBottomColor', 'borderLeftColor']) {
       const v = style[prop];
       if (typeof v === 'string') found.add(v);
     }
@@ -162,56 +154,32 @@ function borderColors(container: HTMLElement): Set<string> {
   return found;
 }
 
-describe('harness known answers', () => {
-  it('measures the issue ratio and the entry blank paints on the shared paper surfaces', () => {
-    expect(contrastRatio(parseHex('#f5c211'), parseHex(PAPER))).toBeCloseTo(1.59, 2);
-    expect(PAPER).toBe(BANNER_PAPER);
-    expect(PAPER_WARM).toBe(BANNER_PAPER_WARM);
-  });
-
-  it('finds flag-hued text on paper, including the warm agreement box surface', () => {
-    const { container } = render(<BannerEntryBlankDocument {...filledProps('#f5c211')} />);
-    const painted = textsOnPaper(container);
-    const flagHued = painted.filter(p => p.color !== INK && p.color !== MUTE);
-    // Every flag-text site the issue names: section headers, trial numeral,
-    // level labels, checkbox marks, the fees total and the mail-to headings.
-    expect(flagHued.map(p => p.text)).toEqual(
-      expect.arrayContaining([
-        '01 / THE DOG',
-        '05 / AGREEMENT & SIGNATURE',
-        'I',
-        'NOVICE',
-        '✕',
-        '$47.00',
-        'RETURN THIS BLANK, WITH PAYMENT, TO:',
-        'OR SCAN AND EMAIL TO:',
-      ])
-    );
-    expect(painted.some(p => p.surface === PAPER_WARM)).toBe(true);
-  });
-});
-
 describe.each(FLAGS)('Banner entry blank with flag %s', flag => {
   const colors = deriveBannerBrandColors(flag);
+  const blank = () => render(<BannerEntryBlankDocument {...filledProps(flag)} />);
 
   it('paints every text on paper at 4.5:1 or better', () => {
-    const { container } = render(<BannerEntryBlankDocument {...filledProps(flag)} />);
-    const failing = textsOnPaper(container)
-      .filter(p => p.ratio < AA)
-      .map(p => `${p.text} ${p.color} on ${p.surface}: ${p.ratio.toFixed(2)}`);
-    expect(failing).toEqual([]);
+    const onPaper = paintedTexts(blank().container).filter(p => p.surface === PAGE);
+    expect(onPaper.map(p => p.text)).toContain('1. Particulars of the dog');
+    expect(onPaper.filter(p => p.ratio < AA)).toEqual([]);
   });
 
-  it('paints flag-hued text in flagText, never the raw flag when it is too light', () => {
-    const { container } = render(<BannerEntryBlankDocument {...filledProps(flag)} />);
-    const flagHued = textsOnPaper(container).filter(p => p.color !== INK && p.color !== MUTE);
-    expect(new Set(flagHued.map(p => p.color))).toEqual(new Set([colors.flagText]));
+  it('paints flag-hued headings in flagText, never the raw flag when it is too light', () => {
+    const headings = paintedTexts(blank().container).filter(p => /^\d\. /.test(p.text));
+    expect(headings).toHaveLength(6);
+    expect(new Set(headings.map(p => p.color))).toEqual(new Set([colors.flagText]));
   });
 
-  it('keeps the club flag on borders and rules', () => {
-    const { container } = render(<BannerEntryBlankDocument {...filledProps(flag)} />);
-    const borders = borderColors(container);
-    expect(borders.has(colors.flag)).toBe(true);
-    for (const c of borders) expect([colors.flag, INK, HAIR]).toContain(c);
+  it('paints the trial numerals in flagText too, and no text on paper in the raw flag', () => {
+    const onPaper = paintedTexts(blank().container).filter(p => p.surface === PAGE);
+    expect(onPaper.find(p => p.text === 'I')?.color).toBe(colors.flagText);
+    const rawFlag = onPaper.filter(p => p.color === colors.flag && colors.flag !== colors.flagText);
+    expect(rawFlag).toEqual([]);
+  });
+
+  it('keeps the club flag on the band and the section rules', () => {
+    const { container } = blank();
+    expect(paintedTexts(container).some(p => p.surface === colors.flag)).toBe(true);
+    expect(borderColors(container).has(colors.flag)).toBe(true);
   });
 });

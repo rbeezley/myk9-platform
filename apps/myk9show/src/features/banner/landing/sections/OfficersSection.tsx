@@ -69,9 +69,8 @@ export function OfficersSection({
               style={{
                 fontFamily: BANNER_BODY_FAMILY,
                 fontWeight: 500,
-                fontSize: 10,
-                letterSpacing: '0.28em',
-                textTransform: 'uppercase',
+                fontSize: 14,
+                letterSpacing: '0.01em',
                 color: flagText,
                 marginBottom: 10,
               }}
@@ -99,7 +98,7 @@ export function OfficersSection({
                   minHeight: 44,
                   marginTop: 6,
                   fontFamily: BANNER_BODY_FAMILY,
-                  fontSize: 13,
+                  fontSize: 14,
                   color: bannerColors.mute,
                   textDecoration: 'none',
                 }}

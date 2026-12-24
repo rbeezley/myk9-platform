@@ -57,8 +57,6 @@ function wizardState(): Record<string, unknown> {
       judgeIds: [],
     },
     judgeDetails: {},
-    judgeAssignments: {},
-    assignJudgeToClass: vi.fn(),
     setCurrentStep: vi.fn(),
   };
 }

@@ -7,6 +7,7 @@ import { defaultTrialType, retypeTrialsForOrganization } from './wizardStore.tri
 import { stepTransitionPatch } from './wizardStore.stepTransition';
 import { newWizardTrialId } from './wizardStore.seedTrials';
 import { migrateWizardState, WIZARD_STORE_VERSION } from './wizardStore.migrations';
+import { withoutJudge } from './wizardStore.judges';
 import { createWizardPersistStorage } from './wizardStorage';
 import {
   draftToPersist,
@@ -14,7 +15,8 @@ import {
   pickPersistedDraft,
   type PersistedWizardDraft,
 } from './wizardStore.draft';
-import type { CloneHydrationState, CloneHydrationSnapshot } from './wizardStore.cloneTypes';
+import type { CloneHydrationState } from './wizardStore.cloneTypes';
+import type { WizardActions } from './wizardStore.actionTypes';
 import type { WizardEntryAcceptance } from './wizardStore.entryAcceptance';
 
 export type {
@@ -24,6 +26,8 @@ export type {
 } from './wizardStore.cloneTypes';
 export type ShowDraft = WizardState['show'];
 export interface WizardState {
+  /** Account the draft belongs to (MYK9-3511). Not in initialState, so a reset keeps it. */
+  ownerId?: string | null | undefined;
   currentStep: number;
   completedSteps: number[];
   isDirty: boolean;
@@ -107,6 +111,8 @@ export interface WizardState {
     trialType?: string | undefined; // e.g. 'Scent Work', 'Agility', 'Obedience'
     /** Added by the wizard for a show day and not edited since (MYK9-3046); any edit clears it. */
     autoAdded?: true | undefined;
+    /** Judge picks for classes not selected in this trial (MYK9-3506, `wizardStore.judges`). */
+    judgePicks?: Record<string, string> | undefined;
     classes: Array<{
       templateId: string;
       customizations: Record<string, unknown>;
@@ -119,7 +125,6 @@ export interface WizardState {
   entryAcceptance?: WizardEntryAcceptance | undefined; // New show's entry method and waitlist (MYK9-3185)
 
   // Judge assignments (from show pool)
-  judgeAssignments: Record<string, string>; // classId -> judgeId
 
   // Judge metadata
   judgeDetails: Record<
@@ -132,42 +137,6 @@ export interface WizardState {
       notes?: string | undefined;
     }
   >;
-}
-
-interface WizardActions {
-  // Navigation
-  setCurrentStep: (step: number) => void;
-  setAllowedSteps: (steps: readonly number[] | null) => void;
-  markStepCompleted: (step: number) => void;
-  goToStep: (step: number) => void;
-
-  // Show data
-  updateShowData: (data: Partial<WizardState['show']>) => void;
-  setSuggestedShowName: (name: string | null) => void;
-
-  // Trial management
-  addTrial: (trial: Omit<WizardState['trials'][0], 'id'>) => void;
-  updateTrial: (id: string, data: Partial<WizardState['trials'][0]>) => void;
-  removeTrial: (id: string) => void;
-
-  // Judge management
-  addJudgeToShow: (judgeId: string, details: WizardState['judgeDetails'][string]) => void;
-  removeJudgeFromShow: (judgeId: string) => void;
-  assignJudgeToClass: (classId: string, judgeId: string) => void;
-
-  // State management
-  setDirty: (isDirty: boolean) => void;
-  beginCloneHydration: (sourceShowId: string, sourceShowName: string) => number;
-  failCloneHydration: (generation: number) => void;
-  cancelCloneHydration: (generation: number) => void;
-  completeCloneHydration: (generation: number, snapshot: CloneHydrationSnapshot) => void;
-  saveProgress: () => void;
-  resetWizard: () => void;
-  loadDraft: (draft: Partial<WizardState>) => void;
-  /** `loadDraft` for Add trials / Add classes: sets the new-show draft aside first. */
-  loadEditDraft: (draft: Partial<WizardState>) => void;
-  /** Puts the set-aside new-show draft back. A no-op outside an edit visit. */
-  endEditVisit: () => void;
 }
 
 const wizardPersistStorage = createWizardPersistStorage<unknown>();
@@ -231,7 +200,6 @@ const initialState: WizardState = {
     style: DEFAULT_PREMIUM_STYLE,
   },
   trials: [],
-  judgeAssignments: {},
   judgeDayLimits: {},
   entryAcceptance: undefined,
   judgeDetails: {},
@@ -241,6 +209,7 @@ export const useWizardStore = create<WizardState & WizardActions>()(
   persist(
     (set, get) => ({
       ...initialState,
+      ownerId: null,
 
       // Navigation
       setCurrentStep: step =>
@@ -326,26 +295,16 @@ export const useWizardStore = create<WizardState & WizardActions>()(
       removeJudgeFromShow: judgeId =>
         set(state => {
           const { [judgeId]: _removed, ...remainingDetails } = state.judgeDetails;
-          const newAssignments = Object.entries(state.judgeAssignments)
-            .filter(([, jId]) => jId !== judgeId)
-            .reduce((acc, [classId, jId]) => ({ ...acc, [classId]: jId }), {});
-
           return {
             show: {
               ...state.show,
               judgeIds: state.show.judgeIds.filter(id => id !== judgeId),
             },
             judgeDetails: remainingDetails,
-            judgeAssignments: newAssignments,
+            trials: state.trials.map(trial => withoutJudge(trial, judgeId)),
             isDirty: true,
           };
         }),
-
-      assignJudgeToClass: (classId, judgeId) =>
-        set(state => ({
-          judgeAssignments: { ...state.judgeAssignments, [classId]: judgeId },
-          isDirty: true,
-        })),
 
       // State management
       setDirty: isDirty => set({ isDirty }),
@@ -402,6 +361,7 @@ export const useWizardStore = create<WizardState & WizardActions>()(
           const show = { ...initialState.show, ...snapshot.show };
           return {
             ...initialState,
+            draftReadFailed: state.draftReadFailed,
             cloneGeneration: generation,
             cloneHydration: {
               status: 'ready',

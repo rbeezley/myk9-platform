@@ -4,12 +4,12 @@ import type { WizardState } from './wizardStore';
 /** The part of the wizard that is written to this device: the resumable draft. */
 export type PersistedWizardDraft = Pick<
   WizardState,
+  | 'ownerId'
   | 'currentStep'
   | 'completedSteps'
   | 'lastSaved'
   | 'show'
   | 'trials'
-  | 'judgeAssignments'
   | 'judgeDayLimits'
   | 'entryAcceptance'
   | 'judgeDetails'
@@ -19,17 +19,27 @@ export type PersistedWizardDraft = Pick<
   | 'cloneSourceShowId'
 >;
 
+/**
+ * Judges' email and phone are never written to this device (MYK9-3511): the new-show save does
+ * not send them, so a resumed draft has no use for them, and nothing has to remove them later.
+ */
+function withoutContacts(judges: WizardState['judgeDetails']): WizardState['judgeDetails'] {
+  return Object.fromEntries(
+    Object.entries(judges).map(([id, judge]) => [id, { ...judge, email: '', phone: '' }])
+  );
+}
+
 export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
   return {
+    ownerId: state.ownerId ?? null,
     currentStep: state.currentStep,
     completedSteps: state.completedSteps,
     lastSaved: state.lastSaved,
     show: state.show,
     trials: state.trials,
-    judgeAssignments: state.judgeAssignments,
     judgeDayLimits: state.judgeDayLimits,
     entryAcceptance: state.entryAcceptance,
-    judgeDetails: state.judgeDetails,
+    judgeDetails: withoutContacts(state.judgeDetails),
     // Kept with the draft it describes: a draft restored without it could only
     // add judges, never remove them.
     editBaselineJudgeIds: state.editBaselineJudgeIds,

@@ -12,11 +12,12 @@ export function RunningHeader({
 }: {
   facts: PremiumFacts;
   tokens: StyleTokens;
-  /** A solid band (Poster) rather than a ruled line (Magazine). */
-  band?: boolean;
+  /** A solid band (Poster, Banner) rather than a ruled line (Magazine). */
+  band?: boolean | { fill: string; text: string };
   ruleWidth?: number;
 }) {
-  const color = band ? tokens.surfaceColor : tokens.accentColor;
+  const bandColors = typeof band === 'object' ? band : null;
+  const color = bandColors?.text ?? (band ? tokens.surfaceColor : tokens.accentColor);
   const textStyle = { fontFamily: tokens.displayFont, fontSize: 9, color };
   return (
     <View
@@ -26,7 +27,11 @@ export function RunningHeader({
         gap: 12,
         marginBottom: 20,
         ...(band
-          ? { backgroundColor: tokens.secondaryColor, paddingHorizontal: 10, paddingVertical: 7 }
+          ? {
+              backgroundColor: bandColors?.fill ?? tokens.secondaryColor,
+              paddingHorizontal: 10,
+              paddingVertical: 7,
+            }
           : {
               borderBottomWidth: ruleWidth,
               borderBottomColor: tokens.accentColor,
@@ -45,10 +50,13 @@ export function FeeBoxes({
   facts,
   tokens,
   inkSaver = false,
+  fill,
 }: {
   facts: PremiumFacts;
   tokens: StyleTokens;
   inkSaver?: boolean;
+  /** Banner's box fill; white when printing friendly. */
+  fill?: string | undefined;
 }) {
   const { preEntry, dayOf, paymentMethods } = facts.fees;
   const fees = [
@@ -66,9 +74,15 @@ export function FeeBoxes({
     : heritage
       ? (tokens.accentDeep ?? tokens.secondaryColor)
       : tokens.accentColor;
+  // MYK9-3403: Banner boxes are a warm fill under a heavy rule in the club's color.
+  const banner = facts.style === 'banner';
   const box = {
     flex: 1,
-    ...(monogram || heritage ? { borderTopWidth: 1, borderBottomWidth: 1 } : { borderWidth: 1 }),
+    ...(banner
+      ? { borderTopWidth: 2.25, backgroundColor: fill ?? '#ffffff' }
+      : monogram || heritage
+        ? { borderTopWidth: 1, borderBottomWidth: 1 }
+        : { borderWidth: 1 }),
     borderColor: tokens.secondaryColor,
     padding: 8,
     alignItems: 'center' as const,

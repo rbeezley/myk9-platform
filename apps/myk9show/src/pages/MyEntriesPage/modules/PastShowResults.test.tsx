@@ -54,7 +54,14 @@ function model(over: Partial<ShowResults> = {}): ShowResults {
 
 describe('PastShowResults (MYK9-3433 step 6)', () => {
   it('shows each class with its result and tag, and links the dog record and the whole show', () => {
-    render(<PastShowResults results={model()} onResultRevealClick={vi.fn()} />);
+    render(
+      <PastShowResults
+        results={model()}
+        onResultRevealClick={vi.fn()}
+        refunds={{}}
+        classRefunds={{}}
+      />
+    );
     const section = screen.getByTestId('past-show-results');
     const rows = within(section).getAllByTestId('past-result-row');
     expect(rows[0]).toHaveTextContent(
@@ -74,7 +81,14 @@ describe('PastShowResults (MYK9-3433 step 6)', () => {
 
   it('keeps an unopened result behind New result, which opens the reveal', async () => {
     const onReveal = vi.fn();
-    render(<PastShowResults results={model()} onResultRevealClick={onReveal} />);
+    render(
+      <PastShowResults
+        results={model()}
+        onResultRevealClick={onReveal}
+        refunds={{}}
+        classRefunds={{}}
+      />
+    );
     const rows = screen.getAllByTestId('past-result-row');
     expect(rows[3]).not.toHaveTextContent(/Qualified|Official/);
     await userEvent.click(
@@ -85,8 +99,57 @@ describe('PastShowResults (MYK9-3433 step 6)', () => {
 
   it('drops the preliminary note when every result is official', () => {
     render(
-      <PastShowResults results={model({ hasPreliminary: false })} onResultRevealClick={vi.fn()} />
+      <PastShowResults
+        results={model({ hasPreliminary: false })}
+        onResultRevealClick={vi.fn()}
+        refunds={{}}
+        classRefunds={{}}
+      />
     );
     expect(screen.queryByText(/Placements can still change/)).not.toBeInTheDocument();
+  });
+
+  it('offers an opened result card again, lists a class that did not run, and keeps refunds', async () => {
+    const onReveal = vi.fn();
+    const base = model();
+    const results: ShowResults = {
+      ...base,
+      dogs: [
+        {
+          ...base.dogs[0]!,
+          rows: [
+            {
+              key: 'r1',
+              className: 'Container Novice A',
+              when: '',
+              resultStatus: 'qualified',
+              state: { kind: 'result', text: 'Qualified', official: true, model: revealModel },
+            },
+            {
+              key: 'r5',
+              className: 'Handler Discrimination',
+              when: '',
+              resultStatus: null,
+              state: { kind: 'not-run', text: 'withdrawn' },
+            },
+          ],
+        },
+      ],
+    };
+    render(
+      <PastShowResults
+        results={results}
+        onResultRevealClick={onReveal}
+        refunds={{ 'dog-hazel': { kind: 'full', amountCents: 2500, date: null } }}
+        classRefunds={{ r5: { kind: 'full', amountCents: 2500, date: null } }}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Result card: Container Novice A' }));
+    expect(onReveal).toHaveBeenCalledWith(revealModel);
+    const rows = screen.getAllByTestId('past-result-row');
+    expect(rows[1]).toHaveTextContent('Handler Discrimination');
+    expect(rows[1]).toHaveTextContent('withdrawn');
+    expect(rows[1]).toHaveTextContent('Refunded');
+    expect(screen.getAllByText(/^Refunded/)).toHaveLength(2);
   });
 });

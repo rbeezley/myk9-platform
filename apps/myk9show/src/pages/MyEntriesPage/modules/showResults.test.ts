@@ -242,4 +242,48 @@ describe('latestResultSummary (MYK9-3433 step 6)', () => {
       ])
     ).toBeNull();
   });
+
+  it('says the count is preliminary while a counted result is not final', () => {
+    expect(
+      summary([
+        dogRow('willow', 'Willow', [
+          makeClass({ ...released, resultsReleasedAt: undefined, judgeSignedOffAt: undefined }),
+        ]),
+      ])
+    ).toBe('Heartland Scent Work Classic, Willow qualified in 1 of 1 (preliminary)');
+  });
+});
+
+describe('buildShowResults, classes that did not run (MYK9-3433 step 6)', () => {
+  it('lists a withdrawn or unresolved class beside the results, in its own words', () => {
+    const model = build([
+      dogRow('hazel', 'Hazel', [
+        makeClass({ id: 'h1', classId: 'h1', name: 'Container Novice A', ...released }),
+        makeClass({
+          id: 'h2',
+          classId: 'h2',
+          name: 'Interior Novice A',
+          status: 'withdrawn',
+          entryStatusKind: 'withdrawn',
+        }),
+        makeClass({
+          id: 'h3',
+          classId: 'h3',
+          name: 'Exterior Novice A',
+          entryStatus: EntryStatus.PENDING,
+        }),
+      ]),
+    ]);
+    const rows = model?.dogs[0]?.rows ?? [];
+    expect(rows.map(row => row.state.kind)).toEqual(['result', 'not-run', 'not-run']);
+    expect(rows[2]?.state).toEqual({ kind: 'not-run', text: 'review incomplete' });
+  });
+
+  it('keeps an opened result card on the row', () => {
+    const rows = [dogRow('hazel', 'Hazel', [makeClass(released)])];
+    const unseen = build(rows, AFTER, new Set(), true)?.dogs[0]?.rows[0]?.state;
+    const key = unseen?.kind === 'unseen' ? unseen.model.releaseKey : '';
+    const seen = build(rows, AFTER, new Set([key]), true)?.dogs[0]?.rows[0]?.state;
+    expect(seen?.kind === 'result' && seen.model?.releaseKey).toBe(key);
+  });
 });

@@ -245,7 +245,7 @@ After the class is scored and the secretary posts results, the class row on My S
 
 ![E-16: My Shows — a class row reading Qualified, 0:38.50, 1st of 3, preliminary, with the Result card button](../screenshots/E-16.png)
 
-Open a finished show under **Past shows** to see each of your dogs' classes at that show. Each class shows its result with an **Official** or **Preliminary** tag, or **Not posted yet**. A result you have not opened keeps its **New result** button there, and the folded **Past shows** line does not give it away. Your dog's record link opens its page, and **All results for this show in Ringside** opens the show's classes in Ringside.
+Open a finished show under **Past shows** to see each of your dogs' classes at that show. Each class shows its result with an **Official** or **Preliminary** tag, or **Not posted yet**. A result you have not opened keeps its **New result** button there, and the folded **Past shows** line does not give it away. An opened result keeps its **Result card** button. A class your dog did not run in, such as a withdrawn one, is listed with its status, and any refund shows beside it. Your dog's record link opens its page, and **All results for this show in Ringside** opens the show's classes in Ringside.
 
 Each scored class shows:
 

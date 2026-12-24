@@ -75,8 +75,12 @@ export function dogLineClassWord(cls: MyShowClass): string | undefined {
   return undefined;
 }
 
-export function buildDogLine(dog: MyShowDog, isShowCancelled: boolean): MyShowDogLine {
-  const status = deriveDogChip(dog, { isPastShow: false, isShowCancelled }).label;
+export function buildDogLine(
+  dog: MyShowDog,
+  isShowCancelled: boolean,
+  isPastShow = false
+): MyShowDogLine {
+  const status = deriveDogChip(dog, { isPastShow, isShowCancelled }).label;
   const words = dog.classes.map(dogLineClassWord);
   // One word for every class says it once, but only when the dog's status already says it.
   const first = words[0];

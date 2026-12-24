@@ -14,15 +14,24 @@ import { formatOwnResultLine } from '@/features/result-card/ownResultLine';
 import { showLastDayOf } from './dayCheckIn';
 import type { MyShowClass, MyShowGroup } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
+import { dogLineClassWord } from './dogLineWords';
 import { isAcceptedExpectedClass } from './showReviewCounts';
 import { buildDogScopedResultModel } from './useResultReveal';
 
-export type ShowResultState =
-  /** The result, as the class row says it: "Qualified, 0:52.40, 2nd of 14". */
-  | { kind: 'result'; text: string; official: boolean }
+export type ClassResultState =
+  /**
+   * The result, as the class row says it: "Qualified, 0:52.40, 2nd of 14". `model` is its
+   * result card once opened, so the row can offer it again ("Result card").
+   */
+  | { kind: 'result'; text: string; official: boolean; model?: ResultCardModel | undefined }
   /** A released result the exhibitor has not opened yet: the row offers the reveal. */
   | { kind: 'unseen'; model: ResultCardModel }
   | { kind: 'not-posted' };
+
+export type ShowResultState =
+  | ClassResultState
+  /** A class the dog had no run in (withdrawn, pulled, waitlisted): its word, so it stays listed. */
+  | { kind: 'not-run'; text: string };
 
 export interface ShowResultRow {
   key: string;
@@ -58,13 +67,12 @@ export function classResultState(
   dogId: string,
   seen: ReadonlySet<string>,
   revealEnabled: boolean
-): ShowResultState {
+): ClassResultState {
   // The owning dog's view of the order, so a second dog's card carries its own armband.
   const orderDog = order?.dogs.find(dog => dog.dogId === dogId);
-  if (revealEnabled && order && orderDog) {
-    const model = buildDogScopedResultModel(order, orderDog, cls);
-    if (model && !seen.has(model.releaseKey)) return { kind: 'unseen', model };
-  }
+  const model =
+    revealEnabled && order && orderDog ? buildDogScopedResultModel(order, orderDog, cls) : null;
+  if (model && !seen.has(model.releaseKey)) return { kind: 'unseen', model };
   const line = formatOwnResultLine({
     resultStatus: cls.resultStatus,
     searchTimeSeconds: cls.searchTimeSeconds,
@@ -74,8 +82,17 @@ export function classResultState(
     ranCount: cls.classScoredCount,
   });
   return line
-    ? { kind: 'result', text: line.text, official: !line.isPreliminary }
+    ? { kind: 'result', text: line.text, official: !line.isPreliminary, model: model ?? undefined }
     : { kind: 'not-posted' };
+}
+
+/** A class that never ran, in the dog line's own words, as a finished show reads them. */
+function notRunState(cls: MyShowClass): ShowResultState {
+  const word = dogLineClassWord(cls);
+  return {
+    kind: 'not-run',
+    text: word === 'pending review' ? 'review incomplete' : (word ?? 'did not run'),
+  };
 }
 
 function buildDogs(
@@ -84,22 +101,19 @@ function buildDogs(
   revealEnabled: boolean
 ): ShowResultDog[] {
   const ordersById = new Map(group.orders.map(order => [order.id, order]));
-  // Only classes the dog had a place in: a wait-list place or an entry still under review never ran.
-  const accepted = group.dogs.map(dog => ({
-    dog,
-    classes: dog.classes.filter(isAcceptedExpectedClass),
-  }));
   const trialLabels = new Set(
-    accepted.flatMap(({ classes }) =>
-      classes.map(cls => formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber }))
+    group.dogs.flatMap(dog =>
+      dog.classes.map(cls =>
+        formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber })
+      )
     )
   );
   const dogs: ShowResultDog[] = [];
-  for (const { dog, classes } of accepted) {
+  for (const { dogId, dogName, classes } of group.dogs) {
     if (classes.length === 0) continue;
     dogs.push({
-      dogId: dog.dogId,
-      dogName: dog.dogName,
+      dogId,
+      dogName,
       rows: classes.map(cls => ({
         key: cls.id,
         className: cls.name,
@@ -112,13 +126,16 @@ function buildDogs(
           .filter(Boolean)
           .join(' · '),
         resultStatus: cls.resultStatus ?? null,
-        state: classResultState(
-          cls,
-          ordersById.get(cls.orderId),
-          dog.dogId,
-          seenResultReleaseKeys,
-          revealEnabled
-        ),
+        // Only a class the dog had a place in ran: a wait-list place or a withdrawn entry did not.
+        state: isAcceptedExpectedClass(cls)
+          ? classResultState(
+              cls,
+              ordersById.get(cls.orderId),
+              dogId,
+              seenResultReleaseKeys,
+              revealEnabled
+            )
+          : notRunState(cls),
       })),
     });
   }
@@ -136,7 +153,7 @@ export function buildShowResults(
 ): ShowResults | null {
   if (!group.showId || group.isShowCancelled || group.isShowUnreadable) return null;
   const dogs = buildDogs(group, seenResultReleaseKeys, revealEnabled);
-  if (dogs.length === 0) return null;
+  if (!dogs.some(dog => dog.rows.some(row => row.state.kind !== 'not-run'))) return null;
   return {
     showId: group.showId,
     showName: group.showName,
@@ -175,7 +192,8 @@ export function latestResultSummary(
     const qualified = posted.filter(row => row.resultStatus === 'qualified').length;
     return [`${dog.dogName} qualified in ${qualified} of ${posted.length}`];
   });
-  return counts.length > 0
-    ? `${showName}, ${counts.join(', ')}`
-    : `${showName}, results not posted yet`;
+  if (counts.length === 0) return `${showName}, results not posted yet`;
+  // A count read from results the judge or secretary has not made final says so.
+  const preliminary = rows.some(row => row.state.kind === 'result' && !row.state.official);
+  return `${showName}, ${counts.join(', ')}${preliminary ? ' (preliminary)' : ''}`;
 }

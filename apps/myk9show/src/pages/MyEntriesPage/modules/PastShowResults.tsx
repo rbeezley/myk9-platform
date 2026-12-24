@@ -1,7 +1,8 @@
 /**
  * An opened past show row on My Shows (MYK9-3433 step 6): each dog's result in every class it
- * ran, with its Official or Preliminary tag, or "Not posted yet". A result the exhibitor has
- * not opened keeps its "New result" reveal, so the row never spoils it.
+ * ran, with its Official or Preliminary tag, or "Not posted yet", and the classes it did not run
+ * in their own words. A result the exhibitor has not opened keeps its "New result" reveal, so
+ * the row never spoils it; an opened one keeps its "Result card". Refund notes stay beside them.
  *
  * @module MyEntriesPage/modules/PastShowResults
  */
@@ -10,19 +11,27 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import type { ResultCardModel } from '@/features/result-card';
 import { OwnResultText } from './OwnResultText';
+import { refundNoteText } from './refundNoteText';
 import type { ShowResultRow, ShowResults } from './showResults';
+import type { RefundNote } from './showMoneyState';
 
 interface PastShowResultsProps {
   results: ShowResults;
   onResultRevealClick: (model: ResultCardModel) => void;
+  /** dogId -> the refund recorded against that dog's order: a money fact stays on the row. */
+  refunds: Readonly<Record<string, RefundNote>>;
+  /** class row id -> the refund for that withdrawn or pulled class, printed under it. */
+  classRefunds: Readonly<Record<string, RefundNote>>;
 }
 
 function ResultRow({
   row,
   onResultRevealClick,
+  refund,
 }: {
   row: ShowResultRow;
   onResultRevealClick: (model: ResultCardModel) => void;
+  refund: RefundNote | undefined;
 }) {
   const { state } = row;
   return (
@@ -35,6 +44,7 @@ function ResultRow({
           {row.className}
         </p>
         {row.when && <p className="text-sm text-muted-foreground">{row.when}</p>}
+        {refund && <p className="text-sm text-muted-foreground">{refundNoteText(refund)}</p>}
       </div>
       {state.kind === 'unseen' ? (
         <Button
@@ -48,7 +58,24 @@ function ResultRow({
           New result
         </Button>
       ) : state.kind === 'result' ? (
-        <OwnResultText text={state.text} official={state.official} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <OwnResultText text={state.text} official={state.official} />
+          {/* An opened result keeps its card, as the class row's own "Result card" did. */}
+          {state.model && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => state.model && onResultRevealClick(state.model)}
+              className="min-h-[44px] shrink-0 border-border text-muted-foreground"
+              aria-label={`Result card: ${row.className}`}
+            >
+              Result card
+            </Button>
+          )}
+        </div>
+      ) : state.kind === 'not-run' ? (
+        <p className="text-sm text-muted-foreground">{state.text}</p>
       ) : (
         <p className="text-sm text-muted-foreground">Not posted yet</p>
       )}
@@ -56,7 +83,12 @@ function ResultRow({
   );
 }
 
-export function PastShowResults({ results, onResultRevealClick }: PastShowResultsProps) {
+export function PastShowResults({
+  results,
+  onResultRevealClick,
+  refunds,
+  classRefunds,
+}: PastShowResultsProps) {
   return (
     <div data-testid="past-show-results" className="space-y-3">
       {results.dogs.map(dog => (
@@ -72,9 +104,17 @@ export function PastShowResults({ results, onResultRevealClick }: PastShowResult
               </Link>
             )}
           </div>
+          {refunds[dog.dogId] && (
+            <p className="text-sm text-muted-foreground">{refundNoteText(refunds[dog.dogId]!)}</p>
+          )}
           <ul className="divide-y divide-border">
             {dog.rows.map(row => (
-              <ResultRow key={row.key} row={row} onResultRevealClick={onResultRevealClick} />
+              <ResultRow
+                key={row.key}
+                row={row}
+                onResultRevealClick={onResultRevealClick}
+                refund={classRefunds[row.key]}
+              />
             ))}
           </ul>
         </div>

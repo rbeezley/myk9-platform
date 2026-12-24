@@ -1,8 +1,8 @@
 /**
  * The dogs of an opened compact show row: an upcoming show lists one line per dog
  * (`MyShowDogLines`, step 4b); a past show lists each dog's results (`PastShowResults`,
- * step 6). A past show where no class ran keeps the dog lines, and so does one with a
- * refund, because a money fact stays on the page.
+ * step 6), with the classes that did not run and any refund beside them. A past show where no
+ * class ran keeps the dog lines.
  *
  * @module MyEntriesPage/modules/MyShowRowDogs
  */
@@ -41,17 +41,19 @@ export const MyShowRowDogs: React.FC<MyShowRowDogsProps> = ({
     <MyShowDogLines
       dogs={dogs}
       isShowCancelled={group.isShowCancelled}
+      isPastShow={isPastShow}
       refunds={refunds}
       classRefunds={classRefunds}
     />
   );
   if (!results) return lines;
-  const hasRefund = Object.keys(refunds).length > 0 || Object.keys(classRefunds).length > 0;
   return (
-    <>
-      <PastShowResults results={results} onResultRevealClick={onResultRevealClick ?? noop} />
-      {hasRefund && lines}
-    </>
+    <PastShowResults
+      results={results}
+      onResultRevealClick={onResultRevealClick ?? noop}
+      refunds={refunds}
+      classRefunds={classRefunds}
+    />
   );
 };
 

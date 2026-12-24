@@ -42,7 +42,7 @@ import { startLoadPlatformSampler, type LoadPlatformSampler } from './loadPlatfo
 import { countPersistedScores } from './loadPersistence';
 import type { LoadScenario } from './loadScenario';
 import { LoadSessionLifecycle } from './loadSessionLifecycle';
-import { startsSimultaneously } from './loadStartDistribution';
+import { loadStartMode, type LoadStartMode } from './loadStartDistribution';
 import { runSetupWithBoundedRetry, startupSlotDelayMs } from './loadStartupStagger';
 import { scheduledStartDelayMs, selectShardAssignments, type LoadShard } from './loadShard';
 import { VirtualUserFleet } from './loadVirtualUserFleet';
@@ -102,6 +102,7 @@ interface SessionResult {
 }
 
 export interface BrowserLoadResult {
+  startMode: LoadStartMode;
   observation: LoadObservation;
   samples: LoadMetricSamples;
   assignmentSequences: readonly number[];
@@ -141,7 +142,8 @@ export async function runBrowserLoad(
   let queueTelemetryFailures = 0;
   const lifecycle = new LoadSessionLifecycle(assignments);
   const durationMs = options.smoke ? 30_000 : scenario.durationMs;
-  const rampUpMs = options.smoke || startsSimultaneously(process.env) ? 0 : scenario.rampUpMs;
+  const startMode = options.smoke ? 'simultaneous' : loadStartMode(process.env);
+  const rampUpMs = startMode === 'simultaneous' ? 0 : scenario.rampUpMs;
 
   try {
     generatorSampler = await startLoadGeneratorSampler({
@@ -442,6 +444,7 @@ export async function runBrowserLoad(
     });
     return {
       observation,
+      startMode,
       samples: metrics.samples(),
       assignmentSequences: assignments.map(assignment => assignment.sequence),
       startAtMs,

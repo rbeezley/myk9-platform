@@ -70,6 +70,7 @@ export default defineConfig({
       '../../supabase/functions/_shared/brandedEmail.test.ts',
       '../../supabase/functions/_shared/entryReceiptBody.test.ts',
       '../../supabase/functions/push-trigger-scoring/*.test.ts',
+      '../../supabase/functions/push-trigger-announcement/*.test.ts',
       '../../supabase/functions/push-trigger-waitlist/waitlistNotification.test.ts',
       // Whole directory rather than a named file: this allowlist is
       // hand-maintained, and a new colocated test that nobody remembers to
@@ -87,6 +88,7 @@ export default defineConfig({
       '../../supabase/functions/_shared/emailLog.test.ts',
       '../../supabase/functions/_shared/emailLogContent.test.ts',
       '../../supabase/functions/_shared/resendEmail.test.ts',
+      '../../supabase/functions/_shared/clubApproval.test.ts',
       '../../supabase/functions/_shared/authEmailFailure.test.ts',
       '../../supabase/functions/send-auth-email/delivery.test.ts',
       '../../supabase/functions/resend-webhook/handler.test.ts',

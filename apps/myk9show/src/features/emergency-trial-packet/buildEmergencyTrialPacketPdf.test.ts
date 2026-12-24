@@ -423,7 +423,7 @@ describe('buildEmergencyTrialPacketPdf', () => {
     for (const page of pdf.getPages()) {
       expect(page.getSize()).toEqual({ width: 612, height: 792 });
     }
-    expect(pdf.getTitle()).toBe('Prairie Fall Trial — Emergency Trial Packet');
+    expect(pdf.getTitle()).toBe('Prairie Fall Trial — Before-trial Packet');
     expect(bytes.byteLength).toBeLessThanOrEqual(MAX_EMERGENCY_PACKET_BYTES);
   });
 
@@ -442,7 +442,7 @@ describe('buildEmergencyTrialPacketPdf', () => {
       const pdf = await PDFDocument.load(bytes);
       const text = await extractPdfText(bytes);
 
-      expect(pdf.getTitle()).toBe('Prairie Fall Trial — Emergency Trial Packet');
+      expect(pdf.getTitle()).toBe('Prairie Fall Trial — Before-trial Packet');
       expect(text).toContain('SNAPSHOT — NOT LIVE');
     });
 
@@ -453,7 +453,7 @@ describe('buildEmergencyTrialPacketPdf', () => {
       const text = await extractPdfText(bytes);
 
       expect(pdf.getTitle()).toBe('Prairie Fall Trial');
-      expect(pdf.getTitle()).not.toContain('Emergency Trial Packet');
+      expect(pdf.getTitle()).not.toContain('Before-trial Packet');
       expect(text).not.toContain('SNAPSHOT — NOT LIVE');
       // Everything else about the page (identity, dates) still prints —
       // only the marker and titling are suppressed.

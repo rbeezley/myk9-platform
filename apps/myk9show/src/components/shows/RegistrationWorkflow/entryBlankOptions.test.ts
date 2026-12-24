@@ -202,4 +202,50 @@ describe('buildRegistrationEntryBlankDownloads', () => {
       junior_handler_fee: 15,
     });
   });
+
+  it.each([
+    { acceptsDayOfEntries: true, expected: 35 },
+    { acceptsDayOfEntries: false, expected: null },
+  ])(
+    'puts the day-of fee on the blank only when day-of entries are taken ($acceptsDayOfEntries)',
+    ({ acceptsDayOfEntries, expected }) => {
+      const result = buildRegistrationEntryBlankDownloads({
+        show: {
+          id: 'show-1',
+          name: 'Summer Scent Work',
+          startDate: '2026-08-08',
+          endDate: '2026-08-08',
+          preEntryFee: '25',
+          dayOfShowFee: '35',
+          acceptsDayOfEntries,
+        },
+        trials: [{ id: 'trial-1', showId: 'show-1', trialDate: '2026-08-08' }],
+        classes: [
+          {
+            id: 'class-1',
+            trialId: 'trial-1',
+            className: 'Novice Containers',
+            judge: 'First Judge',
+          },
+        ],
+        dogs: [{ id: 'dog-1', name: 'Tera', callName: 'Tera', ownerId: 'p1', registrations: [] }],
+        outcomes: [
+          {
+            dogId: 'dog-1',
+            classId: 'class-1',
+            outcome: 'created',
+            entryId: 'entry-1',
+            waitlistEntryId: null,
+            feeCents: 2_500,
+            capacityOverride: false,
+          },
+        ],
+        people: [],
+        handlerAssignments: {},
+        paymentMethod: 'check',
+      });
+
+      expect(result.downloads[0]?.options.show.day_of_show_fee).toBe(expected);
+    }
+  );
 });

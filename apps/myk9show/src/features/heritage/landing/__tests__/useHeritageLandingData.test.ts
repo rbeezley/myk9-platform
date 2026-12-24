@@ -80,6 +80,22 @@ describe('useHeritageLandingData', () => {
     ]);
   });
 
+  it('offers no day-of fee on a pre-entry-only show', () => {
+    const fees = (acceptsDayOfEntries: boolean) =>
+      renderHook(
+        () =>
+          useHeritageLandingData(
+            { ...SHOW, preEntryFee: '25', dayOfShowFee: '35', acceptsDayOfEntries } as Show,
+            null,
+            []
+          ),
+        { wrapper }
+      ).result.current.fees.map(fee => fee.label);
+
+    expect(fees(true)).toEqual(['First entry', 'Day-of entry']);
+    expect(fees(false)).toEqual(['First entry']);
+  });
+
   // Phase 5a — the landing reads the trial's registry (camelCase registryId on the mapped
   // domain Trial), not a hardcoded AKC. A UKC trial must show UKC license/member-club copy.
   it('renders the trial registry license + member-club copy (UKC)', () => {

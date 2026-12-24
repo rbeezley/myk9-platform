@@ -1,18 +1,14 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { gazetteColors, GAZETTE_DEFAULT_VOLUME_ROMAN } from '../tokens';
-import { GazetteMasthead } from '../components/GazetteMasthead';
+import { ClubEmblem } from '@/features/_shared/landing/ClubEmblem';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
 import type { ReceiptDog } from '@/features/_shared/receiptDogs';
+import { ensureGazetteFontsLoaded } from '../fonts';
+import { gazetteColors, gazetteTypography } from '../tokens';
 
-/**
- * Gazette wizard completion props mirror Heritage's verbatim — the
- * reconciliation notes (§ Wizard completion: prop-interface parity)
- * explicitly require no extensions, so a future "Heritage or Gazette
- * receipt" picker can swap implementations behind a single interface.
- */
 export interface GazetteEntryReceivedProps {
   showName: string;
   clubName: string;
@@ -23,7 +19,6 @@ export interface GazetteEntryReceivedProps {
   /** MYK9-2235: says whether the total is paid or still due (`receiptTotalLabel`). */
   totalLabel: string;
   registrationNumber: string | null;
-  /** Formatted confirmation date, e.g. "Jun 6, 2026". Null if none set. */
   /** What happens next by email (MYK9-1999): the full confirmation once the entry is accepted. */
   fullConfirmationNote: string;
   /** Entry-specific download controls rendered in the existing primary CTA slot. */
@@ -32,18 +27,27 @@ export interface GazetteEntryReceivedProps {
   onPrintEntryBlank?: (() => void) | undefined;
   /** Staff flows: the wizard footer already carries the exits, so the card hides its own. */
   hideReturnToDashboard?: boolean | undefined;
+  logoUrl?: string | null | undefined;
+  /** The show's accent color, for the labels and the main button. */
+  accentColor?: string | null | undefined;
+  /** "Tulsa, OK". */
+  place?: string | null | undefined;
 }
 
 const INK = gazetteColors.ink;
 const PAPER = gazetteColors.paper;
-const BROWN = gazetteColors.brown;
-const QUILL = gazetteColors.mute;
-const SOFT = gazetteColors.soft;
-const HAIR = gazetteColors.hair;
-const DISPLAY = "'Playfair Display', Georgia, serif";
-const BODY = "'Source Serif 4', Georgia, serif";
-const META = "'IBM Plex Mono', ui-monospace, monospace";
+const DISPLAY = { fontFamily: gazetteTypography.display, fontWeight: 800 } as const;
+const BUTTON = {
+  fontFamily: gazetteTypography.body,
+  fontWeight: 700,
+  fontSize: 16,
+  borderRadius: 0,
+  padding: '14px 18px',
+  height: 'auto',
+} as const;
+const DOUBLE = { borderTop: `3px solid ${INK}`, borderBottom: `1px solid ${INK}` } as const;
 
+/** Gazette "entry submitted" screen, set as the front page is (MYK9-3402). */
 export function GazetteEntryReceived({
   showName,
   clubName,
@@ -56,140 +60,102 @@ export function GazetteEntryReceived({
   entryBlankActions,
   onPrintEntryBlank,
   hideReturnToDashboard = false,
+  logoUrl,
+  accentColor,
+  place,
 }: GazetteEntryReceivedProps) {
   const navigate = useNavigate();
+  useEffect(() => {
+    ensureGazetteFontsLoaded();
+  }, []);
+  const ink = clubTheme(accentColor, INK, PAPER);
+  const accent = clubTheme(accentColor, gazetteColors.brown, PAPER).ink;
+  const label = { margin: 0, fontWeight: 700, fontSize: 14, color: accent } as const;
 
   return (
-    <div
-      data-gazette
-      className="rounded-sm"
-      style={{ background: PAPER, color: INK, fontFamily: BODY }}
-    >
-      {/* ── Mini-masthead — strip + reduced-size title ── */}
-      <div className="px-1 pt-2">
-        <GazetteMasthead
+    <div data-gazette style={{ background: PAPER, color: INK, padding: 16, textAlign: 'center' }}>
+      <p
+        style={{
+          ...DISPLAY,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 10,
+          margin: '0 0 10px',
+          fontSize: 18,
+        }}
+      >
+        <ClubEmblem
+          logoUrl={logoUrl}
           clubName={clubName}
-          volumeRoman={GAZETTE_DEFAULT_VOLUME_ROMAN}
-          edition={null}
-          dateLabel={null}
-          cityLabel={null}
-          established={null}
-          motto={null}
-          rightSubSlot={null}
-          noAnimation
+          className="h-9 w-9 flex-none object-contain"
         />
-      </div>
+        {clubName}
+      </p>
+      <div style={{ ...DOUBLE, height: 6 }} />
+      <p
+        style={{
+          display: 'flex',
+          justifyContent: place ? 'space-between' : 'center',
+          gap: 12,
+          margin: 0,
+          padding: '4px 0',
+          borderBottom: `1px solid ${INK}`,
+          fontWeight: 700,
+          fontSize: 14,
+        }}
+      >
+        {place && <span>{place}</span>}
+        <span>{dateRange}</span>
+      </p>
+      <h2
+        style={{ ...DISPLAY, fontWeight: 900, fontSize: 40, lineHeight: 1.1, margin: '16px 0 4px' }}
+      >
+        Entry submitted
+      </h2>
+      <p style={{ margin: 0, fontStyle: 'italic', fontSize: 17 }}>{showName}</p>
+      {registrationNumber && (
+        <p style={{ margin: '4px 0 0', fontSize: 19 }}>
+          {formatConfirmationNumberLabel(registrationNumber)}
+        </p>
+      )}
 
-      {/* ── Header ── */}
-      <div className="border-b px-7 pt-6 pb-5 text-center" style={{ borderColor: HAIR }}>
-        <p
-          className="m-0 mb-3 text-[10px] font-semibold"
-          style={{ color: BROWN, letterSpacing: '0.28em', fontFamily: META }}
-        >
-          {registrationNumber
-            ? `${formatConfirmationNumberLabel(registrationNumber)} · Submitted`
-            : 'Submitted'}
-        </p>
-        <h2
-          className="m-0 mb-3"
-          style={{
-            fontFamily: DISPLAY,
-            fontWeight: 900,
-            fontSize: 30,
-            lineHeight: 1.05,
-            letterSpacing: '-0.012em',
-            color: INK,
-          }}
-        >
-          Your entry is{' '}
-          <span style={{ fontStyle: 'italic', fontWeight: 400, color: BROWN }}>submitted</span>.
-        </h2>
-        <p
-          className="m-0 text-[10px] uppercase"
-          style={{ color: BROWN, letterSpacing: '0.18em', fontFamily: META }}
-        >
-          {showName} · {dateRange}
-        </p>
-      </div>
-
-      {/* ── Entry detail card ── */}
-      <div className="border-b px-7 py-5" style={{ borderColor: HAIR }}>
-        <p
-          className="m-0 mb-1.5 text-[10px] font-semibold uppercase"
-          style={{ color: BROWN, letterSpacing: '0.28em', fontFamily: META }}
-        >
-          Section A · {dogs.length > 1 ? 'The Dogs' : 'The Dog'}
-        </p>
+      <div style={{ ...DOUBLE, marginTop: 14, padding: '12px 0', textAlign: 'left' }}>
+        <p style={label}>{dogs.length > 1 ? 'The dogs' : 'The dog'}</p>
         {dogs.map(dog => (
           <Fragment key={dog.id}>
-            <p
-              className="m-0 mb-1"
-              style={{
-                fontFamily: DISPLAY,
-                fontWeight: 900,
-                fontSize: 22,
-                letterSpacing: '-0.012em',
-                lineHeight: 1.1,
-                color: INK,
-              }}
-            >
+            <p style={{ ...DISPLAY, fontSize: 25, lineHeight: 1.2, margin: 0 }}>
               {dog.registeredName}
             </p>
             {dog.callName && (
-              <p
-                className="m-0 mb-3.5"
-                style={{
-                  fontFamily: DISPLAY,
-                  fontStyle: 'italic',
-                  fontWeight: 400,
-                  fontSize: 14,
-                  color: BROWN,
-                }}
-              >
-                &ldquo;{dog.callName}&rdquo;
-              </p>
+              <p style={{ fontStyle: 'italic', margin: 0 }}>&ldquo;{dog.callName}&rdquo;</p>
             )}
-            <p
-              className="m-0 mb-3.5"
-              style={{ fontFamily: BODY, fontSize: 14, lineHeight: 1.55, color: SOFT }}
-            >
-              {dog.classSummary}
-            </p>
+            <p style={{ fontSize: 16, margin: '8px 0 12px' }}>{dog.classSummary}</p>
           </Fragment>
         ))}
         <div
-          className="flex flex-wrap items-baseline justify-between gap-x-4 pt-3"
-          style={{ borderTop: `1px dotted ${HAIR}` }}
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'baseline',
+            gap: 12,
+            borderTop: `1px dashed ${INK}`,
+            paddingTop: 8,
+          }}
         >
-          <span
-            className="text-[10px] font-medium"
-            style={{ color: QUILL, letterSpacing: '0.18em', fontFamily: META }}
-          >
-            {totalLabel}
-          </span>
-          <span style={{ fontFamily: DISPLAY, fontWeight: 900, fontSize: 28, color: BROWN }}>
-            {totalFeesFormatted}
-          </span>
+          <span style={label}>{totalLabel}</span>
+          <span style={{ ...DISPLAY, fontSize: 32 }}>{totalFeesFormatted}</span>
         </div>
       </div>
 
-      {/* ── CTAs ── */}
-      <div className="flex flex-col gap-2.5 px-7 py-5">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
         {entryBlankActions ?? (
           <Button
             onClick={onPrintEntryBlank}
             disabled={!onPrintEntryBlank}
+            style={{ ...BUTTON, background: ink.fill, color: ink.onFill, border: 'none' }}
             className="w-full"
-            style={{
-              background: INK,
-              color: PAPER,
-              fontFamily: DISPLAY,
-              fontWeight: 700,
-              fontSize: 14,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              border: 'none',
-            }}
             aria-label="Print my entry blank"
           >
             <Download className="mr-2 h-4 w-4" />
@@ -200,17 +166,8 @@ export function GazetteEntryReceived({
           <Button
             variant="outline"
             onClick={() => navigate('/')}
+            style={{ ...BUTTON, background: 'transparent', color: INK, border: `2px solid ${INK}` }}
             className="w-full"
-            style={{
-              background: 'transparent',
-              color: INK,
-              borderColor: INK,
-              fontFamily: DISPLAY,
-              fontWeight: 700,
-              fontSize: 14,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-            }}
             aria-label="Return to dashboard"
           >
             Return to dashboard
@@ -218,21 +175,8 @@ export function GazetteEntryReceived({
         )}
       </div>
 
-      {/* ── Caption ── */}
       {fullConfirmationNote && (
-        <p
-          className="m-0 px-7 pt-3.5 pb-7 text-center"
-          style={{
-            borderTop: `4px double ${INK}`,
-            fontFamily: DISPLAY,
-            fontStyle: 'italic',
-            fontSize: 14,
-            lineHeight: 1.6,
-            color: BROWN,
-          }}
-        >
-          {fullConfirmationNote}
-        </p>
+        <p style={{ margin: '12px 0 0', fontSize: 14, lineHeight: 1.6 }}>{fullConfirmationNote}</p>
       )}
     </div>
   );

@@ -21,10 +21,10 @@
 
 BEGIN;
 
-INSERT INTO public.clubs (id, name)
+INSERT INTO public.clubs (id, name, authorized_at)
 VALUES
-  ('00000000-0000-0000-0000-000000169001', 'MYK9-169 Club'),
-  ('00000000-0000-0000-0000-000000169002', 'MYK9-169 Other Club');
+  ('00000000-0000-0000-0000-000000169001', 'MYK9-169 Club', now()),
+  ('00000000-0000-0000-0000-000000169002', 'MYK9-169 Other Club', now());
 
 INSERT INTO public.people (id, first_name, last_name, auth_user_id)
 VALUES

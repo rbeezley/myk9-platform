@@ -2,7 +2,6 @@ import type { GeneratedPremium } from '../../../types/premium-types';
 import { resolveTokens } from './pdfStyles';
 import { StandardBody } from './bodies/StandardBody';
 import { PosterBody } from './bodies/PosterBody';
-import { GazetteBody } from './bodies/GazetteBody';
 import { FieldGuideBody } from './bodies/FieldGuideBody';
 import { isPosterMinimumDataMet } from './bodies/posterPredicates';
 
@@ -26,7 +25,6 @@ function assertNever(x: never): never {
  *                   Falls back to StandardBody when minimum data is missing
  *                   (no judges, no fees, no trials) so we never ship a
  *                   half-empty hero sheet.
- * - `'gazette'`   — 3-column classifieds layout (newspaper-style).
  * - `'fieldguide'` — §-numbered reference layout.
  */
 export function TemplateBody({ data, org, inkSaver = false }: Props) {
@@ -39,8 +37,6 @@ export function TemplateBody({ data, org, inkSaver = false }: Props) {
       if (!isPosterMinimumDataMet(data))
         return <StandardBody data={data} org={org} inkSaver={inkSaver} />;
       return <PosterBody data={data} tokens={tokens} />;
-    case 'gazette':
-      return <GazetteBody data={data} tokens={tokens} />;
     case 'fieldguide':
       return <FieldGuideBody data={data} tokens={tokens} />;
     default:

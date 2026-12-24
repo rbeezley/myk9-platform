@@ -18,7 +18,7 @@ describe('PDF font sources', () => {
   it('registers every font from our own origin, never a CDN', async () => {
     await import('@/features/premium/pdf/pdfFonts');
 
-    expect(registered).toHaveLength(50);
+    expect(registered).toHaveLength(51);
     // A scheme (https:, data:) or a protocol-relative //host/ path both leave our origin.
     const offOrigin = registered.filter(({ src }) => /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src));
     expect(offOrigin).toEqual([]);

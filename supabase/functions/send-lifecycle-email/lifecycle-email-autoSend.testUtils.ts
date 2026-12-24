@@ -184,6 +184,7 @@ export const publishedShow = {
   city: 'Fairfield',
   state: 'OH',
   zip_code: '45014',
+  clubs: { authorized_at: '2026-01-01T00:00:00Z' },
   trials: [
     { name: 'Saturday Trial', date: '2026-11-21', deleted_at: null },
     { name: 'Sunday Trial', date: '2026-11-22', deleted_at: null },

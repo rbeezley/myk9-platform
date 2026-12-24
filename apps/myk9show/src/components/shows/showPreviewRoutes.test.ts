@@ -60,4 +60,13 @@ describe('resolvePreviewReturnHref', () => {
   it('rejects a nested path outside the show overview page', () => {
     expect(resolvePreviewReturnHref('/shows/show-1/setup', 'show-1')).toBeNull();
   });
+
+  it.each(['attention', 'entries', 'results', 'reports', 'about'])(
+    'returns to the %s tab, which carries the show menu (MYK9-3428)',
+    tab => {
+      expect(resolvePreviewReturnHref(`/shows/show-1/${tab}`, 'show-1')).toBe(
+        `/shows/show-1/${tab}`
+      );
+    }
+  );
 });

@@ -9,6 +9,7 @@ import { shouldShowSection } from '@/components/classes/ClassDetailsMain.helpers
 import { compareClockTimes } from '@myk9/core';
 import { buildFullClassLabel } from '@/features/_shared/classLabel';
 import { compareLevels } from '@/utils/schedule-summary';
+import { pastClassStatusLabel } from '@/utils/pastClassStatus';
 import type { ColumnDef } from '@/components/ui/data-table';
 import type { ClassInfo } from './classInfo';
 
@@ -27,6 +28,11 @@ export { compareClockTimes };
 
 export interface ClassTableRow extends ClassInfo {
   trialLabel: string;
+}
+
+/** The words the Status column shows, also used by the CSV export (MYK9-3464). */
+export function classStatusText(cls: ClassInfo): string {
+  return pastClassStatusLabel(cls) ?? getStatusDescriptor('class', cls.status).label;
 }
 
 interface ClassColumnOptions {
@@ -126,13 +132,13 @@ export function buildClassesTabColumns({
       header: 'Status',
       // Shown as "Not started" for a stored "Scheduled".
       meta: {
-        searchValue: (row: unknown) =>
-          getStatusDescriptor('class', (row as ClassTableRow).status).label,
+        searchValue: (row: unknown) => classStatusText(row as ClassTableRow),
       },
       cell: ({ row }) => (
         <StatusBadge
           family="class"
           status={row.original.status}
+          label={classStatusText(row.original)}
           className="px-2 py-0.5 rounded text-xs font-medium"
           variant="outline"
         />

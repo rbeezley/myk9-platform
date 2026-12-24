@@ -5,6 +5,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { useShowStore } from '@/store/showStore';
 import { usePageEditTargetStore, type ShowToolsRegistration } from './pageEditTarget';
+import { useMayAddClub } from '@/features/clubs/approvalGatedWrites';
 import { resolveCreateGates } from './createGates';
 import { useShowQuery } from '@/hooks/queries/useShowsDatabase';
 import { groupActions, listHeading, pageObjectHeading, type ActionGroup } from './actionGroups';
@@ -72,10 +73,12 @@ export function useCurrentActions(): CurrentActions {
   // Fail closed while the viewer's permissions load, as the list pages' own Add buttons do:
   // an item that appears late is honest, one shown and then withdrawn is not.
   const gates = resolveCreateGates({ hasRole, hasPermission });
+  const approved = useMayAddClub();
   const canCreateShows = !rbacLoading && gates.canCreateShows;
   const canCreateDogs = !rbacLoading && gates.canCreateDogs;
   const canCreatePeople = !rbacLoading && gates.canCreatePeople;
-  const canCreateClubs = !rbacLoading && gates.canCreateClubs;
+  // MYK9-3435: staff of an unapproved club cannot add another.
+  const canCreateClubs = !rbacLoading && gates.canCreateClubs && approved;
   // The roles `/secretary/register/:showId` admits (routes/secretaryRoutes.tsx). Withheld until
   // the shows replica's first read, so a secretary with shows is never told they have none; a
   // later save or refetch does not withdraw it.

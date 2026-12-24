@@ -202,13 +202,13 @@ export function emergencyPacketAvailability(
   input: Pick<EmergencyPacketInput, 'trials' | 'classes' | 'entries'>
 ): EmergencyPacketAvailability {
   if (input.trials.length === 0) {
-    return { available: false, reason: 'Add a trial before preparing the emergency packet.' };
+    return { available: false, reason: 'Add a trial before preparing the before-trial packet.' };
   }
   if (input.classes.length === 0) {
-    return { available: false, reason: 'Add classes before preparing the emergency packet.' };
+    return { available: false, reason: 'Add classes before preparing the before-trial packet.' };
   }
   if (input.entries.length === 0) {
-    return { available: false, reason: 'No entries are ready for an emergency packet yet.' };
+    return { available: false, reason: 'No entries are ready for a before-trial packet yet.' };
   }
   return { available: true };
 }
@@ -293,7 +293,7 @@ export function buildEmergencyPacketModel(
     classes: sortedClasses.filter(classItem => classItem.trialId === trial.id),
   }));
   const pendingPages: Array<Omit<EmergencyPacketPage, 'pageNumber'>> = [
-    page(input, 'cover', 'Emergency Trial Packet', baseContext(input), [], snapshotMarker),
+    page(input, 'cover', 'Before-trial Packet', baseContext(input), [], snapshotMarker),
   ];
 
   for (const trial of trialSections) {
@@ -419,7 +419,7 @@ function slugify(value: string): string {
 
 export function buildEmergencyPacketFilename(showName: string, generatedAt: string): string {
   const timestamp = generatedAt.replace(/\.\d{3}Z$/, 'Z').replace(/:/g, '-');
-  return `${slugify(showName) || 'show'}-emergency-packet-${timestamp}.pdf`;
+  return `${slugify(showName) || 'show'}-before-trial-packet-${timestamp}.pdf`;
 }
 
 export function buildEmergencyPacketStoragePath(showId: string, snapshotId: string): string {

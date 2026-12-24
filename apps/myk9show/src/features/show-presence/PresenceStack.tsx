@@ -26,7 +26,7 @@ export function PresenceStack({ present, max = 4, className }: PresenceStackProp
   const label = `${present.length} ${present.length === 1 ? 'person' : 'people'} here`;
 
   return (
-    <div className={cn('flex items-center', className)} aria-label={label}>
+    <div className={cn('flex items-center', className)} aria-label={label} data-presence>
       <div className="flex -space-x-2">
         {shown.map(p => (
           <Tooltip key={p.userId}>

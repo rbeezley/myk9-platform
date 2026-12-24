@@ -22,6 +22,8 @@ export interface ClassInfo {
   hasActiveEntries?: boolean;
   userHasEntry: boolean;
   trialDate?: string;
+  /** The trial's zone, so a past day is judged where the trial is held. */
+  trialTimezone?: string;
   trialNumber?: string;
   trialName?: string;
   /**

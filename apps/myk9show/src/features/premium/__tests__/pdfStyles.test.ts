@@ -23,7 +23,7 @@ describe('STYLE_TOKENS', () => {
   it('assigns each non-standard style its own dedicated bodyLayout', () => {
     expect(STYLE_TOKENS.poster.bodyLayout).toBe('poster');
     expect(STYLE_TOKENS.poster.coverStyle).toBe('poster');
-    expect(STYLE_TOKENS.gazette.bodyLayout).toBe('gazette');
+    expect(STYLE_TOKENS.gazette.bodyLayout).toBe('standard');
     expect(STYLE_TOKENS.gazette.coverStyle).toBe('masthead');
     expect(STYLE_TOKENS.fieldGuide.bodyLayout).toBe('fieldguide');
     expect(STYLE_TOKENS.fieldGuide.coverStyle).toBe('fieldindex');

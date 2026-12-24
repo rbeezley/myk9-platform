@@ -27,6 +27,7 @@ import { HighInTrialReport } from '@/components/reports/HighInTrialReport';
 import { AscaHighInTrialReport } from '@/components/reports/AscaHighInTrialReport';
 import { UKCSetupCheatSheetReport } from '@/components/reports/UKCSetupCheatSheetReport';
 import { AKCSetupCheatSheetReport } from '@/components/reports/AKCSetupCheatSheetReport';
+import { beforeTrialPacketReport } from './beforeTrialPacketReport';
 import type React from 'react';
 
 /**
@@ -58,6 +59,7 @@ const PLACEMENT_SORT_OPTIONS = [
 ];
 
 export const reportRegistry: ReportDefinition[] = [
+  beforeTrialPacketReport,
   // Phase 1 — enabled
   {
     id: 'check-in-sheet',

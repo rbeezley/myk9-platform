@@ -384,12 +384,12 @@ async function settleWriteQueue(page: Page) {
 }
 
 const GATED_ROWS = ['Self check-in', 'Access codes', 'Volunteers'];
-// "Paper fallback packet" no longer gates a Show Desk row (MYK9-2109), but it is still a switch
+// "Emailed before-trial packet" no longer gates a Show Desk row (MYK9-2109), but it is still a switch
 // and the server round-trip below still checks `uses_paper_packet`.
 const TOOL_SWITCHES = [
   'Exhibitor self check-in',
   'Judges score on devices',
-  'Paper fallback packet',
+  'Emailed before-trial packet',
   'Volunteer tracking',
 ];
 

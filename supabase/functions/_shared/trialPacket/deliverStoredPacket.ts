@@ -1,5 +1,6 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 
+import { assertClubApproved } from '../clubApproval.ts';
 import { HttpError } from '../http/responses.ts';
 import { applyActiveRoleValidity } from '../roleValidity.ts';
 import {
@@ -46,6 +47,7 @@ export interface PacketShow {
   name: string;
   club_id: string | null;
   end_date: string;
+  clubs?: { authorized_at?: string | null } | null;
 }
 
 export interface StoredPacket {
@@ -106,7 +108,7 @@ export async function loadPacketShow(
 ): Promise<PacketShow> {
   const { data: show, error } = await supabase
     .from('shows')
-    .select('id, name, club_id, end_date')
+    .select('id, name, club_id, end_date, clubs(authorized_at)')
     .eq('id', showId)
     .maybeSingle();
   if (error) throw new HttpError(500, 'Failed to load the show.');
@@ -205,6 +207,9 @@ export async function deliverStoredPacket(
   const now = deps.now ?? (() => new Date());
   const sendEmail = deps.sendEmail ?? sendTrialPacketEmail;
 
+  // MYK9-3435: covers the scheduled run too, where approval may have been revoked.
+  assertClubApproved(show.clubs);
+
   // Refuse BEFORE sending anything. The audit row's CHECK caps byte_size at
   // 20MiB, so an oversized packet used to mail fine and then fail its insert
   // every single time — and the caller read that as "not delivered" and tried
@@ -227,7 +232,7 @@ export async function deliverStoredPacket(
     .list(show.id, { search: filename, limit: 2 });
   if (objectError) throw new HttpError(500, 'Failed to verify the stored packet.');
   if (!objects?.some(object => object.name === filename)) {
-    throw new HttpError(404, 'Stored emergency packet not found.');
+    throw new HttpError(404, 'Stored before-trial packet not found.');
   }
 
   const lifetimeSeconds = resolveSignedLinkLifetimeSeconds(show.end_date, now());
@@ -312,8 +317,8 @@ export async function deliverStoredPacket(
   };
 
   const subject = packet.trialDate
-    ? `Print for the trial box — ${show.name} emergency packet (${packet.trialDate})`
-    : `Print for the trial box — ${show.name} emergency packet`;
+    ? `Print for the trial box — ${show.name} before-trial packet (${packet.trialDate})`
+    : `Print for the trial box — ${show.name} before-trial packet`;
   const html = buildTrialPacketEmailHtml({
     showName: show.name,
     generatedAt: packet.generatedAt,

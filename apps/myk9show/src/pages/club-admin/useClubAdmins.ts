@@ -20,6 +20,7 @@ import { logger } from '@/services/LoggingService';
 
 const INVALID_EMAIL_MESSAGE = 'Enter a valid email address.';
 const LAST_ADMIN_MESSAGE = 'A club needs at least one admin. Add another admin first.';
+const APPROVAL_MESSAGE = 'You can add other people once myK9Show approves your club.';
 
 // Role changes need a recent password and are never replayed: offline fails at once with the toast,
 // and a cancelled step-up prompt does not open a second one (same options as the payout decisions).
@@ -33,7 +34,13 @@ export function clubAdminsQueryKey(clubId: string) {
 // fields directly. Only the messages this feature's SQL raises on purpose are shown verbatim.
 function failureMessage(error: unknown, fallback: string): string {
   const { message, code } = (error ?? {}) as { message?: unknown; code?: unknown };
-  if (message === LAST_ADMIN_MESSAGE || message === INVALID_EMAIL_MESSAGE) return message;
+  if (
+    message === LAST_ADMIN_MESSAGE ||
+    message === INVALID_EMAIL_MESSAGE ||
+    message === APPROVAL_MESSAGE
+  ) {
+    return message;
+  }
   if (code === 'MKAUT') return 'Confirm your password to continue.';
   return fallback;
 }

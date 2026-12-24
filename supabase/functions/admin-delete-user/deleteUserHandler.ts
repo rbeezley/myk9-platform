@@ -11,8 +11,49 @@ import { HttpError } from '../_shared/http/responses.ts';
 import { applyActiveRoleValidity, rolesInclude } from '../_shared/roleValidity.ts';
 import { STEP_UP_REQUIRED_CODE, stepUpRefusal } from '../_shared/stepUpReauth.ts';
 
+type AdminClient = HandlerCtx<DeleteUserRequest>['supabase'];
+
 export interface DeleteUserRequest {
   personId: string;
+}
+
+/**
+ * Removes the sign-in and returns null, or the reason it is still there.
+ *
+ * A hard delete is refused while any row still names the auth user (messages,
+ * announcements, released results, deleted_by stamps). The Auth soft delete
+ * then removes the email, password, identities and sessions and keeps only the
+ * id, so that history stays and the address can be used again (MYK9-3469).
+ */
+async function removeSignIn(supabase: AdminClient, authUserId: string): Promise<string | null> {
+  const hard = await supabase.auth.admin.deleteUser(authUserId);
+  if (!hard.error) return null;
+  console.log('Hard delete of sign-in refused, soft deleting:', hard.error.message);
+  const soft = await supabase.auth.admin.deleteUser(authUserId, true);
+  return soft.error ? soft.error.message : null;
+}
+
+async function raiseSignInAlert(
+  supabase: AdminClient,
+  input: { personId: string; authUserId: string; error: string }
+): Promise<boolean> {
+  const { error } = await supabase.from('operator_alerts').insert({
+    source: 'admin-delete-user',
+    severity: 'error',
+    title: 'Deleted person still has a sign-in',
+    detail: {
+      person_id: input.personId,
+      auth_user_id: input.authUserId,
+      error: input.error,
+    },
+    dedupe_key: input.authUserId,
+  });
+  // 23505: this sign-in already has an open alert.
+  if (error && error.code !== '23505') {
+    console.error('Failed to raise operator alert:', error);
+    return false;
+  }
+  return true;
 }
 
 export async function deleteUserHandler({
@@ -112,16 +153,16 @@ export async function deleteUserHandler({
     throw new HttpError(500, 'Failed to delete user record');
   }
 
-  // 6. Delete auth.users entry if it exists
-  if (targetPerson.auth_user_id) {
-    const { error: authDeleteError } = await supabase.auth.admin.deleteUser(
-      targetPerson.auth_user_id
-    );
-
-    if (authDeleteError) {
-      // Log but don't fail — the people row is already deleted
-      console.error('Failed to delete auth user (people row already removed):', authDeleteError);
-    }
+  // 6. Remove the sign-in if there is one
+  const authUserId: string | null = targetPerson.auth_user_id;
+  const authError = authUserId ? await removeSignIn(supabase, authUserId) : null;
+  let warning: string | undefined;
+  if (authUserId && authError) {
+    console.error('Failed to remove sign-in (people row already removed):', authError);
+    const alerted = await raiseSignInAlert(supabase, { personId, authUserId, error: authError });
+    warning =
+      'The person was deleted, but their sign-in could not be removed and may still work.' +
+      (alerted ? ' An alert was raised on the health page.' : ' Report this to support.');
   }
 
   console.log(
@@ -132,7 +173,8 @@ export async function deleteUserHandler({
     success: true,
     deleted: {
       personId,
-      authUserDeleted: !!targetPerson.auth_user_id,
+      authUserDeleted: !!authUserId && !authError,
     },
+    ...(warning ? { warning } : {}),
   };
 }

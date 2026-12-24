@@ -23,6 +23,7 @@ import { getUserFriendlyError } from '@/utils/errorMessages';
 import { UserRole } from '@/types/auth-types';
 import { User as UserType } from '@/types/user-types';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { useMayWriteJudgeQualifications } from '@/features/clubs/approvalGatedWrites';
 import { canWriteJudgeQualifications } from '@/features/judges/canWriteJudgeQualifications';
 import { useCanEditPerson } from '@/hooks/queries/useCanEditPerson';
 import { useRoleBasedPeople } from '@/hooks/useRoleBasedData';
@@ -130,9 +131,8 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   // The server's people_update rule, asked before offering Edit or Change Photo, so a
   // viewer who may only READ this person (any secretary) is never handed a save the server
-  // refuses (MYK9-1134). The viewer's own record and site admins are decided locally.
-  const canEditPerson =
-    useCanEditPerson(person.id, isCurrentUser || hasPermission('admin:manage')) && !isRemoved;
+  // refuses (MYK9-1134).
+  const canEditPerson = useCanEditPerson(person) && !isRemoved;
   // Every action on this person lives in the header Actions menu (CRUD standard decision 6),
   // each offered only while the person is live: a removed record is readable, not editable,
   // and its banner says so. Delete is the Edit panel's footer button, never a menu item.
@@ -193,9 +193,12 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
   const photoSaveInFlight = useRef(false);
 
   // MYK9-2382: role lists can hide a judge, so writers see the card; a removed person's is read-only.
-  const canAddQualifications = canWriteJudgeQualifications(role => getUserRoles().includes(role));
+  const approved = useMayWriteJudgeQualifications();
+  const canAddQualifications =
+    approved && canWriteJudgeQualifications(role => getUserRoles().includes(role));
   const canManageQualifications = () => {
-    if (isRemoved) return false;
+    // Staff of an unapproved club get no fallback below: the server refuses their save.
+    if (isRemoved || !approved) return false;
     if (canAddQualifications || hasPermission('admin:manage')) return true;
     if (hasPermission('show:manage')) return true;
     if (person.id && currentUser?.id === person.id) {

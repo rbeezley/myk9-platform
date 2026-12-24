@@ -59,11 +59,6 @@ export const TrialConfigurationStep: React.FC<TrialConfigurationStepProps> = ({
   const { show, trials, trialsMovedCount, addTrial, updateTrial, removeTrial } = useWizardStore();
   const { templates } = useTemplates();
 
-  // Derive trial types from the org mapping, plus active templates for custom/local additions.
-  const trialTypeOptions = useMemo(() => {
-    return resolveTrialTypeOptions(show.organization, templates);
-  }, [show.organization, templates]);
-
   const effectiveTrialNames = useMemo(
     () => trials.map(trial => trialView.effectiveNamesByTrialId.get(trial.id) ?? ''),
     [trials, trialView]
@@ -354,7 +349,11 @@ export const TrialConfigurationStep: React.FC<TrialConfigurationStepProps> = ({
                             <SelectValue placeholder="Select discipline" />
                           </SelectTrigger>
                           <SelectContent>
-                            {trialTypeOptions.map(type => (
+                            {resolveTrialTypeOptions(
+                              show.organization,
+                              templates,
+                              trial.trialType
+                            ).map(type => (
                               <SelectItem key={type} value={type}>
                                 {formatTrialTypeLabel(type)}
                               </SelectItem>

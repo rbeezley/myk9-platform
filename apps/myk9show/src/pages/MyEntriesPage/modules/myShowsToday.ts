@@ -14,11 +14,14 @@ import { parseStoredClockTime } from '@myk9/core/clock-time';
 import { formatTrialIdentity } from '@/components/entries/management/checkInDesk/peopleRoster';
 import { zonedTimeToUtcDate } from '@/features/lifecycle-emails/schedule';
 import { formatClassTime } from '@/features/show-today/showTodayBanner.helpers';
+import { buildVenueMapsUrls, formatVenueAddress } from '@/utils/venueMaps';
 import { buildDayCheckInContext, isShowPastInTrialZones, trialDayState } from './dayCheckIn';
 import type { MyShowClass, MyShowDog, MyShowGroup } from './groupEntriesByShow';
+import type { MyEntry } from './my-entries-types';
 import { isExpectedClass, isOutstandingClass } from './myShowLifecycle';
 import { deriveClassRowState, type ClassRowKind } from './myShowDogState';
 import { isExhibitorInEntry } from './statusFilterPredicate';
+import { laterThisShow, trialDayLabel, type LaterShowDay } from './laterThisShow';
 import { todayCheckIn } from './todayCheckIn';
 
 /** The calls that send a person to the ring now. Such a run is next, whatever its posted time. */
@@ -94,18 +97,35 @@ export interface TodayDog {
   label: string;
   /** "Checked in for 1 of 2 today", once any class is checked in. */
   confirmation: string | null;
+  /** Every class the dog has today is checked in: the row reads "Willow checked in". */
+  allCheckedIn: boolean;
 }
 
-/** One show running today, with the dogs that have finished there. */
+/** A class this dog has finished today: its result, or "Run complete" until one is posted. */
+export interface TodayFinishedRun {
+  key: string;
+  dogId: string;
+  dogName: string;
+  className: string;
+  cls: MyShowClass;
+  /** The class's order, so the result reveal carries the owning dog's armband. */
+  order: MyEntry | undefined;
+}
+
+/** One show running today, with what each dog still has to run and what it has finished. */
 export interface TodayShow {
   showId: string;
   showName: string;
   /** "Topeka, KS", or undefined when the show carries no city. */
   place: string | undefined;
-  /** Dogs entered today whose classes are all done. */
-  finishedDogNames: string[];
+  /** The venue's Directions link; null when the show carries no address. */
+  directionsUrl: string | null;
+  /** Today's finished classes, in the show's dog order then class order. */
+  finished: TodayFinishedRun[];
   /** Dogs with classes still to run today, in the show's dog order. */
   dogs: TodayDog[];
+  /** The show's later days for this exhibitor ("Later this show"), soonest first. */
+  laterDays: LaterShowDay[];
 }
 
 export interface TodayPanelModel {
@@ -113,6 +133,11 @@ export interface TodayPanelModel {
   shows: TodayShow[];
   /** A run being called now, else the soonest timed run; null when there is neither. */
   next: TodayRun | null;
+  /**
+   * Every run with a live call (come to gate, at gate, in the ring), timed ones first by start.
+   * Each gets its own top card (MYK9-3433); `next` is the first of them when there is one.
+   */
+  calls: TodayRun[];
   /** The other timed runs, soonest first. */
   later: TodayRun[];
   /** Runs with no posted start time, in show then dog order. */
@@ -129,6 +154,7 @@ export interface TodayPanelModel {
 const EMPTY: TodayPanelModel = {
   shows: [],
   next: null,
+  calls: [],
   later: [],
   untimed: [],
   dayLabel: undefined,
@@ -161,27 +187,20 @@ function startInstant(cls: MyShowClass): number | null {
   ).getTime();
 }
 
-/**
- * "Sat, Jan 16" for a trial's calendar day. The trial date is a local-midnight Date for a
- * calendar day, so midday UTC on that day reads back as the same day in every show zone.
- */
-function trialDayLabel(cls: MyShowClass): string | undefined {
-  const date = cls.trialDate;
-  if (!date || Number.isNaN(date.getTime())) return undefined;
-  const midday = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12);
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'UTC',
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  }).format(midday);
-}
-
 function placeOf(group: MyShowGroup): string | undefined {
   const city = group.location?.city?.trim();
   const state = group.location?.state?.trim();
   if (!city) return undefined;
   return state ? `${city}, ${state}` : city;
+}
+
+/** The venue's Directions link, from the street address when there is one (as the show card). */
+function directionsOf(group: MyShowGroup): string | null {
+  const street = group.location?.street?.trim();
+  const address =
+    street ||
+    formatVenueAddress([group.location?.venue, group.location?.city, group.location?.state]);
+  return address ? buildVenueMapsUrls(address).directionsUrl : null;
 }
 
 /** Classes the show still expects this dog in today: confirmed, not withdrawn, moved or pulled. */
@@ -214,12 +233,15 @@ export function buildTodayPanel(
       showId: group.showId,
       showName: group.showName,
       place: placeOf(group),
-      finishedDogNames: [],
+      directionsUrl: directionsOf(group),
+      finished: [],
       dogs: [],
+      laterDays: [],
     };
     // The one check-in context My Shows builds for a show, so every gate agrees with the card.
     const ctx = buildDayCheckInContext(group, now, selfCheckinByClassId);
     const showIndex = shows.length;
+    const ordersById = new Map(group.orders.map(order => [order.id, order]));
     let entered = false;
     for (const dog of group.dogs) {
       const todays = todaysClasses(dog.classes, now);
@@ -227,10 +249,17 @@ export function buildTodayPanel(
       entered = true;
       dayLabel ??= trialDayLabel(todays[0]!);
       const outstanding = todays.filter(isOutstandingClass);
-      if (outstanding.length === 0) {
-        show.finishedDogNames.push(dog.dogName);
-        continue;
+      for (const cls of todays.filter(cls => !isOutstandingClass(cls))) {
+        show.finished.push({
+          key: cls.id,
+          dogId: dog.dogId,
+          dogName: dog.dogName,
+          className: todayClassLabel(cls, dog),
+          cls,
+          order: ordersById.get(cls.orderId),
+        });
       }
+      if (outstanding.length === 0) continue;
       // The page passes every order, never a filtered list, so the write scope is the whole day.
       const day = todayCheckIn(dog, ctx, group.orders);
       show.dogs.push({
@@ -240,6 +269,7 @@ export function buildTodayPanel(
         targets: day.targets,
         label: day.label,
         confirmation: day.confirmation,
+        allCheckedIn: day.allCheckedIn,
       });
       for (const cls of outstanding) {
         const run: TodayRun = {
@@ -262,7 +292,7 @@ export function buildTodayPanel(
         else timed.push({ run, at, showIndex });
       }
     }
-    if (entered) shows.push(show);
+    if (entered) shows.push({ ...show, laterDays: laterThisShow(group, now) });
   }
   if (shows.length === 0) return EMPTY;
 
@@ -275,7 +305,8 @@ export function buildTodayPanel(
       a.showIndex - b.showIndex
   );
   const runs = timed.map(item => item.run);
-  const next = [...runs, ...untimed].find(run => LIVE_CALLS.has(run.rowKind)) ?? runs[0] ?? null;
+  const calls = [...runs, ...untimed].filter(run => LIVE_CALLS.has(run.rowKind));
+  const next = calls[0] ?? runs[0] ?? null;
   // The next run's show leads, so its Ringside link is the first one.
   const ordered = next
     ? [
@@ -286,10 +317,11 @@ export function buildTodayPanel(
   const dayCheckInKeys = new Set(
     ordered.flatMap(show => show.dogs.map(dog => `${show.showId}:${dog.dog.dogId}`))
   );
-  const rest = (list: TodayRun[]) => list.filter(run => run !== next);
+  const rest = (list: TodayRun[]) => list.filter(run => run !== next && !calls.includes(run));
   return {
     shows: ordered,
     next,
+    calls,
     later: rest(runs),
     untimed: rest(untimed),
     dayLabel,

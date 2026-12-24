@@ -6,6 +6,7 @@
 --   C. the correctly assigned judge still writes the class and its entries
 --   D. no entry can be linked across shows, by a write or by a move, and a judge passcode refreshes only
 --      that judge's classes
+--   E. each of the four writers takes its own mode of the move lock, checked on its own
 --
 -- Fixtures roll back. Runs only in CI.
 
@@ -345,5 +346,79 @@ select pg_temp.expect('D.2 judge passcode is refused on another class', $q$
   select public.refresh_class_scoring_state_authorized('00000000-0000-0000-0000-000003438053')$q$,
   'RS403');
 reset role;
+
+rollback;
+
+-- ===========================================================================
+-- E. Each of the four writers takes the move lock in its own mode. D runs them in one
+--    transaction, where a lock taken earlier hides a missing one. Here nothing in the
+--    fixtures writes an entry or an assignment, and each path is rolled back to a
+--    savepoint, which releases the lock it took.
+-- ===========================================================================
+begin;
+
+insert into public.people (id, first_name, last_name) values
+  ('00000000-0000-0000-0000-000003481011', 'Lock', 'Judge');
+insert into public.clubs (id, name) values
+  ('00000000-0000-0000-0000-000003481021', 'MYK9-3481 Club');
+insert into public.shows (id, name, organization, start_date, end_date, club_id, status) values
+  ('00000000-0000-0000-0000-000003481031', 'MYK9-3481 Show', 'AKC', current_date, current_date,
+   '00000000-0000-0000-0000-000003481021', 'published'),
+  ('00000000-0000-0000-0000-000003481032', 'MYK9-3481 Other Show', 'AKC', current_date, current_date,
+   '00000000-0000-0000-0000-000003481021', 'published');
+insert into public.trials (id, show_id, name, date) values
+  ('00000000-0000-0000-0000-000003481041', '00000000-0000-0000-0000-000003481031', 'Trial', current_date),
+  ('00000000-0000-0000-0000-000003481042', '00000000-0000-0000-0000-000003481031', 'Empty', current_date);
+insert into public.classes (id, trial_id, name, status) values
+  ('00000000-0000-0000-0000-000003481051', '00000000-0000-0000-0000-000003481041', 'Written', 'upcoming'),
+  ('00000000-0000-0000-0000-000003481052', '00000000-0000-0000-0000-000003481041', 'Moved', 'upcoming');
+
+-- The modes of the move lock this transaction holds, or 'none'.
+create or replace function pg_temp.move_lock_modes() returns text language sql as $$
+  select coalesce(string_agg(l.mode, ',' order by l.mode), 'none')
+    from pg_locks l, hashtextextended('myk9.show_scope_move', 0) k
+   where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.objsubid = 1
+     and l.classid::bigint = ((k >> 32) & 4294967295)
+     and l.objid::bigint = (k & 4294967295);
+$$;
+create or replace function pg_temp.expect_modes(p_label text, p_modes text)
+returns void language plpgsql as $$
+begin
+  if pg_temp.move_lock_modes() is distinct from p_modes then
+    raise exception 'FAIL %: expected move lock %, got %', p_label, p_modes, pg_temp.move_lock_modes();
+  end if;
+  raise notice 'PASS %', p_label;
+end;
+$$;
+
+select pg_temp.expect_modes('E.0 the fixtures take no move lock', 'none');
+
+savepoint writer;
+insert into public.judge_assignments (person_id, show_id, class_id, status) values
+  ('00000000-0000-0000-0000-000003481011', '00000000-0000-0000-0000-000003481031',
+   '00000000-0000-0000-0000-000003481051', 'confirmed');
+select pg_temp.expect_modes('E.1 a judge assignment write holds the lock shared', 'ShareLock');
+rollback to savepoint writer;
+
+savepoint writer;
+insert into public.entries (id, show_id, class_id, payment_status) values
+  ('00000000-0000-0000-0000-000003481071', '00000000-0000-0000-0000-000003481031',
+   '00000000-0000-0000-0000-000003481051', 'pending');
+select pg_temp.expect_modes('E.2 an entry write holds the lock shared', 'ShareLock');
+rollback to savepoint writer;
+
+savepoint writer;
+update public.classes set trial_id = '00000000-0000-0000-0000-000003481042'
+ where id = '00000000-0000-0000-0000-000003481052';
+select pg_temp.expect_modes('E.3 a class move holds the lock exclusive', 'ExclusiveLock');
+rollback to savepoint writer;
+
+savepoint writer;
+update public.trials set show_id = '00000000-0000-0000-0000-000003481032'
+ where id = '00000000-0000-0000-0000-000003481042';
+select pg_temp.expect_modes('E.4 a trial move holds the lock exclusive', 'ExclusiveLock');
+rollback to savepoint writer;
+
+select pg_temp.expect_modes('E.5 each path released its lock', 'none');
 
 rollback;

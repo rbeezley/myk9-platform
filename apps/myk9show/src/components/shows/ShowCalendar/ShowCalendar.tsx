@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, memo, startTransition } from 'react';
 import { Calendar, ViewName, Event } from 'react-big-calendar';
 import { dateFnsLocalizer } from 'react-big-calendar';
-import { format, parse, startOfWeek, getDay } from 'date-fns';
+import { endOfDay, format, parse, startOfWeek, getDay } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 import { Card, CardContent, CardHeader, CardTitle } from '../../ui/card';
 import { Button } from '../../ui/button';
@@ -11,6 +11,7 @@ import { Calendar as CalendarIcon, MapPin, Users, Trophy } from 'lucide-react';
 import { useShowStore } from '../../../store/showStore';
 import { useNavigate } from 'react-router-dom';
 import { useEntryDogLink } from '@/features/registration/entryDogContext';
+import { toLocalDate } from '@/lib/format/dates';
 import type { Show } from '../../../types/show-types';
 import { motion } from 'framer-motion';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
@@ -56,7 +57,8 @@ function ShowCalendarComponent({ className, height = 600, shows: propShows }: Sh
 
     const getDate = (dateString: string): Date => {
       if (!dateCache.has(dateString)) {
-        dateCache.set(dateString, new Date(dateString));
+        // Show days are calendar dates stored as midnight UTC (MYK9-3500).
+        dateCache.set(dateString, toLocalDate(dateString));
       }
       return dateCache.get(dateString)!;
     };
@@ -65,7 +67,9 @@ function ShowCalendarComponent({ className, height = 600, shows: propShows }: Sh
       id: show.id,
       title: show.name,
       start: getDate(show.startDate),
-      end: getDate(show.endDate || show.startDate),
+      // A midnight end is exclusive in the grid, and the next midnight makes the agenda
+      // view mark the show as continuing, so end at the close of the last day.
+      end: endOfDay(getDate(show.endDate || show.startDate)),
       resource: show as Show & Record<string, unknown>,
       allDay: true,
     }));
@@ -213,8 +217,7 @@ function ShowCalendarComponent({ className, height = 600, shows: propShows }: Sh
                   <span className="text-gray-900 dark:text-gray-100">
                     {format(selectedEvent.start, 'MMMM do, yyyy')}
                     {selectedEvent.resource.endDate &&
-                      selectedEvent.end instanceof Date &&
-                      ` - ${format(selectedEvent.end, 'MMMM do, yyyy')}`}
+                      ` - ${format(toLocalDate(selectedEvent.resource.endDate), 'MMMM do, yyyy')}`}
                   </span>
                 </div>
 

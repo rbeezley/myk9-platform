@@ -104,6 +104,12 @@ describe('resolveResultsTabCount', () => {
     ).toBe(1);
   });
 
+  it('withholds the badge on a cancelled show, whose public results are empty (MYK9-3498)', () => {
+    expect(
+      resolveResultsTabCount({ data: [], isLoading: false, isError: false }, 'cancelled')
+    ).toBeUndefined();
+  });
+
   it('withholds the badge while loading', () => {
     expect(
       resolveResultsTabCount({ data: undefined, isLoading: true, isError: false })

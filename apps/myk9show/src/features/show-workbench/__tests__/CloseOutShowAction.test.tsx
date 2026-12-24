@@ -109,7 +109,7 @@ describe('CloseOutShowAction', () => {
     expect(screen.getByText('Review before closing the show')).toBeInTheDocument();
     expect(screen.getByText('1 class still has unscored entries.')).toBeInTheDocument();
     expect(
-      screen.getByText('No result submission has been recorded for this show.')
+      screen.getByText('No AKC result submission has been recorded for this show.')
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Close the show' }));
     expect(await screen.findByRole('button', { name: 'Close anyway' })).toBeInTheDocument();

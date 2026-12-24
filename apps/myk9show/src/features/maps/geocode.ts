@@ -1,3 +1,5 @@
+import { timeoutSignal } from '@/lib/abortSignals';
+
 export type GeocodeResult =
   | { status: 'found'; lat: number; lng: number }
   /** The provider answered and has no match for this address. */
@@ -70,7 +72,7 @@ export async function geocodeAddress(address: string): Promise<GeocodeResult> {
   try {
     const response = await fetch(url, {
       headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(10_000),
+      signal: timeoutSignal(10_000),
     });
     if (!response.ok) return { status: 'unavailable' };
 

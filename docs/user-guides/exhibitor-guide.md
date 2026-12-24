@@ -211,9 +211,11 @@ Check your dog in so the secretary and stewards know you're at the show.
 
 **Today on My Shows:**
 
-On show day, a green **Today** panel appears near the top of My Shows. It only shows on the actual day of your show. **Next up** names your next class, its start time, and, once the secretary has posted them, the ring, your armband number, the running order and the judge. **Later today** lists your other classes in time order. A class whose start time is not posted yet is listed under **Time not posted yet**; the app never guesses a time. With two shows on the same day, the panel names both shows and where they are.
+On show day, a green **Today** panel appears near the top of My Shows. It only shows on the actual day of your show. When one of your dogs is called, a dark card at the top says so in large type, naming the dog and where to go now, with the class, armband number and running order. If two dogs are called at once, each gets its own card. Otherwise **Next scheduled class** names your next class, with its start time, ring and running order in large boxes once the secretary has posted them, and your armband number and the judge below. **Later today** lists your other classes in time order. A class whose start time is not posted yet is listed under **Time not posted yet**; the app never guesses a time or a ring. With two shows on the same day, the panel names both shows and where they are.
 
-![E-13: My Shows on a phone, with the green Today panel at the top: Next up names the dog, class, start time, armband, running order and judge, then each show has its own check-in buttons](../screenshots/E-13.png)
+Without a signal, the panel says it is offline and the time it last updated. A call saved before you lost signal turns grey and starts with that time, with a reminder that it may be out of date. Ask the gate steward, or check again when you have signal.
+
+![E-13: My Shows on a phone, with the green Today panel at the top: the next scheduled class names the dog, class, start time, armband, running order and judge, then each show has its own check-in buttons](../screenshots/E-13.png)
 
 Tap **Open Ringside** to open that show in Ringside. With two shows, each show has its own button.
 

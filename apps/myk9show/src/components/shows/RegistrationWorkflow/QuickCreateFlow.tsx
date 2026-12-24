@@ -131,6 +131,7 @@ export const QuickCreateFlow: React.FC<QuickCreateFlowProps> = ({
     const dog = flowState.dogs[index];
     if (!dog) return;
     setEditingDogId(dog.id);
+    setDogSubMode('dog');
     setView('dog-edit');
   };
   const handleDogEdited = (saved: Dog) => {
@@ -271,6 +272,7 @@ export const QuickCreateFlow: React.FC<QuickCreateFlowProps> = ({
                 onSaved={handleDogEdited}
                 onClose={showSteps}
                 closeRequestRef={closeFormRef}
+                onSubModeChange={setDogSubMode}
               />
             )
           ) : (

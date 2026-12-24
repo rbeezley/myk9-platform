@@ -6,6 +6,7 @@ import type { MagazineJudge } from '../types';
 
 interface JudgesSectionProps {
   judges: MagazineJudge[];
+  judgedTrials?: string | undefined;
 }
 
 function JudgeCard({ judge }: { judge: MagazineJudge }) {
@@ -78,7 +79,7 @@ function JudgeCard({ judge }: { judge: MagazineJudge }) {
  * Returns null when no judges have been assigned — the section heading is
  * not worth showing without portraits to anchor it.
  */
-export function JudgesSection({ judges }: JudgesSectionProps) {
+export function JudgesSection({ judges, judgedTrials = 'panel' }: JudgesSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   if (!judges.length) return null;
 
@@ -94,15 +95,8 @@ export function JudgesSection({ judges }: JudgesSectionProps) {
       >
         <MagazineSectionFolio label="The bench" className="mb-6" />
         <MagazineHeading level={2}>
-          {judges.length === 1 ? (
-            <>
-              One judge, <em className="em-gold">all trials</em>
-            </>
-          ) : (
-            <>
-              {judges.length} judges, <em className="em-gold">six trials</em>
-            </>
-          )}
+          {judges.length === 1 ? 'One judge' : `${judges.length} judges`},{' '}
+          <em className="em-gold">{judgedTrials}</em>
         </MagazineHeading>
       </div>
 

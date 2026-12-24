@@ -59,7 +59,7 @@ interface OfferedClassesSectionProps {
   /** Heading text. Each landing styles its own heads, so this stays plain. */
   title?: string;
   /** A judge's name per trial id, for a style that lists judges beside the classes. */
-  judgeByTrial?: ReadonlyMap<string, string>;
+  judgeByTrial?: ReadonlyMap<string, string> | undefined;
 }
 
 // INTENT: answer "is this show worth entering?" for a signed-out exhibitor, in the
@@ -114,7 +114,9 @@ export function OfferedClassesSection({
       className={className}
       style={{ color: 'currentColor', ...style }}
     >
-      <h2 id={`${OFFERED_CLASSES_ANCHOR}-heading`}>{title}</h2>
+      <h2 className="landing-shared-heading" id={`${OFFERED_CLASSES_ANCHOR}-heading`}>
+        {title}
+      </h2>
 
       {trials.map(trial => (
         <div

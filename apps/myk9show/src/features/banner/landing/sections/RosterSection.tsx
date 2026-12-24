@@ -18,7 +18,7 @@ interface RosterSectionProps {
   /** Flag as text on paper — see `BannerBrandColors.flagText`. */
   flagText: string;
   flagBright: string;
-  /** The show has happened: the heading reads "Final roster" instead of a fill pace. */
+  /** The show has happened: the heading reads "Final roster" instead of "Entries so far". */
   pastShow?: boolean | undefined;
 }
 
@@ -33,8 +33,6 @@ export function RosterSection({
   const showFull = useShowFull();
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   const pct = entryCapacityPercent(entryCount, entryLimit);
-  const pace =
-    pct != null && pct >= 90 ? 'fast.' : pct != null && pct >= 50 ? 'steadily.' : 'slowly.';
 
   return (
     <section
@@ -55,7 +53,7 @@ export function RosterSection({
             </>
           ) : (
             <>
-              Filling <span style={{ color: flagText }}>{pace}</span>
+              Entries <span style={{ color: flagText }}>so far</span>
             </>
           )}
         </BannerSectionHead>

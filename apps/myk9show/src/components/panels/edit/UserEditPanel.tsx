@@ -39,6 +39,7 @@ import { BasicInfoTab } from './BasicInfoTab';
 import { ContactInfoTab } from './ContactInfoTab';
 import { QualificationsTab } from './QualificationsTab';
 import { ComplimentaryPremiumSection } from './ComplimentaryPremiumSection';
+import { usePhotoPick } from '@/hooks/usePhotoPick';
 
 // Re-export types for consumers that may need them
 export type { UserEditPanelProps, UserFormData } from './UserEditPanel.types';
@@ -157,15 +158,8 @@ const UserEditForm: React.FC<{
     return hasPermission('admin:manage') || hasPermission('user:manage_advanced');
   }, [hasPermission]);
 
-  // Handle file upload (shared logic for drag & drop and file input)
-  const handleFileUpload = useCallback((file: File) => {
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const result = ev.target?.result as string;
-      setPreviewImage(result);
-    };
-    reader.readAsDataURL(file);
-  }, []);
+  // Shared by drag & drop and the file input
+  const handleFileUpload = usePhotoPick('person', isPhotoModalOpen, setPreviewImage);
 
   // Drag & drop handlers
   const handleDragOver = useCallback((e: React.DragEvent) => {

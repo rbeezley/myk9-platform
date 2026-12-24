@@ -96,7 +96,7 @@ export function entry(overrides: Partial<StoredEntry> = {}): StoredEntry {
       armband: '101',
       entry_fee: 30,
       dog: { name: 'Vesper of Ridgeway', call_name: 'Vesper', breed: 'GSP', sex: 'F' },
-      class: { name: 'Novice Interior', level: 'Novice', element: 'Interior' },
+      class: { name: 'Novice Interior', level: 'Novice', element: 'Interior', section: null },
       entry_status: 'confirmed',
       deleted_at: null,
       updated_at: LONG_AGO,

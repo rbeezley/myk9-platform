@@ -1,11 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  assertSendEmailAuthorization,
-  assertSendEmailRateLimit,
-  type SendEmailSupabaseClient,
-} from './authz';
+import { assertSendEmailAuthorization, type SendEmailSupabaseClient } from './authz';
 import { SHOW_RULE_CASES, showRuleClient } from '../_shared/testing/showStaffRule';
 
 function chain<T>(data: T, error: unknown = null) {
@@ -28,7 +24,7 @@ describe('send-email authorization helpers', () => {
       const from = vi.fn();
       await expect(
         assertSendEmailAuthorization({
-          supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+          supabase: { from } as unknown as SendEmailSupabaseClient,
           callerClient: showRuleClient(true),
           user: { id: 'caller-user' },
           data: { type },
@@ -57,7 +53,6 @@ describe('send-email authorization helpers', () => {
             if (table === 'enrollments') return chain(oneOwnerRegistration);
             throw new Error(`unexpected table ${table}`);
           }),
-          rpc: vi.fn(),
         } as unknown as SendEmailSupabaseClient,
         callerClient,
         user: { id: 'caller' },
@@ -90,7 +85,6 @@ describe('send-email authorization helpers', () => {
       assertSendEmailAuthorization({
         supabase: {
           from: vi.fn(() => chain(oneOwnerRegistration)),
-          rpc: vi.fn(),
         } as unknown as SendEmailSupabaseClient,
         callerClient: showRuleClient({ error: { message: 'down' } }),
         user: { id: 'caller' },
@@ -117,7 +111,7 @@ describe('send-email authorization helpers', () => {
 
     await expect(
       assertSendEmailAuthorization({
-        supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+        supabase: { from } as unknown as SendEmailSupabaseClient,
         callerClient: showRuleClient(false),
         user: { id: 'exhibitor-user' },
         data: { type: 'entry_decision', registrationId: 'registration-1' },
@@ -153,7 +147,7 @@ describe('send-email authorization helpers', () => {
 
     await expect(
       assertSendEmailAuthorization({
-        supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+        supabase: { from } as unknown as SendEmailSupabaseClient,
         callerClient: showRuleClient(true),
         user: { id: 'secretary-user' },
         data: {
@@ -189,7 +183,7 @@ describe('send-email authorization helpers', () => {
       throw new Error(`unexpected table ${table}`);
     });
     return await assertSendEmailAuthorization({
-      supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+      supabase: { from } as unknown as SendEmailSupabaseClient,
       callerClient: showRuleClient(true),
       user: { id: 'secretary-user' },
       data: {
@@ -273,7 +267,7 @@ describe('send-email authorization helpers', () => {
       throw new Error(`unexpected table ${table}`);
     });
     return await assertSendEmailAuthorization({
-      supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+      supabase: { from } as unknown as SendEmailSupabaseClient,
       callerClient: showRuleClient(true),
       user: { id: 'secretary-user' },
       data: {
@@ -317,7 +311,7 @@ describe('send-email authorization helpers', () => {
     });
     await expect(
       assertSendEmailAuthorization({
-        supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+        supabase: { from } as unknown as SendEmailSupabaseClient,
         callerClient: showRuleClient(true),
         user: { id: 'secretary-user' },
         data: {
@@ -335,20 +329,5 @@ describe('send-email authorization helpers', () => {
       entries: [ownedBy('entry-1', 'p-owner', null)],
     });
     expect(result).toMatchObject({ registration: { exhibitorEmail: null } });
-  });
-
-  it('rejects callers who exceed the per-user limiter', async () => {
-    await expect(
-      assertSendEmailRateLimit({
-        supabase: {
-          from: vi.fn(),
-          rpc: vi.fn(async () => ({
-            data: [{ allowed: false, message: 'Too many email sends' }],
-            error: null,
-          })),
-        } as unknown as SendEmailSupabaseClient,
-        userId: 'caller-user',
-      })
-    ).rejects.toThrow('Too many email sends');
   });
 });

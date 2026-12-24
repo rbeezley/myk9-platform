@@ -9,6 +9,7 @@ import { combineAttentionReads } from './attentionReadState';
 import { buildShowAttention, type ShowAttention } from './showAttention';
 import { waitingSourcesUnread, type ShowDeskWaitingInput } from './showDeskWaitingSignals';
 import { usePublishShowAttentionLabel } from './showAttentionLabelStore';
+import { useShowDraw } from './useShowDraw';
 
 /** What a page read besides the snapshot, so every page that counts hands over the same facts. */
 export interface AttentionReads {
@@ -58,6 +59,7 @@ export function useCombinedAttention({
   publish: PublishAttention;
   reads: AttentionReads;
 }): ShowAttention & { pending: boolean } {
+  const { due: drawDue, unread: drawUnread, pending: drawPending } = useShowDraw(show.id);
   const resultsHistoryUnread = reads.resultsHistoryUnread === true;
   const cockpitItems = useMemo(() => {
     const all = buildSecretaryCockpitModel(snapshot, {}).attention.all;
@@ -76,9 +78,13 @@ export function useCombinedAttention({
         tasksOpenCount: reads.tasksOpenCount,
         publishCount: publish.count,
         publishUnread: publish.unread,
+        drawDue,
+        drawUnread,
       }),
     [
       cockpitItems,
+      drawDue,
+      drawUnread,
       partial,
       publish.count,
       publish.unread,
@@ -92,6 +98,7 @@ export function useCombinedAttention({
   // The publish checks report through the same rule as every other read behind the count.
   const { pending } = combineAttentionReads([
     reads.pending ? 'pending' : 'ready',
+    drawPending ? 'pending' : 'ready',
     publish.registryChecking ? 'pending' : 'ready',
     publish.required.state === 'checking' ? 'pending' : 'ready',
   ]);

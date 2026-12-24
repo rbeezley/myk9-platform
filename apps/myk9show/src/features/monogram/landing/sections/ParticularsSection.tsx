@@ -1,4 +1,5 @@
 import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
+import { RecordingFeeLine } from '@/features/_shared/landing/RecordingFeeLine';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { MonogramSectionHead } from '../../components/MonogramSectionHead';
@@ -19,6 +20,8 @@ interface ParticularsSectionProps {
   fees: MonogramFee[];
   trialsCount: number;
   timezone: string;
+  /** `LandingData.recordingFee`; null when the published premium states none. */
+  recordingFee?: string | null | undefined;
 }
 
 interface ParticularRow {
@@ -44,6 +47,7 @@ export function ParticularsSection({
   fees,
   trialsCount,
   timezone,
+  recordingFee,
 }: ParticularsSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
 
@@ -150,6 +154,7 @@ export function ParticularsSection({
           </div>
         ))}
       </div>
+      <RecordingFeeLine statement={recordingFee} />
       <ServiceFeeLineInline />
     </section>
   );

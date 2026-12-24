@@ -59,8 +59,8 @@ describe('useMonogramLandingData', () => {
         fee => fee.label
       );
 
-    expect(fees(makeShow())).toEqual(['First entry', 'Day-of entry']);
-    expect(fees(makeShow({ acceptsDayOfEntries: false }))).toEqual(['First entry']);
+    expect(fees(makeShow())).toEqual(['Entry fee', 'Day-of entry']);
+    expect(fees(makeShow({ acceptsDayOfEntries: false }))).toEqual(['Entry fee']);
     expect(fees(makeShow({ acceptsDayOfEntries: false, preEntryFee: '' }))).toEqual([]);
   });
 
@@ -166,7 +166,7 @@ describe('useMonogramLandingData', () => {
     const show = makeShow({ preEntryFee: '25', dayOfShowFee: '22' });
     const { result } = renderHook(() => useMonogramLandingData(show, null, []), { wrapper });
     expect(result.current.fees).toEqual([
-      { label: 'First entry', amount: expect.stringContaining('25') },
+      { label: 'Entry fee', amount: expect.stringContaining('25') },
       { label: 'Day-of entry', amount: expect.stringContaining('22') },
     ]);
   });

@@ -57,6 +57,26 @@ const trials = [
 ] as unknown as Trial[];
 
 describe('buildLandingData', () => {
+  it('asks no judge of a trial whose every class is cancelled (MYK9-3493)', () => {
+    const data = buildLandingData(
+      {
+        ...show,
+        trials: [
+          { id: 'trial-1', classes: [{ id: 'a' }] },
+          { id: 'trial-2', classes: [], allClassesCancelled: true },
+        ],
+      } as unknown as Show,
+      null,
+      trials,
+      null,
+      [{ personId: 'p1', firstName: 'Pat', lastName: 'Donovan', trialId: null, classId: 'a' }]
+    );
+
+    expect(data.judgesComplete).toBe(true);
+    expect(data.judgedTrials).toBe('1 trial');
+    expect([...(data.trialJudgeLines?.keys() ?? [])]).toEqual(['trial-1']);
+  });
+
   it('derives the shared factual contract once for every landing style', () => {
     const data = buildLandingData(show, trials[1], trials, 12);
 
@@ -315,7 +335,7 @@ describe('buildLandingData fees after the early-entry discount', () => {
   it('keeps the usual labels while the discount runs', () => {
     vi.useFakeTimers({ now: new Date('2026-08-20T17:00:00Z') });
     expect(buildLandingData(discounted, trials[1], trials, 12).fees).toEqual([
-      { label: 'First entry', amount: '$25.00' },
+      { label: 'Entry fee', amount: '$25.00' },
       { label: 'Day-of entry', amount: '$35.00' },
     ]);
   });
@@ -334,7 +354,7 @@ describe('buildLandingData fees after the early-entry discount', () => {
     vi.useFakeTimers({ now: new Date('2026-09-02T04:30:00Z') });
     const pacific = { ...discounted, entryWindowTimeZone: 'America/Los_Angeles' } as Show;
     const zoneless = trials.map(trial => ({ ...trial, timezone: undefined })) as Trial[];
-    expect(buildLandingData(pacific, zoneless[1], zoneless, 12).fees[0]?.label).toBe('First entry');
+    expect(buildLandingData(pacific, zoneless[1], zoneless, 12).fees[0]?.label).toBe('Entry fee');
   });
 });
 
@@ -345,7 +365,7 @@ describe('buildLandingData day-of fee on a pre-entry-only show', () => {
     acceptsDayOfEntries => {
       const preEntryOnly = { ...show, acceptsDayOfEntries } as Show;
       expect(buildLandingData(preEntryOnly, trials[1], trials, 12).fees).toEqual([
-        { label: 'First entry', amount: '$25.00' },
+        { label: 'Entry fee', amount: '$25.00' },
       ]);
     }
   );

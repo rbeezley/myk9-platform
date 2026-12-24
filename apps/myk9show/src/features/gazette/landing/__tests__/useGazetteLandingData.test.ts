@@ -50,7 +50,7 @@ describe('useGazetteLandingData', () => {
   it('emits a fee row for preEntryFee', () => {
     const { result } = renderHook(() => useGazetteLandingData(baseShow(), null, []), { wrapper });
     expect(result.current.fees.length).toBeGreaterThan(0);
-    expect(result.current.fees[0].label).toBe('First entry');
+    expect(result.current.fees[0].label).toBe('Entry fee');
   });
 
   // Codex P2 on MYK9-704, last hop: the real trial props through the gazette

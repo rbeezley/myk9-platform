@@ -69,7 +69,7 @@ vi.mock('@/features/heritage/landing/useHeritageLandingData', () => ({
     judges: landingDataState.judges,
     entryCount: landingDataState.entryCount,
     entryLimit: landingDataState.entryLimit,
-    fees: [{ label: 'First entry', amount: '$25.00' }],
+    fees: [{ label: 'Entry fee', amount: '$25.00' }],
     officers: [{ title: 'Trial Chair', name: 'Sarah Whitman' }],
     accommodations: [{ name: 'Hampton Inn Live Oak', address: '0.4 mi', phone: '(210) 555-0100' }],
     hospitalityNotes: 'Lunch and refreshments provided.',

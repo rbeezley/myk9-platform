@@ -14,7 +14,7 @@ import { useLogPremiumGeneration } from '../../hooks/queries/usePremiumGeneratio
 import { useUpdatePremiumTemplate } from '../../hooks/queries/usePremiumTemplates';
 import { uploadShowCover } from '../../services/imageUploadService';
 import { computePremiumDiff } from './logPremiumGeneration';
-import { fileToDataUrl, pdfCanDraw, resolvePdfCoverImageSrc } from './coverImageDataUrl';
+import { coverFileToDataUrl, pdfCanDraw, resolvePdfCoverImageSrc } from './coverImageDataUrl';
 import { withGenerationTimeout } from './withGenerationTimeout';
 import { stripPlaceholderNarratives } from './premiumNarratives';
 import { PremiumPdfPreviewOverlay } from './PremiumPdfPreviewOverlay';
@@ -241,7 +241,7 @@ export function PremiumContentEditor({
       setIsUploadingCover(true);
       try {
         const [dataUrl, result] = await Promise.all([
-          fileToDataUrl(file),
+          coverFileToDataUrl(file),
           uploadShowCover(showId, file),
         ]);
         if (!result.success || !result.url) {

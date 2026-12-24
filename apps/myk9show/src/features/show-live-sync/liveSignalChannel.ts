@@ -22,6 +22,8 @@ interface TopicEntry {
   closed?: boolean;
   /** Pending own re-join after a failed join; cleared on success and on release. */
   retry?: ReturnType<typeof setTimeout> | undefined;
+  /** The socket went down under the channel; the realtime client will rejoin it. */
+  awaitingSocket?: boolean | undefined;
   /** The realtime event this topic listens for. */
   event: string;
 }
@@ -88,8 +90,19 @@ function isDenied(error: unknown): boolean {
 export const LIVE_SIGNAL_LEAVE_GRACE_MS = 5_000;
 
 /** A failed or closed channel is never worth keeping: the next subscriber must join afresh. */
-function hasFailed(status: LiveSignalStatus | undefined): boolean {
-  return status !== undefined && status !== 'SUBSCRIBED';
+function hasFailed({ status, awaitingSocket }: TopicEntry): boolean {
+  return status !== undefined && status !== 'SUBSCRIBED' && !awaitingSocket;
+}
+
+/**
+ * A lost socket is not a refused join. While the socket is down a channel is never replaced or
+ * removed: the realtime client holds every join and leave sent meanwhile and sends them all on
+ * open, so one topic joined about ten times at once after a long drop (MYK9-3421). A heartbeat
+ * timeout reports before the socket is closed, hence the message check.
+ */
+function socketLost(error: unknown): boolean {
+  if (!supabase.realtime.isConnected()) return true;
+  return error instanceof Error && error.message === 'heartbeat timeout';
 }
 
 const topics = new Map<string, TopicEntry>();
@@ -146,7 +159,7 @@ export function subscribeToLiveSignal(
 ): () => void {
   let entry = topics.get(topic);
   // An entry held only by the grace period that has since failed must not be reused.
-  if (entry && entry.listeners.size === 0 && hasFailed(entry.status)) {
+  if (entry && entry.listeners.size === 0 && hasFailed(entry)) {
     release(topic, entry);
     entry = undefined;
   }
@@ -183,18 +196,27 @@ export function subscribeToLiveSignal(
     subscribed.listeners.delete(listener);
     if (statusListener) subscribed.statusListeners.delete(statusListener);
     if (subscribed.listeners.size > 0) return;
-    if (hasFailed(subscribed.status)) {
+    if (hasFailed(subscribed)) {
       release(topic, subscribed);
       return;
     }
     if (subscribed.teardown) clearTimeout(subscribed.teardown);
-    subscribed.teardown = setTimeout(() => {
-      subscribed.teardown = undefined;
-      if (subscribed.listeners.size > 0) return;
-      release(topic, subscribed);
-    }, LIVE_SIGNAL_LEAVE_GRACE_MS);
+    scheduleLeave(topic, subscribed);
   };
 }
+
+/** Releases after the grace period, or later if the channel is still waiting for its socket. */
+function scheduleLeave(topic: string, entry: TopicEntry): void {
+  entry.teardown = setTimeout(() => {
+    entry.teardown = undefined;
+    if (entry.listeners.size > 0) return;
+    if (entry.awaitingSocket && !supabase.realtime.isConnected()) scheduleLeave(topic, entry);
+    else release(topic, entry);
+  }, LIVE_SIGNAL_LEAVE_GRACE_MS);
+}
+
+/** How soon to look again while the socket is closing. */
+const SOCKET_CLOSE_MS = 500;
 
 /** Joins the topic's private channel once the session JWT is set; a failure schedules a re-join. */
 function joinTopic(topic: string, event: string, created: TopicEntry): void {
@@ -214,6 +236,8 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
     backoff.set(topic, { failures, until: now + delay });
     scheduleRejoin(topic, created, delay);
   };
+  // A channel asked for while the client closes an idle socket would never be connected again.
+  if (supabase.realtime.isDisconnecting()) return scheduleRejoin(topic, created, SOCKET_CLOSE_MS);
   // A private Broadcast channel must not join before setAuth supplies the session JWT.
   void supabase.realtime
     .setAuth()
@@ -224,6 +248,10 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
       const stale = supabase.getChannels().find(c => c.topic === `realtime:${topic}`);
       if (stale) await supabase.removeChannel(stale);
       if (topics.get(topic) !== created || created.closed) return;
+      if (supabase.realtime.isDisconnecting()) {
+        scheduleRejoin(topic, created, SOCKET_CLOSE_MS);
+        return;
+      }
       const channel = supabase.channel(topic, { config: { private: true } });
       created.channel = channel;
       channel
@@ -233,12 +261,15 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
         .subscribe((status, error) => {
           if (created.channel !== channel) return;
           const next = status as LiveSignalStatus;
+          const errored = next === 'CHANNEL_ERROR' || next === 'TIMED_OUT';
           created.status = next;
+          // Kept as it is: the realtime client rejoins it once when the socket opens.
+          created.awaitingSocket = errored && socketLost(error);
           if (next === 'SUBSCRIBED') {
             backoff.delete(topic);
           }
           for (const current of created.statusListeners) current(next);
-          if (next === 'CHANNEL_ERROR' || next === 'TIMED_OUT') fail(isDenied(error));
+          if (errored && !created.awaitingSocket) fail(isDenied(error));
         });
     })
     .catch(() => {

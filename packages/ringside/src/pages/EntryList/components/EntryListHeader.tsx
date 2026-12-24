@@ -270,7 +270,7 @@ export const EntryListHeader: React.FC<EntryListHeaderProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-10 rounded-b-xl border-b border-border bg-card">
+      <header className="sticky top-[var(--pwa-banner-height,0px)] z-10 rounded-b-xl border-b border-border bg-card">
         <div className="flex min-h-[60px] items-center gap-2 max-sm:flex-wrap max-sm:gap-y-0 sm:max-xl:flex-wrap sm:max-xl:gap-y-0 p-3 max-sm:py-1.5 sm:gap-4">
           {/* MYK9-1770: the host menu sits first, Up beside it, top-left on every ringside screen. */}
           <div className="flex shrink-0 items-center gap-2" data-testid="entry-list-header-left">

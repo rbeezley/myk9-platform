@@ -11,7 +11,7 @@ import {
 
 interface JudgesSectionProps {
   judges: PosterJudge[];
-  trialsCount: number;
+  judgedTrials?: string | undefined;
 }
 
 /**
@@ -19,14 +19,13 @@ interface JudgesSectionProps {
  * with a mono "TRIALS 01 · 03 · 05" label, an Archivo Black 56px name,
  * a mono city, and an Inter body bio with a red left border.
  */
-export function JudgesSection({ judges, trialsCount }: JudgesSectionProps) {
+export function JudgesSection({ judges, judgedTrials = 'panel' }: JudgesSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   if (!judges.length) return null;
 
   const judgesCount = judges.length;
   const judgesNumeralWord = judgesCount === 1 ? 'One judge' : `${judgesCount} judges`;
-  const trialsAccent =
-    trialsCount > 0 ? `${trialsCount} ${trialsCount === 1 ? 'trial' : 'trials'}.` : 'panel.';
+  const trialsAccent = `${judgedTrials}.`;
 
   return (
     <section

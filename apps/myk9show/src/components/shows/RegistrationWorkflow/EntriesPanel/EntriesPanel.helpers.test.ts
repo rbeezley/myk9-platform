@@ -553,6 +553,19 @@ describe('computePaymentTotals / formatAmountDue secretary_paid', () => {
     ).toBe('$70.00 (Received)');
   });
 
+  it('never says "(Received)" about $0.00, as on a mailed draw entry (MYK9-3498)', () => {
+    const totals = computePaymentTotals({
+      paymentMethod: 'secretary_paid',
+      feeCalculation: { ...feeCalculation, total: 0 },
+      capacityReady: true,
+      rates,
+    });
+
+    expect(formatAmountDue({ capacityReady: true, totals, entryFeeCents: 0, classCount: 1 })).toBe(
+      '$0.00'
+    );
+  });
+
   it('leaves the ordinary check/cash "pay at show" total unlabeled', () => {
     const totals = computePaymentTotals({
       paymentMethod: 'check',

@@ -271,6 +271,11 @@ export function ShowDogEntries({
         onCheckIn={dialogs.checkInClassesForDay}
         onShowPage
         isConfirmed={data.isCurrentRead}
+        lastConfirmedAt={data.lastConfirmedAt}
+        onRefresh={refreshEntries}
+        isSavingCheckIn={data.isSavingCheckIn}
+        seenResultReleaseKeys={reveal.seenResultReleaseKeys}
+        onResultRevealClick={reveal.openResultReveal}
       />
       {intro}
       <ViewSwitch

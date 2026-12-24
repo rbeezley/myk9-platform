@@ -90,6 +90,24 @@ describe('readSavedListPercent', () => {
 });
 
 describe('MasterDetailLayout height', () => {
+  // A short window: the floor stays small enough to fit it, and the list pane scrolls when large
+  // text fills it with its header (MYK9-3491).
+  it('floors the split at 384px and lets the list pane scroll, keeping some rows', () => {
+    mockViewportWidth(1600);
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 450 });
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ top: 200 } as DOMRect);
+    renderLayout(<Detail />);
+    expect(screen.getByTestId('master-detail-layout')).toHaveStyle({ height: '384px' });
+    expect(screen.getByRole('region', { name: 'Test list' })).toHaveClass(
+      'relative',
+      'overflow-y-auto'
+    );
+    expect(screen.getByText('the list').parentElement).toHaveClass('min-h-48');
+    rect.mockRestore();
+  });
+
   it('fills from its own top edge to the bottom of the viewport', () => {
     mockViewportWidth(1600);
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });

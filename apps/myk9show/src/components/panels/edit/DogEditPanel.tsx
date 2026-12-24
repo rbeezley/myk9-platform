@@ -18,6 +18,7 @@ import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { locateDogField, type DogTabValue } from './DogEditPanel.validationTab';
 import { useCanChangeDogOwner } from '@/hooks/queries/useCanEditDog';
 import { UserRole } from './DogEditPanel.types';
+import { usePhotoPick } from '@/hooks/usePhotoPick';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const DogEditContext = createContext<DogEditContextType>({ isAdmin: false, people: [] });
@@ -51,15 +52,8 @@ const DogEditForm: React.FC<{
     [updateData]
   );
 
-  // Handle file upload (shared logic for drag & drop and file input)
-  const handleFileUpload = useCallback((file: File) => {
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const result = ev.target?.result as string;
-      setPreviewImage(result);
-    };
-    reader.readAsDataURL(file);
-  }, []);
+  // Shared by drag & drop and the file input
+  const handleFileUpload = usePhotoPick('dog', isPhotoModalOpen, setPreviewImage);
 
   // Drag & drop handlers
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -208,6 +202,7 @@ export const DogEditPanel: React.FC<DogEditPanelProps> = ({
   onDelete,
   variant,
   closeRequestRef,
+  registrationEditing,
 }) => {
   // A failed Save moves to the tab holding the first invalid field (MYK9-931).
   const { activeTab, setActiveTab, handleValidationFail } =
@@ -230,8 +225,23 @@ export const DogEditPanel: React.FC<DogEditPanelProps> = ({
       dogStatus,
       dogDeceasedDate,
       onChangeStatus,
+      registrationEditing,
+      // The form keeps the registrations it opened with while it holds edits, so the
+      // read-only list reads the dog's own once one can be corrected from here.
+      savedRegistrations: registrationEditing
+        ? (initialDogData.registrations as DogFormData['registrations'] | undefined)
+        : undefined,
     }),
-    [isAdmin, canChangeOwner, people, dogStatus, dogDeceasedDate, onChangeStatus]
+    [
+      isAdmin,
+      canChangeOwner,
+      people,
+      dogStatus,
+      dogDeceasedDate,
+      onChangeStatus,
+      registrationEditing,
+      initialDogData.registrations,
+    ]
   );
 
   // Handle save

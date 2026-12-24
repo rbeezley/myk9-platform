@@ -120,14 +120,14 @@ describe('FieldGuide Enter CTA gating', () => {
           false,
           {
             fees: [
-              { label: 'First entry', amount: '$25.00' },
+              { label: 'Entry fee', amount: '$25.00' },
               { label: 'Day-of entry', amount: '$35.00' },
             ],
           },
           pricedShow({})
         )
       );
-      expect(headline()).toBe('Day-of entry, per dog, per class$35.00First entry: $25.00');
+      expect(headline()).toBe('Day-of entry, per dog, per class$35.00Entry fee: $25.00');
     });
 
     it('says entries are closed', () => {

@@ -207,7 +207,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         </div>
       )}
       {statusOnOwnRow && status && (
-        <div className="w-full min-w-0 text-xs text-muted-foreground lg:order-3 lg:basis-full">
+        <div className="mt-2 w-full min-w-0 pb-1 text-xs text-muted-foreground lg:order-3 lg:basis-full">
           {status}
         </div>
       )}

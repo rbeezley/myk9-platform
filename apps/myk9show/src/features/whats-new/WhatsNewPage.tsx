@@ -58,7 +58,7 @@ export default function WhatsNewPage() {
       <header id="whats-new-top" className="space-y-3">
         <h1 className="text-2xl font-bold sm:text-3xl">What&apos;s new</h1>
         <p className="text-base text-muted-foreground">
-          Recent changes to myK9Show. Entries marked New were added since you last looked.
+          Recent changes to myK9Show. Updates marked New were added since you last looked.
         </p>
         <nav aria-label="Jump to a role" className="flex flex-wrap items-center gap-2">
           <span className="text-base font-semibold">Jump to</span>

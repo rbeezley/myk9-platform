@@ -1,6 +1,7 @@
 import '../../../features/premium/pdf/pdfFonts';
 
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
+import { LaterPageLabel } from '@/features/_shared/entry-blank/LaterPageLabel';
 import { Document, Page, Text, View } from '@react-pdf/renderer';
 import type { ReactNode } from 'react';
 import type { EntryBlankProps } from '@/features/heritage/entry-blank/types';
@@ -104,6 +105,7 @@ export function HeadlineEntryBlankDocument(props: EntryBlankProps) {
           color: INK,
         }}
       >
+        <LaterPageLabel {...props} />
         <View style={{ borderTopWidth: 5, borderTopColor: INK, paddingTop: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
             <Text

@@ -333,7 +333,7 @@ export function ScoresheetPage() {
         </div>
       )}
       {(isSyncing || hasSyncError) && (
-        <div className="fixed top-0 left-0 right-0 [html.has-docked-panel_&]:right-[var(--docked-panel-width)] z-50 px-4 py-2 text-center text-sm">
+        <div className="pointer-events-none fixed top-[var(--pwa-banner-height,0px)] left-0 right-0 [html.has-docked-panel_&]:right-[var(--docked-panel-width)] z-50 px-4 py-2 text-center text-sm">
           {isSyncing && (
             <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-amber-100 text-amber-800 rounded-full">
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -354,17 +354,20 @@ export function ScoresheetPage() {
         dirtyRef={dirtyRef}
         selfNavigationRef={selfNavigationRef}
       />
-      <RegisteredScoresheetActionBar>
-        <LiveScoresheet
-          entry={toScoresheetEntry(entry, classInfo)}
-          classInfo={toScoresheetClassInfo(classInfo, trialDate, trialNumber, trialName)}
-          rules={rules}
-          onSubmit={handleSubmit}
-          onRunStart={ringMove.start}
-          onBack={handleBack}
-          onDirtyChange={setSheetDirty}
-        />
-      </RegisteredScoresheetActionBar>
+      {/* This route keeps the app header, so the sheet's own header sticks below it too. */}
+      <div className="[--scoresheet-header-top:var(--app-top-inset,3rem)]">
+        <RegisteredScoresheetActionBar>
+          <LiveScoresheet
+            entry={toScoresheetEntry(entry, classInfo)}
+            classInfo={toScoresheetClassInfo(classInfo, trialDate, trialNumber, trialName)}
+            rules={rules}
+            onSubmit={handleSubmit}
+            onRunStart={ringMove.start}
+            onBack={handleBack}
+            onDirtyChange={setSheetDirty}
+          />
+        </RegisteredScoresheetActionBar>
+      </div>
     </>
   );
 }

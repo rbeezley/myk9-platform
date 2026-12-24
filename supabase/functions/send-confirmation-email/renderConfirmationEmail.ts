@@ -12,7 +12,6 @@ import { buildMagazineHtml } from './magazine-email.ts';
 import { buildPosterHtml } from './poster-email.ts';
 import { buildHeritageHtml, type HeritageEmailData } from './heritage-email.ts';
 import { clubNameForInitials } from '../_shared/showPublicFacts.ts';
-import { deriveGazetteEditionLabel } from './dispatch-helpers.ts';
 import type { RegistryEmailLanguage } from './registryLanguage.ts';
 
 /** The show columns the style dispatch reads. */
@@ -88,7 +87,12 @@ export function renderConfirmationEmail(
         licenseLanguage: registry.licenseLanguage,
       });
     case 'gazette':
-      return buildGazetteHtml({ ...emailData, editionLabel: deriveGazetteEditionLabel() });
+      return buildGazetteHtml({
+        ...emailData,
+        armband: primaryArmband,
+        accentColor: show.accent_color || club?.accent_color || null,
+        clubLogoUrl,
+      });
     case 'magazine':
       return buildMagazineHtml({
         ...emailData,

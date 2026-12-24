@@ -30,27 +30,27 @@ const textOf = (premium: GeneratedPremium) =>
 describe('Gazette (MYK9-2229)', () => {
   it('prints the emergency vet clinic and the date beside the trial', () => {
     const text = textOf(gazettePremium());
-    expect(text).toContain('Emergency Vet');
+    expect(text).toContain('Veterinary Services');
     expect(text).toContain('Bluegrass Animal ER');
     expect(text).toContain('9 Oak Rd');
-    expect(text).toContain(`Saturday · ${formatPremiumDate('2026-05-01')}`);
+    expect(text).toContain(`Saturday${formatPremiumDate('2026-05-01')}`);
   });
 
   it('prints no vet section when the club has none', () => {
     const premium = gazettePremium();
     premium.supplemental.vetClinic = null;
-    expect(textOf(premium)).not.toContain('Emergency Vet');
+    expect(textOf(premium)).not.toContain('Veterinary Services');
   });
 
   it('prints no vet section when the editor cleared every clinic field', () => {
     const premium = gazettePremium();
     premium.supplemental.vetClinic = { name: '', address: ' ', phone: '' };
-    expect(textOf(premium)).not.toContain('Emergency Vet');
+    expect(textOf(premium)).not.toContain('Veterinary Services');
   });
 
   it('lists a dated trial before any class is assigned', () => {
     const premium = gazettePremium();
     premium.trials[0].classes = [];
-    expect(textOf(premium)).toContain(`Saturday · ${formatPremiumDate('2026-05-01')}`);
+    expect(textOf(premium)).toContain(`Saturday${formatPremiumDate('2026-05-01')}`);
   });
 });

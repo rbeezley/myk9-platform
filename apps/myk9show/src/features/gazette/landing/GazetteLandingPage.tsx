@@ -1,5 +1,5 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
@@ -8,21 +8,29 @@ import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPo
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
+import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
+import { heroFacts, judgesByTrial } from '@/features/_shared/landing/heroFacts';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
+import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
+import { formatVenueAddress } from '@/utils/venueMaps';
+import { deriveRegistryId, getRegistrySportName, getTrialRegistry } from '@/features/registries';
+import { gazetteColors } from '../tokens';
+import { gazetteLead } from '../lead';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { ensureGazetteFontsLoaded } from '../fonts';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
 import { useGazetteLandingData } from './useGazetteLandingData';
 import { StickyNav } from './sections/StickyNav';
-import { MastheadSection } from './sections/MastheadSection';
-import { LeadArticleSection } from './sections/LeadArticleSection';
+import { HeroBlock } from './sections/HeroBlock';
+import { WelcomeSection } from './sections/WelcomeSection';
 import { ParticularsSection } from './sections/ParticularsSection';
 import { JudgesSection } from './sections/JudgesSection';
 import { RosterSection } from './sections/RosterSection';
-import { ScheduleSection } from './sections/ScheduleSection';
 import { ClassifiedsSection } from './sections/ClassifiedsSection';
 import { OfficersSection } from './sections/OfficersSection';
 import { FinalCtaSection } from './sections/FinalCtaSection';
 import { GazetteFooter } from './sections/GazetteFooter';
+import '../gazetteFront.css';
 import '../gazette.css';
 
 interface GazetteLandingPageProps {
@@ -61,13 +69,42 @@ export function GazetteLandingPage({
   // months from now must not advertise an entry CTA that dead-ends.
   const canEnterOnline = hasEntryClassInventory !== false && !entryClosed && !entryPendingReason;
 
-  const editionLabel =
-    data.edition != null
-      ? `VOL. ${data.volumeRoman} · NO ${data.edition}`
-      : `VOL. ${data.volumeRoman}`;
+  const theme = clubTheme(show?.accentColor, gazetteColors.ink, gazetteColors.paper);
+  const accent = clubTheme(show?.accentColor, gazetteColors.brown, gazetteColors.paper);
+  const themeVars = {
+    '--gz-brown': accent.ink,
+    '--gz-club': theme.fill,
+    '--gz-on-club': theme.onFill,
+  } as CSSProperties;
+
+  // The strip offers Enter only once the front page's button has gone under it.
+  const {
+    targetRef: enterRef,
+    barRef: stripRef,
+    under: enterScrolledAway,
+  } = useScrolledUnder<HTMLAnchorElement>(canEnterOnline);
+
+  const hero = heroFacts(show, data, buildOfferedClasses(show));
+  const registryId = deriveRegistryId(getTrialRegistry(trial).id);
+  const sport = `${registryId} ${getRegistrySportName(registryId)}`;
+  const lead = gazetteLead({
+    trialCount: allTrials.length,
+    sport,
+    city: show?.city,
+    startDate: data.trialStartDate,
+    endDate: data.trialEndDate,
+    elements: hero.elementsLabel ? hero.elementsLabel.split(', ') : [],
+    levelSpan: hero.levelsLabel,
+  });
+
+  const navLinks = [
+    { href: '#particulars', label: 'Particulars' },
+    ...(data.judges.length > 0 ? [{ href: '#judges', label: 'Judges' }] : []),
+    ...(classesHref ? [{ href: classesHref, label: 'Classes' }] : []),
+  ];
 
   return (
-    <div data-gazette className="min-h-screen">
+    <div data-gazette className="min-h-screen" style={themeVars}>
       <title>
         {data.showName} · {data.clubName}
       </title>
@@ -82,36 +119,47 @@ export function GazetteLandingPage({
       <meta name="twitter:card" content="summary" />
 
       <StickyNav
-        clubName={data.clubName}
+        links={navLinks}
         entryWizardUrl={data.entryWizardUrl}
-        editionLabel={editionLabel}
         canEnterOnline={canEnterOnline}
         entryClosed={entryClosed}
-      />
-
-      <MastheadSection
-        clubName={data.clubName}
-        showName={data.showName}
-        volumeRoman={data.volumeRoman}
-        edition={data.edition}
-        motto={data.motto}
-        established={data.established}
-        cityLabel={data.cityLabel}
-        trialStartDate={data.trialStartDate}
-        timezone={data.timezone}
+        showCta={enterScrolledAway}
+        navRef={stripRef}
       />
 
       <main>
-        <LeadArticleSection
+        <HeroBlock
+          clubName={data.clubName}
+          logoUrl={show?.logoUrl}
           showName={data.showName}
-          showSubtitle={data.showSubtitle}
+          place={formatVenueAddress([show?.city, show?.state]) || hero.venue}
+          sport={sport}
+          lead={lead}
+          trialStartDate={data.trialStartDate}
+          trialEndDate={data.trialEndDate}
+          entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
+          fee={hero.fee}
+          timezone={data.timezone}
+          classesHref={classesHref}
+          entryWizardUrl={data.entryWizardUrl}
+          canEnterOnline={canEnterOnline}
+          enterRef={enterRef}
+          premium={<PremiumDownloadSection show={show} />}
+        />
+
+        {/* MYK9-3402: trials and judges sit right under the front page, as numbered rows. */}
+        <OfferedClassesSection
+          show={show}
+          className="gz-classes"
+          title="Trials and judges"
+          judgeByTrial={judgesByTrial(data.judges)}
+        />
+
+        <WelcomeSection
           welcomeText={data.welcomeText}
           trialChairName={data.trialChairName}
           trialChairTitle={data.trialChairTitle}
-          trialStartDate={data.trialStartDate}
-          trialEndDate={data.trialEndDate}
-          timezone={data.timezone}
-          canEnterOnline={canEnterOnline}
         />
 
         <ParticularsSection
@@ -124,7 +172,6 @@ export function GazetteLandingPage({
           venueAddress={data.venueAddress}
           fees={data.fees}
           timezone={data.timezone}
-          volumeRoman={data.volumeRoman}
         />
         <WithdrawalPolicySection
           showId={show?.id}
@@ -138,42 +185,24 @@ export function GazetteLandingPage({
           statement={data.scoutingStatement}
           className="mx-auto max-w-[1100px] border-b px-6 py-12 md:px-12 md:py-14"
         />
-        <PremiumDownloadSection
-          show={show}
-          className="mx-auto max-w-[1100px] border-b px-6 py-12 md:px-12 md:py-14"
-        />
-
-        <JudgesSection judges={data.judges} volumeRoman={data.volumeRoman} />
+        <JudgesSection judges={data.judges} />
 
         <RosterSection
           entryCount={data.entryCount}
           entryLimit={data.entryLimit}
           journeySteps={data.journeySteps}
           timezone={data.timezone}
-          volumeRoman={data.volumeRoman}
           pastShow={data.rosterIsFinal}
         />
-
-        <ScheduleSection schedule={data.schedule} volumeRoman={data.volumeRoman} />
 
         <ClassifiedsSection
           accommodations={data.accommodations}
           hospitalityNotes={data.hospitalityNotes}
           awardsDescription={data.awardsDescription}
           houseRulesNotes={data.houseRulesNotes}
-          volumeRoman={data.volumeRoman}
         />
 
-        <OfficersSection
-          officers={data.officers}
-          secretaryName={data.secretaryName}
-          volumeRoman={data.volumeRoman}
-        />
-
-        <OfferedClassesSection
-          show={show}
-          className="mx-auto max-w-[1100px] border-b px-6 py-12 md:px-12 md:py-14"
-        />
+        <OfficersSection officers={data.officers} secretaryName={data.secretaryName} />
 
         <FinalCtaSection
           classesHref={classesHref}
@@ -198,7 +227,7 @@ export function GazetteLandingPage({
       <StickyEntryCtaBar
         entryWizardUrl={data.entryWizardUrl}
         canShowEntryCta={canEnterOnline}
-        label="Enter"
+        label="Enter This Show"
         surface={{
           background: 'var(--gz-deep)',
           borderTop: '1px solid var(--gz-paper)',

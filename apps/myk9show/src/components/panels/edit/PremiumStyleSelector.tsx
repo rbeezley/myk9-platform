@@ -13,7 +13,7 @@ const STYLE_TAGLINES: Record<PremiumStyle, string> = {
   headline: 'Stacked header with double-rule divider - quietly bold.',
   magazine: 'Editorial spread - display serif cover, pull quotes inside.',
   poster: 'Bold single-page hero - tight uppercase, ink-blot accents.',
-  gazette: 'Newspaper broadsheet - masthead, multi-column body.',
+  gazette: 'Newspaper front page - event headline, editorial headings.',
   fieldGuide: 'Utility reference - section-numbered sections, dense data tables.',
   heritage: 'Traditional kennel club - ivory paper, ornamental rules.',
 };

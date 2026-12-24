@@ -19,15 +19,19 @@ config=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.gitleaks.toml
 
 bin=${GITLEAKS_BIN-}
 if [[ -z $bin ]]; then
-  dir=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gitleaks-$VERSION
-  bin=$dir/gitleaks
-  if [[ ! -x $bin ]]; then
-    mkdir -p "$dir"
-    curl -sSfL --retry 3 -o "$dir/gitleaks.tar.gz" \
+  # Only the download is cached, and it is checked on every run. It is checked
+  # and unpacked in a directory no one else can write to, never run from cache.
+  cache=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gitleaks-$VERSION.tar.gz
+  private=$(mktemp -d)
+  trap 'rm -rf "$private"' EXIT
+  if ! cp "$cache" "$private/gitleaks.tar.gz" 2>/dev/null; then
+    curl -sSfL --retry 3 -o "$private/gitleaks.tar.gz" \
       "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
-    echo "$SHA256  $dir/gitleaks.tar.gz" | sha256sum -c - >/dev/null
-    tar -xzf "$dir/gitleaks.tar.gz" -C "$dir" gitleaks
   fi
+  echo "$SHA256  $private/gitleaks.tar.gz" | sha256sum -c - >/dev/null
+  tar -xzf "$private/gitleaks.tar.gz" -C "$private" gitleaks
+  cp "$private/gitleaks.tar.gz" "$cache" 2>/dev/null || true
+  bin=$private/gitleaks
 fi
 
 # A range that git cannot read must never look like a clean scan.

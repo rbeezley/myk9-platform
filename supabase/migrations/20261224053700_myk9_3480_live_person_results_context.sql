@@ -1,6 +1,5 @@
 -- MYK9-3480: the results context and the two hide-count readers resolve only a live person,
--- as the scoring checks do. Bodies are otherwise those of 20261223204300; grants are unchanged
--- by CREATE OR REPLACE.
+-- as the scoring checks do. Bodies and grants are otherwise those of 20261223204300.
 
 CREATE OR REPLACE FUNCTION private.entry_results_caller_context()
 RETURNS TABLE (
@@ -286,3 +285,7 @@ BEGIN
      );
 END;
 $$;
+REVOKE ALL ON FUNCTION public.get_show_class_hide_counts(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_show_class_hide_counts(uuid) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_shows_class_hide_counts(uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_shows_class_hide_counts(uuid[]) TO anon, authenticated;

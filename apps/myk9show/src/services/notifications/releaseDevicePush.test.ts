@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const rows = vi.hoisted(() => ({ from: vi.fn(), delete: vi.fn(), eq: vi.fn() }));
+const rows = vi.hoisted(() => ({ from: vi.fn(), delete: vi.fn(), eq: vi.fn(), rpc: vi.fn() }));
 const push = vi.hoisted(() => ({
   isPushSupported: vi.fn(),
   lookupExistingSubscription: vi.fn(),
@@ -12,15 +12,18 @@ vi.mock('@myk9/notifications', async importOriginal => ({
   ...(await importOriginal<typeof import('@myk9/notifications')>()),
   ...push,
 }));
-vi.mock('@/services/database/supabaseClient', () => ({ supabase: { from: rows.from } }));
+vi.mock('@/services/database/supabaseClient', () => ({
+  supabase: { from: rows.from, rpc: rows.rpc },
+}));
 vi.mock('@/utils/venueDisplayNotices', () => ({ closeNoticesExceptHeld: closeNotices }));
 
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import { useNotificationStore } from '@/store/notificationStore';
 import {
   PUSH_RELEASE_STEP_TIMEOUT_MS,
-  dropSignedOutDevicePush,
-  releaseDevicePushSubscription,
+  claimDevicePush,
+  deleteDevicePushRow,
+  dropStaleDevicePush,
 } from './releaseDevicePush';
 
 const ENDPOINT = 'https://push.example.test/this-device';
@@ -37,7 +40,7 @@ function storeSession(user: Record<string, unknown>) {
   );
 }
 
-async function settleAfterTimeout(run: () => Promise<void>) {
+async function settleAfterTimeout(run: () => Promise<unknown>) {
   vi.useFakeTimers();
   try {
     const done = run();
@@ -51,7 +54,11 @@ async function settleAfterTimeout(run: () => Promise<void>) {
 describe('releaseDevicePush', () => {
   beforeEach(() => {
     localStorage.clear();
-    vi.stubGlobal('navigator', { serviceWorker: {}, onLine: true });
+    vi.stubGlobal('navigator', {
+      onLine: true,
+      serviceWorker: { getRegistration: async () => ({}) },
+    });
+    rows.rpc.mockReset().mockResolvedValue({ error: null });
     rows.eq.mockReset().mockResolvedValue({ error: null });
     rows.delete.mockReset().mockReturnValue({ eq: rows.eq });
     rows.from.mockReset().mockReturnValue({ delete: rows.delete });
@@ -63,29 +70,96 @@ describe('releaseDevicePush', () => {
   });
 
   describe('explicit sign-out', () => {
-    it('closes shown popups even when there is no subscription', async () => {
-      push.lookupExistingSubscription.mockResolvedValue({ status: 'none' });
+    it('deletes the row by endpoint and leaves the browser until signed out', async () => {
+      await deleteDevicePushRow();
 
-      await releaseDevicePushSubscription();
+      expect(rows.eq).toHaveBeenCalledWith('endpoint', ENDPOINT);
+      expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
+    });
 
-      expect(rows.from).not.toHaveBeenCalled();
+    it('can undo the delete for the account still signed in', async () => {
+      storeSession({ id: 'user-a' });
+      const restore = await deleteDevicePushRow();
+
+      await restore();
+
+      expect(rows.rpc).toHaveBeenCalledWith(
+        'claim_my_push_subscription',
+        expect.objectContaining({ p_endpoint: ENDPOINT })
+      );
+    });
+
+    it('finishes when the row delete never answers', async () => {
+      rows.eq.mockReturnValue(new Promise(() => undefined));
+
+      await settleAfterTimeout(deleteDevicePushRow);
+    });
+
+    it('asks nothing of a browser with no service worker', async () => {
+      vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => undefined } });
+
+      await deleteDevicePushRow();
+      await dropStaleDevicePush({ signedOutNow: true });
+
+      expect(push.lookupExistingSubscription).not.toHaveBeenCalled();
+      expect(closeNotices).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('ownership check', () => {
+    it('unsubscribes a leftover subscription and tries again after a failure', async () => {
+      push.unsubscribeFromPush.mockRejectedValueOnce(new Error('offline'));
+
+      await dropStaleDevicePush();
+      await dropStaleDevicePush();
+
+      expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(2);
       expect(closeNotices).toHaveBeenCalled();
     });
 
-    it('still unsubscribes the browser when the row delete never answers', async () => {
-      rows.eq.mockReturnValue(new Promise(() => undefined));
+    it('treats a passcode (anonymous) session as signed out', async () => {
+      storeSession({ id: 'anon', is_anonymous: true });
 
-      await settleAfterTimeout(releaseDevicePushSubscription);
+      await dropStaleDevicePush();
 
       expect(push.unsubscribeFromPush).toHaveBeenCalled();
     });
 
-    it('finishes when the browser never reports its subscription', async () => {
-      push.lookupExistingSubscription.mockReturnValue(new Promise(() => undefined));
+    it('leaves the claimant alone, expired token included', async () => {
+      storeSession({ id: 'user-a' });
+      await claimDevicePush('user-a', subscribed.subscription);
 
-      await settleAfterTimeout(releaseDevicePushSubscription);
+      await dropStaleDevicePush({ signedOutNow: true });
+
+      expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
+      expect(closeNotices).not.toHaveBeenCalled();
+    });
+
+    it("drops another account's subscription", async () => {
+      await claimDevicePush('user-a', subscribed.subscription);
+      storeSession({ id: 'user-b' });
+
+      await dropStaleDevicePush();
 
       expect(push.unsubscribeFromPush).toHaveBeenCalled();
+    });
+
+    it('leaves a subscription with no recorded claimant to the signed-in account', async () => {
+      storeSession({ id: 'user-a' });
+
+      await dropStaleDevicePush();
+
+      expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
+    });
+
+    it('closes popups on a sign-out, not on an ordinary start', async () => {
+      push.lookupExistingSubscription.mockResolvedValue({ status: 'none' });
+
+      await dropStaleDevicePush();
+      expect(closeNotices).not.toHaveBeenCalled();
+
+      await dropStaleDevicePush({ signedOutNow: true });
+      expect(closeNotices).toHaveBeenCalled();
     });
 
     it('never throws when the preference cannot be persisted', async () => {
@@ -95,56 +169,9 @@ describe('releaseDevicePush', () => {
           throw new DOMException('full', 'QuotaExceededError');
         });
 
-      await expect(releaseDevicePushSubscription()).resolves.toBeUndefined();
+      await expect(dropStaleDevicePush()).resolves.toBeUndefined();
 
       update.mockRestore();
-    });
-
-    it('does nothing on a device that cannot do push', async () => {
-      push.isPushSupported.mockReturnValue(false);
-
-      await releaseDevicePushSubscription();
-
-      expect(push.lookupExistingSubscription).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('signed-out check', () => {
-    it('unsubscribes a leftover subscription and tries again after a failure', async () => {
-      push.unsubscribeFromPush.mockRejectedValueOnce(new Error('offline'));
-
-      await dropSignedOutDevicePush();
-      await dropSignedOutDevicePush();
-
-      expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(2);
-      expect(closeNotices).toHaveBeenCalled();
-    });
-
-    it('treats a passcode (anonymous) session as signed out', async () => {
-      storeSession({ id: 'anon', is_anonymous: true });
-
-      await dropSignedOutDevicePush();
-
-      expect(push.unsubscribeFromPush).toHaveBeenCalled();
-    });
-
-    it('leaves a signed-in account alone, expired token included', async () => {
-      storeSession({ id: 'user-a' });
-
-      await dropSignedOutDevicePush({ signedOutNow: true });
-
-      expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
-      expect(closeNotices).not.toHaveBeenCalled();
-    });
-
-    it('closes popups on a sign-out event, not on an ordinary start', async () => {
-      push.lookupExistingSubscription.mockResolvedValue({ status: 'none' });
-
-      await dropSignedOutDevicePush();
-      expect(closeNotices).not.toHaveBeenCalled();
-
-      await dropSignedOutDevicePush({ signedOutNow: true });
-      expect(closeNotices).toHaveBeenCalled();
     });
   });
 });

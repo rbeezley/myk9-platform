@@ -10,7 +10,12 @@ const auth = vi.hoisted(() => ({
   signOut: vi.fn(),
   listener: undefined as ((event: string, session: unknown) => void) | undefined,
 }));
-const rows = vi.hoisted(() => ({ from: vi.fn(), delete: vi.fn(), eq: vi.fn() }));
+const rows = vi.hoisted(() => ({
+  from: vi.fn(),
+  delete: vi.fn(),
+  eq: vi.fn(),
+  rpc: vi.fn().mockResolvedValue({ error: null }),
+}));
 const push = vi.hoisted(() => ({
   isPushSupported: vi.fn(),
   lookupExistingSubscription: vi.fn(),
@@ -34,12 +39,15 @@ vi.mock('@/lib/supabase', () => ({
   },
   default: undefined,
 }));
-vi.mock('@/services/database/supabaseClient', () => ({ supabase: { from: rows.from } }));
+vi.mock('@/services/database/supabaseClient', () => ({
+  supabase: { from: rows.from, rpc: rows.rpc },
+}));
 vi.mock('@/services/replication', () => ({
   replicatedClassesTable: { clearCachedHideCounts: vi.fn().mockResolvedValue(undefined) },
 }));
 
 import { useAuth } from '@/hooks/useAuth';
+import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 
 const ENDPOINT = 'https://push.example.test/this-device';
 
@@ -58,6 +66,13 @@ describe('useAuth sign-out releases the device push subscription', () => {
     rows.delete.mockReset().mockReturnValue({ eq: rows.eq });
     rows.from.mockReset().mockReturnValue({ delete: rows.delete });
     push.isPushSupported.mockReturnValue(true);
+    vi.stubGlobal('navigator', {
+      onLine: true,
+      serviceWorker: {
+        getRegistration: async () => ({}),
+        ready: Promise.resolve({ getNotifications: async () => [] }),
+      },
+    });
     push.lookupExistingSubscription.mockReset().mockResolvedValue({
       status: 'subscribed',
       subscription: { endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } },
@@ -77,6 +92,24 @@ describe('useAuth sign-out releases the device push subscription', () => {
     expect(rows.eq).toHaveBeenCalledWith('endpoint', ENDPOINT);
     expect(push.unsubscribeFromPush).toHaveBeenCalled();
     expect(order).toEqual(['delete', 'signOut']);
+  });
+
+  it('keeps the browser subscription when the sign-out fails', async () => {
+    auth.signOut.mockReset().mockResolvedValue({ error: new Error('storage blocked') });
+    localStorage.setItem(
+      deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''),
+      JSON.stringify({ user: { id: 'user-a' } })
+    );
+    const { result } = renderHook(() => useAuth());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await expect(result.current.signOut()).rejects.toThrow('storage blocked');
+
+    expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
+    expect(rows.rpc).toHaveBeenCalledWith(
+      'claim_my_push_subscription',
+      expect.objectContaining({ p_endpoint: ENDPOINT })
+    );
   });
 
   it('unsubscribes on a sign-out this device did not ask for', async () => {

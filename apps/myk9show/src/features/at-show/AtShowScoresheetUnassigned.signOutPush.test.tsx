@@ -5,8 +5,9 @@ import { fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
 const order = vi.hoisted(() => [] as string[]);
 
 vi.mock('@/services/notifications/releaseDevicePush', () => ({
-  releaseDevicePushSubscription: vi.fn(async () => {
+  deleteDevicePushRow: vi.fn(async () => {
     order.push('release');
+    return async () => undefined;
   }),
 }));
 vi.mock('@/services/database/supabaseClient', () => ({

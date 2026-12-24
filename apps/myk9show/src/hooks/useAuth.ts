@@ -12,8 +12,8 @@ import { clearJudgeListCopy } from '@/features/judges/judgeListDeviceCopy';
 import { clearShowWaiverCopies } from '@/features/waivers/knownShowWaivers';
 import { replicatedClassesTable } from '@/services/replication';
 import {
-  dropSignedOutDevicePush,
-  releaseDevicePushSubscription,
+  deleteDevicePushRow,
+  dropStaleDevicePush,
 } from '@/services/notifications/releaseDevicePush';
 import { ringsideClaimMatchesUser } from '@/features/at-show/ringsideClaimCache';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
@@ -221,7 +221,7 @@ export function useAuth() {
         clearJudgeListCopy();
         clearShowWaiverCopies();
         // MYK9-3447: expiry, revocation and other forced sign-outs end here too.
-        void dropSignedOutDevicePush({ signedOutNow: true });
+        void dropStaleDevicePush({ signedOutNow: true });
         // MYK9-2255: phone, email and address leave the saved people; names stay.
         // The marker and generation are set synchronously from a light static module, so a
         // failed chunk load (a deploy mid-session, an uncached offline chunk) still leaves
@@ -235,6 +235,8 @@ export function useAuth() {
         clearAllRbacWarmTokens();
         useRingsideGrantStore.getState().clearGrant();
       }
+      // MYK9-3447: another account may have arrived over a subscription left behind.
+      if (_event === 'SIGNED_IN') void dropStaleDevicePush();
       if (
         _event === 'SIGNED_IN' &&
         (!session?.user?.id ||
@@ -394,7 +396,7 @@ export function useAuth() {
    */
   const signOut = useCallback(async (returnTo?: string) => {
     // MYK9-3447: first, because deleting this device's row needs the session.
-    await releaseDevicePushSubscription();
+    const restorePush = await deleteDevicePushRow();
     const { error: globalError } = await supabase.auth.signOut();
     if (globalError) {
       // supabase-js 2.119+ keeps the session when the server request fails (offline, 5xx).
@@ -404,10 +406,12 @@ export function useAuth() {
       if (localError) {
         const { data } = await supabase.auth.getSession();
         if (data.session) {
+          await restorePush();
           throw localError;
         }
       }
     }
+    await dropStaleDevicePush({ signedOutNow: true });
     await replicatedClassesTable.clearCachedHideCounts();
     // Appearance cache holds the signed-out user's per-user preferences;
     // clear it so the next user on this browser doesn't inherit them.

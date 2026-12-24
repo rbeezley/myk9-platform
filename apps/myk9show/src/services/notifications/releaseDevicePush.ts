@@ -1,12 +1,14 @@
 /**
- * MYK9-3447. One rule: a browser push subscription exists only while an account
- * is signed in on this device. Anonymous (passcode) sessions cannot claim one.
+ * MYK9-3447. One rule: a browser push subscription exists only while the account
+ * that claimed it is signed in on this device. Anonymous (passcode) sessions
+ * cannot claim one.
  *
- * Nothing is remembered between runs. The stored auth session says whether the
- * rule holds, so whatever failed to unsubscribe is redone on the next start,
- * reconnect or sign-out event. Only explicit sign-outs can delete the server
- * row (it needs the session); any other row left behind points at a dead
- * endpoint, which the push senders delete on their next 404/410.
+ * No cleanup is queued. The stored auth session and the recorded claimant say
+ * whether the rule holds, so a failed unsubscribe is redone on the next start,
+ * reconnect or auth event, including under a different account. Only an
+ * explicit sign-out can delete the server row (it needs the session); any other
+ * row left behind points at a dead endpoint, which the push senders delete on
+ * their next 404/410.
  */
 import {
   isPushSupported,
@@ -17,6 +19,21 @@ import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUs
 import { supabase } from '@/services/database/supabaseClient';
 import { useNotificationStore } from '@/store/notificationStore';
 import { closeNoticesExceptHeld } from '@/utils/venueDisplayNotices';
+
+const OWNER_KEY = 'myk9-push-owner';
+
+interface Subscription {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+/** The claim RPC is newer than the generated `Database` types; narrow it here. */
+interface PushSubscriptionRpc {
+  rpc: (
+    functionName: string,
+    args: Record<string, unknown>
+  ) => PromiseLike<{ error: { message: string } | null }>;
+}
 
 /** Sign-out must not hang on a dead network or a stuck push service. */
 export const PUSH_RELEASE_STEP_TIMEOUT_MS = 3_000;
@@ -38,26 +55,56 @@ async function bounded<T>(step: PromiseLike<T>): Promise<T | undefined> {
   }
 }
 
+/** Saves the endpoint for the signed-in account and records who claimed it. */
+export async function claimDevicePush(userId: string, data: Subscription) {
+  const result = await (supabase as unknown as PushSubscriptionRpc).rpc(
+    'claim_my_push_subscription',
+    { p_endpoint: data.endpoint, p_p256dh: data.keys.p256dh, p_auth: data.keys.auth }
+  );
+  if (!result.error) {
+    try {
+      localStorage.setItem(OWNER_KEY, userId);
+    } catch {
+      // Without the record, only the signed-out half of the rule applies.
+    }
+  }
+  return result;
+}
+
 /**
- * Whether auth-js still holds an account. An expired token still counts: offline
- * it cannot refresh, and SIGNED_OUT is what removes it. Unreadable storage
- * counts too, so a doubt never switches off a signed-in user's alerts.
+ * The account auth-js still holds: its id, `null` when signed out, `undefined`
+ * when storage cannot be read. An expired token still counts: offline it cannot
+ * refresh, and SIGNED_OUT is what removes it.
  */
-function hasStoredAccount(): boolean {
+function storedAccountId(): string | null | undefined {
   try {
     const key = deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
     const raw = window.localStorage.getItem(key);
-    if (!raw) return false;
-    const stored = JSON.parse(raw) as { user?: { is_anonymous?: boolean } | null };
-    return !!stored.user && stored.user.is_anonymous !== true;
+    if (!raw) return null;
+    const stored = JSON.parse(raw) as { user?: { id?: string; is_anonymous?: boolean } | null };
+    return stored.user && stored.user.is_anonymous !== true ? (stored.user.id ?? null) : null;
   } catch {
-    return true;
+    return undefined;
   }
+}
+
+/** A doubt never switches off a signed-in user's alerts. */
+function ruleHolds(): boolean {
+  const account = storedAccountId();
+  if (account === undefined) return true;
+  if (account === null) return false;
+  const owner = localStorage.getItem(OWNER_KEY);
+  return owner === null || owner === account;
+}
+
+/** Without a worker there is nothing to unsubscribe or close, and `ready` never settles. */
+async function hasWorker(): Promise<boolean> {
+  if (!isPushSupported()) return false;
+  return !!(await bounded(Promise.resolve().then(() => navigator.serviceWorker.getRegistration())));
 }
 
 /** Popups already on screen would otherwise be read by the next person. */
 async function closeShownNotices(): Promise<void> {
-  if (!('serviceWorker' in navigator)) return;
   await bounded(
     closeNoticesExceptHeld(async () => {
       const registration = await navigator.serviceWorker.ready;
@@ -66,40 +113,43 @@ async function closeShownNotices(): Promise<void> {
   );
 }
 
-async function dropBrowserSubscription(): Promise<void> {
-  await bounded(unsubscribeFromPush());
-  try {
-    useNotificationStore.getState().updatePreferences({ pushEnabled: false });
-  } catch (error) {
-    // Full storage must not stop a sign-out.
-    console.error('Could not save the push preference:', error);
-  }
-}
-
-/** Explicit sign-out: call while the session is still live. Never throws. */
-export async function releaseDevicePushSubscription(): Promise<void> {
-  if (!isPushSupported()) return;
+/**
+ * Explicit sign-out, while the session is still live: stops the server sending to
+ * this device. The browser is left alone until the sign-out has happened. Never
+ * throws. Resolves to an undo for a sign-out that failed.
+ */
+export async function deleteDevicePushRow(): Promise<() => Promise<void>> {
+  const nothing = async () => undefined;
+  if (!(await hasWorker())) return nothing;
   const lookup = await bounded(lookupExistingSubscription());
-  if (lookup?.status === 'subscribed') {
-    // RLS limits the delete to the caller's own row.
-    await bounded(
-      supabase.from('push_subscriptions').delete().eq('endpoint', lookup.subscription.endpoint)
-    );
-  }
-  await dropBrowserSubscription();
-  await closeShownNotices();
+  if (lookup?.status !== 'subscribed') return nothing;
+  const { subscription } = lookup;
+  // RLS limits the delete to the caller's own row.
+  await bounded(supabase.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint));
+  return async () => {
+    const account = storedAccountId();
+    if (account) await bounded(claimDevicePush(account, subscription));
+  };
 }
 
 /**
- * Restores the rule when no account is signed in; does nothing otherwise.
- * `signedOutNow` also closes popups when there was no subscription. Never throws.
+ * Restores the rule; does nothing while it holds. `signedOutNow` also closes
+ * popups when there was no subscription. Never throws.
  */
-export async function dropSignedOutDevicePush({ signedOutNow = false } = {}): Promise<void> {
-  if (!isPushSupported() || hasStoredAccount()) return;
+export async function dropStaleDevicePush({ signedOutNow = false } = {}): Promise<void> {
+  if (ruleHolds() || !(await hasWorker())) return;
   const lookup = await bounded(lookupExistingSubscription());
   // Asked again: someone may have signed in while the browser was answering.
-  if (hasStoredAccount()) return;
+  if (ruleHolds()) return;
   const subscribed = lookup?.status === 'subscribed';
-  if (subscribed) await dropBrowserSubscription();
+  if (subscribed) {
+    await bounded(unsubscribeFromPush());
+    try {
+      useNotificationStore.getState().updatePreferences({ pushEnabled: false });
+    } catch (error) {
+      // Full storage must not stop a sign-out.
+      console.error('Could not save the push preference:', error);
+    }
+  }
   if (subscribed || signedOutNow) await closeShownNotices();
 }

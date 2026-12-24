@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
 const drop = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock('@/services/notifications/releaseDevicePush', () => ({ dropSignedOutDevicePush: drop }));
+vi.mock('@/services/notifications/releaseDevicePush', () => ({ dropStaleDevicePush: drop }));
 
 import { useDropSignedOutDevicePush } from './useDropSignedOutDevicePush';
 

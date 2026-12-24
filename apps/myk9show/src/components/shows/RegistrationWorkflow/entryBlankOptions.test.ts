@@ -144,12 +144,11 @@ describe('buildRegistrationEntryBlankDownloads', () => {
     expect(result.unavailable).toEqual([]);
     expect(result.downloads).toHaveLength(1);
     expect(result.downloads[0]).toMatchObject({
-      entryId: 'entry-2',
-      label: 'Tera — Advanced Exterior',
+      key: 'entry-2',
+      label: 'Tera entry blank',
       options: {
         entry: {
-          trial_id: 'trial-2',
-          class_id: 'class-2',
+          selections: [{ trial_id: 'trial-2', class_id: 'class-2' }],
           entry_fee: 25,
           payment_method: 'online',
         },
@@ -251,4 +250,85 @@ describe('buildRegistrationEntryBlankDownloads', () => {
       expect(result.downloads[0]?.options.show.day_of_show_fee).toBe(expected);
     }
   );
+});
+
+// MYK9-3542: a four-class entry printed "Total enclosed $30" instead of $120.
+describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
+  const created = (classId: string, feeCents = 3_000) => ({
+    dogId: 'dog-1',
+    classId,
+    outcome: 'created' as const,
+    entryId: `entry-${classId}`,
+    waitlistEntryId: null,
+    feeCents,
+    capacityOverride: false,
+  });
+  const build = (
+    classIds: string[],
+    handlerAssignments: Parameters<
+      typeof buildRegistrationEntryBlankDownloads
+    >[0]['handlerAssignments'] = {}
+  ) =>
+    buildRegistrationEntryBlankDownloads({
+      show: { id: 'show-1', name: 'Show', startDate: '2026-08-08', endDate: '2026-08-09' },
+      trials: [
+        { id: 'akc-1', showId: 'show-1', trialDate: '2026-08-08', registryId: 'AKC' },
+        { id: 'akc-2', showId: 'show-1', trialDate: '2026-08-09', registryId: 'AKC' },
+        { id: 'ukc-1', showId: 'show-1', trialDate: '2026-08-09', registryId: 'UKC' },
+      ],
+      classes: [
+        { id: 'a', trialId: 'akc-1', className: 'Novice Containers', judge: 'Judge One' },
+        { id: 'b', trialId: 'akc-1', className: 'Novice Interiors' },
+        { id: 'c', trialId: 'akc-2', className: 'Novice Containers', judge: 'Judge Two' },
+        { id: 'u', trialId: 'ukc-1', className: 'Novice Vehicle' },
+      ],
+      dogs: [{ id: 'dog-1', name: 'Tera', callName: 'Tera', ownerId: 'p1', ownerName: 'Pat Doe' }],
+      outcomes: classIds.map(id => created(id)),
+      people: [],
+      handlerAssignments,
+      paymentMethod: 'check',
+    });
+
+  it('carries every class and the full total, including a class with no judge yet', () => {
+    const { downloads, unavailable } = build(['a', 'b', 'c']);
+
+    expect(unavailable).toEqual([]);
+    expect(downloads.map(d => d.label)).toEqual(['Tera entry blank']);
+    expect(downloads[0]?.options.entry).toMatchObject({
+      selections: [
+        { trial_id: 'akc-1', class_id: 'a' },
+        { trial_id: 'akc-1', class_id: 'b' },
+        { trial_id: 'akc-2', class_id: 'c' },
+      ],
+      entry_fee: 90,
+    });
+  });
+
+  it('prints one blank per registry, each with its own total', () => {
+    const { downloads } = build(['a', 'u']);
+
+    expect(downloads.map(d => [d.label, d.options.entry?.entry_fee])).toEqual([
+      ['Tera AKC entry blank', 30],
+      ['Tera UKC entry blank', 30],
+    ]);
+  });
+
+  it('names each handler with their classes when they differ', () => {
+    const { downloads } = build(['a', 'b'], {
+      'dog-1|b': { handlerId: 'h', handlerName: 'Jamie Smith', isOwner: false },
+    });
+
+    expect(downloads[0]?.options.handler?.first_name).toBe(
+      'Owner (Novice Containers); Jamie Smith (Novice Interiors)'
+    );
+  });
+
+  it('offers no partial blank when one of the dog’s classes cannot be assembled', () => {
+    const { downloads, unavailable } = build(['a', 'gone']);
+
+    expect(downloads).toEqual([]);
+    expect(unavailable).toEqual([
+      { key: 'dog-1', reason: 'We could not assemble the entry blank for Tera.' },
+    ]);
+  });
 });

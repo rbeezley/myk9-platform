@@ -6,7 +6,7 @@ const TRIALS = [
   { id: 't1', numeral: '1', dateLabel: 'Fri 5 Feb', judgeName: 'A' },
   { id: 't2', numeral: '2', dateLabel: 'Sat 6 Feb', judgeName: 'B' },
 ];
-const NONE = { trialId: null, classId: null };
+const NONE: ReadonlySet<string> = new Set<string>();
 const cls = (
   id: string,
   trial: string,
@@ -49,7 +49,7 @@ describe('buildClassGrid', () => {
       akc,
       TRIALS,
       [cls('a', 't1', 'Buried', 'Excellent'), cls('b', 't2', 'Buried', 'Excellent')],
-      { trialId: 't2', classId: 'b' }
+      new Set(['b'])
     );
     const buried = column(grid, 'Buried');
     expect(grid.rows[0]!.cells[buried]![2]!.checked).toBe(false);
@@ -74,7 +74,7 @@ describe('buildClassGrid', () => {
       getScentWorkSport('ASCA'),
       TRIALS,
       [cls('c', 't1', 'Container', 'Novice', 'C')],
-      { trialId: 't1', classId: 'c' }
+      new Set(['c'])
     );
     const containers = column(grid, 'Containers');
     expect(grid.columns[containers]!.letters.slice(0, 2)).toEqual(['N', 'NC']);
@@ -99,7 +99,7 @@ describe('buildClassGrid', () => {
       akc,
       TRIALS,
       [cls('a', 't1', 'Container', 'Novice', 'A'), cls('b', 't1', 'Container', 'Novice', 'B')],
-      { trialId: 't1', classId: 'b' }
+      new Set(['b'])
     );
     expect(grid.rows[0]!.cells[column(grid, 'Containers')]![0]!.sections).toEqual([
       { label: 'A', checked: false },
@@ -112,7 +112,7 @@ describe('buildClassGrid', () => {
       akc,
       TRIALS,
       [cls('a', 't1', 'Container', 'Novice A'), cls('b', 't1', 'Container', 'Novice B')],
-      { trialId: 't1', classId: 'a' }
+      new Set(['a'])
     );
     expect(grid.rows[0]!.cells[column(grid, 'Containers')]![0]!.sections).toEqual([
       { label: 'A', checked: true },
@@ -121,10 +121,12 @@ describe('buildClassGrid', () => {
   });
 
   it('marks the entered class when the grid cannot place it', () => {
-    const grid = buildClassGrid(akc, TRIALS, [{ id: 'x', trial_id: 't1', name: 'Team Relay' }], {
-      trialId: 't1',
-      classId: 'x',
-    });
+    const grid = buildClassGrid(
+      akc,
+      TRIALS,
+      [{ id: 'x', trial_id: 't1', name: 'Team Relay' }],
+      new Set(['x'])
+    );
     expect(grid.unlisted).toEqual([{ label: 'Trial 1: Team Relay', checked: true }]);
   });
 

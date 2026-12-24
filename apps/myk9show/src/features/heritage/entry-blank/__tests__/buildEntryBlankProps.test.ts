@@ -175,8 +175,7 @@ const ENTRY = {
   id: 'entry-1',
   dog_id: 'dog-1',
   handler_id: 'person-1',
-  trial_id: 'trial-1',
-  class_id: 'cls-1',
+  selections: [{ trial_id: 'trial-1', class_id: 'cls-1' }],
   entry_fee: 25,
   payment_status: 'paid',
   handler: null,
@@ -300,7 +299,7 @@ describe('buildEntryBlankProps — pre-filled mode', () => {
       judges: JUDGES,
       club: CLUB,
       secretary: SECRETARY,
-      entry: { trial_id: 'trial-2', class_id: 'cls-2', entry_fee: 25 },
+      entry: { selections: [{ trial_id: 'trial-2', class_id: 'cls-2' }], entry_fee: 25 },
       dog: dogWithBoth,
       handler: HANDLER,
     });
@@ -324,7 +323,7 @@ describe('buildEntryBlankProps — pre-filled mode', () => {
       judges: JUDGES,
       club: CLUB,
       secretary: SECRETARY,
-      entry: { trial_id: 'trial-1', class_id: 'cls-1', entry_fee: 25 },
+      entry: { selections: [{ trial_id: 'trial-1', class_id: 'cls-1' }], entry_fee: 25 },
       dog: dogWithBoth,
       handler: HANDLER,
     });
@@ -511,5 +510,37 @@ describe('buildEntryBlankProps — stored show timestamps', () => {
     });
     expect(props.closeDate).toBe('5 March 2027');
     expect(props.dateRange).toBe('20 – 21 March 2027');
+  });
+});
+
+// MYK9-3542: one blank carries every class the dog entered.
+describe('buildEntryBlankProps — several classes', () => {
+  const props = buildEntryBlankProps({
+    show: SHOW,
+    trials: TRIALS,
+    classes: [...CLASSES, { ...CLASSES[0]!, id: 'cls-two', trial_id: 'trial-2' }],
+    judges: JUDGES,
+    club: CLUB,
+    secretary: SECRETARY,
+    entry: {
+      selections: [
+        { trial_id: 'trial-1', class_id: 'cls-1' },
+        { trial_id: 'trial-2', class_id: 'cls-two' },
+      ],
+      entry_fee: 60,
+    },
+  });
+
+  it('ticks every entered trial and names what was entered in it', () => {
+    expect(props.trials.map(row => row.checked)).toEqual([true, true]);
+    for (const row of props.trials) expect(row.elementsLabel).toMatch(/^Entered: /);
+  });
+
+  it('ticks every entered class in the grid and prints the total', () => {
+    const ticked = props.classGrid!.rows.flatMap(row =>
+      row.cells.flat().filter(cell => cell.checked)
+    );
+    expect(ticked.length).toBeGreaterThanOrEqual(2);
+    expect(props.fees.totalAmount).toContain('60');
   });
 });

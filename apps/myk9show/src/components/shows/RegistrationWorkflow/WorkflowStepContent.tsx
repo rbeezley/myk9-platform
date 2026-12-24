@@ -311,12 +311,12 @@ export function WorkflowStepContent({
     styledReceipt !== null && currentWorkflowMode !== 'exhibitor' ? (
       <div className="space-y-3" aria-label="Entry blanks">
         {entryBlankResult.downloads.map(download => (
-          <div key={download.entryId}>
+          <div key={download.key}>
             {STYLED_ENTRY_BLANK_BY_STYLE[styledReceipt.style](
               {
                 ...download.options,
                 label: `Download ${download.label}`,
-                filename: `${download.entryId}-entry-blank.pdf`,
+                filename: `${download.key}-entry-blank.pdf`,
                 className: 'min-h-11 w-full',
               },
               styledReceipt.extras

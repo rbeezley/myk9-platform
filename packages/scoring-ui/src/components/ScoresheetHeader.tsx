@@ -47,7 +47,7 @@ export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
         full width on a line of their own (`order-last`, so the host actions stay
         the header's last child) and wrap rather than truncate (MYK9-1697): at
         375px "Handler: …" had 101px and was cut. */}
-    <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-border bg-card/90 px-3 py-2 backdrop-blur-sm">
+    <header className="sticky top-[var(--pwa-banner-height,0px)] z-10 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-border bg-card/90 px-3 py-2 backdrop-blur-sm">
       {upButton}
       <OfflineScoresIndicator />
       <div

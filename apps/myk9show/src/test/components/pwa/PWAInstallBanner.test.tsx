@@ -11,7 +11,8 @@ vi.mock('@/hooks/usePWAInstall', () => ({
   usePWAInstall: () => mockUsePWAInstall(),
 }));
 
-const BANNER_CLASS = 'pwa-banner-visible';
+const HEIGHT_VAR = '--pwa-install-height';
+const publishedHeight = () => document.documentElement.style.getPropertyValue(HEIGHT_VAR);
 
 function makeReturn(overrides: Partial<UsePWAInstallReturn> = {}): UsePWAInstallReturn {
   return {
@@ -30,51 +31,52 @@ function makeReturn(overrides: Partial<UsePWAInstallReturn> = {}): UsePWAInstall
 describe('PWAInstallBanner', () => {
   beforeEach(() => {
     mockUsePWAInstall.mockReset();
-    document.documentElement.classList.remove(BANNER_CLASS);
+    document.documentElement.style.removeProperty(HEIGHT_VAR);
   });
 
   afterEach(() => {
-    document.documentElement.classList.remove(BANNER_CLASS);
+    document.documentElement.style.removeProperty(HEIGHT_VAR);
   });
 
-  // The banner and the fixed AppHeader are both pinned to top-0. The whole
-  // stacking fix hinges on the banner publishing its presence via this class so
-  // the header/sidebar/sticky sub-headers offset below it (index.css drives the
-  // CSS vars off the class). If the class stops toggling, the layout collides.
-  it('adds the pwa-banner-visible class to <html> while showing', () => {
+  // The fixed AppHeader, sidebar and sticky bars start below the height the
+  // banner publishes. It must be the measured height: the text wraps on narrow
+  // phones and enlarged text, and a fixed number leaves the header underneath.
+  it('publishes its measured height to <html> while showing', () => {
+    const measured = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(96);
     mockUsePWAInstall.mockReturnValue(makeReturn({ isIOSSafari: true }));
 
     render(<PWAInstallBanner />);
 
     expect(screen.getByText('Install myK9Show')).toBeInTheDocument();
-    expect(document.documentElement.classList.contains(BANNER_CLASS)).toBe(true);
+    expect(publishedHeight()).toBe('96px');
+    measured.mockRestore();
   });
 
-  it('does not render or set the class when the app is already installed', () => {
+  it('takes no space when the app is already installed', () => {
     mockUsePWAInstall.mockReturnValue(makeReturn({ isInstalled: true, isIOSSafari: true }));
 
     render(<PWAInstallBanner />);
 
     expect(screen.queryByText('Install myK9Show')).not.toBeInTheDocument();
-    expect(document.documentElement.classList.contains(BANNER_CLASS)).toBe(false);
+    expect(publishedHeight()).toBe('');
   });
 
-  it('does not render or set the class when the prompt was dismissed', () => {
+  it('takes no space when the prompt was dismissed', () => {
     mockUsePWAInstall.mockReturnValue(makeReturn({ canInstall: true, isDismissed: true }));
 
     render(<PWAInstallBanner />);
 
     expect(screen.queryByText('Install myK9Show')).not.toBeInTheDocument();
-    expect(document.documentElement.classList.contains(BANNER_CLASS)).toBe(false);
+    expect(publishedHeight()).toBe('');
   });
 
-  it('removes the class on unmount so the header springs back to top-0', () => {
+  it('gives the space back on unmount so the header returns to the top', () => {
     mockUsePWAInstall.mockReturnValue(makeReturn({ canInstall: true }));
 
     const { unmount } = render(<PWAInstallBanner />);
-    expect(document.documentElement.classList.contains(BANNER_CLASS)).toBe(true);
+    expect(publishedHeight()).not.toBe('');
 
     unmount();
-    expect(document.documentElement.classList.contains(BANNER_CLASS)).toBe(false);
+    expect(publishedHeight()).toBe('');
   });
 });

@@ -14,6 +14,7 @@ import {
   type ScoredEntryAudienceRow,
 } from './resultsPush';
 import { sendResultsPushes, type PushSendOutcome } from './resultsPushSend.ts';
+import { PUSH_SEND_DEADLINE_MS } from '../_shared/pushFanout.ts';
 
 // MYK9-737: the push is class-level, and the pending row is marked sent only
 // after the sends succeeded (the Codex P1: a sent claim written before
@@ -293,7 +294,8 @@ describe('audienceRowsFromRpc (class_results_push_audience rows)', () => {
   });
 });
 
-type Sends = Record<string, 'ok' | 'gone' | 'error'>;
+/** 'slow' is accepted, but only after the batch's send deadline has passed. */
+type Sends = Record<string, 'ok' | 'slow' | 'gone' | 'error'>;
 
 /** Real batch path over a fake push_subscriptions table and push service. */
 async function outcomesFor(devices: Record<string, Sends>, readError?: string) {
@@ -308,6 +310,8 @@ async function outcomesFor(devices: Record<string, Sends>, readError?: string) {
   const reads: string[][] = [];
   const deletes: string[][] = [];
   const sentBodies: string[] = [];
+  let clock = 0;
+  vi.spyOn(Date, 'now').mockImplementation(() => clock);
   const supabase = {
     from: () => ({
       select: () => ({
@@ -334,6 +338,7 @@ async function outcomesFor(devices: Record<string, Sends>, readError?: string) {
       const behaviour = devices[userId]?.[device];
       if (behaviour === 'gone') throw Object.assign(new Error('gone'), { statusCode: 410 });
       if (behaviour === 'error') throw new Error('socket hang up');
+      if (behaviour === 'slow') clock += PUSH_SEND_DEADLINE_MS;
       sentBodies.push(body);
     },
   };
@@ -377,6 +382,16 @@ describe('sendResultsPushes (MYK9-3461)', () => {
     const { outcomes } = await outcomesFor({ u1: sends });
 
     expect(outcomes).toEqual({ u1: { kind } });
+  });
+
+  it('keeps a person the deadline cut off retryable, and one already reached done', async () => {
+    const { outcomes, sentBodies } = await outcomesFor({
+      u1: { a: 'slow', b: 'ok' },
+      u2: { a: 'ok' },
+    });
+
+    expect(sentBodies).toHaveLength(1);
+    expect(outcomes).toEqual({ u1: { kind: 'delivered' }, u2: { kind: 'failed' } });
   });
 
   it('deletes the expired subscriptions', async () => {

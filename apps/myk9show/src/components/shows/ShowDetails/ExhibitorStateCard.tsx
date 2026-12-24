@@ -1,4 +1,5 @@
 import { ChevronRight, MapPin } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { usePreFavoriteAccountTodayEntries } from '@/features/show-today/accountTodayEntries';
 import { useOpenShowDay } from '@/features/show-today/useOpenShowDay';
@@ -6,7 +7,9 @@ import { useMyShowResultsRead } from '@/features/at-show/useMyShowResults';
 import { useShowEntriesForUser } from '@/hooks/useShowEntriesForUser';
 import { useOnlineStatus } from '@/lib/networkUtils';
 import { useTodayClock } from '@/pages/MyEntriesPage/modules/useTodayClock';
+import { ringsideShowPath } from '@/utils/exhibitorShowDayLink';
 import { buildVenueMapsUrls } from '@/utils/venueMaps';
+import type { Trial } from '@/components/trials/types/trial.types';
 import type { Show } from '@/types/show-types';
 import type {
   SubmittedEntryDbRow,
@@ -18,12 +21,14 @@ import {
   notCheckedInToday,
   qualifiedLine,
   runCountLine,
+  isHeldRun,
   showPhase,
+  zonesOf,
 } from './showStateCard';
 
 interface ExhibitorStateCardProps {
   show: Show;
-  timeZone: string;
+  trials: readonly Trial[];
   canEnter: boolean;
   canonicalEntries?: readonly SubmittedEntryDbRow[] | undefined;
   entryDataState: SubmittedEntryReadState;
@@ -34,14 +39,17 @@ interface ExhibitorStateCardProps {
 /** The exhibitor's one short card: before the show, on a show day, or after it. */
 export function ExhibitorStateCard({
   show,
-  timeZone,
+  trials,
   canEnter,
   canonicalEntries,
   entryDataState,
   onShowEntry,
 }: ExhibitorStateCardProps) {
   const now = useTodayClock();
-  const phase = showPhase({ ...show, timeZone, now });
+  const timeZones = zonesOf(trials);
+  const timeZone = timeZones[0]!;
+  const phase = showPhase({ ...show, timeZones, now });
+  const navigate = useNavigate();
   const { scheduleEntries, isLoading, isError } = useShowEntriesForUser(
     show.id,
     canonicalEntries ? { rows: canonicalEntries, state: entryDataState } : undefined
@@ -63,7 +71,7 @@ export function ExhibitorStateCard({
     lines = [runCountLine(entries), entryCloseLine(canEnter, show.entryCloseDate)];
   } else if (phase === 'today') {
     title = 'Today';
-    const waiting = entries ? notCheckedInToday(entries, timeZone, now) : [];
+    const waiting = entries ? notCheckedInToday(entries, trials, now) : [];
     uncheckedCount = waiting.length;
     unchecked = waiting[0]?.entryId;
   } else {
@@ -105,7 +113,13 @@ export function ExhibitorStateCard({
         </Button>
       )}
       {phase === 'today' && (
-        <Button size="touch" onClick={() => void openShow(show.id)}>
+        <Button
+          size="touch"
+          onClick={() =>
+            // "Your dogs today" only for someone with a dog in; staff and guests get the classes.
+            entries?.some(isHeldRun) ? void openShow(show.id) : navigate(ringsideShowPath(show.id))
+          }
+        >
           Ringside
           <ChevronRight aria-hidden="true" className="h-4 w-4" />
         </Button>

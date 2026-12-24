@@ -326,7 +326,7 @@ const ShowDetailsPage: React.FC = () => {
   const defaultTab =
     isAuthenticated && !canManageShow && !isWaitingForExhibitorEntryDefault
       ? defaultExhibitorTab({
-          phase: showPhaseNow(actualCurrentShow, effectiveTrials[0]),
+          phase: showPhaseNow(actualCurrentShow, effectiveTrials),
           holdsEntry: hasUserEntries,
           hasEntryHistory: hasOwnedEntryHistory,
           hasWaitlistPlace,

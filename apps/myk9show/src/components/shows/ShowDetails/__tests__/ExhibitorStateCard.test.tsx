@@ -2,13 +2,18 @@ import { render, screen } from '@/test/utils/testUtils';
 import { ExhibitorStateCard } from '../ExhibitorStateCard';
 import type { Show } from '@/types/show-types';
 
-const { read, results, online, openShow } = vi.hoisted(() => ({
+const { read, results, online, openShow, navigate } = vi.hoisted(() => ({
+  navigate: vi.fn(),
   read: vi.fn(),
   results: vi.fn(),
   online: vi.fn(),
   openShow: vi.fn(),
 }));
 
+vi.mock('react-router-dom', async importOriginal => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => navigate,
+}));
 vi.mock('@/hooks/useShowEntriesForUser', () => ({ useShowEntriesForUser: read }));
 vi.mock('@/features/at-show/useMyShowResults', () => ({ useMyShowResultsRead: results }));
 vi.mock('@/lib/networkUtils', () => ({ useOnlineStatus: online }));
@@ -28,6 +33,7 @@ const show = {
 
 const run = (over: Record<string, unknown> = {}) => ({
   entryId: 'e1',
+  trialId: 't1',
   trialDate: '2026-11-21',
   entryStatus: 'confirmed',
   checkInStatus: 'no-status',
@@ -50,7 +56,7 @@ function renderCard(onShowEntry = vi.fn()) {
   return render(
     <ExhibitorStateCard
       show={show}
-      timeZone="America/Chicago"
+      trials={[{ id: 't1', timezone: 'America/Chicago' }] as never}
       canEnter
       entryDataState="ready"
       onShowEntry={onShowEntry}
@@ -93,6 +99,15 @@ describe('ExhibitorStateCard', () => {
     expect(openShow).toHaveBeenCalledWith('show-1');
     await user.click(screen.getByRole('button', { name: '2 classes not checked in' }));
     expect(onShowEntry).toHaveBeenCalledWith('e1');
+  });
+
+  it('on a show day sends staff and guests with no dog in to the class list', async () => {
+    vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
+    entriesAre([]);
+    const { user } = renderCard();
+    await user.click(screen.getByRole('button', { name: /ringside/i }));
+    expect(navigate).toHaveBeenCalledWith('/at-show/show-1');
+    expect(openShow).not.toHaveBeenCalled();
   });
 
   it('afterwards counts released results only', () => {

@@ -21,7 +21,6 @@ import { showHeroParent } from './showHeroParent';
 import { showHeaderAccent } from './showHeaderAccent';
 import { ExhibitorStateCard } from './ExhibitorStateCard';
 import { focusEntryRow } from './focusEntryRow';
-import { getTrialTimezone } from '@/features/registries';
 import { ExhibitorTabs } from './ExhibitorTabs';
 import { showTakesVolunteerOffers } from './VolunteerOfferBar';
 import { ExhibitorHeaderMenu, VolunteerOfferNote } from './ExhibitorHeaderMenu';
@@ -164,10 +163,11 @@ export function ShowExhibitorView({
         </p>
       )}
 
-      {!isManagementSection && !isWaitingForEntryDefault && tabs.isAuthenticated && (
+      {/* Guests admitted by passcode reach this view too, and need Ringside on a show day. */}
+      {!isManagementSection && !isWaitingForEntryDefault && (
         <ExhibitorStateCard
           show={show}
-          timeZone={getTrialTimezone(tabs.trials[0])}
+          trials={tabs.trials}
           canEnter={entryStatus.canEnter}
           canonicalEntries={tabs.exhibitorEntryRows}
           entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}

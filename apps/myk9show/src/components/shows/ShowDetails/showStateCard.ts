@@ -16,8 +16,8 @@ export interface ShowDays {
   startDate?: string | undefined;
   endDate?: string | undefined;
   status?: string | undefined;
-  /** The zone the trials are held in. */
-  timeZone: string;
+  /** Every zone the trials are held in. */
+  timeZones: readonly string[];
   now: Date;
 }
 
@@ -28,24 +28,32 @@ export function showPhase({
   startDate,
   endDate,
   status,
-  timeZone,
+  timeZones,
   now,
 }: ShowDays): ShowPhase | undefined {
   const first = dayOf(startDate);
   if (!first || status === 'cancelled') return undefined;
-  const today = calendarDayInZone(now, timeZone);
-  if (today < first) return 'before';
-  return today > (dayOf(endDate) || first) ? 'completed' : 'today';
+  const todays = timeZones.map(zone => calendarDayInZone(now, zone));
+  // A show is over, or not yet begun, only when every trial's zone says so.
+  if (todays.every(today => today < first)) return 'before';
+  const last = dayOf(endDate) || first;
+  return todays.every(today => today > last) ? 'completed' : 'today';
 }
 
-/** `showPhase` for a show record, in its first trial's zone, as of now. */
+type Trial = Parameters<typeof getTrialTimezone>[0];
+
+/** The zones of a show's trials; the default zone while none is loaded. */
+export function zonesOf(trials: readonly Trial[]): string[] {
+  const zones = [...new Set(trials.map(trial => getTrialTimezone(trial)))];
+  return zones.length ? zones : [getTrialTimezone(undefined)];
+}
+
+/** `showPhase` for a show record, in its trials' zones, as of now. */
 export function showPhaseNow(
   show: Pick<ShowDays, 'startDate' | 'endDate' | 'status'> | null | undefined,
-  trial: Parameters<typeof getTrialTimezone>[0]
+  trials: readonly Trial[]
 ): ShowPhase | undefined {
-  return show
-    ? showPhase({ ...show, timeZone: getTrialTimezone(trial), now: new Date() })
-    : undefined;
+  return show ? showPhase({ ...show, timeZones: zonesOf(trials), now: new Date() }) : undefined;
 }
 
 /**
@@ -75,8 +83,20 @@ export function daysUntil(startDate: string, timeZone: string, now: Date): strin
   return formatCountdown(days);
 }
 
+/** The dog is in: not pending, waiting, withdrawn or moved. */
+const IN_THE_CLASS: ReadonlySet<string> = new Set(['accepted', 'move_up_requested']);
+
+/** A run the exhibitor holds: accepted, and not pulled or recorded as not run. */
+export function isHeldRun(entry: EnrichedShowEntry): boolean {
+  return (
+    IN_THE_CLASS.has(getEntryStatusKind(entry.entryStatus)) &&
+    entry.checkInStatus !== 'pulled' &&
+    !entry.didNotCompete
+  );
+}
+
 export function runCountLine(entries: readonly EnrichedShowEntry[] | null): string | null {
-  const count = entries?.length;
+  const count = entries?.filter(isHeldRun).length;
   return count ? `${count} ${count === 1 ? 'run' : 'runs'}` : null;
 }
 
@@ -85,23 +105,24 @@ export function entryCloseLine(canEnter: boolean, closeDate: string | undefined)
   return canEnter && date ? `Entries close ${formatEntryDate(date)}` : null;
 }
 
-/** The dog is in: not pending, waiting, withdrawn or moved. */
-const IN_THE_CLASS: ReadonlySet<string> = new Set(['accepted', 'move_up_requested']);
-
-/** Today's accepted runs that carry no check-in yet, soonest first. */
+/**
+ * Today's held runs that carry no check-in and have not run, soonest first. "Today" is each
+ * trial's own day. A finished run is finished whether or not its result is released.
+ */
 export function notCheckedInToday(
   entries: readonly EnrichedShowEntry[],
-  timeZone: string,
+  trials: readonly (Trial & { id: string })[],
   now: Date
 ): EnrichedShowEntry[] {
-  const today = calendarDayInZone(now, timeZone);
+  const zoneByTrial = new Map(trials.map(trial => [trial.id, getTrialTimezone(trial)]));
+  const fallback = zonesOf(trials)[0]!;
   return entries.filter(
     entry =>
-      entry.trialDate === today &&
-      IN_THE_CLASS.has(getEntryStatusKind(entry.entryStatus)) &&
+      isHeldRun(entry) &&
+      entry.trialDate === calendarDayInZone(now, zoneByTrial.get(entry.trialId) ?? fallback) &&
       (!entry.checkInStatus || entry.checkInStatus === 'no-status') &&
       !entry.hasResult &&
-      !entry.didNotCompete
+      entry.queue?.kind !== 'done'
   );
 }
 

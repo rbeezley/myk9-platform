@@ -111,4 +111,18 @@ describe('report entry reads: entry form financials (MYK9-3472)', () => {
       COUNT - ID_CHUNK_SIZE
     );
   });
+
+  // The build targets Safari 14.1, which has no `AbortSignal.timeout`.
+  it('reads the forms where AbortSignal.timeout does not exist', async () => {
+    fakeEnrollments();
+    const original = AbortSignal.timeout;
+    Object.defineProperty(AbortSignal, 'timeout', { configurable: true, value: undefined });
+    try {
+      const rows = await readRows();
+
+      expect(rows.filter(row => row.registration_read_failed)).toHaveLength(0);
+    } finally {
+      Object.defineProperty(AbortSignal, 'timeout', { configurable: true, value: original });
+    }
+  });
 });

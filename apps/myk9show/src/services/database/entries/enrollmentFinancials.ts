@@ -3,6 +3,7 @@
  */
 import { DEFAULT_TIMEOUT_MS, withTimeout } from '@myk9/core';
 import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
+import { timeoutSignal } from '@/lib/serverReachability';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import { supabase } from '../supabaseClient';
 import { isOffline } from './handlerHydration';
@@ -51,7 +52,7 @@ export async function loadEnrollmentFinancials(
             .from('enrollments')
             .select(ENROLLMENT_FINANCIAL_SELECT)
             .in('id', batch)
-            .abortSignal(AbortSignal.timeout(DEFAULT_TIMEOUT_MS)),
+            .abortSignal(timeoutSignal(DEFAULT_TIMEOUT_MS)),
           DEFAULT_TIMEOUT_MS,
           'Entry form financials'
         );

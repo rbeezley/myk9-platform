@@ -67,10 +67,36 @@ describe('dog Overview states', () => {
     );
   });
 
-  it('says which day each class is when the show runs several days', () => {
-    read([entry('1', 'a', '2099-01-23', 'Container'), entry('2', 'a', '2099-01-24', 'Container')]);
+  it('says a class that repeats every day once, with the range', () => {
+    read(
+      ['23', '24', '25', '26', '27'].map(day =>
+        entry(day, 'a', `2099-12-${day}`, 'Container Novice A')
+      )
+    );
     view();
-    expect(screen.getByText('Jan 23 Container, Jan 24 Container')).toBeInTheDocument();
+    expect(screen.getByText('Container Novice A, Dec 23 to 27')).toBeInTheDocument();
+  });
+
+  it('gives each day its own line when the classes differ between days', () => {
+    read([
+      entry('1', 'a', '2099-01-23', 'Container'),
+      entry('2', 'a', '2099-01-24', 'Interior'),
+      entry('3', 'a', '2099-01-24', 'Exterior'),
+    ]);
+    view();
+    expect(screen.getByText('Jan 23: Container')).toBeInTheDocument();
+    expect(screen.getByText('Jan 24: Interior, Exterior')).toBeInTheDocument();
+  });
+
+  it('still names the day of each class when their statuses differ', () => {
+    read([
+      entry('1', 'a', '2099-01-23', 'Container'),
+      { ...entry('2', 'a', '2099-01-24', 'Container'), entry_status: 'waitlist' },
+    ]);
+    view();
+    const lines = screen.getAllByRole('listitem').map(item => item.textContent);
+    expect(lines[0]).toMatch(/^Jan 23 Container: /);
+    expect(lines[1]).toMatch(/^Jan 24 Container: /);
   });
 
   it('welcomes a dog only after a verified read with no entries at all', () => {

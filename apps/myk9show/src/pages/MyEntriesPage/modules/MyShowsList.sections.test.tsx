@@ -178,6 +178,9 @@ describe('MyShowsList sections', () => {
       within(region).getByRole('button', { name: 'Actions for Early Upcoming Trial' })
     ).toBeInTheDocument();
     expect(within(region).getByText('Early Upcoming Trial Container')).toBeInTheDocument();
+    expect(within(region).getByRole('button', { name: 'Early Upcoming Trial' })).toHaveAttribute(
+      'data-panel-open'
+    );
     // The other row stays as it was.
     expect(screen.getByRole('button', { name: 'Later Upcoming Trial' })).toHaveAttribute(
       'aria-expanded',

@@ -118,3 +118,18 @@ export function formatShowDateBlock(
     days: `${showDate.getDate()}–${showEndDate.getDate()}`,
   };
 }
+
+/**
+ * "Scout" / "Scout and Juni" / "Scout, Juni and Willow" / "Scout, Juni, Willow and 60 more dogs":
+ * the dogs on a collapsed show row. The same cap as `formatDogNamesPossessive`, for the same
+ * reason: one exhibitor can hold dozens of dogs at a show.
+ */
+export function formatDogNameList(names: string[], maxNamed = 3): string {
+  const list = names.filter(name => name.trim().length > 0);
+  if (list.length <= 1) return list[0] ?? '';
+  if (list.length > maxNamed) {
+    const rest = list.length - maxNamed;
+    return `${list.slice(0, maxNamed).join(', ')} and ${rest} more ${rest === 1 ? 'dog' : 'dogs'}`;
+  }
+  return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+}

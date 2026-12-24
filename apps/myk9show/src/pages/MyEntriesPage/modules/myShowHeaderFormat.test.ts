@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  formatDogNameList,
   formatDogNamesPossessive,
   formatShowDateBlock,
   formatShowHeaderDateRange,
@@ -118,5 +119,25 @@ describe('formatShowDateBlock', () => {
   it('gives no block without a usable start date', () => {
     expect(formatShowDateBlock(undefined)).toBeNull();
     expect(formatShowDateBlock(new Date('nope'))).toBeNull();
+  });
+});
+
+describe('formatDogNameList', () => {
+  it('names one, two or three dogs', () => {
+    expect(formatDogNameList([])).toBe('');
+    expect(formatDogNameList(['Scout'])).toBe('Scout');
+    expect(formatDogNameList(['Scout', 'Juni'])).toBe('Scout and Juni');
+    expect(formatDogNameList(['Scout', 'Juni', 'Willow'])).toBe('Scout, Juni and Willow');
+  });
+
+  it('names three and counts the rest', () => {
+    expect(formatDogNameList(['Scout', 'Juni', 'Willow', 'Nova'])).toBe(
+      'Scout, Juni, Willow and 1 more dog'
+    );
+    expect(formatDogNameList(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C and 2 more dogs');
+  });
+
+  it('skips blank names', () => {
+    expect(formatDogNameList(['Scout', ' ', 'Juni'])).toBe('Scout and Juni');
   });
 });

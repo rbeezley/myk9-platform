@@ -33,7 +33,8 @@ export function ShowPinButton({ showName, pin }: { showName: string; pin: ShowPi
       // Starts with the visible word (WCAG 2.5.3, label in name).
       aria-label={
         pin.pinned
-          ? `Pinned: ${showName} is in your sidebar. Unpin`
+          ? // Not "in your sidebar": today's show can take a second pin's place for the day.
+            `Pinned: ${showName}. Unpin`
           : `Pin ${showName} to your sidebar`
       }
       className={cn('shrink-0 gap-1.5', pin.pinned ? 'text-primary' : 'text-muted-foreground')}

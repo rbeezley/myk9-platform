@@ -71,6 +71,15 @@ describe('pickRailShows', () => {
     ]);
   });
 
+  it('never gives the Today shortcut to a draft over a live show', () => {
+    const draftToday = make('a-draft', '2026-10-13', '2026-10-16', 'draft');
+    expect(picks([draftToday, today])).toEqual(['today:today']);
+  });
+
+  it('still offers a draft dated today when it is the only show', () => {
+    expect(picks([make('draft', '2026-10-14', '2026-10-16', 'draft')])).toEqual(['next:draft']);
+  });
+
   it('counts completed and cancelled shows as closed', () => {
     expect(isOpenShow(make('a', '2026-10-01', '2026-10-02', 'completed'))).toBe(false);
     expect(isOpenShow(make('b', '2026-10-20', '2026-10-20', 'cancelled'))).toBe(false);

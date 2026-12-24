@@ -111,12 +111,14 @@ describe('useCurrentShow', () => {
   });
 
   it('adds a second pin without replacing the first, and refuses a third', () => {
-    const { result } = renderCurrent();
-    act(() => pin('mine-soon'));
-    act(() => pin('mine'));
-    act(() => useCurrentShowPinStore.getState().pin('third', ['mine', 'mine-soon']));
+    const open = ['mine', 'mine-soon', 'third'];
+    const press = (id: string) => useCurrentShowPinStore.getState().pin(id, open);
+    act(() => press('mine-soon'));
+    act(() => press('mine'));
+    act(() => press('third'));
 
-    expect(result.current.pinnedShowIds).toEqual(['mine-soon', 'mine']);
+    expect(useCurrentShowPinStore.getState().pinnedIds).toEqual(['mine-soon', 'mine']);
+    expect(localStorage.getItem('myk9:current-show-choice')).toBe('mine-soon,mine');
   });
 
   it('unpins one show and forgets it', () => {

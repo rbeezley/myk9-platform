@@ -57,7 +57,10 @@ export function RailNav({ groups, isActive }: RailNavProps) {
       {entries.map(entry => (
         <React.Fragment key={entryKey(entry)}>
           {entry.startsGroup && (
-            <div className="mx-3 my-2 border-t border-border/40" aria-hidden="true" />
+            <div
+              className="mx-2 my-3 border-t border-border [@media(max-height:800px)]:my-2"
+              aria-hidden="true"
+            />
           )}
           {entry.kind === 'item' && entry.item.heading && <RailHeading {...entry.item.heading} />}
           {entry.kind === 'item' ? (
@@ -115,9 +118,20 @@ function RailLink({ item, active }: { item: NavItem; active: boolean }) {
           )}
         </span>
       )}
-      {item.caption && <span className="text-xs leading-tight">{item.caption}</span>}
+      {/* The spaces keep the words apart in the text the accessible name must contain
+          (WCAG 2.5.3); the flex column draws none. */}
+      {item.caption && (
+        <>
+          <span className="text-xs leading-tight">{item.caption}</span>{' '}
+        </>
+      )}
       <span className={cn(RAIL_LABEL_CLASS, item.meta && 'font-semibold')}>{railLabel(item)}</span>
-      {item.meta && <span className="text-xs leading-tight">{item.meta}</span>}
+      {item.meta && (
+        <>
+          {' '}
+          <span className="text-xs leading-tight">{item.meta}</span>
+        </>
+      )}
     </Link>
   );
   if (!item.tooltip) return link;

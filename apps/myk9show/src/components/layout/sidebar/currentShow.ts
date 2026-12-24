@@ -45,7 +45,10 @@ export function pickRailShows<T extends Show>(
   now: Date
 ): RailShow<T>[] {
   const sorted = [...openShows].sort(byStartDate);
-  const today = sorted.find(show => showsPaneGroupFor(show, now) === 'today');
+  // A draft is not on show yet, so it never takes Today from a live one.
+  const today = sorted.find(
+    show => show.status !== 'draft' && showsPaneGroupFor(show, now) === 'today'
+  );
   const picks: RailShow<T>[] = [
     ...(today ? [{ show: today, reason: 'today' as const }] : []),
     ...sorted
@@ -68,7 +71,7 @@ export function pickRailShows<T extends Show>(
   }
   if (picks.length > 0) return picks;
 
-  const next = sorted.find(show => showsPaneGroupFor(show, now) === 'upcoming');
+  const next = sorted.find(show => ['today', 'upcoming'].includes(showsPaneGroupFor(show, now)));
   return next ? [{ show: next, reason: 'next' }] : [];
 }
 

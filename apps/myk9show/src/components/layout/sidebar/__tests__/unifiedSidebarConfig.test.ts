@@ -390,17 +390,16 @@ describe('buildUnifiedSidebarConfig — show shortcuts', () => {
   });
   const LONG = 'Heartland Spring Nosework Trial';
 
-  it('puts them between Home and Ringside, in the order given', () => {
+  it('puts them in their own group between Home and Ringside, in the order given', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, [
       railShow('s1', 'Fixture', 'today'),
       railShow('s2', LONG, 'pinned'),
     ]);
 
-    expect(config.groups[0].items.map(i => i.href)).toEqual([
-      '/secretary/dashboard',
-      '/shows/s1',
-      '/shows/s2',
-      '/at-show',
+    expect(config.groups.slice(0, 3).map(group => group.items.map(i => i.href))).toEqual([
+      ['/secretary/dashboard'],
+      ['/shows/s1', '/shows/s2'],
+      ['/at-show'],
     ]);
   });
 
@@ -412,7 +411,7 @@ describe('buildUnifiedSidebarConfig — show shortcuts', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, [
       railShow('s1', LONG, reason),
     ]);
-    const item = config.groups[0].items[1];
+    const item = config.groups[1].items[0];
 
     expect(item.caption).toBe(word);
     expect(item.railTitle).toBe('Heartland Spring…');
@@ -425,7 +424,7 @@ describe('buildUnifiedSidebarConfig — show shortcuts', () => {
       railShow('s1', 'First', 'pinned'),
       railShow('s2', 'Second', 'pinned'),
     ]);
-    const [, first, second] = config.groups[0].items;
+    const [first, second] = config.groups[1].items;
 
     expect(first.heading?.title).toBe('Pinned');
     expect(second.heading).toBeUndefined();

@@ -59,7 +59,7 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
             {groups.map((group, groupIndex) => (
               <div key={groupIndex}>
                 {groupIndex > 0 && !group.title && (
-                  <div className="mx-2 mb-4 border-t border-border/40" />
+                  <div className="mx-2 mb-4 border-t border-border" />
                 )}
                 {group.title && (
                   <h3 className="mb-3 px-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">

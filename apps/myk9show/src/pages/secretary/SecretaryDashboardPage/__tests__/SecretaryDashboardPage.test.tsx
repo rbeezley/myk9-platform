@@ -204,15 +204,13 @@ describe('SecretaryDashboardPage', () => {
     renderPage();
     const pinOf = (name: string) =>
       screen.getByRole('button', {
-        name: new RegExp(`${name} (to your sidebar|is in your sidebar)`),
+        name: new RegExp(`^(Pin ${name} to your sidebar|Pinned: ${name}\\. Unpin)$`),
       });
     const pinned = () => useCurrentShowPinStore.getState().pinnedIds;
 
     fireEvent.click(pinOf('Spring Trial'));
     expect(pinned()).toEqual(['spring']);
-    expect(pinOf('Spring Trial')).toHaveAccessibleName(
-      /^Pinned: Spring Trial is in your sidebar\. Unpin$/
-    );
+    expect(pinOf('Spring Trial')).toHaveAccessibleName(/^Pinned: Spring Trial\. Unpin$/);
 
     // A second pin is added beside the first, never in its place (MYK9-3561).
     fireEvent.click(pinOf('Fall Trial'));
@@ -226,9 +224,26 @@ describe('SecretaryDashboardPage', () => {
     // A closed show offers no pin (Past starts collapsed; open it to look).
     fireEvent.click(screen.getByRole('button', { name: /Past shows/ }));
     expect(screen.getByText('Ended Trial')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /Ended Trial (to|is in) your sidebar/ })
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Pin(ned:)? Ended Trial/ })).toBeNull();
+  });
+
+  it('offers Unpin on a finished show that is not closed yet (MYK9-3561)', () => {
+    const past = showFactory.build({
+      id: 'unclosed',
+      name: 'Unclosed Trial',
+      startDate: '2026-01-10',
+      endDate: '2026-01-11',
+      status: 'published',
+    });
+    mockUseMissionControlData.mockReturnValue({ shows: [past] as Show[], isLoading: false });
+    mockCurrentShow.openShows = [past];
+    useCurrentShowPinStore.setState({ pinnedIds: ['unclosed'] });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Past shows/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pinned: Unclosed Trial. Unpin' }));
+
+    expect(useCurrentShowPinStore.getState().pinnedIds).toEqual([]);
   });
 
   it('only surfaces pending-entry attention for shows the secretary manages', () => {

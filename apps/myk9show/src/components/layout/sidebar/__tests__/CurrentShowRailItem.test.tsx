@@ -29,7 +29,7 @@ describe('show shortcuts in the rail', () => {
   it('shows why, the shortened name and the date, and opens the show', () => {
     renderRail('/secretary/dashboard', [railShow('show-1', LONG, 'next')]);
 
-    expect(nextLink()).toHaveTextContent(/^NextHeartland Spring….*Feb 13/);
+    expect(nextLink()).toHaveTextContent(/^Next Heartland Spring… .*Feb 13/);
     expect(nextLink()).toHaveAttribute('href', '/shows/show-1');
   });
 

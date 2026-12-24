@@ -162,7 +162,7 @@ export function SecretaryDashboardPage() {
       <div className="px-5 pb-2">
         {pinnedShowIds.length >= MAX_PINNED_SHOWS && openShows.length > MAX_PINNED_SHOWS && (
           <p className="mb-3 text-xs text-muted-foreground" id={PIN_LIMIT_NOTE_ID}>
-            Two shows are pinned to your sidebar. Unpin one to pin another.
+            You have pinned two shows. Unpin one to pin another.
           </p>
         )}
         {showsLoading && shows.length === 0 && <MyShowsSectionSkeleton />}

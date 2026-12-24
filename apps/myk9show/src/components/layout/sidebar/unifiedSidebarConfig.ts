@@ -168,20 +168,21 @@ export function buildUnifiedSidebarConfig(
       ],
     });
   } else {
-    // 1. Home, the show shortcuts and Ringside are one block: the hub, the shows being worked,
-    // and their live view. A judge's home is their assignments page (MYK9-2878).
+    // 1. Home, the show shortcuts and Ringside: the hub, the shows being worked, and their live
+    // view. The shortcuts are ruled off as their own group (owner, 2026-12-24); with none to
+    // show, Home and Ringside stay one block. A judge's home is their assignments page (MYK9-2878).
     const homeHref = hasSecretaryRole
       ? '/secretary/dashboard'
       : hasAnyRole(userRoles, [UserRole.JUDGE])
         ? '/judge/dashboard'
         : null;
     const firstPinned = railShows.findIndex(rail => rail.reason === 'pinned');
-    const topItems: NavItem[] = [
-      ...(homeHref ? [{ title: 'Home', href: homeHref, icon: House }] : []),
-      ...railShows.map((rail, index) => showItem(rail, index === firstPinned)),
-      ...(hasRingsideRole ? [STAFF_RINGSIDE_NAV_ITEM] : []),
-    ];
-    if (topItems.length > 0) groups.push({ title: '', items: topItems });
+    const home: NavItem[] = homeHref ? [{ title: 'Home', href: homeHref, icon: House }] : [];
+    const shows = railShows.map((rail, index) => showItem(rail, index === firstPinned));
+    const ringside = hasRingsideRole ? [STAFF_RINGSIDE_NAV_ITEM] : [];
+    for (const items of shows.length > 0 ? [home, shows, ringside] : [[...home, ...ringside]]) {
+      if (items.length > 0) groups.push({ title: '', items });
+    }
 
     // 2. The directories, one item each.
     const directoryItems = directoryItemsForRoles(userRoles);

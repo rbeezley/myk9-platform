@@ -103,6 +103,8 @@ export const CLONE_TRIAL_FIELD_RULES: Record<TrialKey, FieldRule> = {
   nameOverride: { kind: 'handled' },
   trialType: { kind: 'handled' },
   classes: { kind: 'handled' },
+  // Picks for unselected classes; a clone starts from each class's own judge.
+  judgePicks: { kind: 'handled' },
   trialDate: { kind: 'cleared', label: 'Trial dates' },
   startTimeDraft: { kind: 'cleared', label: 'Trial dates' },
   eventNumber: { kind: 'cleared', label: 'Event numbers' },

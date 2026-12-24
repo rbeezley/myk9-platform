@@ -7,6 +7,7 @@ import { defaultTrialType, retypeTrialsForOrganization } from './wizardStore.tri
 import { stepTransitionPatch } from './wizardStore.stepTransition';
 import { newWizardTrialId } from './wizardStore.seedTrials';
 import { migrateWizardState, WIZARD_STORE_VERSION } from './wizardStore.migrations';
+import { withoutJudge } from './wizardStore.judges';
 import { createWizardPersistStorage } from './wizardStorage';
 import {
   draftToPersist,
@@ -110,6 +111,8 @@ export interface WizardState {
     trialType?: string | undefined; // e.g. 'Scent Work', 'Agility', 'Obedience'
     /** Added by the wizard for a show day and not edited since (MYK9-3046); any edit clears it. */
     autoAdded?: true | undefined;
+    /** Judge picks for classes not selected in this trial (MYK9-3506, `wizardStore.judges`). */
+    judgePicks?: Record<string, string> | undefined;
     classes: Array<{
       templateId: string;
       customizations: Record<string, unknown>;
@@ -122,7 +125,6 @@ export interface WizardState {
   entryAcceptance?: WizardEntryAcceptance | undefined; // New show's entry method and waitlist (MYK9-3185)
 
   // Judge assignments (from show pool)
-  judgeAssignments: Record<string, string>; // classId -> judgeId
 
   // Judge metadata
   judgeDetails: Record<
@@ -198,7 +200,6 @@ const initialState: WizardState = {
     style: DEFAULT_PREMIUM_STYLE,
   },
   trials: [],
-  judgeAssignments: {},
   judgeDayLimits: {},
   entryAcceptance: undefined,
   judgeDetails: {},
@@ -294,26 +295,16 @@ export const useWizardStore = create<WizardState & WizardActions>()(
       removeJudgeFromShow: judgeId =>
         set(state => {
           const { [judgeId]: _removed, ...remainingDetails } = state.judgeDetails;
-          const newAssignments = Object.entries(state.judgeAssignments)
-            .filter(([, jId]) => jId !== judgeId)
-            .reduce((acc, [classId, jId]) => ({ ...acc, [classId]: jId }), {});
-
           return {
             show: {
               ...state.show,
               judgeIds: state.show.judgeIds.filter(id => id !== judgeId),
             },
             judgeDetails: remainingDetails,
-            judgeAssignments: newAssignments,
+            trials: state.trials.map(trial => withoutJudge(trial, judgeId)),
             isDirty: true,
           };
         }),
-
-      assignJudgeToClass: (classId, judgeId) =>
-        set(state => ({
-          judgeAssignments: { ...state.judgeAssignments, [classId]: judgeId },
-          isDirty: true,
-        })),
 
       // State management
       setDirty: isDirty => set({ isDirty }),

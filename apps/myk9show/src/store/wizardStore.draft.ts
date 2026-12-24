@@ -10,7 +10,6 @@ export type PersistedWizardDraft = Pick<
   | 'lastSaved'
   | 'show'
   | 'trials'
-  | 'judgeAssignments'
   | 'judgeDayLimits'
   | 'entryAcceptance'
   | 'judgeDetails'
@@ -38,7 +37,6 @@ export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
     lastSaved: state.lastSaved,
     show: state.show,
     trials: state.trials,
-    judgeAssignments: state.judgeAssignments,
     judgeDayLimits: state.judgeDayLimits,
     entryAcceptance: state.entryAcceptance,
     judgeDetails: withoutContacts(state.judgeDetails),

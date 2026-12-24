@@ -11,7 +11,6 @@ import { render, screen } from '@/test/utils/testUtils';
 import { createWizardTrialView } from '@/utils/wizardTrialNames';
 
 const mockUpdateTrial = vi.fn();
-const mockAssignJudgeToClass = vi.fn();
 const mockUseWizardStore = vi.hoisted(() => vi.fn());
 
 vi.mock('@/store/wizardStore', () => ({
@@ -101,8 +100,6 @@ function fakeWizardState(organization: string): Record<string, unknown> {
       acceptCashPayments: false,
     },
     judgeDetails: {},
-    judgeAssignments: {},
-    assignJudgeToClass: mockAssignJudgeToClass,
   };
 }
 

@@ -22,8 +22,10 @@ interface TopicEntry {
   closed?: boolean;
   /** Pending own re-join after a failed join; cleared on success and on release. */
   retry?: ReturnType<typeof setTimeout> | undefined;
-  /** The socket went down under the channel; the realtime client will rejoin it (MYK9-3421). */
+  /** No socket: a joined channel is kept, and a new one is not asked to join (MYK9-3421). */
   awaitingSocket?: boolean | undefined;
+  /** When the wait for a socket to join on began. */
+  waitingSince?: number | undefined;
   /** The realtime event this topic listens for. */
   event: string;
 }
@@ -209,6 +211,26 @@ export function subscribeToLiveSignal(
   };
 }
 
+/** How often a topic with no channel yet looks for an open socket. */
+const SOCKET_POLL_MS = 250;
+/** Listeners are told the topic is not live after waiting this long, the usual join timeout. */
+const SOCKET_WAIT_REPORT_MS = 10_000;
+
+/**
+ * Asks for a socket and tries again. A join asked for with no socket is held by the client and sent
+ * on open beside its own rejoin, and one asked for while the client is closing is never retried.
+ */
+function waitForSocket(topic: string, created: TopicEntry): void {
+  supabase.realtime.connect();
+  created.awaitingSocket = true;
+  created.waitingSince ??= Date.now();
+  if (!created.status && Date.now() - created.waitingSince >= SOCKET_WAIT_REPORT_MS) {
+    created.status = 'TIMED_OUT';
+    for (const current of created.statusListeners) current('TIMED_OUT');
+  }
+  scheduleRejoin(topic, created, SOCKET_POLL_MS);
+}
+
 /** Joins the topic's private channel once the session JWT is set; a failure schedules a re-join. */
 function joinTopic(topic: string, event: string, created: TopicEntry): void {
   const fail = (denied: boolean) => {
@@ -227,6 +249,7 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
     backoff.set(topic, { failures, until: now + delay });
     scheduleRejoin(topic, created, delay);
   };
+  if (!supabase.realtime.isConnected()) return waitForSocket(topic, created);
   // A private Broadcast channel must not join before setAuth supplies the session JWT.
   void supabase.realtime
     .setAuth()
@@ -237,6 +260,9 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
       const stale = supabase.getChannels().find(c => c.topic === `realtime:${topic}`);
       if (stale) await supabase.removeChannel(stale);
       if (topics.get(topic) !== created || created.closed) return;
+      if (!supabase.realtime.isConnected()) return waitForSocket(topic, created);
+      created.awaitingSocket = false;
+      created.waitingSince = undefined;
       const channel = supabase.channel(topic, { config: { private: true } });
       created.channel = channel;
       channel

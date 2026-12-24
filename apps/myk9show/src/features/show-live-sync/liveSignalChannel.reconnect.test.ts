@@ -71,8 +71,11 @@ class FakeSocket {
     this.onclose({ code: 4000 });
   }
 
+  /** As in a browser: closing takes a moment, and the close event comes later. */
   close() {
-    this.drop();
+    if (this.readyState >= 2) return;
+    this.readyState = 2;
+    setTimeout(() => this.drop(), 300);
   }
 }
 
@@ -95,7 +98,7 @@ describe('liveSignalChannel after a long drop', () => {
 
   afterEach(async () => {
     stop();
-    await (holder.client as RealtimeClient).removeAllChannels();
+    void (holder.client as RealtimeClient).removeAllChannels();
     await vi.advanceTimersByTimeAsync(60_000);
     vi.useRealTimers();
   });
@@ -140,5 +143,63 @@ describe('liveSignalChannel after a long drop', () => {
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(joins()).toHaveLength(1);
+  });
+
+  it('joins once for a screen first opened while the network is down', async () => {
+    stop = subscribeToLiveSignal('show:2:changes', 'showday_change', vi.fn());
+    await vi.advanceTimersByTimeAsync(1_000);
+    network = 'refused';
+    sockets.at(-1)!.drop();
+    const stopOther = stop;
+
+    const statuses: LiveSignalStatus[] = [];
+    const stopNew = subscribeToLiveSignal(TOPIC, 'showday_change', vi.fn(), s => statuses.push(s));
+    stop = () => {
+      stopOther();
+      stopNew();
+    };
+    sent = [];
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(statuses).toEqual(['TIMED_OUT']);
+
+    network = 'up';
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(statuses.at(-1)).toBe('SUBSCRIBED');
+    expect(joins()).toHaveLength(1);
+  });
+
+  it('joins once when a screen is left and reopened repeatedly while the network is down', async () => {
+    stop = subscribeToLiveSignal(TOPIC, 'showday_change', vi.fn());
+    await vi.advanceTimersByTimeAsync(1_000);
+    network = 'refused';
+    sockets.at(-1)!.drop();
+    sent = [];
+    for (let i = 0; i < 5; i++) {
+      await vi.advanceTimersByTimeAsync(12_000);
+      stop();
+      await vi.advanceTimersByTimeAsync(8_000);
+      stop = subscribeToLiveSignal(TOPIC, 'showday_change', vi.fn());
+    }
+    network = 'up';
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(joins()).toHaveLength(1);
+  });
+
+  it('joins a screen opened while the idle socket is still closing', async () => {
+    stop = subscribeToLiveSignal(TOPIC, 'showday_change', vi.fn());
+    await vi.advanceTimersByTimeAsync(1_000);
+    stop();
+    // Run to the moment the client starts its own disconnect, a while after the last channel.
+    const socket = sockets.at(-1)!;
+    while (socket.readyState === 1) await vi.advanceTimersByTimeAsync(100);
+    expect(socket.readyState).toBe(2);
+
+    const statuses: LiveSignalStatus[] = [];
+    stop = subscribeToLiveSignal(TOPIC, 'showday_change', vi.fn(), s => statuses.push(s));
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(statuses.at(-1)).toBe('SUBSCRIBED');
   });
 });

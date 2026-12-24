@@ -88,6 +88,9 @@ export function createMockSupabase() {
       // Keep the shared test client faithful to SupabaseClient so page tests
       // can mount live-sync consumers without each rebuilding this API.
       setAuth: vi.fn().mockResolvedValue(undefined),
+      // A live socket, so a topic joins at once; no test here drives a dropped one.
+      isConnected: vi.fn(() => true),
+      connect: vi.fn(),
     },
     channel: mockChannel,
     removeChannel: vi.fn(),

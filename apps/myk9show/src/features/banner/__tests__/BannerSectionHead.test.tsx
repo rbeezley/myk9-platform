@@ -3,13 +3,13 @@ import { render } from '@testing-library/react';
 import { BannerSectionHead } from '../components/BannerSectionHead';
 
 describe('BannerSectionHead', () => {
-  it('renders the folio number and uppercased label as "NN / LABEL"', () => {
+  it('renders the folio number and label as written, as "NN / LABEL"', () => {
     const { container } = render(
       <BannerSectionHead number="04" label="roster" flagText="#0d4d4f">
         Filling
       </BannerSectionHead>
     );
-    expect(container.textContent).toContain('04 / ROSTER');
+    expect(container.textContent).toContain('04 / roster');
   });
 
   it('renders the heading as an h2', () => {

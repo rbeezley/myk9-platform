@@ -17,7 +17,14 @@ export function useScrolledUnder<T extends HTMLElement>(rewatch: unknown) {
       const bar = barRef.current;
       if (!target || !bar) return;
       const box = target.getBoundingClientRect();
-      setUnder(box.top + box.height / 2 < bar.getBoundingClientRect().bottom);
+      const barBox = bar.getBoundingClientRect();
+      // A bar placed below its target (Banner) is compared where it sticks, not where it sits in
+      // the page, or the target would read as covered before anyone had scrolled.
+      const stickyTop = parseFloat(getComputedStyle(bar).top);
+      const line = Number.isNaN(stickyTop)
+        ? barBox.bottom
+        : Math.min(barBox.bottom, stickyTop + barBox.height);
+      setUnder(box.top + box.height / 2 < line);
     };
     check();
     // Capture, so a scroll inside an app container is heard as well as the window's.

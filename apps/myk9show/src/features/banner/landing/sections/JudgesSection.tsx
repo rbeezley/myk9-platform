@@ -68,9 +68,8 @@ export function JudgesSection({ judges, judgedTrials, flagText }: JudgesSectionP
                   style={{
                     fontFamily: BANNER_BODY_FAMILY,
                     fontWeight: 500,
-                    fontSize: 10,
-                    letterSpacing: '0.28em',
-                    textTransform: 'uppercase',
+                    fontSize: 14,
+                    letterSpacing: '0.01em',
                     color: flagText,
                     marginBottom: 12,
                   }}
@@ -95,7 +94,7 @@ export function JudgesSection({ judges, judgedTrials, flagText }: JudgesSectionP
                 <div
                   style={{
                     fontFamily: BANNER_BODY_FAMILY,
-                    fontSize: 13,
+                    fontSize: 14,
                     color: bannerColors.mute,
                     marginBottom: 16,
                   }}
@@ -117,9 +116,8 @@ export function JudgesSection({ judges, judgedTrials, flagText }: JudgesSectionP
                     style={{
                       fontFamily: BANNER_BODY_FAMILY,
                       fontWeight: 500,
-                      fontSize: 10,
-                      letterSpacing: '0.2em',
-                      textTransform: 'uppercase',
+                      fontSize: 14,
+                      letterSpacing: '0.01em',
                       color: bannerColors.mute,
                       display: 'block',
                       marginBottom: 6,

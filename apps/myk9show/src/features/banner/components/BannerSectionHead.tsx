@@ -5,7 +5,7 @@ import { bannerColors } from '../tokens';
 export interface BannerSectionHeadProps {
   /** Folio numeral as a 2-digit string, e.g. "01". */
   number: string;
-  /** Eyebrow word(s) — rendered alongside the number as "01 / WELCOME". */
+  /** Eyebrow word(s) — rendered alongside the number as "01 / Welcome". */
   label: string;
   /** Section heading. Wrap the colored fragment in `<span className="colored">…</span>`. */
   children: ReactNode;
@@ -18,7 +18,7 @@ export interface BannerSectionHeadProps {
 /**
  * Banner section heading — the architectural element that gives every
  * content section a consistent left-aligned anchor. Renders as
- * "01 / WELCOME" in monolithic Inter Tight on the left, with the giant
+ * "01 / Welcome" in monolithic Inter Tight on the left, with the giant
  * Inter Tight 900 title on the right.
  *
  * The colored portion of the title (the "important" word — "the chair.",
@@ -52,13 +52,13 @@ export function BannerSectionHead({
         style={{
           fontFamily: BANNER_DISPLAY_FAMILY,
           fontWeight: 800,
-          fontSize: 12,
-          letterSpacing: '0.2em',
+          fontSize: 14,
+          letterSpacing: '0.01em',
           color: flagText,
           lineHeight: 1.4,
         }}
       >
-        {number} / {label.toUpperCase()}
+        {number} / {label}
       </div>
       <h2
         className="bn-section__title"

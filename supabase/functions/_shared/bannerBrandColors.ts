@@ -5,7 +5,7 @@
 // confirmation email imports it directly, so a club's flag reads identically
 // on the page and in the inbox. Pure: no imports, no Deno or DOM APIs.
 //
-// The DB stores a single hex (`shows.brand_color`, any 6-digit value). Every
+// The input is the show's or club's accent color, any 6-digit value (MYK9-3403). Every
 // TEXT colour derived here is guaranteed WCAG AA (4.5:1) on the surface it is
 // painted on, whatever the club picked (MYK9-765): a light flag such as
 // yellow #f5c211 is 1.59:1 on paper, so the flag itself cannot be text.
@@ -29,7 +29,7 @@ const STEP = 0.005;
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 export interface BannerBrandColors {
-  /** The flag color from the show row, validated and normalized. */
+  /** The accent color, validated, else the default teal. */
   flag: string;
   /** The flag as TEXT on paper: the flag itself when it already reaches
    *  4.5:1 on both paper surfaces, otherwise the same hue darkened only as
@@ -44,8 +44,9 @@ export interface BannerBrandColors {
   /** `flagBright` lightened until it reaches 4.5:1 on `flagDeep`: the final
    *  band's "in confidence" accent text. */
   flagBrightOnDeep: string;
-  /** Ink or white, whichever contrasts more with the flag. */
-  textOnFlag: '#ffffff' | '#111111';
+  /** Ink or white, whichever contrasts more with the flag; black for the mid-tones where
+   *  neither reaches 4.5:1. */
+  textOnFlag: '#ffffff' | '#111111' | '#000000';
 }
 
 export function deriveBannerBrandColors(input: string | null | undefined): BannerBrandColors {
@@ -62,8 +63,13 @@ export function deriveBannerBrandColors(input: string | null | undefined): Banne
     flagDeep,
     flagBright,
     flagBrightOnDeep: adjustUntil(flagBright, +1, c => contrast(c, flagDeep) >= AA),
-    textOnFlag: contrast('#111111', flag) >= contrast('#ffffff', flag) ? '#111111' : '#ffffff',
+    textOnFlag: textOn(flag),
   };
+}
+
+function textOn(flag: string): BannerBrandColors['textOnFlag'] {
+  const ink = contrast('#111111', flag) >= contrast('#ffffff', flag) ? '#111111' : '#ffffff';
+  return contrast(ink, flag) >= AA ? ink : '#000000';
 }
 
 /** WCAG 2.x contrast ratio between two `#rrggbb` colours. */

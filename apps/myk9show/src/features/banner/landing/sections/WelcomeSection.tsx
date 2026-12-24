@@ -56,7 +56,7 @@ export function WelcomeSection({ welcomeText, trialChairName, flagText }: Welcom
                 paddingTop: 16,
                 borderTop: `1px solid ${bannerColors.hair}`,
                 fontFamily: BANNER_BODY_FAMILY,
-                fontSize: 13,
+                fontSize: 14,
                 color: bannerColors.mute,
               }}
             >

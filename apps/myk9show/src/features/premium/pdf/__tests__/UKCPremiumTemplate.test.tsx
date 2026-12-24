@@ -62,7 +62,7 @@ describe('UKCPremiumTemplate', () => {
 
   it('renders the pre-entry fee', () => {
     render(<UKCPremiumTemplate premium={premium} />);
-    expect(screen.getByText(/\$18/)).toBeTruthy();
+    expect(screen.getAllByText(/\$18/).length).toBeGreaterThan(0);
   });
 
   it('renders vet clinic when present', () => {

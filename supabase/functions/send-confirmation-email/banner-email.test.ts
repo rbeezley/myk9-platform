@@ -2,10 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildBannerHtml, type BannerEmailData } from './banner-email';
 import {
-  composite,
   contrastRatio,
   parseHex,
-  type RgbColor,
 } from '../../../apps/myk9show/src/styles/__tests__/contrast-test-utils';
 
 function makeData(overrides: Partial<BannerEmailData> = {}): BannerEmailData {
@@ -13,6 +11,7 @@ function makeData(overrides: Partial<BannerEmailData> = {}): BannerEmailData {
     brandColor: '#0d4d4f',
     clubName: 'Bexar County Kennel Club',
     clubCity: 'San Antonio, TX',
+    clubEstablished: null,
     showTitle: 'Spring Scent Work Trial',
     dateRange: 'Jun 12–14, 2026',
     salutation: 'Ms. Patricia Holloway',
@@ -105,15 +104,22 @@ describe('buildBannerHtml', () => {
     expect(html).toContain('co.');
   });
 
-  it('renders the confirmation number in the kicker line when supplied', () => {
-    const html = buildBannerHtml(makeData({ receiptNumber: '2026-0137' }));
-    expect(html).toContain('Confirmation number 2026-0137');
+  it('renders the confirmation number only when there is one', () => {
+    expect(buildBannerHtml(makeData())).toContain('Confirmation number 2026-0137');
+    const without = buildBannerHtml(makeData({ receiptNumber: null }));
+    expect(without).not.toContain('Confirmation number');
+    expect(without).toContain('Your entry is confirmed');
   });
 
-  it('omits the confirmation number when there is none', () => {
-    const html = buildBannerHtml(makeData({ receiptNumber: null }));
-    expect(html).not.toContain('Confirmation number');
-    expect(html).toContain('Confirmed');
+  it('shows the shared armband in the band, and none when runs differ', () => {
+    expect(buildBannerHtml(makeData({ armband: '142' }))).toContain('Armband 142');
+    expect(buildBannerHtml(makeData({ armband: null }))).not.toContain('Armband 142');
+  });
+
+  it('marks a club by its hosted logo, else by its initials', () => {
+    const logo = buildBannerHtml(makeData({ clubLogoUrl: 'https://x.test/logo.png' }));
+    expect(logo).toContain('src="https://x.test/logo.png"');
+    expect(buildBannerHtml(makeData())).toContain('>BCK</span>');
   });
 
   it('includes the runs table with armband for each row', () => {
@@ -143,79 +149,69 @@ describe('buildBannerHtml', () => {
 });
 
 /**
- * MYK9-765: the email repeats the page's flag-on-paper text (section folios,
- * run numerals, fee total, mailto link) and the final band's accent, so a
- * light club flag made them unreadable here too. Measured from the inline
- * styles the builder writes, region by region, with the app's independent
- * WCAG helper — never with the derivation's own maths.
+ * MYK9-765: a light club color must never leave text unreadable. Measured from the inline styles
+ * the builder writes, with the app's independent WCAG helper, never the derivation's own maths.
  */
 describe('buildBannerHtml — text contrast for any club flag (MYK9-765)', () => {
   const AA = 4.5;
   const FLAGS = ['#0d4d4f', '#1a5fb4', '#e01b24', '#ff7800', '#33d17a', '#f5c211'];
   const HEX = '#[0-9a-fA-F]{6}';
+  const ratio = (fg: string, bg: string) => contrastRatio(parseHex(fg), parseHex(bg));
+  const full = () =>
+    makeData({
+      trialUrl: 'https://x.test',
+      trialChairTitle: 'Chair',
+      armband: '142',
+      venue: 'Show Barn',
+    });
 
-  interface Painted {
-    region: string;
-    fg: RgbColor;
-    bg: RgbColor;
-  }
-
-  /** Split the document at its section comments; each region has one surface. */
-  function regions(html: string): { name: string; body: string }[] {
-    const marks = [...html.matchAll(/<!-- ([A-Z /]+) -->/g)];
-    return marks.map((m, i) => ({
-      name: m[1],
-      body: html.slice(m.index, marks[i + 1]?.index ?? html.length),
-    }));
-  }
-
-  /** Every `color:` in a style attribute, on the surface it is painted over. */
-  function paintedColors(html: string): Painted[] {
-    const out: Painted[] = [];
-    for (const { name, body } of regions(html)) {
-      const regionBg = new RegExp(`<td bgcolor="(${HEX})"`).exec(body)?.[1] ?? '#fafaf8';
-      for (const [, style] of body.matchAll(/style="([^"]*)"/g)) {
-        const fg = new RegExp(`(?:^|;)color:(${HEX})`).exec(style)?.[1];
-        if (!fg) continue;
-        const ownBg = new RegExp(`(?:^|;)background:(${HEX})`).exec(style)?.[1];
-        const opacity = Number(/(?:^|;)opacity:([\d.]+)/.exec(style)?.[1] ?? 1);
-        const bg = parseHex(ownBg ?? regionBg);
-        out.push({ region: name, fg: composite(parseHex(fg), opacity, bg), bg });
+  /**
+   * Every text color the email writes, against the surface it sits on: the nearest enclosing
+   * background, read by walking the parsed document.
+   */
+  function painted(html: string) {
+    const out: { text: string; fg: string; bg: string }[] = [];
+    const open: { tag: string; fg?: string; bg?: string }[] = [];
+    const body = html.slice(html.indexOf('<body')).replace(/<!--[\s\S]*?-->/g, '');
+    for (const [token, closing, tag, attrs] of body.matchAll(/<(\/?)(\w+)([^>]*)>|[^<]+/g)) {
+      if (!tag) {
+        const fg = [...open].reverse().find(el => el.fg)?.fg;
+        const bg = [...open].reverse().find(el => el.bg)?.bg ?? '#ffffff';
+        if (token.trim() && fg) out.push({ text: token.trim(), fg, bg });
+      } else if (closing) {
+        open.splice(open.map(el => el.tag).lastIndexOf(tag));
+      } else if (!['br', 'img', 'meta', 'hr'].includes(tag)) {
+        const style = /style="([^"]*)"/.exec(attrs)?.[1] ?? '';
+        const read = (prop: string) =>
+          new RegExp(`(?:^|;)\\s*${prop}:\\s*(${HEX})`).exec(style)?.[1];
+        open.push({ tag, fg: read('color'), bg: read('background') });
       }
     }
     return out;
   }
 
-  function failing(painted: Painted[]): string[] {
-    return painted
-      .map(p => ({ ...p, ratio: contrastRatio(p.fg, p.bg) }))
-      .filter(p => p.ratio < AA)
-      .map(p => `${p.region}: ${p.fg.join(',')} on ${p.bg.join(',')} = ${p.ratio.toFixed(2)}`);
-  }
-
-  it('harness: known answers, and it finds the card, CTA and band surfaces', () => {
-    expect(contrastRatio(parseHex('#000000'), parseHex('#ffffff'))).toBeCloseTo(21, 5);
-    const painted = paintedColors(buildBannerHtml(makeData({ trialUrl: 'https://x.test' })));
-    const band = painted.filter(p => p.region === 'FINAL FLAG BAND');
-    // The band surface is the flag-derived deep colour, not the paper default.
-    expect(band.length).toBeGreaterThanOrEqual(3);
-    expect(band.every(p => p.bg.join() !== '250,250,248')).toBe(true);
-    expect(painted.some(p => p.region === 'ENTRY DETAIL CARD')).toBe(true);
+  it('harness: known answers, and it sees the band, the dog card and the footer', () => {
+    expect(ratio('#000000', '#ffffff')).toBeCloseTo(21, 5);
+    const seen = painted(buildBannerHtml(full()));
+    expect(seen.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(seen.map(p => p.bg))).toContain('#f0eeea');
+    expect(seen.map(p => p.text)).toEqual(expect.arrayContaining(['The dog', 'Armband 142']));
   });
 
-  it.each(FLAGS)('%s: every text colour below the masthead reaches 4.5:1', flag => {
-    const html = buildBannerHtml(
-      makeData({ brandColor: flag, trialUrl: 'https://x.test', trialChairTitle: 'Chair' })
-    );
-    const painted = paintedColors(html).filter(p => p.region !== 'FLAG MASTHEAD');
-    expect(painted.length).toBeGreaterThanOrEqual(15);
-    expect(failing(painted)).toEqual([]);
+  it.each(FLAGS)('%s: every text color below the band reaches 4.5:1', flag => {
+    const failing = painted(buildBannerHtml({ ...full(), brandColor: flag }))
+      .filter(p => p.bg !== flag && ratio(p.fg, p.bg) < AA)
+      .map(p => `${p.text}: ${p.fg} on ${p.bg}`);
+    expect(failing).toEqual([]);
   });
 
-  it.each(FLAGS)('%s: the masthead headline reaches 4.5:1 on the flag', flag => {
-    const html = buildBannerHtml(makeData({ brandColor: flag }));
+  it.each(FLAGS)('%s: the band headline, armband box and button read', flag => {
+    const html = buildBannerHtml({ ...full(), brandColor: flag });
     const h1 = new RegExp(`<h1 style="[^"]*color:(${HEX})`).exec(html)?.[1];
-    expect(h1).toBeDefined();
-    expect(contrastRatio(parseHex(h1!), parseHex(flag))).toBeGreaterThanOrEqual(AA);
+    expect(ratio(h1!, flag)).toBeGreaterThanOrEqual(AA);
+    const box = new RegExp(`background:(${HEX});[^"]*color:(${HEX});">Armband`).exec(html);
+    expect(ratio(box![2]!, box![1]!)).toBeGreaterThanOrEqual(AA);
+    const button = new RegExp(`background:(${HEX});color:(${HEX});padding:15px`).exec(html);
+    expect(ratio(button![2]!, button![1]!)).toBeGreaterThanOrEqual(AA);
   });
 });

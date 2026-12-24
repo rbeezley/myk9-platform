@@ -56,8 +56,8 @@ describe('deriveBannerBrandColors', () => {
 });
 
 describe('useBannerBrandColor', () => {
-  it('reads brand_color off the show row', () => {
-    const { result } = renderHook(() => useBannerBrandColor({ brand_color: '#1a4d80' }));
+  it('reads accentColor off the show row', () => {
+    const { result } = renderHook(() => useBannerBrandColor({ accentColor: '#1a4d80' }));
     expect(result.current.flag).toBe('#1a4d80');
   });
 
@@ -66,18 +66,18 @@ describe('useBannerBrandColor', () => {
     expect(result.current.flag).toBe('#0d4d4f');
   });
 
-  it('returns default when show has no brand_color', () => {
+  it('returns default when show has no accentColor', () => {
     const { result } = renderHook(() => useBannerBrandColor({}));
     expect(result.current.flag).toBe('#0d4d4f');
   });
 
-  it('memoizes — same brand_color input produces stable reference across renders', () => {
+  it('memoizes — same accentColor input produces stable reference across renders', () => {
     const { result, rerender } = renderHook(
-      ({ brand_color }: { brand_color: string }) => useBannerBrandColor({ brand_color }),
-      { initialProps: { brand_color: '#0d4d4f' } }
+      ({ accentColor }: { accentColor: string }) => useBannerBrandColor({ accentColor }),
+      { initialProps: { accentColor: '#0d4d4f' } }
     );
     const first = result.current;
-    rerender({ brand_color: '#0d4d4f' });
+    rerender({ accentColor: '#0d4d4f' });
     expect(result.current).toBe(first);
   });
 });

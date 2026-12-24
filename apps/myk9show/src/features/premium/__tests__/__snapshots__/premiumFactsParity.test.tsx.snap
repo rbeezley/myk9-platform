@@ -3,23 +3,48 @@
 exports[`premium PDF facts parity (8 styles) > banner prints the same facts for a full AKC show 1`] = `
 "--- page 1 ---
 Style: Banner
-AKC Premium · June 1, 2026 – June 2, 2026
+Test Club
+Official Premium List · AKC
 Spring Scent Trial
-Hosted by Test Club
+2 trials
+Trial dates
+June 1, 2026 – June 2, 2026
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
 Venue
 123 Main St, Tulsa, OK 74101
-Dates
-June 1, 2026 – June 2, 2026
-TC
+Entries open
+Wednesday, April 1, 2026, 8:00 AM Central
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Trials and judges
+Saturday Trial 1
+June 1, 2026
+Interior, Container
+Alice Judge, Carl Judge
+Sunday Trial 2
+June 2, 2026
+Vehicle
+Alice Judge
+Classes offered
+Interior, Container, Vehicle
+Novice, Advanced, Excellent, Master
+Enter online at myk9show.com
 --- page 2 ---
 Style: Banner
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -54,6 +79,7 @@ bob@test.com
 Phone
 (918) 555-0001
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -78,6 +104,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -120,23 +147,48 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > banner prints the same facts for a full UKC show 1`] = `
 "--- page 1 ---
 Style: Banner
-UKC Premium · June 1, 2026 – June 2, 2026
+Test Club
+Official Premium List · UKC
 Spring Scent Trial
-Hosted by Test Club
+2 trials
+Trial dates
+June 1, 2026 – June 2, 2026
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
 Venue
 123 Main St, Tulsa, OK 74101
-Dates
-June 1, 2026 – June 2, 2026
-TC
+Entries open
+Wednesday, April 1, 2026, 8:00 AM Central
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Trials and judges
+Saturday Trial 1
+June 1, 2026
+Interior, Container
+Alice Judge, Carl Judge
+Sunday Trial 2
+June 2, 2026
+Vehicle
+Alice Judge
+Classes offered
+Interior, Container, Vehicle
+Novice, Advanced, Excellent, Master
+Enter online at myk9show.com
 --- page 2 ---
 Style: Banner
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -167,6 +219,7 @@ bob@test.com
 Phone
 (918) 555-0001
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -191,6 +244,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -220,21 +274,24 @@ Parking is free."
 exports[`premium PDF facts parity (8 styles) > banner prints the same facts for a show with everything empty 1`] = `
 "--- page 1 ---
 Style: Banner
-AKC Premium · June 1, 2026
+the host club
+Official Premium List · AKC
 Bare Show
-Hosted by the host club
+Trial dates
+June 1, 2026
 Venue
 Venue to be announced
-Dates
-June 1, 2026
-BS
+Enter online at myk9show.com
 --- page 2 ---
 Style: Banner
+Bare Show
+Premium List · June 1, 2026
 Entry Information
-$—
-Pre-Entry Fee
+Pre-entry fee
+Not listed
+per dog, per class
+Accepted payment
 Credit/Debit Card
-Accepted Payment
 Entry Method
 Online entries via myK9Show
  
@@ -260,23 +317,48 @@ The results of each class are posted at the trial location as soon as is feasibl
 exports[`premium PDF facts parity (8 styles) > banner prints the same facts with ink saver on 1`] = `
 "--- page 1 ---
 Style: Banner
-AKC Premium · June 1, 2026 – June 2, 2026
+Test Club
+Official Premium List · AKC
 Spring Scent Trial
-Hosted by Test Club
+2 trials
+Trial dates
+June 1, 2026 – June 2, 2026
+Entry fee
+$20
+per dog, per class
+$25 day of the trial
 Venue
 123 Main St, Tulsa, OK 74101
-Dates
-June 1, 2026 – June 2, 2026
-TC
+Entries open
+Wednesday, April 1, 2026, 8:00 AM Central
+Entries close
+Friday, May 15, 2026, 5:00 PM Central
+Trials and judges
+Saturday Trial 1
+June 1, 2026
+Interior, Container
+Alice Judge, Carl Judge
+Sunday Trial 2
+June 2, 2026
+Vehicle
+Alice Judge
+Classes offered
+Interior, Container, Vehicle
+Novice, Advanced, Excellent, Master
+Enter online at myk9show.com
 --- page 2 ---
 Style: Banner
+Spring Scent Trial
+Premium List · June 1, 2026 – June 2, 2026
 Entry Information
+Pre-entry fee
 $20
-Pre-Entry Fee
+per dog, per class
+Day-of fee
 $25
-Day-Of Fee
+per dog, per class
+Accepted payment
 Credit/Debit Card · Checks · Cash
-Accepted Payment
 Entry Opens
 Wednesday, April 1, 2026, 8:00 AM Central
 Entry Closes
@@ -311,6 +393,7 @@ bob@test.com
 Phone
 (918) 555-0001
 Trials & Judges
+1  
 Saturday Trial 1
 Date
 June 1, 2026 at 9:00 AM
@@ -335,6 +418,7 @@ Carl Judge
 -
 Classes
 Container Novice A, Container Excellent, Interior Advanced
+2  
 Sunday Trial 2
 Date
 June 2, 2026
@@ -3277,26 +3361,38 @@ The results of each class are posted at the trial location as soon as is feasibl
 `;
 
 exports[`premium public page facts parity (8 styles) > banner prints the same facts for a published show 1`] = `
-"Test Club
-See classes first
-An A.K.C. Licensed Trial · 1 Trial
+"T
+Test Club
+Entries are open · closes in 1475 days
 Spring Scent Trial
+An A.K.C. Licensed Trial · 1 Trial
+Interior, Container · Novice to Advanced
 Dates
 Jun 1–2
-Closes
-May 15 at 11:59 PM
-Capacity
-Limits apply per day
+Entry fee
+$20.00
+· $25.00 day of
+Entries close
+May 15
+Day of the trial
+$25.00
 Venue
 123 Main St, Tulsa, OK 74101
+Enter This Show
+See Classes
 Welcome
 Details
 Judges
 Plan
 On the day
 Entries open · count unavailable
-Enter this show
-02 / PARTICULARS
+Trials and judges
+· Mon, Jun 1
+Interior
+Advanced
+Container
+Novice A
+02 / Particulars
 facts.
 License
 An A.K.C. Licensed Trial
@@ -3318,17 +3414,17 @@ $25.00
 per dog, per class, day of show
 Scouting the Trial Location
 It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
-04 / ROSTER
+04 / Roster
 so far
 —
 Entries received
-05 / PLAN
+05 / Plan
 to stay.
 La Quinta
 100 Hotel Rd · 9181112222
 Motel 6
 200 Inn Rd
-06 / ON THE DAY
+06 / On the day
 open.
 Hospitality
 Lunch on Saturday.
@@ -3336,12 +3432,6 @@ Awards
 Ribbons 1st through 4th.
 House rules
 Parking is free.
-Classes offered
-· Mon, Jun 1
-Interior
-Advanced
-Container
-Novice A
 Closes Wednesday, May 15, 2030 at 11:59 PM
 ringside.
 Test Club"

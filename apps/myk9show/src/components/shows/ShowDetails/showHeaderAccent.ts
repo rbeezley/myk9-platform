@@ -84,7 +84,7 @@ const ACCENTS: Record<Exclude<ShowStyle, 'banner' | 'poster'>, Accent> = {
 
 function accentFor(style: ShowStyle, show: Show): Accent {
   if (style === 'banner') {
-    const club = deriveBannerBrandColors(show.brand_color);
+    const club = deriveBannerBrandColors(show.accentColor);
     return {
       paper: club.flag,
       ink: club.textOnFlag,

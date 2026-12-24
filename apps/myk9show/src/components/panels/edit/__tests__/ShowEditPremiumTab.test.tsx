@@ -15,6 +15,8 @@ const premiumEditorProps: Array<{
 let publishedExperienceContentMock: unknown = null;
 let officialsMock: unknown;
 let premiumFactsMock: { data?: unknown; isLoading: boolean } = { isLoading: false };
+let accentMock: string | null = null;
+let accentLoadingMock = false;
 
 vi.mock('@/components/ui/tabs', () => import('../../../common/__tests__/mockTabs'));
 vi.mock('react-router-dom', () => ({
@@ -42,6 +44,10 @@ vi.mock('@/features/experience/usePublishedExperienceContent', () => ({
 
 vi.mock('@/features/premium/usePremiumFacts', () => ({
   usePremiumFacts: () => premiumFactsMock,
+}));
+
+vi.mock('@/features/premium/useReplicatedAccentColor', () => ({
+  useReplicatedAccentColor: () => ({ accentColor: accentMock, isLoading: accentLoadingMock }),
 }));
 
 vi.mock('@/hooks/queries/useShowOfficials', () => ({
@@ -96,6 +102,8 @@ beforeEach(() => {
   publishedExperienceContentMock = null;
   officialsMock = undefined;
   premiumFactsMock = { isLoading: false };
+  accentMock = null;
+  accentLoadingMock = false;
 });
 
 describe('ShowEditPremiumTab', () => {
@@ -116,6 +124,42 @@ describe('ShowEditPremiumTab', () => {
       '/shows/show-1?preview=public&returnTo=%2Fshows%2Fshow-1%3Fedit%3Dtrue%26editTab%3Dpremium'
     );
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it("carries the show's accent color into the offline draft", () => {
+    accentMock = '#7a1f1f';
+    publishedExperienceContentMock = { org: 'AKC', narratives: {}, supplemental: {} };
+    render(
+      <ShowEditPremiumTab
+        data={baseData}
+        clubId="c1"
+        showOrg="AKC"
+        isActive
+        handleCheckboxChange={vi.fn(() => vi.fn())}
+        handleValueChange={vi.fn(() => vi.fn())}
+      />
+    );
+
+    const draft = premiumEditorProps.at(-1)?.initialPremium as GeneratedPremium;
+    expect(draft.club.accentColor).toBe('#7a1f1f');
+  });
+
+  it('holds the editor until the device has answered with the accent color', () => {
+    accentLoadingMock = true;
+    publishedExperienceContentMock = { org: 'AKC', narratives: {}, supplemental: {} };
+    render(
+      <ShowEditPremiumTab
+        data={baseData}
+        clubId="c1"
+        showOrg="AKC"
+        isActive
+        handleCheckboxChange={vi.fn(() => vi.fn())}
+        handleValueChange={vi.fn(() => vi.fn())}
+      />
+    );
+
+    expect(premiumEditorProps.at(-1)?.deferGeneration).toBe(true);
+    expect(premiumEditorProps.at(-1)?.initialPremium).toBeUndefined();
   });
 
   it('renders the shared show content editor in the same tab as style selection', () => {

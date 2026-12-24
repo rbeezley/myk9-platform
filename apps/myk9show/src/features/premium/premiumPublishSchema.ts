@@ -94,7 +94,11 @@ const generatedPremiumSchema = z.object({
       .nullable()
       .optional(),
   }),
-  club: z.object({ name: nullableText, logoUrl: nullableText }),
+  club: z.object({
+    name: nullableText,
+    logoUrl: nullableText,
+    accentColor: nullableText.optional(),
+  }),
   secretary: z.object({
     name: nullableText,
     email: nullableText,

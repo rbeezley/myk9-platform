@@ -7,7 +7,7 @@
  * value will fail typecheck unless it gains an entry.
  *
  * Some styles need props beyond the base HeritageEntryReceivedProps:
- *   - Banner: per-club `brandColor` (from `shows.brand_color`)
+ *   - Banner: the show's accent color, club logo and place
  *   - Monogram and Heritage: the show's accent color and club logo
  *
  * Rather than have those leak into the base prop shape, each registry
@@ -30,12 +30,10 @@ import { PosterEntryReceived } from '@/features/poster/wizard/PosterEntryReceive
 
 /** Style-specific values the dispatcher carries alongside the base props. */
 export interface StyledReceiptExtras {
-  /** Per-club brand color hex (e.g. "#0d4d4f"). Used by Banner. */
-  brandColor: string | null;
-  /** The show's accent color and club logo. Used by Monogram, Heritage, Gazette, Poster, Magazine and Field Guide. */
+  /** The show's accent color and club logo. Used by Banner, Monogram, Heritage, Gazette, Poster, Magazine and Field Guide. */
   accentColor?: string | null | undefined;
   logoUrl?: string | null | undefined;
-  /** "City, ST" where the show is held. Used by Field Guide and Gazette. */
+  /** "City, ST" where the show is held. Used by Banner, Field Guide and Gazette. */
   place?: string | null | undefined;
 }
 
@@ -53,7 +51,12 @@ export const STYLED_RECEIPT_BY_STYLE: Record<ShowStyle, StyledReceiptRenderer> =
     <MonogramEntryReceived {...base} accentColor={extras.accentColor} logoUrl={extras.logoUrl} />
   ),
   banner: (base, extras) => (
-    <BannerEntryReceived {...base} brandColor={extras.brandColor ?? undefined} />
+    <BannerEntryReceived
+      {...base}
+      accentColor={extras.accentColor}
+      logoUrl={extras.logoUrl}
+      place={extras.place}
+    />
   ),
   fieldGuide: (base, extras) => (
     <FieldGuideEntryReceived

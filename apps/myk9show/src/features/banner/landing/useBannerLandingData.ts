@@ -7,11 +7,6 @@ import type { Show } from '@/types/show-types';
 import { useBannerBrandColor } from '../hooks/useBannerBrandColor';
 import type { BannerJudge, BannerLandingData } from './types';
 
-function pad2(value: number | string): string {
-  const number = typeof value === 'number' ? value : Number.parseInt(String(value), 10);
-  return Number.isNaN(number) ? String(value) : number.toString().padStart(2, '0');
-}
-
 export function useBannerLandingData(
   show: Show | null | undefined,
   currentTrial: Trial | null | undefined,
@@ -22,11 +17,11 @@ export function useBannerLandingData(
 
   return useMemo(() => {
     const judges: BannerJudge[] = shared.judges.map(judge => {
-      const trials = (judge.trialNumbers ?? []).map(n => pad2(n));
+      const trials = judge.trialNumbers ?? [];
       return {
         id: judge.id,
         name: judge.name,
-        trialsLabel: trials.length > 0 ? `TRIALS ${trials.join(' · ')}` : null,
+        trialsLabel: trials.length > 0 ? `Trials ${trials.join(' · ')}` : null,
         trials: judge.trials,
         elements: judge.elements,
         city: judge.city ?? null,

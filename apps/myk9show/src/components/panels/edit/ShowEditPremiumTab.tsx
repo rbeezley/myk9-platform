@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isLivePremiumTrial } from '@myk9/core';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
+import { useReplicatedAccentColor } from '@/features/premium/useReplicatedAccentColor';
 import { applyOfficialsToPremium } from '@/features/premium/premiumOfficials';
 import { Link } from 'react-router-dom';
 import { FileText, Palette } from 'lucide-react';
@@ -87,6 +88,8 @@ export function ShowEditPremiumTab({
   // The preview lists the same secretary and chair the published premium will (MYK9-2053).
   const { data: officials } = useShowOfficials(showId);
   const queryClient = useQueryClient();
+  // MYK9-3403: the offline draft prints the replicated accent color; the form has none.
+  const accent = useReplicatedAccentColor(showId, clubId);
   // MYK9-2244: online, the preview's facts are the server's (the same ones Save & Publish uses),
   // with only the editor's own copy and style laid over them. Offline or on failure the form-built
   // draft stands. The editor takes its first premium once, so nothing is handed over until the
@@ -102,8 +105,10 @@ export function ShowEditPremiumTab({
   const organizationChanged = Boolean(
     showOrg && savedOrganization && savedOrganization !== showOrg
   );
+  // One flag for every read the editor's first premium is built from, so no gate misses one.
+  const draftInputsLoading = factsLoading || accent.isLoading;
   const initialPremium = useMemo(() => {
-    if (factsLoading || organizationChanged) return undefined;
+    if (draftInputsLoading || organizationChanged) return undefined;
     if (serverFacts && publishedContent && serverFacts.org === showOrg) {
       // templateId null: a published show's cover edits never write to the club's shared template.
       return {
@@ -132,7 +137,8 @@ export function ShowEditPremiumTab({
       data,
       showOrg,
       publishedContent,
-      new Map((cachedAffiliations ?? []).map(judge => [judge.id, judge.affiliation]))
+      new Map((cachedAffiliations ?? []).map(judge => [judge.id, judge.affiliation])),
+      accent.accentColor
     );
     return draft && officials ? applyOfficialsToPremium(draft, officials) : draft;
   }, [
@@ -141,10 +147,11 @@ export function ShowEditPremiumTab({
     showOrg,
     officials,
     serverFacts,
-    factsLoading,
+    draftInputsLoading,
     organizationChanged,
     showId,
     queryClient,
+    accent.accentColor,
   ]);
 
   // generate-premium reads the SAVED organization, so Regenerate waits for the save.
@@ -241,7 +248,7 @@ export function ShowEditPremiumTab({
               active={isActive}
               {...(initialPremium ? { initialPremium } : {})}
               deferGeneration={
-                factsLoading ||
+                draftInputsLoading ||
                 (hasShowId && !data.experiencePublishedContent && publishedContentLoading)
               }
               onPremiumChange={handleGeneratedPremiumChange}
@@ -272,7 +279,8 @@ function buildLocalPremiumDraft(
   data: ShowEditFormData,
   showOrg: 'AKC' | 'UKC' | 'ASCA' | null,
   publishedContent: ShowExperienceSnapshot | null,
-  affiliationByJudgeId: ReadonlyMap<string, string | null>
+  affiliationByJudgeId: ReadonlyMap<string, string | null>,
+  accentColor: string | null
 ): GeneratedPremium | undefined {
   // MYK9-2216: a snapshot built for another organization, or published before snapshots recorded
   // it, is not reused offline; the editor generates fresh text instead.
@@ -324,6 +332,7 @@ function buildLocalPremiumDraft(
     club: {
       name: data.clubName ?? '',
       logoUrl: data.logoUrl || null,
+      accentColor,
     },
     secretary: {
       name: null,

@@ -47,7 +47,7 @@ export function BannerFooter({
           <p
             style={{
               fontFamily: BANNER_BODY_FAMILY,
-              fontSize: 13,
+              fontSize: 14,
               lineHeight: 1.55,
               color: bannerColors.footerSoft,
               margin: 0,
@@ -66,9 +66,8 @@ export function BannerFooter({
           style={{
             fontFamily: BANNER_BODY_FAMILY,
             fontWeight: 500,
-            fontSize: 10,
-            letterSpacing: '0.28em',
-            textTransform: 'uppercase',
+            fontSize: 14,
+            letterSpacing: '0.01em',
             color: bannerColors.footerMute,
             textAlign: 'right',
             lineHeight: 2,

@@ -13,5 +13,4 @@ export interface CoverContext {
   club: string;
   venue: string;
   org: string;
-  monogram: string;
 }

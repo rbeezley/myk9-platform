@@ -1,5 +1,5 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
@@ -7,6 +7,9 @@ import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClasses
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
+import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
+import { heroFacts } from '@/features/_shared/landing/heroFacts';
+import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { ensureBannerFontsLoaded, BANNER_DISPLAY_FAMILY } from '../fonts';
 import { useBannerLandingData } from './useBannerLandingData';
@@ -24,6 +27,7 @@ import { FinalFlagBand } from './sections/FinalFlagBand';
 import { BannerFooter } from './sections/BannerFooter';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
 import '../banner.css';
+import '../bannerFront.css';
 
 interface BannerLandingPageProps {
   show: Show | null | undefined;
@@ -72,6 +76,15 @@ export function BannerLandingPage({
   // months from now must not advertise an entry CTA that dead-ends.
   const canEnterOnline = hasEntryClassInventory !== false && !entryClosed && !entryPendingReason;
 
+  // The strip offers Enter only once the masthead's button has gone under it.
+  const {
+    targetRef: enterRef,
+    barRef: stripRef,
+    under: enterScrolledAway,
+  } = useScrolledUnder<HTMLAnchorElement>(canEnterOnline);
+  // Memoized: the countdown above re-renders this page every second.
+  const hero = useMemo(() => heroFacts(show, data, buildOfferedClasses(show)), [show, data]);
+
   return (
     <div
       data-banner
@@ -103,6 +116,7 @@ export function BannerLandingPage({
 
       <FlagMasthead
         brandColors={brandColors}
+        logoUrl={show?.logoUrl}
         showName={data.showName}
         showSubtitle={data.showSubtitle}
         clubName={data.clubName}
@@ -110,14 +124,17 @@ export function BannerLandingPage({
         trialEndDate={data.trialEndDate}
         entryCloseDate={data.entryCloseDate}
         entryWindow={data.entryWindow}
-        entryLimit={data.entryLimit}
-        venueName={data.venueName}
-        venueCity={data.venueCity}
-        venueAddress={data.venueAddress}
+        fee={hero.fee}
+        venue={hero.venue}
+        venueDetail={hero.venueDetail}
+        elementsLabel={hero.elementsLabel}
+        levelsLabel={hero.levelsLabel}
         timezone={data.timezone}
         classesHref={classesHref}
+        entryWizardUrl={data.entryWizardUrl}
         canEnterOnline={canEnterOnline}
-        entryClosed={entryClosed}
+        enterRef={enterRef}
+        premium={<PremiumDownloadSection show={show} />}
       />
 
       <StickyNav
@@ -126,9 +143,14 @@ export function BannerLandingPage({
         entryLimit={data.entryLimit}
         canEnterOnline={canEnterOnline}
         entryClosed={entryClosed}
+        showCta={enterScrolledAway}
+        navRef={stripRef}
       />
 
       <main>
+        {/* MYK9-3403: trials and judges sit right under the masthead, as numbered rows. */}
+        <OfferedClassesSection show={show} className="bn-classes" title="Trials and judges" />
+
         <WelcomeSection
           welcomeText={data.welcomeText}
           trialChairName={data.trialChairName}
@@ -158,7 +180,6 @@ export function BannerLandingPage({
           className="bn-section"
           style={SHARED_SECTION_STYLE}
         />
-        <PremiumDownloadSection show={show} className="bn-section" style={SHARED_SECTION_STYLE} />
         <JudgesSection
           judges={data.judges}
           judgedTrials={data.judgedTrials}
@@ -186,8 +207,6 @@ export function BannerLandingPage({
           secretaryEmail={data.secretaryEmail}
           flagText={brandColors.flagText}
         />
-        <OfferedClassesSection show={show} className="bn-section" style={SHARED_SECTION_STYLE} />
-
         <FinalFlagBand
           brandColors={brandColors}
           entryCloseDate={data.entryCloseDate}

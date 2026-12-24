@@ -105,7 +105,6 @@ export interface ConfirmationShow {
   logo_url?: string | null;
   confirmation_message: string | null;
   style?: string | null;
-  brand_color?: string | null;
   experience_is_published?: boolean | null;
   experience_published_style?: string | null;
   experience_published_content?: {

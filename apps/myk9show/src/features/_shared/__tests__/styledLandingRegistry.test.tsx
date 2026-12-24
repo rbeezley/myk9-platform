@@ -146,8 +146,10 @@ describe('STYLED_LANDING_BY_STYLE', () => {
   });
 
   // MYK9-3482: "See classes first" sat under "Entries are closed." Heritage and Monogram never
-  // had that link; their "See classes" button beside Enter stays.
-  const STYLES_WITH_FIRST_LINK = ALL_STYLES.filter(s => s !== 'heritage' && s !== 'monogram');
+  // had that link, and Banner dropped it (MYK9-3403); their "See classes" button beside Enter stays.
+  const STYLES_WITH_FIRST_LINK = ALL_STYLES.filter(
+    s => s !== 'heritage' && s !== 'monogram' && s !== 'banner'
+  );
 
   it.each(STYLES_WITH_FIRST_LINK)('offers "See classes first" only while open in %s', style => {
     const Component = STYLED_LANDING_BY_STYLE[style];

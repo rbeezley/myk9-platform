@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import {
+  countDocumentFills,
   renderDocumentPages,
   type PdfPage,
 } from '@/features/premium/__tests__/fixtures/renderRealPdf';
@@ -53,7 +54,7 @@ function options(registryId: string, trialCount: number) {
   };
 }
 
-type Style = 'poster' | 'magazine' | 'monogram' | 'fieldGuide' | 'heritage' | 'gazette';
+type Style = 'poster' | 'magazine' | 'monogram' | 'fieldGuide' | 'heritage' | 'gazette' | 'banner';
 
 async function render(style: Style, registryId: string, trials: number, long = false) {
   const base = options(registryId, trials);
@@ -87,6 +88,9 @@ async function render(style: Style, registryId: string, trials: number, long = f
       gazette: async () =>
         (await import('@/features/gazette/entry-blank/GazetteEntryBlankDocument'))
           .GazetteEntryBlankDocument,
+      banner: async () =>
+        (await import('@/features/banner/entry-blank/BannerEntryBlankDocument'))
+          .BannerEntryBlankDocument,
     }[style];
     return createElement(await Blank(), props);
   });
@@ -100,45 +104,89 @@ const LONG_SHOW =
   'The Twenty-Fifth Anniversary Invitational Winter Scent Work Classic and Versatility Weekend';
 const LONG_CLUB = 'The Greater Northeastern Oklahoma and Southwestern Missouri Scent Work Club';
 
-describe.each(['poster', 'magazine', 'monogram', 'fieldGuide', 'heritage', 'gazette'] as const)(
-  '%s entry blank on paper',
-  style => {
-    it.each([
-      ['AKC', 2],
-      ['UKC', 2],
-      ['ASCA', 2],
-      ['AKC', 6],
-      ['ASCA', 6],
-    ])(
-      '%s with %i trials: whole agreement, nothing off the page, at most two pages',
-      async (registryId, trials) => {
-        const { pages, props } = await render(style, registryId, trials);
-        console.log(style, registryId, trials, 'pages', pages.length);
-        expect(pages.length).toBeLessThanOrEqual(2);
-        for (const page of pages) {
-          for (const word of page.words) {
-            expect(word.top + word.height).toBeLessThanOrEqual(page.height);
-            expect(word.top).toBeGreaterThanOrEqual(0);
-            expect(word.x).toBeGreaterThanOrEqual(0);
-            expect(word.x + word.width).toBeLessThanOrEqual(page.width);
-          }
-        }
-        const text = textOf(pages);
-        expect(text).toContain(squash(props.agreementText));
-        expect(text).toContain(squash('Where to send it'));
-      },
-      30_000
-    );
-
-    it('keeps a very long show and club name on the sheet', async () => {
-      const { pages } = await render(style, 'AKC', 4, true);
+describe.each([
+  'poster',
+  'magazine',
+  'monogram',
+  'fieldGuide',
+  'heritage',
+  'gazette',
+  'banner',
+] as const)('%s entry blank on paper', style => {
+  it.each([
+    ['AKC', 2],
+    ['UKC', 2],
+    ['ASCA', 2],
+    ['AKC', 6],
+    ['ASCA', 6],
+  ])(
+    '%s with %i trials: whole agreement, nothing off the page, at most two pages',
+    async (registryId, trials) => {
+      const { pages, props } = await render(style, registryId, trials);
+      console.log(style, registryId, trials, 'pages', pages.length);
       expect(pages.length).toBeLessThanOrEqual(2);
       for (const page of pages) {
         for (const word of page.words) {
-          expect(word.x + word.width).toBeLessThanOrEqual(page.width);
           expect(word.top + word.height).toBeLessThanOrEqual(page.height);
+          expect(word.top).toBeGreaterThanOrEqual(0);
+          expect(word.x).toBeGreaterThanOrEqual(0);
+          expect(word.x + word.width).toBeLessThanOrEqual(page.width);
         }
       }
-    }, 30_000);
-  }
-);
+      const text = textOf(pages);
+      expect(text).toContain(squash(props.agreementText));
+      expect(text).toContain(squash('Where to send it'));
+    },
+    30_000
+  );
+
+  it('keeps a very long show and club name on the sheet', async () => {
+    const { pages } = await render(style, 'AKC', 4, true);
+    expect(pages.length).toBeLessThanOrEqual(2);
+    for (const page of pages) {
+      for (const word of page.words) {
+        expect(word.x + word.width).toBeLessThanOrEqual(page.width);
+        expect(word.top + word.height).toBeLessThanOrEqual(page.height);
+      }
+    }
+  }, 30_000);
+});
+
+// MYK9-3546: the Banner blank's ticks were a glyph its font does not have, so none printed.
+describe('a filled Banner entry blank', () => {
+  const fills = (checked: boolean) =>
+    countDocumentFills(async () => {
+      const { createElement } = await import('react');
+      const { BannerEntryBlankDocument } =
+        await import('@/features/banner/entry-blank/BannerEntryBlankDocument');
+      const base = buildEntryBlankProps(options('UKC', 2));
+      const { rows } = base.classGrid;
+      // The first plain box the grid draws, and the first one split into Novice A and B.
+      const boxes = rows[0]!.cells.flat();
+      const first = boxes.find(box => box.offered && !box.sections);
+      const split = boxes.find(box => box.sections);
+      expect(split?.sections?.map(section => section.label)).toEqual(['A', 'B']);
+      return createElement(BannerEntryBlankDocument, {
+        ...base,
+        classGrid: {
+          ...base.classGrid,
+          rows: rows.map(row => ({
+            ...row,
+            cells: row.cells.map(cell =>
+              cell.map(box => {
+                if (box === first) return { ...box, checked };
+                if (box !== split) return box;
+                const [a, b] = box.sections!;
+                return { ...box, sections: [{ ...a!, checked }, b!] };
+              })
+            ),
+          })),
+        },
+        fees: { ...base.fees, paymentMethod: checked ? ('check' as const) : null },
+      });
+    });
+
+  it('paints ticked class boxes, Novice A included, and the payment box', async () => {
+    expect(await fills(true)).toBe((await fills(false)) + 3);
+  }, 30_000);
+});

@@ -1,6 +1,6 @@
 /**
  * MYK9-765: a light club flag made flag-coloured text unreadable on paper,
- * and the final band's accents were light-on-light. `shows.brand_color`
+ * and the final band's accents were light-on-light. the accent color
  * accepts any 6-digit hex, so the derivation — not the club — has to
  * guarantee every text colour it hands out reaches WCAG AA (4.5:1).
  *
@@ -23,10 +23,13 @@ const AA = 4.5;
 /** The issue's measured spread: default teal down to yellow at 1.59:1. */
 const ISSUE_FLAGS = ['#0d4d4f', '#1a5fb4', '#e01b24', '#ff7800', '#33d17a', '#f5c211'] as const;
 
+/** Mid-tones where neither ink nor white reaches 4.5:1 (#f50000 is 4.39 and 4.30). */
+const MID_TONES = ['#f50000', '#777777'] as const;
+
 /** Flags a club could type that stress the edges of the derivation. */
 const EDGE_FLAGS = ['#ffffff', '#fafaf8', '#dcdcdc', '#c8c8c8', '#000000', '#00ffff'] as const;
 
-const ALL_FLAGS = [...ISSUE_FLAGS, ...EDGE_FLAGS];
+const ALL_FLAGS = [...ISSUE_FLAGS, ...EDGE_FLAGS, ...MID_TONES];
 
 function ratio(a: string, b: string): number {
   return contrastRatio(parseHex(a), parseHex(b));
@@ -116,7 +119,7 @@ describe('deriveBannerBrandColors — flagText on paper (MYK9-765)', () => {
 });
 
 describe('deriveBannerBrandColors — text on the flag surfaces (MYK9-765)', () => {
-  it.each(ISSUE_FLAGS)('%s: textOnFlag reaches 4.5:1 on the flag', flag => {
+  it.each(ALL_FLAGS)('%s: textOnFlag reaches 4.5:1 on the flag', flag => {
     const { textOnFlag } = deriveBannerBrandColors(flag);
     expect(ratio(textOnFlag, flag)).toBeGreaterThanOrEqual(AA);
   });

@@ -30,7 +30,7 @@ describe('showHeaderAccent (MYK9-3365)', () => {
   });
 
   it("uses the club's color on Banner and stays readable when it is light", () => {
-    const accent = showHeaderAccent(show({ style: 'banner', brand_color: '#f4d35e' }));
+    const accent = showHeaderAccent(show({ style: 'banner', accentColor: '#f4d35e' }));
 
     expect(accent.block.backgroundColor).not.toBe(
       showHeaderAccent(show({ style: 'banner' })).block.backgroundColor

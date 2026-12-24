@@ -1,85 +1,78 @@
+// Ensure fonts are registered before this module is imported.
 import '@/features/premium/pdf/pdfFonts';
 
-import { LaterPageLabel } from '@/features/_shared/entry-blank/LaterPageLabel';
-import { Document, Page, Text, View } from '@react-pdf/renderer';
+import { Image, Text, View } from '@react-pdf/renderer';
+import { PageMatchedEntryBlank } from '@/features/_shared/entry-blank/PageMatchedEntryBlank';
 import type { EntryBlankProps } from '@/features/heritage/entry-blank/types';
 import { deriveBannerBrandColors } from '../hooks/useBannerBrandColor';
-import { AgreementSection } from './sections/AgreementSection';
-import { ClassesEnteredSection } from './sections/ClassesEnteredSection';
-import { DogParticularsSection } from './sections/DogParticularsSection';
-import { EntryBlankHeader } from './sections/EntryBlankHeader';
-import { FeesSection } from './sections/FeesSection';
-import { MailToPanel } from './sections/MailToPanel';
-import { BODY, INK, MUTE, PAPER } from './sections/pdfPrimitives';
-import { OwnerHandlerSection } from './sections/OwnerHandlerSection';
 
-export interface BannerEntryBlankProps extends EntryBlankProps {
-  /** Per-club flag color hex from show.brand_color. Defaults to deep teal
-   *  when null/undefined via deriveBannerBrandColors. */
-  brandColor?: string | null | undefined;
-}
+const DISPLAY = 'Inter Tight';
 
+export type BannerEntryBlankProps = EntryBlankProps;
+
+/** Banner entry blank: one Letter page under a band in the club's color (MYK9-3403). */
 export function BannerEntryBlankDocument(props: BannerEntryBlankProps) {
-  const pad = 38;
-  // `flag` for borders and rules, `flagText` for flag-coloured text on paper
+  // `flag` for fills and rules, `flagText` for flag-colored text on paper
   // (MYK9-786): a light club flag is unreadable as text.
-  const { flag, flagText, textOnFlag } = deriveBannerBrandColors(props.brandColor);
+  const { flag, flagText, textOnFlag } = deriveBannerBrandColors(props.accentColor);
 
-  return (
-    <Document title={`Entry Blank — ${props.showTitle}`} author={props.clubName}>
-      <Page
-        size="LETTER"
+  const header = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        padding: '8px 12px',
+        backgroundColor: flag,
+        color: textOnFlag,
+      }}
+    >
+      {props.logoUrl && (
+        <Image
+          src={props.logoUrl}
+          style={{ width: 44, height: 44, objectFit: 'contain', backgroundColor: '#ffffff' }}
+        />
+      )}
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontWeight: 700 }}>
+          {props.clubName} · {props.licenseLanguage}
+        </Text>
+        <Text style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 19 }}>
+          {props.showTitle}
+        </Text>
+        <Text>{props.dateRange}</Text>
+      </View>
+      <Text
         style={{
-          backgroundColor: PAPER,
-          paddingHorizontal: pad,
-          paddingVertical: pad,
-          fontFamily: BODY,
-          fontSize: 10,
-          color: INK,
+          width: 80,
+          textAlign: 'right',
+          fontFamily: DISPLAY,
+          fontWeight: 800,
+          fontSize: 13,
+          lineHeight: 1.15,
         }}
       >
-        <LaterPageLabel {...props} />
-        <View style={{ flex: 1, paddingHorizontal: 8, paddingVertical: 6 }}>
-          <EntryBlankHeader
-            clubName={props.clubName}
-            showTitle={props.showTitle}
-            licenseLanguage={props.licenseLanguage}
-            dateRange={props.dateRange}
-            entryCloseIso={props.entryCloseIso}
-            flag={flag}
-            textOnFlag={textOnFlag}
-          />
+        Official{'\n'}entry blank
+      </Text>
+    </View>
+  );
 
-          <DogParticularsSection dog={props.dog} flag={flag} flagText={flagText} />
-          <ClassesEnteredSection
-            trials={props.trials}
-            levelCells={props.levelCells}
-            flag={flag}
-            flagText={flagText}
-          />
-          <OwnerHandlerSection owner={props.owner} flag={flag} flagText={flagText} />
-          <FeesSection fees={props.fees} flag={flag} flagText={flagText} />
-          <AgreementSection agreementText={props.agreementText} flag={flag} flagText={flagText} />
-          <MailToPanel mailTo={props.mailTo} flag={flag} flagText={flagText} />
-
-          {props.closeDate && (
-            <Text
-              style={{
-                fontFamily: BODY,
-                fontSize: 8,
-                color: MUTE,
-                textAlign: 'center',
-                marginTop: 10,
-              }}
-            >
-              Entries must be received by{' '}
-              <Text style={{ color: INK, fontWeight: 500 }}>{props.closeDate}</Text>
-              {props.confirmationDate ? `. Confirmations posted ${props.confirmationDate}.` : '.'}
-              {props.onlineEntryUrl ? ` Online entry available at ${props.onlineEntryUrl}` : ''}
-            </Text>
-          )}
-        </View>
-      </Page>
-    </Document>
+  return (
+    <PageMatchedEntryBlank
+      {...props}
+      header={header}
+      classNote="Mark one level for each element entered"
+      countedFees
+      theme={{
+        body: 'Inter',
+        display: DISPLAY,
+        accent: flagText,
+        headingColor: flagText,
+        headingWeight: 800,
+        ruleColor: flag,
+        ruleWidth: 1.5,
+        panelStyle: { borderBottomWidth: 0.75, paddingBottom: 6 },
+      }}
+    />
   );
 }

@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { isScentTrialType } from '@/types/template.types';
 import { getTrialTimezone } from '@/features/registries';
+import { ViewSwitch } from '@/components/common/ViewSwitch';
 import { ScheduleSummary } from '@/components/shows/overview/ScheduleSummary';
 import { ShowTrialsSection } from './ShowTrialsSection';
 import { ClassesTab, type ClassInfo } from './ClassesTab';
@@ -15,19 +16,17 @@ interface ExhibitorScheduleTabProps {
   hasUserEntries: boolean;
 }
 
-/** Never folds: a link to Classes must find them open, and the tab is for reading both. */
-function ScheduleSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="min-h-[44px] content-center text-lg font-semibold text-foreground">{title}</h2>
-      {children}
-    </section>
-  );
-}
+type ScheduleView = 'classes' | 'trials';
+
+const VIEWS: readonly { id: ScheduleView; label: string }[] = [
+  { id: 'classes', label: 'Classes' },
+  { id: 'trials', label: 'Trials' },
+];
 
 /**
- * The exhibitor's Schedule tab (`docs/plan-show-page-four-tabs.md`). Classes come first, so a link
- * to them ("See classes", "View all classes") needs only the top of the tab.
+ * The exhibitor's Schedule tab (`docs/plan-show-page-four-tabs.md`): the classes, or the trials.
+ * The address says which (`#classes`, `#trials`), so a link shows exactly what it names with no
+ * scrolling past anything, and following one to Classes starts them unfiltered.
  */
 export function ExhibitorScheduleTab({
   showId,
@@ -36,17 +35,31 @@ export function ExhibitorScheduleTab({
   trialStats,
   hasUserEntries,
 }: ExhibitorScheduleTabProps) {
+  const { hash, key, search } = useLocation();
+  const navigate = useNavigate();
+  const view: ScheduleView = hash === '#trials' ? 'trials' : 'classes';
+
   return (
-    <div className="space-y-6">
-      <ScheduleSection title="Classes">
+    <div className="space-y-4">
+      <ViewSwitch
+        label="What to show on the schedule"
+        options={VIEWS}
+        value={view}
+        onChange={next => {
+          // Pressing the chosen view again must not start the class filters over.
+          if (next !== view) navigate({ search, hash: `#${next}` }, { replace: true });
+        }}
+      />
+      {view === 'classes' ? (
         <ClassesTab
+          // A new link to Classes starts them over, so a filter cannot hide what it promised.
+          key={hash === '#classes' ? key : 'classes'}
           classes={classes}
           showId={showId}
           userHasEntries={hasUserEntries}
           hideRing={trials.some(t => isScentTrialType(t.trialType))}
         />
-      </ScheduleSection>
-      <ScheduleSection title="Schedule and trials">
+      ) : (
         <div className="space-y-6">
           <ScheduleSummary
             showId={showId}
@@ -56,7 +69,7 @@ export function ExhibitorScheduleTab({
           />
           <ShowTrialsSection trials={trials} showId={showId} trialStats={trialStats} />
         </div>
-      </ScheduleSection>
+      )}
     </div>
   );
 }

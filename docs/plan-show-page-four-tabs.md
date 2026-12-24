@@ -73,6 +73,8 @@ loaded shows no count, never a zero.
    `schedule`, or the page opens blank. Move today's content into the tabs without redesigning it,
    including the facts strip's prices, service fee, payment methods and closing time, into Show
    Info. Sticky tabs. Then remove the strip and the closed line.
+   Until step 2, Schedule has a Classes / Trials switch named by `#classes` / `#trials`, so each
+   link shows what it names without scrolling. Step 2 must keep both links landing.
    Files: `showManagementSections.ts`, `ShowDetailsPage.tsx`, `ShowDetailsPage.tabDefs.ts`,
    `ShowExhibitorView.tsx`, `ExhibitorDetailsTab.tsx` (becomes Schedule and Show Info),
    `MyEntriesTab.tsx` links.

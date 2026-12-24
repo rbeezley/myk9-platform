@@ -12,7 +12,7 @@ interface ExhibitorTabsProps {
 
 /**
  * The exhibitor's four tabs, pinned while scrolling (MYK9-3463). Choosing a tab, or following a
- * link to Classes, from further down starts at the top of the tab, not at the same scroll offset.
+ * link to Classes or Trials, from further down starts at the top of the tab, not at the same scroll offset.
  * On a fresh load the tabs are not pinned yet, so nothing moves.
  */
 export function ExhibitorTabs({ tabs, value, onValueChange, children }: ExhibitorTabsProps) {
@@ -27,9 +27,9 @@ export function ExhibitorTabs({ tabs, value, onValueChange, children }: Exhibito
   };
   const toTop = () => root.current?.scrollIntoView({ block: 'start' });
 
-  // Classes is the first thing on Schedule, so the tab's top is where a link to it lands.
+  // Schedule shows only what its link names, so the tab's top is where `#classes` / `#trials` land.
   useEffect(() => {
-    if (hash === '#classes' && isPinned()) toTop();
+    if ((hash === '#classes' || hash === '#trials') && isPinned()) toTop();
     // `key` changes on every navigation, so the same link works twice.
   }, [hash, key]);
 

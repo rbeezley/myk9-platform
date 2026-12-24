@@ -7,6 +7,7 @@ import { useShowStatsAvailability } from './useShowStatsAvailability';
 
 interface FakeRow {
   id: string;
+  show_id: string;
   is_scored: boolean;
   result_text: string | null;
 }
@@ -24,6 +25,7 @@ vi.mock('@/services/database/supabaseClient', () => {
       in: () => builder,
       eq: (column: string, value: unknown) => {
         if (column === 'is_scored') rows = rows.filter(r => r.is_scored === value);
+        if (column === 'show_id') rows = rows.filter(r => r.show_id === value);
         return builder;
       },
       not: (column: 'result_text') => {
@@ -64,6 +66,7 @@ function wrapper({ children }: { children: ReactNode }) {
 function makeRows(count: number, resultText: string | null, isScored = resultText !== null) {
   return Array.from({ length: count }, (_, i) => ({
     id: `entry-${String(i).padStart(5, '0')}`,
+    show_id: 'show-1',
     class_id: 'class-1',
     is_scored: isScored,
     result_text: resultText,
@@ -77,7 +80,7 @@ beforeEach(() => {
 
 describe('useShowStats', () => {
   it('reads every entry of a show with more than 1,000', async () => {
-    db.rows = makeRows(2345, 'Q');
+    db.rows = [...makeRows(2345, 'Q'), { ...makeRows(1, 'Q')[0], id: 'z', show_id: 'show-2' }];
 
     const { result } = renderHook(() => useShowStats('show-1'), { wrapper });
 
@@ -88,6 +91,11 @@ describe('useShowStats', () => {
 describe('useShowStatsAvailability', () => {
   it.each([
     ['no visible entries', [], { hasEntries: false, hasScoredEntries: false }],
+    [
+      "only another show's entries",
+      [{ ...makeRows(1, 'Q')[0], show_id: 'show-2' }],
+      { hasEntries: false, hasScoredEntries: false },
+    ],
     ['unscored entries', makeRows(3, null), { hasEntries: true, hasScoredEntries: false }],
     [
       'scored runs whose results are withheld',
@@ -103,9 +111,7 @@ describe('useShowStatsAvailability', () => {
     await waitFor(() => expect(result.current.data).toEqual(expected));
   });
 
-  it('asks once when a result is visible', async () => {
-    db.rows = makeRows(1200, 'Q');
-
+  it('asks once when the viewer has no entries to see', async () => {
     const { result } = renderHook(() => useShowStatsAvailability('show-1'), { wrapper });
 
     await waitFor(() => expect(result.current.data).toBeDefined());

@@ -115,6 +115,7 @@ describe('useShowStats', () => {
     expect(result.current.judgeLookupFailed).toBe(false);
     expect(mockFrom).toHaveBeenCalledWith('view_authenticated_entry_results');
     expect(mockFrom).toHaveBeenCalledWith('classes');
+    expect(mockClassEq).toHaveBeenCalledWith('trials.show_id', 'show-1');
   });
 
   it('keeps the stats and flags judgeLookupFailed when the assignment lookup fails', async () => {

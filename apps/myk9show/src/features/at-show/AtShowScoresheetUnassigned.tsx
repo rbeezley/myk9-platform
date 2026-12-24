@@ -14,6 +14,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { useOnlineStatus } from '@/lib/networkUtils';
 import { replicatedClassesTable } from '@/services/replication';
 import { supabase } from '@/services/database/supabaseClient';
+import { releaseDevicePushSubscription } from '@/services/notifications/releaseDevicePush';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import { useNavigate } from 'react-router-dom';
 
@@ -38,6 +39,8 @@ export function AtShowScoresheetUnassigned({ onBack }: { onBack: () => void }) {
   // relied on) and open the passcode form; only a still-live session stays put.
   const signOutToPasscode = useCallback(async () => {
     setSignOutError(false);
+    // MYK9-3447: first, because deleting this device's push row needs the session.
+    await releaseDevicePushSubscription();
     await supabase.auth.signOut({ scope: 'local' });
     // Proceed ONLY when we can positively confirm no session remains. A retained
     // session, OR an inconclusive read — auth-js returns { session: null, error }

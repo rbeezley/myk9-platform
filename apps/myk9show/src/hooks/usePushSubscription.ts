@@ -79,8 +79,8 @@ export function usePushSubscription() {
     }
 
     try {
-      // A release left over from sign-out must not later drop the new subscription.
-      await releasePendingDevicePush();
+      // A release left over from sign-out would later drop the new subscription.
+      if (!(await releasePendingDevicePush())) return { ok: false, reason: 'subscribe-failed' };
       const subscriptionData = await subscribeToPush(vapidKey);
 
       const { error } = await saveSubscription(subscriptionData);
@@ -184,7 +184,10 @@ export function usePushSubscription() {
 
     try {
       // Never re-claim a subscription that a sign-out still has to remove.
-      await releasePendingDevicePush();
+      if (!(await releasePendingDevicePush())) {
+        updatePreferences({ pushEnabled: false });
+        return 'settled';
+      }
       const lookup = await lookupExistingSubscription();
       if (lookup.status === 'unavailable') {
         if (!options.workerReady) return 'unavailable';

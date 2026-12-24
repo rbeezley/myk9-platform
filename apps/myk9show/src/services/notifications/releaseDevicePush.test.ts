@@ -13,6 +13,7 @@ vi.mock('@myk9/notifications', async importOriginal => ({
 }));
 vi.mock('@/services/database/supabaseClient', () => ({ supabase: { from: rows.from } }));
 
+import { useNotificationStore } from '@/store/notificationStore';
 import {
   PUSH_RELEASE_STEP_TIMEOUT_MS,
   releaseDevicePushSubscription,
@@ -77,6 +78,56 @@ describe('releaseDevicePush', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('never throws when the preference cannot be persisted', async () => {
+    const update = vi
+      .spyOn(useNotificationStore.getState(), 'updatePreferences')
+      .mockImplementation(() => {
+        throw new DOMException('full', 'QuotaExceededError');
+      });
+
+    await expect(releaseDevicePushSubscription()).resolves.toBeUndefined();
+
+    expect(push.unsubscribeFromPush).toHaveBeenCalled();
+    update.mockRestore();
+  });
+
+  it('finishes and stays pending when the browser never reports its subscription', async () => {
+    vi.useFakeTimers();
+    try {
+      push.lookupExistingSubscription.mockReturnValueOnce(new Promise(() => undefined));
+      const released = releaseDevicePushSubscription();
+
+      await vi.advanceTimersByTimeAsync(PUSH_RELEASE_STEP_TIMEOUT_MS);
+      await released;
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await releasePendingDevicePush();
+
+    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports whether a leftover release is finished', async () => {
+    push.unsubscribeFromPush.mockResolvedValue(false);
+    await releaseDevicePushSubscription();
+
+    await expect(releasePendingDevicePush()).resolves.toBe(false);
+
+    push.unsubscribeFromPush.mockResolvedValue(true);
+    await expect(releasePendingDevicePush()).resolves.toBe(true);
+  });
+
+  it('runs one release at a time', async () => {
+    push.unsubscribeFromPush.mockResolvedValueOnce(false);
+    await releaseDevicePushSubscription();
+    push.unsubscribeFromPush.mockClear();
+
+    await Promise.all([releasePendingDevicePush(), releasePendingDevicePush()]);
+
+    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing on a device that cannot do push', async () => {

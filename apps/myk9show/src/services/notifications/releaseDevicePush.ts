@@ -55,34 +55,53 @@ async function bounded<T>(step: PromiseLike<T>): Promise<T | undefined> {
   }
 }
 
-async function dropSubscription(): Promise<void> {
+async function dropSubscription(): Promise<boolean> {
   try {
-    const lookup = await lookupExistingSubscription();
+    const lookup = await bounded(lookupExistingSubscription());
     // Could not ask: stay pending rather than assume there is none.
-    if (lookup.status === 'unavailable') return;
+    if (!lookup || lookup.status === 'unavailable') return false;
     if (lookup.status === 'subscribed') {
       // RLS limits the delete to the caller's own row.
       await bounded(
         supabase.from('push_subscriptions').delete().eq('endpoint', lookup.subscription.endpoint)
       );
-      if ((await bounded(unsubscribeFromPush())) !== true) return;
+      if ((await bounded(unsubscribeFromPush())) !== true) return false;
     }
     setPending(false);
+    return true;
   } catch (error) {
     console.error('Could not remove the push subscription:', error);
+    return false;
   }
+}
+
+let inFlight: Promise<boolean> | null = null;
+
+/** One release at a time, so a late one cannot drop what a newer caller creates. */
+function release(): Promise<boolean> {
+  inFlight ??= dropSubscription().finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
 }
 
 /** Call while the session is still live. Never throws. */
 export async function releaseDevicePushSubscription(): Promise<void> {
   if (!isPushSupported()) return;
   setPending(true);
-  useNotificationStore.getState().updatePreferences({ pushEnabled: false });
-  await dropSubscription();
+  try {
+    useNotificationStore.getState().updatePreferences({ pushEnabled: false });
+  } catch (error) {
+    // Full storage must not stop a sign-out.
+    console.error('Could not save the push preference:', error);
+  }
+  await release();
 }
 
-/** Finishes a release that sign-out could not complete. Never throws. */
-export async function releasePendingDevicePush(): Promise<void> {
-  if (!isPending()) return;
-  await dropSubscription();
+/**
+ * Finishes a release that sign-out could not complete. Never throws. `false`
+ * means the old subscription may still be there, so nothing may claim it.
+ */
+export async function releasePendingDevicePush(): Promise<boolean> {
+  return isPending() ? release() : true;
 }

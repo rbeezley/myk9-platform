@@ -157,7 +157,8 @@ const UserService = {
     return mapDbUserToUser(result.data);
   },
 
-  permanentDelete: async (id: string): Promise<void> => {
+  /** Resolves to the server's warning when the delete was only partial. */
+  permanentDelete: async (id: string): Promise<string | undefined> => {
     const result = await permanentDeleteUser(id);
     if (result.error) {
       interface ErrorWithDatabaseMetadata extends Error {
@@ -173,6 +174,7 @@ const UserService = {
       }
       throw error;
     }
+    return result.data?.warning;
   },
 
   getWithDogCounts: async () => {

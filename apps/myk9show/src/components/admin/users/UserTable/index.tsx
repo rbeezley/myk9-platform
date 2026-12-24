@@ -103,8 +103,12 @@ export const UserTable: React.FC<UserTableProps> = ({
     if (!deleteTarget) return;
     setIsDeleting(true);
     try {
-      await permanentDeleteMutation.mutateAsync({ id: deleteTarget.id });
-      toast.success(`${getUserFullName(deleteTarget)} was permanently deleted`);
+      const warning = await permanentDeleteMutation.mutateAsync({ id: deleteTarget.id });
+      if (warning) {
+        toast.warning(warning, { duration: Infinity, closeButton: true });
+      } else {
+        toast.success(`${getUserFullName(deleteTarget)} was permanently deleted`);
+      }
       setDeleteTarget(null);
     } catch (err) {
       toast.error(getUserFriendlyError(err, 'Failed to permanently delete user'));

@@ -74,7 +74,8 @@ export function retryLiveSignalsNow(): void {
 
 if (typeof window !== 'undefined') window.addEventListener('online', retryLiveSignalsNow);
 
-function isDenied(error: unknown): boolean {
+/** A refused private join, as opposed to a network failure worth re-trying. */
+export function isDenied(error: unknown): boolean {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   return /^unauthorized|do not have permissions/i.test(message);
 }

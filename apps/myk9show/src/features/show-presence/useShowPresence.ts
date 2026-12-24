@@ -15,7 +15,9 @@ import { supabase } from '@/supabaseClient';
 import { eventEmitter } from '@/services/sync/eventEmitter';
 import { setupOptimizedPresence } from '@/utils/realtimeOptimization';
 import { features } from '@/config/features';
+import { isDenied } from '../show-live-sync/liveSignalChannel';
 import { showEditAwarenessEnabled } from './editAwarenessFlag';
+import { isStaffRole } from './presenceSelectors';
 import type { LocalPresenceIdentity } from './useLocalPresenceIdentity';
 import type { EditTarget, PresenceActivity, ShowPresence } from './types';
 
@@ -169,11 +171,18 @@ export function useShowPresence(
   // Channel lifecycle — only re-runs when the show or the user identity changes.
   // Declared after the identity effect so infoRef is populated first on mount.
   // Gated by the kill switch (plan §12): when off we open no channel at all.
+  // MYK9-3442: the channel is private and admits only show staff (realtime.messages
+  // policies), so an exhibitor identity never asks to join.
+  const mayJoin = !!role && isStaffRole(role);
   useEffect(() => {
-    if (!showPresenceEnabled() || !showId || !userId || !infoRef.current) return undefined;
+    if (!showPresenceEnabled() || !showId || !userId || !mayJoin || !infoRef.current) {
+      return undefined;
+    }
 
     const name = presenceChannelName(showId);
-    const channel = supabase.channel(name, { config: { presence: { key: userId } } });
+    const channel = supabase.channel(name, {
+      config: { private: true, presence: { key: userId } },
+    });
     channelRef.current = channel;
 
     const stopPresence = setupOptimizedPresence(
@@ -193,21 +202,34 @@ export function useShowPresence(
     };
     eventEmitter.on('presence:sync', onSync);
 
-    channel.subscribe(status => {
-      if (status === 'SUBSCRIBED' && infoRef.current) {
-        infoRef.current.ts = Date.now();
-        channel.track(infoRef.current);
-      }
-    });
+    // A private channel must not join before setAuth supplies the session token.
+    let cancelled = false;
+    void supabase.realtime
+      .setAuth()
+      .catch(() => undefined)
+      .then(() => {
+        if (cancelled) return;
+        channel.subscribe((status, error) => {
+          if (status === 'SUBSCRIBED' && infoRef.current) {
+            infoRef.current.ts = Date.now();
+            channel.track(infoRef.current);
+          }
+          // Staff of another show are refused. Drop the channel so Realtime stops re-asking.
+          if (status === 'CHANNEL_ERROR' && isDenied(error)) {
+            void supabase.removeChannel(channel);
+          }
+        });
+      });
 
     return () => {
+      cancelled = true;
       eventEmitter.off('presence:sync', onSync);
       stopPresence();
       supabase.removeChannel(channel);
       channelRef.current = null;
       setPresent([]);
     };
-  }, [showId, userId]);
+  }, [showId, userId, mayJoin]);
 
   // Phase 3 soft edit-awareness (plan §6): mutate the SINGLE `editing` slot on the
   // live payload and push it immediately so others see "X is editing this" without

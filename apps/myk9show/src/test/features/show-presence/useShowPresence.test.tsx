@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { eventEmitter } from '@/services/sync/eventEmitter';
 import { supabase } from '@/supabaseClient';
@@ -15,7 +15,11 @@ import {
 } from '@/features/show-presence/useShowPresence';
 
 vi.mock('@/supabaseClient', () => ({
-  supabase: { channel: vi.fn(), removeChannel: vi.fn() },
+  supabase: {
+    channel: vi.fn(),
+    removeChannel: vi.fn(),
+    realtime: { setAuth: vi.fn(() => Promise.resolve()) },
+  },
 }));
 
 vi.mock('@/utils/realtimeOptimization', () => ({
@@ -33,7 +37,7 @@ vi.mock('@/features/show-presence/editAwarenessFlag', () => ({
 
 // Identity is resolved upstream (useLocalPresenceIdentity) and injected, so the
 // engine takes no auth dependency — these tests pass it directly.
-const IDENTITY = { userId: 'u1', name: 'Mariana', role: 'exhibitor' };
+const IDENTITY = { userId: 'u1', name: 'Mariana', role: 'secretary' };
 
 interface FakeChannel {
   topic: string;
@@ -130,17 +134,43 @@ describe('dedupePresence', () => {
 });
 
 describe('useShowPresence', () => {
-  it('joins the show-scoped channel and tracks the local identity', () => {
+  it('joins the show-scoped channel privately and tracks the local identity', async () => {
     renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
 
     expect(supabase.channel).toHaveBeenCalledWith(presenceChannelName('s1'), {
-      config: { presence: { key: 'u1' } },
+      config: { private: true, presence: { key: 'u1' } },
     });
     expect(setupOptimizedPresence).toHaveBeenCalled();
-    expect(lastChannel.subscribe).toHaveBeenCalled();
+    await waitFor(() => expect(lastChannel.subscribe).toHaveBeenCalled());
+    expect(supabase.realtime.setAuth).toHaveBeenCalled();
     expect(lastChannel.track).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'u1', name: 'Mariana', role: 'exhibitor' })
+      expect.objectContaining({ userId: 'u1', name: 'Mariana', role: 'secretary' })
     );
+  });
+
+  it('opens no channel for an exhibitor (the topic admits show staff only)', () => {
+    renderHook(() => useShowPresence('s1', { ...IDENTITY, role: 'exhibitor' }), { wrapper });
+    expect(supabase.channel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Unauthorized: You do not have permissions to read from this Channel topic', 1],
+    ['timed out', 0],
+  ])('on a join error "%s" removes the channel %i time(s)', async (message, removals) => {
+    renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+    await waitFor(() => expect(lastChannel.subscribe).toHaveBeenCalled());
+    const onStatus = lastChannel.subscribe.mock.calls[0]![0] as (s: string, e?: Error) => void;
+
+    act(() => onStatus('CHANNEL_ERROR', new Error(message)));
+
+    expect(supabase.removeChannel).toHaveBeenCalledTimes(removals);
+  });
+
+  it('does not join if unmounted before the session token is set', async () => {
+    const { unmount } = renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+    unmount();
+    await act(async () => {});
+    expect(lastChannel.subscribe).not.toHaveBeenCalled();
   });
 
   it('reflects presence-sync events keyed by the channel topic (realtime: prefix)', () => {
@@ -226,8 +256,9 @@ describe('useShowPresence', () => {
 });
 
 describe('useShowPresence edit-awareness producer (Phase 3)', () => {
-  it('setEditing mutates the tracked payload and re-tracks with the editing slot', () => {
+  it('setEditing mutates the tracked payload and re-tracks with the editing slot', async () => {
     const { result } = renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+    await act(async () => {});
     lastChannel.track.mockClear(); // ignore the mount-time track
 
     act(() => result.current.setEditing({ entityType: 'entry', entityId: 'e1' }));
@@ -237,8 +268,9 @@ describe('useShowPresence edit-awareness producer (Phase 3)', () => {
     );
   });
 
-  it('clearEditing removes the editing slot and re-tracks without it', () => {
+  it('clearEditing removes the editing slot and re-tracks without it', async () => {
     const { result } = renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+    await act(async () => {});
     act(() => result.current.setEditing({ entityType: 'entry', entityId: 'e1' }));
     lastChannel.track.mockClear();
 
@@ -249,9 +281,10 @@ describe('useShowPresence edit-awareness producer (Phase 3)', () => {
     expect(tracked.editing).toBeUndefined();
   });
 
-  it('setEditing is inert when edit-awareness is dark (broadcasts no editing)', () => {
+  it('setEditing is inert when edit-awareness is dark (broadcasts no editing)', async () => {
     enabledEditAwareness.mockReturnValue(false);
     const { result } = renderHook(() => useShowPresence('s1', IDENTITY), { wrapper });
+    await act(async () => {});
     lastChannel.track.mockClear();
 
     act(() => result.current.setEditing({ entityType: 'entry', entityId: 'e1' }));

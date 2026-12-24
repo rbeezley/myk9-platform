@@ -62,7 +62,11 @@ function makeChannel(name: string, key: string) {
 }
 
 vi.mock('@/supabaseClient', () => ({
-  supabase: { channel: vi.fn(), removeChannel: vi.fn() },
+  supabase: {
+    channel: vi.fn(),
+    removeChannel: vi.fn(),
+    realtime: { setAuth: () => Promise.resolve() },
+  },
 }));
 
 vi.mock('@/config/features', () => ({ features: { showPresence: true } }));
@@ -97,7 +101,7 @@ beforeEach(() => {
 describe('show presence — two clients on one show', () => {
   it('each client sees the other, and a client drops when it leaves', async () => {
     // Stable identity refs (as the provider passes a memoized identity in prod).
-    const aliceId = makeIdentity('u1', 'Alice', 'exhibitor');
+    const aliceId = makeIdentity('u1', 'Alice', 'secretary');
     const bobId = makeIdentity('u2', 'Bob', 'judge');
     const alice = renderHook(() => useShowPresence('s1', aliceId), { wrapper });
     const bob = renderHook(() => useShowPresence('s1', bobId), { wrapper });

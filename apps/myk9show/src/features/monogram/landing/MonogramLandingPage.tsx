@@ -5,7 +5,6 @@ import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
-import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
 import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
@@ -164,9 +163,9 @@ export function MonogramLandingPage({
           fees={data.fees}
           trialsCount={data.trials.length}
           timezone={data.timezone}
+          recordingFee={data.recordingFee}
         />
         <WithdrawalPolicySection showId={show?.id} className="mg-section" />
-        <RecordingFeeSection statement={data.recordingFee} className="mg-section" />
         <ScoutingStatementSection statement={data.scoutingStatement} className="mg-section" />
         <JudgesSection judges={data.judges} trialsCount={data.trials.length} />
 

@@ -114,7 +114,9 @@ export function OfferedClassesSection({
       className={className}
       style={{ color: 'currentColor', ...style }}
     >
-      <h2 id={`${OFFERED_CLASSES_ANCHOR}-heading`}>{title}</h2>
+      <h2 className="landing-shared-heading" id={`${OFFERED_CLASSES_ANCHOR}-heading`}>
+        {title}
+      </h2>
 
       {trials.map(trial => (
         <div

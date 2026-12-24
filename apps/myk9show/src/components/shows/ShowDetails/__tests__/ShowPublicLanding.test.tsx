@@ -30,7 +30,10 @@ vi.mock('@/features/monogram/landing/MonogramLandingPage', () => ({
     hasEntryClassInventory,
     entryPendingReason,
   }: {
-    show: { style?: string | null; trials?: { id: string; classes?: { element?: string }[] }[] };
+    show: {
+      style?: string | null;
+      trials?: { id: string; registryId?: string | null; classes?: { element?: string }[] }[];
+    };
     trial: { id?: string } | null;
     allTrials: { id: string }[];
     hasEntryClassInventory?: boolean | null;
@@ -42,6 +45,7 @@ vi.mock('@/features/monogram/landing/MonogramLandingPage', () => ({
       data-trial={trial?.id ?? 'none'}
       data-all={allTrials.length}
       data-preview={show?.trials?.map(trial => trial.classes?.[0]?.element).join(',') ?? ''}
+      data-registries={show?.trials?.map(trial => trial.registryId ?? '').join(',') ?? ''}
       data-inventory={String(hasEntryClassInventory)}
       data-entry-pending-reason={String(entryPendingReason)}
     >
@@ -89,6 +93,20 @@ describe('ShowPublicLanding', () => {
       />
     );
     expect(screen.getByTestId('monogram-landing')).toHaveAttribute('data-preview', ',Exterior');
+  });
+
+  // MYK9-3482: the class levels are ordered by the trial's registry, which the preview rebuild dropped.
+  it('keeps each trial registry on the offered-class preview', () => {
+    render(
+      <ShowPublicLanding
+        show={makeShow({ style: 'monogram' })}
+        landingTrials={[{ ...makeTrial('t1'), registryId: 'UKC' }]}
+        offeredClasses={[{ id: 'class-1', trialId: 't1', element: 'Vehicle' } as never]}
+        hasEntryClassInventory={true}
+        entryPendingReason={undefined}
+      />
+    );
+    expect(screen.getByTestId('monogram-landing')).toHaveAttribute('data-registries', 'UKC');
   });
 
   it('renders a different styled landing for a different style', () => {

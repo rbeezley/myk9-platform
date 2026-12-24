@@ -1,6 +1,8 @@
 import { formatTrialLabel } from '@myk9/core';
 import { resolveDisplayDate } from './calendarDate';
 import type { Show, ShowTrial } from '@/types/show-types';
+import { getTrialRegistry } from '@/features/registries';
+import { levelProgressionRank } from '@/features/premium/pdf/bodies/classOrder';
 import { buildClassDisambiguator, type ClassIdentity } from '../classLabel';
 import type { PublicClassState } from './publicFullness';
 
@@ -19,13 +21,16 @@ import type { PublicClassState } from './publicFullness';
  * the weekend. Trial identity therefore includes the date: two trials on one
  * day are common and their names do not always distinguish them.
  *
- * Ordering is FIRST-SEEN, never alphabetical and never a hardcoded element
+ * LEVELS follow the trial's registry's own progression (MYK9-3482: AKC runs
+ * Novice, Advanced, Excellent, Master). A level that registry does not know
+ * keeps the order it arrived in, after the known ones.
+ *
+ * ELEMENT ordering is FIRST-SEEN, never alphabetical and never a hardcoded element
  * list. The repo carries several AKC element orders
  * (`Interior, Exterior, Container, Buried`), but they are AKC's, and
  * `trials.registry_id` is per-trial, so a non-AKC trial can use a vocabulary
- * those lists do not cover. Sorting by one registry's order would reorder
- * another's wrongly and silently. First-seen preserves whatever order the
- * classes already carry, which is the secretary's own.
+ * those lists do not cover. First-seen preserves whatever order the classes
+ * already carry, which is the secretary's own.
  */
 
 export interface OfferedLevel {
@@ -175,12 +180,16 @@ function groupTrial(
   states: ReadonlyMap<string, PublicClassState>
 ): OfferedClassesTrial | null {
   const byElement = new Map<string, Map<string, LevelClasses>>();
+  const registryId = getTrialRegistry(trial).id;
+  const levelRanks = new Map<string, number>();
 
   for (const { element, level, section, source } of labelTrialClasses(
     (trial.classes ?? []) as ClassLike[]
   )) {
     const levels = byElement.get(element) ?? new Map<string, LevelClasses>();
     byElement.set(element, levels);
+
+    levelRanks.set(level, levelProgressionRank(clean(source.level) ?? '', registryId));
 
     const grouped = levels.get(level) ?? [];
     levels.set(level, grouped);
@@ -195,7 +204,9 @@ function groupTrial(
     date: clean(trial.date),
     elements: [...byElement.entries()].map(([element, levels]) => ({
       element,
-      levels: [...levels.entries()].map(([level, grouped]) => toLevel(level, grouped)),
+      levels: [...levels.entries()]
+        .sort(([a], [b]) => (levelRanks.get(a) ?? 0) - (levelRanks.get(b) ?? 0))
+        .map(([level, grouped]) => toLevel(level, grouped)),
     })),
   };
 }

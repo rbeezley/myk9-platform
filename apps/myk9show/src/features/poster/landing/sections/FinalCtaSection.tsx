@@ -152,7 +152,7 @@ export function FinalCtaSection({
         )}
         <div style={{ marginTop: 14, position: 'relative', zIndex: 3 }}>
           <SeeClassesLink
-            href={classesHref}
+            href={entryClosed || pending.kind === 'cancelled' ? null : classesHref}
             style={{ color: posterColors.ink, fontFamily: POSTER_MONO_FAMILY }}
           />
         </div>

@@ -1,4 +1,5 @@
 import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
+import { RecordingFeeLine } from '@/features/_shared/landing/RecordingFeeLine';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { HeritageSectionHead } from '../../components/HeritageSectionHead';
@@ -16,6 +17,8 @@ interface ParticularsSectionProps {
   entryLimit: number | null;
   fees: HeritageFee[];
   timezone: string;
+  /** `LandingData.recordingFee`; null when the published premium states none. */
+  recordingFee?: string | null | undefined;
 }
 
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -55,6 +58,7 @@ export function ParticularsSection({
   entryLimit,
   fees,
   timezone,
+  recordingFee,
 }: ParticularsSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
 
@@ -140,6 +144,7 @@ export function ParticularsSection({
             </div>
           </div>
         )}
+        <RecordingFeeLine statement={recordingFee} />
         <ServiceFeeLineInline />
       </div>
     </section>

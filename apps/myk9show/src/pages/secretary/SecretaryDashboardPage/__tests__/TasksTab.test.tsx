@@ -10,6 +10,12 @@ import { TaskAddForm } from '../TaskAddForm';
 import { TasksTab, TASKS_TAB_RESERVED_MIN_HEIGHT_PX } from '../TasksTab';
 import type { SecretaryTask } from '../types';
 import { fromPartial } from '@total-typescript/shoehorn';
+import { toast } from 'sonner';
+
+vi.mock('sonner', async importOriginal => ({
+  ...(await importOriginal<typeof import('sonner')>()),
+  toast: { error: vi.fn() },
+}));
 
 vi.mock('@/hooks/queries/useSecretaryTasks', () => ({
   useSecretaryTasks: vi.fn(() => ({
@@ -387,6 +393,28 @@ describe('TasksTab — personal-only', () => {
         update: expect.not.objectContaining({ showId: expect.anything() }),
       }),
       expect.any(Object)
+    );
+  });
+
+  it('says so when ticking a task done fails to save', () => {
+    vi.mocked(useUpdateTask).mockReturnValue(
+      fromPartial({
+        mutate: vi.fn((_vars: unknown, options?: { onError?: () => void }) => options?.onError?.()),
+        isPending: false,
+      })
+    );
+    vi.mocked(useSecretaryTasks).mockReturnValue({
+      data: [makeTask({ showId: null })],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSecretaryTasks>);
+
+    render(<TasksTab clubId="club-1" />, { wrapper });
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      "We couldn't save your change to this task. It is back the way it was. Try again."
     );
   });
 

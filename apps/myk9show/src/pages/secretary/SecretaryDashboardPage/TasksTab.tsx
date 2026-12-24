@@ -73,7 +73,7 @@ export function TasksTab({ clubId }: TasksTabProps) {
   function handleToggleDone(id: string) {
     const task = tasks.find((t: SecretaryTask) => t.id === id);
     if (!task) return;
-    updateTask.mutate({ id, update: { status: task.status === 'done' ? 'todo' : 'done' } });
+    handleUpdate(id, { status: task.status === 'done' ? 'todo' : 'done' });
   }
 
   function handleUpdate(id: string, update: Parameters<typeof updateTask.mutate>[0]['update']) {

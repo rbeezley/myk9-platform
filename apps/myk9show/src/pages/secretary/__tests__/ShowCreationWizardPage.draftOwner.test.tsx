@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { useWizardStore } from '@/store/wizardStore';
-import { clearWizardDraft } from '@/store/wizardStore.owner';
+import { clearWizardDraft, redactWizardDraftContacts } from '@/store/wizardStore.owner';
 import ShowCreationWizardPage from '../ShowCreationWizardPage';
 
 const auth = vi.hoisted(() => ({ userId: 'account-a' }));
@@ -78,6 +78,27 @@ describe('ShowCreationWizardPage — whose draft it is', () => {
 
     await vi.waitFor(() => expect(shownName()).toBe(''));
     expect(useWizardStore.getState().parkedCreateDraft).toBeNull();
+  });
+
+  it('any sign-out takes judge contacts off the device and keeps the rest', async () => {
+    saveDraftAs('account-a');
+    const judge = { name: 'Pat Judge', email: 'pat@example.test', phone: '555-0100' };
+    useWizardStore.getState().addJudgeToShow('judge-1', judge);
+    const { show } = useWizardStore.getState();
+    useWizardStore.getState().loadEditDraft({
+      show: { ...show, name: 'Existing' },
+      judgeDetails: { 'judge-2': judge },
+    });
+
+    await redactWizardDraftContacts();
+
+    const state = useWizardStore.getState();
+    const redacted = { name: 'Pat Judge', email: '', phone: '' };
+    expect(state.judgeDetails['judge-2']).toEqual(redacted);
+    expect(state.parkedCreateDraft?.judgeDetails['judge-1']).toEqual(redacted);
+    await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Pat Judge'));
+    expect(localStorage.getItem(STORAGE_KEY)).toContain('Spring Trial (A)');
+    expect(localStorage.getItem(STORAGE_KEY)).not.toContain('555-0100');
   });
 
   it('sign-out removes the draft from the device and from memory', async () => {

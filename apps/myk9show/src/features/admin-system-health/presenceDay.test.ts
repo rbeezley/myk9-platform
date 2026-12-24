@@ -139,3 +139,23 @@ describe('peakSlot, rangeWindow, shiftDay', () => {
     expect(shiftDay('2026-12-01', -1)).toBe('2026-11-30');
   });
 });
+
+describe('signed-out peak at the 3 AM id change', () => {
+  const slot = (iso: string, signedOut: number) => ({ t: Date.parse(iso), users: 0, signedOut });
+
+  it('leaves out the count that sees a device under its old and new ids', () => {
+    // 09:03Z is 3:03 AM Central in December.
+    const slots = [slot('2026-12-24T08:58:00Z', 1), slot('2026-12-24T09:03:00Z', 2)];
+    expect(peakSlot(slots, 'signedOut')).toEqual({ t: slots[0]!.t, users: 1 });
+  });
+
+  it('counts from 3:08 on, and goes by the Central clock in summer', () => {
+    expect(peakSlot([slot('2026-12-24T09:08:00Z', 2)], 'signedOut')?.users).toBe(2);
+    // 08:03Z is 3:03 AM Central daylight time.
+    expect(peakSlot([slot('2026-07-01T08:03:00Z', 2)], 'signedOut')).toBeNull();
+  });
+
+  it('keeps every signed-in count', () => {
+    expect(peakSlot([{ ...slot('2026-12-24T09:03:00Z', 2), users: 4 }])?.users).toBe(4);
+  });
+});

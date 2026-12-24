@@ -10,7 +10,12 @@ import {
 
 import { getTVDisplayResults } from '.';
 
-type Row = { class_id: string; search_time_seconds: number; entry_status: string };
+type Row = {
+  class_id: string;
+  search_time_seconds: number;
+  entry_status: string;
+  check_in_status: string;
+};
 
 const classRows = [{ id: 'class-done', name: 'Advanced B', trials: { show_id: 'show-1' } }];
 
@@ -20,6 +25,7 @@ const rows: Row[] = Array.from({ length: 2001 }, (_, i) => ({
   class_id: 'class-done',
   search_time_seconds: i === 1500 ? 12.3 : 40,
   entry_status: i < 500 ? 'withdrawn' : 'confirmed',
+  check_in_status: 'checked_in',
 }));
 
 /**
@@ -28,10 +34,14 @@ const rows: Row[] = Array.from({ length: 2001 }, (_, i) => ({
  */
 function qualifiedQuery(failFrom?: number) {
   let reads = 0;
+  let selected: string[] = [];
   return () => {
     const order: Array<keyof Row> = [];
     const query = {
-      select: () => query,
+      select: (columns: string) => {
+        selected = columns.split(', ');
+        return query;
+      },
       in: () => query,
       eq: () => query,
       order: (column: keyof Row) => {
@@ -40,6 +50,9 @@ function qualifiedQuery(failFrom?: number) {
       },
       range: async (from: number, to: number) => {
         reads += 1;
+        // Offset pages are only exact when rows that tie are identical, so the
+        // order has to name every column the read selects.
+        expect([...order].sort()).toEqual([...selected].sort());
         if (failFrom !== undefined && from >= failFrom) {
           return { data: null, error: { message: 'page two failed' } };
         }

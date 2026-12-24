@@ -74,14 +74,39 @@ export function buildSlots(data: PresenceDayData, nowMs: number): PresenceSlot[]
   return slots;
 }
 
-/** The highest count, at the first time it was reached. null when nothing was counted. */
+/** The Central hour at which a signed-out device takes a new id (see signedOutDevice.ts). */
+export const ID_CHANGE_HOUR = 3;
+
+export function centralHourMinute(at: number): { hour: number; minute: number } {
+  const [hour = 0, minute = 0] = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Chicago',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+    .format(at)
+    .split(':')
+    .map(Number);
+  return { hour, minute };
+}
+
+/** For 5 minutes after the id change, the old and new ids of one device are both counted. */
+function countsIdsTwice(t: number): boolean {
+  const { hour, minute } = centralHourMinute(t);
+  return hour === ID_CHANGE_HOUR && minute < SLOT_MS / 60_000;
+}
+
+/**
+ * The highest count, at the first time it was reached. null when nothing was counted. The signed-out
+ * peak skips the counts that hold both ids; the line and table still show them.
+ */
 export function peakSlot(
   slots: PresenceSlot[],
   line: PresenceLine = 'users'
 ): { t: number; users: number } | null {
   let best: { t: number; users: number } | null = null;
   for (const slot of slots) {
-    const count = slot[line];
+    const count = line === 'signedOut' && countsIdsTwice(slot.t) ? null : slot[line];
     if (count !== null && (best === null || count > best.users)) {
       best = { t: slot.t, users: count };
     }

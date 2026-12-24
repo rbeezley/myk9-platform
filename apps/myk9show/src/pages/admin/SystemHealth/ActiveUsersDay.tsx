@@ -157,7 +157,8 @@ export function ActiveUsersDay({
       </p>
       <p className="text-xs text-muted-foreground">
         Signed-out devices: open devices that are not signed in. Nobody is identified. The two lines
-        are never added together, because one person can be in both.
+        are never added together, because one person can be in both. Just after 3 AM Central one
+        device can count twice, so the signed-out peak leaves that count out.
       </p>
     </div>
   );

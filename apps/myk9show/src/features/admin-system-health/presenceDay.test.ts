@@ -111,6 +111,21 @@ describe('peakSlot, rangeWindow, shiftDay', () => {
     expect(peakSlot([{ t: 1, users: null, signedOut: null }])).toBeNull();
   });
 
+  it('leaves the 3 AM id change out of the signed-out peak only', () => {
+    // 3:03 Central: the old and new ids of one device are both still counted.
+    const change = Date.parse('2026-12-24T09:03:00Z');
+    const later = Date.parse('2026-12-24T09:08:00Z');
+    const slots = [
+      { t: change, users: 2, signedOut: 2 },
+      { t: later, users: 1, signedOut: 1 },
+    ];
+    expect(peakSlot(slots, 'signedOut')).toEqual({ t: later, users: 1 });
+    expect(peakSlot(slots, 'users')).toEqual({ t: change, users: 2 });
+    // The same clock time under daylight saving, an hour earlier in UTC.
+    const summer = Date.parse('2026-06-24T08:03:00Z');
+    expect(peakSlot([{ t: summer, users: 0, signedOut: 2 }], 'signedOut')).toBeNull();
+  });
+
   it('centres an hour either side of the entry opening', () => {
     const data = day({ entry_opens_at: at(18 * 60) });
     expect(rangeWindow(data, 'opening', 0)).toEqual([

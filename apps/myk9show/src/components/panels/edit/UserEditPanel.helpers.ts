@@ -187,6 +187,23 @@ function judgeAffiliationToSave(
   return next === (initialData?.judgeAffiliation ?? '').trim() ? {} : { judgeAffiliation: next };
 }
 
+/**
+ * MYK9-3507: an address part goes out only when it differs from the value the panel opened with.
+ * A surface that never loaded the stored address opens with '' and must not clear it by saving a
+ * name; a box cleared on purpose still differs. With no baseline (Add Person) every part is sent.
+ */
+function addressToSave(
+  formData: UserFormData,
+  initialData: UserFormData | undefined
+): Pick<Partial<UserType>, 'address' | 'city' | 'state' | 'zipCode'> {
+  const parts = ['address', 'city', 'state', 'zipCode'] as const;
+  return Object.fromEntries(
+    parts
+      .filter(part => !initialData || formData[part] !== initialData[part])
+      .map(part => [part, formData[part]])
+  );
+}
+
 // Convert form data back to UserType
 export const formDataToUser = (
   formData: UserFormData,
@@ -196,10 +213,7 @@ export const formDataToUser = (
   lastName: formData.lastName,
   email: formData.email,
   phone: formData.phone,
-  address: formData.address,
-  city: formData.city,
-  state: formData.state,
-  zipCode: formData.zipCode,
+  ...addressToSave(formData, initialData),
   // MYK9-570 / MYK9-664: emitted only when somebody typed one (write-only).
   ...juniorHandlerFieldsToSave(formData),
   ...judgeAffiliationToSave(formData, initialData),

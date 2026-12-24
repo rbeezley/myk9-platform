@@ -395,24 +395,26 @@ export const UserEditPanel: React.FC<UserEditPanelProps> = ({
   // Convert user data to form data
   const initialFormData = useMemo(() => userToFormData(initialUserData), [initialUserData]);
 
+  // Add Person has no stored values to protect, so its save carries every field.
+  const baseline = isCreateMode ? undefined : initialFormData;
   // Stable identity: the wrapper re-runs its data effect whenever this changes.
   const handleDataChange = useCallback(
-    (data: UserFormData) => onDataChange?.(formDataToUser(data, initialFormData)),
-    [onDataChange, initialFormData]
+    (data: UserFormData) => onDataChange?.(formDataToUser(data, baseline)),
+    [onDataChange, baseline]
   );
 
   // Handle save — persist profile data. Role assignments have their own
   // scope-aware surface in User Management.
   const handleSave = useCallback(
     async (formData: UserFormData, context: EditPanelSaveContext) => {
-      const userData = formDataToUser(formData, initialFormData);
+      const userData = formDataToUser(formData, baseline);
 
       if (onSave) {
         // Forward the context so a create can route to its record inside runSelfNavigation.
         await onSave(userData, context);
       }
     },
-    [onSave, initialFormData]
+    [onSave, baseline]
   );
 
   return (
@@ -447,7 +449,7 @@ export const UserEditPanel: React.FC<UserEditPanelProps> = ({
               ...(onBeforeNext
                 ? {
                     beforeNext: (_tab: string, data: unknown) =>
-                      onBeforeNext(formDataToUser(data as UserFormData, initialFormData)),
+                      onBeforeNext(formDataToUser(data as UserFormData, baseline)),
                   }
                 : {}),
             },

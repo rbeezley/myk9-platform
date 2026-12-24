@@ -46,13 +46,14 @@ describe('buildUserEditSavePayload', () => {
     }
   });
 
-  it('prefers address over streetAddress and always sends the location fields', () => {
-    expect(buildUserEditSavePayload({ streetAddress: '1 Main St' })).toMatchObject({
+  it('falls back to streetAddress and leaves absent location fields out (MYK9-3507)', () => {
+    expect(buildUserEditSavePayload({ streetAddress: '1 Main St' })).toEqual({
       address: '1 Main St',
-      city: '',
-      state: '',
-      zipCode: '',
     });
+  });
+
+  it('forwards a location field cleared on purpose', () => {
+    expect(buildUserEditSavePayload({ address: '', city: '' })).toEqual({ address: '', city: '' });
   });
 });
 

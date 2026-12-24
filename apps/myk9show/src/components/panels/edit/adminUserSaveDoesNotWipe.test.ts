@@ -61,8 +61,8 @@ function saveThrough(
   edit: (form: UserFormData) => UserFormData = form => form
 ) {
   const user = mapDbUserToUser(row as Parameters<typeof mapDbUserToUser>[0]);
-  const form = edit(userToFormData(user));
-  return mapUserToDbUpdate(buildUserEditSavePayload(formDataToUser(form)));
+  const opened = userToFormData(user);
+  return mapUserToDbUpdate(buildUserEditSavePayload(formDataToUser(edit(opened), opened)));
 }
 
 describe('a save from /admin/users does not wipe what it never loaded', () => {
@@ -132,5 +132,36 @@ describe('a save from /admin/users does not wipe what it never loaded', () => {
     }));
     expect('date_of_birth' in update).toBe(false);
     expect('junior_handler_numbers' in update).toBe(false);
+  });
+});
+
+describe('a save does not wipe an address it did not change (MYK9-3507)', () => {
+  const ADDRESS_COLUMNS = ['street_address', 'city', 'state', 'zip_code'];
+
+  it('a name change from a roster row carries no address columns', () => {
+    const update = saveThrough(ADMIN_LIST_ROW, form => ({ ...form, lastName: 'Rivero' }));
+
+    expect(update.last_name).toBe('Rivero');
+    for (const column of ADDRESS_COLUMNS) expect(update).not.toHaveProperty(column);
+  });
+
+  it('clearing a loaded address on purpose still clears it', () => {
+    const update = saveThrough(ROW_CARRYING_PII, form => ({
+      ...form,
+      address: '',
+      city: '',
+      state: '',
+      zipCode: '',
+    }));
+
+    for (const column of ADDRESS_COLUMNS) expect(update).toHaveProperty(column, '');
+  });
+
+  it('sends only the address part that changed', () => {
+    const update = saveThrough(ROW_CARRYING_PII, form => ({ ...form, zipCode: '62702' }));
+
+    expect(update.zip_code).toBe('62702');
+    expect(update).not.toHaveProperty('street_address');
+    expect(update).not.toHaveProperty('city');
   });
 });

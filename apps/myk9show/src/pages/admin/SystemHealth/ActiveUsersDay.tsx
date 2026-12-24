@@ -87,7 +87,9 @@ export function ActiveUsersDay({
   const signedOutPeak = peakSlot(slots, 'signedOut');
   const signedOutText = signedOutPeak
     ? ` Signed-out devices: peak ${signedOutPeak.users} at ${clockTime(signedOutPeak.t)}.`
-    : ' Signed-out devices were not counted.';
+    : hasSignedOut(slots)
+      ? ''
+      : ' Signed-out devices were not counted.';
 
   return (
     <div className="flex flex-col gap-3">
@@ -157,7 +159,8 @@ export function ActiveUsersDay({
       </p>
       <p className="text-xs text-muted-foreground">
         Signed-out devices: open devices that are not signed in. Nobody is identified. The two lines
-        are never added together, because one person can be in both.
+        are never added together, because one person can be in both. Just after 3 AM Central one
+        device can count twice, so the signed-out peak leaves that count out.
       </p>
     </div>
   );

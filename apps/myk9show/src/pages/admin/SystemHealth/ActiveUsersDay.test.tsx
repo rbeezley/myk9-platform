@@ -96,6 +96,14 @@ describe('ActiveUsersDay', () => {
     expect(screen.queryByText(/signed-out devices at most/)).not.toBeInTheDocument();
   });
 
+  it('does not call a count left out of the peak uncounted', () => {
+    state.value.data = data([{ at: '2026-12-21T09:03:00Z', users: 0, signed_out: 2 }]);
+    state.value.dataUpdatedAt = Date.parse('2026-12-21T09:10:00Z');
+    renderDay();
+    expect(screen.queryByText(/signed-out devices at most/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Signed-out devices were not counted/)).not.toBeInTheDocument();
+  });
+
   it('says a day with no counts was not recorded, not that it was zero', () => {
     state.value.data = data([]);
     renderDay();

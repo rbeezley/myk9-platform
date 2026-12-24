@@ -26,14 +26,23 @@ test('exhibitor show page has no horizontal scroll at 390px (MYK9-1192)', async 
   await page.waitForTimeout(1500);
   // Positive control: without a rendered schedule row the width check proves nothing. A row is a
   // link whose accessible name is the class first and the armband last ("... — Armband 2001").
+  const expectPhoneWidth = async (view: string) => {
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `document scrollWidth must fit the 390px viewport (${view})`
+    ).toBeLessThanOrEqual(PHONE.width);
+    await expectNoHorizontalOverflow(page, `exhibitor show page, ${view}`);
+  };
+  // "By dog" is what the tab opens on; positive control: a dog's card rendered.
+  await page.getByText('By dog', { exact: true }).click();
+  await expect(page.locator('[data-dog-card-anchor]').first()).toBeVisible();
+  await expectPhoneWidth('By dog');
+  // The schedule rows live under "By day".
+  await page.getByText('By day', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Where to be & when' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Armband \d+$/ }).first()).toBeVisible();
 
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-    'document scrollWidth must fit the 390px viewport'
-  ).toBeLessThanOrEqual(PHONE.width);
-  await expectNoHorizontalOverflow(page, 'exhibitor show page');
+  await expectPhoneWidth('By day');
 });
 
 /**

@@ -39,6 +39,7 @@ const ALLOWLIST: Record<string, string> = {
   'apps/myk9show/src/hooks/queries/useJudgeShowStats.ts': AGGREGATE,
   'apps/myk9show/src/hooks/queries/useMyLifetimeStats.ts': AGGREGATE,
   'apps/myk9show/src/hooks/queries/useShowStats.ts': AGGREGATE,
+  'apps/myk9show/src/hooks/queries/useShowStatsAvailability.ts': `${GATE} Offers the Show Stats tab.`,
   'supabase/functions/_shared/askq/classAndTrialTools.ts': `${AGGREGATE} AskQ class summary counts.`,
   'apps/myk9show/src/services/database/entries/releasedShowResults.ts': DATA,
   'apps/myk9show/src/services/database/entries/search.ts': DATA,

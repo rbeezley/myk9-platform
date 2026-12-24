@@ -290,6 +290,12 @@ describe('calculateWhatIsLeft: a show with more than one registry', () => {
     expect(left.concernItems.some(item => item.kind === 'no-submission')).toBe(false);
   });
 
+  it('warns at close when the one registry has no send, whatever else was recorded', () => {
+    const left = calc([], { submissions: [{ status: 'sent', organization: 'UKC' }] });
+
+    expect(left.concerns).toContain('No result submission has been recorded for this show.');
+  });
+
   it('lets a submission that names no registry cover them all', () => {
     const left = calc([], { trials, submissions: [{ status: 'submitted' }] });
 

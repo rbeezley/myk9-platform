@@ -107,17 +107,18 @@ export function buildCloseConcerns(input: {
   hasSubmittedResults: boolean;
 }): CloseConcern[] {
   const { lines } = input;
-  // One sentence for the submissions, and unread is its own concern: it may not claim "nothing
-  // submitted". With several registries it names those still unsent (MYK9-3471): one sent is not all.
+  // One sentence for the submissions, from the same lines the Finish list shows (MYK9-3471): a
+  // send to one registry is not a send to another, and several registries are named. Unread is its
+  // own concern: it may not claim "nothing submitted".
   const resultLines = lines.filter(line => line.kind === 'results-submission');
   const unsent = resultLines.filter(line => line.open === true).map(line => line.registryId);
+  const allSent = resultLines.length > 0 ? unsent.length === 0 : input.hasSubmittedResults;
+  const named = resultLines.length > 1 ? `${unsent.join(' or ')} ` : '';
   const submissionConcern = input.submissionsUnread
     ? 'Result submissions could not be checked, so whether results were sent is unknown.'
-    : resultLines.length > 1 && unsent.length > 0
-      ? `No ${unsent.join(' or ')} result submission has been recorded for this show.`
-      : input.hasSubmittedResults
-        ? null
-        : 'No result submission has been recorded for this show.';
+    : allSent
+      ? null
+      : `No ${named}result submission has been recorded for this show.`;
   // A file the app sent that the scores have moved past, or that could not be checked: close warns.
   const sentFileChecks = lines.flatMap(line =>
     line.kind === 'results-submission' && line.sentFileCheck ? [line.sentFileCheck] : []

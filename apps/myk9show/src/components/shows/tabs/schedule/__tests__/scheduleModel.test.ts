@@ -126,6 +126,21 @@ describe('search covers what a row says (MYK9-3463)', () => {
   });
 });
 
+describe('search finds the unset judge words only where no judge is set', () => {
+  const [base] = scheduleFixture() as [ClassInfo];
+  const words = ['TBD', 'no judge yet', 'to be announced'];
+
+  it.each(['', 'TBD'])('finds a judge stored as "%s"', judgeName => {
+    for (const query of words) {
+      expect(searchClasses([{ ...base, judgeName }], query)).toHaveLength(1);
+    }
+  });
+
+  it.each(words)('leaves out an assigned class for "%s"', query => {
+    expect(searchClasses([{ ...base, judgeName: 'Pat Donovan' }], query)).toEqual([]);
+  });
+});
+
 describe('search matches the words as the row shows them', () => {
   const [base] = scheduleFixture() as [ClassInfo];
 

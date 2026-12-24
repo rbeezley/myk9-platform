@@ -1,6 +1,7 @@
 import type { User } from 'npm:@supabase/supabase-js@2.49.1';
 
 import { HttpError } from '../_shared/http/responses.ts';
+import { assertClubApproved } from '../_shared/clubApproval.ts';
 import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 import { resolveNamedEntriesOwner, type OwnedEntry } from '../_shared/exhibitorRecipient.ts';
 import type { EntryDecisionRecipientSource } from './recipientResolution.ts';
@@ -22,6 +23,7 @@ interface ShowScope {
   end_date?: string | null;
   cc_secretary_on_exhibitor_emails?: boolean | null;
   secretary_email?: string | null;
+  clubs?: { authorized_at?: string | null } | null;
 }
 
 interface RegistrationRow {
@@ -103,7 +105,7 @@ export async function assertSendEmailAuthorization(args: {
   const { data: registration, error: registrationError } = (await args.supabase
     .from('enrollments')
     .select(
-      'id, show:shows(id, name, start_date, end_date, club_id, cc_secretary_on_exhibitor_emails, secretary_email), entries(id, deleted_at, dog:dogs(owner_id, owner:people!dogs_owner_id_fkey(id, email)))'
+      'id, show:shows(id, name, start_date, end_date, club_id, cc_secretary_on_exhibitor_emails, secretary_email, clubs(authorized_at)), entries(id, deleted_at, dog:dogs(owner_id, owner:people!dogs_owner_id_fkey(id, email)))'
     )
     .eq('id', args.data.registrationId)
     .maybeSingle()) as SupabaseQueryResult<RegistrationRow>;
@@ -122,6 +124,7 @@ export async function assertSendEmailAuthorization(args: {
     forbidden: 'Forbidden: show official role required',
     checkFailed: 'Failed to verify email authorization',
   });
+  assertClubApproved(show.clubs);
 
   // MYK9-2506: every listed entry names its entryId, and the list is not empty. A request
   // without ids comes from a tab opened before this change; its body may describe entries the

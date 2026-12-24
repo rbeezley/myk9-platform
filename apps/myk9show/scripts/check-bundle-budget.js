@@ -125,7 +125,7 @@ export function readPrecacheAllowances(dir = PRECACHE_ALLOWANCE_DIR) {
 const ALLOWANCES = readPrecacheAllowances();
 
 export const BUDGETS = {
-  initialJsKb: 1030, // entry + eager (modulepreload) vendor chunks; MYK9-2584 measured 938.5 (was 1180.7) with the database client out of the landing page
+  initialJsKb: 820, // entry + eager (modulepreload) vendor chunks; MYK9-3455 measured 742 (was 938.9) with react-dom/server out of the React chunk
   initialCssKb: 325, // stylesheets linked from index.html
   maxChunkKb: 1345, // ceiling for any single JS chunk (today react-pdf, 1222.8 KB; router 1109.6 KB)
   // The router file holds the signed-in shell every signed-in page loads. It has its own ceiling,
@@ -194,6 +194,20 @@ export const BUDGETS = {
 export const ENV_MISSING_MARKER = 'Missing environment variable: VITE_';
 
 /**
+ * React's HTML renderer (`react-dom/server`, about 200 KB) keeps this export name in a built file.
+ * Only reports, labels, the setup sheet and the packets use it, so no file every visitor loads at
+ * startup, the signed-in shell, or anything either statically imports may carry it (MYK9-3455;
+ * vite-plugins/chunkLayout.ts).
+ */
+export const SERVER_RENDER_MARKER = 'renderToStaticMarkup';
+
+/**
+ * The signed-in shell: the files every visit downloads that index.html does not name. Both are
+ * named by vite-plugins/chunkLayout.ts; the route table imports the router, not the reverse.
+ */
+export const SHELL_CHUNKS = ['router', 'route-table'];
+
+/**
  * Chunks the service worker does NOT download on a first visit (MYK9-2585): the site-admin pages.
  * They are in its manifest, but `splitManifest` in sw-custom.ts keeps them out of the precache; a
  * `CacheFirst` route stores them the first time a page loads them. Site admins work online, so a
@@ -259,7 +273,9 @@ export const PDF_CHUNK_POLICY = {
     /^[A-Za-z]+EntryBlankDocument$/, // loaded by EntryBlankDownloadControl on click
     /^pdfFonts$/, // font registration the entry-blank documents import
     /^PageMatchedEntryBlank$/, // shared by the Poster and Magazine entry-blank documents
+    /^parkArt$/, // Field Guide drawings, shared by its entry blank and premium cover (both lazy)
     /^MonogramPdfParts$/, // Monogram mark: its entry blank and the premium chunks, all lazy
+    /^HeritagePdfParts$/, // Heritage crest: its entry blank and the premium chunks, all lazy
     /^publishExperience$/, // premium publish (MYK9-844), dynamic
     /^PremiumPdfDownloadLink$/, // premium editor PDF buttons, React.lazy
     /^(AKC|UKC)PremiumTemplate$/, // templates shared by the two premium chunks above
@@ -379,6 +395,25 @@ export function evaluatePdfChunkImports(edges, policy = PDF_CHUNK_POLICY) {
 }
 
 /**
+ * Pure: `roots` plus every chunk they statically import, however far down. This is what the
+ * browser downloads to run them, including shared chunks index.html never names.
+ */
+export function staticImportClosure(roots, chunks) {
+  const reached = new Set(roots);
+  // A Set visits entries added while iterating, so this walks the whole graph.
+  for (const file of reached) {
+    const source = chunks.find(chunk => chunk.file === file)?.source;
+    if (source === undefined) continue;
+    for (const chunk of chunks) {
+      if (!reached.has(chunk.file) && staticImportOf(chunk.file).test(source)) {
+        reached.add(chunk.file);
+      }
+    }
+  }
+  return [...reached];
+}
+
+/**
  * Extract the precached URLs from the (minified) service worker source. Workbox
  * injects the manifest as JSON-style `"url":"<path>"` pairs; any `?__WB_REVISION__`
  * query is dropped so the path maps back onto a file in dist. Pure.
@@ -458,7 +493,22 @@ export function collectBundleStats(distDir) {
   const builtNames = new Set(scriptChunks.map(chunk => chunkName(chunk.file)));
   const onDemandMissing = ON_DEMAND_CHUNKS.filter(name => !builtNames.has(name));
 
+  const routerChunk = allChunks.find(c => /(^|[\\/])router-[^\\/]*\.js$/.test(c.file)) ?? null;
+  const shellFiles = SHELL_CHUNKS.map(name => ({
+    name,
+    file: scriptChunks.find(chunk => path.basename(chunk.file).startsWith(`${name}-`))?.file,
+  }));
+  const startupFiles = staticImportClosure(
+    [...initialJs, ...shellFiles.flatMap(shell => shell.file ?? [])],
+    scriptChunks
+  );
+
   return {
+    shellChunksMissing: shellFiles.filter(shell => !shell.file).map(shell => shell.name),
+    serverRenderStartupFiles: scriptChunks
+      .filter(chunk => startupFiles.includes(chunk.file))
+      .filter(chunk => chunk.source.includes(SERVER_RENDER_MARKER))
+      .map(chunk => chunk.file),
     builtWithoutEnvironmentFiles: scriptChunks
       .filter(chunk => chunk.source.includes(ENV_MISSING_MARKER))
       .map(chunk => chunk.file),
@@ -472,7 +522,7 @@ export function collectBundleStats(distDir) {
     initialJsFiles: initialJs.map(f => ({ file: f, kb: sizeKb(f) })),
     initialCssFiles: initialCss.map(f => ({ file: f, kb: sizeKb(f) })),
     largestChunk: allChunks[0] ?? { file: '(none)', kb: 0 },
-    routerChunk: allChunks.find(c => /(^|[\\/])router-[^\\/]*\.js$/.test(c.file)) ?? null,
+    routerChunk,
     chunkCount: allChunks.length,
   };
 }
@@ -523,6 +573,24 @@ export function evaluateBudgets(stats, budgets = BUDGETS) {
       metric: `Router chunk (${stats.routerChunk.file})`,
       actual: stats.routerChunk.kb,
       budget: budgets.routerChunkKb,
+    });
+  }
+  for (const name of stats.shellChunksMissing ?? []) {
+    violations.push({
+      metric: 'Shell chunk not found',
+      actual: 0,
+      budget: 1,
+      file: name,
+      message: `No built chunk is named ${name}, so the startup rules cannot see what it imports. Update SHELL_CHUNKS with vite-plugins/chunkLayout.ts.`,
+    });
+  }
+  for (const file of stats.serverRenderStartupFiles ?? []) {
+    violations.push({
+      metric: 'HTML renderer in a startup file',
+      actual: 1,
+      budget: 0,
+      file,
+      message: `${file} carries react-dom/server, which only reports and printing need. Keep it out of the vendor rule in vite-plugins/chunkLayout.ts and import it only from pages that load on demand.`,
     });
   }
   violations.push(...evaluatePdfChunkImports(stats.pdfStaticImports ?? []));

@@ -66,6 +66,7 @@ function makeShow(overrides: Partial<Show> = {}): Show {
     location: 'Live Oak Civic Center, San Antonio, TX',
     preEntryFee: '25',
     dayOfShowFee: '22',
+    acceptsDayOfEntries: true,
     ...overrides,
   } as unknown as Show;
 }
@@ -155,7 +156,7 @@ describe('usePosterLandingData', () => {
   });
 
   it('emits a fees row for pre-entry and additional fees with mocked sub-lines', () => {
-    const show = makeShow({ preEntryFee: '25', dayOfShowFee: '22' });
+    const show = makeShow({ preEntryFee: '25', dayOfShowFee: '22', acceptsDayOfEntries: true });
     const { result } = renderHook(() => usePosterLandingData(show, null, []));
     expect(result.current.fees).toEqual([
       { label: 'First entry', amount: '$25.00', sub: 'per dog, per class' },
@@ -235,7 +236,12 @@ describe('usePosterLandingData — the price a new entry pays today', () => {
   const feeToday = (now: string, overrides: Partial<Show> = {}) => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(now));
-    const show = makeShow({ preEntryFee: '30', dayOfShowFee: '35', ...overrides });
+    const show = makeShow({
+      preEntryFee: '30',
+      dayOfShowFee: '35',
+      acceptsDayOfEntries: true,
+      ...overrides,
+    });
     return renderHook(() => usePosterLandingData(show, null, [])).result.current.feeToday;
   };
 

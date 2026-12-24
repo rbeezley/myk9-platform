@@ -28,7 +28,8 @@
 import { myShowsUrl } from '../_shared/exhibitorEmailDetails.ts';
 import { showPublicFacts } from '../_shared/showPublicFacts.ts';
 import { entryOwnerId } from '../_shared/exhibitorRecipient.ts';
-import type { HeritageEmailData, RunRow } from './heritage-email.ts';
+import type { HeritageEmailData } from './heritage-email.ts';
+import type { ConfirmationEmailRunRow } from './confirmation-email-shared.ts';
 import { registryEmailLanguage, type RegistryEmailLanguage } from './registryLanguage.ts';
 import { buildTrialLabelMap } from './trialLabel.ts';
 import { formatEntryFee } from './entryFee.ts';
@@ -65,6 +66,7 @@ export interface ConfirmationTrial {
 }
 
 interface ConfirmationClub {
+  authorized_at?: string | null;
   name: string | null;
   logo_url?: string | null;
   accent_color?: string | null;
@@ -340,7 +342,7 @@ export function buildConfirmationEmailData(args: {
       'Class';
     const startTime = args.includeStartTimes ? trial?.planned_start_time?.trim() : '';
     const day = formatTrialDay(trial?.date ?? null);
-    const run: RunRow = {
+    const run: ConfirmationEmailRunRow = {
       numeral: (entry.trial_id && numerals.get(entry.trial_id)) || 'Trial',
       dayLabel: startTime ? `${day} · ${startTime}` : day,
       classLabel: severalDogs ? `${dogLabel(entry)}: ${classLabel}` : classLabel,
@@ -393,7 +395,6 @@ export function buildConfirmationEmailData(args: {
     trialChairName: null,
     trialChairTitle: null,
     memberClubLanguage: registry.memberClubLanguage,
-    registryShortName: registry.shortName,
     secretaryNote: show.confirmation_message,
   };
 }

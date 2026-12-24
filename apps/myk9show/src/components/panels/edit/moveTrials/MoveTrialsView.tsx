@@ -65,28 +65,31 @@ export const MoveTrialsView: React.FC<{ move: MoveTrials }> = ({ move }) => {
     const newFirst = formatTrialDate(addDays(first, moved.delta_days));
     const newLast = formatTrialDate(addDays(last, moved.delta_days));
     return (
-      <div role="status" className="space-y-2 rounded-lg border-2 border-green-700 p-4">
-        <h3 className="text-xl font-semibold">Moved {moved.trials.length} trials</h3>
-        <p>
-          The show now runs {newFirst === newLast ? `on ${newFirst}` : `${newFirst} to ${newLast}`}.{' '}
-          {moved.entriesMoved ? 'Entry dates moved too.' : 'Entry dates did not change.'}
-          {moved.email_count > 0 && ' Exhibitors will be emailed.'}
-        </p>
+      <div className="p-6">
+        <div role="status" className="space-y-2 rounded-lg border-2 border-green-700 p-4">
+          <h3 className="text-xl font-semibold">Moved {moved.trials.length} trials</h3>
+          <p>
+            The show now runs{' '}
+            {newFirst === newLast ? `on ${newFirst}` : `${newFirst} to ${newLast}`}.{' '}
+            {moved.entriesMoved ? 'Entry dates moved too.' : 'Entry dates did not change.'}
+            {moved.email_count > 0 && ' Exhibitors will be emailed.'}
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-6">
       <h3 className="text-xl font-semibold">Move all trials</h3>
-      <div className="space-y-2">
+      <div className="flex flex-col items-start gap-2">
         <Label htmlFor="move-trials-day">New first day</Label>
         <DateTimePicker
           id="move-trials-day"
           value={move.day}
           onChange={move.setDay}
           placeholder="Pick the new first day"
-          className="h-11 sm:max-w-xs"
+          className="h-11 w-full sm:max-w-xs"
           // The calendar compares whole days; the server has the last word on "past".
           minDate={startOfDay(new Date())}
           disabled={move.isMoving}
@@ -166,9 +169,14 @@ export const MoveTrialsView: React.FC<{ move: MoveTrials }> = ({ move }) => {
         </div>
       )}
 
-      {preview?.blockers.map(blocker => (
-        <NoticeBox key={blocker.code} notice={blockerNotice(blocker, preview)} tone="stop" />
-      ))}
+      {move.blockerContext &&
+        move.blockers.map(blocker => (
+          <NoticeBox
+            key={blocker.code}
+            notice={blockerNotice(blocker, move.blockerContext!)}
+            tone="stop"
+          />
+        ))}
       {preview?.warnings.map(warning => (
         <NoticeBox key={warning.code} notice={warningNotice(warning)} tone="warn" />
       ))}

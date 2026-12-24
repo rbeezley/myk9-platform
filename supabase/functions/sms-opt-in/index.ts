@@ -29,6 +29,7 @@ handle<SmsOptInRequest>(
 
     return handleSmsOptIn(body, {
       authUserId: user.id,
+      isAnonymous: user.is_anonymous === true,
       createWriteToken: () => crypto.randomUUID(),
       now: () => new Date(),
       provider,

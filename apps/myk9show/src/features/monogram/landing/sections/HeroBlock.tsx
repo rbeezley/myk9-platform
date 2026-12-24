@@ -4,6 +4,7 @@ import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 import { buildDateBlock } from '@/features/_shared/landing/dateBlock';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
+import type { HeroFee } from '@/features/_shared/landing/heroFacts';
 import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import {
@@ -16,14 +17,6 @@ import { buildVenueMapsUrls } from '@/utils/venueMaps';
 import { MonogramGoldRule } from '../../components/MonogramGoldRule';
 import { formatDateInTimezone } from '../utils/dateFormat';
 
-export interface MonogramHeroFee {
-  amount: string;
-  /** The day-of price, when it differs. */
-  dayOf?: string | null;
-  /** Some classes carry their own price. */
-  classesDiffer?: boolean;
-}
-
 interface HeroBlockProps {
   monogramLetters: string;
   /** With a club logo the drawn initials are left out, watermark included. */
@@ -35,7 +28,7 @@ interface HeroBlockProps {
   entryCloseDate: string | null;
   entryWindow?: LandingEntryWindow | undefined;
   entryLimit: number | null;
-  fee?: MonogramHeroFee | null | undefined;
+  fee?: HeroFee | null | undefined;
   /** "Tulsa, OK" or the typed address's first line, set large. */
   venue?: string | null | undefined;
   venueDetail?: string[] | undefined;

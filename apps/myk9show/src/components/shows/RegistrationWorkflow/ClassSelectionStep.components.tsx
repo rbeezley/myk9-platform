@@ -1,6 +1,5 @@
 import React from 'react';
 import { ChevronRight, Info, CheckCircle2, AlertCircle } from 'lucide-react';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { TabsTrigger } from '@/components/ui/tabs';
@@ -9,6 +8,8 @@ import { formatWeekdayLongMonthDay } from '@/lib/format/dates';
 import type { Dog } from '@/types/dog-types';
 import { formatTrialTypeLabel } from '@/types/template.types';
 import type { LevelInfo } from './ClassSelectionStep.types';
+import { ClassRow } from './ClassSelectionStep.row';
+import type { JudgePlacement } from '@/features/_shared/judgePlacement';
 import { RegistrationFixAction } from './OwnerAddressFix';
 
 // ─── Dog Tab Trigger ───────────────────────────────────────────────────────────
@@ -98,6 +99,10 @@ interface TrialSectionProps {
   trialDate?: string | null | undefined;
   trialType?: string | undefined;
   selectedCount: number;
+  /** MYK9-3430: one judge for every class, shown open or closed. */
+  judgeLine?: string | null | undefined;
+  /** MYK9-3430: the judges' names, shown while the trial is closed. */
+  judgeSummary?: string | null | undefined;
   isExpanded: boolean;
   onToggle: () => void;
   /** MYK9-3092: the copy buttons, shown under the header when the section is open. */
@@ -110,6 +115,8 @@ export const TrialSection: React.FC<TrialSectionProps> = ({
   trialDate,
   trialType,
   selectedCount,
+  judgeLine = null,
+  judgeSummary = null,
   isExpanded,
   onToggle,
   actions,
@@ -121,6 +128,7 @@ export const TrialSection: React.FC<TrialSectionProps> = ({
   // and a three-day show read the same way and the label cannot drift from the
   // row it describes when a secretary adds another day (MYK9-564).
   const dayLabel = formatWeekdayLongMonthDay(trialDate);
+  const judges = judgeLine ?? (isExpanded ? null : judgeSummary);
 
   return (
     <div className="mb-4">
@@ -151,6 +159,9 @@ export const TrialSection: React.FC<TrialSectionProps> = ({
                 </Badge>
               )}
             </div>
+            {judges && (
+              <span className="block break-words text-sm text-muted-foreground">{judges}</span>
+            )}
           </div>
         </div>
         <span
@@ -175,6 +186,8 @@ interface ElementCardProps {
   levels: LevelInfo[];
   fee: number;
   isSingleClass: boolean;
+  /** MYK9-3430: where this trial's judges are named. */
+  judges?: JudgePlacement | undefined;
   /**
    * The dog these checkboxes enter. Named in every checkbox so a screen-reader
    * user hears which dog and which class, not just "Select Novice" (MYK9-1181).
@@ -200,6 +213,7 @@ export const ElementCard: React.FC<ElementCardProps> = ({
   levels,
   fee,
   isSingleClass,
+  judges,
   dogName,
   cartBlockedReason = null,
   onToggle,
@@ -212,12 +226,16 @@ export const ElementCard: React.FC<ElementCardProps> = ({
     level => level.isRegistrationBlocked && level.registrationGuidance
   );
 
+  const elementJudge = judges?.elementLines.get(element);
+
   return (
     <div className="myk9-element-card">
+      {elementJudge && <p className="myk9-element-judge">{elementJudge}</p>}
       {rows.map(cls => (
         <ClassRow
           key={cls.classId}
           classId={cls.classId}
+          judge={judges?.classes.get(cls.classId)}
           namePrefix={
             cls.isAlreadyEntered ? `${dogName} is already entered in` : `Enter ${dogName} in`
           }
@@ -256,174 +274,6 @@ export const ElementCard: React.FC<ElementCardProps> = ({
     </div>
   );
 };
-
-// ─── Waitlist Badge ─────────────────────────────────────────────────────────────
-
-interface WaitlistBadgeProps {
-  waitlistCount?: number | undefined;
-}
-
-const WaitlistBadge: React.FC<WaitlistBadgeProps> = ({ waitlistCount }) => (
-  <Badge variant="secondary" className="text-xs h-5 px-1.5">
-    Full: join waitlist
-    {waitlistCount !== undefined && waitlistCount > 0 && (
-      <span className="ml-1 text-muted-foreground">({waitlistCount} waiting)</span>
-    )}
-  </Badge>
-);
-
-// ─── Class Row ──────────────────────────────────────────────────────────────────
-
-interface ClassRowProps {
-  classId: string;
-  /** Screen-reader-only words that precede the class: dog and action. */
-  namePrefix: string;
-  element: string;
-  displayLabel: string;
-  isSelected: boolean;
-  isAlreadyEntered: boolean;
-  isFull?: boolean | undefined;
-  waitlistCount?: number | undefined;
-  allowsWaitlist?: boolean | undefined;
-  isAvailabilityUnknown?: boolean | undefined;
-  isRegistrationBlocked?: boolean | undefined;
-  registrationGuidance?: string | null | undefined;
-  isClassClosed?: boolean | undefined;
-  classClosedReason?: string | null | undefined;
-  fullReason?: string | null | undefined;
-  fee: number;
-  cartBlockedReason?: string | null | undefined;
-  onToggle: (classId: string) => void;
-}
-
-const ClassRow: React.FC<ClassRowProps> = ({
-  classId,
-  namePrefix,
-  element,
-  displayLabel,
-  isSelected,
-  isAlreadyEntered,
-  isFull,
-  waitlistCount,
-  allowsWaitlist = true,
-  isAvailabilityUnknown = false,
-  isRegistrationBlocked,
-  registrationGuidance,
-  isClassClosed = false,
-  classClosedReason,
-  fullReason,
-  fee,
-  cartBlockedReason = null,
-  onToggle,
-}) => {
-  const isCartPending = Boolean(cartBlockedReason);
-  const isChecked = isSelected || isAlreadyEntered;
-  const descriptionId = `chip-reason-${classId}`;
-  // Hidden from the checkbox's NAME and read as its description, so the name stays
-  // "Enter <dog> in <element> <level>".
-  const feeId = `chip-fee-${classId}`;
-  // A started class outranks a full one: it takes nothing at all, so offering a
-  // waitlist or another day would be wrong, not merely redundant.
-  // A blocked cart outranks both: nothing here is actionable while the cart is
-  // unavailable, and saying WHY beats a chip that silently refuses.
-  const description = cartBlockedReason
-    ? cartBlockedReason
-    : isClassClosed
-      ? classClosedReason
-      : isFull && !isAlreadyEntered
-        ? fullReason
-        : null;
-
-  return (
-    <div className="myk9-class-row">
-      <label
-        className={cn(
-          'myk9-level-chip',
-          isAlreadyEntered && 'myk9-level-chip-entered',
-          isSelected && !isAlreadyEntered && 'myk9-level-chip-selected'
-        )}
-      >
-        <Checkbox
-          id={`chip-${classId}`}
-          checked={isChecked}
-          disabled={
-            isCartPending ||
-            isAlreadyEntered ||
-            // The same holds for a registration or owner-address block that
-            // appeared after the class went in (MYK9-1010, Codex round 2).
-            (isRegistrationBlocked && !isSelected) ||
-            // A closed class that is ALREADY SELECTED stays operable, so the
-            // exhibitor can uncheck it. Disabling it strands a stale cart line:
-            // the class started after it went in, Payment now refuses the whole
-            // submission, and the one control that would fix it is greyed out.
-            (isClassClosed && !isSelected) ||
-            // Same for a class that filled after it went in.
-            (isFull && allowsWaitlist === false && !isSelected)
-          }
-          aria-describedby={description ? `${feeId} ${descriptionId}` : feeId}
-          onCheckedChange={() =>
-            !isCartPending &&
-            !isAlreadyEntered &&
-            (!isClassClosed || isSelected) &&
-            onToggle(classId)
-          }
-          className="h-6 w-6 shrink-0"
-        />
-        {/* The wrapping <label> is the checkbox's single naming source. Do NOT add
-            an aria-label here too — it stacks with the label text and doubles the
-            accessible name (e.g. "Select Advanced Select Advanced"). */}
-        <span className="sr-only">{namePrefix}</span>{' '}
-        <span className="min-w-0 flex-1 break-words text-base">
-          <span className="font-semibold">{element}</span>{' '}
-          {displayLabel && <span>{displayLabel}</span>}
-        </span>
-        <span id={feeId} aria-hidden="true" className="whitespace-nowrap text-sm">
-          ${fee}
-        </span>
-      </label>
-      <div className="myk9-class-row-status">
-        {description && (
-          <span id={descriptionId} className="basis-full text-sm text-muted-foreground">
-            {description}
-          </span>
-        )}
-        {isAvailabilityUnknown && !isClassClosed && !isAlreadyEntered && (
-          <AvailabilityUnknownBadge />
-        )}
-        {isFull && allowsWaitlist && !isClassClosed && !isAlreadyEntered && (
-          <WaitlistBadge waitlistCount={waitlistCount} />
-        )}
-        {isFull && !allowsWaitlist && !isClassClosed && !isAlreadyEntered && (
-          <Badge variant="destructive" className="h-5 text-xs">
-            Full
-          </Badge>
-        )}
-        {isAlreadyEntered && (
-          <Badge variant="secondary" className="h-5 gap-1 text-xs text-success">
-            <CheckCircle2 className="h-3 w-3" />
-            Already entered
-          </Badge>
-        )}
-        {isSelected && !isAlreadyEntered && (
-          <Badge variant="outline" className="h-5 text-xs text-foreground">
-            {isFull && allowsWaitlist && !isClassClosed
-              ? 'On your waitlist request'
-              : 'In your entry'}
-          </Badge>
-        )}
-        {registrationGuidance && (
-          <span className="basis-full text-sm text-muted-foreground">{registrationGuidance}</span>
-        )}
-      </div>
-    </div>
-  );
-};
-
-const AvailabilityUnknownBadge: React.FC = () => (
-  <Badge variant="outline" className="h-5 text-xs text-muted-foreground">
-    Availability unknown
-  </Badge>
-);
 
 // ─── Empty States ──────────────────────────────────────────────────────────────
 

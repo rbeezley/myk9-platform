@@ -8,11 +8,13 @@ export function RunningHeader({
   facts,
   tokens,
   band,
+  ruleWidth = 2,
 }: {
   facts: PremiumFacts;
   tokens: StyleTokens;
   /** A solid band (Poster) rather than a ruled line (Magazine). */
   band?: boolean;
+  ruleWidth?: number;
 }) {
   const color = band ? tokens.surfaceColor : tokens.accentColor;
   const textStyle = { fontFamily: tokens.displayFont, fontSize: 9, color };
@@ -25,7 +27,11 @@ export function RunningHeader({
         marginBottom: 20,
         ...(band
           ? { backgroundColor: tokens.secondaryColor, paddingHorizontal: 10, paddingVertical: 7 }
-          : { borderBottomWidth: 2, borderBottomColor: tokens.accentColor, paddingBottom: 6 }),
+          : {
+              borderBottomWidth: ruleWidth,
+              borderBottomColor: tokens.accentColor,
+              paddingBottom: 6,
+            }),
       }}
     >
       <Text style={{ ...textStyle, flex: 1 }}>{facts.showName}</Text>
@@ -41,11 +47,18 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
     { label: 'Pre-entry fee', amount: preEntry },
     ...(dayOf !== null ? [{ label: 'Day-of fee', amount: dayOf }] : []),
   ];
-  // MYK9-3400: Monogram rules its boxes above and below only.
+  // MYK9-3400/3401: Monogram, Heritage and Gazette rule their boxes above and below only.
   const monogram = facts.style === 'monogram';
+  // Gazette (MYK9-3402) labels and rules them as Heritage does.
+  const heritage = facts.style === 'heritage' || facts.style === 'gazette';
+  const labelColor = monogram
+    ? tokens.secondaryColor
+    : heritage
+      ? (tokens.accentDeep ?? tokens.secondaryColor)
+      : tokens.accentColor;
   const box = {
     flex: 1,
-    ...(monogram ? { borderTopWidth: 1, borderBottomWidth: 1 } : { borderWidth: 1 }),
+    ...(monogram || heritage ? { borderTopWidth: 1, borderBottomWidth: 1 } : { borderWidth: 1 }),
     borderColor: tokens.secondaryColor,
     padding: 8,
     alignItems: 'center' as const,
@@ -53,7 +66,7 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
   const label = {
     fontSize: 8,
     fontWeight: 700 as const,
-    color: monogram ? tokens.secondaryColor : tokens.accentColor,
+    color: labelColor,
   };
   return (
     <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }} wrap={false}>

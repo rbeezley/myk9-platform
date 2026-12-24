@@ -215,6 +215,8 @@ export interface MyEntry {
   isShowUnreadable?: boolean | undefined;
   /** True when the show cascade tombstoned this entry; displayed as cancelled. */
   isShowCancelled?: boolean | undefined;
+  /** Back in draft (MYK9-3434): readable to this entrant, but not open to add entries. */
+  isShowHidden?: boolean | undefined;
   /** The secretary closed the show out (`shows.status = 'completed'`, MYK9-778). */
   isShowClosedOut?: boolean | undefined;
   /** Absent when the show is unreadable; never a stand-in such as today. */

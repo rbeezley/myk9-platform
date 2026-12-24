@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { drawWindowRefusalMessage } from '@/features/_shared/drawWindowMinimum';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { drawStateKey } from './drawState';
 import { useUpdateShowMutation } from '@/hooks/queries/useShowsDatabase';
 import {
   showPublishBlockersQueryKey,
@@ -110,7 +112,19 @@ export function useShowStatusChange({
       }
     : undefined;
 
+  // Hiding is always asked about first: this device cannot say that nobody has entered
+  // (MYK9-3434).
+  const [confirmingHide, setConfirmingHide] = useState(false);
+
   async function handleTransition(next: string) {
+    if (next === 'draft') {
+      setConfirmingHide(true);
+      return;
+    }
+    await applyTransition(next);
+  }
+
+  async function applyTransition(next: string) {
     // Already-published shows are unaffected (the gate only fires on a transition INTO
     // 'published' from a different status; this pill can publish only from draft, upcoming, or
     // in_progress, per MYK9-579 round 6). Nothing here predicts the gate: the show's "Before you
@@ -142,10 +156,12 @@ export function useShowStatusChange({
 
     try {
       await mutateAsync({ id: showId, updates: { status: next } });
+      // MYK9-3423: only a published show is reminded about its draw.
+      void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
       toast.success(
         next === 'published'
           ? 'Show published. Exhibitors can now see it.'
-          : 'Show moved to draft. Exhibitors can no longer see it.'
+          : 'Show moved to draft. It has left Find Shows.'
       );
     } catch (error) {
       // Backstop: the client-side checks above already cover the common
@@ -186,6 +202,14 @@ export function useShowStatusChange({
     blockers,
     isPending,
     handleTransition,
+    hideConfirm: {
+      open: confirmingHide,
+      onCancel: () => setConfirmingHide(false),
+      onConfirm: () => {
+        setConfirmingHide(false);
+        void applyTransition('draft');
+      },
+    },
     refreshBlockers: () =>
       void queryClient.invalidateQueries({ queryKey: showPublishBlockersQueryKey(showId) }),
   };

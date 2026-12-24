@@ -1,9 +1,10 @@
-// Numbered §00–§07 sections, each rendering its data as dense rows. Sections
-// hide entirely when their data is empty. No multi-column at the body level —
-// long sections flow vertically and react-pdf paginates.
+// MYK9-3399: the park-guide inside pages, headed like the public Field Guide page. Sections hide
+// when their data is empty; long ones flow and react-pdf paginates.
+import { Fragment, type ReactNode } from 'react';
+import { Page, Text, View } from '@react-pdf/renderer';
 import { JudgeGridTable } from '../JudgeGridTable';
 import { judgeBlockText } from './judgeLine';
-import { Page, Text, View } from '@react-pdf/renderer';
+import { FeeBoxes, RunningHeader } from './inside';
 import type { GeneratedPremium } from '../../../../types/premium-types';
 import type { StyleTokens } from '../pdfStyles';
 import { PdfFooter } from '../PdfFooter';
@@ -14,102 +15,129 @@ interface Props {
   tokens: StyleTokens;
 }
 
+/** Past this many characters a pair of blocks is stacked, so neither is cut at a page edge. */
+const SIDE_BY_SIDE_LIMIT = 500;
+
+type Block = { title: string; text: string } | null;
+
+const lines = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join('\n');
+const inline = (...parts: (string | null | undefined | false)[]) =>
+  parts.filter(Boolean).join(' · ');
+
 export function FieldGuideBody({ data, tokens }: Props) {
   const f = buildPremiumFacts(data);
   const { secretary, chair, trials } = f;
-  const monoFont = tokens.monoFont ?? 'IBM Plex Mono';
-
-  const rowStyle = {
-    flexDirection: 'row' as const,
-    paddingVertical: 2,
-  };
-  const labelStyle = {
-    fontFamily: monoFont,
-    fontSize: 8,
+  const heading = {
+    fontFamily: tokens.displayFont,
+    fontWeight: 800 as const,
+    fontSize: 14,
     color: tokens.secondaryColor,
-    width: 90,
-    textTransform: 'uppercase' as const,
-    letterSpacing: 1,
+    borderBottomWidth: 1.5,
+    borderBottomColor: tokens.secondaryColor,
+    paddingBottom: 3,
+    marginBottom: 7,
   };
-  // flex:1 is correct only inside rowStyle (flexDirection:'row') cells where it
-  // takes remaining horizontal space. In column contexts (standalone paragraphs)
-  // flex:1 makes @react-pdf compute height as 0, causing sections to overlap.
-  const valueStyle = {
-    fontFamily: tokens.bodyFont,
-    fontSize: 9,
-    color: tokens.textColor,
-    flex: 1,
-    lineHeight: 1.4,
-  };
-  const bodyStyle = {
-    fontFamily: tokens.bodyFont,
-    fontSize: 9,
-    color: tokens.textColor,
-    lineHeight: 1.4,
-  };
-  const blockStyle = { marginBottom: 14 };
+  // react-pdf measures lineHeight against the element's own size, so the size is named here.
+  const body = { fontSize: tokens.bodyFontSize, lineHeight: 1.45, marginBottom: 3 };
+  const label = { fontSize: 9, fontWeight: 700 as const, color: tokens.accentColor };
+  const section = { marginBottom: 16 };
+  const hairline = { borderBottomWidth: 0.75, borderBottomColor: tokens.secondaryColor };
 
-  const hasOverview = Boolean(f.trialInformation.trim());
-  const hasOfficials = Boolean(
-    chair || secretary.name || f.officers.length > 0 || f.committee.length > 0
-  );
-  const hasJudges = trials.some(t => t.judges.length > 0);
-  const hasClasses = trials.length > 0;
-  const hasEntry = Boolean(
-    f.entry.opens ||
-    f.entry.closes ||
-    f.entry.dayOfEntries ||
-    f.entry.drawPeriod ||
-    f.fees.preEntry ||
-    f.fees.dayOf ||
-    f.recordingFee ||
-    f.entryLimit ||
-    f.classChanges ||
-    f.showTerms.length > 0 ||
-    f.withdrawalPolicy ||
-    f.scoutingStatement
-  );
-  const hasSchedule = Boolean(f.showHours.trim());
-  const hasLocation = Boolean(
-    f.venue || f.accommodations.length > 0 || f.vetClinic || f.venueExtras.length > 0
-  );
-  const hasNotices = Boolean(f.additionalNotes || f.hospitalityNotes || f.awardsDescription);
+  // A block that may split is a run of page-level siblings, as in PosterBody: react-pdf honors
+  // minPresenceAhead only there, and lays text over the margin when a container splits (MYK9-3125).
+  const block = (title: string, children: ReactNode, wrap = false) =>
+    wrap ? (
+      <>
+        <View wrap={false} minPresenceAhead={110}>
+          <Text style={heading}>{title}</Text>
+        </View>
+        {children}
+        <View style={{ height: section.marginBottom }} />
+      </>
+    ) : (
+      <View style={section} wrap={false}>
+        <Text style={heading}>{title}</Text>
+        {children}
+      </View>
+    );
+  const text = (value: string) => <Text style={body}>{value}</Text>;
+  // Short prose stays with its heading; only long prose may split across pages.
+  const prose = (title: string, value: string) =>
+    block(title, text(value), value.length >= SIDE_BY_SIDE_LIMIT);
 
-  const renderHeader = (num: string, title: string) => (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'baseline',
-        marginBottom: 6,
-        borderBottomWidth: 0.5,
-        borderBottomColor: tokens.accentColor,
-        paddingBottom: 3,
-      }}
-    >
-      <Text
-        style={{
-          fontFamily: monoFont,
-          fontSize: 11,
-          color: tokens.accentColor,
-          marginRight: 8,
-        }}
-      >
-        {num}
-      </Text>
-      <Text
-        style={{
-          fontFamily: tokens.bodyFont,
-          fontSize: 11,
-          fontWeight: 700,
-          textTransform: 'uppercase',
-          letterSpacing: 1,
-          color: tokens.textColor,
-        }}
-      >
-        {title}
-      </Text>
-    </View>
-  );
+  const pair = (left: Block, right: Block) => {
+    const present = [left, right].filter((item): item is NonNullable<Block> => !!item);
+    if (present.length === 0) return null;
+    const short = present.every(item => item.text.length < SIDE_BY_SIDE_LIMIT);
+    if (!short) {
+      return present.map(item => (
+        <Fragment key={item.title}>{prose(item.title, item.text)}</Fragment>
+      ));
+    }
+    return (
+      <View style={{ flexDirection: 'row', gap: 20 }} wrap={false}>
+        {[left, right].map((item, i) => (
+          <View key={i} style={{ flex: 1 }}>
+            {item && block(item.title, text(item.text))}
+          </View>
+        ))}
+      </View>
+    );
+  };
+
+  const secretaryBlock: Block = secretary.name
+    ? {
+        title: 'Trial Secretary',
+        text: lines(
+          secretary.name,
+          inline(secretary.email, secretary.phone),
+          secretary.mailingAddress
+        ),
+      }
+    : null;
+  const chairBlock: Block = chair
+    ? {
+        title: 'Trial Chairman',
+        text: lines(chair.name, inline(chair.email, chair.phone), chair.mailingAddress),
+      }
+    : null;
+  const hoursBlock: Block = f.showHours.trim() ? { title: 'Show Hours', text: f.showHours } : null;
+  const hospitalityBlock: Block = f.hospitalityNotes
+    ? { title: 'Hospitality', text: f.hospitalityNotes }
+    : null;
+  const vetBlock: Block = f.vetClinic
+    ? {
+        title: 'Veterinary Services',
+        text: lines(f.vetClinic.name, f.vetClinic.address, f.vetClinic.phone),
+      }
+    : null;
+  const stayBlock: Block = f.accommodations.length
+    ? {
+        title: 'Accommodations',
+        text: f.accommodations.map(a => inline(a.name, a.address, a.phone)).join('\n'),
+      }
+    : null;
+
+  const entryRows: [string, string | null | undefined][] = [
+    ['Day-of entries', f.entry.dayOfEntries],
+    ['Random draw', f.entry.drawPeriod],
+    ['Recording fee', f.recordingFee],
+    ['Entry limit', f.entryLimit],
+    ['Class changes', f.classChanges],
+    ...[...f.showTerms, f.withdrawalPolicy, f.scoutingStatement].flatMap(term =>
+      term ? [[term.label, term.text] as [string, string]] : []
+    ),
+  ];
+  const entryWindow: [string, ReactNode][] = [];
+  if (f.entry.opens) entryWindow.push(['Entries open', f.entry.opens]);
+  if (f.entry.closes) entryWindow.push(['Entries close', f.entry.closes]);
+  // INTENT: online entry through myK9Show is the primary method, named beside the dates.
+  entryWindow.push([
+    'Entry method',
+    <Text key="method" style={{ fontWeight: 700 }}>
+      Online entries via myK9Show
+    </Text>,
+  ]);
 
   return (
     <Page
@@ -118,263 +146,161 @@ export function FieldGuideBody({ data, tokens }: Props) {
         backgroundColor: tokens.surfaceColor,
         padding: tokens.pagePadding,
         fontFamily: tokens.bodyFont,
-        fontSize: 9,
+        fontSize: tokens.bodyFontSize,
         color: tokens.textColor,
       }}
     >
       <PdfFooter style={data.style} color={tokens.secondaryColor} />
-      {hasOverview && (
-        <View style={blockStyle} wrap={false}>
-          {renderHeader('§00', 'Overview')}
-          <Text style={bodyStyle}>{f.trialInformation}</Text>
-        </View>
-      )}
+      <RunningHeader facts={f} tokens={tokens} band />
 
-      {hasOfficials && (
-        <View style={blockStyle} wrap={false}>
-          {renderHeader('§01', 'Officials')}
-          {chair && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Chair</Text>
-              <Text style={valueStyle}>
-                {chair.name}
-                {chair.email ? ` · ${chair.email}` : ''}
-                {chair.phone ? ` · ${chair.phone}` : ''}
-                {chair.mailingAddress ? `\n${chair.mailingAddress}` : ''}
-              </Text>
-            </View>
-          )}
-          {secretary.name && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Secretary</Text>
-              <Text style={valueStyle}>
-                {secretary.name}
-                {secretary.email ? ` · ${secretary.email}` : ''}
-                {secretary.phone ? ` · ${secretary.phone}` : ''}
-                {secretary.mailingAddress ? `\n${secretary.mailingAddress}` : ''}
-              </Text>
-            </View>
-          )}
-          {f.officers.map(o => (
-            <View key={`${o.title}-${o.name}`} style={rowStyle}>
-              <Text style={labelStyle}>{o.title}</Text>
-              <Text style={valueStyle}>{o.name}</Text>
-            </View>
-          ))}
-          {f.committee.length > 0 && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Event Committee</Text>
-              <Text style={valueStyle}>{f.committee.join(', ')}</Text>
-            </View>
-          )}
-        </View>
-      )}
-
-      {hasJudges && (
-        <View style={blockStyle} wrap={false}>
-          {renderHeader('§02', 'Judges')}
-          {trials.flatMap((trial, ti) =>
-            trial.judges.map((j, ji) => (
-              <View key={`${ti}-${ji}`} style={rowStyle}>
-                <Text style={labelStyle}>{trial.name}</Text>
-                <Text style={valueStyle}>{judgeBlockText(j)}</Text>
+      <View style={section}>
+        <View wrap={false}>
+          <Text style={heading}>Entry Information</Text>
+          <FeeBoxes facts={f} tokens={tokens} />
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
+            {entryWindow.map(([title, value]) => (
+              <View key={title} style={{ flex: 1 }}>
+                <Text style={label}>{title}</Text>
+                <Text>{value}</Text>
               </View>
-            ))
-          )}
-        </View>
-      )}
-
-      {trials.some(t => t.judgeGrid) && (
-        <View style={blockStyle}>
-          <View wrap={false} minPresenceAhead={100}>
-            {renderHeader('§02a', 'Judging Assignments')}
+            ))}
           </View>
-          {trials.map(
-            (trial, i) =>
-              trial.judgeGrid && (
-                <View key={i}>
-                  <Text style={{ ...bodyStyle, fontWeight: 700, marginBottom: 2 }}>
-                    {trial.name} - {trial.date}
-                  </Text>
-                  <JudgeGridTable
-                    grid={trial.judgeGrid}
-                    textStyle={bodyStyle}
-                    borderColor={tokens.accentColor}
-                  />
+        </View>
+        {entryRows.map(([title, value]) =>
+          value ? (
+            <View key={title} style={{ marginTop: 4 }}>
+              <Text style={label}>{title}</Text>
+              <Text style={body}>{value}</Text>
+            </View>
+          ) : null
+        )}
+      </View>
+
+      {trials.length > 0 && (
+        <View style={section}>
+          {trials.map((trial, i) => {
+            const elements = [
+              ...new Set((data.trials[i]?.classes ?? []).map(c => c.element).filter(Boolean)),
+            ].join(', ');
+            return (
+              <Fragment key={i}>
+                <View wrap={false}>
+                  {i === 0 && <Text style={heading}>Trials and Judges</Text>}
+                  <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 5, ...hairline }}>
+                    <Text
+                      style={{
+                        width: 18,
+                        fontFamily: tokens.displayFont,
+                        fontWeight: 800,
+                        fontSize: 15,
+                        color: tokens.accentColor,
+                      }}
+                    >
+                      {i + 1}
+                    </Text>
+                    <View style={{ width: 150 }}>
+                      <Text style={{ fontWeight: 700 }}>{trial.name}</Text>
+                      <Text>
+                        {inline(
+                          trial.date,
+                          trial.startTime,
+                          trial.eventNumber && `Event ${trial.eventNumber}`
+                        )}
+                      </Text>
+                    </View>
+                    <Text style={{ width: 90 }}>{elements}</Text>
+                    <View style={{ flex: 1 }}>
+                      {trial.judges.map((judge, ji) => (
+                        <Text key={ji}>{judgeBlockText(judge)}</Text>
+                      ))}
+                    </View>
+                  </View>
                 </View>
-              )
-          )}
+              </Fragment>
+            );
+          })}
         </View>
       )}
 
-      {hasClasses && (
-        <View style={blockStyle} wrap={false}>
-          {renderHeader('§03', 'Classes')}
+      {/* The heading travels with the first grid, so it is never left at a page foot. */}
+      {trials
+        .filter(trial => trial.judgeGrid)
+        .map((trial, i) => (
+          <View key={i} style={{ marginBottom: 10 }} wrap={false}>
+            {i === 0 && <Text style={heading}>Judging Assignments</Text>}
+            <Text style={{ fontWeight: 700, marginBottom: 2 }}>
+              {trial.name} - {trial.date}
+            </Text>
+            <JudgeGridTable
+              grid={trial.judgeGrid!}
+              textStyle={body}
+              borderColor={tokens.secondaryColor}
+            />
+          </View>
+        ))}
+
+      {trials.length > 0 && (
+        <View style={section}>
           {trials.map((trial, i) => (
-            <View key={i} style={{ marginBottom: 6 }}>
-              <Text style={{ ...bodyStyle, fontWeight: 700, marginBottom: 2 }}>
+            <View key={i} style={{ marginBottom: 6 }} wrap={false}>
+              {i === 0 && <Text style={heading}>Classes</Text>}
+              <Text style={{ fontWeight: 700, marginBottom: 1 }}>
                 {trial.name} — {trial.date}
-                {trial.eventNumber ? ` · Event ${trial.eventNumber}` : ''}
               </Text>
-              {trial.classLabels.length > 0 && (
-                <Text style={bodyStyle}>{trial.classLabels.join(' · ')}</Text>
-              )}
-              {trial.classFees && <Text style={bodyStyle}>{trial.classFees}</Text>}
-              {trial.waitlist && <Text style={bodyStyle}>{trial.waitlist}</Text>}
+              {trial.classLabels.length > 0 && text(trial.classLabels.join(' · '))}
+              {trial.classFees && text(trial.classFees)}
+              {trial.waitlist && text(trial.waitlist)}
             </View>
           ))}
         </View>
       )}
 
-      {hasEntry && (
-        // MYK9-1976: with the policy in it the block may break across pages, so it is never cut.
-        <View style={blockStyle} wrap={Boolean(f.withdrawalPolicy)}>
-          {renderHeader('§04', 'Entry')}
-          {/* INTENT: Online via myK9Show is the primary entry method —
-              listed first and bolded so this reference layout doesn't bury
-              the revenue-generating channel beneath dates and fees. */}
-          <View style={rowStyle}>
-            <Text style={labelStyle}>Method</Text>
-            <Text style={{ ...valueStyle, fontWeight: 700 }}>Online entries via myK9Show</Text>
-          </View>
-          {f.entry.opens && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Opens</Text>
-              <Text style={valueStyle}>{f.entry.opens}</Text>
-            </View>
-          )}
-          {f.entry.closes && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Closes</Text>
-              <Text style={valueStyle}>{f.entry.closes}</Text>
-            </View>
-          )}
-          {f.entry.dayOfEntries && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Day-of entries</Text>
-              <Text style={valueStyle}>{f.entry.dayOfEntries}</Text>
-            </View>
-          )}
-          {f.entry.drawPeriod && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Random draw</Text>
-              <Text style={valueStyle}>{f.entry.drawPeriod}</Text>
-            </View>
-          )}
-          {(f.fees.preEntry || f.fees.dayOf) && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Fees</Text>
-              <Text style={valueStyle}>
-                Pre-entry ${f.fees.preEntry ?? '—'}
-                {f.fees.dayOf !== null ? ` · Day-of $${f.fees.dayOf}` : ''}
-              </Text>
-            </View>
-          )}
-          {f.recordingFee && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Recording fee</Text>
-              <Text style={valueStyle}>{f.recordingFee}</Text>
-            </View>
-          )}
-          {f.entryLimit && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Entry limit</Text>
-              <Text style={valueStyle}>{f.entryLimit}</Text>
-            </View>
-          )}
-          {f.classChanges && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Class changes</Text>
-              <Text style={valueStyle}>{f.classChanges}</Text>
-            </View>
-          )}
-          {f.showTerms.map(term => (
-            <View key={term.label} style={rowStyle}>
-              <Text style={labelStyle}>{term.label}</Text>
-              <Text style={valueStyle}>{term.text}</Text>
-            </View>
-          ))}
-          {f.withdrawalPolicy && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>{f.withdrawalPolicy.label}</Text>
-              <Text style={valueStyle}>{f.withdrawalPolicy.text}</Text>
-            </View>
-          )}
-          {f.scoutingStatement && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>{f.scoutingStatement.label}</Text>
-              <Text style={valueStyle}>{f.scoutingStatement.text}</Text>
-            </View>
-          )}
-        </View>
-      )}
+      {pair(secretaryBlock, hoursBlock)}
+      {pair(chairBlock, hospitalityBlock)}
+      {pair(vetBlock, stayBlock)}
 
-      {/* source: narratives.showHours — closest existing field; spec accepted this proxy in Phase 4 review. */}
-      {hasSchedule && (
-        <View style={blockStyle} wrap={false}>
-          {renderHeader('§05', 'Schedule')}
-          <Text style={bodyStyle}>{f.showHours}</Text>
-        </View>
-      )}
+      {(f.officers.length > 0 || f.committee.length > 0) &&
+        block(
+          'Officials',
+          <>
+            {f.officers.map(o => (
+              <Text key={`${o.title}-${o.name}`} style={body}>
+                {o.title}: {o.name}
+              </Text>
+            ))}
+            {f.committee.length > 0 && text(`Event Committee: ${f.committee.join(', ')}`)}
+          </>
+        )}
 
-      {hasLocation && (
-        <View style={blockStyle} wrap={f.venueExtras.length > 0}>
-          <View wrap={false} minPresenceAhead={100}>
-            {renderHeader('§06', 'Location')}
-          </View>
-          {f.venue && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Venue</Text>
-              <Text style={valueStyle}>{f.venue}</Text>
-            </View>
-          )}
-          {f.vetClinic && (
-            <View style={rowStyle}>
-              <Text style={labelStyle}>Vet</Text>
-              <Text style={valueStyle}>
-                {f.vetClinic.name} · {f.vetClinic.address}
-                {f.vetClinic.phone ? ` · ${f.vetClinic.phone}` : ''}
-              </Text>
-            </View>
-          )}
-          {f.accommodations.map((a, i) => (
-            <View key={i} style={rowStyle}>
-              <Text style={labelStyle}>Lodging</Text>
-              <Text style={valueStyle}>
-                {a.name} · {a.address}
-                {a.phone ? ` · ${a.phone}` : ''}
-              </Text>
-            </View>
-          ))}
-          {f.venueExtras.flatMap(block =>
-            block.entries.map((e, i) => (
-              <View key={`${block.title}-${i}`} style={rowStyle}>
-                <Text style={labelStyle}>{block.title}</Text>
-                <Text style={valueStyle}>{[e.name, e.detail].filter(Boolean).join(' · ')}</Text>
+      {f.trialInformation.trim() && prose('About the Trial', f.trialInformation)}
+
+      {(f.venue || f.venueExtras.length > 0) &&
+        block(
+          'Location',
+          <>
+            {f.venue ? text(f.venue) : null}
+            {f.venueExtras.map(extra => (
+              <View key={extra.title} style={{ marginTop: 3 }}>
+                <Text style={label}>{extra.title}</Text>
+                {extra.entries.map((e, i) => (
+                  <Text key={i} style={body}>
+                    {inline(e.name, e.detail)}
+                  </Text>
+                ))}
               </View>
-            ))
-          )}
-        </View>
-      )}
+            ))}
+          </>,
+          true
+        )}
 
-      {hasNotices && (
-        <View style={blockStyle} wrap={false}>
-          {renderHeader('§07', 'Notices')}
-          {f.additionalNotes && (
-            <Text style={{ ...bodyStyle, marginBottom: 4 }}>{f.additionalNotes}</Text>
-          )}
-          {f.hospitalityNotes && (
-            <Text style={{ ...bodyStyle, marginBottom: 4 }}>{f.hospitalityNotes}</Text>
-          )}
-          {f.awardsDescription && <Text style={bodyStyle}>{f.awardsDescription}</Text>}
-        </View>
-      )}
+      {f.awardsDescription && prose('Awards', f.awardsDescription)}
+      {f.additionalNotes && prose('Notices', f.additionalNotes)}
 
       {f.sportRules.map((rule, i) => (
-        <View key={rule.label} style={blockStyle} wrap={false}>
-          {i === 0 && renderHeader('§08', 'Rules')}
-          <Text style={{ ...bodyStyle, fontWeight: 700, marginBottom: 2 }}>{rule.label}</Text>
-          <Text style={bodyStyle}>{rule.text}</Text>
+        <View key={rule.label} style={{ marginBottom: 8 }} wrap={false}>
+          {i === 0 && <Text style={heading}>Rules</Text>}
+          <Text style={{ fontWeight: 700, marginBottom: 2 }}>{rule.label}</Text>
+          {text(rule.text)}
         </View>
       ))}
     </Page>

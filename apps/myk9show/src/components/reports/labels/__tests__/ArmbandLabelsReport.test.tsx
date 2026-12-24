@@ -74,12 +74,64 @@ vi.mock('@/hooks/useLabelPreferences', () => ({
   ],
 }));
 
-vi.mock('@myk9/core', () => ({
-  generatePasscodesFromShowId: () => ({ exhibitor: 'etest' }),
+const passcodeState = vi.hoisted(() => ({
+  code: 'eh2p9' as string | undefined,
+  isReading: false,
+}));
+
+vi.mock('@/components/reports/useExhibitorPasscode', () => ({
+  useExhibitorPasscode: () => passcodeState,
 }));
 
 describe('ArmbandLabelsReport', () => {
   const showScope = { kind: 'show' as const, showId: 'test-show-id' };
+
+  it('prints the server passcode on every label (MYK9-3465)', () => {
+    render(<ArmbandLabelsReport showId="test-show-id" scope={showScope} />);
+    const codes = screen.getAllByTestId('armband-label-show-code');
+    expect(codes).toHaveLength(2);
+    codes.forEach(line => expect(line).toHaveTextContent('Show code: eh2p9'));
+  });
+
+  it('prints no code line, and says why, when the passcode cannot be read (MYK9-3465)', () => {
+    passcodeState.code = undefined;
+    try {
+      render(<ArmbandLabelsReport showId="test-show-id" scope={showScope} />);
+      expect(screen.queryByTestId('armband-label-show-code')).toBeNull();
+      expect(screen.getByRole('status')).toHaveTextContent('these labels print without it');
+    } finally {
+      passcodeState.code = 'eh2p9';
+    }
+  });
+
+  it('gives the print frame nothing while the passcode is still being read (MYK9-3465)', () => {
+    passcodeState.isReading = true;
+    passcodeState.code = undefined;
+    try {
+      const iframeRef = createRef<HTMLIFrameElement>();
+      const onDescriptorChange = vi.fn();
+      render(
+        <>
+          <iframe ref={iframeRef} title="Label Print" />
+          <ArmbandLabelsReport
+            showId="test-show-id"
+            scope={showScope}
+            iframeRef={iframeRef}
+            onDescriptorChange={onDescriptorChange}
+          />
+        </>
+      );
+      expect(iframeRef.current?.contentDocument?.querySelectorAll('.label-cell')).toHaveLength(0);
+      expect(onDescriptorChange).toHaveBeenLastCalledWith(null);
+      // The screen does not wait: preview and count stay, and it says why Print is not ready.
+      expect(screen.getAllByTestId('label-preview-cell').length).toBeGreaterThan(0);
+      expect(screen.getByText(/2 labels on 1 page/)).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Checking the show code');
+    } finally {
+      passcodeState.isReading = false;
+      passcodeState.code = 'eh2p9';
+    }
+  });
 
   it('shows an error state, not an empty list or labels, when the entries read failed (MYK9-2739)', () => {
     readState.isError = true;
@@ -162,12 +214,6 @@ describe('ArmbandLabelsReport', () => {
     render(<ArmbandLabelsReport showId="test-show-id" scope={showScope} />);
     expect(screen.getByText('Storm')).toBeInTheDocument();
     expect(screen.getByText('Max')).toBeInTheDocument();
-  });
-
-  it('prints the existing show code (exhibitor passcode) on every label', () => {
-    render(<ArmbandLabelsReport showId="test-show-id" scope={showScope} />);
-    expect(screen.getAllByTestId('armband-label-show-code')).toHaveLength(2);
-    expect(screen.getAllByText(/Show code: etest/)).toHaveLength(2);
   });
 
   it('shows label count summary', () => {

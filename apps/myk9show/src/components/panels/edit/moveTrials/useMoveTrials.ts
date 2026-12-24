@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { drawStateKey } from '@/components/shows/drawState';
 import { waitListSettingsKey } from '@/components/shows/useWaitListSwitch';
 import { dayOfEntrySettingsQueryOptions } from '@/components/shows/useDayOfEntrySettings';
 import {
@@ -13,6 +14,8 @@ import {
   type MoveTrialsResult,
 } from './moveTrialsApi';
 import { OFFLINE_NOTICE, UNSENT_NOTICE, type Notice } from './moveTrialsText';
+
+const STANDING_BLOCKERS = ['trial_started', 'show_closed'];
 
 export function useMoveTrials(showId: string) {
   const [isOpen, setIsOpen] = useState(false);
@@ -36,6 +39,23 @@ export function useMoveTrials(showId: string) {
     placeholderData: (): MoveTrialsResult | undefined => undefined,
   });
 
+  // What stops any move (a started trial, a closed show) is said on opening, before a day is
+  // picked. The server answers those whichever day it is asked about, so it is asked about today.
+  const opening = useQuery({
+    queryKey: ['shows', showId, 'move-trials', 'opening'],
+    queryFn: () =>
+      callMoveShowTrialDays({
+        showId,
+        newFirstDay: format(new Date(), 'yyyy-MM-dd'),
+        shiftEntryWindow: false,
+      }),
+    enabled: isOpen && isOnline && !moved,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    placeholderData: (): MoveTrialsResult | undefined => undefined,
+  });
+
   const apply = useMutation({
     mutationFn: async (input: {
       request: MoveTrialsRequest;
@@ -56,6 +76,7 @@ export function useMoveTrials(showId: string) {
       setMoved({ ...result, entriesMoved: input.request.shiftEntryWindow });
       for (const queryKey of [
         waitListSettingsKey(showId),
+        drawStateKey(showId),
         dayOfEntrySettingsQueryOptions(showId).queryKey,
       ]) {
         void queryClient.invalidateQueries({ queryKey });
@@ -102,6 +123,12 @@ export function useMoveTrials(showId: string) {
       setShiftEntryWindow(next);
     },
     preview: preview.data,
+    /** The preview's blockers; before there is one, those that no day would lift. */
+    blockers:
+      preview.data?.blockers ??
+      opening.data?.blockers.filter(blocker => STANDING_BLOCKERS.includes(blocker.code)) ??
+      [],
+    blockerContext: preview.data ?? opening.data,
     isChecking: preview.isFetching,
     notice: offlineNotice ?? (unsent ? UNSENT_NOTICE : null),
     errorMessage: (apply.error ?? preview.error)?.message,

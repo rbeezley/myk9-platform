@@ -32,12 +32,12 @@ type ShowStyle = (typeof STYLES)[number];
 /**
  * What proves a style really rendered, and where its Entry details live. A page that fell back to
  * another style has no such root, and a missing root or section fails the test instead of letting
- * another layout stand in. Heritage's section carries no id, so it is found by its heading.
+ * another layout stand in.
  */
-const STYLE_PAGE: Record<ShowStyle, { root: string; section: string; heading?: string }> = {
+const STYLE_PAGE: Record<ShowStyle, { root: string; section: string }> = {
   monogram: { root: '[data-monogram]', section: '[data-monogram] .mg-particulars' },
   headline: { root: '[data-headline]', section: '[data-headline] #particulars' },
-  heritage: { root: '[data-heritage]', section: '', heading: 'Trial Particulars' },
+  heritage: { root: '[data-heritage]', section: '[data-heritage] #particulars' },
   banner: { root: '[data-banner]', section: '[data-banner] #particulars' },
   gazette: { root: '[data-gazette]', section: '[data-gazette] #particulars' },
   magazine: { root: '[data-magazine]', section: '[data-magazine] #particulars' },
@@ -180,13 +180,7 @@ async function clippedEntryDetailValues(page: Page, style: ShowStyle) {
   return page.evaluate(spec => {
     const vw = document.documentElement.clientWidth;
     const root = document.querySelector(spec.root);
-    const section = !root
-      ? null
-      : spec.heading
-        ? ([...root.querySelectorAll('h1, h2, h3')]
-            .find(h => (h.textContent ?? '').includes(spec.heading!))
-            ?.closest('section') ?? null)
-        : document.querySelector(spec.section);
+    const section = !root ? null : document.querySelector(spec.section);
     const values = [
       ...(section?.querySelectorAll<HTMLElement>('td, dd, .mg-particulars__row > :last-child') ??
         []),
@@ -326,13 +320,7 @@ async function expectEntryTimesNameZone(page: Page, style: ShowStyle) {
   const rows = await page.evaluate(
     ({ spec, rowSelector }) => {
       const root = document.querySelector(spec.root);
-      const section = !root
-        ? null
-        : spec.heading
-          ? ([...root.querySelectorAll('h1, h2, h3')]
-              .find(h => (h.textContent ?? '').includes(spec.heading!))
-              ?.closest('section') ?? null)
-          : document.querySelector(spec.section);
+      const section = !root ? null : document.querySelector(spec.section);
       return [...(section?.querySelectorAll<HTMLElement>(rowSelector) ?? [])]
         .filter(row => /^\s*(entries open|opens)/i.test(row.firstElementChild?.textContent ?? ''))
         .map(row => {

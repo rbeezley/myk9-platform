@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, Star } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Star } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { getReportsForRegistries } from '@/lib/reports/reportRegistry';
+import { BEFORE_TRIAL_PACKET_REPORT_ID } from '@/lib/reports/beforeTrialPacketReport';
 import type { ShowTimePhase } from '@/lib/reports/reportPhaseOrder';
 import type { ReportDefinition } from '@/lib/reports/types';
 
@@ -26,6 +27,8 @@ const CHIP_TEXT: Record<ReportPrintChip['tone'], string> = {
 /** A second view lives inside this report's panel; the row says so, so it can be found. */
 const ROW_HINT: Record<string, string> = {
   'financial-report': 'Also: Trial entries and fees',
+  [BEFORE_TRIAL_PACKET_REPORT_ID]:
+    'Judge, check-in and score sheets by trial. Your emergency backup',
 };
 
 export interface ReportPickerProps {
@@ -91,6 +94,10 @@ function ReportRow({
           </span>
           {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
         </span>
+        {/* It opens a list of trials, not a preview: on a phone, say there is more behind it. */}
+        {report.id === BEFORE_TRIAL_PACKET_REPORT_ID && (
+          <ChevronRight className="h-5 w-5 shrink-0 self-center lg:hidden" aria-hidden="true" />
+        )}
       </button>
       {/* Beside the row's button, not inside it, so the row is named by its report alone. */}
       {chip && (

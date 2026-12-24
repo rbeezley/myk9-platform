@@ -8,13 +8,15 @@ import { logger } from '@/services/LoggingService';
  * an account and now sees it open, force a full dog and registration sync and reload
  * the people directory.
  *
- * With no answer recorded (a new device, the first run of this code, or an exhibitor
- * who just became staff), refresh only when the dog replica was last fully synced
- * before this app session started: that replica may hold only what an earlier, more
- * limited access allowed. A replica first filled in this session is already complete,
- * and forcing a second full pull there slowed the first load of every fresh session.
- * A promotion to staff while the app stays open is not caught here; the replica-wide
- * fix (record the access a scope was synced under) is MYK9-3418.
+ * An account that is not staff is recorded as closed (MYK9-3418): its replica holds only
+ * what an exhibitor may read, so becoming staff, with the app open or not, is the same
+ * closed -> open change and forces the refresh.
+ *
+ * With no answer recorded (a new device, or the first run of this code), refresh only
+ * when the dog replica was last fully synced before this app session started: that
+ * replica may hold only what an earlier, more limited access allowed. A replica first
+ * filled in this session is already complete, and forcing a second full pull there
+ * slowed the first load of every fresh session.
  *
  * The answer is recorded per account only after the refresh succeeded, so a failed
  * refresh is tried again next time.

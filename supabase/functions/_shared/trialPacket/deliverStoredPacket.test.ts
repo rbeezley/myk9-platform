@@ -26,6 +26,7 @@ const SHOW: PacketShow = {
   name: 'Heartland Scent Work',
   club_id: 'c0000000-0000-4000-8000-000000000001',
   end_date: '2026-09-20',
+  clubs: { authorized_at: '2026-01-01T00:00:00Z' },
 };
 
 const PACKET: StoredPacket = {
@@ -187,7 +188,7 @@ describe('deliverStoredPacket', () => {
     const { supabase, signedUrlOptions } = makeStub();
     await deliverStoredPacket(supabase, SHOW, PACKET, deps);
     expect(signedUrlOptions[0]).toEqual({
-      download: 'heartland-scent-work-2026-09-19-emergency-packet.pdf',
+      download: 'heartland-scent-work-2026-09-19-before-trial-packet.pdf',
     });
   });
 
@@ -315,5 +316,14 @@ describe('the manual escape hatch', () => {
       413
     );
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('deliverStoredPacket club approval (MYK9-3435)', () => {
+  it('refuses before reading anything when the club is not approved', async () => {
+    const show = { ...SHOW, clubs: { authorized_at: null } };
+    await expect(deliverStoredPacket({} as never, show, PACKET)).rejects.toMatchObject({
+      status: 403,
+    });
   });
 });

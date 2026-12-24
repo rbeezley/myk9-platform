@@ -40,10 +40,15 @@ interface MockOptions {
   targetError?: unknown;
   deleteError?: { code?: string; message: string } | null;
   authDeleteError?: unknown;
+  softDeleteError?: unknown;
+  alertError?: { code?: string; message: string } | null;
 }
 
 function makeSupabase(opts: MockOptions = {}) {
-  const deleteUser = vi.fn(async () => ({ error: opts.authDeleteError ?? null }));
+  const deleteUser = vi.fn(async (_id: string, soft?: boolean) => ({
+    error: (soft ? opts.softDeleteError : opts.authDeleteError) ?? null,
+  }));
+  const insertAlert = vi.fn(async () => ({ error: opts.alertError ?? null }));
   const deleteEq = vi.fn(async () => ({ error: opts.deleteError ?? null }));
 
   const callerChain = chain(
@@ -76,6 +81,7 @@ function makeSupabase(opts: MockOptions = {}) {
         opts.rbacError ?? null
       );
     }
+    if (table === 'operator_alerts') return { insert: insertAlert };
     throw new Error(`unexpected table ${table}`);
   });
 
@@ -88,7 +94,7 @@ function makeSupabase(opts: MockOptions = {}) {
     },
   };
 
-  return { supabase, deleteUser, deleteEq };
+  return { supabase, deleteUser, deleteEq, insertAlert };
 }
 
 describe('deleteUserHandler', () => {
@@ -335,17 +341,62 @@ describe('deleteUserHandler', () => {
     });
   });
 
-  it('does not fail the request when the people row deleted but the auth.admin.deleteUser call errors', async () => {
-    const { supabase } = makeSupabase({ authDeleteError: { message: 'auth service down' } });
-
-    const result = await deleteUserHandler({
+  const run = (supabase: unknown) =>
+    deleteUserHandler({
       req: reqSignedIn(10),
       body: { personId: 'target-1' },
       user: { id: 'auth-caller' },
       supabase: supabase as never,
     } as never);
 
-    expect(result).toMatchObject({ success: true });
+  it('soft deletes the sign-in when rows still name it (MYK9-3469)', async () => {
+    const { supabase, deleteUser, insertAlert } = makeSupabase({
+      authDeleteError: { message: 'Database error deleting user' },
+    });
+
+    const result = await run(supabase);
+
+    expect(deleteUser).toHaveBeenLastCalledWith('auth-1', true);
+    expect(insertAlert).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      success: true,
+      deleted: { personId: 'target-1', authUserDeleted: true },
+    });
+  });
+
+  it('reports and alerts a sign-in that could not be removed (MYK9-3469)', async () => {
+    const { supabase, insertAlert } = makeSupabase({
+      authDeleteError: { message: 'auth service down' },
+      softDeleteError: { message: 'auth service down' },
+    });
+
+    const result = await run(supabase);
+
+    expect(insertAlert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: 'admin-delete-user',
+        severity: 'error',
+        dedupe_key: 'auth-1',
+        detail: { person_id: 'target-1', auth_user_id: 'auth-1', error: 'auth service down' },
+      })
+    );
+    expect(result).toMatchObject({
+      success: true,
+      deleted: { authUserDeleted: false },
+      warning: expect.stringContaining('may still work'),
+    });
+  });
+
+  it('does not claim an alert was raised when writing it failed', async () => {
+    const { supabase } = makeSupabase({
+      authDeleteError: { message: 'down' },
+      softDeleteError: { message: 'down' },
+      alertError: { message: 'insert failed' },
+    });
+
+    const result = await run(supabase);
+
+    expect(result.warning).toContain('Report this to support');
   });
 });
 

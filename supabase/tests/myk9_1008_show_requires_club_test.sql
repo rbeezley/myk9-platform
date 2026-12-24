@@ -31,6 +31,9 @@ VALUES
   ('00000000-0000-0000-0000-000000000c01', 'MYK9-258 Club A'),
   -- Club C hosts the cross-club show. No fixture identity holds a role here.
   ('00000000-0000-0000-0000-000000000c03', 'MYK9-1008 Club C');
+-- MYK9-3435: these staff act with no club named, which counts approved clubs only.
+UPDATE public.clubs SET authorized_at = now()
+ WHERE id IN ('00000000-0000-0000-0000-000000000c01');
 
 INSERT INTO public.people (id, first_name, last_name, auth_user_id)
 VALUES

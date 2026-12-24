@@ -4,7 +4,6 @@ import {
   endpointKey,
   mergeRequestTraffic,
   renderRequestTraffic,
-  requestTrafficSummaryRows,
   RequestTrafficTally,
 } from './loadRequestTraffic';
 
@@ -92,14 +91,12 @@ describe('merging and rendering', () => {
   it('is absent, not zero, when any shard recorded nothing', () => {
     expect(mergeRequestTraffic([shard(1, 1), undefined])).toBeUndefined();
     expect(renderRequestTraffic(undefined)).toContain('missing');
-    expect(requestTrafficSummaryRows(undefined)[0]).toContain('missing');
   });
 
   it('renders what is measured and what is not', () => {
     const text = renderRequestTraffic(mergeRequestTraffic([shard(3, 3)]));
     expect(text).toContain('first minute');
     expect(text).toContain('| rest/dogs | 3 | 100% |');
-    expect(text).toContain('Not measured here');
     expect(text).toContain('API readers are not included');
   });
 });

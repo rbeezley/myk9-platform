@@ -126,7 +126,9 @@ BEGIN
   FROM pg_policies
   WHERE schemaname = 'public'
     AND tablename IN ('platform_settings', 'sync_conflicts', 'club_waiver_versions', 'dogs',
-                      'entry_draw_requests', 'push_subscriptions', 'show_officials');
+                      'entry_draw_requests', 'push_subscriptions', 'show_officials')
+    -- MYK9-3436 restrictions; myk9_3436_account_only_writes_test.sql owns those.
+    AND policyname NOT LIKE 'account\_only\_%';
 
   IF actual IS DISTINCT FROM expected THEN
     RAISE EXCEPTION 'FAIL policy inventory changed. Expected: % Actual: %', expected, actual;
@@ -155,6 +157,8 @@ ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO public.clubs (id, name)
 VALUES ('00000000-0000-0000-0000-000032260c01', 'Advisor Cleanup Club');
+-- MYK9-3435: the secretary below adds a dog for an exhibitor, which needs an approved club.
+UPDATE public.clubs SET authorized_at = now() WHERE id = '00000000-0000-0000-0000-000032260c01';
 
 INSERT INTO public.people (id, first_name, last_name, email, auth_user_id) VALUES
   ('00000000-0000-0000-0000-000032260b01', 'Advisor', 'Secretary', 'advisor-sec@example.test', NULL),
@@ -217,9 +221,17 @@ BEGIN
   INSERT INTO public.dogs (id, call_name, breed, owner_id)
   VALUES ('00000000-0000-0000-0000-000032260d01', 'Advisor Own Dog', 'Poodle', exhibitor_person);
 
-  -- Co-owner arm: the exhibitor adds a dog someone else owns and they co-own.
-  INSERT INTO public.dogs (id, call_name, breed, owner_id, co_owner_id)
-  VALUES ('00000000-0000-0000-0000-000032260d02', 'Advisor Co-owned Dog', 'Poodle', other_person, exhibitor_person);
+  -- MYK9-3435: there is no co-owner arm.
+  denied := false;
+  BEGIN
+    INSERT INTO public.dogs (id, call_name, breed, owner_id, co_owner_id)
+    VALUES ('00000000-0000-0000-0000-000032260d02', 'Advisor Co-owned Dog', 'Poodle', other_person, exhibitor_person);
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN
+    RAISE EXCEPTION 'FAIL a co-owner inserted a dog owned by someone else';
+  END IF;
 
   -- No staff role, not an owner: refused.
   denied := false;
@@ -253,11 +265,11 @@ BEGIN
 
   RESET ROLE;
   IF (SELECT count(*) FROM public.dogs WHERE id IN (
-        '00000000-0000-0000-0000-000032260d01', '00000000-0000-0000-0000-000032260d02',
-        '00000000-0000-0000-0000-000032260d04')) <> 3 THEN
-    RAISE EXCEPTION 'FAIL the three allowed dog inserts did not all persist';
+        '00000000-0000-0000-0000-000032260d01',
+        '00000000-0000-0000-0000-000032260d04')) <> 2 THEN
+    RAISE EXCEPTION 'FAIL the two allowed dog inserts did not both persist';
   END IF;
-  RAISE NOTICE 'PASS B1 dogs INSERT: owner, co-owner and active secretary allowed; stranger and deactivated secretary refused';
+  RAISE NOTICE 'PASS B1 dogs INSERT: owner and approved secretary allowed; co-owner, stranger and deactivated secretary refused';
 END;
 $$;
 

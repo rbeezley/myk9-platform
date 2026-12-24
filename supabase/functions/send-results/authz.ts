@@ -1,5 +1,6 @@
 import type { User } from 'npm:@supabase/supabase-js@2.49.1';
 
+import { assertClubApproved } from '../_shared/clubApproval.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 
@@ -8,7 +9,7 @@ export interface ResultsShowScope {
   club_id: string | null;
   secretary_email: string | null;
   /** The show's club; `is_demo` marks a test club that must never reach a registry. */
-  clubs: { is_demo: boolean | null } | null;
+  clubs: { is_demo: boolean | null; authorized_at: string | null } | null;
 }
 
 export interface SendResultsAuthorization {
@@ -69,7 +70,7 @@ export async function assertSendResultsAuthorization(args: {
 
   const { data: show, error: showError } = (await args.supabase
     .from('shows')
-    .select('id, club_id, secretary_email, clubs(is_demo)')
+    .select('id, club_id, secretary_email, clubs(is_demo, authorized_at)')
     .eq('id', args.showId)
     .maybeSingle()) as SupabaseQueryResult<ResultsShowScope>;
 
@@ -84,6 +85,7 @@ export async function assertSendResultsAuthorization(args: {
     forbidden: 'Forbidden: secretary or admin role required',
     checkFailed: 'Failed to verify results authorization',
   });
+  assertClubApproved(show.clubs);
 
   const { data: caller } = (await args.supabase
     .from('people')

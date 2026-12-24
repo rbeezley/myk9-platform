@@ -8,6 +8,11 @@ import type { Show } from '@/types/show-types';
 import { AttentionCountPublisher, ATTENTION_COUNT_DEFER_MS } from '../AttentionCountPublisher';
 import { useShowAttentionLabelStore } from '../showAttentionLabelStore';
 
+// The draw read is its own online query (showDrawDue.test.ts covers what it adds).
+vi.mock('../useShowDraw', () => ({
+  useShowDraw: () => ({ draw: undefined, due: null, pending: false, unread: false }),
+}));
+
 // Show Desk's schedule read failed: the desk body (ShowDeskPanel) is never mounted. Only the
 // shell's publisher runs, with the real useShowAttention and useCombinedAttention.
 const harness = vi.hoisted(() => ({ incidents: null as number | null }));

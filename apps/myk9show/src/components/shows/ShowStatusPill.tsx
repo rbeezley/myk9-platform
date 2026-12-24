@@ -1,3 +1,4 @@
+import { HideShowConfirmDialog } from '@/components/shows/HideShowConfirmDialog';
 import { Fragment } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -60,6 +61,7 @@ export function ShowStatusPill({
     blockers,
     isPending,
     handleTransition,
+    hideConfirm,
     refreshBlockers,
   } = useShowStatusChange({ showId, status, clubId, onSeeBlockers });
   const config = pillConfig(status);
@@ -85,8 +87,10 @@ export function ShowStatusPill({
         {item.failedCheck && (
           <span className="basis-full text-sm text-muted-foreground">
             Could not check what blocks publishing. myK9Show will tell you if it refuses.
+            <HideShowConfirmDialog {...hideConfirm} />
           </span>
         )}
+        <HideShowConfirmDialog {...hideConfirm} />
       </span>
     );
   }
@@ -105,51 +109,54 @@ export function ShowStatusPill({
   }
 
   return (
-    <DropdownMenu
-      // The list may have changed since it was last read (a premium published, dates edited);
-      // opening the menu asks the server again.
-      onOpenChange={open => {
-        if (open && canPublish) refreshBlockers();
-      }}
-    >
-      <DropdownMenuTrigger asChild disabled={isPending}>
-        <button aria-label={config.label}>{pill}</button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {transitions.map(({ label, next }) => {
-          const publishes = becomesPublic(status, next);
-          if (publishes && !online) {
-            // A publish started offline would wait in the mutation queue and go out on reconnect,
-            // after the secretary stopped looking. Not offered.
+    <>
+      <HideShowConfirmDialog {...hideConfirm} />
+      <DropdownMenu
+        // The list may have changed since it was last read (a premium published, dates edited);
+        // opening the menu asks the server again.
+        onOpenChange={open => {
+          if (open && canPublish) refreshBlockers();
+        }}
+      >
+        <DropdownMenuTrigger asChild disabled={isPending}>
+          <button aria-label={config.label}>{pill}</button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {transitions.map(({ label, next }) => {
+            const publishes = becomesPublic(status, next);
+            if (publishes && !online) {
+              // A publish started offline would wait in the mutation queue and go out on reconnect,
+              // after the secretary stopped looking. Not offered.
+              return (
+                <DropdownMenuItem key={next} disabled>
+                  Reconnect to publish.
+                </DropdownMenuItem>
+              );
+            }
+            if (publishes && blockers.state === 'checking') {
+              // The list is still being read: do not offer a publish that may be refused.
+              return (
+                <DropdownMenuItem key={next} disabled>
+                  Checking what blocks publishing…
+                </DropdownMenuItem>
+              );
+            }
+            const blocked = publishes && blockers.state === 'ready' && blockers.blockers.length > 0;
             return (
-              <DropdownMenuItem key={next} disabled>
-                Reconnect to publish.
-              </DropdownMenuItem>
+              <Fragment key={next}>
+                <DropdownMenuItem onClick={() => handleTransition(next)}>
+                  {blocked ? 'See what blocks publishing' : label}
+                </DropdownMenuItem>
+                {publishes && blockers.state === 'failed' && (
+                  <p className="max-w-64 px-2 pb-2 text-sm text-muted-foreground">
+                    Could not check what blocks publishing. myK9Show will tell you if it refuses.
+                  </p>
+                )}
+              </Fragment>
             );
-          }
-          if (publishes && blockers.state === 'checking') {
-            // The list is still being read: do not offer a publish that may be refused.
-            return (
-              <DropdownMenuItem key={next} disabled>
-                Checking what blocks publishing…
-              </DropdownMenuItem>
-            );
-          }
-          const blocked = publishes && blockers.state === 'ready' && blockers.blockers.length > 0;
-          return (
-            <Fragment key={next}>
-              <DropdownMenuItem onClick={() => handleTransition(next)}>
-                {blocked ? 'See what blocks publishing' : label}
-              </DropdownMenuItem>
-              {publishes && blockers.state === 'failed' && (
-                <p className="max-w-64 px-2 pb-2 text-sm text-muted-foreground">
-                  Could not check what blocks publishing. myK9Show will tell you if it refuses.
-                </p>
-              )}
-            </Fragment>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }

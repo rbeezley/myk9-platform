@@ -7,14 +7,17 @@ import { supabase } from '@/lib/supabase';
  * the wizard's confirmation email is byte-for-byte the one secretaries can later
  * resend, and so idempotency lives in one place.
  *
- * Idempotency: the edge function passes `Idempotency-Key: registrationId` to
- * Resend and writes an `email_log` row, so calling this more than once for the
- * same registration will not deliver a duplicate email. Callers should still
- * guard against firing it repeatedly on re-render (see ConfirmationStep).
+ * Every call without `entryIds` sends an email (MYK9-3458); only a submission (`entryIds`) is
+ * sent once, and the server takes one resend a minute per form. Guard against firing it repeatedly on re-render (see ConfirmationStep).
  */
+export const RECENTLY_SENT_MESSAGE =
+  'This email went out less than a minute ago. Try again in a minute.';
+
 export interface SendRegistrationConfirmationResult {
   ok: boolean;
   error?: string;
+  /** The server sent nothing: this form's email went out less than a minute ago. */
+  recentlySent?: boolean;
 }
 
 export async function sendRegistrationConfirmationEmail(
@@ -30,7 +33,11 @@ export async function sendRegistrationConfirmationEmail(
     return { ok: false, error: error.message ?? 'Failed to send confirmation email' };
   }
   // The function answers HTTP 200 with { success: false } when the mail provider fails.
-  if ((data as { success?: boolean } | null)?.success === false) {
+  const answer = data as { success?: boolean; recentlySent?: boolean } | null;
+  if (answer?.recentlySent) {
+    return { ok: false, recentlySent: true, error: RECENTLY_SENT_MESSAGE };
+  }
+  if (answer?.success === false) {
     return { ok: false, error: 'Failed to send confirmation email' };
   }
   return { ok: true };

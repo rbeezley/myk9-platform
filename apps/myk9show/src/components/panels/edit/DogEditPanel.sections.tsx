@@ -25,6 +25,7 @@ import { Dog, FileText, Camera, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FormField } from '@/components/common/FormField';
 import { DogStatusRow } from './DogStatusRow';
+import { DogEditRegisteredNames } from './DogEditRegisteredNames';
 import type { DogFormData } from './DogEditPanel.types';
 import { DogEditContext } from './DogEditPanel';
 import { PersonPicker } from '@/components/common/PersonPicker';
@@ -168,6 +169,8 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
             />
           </FormField>
         </div>
+
+        <DogEditRegisteredNames />
 
         {/* Breed is recorded on an organization registration, not on the base dog record. */}
         {/*
@@ -332,6 +335,8 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
 
 export const RegistrationsTab: React.FC = () => {
   const { data } = useEditPanel<DogFormData>();
+  const { savedRegistrations } = useContext(DogEditContext);
+  const registrations = savedRegistrations ?? data.registrations;
 
   return (
     <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
@@ -342,9 +347,9 @@ export const RegistrationsTab: React.FC = () => {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {data.registrations?.length > 0 ? (
+        {registrations?.length > 0 ? (
           <div className="space-y-4">
-            {data.registrations.map((reg, index) => (
+            {registrations.map((reg, index) => (
               <div key={index} className="border-l-4 border-primary pl-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">

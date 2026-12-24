@@ -1,20 +1,24 @@
 /**
  * Build identity (MYK9-2759: there is no product version; package.json's never changes).
  *
- * 1. Build Timestamp (from Vite) - Auto-generated for cache busting and debugging
+ * 1. Build Timestamp (from the build) - Auto-generated for cache busting and debugging
  * 2. Build Reference (from git metadata) - PR number or commit SHA for support
  */
 
+/** The build stamp vite-plugins/buildStampPlugin.ts writes into index.html (MYK9-3451). */
+const stamp =
+  typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLMetaElement>('meta[name="myk9-build"]')?.dataset;
+
 /** Build timestamp - unique per deployment. Stable 'dev' fallback so the
  *  PWA prompt-once de-dup key doesn't change on every page load when the
- *  define isn't injected (unit tests, dev server, misconfigured build). */
-export const buildTimestamp =
-  typeof __BUILD_TIMESTAMP__ !== 'undefined' ? __BUILD_TIMESTAMP__ : 'dev';
+ *  stamp isn't there (unit tests, misconfigured build). */
+export const buildTimestamp = stamp?.time || 'dev';
 
-export const buildCommitSha = typeof __GIT_COMMIT_SHA__ !== 'undefined' ? __GIT_COMMIT_SHA__ : '';
+export const buildCommitSha = stamp?.sha || '';
 
-export const buildCommitMessage =
-  typeof __GIT_COMMIT_MESSAGE__ !== 'undefined' ? __GIT_COMMIT_MESSAGE__ : '';
+export const buildCommitMessage = stamp?.message || '';
 
 export const getBuildReference = (commitMessage: string, commitSha: string): string => {
   const prMatches = Array.from(commitMessage.matchAll(/\(#(\d+)\)/g));

@@ -1,7 +1,7 @@
 import type { Show } from '@/types/show-types';
 import { Badge } from '@/components/ui/badge';
 import { formatFee } from '@/utils/format';
-import { printableDayOfFee } from '@/features/_shared/dayOfFee';
+import { offeredDayOfFee } from '@/features/_shared/dayOfFee';
 import { FactCell } from '@/components/common/FactCell';
 import { ServiceFeeNote } from '@/features/payments/ServiceFeeNote';
 import { acceptsOnlineEntries } from '@/features/payments/onlineEntryGate';
@@ -15,14 +15,17 @@ function isBlank(value: string | number | null | undefined): boolean {
 }
 
 /** MYK9-3179 (C7): name the price that applies today, so the show page matches the wizard. */
-function feeTodayNote(fee: EntryFeeToday): string | null {
+function feeTodayNote(fee: EntryFeeToday, offeredFee: number | null): string | null {
   if (fee.tier === 'day_of_show') {
     return `Day-of-show price, in effect today. The pre-entry price was ${formatFee(fee.preEntryFee)}.`;
   }
   if (fee.tier === 'early_discount_over') {
     return `Regular price. The early-entry price of ${formatFee(fee.preEntryFee)} has ended.`;
   }
-  return fee.dayOfShowFee !== null ? `Day-of-show price: ${formatFee(fee.dayOfShowFee)}` : null;
+  // MYK9-3416: a day-of price still to come is named only when the show offers one.
+  return offeredFee !== null && fee.dayOfShowFee !== null
+    ? `Day-of-show price: ${formatFee(offeredFee)}`
+    : null;
 }
 
 const PAYMENT_BADGE_CLASS = 'bg-[#e8e6dc] border-[#d1cfc5] text-[#4d4c48] font-normal';
@@ -31,20 +34,27 @@ interface QuickInfoCardsProps {
   show: Show;
   canManageShow?: boolean;
   entryCount?: number | null;
+  /** Off where the page already shows the venue, as Show Info does above these facts. */
+  showLocation?: boolean;
 }
 
-export function QuickInfoCards({ show, canManageShow, entryCount }: QuickInfoCardsProps) {
+export function QuickInfoCards({
+  show,
+  canManageShow,
+  entryCount,
+  showLocation = true,
+}: QuickInfoCardsProps) {
   const entryWindow = useLandingEntryWindow(show);
   // MYK9-3179 (C5): the close carries its clock time and the show's zone, not a bare day.
   const close = entryCloseLabel(entryWindow);
-  const dayOfFee = printableDayOfFee(show.dayOfShowFee);
+  const dayOfFee = offeredDayOfFee(show);
   // While an exhibitor can still enter, they read the price that applies today. The secretary,
   // and anyone once entries have closed, keep the two prices side by side.
   const feeToday =
     canManageShow || entryWindowPhase(entryWindow, new Date()) === 'closed'
       ? null
       : entryFeeToday(show, entryWindow.timeZone);
-  const feeNote = feeToday ? feeTodayNote(feeToday) : null;
+  const feeNote = feeToday ? feeTodayNote(feeToday, dayOfFee) : null;
 
   return (
     <div className="flex flex-wrap">
@@ -57,7 +67,9 @@ export function QuickInfoCards({ show, canManageShow, entryCount }: QuickInfoCar
       ) : (
         <FactCell label={close?.label ?? 'Entries Close'} value={close?.value ?? null} />
       )}
-      <FactCell label="Location" value={isBlank(show.location) ? null : show.location} />
+      {showLocation && (
+        <FactCell label="Location" value={isBlank(show.location) ? null : show.location} />
+      )}
       <FactCell
         label="Entry Fee"
         value={

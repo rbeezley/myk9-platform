@@ -71,7 +71,7 @@ describe('deliverEmergencyTrialPacket', () => {
         },
         supabase
       )
-    ).rejects.toThrow('Could not store the emergency packet');
+    ).rejects.toThrow('Could not store the before-trial packet');
     expect(invoke).not.toHaveBeenCalled();
   });
 

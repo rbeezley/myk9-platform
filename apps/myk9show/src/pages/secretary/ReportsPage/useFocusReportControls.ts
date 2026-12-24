@@ -26,7 +26,10 @@ export function useFocusReportControls(opts: {
       const reduce =
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      el.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      // The whole pane is left where it is when it already fits: scrolling it to the top would put
+      // its title under the sticky show header (MYK9-3424).
+      const block = el === controls ? 'start' : 'nearest';
+      el.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block });
     },
     [fallbackRef]
   );

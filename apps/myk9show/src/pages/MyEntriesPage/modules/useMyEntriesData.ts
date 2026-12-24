@@ -394,6 +394,7 @@ export function useMyEntriesData({
       // date to show. Say so plainly rather than inventing either.
       showName: show ? show.name || SHOW_NOT_PUBLISHED_LABEL : SHOW_NOT_PUBLISHED_LABEL,
       isShowUnreadable: !show,
+      isShowHidden: show?.status === 'draft',
       isShowCancelled,
       // MYK9-778: closeout ends the show for "Pull or withdraw", as the server's
       // withdraw_own_entry does. Both read paths carry shows.status.

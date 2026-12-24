@@ -218,3 +218,34 @@ describe('search finds the destinations added after the first catalogue (MYK9-31
     );
   });
 });
+
+describe('the Random draw row (MYK9-3423)', () => {
+  const rows = (draw?: { run: boolean }) =>
+    resolveAt(TAB_PATHS[0]!, { ...secretary, ...(draw ? { draw } : {}) });
+  const row = (draw?: { run: boolean }) => rows(draw).find(a => a.id === 'show-tool-random-draw');
+
+  it('is offered for a random-draw show only, just above the Waitlist', () => {
+    expect(row()).toBeUndefined();
+    const ids = rows({ run: false }).map(a => a.id);
+    expect(ids.indexOf('show-tool-random-draw')).toBe(
+      ids.indexOf('show-tool-entry-list-waitlist') - 1
+    );
+    expect(row({ run: false })?.href).toBe(
+      `/shows/${SHOW_ID}/entries?tab=exceptions&exception=waitlist`
+    );
+  });
+
+  it('is the first answer to "draw"', () => {
+    const searchable = rows({ run: false }).map(a => ({
+      id: a.id,
+      label: a.label,
+      kind: 'action' as const,
+      keywords: [...(a.aliases ?? []), ...(a.description ? [a.description] : [])],
+    }));
+    expect(rankLauncherRows(searchable, 'draw')[0]?.id).toBe('show-tool-random-draw');
+  });
+
+  it('points at the results once the draw has run', () => {
+    expect(row({ run: true })?.description).toBe('View draw results and waitlist order');
+  });
+});

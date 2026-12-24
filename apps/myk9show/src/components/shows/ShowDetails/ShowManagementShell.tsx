@@ -287,12 +287,13 @@ function AuthorizedShowManagementShell({
             parent={showHeroParent(show, { viewer: heroViewer })}
             entryCount={detailsEntryCount}
             controls={<ShowHeaderControls show={show} />}
-            menu={isShowDesk && <ShowHeadingMenu show={show} onEditShow={openEditPanel} />}
+            // The same menu and status row on every tab, so the header never changes shape (MYK9-3428).
+            menu={<ShowHeadingMenu show={show} onEditShow={openEditPanel} />}
             // Inside a show the chevron climbs one level, to Show Desk (MYK9-3056); Show Desk's own
             // way up is the Shows list.
             backHref={isShowDesk ? '/shows' : canonicalShowHref}
             backLabel={isShowDesk ? 'Back to Shows' : 'Back to Show Desk'}
-            statusOnOwnRow={isShowDesk}
+            statusOnOwnRow
             status={
               <ShowStatusLine
                 show={show}

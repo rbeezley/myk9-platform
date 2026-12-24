@@ -49,6 +49,7 @@ import { buildClassDetailsRelatedLinks } from './classDetailsRelatedLinks';
 import { ShowDeskReturnLink } from '@/features/show-map/cockpit/ShowDeskReturnLink';
 import { getClassDetailHref } from '@/utils/classDetailHref';
 import { isClassScoredOnPaper } from '@/utils/showEntryRunQueue';
+import { pastClassStatusLabel } from '@/utils/pastClassStatus';
 
 const ClassDetailsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -307,6 +308,15 @@ const ClassDetailsPage: React.FC = () => {
           parentShow={parentShow}
           actions={headerActions}
           viewer={heroViewerFromUser(user)}
+          statusLabel={
+            isStaff || canManageClass
+              ? undefined
+              : pastClassStatusLabel({
+                  status: currentClass.status,
+                  trialDate: parentTrial?.trialDate,
+                  trialTimezone: parentTrial ? getTrialTimezone(parentTrial) : undefined,
+                })
+          }
         />
 
         <RelatedContextLinks items={relatedLinks} />

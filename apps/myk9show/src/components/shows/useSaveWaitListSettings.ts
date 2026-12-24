@@ -16,6 +16,7 @@ import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicatio
 import type { WaitListShowConfig } from '@/types/waitlist-types';
 import type { TablesUpdate } from '@/types/supabase';
 import { saveEntryMethod } from './saveEntryMethod';
+import { drawStateKey } from './drawState';
 import { waitListSettingsKey, type EntryMethod, type WaitListSettings } from './useWaitListSwitch';
 
 /** What the card stages: every setting on it. */
@@ -144,6 +145,10 @@ export function useSaveWaitListSettings(showId: string, stored: WaitListSettings
       );
     },
     // One of the two writes can land before the other fails: read what is really stored.
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      // MYK9-3423: the entry method decides the Random draw row and reminder.
+      void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
+    },
   });
 }

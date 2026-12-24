@@ -11,8 +11,8 @@
 
 BEGIN;
 
-INSERT INTO public.clubs (id, name)
-VALUES ('00000000-0000-0000-0000-000000240001', 'Show Officials Test Club');
+INSERT INTO public.clubs (id, name, authorized_at)
+VALUES ('00000000-0000-0000-0000-000000240001', 'Show Officials Test Club', now());
 
 -- Fixture order matters here, and both orders fail differently. role_requests
 -- .auth_user_id has an FK to auth.users, so the auth rows are required. But

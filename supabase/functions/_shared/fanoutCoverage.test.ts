@@ -14,16 +14,17 @@ describe('fanout fail-closed wiring', () => {
       join(__dirname, '../push-trigger-chat-message/recipients.ts'),
       'utf8'
     );
+    // The announcement audience and its subscription reads live in these two.
     const announcementSource = readFileSync(
-      join(__dirname, '../push-trigger-announcement/index.ts'),
+      join(__dirname, '../push-trigger-announcement/audience.ts'),
       'utf8'
     );
+    const fanoutSource = readFileSync(join(__dirname, './pushFanout.ts'), 'utf8');
 
     expect(chatSource).toContain('assertAudienceQuerySucceeded(showError)');
     expect(chatRecipientsSource).toContain('assertAudienceQuerySucceeded(secretariesError)');
     expect(chatSource).toContain('assertAudienceQuerySucceeded(subscriptionsError)');
-    expect(announcementSource).toContain('assertAudienceQuerySucceeded(exhibitorError)');
-    expect(announcementSource).toContain('assertAudienceQuerySucceeded(officialError)');
-    expect(announcementSource).toContain('assertAudienceQuerySucceeded(subError)');
+    expect(announcementSource).toContain('assertAudienceQuerySucceeded(error)');
+    expect(fanoutSource).toContain('assertAudienceQuerySucceeded(error)');
   });
 });

@@ -229,6 +229,7 @@ export function WorkflowStepContent({
         brandColor: currentShow?.brand_color ?? null,
         accentColor: currentShow?.accentColor,
         logoUrl: currentShow?.logoUrl,
+        place: [currentShow?.city, currentShow?.state].filter(Boolean).join(', ') || null,
       },
       showName: currentShow?.name ?? '',
       clubName: currentShow?.clubName ?? currentShow?.name ?? '',

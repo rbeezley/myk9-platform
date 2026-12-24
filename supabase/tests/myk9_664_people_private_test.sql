@@ -468,8 +468,13 @@ select pg_temp.expect('a combined save whose PRIVATE part fails writes nothing',
 select pg_temp.expect('...the phone from that failed save did not stick',
   (select phone from public.people where id = '00000000-0000-0000-0000-000000664016'),
   '555-0101');
-select pg_temp.expect('the require-unlinked race on a linked row updates nothing and says so',
+select pg_temp.expect('a secretary is refused on a linked row outright (MYK9-3437)',
   pg_temp.q('00000000-0000-0000-0000-000000664101',
+    $s$select public.update_person_details('00000000-0000-0000-0000-000000664014',
+       '{"phone":"555-0303"}', '{}')::text$s$),
+  'err:42501');
+select pg_temp.expect('the require-unlinked race on a linked row updates nothing and says so',
+  pg_temp.q('00000000-0000-0000-0000-000000664103',
     $s$select public.update_person_details('00000000-0000-0000-0000-000000664014',
        '{"phone":"555-0303"}', '{"date_of_birth":"1990-09-09"}', true)::text$s$),
   'null');
@@ -479,7 +484,7 @@ select pg_temp.expect('...neither the phone nor the date moved',
     where p.id = '00000000-0000-0000-0000-000000664014'),
   'null null');
 select pg_temp.expect('positive control: the same save without the race flag goes through',
-  pg_temp.q('00000000-0000-0000-0000-000000664101',
+  pg_temp.q('00000000-0000-0000-0000-000000664103',
     $s$select public.update_person_details('00000000-0000-0000-0000-000000664014',
        '{"phone":"555-0303"}', '{}') is not null$s$),
   'true');
@@ -508,7 +513,7 @@ select pg_temp.expect('the refused keys changed nothing',
      from public.people where id = '00000000-0000-0000-0000-000000664016'),
   'active null null');
 select pg_temp.expect('MYK9-710 guard still fires inside the definer: no email change on a linked person',
-  pg_temp.q('00000000-0000-0000-0000-000000664101',
+  pg_temp.q('00000000-0000-0000-0000-000000664104',
     $s$select public.update_person_details('00000000-0000-0000-0000-000000664014',
        '{"email":"attacker@example.test"}', '{}') is not null$s$),
   'err:42501');

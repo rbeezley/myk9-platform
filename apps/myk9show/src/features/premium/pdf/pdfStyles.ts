@@ -8,13 +8,7 @@ import { resolveTokens, type BuildStylesOptions } from './pdfTokens';
 
 // Re-export the token surface so existing import sites keep working.
 export type { StyleTokens, OrgKey, ResolveTokensOptions, BuildStylesOptions } from './pdfTokens';
-export {
-  STYLE_TOKENS,
-  STYLE_ORG_SUPPORT,
-  INK_SAVER_PALETTE,
-  resolveTokens,
-  numberToRoman,
-} from './pdfTokens';
+export { STYLE_TOKENS, STYLE_ORG_SUPPORT, INK_SAVER_PALETTE, resolveTokens } from './pdfTokens';
 
 export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
   const t = resolveTokens(style, { inkSaver: opts?.inkSaver ?? false });
@@ -129,43 +123,79 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
   const magazine = style === 'magazine';
   // MYK9-3400: Monogram inside pages sit on ivory, with italic serif headings over an ink rule.
   const monogram = style === 'monogram';
+  // MYK9-3401: Heritage sits on paper, with claret serif headings over a claret rule.
+  const heritage = style === 'heritage';
+  const claret = t.accentDeep ?? t.accentColor;
+  // MYK9-3402: Gazette sits on newsprint, with ink headings over an ink rule and brown labels.
+  const gazette = style === 'gazette';
   return StyleSheet.create({
     ...sheet,
     page: {
       ...sheet.page,
-      backgroundColor: magazine || monogram ? t.surfaceColor : sheet.page.backgroundColor,
+      backgroundColor:
+        magazine || monogram || heritage || gazette ? t.surfaceColor : sheet.page.backgroundColor,
     },
-    ...(monogram
+    ...(monogram || gazette
       ? {
           label: { ...sheet.label, color: t.secondaryColor },
           trialTitle: { ...sheet.trialTitle, color: t.textColor },
         }
       : {}),
-    sectionTitle: monogram
+    ...(heritage
+      ? {
+          label: { ...sheet.label, color: claret },
+          trialTitle: { ...sheet.trialTitle, color: t.textColor },
+        }
+      : {}),
+    sectionTitle: gazette
       ? {
           fontFamily: t.displayFont,
-          fontStyle: 'italic' as const,
+          fontWeight: 800 as const,
           fontSize: 15,
-          color: t.textColor,
-          borderBottomWidth: 0.75,
-          borderBottomColor: t.textColor,
+          color: t.accentColor,
+          borderBottomWidth: 1,
+          borderBottomColor: t.accentColor,
           paddingBottom: 3,
           marginBottom: 8,
           marginTop: 4,
         }
-      : magazine
+      : heritage
         ? {
             fontFamily: t.displayFont,
-            fontSize: 14,
-            color: t.accentColor,
-            borderBottomWidth: 0.75,
-            borderBottomColor: t.secondaryColor,
-            paddingBottom: 4,
-            marginBottom: 10,
+            fontWeight: 700 as const,
+            fontSize: 16,
+            color: claret,
+            borderBottomWidth: 1,
+            borderBottomColor: claret,
+            paddingBottom: 3,
+            marginBottom: 8,
             marginTop: 4,
           }
-        : sheet.sectionTitle,
-    divider: magazine || monogram ? { marginVertical: 8 } : sheet.divider,
+        : monogram
+          ? {
+              fontFamily: t.displayFont,
+              fontStyle: 'italic' as const,
+              fontSize: 15,
+              color: t.textColor,
+              borderBottomWidth: 0.75,
+              borderBottomColor: t.textColor,
+              paddingBottom: 3,
+              marginBottom: 8,
+              marginTop: 4,
+            }
+          : magazine
+            ? {
+                fontFamily: t.displayFont,
+                fontSize: 14,
+                color: t.accentColor,
+                borderBottomWidth: 0.75,
+                borderBottomColor: t.secondaryColor,
+                paddingBottom: 4,
+                marginBottom: 10,
+                marginTop: 4,
+              }
+            : sheet.sectionTitle,
+    divider: magazine || monogram || heritage || gazette ? { marginVertical: 8 } : sheet.divider,
   });
 }
 

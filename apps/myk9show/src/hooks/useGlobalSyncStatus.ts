@@ -10,6 +10,8 @@ interface GlobalSyncState {
   lastSyncAt?: Date;
   /** Unsent work, waiting or refused: scores plus other changed rows (MYK9-2011). */
   queueSize: number;
+  /** The last read of unsent work succeeded, so `queueSize` is the truth (MYK9-3428). */
+  queueKnown: boolean;
   /** Dogs whose score has not reached the server. */
   unsentScoreCount: number;
   /** Changed rows other than scores. */
@@ -69,6 +71,7 @@ export function useGlobalSyncStatus(): GlobalSyncState {
   const state: GlobalSyncState = {
     status,
     queueSize,
+    queueKnown: readStatus === 'known',
     unsentScoreCount: unsent.unsentScoreCount,
     otherChangeCount: unsent.otherChangeCount,
     refusedCount: unsent.refusedCount,

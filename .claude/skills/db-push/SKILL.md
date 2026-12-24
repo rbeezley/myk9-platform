@@ -77,7 +77,8 @@ touch supabase/migrations/20260908174500_description_here.sql
 
 Write the SQL with the Write tool.
 
-`pnpm qa:migrations:guard` runs in CI but does **not** check the format — its
+`pnpm qa:migrations:guard` runs in CI (without a database, so not the
+deployed-version lookup: MYK9-3443) but does **not** check the format — its
 `^(\d+)_` match accepts any numeric prefix, so a `105_name.sql` passes it. What
 it does catch is version _collision and provenance_: two files claiming one
 version, a version already claimed on `origin/main` or another ref, and an edit
@@ -110,8 +111,9 @@ All three variables are load-bearing, and no failure is loud:
   range: the deployed-version check shells out to `psql` to count
   `supabase_migrations.schema_migrations`. Requires `psql` on PATH.
 
-These are the values CI passes (`.github/workflows/ci.yml`, "Migration version
-guard").
+This local run is the only place the deployed-version lookup happens: CI runs
+branch code, so it holds no database password (MYK9-3443). Run it before merging
+a PR that adds a migration.
 
 ### Step 2: Grants are not optional
 
@@ -270,7 +272,7 @@ _Moved here from the shared rulebook (MYK9-1790), which keeps a summary. Equally
 
 - Before writing a migration that references existing rows (e.g., permissions), QUERY the target table first to confirm referenced values exist.
 - Run migration commands from the worktree linked to Supabase, not the main repo.
-- Pick a migration timestamp against `origin/main` AND the linked database, not your branch (`pnpm qa:migrations:guard` runs in CI; a version another PR merged first dies at `INSERT INTO supabase_migrations.schema_migrations`). Use a specific odd time such as `174500`, never a shared default like `120000`, and never `supabase db push` from an unmerged branch.
+- Pick a migration timestamp against `origin/main` AND the linked database, not your branch (`pnpm qa:migrations:guard` runs in CI, and locally it also checks the database; a version another PR merged first dies at `INSERT INTO supabase_migrations.schema_migrations`). Use a specific odd time such as `174500`, never a shared default like `120000`, and never `supabase db push` from an unmerged branch.
 - **Every `CREATE TABLE public.<name>` must include explicit `GRANT`s** to `anon` / `authenticated` / `service_role` as appropriate. As of Oct 30, 2026 Supabase no longer auto-exposes new `public` tables to the Data API (PostgREST / GraphQL / `supabase-js`); without a grant the table will silently 404 from the client. Template:
 
   ```sql

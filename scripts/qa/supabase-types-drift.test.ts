@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -427,6 +427,35 @@ describe('ci.yml wiring', () => {
     expect(body).toContain('run: pnpm qa:types-drift');
     expect(body.some(line => line.startsWith('PGPASSWORD:'))).toBe(true);
     expect(body.some(line => line.startsWith('MYK9_MIGRATION_DATABASE_URL:'))).toBe(true);
+  });
+
+  // MYK9-3443: a job that can run unmerged code must not hold the database password.
+  it('gives the database password only to main-only jobs in PR and queue workflows', () => {
+    const dir = resolve(REPO_ROOT, '.github/workflows');
+    const secret = /SUPABASE_DB_PASSWORD|toJSON\(secrets\)|secrets: inherit/;
+    const holders: string[] = [];
+    for (const file of readdirSync(dir).filter(name => /\.ya?ml$/.test(name))) {
+      // Comments may name the secret; only live lines count.
+      const text = readFileSync(join(dir, file), 'utf8').replace(/^\s*#.*$/gm, '');
+      // The whole `on:` block, so `on: push`, `on: [a, b]`, the list and the
+      // mapping forms are all read.
+      const triggers = text.match(/^['"]?on['"]?:.*(?:\n(?:[ \t-].*)?)*/m)?.[0];
+      expect(triggers, `${file} has no on: block`).toBeDefined();
+      const unmerged =
+        /\b(pull_request|pull_request_target|merge_group|workflow_run|workflow_call)\b/;
+      if (!unmerged.test(triggers ?? '')) continue;
+      const [head = '', body = ''] = text.split(/^jobs:\n/m);
+      expect(head, `${file} workflow-level env`).not.toMatch(secret);
+      for (const job of body.split(/^(?=  [\w-]+:\n)/m)) {
+        if (!secret.test(job)) continue;
+        const name = `${file}:${job.match(/^  ([\w-]+):/)?.[1]}`;
+        holders.push(name);
+        expect(job, name).toContain(
+          "\n    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n"
+        );
+      }
+    }
+    expect(holders).toEqual(['ci.yml:types-drift']);
   });
 
   it('runs this contract in Quality Checks', () => {

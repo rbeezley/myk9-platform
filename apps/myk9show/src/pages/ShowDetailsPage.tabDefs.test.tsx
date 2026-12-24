@@ -44,7 +44,7 @@ const baseInput: ShowDetailTabDefsInput = {
  */
 function renderedBadge(input: ShowDetailTabDefsInput, label: string): string | null {
   render(
-    <PrimaryTabs tabs={buildShowDetailTabDefs(input)} value="details" onValueChange={() => {}} />
+    <PrimaryTabs tabs={buildShowDetailTabDefs(input)} value="info" onValueChange={() => {}} />
   );
   const trigger = screen.getByRole('tab', { name: new RegExp(`^${label}`) });
   const text = (trigger.textContent ?? '').trim();
@@ -178,8 +178,8 @@ describe('the Show Map tab on the exhibitor strip', () => {
     ).not.toContain('map');
   });
 
-  it('ends on Details, with no Overview, Trials or Classes tab', () => {
+  it('ends on Show Info, with no Overview, Trials, Classes or Details tab', () => {
     const ids = buildShowDetailTabDefs(baseInput).map(tab => tab.id);
-    expect(ids).toEqual(['my-entries', 'results', 'details']);
+    expect(ids).toEqual(['my-entries', 'schedule', 'results', 'info']);
   });
 });

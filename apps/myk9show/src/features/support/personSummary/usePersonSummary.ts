@@ -34,11 +34,25 @@ export interface PersonSummaryTarget {
   email: string | null;
 }
 
-const key = (personId: string, section: string, ...rest: unknown[]) =>
+export const summaryKey = (personId: string, section: string, ...rest: unknown[]) =>
   ['admin-person-summary', personId, section, ...rest] as const;
 
 // The admin's reads are fresh every time the tab opens: a ticket or payment may have just landed.
-const FRESH = { staleTime: 0, gcTime: 0, refetchOnMount: 'always', retry: false } as const;
+export const FRESH = { staleTime: 0, gcTime: 0, refetchOnMount: 'always', retry: false } as const;
+
+/**
+ * The person's sign-in id, read from the person record (the roster does not carry it). A failed
+ * read throws, so the section says so; only a person with no account answers null.
+ */
+export async function fetchPersonAuthUserId(personId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('people')
+    .select('auth_user_id')
+    .eq('id', personId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data?.auth_user_id as string | null | undefined) ?? null;
+}
 
 export interface SummaryDog {
   id: string;
@@ -48,7 +62,7 @@ export interface SummaryDog {
 
 export function usePersonDogs(personId: string) {
   return useQuery({
-    queryKey: key(personId, 'dogs'),
+    queryKey: summaryKey(personId, 'dogs'),
     ...FRESH,
     queryFn: async (): Promise<{ dogs: SummaryDog[]; capped: boolean }> => {
       const { data, error } = await supabase
@@ -71,7 +85,7 @@ export function usePersonDogs(personId: string) {
 
 export function usePersonEntries(personId: string, dogIds: readonly string[] | undefined) {
   return useQuery({
-    queryKey: key(personId, 'entries', dogIds ?? []),
+    queryKey: summaryKey(personId, 'entries', dogIds ?? []),
     ...FRESH,
     // The dog list comes first: a dog's entries are the person's entries.
     enabled: dogIds !== undefined,
@@ -131,7 +145,7 @@ type EntryGroups = ReturnType<typeof groupEntriesByShow>;
 export function usePersonMoney(personId: string, groups: EntryGroups | undefined) {
   const { shows, omitted } = limitShows(groups ?? []);
   const query = useQuery({
-    queryKey: key(
+    queryKey: summaryKey(
       personId,
       'money',
       shows.map(show => show.id)
@@ -162,7 +176,7 @@ export function usePersonEmails(
   const { shows, omitted } = limitShows(groups ?? []);
   const emails = normalizeRecipientEmails([email]);
   const query = useQuery({
-    queryKey: key(
+    queryKey: summaryKey(
       personId,
       'emails',
       emails,
@@ -191,18 +205,10 @@ export function usePersonEmails(
 
 export function usePersonTickets(personId: string) {
   return useQuery({
-    queryKey: key(personId, 'tickets'),
+    queryKey: summaryKey(personId, 'tickets'),
     ...FRESH,
     queryFn: async () => {
-      // The roster does not carry the sign-in id, so read it from the person record. A failed
-      // read throws (the section says so); only a person with no account answers "no account".
-      const { data, error } = await supabase
-        .from('people')
-        .select('auth_user_id')
-        .eq('id', personId)
-        .maybeSingle();
-      if (error) throw new Error(error.message);
-      const authUserId = (data?.auth_user_id as string | null | undefined) ?? null;
+      const authUserId = await fetchPersonAuthUserId(personId);
       if (!authUserId) return { hasAccount: false, tickets: [], errors: [] };
       const tickets = await listSupportTickets(undefined, { ownerId: authUserId });
       return { hasAccount: true, tickets, errors: collectClientErrors(tickets) };

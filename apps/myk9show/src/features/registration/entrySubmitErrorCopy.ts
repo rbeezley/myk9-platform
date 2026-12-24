@@ -55,6 +55,22 @@ export const ENTRY_SUBMIT_FAILED: Record<EntrySubmitPath, string> = {
 const CLASS_CLOSED_REFUSAL =
   /^This class (was cancelled,|has already started,|has finished,|is full and is not taking a waitlist:|cannot be entered online again |already has this dog on its waitlist )/;
 
+/** Said when entries have closed for the show, by the page's own guard and after a refusal. */
+export const ENTRIES_CLOSED_MESSAGE =
+  'Entries are closed for this show. Contact the show secretary for late-entry help.';
+
+/**
+ * MYK9-3415: the close can pass while the exhibitor is still on Payment. `submit_show_entries`,
+ * `add_to_waitlist` and `request_entry_draw` all refuse with this sentence plus the show's id.
+ */
+const ENTRY_PERIOD_CLOSED_REFUSAL = /^entry period has closed for show /;
+
+export function isEntryPeriodClosedRefusal(code: unknown, message: unknown): boolean {
+  return (
+    code === '42501' && typeof message === 'string' && ENTRY_PERIOD_CLOSED_REFUSAL.test(message)
+  );
+}
+
 /**
  * MYK9-2520: `submit_show_entries` refuses money the desk says it already has
  * (secretary_paid, group_payment, cash or check received) from someone who may
@@ -125,6 +141,7 @@ function serverWordedMessage(error: unknown): string | null {
     return message;
   }
   if (code === '42501' && CLASS_CLOSED_REFUSAL.test(message)) return message;
+  if (isEntryPeriodClosedRefusal(code, message)) return ENTRIES_CLOSED_MESSAGE;
   return null;
 }
 

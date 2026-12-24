@@ -129,6 +129,9 @@ export function runGuard(files: string[], options: GuardOptions = {}): string[] 
             );
         }
       }
+      // Only an explicit 'off' skips the lookup (CI, MYK9-3443); anything else
+      // without a database URL still fails closed.
+      if (env.MYK9_MIGRATION_DEPLOYED_CHECK === 'off') continue;
       const databaseUrl = env.MYK9_MIGRATION_DATABASE_URL;
       if (!databaseUrl)
         throw new Error(`MYK9_MIGRATION_DATABASE_URL is required to verify migration ${version}`);
@@ -168,6 +171,8 @@ if (process.argv[1]?.endsWith('migration-version-guard.ts')) {
     const files = changedMigrationFiles();
     const errors = runGuard(files);
     if (errors.length) throw new Error(errors.join('\n'));
+    if (process.env.MYK9_MIGRATION_DEPLOYED_CHECK === 'off')
+      console.log('Deployed-version lookup skipped: this run has no database.');
     console.log(
       `Migration version guard passed${files.length ? ` for ${changedMigrationVersions(files).join(', ')}` : ': no migration files changed'}.`
     );

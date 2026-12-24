@@ -38,6 +38,8 @@ export interface SmsOptInRateLimit {
 
 export interface SmsOptInDependencies {
   authUserId: string;
+  /** A passcode session is an anonymous sign-in: no account to hold consent. */
+  isAnonymous: boolean;
   createWriteToken: () => string;
   now: () => Date;
   provider: SmsProvider;
@@ -50,6 +52,8 @@ function isSmsOptInSource(value: unknown): value is SmsOptInSource {
 }
 
 export async function handleSmsOptIn(body: SmsOptInRequest, deps: SmsOptInDependencies) {
+  if (deps.isAnonymous) throw new HttpError(403, 'Sign in with an account to turn on text alerts');
+
   const phone = typeof body.phone === 'string' ? toE164(body.phone) : null;
   if (!phone) throw new HttpError(400, 'Enter a valid mobile number');
   if (body.consentTextVersion !== SMS_CONSENT_TEXT_VERSION) {

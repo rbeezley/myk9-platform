@@ -138,7 +138,7 @@ When you appoint someone to show access, they can manage any of your club's show
 
 1. In the sidebar, open **My Club**, then **Members**.
 2. Find the person you want to make secretary.
-3. Click **⋮** (the action menu) next to their name.
+3. Click **⋯** (the action menu) next to their name.
 4. Under **Show secretary**, click **Appoint show secretary**.
 
 ![Members tab — people with the Show secretary badge on those who can run shows](../screenshots/C-03.png)
@@ -147,7 +147,7 @@ The person's row now shows a **Show secretary** badge (key icon) indicating acti
 
 **When someone asks for access:** an exhibitor can ask your club for secretary access from **Request additional access**. Every active club admin of your club receives an email with their name, email address, and reason. The request also appears in the card above the Members list under **Show secretary requests**, which shows a count while requests are waiting. Click **Approve** to appoint them, or **Deny** to decline, optionally with a reason. The requester is emailed either way, and your reason is included in the email. They also see the decision, and your reason, when they return to **Request additional access**.
 
-**To revoke access:** open the same **⋮** menu and click **Revoke show secretary**, and confirm. The person loses management access immediately. If they are a club member, they stay one.
+**To revoke access:** open the same **⋯** menu and click **Revoke show secretary**, and confirm. The person loses management access immediately. If they are a club member, they stay one.
 
 > **Note:** Show access is club-wide — anyone you appoint can manage all of your club's shows, not just one. There is no show-by-show secretary access: naming someone as an official on one show is paperwork only and grants nothing. Judges are assigned to shows or classes separately and do not need to be club members.
 
@@ -288,7 +288,7 @@ If the person does not appear in the search, they may not have a myK9Show accoun
 
 **Change a member's type or status, or remove them:**
 
-1. Find the member in the list → open their **⋮** action menu.
+1. Find the member in the list → open their **⋯** action menu.
 2. Choose **Change Type** or **Change Status** and pick the new value, or choose **Remove Member**.
 3. For **Remove Member**, confirm with **Remove member**. They are off the roster immediately.
 
@@ -296,15 +296,15 @@ If the person does not appear in the search, they may not have a myK9Show accoun
 
 Give another person club admin access, for example your treasurer. Club admins can edit the club, manage members, appoint secretaries and open Payments.
 
-1. On the Members page, click **Add**, then **Add admin by email**. For someone already in the list, open their **⋮** menu and choose **Make admin** instead.
+1. On the Members page, click **Add**, then **Add admin by email**. For someone already in the list, open their **⋯** menu and choose **Make admin** instead.
 2. Type the email on their myK9Show account and click **Add admin**.
 3. Confirm "Add (their email) as an admin of (your club)?" with **Add admin**. They become an admin at once.
 
-The person needs a myK9Show account first. To take access away, open their **⋮** menu, choose **Remove admin** and confirm. To see only your admins, choose **Admins** in the **View** list. A club always keeps at least one admin, so the last one cannot be removed. Changing admins may ask you to type your password again.
+The person needs a myK9Show account first. To take access away, open their **⋯** menu, choose **Remove admin** and confirm. To see only your admins, choose **Admins** in the **View** list. A club always keeps at least one admin, so the last one cannot be removed. Changing admins may ask you to type your password again.
 
 **Officers:**
 
-Officer titles are the club's formal positions. Open a person's **⋮** menu and choose **Set officer title**, then pick a **Position** (President, Vice President, Club secretary, Treasurer or Board Member) and click **Assign Officer**. The title shows as a badge beside the person's name. To list someone who has no myK9Show account, click **Add**, then **Add officer by name**, and type their name. Titles print in your premium list and change nothing else: they do not change what anyone can do in the app. To take a title away, open the person's **⋮** menu and choose **Remove** followed by the title. A person can hold more than one title. **Event Committee** is its own card under the list.
+Officer titles are the club's formal positions. Open a person's **⋯** menu and choose **Set officer title**, then pick a **Position** (President, Vice President, Club secretary, Treasurer or Board Member) and click **Assign Officer**. The title shows as a badge beside the person's name. To list someone who has no myK9Show account, click **Add**, then **Add officer by name**, and type their name. Titles print in your premium list and change nothing else: they do not change what anyone can do in the app. To take a title away, open the person's **⋯** menu and choose **Remove** followed by the title. A person can hold more than one title. **Event Committee** is its own card under the list.
 
 ---
 
@@ -342,10 +342,10 @@ Every active admin of the club gets these, and so does the club's own email addr
 
 ### Show day and support
 
-| Subject                                                               | When it comes                                                                                         | What to do                                                                                                     |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| _Print for the trial box — (show name) emergency packet (trial date)_ | The evening before each trial day of your club's shows, while the show uses the paper fallback packet | Usually nothing: the show's secretary prints it. It is a copy in case devices or the internet fail on the day. |
-| _Support update:_ followed by your request's subject                  | Someone answered your support request                                                                 | Choose Open ticket in the email to read the answer and reply.                                                  |
+| Subject                                                                  | When it comes                                                                                               | What to do                                                                                                     |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| _Print for the trial box — (show name) before-trial packet (trial date)_ | The evening before each trial day of your club's shows, while the show uses the emailed before-trial packet | Usually nothing: the show's secretary prints it. It is a copy in case devices or the internet fail on the day. |
+| _Support update:_ followed by your request's subject                     | Someone answered your support request                                                                       | Choose Open ticket in the email to read the answer and reply.                                                  |
 
 ---
 

@@ -33,6 +33,7 @@ const baseShow = {
   organization: 'Heartland Dog Club',
   preEntryFee: 32,
   dayOfShowFee: 47,
+  acceptsDayOfEntries: true,
 } as unknown as Show;
 
 const publishedShow = {

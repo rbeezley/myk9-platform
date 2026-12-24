@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { offlineReadyStatus } from '../helpers/offlineBackend';
 import { createClient } from '@supabase/supabase-js';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
 import { signInAsSecretary } from '../helpers/testUsers';
@@ -95,9 +96,7 @@ async function openClass(page: Page, viewport: { width: number; height: number }
     timeout: 60_000,
   });
   // The check-in write goes through the device's offline copy, so wait until it is saved.
-  await expect(
-    page.getByRole('status').filter({ hasText: /offline ready|offline copy: saved/i })
-  ).toBeVisible({ timeout: 180_000 });
+  await expect(offlineReadyStatus(page)).toBeVisible({ timeout: 180_000 });
   // The question waits behind the class header's "N not checked in" button (MYK9-2968).
   await page.getByRole('button', { name: /^\d+ not checked in$/ }).click({ timeout: 60_000 });
 }

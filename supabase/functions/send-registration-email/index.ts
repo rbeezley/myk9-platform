@@ -1,6 +1,7 @@
 // supabase/functions/send-registration-email/index.ts
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 
+import { assertReceiptAllowed } from '../_shared/clubApproval.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 import { requireEmailLogWrite } from '../_shared/emailLog.ts';
 import { storeEmailContent } from '../_shared/emailLogContent.ts';
@@ -37,6 +38,7 @@ import {
   type EntryClaimClient,
   type EntryFailMarkClient,
 } from './submissionReceipt.ts';
+import { planManualResend, type SendHistoryClient } from './manualResend.ts';
 
 const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
 
@@ -99,7 +101,7 @@ handle<SendRegistrationEmailPayload>(
     const { data: registration, error: regError } = await supabase
       .from('enrollments')
       .select(
-        '*, show:shows(name, start_date, end_date, location, venue_name, address, city, state, zip_code, club_id, secretary_email, cc_secretary_on_exhibitor_emails), person:people(first_name, last_name, email, auth_user_id)'
+        '*, show:shows(name, status, start_date, end_date, location, venue_name, address, city, state, zip_code, club_id, secretary_email, cc_secretary_on_exhibitor_emails, clubs(authorized_at)), person:people(first_name, last_name, email, auth_user_id)'
       )
       .eq('id', registrationId)
       .single();
@@ -129,6 +131,7 @@ handle<SendRegistrationEmailPayload>(
     if (!isSweep && !isOwner && !isManager) {
       throw new HttpError(403, 'Not authorized');
     }
+    assertReceiptAllowed(registration.show);
 
     // Fetch entries: the submission's own entries, or the whole registration for a resend.
     // Live entries only: a dog removed from the form is not on its receipt (MYK9-2506).
@@ -176,6 +179,15 @@ handle<SendRegistrationEmailPayload>(
       await markFailed();
       throw new HttpError(503, 'Email service not configured');
     }
+
+    const resend = submittedIds
+      ? null
+      : await planManualResend(
+          supabase as unknown as SendHistoryClient,
+          registrationId,
+          Date.now()
+        );
+    if (resend?.recentlySent) return { success: false, recentlySent: true };
 
     // Once per submission: claim the entries first. A retry or a second call claims nothing.
     let claimedIds: string[] | null = null;
@@ -281,9 +293,10 @@ handle<SendRegistrationEmailPayload>(
       if (secretaryCc.length > 0) {
         emailPayload.cc = secretaryCc;
       }
+      // A submission is keyed to the entries it claimed, a manual resend to the send before it.
       const idempotencyKey = claimedIds
         ? await submissionIdempotencyKey(registrationId, claimedIds)
-        : registrationId;
+        : resend!.idempotencyKey;
       return { emailPayload, idempotencyKey };
     });
 

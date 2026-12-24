@@ -37,4 +37,10 @@ describe('sendRegistrationConfirmationEmail', () => {
     invokeMock.mockResolvedValue({ data: null, error: new Error('network') });
     expect((await sendRegistrationConfirmationEmail('reg-1')).ok).toBe(false);
   });
+
+  it('says so when the server sent nothing because it just sent this one', async () => {
+    invokeMock.mockResolvedValue({ data: { success: false, recentlySent: true }, error: null });
+    const result = await sendRegistrationConfirmationEmail('reg-1');
+    expect(result).toMatchObject({ ok: false, recentlySent: true });
+  });
 });

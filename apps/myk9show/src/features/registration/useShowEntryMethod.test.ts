@@ -20,6 +20,14 @@ describe('confirmed show phase', () => {
     expect(confirmedShowPhase('s1')).toBeNull();
   });
 
+  it('ignores an answer stored before a draw could be undone', () => {
+    window.localStorage.setItem(
+      'myk9.showEntryPhase.v2.s1',
+      '{"phase":"first_received","confirmedAt":"2026-12-15T10:00:00Z"}'
+    );
+    expect(confirmedShowPhase('s1')).toBeNull();
+  });
+
   it('records the server answer with its time', async () => {
     rpc.mockResolvedValue({ data: 'random_draw', error: null });
     await fetchShowEntryMethod('s1');
@@ -54,7 +62,7 @@ describe('confirmed show phase', () => {
   });
 
   it('treats corrupt storage as no answer', () => {
-    window.localStorage.setItem('myk9.showEntryPhase.v2.s1', '{"phase":"nope"}');
+    window.localStorage.setItem('myk9.showEntryPhase.v3.s1', '{"phase":"nope"}');
     expect(confirmedShowPhase('s1')).toBeNull();
   });
 
@@ -103,5 +111,13 @@ describe('confirmed show phase', () => {
     await reconfirmShowPhase('s1', { changed: true });
     vi.restoreAllMocks();
     expect(Number(window.localStorage.getItem('myk9.showEntryPhaseGen.v2.s1'))).toBeGreaterThan(0);
+  });
+
+  it('keeps no answer while the draw can still be undone, not even an older one', async () => {
+    rpc.mockResolvedValueOnce({ data: 'first_received', error: null });
+    await fetchShowEntryMethod('s1');
+    rpc.mockResolvedValueOnce({ data: 'first_received_reversible', error: null });
+    await expect(fetchShowEntryMethod('s1')).resolves.toBe('first_received');
+    expect(confirmedShowPhase('s1')).toBeNull();
   });
 });

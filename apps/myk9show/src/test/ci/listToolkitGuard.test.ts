@@ -60,10 +60,6 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 1,
     reason: 'focus toggle on a schedule row, not a filter',
   },
-  'components/shows/tabs/showEntries/ShowDogEntries.tsx': {
-    count: 1,
-    reason: 'By dog / By day layout of the same entries (MYK9-3365), not a filter',
-  },
   'components/shows/tabs/showResults/YourShowResults.tsx': {
     count: 1,
     reason:
@@ -97,6 +93,11 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
   'components/dogs/DogDetails/TrainingJournal/RichTextEditor.tsx': {
     count: 1,
     reason: 'text formatting toggle',
+  },
+  'components/common/ViewSwitch.tsx': {
+    count: 1,
+    reason:
+      'choice of view of one list, not a filter: By dog / By day (MYK9-3365), Classes / Trials (MYK9-3463)',
   },
   'components/landing/lifecycle/LifecycleTimeline.tsx': {
     count: 1,

@@ -47,7 +47,6 @@ describe('shared supplemental facts in formerly divergent landing styles', () =>
         hospitalityNotes={null}
         awardsDescription={awards}
         houseRulesNotes={houseRules}
-        volumeRoman="I"
       />
     );
     expectFacts();

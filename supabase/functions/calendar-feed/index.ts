@@ -23,8 +23,8 @@
 //   * The token is 32 random bytes (see migration 20260816130000).
 //   * A token scopes to exactly ONE exhibitor's entries in ONE show.
 //   * The response carries SCHEDULE ONLY — class, venue, times, armband.
-//     Never payment status, entry status, fees, or scores. The query below is
-//     the enforcement point; keep it narrow.
+//     Never payment status, entry status, fees, or scores. The queries in
+//     ownEntries.ts are the enforcement point; keep them narrow.
 //   * A revoked token is indistinguishable from a wrong one: both 404.
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
@@ -41,6 +41,7 @@ import {
   type ClassEventForFeed,
   type TrialForFeed,
 } from './eventSelection.ts';
+import { readOwnEntries, type OwnEntry } from './ownEntries.ts';
 
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 
@@ -167,30 +168,13 @@ serve(async (req: Request) => {
     console.error('calendar-feed: show has no trials', showId);
   }
 
-  // SCHEDULE ONLY. Every column here is something the exhibitor already sees
-  // on their own entry; nothing about money or standing.
-  const { data: entries, error: entriesError } = await supabase
-    .from('entries')
-    .select(
-      'id, armband, dog:dogs!inner(call_name, owner_id, co_owner_id), class:classes!inner(id, name, start_time, estimated_duration, actual_start_time, actual_end_time, trial_id), handler:people!handler_id(auth_user_id)'
-    )
-    .in('class.trial_id', [...trialsById.keys()])
-    .is('deleted_at', null)
-    .not('entry_status', 'in', '("withdrawn","scratched","absent")');
-
-  if (entriesError) {
-    console.error('calendar-feed: entry lookup failed', entriesError.message);
+  let entries: OwnEntry[];
+  try {
+    entries = await readOwnEntries(supabase, userId, [...trialsById.keys()]);
+  } catch (error) {
+    console.error('calendar-feed:', error instanceof Error ? error.message : error);
     return new Response('Temporarily unavailable', { status: 503, headers: BASE_HEADERS });
   }
-
-  // Resolve which of those entries belong to THIS account. Ownership lives on
-  // people rows, so map the account to its person id first.
-  const { data: person } = await supabase
-    .from('people')
-    .select('id')
-    .eq('auth_user_id', userId)
-    .maybeSingle();
-  const personId = (person as { id?: string } | null)?.id ?? null;
 
   const venue = feedVenue(showRow);
 
@@ -200,28 +184,8 @@ serve(async (req: Request) => {
   /** The exhibitor's armbands per trial, before per-class dedup discards them. */
   const armbandsByTrialId = new Map<string, Set<number>>();
 
-  for (const raw of entries ?? []) {
-    const entry = raw as unknown as {
-      id: string;
-      armband: number | null;
-      dog?: { call_name?: string | null; owner_id?: string | null; co_owner_id?: string | null };
-      class?: {
-        id: string;
-        name: string | null;
-        start_time: string | null;
-        estimated_duration: number | null;
-        actual_start_time: string | null;
-        actual_end_time: string | null;
-        trial_id: string;
-      };
-      handler?: { auth_user_id?: string | null } | null;
-    };
-
-    const isMine =
-      (personId !== null &&
-        (entry.dog?.owner_id === personId || entry.dog?.co_owner_id === personId)) ||
-      entry.handler?.auth_user_id === userId;
-    if (!isMine || !entry.class) continue;
+  for (const entry of entries) {
+    if (!entry.class) continue;
 
     // Each class belongs to a trial, and each trial carries its own date and
     // zone — a multi-day show can legitimately span a DST change.

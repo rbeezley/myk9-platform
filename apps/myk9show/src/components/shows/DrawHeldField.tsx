@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/lib/supabase';
+import { drawStateKey } from './drawState';
 import { waitListSettingsKey, type DrawHeldSettings } from './useWaitListSwitch';
 
 export const DRAW_PLACE_MAX = 200;
@@ -51,7 +52,10 @@ export function DrawHeldField({ showId, stored }: { showId: string; stored: Draw
       // A permission refusal can come back as success with no row changed.
       if (updated?.length !== 1) throw new Error('The draw details were not saved');
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
+    },
   });
 
   const trimmedPlace = place.trim();

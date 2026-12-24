@@ -64,6 +64,15 @@ export const SETUP_AND_REPORT_EXTRA_ROWS: readonly RowSpec[] = [
     href: editTab('venue'),
   },
   {
+    id: 'before-trial-packet',
+    group: 'tools-reports',
+    label: 'Before-trial packet',
+    description: 'Judge, check-in and score sheets by trial. Your emergency backup',
+    aliases: REPORT_SEARCH_ALIASES['before-trial-packet'],
+    icon: 'reports',
+    href: reportHref('before-trial-packet'),
+  },
+  {
     id: 'ribbon-counts',
     group: 'tools-reports',
     label: 'Ribbon counts',

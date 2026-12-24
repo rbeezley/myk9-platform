@@ -16,6 +16,7 @@ const {
   mockHardDeleteUser,
   mockNotifyError,
   mockNotifySuccess,
+  mockNotifyWarning,
   mockRestoreShow,
 } = vi.hoisted(() => {
   const mockNot = vi.fn();
@@ -25,6 +26,7 @@ const {
   const mockHardDeleteUser = vi.fn().mockResolvedValue({ error: null });
   const mockNotifyError = vi.fn();
   const mockNotifySuccess = vi.fn();
+  const mockNotifyWarning = vi.fn();
   const mockRestoreShow = vi.fn().mockResolvedValue({ error: null });
   return {
     mockNot,
@@ -34,6 +36,7 @@ const {
     mockHardDeleteUser,
     mockNotifyError,
     mockNotifySuccess,
+    mockNotifyWarning,
     mockRestoreShow,
   };
 });
@@ -48,9 +51,9 @@ vi.mock('../deletedItemsFlags', () => ({
 vi.mock('@/lib/notifications', () => ({
   notifications: {
     error: mockNotifyError,
+    warning: mockNotifyWarning,
     success: mockNotifySuccess,
     info: vi.fn(),
-    warning: vi.fn(),
   },
 }));
 
@@ -423,6 +426,22 @@ describe('DeletedEntitiesTab', () => {
       expect(mockNotifyError).toHaveBeenCalledWith(expected);
     });
     expect(mockNotifyError).not.toHaveBeenCalledWith(expect.stringContaining('Please try again'));
+  });
+
+  it('warns, not celebrates, when the sign-in could not be removed (MYK9-3469)', async () => {
+    flags.allowDelete = true;
+    mockHardDeleteUser.mockResolvedValue({ data: { warning: 'may still work' }, error: null });
+    setCountsPerTable({ people: 1 });
+
+    render(<DeletedEntitiesTab />);
+    await screen.findByTestId('section-person');
+    fireEvent.click(screen.getByText('Delete People'));
+    await screen.findByText('Permanently Delete Person?');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Forever' }));
+
+    await waitFor(() => {
+      expect(mockNotifyWarning).toHaveBeenCalledWith('may still work', { duration: 30000 });
+    });
   });
 
   it('restores only with the switch off: no Delete control, dialog or explainer', async () => {

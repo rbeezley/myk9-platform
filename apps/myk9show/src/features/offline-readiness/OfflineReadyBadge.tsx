@@ -3,10 +3,13 @@ import { useEffect } from 'react';
 import { CloudDownload, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useOnlineStatus } from '@/lib/networkUtils';
+import { useHeldConflictCount } from '@/features/replication-conflicts/heldConflictStore';
 import { SaveUnsentCopyButton } from '@/features/unsent-copy/SaveUnsentCopyButton';
 import { ChoiceNeededButton } from './ChoiceNeededButton';
 import { OfflineStatusLine } from './OfflineStatusLine';
+import { cn } from '@/lib/utils';
 import { hasTriedAutoSave, markAutoSaveTried } from './autoSaveAttempts';
+import { SavedOnDeviceButton } from './SavedOnDeviceButton';
 import { useOfflineReadiness } from './useOfflineReadiness';
 
 interface OfflineReadyBadgeProps {
@@ -30,6 +33,13 @@ interface OfflineReadyBadgeProps {
    * route change) never starts another full sync; a new sign-in is a new value.
    */
   autoSaveKey?: string | undefined;
+  /**
+   * MYK9-3428: the show header's quiet form. A saved, online device with `allSaved` shows only
+   * "Saved" (details on tap), and going offline draws an amber chip. Ringside keeps the full line.
+   */
+  quietWhenSaved?: boolean | undefined;
+  /** Nothing is waiting, refused or still being checked (the note reads "All changes saved"). */
+  allSaved?: boolean | undefined;
 }
 
 /**
@@ -54,11 +64,13 @@ interface OfflineReadyBadgeProps {
  * driving the app by voice.
  */
 export function OfflineReadyBadge(props: OfflineReadyBadgeProps) {
+  // Read once: the store rereads every replicated table per subscriber.
+  const heldCount = useHeldConflictCount(props.showId);
   // The choice button is its own element, outside the status line's live region (MYK9-1995).
   return (
     <>
-      <ChoiceNeededButton showId={props.showId} />
-      <OfflineReadyStatus {...props} />
+      <ChoiceNeededButton showId={props.showId} count={heldCount} />
+      <OfflineReadyStatus {...props} heldCount={heldCount} />
       <SaveUnsentCopyButton />
     </>
   );
@@ -71,7 +83,10 @@ function OfflineReadyStatus({
   noteHref,
   inPromptWindow = true,
   autoSaveKey,
-}: OfflineReadyBadgeProps) {
+  quietWhenSaved = false,
+  allSaved = false,
+  heldCount,
+}: OfflineReadyBadgeProps & { heldCount: number }) {
   const { readiness, priming, primeFailed, prime } = useOfflineReadiness(showId);
   const isOnline = useOnlineStatus();
   const needsCopy = readiness !== null && !readiness.ready;
@@ -83,13 +98,16 @@ function OfflineReadyStatus({
 
   const noteTone = noteNeedsAttention ? 'text-warning' : 'text-muted-foreground';
   const message = note && <StatusChange value={note}>{note}</StatusChange>;
-  const noteText = !note ? null : noteHref ? (
-    <Link to={noteHref} className={`inline-flex min-h-11 items-center underline ${noteTone}`}>
-      {message}
-    </Link>
-  ) : (
-    <span className={noteTone}>{message}</span>
-  );
+  // Quiet header: "All changes saved" is the routine, so it is not repeated beside a problem.
+  const quietNote = quietWhenSaved && allSaved;
+  const noteText =
+    !note || quietNote ? null : noteHref ? (
+      <Link to={noteHref} className={`inline-flex min-h-11 items-center underline ${noteTone}`}>
+        {message}
+      </Link>
+    ) : (
+      <span className={noteTone}>{message}</span>
+    );
 
   if (!readiness) {
     return noteText ? (
@@ -106,7 +124,10 @@ function OfflineReadyStatus({
       <OfflineStatusLine
         note={note ?? 'Offline · scores saved on this device'}
         href={noteHref}
-        className="min-h-11 flex-wrap gap-x-2 gap-y-1 text-sm"
+        className={cn(
+          'min-h-11 flex-wrap gap-x-2 gap-y-1 text-sm',
+          quietWhenSaved && 'rounded-md border border-warning/30 bg-warning/10 px-3 font-medium'
+        )}
       />
     );
   }
@@ -123,6 +144,17 @@ function OfflineReadyStatus({
     const readyDetail = asOfDetail
       ? `This show and your permissions are saved on this device. The oldest part was saved ${asOfDetail}.`
       : 'This show and your permissions are saved on this device.';
+    if (quietWhenSaved) {
+      // Words for anything still moving; a choice to make has its own button, so no "Saved" then.
+      if (!allSaved) {
+        return noteText ? (
+          <span role="status" className="inline-flex min-h-11 items-center text-sm">
+            {noteText}
+          </span>
+        ) : null;
+      }
+      return heldCount > 0 ? null : <SavedOnDeviceButton detail={readyDetail} />;
+    }
     return (
       <span
         role="status"

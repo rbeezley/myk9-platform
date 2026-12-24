@@ -2,14 +2,9 @@
 
 import { useMemo } from 'react';
 import type { Trial } from '@/components/trials/types/trial.types';
-import { buildJourneySteps, toRoman } from '@/features/_shared/landing/landingData';
+import { buildJourneySteps } from '@/features/_shared/landing/landingData';
 import { useLandingShowData } from '@/features/_shared/landing/useLandingShowData';
 import type { Show } from '@/types/show-types';
-import {
-  GAZETTE_DEFAULT_EDITION,
-  GAZETTE_DEFAULT_MOTTO,
-  GAZETTE_DEFAULT_VOLUME_ROMAN,
-} from '../tokens';
 import type { GazetteAccommodation, GazetteLandingData } from './types';
 
 export { buildJourneySteps };
@@ -22,18 +17,14 @@ export function useGazetteLandingData(
   const shared = useLandingShowData(show, currentTrial, allTrials);
 
   return useMemo(() => {
-    const accommodations: GazetteAccommodation[] = shared.accommodations.map(
-      (accommodation, index) => ({
-        ...accommodation,
-        type: 'Lodging',
-        meta: `LODGING · ${toRoman(index + 1)}`,
-      })
-    );
+    const accommodations: GazetteAccommodation[] = shared.accommodations.map(accommodation => ({
+      ...accommodation,
+      type: 'Lodging',
+    }));
     if (shared.vetClinic) {
       accommodations.push({
         ...shared.vetClinic,
-        type: 'Emergency Vet',
-        meta: 'VET · EMERGENCY',
+        type: 'Emergency vet',
       });
     }
 
@@ -49,15 +40,15 @@ export function useGazetteLandingData(
         bio: null,
       })),
       trialChairTitle: null,
-      volumeRoman: GAZETTE_DEFAULT_VOLUME_ROMAN,
-      edition: GAZETTE_DEFAULT_EDITION,
-      motto: GAZETTE_DEFAULT_MOTTO,
-      established: null,
-      cityLabel: null,
+      // MYK9-3183: a pre-entry-only show offers no day-of price, even a stored one. Filtered
+      // here so the headline price and the fee details read the same list.
+      fees:
+        show?.acceptsDayOfEntries === false
+          ? shared.fees.filter(fee => fee.label !== 'Day-of entry')
+          : shared.fees,
       accommodations,
-      schedule: [],
       officers: shared.clubOfficers ?? [],
       secretaryPhone: null,
     };
-  }, [shared]);
+  }, [shared, show]);
 }

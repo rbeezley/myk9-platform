@@ -15,6 +15,7 @@
 import { EntryStatus } from '@/types/show-registration-types';
 import type { MyShowClass, MyShowDog } from './groupEntriesByShow';
 import { classRowWhen } from './classRowView';
+import { declinedClassChangeReason } from './changeClassRow';
 import { STATE_WORDS } from './classRowStatusText';
 import { deriveDogChip } from './myShowDogState';
 import { settledLifecycleKind } from './myShowLifecycle';
@@ -32,11 +33,23 @@ export interface MyShowDogLine {
   classes: { id: string; name: string; when?: string | undefined; word?: string | undefined }[];
 }
 
+type LineClass = MyShowDogLine['classes'][number];
+
+/** What follows a class name in brackets: its day and trial when repeated, then its word. */
+export function dogLineClassNotes(cls: Pick<LineClass, 'when' | 'word'>): string {
+  return [cls.when, cls.word].filter(Boolean).join(', ');
+}
+
+/** The class as the line names it, without its word: "Container Novice A (Sat, Feb 7 · Trial 1)". */
+export function dogLineClassName(cls: Pick<LineClass, 'name' | 'when'>): string {
+  return cls.when ? `${cls.name} (${cls.when})` : cls.name;
+}
+
 /** The line's classes as one comma list: "Container Novice A, Interior Novice A (withdrawn)". */
 export function dogLineClassText(line: Pick<MyShowDogLine, 'classes'>): string {
   return line.classes
     .map(cls => {
-      const notes = [cls.when, cls.word].filter(Boolean).join(', ');
+      const notes = dogLineClassNotes(cls);
       return notes ? `${cls.name} (${notes})` : cls.name;
     })
     .join(', ');
@@ -53,6 +66,10 @@ export function dogLineClassWord(cls: MyShowClass): string | undefined {
   // the secretary for a different reason than a new entry does.
   if (cls.isOpenWaitlistOffer) return 'payment needed';
   if (cls.entryStatus === EntryStatus.MOVE_UP_REQUESTED) return 'change requested';
+  // A declined request returns the entry to accepted; the decision stays visible, as on the row.
+  if (declinedClassChangeReason(cls.entryStatus, cls.specialRequests) !== null) {
+    return 'class change declined';
+  }
   if (isWaitlistPlace(cls)) return 'waitlisted';
   if (isAwaitingReviewClass(cls)) return 'pending review';
   return undefined;

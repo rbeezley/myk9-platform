@@ -9,7 +9,7 @@
 
 import React from 'react';
 import type { MyShowDog } from './groupEntriesByShow';
-import { buildDogLine } from './dogLineWords';
+import { buildDogLine, dogLineClassName, dogLineClassNotes } from './dogLineWords';
 import { refundNoteText } from './refundNoteText';
 import type { RefundNote } from './showMoneyState';
 
@@ -48,7 +48,7 @@ export const MyShowDogLines: React.FC<MyShowDogLinesProps> = ({
               <React.Fragment key={cls.id}>
                 {index > 0 && ', '}
                 <span data-testid="my-show-dog-line-class">{cls.name}</span>
-                {(cls.when || cls.word) && ` (${[cls.when, cls.word].filter(Boolean).join(', ')})`}
+                {dogLineClassNotes(cls) && ` (${dogLineClassNotes(cls)})`}
               </React.Fragment>
             ))}
           </p>
@@ -58,7 +58,7 @@ export const MyShowDogLines: React.FC<MyShowDogLinesProps> = ({
             return (
               note && (
                 <p key={cls.id} className="m-0 text-sm text-muted-foreground">
-                  {cls.name}: {refundNoteText(note)}
+                  {dogLineClassName(cls)}: {refundNoteText(note)}
                 </p>
               )
             );

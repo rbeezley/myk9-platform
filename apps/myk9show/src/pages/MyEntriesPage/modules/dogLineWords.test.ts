@@ -147,4 +147,22 @@ describe('buildDogLine', () => {
     expect(second?.when).toMatch(/Trial 2/);
     expect(second?.word).toBe('withdrawn');
   });
+
+  it('keeps a declined class change visible after the entry returns to accepted', () => {
+    const line = buildDogLine(
+      dogWith([
+        makeClass({ id: 'a', classId: 'ca', name: 'Container Advanced' }),
+        makeClass({
+          id: 'b',
+          classId: 'cb',
+          name: 'Interior Advanced',
+          specialRequests: 'Move-up denied: The class is full',
+        }),
+      ]),
+      false
+    );
+    expect(dogLineClassText(line)).toBe(
+      'Container Advanced, Interior Advanced (class change declined)'
+    );
+  });
 });

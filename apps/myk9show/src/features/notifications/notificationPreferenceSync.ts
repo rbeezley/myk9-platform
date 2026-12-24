@@ -18,7 +18,11 @@ import { supabase } from '@/lib/supabase';
 
 export interface SyncableNotificationPreferences {
   leadDogs: number;
-  pushEnabled: boolean;
+  /**
+   * Only when the person just turned push on or off. The device's own value
+   * also reads Off while signed out, which is not the account opting out.
+   */
+  pushEnabled?: boolean;
 }
 
 /**
@@ -53,7 +57,7 @@ export async function syncNotificationPreferences(
       'set_my_notification_preferences',
       {
         p_lead_dogs: leadDogs,
-        p_push_enabled: preferences.pushEnabled,
+        p_push_enabled: preferences.pushEnabled ?? null,
       }
     );
     if (error || data !== true) {

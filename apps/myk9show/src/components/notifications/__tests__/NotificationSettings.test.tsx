@@ -58,13 +58,13 @@ vi.mock('@/hooks/useAuthContext', () => ({
 const mockSyncNotificationPreferences = vi.fn<
   (
     authUserId: string | null | undefined,
-    preferences: { leadDogs: number; pushEnabled: boolean }
+    preferences: { leadDogs: number; pushEnabled?: boolean }
   ) => Promise<boolean>
 >(() => Promise.resolve(true));
 vi.mock('@/features/notifications/notificationPreferenceSync', () => ({
   syncNotificationPreferences: (
     authUserId: string | null | undefined,
-    preferences: { leadDogs: number; pushEnabled: boolean }
+    preferences: { leadDogs: number; pushEnabled?: boolean }
   ) => mockSyncNotificationPreferences(authUserId, preferences),
 }));
 

@@ -1745,15 +1745,11 @@ describe('ShowDetailsPage', () => {
     });
   });
 
-  // MYK9-986: the Select classes table, built from the page's own class rows on
-  // the demo show's shape (scent_work trial, no start_time, one submitted and two
-  // withdrawn entries on Exterior Excellent).
-  // MYK9-1324 retired the manager's Select classes table (it is a mode of the show home's
-  // schedule now); the same rows still reach the public Classes tab's table view.
-  describe('Classes tab table rows (MYK9-986)', () => {
-    it('shows the revised start, expected entries only, "Novice A" and no Ring column', async () => {
+  // MYK9-986: the class rows the page builds for the exhibitor's schedule, on the demo show's
+  // shape (scent_work trial, no start_time, one submitted and two withdrawn entries).
+  describe('Schedule class rows (MYK9-986, MYK9-3463)', () => {
+    it('shows the revised start, expected entries only, "Novice A" and the posted ring', async () => {
       mockAuthContext.isSecretary = false;
-      localStorage.setItem('view-pref-classes', 'table');
       mockTrials = [
         {
           id: 'trial-1',
@@ -1775,6 +1771,7 @@ describe('ShowDetailsPage', () => {
             startTime: '',
             revisedExpectedStart: '2026-10-10T12:30:00.000Z',
             status: 'Scheduled',
+            ring: 'Gym',
           },
         ],
       };
@@ -1792,24 +1789,15 @@ describe('ShowDetailsPage', () => {
         { id: 'e3', show_id: 'show-1', class_id: 'class-ext', entry_status: 'withdrawn' },
       ];
 
-      try {
-        window.HTMLElement.prototype.scrollIntoView = vi.fn();
-        renderPage('show-1', '', '?tab=schedule#classes');
+      window.HTMLElement.prototype.scrollIntoView = vi.fn();
+      renderPage('show-1', '', '?tab=schedule#classes');
 
-        await screen.findAllByText('Exterior');
-        const row = document.querySelector<HTMLElement>('tr[data-row-id="class-ext"]');
-        expect(row).not.toBeNull();
-        // The viewer's own class carries a "My entry" badge beside its element.
-        const cells = [...row!.querySelectorAll('td')].map(cell => cell.textContent?.trim());
-        expect(cells).toContain('ExteriorMy entry');
-        expect(cells).toContain('Novice A');
-        expect(cells).toContain('7:30 AM');
-        // Expected entries only: the two withdrawn entries are not counted.
-        expect(cells.at(-1)).toBe('1');
-        expect(screen.queryByRole('columnheader', { name: /^Ring/ })).not.toBeInTheDocument();
-      } finally {
-        localStorage.removeItem('view-pref-classes');
-      }
+      const row = await screen.findByRole('link', { name: /Novice A/ });
+      expect(row).toHaveTextContent('7:30 AM');
+      // Expected entries only: the two withdrawn entries are not counted.
+      expect(row).toHaveTextContent('1 entry');
+      expect(row).toHaveTextContent('My entry');
+      expect(screen.getByText('Gym', { exact: false })).toBeInTheDocument();
     });
   });
 });

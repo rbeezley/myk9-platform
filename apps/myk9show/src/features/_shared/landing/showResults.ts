@@ -1,4 +1,4 @@
-import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
+import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import {
   buildClassDisambiguatorsByGroup,
   buildFullClassLabel,

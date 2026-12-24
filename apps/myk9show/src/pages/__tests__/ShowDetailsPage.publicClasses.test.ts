@@ -55,7 +55,7 @@ describe('buildPublicShowClasses', () => {
       judgeName: 'Ada Lovelace',
       trialId: 'trial-1',
       time: '9:00 AM',
-      ring: 0,
+      ring: null,
       status: CLASS_STATUS.SCHEDULED,
       entryCount: 0,
       userHasEntry: false,

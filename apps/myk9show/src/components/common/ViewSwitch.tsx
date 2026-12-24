@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 interface ViewSwitchProps<T extends string> {
   /** Accessible name for the pair, e.g. "How to list your entries". */
   label: string;
-  options: readonly { id: T; label: string }[];
+  options: readonly { id: T; label: string; detail?: string }[];
   value: T;
   onChange: (value: T) => void;
 }
@@ -19,7 +19,7 @@ export function ViewSwitch<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="inline-flex overflow-hidden rounded-xl border border-border"
+      className="inline-flex max-w-full overflow-x-auto rounded-xl border border-border"
     >
       {options.map(option => (
         <button
@@ -33,6 +33,9 @@ export function ViewSwitch<T extends string>({
           )}
         >
           {option.label}
+          {option.detail && (
+            <span className="block text-xs font-normal text-muted-foreground">{option.detail}</span>
+          )}
         </button>
       ))}
     </div>

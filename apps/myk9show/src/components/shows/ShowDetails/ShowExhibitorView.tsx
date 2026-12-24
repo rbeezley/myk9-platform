@@ -24,6 +24,8 @@ import { showTakesVolunteerOffers } from './VolunteerOfferBar';
 import { ExhibitorHeaderMenu, VolunteerOfferNote } from './ExhibitorHeaderMenu';
 import type { HeroViewer } from '@/components/common/heroParentLink';
 
+const NO_ENTRY_ROWS: readonly never[] = [];
+
 // Lazy so the charts library (recharts, via the stats sub-tabs) stays out of the show page's
 // static import graph; the page mounts sooner on a slow connection (MYK9-2999).
 const ShowResultsTab = lazyWithRetry(() =>
@@ -184,6 +186,7 @@ export function ShowExhibitorView({
               trials={tabs.trials}
               trialStats={tabs.trialStats}
               hasUserEntries={hasUserEntries}
+              entryRows={tabs.exhibitorEntryRows ?? NO_ENTRY_ROWS}
             />
           </TabsContent>
 

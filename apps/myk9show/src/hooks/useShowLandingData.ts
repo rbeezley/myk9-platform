@@ -10,7 +10,7 @@ import {
   type TrialClassRows,
 } from '@/pages/ShowDetailsPage.publicClasses';
 import type { Trial } from '@/components/trials/types/trial.types';
-import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
+import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import type { TrialStats } from '@/components/shows/tabs/trialStats';
 
 /**

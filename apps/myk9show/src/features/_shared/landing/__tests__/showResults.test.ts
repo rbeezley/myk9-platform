@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
+import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import { buildShowResults } from '../showResults';
 
 const show = { id: 'show-1', startDate: '2020-10-17', endDate: '2020-10-18' };

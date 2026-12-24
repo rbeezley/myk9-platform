@@ -355,7 +355,7 @@ const ShowDetailsPage: React.FC = () => {
         ...(cls.runOrder != null ? { classOrder: cls.runOrder } : {}),
         trialId: trial.id,
         time: classTimeLabel(cls, timeZone),
-        ring: 0,
+        ring: cls.ring || null,
         status: cls.status || CLASS_STATUS.SCHEDULED,
         entryCount: classEntryCountsUnavailable ? null : (entryCountByClassId.get(cls.id) ?? 0),
         scoredCount: cls.completedEntries ?? 0,

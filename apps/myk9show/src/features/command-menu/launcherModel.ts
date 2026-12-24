@@ -98,8 +98,8 @@ const KIND_ORDER: Readonly<Record<LauncherRowKind, number>> = {
 };
 
 /**
- * A row's match: tier 0 the label holds the query, 1 an alias is the query, 2 the query's letters
- * are scattered through the label, 3 they are scattered through an alias.
+ * A row's match: tier 0 the label holds the query, 1 an alias is the query, 2 every word of the
+ * query matches a word of the label, 3 a word of the label or an alias.
  */
 export interface LauncherMatch {
   /**
@@ -112,14 +112,73 @@ export interface LauncherMatch {
   score: number;
 }
 
+/** Words that carry no meaning in a typed search; skipped unless the query is only these. */
+const FILLER_WORDS: ReadonlySet<string> = new Set([
+  'a',
+  'an',
+  'and',
+  'the',
+  'to',
+  'of',
+  'my',
+  'for',
+  'print',
+]);
+
+/**
+ * A text's words: a hyphenated or apostrophed one also counts in its parts and run together, and
+ * a plural in -ies also counts as its singular ("entry" finds "Unpaid entries").
+ */
+function wordsOf(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/\s+/)
+    .flatMap(chunk => {
+      const parts = chunk.split(/[^a-z0-9]+/).filter(Boolean);
+      return parts.length > 1 ? [...parts, parts.join('')] : parts;
+    })
+    .flatMap(word => (word.endsWith('ies') ? [word, `${word.slice(0, -3)}y`] : [word]));
+}
+
+/**
+ * How one typed word matches a row's words: 2 it starts one, 1 its letters run in order inside one
+ * word that starts with the same letter ("pymt" and "payment"), 0 not at all. Letters are never
+ * gathered across words, so "catalog" does not find "Financial report ... outstanding".
+ */
+function wordMatch(typed: string, words: readonly string[]): 0 | 1 | 2 {
+  if (words.some(word => word.startsWith(typed))) return 2;
+  const loose = words.some(word => {
+    if (word[0] !== typed[0]) return false;
+    let at = 0;
+    for (const letter of word) if (letter === typed[at]) at += 1;
+    return at === typed.length;
+  });
+  return loose ? 1 : 0;
+}
+
+/** The loose match of a whole query: every word of it must match, or the score is 0. */
+function looseScore(query: string, texts: readonly string[]): number {
+  const typed = query.split(/[\s-]+/).filter(Boolean);
+  const meaningful = typed.filter(word => !FILLER_WORDS.has(word));
+  const words = texts.flatMap(wordsOf);
+  let total = 0;
+  const terms = meaningful.length > 0 ? meaningful : typed;
+  for (const term of terms) {
+    const match = wordMatch(term, words);
+    if (match === 0) return 0;
+    total += match;
+  }
+  return total / (2 * terms.length);
+}
+
 /**
  * How a row matches the query, null: no match. Three fixed tiers, never blended: a label that holds
- * the query as written; then an alias that is the query exactly; then loose matches, the label's before an alias's, where cmdk's
- * own matching lets the query's letters match in order with text between them ("entry payment"
- * finds "Open Entry Forms, payment due"). So a literal title always outranks an alias, and an
- * alias outranks a scatter of letters. Records keep the stricter label rule (3: the
- * label starts with the query; 2: the label holds it), so a short query does not list every dog
- * whose name holds its letters.
+ * the query as written; then an alias that is the query exactly; then loose matches, the label's
+ * before an alias's, where every word typed must match a word of the row, in any order ("entry
+ * payment" finds "Open Entry Forms, payment due"). So a literal title always outranks an alias,
+ * and an alias outranks a loose match. Records keep the stricter label rule (3: the label starts
+ * with the query; 2: the label holds it), so a short query does not list every dog whose name
+ * holds its letters.
  */
 export function launcherMatch(row: SearchableRow, query: string): LauncherMatch | null {
   const term = query.trim().toLowerCase();
@@ -127,15 +186,15 @@ export function launcherMatch(row: SearchableRow, query: string): LauncherMatch 
   const label = row.label.toLowerCase();
   const prefix = label.startsWith(term);
   if (row.kind !== 'data') {
-    // The label as written, then an alias the query names exactly, then letters in order (MYK9-3316):
-    // "cap" finds Entry limits through its alias before it finds Financial report through c-a-p.
+    // The label as written, then an alias the query names exactly, then word by word (MYK9-3316):
+    // "cap" finds Entry limits through its alias before anything a looser match turns up.
     if (label.includes(term)) return { prefix, tier: 0, score: defaultFilter(row.label, term) };
     if (row.keywords.some(word => word.trim().toLowerCase() === term)) {
       return { prefix: false, tier: 1, score: 1 };
     }
-    const labelScore = defaultFilter(row.label, term);
+    const labelScore = looseScore(term, [row.label]);
     if (labelScore > 0) return { prefix, tier: 2, score: labelScore };
-    const aliasScore = defaultFilter(row.label, term, [...row.keywords]);
+    const aliasScore = looseScore(term, [row.label, ...row.keywords]);
     return aliasScore > 0 ? { prefix: false, tier: 3, score: aliasScore } : null;
   }
   if (prefix) return { prefix, tier: 0, score: 3 };

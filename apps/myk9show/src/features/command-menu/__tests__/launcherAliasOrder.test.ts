@@ -4,7 +4,7 @@ import { buildShowToolsCatalogue } from '@/features/actions/showToolsCatalogue';
 
 /**
  * Order inside a typed search (MYK9-3316): a label that holds the query, then an alias that is the
- * query, then letters in order. Kept in its own file so the policy is one commit to keep or drop.
+ * query, then word by word. Kept in its own file so the policy is one commit to keep or drop.
  */
 
 const rows: SearchableRow[] = buildShowToolsCatalogue(
@@ -21,7 +21,7 @@ const rows: SearchableRow[] = buildShowToolsCatalogue(
 const labels = (query: string) =>
   rankLauncherRows(rows, query, Number.POSITIVE_INFINITY).map(row => row.label);
 
-describe("a secretary's exact alias outranks letters that merely appear in order", () => {
+describe("a secretary's exact alias outranks a looser match", () => {
   it.each([
     ['owe', 'Unpaid entries'],
     ['cap', 'Entry limits (judge limits)'],
@@ -38,6 +38,31 @@ describe("a secretary's exact alias outranks letters that merely appear in order
     expect(rankLauncherRows(pair, 'fees').map(row => row.id)).toEqual(['title', 'alias']);
   });
 
+  // Every word the issue listed, against the real catalogue (MYK9-3425).
+  it.each([
+    ['delete class', 'Select classes'],
+    ['record payment', 'Unpaid entries'],
+    ['check payment', 'Unpaid entries'],
+    ['change judge', 'Judges'],
+    ['change handler', 'Entry forms'],
+    ['closing date', 'Edit show details'],
+    ['confirmation', 'Entry forms'],
+    ['judge book', 'Score sheets'],
+    ['passcode', 'Access codes'],
+    ['print run order', 'Run order (check-in sheet)'],
+  ])('%s opens %s first', (query, expected) => {
+    expect(labels(query)[0]).toBe(expected);
+  });
+
+  // Nothing here answers these, so nothing is better than a guess. "draw" has its own row on a
+  // random-draw show only (MYK9-3423).
+  it.each(['delete trial', 'draw', 'catalog', 'submit results'])(
+    '%s lists no unrelated tool',
+    query => {
+      expect(labels(query)).toEqual([]);
+    }
+  );
+
   it('keeps a label that starts with the query above everything', () => {
     const pair: SearchableRow[] = [
       { id: 'alias', label: 'Entry limits', kind: 'action', keywords: ['pay'] },
@@ -46,7 +71,7 @@ describe("a secretary's exact alias outranks letters that merely appear in order
     expect(rankLauncherRows(pair, 'pay').map(row => row.id)).toEqual(['prefix', 'alias']);
   });
 
-  it('still finds a row by letters in order when nothing matches more exactly', () => {
-    expect(labels('entry payment').length).toBeGreaterThan(0);
+  it('still finds a row word by word when nothing matches more exactly', () => {
+    expect(labels('entry payment')).toContain('Unpaid entries');
   });
 });

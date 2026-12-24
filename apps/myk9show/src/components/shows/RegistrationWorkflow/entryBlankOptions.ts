@@ -1,4 +1,5 @@
 import { offeredDayOfFee } from '@/features/_shared/dayOfFee';
+import { getTrialRegistry } from '@/features/registries';
 import type { BuildEntryBlankOptions } from '@/features/heritage/entry-blank/buildEntryBlankProps';
 import type { EntryBlankProps } from '@/features/heritage/entry-blank/types';
 import type { EntrySubmissionOutcome } from '@/services/database/entries';
@@ -82,7 +83,8 @@ interface PersonSource {
 }
 
 export interface RegistrationEntryBlankDownload {
-  entryId: string;
+  /** The first entry on the blank; unique per download. */
+  key: string;
   label: string;
   options: BuildEntryBlankOptions;
 }
@@ -115,11 +117,6 @@ function entryBlankPaymentMethod(
   if (method === 'check') return 'check';
   if (method === 'credit_card') return 'online';
   return null;
-}
-
-function displayClassName(classItem: ClassSource): string {
-  const parts = [classItem.element, classItem.level, classItem.section].filter(Boolean);
-  return classItem.className || parts.join(' ') || 'Entry';
 }
 
 function splitDisplayName(name: string | null | undefined): {
@@ -155,23 +152,24 @@ function buildPerson(
   };
 }
 
+/** The handler a class was assigned, when it is not the owner. */
+function otherHandler(
+  dogId: string,
+  classId: string,
+  assignments: Readonly<Record<string, HandlerInfo>>
+): HandlerInfo | null {
+  const assignment = assignments[makeHandlerKey(dogId, classId)];
+  return assignment && !assignment.isOwner ? assignment : null;
+}
+
 function buildEntryPeople(
   dog: DogSource,
-  classId: string,
-  people: readonly PersonSource[],
-  assignments: Readonly<Record<string, HandlerInfo>>
+  assignment: HandlerInfo | null,
+  people: readonly PersonSource[]
 ): Pick<BuildEntryBlankOptions, 'owner' | 'handler'> {
-  const assignment = assignments[makeHandlerKey(dog.id, classId)];
   const owner = buildPerson(dog.ownerId, dog.ownerName, people);
-
-  if (!assignment || assignment.isOwner) {
-    return { owner };
-  }
-
-  return {
-    owner,
-    handler: buildPerson(assignment.handlerId, assignment.handlerName, people),
-  };
+  if (!assignment) return { owner };
+  return { owner, handler: buildPerson(assignment.handlerId, assignment.handlerName, people) };
 }
 
 function isAssignedJudge(name: string | null | undefined): name is string {
@@ -179,20 +177,38 @@ function isAssignedJudge(name: string | null | undefined): name is string {
   return Boolean(normalized && normalized !== 'tbd' && normalized !== 'unknown judge');
 }
 
+/** The judges of the entered classes in a trial, else every judge assigned to that trial. */
 function trialJudgeName(
   trialId: string,
-  selectedClass: ClassSource,
+  entered: readonly ClassSource[],
   classes: readonly ClassSource[]
 ): string | null {
-  if (selectedClass.trialId === trialId && isAssignedJudge(selectedClass.judge)) {
-    return selectedClass.judge.trim();
-  }
-
-  const candidates = classes.filter(classItem => classItem.trialId === trialId);
-  const names = candidates.map(classItem => classItem.judge?.trim()).filter(isAssignedJudge);
-  return [...new Set(names)].join(' / ') || null;
+  const namesIn = (list: readonly ClassSource[]) => [
+    ...new Set(
+      list
+        .filter(classItem => classItem.trialId === trialId)
+        .map(classItem => classItem.judge?.trim())
+        .filter(isAssignedJudge)
+    ),
+  ];
+  // One entered class still without a judge could be anyone's, so name them all.
+  const unjudged = entered.some(c => c.trialId === trialId && !isAssignedJudge(c.judge?.trim()));
+  const own = unjudged ? [] : namesIn(entered);
+  return (own.length ? own : namesIn(classes)).join(' / ') || null;
 }
 
+interface BlankGroup {
+  dog: DogSource;
+  registryId: string;
+  handler: HandlerInfo | null;
+  lines: { entryId: string; classItem: ClassSource; trial: TrialSource; feeCents: number }[];
+}
+
+/**
+ * One blank per dog, carrying every class it entered and their total (MYK9-3542). A form
+ * goes to one registry and has one handler line, so a dog entered under two registries, or
+ * split between handlers, gets one blank for each.
+ */
 export function buildRegistrationEntryBlankDownloads(
   input: BuildRegistrationEntryBlankDownloadsInput
 ): {
@@ -201,46 +217,70 @@ export function buildRegistrationEntryBlankDownloads(
 } {
   const downloads: RegistrationEntryBlankDownload[] = [];
   const unavailable: UnavailableRegistrationEntryBlank[] = [];
-  const createdOutcomes = (input.outcomes ?? []).filter(outcome => outcome.outcome === 'created');
+  const currentShow = input.show;
+  const groups = new Map<string, BlankGroup>();
+  // A dog with any class we cannot assemble gets no blank: a partial one would print a
+  // short class list and a short total.
+  const incompleteDogs = new Set<string>();
 
-  for (const outcome of createdOutcomes) {
-    const key = outcome.entryId ?? `${outcome.dogId}|${outcome.classId}`;
-    const currentShow = input.show;
+  for (const outcome of input.outcomes ?? []) {
+    if (outcome.outcome !== 'created') continue;
     const dog = input.dogs.find(candidate => candidate.id === outcome.dogId);
-    const selectedClass = input.classes.find(candidate => candidate.id === outcome.classId);
-    const trial = selectedClass
-      ? input.trials.find(candidate => candidate.id === selectedClass.trialId)
+    const classItem = input.classes.find(candidate => candidate.id === outcome.classId);
+    const trial = classItem
+      ? input.trials.find(candidate => candidate.id === classItem.trialId)
       : undefined;
 
-    if (!currentShow || !dog || !selectedClass || !trial || !outcome.entryId) {
-      unavailable.push({
-        key,
-        reason: 'We could not assemble this entry blank.',
-      });
+    if (!currentShow || !dog || !classItem || !trial || !outcome.entryId) {
+      if (!incompleteDogs.has(outcome.dogId)) {
+        unavailable.push({
+          key: outcome.dogId,
+          reason: `We could not assemble the entry blank for ${dog?.callName || dog?.name || 'one dog'}.`,
+        });
+      }
+      incompleteDogs.add(outcome.dogId);
       continue;
     }
 
-    const showTrials = input.trials.filter(candidate => candidate.showId === currentShow.id);
-    const showTrialIds = new Set(showTrials.map(candidate => candidate.id));
-    const showClasses = input.classes.filter(candidate => showTrialIds.has(candidate.trialId));
-    const selectedJudge = trialJudgeName(trial.id, selectedClass, showClasses);
+    const registryId = getTrialRegistry({ registry_id: trial.registryId ?? null }).id;
+    const handler = otherHandler(dog.id, classItem.id, input.handlerAssignments);
+    const handlerName = handler?.handlerName.trim().toLowerCase() ?? '';
+    const groupKey = `${dog.id}|${registryId}|${handlerName}`;
+    const group = groups.get(groupKey) ?? { dog, registryId, handler, lines: [] };
+    group.lines.push({
+      entryId: outcome.entryId,
+      classItem,
+      trial,
+      feeCents: outcome.feeCents,
+    });
+    groups.set(groupKey, group);
+  }
 
-    if (!selectedJudge) {
-      unavailable.push({
-        key,
-        reason: `${displayClassName(selectedClass)} needs an assigned judge before its entry blank can be generated.`,
-      });
-      continue;
-    }
+  if (!currentShow) return { downloads, unavailable };
 
+  const showTrials = input.trials.filter(candidate => candidate.showId === currentShow.id);
+  const showTrialIds = new Set(showTrials.map(candidate => candidate.id));
+  const showClasses = input.classes.filter(candidate => showTrialIds.has(candidate.trialId));
+  const allGroups = [...groups.values()].filter(group => !incompleteDogs.has(group.dog.id));
+
+  for (const { dog, registryId, handler, lines } of allGroups) {
+    const entered = lines.map(line => line.classItem);
+    const dogGroups = allGroups.filter(group => group.dog.id === dog.id);
+    const registrySuffix = new Set(dogGroups.map(group => group.registryId)).size > 1;
+    const handlerSuffix = new Set(dogGroups.map(group => group.handler?.handlerName)).size > 1;
     const judges = showTrials.flatMap(showTrial => {
-      const judgeName = trialJudgeName(showTrial.id, selectedClass, showClasses);
+      const judgeName = trialJudgeName(showTrial.id, entered, showClasses);
       return judgeName ? [{ trial_id: showTrial.id, judgeName }] : [];
     });
 
     downloads.push({
-      entryId: outcome.entryId,
-      label: `${dog.callName || dog.name || 'Dog'} — ${displayClassName(selectedClass)}`,
+      key: lines[0]!.entryId,
+      label: [
+        dog.callName || dog.name || 'Dog',
+        registrySuffix ? ` ${registryId}` : '',
+        ' entry blank',
+        handlerSuffix ? ` (${handler?.handlerName ?? 'owner handling'})` : '',
+      ].join(''),
       options: {
         show: {
           name: currentShow.name,
@@ -278,9 +318,12 @@ export function buildRegistrationEntryBlankDownloads(
           email: currentShow.clubEmail ?? null,
         },
         entry: {
-          trial_id: trial.id,
-          class_id: selectedClass.id,
-          entry_fee: outcome.feeCents / 100,
+          selections: lines.map(line => ({ trial_id: line.trial.id, class_id: line.classItem.id })),
+          // A Free entry owes nothing, though the server returns the class price (MYK9-1908).
+          entry_fee:
+            input.paymentMethod === 'waived'
+              ? 0
+              : lines.reduce((sum, line) => sum + line.feeCents, 0) / 100,
           payment_method: entryBlankPaymentMethod(input.paymentMethod),
         },
         dog: {
@@ -300,7 +343,7 @@ export function buildRegistrationEntryBlankDownloads(
             created_at: registration.createdAt ?? null,
           })),
         },
-        ...buildEntryPeople(dog, selectedClass.id, input.people, input.handlerAssignments),
+        ...buildEntryPeople(dog, handler, input.people),
       },
     });
   }

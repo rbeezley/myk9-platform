@@ -277,7 +277,7 @@ describe('WorkflowStepContent entry blanks', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Generate partly filled form for Tera — Advanced Exterior',
+        name: 'Generate partly filled form for Tera entry blank',
       })
     );
 
@@ -292,10 +292,8 @@ describe('WorkflowStepContent entry blanks', () => {
       createdOutcome('dog-2', 'class-2', 'entry-2'),
     ]);
 
-    expect(
-      screen.getByRole('button', { name: 'Download First — Novice Containers' })
-    ).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Download Tera — Advanced Exterior' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Download First entry blank' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Download Tera entry blank' })).toBeEnabled();
     expect(screen.queryByText('Entry summary')).not.toBeInTheDocument();
   });
 
@@ -305,13 +303,11 @@ describe('WorkflowStepContent entry blanks', () => {
       createdOutcome('dog-2', 'class-2', 'entry-2'),
     ]);
 
-    expect(
-      screen.getByRole('button', { name: 'Download First — Novice Containers' })
-    ).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Download Tera — Advanced Exterior' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Download First entry blank' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Download Tera entry blank' })).toBeEnabled();
     expect(mockPdf).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Download Tera — Advanced Exterior' }));
+    await user.click(screen.getByRole('button', { name: 'Download Tera entry blank' }));
     await waitFor(() => expect(mockPdf).toHaveBeenCalledTimes(1));
 
     const secondDocument = mockPdf.mock.calls[0]?.[0] as ReactElement<{

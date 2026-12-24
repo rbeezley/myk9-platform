@@ -43,7 +43,7 @@ export function buildClassGrid(
   sport: RegistrySport,
   trials: readonly GridTrial[],
   classes: readonly GridClass[],
-  entry: { trialId: string | null; classId: string | null }
+  enteredIds: ReadonlySet<string>
 ): EntryBlankClassGrid {
   const grid = scentWorkGrid(sport);
 
@@ -108,8 +108,7 @@ export function buildClassGrid(
       cells: elements.map(element =>
         columnsByElement.get(element.label)!.boxes.map((_, box) => {
           const matches = inTrial.filter(p => p.at?.element === element.label && p.at.box === box);
-          const entered = (of: typeof matches) =>
-            entry.trialId === trial.id && of.some(p => p.cls.id === entry.classId);
+          const entered = (of: typeof matches) => of.some(p => enteredIds.has(p.cls.id));
           // Two sections of one level (Novice A and B) each need their own box.
           const sections = [...new Set(matches.map(p => p.at!.section))].filter(Boolean).sort();
           return {
@@ -144,7 +143,7 @@ export function buildClassGrid(
       if (!trial || !name) return null;
       return {
         label: `Trial ${trial.numeral}: ${name}`,
-        checked: entry.trialId === trial.id && entry.classId === p.cls.id,
+        checked: enteredIds.has(p.cls.id),
       };
     })
     .filter(line => line !== null);

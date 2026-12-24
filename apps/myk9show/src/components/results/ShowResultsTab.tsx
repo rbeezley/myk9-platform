@@ -330,7 +330,7 @@ export function ShowResultsTab({ showId, showStatus }: ShowResultsTabProps) {
           <EmptyState
             icon={Trophy}
             title="This show was cancelled"
-            description="No placements are available for this show."
+            description="Placements for the whole show are not published for a cancelled show."
             action={null}
           />
         ) : (

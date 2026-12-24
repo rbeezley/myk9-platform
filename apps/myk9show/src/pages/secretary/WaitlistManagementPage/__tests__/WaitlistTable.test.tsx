@@ -228,7 +228,7 @@ describe('WaitlistTable', () => {
 
     it('one open spot with one open offer leaves nothing to offer and no offer button', () => {
       const offered = { ...mockEntries[1]!, id: 'o1', dog_id: 'd9', status: 'offered' };
-      const cls = { ...mockClassWithSpots, max_entries: 4, accepted_count: 4 };
+      const cls = { ...mockClassWithSpots, max_entries: 4, accepted_count: 4, offered_count: 1 };
       render(
         <WaitlistTable
           {...defaultProps}
@@ -238,8 +238,11 @@ describe('WaitlistTable', () => {
         />
       );
       expect(screen.getByTestId('waitlist-spot-notice')).toHaveTextContent(
-        '1 spot open · 1 offered, waiting for payment · none left to offer'
+        '1 offered, waiting for payment · none left to offer'
       );
+      // MYK9-3498: a place held by an unpaid offer is not "entered", and not "open".
+      expect(screen.getByTestId('waitlist-spot-notice')).not.toHaveTextContent('spot open');
+      expect(screen.getByText(/4 of 4 places taken \(1 offered, not yet paid\)/)).toBeVisible();
       expect(screen.queryByRole('button', { name: /^offer/i })).not.toBeInTheDocument();
     });
 

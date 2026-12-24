@@ -142,7 +142,9 @@ describe('ShowResultsTab on a cancelled show', () => {
     render(<ShowResultsTab showId="show-1" />);
 
     expect(screen.getByText('This show was cancelled')).toBeInTheDocument();
-    expect(screen.getByText('No placements are available for this show.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Placements for the whole show are not published for a cancelled show.')
+    ).toBeInTheDocument();
     expect(screen.queryByText(/will appear/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Pending classes')).not.toBeInTheDocument();
     expect(screen.queryByText('Judge Stats')).not.toBeInTheDocument();

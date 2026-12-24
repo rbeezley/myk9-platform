@@ -10,7 +10,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@/test/utils/testUtils';
-import { WaitListSection } from '@/pages/MyEntriesPage/modules/WaitListSection';
+import { WaitlistPlaces } from '@/pages/MyEntriesPage/modules/WaitlistPlaces';
 import { NeedsAttentionSection } from '@/pages/MyEntriesPage/modules/NeedsAttentionSection';
 import { useWaitlistActions } from '@/pages/MyEntriesPage/modules/useWaitlistActions';
 import type { WaitListEntry } from '@/types/waitlist-types';
@@ -262,7 +262,7 @@ async function renderMappedOffer(joinedVia: 'mail_in' | 'online', at: string) {
           waitlistEntries={list}
           waitlistActions={actions}
         />
-        <WaitListSection entries={list} isLoading={false} actions={actions} />
+        <WaitlistPlaces places={list} actions={actions} />
       </>
     );
   }

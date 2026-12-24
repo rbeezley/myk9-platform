@@ -1407,12 +1407,16 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
     seedPosition([]);
   });
 
-  it('shows the position, never the "nothing to do" empty state, beside entries', async () => {
+  it('shows the position in its show row, never the "nothing to do" empty state, beside entries', async () => {
     renderWithProviders(<MyEntriesPage />);
 
-    expect(await screen.findByText('My Waitlist Positions')).toBeInTheDocument();
-    expect(screen.getByText('Juni')).toBeInTheDocument();
-    expect(screen.getAllByText('My Waitlist Positions')).toHaveLength(1);
+    // MYK9-3433 step 5: no separate section; a show the dog only waits for gets its own row,
+    // open by itself as the one upcoming show (the entries here are past).
+    const row = await screen.findByTestId('waitlist-only-show-row');
+    expect(row).toHaveTextContent('On a waitlist');
+    const place = await within(row).findByRole('region', { name: /waitlist offer for Juni/i });
+    expect(place).toHaveTextContent('Juni: #1 on the waitlist for Interior Advanced');
+    expect(screen.queryByText('My Waitlist Positions')).not.toBeInTheDocument();
     expect(screen.queryByText('No entries yet')).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing to do here right now/)).not.toBeInTheDocument();
   });
@@ -1429,8 +1433,9 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
     seedPosition([{ ...junisPosition, status: 'expired' }], 0);
     renderWithProviders(<MyEntriesPage />, '/exhibitor/entries?waitlistOffer=waitlist-1');
 
-    expect(await screen.findByText('My Waitlist Positions')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: /waitlist offer for Juni/i })).toBeInTheDocument();
+    // The link opens the row holding the place, among several closed upcoming rows.
+    const place = await screen.findByRole('region', { name: /waitlist offer for Juni/i });
+    expect(place).toHaveTextContent('This offer has expired.');
   });
 
   it('does not greet an exhibitor who holds a position as brand new', async () => {
@@ -1444,8 +1449,10 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
     });
     renderWithProviders(<MyEntriesPage />);
 
-    expect(await screen.findByText('My Waitlist Positions')).toBeInTheDocument();
-    expect(screen.getByText('Juni')).toBeInTheDocument();
+    // Its one upcoming row opens by itself.
+    expect(
+      await screen.findByRole('region', { name: /waitlist offer for Juni/i })
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Welcome! Let’s get you set up/)).not.toBeInTheDocument();
     expect(screen.queryByText(/You haven’t entered any shows yet/)).not.toBeInTheDocument();
   });
@@ -1566,6 +1573,7 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
   });
 
   describe('leaving the waitlist (MYK9-1842)', () => {
+    const LEAVE_JUNI = 'Leave the waitlist for Juni, Interior Advanced';
     const seedWaiting = () => {
       const withdraw = { mutate: vi.fn(), isPending: false };
       mockUseMyWaitlistEntries.mockReturnValue({ ...WAITLIST_NONE, withdraw });
@@ -1582,7 +1590,7 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
       const user = userEvent.setup();
       renderWithProviders(<MyEntriesPage />);
 
-      await user.click(await screen.findByRole('button', { name: 'Leave waitlist' }));
+      await user.click(await screen.findByRole('button', { name: LEAVE_JUNI }));
 
       const dialog = await screen.findByRole('alertdialog');
       expect(within(dialog).getByText('Leave the waitlist?')).toBeInTheDocument();
@@ -1601,14 +1609,14 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
       const user = userEvent.setup();
       renderWithProviders(<MyEntriesPage />);
 
-      await user.click(await screen.findByRole('button', { name: 'Leave waitlist' }));
+      await user.click(await screen.findByRole('button', { name: LEAVE_JUNI }));
       const dialog = await screen.findByRole('alertdialog');
       await user.click(within(dialog).getByRole('button', { name: 'Stay on the list' }));
 
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
       expect(withdraw.mutate).not.toHaveBeenCalled();
-      expect(screen.getByRole('button', { name: 'Leave waitlist' })).toBeEnabled();
-      expect(screen.getByText('Juni')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: LEAVE_JUNI })).toBeEnabled();
+      expect(screen.getByRole('region', { name: /waitlist offer for Juni/i })).toBeInTheDocument();
     });
   });
 });

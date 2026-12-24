@@ -5,7 +5,7 @@ import { resolveEmailStyle, selectEmailBuilderKey } from './email-style-registry
 import { buildHeadlineHtml } from './headline-email.ts';
 import { buildMonogramHtml } from './monogram-email.ts';
 import { buildBannerHtml } from './banner-email.ts';
-import { BANNER_DEFAULT_FLAG, bannerFlagInput } from '../_shared/bannerBrandColors.ts';
+import { BANNER_DEFAULT_FLAG } from '../_shared/bannerBrandColors.ts';
 import { buildFieldGuideHtml } from './fieldGuide-email.ts';
 import { buildGazetteHtml } from './gazette-email.ts';
 import { buildMagazineHtml } from './magazine-email.ts';
@@ -18,7 +18,6 @@ export interface ConfirmationStyleShow {
   start_date: string;
   style?: string | null;
   experience_published_style?: string | null;
-  brand_color?: string | null;
   accent_color?: string | null;
   logo_url?: string | null;
   clubs?: ClubBranding | ClubBranding[] | null;
@@ -72,16 +71,12 @@ export function renderConfirmationEmail(
         clubLogoUrl,
       });
     case 'banner':
-      // MYK9-3403: the club's color first, as on the public page; the builder validates the hex.
+      // MYK9-3403: the accent color, as on the public page; the builder validates the hex.
       return buildBannerHtml({
         ...emailData,
         armband: primaryArmband,
         clubLogoUrl,
-        brandColor:
-          bannerFlagInput(
-            accentColor,
-            typeof show.brand_color === 'string' ? show.brand_color : null
-          ) ?? BANNER_DEFAULT_FLAG,
+        brandColor: accentColor ?? BANNER_DEFAULT_FLAG,
       });
     case 'fieldGuide':
       return buildFieldGuideHtml({

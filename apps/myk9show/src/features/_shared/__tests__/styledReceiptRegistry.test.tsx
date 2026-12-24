@@ -47,7 +47,7 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
   });
 
   it('renders the heritage receipt for style=heritage', () => {
-    const element = STYLED_RECEIPT_BY_STYLE.heritage(BASE_PROPS, { brandColor: null });
+    const element = STYLED_RECEIPT_BY_STYLE.heritage(BASE_PROPS, {});
     const { container } = render(element);
     expect(container.textContent).toContain('Cooper');
     // Heritage uses Cormorant Garamond; foreign style families must not
@@ -56,7 +56,7 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
   });
 
   it('renders the fieldGuide receipt for style=fieldGuide with the chip system', () => {
-    const element = STYLED_RECEIPT_BY_STYLE.fieldGuide(BASE_PROPS, { brandColor: null });
+    const element = STYLED_RECEIPT_BY_STYLE.fieldGuide(BASE_PROPS, {});
     const { container } = render(element);
     expect(container.querySelector('[data-field-guide]')).not.toBeNull();
     expect(container.textContent).toContain('Entry submitted');
@@ -67,7 +67,7 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
     // confirmation is emailed later. They must say "submitted", never claim the
     // entry is "confirmed" or that fees were "received".
     for (const style of ALL_STYLES) {
-      const element = STYLED_RECEIPT_BY_STYLE[style](BASE_PROPS, { brandColor: '#7a1f1f' });
+      const element = STYLED_RECEIPT_BY_STYLE[style](BASE_PROPS, { accentColor: '#7a1f1f' });
       const { container } = render(element);
       const text = container.textContent?.toLowerCase() ?? '';
 
@@ -81,7 +81,7 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
   // show the confirmation number in the same spot (a submitted receipt always has one).
   it('shows the paid or due label beside the total in every style', () => {
     for (const style of ALL_STYLES) {
-      const element = STYLED_RECEIPT_BY_STYLE[style](BASE_PROPS, { brandColor: '#7a1f1f' });
+      const element = STYLED_RECEIPT_BY_STYLE[style](BASE_PROPS, { accentColor: '#7a1f1f' });
       const { container, unmount } = render(element);
       const text = container.textContent?.toLowerCase() ?? '';
 
@@ -94,7 +94,7 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
 
   it('labels the enrollment confirmation number consistently across styled receipts', () => {
     for (const style of ALL_STYLES) {
-      const element = STYLED_RECEIPT_BY_STYLE[style](BASE_PROPS, { brandColor: '#7a1f1f' });
+      const element = STYLED_RECEIPT_BY_STYLE[style](BASE_PROPS, { accentColor: '#7a1f1f' });
       const { container } = render(element);
       const text = container.textContent ?? '';
 
@@ -107,40 +107,29 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
   });
 
   it('renders the gazette receipt for style=gazette', () => {
-    const element = STYLED_RECEIPT_BY_STYLE.gazette(BASE_PROPS, { brandColor: null });
+    const element = STYLED_RECEIPT_BY_STYLE.gazette(BASE_PROPS, {});
     const { container } = render(element);
     expect(container.textContent).toContain('Cooper');
   });
 
   it('renders the magazine receipt for style=magazine', () => {
-    const element = STYLED_RECEIPT_BY_STYLE.magazine(BASE_PROPS, { brandColor: null });
+    const element = STYLED_RECEIPT_BY_STYLE.magazine(BASE_PROPS, {});
     const { container } = render(element);
     expect(container.textContent).toContain('Cooper');
   });
 
   it('renders the poster receipt for style=poster', () => {
-    const element = STYLED_RECEIPT_BY_STYLE.poster(BASE_PROPS, { brandColor: null });
+    const element = STYLED_RECEIPT_BY_STYLE.poster(BASE_PROPS, {});
     const { container } = render(element);
     // Poster uppercases display copy; match case-insensitively.
     expect(container.textContent?.toLowerCase()).toContain('cooper');
   });
 
-  it('threads brandColor through to the banner receipt', () => {
-    const element = STYLED_RECEIPT_BY_STYLE.banner(BASE_PROPS, { brandColor: '#7a1f1f' });
+  it('threads the accent color through to the banner receipt', () => {
+    const element = STYLED_RECEIPT_BY_STYLE.banner(BASE_PROPS, { accentColor: '#7a1f1f' });
     const { container } = render(element);
     const masthead = container.querySelector('header') as HTMLElement | null;
     expect(masthead?.style.background).toBe('rgb(122, 31, 31)');
-  });
-
-  it('prefers the accent color a secretary set over the Banner brand color', () => {
-    const element = STYLED_RECEIPT_BY_STYLE.banner(BASE_PROPS, {
-      brandColor: '#0d4d4f',
-      accentColor: '#7a1f1f',
-    });
-    const { container } = render(element);
-    expect(container.querySelector<HTMLElement>('header')?.style.background).toBe(
-      'rgb(122, 31, 31)'
-    );
   });
 
   // MYK9-2474: a two-dog entry named only the first dog while its total covered both.
@@ -164,7 +153,7 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
     };
     for (const style of ALL_STYLES) {
       const { container, unmount } = render(
-        STYLED_RECEIPT_BY_STYLE[style](twoDogs, { brandColor: '#7a1f1f' })
+        STYLED_RECEIPT_BY_STYLE[style](twoDogs, { accentColor: '#7a1f1f' })
       );
       const text = container.textContent?.toLowerCase() ?? '';
       for (const expected of [
@@ -182,15 +171,12 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
 
   it('hides the card’s own Return to dashboard exit only when asked (staff flows)', () => {
     for (const style of ALL_STYLES) {
-      const shown = render(STYLED_RECEIPT_BY_STYLE[style](BASE_PROPS, { brandColor: null }));
+      const shown = render(STYLED_RECEIPT_BY_STYLE[style](BASE_PROPS, {}));
       expect(shown.queryByRole('button', { name: 'Return to dashboard' }), style).not.toBeNull();
       shown.unmount();
 
       const hidden = render(
-        STYLED_RECEIPT_BY_STYLE[style](
-          { ...BASE_PROPS, hideReturnToDashboard: true },
-          { brandColor: null }
-        )
+        STYLED_RECEIPT_BY_STYLE[style]({ ...BASE_PROPS, hideReturnToDashboard: true }, {})
       );
       expect(hidden.queryByRole('button', { name: 'Return to dashboard' }), style).toBeNull();
       hidden.unmount();
@@ -198,7 +184,7 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
   });
 
   it('derives monogramLetters from clubName for the monogram receipt', () => {
-    const element = STYLED_RECEIPT_BY_STYLE.monogram(BASE_PROPS, { brandColor: null });
+    const element = STYLED_RECEIPT_BY_STYLE.monogram(BASE_PROPS, {});
     const { container } = render(element);
     // Monogram extracts initials from the club name ("Bexar County Kennel Club" → BCK).
     expect(container.textContent).toContain('BCK');

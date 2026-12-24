@@ -8,24 +8,20 @@
  * email imports too — so a club's flag reads identically on the page and in
  * the inbox (Outlook strips `color-mix()`/OKLCH, so the colours are baked in
  * JS rather than CSS). Every text colour it returns is guaranteed 4.5:1 on
- * its surface for any club hex (`bannerFlagInput`, MYK9-765).
+ * its surface for any club hex (MYK9-765).
  */
 
 import { useMemo } from 'react';
 import {
-  bannerFlagInput,
   deriveBannerBrandColors,
   type BannerBrandColors,
 } from '../../../../../../supabase/functions/_shared/bannerBrandColors.ts';
 
-export { bannerFlagInput, deriveBannerBrandColors, type BannerBrandColors };
+export { deriveBannerBrandColors, type BannerBrandColors };
 
-interface BannerColorInput {
-  accentColor?: string | null;
-  brand_color?: string | null;
-}
-
-export function useBannerBrandColor(show: BannerColorInput | null | undefined): BannerBrandColors {
-  const input = bannerFlagInput(show?.accentColor, show?.brand_color);
+export function useBannerBrandColor(
+  show: { accentColor?: string | null } | null | undefined
+): BannerBrandColors {
+  const input = show?.accentColor;
   return useMemo(() => deriveBannerBrandColors(input), [input]);
 }

@@ -106,14 +106,14 @@ describe('BannerEntryReceived', () => {
     expect(screen.getByText(/we will email you a full confirmation/)).toBeInTheDocument();
   });
 
-  it('honors a custom brandColor on the masthead', () => {
-    const { container } = render(<BannerEntryReceived {...BASE_PROPS} brandColor="#7a1f1f" />);
+  it('honors a custom accent color on the masthead', () => {
+    const { container } = render(<BannerEntryReceived {...BASE_PROPS} accentColor="#7a1f1f" />);
     const masthead = container.querySelector('header') as HTMLElement | null;
     expect(masthead?.style.background).toBe('rgb(122, 31, 31)');
   });
 
-  it('falls back to default deep teal when brandColor is null', () => {
-    const { container } = render(<BannerEntryReceived {...BASE_PROPS} brandColor={null} />);
+  it('falls back to default deep teal when the accent color is null', () => {
+    const { container } = render(<BannerEntryReceived {...BASE_PROPS} accentColor={null} />);
     const masthead = container.querySelector('header') as HTMLElement | null;
     expect(masthead?.style.background).toBe('rgb(13, 77, 79)');
   });

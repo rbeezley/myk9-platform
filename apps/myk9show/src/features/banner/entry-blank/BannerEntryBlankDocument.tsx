@@ -4,23 +4,17 @@ import '@/features/premium/pdf/pdfFonts';
 import { Image, Text, View } from '@react-pdf/renderer';
 import { PageMatchedEntryBlank } from '@/features/_shared/entry-blank/PageMatchedEntryBlank';
 import type { EntryBlankProps } from '@/features/heritage/entry-blank/types';
-import { bannerFlagInput, deriveBannerBrandColors } from '../hooks/useBannerBrandColor';
+import { deriveBannerBrandColors } from '../hooks/useBannerBrandColor';
 
 const DISPLAY = 'Inter Tight';
 
-export interface BannerEntryBlankProps extends EntryBlankProps {
-  /** Per-club flag color hex from show.brand_color. Defaults to deep teal
-   *  when null/undefined via deriveBannerBrandColors. */
-  brandColor?: string | null | undefined;
-}
+export type BannerEntryBlankProps = EntryBlankProps;
 
 /** Banner entry blank: one Letter page under a band in the club's color (MYK9-3403). */
 export function BannerEntryBlankDocument(props: BannerEntryBlankProps) {
   // `flag` for fills and rules, `flagText` for flag-colored text on paper
   // (MYK9-786): a light club flag is unreadable as text.
-  const { flag, flagText, textOnFlag } = deriveBannerBrandColors(
-    bannerFlagInput(props.accentColor, props.brandColor)
-  );
+  const { flag, flagText, textOnFlag } = deriveBannerBrandColors(props.accentColor);
 
   const header = (
     <View

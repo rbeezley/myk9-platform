@@ -7,7 +7,7 @@
  * value will fail typecheck unless it gains an entry.
  *
  * Some styles need props beyond the base HeritageEntryReceivedProps:
- *   - Banner: the show's accent color (else `shows.brand_color`), club logo and place
+ *   - Banner: the show's accent color, club logo and place
  *   - Monogram and Heritage: the show's accent color and club logo
  *
  * Rather than have those leak into the base prop shape, each registry
@@ -23,7 +23,6 @@ import { HeritageEntryReceived } from '@/features/heritage/wizard/HeritageEntryR
 import { HeadlineEntryReceived } from '@/features/headline/wizard/HeadlineEntryReceived';
 import { MonogramEntryReceived } from '@/features/monogram/wizard/MonogramEntryReceived';
 import { BannerEntryReceived } from '@/features/banner/wizard/BannerEntryReceived';
-import { bannerFlagInput } from '@/features/banner/hooks/useBannerBrandColor';
 import { FieldGuideEntryReceived } from '@/features/fieldGuide/wizard/FieldGuideEntryReceived';
 import { GazetteEntryReceived } from '@/features/gazette/wizard/GazetteEntryReceived';
 import { MagazineEntryReceived } from '@/features/magazine/wizard/MagazineEntryReceived';
@@ -31,8 +30,6 @@ import { PosterEntryReceived } from '@/features/poster/wizard/PosterEntryReceive
 
 /** Style-specific values the dispatcher carries alongside the base props. */
 export interface StyledReceiptExtras {
-  /** `shows.brand_color`; Banner's fallback when there is no accent color. */
-  brandColor: string | null;
   /** The show's accent color and club logo. Used by Banner, Monogram, Heritage, Gazette, Poster, Magazine and Field Guide. */
   accentColor?: string | null | undefined;
   logoUrl?: string | null | undefined;
@@ -56,7 +53,7 @@ export const STYLED_RECEIPT_BY_STYLE: Record<ShowStyle, StyledReceiptRenderer> =
   banner: (base, extras) => (
     <BannerEntryReceived
       {...base}
-      brandColor={bannerFlagInput(extras.accentColor, extras.brandColor)}
+      accentColor={extras.accentColor}
       logoUrl={extras.logoUrl}
       place={extras.place}
     />

@@ -94,8 +94,7 @@ function filledProps(brandColor: string) {
   });
   return {
     ...base,
-    accentColor: null,
-    brandColor,
+    accentColor: brandColor,
     trials: base.trials.map(t => ({ ...t, checked: true })),
     levelCells: base.levelCells.map(c => ({ ...c, checked: true })),
     fees: { ...base.fees, totalAmount: '$47.00', paymentMethod: 'check' as const },

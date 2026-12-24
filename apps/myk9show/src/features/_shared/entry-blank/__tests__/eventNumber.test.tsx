@@ -52,7 +52,7 @@ const DOCUMENTS = {
   poster: <PosterEntryBlankDocument {...props} />,
   magazine: <MagazineEntryBlankDocument {...props} />,
   gazette: <GazetteEntryBlankDocument {...props} />,
-  banner: <BannerEntryBlankDocument {...props} brandColor="#0d4d4f" />,
+  banner: <BannerEntryBlankDocument {...props} accentColor="#0d4d4f" />,
   headline: <HeadlineEntryBlankDocument {...props} />,
   monogram: <MonogramEntryBlankDocument {...props} />,
   fieldGuide: <FieldGuideEntryBlankDocument {...props} />,

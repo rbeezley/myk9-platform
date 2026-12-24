@@ -11,8 +11,8 @@ import type { HeritageEntryReceivedProps } from '@/features/heritage/wizard/Heri
 import '../bannerFront.css';
 
 export interface BannerEntryReceivedProps extends HeritageEntryReceivedProps {
-  /** The club's color (`bannerFlagInput`); teal when absent or malformed. */
-  brandColor?: string | null | undefined;
+  /** The accent color; teal when absent or malformed. */
+  accentColor?: string | null | undefined;
   logoUrl?: string | null | undefined;
   /** "City, ST" where the show is held. */
   place?: string | null | undefined;
@@ -40,7 +40,7 @@ export function BannerEntryReceived({
   fullConfirmationNote,
   entryBlankActions,
   onPrintEntryBlank,
-  brandColor,
+  accentColor,
   logoUrl,
   place,
   hideReturnToDashboard = false,
@@ -49,7 +49,7 @@ export function BannerEntryReceived({
   useEffect(() => {
     ensureBannerFontsLoaded();
   }, []);
-  const colors = deriveBannerBrandColors(brandColor);
+  const colors = deriveBannerBrandColors(accentColor);
   const label = { margin: 0, fontWeight: 700, fontSize: 14, color: colors.flagText } as const;
 
   return (

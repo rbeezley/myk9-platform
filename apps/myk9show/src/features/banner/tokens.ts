@@ -7,7 +7,7 @@
  * import workspace packages). Keep them in visual sync.
  *
  * Per-club configurable: `flag`, `flagDeep`, `flagBright` vary by show via
- * `shows.brand_color` + runtime derivation in `useBannerBrandColor`. The
+ * the accent color + runtime derivation in `useBannerBrandColor`. The
  * defaults below are the design-handoff "demo" deep teal.
  */
 
@@ -24,7 +24,7 @@ export const bannerColors = {
   mute: '#6b6b6b',
   /** Internal cell borders, hairline rules. */
   hair: '#d8d8d4',
-  /** Default flag color (deep teal). Override via show.brand_color. */
+  /** Default flag color (deep teal). Override via the accent color. */
   flag: '#0d4d4f',
   /** Hover state, deeper accent on dark surfaces. */
   flagDeep: '#093234',

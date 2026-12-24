@@ -7,10 +7,7 @@
 
 import type { CSSProperties } from 'react';
 import { getShowStyle, type ShowStyle } from '@/features/registries';
-import {
-  bannerFlagInput,
-  deriveBannerBrandColors,
-} from '@/features/banner/hooks/useBannerBrandColor';
+import { deriveBannerBrandColors } from '@/features/banner/hooks/useBannerBrandColor';
 import type { Show } from '@/types/show-types';
 
 export interface ShowHeaderAccent {
@@ -87,7 +84,7 @@ const ACCENTS: Record<Exclude<ShowStyle, 'banner' | 'poster'>, Accent> = {
 
 function accentFor(style: ShowStyle, show: Show): Accent {
   if (style === 'banner') {
-    const club = deriveBannerBrandColors(bannerFlagInput(show.accentColor, show.brand_color));
+    const club = deriveBannerBrandColors(show.accentColor);
     return {
       paper: club.flag,
       ink: club.textOnFlag,

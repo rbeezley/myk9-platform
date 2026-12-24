@@ -208,6 +208,7 @@ export const DogEditPanel: React.FC<DogEditPanelProps> = ({
   onDelete,
   variant,
   closeRequestRef,
+  registrationEditing,
 }) => {
   // A failed Save moves to the tab holding the first invalid field (MYK9-931).
   const { activeTab, setActiveTab, handleValidationFail } =
@@ -230,8 +231,23 @@ export const DogEditPanel: React.FC<DogEditPanelProps> = ({
       dogStatus,
       dogDeceasedDate,
       onChangeStatus,
+      registrationEditing,
+      // The form keeps the registrations it opened with while it holds edits, so the
+      // read-only list reads the dog's own once one can be corrected from here.
+      savedRegistrations: registrationEditing
+        ? (initialDogData.registrations as DogFormData['registrations'] | undefined)
+        : undefined,
     }),
-    [isAdmin, canChangeOwner, people, dogStatus, dogDeceasedDate, onChangeStatus]
+    [
+      isAdmin,
+      canChangeOwner,
+      people,
+      dogStatus,
+      dogDeceasedDate,
+      onChangeStatus,
+      registrationEditing,
+      initialDogData.registrations,
+    ]
   );
 
   // Handle save

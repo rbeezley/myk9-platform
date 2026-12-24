@@ -41,14 +41,15 @@ interface WaitlistTableProps {
 
 /**
  * How full the class is. An offer holds its place before it is paid, so while one is open the
- * places are "taken", never "entered" (MYK9-3498).
+ * places are "taken", never "entered" (MYK9-3498). It does not say whether the dog has paid:
+ * an offer can stay open after a desk payment.
  */
 function describeClassFill(cls: ClassWithWaitlistCount): string {
   const limit = cls.max_entries ? ` of ${cls.max_entries}` : '';
   const offered = cls.offered_count ?? 0;
   if (offered === 0) return `${cls.accepted_count}${limit} entered`;
   const places = (cls.max_entries || cls.accepted_count) === 1 ? 'place' : 'places';
-  return `${cls.accepted_count}${limit} ${places} taken (${offered} offered, not yet paid)`;
+  return `${cls.accepted_count}${limit} ${places} taken (${offered} ${offered === 1 ? 'offer' : 'offers'} open)`;
 }
 
 function buildColumns(

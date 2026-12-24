@@ -242,7 +242,7 @@ describe('WaitlistTable', () => {
       );
       // MYK9-3498: a place held by an unpaid offer is not "entered", and not "open".
       expect(screen.getByTestId('waitlist-spot-notice')).not.toHaveTextContent('spot open');
-      expect(screen.getByText(/4 of 4 places taken \(1 offered, not yet paid\)/)).toBeVisible();
+      expect(screen.getByText(/4 of 4 places taken \(1 offer open\)/)).toBeVisible();
       expect(screen.queryByRole('button', { name: /^offer/i })).not.toBeInTheDocument();
     });
 

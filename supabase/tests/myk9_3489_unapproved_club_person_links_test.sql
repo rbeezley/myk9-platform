@@ -119,6 +119,8 @@ DECLARE
   sec_rpc text := 'SELECT public.grant_club_secretary(%L, %L)';
   member text := 'INSERT INTO public.club_members (club_id, person_id, membership_status) VALUES (%L, %L, ''active'')';
   officer text := 'INSERT INTO public.club_officers (club_id, person_id, position) VALUES (%L, %L, ''president'')';
+  target text;
+  statement text;
 BEGIN
   -- A password confirmed just now, which the role RPCs ask for.
   PERFORM set_config('request.jwt.claims', json_build_object(
@@ -151,10 +153,44 @@ BEGIN
     RAISE EXCEPTION 'FAIL MYK9-3489: unapproved club repointed a roster row at a stranger';
   END IF;
 
+  -- Someone who does not run the club is refused by row security, not by this rule, so the
+  -- refusal says nothing about who asked to join.
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000003489a03', true);
+  PERFORM set_config('request.jwt.claims',
+    '{"sub":"00000000-0000-0000-0000-000003489a03","role":"authenticated"}', true);
+  SET LOCAL ROLE authenticated;
+  FOREACH target IN ARRAY ARRAY[joiner, asker, other_person] LOOP
+    FOREACH statement IN ARRAY ARRAY[member, officer] LOOP
+      BEGIN
+        EXECUTE format(statement, new_club, target);
+        RAISE EXCEPTION 'FAIL MYK9-3489: an outsider wrote to a club list';
+      EXCEPTION WHEN insufficient_privilege THEN
+        IF SQLERRM NOT LIKE '%row-level security%' THEN
+          RAISE EXCEPTION 'FAIL MYK9-3489: an outsider got a different refusal: %', SQLERRM;
+        END IF;
+      END;
+    END LOOP;
+  END LOOP;
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claim.sub', founder::text, true);
+  PERFORM set_config('request.jwt.claims', json_build_object(
+    'sub', founder, 'role', 'authenticated',
+    'amr', json_build_array(json_build_object('method', 'password', 'timestamp', extract(epoch FROM now())::bigint))
+  )::text, true);
+  SET LOCAL ROLE authenticated;
+
   -- A current request: a roster request covers the roster and officers, a role request covers
   -- that one role.
+  EXECUTE format(officer, new_club, joiner);  -- asking, not yet a member
+  RESET ROLE;
+  DELETE FROM public.club_officers WHERE person_id = joiner::uuid;
+  SET LOCAL ROLE authenticated;
   EXECUTE format(member, new_club, joiner);
-  EXECUTE format(officer, new_club, joiner);
+  RESET ROLE;
+  UPDATE public.club_membership_requests SET status = 'approved' WHERE person_id = joiner::uuid;
+  SET LOCAL ROLE authenticated;
+  EXECUTE format(officer, new_club, joiner);  -- a current member, request already answered
   IF NOT pg_temp.refused(format(sec_rpc, joiner, new_club)) THEN
     RAISE EXCEPTION 'FAIL MYK9-3489: a roster request was taken as a request for a role';
   END IF;

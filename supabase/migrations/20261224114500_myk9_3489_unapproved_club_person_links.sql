@@ -2,6 +2,8 @@
 -- officer lists may only name people the caller may write for, or people asking right now.
 --
 -- One trigger on the three tables, so every RPC and direct write follows the same rule.
+-- It runs AFTER the write: row security and each RPC's own authority check refuse a caller
+-- first, so only someone already allowed to write reaches the lookups below.
 
 BEGIN;
 
@@ -110,17 +112,17 @@ REVOKE ALL ON FUNCTION private.guard_unapproved_club_link() FROM PUBLIC, anon, a
 
 DROP TRIGGER IF EXISTS guard_unapproved_club_link ON public.user_roles;
 CREATE TRIGGER guard_unapproved_club_link
-  BEFORE INSERT OR UPDATE OF user_id, role_id, club_id, show_id, is_active, expires_at ON public.user_roles
+  AFTER INSERT OR UPDATE OF user_id, role_id, club_id, show_id, is_active, expires_at ON public.user_roles
   FOR EACH ROW EXECUTE FUNCTION private.guard_unapproved_club_link();
 
 DROP TRIGGER IF EXISTS guard_unapproved_club_link ON public.club_members;
 CREATE TRIGGER guard_unapproved_club_link
-  BEFORE INSERT OR UPDATE OF person_id, club_id, membership_status ON public.club_members
+  AFTER INSERT OR UPDATE OF person_id, club_id, membership_status ON public.club_members
   FOR EACH ROW EXECUTE FUNCTION private.guard_unapproved_club_link();
 
 DROP TRIGGER IF EXISTS guard_unapproved_club_link ON public.club_officers;
 CREATE TRIGGER guard_unapproved_club_link
-  BEFORE INSERT OR UPDATE OF person_id, club_id ON public.club_officers
+  AFTER INSERT OR UPDATE OF person_id, club_id ON public.club_officers
   FOR EACH ROW EXECUTE FUNCTION private.guard_unapproved_club_link();
 
 COMMIT;

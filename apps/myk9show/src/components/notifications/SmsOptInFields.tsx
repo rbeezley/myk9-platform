@@ -71,6 +71,7 @@ export function SmsOptInFields({
             <Checkbox
               id="sms-consent"
               checked={consentChecked}
+              disabled={disabled}
               onCheckedChange={onConsentChange}
               className="mt-0.5"
             />

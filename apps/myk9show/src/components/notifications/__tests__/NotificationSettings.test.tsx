@@ -295,6 +295,8 @@ describe('NotificationSettings', () => {
     });
     fireEvent.click(consent);
     fireEvent.click(screen.getByRole('button', { name: /text me a code/i }));
+    // Consent cannot be withdrawn mid-request and then confirmed anyway.
+    expect(consent).toHaveAttribute('aria-disabled', 'true');
 
     fireEvent.change(await screen.findByLabelText(/6-digit code/i), {
       target: { value: '123456' },
@@ -778,7 +780,7 @@ describe('SMS delivery kill switch', () => {
       screen.queryByText(/one text when your dog is close to the ring/i)
     ).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/mobile number/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /turn on text alerts/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /text me a code/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/msg & data rates may apply/i)).not.toBeInTheDocument();
   });
 

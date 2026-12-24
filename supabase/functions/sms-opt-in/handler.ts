@@ -77,8 +77,11 @@ export interface SmsOptInDependencies {
 
 const SEND_REFUSALS: Record<Exclude<SmsCodeSendClaim, 'ok'>, [number, string]> = {
   too_soon: [429, 'Too many codes requested. Please wait ten minutes and try again.'],
-  account_daily_cap: [429, 'You have reached today’s limit of codes. Please try again tomorrow.'],
-  platform_daily_cap: [503, 'Text alert sign-up is paused for today. Please try again tomorrow.'],
+  account_daily_cap: [
+    429,
+    'You have reached the limit of codes for 24 hours. Please try again later.',
+  ],
+  platform_daily_cap: [503, 'Text alert sign-up is paused for now. Please try again later.'],
 };
 
 async function hashCode(authUserId: string, phone: string, code: string): Promise<string> {

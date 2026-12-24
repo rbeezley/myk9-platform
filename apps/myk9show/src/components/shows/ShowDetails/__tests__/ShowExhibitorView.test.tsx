@@ -32,6 +32,10 @@ vi.mock('@/components/common/PageHeader', () => ({
 vi.mock('@/components/common/LoadingSkeleton', () => ({
   LoadingSkeleton: () => <div data-testid="loading-skeleton" />,
 }));
+// The card above the tabs has its own tests.
+vi.mock('@/components/shows/ShowDetails/ExhibitorStateCard', () => ({
+  ExhibitorStateCard: () => null,
+}));
 vi.mock('@/components/shows/tabs/ExhibitorScheduleTab', () => ({
   ExhibitorScheduleTab: ({ hasUserEntries }: { hasUserEntries: boolean }) => (
     <div data-testid="schedule-tab" data-has-entries={String(hasUserEntries)}>

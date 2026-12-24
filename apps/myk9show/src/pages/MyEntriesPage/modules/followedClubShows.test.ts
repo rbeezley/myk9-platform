@@ -93,8 +93,6 @@ describe('hasUpcomingShow', () => {
 describe('isDiscoveryAllowed', () => {
   const open: DiscoveryGate = {
     source: 'confirmed',
-    selectedTab: 'all',
-    selectedStatus: 'any',
     hasWaitlistPositions: false,
     mayHaveDrawRequests: false,
   };
@@ -111,9 +109,7 @@ describe('isDiscoveryAllowed', () => {
     expect(isDiscoveryAllowed({ ...open, source: 'replica-after-error' })).toBe(false);
   });
 
-  it('stays quiet under a filter, a wait-list place or a draw request', () => {
-    expect(isDiscoveryAllowed({ ...open, selectedTab: 'completed' })).toBe(false);
-    expect(isDiscoveryAllowed({ ...open, selectedStatus: 'pending' })).toBe(false);
+  it('stays quiet under a wait-list place or a draw request', () => {
     expect(isDiscoveryAllowed({ ...open, hasWaitlistPositions: true })).toBe(false);
     expect(isDiscoveryAllowed({ ...open, mayHaveDrawRequests: true })).toBe(false);
   });

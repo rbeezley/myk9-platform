@@ -37,6 +37,17 @@ describe('everyClassHasJudge (MYK9-3493)', () => {
     ]);
   });
 
+  it('names every judge of a trial together', () => {
+    const lines = trialJudgeLines(
+      [{ id: 't1', classIds: ['a', 'b'] }],
+      [
+        assignment('t1', 'a'),
+        { ...assignment('t1', 'b'), personId: 'p2', firstName: 'Lee', lastName: 'Ortiz' },
+      ]
+    );
+    expect(lines.get('t1')).toBe('Pat Donovan, Lee Ortiz');
+  });
+
   it('words the trial count only when nothing is left to announce', () => {
     expect(judgedTrialsPhrase(true, 4)).toBe('4 trials');
     expect(judgedTrialsPhrase(true, 1)).toBe('1 trial');

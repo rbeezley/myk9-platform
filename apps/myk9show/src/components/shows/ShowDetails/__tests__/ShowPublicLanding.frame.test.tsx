@@ -89,6 +89,27 @@ describe('ShowPublicLanding frame (MYK9-1288)', () => {
     expect(screen.getByTestId('monogram-landing')).toHaveAttribute('data-classes', 'a');
   });
 
+  it('drops a cancelled class when a warm replica supplies the trial classes (MYK9-3493)', () => {
+    const show = makeShow({
+      trials: [{ id: 'trial-1', classes: [{ id: 'a' }, { id: 'b' }] }],
+    } as unknown as Partial<Show>);
+
+    render(
+      <ShowPublicLanding
+        show={show}
+        landingTrials={[{ id: 'trial-1' } as unknown as Trial]}
+        offeredClasses={[]}
+        resultClasses={[
+          { id: 'b', status: 'cancelled', trialId: 'trial-1' } as unknown as ClassInfo,
+        ]}
+        hasEntryClassInventory={null}
+        entryPendingReason={undefined}
+      />
+    );
+
+    expect(screen.getByTestId('monogram-landing')).toHaveAttribute('data-classes', 'a');
+  });
+
   it('leaves the manager draft preview to its own exit bar', () => {
     renderLanding(makeShow(), 'manager-draft-preview');
 

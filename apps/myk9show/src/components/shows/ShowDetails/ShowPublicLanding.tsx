@@ -179,12 +179,27 @@ export function ShowPublicLanding({
   );
 
   const previewShow = useMemo(() => {
-    if (offeredClasses.length === 0) return previewLandingShow;
+    // Not offered, as on the Details tab (MYK9-3493). A warm replica passes no offeredClasses and
+    // keeps its own trial classes, so the cancelled ones are dropped from those too.
+    const cancelledIds = new Set(
+      [...offeredClasses, ...(resultClasses ?? [])]
+        .filter(c => normalizeClassStatus(c.status) === CLASS_STATUS.CANCELLED)
+        .map(c => c.id)
+    );
+    if (offeredClasses.length === 0) {
+      if (cancelledIds.size === 0) return previewLandingShow;
+      return {
+        ...previewLandingShow,
+        trials: previewLandingShow.trials?.map(trial => ({
+          ...trial,
+          classes: trial.classes?.filter(c => !cancelledIds.has(c.id)),
+        })),
+      };
+    }
 
     const offeredClassesByTrial = new Map<string, ClassInfo[]>();
     for (const classInfo of offeredClasses) {
-      // Not offered, as on the Details tab (MYK9-3493).
-      if (normalizeClassStatus(classInfo.status) === CLASS_STATUS.CANCELLED) continue;
+      if (cancelledIds.has(classInfo.id)) continue;
       const classes = offeredClassesByTrial.get(classInfo.trialId) ?? [];
       classes.push(classInfo);
       offeredClassesByTrial.set(classInfo.trialId, classes);
@@ -208,7 +223,7 @@ export function ShowPublicLanding({
         })),
       })),
     };
-  }, [landingTrials, offeredClasses, previewLandingShow]);
+  }, [landingTrials, offeredClasses, resultClasses, previewLandingShow]);
 
   // INTENT: null/default style uses the product's committed Monogram default
   // for public visitors. That keeps the shareable show URL on a brand landing

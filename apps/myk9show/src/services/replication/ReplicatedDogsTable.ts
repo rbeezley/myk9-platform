@@ -290,7 +290,7 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
           syncScopeId || undefined,
           new SyncCacheWriter(this, options?.signal)
         );
-        if (removed) {
+        if (removed > 0) {
           logger.log(`[${this.getTableName()}] reconcileDeleted removed ${removed} stale rows`);
         }
       } catch (err) {
@@ -324,12 +324,12 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
    * errors we abort and prune nothing — never reconcile against an incomplete result.
    *
    * @param scopeValue Optional owner_id scope, mirroring the sync fetch filter.
-   * @returns number of stale rows removed, or null when the read was incomplete.
+   * @returns number of stale rows removed.
    */
   async reconcileDeleted(
     scopeValue?: string,
     cache: SyncCacheWriter<ReplicatedDog> = new SyncCacheWriter(this)
-  ): Promise<number | null> {
+  ): Promise<number> {
     const { signal } = cache;
     const PAGE_SIZE = 1000;
     let previousLength = 0;
@@ -354,7 +354,7 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
       const { data, error } = await query.order('id', { ascending: true }).limit(PAGE_SIZE);
       if (error || !data) {
         // Any fetch failure → abort. Pruning against a partial set could wipe the replica.
-        return null;
+        return 0;
       }
 
       for (const row of data) {
@@ -385,7 +385,7 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
     logger.warn(
       `[${this.getTableName()}] reconcileDeleted exceeded ${MAX_PAGES} pages; skipping prune`
     );
-    return null;
+    return 0;
   }
 
   /**

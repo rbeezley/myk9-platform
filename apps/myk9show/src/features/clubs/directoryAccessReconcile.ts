@@ -20,28 +20,18 @@ import { logger } from '@/services/LoggingService';
  *
  * The answer is recorded per account only after the refresh succeeded, so a failed
  * refresh is tried again next time.
- *
- * MYK9-3414: the reverse change (open -> closed, a staff role removed or a club's
- * approval revoked) removes what this device saved and may no longer show. The
- * server is asked first, so a role lookup that fell back to exhibitor removes
- * nothing. `unsettled` is recorded before a download or a removal starts, so a
- * half-finished one is finished later: a full refresh if the directory is open by
- * then, a removal if it is closed.
  */
-export type DirectoryAccessChange = 'opened' | 'closed' | 'none';
-
-export type DirectoryAccessRecord = boolean | 'unsettled';
+export type DirectoryAccessChange = 'opened' | 'none';
 
 const STORAGE_PREFIX = 'myk9-directory-access:';
 
 export function planDirectoryAccessChange(
-  previous: DirectoryAccessRecord | null,
+  previous: boolean | null,
   current: boolean,
   replicaPredatesSession: boolean
 ): DirectoryAccessChange {
-  if (!current) return previous === true || previous === 'unsettled' ? 'closed' : 'none';
-  if (previous === true) return 'none';
-  return previous !== null || replicaPredatesSession ? 'opened' : 'none';
+  if (!current || previous === true) return 'none';
+  return previous === false || replicaPredatesSession ? 'opened' : 'none';
 }
 
 /** True when the last full dog sync ran before this app session (none at all: false). */
@@ -52,22 +42,20 @@ export function replicaPredatesSession(
   return !!lastFullSyncAt && lastFullSyncAt > 0 && lastFullSyncAt < sessionStartedAt;
 }
 
-export function readLastDirectoryAccess(userId: string): DirectoryAccessRecord | null {
+export function readLastDirectoryAccess(userId: string): boolean | null {
   try {
     const value = window.localStorage.getItem(STORAGE_PREFIX + userId);
     if (value === 'open') return true;
     if (value === 'closed') return false;
-    if (value === 'unsettled') return 'unsettled';
   } catch {
     // Storage unavailable: treat as never seen.
   }
   return null;
 }
 
-export function writeLastDirectoryAccess(userId: string, record: DirectoryAccessRecord): void {
+export function writeLastDirectoryAccess(userId: string, canRead: boolean): void {
   try {
-    const value = record === 'unsettled' ? record : record ? 'open' : 'closed';
-    window.localStorage.setItem(STORAGE_PREFIX + userId, value);
+    window.localStorage.setItem(STORAGE_PREFIX + userId, canRead ? 'open' : 'closed');
   } catch {
     // Storage unavailable: the refresh runs again next time, which is harmless.
   }
@@ -82,7 +70,7 @@ export interface DirectoryRefreshers {
 
 /** Runs the refresh for `change`; resolves true when it fully succeeded. */
 export async function applyDirectoryAccessChange(
-  change: Exclude<DirectoryAccessChange, 'closed'>,
+  change: DirectoryAccessChange,
   refreshers: DirectoryRefreshers
 ): Promise<boolean> {
   if (change === 'none') return true;
@@ -95,42 +83,4 @@ export async function applyDirectoryAccessChange(
     logger.warn('Directory access refresh failed; will retry', 'app', { change }, error as Error);
     return false;
   }
-}
-
-/** Each prune resolves true only when it read the server completely. */
-export interface DirectoryPruners {
-  /** The server's answer; rejects when it cannot be asked. */
-  serverStillAllows: () => Promise<boolean>;
-  pruneDogs: () => Promise<boolean>;
-  pruneRegistrations: () => Promise<boolean>;
-  prunePeople: () => Promise<boolean>;
-}
-
-/**
- * MYK9-3414: removes the saved directory rows this account can no longer read
- * (pending local writes are kept by the prunes). Every prune runs even when an
- * earlier one fails; `retry` asks for the whole removal again next time.
- */
-export async function applyDirectoryClosed(
-  pruners: DirectoryPruners,
-  onConfirmed: () => void
-): Promise<'done' | 'retry' | 'still-open'> {
-  try {
-    if (await pruners.serverStillAllows()) return 'still-open';
-  } catch (error) {
-    logger.warn('Could not confirm directory access; will retry', 'app', {}, error as Error);
-    return 'retry';
-  }
-  onConfirmed();
-  let complete = true;
-  // Dogs first: registration cleanup drops rows whose dog has left.
-  for (const prune of [pruners.pruneDogs, pruners.pruneRegistrations, pruners.prunePeople]) {
-    try {
-      if (!(await prune())) complete = false;
-    } catch (error) {
-      logger.warn('Directory removal step failed; will retry', 'app', {}, error as Error);
-      complete = false;
-    }
-  }
-  return complete ? 'done' : 'retry';
 }

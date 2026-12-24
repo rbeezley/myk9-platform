@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTestQueryClient, render, waitFor } from '@/test/utils/testUtils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, waitFor } from '@/test/utils/testUtils';
 import { UserRole } from '@/types/auth-types';
 
 /**
@@ -9,13 +9,11 @@ import { UserRole } from '@/types/auth-types';
  */
 const rpc = vi.fn();
 let roles: UserRole[] | null = null;
+let accountId = 'user-1';
+const reload = vi.fn();
 const dogSync = vi.fn();
 const registrationSync = vi.fn();
 const loadUsers = vi.fn();
-const setUsers = vi.fn();
-const dogPrune = vi.fn();
-const registrationPrune = vi.fn();
-const placeholderPrune = vi.fn();
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -29,12 +27,11 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ userWithRoles: roles ? { id: 'user-1', roles } : null }),
+  useAuthContext: () => ({ userWithRoles: roles ? { id: accountId, roles } : null }),
 }));
 vi.mock('@/services/replication/ReplicatedDogsTable', () => ({
   replicatedDogsTable: {
     sync: (...args: unknown[]) => dogSync(...args),
-    reconcileDeleted: () => dogPrune(),
     // The exhibitor's own replica was first filled during this app session.
     getSyncMetadataOrThrow: vi.fn(async () => ({ lastFullSyncAt: Date.now() + 1000 })),
   },
@@ -42,14 +39,11 @@ vi.mock('@/services/replication/ReplicatedDogsTable', () => ({
 vi.mock('@/services/replication/ReplicatedDogRegistrationsTable', () => ({
   replicatedDogRegistrationsTable: {
     sync: (...args: unknown[]) => registrationSync(...args),
-    reconcileWithServerIds: () => registrationPrune(),
-    removeResolvedPlaceholders: () => placeholderPrune(),
   },
 }));
 vi.mock('@/store/userStore', () => ({
   useUserStore: {
-    getState: () => ({ loadUsers, setUsers, error: null, directoryIncomplete: false }),
-    persist: { rehydrate: vi.fn().mockResolvedValue(undefined) },
+    getState: () => ({ loadUsers, error: null, directoryIncomplete: false }),
   },
 }));
 
@@ -61,14 +55,16 @@ describe('DirectoryAccessReconciler', () => {
   beforeEach(() => {
     window.localStorage.clear();
     roles = null;
+    accountId = 'user-1';
+    reload.mockReset();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...window.location, reload },
+    });
     rpc.mockReset().mockResolvedValue({ data: true, error: null });
     dogSync.mockReset().mockResolvedValue({ success: true });
     registrationSync.mockReset().mockResolvedValue({ success: true });
     loadUsers.mockReset().mockResolvedValue(undefined);
-    setUsers.mockReset();
-    dogPrune.mockReset().mockResolvedValue(0);
-    registrationPrune.mockReset().mockResolvedValue({ removed: 0, fetched: 0 });
-    placeholderPrune.mockReset().mockResolvedValue(0);
   });
 
   async function expectFullRefresh(): Promise<void> {
@@ -114,102 +110,6 @@ describe('DirectoryAccessReconciler', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('removes saved directory rows and caches when the staff role is removed (MYK9-3414)', async () => {
-    writeLastDirectoryAccess('user-1', true);
-    rpc.mockResolvedValue({ data: false, error: null });
-    roles = [UserRole.EXHIBITOR];
-    const client = createTestQueryClient();
-    const keys = [
-      ['person-picker', 'search', 'a'],
-      ['registration-dogs', 'x'],
-      ['person', 'p1'],
-      ['registrations', 'dog', 'd1'],
-      ['some-other-cached-screen'],
-    ];
-    keys.forEach(key => client.setQueryData(key, 'saved'));
-
-    render(<DirectoryAccessReconciler />, { queryClient: client });
-
-    await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe(false));
-    expect(dogPrune).toHaveBeenCalled();
-    expect(registrationPrune).toHaveBeenCalled();
-    expect(setUsers).toHaveBeenCalledWith([]);
-    expect(loadUsers).not.toHaveBeenCalled();
-    await waitFor(() => keys.forEach(key => expect(client.getQueryData(key)).toBeUndefined()));
-  });
-
-  it('reloads people, and retries later, when approval is revoked and a prune fails', async () => {
-    writeLastDirectoryAccess('user-1', true);
-    rpc.mockResolvedValue({ data: false, error: null });
-    dogPrune.mockResolvedValue(null);
-    roles = [UserRole.SECRETARY];
-
-    render(<DirectoryAccessReconciler />);
-
-    await waitFor(() => expect(loadUsers).toHaveBeenCalled());
-    await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe('unsettled'));
-    // The old copy goes first: a failed or short reload must not keep it.
-    expect(setUsers).toHaveBeenCalledWith([]);
-    expect(setUsers.mock.invocationCallOrder[0]).toBeLessThan(
-      loadUsers.mock.invocationCallOrder[0]!
-    );
-  });
-
-  it('retries a failed removal when the device comes back online', async () => {
-    writeLastDirectoryAccess('user-1', true);
-    rpc.mockResolvedValue({ data: false, error: null });
-    dogPrune.mockResolvedValueOnce(null);
-    roles = [UserRole.EXHIBITOR];
-
-    render(<DirectoryAccessReconciler />);
-    await waitFor(() => expect(registrationPrune).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe('unsettled'));
-    window.dispatchEvent(new Event('online'));
-
-    await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe(false));
-    expect(dogPrune).toHaveBeenCalledTimes(2);
-  });
-
-  it('records a half-finished opening, so a later revocation still removes it', async () => {
-    writeLastDirectoryAccess('user-1', false);
-    registrationSync.mockResolvedValue({ success: false });
-    roles = [UserRole.SECRETARY];
-
-    render(<DirectoryAccessReconciler />);
-
-    await waitFor(() => expect(registrationSync).toHaveBeenCalled());
-    expect(readLastDirectoryAccess('user-1')).toBe('unsettled');
-  });
-
-  it('notices a revoked approval while the app stays open', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      roles = [UserRole.SECRETARY];
-      render(<DirectoryAccessReconciler />);
-      await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe(true));
-
-      rpc.mockResolvedValue({ data: false, error: null });
-      await vi.advanceTimersByTimeAsync(5 * 60_000 + 1000);
-
-      await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe(false));
-      expect(dogPrune).toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('removes nothing when the roles fell back but the server still allows it', async () => {
-    writeLastDirectoryAccess('user-1', true);
-    roles = [UserRole.EXHIBITOR];
-
-    render(<DirectoryAccessReconciler />);
-
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith('can_read_dog_directory'));
-    expect(readLastDirectoryAccess('user-1')).toBe(true);
-    expect(dogPrune).not.toHaveBeenCalled();
-    expect(setUsers).not.toHaveBeenCalled();
-  });
-
   it('records nothing while the roles are unknown', () => {
     render(<DirectoryAccessReconciler />);
     expect(readLastDirectoryAccess('user-1')).toBeNull();
@@ -220,5 +120,94 @@ describe('DirectoryAccessReconciler', () => {
     render(<DirectoryAccessReconciler />);
     await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe(true));
     expect(dogSync).not.toHaveBeenCalled();
+  });
+
+  // MYK9-3414: losing the directory reloads the app. A fresh start already drops what
+  // the account can no longer read (replica id scans, the people directory).
+  describe('when access ends while the app is open', () => {
+    const FIVE_MINUTES = 5 * 60_000 + 1000;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function openAsSecretary() {
+      roles = [UserRole.SECRETARY];
+      const view = render(<DirectoryAccessReconciler />);
+      await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe(true));
+      return view;
+    }
+
+    it('reloads when the club approval is revoked', async () => {
+      await openAsSecretary();
+      rpc.mockResolvedValue({ data: false, error: null });
+
+      await vi.advanceTimersByTimeAsync(FIVE_MINUTES);
+
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    });
+
+    it('reloads when the staff role is removed, once the server agrees', async () => {
+      const view = await openAsSecretary();
+      rpc.mockResolvedValue({ data: false, error: null });
+
+      roles = [UserRole.EXHIBITOR];
+      view.rerender(<DirectoryAccessReconciler />);
+
+      await waitFor(() => expect(reload).toHaveBeenCalled());
+    });
+
+    it('does not reload when the roles fell back but the server still allows it', async () => {
+      const view = await openAsSecretary();
+      rpc.mockClear();
+
+      roles = [UserRole.EXHIBITOR];
+      view.rerender(<DirectoryAccessReconciler />);
+
+      await waitFor(() => expect(rpc).toHaveBeenCalledWith('can_read_dog_directory'));
+      await vi.advanceTimersByTimeAsync(FIVE_MINUTES);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('asks again when the server could not be reached', async () => {
+      const view = await openAsSecretary();
+      rpc.mockResolvedValue({ data: null, error: new Error('offline') });
+      roles = [UserRole.EXHIBITOR];
+      view.rerender(<DirectoryAccessReconciler />);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(reload).not.toHaveBeenCalled();
+
+      rpc.mockResolvedValue({ data: false, error: null });
+      await vi.advanceTimersByTimeAsync(FIVE_MINUTES);
+
+      await waitFor(() => expect(reload).toHaveBeenCalled());
+    });
+
+    it('does not reload a fresh start that finds the directory closed', async () => {
+      writeLastDirectoryAccess('user-1', true);
+      rpc.mockResolvedValue({ data: false, error: null });
+      roles = [UserRole.SECRETARY];
+
+      render(<DirectoryAccessReconciler />);
+      await vi.advanceTimersByTimeAsync(FIVE_MINUTES);
+
+      expect(readLastDirectoryAccess('user-1')).toBe(false);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does not reload when another account signs in', async () => {
+      const view = await openAsSecretary();
+      rpc.mockResolvedValue({ data: false, error: null });
+
+      accountId = 'user-2';
+      roles = [UserRole.EXHIBITOR];
+      view.rerender(<DirectoryAccessReconciler />);
+      await vi.advanceTimersByTimeAsync(FIVE_MINUTES);
+
+      expect(reload).not.toHaveBeenCalled();
+    });
   });
 });

@@ -12,7 +12,7 @@ import { UserRole } from '@/types/auth-types';
 export const DIRECTORY_WAITS_FOR_APPROVAL_TEXT =
   'Until myK9Show approves your club, search shows only the people and dogs you add yourself.';
 
-const WAITING_RECHECK_MS = 5 * 60_000;
+export const WAITING_RECHECK_MS = 5 * 60_000;
 
 const STAFF_ROLES: readonly UserRole[] = [UserRole.SECRETARY, UserRole.CLUB_ADMIN];
 
@@ -39,6 +39,12 @@ export function deviceDirectoryAccess(
   return mayWaitForDirectory(roles) ? staffAnswer : false;
 }
 
+export async function fetchCanReadDirectory(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('can_read_dog_directory');
+  if (error) throw error;
+  return data === true;
+}
+
 /**
  * The server's answer to "may this staff member read the shared directory?", for a
  * secretary or club admin who is not a site admin. `undefined` while unknown
@@ -50,20 +56,16 @@ export function useDirectoryAccess(): { userId: string | null; canRead: boolean 
   const enabled = mayWaitForDirectory(userWithRoles?.roles);
   const { data } = useQuery({
     queryKey: ['can-read-dog-directory', userId],
-    queryFn: async () => {
-      const { data: canRead, error } = await supabase.rpc('can_read_dog_directory');
-      if (error) throw error;
-      return canRead === true;
-    },
+    queryFn: fetchCanReadDirectory,
     enabled,
     staleTime: 5 * 60_000,
     retry: false,
-    // Ask again every few minutes, so a change during an open session is seen: an
-    // approval lifts the note and starts the full refresh, and (MYK9-3414) a revoked
-    // approval removes the saved directory. Until the answer is known to be open,
-    // ask on every focus too.
+    // Ask again every few minutes, including after a failed check, so a change during
+    // an open session is seen: an approval lifts the note and starts the full refresh,
+    // and (MYK9-3414) a revoked approval reloads the app. Until the answer is known to
+    // be open, ask on every focus too.
     refetchOnWindowFocus: query => (query.state.data === true ? true : 'always'),
-    refetchInterval: query => (query.state.data === undefined ? false : WAITING_RECHECK_MS),
+    refetchInterval: WAITING_RECHECK_MS,
   });
   return { userId, canRead: enabled ? data : undefined };
 }

@@ -109,7 +109,7 @@ export function FlagMasthead({
           </p>
         )}
         <SeeClassesLink
-          href={classesHref}
+          href={entryClosed ? null : classesHref}
           style={{ color: brandColors.textOnFlag, fontFamily: BANNER_BODY_FAMILY }}
         />
       </div>

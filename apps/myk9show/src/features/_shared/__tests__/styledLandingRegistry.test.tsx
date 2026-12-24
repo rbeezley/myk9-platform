@@ -145,6 +145,18 @@ describe('STYLED_LANDING_BY_STYLE', () => {
     expect(link?.getAttribute('href')).toBe('#offered-classes');
   });
 
+  // MYK9-3482: "See classes first" sat under "Entries are closed."
+  it.each(ALL_STYLES)('drops "See classes first" once entries close in %s', style => {
+    const Component = STYLED_LANDING_BY_STYLE[style];
+    const closed = { ...SHOW_WITH_CLASSES, entryCloseDate: isoDay(-YEAR_MS / 12) };
+    const { container } = render(
+      <Component show={closed} trial={MOCK_TRIAL} allTrials={ALL_TRIALS} />
+    );
+
+    expect(container.querySelector('#offered-classes')).not.toBeNull();
+    expect(container.textContent).not.toContain('See classes first');
+  });
+
   it.each(ALL_STYLES)('renders no offered-classes section in %s when the show has none', style => {
     const Component = STYLED_LANDING_BY_STYLE[style];
     const { container } = render(

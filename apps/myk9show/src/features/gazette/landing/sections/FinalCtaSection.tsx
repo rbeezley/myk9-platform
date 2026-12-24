@@ -123,7 +123,7 @@ export function FinalCtaSection({
             below that it's joined by the mobile-only sticky bar at the end
             of the page. */}
         <SeeClassesLink
-          href={classesHref}
+          href={entryClosed ? null : classesHref}
           className="mt-3 block"
           style={{ color: 'var(--gz-paper)' }}
         />

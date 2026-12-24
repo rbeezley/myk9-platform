@@ -63,7 +63,7 @@ export function FinalCtaSection({
           'First-received basis.'
         )}
       </p>
-      <SeeClassesLink href={classesHref} />
+      <SeeClassesLink href={entryClosed ? null : classesHref} />
     </section>
   );
 }

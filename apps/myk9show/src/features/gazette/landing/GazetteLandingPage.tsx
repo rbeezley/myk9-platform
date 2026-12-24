@@ -5,7 +5,6 @@ import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
-import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
 import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
@@ -172,13 +171,10 @@ export function GazetteLandingPage({
           venueAddress={data.venueAddress}
           fees={data.fees}
           timezone={data.timezone}
+          recordingFee={data.recordingFee}
         />
         <WithdrawalPolicySection
           showId={show?.id}
-          className="mx-auto max-w-[1100px] border-b px-6 py-12 md:px-12 md:py-14"
-        />
-        <RecordingFeeSection
-          statement={data.recordingFee}
           className="mx-auto max-w-[1100px] border-b px-6 py-12 md:px-12 md:py-14"
         />
         <ScoutingStatementSection

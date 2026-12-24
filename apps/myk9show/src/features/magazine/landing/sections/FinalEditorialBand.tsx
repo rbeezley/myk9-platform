@@ -135,7 +135,7 @@ export function FinalEditorialBand({
         )}
 
         <SeeClassesLink
-          href={classesHref}
+          href={entryClosed ? null : classesHref}
           className="mt-3 block"
           style={{ color: 'var(--mz-paper)' }}
         />

@@ -145,6 +145,11 @@ describe('public premium page states the published recording fee (MYK9-2044)', (
 
     expect(buildPremiumFacts(premium).recordingFee).toBe(NEW_YEAR_TEXT);
     expect(screen.getByTestId('landing-recording-fee')).toHaveTextContent(NEW_YEAR_TEXT);
+    // MYK9-3482: inside the entry information, not a section of its own.
+    const entryInfo = screen
+      .getByTestId('landing-recording-fee')
+      .closest('#particulars, #entry-info');
+    expect(entryInfo).not.toBeNull();
   });
 
   it.each(ALL_STYLES)('%s prints no line for a snapshot published without one', style => {

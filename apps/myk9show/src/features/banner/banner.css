@@ -297,3 +297,13 @@
     animation: none !important;
   }
 }
+
+/* MYK9-3482: the headings of the sections every style shares (withdrawals, scouting, classes)
+   take this style's section-heading face. */
+[data-banner] .landing-shared-heading {
+  font-family: 'Inter Tight', system-ui, sans-serif;
+  font-weight: 900;
+  font-size: clamp(36px, 8vw, 56px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}

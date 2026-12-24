@@ -5,7 +5,6 @@ import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
-import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
 import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
@@ -161,12 +160,9 @@ export function HeritageLandingPage({
           entryLimit={data.entryLimit}
           fees={data.fees}
           timezone={data.timezone}
+          recordingFee={data.recordingFee}
         />
         <WithdrawalPolicySection showId={show?.id} className="mx-auto max-w-4xl px-6 py-10" />
-        <RecordingFeeSection
-          statement={data.recordingFee}
-          className="mx-auto max-w-4xl px-6 py-10"
-        />
         <ScoutingStatementSection
           statement={data.scoutingStatement}
           className="mx-auto max-w-4xl px-6 py-10"

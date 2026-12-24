@@ -313,3 +313,13 @@
     width: var(--gz-bar-pct, 0%) !important;
   }
 }
+
+/* MYK9-3482: the headings of the sections every style shares (withdrawals, scouting, classes)
+   take this style's section-heading face. */
+[data-gazette] .landing-shared-heading {
+  font-family: var(--gz-display);
+  font-weight: 900;
+  font-size: clamp(32px, 4vw, 44px);
+  line-height: 1;
+  letter-spacing: -0.015em;
+}

@@ -89,7 +89,11 @@ function mockTables(entries: ReturnType<typeof entryRow>[]) {
           }),
         });
       case 'view_authenticated_entry_results':
-        return chain({ is: vi.fn().mockResolvedValue({ data: entries, error: null }) });
+        return chain({
+          is: vi.fn().mockReturnThis(),
+          order: vi.fn().mockReturnThis(),
+          range: vi.fn().mockResolvedValue({ data: entries, error: null }),
+        });
       case 'dog_registrations':
         return chain({ eq: vi.fn().mockResolvedValue({ data: [], error: null }) });
       default:

@@ -46,7 +46,10 @@ function mockEmptyShowRead(opts: { gate?: Promise<void>; failShowRead?: boolean 
       case 'trials':
         return chain({ order: vi.fn().mockResolvedValue({ data: [], error: null }) });
       default:
-        return chain({ is: vi.fn().mockResolvedValue({ data: [], error: null }) });
+        return chain({
+          order: vi.fn().mockReturnThis(),
+          range: vi.fn().mockResolvedValue({ data: [], error: null }),
+        });
     }
   });
 }

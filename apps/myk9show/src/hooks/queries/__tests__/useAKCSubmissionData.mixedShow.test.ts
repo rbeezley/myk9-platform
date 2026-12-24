@@ -121,7 +121,9 @@ describe('useAKCSubmissionData: mixed Scent Work and FastCAT show (MYK9-2157)', 
         case 'view_authenticated_entry_results':
           return {
             ...chain(),
-            is: vi.fn().mockResolvedValue({
+            is: vi.fn().mockReturnThis(),
+            order: vi.fn().mockReturnThis(),
+            range: vi.fn().mockResolvedValue({
               data: [entryRow('e-sw', 'c-sw', 'trial-sw'), entryRow('e-fc', 'c-fc', 'trial-fc')],
               error: null,
             }),
@@ -169,7 +171,9 @@ describe('useAKCSubmissionData: mixed Scent Work and FastCAT show (MYK9-2157)', 
       if (table === 'view_authenticated_entry_results')
         return {
           ...chain(),
-          is: vi
+          is: vi.fn().mockReturnThis(),
+          order: vi.fn().mockReturnThis(),
+          range: vi
             .fn()
             .mockResolvedValue({ data: [entryRow('e-fc', 'c-fc', 'trial-fc')], error: null }),
         };

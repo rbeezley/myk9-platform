@@ -7,6 +7,8 @@
 -- The body and comment are 20261221223100's, with only those four columns changed and one
 -- sentence added to the comment. CREATE OR REPLACE keeps the grants.
 --
+-- It also advances private.results_privacy_epoch so synced devices re-pull the masked rows.
+--
 -- Rollback: re-apply the CREATE OR REPLACE VIEW statement from 20261221223100.
 
 BEGIN;
@@ -473,6 +475,11 @@ COMMENT ON VIEW public.view_authenticated_entry_results IS
   'club-less show is manageable by site admins only (MYK9-258 / MYK9-329). Class '
   'result visibility resolves once per class via private.class_result_visibility '
   '(MYK9-126). moved_from_entry_id (MYK9-639) is unmasked: it is structural provenance, like class_id. registration_confirmation_number (MYK9-659) is appended after it and is NOT a sibling of payment_reference: it is a cross-table column from public.enrollments, reached by an owner-run LEFT JOIN that evaluates no enrollments policy, so can_view_admin is its ONLY guard -- a different predicate from enrollments_select, which matches the enrollment''s own handler_id. That is deliberate: the order reference belongs to whoever the ENTRY belongs to, so the entry''s handler or the dog''s owner sees the reference of the order their entry is on, even when another person placed it, and both client read paths apply that one rule. MYK9-969 results privacy: an entry''s results are public only when the show is not private (show_visibility_settings.results_private) and every tied person (dog owner, co-owner, handler) has exhibitor_profiles.results_public; otherwise every result column is NULL for a caller who is neither show staff nor a tied person, and results_private says so. Staff paths (can_view_scores, stewards, ringside staff claims) are unaffected. The view remains security_invoker = false. awaiting_registration_number (MYK9-1162) is appended last: TRUE for a live entry whose dog has no registration number for the trial''s registry, by the predicate of public.entry_awaiting_registration_number() written inline (MYK9-3260: the function call per row was most of the view''s cost), and unmasked because it carries no registration data. is_show_exhibitor (MYK9-1369) is computed once per query from a materialized set of the caller''s exhibitor show ids, not once per entry; the access rule is unchanged. placement_tie and placement_tiebreak (MYK9-1473) are appended after it and masked exactly like final_placement (can_view_scores OR placement_visible), so the replica holds the coin-flip state wherever it holds the placement. The caller''s own role set (MYK9-1476) is an input to updated_at via private.entry_results_caller_access_epoch(), so a grant, revoke, deactivation, hard delete or expiry moves every row this caller reads. card_paid (MYK9-1637) is appended after it and masked by can_view_admin like the other payment columns: TRUE when a succeeded Stripe order paid for the entry and Stripe has not refunded it. check_in_pulled_by (MYK9-1757) is appended last and unmasked like check_in_status: who flagged a pull, stamped by the server. area5_time_seconds and element_time_seconds (MYK9-2068) are appended last and masked like area4_time_seconds (can_view_scores). is_finished (MYK9-2786) is appended last and unmasked: TRUE once the dog is scored or has a recorded absent, excused, disqualified or withdrawn result. It says only that the dog is done, like is_scored, never which outcome. It is the rule of private.entry_is_accounted() written inline (MYK9-3260). ring_entry_time, ring_exit_time, scoring_started_at and scoring_completed_at (MYK9-3440) are NULL until the class time release, like search_time_seconds, except for show staff (can_view_scores, stewards, ringside staff claims).';
+
+-- Devices that already synced hold the old values, and replica sync is incremental on updated_at.
+-- The MYK9-969 epoch is one of its inputs: stamping it makes every replica re-pull its rows once,
+-- as 20261205222700 did.
+UPDATE private.results_privacy_epoch SET updated_at = now();
 
 NOTIFY pgrst, 'reload schema';
 

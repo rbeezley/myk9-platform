@@ -9,7 +9,7 @@ originate mail from the platform domain — a spam/phishing and domain-reputatio
 risk at launch. The function now requires an authenticated caller (`401` with no
 JWT) who is a secretary/admin for the referenced show/registration (mirroring
 `send-registration-email`'s role check), and applies per-user rate-limiting
-(reusing the `check_login_rate_limit` RPC pattern) so a single caller cannot
+(300 sends an hour, counted per account; MYK9-3474) so a single caller cannot
 originate unbounded volume. Deployed live 2026-07-04 (v58); verified `401` on an
 unauthenticated call.
 

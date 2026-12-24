@@ -147,6 +147,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_3435_no_club_helper_catalog_test.sql"
   "$TEST_DIR/myk9_3438_judge_assignment_same_show_test.sql"
   "$TEST_DIR/myk9_3434_entrants_read_hidden_shows_test.sql"
+  "$TEST_DIR/myk9_3468_retired_signup_test.sql"
   "$TEST_DIR/dogs_update_secretary_created_dogs_test.sql"
   "$TEST_DIR/people_update_secretary_created_people_test.sql"
   "$TEST_DIR/office_admin_rls_test.sql"

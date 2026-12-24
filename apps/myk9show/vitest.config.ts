@@ -140,7 +140,6 @@ export default defineConfig({
       '../../supabase/functions/send-auth-email/actionUrl.test.ts',
       '../../supabase/functions/send-auth-email/template.test.ts',
       '../../supabase/functions/send-targeted-message/targeting.test.ts',
-      '../../supabase/functions/send-waitlist-invite/auth.test.ts',
       '../../supabase/functions/generate-premium/*.test.ts',
       '../../supabase/functions/get-premium-download/*.test.ts',
       '../../supabase/functions/admin-delete-user/*.test.ts',

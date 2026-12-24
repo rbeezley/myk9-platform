@@ -31,11 +31,15 @@ function armbandOf(run: TodayRun): string | null {
   return armband === UNASSIGNED_ARMBAND_DISPLAY ? null : armband;
 }
 
+/**
+ * One schedule tile. Tiles share a row while they fit and wrap onto the next line when they do
+ * not (a 320 px phone at 150% text); the value never splits ("10:15 AM" stays on one line).
+ */
 function Tile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 flex-1 rounded-md bg-success/10 px-2 py-1.5">
+    <div className="min-w-[6.5rem] flex-1 rounded-md bg-success/10 px-2 py-1.5">
       <dt className="text-xs font-semibold leading-tight text-muted-foreground">{label}</dt>
-      <dd className="break-words text-lg font-bold leading-tight text-foreground">{value}</dd>
+      <dd className="whitespace-nowrap text-lg font-bold leading-tight text-foreground">{value}</dd>
     </div>
   );
 }
@@ -135,7 +139,7 @@ export function NextScheduledCard({
         {run.dogName} · {run.className}
       </p>
       {tiles.length > 0 && (
-        <dl className="mt-2 flex gap-2">
+        <dl className="mt-2 flex flex-wrap gap-2">
           {tiles.map(([label, value]) => (
             <Tile key={label} label={label} value={value} />
           ))}

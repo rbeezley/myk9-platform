@@ -163,7 +163,7 @@ describe('TodayPanel (MYK9-3294)', () => {
       ['Ring', '2'],
       ['Running order', '7'],
     ]) {
-      expect(within(next).getByText(label).nextElementSibling).toHaveTextContent(value);
+      expect(within(next).getByText(label).nextElementSibling?.textContent).toBe(value);
     }
     expect(within(next).getByText('Armband 214 · Judge Pat Donovan')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Later today' })).toBeInTheDocument();

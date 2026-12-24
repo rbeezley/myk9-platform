@@ -8,7 +8,6 @@ import {
   subscribeToPush,
   type PushSubscriptionLookup,
 } from '@myk9/notifications';
-import { notifications } from '@/lib/notifications';
 import { supabase } from '@/services/database/supabaseClient';
 import { useNotificationStore } from '@/store/notificationStore';
 import { claimPushSubscription, serverPushEnabled } from './pushClaim';
@@ -20,27 +19,9 @@ import {
   wasAskedToTurnPushOn,
 } from './pushOnThisDevice';
 import { dropSignedOutDevicePush, whenDevicePushReleased } from './releaseDevicePush';
+import { dismissRestorePushNotice, raiseRestorePushNotice } from './restorePushNotice';
 
-// A new id each time: a toast re-raised under a dismissed one may not show.
-let noticeId: string | undefined;
-let notices = 0;
-
-export function dismissRestorePushNotice(): void {
-  if (noticeId) notifications.dismissById(noticeId);
-}
-
-function raiseNotice(description: string, action?: { label: string; onClick: () => void }): void {
-  dismissRestorePushNotice();
-  noticeId = `restore-device-push-${++notices}`;
-  notifications.warning('Ring alerts are off on this device', {
-    id: noticeId,
-    description,
-    duration: Infinity,
-    ...(action ? { action } : {}),
-  });
-}
-
-/** `retry`: the server could not be asked; try again when back online. */
+/** `retry`: could not finish; try again later. */
 export type RestoreOutcome = 'settled' | 'retry';
 
 async function isStillSignedIn(userId: string): Promise<boolean> {
@@ -67,60 +48,75 @@ async function hasServerRow(
 function showPushOn(userId: string): void {
   rememberPushOnThisDevice(userId);
   useNotificationStore.getState().updatePreferences({ pushEnabled: true });
+  dismissRestorePushNotice();
 }
 
 /** Said once: the account is forgotten, so there is no prompt loop. */
 function tellBlocked(userId: string): void {
   forgetPushOnThisDevice(userId);
-  raiseNotice(
+  raiseRestorePushNotice(
     'Notifications are blocked. Allow them in your browser or phone settings, then turn on push notifications in Settings.'
   );
 }
 
-function askToTurnOn(userId: string, vapidKey: string): void {
-  raiseNotice('They were on the last time you signed in here.', {
+function askToTurnOn(userId: string): void {
+  markAskedToTurnPushOn(userId);
+  raiseRestorePushNotice('They were on the last time you signed in here.', {
     label: 'Turn alerts back on',
-    onClick: () => void turnOnFromTap(userId, vapidKey),
+    onClick: () => void turnOnFromTap(userId),
   });
 }
 
-/** Subscribes and claims the device. False when the browser or server refused. */
-async function turnOn(userId: string, vapidKey: string): Promise<boolean> {
+/** `refused` by the browser may need a tap; `unreachable` is the server. */
+type TurnOnResult = 'on' | 'refused' | 'unreachable';
+
+async function turnOn(userId: string, vapidKey: string): Promise<TurnOnResult> {
+  let subscription;
   try {
-    const subscription = await subscribeToPush(vapidKey);
-    // Checked first: the claim goes to whoever holds the session now.
-    if (await isStillSignedIn(userId)) {
-      const { error } = await claimPushSubscription(subscription);
-      if (error) return false;
-    }
-    if (await isStillSignedIn(userId)) {
-      showPushOn(userId);
-      return true;
-    }
+    subscription = await subscribeToPush(vapidKey);
+  } catch (error) {
+    console.error('Could not subscribe to push:', error);
+    return 'refused';
+  }
+  // Checked first: the claim goes to whoever holds the session now.
+  if (await isStillSignedIn(userId)) {
+    const { error } = await claimPushSubscription(subscription);
+    if (error) return 'unreachable';
+  }
+  if (await isStillSignedIn(userId)) {
+    showPushOn(userId);
+  } else {
     // Signed out while the browser was answering. The first call may join a
     // release that looked before this subscription existed; the second sees it.
     await dropSignedOutDevicePush();
     await dropSignedOutDevicePush();
-    return true;
-  } catch (error) {
-    console.error('Could not turn push back on:', error);
-    return false;
   }
+  return 'on';
 }
 
-async function turnOnFromTap(userId: string, vapidKey: string): Promise<void> {
-  // First thing in the tap: iPhone only shows the permission prompt for a tap.
+/**
+ * The button only gets the browser's consent. Everything else is decided by the
+ * same pass as at sign-in, so a message left on screen cannot act on an old choice.
+ */
+async function turnOnFromTap(userId: string): Promise<void> {
+  const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string;
+  // First things in the tap: iPhone only allows both for a tap.
   if (Notification.permission === 'default') {
     await useNotificationStore.getState().requestPermission();
   }
-  if (!(await isStillSignedIn(userId))) return;
-  if (Notification.permission === 'denied') return tellBlocked(userId);
-  if (Notification.permission !== 'granted' || !(await turnOn(userId, vapidKey))) {
-    askToTurnOn(userId, vapidKey);
+  if (Notification.permission === 'granted' && hadPushOnThisDevice(userId)) {
+    await subscribeToPush(vapidKey).catch(() => undefined);
   }
+  if (!(await isStillSignedIn(userId))) return;
+  const outcome = await restoreDevicePush(userId, { tapped: true }).catch(() => 'retry' as const);
+  // A tap that did not finish is never silent.
+  if (outcome === 'retry' && hadPushOnThisDevice(userId)) askToTurnOn(userId);
 }
 
-export async function restoreDevicePush(userId: string): Promise<RestoreOutcome> {
+export async function restoreDevicePush(
+  userId: string,
+  { tapped = false }: { tapped?: boolean } = {}
+): Promise<RestoreOutcome> {
   const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
   if (!vapidKey || !isPushSupported()) return 'settled';
   if (!navigator.onLine) return 'retry';
@@ -145,19 +141,24 @@ export async function restoreDevicePush(userId: string): Promise<RestoreOutcome>
   // Turned off for the whole account, here or on another device.
   const optedIn = await serverPushEnabled(userId);
   if (optedIn === undefined) return 'retry';
-  if (optedIn === false || !(await isStillSignedIn(userId))) return 'settled';
+  if (!(await isStillSignedIn(userId))) return 'settled';
+  if (optedIn === false) {
+    dismissRestorePushNotice();
+    return 'settled';
+  }
 
   if (Notification.permission === 'denied') {
     tellBlocked(userId);
-  } else if (hasRow) {
+    return 'settled';
+  }
+  if (hasRow) {
     // Not claimed again: a claim clears the row's ringside routing.
     showPushOn(userId);
-  } else if (Notification.permission !== 'granted' || !(await turnOn(userId, vapidKey))) {
-    // Said once. Later starts keep trying quietly.
-    if (!wasAskedToTurnPushOn(userId)) {
-      markAskedToTurnPushOn(userId);
-      askToTurnOn(userId, vapidKey);
-    }
+    return 'settled';
   }
-  return 'settled';
+  const result = Notification.permission === 'granted' ? await turnOn(userId, vapidKey) : 'refused';
+  if (result === 'on') return 'settled';
+  // Said once. A server failure is not something a tap can answer.
+  if (result === 'refused' && (tapped || !wasAskedToTurnPushOn(userId))) askToTurnOn(userId);
+  return 'retry';
 }

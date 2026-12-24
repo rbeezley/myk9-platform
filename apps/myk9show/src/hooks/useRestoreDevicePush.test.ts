@@ -7,8 +7,10 @@ const dismiss = vi.hoisted(() => vi.fn());
 
 vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => auth }));
 vi.mock('@/services/notifications/restoreDevicePush', () => ({
-  dismissRestorePushNotice: dismiss,
   restoreDevicePush: restore,
+}));
+vi.mock('@/services/notifications/restorePushNotice', () => ({
+  dismissRestorePushNotice: dismiss,
 }));
 
 import { useRestoreDevicePush } from './useRestoreDevicePush';
@@ -36,6 +38,18 @@ describe('useRestoreDevicePush', () => {
     renderHook(() => useRestoreDevicePush());
 
     expect(restore).not.toHaveBeenCalled();
+  });
+
+  it('tries again when the app comes back to the front', async () => {
+    restore.mockResolvedValueOnce('retry');
+    auth.user = { id: 'user-a' };
+    renderHook(() => useRestoreDevicePush());
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(2));
   });
 
   it('tries again when the network returns', async () => {

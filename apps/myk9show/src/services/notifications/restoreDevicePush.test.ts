@@ -87,6 +87,7 @@ describe('restoreDevicePush', () => {
     world.rows.clear();
     world.optedOut.clear();
     toast.warning.mockReset();
+    toast.dismissById.mockReset();
     store.updatePreferences.mockReset();
     store.requestPermission.mockReset();
     push.isPushSupported.mockReturnValue(true);
@@ -241,6 +242,34 @@ describe('restoreDevicePush', () => {
     await restoreDevicePush('user-a');
 
     expect(toast.warning).toHaveBeenCalledTimes(1);
+  });
+
+  it('tries again after a server failure, without using up the one message', async () => {
+    rememberPushOnThisDevice('user-a');
+    signedOutThenInAs('user-a');
+    rpc.mockResolvedValueOnce({ error: { message: 'network' } });
+
+    await expect(restoreDevicePush('user-a')).resolves.toBe('retry');
+    expect(toast.warning).not.toHaveBeenCalled();
+
+    await expect(restoreDevicePush('user-a')).resolves.toBe('settled');
+    expect([...world.rows.values()]).toEqual(['user-a']);
+  });
+
+  it('ignores a button left on screen after push was turned off for the account', async () => {
+    rememberPushOnThisDevice('user-a');
+    signedOutThenInAs('user-a');
+    permission('default');
+    store.requestPermission.mockImplementation(async () => permission('granted'));
+    await restoreDevicePush('user-a');
+    world.optedOut.add('user-a');
+    store.updatePreferences.mockReset();
+
+    toast.warning.mock.calls[0]?.[1]?.action.onClick();
+
+    await vi.waitFor(() => expect(toast.dismissById).toHaveBeenCalled());
+    expect(rpc).not.toHaveBeenCalled();
+    expect(store.updatePreferences).not.toHaveBeenCalled();
   });
 
   it('waits for a slow service worker before deciding anything', async () => {

@@ -12,6 +12,7 @@ import {
   forgetPushOnThisDevice,
   rememberPushOnThisDevice,
 } from '@/services/notifications/pushOnThisDevice';
+import { dismissRestorePushNotice } from '@/services/notifications/restorePushNotice';
 
 /** `unavailable`: the browser could not say yet (service worker not ready). */
 export type ReconcileOutcome = 'settled' | 'unavailable';
@@ -64,6 +65,7 @@ export function usePushSubscription() {
       }
 
       rememberPushOnThisDevice(user.id);
+      dismissRestorePushNotice();
       updatePreferences({ pushEnabled: true });
       return { ok: true };
     } catch (err) {
@@ -97,6 +99,7 @@ export function usePushSubscription() {
 
       // The person's own choice, so signing in again must not undo it.
       forgetPushOnThisDevice(user.id);
+      dismissRestorePushNotice();
       await unsubscribeFromPush();
 
       if (lookup.status === 'subscribed') {

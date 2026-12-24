@@ -10,6 +10,7 @@ interface ScheduleSummaryProps {
   canEditSchedule?: boolean | undefined;
   compact?: boolean | undefined;
   entryBreakdownByClassId?: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
+  trialZones?: ReadonlyMap<string, string> | undefined;
 }
 
 export function ScheduleSummary({
@@ -17,6 +18,7 @@ export function ScheduleSummary({
   canEditSchedule = false,
   compact = false,
   entryBreakdownByClassId,
+  trialZones,
 }: ScheduleSummaryProps) {
   return (
     <ScheduleTimeline
@@ -24,6 +26,7 @@ export function ScheduleSummary({
       canEditSchedule={canEditSchedule}
       compact={compact}
       entryBreakdownByClassId={entryBreakdownByClassId}
+      trialZones={trialZones}
     />
   );
 }

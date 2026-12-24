@@ -6,6 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Users, Trophy, Gavel } from 'lucide-react';
 import { TrialClassesTable } from './TrialDetail/TrialClassesTable';
 import { TrialTimeline } from '@/components/schedule';
+import { getTrialTimezone } from '@/features/registries';
 import '@/styles/myk9-show-details.css';
 
 interface TrialDetailsMainProps {
@@ -97,7 +98,12 @@ const TrialDetailsMain: React.FC<TrialDetailsMainProps> = ({ trial, statistics }
       {/* Timeline */}
       <div>
         <h3 className="mb-3 text-base font-semibold">Timeline</h3>
-        <TrialTimeline trialId={trial.id} showId={trial.showId} />
+        <TrialTimeline
+          trialId={trial.id}
+          showId={trial.showId}
+          trialDate={trial.trialDate}
+          trialTimezone={getTrialTimezone(trial)}
+        />
       </div>
 
       {/* Classes Section */}
@@ -111,7 +117,13 @@ const TrialDetailsMain: React.FC<TrialDetailsMainProps> = ({ trial, statistics }
           </div>
         </div>
 
-        <TrialClassesTable classes={trial.classes || []} showId={trial.showId} trialId={trial.id} />
+        <TrialClassesTable
+          classes={trial.classes || []}
+          showId={trial.showId}
+          trialId={trial.id}
+          trialDate={trial.trialDate}
+          trialTimezone={getTrialTimezone(trial)}
+        />
       </div>
     </div>
   );

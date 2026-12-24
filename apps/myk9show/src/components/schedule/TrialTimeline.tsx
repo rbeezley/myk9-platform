@@ -5,9 +5,11 @@ import { JudgeSection } from './JudgeSection';
 interface TrialTimelineProps {
   trialId: string;
   showId: string;
+  trialDate?: string | undefined;
+  trialTimezone?: string | undefined;
 }
 
-export function TrialTimeline({ trialId, showId }: TrialTimelineProps) {
+export function TrialTimeline({ trialId, showId, trialDate, trialTimezone }: TrialTimelineProps) {
   const { data, isLoading, error, refetch } = useTrialTimeline(trialId);
   const navigate = useNavigate();
 
@@ -59,6 +61,8 @@ export function TrialTimeline({ trialId, showId }: TrialTimelineProps) {
           key={judge.judgeId ?? 'unassigned'}
           judge={judge}
           onNavigateToClass={handleNavigateToClass}
+          trialDate={trialDate}
+          trialTimezone={trialTimezone}
         />
       ))}
     </div>

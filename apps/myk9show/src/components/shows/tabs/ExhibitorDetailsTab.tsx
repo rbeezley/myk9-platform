@@ -2,6 +2,7 @@ import type { Show } from '@/types/show-types';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { isScentTrialType } from '@/types/template.types';
+import { getTrialTimezone } from '@/features/registries';
 import { ScheduleSummary } from '@/components/shows/overview/ScheduleSummary';
 import { ShowOfficials } from '@/components/shows/overview/ShowOfficials';
 import { JudgesList } from '@/components/shows/overview/JudgesList';
@@ -51,7 +52,12 @@ export function ExhibitorDetailsTab({
       <div>
         <DetailsSection id="trials" title="Schedule and trials">
           <div className="space-y-6">
-            <ScheduleSummary showId={show.id} canEditSchedule={false} compact />
+            <ScheduleSummary
+              showId={show.id}
+              canEditSchedule={false}
+              compact
+              trialZones={new Map(trials.map(t => [t.id, getTrialTimezone(t)]))}
+            />
             <ShowTrialsSection trials={trials} showId={show.id} trialStats={trialStats} />
           </div>
         </DetailsSection>

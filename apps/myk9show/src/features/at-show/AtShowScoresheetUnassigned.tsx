@@ -14,7 +14,10 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { useOnlineStatus } from '@/lib/networkUtils';
 import { replicatedClassesTable } from '@/services/replication';
 import { supabase } from '@/services/database/supabaseClient';
-import { deleteDevicePushRow } from '@/services/notifications/releaseDevicePush';
+import {
+  deleteDevicePushRow,
+  dropSignedOutDevicePush,
+} from '@/services/notifications/releaseDevicePush';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import { useNavigate } from 'react-router-dom';
 
@@ -40,7 +43,7 @@ export function AtShowScoresheetUnassigned({ onBack }: { onBack: () => void }) {
   const signOutToPasscode = useCallback(async () => {
     setSignOutError(false);
     // MYK9-3447: first, because deleting this device's push row needs the session.
-    const restorePush = await deleteDevicePushRow();
+    await deleteDevicePushRow();
     await supabase.auth.signOut({ scope: 'local' });
     // Proceed ONLY when we can positively confirm no session remains. A retained
     // session, OR an inconclusive read — auth-js returns { session: null, error }
@@ -50,10 +53,10 @@ export function AtShowScoresheetUnassigned({ onBack }: { onBack: () => void }) {
     // returns, anonymous passcode sign-in refuses to replace the live account.
     const { data, error } = await supabase.auth.getSession();
     if (data.session || error) {
-      await restorePush();
       setSignOutError(true);
       return;
     }
+    await dropSignedOutDevicePush();
     await replicatedClassesTable.clearCachedHideCounts();
     useRingsideGrantStore.getState().clearGrant();
     navigate('/at-show?passcode=1');

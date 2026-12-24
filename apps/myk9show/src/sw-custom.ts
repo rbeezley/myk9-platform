@@ -16,7 +16,6 @@ import {
 } from './swOnDemandChunks';
 import { OFFLINE_SHELL_ALLOWLIST, loadRingsideNavigation } from './ringsideNavigation';
 import { VENUE_DISPLAY_HELD_TAG, presentPush } from './swVenueDisplay';
-import { isPushSignedOut } from './utils/pushSignedOutMarker';
 
 type ChunkCachePlugin = NonNullable<
   NonNullable<ConstructorParameters<typeof CacheFirst>[0]>['plugins']
@@ -107,7 +106,6 @@ self.addEventListener('push', (event: PushEvent) => {
         showNotification: (t, o) => self.registration.showNotification(t, o),
         getNotifications: () => self.registration.getNotifications(),
         userAgent: self.navigator.userAgent,
-        isSignedOut: isPushSignedOut,
       })
     );
   } catch {

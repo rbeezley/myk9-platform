@@ -6,8 +6,10 @@ const order = vi.hoisted(() => [] as string[]);
 
 vi.mock('@/services/notifications/releaseDevicePush', () => ({
   deleteDevicePushRow: vi.fn(async () => {
-    order.push('release');
-    return async () => undefined;
+    order.push('delete');
+  }),
+  dropSignedOutDevicePush: vi.fn(async () => {
+    order.push('unsubscribe');
   }),
 }));
 vi.mock('@/services/database/supabaseClient', () => ({
@@ -38,6 +40,6 @@ describe('AtShowScoresheetUnassigned sign-out', () => {
     render(<AtShowScoresheetUnassigned onBack={() => undefined} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign out to use a passcode' }));
-    await waitFor(() => expect(order).toEqual(['release', 'signOut']));
+    await waitFor(() => expect(order).toEqual(['delete', 'signOut', 'unsubscribe']));
   });
 });

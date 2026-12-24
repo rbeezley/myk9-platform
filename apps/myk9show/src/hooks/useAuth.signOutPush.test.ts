@@ -14,7 +14,6 @@ const rows = vi.hoisted(() => ({
   from: vi.fn(),
   delete: vi.fn(),
   eq: vi.fn(),
-  rpc: vi.fn().mockResolvedValue({ error: null }),
 }));
 const push = vi.hoisted(() => ({
   isPushSupported: vi.fn(),
@@ -40,7 +39,7 @@ vi.mock('@/lib/supabase', () => ({
   default: undefined,
 }));
 vi.mock('@/services/database/supabaseClient', () => ({
-  supabase: { from: rows.from, rpc: rows.rpc },
+  supabase: { from: rows.from },
 }));
 vi.mock('@/services/replication', () => ({
   replicatedClassesTable: { clearCachedHideCounts: vi.fn().mockResolvedValue(undefined) },
@@ -60,14 +59,10 @@ describe('useAuth sign-out releases the device push subscription', () => {
       localStorage.clear(); // auth-js removes the stored session
       return { error: null };
     });
-    rows.eq.mockReset().mockImplementation(() => ({
-      eq: () => ({
-        select: async () => {
-          order.push('delete');
-          return { data: [{ id: 'row' }], error: null };
-        },
-      }),
-    }));
+    rows.eq.mockReset().mockImplementation(async () => {
+      order.push('delete');
+      return { error: null };
+    });
     // A live session is in storage until auth-js removes it.
     localStorage.setItem(
       deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''),
@@ -112,20 +107,5 @@ describe('useAuth sign-out releases the device push subscription', () => {
     await expect(result.current.signOut()).rejects.toThrow('storage blocked');
 
     expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
-    expect(rows.rpc).toHaveBeenCalledWith(
-      'claim_my_push_subscription',
-      expect.objectContaining({ p_endpoint: ENDPOINT })
-    );
-  });
-
-  it('unsubscribes on a sign-out this device did not ask for', async () => {
-    renderHook(() => useAuth());
-
-    act(() => {
-      localStorage.clear(); // auth-js clears storage before it fires
-      auth.listener?.('SIGNED_OUT', null);
-    });
-
-    await waitFor(() => expect(push.unsubscribeFromPush).toHaveBeenCalled());
   });
 });

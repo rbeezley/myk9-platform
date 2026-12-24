@@ -7,7 +7,18 @@ import {
 import { supabase } from '@/services/database/supabaseClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useNotificationStore } from '@/store/notificationStore';
-import { claimDevicePush } from '@/services/notifications/releaseDevicePush';
+
+/** The claim RPC is newer than the generated `Database` types; narrow it here. */
+interface PushSubscriptionRpc {
+  rpc: (
+    functionName: string,
+    args: Record<string, unknown>
+  ) => PromiseLike<{ error: { message: string } | null }>;
+}
+
+function pushSubscriptionRpc(): PushSubscriptionRpc {
+  return supabase as unknown as PushSubscriptionRpc;
+}
 
 /** `unavailable`: the browser could not say yet (service worker not ready). */
 export type ReconcileOutcome = 'settled' | 'unavailable';
@@ -23,9 +34,7 @@ export interface ReconcileOptions {
 
 /**
  * Manages the push subscription lifecycle:
- * subscribe (browser + Supabase), unsubscribe, and sync status. Claiming goes
- * through a SECURITY DEFINER RPC because the endpoint may still belong to another
- * account that used this browser, and RLS would refuse a direct upsert.
+ * subscribe (browser + Supabase), unsubscribe, and sync status.
  */
 export function usePushSubscription() {
   const { user } = useAuthContext();
@@ -35,6 +44,23 @@ export function usePushSubscription() {
   // Read env inside hook body so tests can stub before import
   const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
   const isSupported = isPushSupported() && !!vapidKey;
+
+  /**
+   * Claims this device's endpoint for the signed-in auth user. Shared by
+   * subscribe and reconcile. Goes through a SECURITY DEFINER RPC because the
+   * endpoint may still belong to another account that used this browser, and
+   * RLS would refuse a direct upsert onto that row.
+   */
+  async function saveSubscription(data: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }) {
+    return pushSubscriptionRpc().rpc('claim_my_push_subscription', {
+      p_endpoint: data.endpoint,
+      p_p256dh: data.keys.p256dh,
+      p_auth: data.keys.auth,
+    });
+  }
 
   async function subscribe(): Promise<{ ok: boolean; reason?: string }> {
     if (!user?.id || !vapidKey) return { ok: false, reason: 'not-supported' };
@@ -54,7 +80,7 @@ export function usePushSubscription() {
     try {
       const subscriptionData = await subscribeToPush(vapidKey);
 
-      const { error } = await claimDevicePush(user.id, subscriptionData);
+      const { error } = await saveSubscription(subscriptionData);
 
       if (error) {
         console.error('Failed to save push subscription:', error.message);
@@ -164,7 +190,7 @@ export function usePushSubscription() {
         updatePreferences({ pushEnabled: false });
         return 'settled';
       }
-      const { error } = await claimDevicePush(user.id, lookup.subscription);
+      const { error } = await saveSubscription(lookup.subscription);
       if (error) {
         console.error('Failed to re-save push subscription:', error.message);
         updatePreferences({ pushEnabled: false });

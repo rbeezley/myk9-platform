@@ -126,8 +126,6 @@ export interface PushPresenter {
   showNotification: (title: string, options: NotificationOptions) => Promise<void>;
   getNotifications: () => Promise<readonly ShownNotification[]>;
   userAgent: string;
-  /** MYK9-3447: after a sign-out, only the neutral notice may show. */
-  isSignedOut?: () => Promise<boolean>;
 }
 
 /**
@@ -148,7 +146,6 @@ export async function presentPush(
   } catch {
     presentation = 'show';
   }
-  if (presentation === 'show' && (await presenter.isSignedOut?.())) presentation = 'neutral';
 
   if (presentation !== 'show') await closeNoticesExceptHeld(() => presenter.getNotifications());
   if (presentation === 'hold') return;

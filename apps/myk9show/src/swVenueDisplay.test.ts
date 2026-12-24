@@ -175,27 +175,3 @@ describe('presentPush', () => {
     expect(p.showNotification).toHaveBeenCalledWith('Wait list offer', OPTIONS);
   });
 });
-
-describe('presentPush after a sign-out (MYK9-3447)', () => {
-  it('shows only the neutral notice', async () => {
-    const showNotification = vi.fn().mockResolvedValue(undefined);
-
-    await presentPush(
-      'Private title',
-      { body: 'private' },
-      {
-        matchWindowClients: async () => [],
-        showNotification,
-        getNotifications: async () => [],
-        userAgent: CHROME_UA,
-        isSignedOut: async () => true,
-      }
-    );
-
-    expect(showNotification).toHaveBeenCalledTimes(1);
-    expect(showNotification).toHaveBeenCalledWith(
-      VENUE_DISPLAY_HELD_TITLE,
-      expect.objectContaining({ tag: VENUE_DISPLAY_HELD_TAG })
-    );
-  });
-});

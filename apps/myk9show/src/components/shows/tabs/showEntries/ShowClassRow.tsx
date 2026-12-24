@@ -123,7 +123,10 @@ export function ShowClassRow({
   };
 
   return (
-    <li className="relative flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-3 pr-10 sm:flex-nowrap">
+    <li
+      data-entry-id={cls.id}
+      className="relative flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-3 pr-10 sm:flex-nowrap"
+    >
       <div className="min-w-0 flex-1 basis-full sm:basis-0">
         {/* The whole row is this button's target; the status controls sit above it. */}
         <button

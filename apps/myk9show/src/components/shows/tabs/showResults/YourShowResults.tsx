@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import { Chip } from '@/components/base/Chip';
 import { Button } from '@/components/ui/button';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
-import { useShowEntriesForUser, type EnrichedShowEntry } from '@/hooks/useShowEntriesForUser';
+import { useShowEntriesForUser } from '@/hooks/useShowEntriesForUser';
 import { useMyShowResultsRead } from '@/features/at-show/useMyShowResults';
 import { formatOrdinal } from '@/features/result-card/resultCardModel';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
@@ -20,6 +20,7 @@ import type {
 } from '@/features/exhibitor-entry/submittedEntryProjection';
 import { DogPortrait } from '../showEntries/DogPortrait';
 import { ResultChip } from '../ResultChip';
+import { isPosted, placementOf } from './postedRuns';
 
 interface YourShowResultsProps {
   showId: string;
@@ -27,19 +28,6 @@ interface YourShowResultsProps {
   showStatus?: string | undefined;
   canonicalEntries?: readonly SubmittedEntryDbRow[] | undefined;
   entryDataState?: SubmittedEntryReadState;
-}
-
-/**
- * A posted result of a run that happened. Only what the record says: inferring which unposted
- * entries ran (date, queue state) has no safe answer, so they are not listed.
- */
-function isPosted(entry: EnrichedShowEntry): boolean {
-  return !!entry.result?.isReleased && !entry.didNotCompete && entry.checkInStatus !== 'pulled';
-}
-
-function placementOf(entry: EnrichedShowEntry): number | null {
-  const placement = entry.result?.qualified ? entry.result.placement : undefined;
-  return placement && placement > 0 ? placement : null;
 }
 
 export function YourShowResults({

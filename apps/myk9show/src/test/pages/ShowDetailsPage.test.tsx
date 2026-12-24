@@ -1,7 +1,7 @@
 import { useIsPageManagerView } from '@/features/admin-help/pageManagerView';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ShowDetailsPage from '@/pages/ShowDetailsPage';
@@ -329,6 +329,15 @@ vi.mock('@/features/delete/DeleteObjectDialog', () => ({
   DeleteObjectDialog: () => null,
 }));
 // Mock tab content components
+// The card above the tabs has its own tests; it reads the entry stores this page test stubs.
+vi.mock('@/components/shows/ShowDetails/ExhibitorStateCard', () => ({
+  ExhibitorStateCard: () => null,
+}));
+// Which tab opens is this page's job; what Results reads has its own tests.
+vi.mock('@/components/shows/tabs/showResults/YourShowResults', () => ({
+  YourShowResults: () => null,
+}));
+vi.mock('@/components/results/ShowResultsTab', () => ({ ShowResultsTab: () => null }));
 vi.mock('@/components/shows/tabs/MyEntriesTab', () => ({
   MyEntriesTab: () => <div data-testid="my-entries-tab">MyEntriesTab</div>,
 }));
@@ -469,6 +478,15 @@ function makeGeneratedPremium(style: 'heritage' = 'heritage') {
 }
 
 describe('ShowDetailsPage', () => {
+  // The mock show runs 2026-03-22 and 23, so the page is read before it: a finished show opens on
+  // Results instead.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-03-01T12:00:00Z'));
+  });
   beforeEach(() => {
     mockShow = {
       id: 'show-1',
@@ -577,11 +595,20 @@ describe('ShowDetailsPage', () => {
     expect(screen.getByRole('tab', { name: tabName })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('defaults to My Entries tab when user has entries', () => {
-    seedOwnedEntry();
-    renderPage();
-    const tab = screen.getByRole('tab', { name: /My Entries/ });
-    expect(tab.closest('[data-state="active"], [aria-selected="true"]')).toBeTruthy();
+  it.each([
+    ['before the show', '2026-03-01T12:00:00Z', /My Entries/],
+    ['once it is over', '2026-04-01T12:00:00Z', /Results/],
+  ])('opens an entrant %s on the right tab', (_, now, name) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(now));
+    try {
+      seedOwnedEntry();
+      renderPage();
+      const tab = screen.getByRole('tab', { name });
+      expect(tab.closest('[data-state="active"], [aria-selected="true"]')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('holds the exhibitor tabs while entry defaulting is loading', () => {

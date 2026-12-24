@@ -2,25 +2,10 @@ import { render, screen } from '@/test/utils/testUtils';
 import { ExhibitorStateCard } from '../ExhibitorStateCard';
 import type { Show } from '@/types/show-types';
 
-const { admission, results, online, openShow, navigate } = vi.hoisted(() => ({
-  navigate: vi.fn(),
-  admission: vi.fn(),
-  results: vi.fn(),
-  online: vi.fn(),
-  openShow: vi.fn(),
-}));
+const { results, online } = vi.hoisted(() => ({ results: vi.fn(), online: vi.fn() }));
 
-vi.mock('react-router-dom', async importOriginal => ({
-  ...(await importOriginal<typeof import('react-router-dom')>()),
-  useNavigate: () => navigate,
-}));
-vi.mock('@/features/at-show/useRingsideAdmission', () => ({ useRingsideAdmission: admission }));
 vi.mock('@/features/at-show/useMyShowResults', () => ({ useMyShowResultsRead: results }));
 vi.mock('@/lib/networkUtils', () => ({ useOnlineStatus: online }));
-vi.mock('@/features/show-today/accountTodayEntries', () => ({
-  usePreFavoriteAccountTodayEntries: () => vi.fn(),
-}));
-vi.mock('@/features/show-today/useOpenShowDay', () => ({ useOpenShowDay: () => openShow }));
 
 const show = {
   id: 'show-1',
@@ -43,6 +28,7 @@ function renderCard({
   rows = [row('e1'), row('e2')],
   state = 'ready' as const,
   onShowEntry = vi.fn(),
+  hasRingsideAccess = false,
 } = {}) {
   return render(
     <ExhibitorStateCard
@@ -50,6 +36,7 @@ function renderCard({
       trials={[{ id: 't1', trialDate: '2026-11-21', timezone: 'America/Chicago' }] as never}
       classes={[{ id: 'c1', trialId: 't1', time: '9:00 AM' }] as never}
       canEnter
+      hasRingsideAccess={hasRingsideAccess}
       entryRows={rows}
       entryDataState={state}
       onShowEntry={onShowEntry}
@@ -62,7 +49,6 @@ describe('ExhibitorStateCard', () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ['Date'] });
     online.mockReturnValue(true);
-    admission.mockReturnValue({ admitted: true });
     results.mockReturnValue({ results: new Map(), isLoading: false, isConfirmed: true });
   });
   afterEach(() => {
@@ -83,29 +69,27 @@ describe('ExhibitorStateCard', () => {
     expect(screen.queryByText(/\d+ runs?\b/)).toBeNull();
   });
 
-  it('on a show day opens Ringside and jumps to the first run not checked in', async () => {
+  const ringside = () => screen.queryByRole('link', { name: /ringside/i });
+
+  it('on a show day links to your dogs and jumps to the first run not checked in', async () => {
     vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
     const onShowEntry = vi.fn();
     const { user } = renderCard({ onShowEntry });
-    await user.click(screen.getByRole('button', { name: /ringside/i }));
-    expect(openShow).toHaveBeenCalledWith('show-1');
+    expect(ringside()).toHaveAttribute('href', '/at-show/show-1?view=mine');
     await user.click(screen.getByRole('button', { name: '2 classes not checked in' }));
     expect(onShowEntry).toHaveBeenCalledWith('e1');
   });
 
-  it('on a show day sends staff and guests with no dog in to the class list', async () => {
+  it('on a show day sends staff with no dog in to the class list', () => {
     vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
-    const { user } = renderCard({ rows: [] });
-    await user.click(screen.getByRole('button', { name: /ringside/i }));
-    expect(navigate).toHaveBeenCalledWith('/at-show/show-1');
-    expect(openShow).not.toHaveBeenCalled();
+    renderCard({ rows: [], hasRingsideAccess: true });
+    expect(ringside()).toHaveAttribute('href', '/at-show/show-1?view=all');
   });
 
-  it('offers no Ringside button to someone the gate would turn away', () => {
+  it('offers no Ringside link to an exhibitor with no run today', () => {
     vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
-    admission.mockReturnValue({ admitted: false });
     renderCard({ rows: [] });
-    expect(screen.queryByRole('button', { name: /ringside/i })).toBeNull();
+    expect(ringside()).toBeNull();
   });
 
   const released = {

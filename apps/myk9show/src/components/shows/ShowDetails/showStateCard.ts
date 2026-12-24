@@ -10,7 +10,8 @@ import type { OwnShowResult } from '@/features/at-show/myAtShowEntryDetails.help
 import type { SyncableShowEntry } from '@/store/entry-store-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import type { ClassInfo } from '@/components/shows/tabs/classInfo';
-import { compareClassSchedule } from '@/features/_shared/classScheduleOrder';
+import { parseStoredClockTime } from '@myk9/core';
+import { zonedTimeToUtcDate } from '@/features/lifecycle-emails/schedule';
 import { formatEntryDate } from '@/lib/format/dates';
 import { getEntryStatusKind } from '@/services/entryDisplay/entryDisplaySelectors';
 import { formatCountdown } from '@/pages/MyEntriesPage/modules/myShowCountdown';
@@ -115,6 +116,25 @@ export interface TodayRuns {
   unchecked: SyncableShowEntry[];
 }
 
+/** The instant a class starts, in its trial's zone; untimed classes sort last. */
+function startInstant(day: string, time: string, timeZone: string): number {
+  const at = parseStoredClockTime(time);
+  if (at === null) return Number.MAX_SAFE_INTEGER;
+  const [year, month, date] = day.split('-').map(Number);
+  return zonedTimeToUtcDate(
+    {
+      year: year!,
+      month: month!,
+      day: date!,
+      hour: Math.floor(at / 60),
+      minute: at % 60,
+      second: 0,
+      millisecond: 0,
+    },
+    timeZone
+  ).getTime();
+}
+
 /**
  * Today's held runs, each on its own trial's day. Null when any held run's class or trial has not
  * loaded: a partial count would read as fact.
@@ -127,17 +147,18 @@ export function todayRuns(
 ): TodayRuns | null {
   const classById = new Map(classes.map(cls => [cls.id, cls]));
   const trialById = new Map(trials.map(trial => [trial.id, trial]));
-  const today: { entry: SyncableShowEntry; time: string }[] = [];
+  const today: { entry: SyncableShowEntry; starts: number }[] = [];
   for (const entry of entries.filter(isHeldRun)) {
     const cls = classById.get(entry.classId);
     const trial = cls ? trialById.get(cls.trialId) : undefined;
     const day = dayOf(trial?.trialDate);
     if (!cls || !trial || !day) return null;
-    if (day === calendarDayInZone(now, getTrialTimezone(trial))) {
-      today.push({ entry, time: cls.time });
+    const zone = getTrialTimezone(trial);
+    if (day === calendarDayInZone(now, zone)) {
+      today.push({ entry, starts: startInstant(day, cls.time, zone) });
     }
   }
-  today.sort((a, b) => compareClassSchedule({ time: a.time }, { time: b.time }));
+  today.sort((a, b) => a.starts - b.starts);
   const unchecked = today
     .map(run => run.entry)
     .filter(

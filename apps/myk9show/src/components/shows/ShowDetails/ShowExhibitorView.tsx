@@ -55,6 +55,8 @@ export interface ShowExhibitorViewProps {
   hasUserEntries: boolean;
   /** On the wait list with or without an entry: the header is theirs too (MYK9-3365). */
   hasWaitlistPlace?: boolean;
+  /** Staff, judge or passcode standing at this show. */
+  hasRingsideAccess?: boolean;
   onRegister: () => void;
   /**
    * True when the URL targets a management section — even a non-staff visitor on
@@ -81,6 +83,7 @@ export function ShowExhibitorView({
   entryStatus,
   hasUserEntries,
   hasWaitlistPlace = false,
+  hasRingsideAccess = false,
   onRegister,
   isManagementSection,
   isWaitingForEntryDefault,
@@ -170,6 +173,7 @@ export function ShowExhibitorView({
           trials={tabs.trials}
           classes={tabs.classes}
           canEnter={entryStatus.canEnter}
+          hasRingsideAccess={hasRingsideAccess}
           entryRows={tabs.exhibitorEntryRows}
           entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}
           onShowEntry={entryId => {

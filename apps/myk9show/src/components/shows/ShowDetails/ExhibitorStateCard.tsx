@@ -1,11 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 import { ChevronRight, MapPin } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { usePreFavoriteAccountTodayEntries } from '@/features/show-today/accountTodayEntries';
-import { useOpenShowDay } from '@/features/show-today/useOpenShowDay';
 import { useMyShowResultsRead } from '@/features/at-show/useMyShowResults';
-import { useRingsideAdmission } from '@/features/at-show/useRingsideAdmission';
 import { mergeCanonicalEntry, normalizeCanonicalEntry } from '@/hooks/useShowEntriesForUser';
 import { useOnlineStatus } from '@/lib/networkUtils';
 import { useTodayClock } from '@/pages/MyEntriesPage/modules/useTodayClock';
@@ -23,6 +20,7 @@ import type {
 import {
   daysUntil,
   entryCloseLine,
+  isHeldRun,
   qualifiedLine,
   runCountLine,
   showPhase,
@@ -35,6 +33,8 @@ interface ExhibitorStateCardProps {
   trials: readonly Trial[];
   classes: readonly ClassInfo[];
   canEnter: boolean;
+  /** Admitted to Ringside by standing (staff, judge or passcode), as the page already knows. */
+  hasRingsideAccess: boolean;
   /** The exhibitor's own entry rows, as the page already holds them. */
   entryRows?: readonly SubmittedEntryDbRow[] | undefined;
   entryDataState: SubmittedEntryReadState;
@@ -88,20 +88,26 @@ export function ExhibitorStateCard(props: ExhibitorStateCardProps) {
   );
 }
 
+/**
+ * The Ringside button is a plain link: opening it needs no network and writes nothing. It shows to
+ * staff and to someone with a run today; `/at-show` decides admission itself.
+ */
 function ShowDay({
   show,
   trials,
   classes,
   entries,
   now,
+  hasRingsideAccess,
   onShowEntry,
 }: ExhibitorStateCardProps & { entries: SyncableShowEntry[] | null; now: Date }) {
-  const navigate = useNavigate();
-  const { admitted } = useRingsideAdmission(show.id);
-  const openShow = useOpenShowDay(usePreFavoriteAccountTodayEntries());
   const runs = entries ? todayRuns(entries, classes, trials, now) : null;
   const first = runs?.unchecked[0]?.id;
   const count = runs?.unchecked.length ?? 0;
+  // With a class or trial still loading, any held run may be today's.
+  const mayRunToday = runs ? runs.total > 0 : !!entries?.some(isHeldRun);
+  // Name the view: Ringside would otherwise open "Your dogs today" on a day with none.
+  const view = runs?.total === 0 ? 'all' : 'mine';
   return (
     <Card
       title="Today"
@@ -117,16 +123,12 @@ function ShowDay({
         )
       }
     >
-      {admitted && (
-        <Button
-          size="touch"
-          onClick={() =>
-            // "Your dogs today" only for someone with a dog in; staff and guests get the classes.
-            runs?.total ? void openShow(show.id) : navigate(ringsideShowPath(show.id))
-          }
-        >
-          Ringside
-          <ChevronRight aria-hidden="true" className="h-4 w-4" />
+      {(hasRingsideAccess || mayRunToday) && (
+        <Button asChild size="touch">
+          <Link to={`${ringsideShowPath(show.id)}?view=${view}`}>
+            Ringside
+            <ChevronRight aria-hidden="true" className="h-4 w-4" />
+          </Link>
         </Button>
       )}
     </Card>

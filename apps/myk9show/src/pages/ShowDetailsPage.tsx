@@ -654,6 +654,7 @@ const ShowDetailsPage: React.FC = () => {
           hasUserEntries={hasUserEntries}
           hasWaitlistPlace={hasWaitlistPlace}
           onRegister={handleRegisterForShow}
+          hasRingsideAccess={hasRingsideAccess}
           isManagementSection={isManagementSection}
           isWaitingForEntryDefault={isWaitingForExhibitorEntryDefault}
           tabs={tabsProps}

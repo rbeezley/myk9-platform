@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { WaitListEntry } from '@/types/waitlist-types';
 import type { WaitlistActions } from './useWaitlistActions';
+import { ATTENTION_ITEM } from './attentionItemStyle';
 import {
   describeOfferTiming,
   getOfferDisplayState,
@@ -61,9 +62,8 @@ export function AttentionOfferItem({
       data-testid="attention-offer"
       aria-label={`Waitlist offer for ${entry.dogName}`}
       className={cn(
-        'flex flex-wrap items-center justify-between gap-3 rounded-lg border outline-none',
-        'focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background',
-        first ? 'border-success/40 bg-success/10 p-4' : 'border-border bg-card px-4 py-3'
+        ATTENTION_ITEM,
+        'outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background'
       )}
     >
       <div className="min-w-0">

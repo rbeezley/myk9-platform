@@ -55,15 +55,19 @@ describe('Finished today (MYK9-3433 step 2b)', () => {
     expect(onResultRevealClick).toHaveBeenCalledWith(reveal);
   });
 
-  it('shows the result sentence once it has been seen, and Run complete before one is posted', () => {
+  it('shows the result sentence once seen, tagged when preliminary, and Run complete before one is posted', () => {
     vi.mocked(classResultState)
       .mockReturnValueOnce({ kind: 'result', text: 'Qualified, 0:52.40', official: true })
+      .mockReturnValueOnce({ kind: 'result', text: 'Qualified, 1:10.00', official: false })
       .mockReturnValueOnce({ kind: 'not-posted' });
     render(
       <TodayFinishedList
         shows={[
           show('Heartland', [finished('Juni', 'Interior Novice A')]),
-          show('Redbud', [finished('Bear', 'Container Novice A')]),
+          show('Redbud', [
+            finished('Bear', 'Container Novice A'),
+            finished('Bear', 'Interior Novice A'),
+          ]),
         ]}
         multi
         seenResultReleaseKeys={new Set(['k1'])}
@@ -73,8 +77,9 @@ describe('Finished today (MYK9-3433 step 2b)', () => {
 
     const items = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(items.map(item => item.textContent)).toEqual([
-      'Juni, Interior Novice AHeartlandQualified, 0:52.40',
-      'Bear, Container Novice ARedbudRun complete',
+      'Juni, Interior Novice AHeartlandQualified, 0:52.40Official',
+      'Bear, Container Novice ARedbudQualified, 1:10.00Preliminary',
+      'Bear, Interior Novice ARedbudRun complete',
     ]);
     expect(screen.queryByRole('button', { name: /New result/ })).not.toBeInTheDocument();
   });

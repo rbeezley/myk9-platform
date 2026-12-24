@@ -8,6 +8,7 @@
 
 import { Button } from '@/components/ui/button';
 import type { ResultCardModel } from '@/features/result-card';
+import { OwnResultText } from './OwnResultText';
 import { classResultState } from './recentResults';
 import type { TodayShow } from './myShowsToday';
 
@@ -59,10 +60,10 @@ export function TodayFinishedList({
                 >
                   New result
                 </Button>
+              ) : state.kind === 'result' ? (
+                <OwnResultText text={state.text} official={state.official} />
               ) : (
-                <p className="text-sm font-medium tabular-nums text-foreground">
-                  {state.kind === 'result' ? state.text : 'Run complete'}
-                </p>
+                <p className="text-sm font-medium text-foreground">Run complete</p>
               )}
             </li>
           );

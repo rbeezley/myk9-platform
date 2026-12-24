@@ -215,6 +215,9 @@ export function useAuth() {
         }
       }
 
+      // MYK9-3545: an expired or revoked session turns push off at once.
+      if (_event === 'SIGNED_OUT') void dropSignedOutDevicePush();
+
       // Clear the cached per-user appearance preferences on ANY sign-out —
       // explicit signOut, suspension-forced, session expiry, or another tab —
       // so the next user on a shared browser doesn't inherit them.

@@ -4,7 +4,7 @@ import { createCallerClient } from '../_shared/http/callerClient.ts';
 import { handle } from '../_shared/http/handler.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { HttpError } from '../_shared/http/responses.ts';
-import { assertSendEmailAuthorization, assertSendEmailRateLimit } from './authz.ts';
+import { assertSendEmailAuthorization } from './authz.ts';
 import { resolveDerivedRecipient } from './recipientResolution.ts';
 import { buildEntryDecisionEmail, type EntryDecisionData } from './entryDecisionEmail.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
@@ -42,7 +42,6 @@ handle<EmailData>(
       throw new HttpError(401, 'Unauthorized');
     }
 
-    await assertSendEmailRateLimit({ supabase, userId: user.id });
     const authzResult = await assertSendEmailAuthorization({
       supabase,
       callerClient: createCallerClient(req),

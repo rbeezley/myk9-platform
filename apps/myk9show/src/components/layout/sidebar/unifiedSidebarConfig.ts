@@ -43,7 +43,7 @@ import {
   hasExhibitorGroupRoles,
   isExhibitorOnlyRoles,
 } from './directoryItems';
-import { formatShowDateRange } from '@/lib/format/dates';
+import { formatMonthDay, formatShowDateRange } from '@/lib/format/dates';
 import { truncateRailTitle, type RailShow, type RailShowReason } from './currentShow';
 
 export interface ClubContext {
@@ -100,7 +100,7 @@ function showItem({ show, reason }: RailShow, firstPinned: boolean): NavItem {
   const dates = formatShowDateRange(show.startDate, show.endDate);
   const { word, icon } = SHOW_REASON[reason];
   const pinned = reason === 'pinned';
-  const shortDate = formatShowDateRange(show.startDate, show.startDate);
+  const shortDate = formatMonthDay(show.startDate);
   const detail = dates ? `${word} · ${dates}` : word;
   return {
     title: show.name,

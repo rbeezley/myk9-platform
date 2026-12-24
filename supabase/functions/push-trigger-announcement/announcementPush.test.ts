@@ -36,7 +36,9 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  // Reset, not clear: a test's implementation must not leak into the next one.
+  sendGuardedNotification.mockReset();
+  sendGuardedNotification.mockResolvedValue(undefined);
 });
 
 /** An entry whose handler is also a signed-in account. */
@@ -60,13 +62,16 @@ function makeClient(rows: EntryRow[], options: { failOnRequest?: number } = {}) 
     const subscriptions = simpleChain({});
     subscriptions.in.mockImplementation(((_column: string, ids: string[]) => {
       userIds = ids;
+      // Every account has two devices (browser and installed app).
       return simpleChain({
-        data: userIds.map(id => ({
-          user_id: id,
-          endpoint: `https://push.example/${id}`,
-          p256dh: 'key',
-          auth: 'auth',
-        })),
+        data: userIds.flatMap(id =>
+          [id, `${id}-second-device`].map(device => ({
+            user_id: id,
+            endpoint: `https://push.example/${device}`,
+            p256dh: 'key',
+            auth: 'auth',
+          }))
+        ),
       });
     }) as never);
     return subscriptions;

@@ -88,11 +88,7 @@ export function classResultState(
 
 /** A class that never ran, in the dog line's own words, as a finished show reads them. */
 function notRunState(cls: MyShowClass): ShowResultState {
-  const word = dogLineClassWord(cls);
-  return {
-    kind: 'not-run',
-    text: word === 'pending review' ? 'review incomplete' : (word ?? 'did not run'),
-  };
+  return { kind: 'not-run', text: dogLineClassWord(cls, true) ?? 'did not run' };
 }
 
 function buildDogs(

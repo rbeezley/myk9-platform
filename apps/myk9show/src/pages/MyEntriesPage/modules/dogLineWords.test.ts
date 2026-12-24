@@ -27,7 +27,10 @@ describe('buildDogLine', () => {
       ],
       EntryStatus.PENDING
     );
-    expect(buildDogLine(dog, false, true).status).toBe('Review incomplete');
+    const past = buildDogLine(dog, false, true);
+    expect(past.status).toBe('Review incomplete');
+    // The dog's word says it once; the class does not repeat "pending review" beside it.
+    expect(dogLineClassText(past)).toBe('Container Novice A');
     expect(buildDogLine(dog, false).status).not.toBe('Review incomplete');
   });
 

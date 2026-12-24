@@ -41,11 +41,14 @@ vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
   ShowDogEntries: ({
     byDay,
     notice,
+    pageRevision,
   }: {
+    pageRevision: string;
     byDay: (renderActions: () => null) => React.ReactNode;
     notice: React.ReactNode;
   }) => (
     <>
+      <div data-testid="history-count">{JSON.parse(pageRevision).length}</div>
       {notice}
       {byDay(() => null)}
     </>
@@ -158,6 +161,6 @@ describe('show page entry counts reconcile (MYK9-387)', () => {
 
     // The badge's history set is these runs plus the withdrawn and the promotion-expired row.
     expect(screen.getByTestId('where-to-be')).toHaveTextContent(SCHEDULED_IDS.join(','));
-    expect(tabBadgeCount() - SCHEDULED_IDS.length).toBe(2);
+    expect(screen.getByTestId('history-count')).toHaveTextContent(String(tabBadgeCount()));
   });
 });

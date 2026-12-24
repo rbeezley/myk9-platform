@@ -41,6 +41,7 @@ import {
   toSubmittedEntryProjectionRow,
 } from '@/features/exhibitor-entry/submittedEntryProjection';
 import { queryKeys } from '@/lib/queryClient';
+import { MY_SHOWS_LIST_HEADING_ID } from '@/pages/MyEntriesPage/modules/dogCardAnchor';
 import { ShowDogEntries } from './ShowDogEntries';
 import { useShowDogData } from './useShowDogData';
 
@@ -177,6 +178,25 @@ describe('ShowDogEntries', () => {
     await user.click(screen.getByRole('button', { name: /^Class a, Maggie.*open actions$/ }));
     expect(names()).toEqual(byDog);
     expect(byDog).toContain('Payment and receipt');
+  });
+
+  it('keeps the schedule and offers a retry under By day when the account read fails', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    setData([], { isError: true });
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: 'By day' }));
+    expect(screen.getByText('day view')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+  });
+
+  it('has somewhere for focus to land after the last class is left', () => {
+    setData([makeEntry('e1', 'Maggie', [makeClass('a')])]);
+    renderDogs();
+
+    const fallback = document.getElementById(MY_SHOWS_LIST_HEADING_ID)!;
+    fallback.focus();
+    expect(fallback).toHaveFocus();
   });
 
   it('leaves a moved class out of the By day actions too', async () => {

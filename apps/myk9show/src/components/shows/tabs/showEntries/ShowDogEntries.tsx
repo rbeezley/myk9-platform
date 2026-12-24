@@ -37,6 +37,7 @@ import {
   type MyShowDog,
 } from '@/pages/MyEntriesPage/modules/groupEntriesByShow';
 import { buildDayCheckInContext, trialDayState } from '@/pages/MyEntriesPage/modules/dayCheckIn';
+import { MY_SHOWS_LIST_HEADING_ID } from '@/pages/MyEntriesPage/modules/dogCardAnchor';
 import { deriveMyEntryCardState } from '@/pages/MyEntriesPage/modules/myEntryCardState';
 import {
   deriveShowMoneyState,
@@ -196,20 +197,26 @@ export function ShowDogEntries({
     return null;
   };
 
+  // The account read failed, or holds nothing for this show.
+  const loadProblem = () =>
+    isError ? (
+      <EntriesLoadErrorCard
+        variant={group ? 'inline' : 'page'}
+        refreshing={refreshing}
+        onRetry={refreshEntries}
+      />
+    ) : (
+      <p className="text-sm text-muted-foreground">
+        Your class actions are not available here yet.{' '}
+        <Link to="/exhibitor/entries" className="font-medium text-primary hover:underline">
+          Open My Shows
+        </Link>
+      </p>
+    );
+
   const renderDogs = () => {
     if (isLoading) return <EntriesLoadingSkeleton />;
-    if (!group || !shared) {
-      return isError ? (
-        <EntriesLoadErrorCard refreshing={refreshing} onRetry={refreshEntries} />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Your class actions are not available here yet.{' '}
-          <Link to="/exhibitor/entries" className="font-medium text-primary hover:underline">
-            Open My Shows
-          </Link>
-        </p>
-      );
-    }
+    if (!group || !shared) return loadProblem();
 
     const { checkInContext, money, editableOrders, entryWindowText, ordersById, row } = shared;
     const moneyUnknown = money.kind === 'unknown';
@@ -256,9 +263,7 @@ export function ShowDogEntries({
             onAddToCalendar={() => setCalendarOpen(true)}
           />
         </div>
-        {isError && (
-          <EntriesLoadErrorCard variant="inline" refreshing={refreshing} onRetry={refreshEntries} />
-        )}
+        {isError && loadProblem()}
         {money.kind === 'unresolved' && <UnresolvedBalanceStrip dueDogNames={money.dueDogNames} />}
         {moneyUnknown && (
           <UnconfirmedReadNotice detail="Payment amounts are hidden until we can confirm them." />
@@ -296,7 +301,16 @@ export function ShowDogEntries({
   };
 
   return (
-    <div className="space-y-4" data-testid="show-my-entries">
+    // The leave dialog puts focus back here when the row it came from is gone (By day has no
+    // dog card to return to).
+    <div
+      id={MY_SHOWS_LIST_HEADING_ID}
+      tabIndex={-1}
+      role="group"
+      aria-label="Your entries"
+      className="space-y-4 focus:outline-none"
+      data-testid="show-my-entries"
+    >
       <TodayPanel
         model={today}
         onCheckIn={dialogs.checkInClassesForDay}
@@ -316,7 +330,15 @@ export function ShowDogEntries({
         onChange={chooseView}
       />
 
-      {view === 'day' ? byDay(renderDayActions) : renderDogs()}
+      {view === 'day' ? (
+        <>
+          {/* By day keeps its schedule, and says why a row has no actions. */}
+          {!isLoading && (isError || !group) && loadProblem()}
+          {byDay(renderDayActions)}
+        </>
+      ) : (
+        renderDogs()
+      )}
 
       {/* Outside the view switch so a dialog never unmounts under the exhibitor. */}
       <MyEntriesDialogGroup

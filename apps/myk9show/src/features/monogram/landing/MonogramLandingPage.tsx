@@ -167,11 +167,7 @@ export function MonogramLandingPage({
         />
         <WithdrawalPolicySection showId={show?.id} className="mg-section" />
         <ScoutingStatementSection statement={data.scoutingStatement} className="mg-section" />
-        <JudgesSection
-          judges={data.judges}
-          trialsCount={data.trials.length}
-          judgesComplete={data.judgesComplete}
-        />
+        <JudgesSection judges={data.judges} judgedTrials={data.judgedTrials} />
 
         <RosterSection
           entryCount={data.entryCount}

@@ -20,7 +20,7 @@ import { showPublicFacts } from '../../../../../../supabase/functions/_shared/sh
 import { offeredDayOfFee } from '@/features/_shared/dayOfFee';
 import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
 import { showEntryWindow } from './entryWindowContext';
-import { everyClassHasJudge, trialJudgeLines } from './publicJudges';
+import { everyClassHasJudge, judgedTrialsPhrase, trialJudgeLines } from './publicJudges';
 import { hasShowHappened } from './showResults';
 import { entryFeeToday, listedEntryFee } from '@/components/shows/overview/quickInfoLabels';
 import { buildLandingEntryWindow, type LandingEntryWindow } from './entryWindowLabels';
@@ -129,6 +129,8 @@ export interface LandingData<
   judgesState?: LandingJudgesState;
   /** False while any class or trial has no judge. Absent on a hand-built fixture (read as true). */
   judgesComplete?: boolean;
+  /** Said beside the judge count: the trials needing judges, or what is missing. */
+  judgedTrials?: string;
   /** The judge line per trial id. Absent until the judge read has succeeded. */
   trialJudgeLines?: ReadonlyMap<string, string>;
   entryCount: number | null;
@@ -420,6 +422,8 @@ export function buildLandingData(
     classIds: [...trialIdByClassId].flatMap(([classId, id]) => (id === trial.id ? [classId] : [])),
   }));
 
+  const judgesComplete = everyClassHasJudge(trialClasses, resolvedAssignments);
+
   // The show's own total limit, the same value the premium PDF prints (a trial's own limit has
   // no screen that sets it, MYK9-2229).
   const entryLimit = facts.entryLimit;
@@ -469,7 +473,8 @@ export function buildLandingData(
     trials,
     judges,
     judgesState,
-    judgesComplete: everyClassHasJudge(trialClasses, resolvedAssignments),
+    judgesComplete,
+    judgedTrials: judgedTrialsPhrase(judgesComplete, openTrials.length),
     ...(judgesState === 'ready'
       ? { trialJudgeLines: trialJudgeLines(trialClasses, resolvedAssignments) }
       : {}),

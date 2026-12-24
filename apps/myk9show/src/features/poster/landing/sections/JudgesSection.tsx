@@ -8,12 +8,10 @@ import {
   POSTER_DISPLAY_FAMILY,
   POSTER_MONO_FAMILY,
 } from '../pageTheme';
-import { judgedTrialsPhrase } from '@/features/_shared/landing/publicJudges';
 
 interface JudgesSectionProps {
   judges: PosterJudge[];
-  trialsCount: number;
-  judgesComplete?: boolean | undefined;
+  judgedTrials?: string | undefined;
 }
 
 /**
@@ -21,13 +19,13 @@ interface JudgesSectionProps {
  * with a mono "TRIALS 01 · 03 · 05" label, an Archivo Black 56px name,
  * a mono city, and an Inter body bio with a red left border.
  */
-export function JudgesSection({ judges, trialsCount, judgesComplete = true }: JudgesSectionProps) {
+export function JudgesSection({ judges, judgedTrials = 'panel' }: JudgesSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   if (!judges.length) return null;
 
   const judgesCount = judges.length;
   const judgesNumeralWord = judgesCount === 1 ? 'One judge' : `${judgesCount} judges`;
-  const trialsAccent = `${judgedTrialsPhrase(judgesComplete, trialsCount)}.`;
+  const trialsAccent = `${judgedTrials}.`;
 
   return (
     <section

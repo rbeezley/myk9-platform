@@ -161,9 +161,8 @@ export function BannerLandingPage({
         <PremiumDownloadSection show={show} className="bn-section" style={SHARED_SECTION_STYLE} />
         <JudgesSection
           judges={data.judges}
-          trialsCount={data.trials.length}
+          judgedTrials={data.judgedTrials}
           flagText={brandColors.flagText}
-          judgesComplete={data.judgesComplete}
         />
         <RosterSection
           entryCount={data.entryCount}

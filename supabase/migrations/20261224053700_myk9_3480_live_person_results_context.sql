@@ -289,3 +289,13 @@ REVOKE ALL ON FUNCTION public.get_show_class_hide_counts(uuid) FROM PUBLIC, anon
 GRANT EXECUTE ON FUNCTION public.get_show_class_hide_counts(uuid) TO anon, authenticated;
 REVOKE ALL ON FUNCTION public.get_shows_class_hide_counts(uuid[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_shows_class_hide_counts(uuid[]) TO anon, authenticated;
+
+-- A delete or restore changes what this account may read, so it moves the same access epoch a
+-- role change does (20261029192700) and the incremental read picks it up. The function reads
+-- only auth_user_id, which both tables carry.
+DROP TRIGGER IF EXISTS trg_people_deleted_touch_access_epoch ON public.people;
+CREATE TRIGGER trg_people_deleted_touch_access_epoch
+  AFTER UPDATE OF deleted_at ON public.people
+  FOR EACH ROW
+  WHEN (OLD.deleted_at IS DISTINCT FROM NEW.deleted_at)
+  EXECUTE FUNCTION private.touch_user_access_epoch();

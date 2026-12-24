@@ -60,6 +60,12 @@ begin
 end;
 $$;
 
+-- The incremental read: a delete or restore must move the caller's access epoch past a watermark
+-- taken before it, or a phone keeps what it already downloaded. This judge holds no user_roles row,
+-- so nothing else moves it.
+create temp table watermark_3480 (since timestamptz);
+insert into watermark_3480 select clock_timestamp();
+
 update public.people set deleted_at = now()
  where id = '00000000-0000-0000-0000-000003480011';
 
@@ -77,6 +83,46 @@ begin
     raise exception 'FAIL B a deleted person still reads: %', v_reads;
   end if;
   raise notice 'PASS B';
+end;
+$$;
+
+do $$
+declare
+  v_since timestamptz := (select since from watermark_3480);
+begin
+  if private.entry_results_caller_access_epoch() is null
+     or private.entry_results_caller_access_epoch() <= v_since then
+    raise exception 'FAIL C the soft delete did not move the access epoch';
+  end if;
+  if public.entry_results_caller_has_no_show_access('00000000-0000-0000-0000-000003480031')
+       is distinct from true then
+    raise exception 'FAIL C the cached rows of this show are not reported as removable';
+  end if;
+  raise notice 'PASS C';
+end;
+$$;
+
+update watermark_3480 set since = clock_timestamp();
+-- The probe reads the watermark at millisecond resolution, rounded up.
+select pg_sleep(0.01);
+update public.people set deleted_at = null
+ where id = '00000000-0000-0000-0000-000003480011';
+
+do $$
+declare
+  v_since timestamptz := (select since from watermark_3480);
+begin
+  if private.entry_results_caller_access_epoch() <= v_since then
+    raise exception 'FAIL D the restore did not move the access epoch';
+  end if;
+  if not exists (select 1 from public.view_authenticated_entry_results v
+                  where v.id = '00000000-0000-0000-0000-000003480071' and v.updated_at > v_since)
+     or (select q.changed from public.entry_results_changed_since(
+           '00000000-0000-0000-0000-000003480031', v_since) q)
+          is distinct from true then
+    raise exception 'FAIL D the restored judge would not re-read the row';
+  end if;
+  raise notice 'PASS D';
 end;
 $$;
 

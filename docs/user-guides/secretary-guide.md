@@ -164,7 +164,7 @@ Both Delete buttons are inside the edit panel, at the bottom left.
 
 A box then says what goes with it: a trial takes its classes and their entries, and a class takes its entries. Read it before you accept. When the delete finishes, a message with an **Undo** button shows for about 15 seconds. If you deleted the wrong thing, press it right away. Once the message has gone, ask myK9Show support to restore it.
 
-- Delete is off when an entry is paid or scored. For one trial or class, the box says how many and asks you to withdraw or pull them. For several classes, it names the classes that have them: untick those to delete the rest. A paid entry still counts as paid after a withdrawal or pull until its refund is issued (online) or recorded (cash or check) on the Pulls list (card 8), so Delete stays off until then. A scored entry keeps Delete off.
+- Delete is off when an entry is paid or scored. The box says what is in the way. If you ticked several classes, untick the ones it names and try **Delete** again. It names up to five at a time, so you may need to repeat this. A paid entry still counts as paid after a withdrawal or pull until its refund is issued (online) or recorded (cash or check) on the Pulls list (card 8), so Delete stays off until then. A scored entry keeps Delete off.
 - Deleting needs a connection.
 
 ---

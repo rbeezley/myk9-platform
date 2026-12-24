@@ -6,6 +6,8 @@
  * than in main.tsx whose code every page shares, stops one page's change renaming the whole app.
  * scripts/check-rename-radius.js holds this on the built output.
  */
+// Must stay first: it fills in what Safari before 15.4 lacks (MYK9-3543).
+import './boot/oldSafariFallbacks';
 import { startInstallPromptCapture } from './boot/installPromptCapture';
 
 // The browser makes its install offer once per page load, so listen before anything else loads.

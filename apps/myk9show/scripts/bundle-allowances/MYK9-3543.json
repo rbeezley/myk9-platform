@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3543",
+  "kb": 3,
+  "reason": "Small fallbacks for what Safari before 15.4 lacks (abort reasons, randomUUID, at, findLast, hasOwn); without them older iPads fail to save offline work and file slow reads as cancellations."
+}

@@ -3,8 +3,7 @@
  * `AbortSignal.any` (Safari 17.4): the build still targets Safari 14.1, where
  * they are missing and calling them throws (MYK9-3540). Lint enforces this.
  *
- * Before Safari 15.4 `abort()` ignores its reason, so a fallback signal there
- * aborts with a plain `AbortError` and no `signal.reason`.
+ * Before Safari 15.4 `abort()` ignores its reason; boot/oldSafariFallbacks keeps it.
  */
 
 /** A signal that aborts with a `TimeoutError` after `ms`. */

@@ -36,13 +36,14 @@ import {
 } from '@/hooks/queries/useShowResults';
 import { useVisibleResultFields, deriveClassState } from '@/hooks/useVisibleResultFields';
 import { queryKeys } from '@/lib/queryClient';
-import { useShowStats } from '@/hooks/queries/useShowStats';
+import {
+  useShowStatsAvailability,
+  type ShowStatsAvailability,
+} from '@/hooks/queries/useShowStatsAvailability';
 import { useShowJudges } from '@/hooks/queries/useShowJudges';
 import { useShowQuery } from '@/hooks/queries/useShowsDatabase';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
 import { SuspenseWrapper } from '@/routes/utils/SuspenseWrapper';
-import { isScored, type StatsEntry } from '@/components/analytics/analytics-utils';
-import { isShowStatsAvailable } from './showResultsViews';
 
 // Lazy: the stats sub-tabs pull in the charts library, which a visitor on the podium view never needs.
 const ShowStatsSubTab = lazyWithRetry(() =>
@@ -116,22 +117,20 @@ interface ResultsEmptyStateCopy {
 }
 
 function getResultsEmptyStateCopy(
-  showEntries: StatsEntry[],
+  availability: ShowStatsAvailability | undefined,
   showKnown: boolean
 ): ResultsEmptyStateCopy {
   // Without the show (offline, failed read) it may be cancelled, so promise nothing.
   if (!showKnown) return { title: 'No results yet', description: '' };
 
-  if (showEntries.length === 0) {
+  if (!availability?.hasEntries) {
     return {
       title: 'No results yet',
       description: 'Results will appear here once classes are scored and posted.',
     };
   }
 
-  const hasScoredEntries = showEntries.some(isScored);
-
-  if (!hasScoredEntries) {
+  if (!availability.hasScoredEntries) {
     return {
       title: 'Scoring has not posted yet',
       description: 'This show has entries, but no scored runs are available yet.',
@@ -146,11 +145,11 @@ function getResultsEmptyStateCopy(
 
 interface PodiumContentProps {
   showId: string;
-  showEntries?: StatsEntry[];
+  availability: ShowStatsAvailability | undefined;
   showKnown: boolean;
 }
 
-function PodiumContent({ showId, showEntries = [], showKnown }: PodiumContentProps) {
+function PodiumContent({ showId, availability, showKnown }: PodiumContentProps) {
   const { data: results = [], isLoading, error, refetch } = useShowResults(showId);
   const {
     data: classProgress = [],
@@ -218,7 +217,8 @@ function PodiumContent({ showId, showEntries = [], showKnown }: PodiumContentPro
     );
   }
 
-  const emptyState = results.length === 0 ? getResultsEmptyStateCopy(showEntries, showKnown) : null;
+  const emptyState =
+    results.length === 0 ? getResultsEmptyStateCopy(availability, showKnown) : null;
 
   return (
     <div className="space-y-4">
@@ -293,13 +293,13 @@ interface ShowResultsTabProps {
 }
 
 export function ShowResultsTab({ showId, showStatus }: ShowResultsTabProps) {
-  const { data: showEntries } = useShowStats(showId);
+  const { data: availability } = useShowStatsAvailability(showId);
   const { data: judges } = useShowJudges(showId);
   const { data: show, isLoading: showLoading } = useShowQuery(showId);
   const status = showStatus ?? show?.status;
   const cancelled = status === 'cancelled';
 
-  const hasScoredEntries = isShowStatsAvailable(showEntries);
+  const hasScoredEntries = availability?.hasScoredEntries ?? false;
   // Judge Stats says statistics are on the way, so a cancelled (or still loading) show has none.
   const hasJudges = (judges || []).length > 0 && !(showLoading && !status) && !cancelled;
 
@@ -334,7 +334,7 @@ export function ShowResultsTab({ showId, showStatus }: ShowResultsTabProps) {
             action={null}
           />
         ) : (
-          <PodiumContent showId={showId} showEntries={showEntries ?? []} showKnown={!!status} />
+          <PodiumContent showId={showId} availability={availability} showKnown={!!status} />
         )}
       </PrimaryTabsContent>
 

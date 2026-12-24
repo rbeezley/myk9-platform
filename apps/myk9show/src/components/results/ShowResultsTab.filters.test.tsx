@@ -4,9 +4,8 @@ import { render, screen } from '@/test/utils/testUtils';
 import { ShowResultsTab } from './ShowResultsTab';
 import { useShowResults, type ClassResult } from '@/hooks/queries/useShowResults';
 import { useShowClassProgress, type ShowClassProgress } from '@/hooks/queries/useShowClassProgress';
-import { useShowStats } from '@/hooks/queries/useShowStats';
+import { useShowStatsAvailability } from '@/hooks/queries/useShowStatsAvailability';
 import { useShowJudges } from '@/hooks/queries/useShowJudges';
-import type { StatsEntry } from '@/components/analytics/analytics-utils';
 import { useVisibleResultFields } from '@/hooks/useVisibleResultFields';
 
 vi.mock('@/hooks/queries/useShowResults', async () => {
@@ -23,8 +22,8 @@ vi.mock('@/hooks/queries/useShowClassProgress', () => ({
   useShowClassProgress: vi.fn(() => ({ data: [] })),
 }));
 
-vi.mock('@/hooks/queries/useShowStats', () => ({
-  useShowStats: vi.fn(),
+vi.mock('@/hooks/queries/useShowStatsAvailability', () => ({
+  useShowStatsAvailability: vi.fn(),
 }));
 
 vi.mock('@/hooks/queries/useShowJudges', () => ({
@@ -48,24 +47,6 @@ function makeClass(overrides: Partial<ClassResult> & { classId: string }): Class
     placements: [
       { placement: 1, handlerName: 'Handler', dogName: 'Dog', breed: 'Breed', armband: '1' },
     ],
-    ...overrides,
-  };
-}
-
-function entry(overrides: Partial<StatsEntry> & { id: string; classId: string }): StatsEntry {
-  return {
-    dogId: 'dog-1',
-    dogCallName: 'Rex',
-    showId: 'show-1',
-    showName: '',
-    showDate: '',
-    className: 'Interior Novice A',
-    classElement: 'Interior',
-    classLevel: 'Novice',
-    resultText: 'Q',
-    searchTimeSeconds: 40,
-    totalFaults: 0,
-    finalPlacement: 1,
     ...overrides,
   };
 }
@@ -98,9 +79,9 @@ describe('ShowResultsTab class-name search', () => {
       error: null,
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useShowResults>);
-    vi.mocked(useShowStats).mockReturnValue({
-      data: [],
-    } as unknown as ReturnType<typeof useShowStats>);
+    vi.mocked(useShowStatsAvailability).mockReturnValue({
+      data: { hasEntries: false, hasScoredEntries: false },
+    } as unknown as ReturnType<typeof useShowStatsAvailability>);
     vi.mocked(useShowJudges).mockReturnValue({
       data: [],
     } as unknown as ReturnType<typeof useShowJudges>);
@@ -232,22 +213,6 @@ describe('ShowResultsTab class-name search', () => {
       expect(list).not.toHaveTextContent('Released Class');
     });
 
-    it('does not read entries: a moved, withdrawn or withheld entry cannot change the list', () => {
-      mockProgress(ROWS, RESULTS);
-      vi.mocked(useShowStats).mockReturnValue({
-        data: [
-          entry({ id: 'm', classId: 'p2', resultText: 'pending', resultWithheld: true }),
-          entry({ id: 'w', classId: 'p1', resultText: 'NQ' }),
-        ],
-      } as unknown as ReturnType<typeof useShowStats>);
-      render(<ShowResultsTab showId="show-1" />);
-
-      const list = screen.getByRole('region', { name: /Pending classes/ });
-      expect(list).toHaveTextContent('Vehicle Open');
-      expect(list).toHaveTextContent('Not scored yet');
-      expect(list).toHaveTextContent('4 scored, waiting to be posted');
-    });
-
     it('narrows by the URL filters and the class-name search, with no podium at all', async () => {
       mockProgress(ROWS);
       const { user, unmount } = render(<ShowResultsTab showId="show-1" />, {
@@ -299,9 +264,6 @@ describe('ShowResultsTab class-name search', () => {
           className: 'B',
         }),
       ]);
-      vi.mocked(useShowStats).mockReturnValue({ data: undefined } as unknown as ReturnType<
-        typeof useShowStats
-      >);
       render(<ShowResultsTab showId="show-1" />, { initialRoute: '/?trial=t2' });
 
       expect(screen.getByText('Trial: Trial 2 · Mar 15')).toBeInTheDocument();
@@ -333,9 +295,9 @@ describe('ShowResultsTab class-name search', () => {
     });
 
     it('round-trips the sub-tab through the URL', () => {
-      vi.mocked(useShowStats).mockReturnValue({
-        data: [entry({ id: 's', classId: 'c1' })],
-      } as unknown as ReturnType<typeof useShowStats>);
+      vi.mocked(useShowStatsAvailability).mockReturnValue({
+        data: { hasEntries: true, hasScoredEntries: true },
+      } as unknown as ReturnType<typeof useShowStatsAvailability>);
       render(<ShowResultsTab showId="show-1" />, {
         initialRoute: '/?resultsView=show-stats&breed=Beagle',
       });

@@ -22,6 +22,16 @@ function createWrapper() {
     React.createElement(QueryClientProvider, { client: queryClient }, children);
 }
 
+/** The paged entry read: `.eq(show).order('id').range(0, n)`. */
+function entryPage(rows: unknown[]) {
+  const builder = {
+    eq: () => builder,
+    order: () => builder,
+    range: () => Promise.resolve({ data: rows, error: null }),
+  };
+  return builder;
+}
+
 describe('useShowStats', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -65,10 +75,9 @@ describe('useShowStats', () => {
       },
     ];
 
-    const mockEq = vi.fn().mockResolvedValue({ data: mockEntryData, error: null });
-    const mockEntrySelect = vi.fn().mockReturnValue({ eq: mockEq });
-    const mockIn = vi.fn().mockResolvedValue({ data: mockClassData, error: null });
-    const mockClassSelect = vi.fn().mockReturnValue({ in: mockIn });
+    const mockEntrySelect = vi.fn().mockReturnValue(entryPage(mockEntryData));
+    const mockClassEq = vi.fn().mockResolvedValue({ data: mockClassData, error: null });
+    const mockClassSelect = vi.fn().mockReturnValue({ eq: mockClassEq });
 
     const mockAssignIn = vi.fn().mockResolvedValue({
       data: [
@@ -125,14 +134,10 @@ describe('useShowStats', () => {
     ];
     const classRows = [{ id: 'c1', trial_id: 't1', trials: { trial_date: '2026-04-01' } }];
     mockFrom
+      .mockReturnValueOnce({ select: vi.fn().mockReturnValue(entryPage(entryRows)) } as never)
       .mockReturnValueOnce({
         select: vi.fn().mockReturnValue({
-          eq: vi.fn().mockResolvedValue({ data: entryRows, error: null }),
-        }),
-      } as never)
-      .mockReturnValueOnce({
-        select: vi.fn().mockReturnValue({
-          in: vi.fn().mockResolvedValue({ data: classRows, error: null }),
+          eq: vi.fn().mockResolvedValue({ data: classRows, error: null }),
         }),
       } as never)
       .mockReturnValueOnce({

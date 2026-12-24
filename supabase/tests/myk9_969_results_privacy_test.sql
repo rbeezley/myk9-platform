@@ -543,22 +543,32 @@ RESET ROLE;
 
 -- ---------------------------------------------------------------------------
 -- 9. The opt-in cannot be forged through exhibitor_profiles.person_id.
---    X points their OWN profile at M's person row (the self-only UPDATE policy
---    allows it) and opts in. M's entry must stay private.
+--    X cannot point their OWN profile at M's person row (MYK9-3449), and even a
+--    row that did would leave M's entry private.
 -- ---------------------------------------------------------------------------
 SET LOCAL ROLE authenticated;
 DO $$
-DECLARE
-  n integer;
 BEGIN
   PERFORM pg_temp.act_as('00000000-0000-0000-0000-000000969114');
-  UPDATE public.exhibitor_profiles
-  SET person_id = '00000000-0000-0000-0000-000000969016', results_public = true
-  WHERE auth_user_id = '00000000-0000-0000-0000-000000969114';
-  GET DIAGNOSTICS n = ROW_COUNT;
-  IF n <> 1 THEN
-    RAISE EXCEPTION 'FAIL fixture: X could not update their own profile (% rows)', n;
-  END IF;
+  -- MYK9-3449: the write itself is now refused.
+  BEGIN
+    UPDATE public.exhibitor_profiles
+    SET person_id = '00000000-0000-0000-0000-000000969016', results_public = true
+    WHERE auth_user_id = '00000000-0000-0000-0000-000000969114';
+    RAISE EXCEPTION 'FAIL X re-pointed their profile at another person';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END;
+$$;
+RESET ROLE;
+-- The read path must not trust person_id either, so forge the row as the owner.
+UPDATE public.exhibitor_profiles
+SET person_id = '00000000-0000-0000-0000-000000969016', results_public = true
+WHERE auth_user_id = '00000000-0000-0000-0000-000000969114';
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  PERFORM pg_temp.act_as('00000000-0000-0000-0000-000000969114');
   IF EXISTS (SELECT 1 FROM public.view_authenticated_entry_results
              WHERE id = '00000000-0000-0000-0000-000000969044' AND result_status IS NOT NULL) THEN
     RAISE EXCEPTION 'FAIL a forged exhibitor_profiles.person_id opted a stranger in';

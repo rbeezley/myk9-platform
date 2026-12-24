@@ -12,34 +12,23 @@ import {
 } from '@/utils/wizardTrialNames';
 
 describe('resolveTrialTypeOptions', () => {
-  it('offers AKC only the sports that are set up (MYK9-3502)', () => {
-    expect(resolveTrialTypeOptions('AKC', [])).toEqual([TrialType.SCENT_WORK]);
-  });
-
-  it('adds no AKC sport from a template on this device', () => {
-    const options = resolveTrialTypeOptions('AKC', [
-      { isActive: true, organization: 'AKC', trialType: 'FastCAT' },
-      { isActive: true, organization: 'AKC', trialType: 'scent_work' },
-    ]);
-
-    expect(options).toEqual([TrialType.SCENT_WORK]);
+  it.each([
+    ['AKC', 'Scent Work'],
+    ['UKC', 'Nosework'],
+    ['ASCA', 'Scent Detection'],
+  ])('offers %s only the sport that is set up (MYK9-3502)', (organization, sport) => {
+    expect(resolveTrialTypeOptions(organization)).toEqual([sport]);
   });
 
   it('keeps the sport a trial already has', () => {
-    expect(resolveTrialTypeOptions('AKC', [], 'FastCAT')).toEqual(['FastCAT', 'Scent Work']);
-    expect(resolveTrialTypeOptions('AKC', [], 'Scent Work')).toEqual(['Scent Work']);
+    expect(resolveTrialTypeOptions('UKC', 'Agility')).toEqual(['Agility', 'Nosework']);
+    expect(resolveTrialTypeOptions('AKC', 'Scent Work')).toEqual(['Scent Work']);
     // A legacy spelling takes its option's place instead of listing the sport twice.
-    expect(resolveTrialTypeOptions('AKC', [], 'scent_work')).toEqual(['scent_work']);
+    expect(resolveTrialTypeOptions('AKC', 'scent_work')).toEqual(['scent_work']);
   });
 
-  it('leaves other registries with their full list and template additions', () => {
-    const options = resolveTrialTypeOptions('UKC', [
-      { isActive: true, organization: 'UKC', trialType: 'tracking' },
-    ]);
-
-    expect(options).toContain(TrialType.AGILITY);
-    expect(options.filter(type => type === TrialType.TRACKING)).toHaveLength(1);
-    expect(options.at(-1)).toBe(TrialType.OTHER);
+  it('leaves the list an existing show of another organization had', () => {
+    expect(resolveTrialTypeOptions('NACSW')).toEqual([TrialType.NOSEWORK, TrialType.OTHER]);
   });
 });
 

@@ -85,35 +85,24 @@ export function isScentTrialType(trialType: string | null | undefined): boolean 
 
 /** Trial types offered by each organization. "Other" org shows all types. */
 export const TRIAL_TYPES_BY_ORGANIZATION: Record<string, TrialType[]> = {
-  // Only the sports that are set up (owner, MYK9-3502). Add each other AKC sport back here
-  // when it is ready; FastCAT waits for the scoring fix (MYK9-3470).
+  // AKC, UKC and ASCA offer only the sports that are set up (owner, MYK9-3502). Add each other
+  // sport back here when it is ready; AKC FastCAT waits for the scoring fix (MYK9-3470).
+  // The four below cannot create a show; their lists serve shows that already exist.
   [Organization.AKC]: [TrialType.SCENT_WORK],
-  [Organization.UKC]: [
-    TrialType.NOSEWORK,
-    TrialType.AGILITY,
-    TrialType.CONFORMATION,
-    TrialType.OBEDIENCE,
-    TrialType.RALLY,
-    TrialType.DOCK_DIVING,
-    TrialType.WEIGHT_PULL,
-    TrialType.LURE_COURSING,
-    TrialType.BARN_HUNT,
-  ],
+  [Organization.UKC]: [TrialType.NOSEWORK],
+  [Organization.ASCA]: [TrialType.SCENT_DETECTION],
   [Organization.NACSW]: [TrialType.NOSEWORK],
-  [Organization.ASCA]: [
-    TrialType.SCENT_DETECTION,
-    TrialType.AGILITY,
-    TrialType.OBEDIENCE,
-    TrialType.RALLY,
-    TrialType.CONFORMATION,
-  ],
   [Organization.CPE]: [TrialType.AGILITY],
   [Organization.USDAA]: [TrialType.AGILITY],
   [Organization.NADAC]: [TrialType.AGILITY],
 };
 
-/** Registries whose list is closed: no "Other", and no sport added by a template. */
-export const SET_UP_SPORTS_ONLY: ReadonlySet<string> = new Set<string>([Organization.AKC]);
+/** Registries whose list is closed: no "Other". */
+export const SET_UP_SPORTS_ONLY: ReadonlySet<string> = new Set<string>([
+  Organization.AKC,
+  Organization.UKC,
+  Organization.ASCA,
+]);
 
 /** Returns the trial types for an organization; "Other" is appended unless its list is closed. */
 export function getTrialTypesForOrganization(organization: string): TrialType[] {

@@ -6,6 +6,7 @@ import {
   hasScopedClubRole,
   hasScopedShowRole,
   managedClubIds,
+  mayManageSomeShow,
 } from './roleScopes';
 import { ScopeType, UserRole, type UserWithRoles, type RoleScope } from '@/types/auth-types';
 
@@ -408,5 +409,27 @@ describe('filterManagedShows', () => {
 
   it('returns nothing when the viewer manages no club', () => {
     expect(filterManagedShows(shows, new Set())).toEqual([]);
+  });
+});
+
+describe('mayManageSomeShow', () => {
+  const user = (roles: UserRole[], scopes: { roleId: string }[] = []) =>
+    ({ roles, scopes, permissions: [] }) as unknown as UserWithRoles;
+
+  it('is false for a plain exhibitor and for no user', () => {
+    expect(mayManageSomeShow(user([UserRole.EXHIBITOR]))).toBe(false);
+    expect(mayManageSomeShow(null)).toBe(false);
+  });
+
+  it('is true for a site admin, secretary or club admin role', () => {
+    expect(mayManageSomeShow(user([UserRole.SITE_ADMIN]))).toBe(true);
+    expect(mayManageSomeShow(user([UserRole.SECRETARY]))).toBe(true);
+    expect(mayManageSomeShow(user([UserRole.CLUB_ADMIN]))).toBe(true);
+  });
+
+  it('is true for a trial secretary grant with no global role', () => {
+    expect(mayManageSomeShow(user([UserRole.EXHIBITOR], [{ roleId: 'trial_secretary' }]))).toBe(
+      true
+    );
   });
 });

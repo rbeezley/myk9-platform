@@ -215,6 +215,38 @@ describe('MyShowsList sections', () => {
     expect(screen.getByRole('button', { name: /^Options for Biscuit/ })).toBeInTheDocument();
   });
 
+  it('keeps full cards on upcoming rows for a viewer who manages shows', () => {
+    renderList('/exhibitor/entries', {
+      filteredEntries: toOrders([
+        showRow('early', 'Early Upcoming Trial', 'Biscuit', '2026-11-07', '2026-11-08'),
+      ]),
+      viewerManagesShows: true,
+    });
+
+    expect(screen.queryByTestId('my-show-dog-line')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Options for Biscuit/ })).toBeInTheDocument();
+  });
+
+  it('keeps the full card when a class already runs today in its trial zone', () => {
+    // 17:00 UTC is already the next morning on Kiritimati (UTC+14): the browser still files the
+    // show as upcoming, but its class runs today where the trial is.
+    const row = showRow('kiri', 'Island Trial', 'Biscuit', '2026-10-25', '2026-10-25');
+    renderList('/exhibitor/entries', {
+      filteredEntries: toOrders([
+        {
+          ...row,
+          classes: row.classes.map(cls => ({ ...cls, trialTimezone: 'Pacific/Kiritimati' })),
+        },
+      ]),
+    });
+
+    expect(screen.getByRole('button', { name: 'Island Trial' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.queryByTestId('my-show-dog-line')).not.toBeInTheDocument();
+  });
+
   it('opens a single upcoming show by itself', () => {
     renderList('/exhibitor/entries', {
       filteredEntries: toOrders([

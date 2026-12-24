@@ -110,7 +110,13 @@ export interface MyShowGroupProps {
    * date block, name, place and dogs, with the status line always visible under it (a balance due
    * is never hidden behind the disclosure). Today's and past shows leave this unset.
    */
-  disclosure?: { open: boolean; onOpenChange: (open: boolean) => void } | undefined;
+  /**
+   * An upcoming row that opens in place. `compact` lists one line per dog; off keeps the full
+   * cards (a viewer who manages shows, MYK9-3433 step 4b).
+   */
+  disclosure?:
+    | { open: boolean; onOpenChange: (open: boolean) => void; compact?: boolean | undefined }
+    | undefined;
 }
 
 export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
@@ -231,7 +237,9 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
       .size > 1;
 
   const showPageOpens = group.showId !== '' && !group.isShowUnreadable;
-  const compactDogs = Boolean(disclosure) && showPageOpens;
+  // A class running today in its trial's zone keeps its card and check-in, even when the
+  // browser's clock still files the show as upcoming.
+  const compactDogs = Boolean(disclosure?.compact) && showPageOpens && !hasClassToday;
   const actionsMenu = (
     <MyShowActionsMenu
       showId={group.showId}

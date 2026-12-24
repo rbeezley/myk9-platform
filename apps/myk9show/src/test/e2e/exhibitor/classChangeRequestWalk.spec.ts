@@ -133,7 +133,8 @@ async function openDoor(page: Page, dogName: string, className: string) {
       name: new RegExp(`^Change or leave this class: ${dogName}, ${className}`),
     })
     .click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  // The door itself, by name: the class actions sheet it opens from is a dialog too.
+  await expect(page.getByRole('dialog', { name: 'Change or leave this class' })).toBeVisible();
 }
 
 const waitingLine = `Change requested: ${TO_CLASS_NAME}. Waiting for the secretary.`;
@@ -393,7 +394,10 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     const exhibitor = await signedInPage(browser, signInAsExhibitor, EXHIBITOR_PATH);
     const row = () => classRow(exhibitor, dogName, FROM_CLASS_NAME);
     // The door stays while the dog can still leave; only its Move choice follows the switch.
-    const moveChoice = () => exhibitor.getByRole('button', { name: /^Move to a different class/ });
+    const moveChoice = () =>
+      exhibitor
+        .getByRole('dialog', { name: 'Change or leave this class' })
+        .getByRole('button', { name: /^Move to a different class/ });
     await expectAfterReload(exhibitor, async () => {
       await expect(row()).toContainText(`Class change declined: ${DECLINE_REASON}`, {
         timeout: 5_000,

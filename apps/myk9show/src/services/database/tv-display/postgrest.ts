@@ -1,5 +1,6 @@
 import { isResultFinal } from '@myk9/core';
 import { publicSupabase, supabase } from '../supabaseClient';
+import { fetchKeysetPages } from '@/services/replication/keysetPager';
 import { fetchPublicEntryCountsByShow, type PublicClassCounts } from '../_shared/entryCounts';
 import { fetchJudgeNamesByClass } from '../_shared/judgeNamesByClass';
 import { isExpectedEntry } from '@/features/_shared/entryAccounting';
@@ -16,6 +17,13 @@ import type {
   TVEntry,
   TVPlacement,
 } from '@/pages/TVDisplay/types';
+
+type QualifiedRow = {
+  class_id: string | null;
+  search_time_seconds: number | null;
+  entry_status: string | null;
+  check_in_status: string | null;
+};
 
 /**
  * Canonical entry totals for the board, or null when they cannot be read.
@@ -226,14 +234,19 @@ export async function getPostgrestTVDisplayResults(
     throw new Error(`Unable to refresh TV placements: ${placementError.message}`);
   }
 
-  const { data: qualifiedRows, error: qualifiedError } = await publicSupabase
-    .from('view_public_entry_results')
-    .select('class_id, search_time_seconds, entry_status, check_in_status')
-    .in('class_id', classIds)
-    .eq('result_status', 'qualified');
-  if (qualifiedError) {
-    throw new Error(`Unable to refresh TV qualified: ${qualifiedError.message}`);
-  }
+  // Paged: one response stops at 1,000 rows, which a multi-trial weekend can
+  // pass, and a short read would quietly lower the count and the fastest time
+  // (MYK9-3473).
+  const qualifiedRows = (await fetchKeysetPages({
+    base: () =>
+      publicSupabase
+        .from('view_public_entry_results')
+        .select('id, class_id, search_time_seconds, entry_status, check_in_status')
+        .in('class_id', classIds)
+        .eq('result_status', 'qualified'),
+    cursor: 'id',
+    errorPrefix: 'Unable to refresh TV qualified',
+  })) as QualifiedRow[];
 
   // An entry that was scored and only later withdrawn, scratched or pulled is
   // excluded from `entry_count` by tv_class_entry_counts, so it must drop out of
@@ -258,7 +271,7 @@ export async function getPostgrestTVDisplayResults(
     });
 
   const placementData = (placementRows ?? []).filter(isActiveResultRow);
-  const qualifiedData = (qualifiedRows ?? []).filter(isActiveResultRow);
+  const qualifiedData = qualifiedRows.filter(isActiveResultRow);
 
   const placementsByClass = new Map<string, TVPlacement[]>();
   for (const p of placementData) {

@@ -105,9 +105,9 @@ const placementRows = [
 ];
 
 const qualifiedRows = [
-  { class_id: 'class-done', search_time_seconds: 35.1 },
-  { class_id: 'class-done', search_time_seconds: 38.2 },
-  { class_id: 'class-done', search_time_seconds: 40 },
+  { id: 'entry-1', class_id: 'class-done', search_time_seconds: 35.1 },
+  { id: 'entry-2', class_id: 'class-done', search_time_seconds: 38.2 },
+  { id: 'entry-3', class_id: 'class-done', search_time_seconds: 40 },
 ];
 
 const COUNT_RPC_FAILURE = {
@@ -485,7 +485,9 @@ describe('tv-display database reads', () => {
   // the class's fastest when the fastest dog is private, so the TV must say
   // nothing rather than announce a wrong time.
   describe('results privacy (MYK9-969)', () => {
-    function mockQualified(rows: Array<{ class_id: string; search_time_seconds: number | null }>) {
+    function mockQualified(
+      rows: Array<{ id: string; class_id: string; search_time_seconds: number | null }>
+    ) {
       mockBoardRpcs({ entryCount: 20 });
       let resultsCall = 0;
       mockSupabase.from.mockImplementation((table: string) => {
@@ -504,15 +506,46 @@ describe('tv-display database reads', () => {
 
     it('omits the fastest time when any qualified time is withheld, and keeps the Q count', async () => {
       mockQualified([
-        { class_id: 'class-done', search_time_seconds: null },
-        { class_id: 'class-done', search_time_seconds: 38.2 },
-        { class_id: 'class-done', search_time_seconds: 40 },
+        { id: 'entry-1', class_id: 'class-done', search_time_seconds: null },
+        { id: 'entry-2', class_id: 'class-done', search_time_seconds: 38.2 },
+        { id: 'entry-3', class_id: 'class-done', search_time_seconds: 40 },
       ]);
 
       const result = await getTVDisplayResults('show-1');
 
       expect(result[0].qualifiedCount).toBe(3);
       expect(result[0].fastestTime).toBeNull();
+    });
+
+    // MYK9-3473: the server returns at most 1,000 rows per request, so a weekend
+    // with more qualified runs than that has to be read in pages.
+    it('counts qualified runs and the fastest time past the first 1,000 rows', async () => {
+      mockBoardRpcs({ entryCount: 1500 });
+      const rows = Array.from({ length: 1001 }, (_, i) => ({
+        id: `q-${String(i).padStart(4, '0')}`,
+        class_id: 'class-done',
+        // The fastest run sits past the server's limit.
+        search_time_seconds: i === 1000 ? 12.3 : 40,
+      }));
+      const pages = [rows.slice(0, 1000), rows.slice(1000)];
+      let resultsCall = 0;
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'classes')
+          return createChainableQuery({ data: completedClassRows, error: null });
+        if (table === 'view_public_entry_results') {
+          resultsCall += 1;
+          return createChainableQuery({
+            data: resultsCall === 1 ? placementRows : (pages[resultsCall - 2] ?? []),
+            error: null,
+          });
+        }
+        return createChainableQuery();
+      });
+
+      const result = await getTVDisplayResults('show-1');
+
+      expect(result[0].qualifiedCount).toBe(1001);
+      expect(result[0].fastestTime).toBe(12.3);
     });
 
     it('still shows the fastest time when every qualified time is public', async () => {

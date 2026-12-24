@@ -18,7 +18,10 @@ import { formatDogNameList } from './myShowHeaderFormat';
 import { ShowDateBlock } from './ShowDateBlock';
 
 export interface MyShowRowTriggerProps {
-  group: MyShowGroup;
+  /** The show: a group of entries, or a show the exhibitor only waits for (MYK9-3433 step 5). */
+  group: Pick<MyShowGroup, 'showName' | 'showDate' | 'showEndDate'> & {
+    dogs: ReadonlyArray<{ dogName: string }>;
+  };
   /** The id of the show name, which names the row's section and its button. */
   nameId: string;
   /** "In 5 days", or null when there is no countdown to show. */
@@ -27,6 +30,8 @@ export interface MyShowRowTriggerProps {
   dateRange: string;
   /** "City, ST", or '' when the show has none. */
   placeLabel: string;
+  /** A last fact, such as "On a waitlist" for a show where a dog waits for a place. */
+  note?: string | undefined;
 }
 
 export function MyShowRowTrigger({
@@ -35,9 +40,12 @@ export function MyShowRowTrigger({
   countdown,
   dateRange,
   placeLabel,
+  note,
 }: MyShowRowTriggerProps) {
   const dogNames = formatDogNameList(group.dogs.map(dog => dog.dogName));
-  const facts = [countdown ?? '', dateRange, placeLabel, dogNames].filter(fact => fact.length > 0);
+  const facts = [countdown ?? '', dateRange, placeLabel, dogNames, note ?? ''].filter(
+    fact => fact.length > 0
+  );
   return (
     // Base UI marks an open trigger with data-panel-open, not the data-open the shared trigger's
     // chevron rule reads, so the row turns its own chevron.

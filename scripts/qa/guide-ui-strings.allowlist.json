@@ -905,19 +905,11 @@
         "why": "unreachable"
       },
       {
-        "text": "My Waitlist Positions",
-        "why": "other-role"
-      },
-      {
         "text": "Spot offered",
         "why": "unreachable"
       },
       {
         "text": "Claim by",
-        "why": "unreachable"
-      },
-      {
-        "text": "Complete payment",
         "why": "unreachable"
       },
       {

@@ -141,7 +141,10 @@ begin
     update public.sms_opt_in_codes
     set attempts = attempts + 1
     where auth_user_id = p_auth_user_id;
-    return pg_catalog.jsonb_build_object('status', 'wrong');
+    -- The last allowed guess locks the code, so say it is spent rather than "try again".
+    return pg_catalog.jsonb_build_object(
+      'status', case when v_row.attempts + 1 >= c_max_attempts then 'expired' else 'wrong' end
+    );
   end if;
 
   delete from public.sms_opt_in_codes where auth_user_id = p_auth_user_id;

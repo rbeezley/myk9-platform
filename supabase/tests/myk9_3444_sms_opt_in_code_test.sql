@@ -102,10 +102,12 @@ begin
     (auth_user_id, phone_e164, code_hash, consent_text_version, opt_in_source, expires_at)
   values (v_user, v_phone, 'right', 'sms-consent-v1', 'account-settings',
           now() + interval '10 minutes');
-  for i in 1..5 loop
+  for i in 1..4 loop
     v_status := public.confirm_sms_opt_in_code(v_user, v_phone, 'wrong') ->> 'status';
     if v_status IS DISTINCT FROM 'wrong' then raise exception 'FAIL guess % answered %', i, v_status; end if;
   end loop;
+  v_status := public.confirm_sms_opt_in_code(v_user, v_phone, 'wrong') ->> 'status';
+  if v_status IS DISTINCT FROM 'expired' then raise exception 'FAIL last guess answered %', v_status; end if;
   v_status := public.confirm_sms_opt_in_code(v_user, v_phone, 'right') ->> 'status';
   if v_status IS DISTINCT FROM 'expired' then raise exception 'FAIL locked code answered %', v_status; end if;
 

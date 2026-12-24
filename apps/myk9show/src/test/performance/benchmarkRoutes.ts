@@ -37,7 +37,7 @@ export function benchmarkRoutesFor(
       role: 'exhibitor',
       path: '/exhibitor/entries',
       readySelector:
-        '[data-testid="entry-filter-strip"], h2:has-text("Welcome!"), h2:has-text("Your dogs are ready"), h2:has-text("Find your next show")',
+        '[data-testid="entries-filter-section"], h2:has-text("Welcome!"), h2:has-text("Your dogs are ready"), h2:has-text("Find your next show")',
     },
     {
       id: 'exhibitor-registration',

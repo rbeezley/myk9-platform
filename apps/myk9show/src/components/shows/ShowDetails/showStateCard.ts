@@ -1,17 +1,9 @@
 /**
- * MYK9-3463: the one card above the exhibitor's tabs. Which of the three states a show is in, and
- * what that state can truthfully say. Pure, and read only from what the page already holds: the
- * exhibitor's own entry rows, the show's classes and trials, and their own masked results. A count
- * with anything unresolved behind it is left out.
+ * MYK9-3463: which of its three states a show is in, the tab the exhibitor's page opens on, and
+ * the two things the card before a show says. Pure.
  */
 import { getTrialTimezone } from '@/features/registries';
-import { buildScheduleResult } from '@/hooks/scheduleEntryResult';
-import type { OwnShowResult } from '@/features/at-show/myAtShowEntryDetails.helpers';
-import type { SyncableShowEntry } from '@/store/entry-store-types';
 import type { Trial } from '@/components/trials/types/trial.types';
-import type { ClassInfo } from '@/components/shows/tabs/classInfo';
-import { parseStoredClockTime } from '@myk9/core';
-import { zonedTimeToUtcDate } from '@/features/lifecycle-emails/schedule';
 import { formatEntryDate } from '@/lib/format/dates';
 import { getEntryStatusKind } from '@/services/entryDisplay/entryDisplaySelectors';
 import { formatCountdown } from '@/pages/MyEntriesPage/modules/myShowCountdown';
@@ -80,6 +72,21 @@ export function defaultExhibitorTab({
   return holdsEntry || hasWaitlistPlace ? 'my-entries' : 'schedule';
 }
 
+/**
+ * A row the secretary waitlisted is a place in line, not a run: it must not send someone who
+ * never ran to Results.
+ */
+export function entryHistoryFor(
+  history: readonly { status: string | null }[],
+  hasWaitlistPlace: boolean
+): { hasEntryHistory: boolean; hasWaitlistPlace: boolean } {
+  const waitlisted = history.filter(row => getEntryStatusKind(row.status) === 'waitlist').length;
+  return {
+    hasEntryHistory: history.length > waitlisted,
+    hasWaitlistPlace: hasWaitlistPlace || waitlisted > 0,
+  };
+}
+
 export function daysUntil(startDate: string, timeZone: string, now: Date): string | null {
   const toUtc = (day: string) => Date.parse(`${day}T00:00:00Z`);
   const days = Math.round(
@@ -88,108 +95,7 @@ export function daysUntil(startDate: string, timeZone: string, now: Date): strin
   return formatCountdown(days);
 }
 
-/** The dog is in: not pending, waiting, withdrawn or moved. Includes checked in and already run. */
-const IN_THE_CLASS: ReadonlySet<string> = new Set([
-  'accepted',
-  'move_up_requested',
-  'in_ring',
-  'completed',
-]);
-
-/** A run the exhibitor holds: accepted, and not pulled or deleted. */
-export function isHeldRun(entry: SyncableShowEntry): boolean {
-  return (
-    IN_THE_CLASS.has(getEntryStatusKind(entry.status)) &&
-    entry.checkInStatus !== 'pulled' &&
-    !entry.deletedAt
-  );
-}
-
-export function runCountLine(entries: readonly SyncableShowEntry[] | null): string | null {
-  const count = entries?.filter(isHeldRun).length;
-  return count ? `${count} ${count === 1 ? 'run' : 'runs'}` : null;
-}
-
 export function entryCloseLine(canEnter: boolean, closeDate: string | undefined): string | null {
   const date = dayOf(closeDate);
   return canEnter && date ? `Entries close ${formatEntryDate(date)}` : null;
-}
-
-/** The instant a class starts, in its trial's zone; untimed classes sort last. */
-function startInstant(day: string, time: string, timeZone: string): number {
-  const at = parseStoredClockTime(time);
-  if (at === null) return Number.MAX_SAFE_INTEGER;
-  const [year, month, date] = day.split('-').map(Number);
-  return zonedTimeToUtcDate(
-    {
-      year: year!,
-      month: month!,
-      day: date!,
-      hour: Math.floor(at / 60),
-      minute: at % 60,
-      second: 0,
-      millisecond: 0,
-    },
-    timeZone
-  ).getTime();
-}
-
-/**
- * Today's held runs not checked in and not yet run, soonest first, each on its own trial's day. Null when any held run's class or trial has not
- * loaded: a partial count would read as fact.
- */
-export function uncheckedToday(
-  entries: readonly SyncableShowEntry[],
-  classes: readonly ClassInfo[],
-  trials: readonly Trial[],
-  now: Date
-): SyncableShowEntry[] | null {
-  const classById = new Map(classes.map(cls => [cls.id, cls]));
-  const trialById = new Map(trials.map(trial => [trial.id, trial]));
-  const today: { entry: SyncableShowEntry; starts: number }[] = [];
-  for (const entry of entries.filter(isHeldRun)) {
-    const cls = classById.get(entry.classId);
-    const trial = cls ? trialById.get(cls.trialId) : undefined;
-    const day = dayOf(trial?.trialDate);
-    if (!cls || !trial || !day) return null;
-    const zone = getTrialTimezone(trial);
-    if (day === calendarDayInZone(now, zone)) {
-      today.push({ entry, starts: startInstant(day, cls.time, zone) });
-    }
-  }
-  today.sort((a, b) => a.starts - b.starts);
-  return today
-    .map(run => run.entry)
-    .filter(
-      entry =>
-        (!entry.checkInStatus || entry.checkInStatus === 'no-status') &&
-        !entry.isFinished &&
-        // At the gate, in the ring or done by the entry's own status.
-        !['in_ring', 'completed'].includes(getEntryStatusKind(entry.status))
-    );
-}
-
-/** "2 of 3 runs qualified · 1 placement", from released results only; null with none. */
-export function qualifiedLine(
-  entries: readonly SyncableShowEntry[],
-  results: ReadonlyMap<string, OwnShowResult>
-): string | null {
-  const runs = entries.flatMap(entry => {
-    const own = results.get(entry.id);
-    if (own?.resultStatus === 'absent' || own?.resultStatus === 'withdrawn') return [];
-    // The mapping "Your results" reads for an exhibitor, so the two count alike.
-    const result = buildScheduleResult(
-      false,
-      undefined,
-      own,
-      { resultsReleasedAt: null, judgeSignedOffAt: null },
-      { checkInStatus: entry.checkInStatus, entryStatus: entry.status }
-    );
-    return result?.isReleased && entry.checkInStatus !== 'pulled' ? [result] : [];
-  });
-  if (runs.length === 0) return null;
-  const qualified = runs.filter(run => run.qualified).length;
-  const placed = runs.filter(run => run.qualified && (run.placement ?? 0) > 0).length;
-  const line = `${qualified} of ${runs.length} ${runs.length === 1 ? 'run' : 'runs'} qualified`;
-  return placed ? `${line} · ${placed} ${placed === 1 ? 'placement' : 'placements'}` : line;
 }

@@ -185,7 +185,6 @@ function TimelineRow({ entry, showId, places, trialTimezone }: TimelineRowProps)
 
   return (
     <Link
-      data-entry-id={entry.entryId}
       to={href}
       className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted/40 px-3 py-3 transition-colors hover:bg-muted/70"
       aria-label={[

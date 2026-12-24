@@ -20,7 +20,6 @@ import type { Show } from '@/types/show-types';
 import { showHeroParent } from './showHeroParent';
 import { showHeaderAccent } from './showHeaderAccent';
 import { ExhibitorStateCard } from './ExhibitorStateCard';
-import { focusEntryRow } from './focusEntryRow';
 import { ExhibitorTabs } from './ExhibitorTabs';
 import { showTakesVolunteerOffers } from './VolunteerOfferBar';
 import { ExhibitorHeaderMenu, VolunteerOfferNote } from './ExhibitorHeaderMenu';
@@ -55,8 +54,6 @@ export interface ShowExhibitorViewProps {
   hasUserEntries: boolean;
   /** On the wait list with or without an entry: the header is theirs too (MYK9-3365). */
   hasWaitlistPlace?: boolean;
-  /** Staff, judge or passcode standing at this show. */
-  hasRingsideAccess?: boolean;
   onRegister: () => void;
   /**
    * True when the URL targets a management section — even a non-staff visitor on
@@ -83,7 +80,6 @@ export function ShowExhibitorView({
   entryStatus,
   hasUserEntries,
   hasWaitlistPlace = false,
-  hasRingsideAccess = false,
   onRegister,
   isManagementSection,
   isWaitingForEntryDefault,
@@ -166,21 +162,8 @@ export function ShowExhibitorView({
         </p>
       )}
 
-      {/* Guests admitted by passcode reach this view too, and need Ringside on a show day. */}
-      {!isManagementSection && !isWaitingForEntryDefault && (
-        <ExhibitorStateCard
-          show={show}
-          trials={tabs.trials}
-          classes={tabs.classes}
-          canEnter={entryStatus.canEnter}
-          hasRingsideAccess={hasRingsideAccess}
-          entryRows={tabs.exhibitorEntryRows}
-          entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}
-          onShowEntry={entryId => {
-            tabs.onTabChange('my-entries');
-            focusEntryRow(entryId);
-          }}
-        />
+      {!isManagementSection && !isWaitingForEntryDefault && tabs.isAuthenticated && (
+        <ExhibitorStateCard show={show} trials={tabs.trials} canEnter={entryStatus.canEnter} />
       )}
 
       {isManagementSection ? (

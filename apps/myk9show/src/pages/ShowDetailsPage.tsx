@@ -37,7 +37,11 @@ import { ShowExhibitorView } from '@/components/shows/ShowDetails/ShowExhibitorV
 import { heroViewerFromUser } from '@/components/common/heroParentLink';
 import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
 import { resolveShowAudience } from './ShowDetailsPage.audience';
-import { defaultExhibitorTab, showPhaseNow } from '@/components/shows/ShowDetails/showStateCard';
+import {
+  defaultExhibitorTab,
+  entryHistoryFor,
+  showPhaseNow,
+} from '@/components/shows/ShowDetails/showStateCard';
 import { UnconfirmedReadNotice } from '@/pages/MyEntriesPage/modules/UnconfirmedReadNotice';
 import { useShowWaitlist } from '@/components/shows/tabs/showEntries/useShowWaitlist';
 import { useHasRingsideStaffAccess } from '@/features/at-show/useHasRingsideStaffAccess';
@@ -328,8 +332,7 @@ const ShowDetailsPage: React.FC = () => {
       ? defaultExhibitorTab({
           phase: showPhaseNow(actualCurrentShow, effectiveTrials),
           holdsEntry: hasUserEntries,
-          hasEntryHistory: hasOwnedEntryHistory,
-          hasWaitlistPlace,
+          ...entryHistoryFor(submittedEntryProjection.ownedHistory, hasWaitlistPlace),
         })
       : 'schedule';
   const [activeTab, setTab] = useUrlTab(allowedTabs, defaultTab);
@@ -654,7 +657,6 @@ const ShowDetailsPage: React.FC = () => {
           hasUserEntries={hasUserEntries}
           hasWaitlistPlace={hasWaitlistPlace}
           onRegister={handleRegisterForShow}
-          hasRingsideAccess={hasRingsideAccess}
           isManagementSection={isManagementSection}
           isWaitingForEntryDefault={isWaitingForExhibitorEntryDefault}
           tabs={tabsProps}

@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/select';
 import { Dog, FileText, Camera, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatShortCalendarDate } from '@/lib/format/dates';
 import { FormField } from '@/components/common/FormField';
 import { DogStatusRow } from './DogStatusRow';
 import { DogEditRegisteredNames } from './DogEditRegisteredNames';
@@ -415,12 +416,12 @@ export const HealthRecordsTab: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <span className="font-medium">{record.name}</span>
                   <span className="text-sm text-muted-foreground">
-                    {new Date(record.date).toLocaleDateString()}
+                    {formatShortCalendarDate(record.date)}
                   </span>
                 </div>
                 {record.nextDue && (
                   <p className="text-sm text-muted-foreground">
-                    Next due: {new Date(record.nextDue).toLocaleDateString()}
+                    Next due: {formatShortCalendarDate(record.nextDue)}
                   </p>
                 )}
               </div>
@@ -434,8 +435,8 @@ export const HealthRecordsTab: React.FC = () => {
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Started: {new Date(record.startDate).toLocaleDateString()}
-                  {record.endDate && ` - Ended: ${new Date(record.endDate).toLocaleDateString()}`}
+                  Started: {formatShortCalendarDate(record.startDate)}
+                  {record.endDate && ` - Ended: ${formatShortCalendarDate(record.endDate)}`}
                 </p>
               </div>
             ))}

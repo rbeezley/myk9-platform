@@ -69,6 +69,21 @@ describe('PersonSummary (MYK9-2400)', () => {
     vi.clearAllMocks();
   });
 
+  // MYK9-3500: shows.start_date is midnight UTC, which west of UTC is the evening before.
+  it("shows the show's own date in a US time zone", () => {
+    const originalTz = process.env.TZ;
+    process.env.TZ = 'America/Chicago';
+    try {
+      const show = { ...group.show, startDate: '2026-12-25T00:00:00+00:00' };
+      mockAll({ entries: done({ groups: [{ ...group, show }], entryCount: 2, capped: false }) });
+      render(ui());
+      expect(screen.getByText(/Dec 25, 2026/)).toBeInTheDocument();
+    } finally {
+      if (originalTz === undefined) delete process.env.TZ;
+      else process.env.TZ = originalTz;
+    }
+  });
+
   it('summarizes each section and links to the page that owns it', () => {
     mockAll();
     render(ui());

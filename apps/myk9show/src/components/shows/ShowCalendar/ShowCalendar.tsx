@@ -11,6 +11,7 @@ import { Calendar as CalendarIcon, MapPin, Users, Trophy } from 'lucide-react';
 import { useShowStore } from '../../../store/showStore';
 import { useNavigate } from 'react-router-dom';
 import { useEntryDogLink } from '@/features/registration/entryDogContext';
+import { toLocalDate } from '@/lib/format/dates';
 import type { Show } from '../../../types/show-types';
 import { motion } from 'framer-motion';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
@@ -56,7 +57,8 @@ function ShowCalendarComponent({ className, height = 600, shows: propShows }: Sh
 
     const getDate = (dateString: string): Date => {
       if (!dateCache.has(dateString)) {
-        dateCache.set(dateString, new Date(dateString));
+        // Show days are calendar dates stored as midnight UTC (MYK9-3500).
+        dateCache.set(dateString, toLocalDate(dateString));
       }
       return dateCache.get(dateString)!;
     };

@@ -283,6 +283,7 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
         { id: 'a', trialId: 'akc-1', className: 'Novice Containers', judge: 'Judge One' },
         { id: 'b', trialId: 'akc-1', className: 'Novice Interiors', judge: judgeOfB },
         { id: 'c', trialId: 'akc-2', className: 'Novice Containers', judge: 'Judge Two' },
+        { id: 'x', trialId: 'akc-1', className: 'Novice Exterior', judge: 'Judge Four' },
         { id: 'u', trialId: 'ukc-1', className: 'Novice Vehicle' },
       ],
       dogs: [
@@ -411,6 +412,15 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
     expect(downloads[0]?.options.judges).toContainEqual({
       trial_id: 'akc-1',
       judgeName: 'Judge One',
+    });
+  });
+
+  it('names every judge in the trial when an entered class has none yet', () => {
+    const { downloads } = build(['b', 'x'], {}, undefined);
+
+    expect(downloads[0]?.options.judges).toContainEqual({
+      trial_id: 'akc-1',
+      judgeName: 'Judge One / Judge Four',
     });
   });
 

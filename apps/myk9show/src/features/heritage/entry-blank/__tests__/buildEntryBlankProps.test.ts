@@ -594,7 +594,7 @@ describe('buildEntryBlankProps — a level-less element beside a grid class', ()
       base,
       { ...base, id: 'cls-det', element: 'Detective', level: null, section: null },
       { ...base, id: 'cls-two', trial_id: 'trial-2', element: 'Interior' },
-      { id: 'cls-named', trial_id: 'trial-1', name: 'Team Relay' },
+      { id: 'cls-named', trial_id: 'trial-1', name: 'Team Relay', element: '' },
     ],
     judges: JUDGES,
     club: CLUB,

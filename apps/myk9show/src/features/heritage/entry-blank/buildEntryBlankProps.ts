@@ -227,7 +227,7 @@ function enteredSummary(classes: BuildEntryBlankOptions['classes']): string {
   const byLevel = new Map<string, string[]>();
   for (const c of classes) {
     const level = [c.level, c.section].filter(Boolean).join(' ');
-    byLevel.set(level, [...(byLevel.get(level) ?? []), c.element ?? c.name ?? '']);
+    byLevel.set(level, [...(byLevel.get(level) ?? []), c.element || c.name || '']);
   }
   return [...byLevel]
     .map(([level, elements]) => [level, elements.join(', ')].filter(Boolean).join(' '))

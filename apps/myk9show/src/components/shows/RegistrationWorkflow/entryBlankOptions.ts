@@ -191,7 +191,9 @@ function trialJudgeName(
         .filter(isAssignedJudge)
     ),
   ];
-  const own = namesIn(entered);
+  // One entered class still without a judge could be anyone's, so name them all.
+  const unjudged = entered.some(c => c.trialId === trialId && !isAssignedJudge(c.judge?.trim()));
+  const own = unjudged ? [] : namesIn(entered);
   return (own.length ? own : namesIn(classes)).join(' / ') || null;
 }
 

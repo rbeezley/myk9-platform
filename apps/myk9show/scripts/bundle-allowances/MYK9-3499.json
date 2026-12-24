@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3499",
+  "kb": 3,
+  "reason": "About 0.1 KB is this change's own wording. The rest covers main, which measured 13066.9 KB against a 13065.2 KB cap at 47a7b3f0, 1.7 KB over."
+}
